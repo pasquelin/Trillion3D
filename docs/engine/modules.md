@@ -5,7 +5,7 @@ the sky, the stats overlay, the physics, the terrain, the particles, the audio, 
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
-light profiles, the light functions. Each
+light profiles, the light functions, the automatic exposure. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -16,7 +16,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -42,7 +42,7 @@ world's guides, `GuidesLife`, made with the world's parts over its guide set; th
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
 life of its ambient occlusion, the life of its hair strands, the life of its fog, the life of its
-light profiles and the life of its light functions, each a `SlotLife` (`createSlotLife`, the one
+light profiles, the life of its light functions and the life of its automatic exposure, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles and the light
 functions, whose atlases have no row: their turn has the open session follow the word,
 `Engine.followLightProfiles`, `Engine.followLightFunctions`, through `followTurned`), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
@@ -51,7 +51,7 @@ ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the light profiles, the light functions) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the light profiles, the light functions, the automatic exposure) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -59,7 +59,7 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's, the hair strands', the fog's, the light profiles' and the light functions' give back what that session holds of
+occlusion's, the hair strands', the fog's, the light profiles', the light functions' and the automatic exposure's give back what that session holds of
 their module while it is off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
@@ -94,10 +94,10 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
-drawn, no program asked and no function evaluated, every lamp shining as one that wears none. What a page declared for it stays
+drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
-the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the skeletons, morph weights, waves and soft bodies the
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -675,6 +675,48 @@ programs, the surface cache and the fog read whatever the module says stays the 
 slot, its maps and the entries). Their doors: `engine.ts` the renderer's, the surface cache's and the
 fog's, `world/engine.ts` the world's gate.
 
+The automatic exposure keeps it so (`modules/autoExposure/`, the world's `SlotGate` and its
+`createSlotLife`): the eye's adaptation — the image measured on the GPU each frame, by the histogram
+of its log luminance or the basic method's grid, and the exposure the update brings toward what its
+mean asks over the world's time ([Exposure and the display
+curve](exposure-and-the-display-curve.md)) —, drawn behind a row of the renderer's pass slots
+(`AUTO_EXPOSURE_SLOT`) that stands at no point: the renderer's exposure (`encodeExposure`) encodes
+the measure its code lends the view's meter as it loads (`meter/engine.ts`: `exposureMeasureOf`,
+`exposureMeasureReady`), on by default. The module is a switch over the scene's exposure (`'auto'`)
+and `exposureMethod`, not in their place: a world that says nothing measures as before the module,
+and a number or the manual method a saved scene, the page or the editor writes still hold the
+exposure while it runs. The gate is one record for the world's life, handed by reference to every
+session it opens (`EngineContext.autoExposureGate`); one reader the row, the code's asks and the
+frame's exposure share (`exposureMeasured`) reads it — off, nothing is measured whatever they say;
+on, or in a session no world opened, they decide. No call is refused: the exposure and its settings
+are declarations, kept as written while it is off and read again at its start. Off (`drawn` false),
+an automatic exposure is held as the manual method holds it (`heldExposureOf`: the camera's
+settings, the bias, the compensation curve, the contrast curves' scales), written by the CPU into
+the view's exposure buffer as any held exposure is — the image, its pre-exposure and the scale the
+composition shows those `exposureMethod: 'manual'` draws, to the word —, the row wants no image, so
+its code is never fetched, and no view makes a measure. Its code — the measure's programs, the basic
+method's setup, the metering mask's texture, the measure's uniform, histogram and curves' buffers,
+the uniform's writer and the readback that brings the exposure to the CPU — asks the measure's
+programs at each frame's entry of a view whose exposure is measured (`PassSlotCode.ask`), swapped in
+(`compiledOrSwapped`): asked before the session's first image, which waits for them, started after
+it with no frame held, the image shown at the exposure the CPU knows over its pre-exposure
+(`PreExposure.shown`) until they land, as while the code is absent. The stop gives back at once,
+through the open session (`Engine.releasePassSlot`, the code's `release`), each view's measure — its
+buffers, its readback's staging buffers, the basic method's image and the mask's texture —, retired
+with the image that may still name them, asking an image where it held some; a session opened after
+the stop is told so as it opens (`SlotLife.opened`); a world being disposed leaves it to its
+session's close. The programs made once on the session's handle of the device stay with it. The
+start turns the gate on and has the open session draw its views again once
+(`Engine.passSlotStarted`): the next image measures again, adapting from the exposure last held.
+What stays outside, the renderer's whatever the module says (`post/exposure/`): the view's meter —
+its exposure buffer, its copies into the composition's and the finishing's uniforms, the held
+exposure's writes, what the readback last said —, the pre-exposure every lit program and kept
+history is written under, the settings' reading, the local exposure's text and the layout. Its
+doors: `world/engine.ts` is the core's (the gate), `engine.ts` the renderer's (its row),
+`meter/engine.ts` the view's meter's (the measure the code lends), `kit.fixture.ts` the tests' and
+the shader texts' (its programs and texts, the meter's test helpers, its code as its family loads
+it).
+
 **One switch per feature.** A feature's own switch is the page's word on its module, never a
 second mechanism beside it. `world.physics.enabled = on` is `world.modules.set('physics', on)`:
 the physics module's `start` and `stop` (`PhysicsLife`, `physics/worldPhysics.ts`) are the only
@@ -695,13 +737,15 @@ the page and the editor wrote before it, and the fog module over the fog's setti
 scene, a quality level and the page wrote before it. The light profiles had no switch before
 their module: its word is their one switch, over the atlas's settings (`lightProfileAtlas…`). The
 light functions module is a switch over their settings (`lightFunction…`, `lightFunctionAtlas` among
-them) and beside a view's own word (`ViewOverrides.lightFunctions`), never in their place.
+them) and beside a view's own word (`ViewOverrides.lightFunctions`), never in their place. The
+automatic exposure module is a switch over the scene's exposure (`'auto'`) and `exposureMethod`,
+which a saved scene, the page and the editor wrote before it.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation, the ambient occlusion, the hair, the fog, the light profiles or the light functions, is
+water, the deformation, the ambient occlusion, the hair, the fog, the light profiles, the light functions or the automatic exposure, is
 off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -751,7 +795,10 @@ builds a volume or that holds a local fog volume while its module runs (`fogWant
 profiles: none, as the frame fills their atlas inside the renderer and the cache's profile files
 are no build's, the IES reader — the `lightProfile` family — fetched by the page's
 `loader.lightProfile`, which names no world, whatever the module says; the light functions: none,
-as the frame draws their atlas inside the renderer, whose chunk holds their code.
+as the frame draws their atlas inside the renderer, whose chunk holds their code; the automatic
+exposure: the `autoExposure` family — the measure's programs, setup, texts, pass, buffers and
+readback —, asked only by an image whose exposure is measured while its module runs
+(`exposureMeasured`).
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -765,7 +812,7 @@ subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
 `passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`, the fog's
-`fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`);
+`fogModule.test.ts` and `fogArrival.test.ts`, the light profiles' `lightProfilesModule.test.ts`, the light functions' `lightFunctionsModule.test.ts`, the automatic exposure's `autoExposureModule.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -825,7 +872,9 @@ atlas's side, its most profiles and its forced writes are read by the sync that 
 debug view draws the atlas's figures, none while no atlas is made; while it is off no atlas is made.
 The light functions' (`lightFunction`) are no module's: `lightFunctionFormat` is also the format
 of the surface cache's shadow masks, which its lighting makes whatever the light functions module
-says.
+says. The exposure's (`exposure`) is no module's: the automatic exposure module is a switch over
+its `exposureMethod` and the scene's exposure, and while it is off the manual method's camera, the
+bias, the compensation curve, the local exposure and the pre-exposure are read all the same.
 The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -888,7 +937,8 @@ the fog —
 `modules/fog/` in the browser and in the core, behind them too (below) —, the light profiles —
 `modules/lightProfiles/` in the browser and in the core, no row of theirs, their code riding with
 the renderer (above) —, the light functions — `modules/lightFunctions/` in the browser and in
-the core, no row of theirs either (above) — and the animation, whose
+the core, no row of theirs either (above) —, the automatic exposure — `modules/autoExposure/` in
+the browser and in the core, behind the pass slots too (above) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
