@@ -9,6 +9,7 @@ import {
   disposeShadowCasterBounds,
   encodeShadowCasterBounds,
 } from '../../lighting/shadows/vsm/debug/casterBounds.ts'
+import { releaseShadowCasterColor } from '../../lighting/shadows/vsm/debug/casterColor.ts'
 import {
   disposeClipmapVirtualSpace,
   encodeClipmapVirtualSpace,
@@ -56,9 +57,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** What each view holds of a session, given back — its text, lines, readbacks, buffers and
  *  textures, a texture or a buffer an image being encoded may name retired with it —, each
- *  answering whether it held any. The programs made once a device stay. */
+ *  answering whether it held any; the shadow casters' false colour gives back its uniform and
+ *  pipeline on the session's device too. The other programs made once a device stay. */
 const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeShadowCasterBounds,
+  releaseShadowCasterColor,
   disposeClipmapVirtualSpace,
   disposeClipmapStats,
   disposeOitDebugView,
