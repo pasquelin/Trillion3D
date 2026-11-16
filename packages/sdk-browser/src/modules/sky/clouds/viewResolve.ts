@@ -250,23 +250,31 @@ export function cloudProgramsReady(
   water = false,
   refusedToo = false,
 ) {
-  const made = (pass: { pipeline: { readonly ready: boolean; readonly refused: boolean } }) =>
-    pass.pipeline.ready || (refusedToo && pass.pipeline.refused)
-  const ready = [
-    made(programs.trace(key)),
-    made(programs.compose(setup, composeKindOf(setup, key))),
-  ]
-  if (key.holdout) ready.push(made(programs.compose(setup, 'holdout')))
-  if (key.emptySpace) ready.push(made(programs.emptySpace(corners)))
-  if (setup.depth === 'range')
-    ready.push(made(programs.depthRange('depth')), made(programs.depthRange('range')))
-  if (setup.depth === 'checkerboard') ready.push(made(programs.depthRange('checkerboard')))
-  if (hazed) ready.push(made(programs.haze))
+  // Each program made (and its compile begun) whatever the ones before answer; nothing allocated.
+  let ready = made(programs.trace(key), refusedToo)
+  ready = made(programs.compose(setup, composeKindOf(setup, key)), refusedToo) && ready
+  if (key.holdout) ready = made(programs.compose(setup, 'holdout'), refusedToo) && ready
+  if (key.emptySpace) ready = made(programs.emptySpace(corners), refusedToo) && ready
+  if (setup.depth === 'range') {
+    ready = made(programs.depthRange('depth'), refusedToo) && ready
+    ready = made(programs.depthRange('range'), refusedToo) && ready
+  }
+  if (setup.depth === 'checkerboard')
+    ready = made(programs.depthRange('checkerboard'), refusedToo) && ready
+  if (hazed) ready = made(programs.haze, refusedToo) && ready
   if (water) programs.compose(setup, 'behindWater')
-  if (setup.mode.reconstructs)
-    ready.push(made(programs.reconstruct(setup, false)!), made(programs.reconstruct(setup, true)!))
-  return ready.every(Boolean)
+  if (setup.mode.reconstructs) {
+    ready = made(programs.reconstruct(setup, false)!, refusedToo) && ready
+    ready = made(programs.reconstruct(setup, true)!, refusedToo) && ready
+  }
+  return ready
 }
+
+/** Whether a program of the view's clouds is compiled — or, with `refusedToo`, refused. */
+const made = (
+  pass: { pipeline: { readonly ready: boolean; readonly refused: boolean } },
+  refusedToo: boolean,
+) => pass.pipeline.ready || (refusedToo && pass.pipeline.refused)
 
 /**
  * One image of the clouds of a view, encoded on `f.encoder` over its lit image: the scene's depth

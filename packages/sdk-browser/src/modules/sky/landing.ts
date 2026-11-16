@@ -10,7 +10,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cloudShadowsSettled } from './clouds/encodeShadowMaps.ts'
 import { skyStateOf, type SkyAirWanted } from './frame/encodeCloudsSky.ts'
 import { skyBackdropSettled } from './frame/skyBackdrop.ts'
-import { landSky, skyShown } from './shown.ts'
+import { landSky } from './shown.ts'
 
 /** Whether the sky light holds the landing back no more: none given, one that never gets a cube
  *  (`skyLightGetsCube`: a specified cubemap given none and no backdrop's picture), its capture
@@ -40,21 +40,29 @@ function airSettled(rt: WebgpuPagesRuntime, air: SkyAirWanted) {
 const variantEnded = (variant: { readonly ready: boolean; readonly refused: boolean }) =>
   variant.ready || variant.refused
 
+/** Whether the image of the session `rt`, its sky not shown (`skyShown`), reads the sky's parts
+ *  for its landing: the main view's, a word followed, no landing due yet. What the view's clouds
+ *  read before their own reading of their programs (`cloudsReady`): an image that reads none does
+ *  no more. Allocation-free. */
+export function skyAwaitsLanding(rt: WebgpuPagesRuntime) {
+  const state = skyStateOf(rt)
+  return rt.views.active === rt.views.main && !!state?.sky && !state.landingDue
+}
+
 /**
- * The sky of the session `rt` due to land where it is not shown yet (`skyShown`) and every part of
- * it is ready, read on the main view's image: the view's cloud programs compiled (`clouds`, the
- * view's clouds' own reading, `encodeClouds`), the sky light's capture holding a whole cube, the
- * clouds' shadow maps' run, the backdrop's program and the air's variants the sky wants landed. The
- * landing is not taken mid-image, which would show the sky to the passes after this one and not to
- * those before: it is marked due (`SkyState.landingDue`), and the next frame's entry takes it
- * (`landDueSky`). Each part's own landing draws the view again meanwhile, so the image that finds the
- * last one ready comes. None while no word is followed. Allocation-free.
+ * The sky of the session `rt`, which awaits its landing (`skyAwaitsLanding`), due to land where
+ * every part of it is ready: the view's cloud programs compiled (`clouds`, the view's clouds' own
+ * reading, `encodeClouds`), the sky light's capture holding a whole cube, the clouds' shadow maps'
+ * run, the backdrop's program and the air's variants the sky wants landed. The landing is not taken
+ * mid-image, which would show the sky to the passes after this one and not to those before: it is
+ * marked due (`SkyState.landingDue`), and the next frame's entry takes it (`landDueSky`). Each
+ * part's own landing draws the view again meanwhile, so the image that finds the last one ready
+ * comes. Allocation-free.
  */
 export function followSkyLanding(rt: WebgpuPagesRuntime, clouds: boolean) {
   const state = skyStateOf(rt)
-  if (skyShown(rt) || rt.views.active !== rt.views.main || !state?.sky) return
-  if (!clouds || !captureSettled(rt) || !cloudShadowsSettled(rt) || !skyBackdropSettled(rt)) return
-  if (airSettled(rt, state.air)) state.landingDue = true
+  if (!state || !clouds || !captureSettled(rt) || !cloudShadowsSettled(rt)) return
+  if (skyBackdropSettled(rt) && airSettled(rt, state.air)) state.landingDue = true
 }
 
 /** The landing marked due by an image before (`followSkyLanding`), taken at this frame's entry
