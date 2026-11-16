@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { textSegments } from './debugFont.ts'
+import { DIGIT_GLYPH_BITS, glyphBits, textSegments } from './debugFont.ts'
 
 /** The segments of `text` at cell size 1 from the origin. */
 const segmentsOf = (text: string) => {
@@ -31,4 +31,17 @@ test('a character advances the pen and a new line goes down', () => {
   assert.equal(y, 20 + 7 * 2)
   assert.deepEqual(segmentsOf('a'), segmentsOf('A'))
   assert.deepEqual(segmentsOf('~'), [])
+})
+
+test("a digit's word for a shader is its glyph's lit cells, bit `row * 3 + cell`", () => {
+  // 0: every cell but the middle column's three inner rows; 1: its stem, its foot and its flag; 7.
+  assert.deepEqual(
+    [DIGIT_GLYPH_BITS[0], DIGIT_GLYPH_BITS[1], DIGIT_GLYPH_BITS[7]],
+    [31599, 29850, 9383],
+  )
+  assert.deepEqual(
+    DIGIT_GLYPH_BITS,
+    [...'0123456789'].map((digit) => glyphBits(digit)),
+    "each the very word of its glyph's",
+  )
 })
