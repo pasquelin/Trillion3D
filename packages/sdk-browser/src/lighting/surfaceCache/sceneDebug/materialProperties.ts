@@ -77,6 +77,50 @@ const kernel = autoKernel(
 
 const NO_TEXT: readonly string[] = []
 
+/** What the material properties view keeps between images (`createMaterialProperties`). */
+interface MaterialKept {
+  readonly query: GPUBuffer
+  readonly found: GPUBuffer
+  readonly reader: ReturnType<typeof createGpuPeriodicReadback>
+  readonly cursor: Float32Array<ArrayBuffer>
+}
+
+/** Reads the pixel under `cursorAt` (display pixels of a display of `size`; the middle where a coordinate is negative) into `kept`; whether the surfaces were there to read. */
+function encodeMaterialProperties(
+  device: GPUDevice,
+  { query, found, reader, cursor }: MaterialKept,
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  cursorAt: readonly [number, number],
+  size: readonly [number, number],
+) {
+  const surfaces = rt.gpu.surfaces
+  const stage = kernel(device)
+  if (!surfaces || !stage.get()) return false
+  const unset = cursorAt[0] < 0 || cursorAt[1] < 0
+  cursor.set([
+    unset ? size[0] / 2 : cursorAt[0],
+    unset ? size[1] / 2 : cursorAt[1],
+    size[0],
+    size[1],
+  ])
+  device.queue.writeBuffer(query, 0, cursor)
+  const views = surfaces.views()
+  if (!surfaces.lobesView || views.slice(0, 4).some((view) => !view)) return false
+  const bound: (GPUBindingResource | undefined)[] = []
+  bound[AT.query] = { buffer: query }
+  bound[AT.base] = views[0]
+  bound[AT.normal] = views[1]
+  bound[AT.emission] = views[2]
+  bound[AT.flags] = views[3]
+  bound[AT.lobes] = surfaces.lobesView
+  bound[AT.found] = { buffer: found }
+  runLineKernel(device, encoder, stage, bound, 1)
+  if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
+    reader.sampled(rt.run.frame)
+  return true
+}
+
 /** What the material properties view keeps between images: the cursor's uniform, the kernel's result and its readback, made at the first image the view is shown. */
 export function createMaterialProperties(device: GPUDevice) {
   const query = device.createBuffer({
@@ -95,41 +139,15 @@ export function createMaterialProperties(device: GPUDevice) {
     { label: 'Trillion3D debug material properties readback', bytes: FOUND_BYTES, eager: true },
     (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
   )
-  const cursor = new Float32Array(4)
+  const kept: MaterialKept = { query, found, reader, cursor: new Float32Array(4) }
   return {
-    /** Reads the pixel under `cursorAt` (display pixels of a display of `size`; the middle where a coordinate is negative); whether the surfaces were there to read. */
-    encode(
+    /** Reads the pixel under `cursorAt` (`encodeMaterialProperties`). */
+    encode: (
       rt: WebgpuPagesRuntime,
       encoder: GPUCommandEncoder,
       cursorAt: readonly [number, number],
       size: readonly [number, number],
-    ) {
-      const surfaces = rt.gpu.surfaces
-      const stage = kernel(device)
-      if (!surfaces || !stage.get()) return false
-      const unset = cursorAt[0] < 0 || cursorAt[1] < 0
-      cursor.set([
-        unset ? size[0] / 2 : cursorAt[0],
-        unset ? size[1] / 2 : cursorAt[1],
-        size[0],
-        size[1],
-      ])
-      device.queue.writeBuffer(query, 0, cursor)
-      const views = surfaces.views()
-      if (!surfaces.lobesView || views.slice(0, 4).some((view) => !view)) return false
-      const bound: (GPUBindingResource | undefined)[] = []
-      bound[AT.query] = { buffer: query }
-      bound[AT.base] = views[0]
-      bound[AT.normal] = views[1]
-      bound[AT.emission] = views[2]
-      bound[AT.flags] = views[3]
-      bound[AT.lobes] = surfaces.lobesView
-      bound[AT.found] = { buffer: found }
-      runLineKernel(device, encoder, stage, bound, 1)
-      if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
-        reader.sampled(rt.run.frame)
-      return true
-    },
+    ) => encodeMaterialProperties(device, kept, rt, encoder, cursorAt, size),
     /** The text of the view, from the result as last read back (none before the first). */
     text: (): readonly string[] => (reader.ready ? materialPropertiesLines(words) : NO_TEXT),
     /** After the image's submit: the readback's copy maps. */
