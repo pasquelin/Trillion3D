@@ -1,7 +1,6 @@
-import { moduleOff } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import { families } from '../session/host/families.ts'
 import type { World } from '../session/world/world.ts'
-import { liveModuleState } from '../session/world/liveModuleState.ts'
+import { refuseModuleOff } from '../session/world/liveModuleState.ts'
 import type { Terrain as TerrainNode, TerrainOptions } from '../modules/terrain/engine.ts'
 import type {
   TerrainGrass as GrassNode,
@@ -11,13 +10,8 @@ import type {
 /** Refuses `call` while `world`'s terrain module is off, or, `grass` asked, its part `grass`
  *  (`MODULE_OFF`), naming how the source that holds it off switches it on: before the family is
  *  asked, so an off module fetches nothing. Nothing for a world disposed (`liveModuleState`). */
-function refuseOff(world: World, call: string, grass = false) {
-  const state = liveModuleState(world.modules, 'terrain')
-  if (!state) return
-  const { enabled, by, parts } = state
-  if (!enabled) throw moduleOff(call, 'terrain', by)
-  if (grass && parts.grass === false) throw moduleOff(call, 'terrain', by, 'grass')
-}
+const refuseOff = (world: World, call: string, grass = false) =>
+  refuseModuleOff(call, 'terrain', world.modules, false, grass ? 'grass' : undefined)
 
 /**
  * The `terrain` family: the reference's landscape, the terrain module's page word (`world.modules`,

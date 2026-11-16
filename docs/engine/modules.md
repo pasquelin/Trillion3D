@@ -114,7 +114,11 @@ deformation moves) and is read again when it starts. The rule, the same for ever
   `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`. A world
   disposed refuses nothing: its manager reads every module off with no source to switch it on
   again, so the one reader of the refusals (`liveModuleState`, `session/world/liveModuleState.ts`)
-  gives none for it, as for no world, and the call answers as it did before its module.
+  gives none for it, as for no world, and the call answers as it did before its module. Every such
+  call is refused by one function over it (`refuseModuleOff`): the terrain's makers, the glTF
+  export, the foliage's surfaces and queries at once, a ragdoll's fit, the world partition's calls.
+  A call a page makes at every frame or pointer move hands it the module's own word its life writes,
+  read allocation-free, and the manager is asked only to word the refusal.
 - Its stop releases all it holds in the world — GPU resources, buffers, pools, hooks, clocks,
   workers — and leaves its objects in the scene, declared; its start builds them again, in the same
   order, as if made then. A world that never used it holds nothing of it, on or off: its start
@@ -920,7 +924,7 @@ reads it (`foliageDrawnIn`), which the copies' rows and the queries' kept copies
 (`densityIn`). Off, those copies are drawn none, as at a density of 0, the setting kept as written
 and each copy as declared; copies that scale with none draw whatever it says. A model's surface
 read is refused (`MODULE_OFF`) before its code is fetched, as its code arrives and where the stop
-cut it short, and the queries at once are refused too (`refuseFoliageOff`, over
+cut it short, and the queries at once are refused too (`refuseModuleOff`, over
 `world.modules.state('foliage')`); a model under no world's scene is read whatever any world says.
 The stop lets go of the surfaces the world's models hold (`releaseSurface`), a read on its way
 stopped. The copies' rows are their capacity, as hidden copies keep theirs: the stop gives back the
