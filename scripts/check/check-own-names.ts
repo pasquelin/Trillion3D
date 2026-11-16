@@ -6,6 +6,8 @@
 // - the content of packages/, scripts/, tests/, bench/ and docs/ (TypeScript, WGSL, Rust, C++,
 //   Markdown, JSON), a term's words met in any case and inside identifiers — camel, snake or
 //   kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break in prose;
+// - the initials that engine gives two of its systems, opening a name of code (`hvView`,
+//   `TV_SH_WGSL`: `INITIALS`);
 // - the world's setting families and keys (`settings:<family>`) and the module names (`modules`);
 // - the backticked words of comments and docs, never of code, that cite a symbol of another
 //   engine's sources (`foreign symbol`, `cited-symbols.ts`): one of its source files, a class of
@@ -24,6 +26,7 @@ import {
   CONSOLE_TERM,
   CONSOLE_VARIABLE,
   FOREIGN_SYMBOL_TERM,
+  INITIALS,
   LIBRARY_NAMES,
   TERMS,
   type Allowed,
@@ -127,6 +130,10 @@ export function ownNameHits(file: string, text: string): Hit[] {
   }
   for (const match of text.matchAll(CONSOLE_VARIABLE))
     found.push({ index: match.index, term: CONSOLE_TERM })
+  for (const { name, pattern } of INITIALS)
+    for (const match of text.matchAll(pattern))
+      if (!inBlob(text, match.index, match.index + match[0].length))
+        found.push({ index: match.index, term: name })
   return placed(file, text, found)
 }
 
