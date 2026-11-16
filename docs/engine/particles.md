@@ -62,7 +62,7 @@ buffer, no dispatch of its own (`modules/particles/gpu/poolCount.ts`), the words
 and copied after it into a staging buffer of the engine's readback ring, mapped once the image is
 submitted: no image waits, and a count taken before a restart is dropped.
 
-A pool with a `collision` collides with the image's opaque depth (`modules/particles/gpu/collisionWgsl.ts`'s `CollideWithDepthBuffer`). The
+A pool with a `collision` collides with the image's opaque depth (`modules/particles/gpu/collisionWgsl.ts`). The
 step runs once the opaque scene is drawn, before the transparents; its program binds the depth in a
 second group, beside its set's sights, each pool's the view's clip matrix from its frame and its
 inverse (`poolClip`, the draw's). The depth is read one radius ahead along the move, compared

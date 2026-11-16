@@ -58,9 +58,9 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
   colour towards `dot(colour, luminance)`, sRGB weights (0.2126, 0.7152, 0.0722), by `fraction`.
 - **Copies of a model's instances.** `perInstanceRandom`: copy `i` of `object.instances(model)` reads the `i`-th number of the sequence its
   `instancingRandomSeed` starts, the same at every image and in every view.
-  `perInstanceFadeAmount` is its `PerInstanceFadeAmount`: `1 − saturate((d − start) / (end −
+  `perInstanceFadeAmount` is `1 − saturate((d − start) / (end −
 start))`, `d` the eye's distance to the centre of the whole copy's bounds — one point for every
-  mesh of the copy (`LocalBoundsCenter`) —, from
+  mesh of the copy —, from
   `instanceStartCullDistance` to `maxDrawDistance`, both at the view distance's scale
   (`cutViewDistanceScale`); with no end, 1. The opaque resolve, the offset (`worldPositionOffset`,
   its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades), the transparent pass (the random number to a part in 16 383, the fade to a part

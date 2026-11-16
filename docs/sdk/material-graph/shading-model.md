@@ -14,7 +14,7 @@ surface (translucent: the material's). Rounded reference numbers (`GRAPH_SHADING
 - `clearCoat`: coat from `clearCoat`, `clearCoatRoughness`.
 - `cloth`: fuzz colour `subsurfaceColor`, amount `cloth` (replaces coat, anisotropy).
 - `preintegratedSkin`: `defaultLit` plus light through thickness: light cosine in [0, 1] and one
-  minus `opacity` address the shipped `PreintegratedSkinBRDF` table, times `subsurfaceColor`.
+  minus `opacity` address the shipped pre-integrated skin table, times `subsurfaceColor`.
 - `hair`: own scattering instead of diffuse and specular: `normal` is the fibre direction (toward
   the root), `roughness` and `specular` shape the lobes, `metallic` is the scatter amount.
 - `eye`: dielectric specular; sclera and iris (caustic) replace diffuse, mixed by the iris mask.
