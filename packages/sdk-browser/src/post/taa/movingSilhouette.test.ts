@@ -50,7 +50,8 @@ const EDGE = [32.3, 2] as const
 const ROWS = [1, 2]
 
 type Update = { resolve: (wg: number[], lane: number) => void; lanePixel: (t: number) => number[] }
-type Sampled = { sample: (uv: Vec) => number[] }
+/** A history read by its filter (`sample`) and at a texel (`load`, a still pixel's own, `historyAt`). */
+type Sampled = { sample: (uv: Vec) => number[]; load: (p: Vec) => number[] }
 
 const SHIPPED = wgslSource(taaResolveShader())
 const CLAMP = 'let clamped=clamp(past.color,lo,hi);'
@@ -166,15 +167,16 @@ function image(n: number, slant: number, movesFar: boolean): Held[] {
   // The history: each pixel the area of it past where the edge stood the image before.
   const line = Math.hypot(1, slant)
   const stood = (EDGE[0] - toward * speed - slant * EDGE[1]) / line
-  const history: Sampled = {
-    sample: (uv) =>
-      bilinear(uv, (i, j) => {
-        const p = [(i + 0.5) / RATIO, (j + 0.5) / RATIO]
-        const share = areaBeyond(p, 1 / RATIO, [1 / line, -slant / line], stood)
-        return NEAR.map((v, c) => v + share * (FAR[c] - v))
-      }),
+  const pastPixel = (i: number, j: number) => {
+    const p = [(i + 0.5) / RATIO, (j + 0.5) / RATIO]
+    const share = areaBeyond(p, 1 / RATIO, [1 / line, -slant / line], stood)
+    return NEAR.map((v, c) => v + share * (FAR[c] - v))
   }
-  const whole: Sampled = { sample: () => [1, 0, 0, 0] }
+  const history: Sampled = {
+    sample: (uv) => bilinear(uv, pastPixel),
+    load: ([i, j]) => pastPixel(i, j),
+  }
+  const whole: Sampled = { sample: () => [1, 0, 0, 0], load: () => [1, 0, 0, 0] }
   const out = { size: [...HISTORY] }
   const held: Held[] = []
   let ran: Ran
