@@ -11,20 +11,15 @@ import { readVec3, type Vec3Like } from '../../../math/src/vector/vec3Input.ts'
  *
  * THE CLIP PLANE is off by default: a view has none. Given a point of it, `base` (the origin), and
  * its `normal` (up, +y: the engine's up), the plane lets through what lies on the side the normal
- * points to; the normal is made a unit vector, and a zero normal names no plane. It takes effect
- * only where the world was made with the project switch `cutClipPlane` on (`./cutOptions.ts`),
- * decided when the world opens, as the reference's read-only project switch is (a write after it
- * is refused by name), off by default;
- * then the cut culls what lies wholly behind it, every pass that draws the scene's geometry cuts
- * what straddles it, and the fog starts at it. A view with a plane is jittered like every other
+ * points to; the normal is made a unit vector, and a zero normal names no plane.
+ * A view with a plane is jittered like every other
  * projective view: the cut is tested in the world, not in the pixel the jitter moves. Shadows are not clipped: the light's views
  * carry none.
  *
  * THE LISTS are empty by default: nothing is filtered. `hidden` names objects the view does not
  * draw; `showOnly`, when it is a list — a view with none is `null` —, names the only objects it
- * draws, an empty list drawing nothing at all. An entry stands for the object and everything under
- * it, as one object of the reference's stands for all its components; `hidden` wins over `showOnly`
- * for an object named by both. They apply while the run-time setting `cutViewFiltering` is on.
+ * draws, an empty list drawing nothing at all.
+ * They apply while the run-time setting `cutViewFiltering` is on.
  *
  * THE OWNER is `null` by default: the view belongs to no one. A camera that names an owner — a node
  * of the scene, the player's — makes its view the owner's: an object that is the owner or under it

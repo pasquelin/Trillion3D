@@ -3,7 +3,7 @@ import test from 'node:test'
 import { AMBIENT_OCCLUSION_RULES, resolveAmbientOcclusion } from './ambientOcclusionOptions.ts'
 import { resolveSettings } from './settingRules.ts'
 
-test('the ray-traced occlusion’s denoiser reads its numbers from the settings, the reference’s defaults where unset', () => {
+test('the ray-traced occlusion’s denoiser reads its numbers from the settings, their defaults where unset', () => {
   const read = (options: Parameters<typeof resolveSettings<typeof AMBIENT_OCCLUSION_RULES>>[1]) =>
     resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, options)).rayTraced
   const names = [

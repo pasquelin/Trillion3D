@@ -1,20 +1,12 @@
 /**
  * THE REFLECTIONS' LEVELS: the values each quality level holds (`REFLECTION_LEVEL_KNOBS`), apart from the settings
- * that read them (`./reflectionOptions.ts`). The levels are the reference's own scalability rows of its reflections:
- * the lowest allows none; the second, `medium`, the screen's reflections alone (the reference's medium row allows no
- * traced reflection and keeps its screen-space ones): the rays march the screen and go no further, with the sampling
- * of the next row; then `high`, which traces one ray in a block of two pixels a side, reads three of the rays
- * around a pixel, filters at least a little, stops the rays of foliage pixels at a roughness of 0.2 (and the view probes' rough specular
- * of them at 0.4) and traces no ray for the transparents' front layer; `ultra`, the default, which traces a
- * ray a pixel, reads five and filters only where a ray found nothing and allows that front layer to be traced where the
- * project asks for it (`reflectionFrontLayer`); and the cinematic row, which holds the ultra values and traces that layer itself.
+ * that read them (`./reflectionOptions.ts`).
  */
 
 /** The levels, `'off'` first, then from the coarsest to the finest. */
 export const REFLECTION_LEVELS = ['off', 'medium', 'high', 'ultra', 'cinematic'] as const
 /** A level of the reflections. */
 export type ReflectionLevel = (typeof REFLECTION_LEVELS)[number]
-/** The level of a view that names none: the reference's default row, a ray every pixel. */
 export const DEFAULT_REFLECTION_LEVEL = 'ultra' satisfies ReflectionLevel
 
 /** What a level that traces holds. */
@@ -88,12 +80,8 @@ export const REFLECTION_LEVEL_KNOBS: Readonly<
   },
 }
 
-/** What each quality preset below the top writes of the level: the lowest allows no reflection; `balanced` and
- *  `fine` take `high`, every source of reflection (the screen's, then the scene's past it) sampled in blocks of two
- *  pixels — a deliberate step above the reference's medium row, which keeps the screen's reflections alone: past the
- *  screen it costs 0.1 to 0.9 ms (clock, light-that-bounces, from-clay-to-chrome, long-district) and keeps what leaves
- *  the screen reflected (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the
- *  level of its own name, the reference's fifth row. `medium` stays a level a project may ask for. */
+/**
+ *  `medium` stays a level a project may ask for. */
 export const REFLECTION_PRESET_LEVELS = {
   smooth: { reflectionQuality: 'off' },
   balanced: { reflectionQuality: 'high' },

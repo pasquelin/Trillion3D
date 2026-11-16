@@ -19,9 +19,8 @@ import {
  * A streamed texture's ceiling bounds both what a pixel reads and what it asks to stream: the
  * reads along the footprint and the level they are taken at (the longer axis divided by the reads)
  * are the request's too, so a lower ceiling reads fewer taps and asks for coarser tiles on a
- * surface seen at a grazing angle. It is held to a power of two, 1 to 16, the reference taking the
- * logarithm of the value to bound the elongation it undoes in the level; a value in between reads
- * as the power of two below it. How the streamed textures read along the footprint is
+ * surface seen at a grazing angle.
+ * How the streamed textures read along the footprint is
  * `virtualTextureAnisotropicFiltering`: off, the default, each sample is ONE read at one level, the level
  * of the footprint's longer axis moved toward the shorter by the elongation, up to the ceiling's
  * logarithm, and picked among the two levels it straddles by a noise that changes each pixel and
@@ -36,12 +35,6 @@ import {
  *  device grants. */
 const ANISOTROPY: SettingRange = [1, 16]
 
-/** The texture filtering's settings by field, each with the reference's default at its top
- *  scalability level: `textureMaxAnisotropy`, 8 — the sampler's ceiling of the textures not
- *  streamed by tile —; `virtualTextureMaxAnisotropy`, 8 — the ceiling of the streamed textures'
- *  reads and requests —; `virtualTextureAnisotropicFiltering`, off — whether a streamed texture's
- *  sample is the taps along the footprint (on) or one read at the level the elongation moves
- *  (off), the same at every quality level. */
 export const TEXTURE_FILTERING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Most reads anisotropic filtering takes along the longer axis of a footprint, a whole number
@@ -73,9 +66,6 @@ export type TextureFilteringOptions = SettingOptions<typeof TEXTURE_FILTERING_RU
 /** The texture filtering's settings with every field set. */
 export type TextureFilteringValues = SettingValues<typeof TEXTURE_FILTERING_RULES>
 
-/** What each quality preset below the top writes, the reference's texture quality rows 0 to 2 —
- *  the sampler's ceiling 1, 2 and 4, the streamed textures' 4, 4 and 8; the top row and the
- *  cinematic one hold 8 and 8, the defaults, and write nothing (`runtime/qualityLevels.ts`). */
 export const TEXTURE_FILTERING_PRESET_LEVELS = {
   smooth: { textureMaxAnisotropy: 1, virtualTextureMaxAnisotropy: 4 },
   balanced: { textureMaxAnisotropy: 2, virtualTextureMaxAnisotropy: 4 },

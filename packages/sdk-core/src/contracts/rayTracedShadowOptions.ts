@@ -137,9 +137,6 @@ export type RayTracedShadowSettings = SettingValues<typeof RAY_TRACED_SHADOW_RUL
 
 /** What a light asks of the ray-traced shadows: none, the view's setting, or always (`castRayTracedShadow`). */
 export const CAST_RAY_TRACED_SHADOW_CHOICES = ['disabled', 'useProjectSetting', 'enabled'] as const
-/** What one light asks of the ray-traced shadows (`castRayTracedShadow`), as Unreal's
- *  `CastRaytracedShadow`: `'disabled'` none, `'useProjectSetting'` the view's setting, `'enabled'`
- *  always. */
 export type CastRayTracedShadow = (typeof CAST_RAY_TRACED_SHADOW_CHOICES)[number]
 
 /** The kinds of light the view's switches name. */

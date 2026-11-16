@@ -19,14 +19,11 @@ import {
  * surface's colour and added to the specular light again (`modules/subsurface/`). The pass runs on the
  * lit image, before the sky, the fog and the transparents.
  *
- * Each setting has the default of the reference's fourth quality level (the one its engine starts at),
- * not the one its variable holds before a level is applied: the quality levels of ours write the other
- * rows of its table (`SUBSURFACE_SCATTERING_PRESET_LEVELS`), `max` writes nothing.
  * Run-time settings, as `./settingRules.ts` says: read again at each image, never written in a manifest.
  */
 
 /**
- * The settings by field, each with the reference's default:
+ * The settings by field:
  * - `subsurfaceScattering` (on): the master switch; off, a subsurface-profile surface is lit as a
  *   plain one;
  * - `subsurfaceScale` (1): a scale on every profile's scatter radius; 0 is off, below 1 a narrower
@@ -145,8 +142,7 @@ export type SubsurfaceScatteringOptions = SettingOptions<typeof SUBSURFACE_SCATT
 export type SubsurfaceScatteringValues = SettingValues<typeof SUBSURFACE_SCATTERING_RULES>
 
 /**
- * What each quality level below the top writes: the scale, the separable passes' samples, the recombine's
- * quality and the half-resolution mode — the reference's own rows. `max` writes nothing, the defaults;
+ * `max` writes nothing, the defaults;
  * `cinematic` writes its fifth row, which is the fourth again.
  */
 export const SUBSURFACE_SCATTERING_PRESET_LEVELS = {

@@ -15,14 +15,9 @@ import {
  * says.
  */
 
-/** The software raster's default: on, the reference's own. */
 const DEFAULT_SOFTWARE_RASTER = true
-/** The hardware raster edge's default, 32 pixels: the reference's own. */
 export const DEFAULT_HARDWARE_RASTER_EDGE_PIXELS = 32
-/** The depth bucketing's default, on: the reference's own. */
 const DEFAULT_DEPTH_BUCKETING = true
-/** The depth the buckets start at and end at, in metres: the reference's own, which counts in
- *  centimetres (1000 and 100000). */
 const DEFAULT_DEPTH_BUCKETS_MIN_Z = 10
 const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
 
@@ -33,12 +28,8 @@ const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
  *  cluster, seen at the nearest point of its level-of-detail sphere, goes to the hardware
  *  rasterizer: a finite number above zero; above 64 it draws as 64 — the widest triangle the
  *  software rasterizer sets up —, every cluster whose edge projects 64 pixels or more going to the
- *  hardware rasterizer. `depthBucketing`, on, orders the software raster's
- *  cutout clusters and the hardware raster's cutout slots nearest first by the view depth of their
- *  box — spread over 256 buckets by its logarithm between `depthBucketsMinZ` and
- *  `depthBucketsMaxZ`, in metres, finite numbers above zero — so that a hidden cutout pixel leaves
- *  before its texture is read, on every scene: the reference orders wherever its record of a
- *  visible cluster holds the bucket, which the engine's always does. */
+ *  hardware rasterizer.
+ */
 export const RASTER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Rasterizes in compute the clusters whose longest edge projects under

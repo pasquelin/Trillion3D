@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
 import { SAMPLED_LIGHTS_RULES } from './sampledLightsOptions.ts'
 
-test('the sampled lighting is off by default, every other setting at the reference default', () => {
+test('the sampled lighting is off by default, every other setting at its default', () => {
   const values = resolveSettings(SAMPLED_LIGHTS_RULES, {})
   assert.equal(values.sampledLights, false)
   assert.equal(values.sampledLightsDirectional, false)
@@ -65,7 +65,7 @@ test('each setting takes what its rule says, and nothing else', () => {
   assert.throws(() => resolveSetting(rules.sampledLightsMinSampleWeight, -1), /at least 0/)
 })
 
-test('the debug views are off by default, the distances and the cursor at the reference’s values', () => {
+test('the debug views are off by default, the distances and the cursor at their default values', () => {
   const values = resolveSettings(SAMPLED_LIGHTS_RULES, {})
   assert.equal(values.sampledLightsVisualize, 0)
   assert.equal(values.sampledLightsVisualizeShadowCasterMissingDistance, 0.5)

@@ -14,9 +14,8 @@ import {
 /**
  * THE VIEW'S SETTINGS OF THE SCREEN-SPACE TRACES: the two methods that answer a surface's reflection and
  * its indirect diffuse light from the image alone — a ray marched through the depth pyramid, which reads the
- * last lit image where it meets a surface — and the settings of each. Run-time settings, as `./settingRules.ts`
- * says: no compiler job names them, no manifest carries them, each is read again at each image by
- * `packages/sdk-browser/src/lighting/screenSpaceTracing/`, and each default is the reference's. A quality
+ * last lit image where it meets a surface — and the settings of each.
+ * A quality
  * preset writes none of them.
  *
  * THE METHODS. `reflectionMethod` and `globalIlluminationMethod` name what answers the view's reflections
@@ -41,8 +40,7 @@ import {
  * spatial reconstruction along the reflection lobe (`screenReflectionDenoiserSamples`, 8 samples at most, from 1 to 56) then
  * `screenReflectionDenoiserPreConvolution` (1, from 0 to 4) wider passes, and the accumulation over time (`screenReflectionDenoiserTemporal`, on).
  * `screenReflectionStencil` (off) marks the pixels that trace in a stencil first and draws the trace over
- * them alone; `screenReflectionCompute` (off) runs the trace as a compute pass (the one the device has; the
- * reference's asynchronous one is the same pass).
+ * them alone; `screenReflectionCompute` (off) runs the trace as a compute pass.
  *
  * THE TILES (`screenReflectionTiles`, off): the pixels that trace are gathered by 8 by 8 tiles, and the trace
  * and its composition run over the tiles alone. A pixel traces under it where its roughness is at most
@@ -62,7 +60,6 @@ const SCREEN_SPACE_METHODS = ['off', 'scene', 'screen'] as const
 /** One of the methods. */
 export type ScreenSpaceMethod = (typeof SCREEN_SPACE_METHODS)[number]
 
-/** The settings of the screen-space traces by field, each with the reference's default. */
 export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** What answers the reflections: scene (the default), the rays traced through the scene;
