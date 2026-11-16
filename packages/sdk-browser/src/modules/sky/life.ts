@@ -11,6 +11,10 @@ import { skyRuns } from './world/gate.ts'
 import { disposeCloudView } from './clouds/viewTargets.ts'
 import { applySkyToRuntime, disposeSkyModule, skyStateOf } from './frame/encodeCloudsSky.ts'
 import { releaseSkyMeshes } from './frame/encodeSkyMeshes.ts'
+import {
+  releaseSkyLightTraced,
+  skyLightViewOf,
+} from './skyLightTraced/skyLightTracedState.ts'
 
 /**
  * The code's ask at each frame's entry (`PassSlotCode.ask`): the word the session `rt` was last
@@ -27,13 +31,15 @@ export function followGivenSky(rt: WebgpuPagesRuntime) {
   if (kept) applySkyToRuntime(rt, skyRuns(rt.context) ? kept.sky : undefined, kept.scene)
 }
 
-/** Whether the view whose share of the GPU group is `gpu` held clouds, given back
- *  (`disposeCloudView`). */
-function releaseViewClouds(gpu: { viewKey?: object }) {
+/** Whether the view whose share of the GPU group is `gpu` held clouds or a ray-traced sky light,
+ *  given back (`disposeCloudView`; `releaseSkyLightTraced`: its textures, directions, table,
+ *  denoiser history and uniforms retired). */
+function releaseViewSky(gpu: { viewKey?: object }) {
   // The share a release of every view hands is the view's whole GPU group (`releaseEveryView`).
   const share = gpu as Pick<WebgpuPagesRuntime['gpu'], 'clouds'>
-  const held = !!share.clouds
+  const held = !!share.clouds || !!skyLightViewOf(gpu)
   disposeCloudView(share)
+  releaseSkyLightTraced(gpu)
   return held
 }
 
@@ -41,7 +47,8 @@ function releaseViewClouds(gpu: { viewKey?: object }) {
  * The sky module's stop (`PassSlotCode.release`): all the session `rt` holds of the sky given back —
  * the word followed with its sources, the clouds' material, the sky light's cubes and the backdrop
  * (`disposeSkyModule`: the sky light's capture and the clouds' shadow maps let go with their
- * sources), the sky meshes' capture with its views (`releaseSkyMeshes`), every view's clouds, and
+ * sources), the sky meshes' capture with its views (`releaseSkyMeshes`), every view's clouds and
+ * ray-traced sky light, and
  * the sky light's read uniform, which only a light the code set fills (`writeSkyLightParams`),
  * retired with the image that may still name it: the programs read the stand-in from then on, as
  * before any light. Whether it held any: the image after is then drawn again.
@@ -50,7 +57,7 @@ export function releaseSky(rt: WebgpuPagesRuntime) {
   let held = !!skyStateOf(rt)
   disposeSkyModule(rt)
   held = releaseSkyMeshes(rt) || held
-  held = releaseEveryView(rt, releaseViewClouds) || held
+  held = releaseEveryView(rt, releaseViewSky) || held
   const light = skyLightStateOf(rt)
   const params = light.params
   light.params = light.read = undefined
