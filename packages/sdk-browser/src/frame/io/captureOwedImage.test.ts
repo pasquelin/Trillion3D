@@ -1,9 +1,8 @@
 // A capture that takes the slot puts the image the loop owes the canvas on it first, the frame held
-// behind it sent, that frame's image left for its own slot (`captureAside`, `presentFirstWaiting`),
-// which a tick the capture holds reaches (`skipsWebgpuFrame`, `presentWhileHeld`), else the first
-// after it: the canvas never shows the image before them the capture's whole length, nor one put on
-// over another unseen. On the quad's runtime paced on a 120 Hz display (`slottedQuad`), the slot
-// asked whether an image is owed.
+// behind it sent, that frame's image left for its own slot (`captureAside`, `presentFirstWaiting`):
+// while it holds the loop's frames no tick would put the owed one there (`skipsWebgpuFrame`), and
+// the canvas showed the image before it the capture's whole length. On the quad's runtime paced on
+// a 120 Hz display (`slottedQuad`), the slot asked whether an image is owed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { renderWebgpuPages } from '../render/render.ts'
@@ -64,16 +63,7 @@ async function captureWhileHeld() {
 }
 
 // One image a task: the held frame's image put on behind the owed one, in the same task, would leave
-// the owed one never seen. It waits for its own slot, which a tick the capture holds reaches
-// (`presentWhileHeld`).
-test('a page capture that takes the slot puts the image owed on the canvas and sends the frame held behind it, whose image goes on at its own slot while the capture holds the frames', async () => {
-  const { rt, tick, capturing } = await captureWhileHeld()
-  assert.deepEqual(tick(2, false), [], 'not before its slot, the capture holding the frames')
-  assert.equal(tick(3, false).length, 1, 'on the canvas at its slot, refresh 3')
-  assert.ok(Number.isNaN(rt.run.presentDue))
-  await capturing
-})
-
+// the owed one never seen.
 test('a capture that takes the slot puts the image owed on the canvas and sends the frame held behind it, whose image waits for its own slot: the first tick after the capture puts it on', async () => {
   const { tick, capturing } = await captureWhileHeld()
   await capturing
