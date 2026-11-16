@@ -2,7 +2,8 @@
 // it, a rejection included; the bench waits until none is owed, and names a wait past its bound.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countDeviceAnswers, settleDevice } from './deviceAnswers.ts'
+import { countDeviceAnswers } from './deviceAnswers.ts'
+import { settleDevice } from '../capture/settleDevice.ts'
 
 /** A device's interfaces whose answers the test settles by hand. */
 function standIn() {
