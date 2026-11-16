@@ -10,7 +10,7 @@ import { rasterSource } from '../../visibility/raster/shader.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { rayTracedProgram } from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
+import { rayTracedProgram } from '../../modules/shadows/rayTraced/rayTracedWgsl.ts'
 import {
   ptFinishProgram,
   ptTraceProgram,

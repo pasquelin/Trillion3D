@@ -10,7 +10,7 @@ import {
 
 /**
  * THE VIEW'S SETTINGS OF THE RAY-TRACED SHADOWS: a light's shadow found by casting a ray from each pixel to a point of the light
- * through the scene's triangles (`packages/sdk-browser/src/lighting/shadows/rayTraced/`) instead of reading the shadow maps. The scene's triangles come
+ * through the scene's triangles (`packages/sdk-browser/src/modules/shadows/rayTraced/`) instead of reading the shadow maps. The scene's triangles come
  * from the ray-tracing file (`rayTracingFile`); a scene without them keeps every light's shadow maps.
  * Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  *
