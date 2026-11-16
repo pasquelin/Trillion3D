@@ -1,4 +1,5 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
+import { viewDepthCmOfDevice } from '../../../../../math/src/wgsl/projection.ts'
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
@@ -42,13 +43,16 @@ const PENDING_WRITTEN = listWgsl({
 /**
  * THE FIRST COMPACTION OF THE MESHES' FIELDS STAGE (`compactReflectionMeshes`), a thread a ray the screen missed: the rays whose pixel stands nearer the camera than the farthest a
  * mesh is traced at (`msdf.distances.x`) and whose screen miss reached no farther than the farthest a ray traces the meshes (`msdf.distances.y`) are listed, as their rank in the list of the
- * rays missed, in the order of their threads (`spCompact`), a workgroup taking its place in the list once (`meshRaysOutAppend`). The trace is dispatched over this list.
+ * rays missed, in the order of their threads (`spCompact`), a workgroup taking its place in the list once (`meshRaysOutAppend`). The trace is dispatched over this list. The pixel's depth
+ * its texel keeps is a device depth (`generateTexel`, `surfaceDepthAt`): it is turned back into centimetres along the view by the grid's own terms (`viewDepthCmOfDevice`, `msdf.depth`) —
+ * read as centimetres, it was under one metre for every pixel of a perspective, and no pixel was ever too far.
  */
 const compactBlock = (compaction: SceneCompaction) =>
   wgslBlock(
     `REFLECTION_COMPACT_MESHES(${compaction})`,
     [
       meshGridCommonWgsl(TRACE_MESH_GROUP, MESH_TRACE_BINDING.params),
+      viewDepthCmOfDevice,
       PENDING_READ,
       listWgsl({
         name: 'meshRaysOut',
@@ -70,7 +74,7 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
  if(at<pendingSeen.count){
   let entry=pendingSeen.entries[at];
   let depth=bitcast<f32>(textureLoad(surfaceRays,vec2i(vec2u(entry.x&0xffffu,entry.x>>16u)),REFLECTION_RAY_DEPTH).r);
-  wants=depth*100.0<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
+  wants=viewDepthCmOfDevice(msdf.depth,depth)<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
  }
  let slot=spCompactRank(wants,lane);
  workgroupBarrier();
@@ -81,14 +85,9 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
 }`,
   )
 
-/** How far a ray traces the meshes: the cards' interpolation radius, a point's distance from the
- *  camera, the field's band over a surface (`reflectionFieldBand`) and the reach it gives the trace
- *  (`reflectionMeshReach`). */
+/** How far a ray traces the meshes: the cards' interpolation radius, the field's band over a surface
+ *  (`reflectionFieldBand`) and the reach it gives the trace (`reflectionMeshReach`). */
 const MESH_REACH_TEXT = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
-/** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
-fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
- return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
-}
 /** The metres a ray along \`R\` from a surface of normal \`N\`, \`eye\` metres from the eye, goes before it stands \`REFLECTION_PULLBACK\` half voxels
  *  of the global field over the surface's plane: the band in which the field, whose voxels are coarser than the gap under what stands on the
  *  surface — a car's floor over a road —, holds the two as one, so that a march begun in it slides through the gap. A half voxel of the finest
@@ -125,11 +124,14 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
  // field's band over its surface, where the field would not tell what stands on it from it.
  let handover=min(msdf.distances.y*0.01,reflectionFar()-bias);
- let eye=reflectionMeshEyeDistance(own.P,own.z);
+ // The pixel's distance from the eye (centimetres), the view's own (its depth under an orthographic view).
+ let eye=100.0*viewEyeDistance(own.P);
  let farthest=reflectionMeshReach(handover,reflectionFieldBand(own.N,R,eye*0.01),reflectionFar()-bias);
  let start=(own.P+R*bias)*100.0;
  let traced=MsdfRay(start,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
- let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(coord),own.z*100.0));
+ // The cell of the pixel at its depth along the view, centimetres, turned back from its device depth by the grid's terms, as the grid's
+ // scatter cut its slices (\`msdfSliceSpan\`).
+ let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z)));
  var left=max(handover,begin);
  if(hit.distance<traced.maxTrace){
   left=hit.distance*0.01;
@@ -157,13 +159,16 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
 
 /**
  * THE MESHES' FIELDS STAGE (`traceReflectionMeshes`), a thread a ray of the list the first compaction made, before the scene stage: the ray is marched through the meshes the cell of its pixel in
- * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
+ * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface along the view — its device depth turned back by the grid's terms, `viewDepthCmOfDevice`, as the
+ * grid's scatter turns the depth pyramid's to bound the slices a mesh is listed in: read as centimetres, the device depth put every pixel of a perspective in the slice at the near plane,
+ * which no scatter fills, and the stage met no mesh, the scene stage taking every ray up past the trace distance and never looking nearer — the back wall's foot a mirror shows within
+ * it came back as the room's background), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
  * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
  * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
  * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
  * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray; that light is a mover's where the hit
  * lies in the box a placement that moved stands in, grown by how far off its mesh the hit may stand (`reflectionMoverHolds`, `../moversWgsl.ts`; `msdfTraceDerived`'s `reach`): no lit image tells this stage the surface's motion. The hit fades out with the pixel's distance from the
- * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
+ * camera (`viewEyeDistance`; a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
  * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
  * whose meshes it listed are the near ones alone.
@@ -183,6 +188,7 @@ const traceBlock = () =>
       }),
       FLAT_INDEX_WGSL,
       interleavedGradientNoise,
+      viewDepthCmOfDevice,
       REFLECTION_CONSTANTS_WGSL,
       REFLECTION_MOVERS_WGSL,
     ],

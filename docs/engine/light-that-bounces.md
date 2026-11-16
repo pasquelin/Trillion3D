@@ -643,7 +643,9 @@ each image, its grain smeared and crawling), the reflections' histories (`tempor
 point's past by one function over the vectors each binds (`screenPast`).
 
 Before it, a ray the screen left near a pixel within the meshes' reach is traced through the meshes' own fields its pixel's cell
-lists (`trace/meshesWgsl.ts`, 1.8 m, the screen probes' trace distance), and on for a hit while it stands within four half voxels of
+lists (`trace/meshesWgsl.ts`, 1.8 m, the screen probes' trace distance; the cell of the pixel's depth along the view, its device depth
+turned back by the grid's own terms as the grid's scatter turns the depth pyramid's, `viewDepthCmOfDevice`; a pixel past the end
+distance, 40 m, casts none there), and on for a hit while it stands within four half voxels of
 the global field over its surface's plane (`reflectionFieldBand`, at most twice that distance): there the field, its voxels (36 cm in
 the finest clipmap) coarser than the gap under a car's floor, holds road and floor as one, and its march slid through the gap and left
 the ray open — a mirror under a car showed the sky. A ray that meets nothing there is handed to the field at 1.8 m as before.
