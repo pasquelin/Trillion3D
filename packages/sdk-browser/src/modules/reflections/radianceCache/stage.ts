@@ -21,11 +21,34 @@ export interface RadianceCacheStage {
   reads(pass: GPUComputePassEncoder, tiles: GPUBuffer): void
 }
 
-/** A view's group and the identity of what it names, by the view's trace groups. */
-const bound = new WeakMap<
-  object,
-  { ids: ReturnType<typeof createWebgpuBindIdentity>; group?: GPUBindGroup }
->()
+/** A view's group, the identity of what it names, the kernels of its image and the stage that dispatches them, made once a view. */
+interface Bound {
+  readonly ids: ReturnType<typeof createWebgpuBindIdentity>
+  group?: GPUBindGroup
+  kernels?: ReturnType<typeof radianceCacheKernels>
+  stage?: RadianceCacheStage
+}
+
+/** Each view's `Bound`, by the view's trace groups. */
+const bound = new WeakMap<object, Bound>()
+
+/** The kernel `entry` of `held`'s image over the list `tiles`. */
+function dispatchCache(
+  pass: GPUComputePassEncoder,
+  tiles: GPUBuffer,
+  held: Bound,
+  entry: 'cacheLimits' | 'cacheReads',
+) {
+  pass.setPipeline(held.kernels!.pipeline(entry))
+  pass.setBindGroup(0, held.group!)
+  pass.dispatchWorkgroupsIndirect(tiles, 0)
+}
+
+/** The stage of a view, dispatching what `held` holds at each image: made once, not one an image. */
+const stageOver = (held: Bound): RadianceCacheStage => ({
+  limits: (pass, tiles) => dispatchCache(pass, tiles, held, 'cacheLimits'),
+  reads: (pass, tiles) => dispatchCache(pass, tiles, held, 'cacheReads'),
+})
 
 /**
  * THE REFLECTIONS' RADIANCE CACHE of this image (`reflectionRadianceCache`, `radianceCache/wgsl.ts`): its two kernels over the world's cache, none while the
@@ -93,12 +116,6 @@ export function radianceCacheStage(
       ],
     })
   }
-  const group = held.group
-  const dispatch =
-    (entry: 'cacheLimits' | 'cacheReads') => (pass: GPUComputePassEncoder, tiles: GPUBuffer) => {
-      pass.setPipeline(kernels.pipeline(entry))
-      pass.setBindGroup(0, group)
-      pass.dispatchWorkgroupsIndirect(tiles, 0)
-    }
-  return { limits: dispatch('cacheLimits'), reads: dispatch('cacheReads') }
+  held.kernels = kernels
+  return (held.stage ??= stageOver(held))
 }

@@ -91,9 +91,21 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
   return closureInputs
 }
 
+/** What `hitLightingOf` answers, written in place each image. */
+const hitLighting = frameRecord({
+  lit: false,
+  hardware: undefined,
+  hitRun: undefined,
+} as {
+  lit: boolean
+  hardware: ReturnType<typeof hardwareReflections>
+  hitRun: ReturnType<typeof hitLightingRun>
+})
+
 /** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
  *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
- *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. */
+ *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. One
+ *  record written in place, read within the image. */
 function hitLightingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
@@ -122,7 +134,10 @@ function hitLightingOf(
     reflection.frame.hitUnlit = true
     reflection.writeView(reflection.frame, reflection.lit.held)
   }
-  return { lit, hardware, hitRun }
+  hitLighting.lit = lit
+  hitLighting.hardware = hardware
+  hitLighting.hitRun = hitRun
+  return hitLighting
 }
 
 /** What the image's trace asked of the hit lighting's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
@@ -211,7 +226,7 @@ export function keepReflectionGrids(rt: WebgpuPagesRuntime) {
   // Only the grids a trace made: a view never traced, or none since the module's start, makes none here.
   traced.peekGrids()?.keepLit(rt.run.frame, ask)
   reflection.front.grids.keepLit(rt.run.frame, ask)
-  for (const side of reflection.closureSides?.sides ?? [])
-    side.peekGrids()?.keepLit(rt.run.frame, ask)
+  const sides = reflection.closureSides?.sides
+  if (sides) for (const side of sides) side.peekGrids()?.keepLit(rt.run.frame, ask)
   litAsk.set = false
 }

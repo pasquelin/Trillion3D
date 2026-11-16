@@ -172,13 +172,12 @@ export const rectAtlasProgramsReady = (
   debugClear: boolean,
 ) => {
   const p = programs(device, format)
-  return chainReady(
-    p.add,
-    p.copy,
-    p.filter,
-    pictureProgram(device),
-    debugClear && format === 'rgba16float' ? clearProgram(device).pipeline : undefined,
-  )
+  const picture = pictureProgram(device)
+  const clear = debugClear && format === 'rgba16float' ? clearProgram(device).pipeline : undefined
+  // All compiled, as every image after the first finds them: nothing asked, no list made.
+  if (p.add.ready && p.copy.ready && p.filter.ready && picture.ready && (!clear || clear.ready))
+    return true
+  return chainReady(p.add, p.copy, p.filter, picture, clear)
 }
 
 /** Clears every mip level of the atlas to transparent, or to the magenta of the debug clear: by the compute shader where the texture is a storage

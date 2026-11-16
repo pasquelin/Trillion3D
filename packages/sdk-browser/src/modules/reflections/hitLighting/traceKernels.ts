@@ -92,10 +92,12 @@ const kernelsOver = oncePerDeviceOverPrograms(
     return {
       light,
       get ready() {
-        return all.every((stage) => stage.ready)
+        for (let at = 0; at < all.length; at++) if (!all[at]!.ready) return false
+        return true
       },
       get pending() {
-        return all.some((stage) => stage.pending)
+        for (let at = 0; at < all.length; at++) if (all[at]!.pending) return true
+        return false
       },
       // The pipelines, read once `ready`: the object is cached with the device before the stages are compiled.
       opaque,

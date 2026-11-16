@@ -1,4 +1,5 @@
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import {
@@ -7,7 +8,7 @@ import {
 } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import type { ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
-import type { SceneCaptureHost } from '../../modules/sky/engine.ts'
+import type { SceneCaptureHost } from '../sky/engine.ts'
 import {
   createFilterStage,
   faceViewCamera,
@@ -97,6 +98,8 @@ interface CaptureState {
   readonly copyWords: Float32Array
   readonly copyUints: Uint32Array
   readonly noDepth: GPUTexture
+  /** The view of `noDepth` a face with no depth binds, made with it. */
+  readonly noDepthView: GPUTextureView
   targets: CaptureTargets | undefined
   running: boolean
   /** Set by `dispose`: a capture still drawing leaves the buffers it freed alone. */
@@ -104,8 +107,9 @@ interface CaptureState {
   /** What the records were last written for: the store's revision and `version`, which moves when a capture is made or lost. */
   written: string
   version: number
-  /** The last look at the captures, and how many it found due. */
-  looked: string
+  /** The run of the last look at the captures, the `version` it saw, and how many it found due. */
+  looked: CaptureRun | undefined
+  lookedVersion: number
   dueCount: number
   latest: CaptureRun | undefined
 }
@@ -142,12 +146,14 @@ function captureState(device: GPUDevice, told: ReflectionCaptureHearers): Captur
     copyWords,
     copyUints,
     noDepth,
+    noDepthView: noDepth.createView(),
     targets: undefined,
     running: false,
     disposed: false,
     written: '',
     version: 0,
-    looked: '',
+    looked: undefined,
+    lookedVersion: 0,
     dueCount: 0,
     latest: undefined,
   }
@@ -170,7 +176,8 @@ function targetsFor(s: CaptureState, side: number, count: number) {
   const room = clamp(count, 1, capacity(s.device))
   const { targets } = s
   if (targets && targets.side === side && targets.capacity >= room) return targets
-  targets?.destroy()
+  // Retired, not destroyed: an image still being encoded may read the old cube array.
+  targets?.release((held) => retire(s.device, held))
   for (const h of s.held.values()) {
     h.key = ''
     h.done = false
@@ -218,15 +225,21 @@ function writeCopyBlock(
   face: number,
   run: CaptureRun,
 ) {
-  const { copyWords } = s
-  const near = run.settings.reflectionCaptureNearPlane
+  const { copyWords, copyUints } = s
+  const { flags, depth: depthAt, image } = CAPTURE_COPY_LAYOUT.at
   const fade = run.skyDistance !== undefined && depth !== undefined
-  s.copyUints.set([fade ? 1 : 0, 0, 0, 0], CAPTURE_COPY_LAYOUT.at.flags)
-  copyWords.set([near, run.skyDistance ?? 0, 1 / t.side, 0], CAPTURE_COPY_LAYOUT.at.depth)
-  copyWords.set(
-    [drawn[0] / allocated[0], drawn[1] / allocated[1], 1, 1],
-    CAPTURE_COPY_LAYOUT.at.image,
-  )
+  copyUints[flags] = fade ? 1 : 0
+  copyUints[flags + 1] = 0
+  copyUints[flags + 2] = 0
+  copyUints[flags + 3] = 0
+  copyWords[depthAt] = run.settings.reflectionCaptureNearPlane
+  copyWords[depthAt + 1] = run.skyDistance ?? 0
+  copyWords[depthAt + 2] = 1 / t.side
+  copyWords[depthAt + 3] = 0
+  copyWords[image] = drawn[0] / allocated[0]
+  copyWords[image + 1] = drawn[1] / allocated[1]
+  copyWords[image + 2] = 1
+  copyWords[image + 3] = 1
   const offset = face * BLOCK_STRIDE
   writeBlock(s.device, t.blocks.copy, offset, copyWords)
   return offset
@@ -266,7 +279,7 @@ function copyFace(
         entries: [
           { binding: 0, resource: lit },
           { binding: 1, resource: s.sampler.clamped },
-          { binding: 2, resource: depth ?? s.noDepth.createView() },
+          { binding: 2, resource: depth ?? s.noDepthView },
         ],
       }),
       device.createBindGroup({
@@ -353,10 +366,11 @@ function lookAtScene(s: CaptureState, next: CaptureRun) {
     writeRecords(s, next)
     return false
   }
-  // Nothing moved since the last look: the same captures are due.
-  const look = `${next.revision}|${s.version}|${JSON.stringify(next.settings)}|${next.skyDistance}`
-  if (look !== s.looked) {
-    s.looked = look
+  // Nothing moved since the last look — the run told is the one told then (`CaptureRun`), and no capture was made or lost —: the same
+  // captures are due.
+  if (next !== s.looked || s.version !== s.lookedVersion) {
+    s.looked = next
+    s.lookedVersion = s.version
     const t = targetsFor(s, reflectionCaptureSide(next.settings), next.captures.length)
     s.dueCount = lookAtCaptures(
       held,
@@ -391,24 +405,19 @@ async function runFirstDue(s: CaptureState, host: SceneCaptureHost) {
   }
 }
 
-/** A resource the captures hold, destroyed by whoever lets them go. */
-type Held = { destroy(): void }
+/** A texture or buffer the captures hold, destroyed by whoever lets them go. */
+type Held = GPUTexture | GPUBuffer
 
-/** Lets the captures go: the lighting reads none from now on, their cube array, records and depth stand-in given to `destroy` — at
- *  once, or retired where an image still being encoded may name them. */
+/** Lets the captures go: the lighting reads none from now on, each texture and buffer of their cube array, records and depth
+ *  stand-in given to `destroy` — at once, or retired where an image still being encoded may name it. */
 function disposeCaptures(s: CaptureState, destroy: (held: Held) => void) {
   s.disposed = true
   holdReflectionCaptureRead(s.device, undefined)
-  const { targets, noDepth, block } = s
+  s.targets?.release(destroy)
   s.targets = undefined
   s.held.clear()
-  destroy({
-    destroy() {
-      targets?.destroy()
-      noDepth.destroy()
-      block.destroy()
-    },
-  })
+  destroy(s.noDepth)
+  destroy(s.block)
 }
 
 /** The captures, `told` hearing a refusal, their programs landing, a capture made and a capture

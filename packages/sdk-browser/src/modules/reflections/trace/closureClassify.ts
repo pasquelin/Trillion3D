@@ -117,16 +117,28 @@ const programOf = oncePerDeviceKey((device: GPUDevice, group: GPUBindGroupLayout
     mark: kernel(layouts.mark, CLOSURE_MARK_ENTRY),
     list: kernel(layouts.list, CLOSURE_LIST_ENTRY),
     classify: kernel(layouts.classify, CLOSURE_CLASSIFY_ENTRY),
+    /** The three pipelines and the layouts, made once all three are compiled (`closureClassifyKernels`). */
+    compiled: undefined as ClosureClassifyKernels | undefined,
   }
 })
 
-/** The kernels of a device once all three are compiled (asked until then): their pipelines and layouts. */
+/** The kernels of a device's closure classification, compiled: their pipelines and layouts. */
+interface ClosureClassifyKernels {
+  readonly mark: GPUComputePipeline
+  readonly list: GPUComputePipeline
+  readonly classify: GPUComputePipeline
+  readonly layouts: ReturnType<typeof closureClassifyLayouts>
+}
+
+/** The kernels of a device once all three are compiled (asked until then): their pipelines and layouts, one record made once. */
 export function closureClassifyKernels(device: GPUDevice, group: GPUBindGroupLayout) {
   const program = programOf(device, group)
+  if (program.compiled) return program.compiled
   const mark = program.mark.get(),
     list = program.list.get(),
     classify = program.classify.get()
-  return mark && list && classify ? { mark, list, classify, layouts: program.layouts } : undefined
+  if (!mark || !list || !classify) return undefined
+  return (program.compiled = { mark, list, classify, layouts: program.layouts })
 }
 
 /** The groups of a closure's classification and what they were made over. */
