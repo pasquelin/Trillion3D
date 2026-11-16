@@ -18,6 +18,8 @@ import {
 } from './layout.ts'
 
 /**
+ * THE LIGHT TILES OF THE DIRECT UPDATE (`layout.ts` says how they are laid):
+ *
  * - `lightTilesClear` empties the light tiles given out, the entries given out in the tiles' lists and the light tiles each slot was
  *   given, before the cull (`cullWgsl.ts`) picks the lights of the tiles and appends a light tile to the list for each;
  * - `lightTilesOffsets`, one thread, places the tiles of each slot: the slots of the lights first, in the order of their ranks, then

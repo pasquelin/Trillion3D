@@ -69,6 +69,7 @@ const LABEL = 'Trillion3D debug scene visualization'
 const FRAGMENT = 2
 /** The shortest trace the view asks for, in centimetres, and the least a trace may start at. */
 const MIN_TRACE = 0.01
+/** The farthest the trace goes, half of the world's size. */
 const MAX_TRACE = 1048576
 
 /** The bind group layout and pipeline for a device, the format the light is stored in, the scene view's mode and whether the draw writes the cache's feedback, by their key

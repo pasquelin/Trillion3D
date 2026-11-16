@@ -142,6 +142,7 @@ test('the header’s words are the ones the read library indexes the feedback bu
   )
 })
 
+/** The key of a pair, as its hash writes it: the first word mixed, the second folded into it. */
 function referenceKey(first: number, second: number) {
   const mul = (a: number, b: number) => Math.imul(a, b) >>> 0
   const left = (word: number, bits: number) => ((word << bits) | (word >>> (32 - bits))) >>> 0
@@ -157,6 +158,7 @@ function referenceKey(first: number, second: number) {
 
 const ZERO_KEY: [number, number] = [0xfed9bf52, 0x0102]
 
+/** A pair whose key the hash makes zero, the empty place's own: a imprint and level, the page at column 2, row 1. */
 const feedbackKeyOf = (first: number, second: number) =>
   shaderRun<{ feedbackKey: (a: number, b: number) => number }>(
     FEEDBACK_COMPACTION_SHADER,

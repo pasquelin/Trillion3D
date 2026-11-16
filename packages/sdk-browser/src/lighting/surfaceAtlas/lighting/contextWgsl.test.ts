@@ -80,6 +80,7 @@ function speedRun() {
 
 test('a page read at its finest level within the last two images updates at speed 4, one read later or earlier does not', () => {
   const { lp, speed } = speedRun()
+  // The rule: last + 2 >= frame and last <= frame.
   for (const used of [98, 99, 100])
     assert.equal(speed(used), 4, `read at ${used}, image ${lp.frame}`)
   assert.equal(speed(101), 0.5, 'read after the image: not the rule’s')

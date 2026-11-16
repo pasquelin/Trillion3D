@@ -1,3 +1,5 @@
+// The light patterns the atlas holds no slot of, evaluated inside the shadow mask's kernel: the material's program assembles, its coordinate
+// and its share are fixed, and the generic mask leaves the tiles of such a light to it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'

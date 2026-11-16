@@ -230,7 +230,7 @@ export interface LightingImage {
   /** The eye, in metres, and the view's world-to-clip matrix. */
   readonly eye: ArrayLike<number>
   readonly viewProjection: ArrayLike<number>
-  /** The second view the cache keeps imprints for, if any: its eye, in metres, and
+  /** The second view the cache keeps imprints for, if any (the cache keeps two at most): its eye, in metres, and
    *  its world-to-clip matrix. The pages' priority is the nearer of the two views' and prioritises a page near either's frustum. */
   readonly other?: { readonly eye: ArrayLike<number>; readonly viewProjection: ArrayLike<number> }
   /** The number the light is kept multiplied by, and the view's pre-exposure. */

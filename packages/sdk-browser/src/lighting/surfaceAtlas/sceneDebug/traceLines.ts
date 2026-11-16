@@ -17,10 +17,10 @@ import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
- * The first kernel picks the probe nearest to the cursor (the middle of the image
+ * THE RAYS OF A VIEW PROBE over the image (`viewProbeGatherVisualizeTraces`), in two steps. The first kernel picks the probe nearest to the cursor (the middle of the image
  * where none is set) among the uniform probe of its tile and the adaptive probes standing in it, and writes for each of its rays, to a buffer of its own that stays between images, the probe's
  * point, the ray's direction times the distance it reached and the radiance it brought back; a ray that stopped within a centimetre of its probe, which the trace should never do, is written five
- * centimetres long and red. The second turns the buffer into lines, from the point to the end of the ray, in the colour of the radiance seen through the table the image is composed with (`visualizeTonemap.ts`). Where the traces are
+ * centimetres long and red. The second turns the buffer into lines, from the point to the end of the ray, in the colour of the radiance seen through the table the image is composed with (`visualizeTonemap.ts`), against the opaque depth. Where the traces are
  * frozen the first does not run and the lines go on being drawn from the buffer as it was.
  */
 
