@@ -4,9 +4,9 @@
  * nothing else. Light: no code of the module is loaded behind it.
  */
 
-export { BACKDROP_RULES, resolveBackdrop } from './backdrop.ts'
+export { BACKDROP_RULES } from './backdrop.ts'
 export { CLOUD_MATERIAL_RULES } from './cloudMaterial.ts'
-export { CLOUD_RULES, resolveCloudPart } from './clouds.ts'
+export { CLOUD_RULES } from './clouds.ts'
 export type { CloudPart } from './clouds.ts'
 export { CLOUD_SHADOW_LIGHT_RULES, resolveCloudShadowLight } from './cloudShadow.ts'
 export type { CloudSkyOcclusionLight } from './cloudSkyOcclusion.ts'
@@ -15,7 +15,6 @@ export {
   checkSkyOption,
   namesOtherFogLaw,
   resolveSky,
-  skyAtQuality,
 } from './descriptor.ts'
 export type { ResolvedSky } from './descriptor.ts'
 export { DEFAULT_SKY_QUALITY, SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from './quality.ts'
@@ -25,7 +24,6 @@ export { SKY_PRESET_LEVELS } from './qualityPresets.ts'
 export {
   SKY_LIGHT_RULES,
   lowerHemisphereOf,
-  resolveSkyLight,
   skyLightColor,
   skyLightGetsCube,
   skyLightShines,

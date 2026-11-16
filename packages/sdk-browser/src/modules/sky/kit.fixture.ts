@@ -45,6 +45,7 @@ export { lookAtScene, newSceneCaptureState } from './skyLight/captureSceneSchedu
 export { COPY_CODE } from './skyLight/copyWgsl.ts'
 export { CUBE_HALF_ENTRY, cubeHalfShader } from './skyLight/cubeHalfWgsl.ts'
 export { cubemapKey } from './skyLight/cubemapKey.ts'
+export { cubePeak } from './skyLight/cubePeak.ts'
 export { cubePeakKernel } from './skyLight/cubePeak.fixture.ts'
 export { cubeDownsampleMaxShader, cubeMaxLuminanceShader } from './skyLight/cubePeakWgsl.ts'
 export { SCENE_CUBE_TURN } from './skyLight/cubeTurn.ts'
@@ -57,6 +58,7 @@ export {
 } from './skyLight/faceWgsl.ts'
 export { FILTER_CODE } from './skyLight/filterWgsl.ts'
 export { IRRADIANCE_CODE } from './skyLight/irradianceWgsl.ts'
+export { HARMONICS_SET_VECTORS, HARMONICS_SETS } from './skyLight/layout.ts'
 export { SKY_MESH_CODE } from './skyLight/skyMeshWgsl.ts'
 export type { SkyLightTargets } from './skyLight/targets.ts'
 export {

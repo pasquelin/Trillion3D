@@ -3,10 +3,8 @@ import { test } from 'node:test'
 import type { RayTracedSkyLightSettings } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { setSkyLightSource } from '../../frame/render/skyLightState.ts'
-import {
-  DEFAULT_SKY_QUALITY,
-  resolveSkyLight,
-} from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import {
   skyLightHairVoxels,
   skyLightTracedCounts,
