@@ -188,6 +188,15 @@ test('the setting off with the module on makes none, and asks no read after a st
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'nothing read nor made')
 })
 
+test('the start asks no image of a session whose scene baked no lightmap', async (t) => {
+  const world = bakedWorld(t, { volumetricLightmapFile: undefined, volumetricLightmapData: undefined })
+  const session = await world.open()
+  await settle(session)
+  world.modules.page.set('bakedLight', false)
+  world.modules.page.set('bakedLight', true)
+  assert.deepEqual(world.followed, [false, false], 'nothing held, nothing to draw again')
+})
+
 test("a world's word on the baked light has its open session follow it, no other module's release", (t) => {
   const { world, told } = standInWorld(t)
   t.after(() => world.dispose())
