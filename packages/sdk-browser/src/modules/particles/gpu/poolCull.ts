@@ -1,5 +1,5 @@
 // An effect's scalability: past its `distance` from the eye at once, or its sphere out of the view
-// for `outsideView` seconds of the world; then it reacts as its `reaction` says — `'pause'`,
+// for `outsideView` seconds of the world; then it reacts as its `reaction` says — `'pause'` (held as it stands, drawn),
 // `'asleep'` (DeactivateResume: it spawns nothing, its particles live out), `'asleepAndClear'`
 // (DeactivateImmediateResume: cleared) — and wakes when it passes again: spawning again, a cleared
 // one started again, its warm-up stepped. It is tested at every image the world draws, against the
@@ -40,7 +40,8 @@ export function seeView(
   view.time = seen.time
 }
 
-/** Whether `pool`'s `cull` culls it from `view`, the world's time it was last seen kept in `ring`. */
+/** Whether `pool`'s `cull` culls it from `view`, the world's time it was last seen kept in `ring`
+ *  (never, at its first image: an effect made out of the view is culled at once). */
 function culls(pool: ParticlePool, ring: PoolRing, view: CullView) {
   const cull = pool.spawn.cull,
     o = pool.origin,
