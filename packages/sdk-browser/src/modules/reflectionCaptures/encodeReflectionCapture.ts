@@ -1,12 +1,12 @@
 import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createReflectionCaptures } from './capture.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { breakHeldFrame } from '../backend/state/view.ts'
-import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
-import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
-import { skyLightStateOf } from './skyLightState.ts'
+import { breakHeldFrame } from '../../frame/backend/state/view.ts'
+import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
+import { heldReflectionCaptures, reflectionCaptureHosts } from '../../frame/render/reflectionCaptureState.ts'
+import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 
 /**
  * THE REFLECTION CAPTURES IN THE FRAME: the scene's captures (`context.sceneReflectionCapture`, the settings `reflectionCaptures…`) looked

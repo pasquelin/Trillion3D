@@ -20,7 +20,7 @@ import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
 import { sceneShownFog } from './fogSettings.ts'
-import { reflectionCapturesSubmitted, startReflectionCapture } from './encodeReflectionCapture.ts'
+import { reflectionCapturesSubmitted, startReflectionCapture } from '../../modules/reflectionCaptures/encodeReflectionCapture.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
 import {
