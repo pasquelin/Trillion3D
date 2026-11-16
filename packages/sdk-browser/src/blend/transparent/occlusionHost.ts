@@ -99,7 +99,7 @@ export function fillOcclusionFrame(
   // The image's cull: a frozen cut's draws again the verdicts it kept
   // (`../../frame/render/cutFreeze.ts`).
   frame.cull = cullStep(rt)
-  // The walk of the pyramid (`hizTransparentTest`): the finer level's.
+  // The walk of the pyramid (`hizTransparentTest`): the finer level's, or the coarser one's.
   frame.referenceTest = readHizSetting(rt, 'hizTransparentTest') === 'reference'
 }
 
