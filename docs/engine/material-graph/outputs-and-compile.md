@@ -42,8 +42,7 @@ one function `mg<Output>(ctx: MgContext, g: MgValues)` each. A node is translate
   (`CompileOptions.vertexColor`). Errors are `INVALID_MATERIAL` with the node.
 
 **The node of a refusal.** `State.value` names the node it translates on a refusal that names none
-(`namedAt`, `graphCheck.ts`), as the reference names the expression on top of its stack
-(`FHLSLMaterialTranslator::Error`): the innermost node whose own translation fails, since a reader
+(`namedAt`, `graphCheck.ts`): the innermost node whose own translation fails, since a reader
 rethrows its input's refusal named already. The refusal is kept by node (`State.failed`), so each
 reader of a refused node is refused at once. A cast to an output's type (`compileOutput`) names the
 node wired to the output; a node refused as it is added (`GraphStore.addNode`) the rank it would

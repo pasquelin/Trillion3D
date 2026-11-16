@@ -202,18 +202,18 @@ is reference's:
   (`WebgpuPagesSetup.localFog`); a later write is refused by name, the value left. Off: fog-laying programs made without fog sphere text
   (`fogComposeWgsl(false)`, `fogGridWgsl(false)`, `AirShape.localFog`), culling and sky-term passes
   never made, no lists' buffer. Sky light cube face and reflection programs never have them.
-- **Differences from reference** (fog sphere tiles):
+- **Fog sphere tiles:**
   - Lists are a storage buffer, not a texture array (eighth and last of 8 of blend fragment stage,
     `gpu/core/stageLimits.test.ts`).
-  - Cells find their tile by projecting their centre, as the reference's do.
+  - Cells find their tile by projecting their centre.
   - No indirect tile draw: volumes are laid in the lighting; a tile with no volume is skipped by count.
-  - Planes the sphere is tested against are divided by their length (reference compares undivided).
+  - Planes the sphere is tested against are divided by their length.
   - Pyramid verdict on a volume is found once for all tiles, not per tile thread.
   - No async switch; no debug view of counts.
-  - Instance data is 32-bit floats, not packed (reference error up to 1.6 % on extinction).
+  - Instance data is 32-bit floats, not packed.
   - No start-distance depth-bound optimisation.
   - Clouds find their tile with the de-jittered texel, culling uses the jittered matrix: at most a
-    pixel's seam on a tile edge under temporal resolve, as the reference.
+    pixel's seam on a tile edge under temporal resolve.
 - **Block.** Six `vec4` of light buffer, behind irradiance (`FOG_SLOT`): colour and mode, law, range,
   lobe, sky factor, sun (direction toward it and luminance); fog spheres' block follows in same
   buffer (`LIGHT_BUFFER_AT.localFog`).

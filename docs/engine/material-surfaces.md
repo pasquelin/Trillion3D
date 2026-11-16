@@ -67,7 +67,7 @@ hair's tangent bends the normal.
 **The clear coat** (`lighting/direct/clearCoatWgsl.ts`, `lobesWgsl.ts`). A pixel whose coat weight
 is
 above zero keeps its coat in the lobes target (`PHYSICAL_SURFACE_FLAG`: weight, roughness, normal;
-`hasLightingLobes`) and is lit as the reference's clear coat model (`coatedLight`, `coatedPoint`,
+`hasLightingLobes`) and is lit as a clear coat model (`coatedLight`, `coatedPoint`,
 `coatedLamp`, `coatedRect`, asked by `surfaceLight`, `lampLight`, `rectLightSplit` where
 `hasCoat`):
 

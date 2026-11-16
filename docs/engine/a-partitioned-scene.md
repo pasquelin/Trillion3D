@@ -29,7 +29,7 @@ cells found around every source's eye:
   level), lower grid priority (main grid's, each HLOD grid's 100 plus level), nearer: squared
   distance to cell centre times turn angle to it over a half turn, raised to the angle weight —
   several sources meeting it: the least of the highest priority's and of the priority-weighted mean
-  (weight `1 - priority / 255`), as the reference merges them.
+  (weight `1 - priority / 255`).
 
 At most `worldStreamingMaxLoadingCells` load at once. Always-loaded actors (no cell) make one unit
 per level; it ranks after every reached cell, starts only while room is left, takes none
@@ -80,7 +80,7 @@ cell and no HLOD cell — a small model compiled with the defaults — is that c
 (`object.instances`). Its load reads nothing more: the first copies read its one page and its cell
 file, once a model (`session/world/models/modelCellRead.ts`), with code fetched then
 (`modelCopiesCode.ts`) — a read that failed refuses the copies that waited on it by name, and the
-next copies read it again, as the reference's next request queues a failed load again
+next copies read it again;
 they place its every node at each copy, whatever the view,
 on rows of its meshes beside the cells' (`geometry/partition/cellCopies.ts`), the rows they hold
 counted with every placement's view when the rows are sized (`PartitionShare.copies`). Its own
@@ -169,11 +169,9 @@ frames (none after a jump over 100 m of world or an idle over 5 s).
 **What the view asks of cells.** `worldStreamingTargetState` `loaded`: every cell file, HLOD 0 actor
 and cell-held HLOD actor stays loaded and draws nothing; none holds images back. Always-loaded actors
 (no cell) stay activated and drawn. With the page's sources, each cell is activated while a source
-that asks it activated meets it, and only loaded while those that meet it all ask it loaded (the
-reference's `GetStreamingCells` and `ForEachStreamingCellsSources`, the camera's state counted while
-it is a source): a main grid cell, its file placed and drawn as its HLOD 0 actor or nothing; an HLOD
+that asks it activated meets it, and only loaded while those that meet it all ask it loaded (the camera's state counted while it is a source): a main grid cell, its file placed and drawn as its HLOD 0 actor or nothing; an HLOD
 cell (`CELL_TOLD.dormant`), its own content and the actors in it drawn by nothing, its own actor
-drawn where its parent is shown, as a loaded runtime cell of the reference's HLOD grids; a cell a
+drawn where its parent is shown, as a loaded runtime cell; a cell a
 wished one pulls in, the state of the cells that pull it. A file only loaded keeps its HLOD 0 actor —
 the same rows — while a source activates that HLOD 0 cell; without a world DAG, its rows draw nothing
 only once no source activates that HLOD 0 cell either.
@@ -254,12 +252,12 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 | `hlodWarmupTextures`                      | Asks textures                                                                                                                                                                                                                                            | `true`      |
 | `hlodWarmupTextureScale`                  | From 0                                                                                                                                                                                                                                                   | `2`         |
 | `hlodWarmupTextureClamp`                  | Whole from 1                                                                                                                                                                                                                                             | `2048`      |
-| `worldStreamingCameraSource`              | The camera is a streaming source (the reference's player controller's); `false`: the page's sources alone, a terrain's too                                                                                                                               | `true`      |
+| `worldStreamingCameraSource`              | The camera is a streaming source; `false`: the page's sources alone, a terrain's too                                                                                                                               | `true`      |
 
 ## Streaming sources
 
 `await world.partition()` (`modules/worldGrid/partitionCode.ts`, a family of its own fetched by the first call;
-the same handle at every call) is the reference's world grid subsystem for a page: sources
+the same handle at every call) is the page's world grid: sources
 beside the camera, each grid's loading range at run time, each cell's state changes, and whether the
 streaming is complete.
 
@@ -287,12 +285,11 @@ const partition = await world.partition() // the same handle, empty: the page as
 partition.addSource({ object: avatar })
 ```
 
-**Sources.** `addSource(options)` registers one, as the reference's streaming source component
- registers with the subsystem; `removeSource(source)`,
+**Sources.** `addSource(options)` registers one; `removeSource(source)`,
 `sources`. A source stands at a node, read at each frame the world draws: its world position is the
 source's location, its forward (`-z`) the axis its sectors open along and its cells rank by. A
 shape is placed by the node's rotation and position, never its scale; where the first grid lies flat
-it is projected in 2D as the reference's (`geometry/partition/sourcePose.ts`): the
+it is projected in 2D (`geometry/partition/sourcePose.ts`): the
 node turned by its yaw alone, the shape's axis by its yaw alone, its location's up part dropped — it
 stands at the node's height.
 Each
@@ -318,8 +315,7 @@ default `[0, 0, -1]`); a field it takes none of is refused by name.
 
 Each shape of each source that streams is a source of `source.ts`'s own over the session's settings
 (`geometry/partition/sourceSet.ts`), its shape's written over them: the extra radius and angle and
-the forced HLOD level apply to every source; a page's source asks no velocity and blocks no load (the
-reference's component asks neither): only the camera blocks on slow streaming. A cell is wished while
+the forced HLOD level apply to every source; a page's source asks no velocity and blocks no load: only the camera blocks on slow streaming. A cell is wished while
 a source that targets its grid meets it; the walk of the cell index and the HLOD cells read every
 source's eye; the rows are sized for one cube per eye, every node at most, grown once more eyes
 stream (the distinct eyes of the sources that stream a main grid: a source's shapes at one location
@@ -356,13 +352,11 @@ partition.removeSource(landing)
 (`TablePartition.hlod.grids`, `range`), already read at each test of the shape, but nothing exposed
 it nor planned again when it moved. `grids(model)` gives a model's grids (`StreamingGrid`: `name`,
 `rank`, `main`, `level`, `cellSize`, `priority`, and `loadingRange`, read and written), the main
-grids first in the job's order, then the HLOD grids. A grid's `name` is what a source targets it by,
-the reference's runtime grid names (`hlod/grids.rs`): a main grid's the job's (`partitionGrids`;
+grids first in the job's order, then the HLOD grids. A grid's `name` is what a source targets it by (`hlod/grids.rs`): a main grid's the job's (`partitionGrids`;
 a first that names none, the default grid's of its scheme, `MainPartition` under `hashSet`,
 `MainGrid` under `spatialHash`); an HLOD grid's, under `hashSet`, its main grid's and its first
-layer's (`MainPartition:trees`, the reference's hash set names an HLOD setup's grid so), under
-`spatialHash` `HLOD<level>_<cell side>m_<loading range>m` (the reference's spatial hash's, which
-truncates to whole metres; a fraction of a metre is printed here, `HLOD1_25.6m_51.2m`, so two grids
+layer's (`MainPartition:trees`), under
+`spatialHash` `HLOD<level>_<cell side>m_<loading range>m` (a fraction of a metre is printed here, `HLOD1_25.6m_51.2m`, so two grids
 keep two names).
 A model compiled before grids were named (partition versions 13 and 14) has grids of no name
 (`null`): a source that names grids streams none of them, one that excludes some streams them all.
@@ -384,12 +378,11 @@ grid that lies flat, `[level, x, y, z]` otherwise, as the compile writes them
 `shown` while the cut shows it as its main cell (its rows drawn, without a world DAG), `hidden`
 while its HLOD 0 actor stands for it or its placement is hidden, `unloaded` once it leaves. An
 `hlod` cell is the HLOD actor standing for a chain cell: `loaded` once held and read, `shown` while
-the cut draws it, its coordinates `null` (the chain names a cell by its rank). The reference's
-runtime cell states and its level streaming's `OnLevelShown` and `OnLevelHidden`. A placement
+the cut draws it, its coordinates `null` (the chain names a cell by its rank).  A placement
 closed tells each of its cells hidden then unloaded. While no listener hears, no frame compares,
 keeps nor makes anything.
 
-**Streaming complete.** `isStreamingComplete(sources?)` (the reference's `IsStreamingCompleted`)
+**Streaming complete.** `isStreamingComplete(sources?)` 
 answers from the last frame of the session that draws (`geometry/partition/cellsStreamed.ts`):
 every cell the sources asked — every source, the camera's among them, when none are given — meet is
 in the state they ask (a cell file shown, or placed where they ask only to load; a wished HLOD 0
@@ -406,8 +399,7 @@ camera as a source…) or the model moved since is not what the frame streamed f
 until a frame streamed there; asked with no list, the camera where it stands now counts too, a step
 within its square or the dead zone around the origin none — with a quantization of 0, a camera
 moved at each tick before the call is never complete until it stands. Of what the cells hang in, the
-model's world alone is read again, not a core parent's frame: the reference reads its last update's
-sources again and asks no move since at all.
+model's world alone is read again, not a core parent's frame.
 
 ```ts
 partition.onCell(({ model, state, kind, grid, coordinates }) => log(state, kind, grid, coordinates))

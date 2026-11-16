@@ -34,9 +34,7 @@ collapsed onto its neighbour's, stays in its pages, free to spread in place.
 A geometry turns dynamic itself once changed on two consecutive frames, each change stamped with the
 frame it was made on as the world hears it (`session/world/contents.ts`, `stale`; `dynamic.ts`,
 `heard`), never when a read reaches it: a read comes once the cut before it landed, frames late for
-a large geometry or on a loaded machine, so a stroke judged at its reads went unseen. The reference
-likewise stamps a primitive's invalidation with the frame it was made in
-(`LastPrimitiveInvalidatedFrame`). A geometry the world turned dynamic itself goes back to the
+a large geometry or on a loaded machine, so a stroke judged at its reads went unseen.  A geometry the world turned dynamic itself goes back to the
 static path once unchanged for the world's quiet window, half a second on its clock
 (`session/world/quietWindow.ts`, the assemblies' too) seen at two steps of its timer, so half a
 second to a second after its last change, every rewrite read and uploaded
@@ -54,9 +52,5 @@ with the page tasks' family (`geometry/work/workCode.ts`), whose tasks cut the g
 the first geometry turned: the CDN core holds only the turn (`dynamic.ts`, `wants`). The turn is
 the world's that saw the changes, never written on the geometry: another world drawing it reads it
 by its own frames, and `usage` keeps what the page declared. A geometry declared
-`usage: 'dynamic'`, before or during a stroke, never rests; the rest stops with its world. As the
-reference draws
-an edited landscape its static way again once its edits stop for a lag
-and caches a primitive as static again once it
-stopped invalidating, which the shadows do for a
+`usage: 'dynamic'`, before or during a stroke, never rests; the rest stops with its world. A primitive is cached as static again once it stopped invalidating, which the shadows do for a
 moved node ([SHADOWS.md](../shadows/one-frame.md#one-frame)).

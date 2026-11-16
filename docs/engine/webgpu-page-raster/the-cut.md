@@ -25,7 +25,7 @@ A deformed placement is cut at its rest pose's balls and errors; deformation gro
 compare as half floats: cluster own/replacement error, group and node largest replacement error the
 nearest half, node least own error the greatest half at or below (`geometry/selection/helpers.ts`).
 
-Error projection: placement's largest axis scale (an error may lie along any axis; the reference's smallest lets a pressed sphere's facets show), view's LOD scale: half the projection's vertical
+Error projection: placement's largest axis scale (an error may lie along any axis), view's LOD scale: half the projection's vertical
 scale × render height, over the threshold `pixelError` pixels (1 default), divided by the streaming
 pool's quality scale ([RESIDENCY.md](../../RESIDENCY.md)) and, while TAA upscales, by
 `min(displayWidth / renderWidth · 2^-cutLodBiasOffset, 2^-cutLodBiasMin)` (`cutLodBiasFollowsUpscale`;

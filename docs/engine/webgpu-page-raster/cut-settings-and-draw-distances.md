@@ -22,8 +22,7 @@ farthest). A group with a placement naming no distance is never culled by it, no
 An out-of-distance object casts no shadow in the paged shadow maps (tested at its bounds' centre with
 `cutViewDistanceScale` alone; instances follow `cutDrawDistanceCulling`). Bounce and reflection rays: an
 object of its own is judged on its farthest distance alone, an instance on both at its centre, none
-while `cutDrawDistanceCulling` is off. No fade over a travel distance; the reference's fifth field of
-view setting (HLOD draw distances) has no counterpart.
+while `cutDrawDistanceCulling` is off. No fade over a travel distance.
 
 Examples: [Raster and cut settings](../../sdk/canvas-camera-and-teardown/raster-and-cut-settings.md#raster-and-cut-settings).
 Settings default to reference's, are world options by field, held over the quality preset (a level
