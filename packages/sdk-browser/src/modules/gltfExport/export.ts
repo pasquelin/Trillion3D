@@ -55,6 +55,10 @@ export interface GltfExport {
 /** A terrain as an export reads it: each present component at its finest, made for the export. */
 type ExportedTerrain = Object3D & { isTerrain?: true; _exportMeshes(): Mesh[] }
 
+/** The children of each node an export writes, read once each (`children`): those a save writes
+ *  (`writtenChildren`), and before them a terrain's components at their finest, made for the
+ *  export, each component at its export level, 0 by default; never the meshes, keepers and collision the
+ *  terrain draws with. */
 function exportedChildren() {
   const read = new Map<Object3D, readonly Object3D[]>()
   return (o: Object3D) => {
