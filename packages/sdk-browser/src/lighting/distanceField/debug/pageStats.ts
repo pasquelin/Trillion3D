@@ -9,7 +9,7 @@ import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { globalFieldStatsAsked } from '../../../diagnostic/views/wanted.ts'
+import { globalFieldStatsAsked } from '../../../modules/instruments/wanted.ts'
 import { globalReadLayoutEntries } from '../view.ts'
 import {
   PAGE_STATS_ENTRIES,

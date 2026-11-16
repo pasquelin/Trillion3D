@@ -55,7 +55,7 @@ export const FAMILY_MODULES = {
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
   displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],
-  debugViews: ['sdk-browser/src/diagnostic/views/debugViewsCode.js'],
+  debugViews: ['sdk-browser/src/modules/instruments/debugViewsCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],
   pageAudio: ['sdk-browser/src/api/pageAudioCode.js'],

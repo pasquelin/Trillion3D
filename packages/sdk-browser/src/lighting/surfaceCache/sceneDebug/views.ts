@@ -9,7 +9,7 @@ import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
  */
 
 /** The settings a debug view reads, by name: what the debug views' row reads of the context
- *  (`../../../diagnostic/views/wanted.ts`). */
+ *  (`../../../modules/instruments/wanted.ts`). */
 export const SCENE_DEBUG_FIELDS = [
   'surfaceCacheLightingStats',
   'surfaceCacheSceneStats',
@@ -85,7 +85,7 @@ const asked = {} as SceneDebug
 
 /** Whether any view is shown by `settings` or the mode `mode`, read without making a record:
  *  what the cache is kept up for (`../frame.ts`) and what the debug views' row wants
- *  (`../../../diagnostic/views/wanted.ts`), each image. */
+ *  (`../../../modules/instruments/wanted.ts`), each image. */
 export const sceneDebugAsked = (settings: SceneDebugSettings, mode: DiagnosticMode) =>
   sceneDebugShown(fillSceneDebug(asked, settings, mode))
 

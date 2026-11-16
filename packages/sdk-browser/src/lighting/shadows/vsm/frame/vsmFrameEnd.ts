@@ -191,7 +191,7 @@ export function vsmImageDropped(rt: { lights: { vsm?: EngineVsm } }) {
 
 /** After the frame's submit: the feedback, counters and shadow views' requests
  *  copies map, and land a few frames late. The statistics drawn over the image map theirs with the
- *  debug views' code (`../../../../diagnostic/views/debugViewsCode.ts`). */
+ *  debug views' code (`../../../../modules/instruments/debugViewsCode.ts`). */
 export function vsmSubmitted(rt: { lights: { vsm?: EngineVsm } }) {
   const vsm = rt.lights.vsm
   if (!vsm) return

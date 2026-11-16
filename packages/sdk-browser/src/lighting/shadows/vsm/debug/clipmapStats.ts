@@ -4,7 +4,7 @@ import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/read
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { VSM_MIPS } from '../constants.ts'
-import { shownClipmapStats } from '../../../../diagnostic/views/wanted.ts'
+import { shownClipmapStats } from '../../../../modules/instruments/wanted.ts'
 
 /** The text's place over the image: from the top, and from the left, as parts of its size. */
 const TOP_MARGIN = 0.35
