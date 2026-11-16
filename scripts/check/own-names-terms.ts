@@ -8,13 +8,17 @@
 
 /** A forbidden term: its name in a report and in the baseline, and the spellings of its words.
  *  `plural`: its last word may end in `s`. `proper`: alone and in lower case it is an English word
- *  or a unit (`lumen`, `chaos`), counted only capitalised or inside an identifier. `notBefore`: the
- *  words after it that give it another meaning. */
+ *  or a unit (`lumen`, `chaos`), counted only capitalised or inside an identifier. `identifier`: in
+ *  any case it is English (`heterogeneous`, `short range`), counted only as a name of code — its
+ *  words joined by nothing or `_` (`shortRange`, `SHORT_RANGE`), one word glued to a letter, a digit
+ *  or `_` (`heterogeneousCameraOf`). `notBefore`: the words after it that give it another
+ *  meaning. */
 export type Term = {
   name: string
   spellings: readonly (readonly string[])[]
   plural?: boolean
   proper?: boolean
+  identifier?: boolean
   notBefore?: ReadonlySet<string>
 }
 
@@ -48,6 +52,7 @@ export const TERMS: readonly Term[] = [
   { name: 'Metahuman', spellings: [['metahuman'], ['meta', 'human']], plural: true },
   // The names its systems were given.
   plural('virtual shadow map'),
+  plural('virtual shadow'),
   plural('VSM'),
   one('SMRT'),
   plural('screen probe'),
@@ -57,9 +62,11 @@ export const TERMS: readonly Term[] = [
   one('short range AO'),
   one('short range GI'),
   one('short range occlusion'),
+  one('short range', { identifier: true }),
   one('hit lighting'),
   plural('translucency lighting volume'),
   plural('translucency volume'),
+  one('translucency lighting'),
   one('translucency GI'),
   plural('global distance field'),
   plural('mesh distance field'),
@@ -76,7 +83,9 @@ export const TERMS: readonly Term[] = [
   plural('lighting channel'),
   one('single layer water'),
   plural('heterogeneous volume'),
+  one('heterogeneous', { identifier: true }),
   plural('local fog volume'),
+  plural('local fog'),
   plural('HDRI backdrop'),
   one('world partition'),
   plural('pawn'),
