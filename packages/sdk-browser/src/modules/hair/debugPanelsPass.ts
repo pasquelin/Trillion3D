@@ -6,6 +6,8 @@ import {
 } from '../../diagnostic/see/screenPass.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
+import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   DEBUG_ATLAS_WGSL,
@@ -16,6 +18,8 @@ import {
 import type { HairVoxelSet } from './voxelPass.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}debug panels`
+const ATLAS_PASS = `${LABEL} atlas`
+const VOXELS_PASS = `${LABEL} voxels`
 
 const voxelPipelines = preparedPipelines((mipmap: boolean) =>
   oncePerDevice((device) =>
@@ -38,32 +42,46 @@ export interface DebugVoxelInputs {
   readonly jitterMode: number
 }
 
-/** Draws one full-screen pass over `target` with `pipeline`, its group made of `entries`. */
-const drawPanel = (
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-  label: string,
-  pipeline: GPURenderPipeline,
-  target: GPUTextureView,
-  entries: GPUBindingResource[],
-) => drawScreenPass(encoder, label, pipeline, target, [screenPassGroup(device, pipeline, entries)])
-
-/** Writes the voxel viewer's block (`DebugVoxels`): the display's `size` and the settings of `inputs`. */
+/** Writes the voxel viewer's block (`DebugVoxels`) through `words`: the display's `size` and the settings of `inputs`. */
 function writeVoxelBlock(
   device: GPUDevice,
   block: GPUBuffer,
+  words: ReturnType<typeof wordViews>,
   size: readonly [number, number],
   inputs: DebugVoxelInputs,
 ) {
-  const words = new ArrayBuffer(DEBUG_VOXEL_WORDS * 4)
-  new Float32Array(words).set([size[0], size[1], inputs.densityScale, inputs.stepping])
-  new Int32Array(words)[4] = inputs.forcedMip
-  new Uint32Array(words).set(
-    [inputs.drawPages ? 1 : 0, inputs.drawVoxels ? 1 : 0, inputs.frame & 7, inputs.jitterMode],
-    5,
-  )
-  device.queue.writeBuffer(block, 0, words)
+  const { f, i, u } = words
+  f[0] = size[0]
+  f[1] = size[1]
+  f[2] = inputs.densityScale
+  f[3] = inputs.stepping
+  i[4] = inputs.forcedMip
+  u[5] = inputs.drawPages ? 1 : 0
+  u[6] = inputs.drawVoxels ? 1 : 0
+  u[7] = inputs.frame & 7
+  u[8] = inputs.jitterMode
+  device.queue.writeBuffer(block, 0, u)
 }
+
+/** The group of the atlases' panel over its block and the two atlases, kept while they stay (`boundGroups`). */
+const atlasGroups = (block: GPUBuffer) =>
+  boundGroups<GPUTextureView, GPUTextureView, undefined>(1, (device, pipeline, front, layers) =>
+    screenPassGroup(device, pipeline as GPURenderPipeline, [{ buffer: block }, front, layers]),
+  )
+
+/** The group of the voxels' panel over the volume, the strands' view block, its block and the opaque depth, kept while they stay. */
+const voxelGroups = (block: GPUBuffer) =>
+  boundGroups<HairVoxelSet, GPUBuffer, GPUTextureView>(1, (device, pipeline, set, view, depth) =>
+    screenPassGroup(device, pipeline as GPURenderPipeline, [
+      { buffer: set.paramsBuffer },
+      { buffer: set.nodes },
+      { buffer: set.pageIndex },
+      { buffer: set.voxels },
+      { buffer: view },
+      { buffer: block },
+      depth,
+    ]),
+  )
 
 /**
  * THE PANELS OF THE DEBUG VIEWS DRAWN BY PIXEL over the display image: the deep shadows' atlases in two squares and the strands' count
@@ -81,6 +99,12 @@ export function createDebugPanelsGpu(device: GPUDevice) {
     size: DEBUG_VOXEL_WORDS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
+  // The blocks' words and the panel's group, written in place by each image that draws one.
+  const atlasWords = new Float32Array(DEBUG_ATLAS_WORDS)
+  const voxelWords = wordViews(new ArrayBuffer(DEBUG_VOXEL_WORDS * 4))
+  const atlasGroup = atlasGroups(atlasBlock)
+  const voxelGroup = voxelGroups(voxelBlock)
+  const groups: GPUBindGroup[] = []
   return {
     /** The atlases of the front depths (`frontView`) and the layers (`layersView`, divided by `scale`) in their squares. */
     encodeAtlas(
@@ -91,12 +115,10 @@ export function createDebugPanelsGpu(device: GPUDevice) {
     ) {
       const pipeline = atlas.get()
       if (!pipeline) return
-      device.queue.writeBuffer(atlasBlock, 0, new Float32Array([scale, 0, 0, 0]))
-      drawPanel(device, encoder, `${LABEL} atlas`, pipeline, target, [
-        { buffer: atlasBlock },
-        atlases.frontView,
-        atlases.layersView,
-      ])
+      atlasWords[0] = scale
+      device.queue.writeBuffer(atlasBlock, 0, atlasWords)
+      groups[0] = atlasGroup(device, pipeline, atlases.frontView, atlases.layersView, undefined)
+      drawScreenPass(encoder, ATLAS_PASS, pipeline, target, groups)
     },
     /** The strands' count along each pixel's ray (`DebugVoxelInputs`), `size` the display's pixels. */
     encodeVoxels(
@@ -107,23 +129,16 @@ export function createDebugPanelsGpu(device: GPUDevice) {
     ) {
       const pipeline = voxelPipelines.of(inputs.mipmap)(device).get()
       if (!pipeline) return
-      writeVoxelBlock(device, voxelBlock, size, inputs)
-      const { set } = inputs
-      drawPanel(device, encoder, `${LABEL} voxels`, pipeline, target, [
-        { buffer: set.paramsBuffer },
-        { buffer: set.nodes },
-        { buffer: set.pageIndex },
-        { buffer: set.voxels },
-        { buffer: inputs.viewBuffer },
-        { buffer: voxelBlock },
-        inputs.depth,
-      ])
+      writeVoxelBlock(device, voxelBlock, voxelWords, size, inputs)
+      groups[0] = voxelGroup(device, pipeline, inputs.set, inputs.viewBuffer, inputs.depth)
+      drawScreenPass(encoder, VOXELS_PASS, pipeline, target, groups)
     },
     /** Gives the blocks back, retired on `holder`, the device the owner holds now, with the image
      *  that may still name them; destroyed at once where it holds none (`retireOrDestroy`). */
     dispose(holder: GPUDevice | undefined) {
       retireOrDestroy(holder, atlasBlock)
       retireOrDestroy(holder, voxelBlock)
+      groups.length = 0
     },
   }
 }
