@@ -131,6 +131,7 @@ test('the list holds the text of every call that compiles a module', () => {
   // A pass added without its text on the list would escape the sweep above without a word.
   const fixture = [
     'engineShaders.fixture.ts',
+    'engineShaders.bounce.fixture.ts',
     'engineShaders.vsm.fixture.ts',
     'engineShaders.compose.fixture.ts',
     'engineShaders.post.fixture.ts',
