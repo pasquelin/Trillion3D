@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { taaWanted } from '../frame/backend/state/gpu.ts'
 import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { refusalNow } from '../gpu/core/refusal.ts'
-import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../gpu/core/standIns.ts'
 import { ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import { LAYER_MOTION_FORMAT } from './responsive.ts'
@@ -126,9 +126,11 @@ export function layerMotionThisImage(rt: WebgpuPagesRuntime) {
   return target?.drawnAt === rt.run.frame ? target.view : undefined
 }
 
-/** A texel of `LAYER_MOTION_FORMAT`, once a device: what the reflections' accumulation binds where the view's set holds no
- *  target (`layerMotionTarget`), which no invocation reads, the view never telling it drawn (`layersOwnMotion`). */
-export const noLayerMotion = oncePerDevice((device: GPUDevice) =>
+/** A texel of `LAYER_MOTION_FORMAT`, once in the device's tenure (`oncePerSharedDevice`): what the reflections' accumulation
+ *  binds where the view's set holds no target (`layerMotionTarget`), which no invocation reads, the view never telling it
+ *  drawn (`layersOwnMotion`). A stand-in every session binds alike and none writes: no session's close gives it back, the
+ *  tenure's end does. */
+export const noLayerMotion = oncePerSharedDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D no layers motion', LAYER_MOTION_FORMAT).createView(),
 )
 
