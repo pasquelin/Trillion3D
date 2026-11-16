@@ -18,10 +18,7 @@ import {
   type LitFrom,
   type TranslucencyPass,
 } from '../constants/index.ts'
-import {
-  forgetLightPatternMaterial,
-  LIGHT_PATTERN_MATERIAL_KIND,
-} from './lightPatternMaterial.ts'
+import { forgetLightPatternMaterial, LIGHT_PATTERN_MATERIAL_KIND } from './lightPatternMaterial.ts'
 import {
   MATERIAL_TRANSLUCENT_SHADOW_RULES,
   TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT,

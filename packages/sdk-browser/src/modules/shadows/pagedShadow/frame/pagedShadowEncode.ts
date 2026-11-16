@@ -1,7 +1,10 @@
 import { sampledMarkingFrontSamples, sampledMarkingSamples } from '../../../sampledLights/engine.ts'
 import { pagedShadowViewToShifted } from '../froxel/froxelView.ts'
 import { PAGED_SHADOW_POOL_SLICES } from '../../../../lighting/shadows/pagedShadow/constants.ts'
-import { pagedShadowLightGridFor, pagedShadowProjectionReserve } from '../projection/projectionStore.ts'
+import {
+  pagedShadowLightGridFor,
+  pagedShadowProjectionReserve,
+} from '../projection/projectionStore.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 // The frame's shadow-map work on the GPU, from the change boxes to the mask the lighting reads.
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
@@ -41,7 +44,11 @@ import { denseOf } from './pagedShadowDense.ts'
 import { lightIdsBuffer, type EnginePagedShadow } from './enginePagedShadow.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { encodePagedShadowRaster, type PagedShadowFrame } from './pagedShadowProject.ts'
-import { askPagedShadowThrottleStrength, encodePagedShadowThrottle, pagedShadowThrottleState } from '../throttle.ts'
+import {
+  askPagedShadowThrottleStrength,
+  encodePagedShadowThrottle,
+  pagedShadowThrottleState,
+} from '../throttle.ts'
 import {
   encodePagedShadowPyramid,
   preparePagedShadowPyramid,
@@ -195,7 +202,12 @@ const frameScratch = (pagedShadow: EnginePagedShadow) =>
     holding: { frame: undefined as never, views: undefined as never },
     frame: {
       ...{ rt: undefined as never, device: undefined as never, encoder: undefined as never },
-      ...{ cam: undefined as never, projection: renderProjection, pagedShadow, plan: undefined as never },
+      ...{
+        cam: undefined as never,
+        projection: renderProjection,
+        pagedShadow,
+        plan: undefined as never,
+      },
       ...{ throttle: undefined, strength: 0, atlas: undefined },
     },
   })
@@ -271,7 +283,11 @@ export function pagedShadowFrameOf(
 }
 
 /** The raster of the first `count` lights of `drawn`, with the tables kept for the occlusion and the pyramid built over what the view passes drew; the pyramid, none where every light was fully cached. */
-function encodeRasterWork(frame: PagedShadowFrame, drawn: readonly PagedShadowLightAllocation[], count: number) {
+function encodeRasterWork(
+  frame: PagedShadowFrame,
+  drawn: readonly PagedShadowLightAllocation[],
+  count: number,
+) {
   const { device, encoder, pagedShadow, plan } = frame
   const { res } = pagedShadow
   // Every light fully cached: no page to draw, no tables to keep, no pyramid to build. The next frame,
@@ -289,7 +305,12 @@ function encodeRasterWork(frame: PagedShadowFrame, drawn: readonly PagedShadowLi
   // (`planMapSettings`: a set held for a move builds as its last plan, as its raster does).
   const pyramid = pagedShadowOcclusionContext(res, device)
   if (pyramid)
-    preparePagedShadowPyramid(encoder, res, pyramid, pagedShadow.state.maps.shadows.shadowOcclusionFullUpdate)
+    preparePagedShadowPyramid(
+      encoder,
+      res,
+      pyramid,
+      pagedShadow.state.maps.shadows.shadowOcclusionFullUpdate,
+    )
   return pyramid
 }
 
@@ -373,7 +394,10 @@ export function atlasFrameOf(
  *  the list never shortened, every reader reading it to the count: a list cut by `length` — to none on a frame whose
  *  lights are all cached, by half on a large drop — gives its store back, which the next frame that draws made again.
  *  Its entries are let go at the frame's end (`endFrameScratch`). */
-export function rasterLights(plan: NonNullable<EnginePagedShadow['plan']>, out: PagedShadowLightAllocation[]) {
+export function rasterLights(
+  plan: NonNullable<EnginePagedShadow['plan']>,
+  out: PagedShadowLightAllocation[],
+) {
   const { lights } = plan
   let drawn = 0
   for (let k = 0; k < lights.length; k++)
@@ -420,7 +444,13 @@ export function uploadLightIds(
     retire(device, pagedShadow.lightIds)
     pagedShadow.lightIds = lightIdsBuffer(device, pagedShadow.lightIdsData.byteLength)
   }
-  writeChanged(device, pagedShadow.lightIds, pagedShadow.lightIdsData, 0, pagedShadow.lightIdsData.length)
+  writeChanged(
+    device,
+    pagedShadow.lightIds,
+    pagedShadow.lightIdsData,
+    0,
+    pagedShadow.lightIdsData.length,
+  )
   return directional
 }
 
@@ -476,7 +506,8 @@ function fillMarkingView(
 /** The frame the marking's throttle runs for (`throttleAfterRects`), written before the marking is encoded and let go after. */
 const throttleRun: { frame: PagedShadowFrame | undefined } = frameRecord({ frame: undefined })
 /** The compute throttle of `throttleRun`'s frame, encoded into the marking's pass. */
-const runThrottle = (pass: GPUComputePassEncoder) => encodePagedShadowThrottle(pass, throttleRun.frame!)
+const runThrottle = (pass: GPUComputePassEncoder) =>
+  encodePagedShadowThrottle(pass, throttleRun.frame!)
 
 /** @internal What the marking runs between its page rects and its tables (`PagedShadowMarkingFrame.afterRects`): the compute throttle where the
  *  frame runs it, one hook made once (`runThrottle`), the frame written into `throttleRun`; none otherwise. Where each frame made a

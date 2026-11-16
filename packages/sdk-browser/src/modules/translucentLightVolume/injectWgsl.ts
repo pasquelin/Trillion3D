@@ -12,7 +12,11 @@ import { NO_LIGHT_INDEX, smoothFalloffMask } from '../../lighting/lightSampling/
 import { ML_SETS_WGSL } from '../../lighting/lightSampling/volumeWgsl.ts'
 import { lightPatternReadWgsl } from '../../lighting/lightPattern/readWgsl.ts'
 import { PAGED_SHADOW_TRACE_KINDS_BOTH } from '../../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
-import { TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL, TRANSLUCENT_LIGHT_VOLUME_SH_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from '../../lighting/translucency/frameWgsl.ts'
+import {
+  TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_SH_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+} from '../../lighting/translucency/frameWgsl.ts'
 import {
   MARKED_WORKGROUP,
   TRANSLUCENCY_WORKGROUP,

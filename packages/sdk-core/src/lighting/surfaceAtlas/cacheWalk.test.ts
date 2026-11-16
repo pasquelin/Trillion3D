@@ -189,7 +189,10 @@ test('a still view over a still world judges no placement and asks no imprint; a
     'and no imprint asked: the eyes stay within their slack in its space',
   )
   assert.equal(walked[151].culled, 6, 'a move of half a hundred metres: the movers judged')
-  assert.ok(walked[151].asked > 0 && walked[151].asked <= 6 * 6, 'and their imprints asked, no other')
+  assert.ok(
+    walked[151].asked > 0 && walked[151].asked <= 6 * 6,
+    'and their imprints asked, no other',
+  )
   for (const image of walked.slice(160)) assert.deepEqual(image, { culled: 0, asked: 0 })
 })
 

@@ -1,13 +1,19 @@
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import type { BlendLighting } from '../gpu/bind/blendBindEntries.ts'
-import { pagedShadowEdgesOrStandIn, pagedShadowOrStandIns } from '../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
+import {
+  pagedShadowEdgesOrStandIn,
+  pagedShadowOrStandIns,
+} from '../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { holdsShadowEdges } from './groupLayouts.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { lightPatternResources } from '../modules/lightPatterns/engine.ts'
 import { cloudVertexStandIns, translucentCloudVertex } from './cloudVertex.ts'
 import { FLAGS_VIEW } from '../materials/surface/surfaceOutputs.ts'
 import { translucentLightVolumeView } from '../lighting/translucency/read.ts'
-import { translucentBounceSampler, translucentBounceView } from '../lighting/translucentBounce/frame.ts'
+import {
+  translucentBounceSampler,
+  translucentBounceView,
+} from '../lighting/translucentBounce/frame.ts'
 import { lightProfileResources } from '../modules/lightProfiles/engine.ts'
 import { cameraStandIn, densityVolumeCameraOf } from '../modules/volumes/engine.ts'
 import { lightProfileStandIn } from '../lighting/lightProfile/profileStandIn.ts'

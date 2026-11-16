@@ -3,7 +3,9 @@ import type { TranslucentLightVolumeField } from '../contracts/translucentLightV
 /** What each setting of the translucent light volume means (`../contracts/translucentLightVolumeOptions.ts`):
  *  the field of the direct light around the camera that the see-through surfaces whose material sets
  *  `litFrom` to `'volumeSurface'`, `'volumeMedium'` or `'volumeAmbient'` read. */
-export const TRANSLUCENT_LIGHT_VOLUME_MEANINGS: Readonly<Record<TranslucentLightVolumeField, string>> = {
+export const TRANSLUCENT_LIGHT_VOLUME_MEANINGS: Readonly<
+  Record<TranslucentLightVolumeField, string>
+> = {
   translucentLightVolume:
     "Whether the translucent light volume is made, each image: two nested cubes of cells around the camera into which every light is injected, the sun and the local lights each by its own shadow map read at the cell. true by default. Off, no pass runs and a surface that reads the volume reads black; the surfaces whose material sets litFrom to 'lights' (what a transmissive surface imported from a scene file is given), and those drawn in a mode other than normal or additive, or of a shading model other than the default lit and the thin subsurface, never read it (a volume mode lights them with no declared light); 'volumeAmbient' is the default of a material made in code.",
   translucentLightVolumeDim:

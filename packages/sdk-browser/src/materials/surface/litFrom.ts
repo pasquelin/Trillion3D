@@ -18,10 +18,7 @@ export const LIT_FROM_CODE = {
  *  `translucencyMedium`. */
 export const lightsAsMedium = (mode: string | undefined) => {
   const code = litFromCode(mode)
-  return (
-    code === LIT_FROM_CODE.volumeMedium ||
-    code === LIT_FROM_CODE.volumeAmbient
-  )
+  return code === LIT_FROM_CODE.volumeMedium || code === LIT_FROM_CODE.volumeAmbient
 }
 /** The shading model numbers the translucent light volume lights (`volumeLightsShading`, `volumeLightsNumber`). */
 const VOLUME_LIT_MODELS: readonly number[] = [
@@ -49,9 +46,7 @@ export const lightlessLane = wgslFn(
 /** The code of a surface's lighting mode (`LIT_FROM_CODE`), the default's for none given; a mode
  *  that is none of them is refused. */
 export const litFromCode = (mode: string | undefined) => {
-  const code = (LIT_FROM_CODE as Record<string, number | undefined>)[
-    mode ?? DEFAULT_LIT_FROM
-  ]
+  const code = (LIT_FROM_CODE as Record<string, number | undefined>)[mode ?? DEFAULT_LIT_FROM]
   if (code === undefined) throw new Error(`SURFACE_MODEL: no litFrom mode '${mode}'`)
   return code
 }

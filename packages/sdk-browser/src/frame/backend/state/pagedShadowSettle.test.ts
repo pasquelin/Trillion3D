@@ -64,18 +64,28 @@ test('without counters a set settles once the idle frames pass the frames a caus
 
 /** A plan of one projection, its light cached or drawn uncached this frame (`uncached`). */
 const planOf = (uncached = false) =>
-  ({ uncachedDrawn: uncached, overflow: false, projectionCount: 1 }) as unknown as PagedShadowFramePlan
+  ({
+    uncachedDrawn: uncached,
+    overflow: false,
+    projectionCount: 1,
+  }) as unknown as PagedShadowFramePlan
 
 test('casters that move invalidate pages every frame: the maps never settle, yet they arrive', () => {
   const { settles, settle } = viewSettle()
   const staging = {} as GPUBuffer
   notePagedShadowFrame(settle, 1, planOf(true), 0, 0, true)
-  assert.ok(!pagedShadowArrived(settle, true), 'no count read back since the light was drawn uncached')
+  assert.ok(
+    !pagedShadowArrived(settle, true),
+    'no count read back since the light was drawn uncached',
+  )
   for (let frame = 2; frame <= 6; frame++) {
     notePagedShadowFrame(settle, frame, planOf(), 3, 0, true)
     stampPagedShadowStats(settle, staging, frame)
     settles.land(staging, 4)
-    assert.ok(pagedShadowUnsettled(settle, true), `frame ${frame}: pages drawn after an invalidation`)
+    assert.ok(
+      pagedShadowUnsettled(settle, true),
+      `frame ${frame}: pages drawn after an invalidation`,
+    )
     assert.ok(
       pagedShadowArrived(settle, true),
       `frame ${frame}: a count read back after the light was drawn`,
@@ -121,7 +131,8 @@ test('without counters the maps arrive the frames a cause waits after the last c
   const { settle } = viewSettle()
   notePagedShadowFrame(settle, 1, planOf(true), 0, 0, true)
   let frame = 1
-  while (!pagedShadowArrived(settle, false)) notePagedShadowFrame(settle, ++frame, planOf(), 2, 0, true)
+  while (!pagedShadowArrived(settle, false))
+    notePagedShadowFrame(settle, ++frame, planOf(), 2, 0, true)
   assert.equal(frame, 1 + 4, 'four frames after the light was drawn uncached, whatever moved since')
 })
 
@@ -138,7 +149,10 @@ test('the pages of maps drawn uncached, counted apart, are no cause: maps that k
     copies.push(copy)
     if (copies.length > 2) settles.land(copies.shift()!, 0, 4)
   }
-  assert.ok(!pagedShadowUnsettled(settle, true), 'a still view is held: what each frame drew it showed')
+  assert.ok(
+    !pagedShadowUnsettled(settle, true),
+    'a still view is held: what each frame drew it showed',
+  )
   assert.ok(pagedShadowArrived(settle, true))
   assert.equal(settle.renderedTotal, 16, 'four counts of four pages: the version moves with them')
   // A map that keeps its pages draws some beside them: unsettled until a count says it drew none.
@@ -150,7 +164,11 @@ test('the pages of maps drawn uncached, counted apart, are no cause: maps that k
     notePagedShadowFrame(settle, frame, planOf(), 0, 0, true)
     stampPagedShadowStats(settle, copy, frame)
     settles.land(copy, kept, 4)
-    assert.equal(pagedShadowUnsettled(settle, true), kept > 0, `frame ${frame}: ${kept} kept pages drawn`)
+    assert.equal(
+      pagedShadowUnsettled(settle, true),
+      kept > 0,
+      `frame ${frame}: ${kept} kept pages drawn`,
+    )
   }
   assert.equal(settle.renderedTotal, 16 + 6 + 4)
   notePagedShadowFrame(settle, 9, planOf(), 0, 1, true)

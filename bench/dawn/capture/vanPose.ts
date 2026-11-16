@@ -81,7 +81,9 @@ function cacheOf(rt: WebgpuPagesRuntime, lock: Lock) {
     id: placement.id,
     world: [12, 13, 14].map((k) => placement.world[k]),
     meshImprints: placement.meshImprints,
-    localToWorld: imprints ? Array.from(meshImprints.at(placement.meshImprints).localToWorld) : null,
+    localToWorld: imprints
+      ? Array.from(meshImprints.at(placement.meshImprints).localToWorld)
+      : null,
   }
 }
 

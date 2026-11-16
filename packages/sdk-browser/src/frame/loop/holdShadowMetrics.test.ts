@@ -71,7 +71,11 @@ test("the shadow counters of a frame are the paged shadow maps', under their pub
     [2, 17, 211, 64, 147, 6, 12, 3, 4032, 0, 2],
   )
   assert.deepEqual(
-    [metrics.shadowPagedMapMarkingMs, metrics.shadowPagedMapRenderMs, metrics.shadowPagedMapProjectionMs],
+    [
+      metrics.shadowPagedMapMarkingMs,
+      metrics.shadowPagedMapRenderMs,
+      metrics.shadowPagedMapProjectionMs,
+    ],
     [0.25, 1.5, null],
     'stage times summed per stage; an untimed pass says nothing',
   )

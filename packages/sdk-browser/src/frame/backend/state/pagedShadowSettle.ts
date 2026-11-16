@@ -106,14 +106,22 @@ function noteNoMapFrame(settle: PagedShadowSettle, frame: number) {
 }
 
 /** The count copy `staging` of frame `frame` was recorded. */
-export const stampPagedShadowStats = (settle: PagedShadowSettle, staging: GPUBuffer, frame: number) =>
-  settle.stamps.set(staging, frame)
+export const stampPagedShadowStats = (
+  settle: PagedShadowSettle,
+  staging: GPUBuffer,
+  frame: number,
+) => settle.stamps.set(staging, frame)
 
 /** The count copy `staging` landed: `rendered` pages were drawn in its frame for maps drawn cached,
  *  and `uncached` for maps drawn uncached (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`), which only the version
  *  counts — a map that keeps nothing draws on every frame, and a map that keeps its pages draws
  *  them again, counted, the frame its maps turn cached, its uncached frame a cause already. */
-function landPagedShadowStats(settle: PagedShadowSettle, staging: GPUBuffer, rendered: number, uncached = 0) {
+function landPagedShadowStats(
+  settle: PagedShadowSettle,
+  staging: GPUBuffer,
+  rendered: number,
+  uncached = 0,
+) {
   const frame = settle.stamps.get(staging) ?? -1
   settle.stamps.delete(staging)
   settle.renderedTotal += rendered + uncached

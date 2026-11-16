@@ -60,7 +60,8 @@ export function fogSession(
     inBlock: () => {
       const buffer = session.rt.lights.buffer as unknown as FakeBuffer | undefined
       if (!buffer) return 0
-      const offset = buffer.data.byteOffset + LIGHT_BUFFER_AT.fogSphere + FOG_SPHERE_SLOT.header * 16
+      const offset =
+        buffer.data.byteOffset + LIGHT_BUFFER_AT.fogSphere + FOG_SPHERE_SLOT.header * 16
       return new Float32Array(buffer.data.buffer, offset, 1)[0]
     },
     /** The height fog's passes the device recorded (`HEIGHT_FOG_PASS`). */

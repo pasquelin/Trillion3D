@@ -26,10 +26,7 @@ import {
 } from '../../lighting/surfaceAtlas/sceneDebug/radiosityProbesWgsl.ts'
 import { reflectionTraceWgsl } from '../../lighting/surfaceAtlas/sceneDebug/reflectionTraces.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
-import {
-  CAPTURE_COPY_CODE,
-  CAPTURE_DIFFUSE_CODE,
-} from '../../modules/cubeCaptures/kit.fixture.ts'
+import { CAPTURE_COPY_CODE, CAPTURE_DIFFUSE_CODE } from '../../modules/cubeCaptures/kit.fixture.ts'
 import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { lightPatternRenderWgsl } from '../../lighting/lightPattern/renderWgsl.ts'

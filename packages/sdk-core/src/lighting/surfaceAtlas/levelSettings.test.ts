@@ -132,10 +132,7 @@ test('the high level holds the row of the atlas, the imprints, the lights and th
 
 test('a setting a host names keeps its value over the level’s row, the others follow the row', () => {
   const named = at('high', { surfaceAtlasSize: 1024, surfaceAtlasRadiosityProbeSpacing: 2 })
-  assert.deepEqual(
-    [named.surfaceAtlasSize, named.surfaceAtlasRadiosityProbeSpacing],
-    [1024, 2],
-  )
+  assert.deepEqual([named.surfaceAtlasSize, named.surfaceAtlasRadiosityProbeSpacing], [1024, 2])
   assert.equal(named.surfaceAtlasDirectLightingUpdateFactor, 64)
   // A setting left out as null is not named.
   assert.equal(at('high', { surfaceAtlasSize: null }).surfaceAtlasSize, 3584)

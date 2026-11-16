@@ -279,13 +279,7 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   // none waiting on another. One that fails stops the others' reads.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const file = bakedLightVolumeReader(
-    session.metadata,
-    inputs.base,
-    reading,
-    unmetered,
-    readRange,
-  )
+  const file = bakedLightVolumeReader(session.metadata, inputs.base, reading, unmetered, readRange)
   const [lights, distanceFields, meshImprints, read] = await Promise.all([
     sessionLights(session, inputs.base, inputs.lights),
     readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),

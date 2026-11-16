@@ -534,7 +534,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'surface atlas: depth',
     "The atlas: each texel's depth in its imprint, as grey.",
   ),
-  'view.surface-atlas-imprints': word('surface atlas: imprints', 'The atlas: one colour per imprint.'),
+  'view.surface-atlas-imprints': word(
+    'surface atlas: imprints',
+    'The atlas: one colour per imprint.',
+  ),
   'view.surface-atlas-fill': word(
     'surface atlas: fill',
     'The atlas: green the coarsest level always kept, blue finer pages, black free.',
@@ -2221,10 +2224,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'sorted translucency combine',
     'Composes the sorted layers front to back onto the translucency target; rises with the layers per pixel.',
   ),
-  'pass.water': word(
-    'water',
-    'Shades the thin water; rises with the water pixels on screen.',
-  ),
+  'pass.water': word('water', 'Shades the thin water; rises with the water pixels on screen.'),
   'pass.water scene copy': word(
     'water scene copy',
     'Copies the scene without the water for its refraction; rises with the render size.',
@@ -2473,7 +2473,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.mesh field trace scatter': word(
     'mesh trace scatter',
-    "Puts each listed mesh into the grid cells of the view its field reaches; rises with the meshes listed and the cells they cover.",
+    'Puts each listed mesh into the grid cells of the view its field reaches; rises with the meshes listed and the cells they cover.',
   ),
   'pass.mesh field trace compact': word(
     'mesh trace compact',

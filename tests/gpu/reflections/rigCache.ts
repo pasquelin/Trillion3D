@@ -136,7 +136,11 @@ function fillAtlas(
         const lx = ex * (2 * ((i + 0.5) / width) - 1),
           ly = ey * (1 - 2 * ((j + 0.5) / height))
         for (let k = 0; k < 3; k++) {
-          start[k] = imprint.origin[k] + imprint.axisX[k] * lx + imprint.axisY[k] * ly + imprint.axisZ[k] * ez
+          start[k] =
+            imprint.origin[k] +
+            imprint.axisX[k] * lx +
+            imprint.axisY[k] * ly +
+            imprint.axisZ[k] * ez
           along[k] = -imprint.axisZ[k]
         }
         const t = nearest(centimetres[instances[imprint.meshImprints]], start, along)
@@ -166,7 +170,11 @@ function cacheOf(faces: readonly RigFace[]) {
   updateAtlasSize(cache, false, 1, WORD_LIGHT_FORMAT)
   const instances: number[] = []
   faces.forEach(({ triangles }, k) => {
-    setPlacement(cache, k, { world: IDENTITY, imprints: meshImprintsOf(k, triangles), emissive: true })
+    setPlacement(cache, k, {
+      world: IDENTITY,
+      imprints: meshImprintsOf(k, triangles),
+      emissive: true,
+    })
     const placement = cache.placements.get(k)
     if (!placement) throw new Error(`the rig's face ${k} has no imprints`)
     addMeshImprints(cache, placement)

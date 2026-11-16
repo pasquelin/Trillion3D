@@ -6,7 +6,10 @@ import { PAGED_SHADOW_PASS_PREFIX } from '../stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { encodePagedShadowRender, keepOcclusionTables } from '../../../modules/shadows/kit.fixture.ts'
+import {
+  encodePagedShadowRender,
+  keepOcclusionTables,
+} from '../../../modules/shadows/kit.fixture.ts'
 import { recordingRaster } from '../../../modules/shadows/pagedShadow/kit.fixture.ts'
 import { PAGED_SHADOW_MAX_VIEW_PASSES } from '../../../lighting/shadows/pagedShadow/render/renderViewPasses.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
@@ -151,7 +154,10 @@ test('the raster at the most view passes is timed whole, as the passes are sized
   )!
   encoder.finish()
   const encoded = f.computePasses.length + f.passes.length
-  assert.deepEqual([stats.passes, encoded], [PAGED_SHADOW_MAX_VIEW_PASSES, 2 * PAGED_SHADOW_MAX_VIEW_PASSES])
+  assert.deepEqual(
+    [stats.passes, encoded],
+    [PAGED_SHADOW_MAX_VIEW_PASSES, 2 * PAGED_SHADOW_MAX_VIEW_PASSES],
+  )
   const slots = f.buffers[1].size / 8
   plant(
     f.buffers[1],
@@ -216,7 +222,8 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     `render ${PAGED_SHADOW_PASS_PREFIX}render.raster 0`,
   ])
   assert.ok(
-    first.entries.includes('pagedShadowRenderCull') && !first.entries.includes('pagedShadowRenderCullFirst'),
+    first.entries.includes('pagedShadowRenderCull') &&
+      !first.entries.includes('pagedShadowRenderCullFirst'),
   )
   const { commands, entries } = frame(true)
   assert.deepEqual(commands.slice(5), [
@@ -236,7 +243,12 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     ...['pagedShadowSelectPyramidPages', 'pagedShadowBuildPyramid', 'pagedShadowBuildPyramidTop'],
     // The descent's post pass over the nodes held back, the casters of what it lists, then the culls.
     ...['dagPostPrepare', 'dagArm', 'dagPostNodes', 'dagArm', 'dagLevel0', 'dagArm', 'dagLevel1'],
-    ...['dagArm', 'pagedShadowDescentClose', 'pagedShadowRenderCandidates', 'pagedShadowRenderCandidatesPostDone'],
+    ...[
+      'dagArm',
+      'pagedShadowDescentClose',
+      'pagedShadowRenderCandidates',
+      'pagedShadowRenderCandidatesPostDone',
+    ],
     ...['pagedShadowRenderArgsSecond', 'pagedShadowRenderCullPost', 'pagedShadowRenderCullSecond'],
     ...['pagedShadowRenderArgsBin', 'pagedShadowRenderBin'],
   ])

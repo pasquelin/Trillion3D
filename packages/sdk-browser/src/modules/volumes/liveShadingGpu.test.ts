@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import { downsampledSize, lightingCacheResolution } from './liveShadingGpu.ts'
 import { DENSITY_VOLUME_UNIFORM_BYTES } from './liveShadingPack.ts'
 import { packVolume } from './liveShadingPack.ts'
-import { DENSITY_VOLUME_COMPOSITE_WGSL, DENSITY_VOLUME_KERNELS_WGSL } from './liveShadingKernelsWgsl.ts'
+import {
+  DENSITY_VOLUME_COMPOSITE_WGSL,
+  DENSITY_VOLUME_KERNELS_WGSL,
+} from './liveShadingKernelsWgsl.ts'
 
 test('the cache is the volume over the factor, held to the limits of its sides', () => {
   assert.deepEqual(lightingCacheResolution([128, 64, 32], 0, 2), [64, 32, 16])

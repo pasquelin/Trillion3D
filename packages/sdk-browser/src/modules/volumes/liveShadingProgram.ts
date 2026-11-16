@@ -29,7 +29,10 @@ import { DENSITY_VOLUME_BOX_WALK_WGSL } from './sparseVoxels/boxHierarchyWgsl.ts
 import { DENSITY_VOLUME_VELOCITY_WGSL } from './liveShadingVelocityWgsl.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import { VOLUME_HOLDOUT_FORMAT, holdoutAddWgsl } from '../../post/volumeHoldout.ts'
-import { DENSITY_VOLUME_COMPOSITE_WGSL, DENSITY_VOLUME_KERNELS_WGSL } from './liveShadingKernelsWgsl.ts'
+import {
+  DENSITY_VOLUME_COMPOSITE_WGSL,
+  DENSITY_VOLUME_KERNELS_WGSL,
+} from './liveShadingKernelsWgsl.ts'
 import { DENSITY_VOLUME_PIXEL_RAY } from './liveShadingWgsl.ts'
 import { BEER_DATA_WGSL } from './beerShadowMapWgsl.ts'
 import {
@@ -115,7 +118,11 @@ const DENSITY_VOLUME_SAMPLED_FIXED = 13
 /** The sparse volumes a graph may read on a device that lets a stage sample `limit` textures: three sampled textures each, and three more
  *  for the colour atlas where the graph reads 2D textures. */
 export const sparseAllowed = (limit: number, textured: boolean) =>
-  clamp(Math.floor((limit - DENSITY_VOLUME_SAMPLED_FIXED - (textured ? 3 : 0)) / 3), 0, DENSITY_VOLUME_MAX_SPARSE)
+  clamp(
+    Math.floor((limit - DENSITY_VOLUME_SAMPLED_FIXED - (textured ? 3 : 0)) / 3),
+    0,
+    DENSITY_VOLUME_MAX_SPARSE,
+  )
 
 /** Where the colour atlas a volume graph's 2D textures are read from binds (`tileDeclarations`). */
 const DENSITY_VOLUME_ATLAS = { lanes: [40, 41, 42], pages: 43 }
@@ -425,7 +432,12 @@ fn dvInscatteringAt(P:vec3f,bias:f32)->vec3f{
  * of a pixel, and the three reads of the sparse volume the graph's nodes call. The fog is not
  * applied through the engine's fog (`dvFog`), and the indirect light is none.
  */
-const hostWgsl = (c: CompiledGraph, sparse: number, holdout: boolean, variant: DensityVolumeVariant) =>
+const hostWgsl = (
+  c: CompiledGraph,
+  sparse: number,
+  holdout: boolean,
+  variant: DensityVolumeVariant,
+) =>
   wgslBlock(
     'DENSITY_VOLUME_HOST_WGSL',
     [
@@ -466,7 +478,9 @@ export const liveShadingProgram = (
 ) => {
   const sparse = sparseSlotsOf(c).length
   if (sparse > DENSITY_VOLUME_MAX_SPARSE)
-    throw new Error(`a density volume graph reads at most ${DENSITY_VOLUME_MAX_SPARSE} sparse volumes`)
+    throw new Error(
+      `a density volume graph reads at most ${DENSITY_VOLUME_MAX_SPARSE} sparse volumes`,
+    )
   return wgslProgram(`${declarations(sparse, c.uses.textures, beer, variant)}\n`, [
     DIRECT_LIGHT_WGSL,
     SHADOW,
@@ -536,7 +550,12 @@ fn dvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(dvComposeIn,dvSamp
  return vec4f(0.0,0.0,0.0,textureLoad(dvHoldoutIn,vec2i(at.xy)/vec2i(i32(dvDownsample()))).x);
 }
 `,
-    [DENSITY_VOLUME_VIEW, DENSITY_VOLUME_PIXEL_RAY_READ, BEER_DATA_WGSL, DENSITY_VOLUME_COMPOSITE_WGSL],
+    [
+      DENSITY_VOLUME_VIEW,
+      DENSITY_VOLUME_PIXEL_RAY_READ,
+      BEER_DATA_WGSL,
+      DENSITY_VOLUME_COMPOSITE_WGSL,
+    ],
   )
 
 /** The layout entries of the composition. */
@@ -622,6 +641,9 @@ export const liveShadingLayoutEntries = (
   ...fogReadLayoutEntries(DENSITY_VOLUME_FOG_BINDINGS, GPUShaderStage.COMPUTE),
   ...(variant === 'boxes' ? [computeBufferEntry(b.boxes, 'read-only-storage')] : []),
   ...(variant === 'adaptiveVolumeShadow'
-    ? [computeBufferEntry(b.adaptiveVolumeShadowList, 'storage'), computeUniformEntry(b.adaptiveVolumeShadowParams)]
+    ? [
+        computeBufferEntry(b.adaptiveVolumeShadowList, 'storage'),
+        computeUniformEntry(b.adaptiveVolumeShadowParams),
+      ]
     : []),
 ]

@@ -91,7 +91,9 @@ interface DebugState extends ProbeLineState {
   /** The tables, each kept with the numbers it was written from (`heldTable`): written again only
    *  where one moved — the lighting update's, the scene's, the world's probes', the view probes'
    *  count and the tiles' —, and the counts two of them read, rewritten in place. */
-  readonly tables: Readonly<Record<'lighting' | 'scene' | 'radiance' | 'counters' | 'tiles', HeldTable>>
+  readonly tables: Readonly<
+    Record<'lighting' | 'scene' | 'radiance' | 'counters' | 'tiles', HeldTable>
+  >
   readonly lightCounts: DirectLightCounts
   readonly sceneCounts: SceneCounts
 }
@@ -128,7 +130,13 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
         lightPatterns: false,
         ies: false,
       },
-      sceneCounts: { placements: 0, meshImprints: 0, imprints: 0, addOps: NO_OPS, removeOps: NO_OPS },
+      sceneCounts: {
+        placements: 0,
+        meshImprints: 0,
+        imprints: 0,
+        addOps: NO_OPS,
+        removeOps: NO_OPS,
+      },
     }
     states.set(rt, state)
   }
@@ -231,7 +239,13 @@ const boxed: { lines: ReturnType<typeof createTextOverlay>['lines'] | undefined 
 }
 
 /** Writes the box of a placement that has mesh imprints (a walk of the placements, nothing made). */
-const boxPlacement = ({ meshImprints, bounds }: { meshImprints: number; bounds: ArrayLike<number> }) => {
+const boxPlacement = ({
+  meshImprints,
+  bounds,
+}: {
+  meshImprints: number
+  bounds: ArrayLike<number>
+}) => {
   if (meshImprints < 0) return
   for (let k = 0; k < 3; k++) {
     low[k] = bounds[k]! / CM
@@ -452,7 +466,8 @@ function cursorImprintDraw(
   probeView: ProbeDebug,
   display: GPUTextureView,
 ) {
-  const imprints = cacheView && (cacheView.viewImprints || cacheView.viewTiles || cacheView.cursorImprint)
+  const imprints =
+    cacheView && (cacheView.viewImprints || cacheView.viewTiles || cacheView.cursorImprint)
   if (imprints) {
     imprintDraw.imprint = state.cursorImprint ??= createCursorImprint(device)
     imprintDraw.rt = rt
@@ -539,7 +554,15 @@ export function encodeSceneDebug(
   const shownCache = cacheShown ? cacheView : undefined
   const next = shownCache ? drawCacheViews(rt, encoder, state, shownCache) : 0
   const after = drawProbeViews(rt, device, encoder, state, probeView, next)
-  const cursorImprint = cursorImprintDraw(rt, device, encoder, state, shownCache, probeView, display)
+  const cursorImprint = cursorImprintDraw(
+    rt,
+    device,
+    encoder,
+    state,
+    shownCache,
+    probeView,
+    display,
+  )
   const appended = drawProbeLines(rt, device, encoder, state, probeView, cursorImprint)
   const line = state.reflection
     ? writeTable(state, gpu.displaySize, state.reflection.text(), after)

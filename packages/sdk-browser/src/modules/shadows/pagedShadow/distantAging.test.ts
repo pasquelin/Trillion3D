@@ -25,7 +25,8 @@ import { giveDistantTurns } from './distantLights.ts'
 import { addPagedShadowLocalLightShadow, pagedShadowLocalViewData } from './localLight.ts'
 import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 
-const PAGED_SHADOW_LIGHT_KEEP_FRAMES = PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
+const PAGED_SHADOW_LIGHT_KEEP_FRAMES =
+  PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
 
 const EYE_VIEW = pagedShadowLocalViewData(
   { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] },
@@ -57,7 +58,9 @@ function distantFrames(
     const maps = mapsOf(changes, n)
     cache.world.note(n, [0], '', VIEW, changed(n))
     cache.beginFrame(n)
-    const now = lights(n).map((light) => addPagedShadowLocalLightShadow(cache, light, [EYE_VIEW], maps))
+    const now = lights(n).map((light) =>
+      addPagedShadowLocalLightShadow(cache, light, [EYE_VIEW], maps),
+    )
     giveDistantTurns(cache, now, maps.shadows.shadowMaxDistantUpdatePerFrame, n, '')
     drawn.push(now.filter((s) => s.cacheEntry.isInvalidated()).map((s) => s.cacheEntry.lightId))
     for (const [k, { cacheEntry }] of now.entries()) {
@@ -87,8 +90,14 @@ test('a distant light takes the last mip alone with its page always marked, what
   const is = (mode: 0 | 1 | 2) =>
     distantFrames(() => near, { shadowDistantLightMode: mode }, 1).setups[0][0]
   assert.equal(is(0).cacheEntry.distant, false)
-  assert.ok(is(1).finestMip < PAGED_SHADOW_MIPS - 1 && !is(1).cacheEntry.distant, 'a near light is not')
-  assert.ok(is(2).cacheEntry.distant && is(2).finestMip === PAGED_SHADOW_MIPS - 1, 'forced: the last mip')
+  assert.ok(
+    is(1).finestMip < PAGED_SHADOW_MIPS - 1 && !is(1).cacheEntry.distant,
+    'a near light is not',
+  )
+  assert.ok(
+    is(2).cacheEntry.distant && is(2).finestMip === PAGED_SHADOW_MIPS - 1,
+    'forced: the last mip',
+  )
   assert.equal(
     distantFrames(FAR, { shadowDistantLightMode: 0 }, 1).setups[0][0].cacheEntry.distant,
     false,

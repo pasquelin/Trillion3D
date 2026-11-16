@@ -38,8 +38,7 @@ const heldValues = new WeakMap<CompiledGraph, ArrayBuffer>()
 /** The values of `compiled`'s volumes (`heldValues`). */
 function valuesOf(compiled: CompiledGraph) {
   let held = heldValues.get(compiled)
-  if (!held)
-    heldValues.set(compiled, (held = new ArrayBuffer(Math.max(compiled.slots.bytes, 16))))
+  if (!held) heldValues.set(compiled, (held = new ArrayBuffer(Math.max(compiled.slots.bytes, 16))))
   return held
 }
 
@@ -230,7 +229,11 @@ export function volumeResourcesOf(
   if (!compiled) return undefined
   const program = programOf(state, rt, device, compiled, c.beerFormat, holdout, variant)
   // The program that builds the adaptive map has that kernel alone; the others, the cache, the march and the beer map's build.
-  if (variant === 'adaptiveVolumeShadow' ? !program.adaptiveVolumeShadow : !program.cache || !program.march || !program.beer)
+  if (
+    variant === 'adaptiveVolumeShadow'
+      ? !program.adaptiveVolumeShadow
+      : !program.cache || !program.march || !program.beer
+  )
     return undefined
   const held = heldOf(state, volume.id)
   const { answer } = held
@@ -254,8 +257,7 @@ export function volumeResourcesOf(
   letGoAll(held.textures)
   if (maps && !atlas) return undefined
   const values = valuesOf(compiled)
-  if (!compiled.slots.fill(volume.graph!, values, 0, maps ? maps.slotOf : NO_SLOT))
-    return undefined
+  if (!compiled.slots.fill(volume.graph!, values, 0, maps ? maps.slotOf : NO_SLOT)) return undefined
   const valuesBuffer = bufferOf(
     state,
     device,

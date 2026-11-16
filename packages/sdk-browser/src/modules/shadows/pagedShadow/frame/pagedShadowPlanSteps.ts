@@ -12,7 +12,10 @@ import {
   pagedShadowAsked,
   type PagedShadowAsked,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
-import { dynamicHzbOf, pagedShadowCoverHolds } from '../../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  dynamicHzbOf,
+  pagedShadowCoverHolds,
+} from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { grantEnginePagedShadow } from './pagedShadowGrant.ts'
 import { growEnginePagedShadow, regrowEnginePagedShadow } from './pagedShadowRegrow.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
@@ -47,12 +50,19 @@ export function heldPagedShadow(rt: WebgpuPagesRuntime, device: GPUDevice, cam: 
   let list = frameLights(rt, 'plan', cam)
   const asked = pagedShadowAsked(rt)
   const remade = !!pagedShadow && settingsRemake(pagedShadow, asked)
-  const held = !!pagedShadow && remade && setMoveHeld(rt, device, list, pagedShadow, asked, fullMapsFor(list))
+  const held =
+    !!pagedShadow && remade && setMoveHeld(rt, device, list, pagedShadow, asked, fullMapsFor(list))
   if (held) list = frameLights(rt, 'plan', cam)
   else forgetSetMove(rt.lights)
   const wanted = fullMapsFor(list)
-  const short = !!pagedShadow && (pagedShadow.res.layout.fullMapCapacity < wanted || pagedShadow.sunMaps < sunMapsFor(list))
-  if (!pagedShadow || (remade && !held) || (short && !growEnginePagedShadow(device, list, pagedShadow, wanted)))
+  const short =
+    !!pagedShadow &&
+    (pagedShadow.res.layout.fullMapCapacity < wanted || pagedShadow.sunMaps < sunMapsFor(list))
+  if (
+    !pagedShadow ||
+    (remade && !held) ||
+    (short && !growEnginePagedShadow(device, list, pagedShadow, wanted))
+  )
     pagedShadow = grantEnginePagedShadow(rt, device, list, wanted)
   else if (!short && !held) pagedShadow = regrowEnginePagedShadow(rt, device, list, pagedShadow)
   return pagedShadow && reserveProjection(rt, device, pagedShadow, list) ? pagedShadow : undefined
@@ -97,7 +107,9 @@ function reserveProjection(
 ) {
   const [width, height] = sharedMaskSize(rt, ...rt.gpu.allocatedSize)
   const needs = maskNeedsFor(rt, list)
-  const growth = masksGrowth(pagedShadow, width, height, needs) + pagedShadowProjectionBytesToMake(pagedShadow.res)
+  const growth =
+    masksGrowth(pagedShadow, width, height, needs) +
+    pagedShadowProjectionBytesToMake(pagedShadow.res)
   if (growth <= 0 || growth <= ledgerRoom(device)) {
     ensureMasks(device, pagedShadow, width, height, needs)
     return projectionReady(pagedShadowProjectionReserve(device, pagedShadow.res))
@@ -124,7 +136,8 @@ export function assignChannels(
   const records = Math.min(plan.projected.length, PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS)
   for (let k = 0; k < records; k++) channels.set(plan.projected[k].id, k)
   // i32 words on the GPU: −1 (no map) is 0xFFFFFFFF.
-  if (pagedShadow.lightIdsData.length < store.count) pagedShadow.lightIdsData = new Uint32Array(store.count * 2)
+  if (pagedShadow.lightIdsData.length < store.count)
+    pagedShadow.lightIdsData = new Uint32Array(store.count * 2)
   pagedShadow.lightIdsData.fill(0xffffffff)
   for (let slot = 0; slot < store.count; slot++) {
     const id = store.ids[slot],

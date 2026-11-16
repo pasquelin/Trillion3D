@@ -202,7 +202,11 @@ export function createEnginePagedShadow(
       prevSlots: 0,
       statsReadback: createReadbackRing(
         device,
-        { label: 'pagedShadow.engine.statsReadback', bytes: PAGED_SHADOW_COUNTERS * 4, count: STATS_READBACKS },
+        {
+          label: 'pagedShadow.engine.statsReadback',
+          bytes: PAGED_SHADOW_COUNTERS * 4,
+          count: STATS_READBACKS,
+        },
         (mapped, staging) => readPagedShadowStats(settles, stats, mapped, staging),
       ),
       accumulate: createStatsAccumulator(device),

@@ -14,15 +14,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { watchDevices, type Heard } from '../../kit/device/deviceWatch.ts'
 import { flatWorld, frame, imageOf, type World } from '../world/appendProof.ts'
-import {
-  BACKGROUND,
-  CASES,
-  FLOOR,
-  PANE,
-  VOLUME,
-  WATER,
-  type WaterCase,
-} from './thinWaterCases.ts'
+import { BACKGROUND, CASES, FLOOR, PANE, VOLUME, WATER, type WaterCase } from './thinWaterCases.ts'
 
 /** Straight down from 8 m: the image's right is the world's +x, its middle row the line z = 0. */
 const LOOK = { eye: [0, 8, 0], at: [0, 0, 0] }

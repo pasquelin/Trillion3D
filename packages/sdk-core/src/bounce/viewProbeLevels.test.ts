@@ -203,8 +203,5 @@ test('the quality scales the rays and the tile, the update speed the history, ea
   // From one up, the tracing's side times the whole number nearest the scale, held to 16.
   assert.deepEqual([gather(2, 0.25), gather(2.4, 0.25), gather(3), gather(4)], [8, 8, 16, 16])
   // The light the rays follow needs the importance sampling on.
-  assert.equal(
-    viewProbeSettings({ viewProbeImportanceSampling: false }).importanceLighting,
-    false,
-  )
+  assert.equal(viewProbeSettings({ viewProbeImportanceSampling: false }).importanceLighting, false)
 })

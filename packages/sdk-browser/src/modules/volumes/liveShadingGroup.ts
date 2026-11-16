@@ -6,7 +6,11 @@ import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'
 import { type VolumeHoldout } from '../../post/volumeHoldout.ts'
 import { pagedShadowOrStandIns } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
-import { DENSITY_VOLUME_BINDING, DENSITY_VOLUME_FOG_BINDINGS, svtBindings } from './liveShadingProgram.ts'
+import {
+  DENSITY_VOLUME_BINDING,
+  DENSITY_VOLUME_FOG_BINDINGS,
+  svtBindings,
+} from './liveShadingProgram.ts'
 import { type BeerBind } from './beerShadowMapGpu.ts'
 import { ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
 import { type SparseVolumeFrameGpu } from './sparseVolumeGpu.ts'
@@ -49,12 +53,20 @@ function variantEntries(c: VolumeGroupInputs, textures: Textures): GPUBindGroupE
   const { program, held, device } = c
   if (program.variant === 'boxes') {
     const stand = bufferOf(held, device, 'boxes stand-in', 256, GPUBufferUsage.STORAGE)
-    return [{ binding: DENSITY_VOLUME_BINDING.boxes, resource: { buffer: textures.boxes ?? stand } }]
+    return [
+      { binding: DENSITY_VOLUME_BINDING.boxes, resource: { buffer: textures.boxes ?? stand } },
+    ]
   }
   if (program.variant === 'adaptiveVolumeShadow') {
     const list =
       textures.adaptiveVolumeShadow?.list ??
-      bufferOf(held, device, 'adaptive volume shadow map list stand-in', 256, GPUBufferUsage.STORAGE)
+      bufferOf(
+        held,
+        device,
+        'adaptive volume shadow map list stand-in',
+        256,
+        GPUBufferUsage.STORAGE,
+      )
     const params =
       textures.adaptiveVolumeShadow?.params ??
       bufferOf(
@@ -78,7 +90,10 @@ function sceneEntries(c: VolumeGroupInputs): GPUBindGroupEntry[] {
   return [
     { binding: DENSITY_VOLUME_BINDING.lights, resource: { buffer: rt.lights.buffer! } },
     { binding: DENSITY_VOLUME_BINDING.pageTable, resource: { buffer: pagedShadow.pageTable } },
-    { binding: DENSITY_VOLUME_BINDING.projectionData, resource: { buffer: pagedShadow.projectionData } },
+    {
+      binding: DENSITY_VOLUME_BINDING.projectionData,
+      resource: { buffer: pagedShadow.projectionData },
+    },
     { binding: DENSITY_VOLUME_BINDING.shadowUniforms, resource: { buffer: pagedShadow.uniforms } },
     { binding: DENSITY_VOLUME_BINDING.shadowPool, resource: { buffer: pagedShadow.pool } },
     { binding: DENSITY_VOLUME_BINDING.shadowView, resource: { buffer: pagedShadow.view } },
@@ -123,7 +138,10 @@ function sideEntries(
 ): GPUBindGroupEntry[] {
   const { held, giView, velocity, taaStand, holdout } = c
   return [
-    { binding: DENSITY_VOLUME_BINDING.giVolume, resource: giView ?? held.scene.stand!.createView() },
+    {
+      binding: DENSITY_VOLUME_BINDING.giVolume,
+      resource: giView ?? held.scene.stand!.createView(),
+    },
     { binding: DENSITY_VOLUME_BINDING.shadow, resource: { buffer: beer.uniform } },
     { binding: DENSITY_VOLUME_BINDING.beerPrevious, resource: beer.previous },
     { binding: DENSITY_VOLUME_BINDING.beerOut, resource: beer.out },
@@ -131,18 +149,26 @@ function sideEntries(
       binding: DENSITY_VOLUME_BINDING.velocity,
       resource: velocity?.view ?? held.scene.standVelocity!.createView(),
     },
-    { binding: DENSITY_VOLUME_BINDING.taaView, resource: { buffer: velocity?.taaView ?? taaStand } },
-    { binding: DENSITY_VOLUME_BINDING.ambient, resource: (textures.ambient ?? held.scene.stand!).createView() },
+    {
+      binding: DENSITY_VOLUME_BINDING.taaView,
+      resource: { buffer: velocity?.taaView ?? taaStand },
+    },
+    {
+      binding: DENSITY_VOLUME_BINDING.ambient,
+      resource: (textures.ambient ?? held.scene.stand!).createView(),
+    },
     {
       binding: DENSITY_VOLUME_BINDING.existence,
       resource: (textures.existence ?? held.scene.stand!).createView(),
     },
-    ...[DENSITY_VOLUME_BINDING.bakedExtinction, DENSITY_VOLUME_BINDING.bakedAlbedo, DENSITY_VOLUME_BINDING.bakedEmission].map(
-      (binding, i) => ({
-        binding,
-        resource: (textures.baked?.[i] ?? held.scene.stand!).createView(),
-      }),
-    ),
+    ...[
+      DENSITY_VOLUME_BINDING.bakedExtinction,
+      DENSITY_VOLUME_BINDING.bakedAlbedo,
+      DENSITY_VOLUME_BINDING.bakedEmission,
+    ].map((binding, i) => ({
+      binding,
+      resource: (textures.baked?.[i] ?? held.scene.stand!).createView(),
+    })),
     ...(holdout ? [{ binding: DENSITY_VOLUME_BINDING.holdout, resource: holdout.view }] : []),
   ]
 }
