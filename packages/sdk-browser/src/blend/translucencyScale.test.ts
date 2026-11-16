@@ -23,7 +23,7 @@ import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 
-test('the settings default to the reference: the full resolution, the render basis, the nearest depth upsample', () => {
+test('the settings default to the full resolution, the render basis, the nearest depth upsample', () => {
   assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyScreenPercentage.default, 100)
   assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyScreenPercentageBasis.default, 0)
   assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyUpsampleMode.default, 1)

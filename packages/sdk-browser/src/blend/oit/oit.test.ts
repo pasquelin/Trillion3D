@@ -36,7 +36,7 @@ import { oitPipelineSet, oitRank } from './oitPipelines.ts'
 import { grantsOit } from './oitDevice.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 
-test('the settings are the reference defaults', () => {
+test('the settings carry their defaults', () => {
   const defaults = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.default]))
   assert.deepEqual(defaults, {
     oitSortedPixels: false,
