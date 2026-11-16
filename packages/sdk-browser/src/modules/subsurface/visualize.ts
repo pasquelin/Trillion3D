@@ -9,6 +9,7 @@ import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.t
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import {
   defaultSkinProfile,
   type SubsurfaceProfile,
@@ -20,23 +21,29 @@ import { subsurfacePrograms } from './pipelines.ts'
 import { SSS_VISUALIZE_ENTRY, SSS_VISUALIZE_WGSL } from './visualizeWgsl.ts'
 
 const FRAGMENT = 2
+const LABEL = `${SUBSURFACE_PASS} visualize`
 
-/** The profile map's programs on a device: its layout, its uniform block and its pipeline. */
+/** The profile map's programs on a device: its uniform block, the group that binds it — made once,
+ *  the block being the device's — and its pipeline. */
 export const visualizePrograms = oncePerDevice((device: GPUDevice) => {
   const shown = device.createBindGroupLayout({
-    label: `${SUBSURFACE_PASS} visualize`,
+    label: LABEL,
     entries: [{ binding: 0, visibility: FRAGMENT, buffer: { type: 'uniform' } }],
   })
+  const block = device.createBuffer({
+    label: LABEL,
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
   return {
-    shown,
-    block: device.createBuffer({
-      label: `${SUBSURFACE_PASS} visualize`,
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    block,
+    group: device.createBindGroup({
+      layout: shown,
+      entries: [{ binding: 0, resource: { buffer: block } }],
     }),
     pipeline: screenPassPipeline(
       device,
-      `${SUBSURFACE_PASS} visualize`,
+      LABEL,
       SSS_VISUALIZE_WGSL,
       SSS_VISUALIZE_ENTRY,
       device.createPipelineLayout({
@@ -45,6 +52,14 @@ export const visualizePrograms = oncePerDevice((device: GPUDevice) => {
     ),
   }
 })
+
+/** The map's words (the display's size, padded) and its groups (the pass's common one, then its
+ *  block's): written in place at each image the map is shown. */
+const mapWords = new Float32Array(4)
+const mapGroups = frameRecord<GPUBindGroup[]>([])
+
+/** The default skin, listed first: row 0 of every profile table. */
+const DEFAULT_SKIN = defaultSkinProfile()
 
 /** The character a profile's number is written with: the digits, then the letters, any other a question mark. */
 const profileChar = (index: number) =>
@@ -131,21 +146,19 @@ export function encodeSubsurfaceDebug(
     const made = visualizePrograms(device)
     const pipeline = made.pipeline.get()
     if (pipeline) {
-      device.queue.writeBuffer(made.block, 0, new Float32Array([...gpu.displaySize, 0, 0]))
-      drawScreenPass(encoder, `${SUBSURFACE_PASS} visualize`, pipeline, gpu.displayView, [
-        source.groups.common,
-        device.createBindGroup({
-          layout: made.shown,
-          entries: [{ binding: 0, resource: { buffer: made.block } }],
-        }),
-      ])
+      mapWords[0] = gpu.displaySize[0]
+      mapWords[1] = gpu.displaySize[1]
+      device.queue.writeBuffer(made.block, 0, mapWords)
+      mapGroups[0] = source.groups.common
+      mapGroups[1] = made.group
+      drawScreenPass(encoder, LABEL, pipeline, gpu.displayView, mapGroups)
     }
     const { white } = DEBUG_COLORS
     text.lines.text('Visualize Screen Space Subsurface Scattering', 30, 28 + TEXT_LINE, white)
-    const entries = [defaultSkinProfile(), ...source.profiles]
-    entries.forEach((profile, index) =>
-      text.lines.text(entryString(index, profile), 30, 28 + (3 + index) * TEXT_LINE, white, 1),
-    )
+    text.lines.text(entryString(0, DEFAULT_SKIN), 30, 28 + 3 * TEXT_LINE, white, 1)
+    const { profiles } = source
+    for (let at = 0; at < profiles.length; at++)
+      text.lines.text(entryString(at + 1, profiles[at]!), 30, 28 + (4 + at) * TEXT_LINE, white, 1)
   }
   if (pixel) {
     writePixelTable(
