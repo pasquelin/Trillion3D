@@ -67,7 +67,8 @@ centimetres. Each setting is the reference console variable of that name, with i
     before the scene opens.
   - One build per distinct mesh, one chunk an image, each within the share of the frame the render
     scale leaves free (`dynamicResolutionHeadroomPercent` of the refresh, 1.7 ms at 60 Hz) of the
-    GPU and of the page's thread, a chunk at most twice the last. The GPU's part is what a voxel
+    GPU and of the page's thread, a chunk at most twice the last; none before the refresh is
+    measured. The GPU's part is what a voxel
     more costs it, the slope of its passes' own times (GPU timestamps) from the smallest chunk to
     the largest: the part every chunk pays whatever its size (1.5 ms on an Apple GPU) shrinks no
     chunk. Without timestamps the GPU's part is not read and the thread's sizes the chunk alone,

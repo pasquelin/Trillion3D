@@ -11,7 +11,7 @@ import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk
 import { createImagePace, createVoxelKernel } from './voxelKernel.ts'
 import { device, job, settle } from './voxelKernel.fixture.ts'
 
-/** A build of `count` chunks — the first of 64 workgroups, the others the least, no share given — whose results come back at the image
+/** A build of `count` chunks — the first of 64 workgroups, the others the least, a share of none — whose results come back at the image
  *  `dueAt` gives the one each is sent in: per image, the chunks sent and the chunks landed, and the first voxels landed in order. */
 async function flightOf(count: number, dueAt: (image: number) => number) {
   const due: { at: number; come: () => void }[] = []
