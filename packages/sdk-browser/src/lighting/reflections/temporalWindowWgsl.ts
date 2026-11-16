@@ -78,7 +78,8 @@ fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
  return TemporalWindow(m,reflectionView.denoise.y*sqrt(max(square/n-m*m,vec3f(0.0))),low,high);
 }
 /** The spread of the light this image's rays round the pixel at \`coord\` brought (\`freshIn\`), on its surface \`layer\` — its point \`P\`, its
- *  lobe of roughness \`rough\` —, a variance of luminance in the denoiser's space: the rays of the 3 × 3 blocks round its own, each traced
+ *  lobe of roughness \`rough\` —, the mean square of their luminances' distance from their mean in the denoiser's space, which a restart's
+ *  second moment adds to its light's square (\`temporalPixel\`): the rays of the 3 × 3 blocks round its own, each traced
  *  from its block's picked pixel (\`reflectionPickedPixel\`) and weighed by that pixel's edge on the pixel's surface
  *  (\`reflectionNeighbourEdge\`, at the young filter's half angle): nothing across an edge. Each block casts its own ray, drawn apart from
  *  its neighbours', so their spread is one ray's noise: never under the noise of the resolved light, which weighs one ray or several —
