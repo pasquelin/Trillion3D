@@ -70,37 +70,31 @@ export function encodeLocalSelfShadows(
 ) {
   const { device } = rt.gpu
   if (!device || firstPersonBoundsOf(rt, bounds)[3]! <= 0) return
-  const reached = jobs.filter((job) => lightAffectsSphere(job.light, bounds, bounds[3]!))
-  const [x0, y0, x1, y1] = scissor ?? [0, 0, rt.gpu.targetSize[0], rt.gpu.targetSize[1]]
+  for (let k = 0; k < jobs.length; k++)
+    if (lightAffectsSphere(jobs[k]!.light, bounds, bounds[3]!)) reached.push(jobs[k]!)
+  rect[0] = scissor ? scissor[0] : 0
+  rect[1] = scissor ? scissor[1] : 0
+  rect[2] = scissor ? scissor[2] : rt.gpu.targetSize[0]
+  rect[3] = scissor ? scissor[3] : rt.gpu.targetSize[1]
   for (let first = 0; first < reached.length; first += SELF_SHADOW_MAX_LIGHTS) {
-    const run = reached.slice(first, first + SELF_SHADOW_MAX_LIGHTS)
-    run.forEach((job, k) => records.set([job.rank, 0, 0, 1], 4 * k))
-    const out = merger.layersFor(
-      rt.gpu,
-      device,
-      rt.gpu.allocatedSize,
-      run.length,
-      false,
-      rt.run.frame,
-    )
-    const traced = runSelfShadow(
-      rt,
-      encoder,
-      settings,
-      { lights: records, count: run.length, output: out.storage, rect: [x0, y0, x1, y1] },
-      views,
-    )
-    if (!traced) return
-    run.forEach((job, k) =>
-      merger.merge(
-        device,
-        encoder,
-        job.format,
-        job.target,
-        out.layers[k]!,
-        [x0, y0, x1, y1],
-        views[3],
-      ),
-    )
+    const count = Math.min(reached.length - first, SELF_SHADOW_MAX_LIGHTS)
+    for (let k = 0; k < count; k++) {
+      records[4 * k] = reached[first + k]!.rank
+      records[4 * k + 1] = 0
+      records[4 * k + 2] = 0
+      records[4 * k + 3] = 1
+    }
+    const out = merger.layersFor(rt.gpu, device, rt.gpu.allocatedSize, count, false, rt.run.frame)
+    if (!runSelfShadow(rt, encoder, settings, records, count, out.storage, 0, rect, views)) break
+    for (let k = 0; k < count; k++) {
+      const job = reached[first + k]!
+      merger.merge(device, encoder, job.format, job.target, out.layers[k]!, rect, views[3])
+    }
   }
+  // Emptied at once: the list never holds a job past its image.
+  reached.length = 0
 }
+
+/** The jobs whose light reaches the first-person objects, and the rectangle of their runs, written in place (`encodeLocalSelfShadows`). */
+const reached: LocalSelfShadow[] = []
+const rect: [number, number, number, number] = [0, 0, 0, 0]

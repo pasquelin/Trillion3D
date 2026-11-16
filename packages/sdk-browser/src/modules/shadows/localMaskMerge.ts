@@ -1,4 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { perViewLayers, type LayerRoom } from '../../gpu/core/layerRoom.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { arrayView, layerView } from '../../gpu/core/textureViews.ts'
@@ -82,24 +83,16 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
     colorAttachments: [attachment],
   })
 
-  const views = perViewLayers<LocalMaskLayers>((old) => {
-    old.texture.destroy()
-    old.hits?.texture.destroy()
-  })
-  const release = (gpu: { viewKey?: object }, replaced = false) =>
-    views.release(viewKey(gpu), replaced)
-  /** Image `frame` is over: the keeping window folds it where no `layersFor` did. */
-  const keep = (gpu: { viewKey?: object }, frame: number) => views.keep(viewKey(gpu), frame)
-
   const layersOf = (
     device: GPUDevice,
     label: string,
-    size: readonly [number, number],
+    width: number,
+    height: number,
     count: number,
   ) => {
     const texture = device.createTexture({
       label,
-      size: [size[0], size[1], count],
+      size: [width, height, count],
       format: 'r32float',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     })
@@ -109,6 +102,23 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
       layers: Array.from({ length: count }, (_, layer) => layerView(texture, layer)),
     }
   }
+  const hitsLabel = `${spec.label} hits`
+
+  const views = perViewLayers<LocalMaskLayers>({
+    make: (room, hits, device, width, height) => ({
+      ...layersOf(device, spec.label, width, height, room),
+      ...(hits && { hits: layersOf(device, hitsLabel, width, height, room) }),
+    }),
+    lacks: (have, hits) => hits !== !!have.hits,
+    retire(old, replaced) {
+      retire(old.device, old.texture, replaced)
+      if (old.hits) retire(old.device, old.hits.texture, replaced)
+    },
+  })
+  const release = (gpu: { viewKey?: object }, replaced = false) =>
+    views.release(viewKey(gpu), replaced)
+  /** Image `frame` is over: the keeping window folds it where no `layersFor` did. */
+  const keep = (gpu: { viewKey?: object }, frame: number) => views.keep(viewKey(gpu), frame)
 
   /** The layers of the view `gpu` for `count` lights at `size`, with the distances of the blockers (`withHits`, kept while the window asks them and dropped when one ends without). They hold the most lights asked in the window of `IDLE_KEEP_IMAGES` images that ends at `frame`: where a window asked for fewer than they hold, they are made again at that. */
   function layersFor(
@@ -119,19 +129,7 @@ export function localMaskMerge(spec: LocalMaskMergeSpec) {
     withHits = false,
     frame = 0,
   ) {
-    return views.layers(
-      viewKey(gpu),
-      device,
-      size.join('x'),
-      count,
-      frame,
-      (room, hits) => ({
-        ...layersOf(device, spec.label, size, room),
-        ...(hits && { hits: layersOf(device, `${spec.label} hits`, size, room) }),
-      }),
-      (have, hits) => hits !== !!have.hits,
-      withHits,
-    )
+    return views.layers(viewKey(gpu), device, size[0], size[1], count, frame, withHits)
   }
 
   /** Takes `layer` into the mask `target` (a view of `format`) over `rect`; `flags` is the surface flags view when the spec names its binding. */
