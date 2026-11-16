@@ -15,7 +15,7 @@ import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
  * from the bottom of the records, the hardware ones from the top (`visibleCap` records in all): a
  * cluster takes its room from the one count of asks (`VIS_ASKED`) before it takes its place in its
  * list, so the two lists share the room, never meet, and a record is written by one cluster alone;
- * a cluster's index in the buffer is its `VisibleClusterIndex`, the number a visibility identifier
+ * a cluster's index in the buffer is the number a visibility identifier
  * carries (`../../../visibility/visWords.ts`).
  */
 

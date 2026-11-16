@@ -238,7 +238,7 @@ function* gridCopies(
   return out
 }
 
-/** The copies of `v` at the points of the Halton sequence from `piece.halton` ( off),
+/** The copies of `v` at the points of the Halton sequence from `piece.halton` (`useGrid` off),
  *  bases 2 along x and 3 along z, each kept or not (`keeps`) and its matrix written at once. A pause
  *  after every `cells` points. The copies kept are a view of the matrices written, never a copy:
  *  their placing copies them once more into its instances. */

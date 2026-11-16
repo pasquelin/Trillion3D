@@ -71,7 +71,7 @@ export interface SkyLightInputs {
   /** The factor the light's colour is multiplied by where `cubemap` was written rescaled to fit the
    *  half float (`openSkyCubemap`); absent, 1. */
   readonly cubemapScale?: number
-  /** The cube the cube blends to and the share of it (`SetCubemapBlend`): the light reads the
+  /** The cube the cube blends to and the share of it: the light reads the
    *  source mixed with the destination by `fraction`, a destination whole where it is 1, its own
    *  `scale` as `cubemapScale` is the source's. Only for a specified cubemap. */
   readonly blend?: {

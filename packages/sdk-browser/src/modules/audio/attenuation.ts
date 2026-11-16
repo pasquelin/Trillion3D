@@ -41,7 +41,7 @@ function naturalAt(settings: SoundAttenuation | null, share: number) {
 }
 
 /**
- * The level left `distance` into a falloff of `falloff` (`AttenuationEval`), its curve read from
+ * The level left `distance` into a falloff of `falloff`, its curve read from
  * `settings`, the distance scaled by `scale` first; from 0 to 1. A distance under the falloff's
  * start reads the curve there (a negative one gives an inverse curve its full level), past its end
  * the curve's end.
@@ -103,7 +103,7 @@ function capsuleDistance(settings: SoundAttenuation | null, m: ArrayLike<number>
 
 /** The cone's level: its sphere of reach from the apex, `coneOffset` behind the node along its
  *  forward (`-z`), times the angle's falloff off that forward; its own sphere round the apex heard
- *  whatever the angle, the louder of the two kept (`AttenuationEvalCone`). */
+ *  whatever the angle, the louder of the two kept. */
 function coneGain(
   settings: SoundAttenuation | null,
   m: ArrayLike<number>,
@@ -218,7 +218,7 @@ export function airCutoff(settings: SoundAttenuation | null, distance: number) {
 }
 
 /** How far out of the listener's focus a sound `azimuth` degrees off its forward stands: 0 in
- *  focus, 1 out of it (`GetFocusFactor`). */
+ *  focus, 1 out of it. */
 export function focusFactor(settings: SoundAttenuation | null, azimuth: number) {
   const inner = clamp(read(settings, D, 'focusAzimuth'), 0, 180)
   const outer = clamp(read(settings, D, 'nonFocusAzimuth'), 0, 180)

@@ -1,7 +1,7 @@
 /**
  * Which lit program a frame asks for, past its bounce: what it leaves out. `sunless` and
- * `localless` leave out the shadow read of one kind of light — a sun's clipmap, a local light's map
- * (`ShadowKinds`) — where every shadowed light of the scene is of the other; never set beside
+ * `localless` leave out the shadow read of one kind of light — a sun's clipmap, a local light's map —
+ * where every shadowed light of the scene is of the other; never set beside
  * `unshadowed`, which leaves out both.
  */
 export type ContractKey = {

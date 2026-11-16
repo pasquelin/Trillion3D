@@ -32,7 +32,7 @@ export interface SkyLightSource {
    *  (`SkyLightInputs.cubemap`, `cubemapScale`). */
   readonly cubemap?: GPUTexture
   readonly cubemapScale?: number
-  /** The cube it blends to and the share of it (`SkyLightInputs.blend`, `SetCubemapBlend`). */
+  /** The cube it blends to and the share of it (`SkyLightInputs.blend`). */
   readonly blend?: SkyLightInputs['blend']
   /** The backdrop the light reads, where the sky module shows one (`SkyLightInputs.backdrop`). */
   readonly backdrop?: SkyLightInputs['backdrop']

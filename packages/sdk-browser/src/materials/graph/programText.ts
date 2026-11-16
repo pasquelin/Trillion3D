@@ -28,7 +28,7 @@ export const GRAPH_CONTEXT = wgslStruct(
 
 /**
  * The direction an orthographic view looks along, from the view-projection matrix `viewProj`, for the
- * context's `viewForward` (`CameraVector`): zero for a perspective view, whose last row holds the
+ * context's `viewForward`: zero for a perspective view, whose last row holds the
  * depth (the clip w), and for an orthographic one — a last row of (0, 0, 0, 1) — the axis its x and
  * y rows leave still, turned to the side of `world`, a point it draws, as seen from `eye`.
  */

@@ -205,8 +205,8 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
  * The contract program a frame lights with, keyed on stable state alone, the kinds the store
  * counts as its lights change (#1362, `createLightKinds`): narrow while the scene's lights fit a tile list (#849); shadow
  * code while a light declares a shadow and `shadowed`, the shadow raster is fitted (#1249), the
- * read of a kind of light (a sun's, a local light's) while a light of that kind declares one
- * (`ShadowKinds`); rectangle code while a light is a rectangle (#1369); lobe code while a surface
+ * read of a kind of light (a sun's, a local light's) while a light of that kind declares one;
+ * rectangle code while a light is a rectangle (#1369); lobe code while a surface
  * the pass lights carries a lobe (`lobed`, `../../materials/surface/physicalLobes.ts`); contact shadow code
  * while the pass casts them (`contact`, `castsContactShadows`); the test of the light groups while a light or
  * an object is in a set other than the default's (`channelled`, `channelledFor`: the pass's objects); the cube code

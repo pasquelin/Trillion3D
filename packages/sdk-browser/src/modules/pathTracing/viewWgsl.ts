@@ -6,7 +6,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
  * runs is one of them):
  * - `inverseViewProjection` the image's, which takes a pixel and its depth back to the world, and `viewProjection` its inverse, which takes a world point to the depth the frame stores;
  * - `eye` the eye in the world, in metres (the scene trace works relative to it, the surface atlas's imprints in the world), and in `w` the pre-exposure the accumulation was started
- *   with (`BaseExposure`: the light of a path is multiplied by it, and the display divides what it shows by the pre-exposure of the image);
+ *   with (the light of a path is multiplied by it, and the display divides what it shows by the pre-exposure of the image);
  * - `tile` the first pixel of the tile and its size, `image` the view's size, the samples the pixel gathers at most (`maxSamples`) and the sample this is (`iteration`);
  * - `seeds` the temporal seed of the random sequence, the most bounces a path takes, the way lights are integrated (`pathTracingMISMode`), the sampler type;
  * - `limits` the brightest a path off the camera adds (`pathTracingMaxPathIntensity`, held to a half float), the caustics' approximation (1 or 0), the alpha of a pixel that

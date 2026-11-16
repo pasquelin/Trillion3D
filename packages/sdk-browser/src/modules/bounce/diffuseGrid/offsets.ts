@@ -48,7 +48,7 @@ async function buildKernel(device: GPUDevice, mode: OffsetMode) {
 }
 
 /**
- * THE MOVE OF THE FIELD'S PROBES OFF THE SURFACES (`ComputeProbeWorldOffsets`, `probeCacheIrradianceProbeOffsetMode`), in the field's cache, before the probes the frame queued are traced: by the pixels
+ * THE MOVE OF THE FIELD'S PROBES OFF THE SURFACES (`probeCacheIrradianceProbeOffsetMode`), in the field's cache, before the probes the frame queued are traced: by the pixels
  * near them (`gbuffer`) or by the world field (`worldField`). `follow` takes the image's surfaces before the update; `before` is the pass, to hand to the cache. Nothing runs while the
  * kernel compiles (or failed to: `failed` hears it and the probes keep no offset) or the image has not given its surfaces: the probes stand where they did.
  */

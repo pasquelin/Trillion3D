@@ -22,7 +22,7 @@ export const CONE_STEPS = 10
 /** The cones over a hemisphere. */
 export const CONE_DIRECTIONS = 9
 /** The side, in pixels of the normals and depths grid, of a tile of the objects' culling and of the threadgroup
- *  of the normals (`GDistanceFieldAOTileSize`). */
+ *  of the normals. */
 export const TILE_SIZE = 16
 /** The rings of the low-poly sphere that bounds a mesh (`sphere.ts`): the factor that puts the edges of its faces on
  *  the true sphere follows from them. */

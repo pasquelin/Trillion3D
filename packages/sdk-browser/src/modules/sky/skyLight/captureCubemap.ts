@@ -69,8 +69,8 @@ const copyPrograms = (shared: CubemapShared) => ({
 })
 
 /**
- * The capture of a specified cubemap, and of the cube it blends to (`SkyLightInputs.blend`,
- * `SetCubemapBlend`): `encode` this frame's work — the source first, the destination in the frames
+ * The capture of a specified cubemap, and of the cube it blends to (`SkyLightInputs.blend`):
+ * `encode` this frame's work — the source first, the destination in the frames
  * after the source is done —, `reset` when the targets or the source change, `done`, `layer` and
  * `blend` for what the lighting reads (the light's colour carries the pair's one rescale,
  * `skyLightColorScale`).

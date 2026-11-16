@@ -44,7 +44,7 @@ export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSe
 }
 
 /**
- * The extents of the atlases the field's probes keep beside the probe cache's own (`CalculateIrradiance`): the irradiance maps — a probe's square of `irradianceResolution` texels with a
+ * The extents of the atlases the field's probes keep beside the probe cache's own: the irradiance maps — a probe's square of `irradianceResolution` texels with a
  * border of one all round, so that a bilinear read at its edge needs nothing beyond it — and the occlusion maps likewise, `rowProbes` probes along a row of the pool (`probeRowOf`), the rows
  * the pool holds.
  */

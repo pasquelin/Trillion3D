@@ -228,7 +228,7 @@ function writerOf(g: CompiledGraph): ClosureWriter | undefined {
       : ''
     const share = coverageOf(g, k, blended)
     const layer = layerFactor(g, k)
-    // The base's light is attenuated going down and coming back, both by the tops' uncovered share: the view's (`LuminanceWeightV`) and the light's (`LuminanceWeight`, one minus the coverage above).
+    // The base's light is attenuated going down and coming back, both by the tops' uncovered share: the view's and the light's (one minus the coverage above).
     const layerLine = layer ? `  let mgLayer=${layer};\n` : ''
     const coverage = layer
       ? `closureOuts[${k}].coverage=closureWeightedWord(${share},mgLayer*mgLayer);`

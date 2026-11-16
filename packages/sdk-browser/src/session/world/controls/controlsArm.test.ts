@@ -132,7 +132,7 @@ test('at the eye a lagging arm lags at no length; stretched, it goes on from whe
   const held = camera.position.z
   controls.armLength = 3
   live(1 / 60)
-  // One `VInterpTo` of the frame from where the lag held the origin, then 3 m behind it: no snap.
+  // One lag step of the frame from where the lag held the origin, then 3 m behind it: no snap.
   const lagged = held + (controls.feet.z - held) * (4 / 60)
   const behind = camera.position.z - lagged - 3
   assert.ok(Math.abs(behind) < 1e-9, `the arm's first frame is ${behind} m off the lag`)

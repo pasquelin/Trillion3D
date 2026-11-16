@@ -32,7 +32,7 @@ type LitVariantsOptions<P> = {
 /**
  * The lit programs of one pass, each compiled the first time a frame asks for it: with or without
  * bounce, wide or narrow (#849), with or without shadow code (#1249), with the shadow read of a
- * sun, of a local light, or of both (`ShadowKinds`), with or without rectangle
+ * sun, of a local light, or of both, with or without rectangle
  * code (#1369). A narrow program reads at most `TILE_LIGHTS` lights, so it stands in for no wide
  * one; an unshadowed one reads no shadow, so it stands in for no scene that holds one; a rectless
  * one shades no rectangle, so it stands in for no scene that holds one; a wide program with shadow

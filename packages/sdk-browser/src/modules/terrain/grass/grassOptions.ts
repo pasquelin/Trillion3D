@@ -6,36 +6,36 @@ import type { TerrainLayer } from '../layers.ts'
 
 /** One kind of grass a terrain's grass grows. */
 export type GrassVariety = {
-  /** The compiled model each copy draws (`GrassMesh`): copies of it, a model's instances a part of
+  /** The compiled model each copy draws: copies of it, a model's instances a part of
    *  the terrain each (`object.instances`). */
   model: LoadedModel
   /** Copies per 100 m² — a square 10 m a side — where the layer weighs 1, 0 to 1000
-   *  (`GrassDensity`). @defaultValue 400 */
+   *  @defaultValue 400 */
   density?: number
   /** Copies on a jittered grid; `false`, on the points of a Halton sequence.
    *  @defaultValue true */
   useGrid?: boolean
   /** How far a copy may stand off its grid point, 0 to 1 of half a cell, held below 0.99
-   *  (`PlacementJitter`). @defaultValue 1 */
+   *  @defaultValue 1 */
   placementJitter?: number
-  /** Metres from the eye at which a copy's fade begins (`StartCullDistance`), which a graph reads
+  /** Metres from the eye at which a copy's fade begins, which a graph reads
    *  (`perInstanceFadeAmount`). @defaultValue 100 */
   startCullDistance?: number
-  /** Metres from the eye past which a copy is not drawn (`EndCullDistance`); copies are grown
+  /** Metres from the eye past which a copy is not drawn; copies are grown
    *  within 1.3 times it of an eye and let go past 1.4 times; 0 grows none. @defaultValue 100 */
   endCullDistance?: number
   /** The layer weights a copy grows at: above the first, up to the second
-   *  (`AllowedDensityRange`). @defaultValue [0, 1] */
+   *  @defaultValue [0, 1] */
   allowedDensityRange?: readonly [number, number]
   scaling?: 'uniform' | 'free' | 'lockXZ'
-  /** The range each axis's scale is drawn within, y up (`ScaleX`, `ScaleZ`, `ScaleY`): a range of
+  /** The range each axis's scale is drawn within, y up: a range of
    *  no width above 0 is that scale, none drawn. @defaultValue [1, 1] */
   scaleX?: readonly [number, number]
   scaleY?: readonly [number, number]
   scaleZ?: readonly [number, number]
-  /** Each copy turned about its up by an angle of its own (`RandomRotation`). @defaultValue true */
+  /** Each copy turned about its up by an angle of its own. @defaultValue true */
   randomRotation?: boolean
-  /** Each copy's up along the normal of the triangle it stands on (`AlignToSurface`).
+  /** Each copy's up along the normal of the triangle it stands on.
    *  @defaultValue true */
   alignToSurface?: boolean
   /** Whether its copies cast shadows. @defaultValue true */
