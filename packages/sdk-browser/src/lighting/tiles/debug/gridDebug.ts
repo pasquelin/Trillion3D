@@ -3,9 +3,9 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
 } from '../../../diagnostic/see/screenPass.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { chainReady } from '../../deferred/fullscreen.ts'
 import { lightGridMode } from '../../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'
@@ -56,7 +56,8 @@ export function encodeLightGridDebug(
         words: new Uint32Array(PARAM_WORDS),
       }),
     )
-  if (!chainReady(state.pipeline)) return
+  const pipeline = screenPassReady(state.pipeline)
+  if (!pipeline) return
   const [width, height] = gpu.displaySize
   const slice = readHizSetting(rt, 'lightGridDebugSlice')
   state.words.set([
@@ -70,7 +71,6 @@ export function encodeLightGridDebug(
     lights.lightsActive,
   ])
   device.queue.writeBuffer(state.params, 0, state.words)
-  const pipeline = state.pipeline.get()!
   drawScreenPass(encoder, PASS, pipeline, gpu.displayView, [
     screenPassGroup(device, pipeline, [
       { buffer: state.params },

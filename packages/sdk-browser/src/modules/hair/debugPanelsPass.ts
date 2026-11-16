@@ -3,6 +3,7 @@ import {
   drawScreenPass,
   screenPassGroup,
   screenPassPipeline,
+  screenPassReady,
 } from '../../diagnostic/see/screenPass.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -113,7 +114,7 @@ export function createDebugPanelsGpu(device: GPUDevice) {
       atlases: { frontView: GPUTextureView; layersView: GPUTextureView },
       scale: number,
     ) {
-      const pipeline = atlas.get()
+      const pipeline = screenPassReady(atlas)
       if (!pipeline) return
       atlasWords[0] = scale
       device.queue.writeBuffer(atlasBlock, 0, atlasWords)
@@ -127,7 +128,7 @@ export function createDebugPanelsGpu(device: GPUDevice) {
       size: readonly [number, number],
       inputs: DebugVoxelInputs,
     ) {
-      const pipeline = voxelPipelines.of(inputs.mipmap)(device).get()
+      const pipeline = screenPassReady(voxelPipelines.of(inputs.mipmap)(device))
       if (!pipeline) return
       writeVoxelBlock(device, voxelBlock, voxelWords, size, inputs)
       groups[0] = voxelGroup(device, pipeline, inputs.set, inputs.viewBuffer, inputs.depth)
