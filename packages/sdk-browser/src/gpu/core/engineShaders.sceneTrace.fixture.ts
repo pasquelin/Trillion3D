@@ -22,6 +22,7 @@ import {
   RTT_TEMPORAL_ENTRY,
   tracedTranslucencyDenoiseProgram,
 } from '../../lighting/reflections/translucency/denoiseWgsl.ts'
+import { TRACED_TRANSLUCENCY_COMPOSE_WGSL } from '../../lighting/reflections/translucency/stage.ts'
 import { tracedTranslucencyProgram } from '../../lighting/reflections/translucency/traceWgsl.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
@@ -71,6 +72,7 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   TRACED_TRANSLUCENCY_RESOLVE_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_RESOLVE_ENTRY),
   TRACED_TRANSLUCENCY_TEMPORAL_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_TEMPORAL_ENTRY),
   TRACED_TRANSLUCENCY_SPATIAL_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_SPATIAL_ENTRY),
+  TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   SCENE_CULL_WGSL,
   // The culling of a session that draws copies of models' instances, from their words (`copies`).
   SCENE_CULL_COPIES_WGSL: sceneCullWgsl(true),
