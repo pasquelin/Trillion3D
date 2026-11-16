@@ -21,6 +21,8 @@ import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { createReflectionsGate } from './world/engine.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { runtime } from '../../frame/slots/passSlotRun.fixture.ts'
+import { REFLECTIONS_SLOT } from './engine.ts'
 
 type Session = ReturnType<typeof litSession>
 
@@ -99,6 +101,20 @@ test("the trace's word turns its world's gate and tells the world; a session ope
   assert.deepEqual([gate.drawn, told], [false, [false, false]])
   modules.page.set('reflections', true)
   assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
+})
+
+test('an image wants the code only where it would trace: the module on, a lit view holding its reflection, the settings tracing', () => {
+  /** The pass slots' stand-in runtime, its view lit or raw, holding a reflection, over `context`. */
+  const viewed = (lit: boolean, context: Record<string, unknown> = {}) =>
+    Object.assign(runtime(lit, context), { gpu: { deferred: {}, reflection: {} } })
+  const wanted = REFLECTIONS_SLOT.wanted
+  assert.equal(wanted(viewed(true)), true, 'a lit view at the default level')
+  assert.equal(wanted(viewed(false)), false, 'a raw view traces nothing')
+  assert.equal(wanted(runtime()), false, 'a view with no reflection made')
+  assert.equal(wanted(viewed(true, { reflectionsGate: { drawn: false } })), false, 'the module off')
+  assert.equal(wanted(viewed(true, { reflectionQuality: 'off' })), false, 'the setting off')
+  const glass = { reflectionQuality: 'off', rayTracedTranslucency: 'on' }
+  assert.equal(wanted(viewed(true, glass)), true, 'the see-through surfaces traced')
 })
 
 test("the module off resolves the reflections' settings as `reflectionQuality: 'off'`, whatever the setting says; on, the setting decides", () => {

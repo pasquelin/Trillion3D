@@ -1570,7 +1570,10 @@ gate is one record for the world's life, handed by reference to every session it
 reading (`reflectionsRun`, `world/gate.ts`) is folded into the one reader of the reflections'
 settings (`lighting/reflections/settings.ts`): off, the settings resolve as `reflectionQuality:
 'off'` whatever it says — no ray traced, the surfaces reading the probes' field, the front layer
-traced by none —, and the same reading answers the row's `wanted`, the reading of the code the
+traced by none —, and the same reading answers the row's `wanted` — with the view's facts: an image
+wants the code where the active view holds its reflection, is lit (a raw view traces nothing) and
+the settings trace the reflections or the see-through surfaces (`reflectionsWanted`, `wanted.ts`),
+which the kernels' ask reads too —, the reading of the code the
 renderer calls (`reflectionsCode`, none while the module is off), the code's ask of the kernels and
 the debug view of the reflection rays. The view stays staged whatever the module says: the screen
 probes and the translucency's light read it, and its staging, its lit image and the probes' needs
@@ -1589,7 +1592,8 @@ none; the start turns the gate on and has the open session draw its views again 
 and stages, the scene stage's hardware twin, the meshes' fields stage, the hit lighting's own
 passes, the radiance cache's stage, the accumulation, the last filter and the see-through surfaces
 drawn by rays —, fetched as the preparation of every session starts while the module runs
-(`reflectionsAhead`: the row's `wanted` is the module's word alone, known at once), so the
+(`reflectionsAhead`: the preparation makes the trace's kernels on the module's word alone, known at
+once), so the
 renderer's chunk holds none of it (`scripts/build/not-in-renderer-lighting.ts`) but the row and the
 reading of its code, which the pre-light step (the trace and the grids' keeping windows), the
 transparents (the see-through surfaces drawn by rays) and the view's staging (the kernels following
