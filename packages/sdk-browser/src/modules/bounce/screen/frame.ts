@@ -32,7 +32,13 @@ import { preExposureOf } from '../../../post/exposure/pre.ts'
 import { mostClosures } from '../../../frame/prepare/closures.ts'
 import { singleBounceLightWord } from '../../../lighting/rays/hit/listPasses.ts'
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
-import { castsThroughTriangles, screenProbesCast } from '../../../lighting/bounce/screen/cast.ts'
+import {
+  bounceLitImage,
+  bounceLitOwed,
+  castsThroughTriangles,
+  indirectSourceOf,
+  screenProbesCast,
+} from '../../../lighting/bounce/screen/cast.ts'
 import { leaveToSkyLight, tellLighting } from '../../../lighting/bounce/screen/indirectWords.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { encodeOcclusionOnly } from './encode.ts'
@@ -617,17 +623,21 @@ function encodeTileOcclusion(
   return { view: run.view, reduction: settings.occlusionDownsample, bent: settings.bentNormal }
 }
 
+/** The settings of the field's short-range occlusion pass over the probes' `base`, none where the field searches none. */
+const fieldOcclusionOf = (base: ScreenProbeSettings) =>
+  fieldSearchesOcclusion(base) ? fieldOcclusionSettings(base) : undefined
+
+/** The settings of the reservoir gather's short-range occlusion pass over the probes' `base` for a view `width` pixels wide, none where it searches none. */
+const reservoirOcclusionOf = (base: ScreenProbeSettings, width: number) =>
+  reservoirSearchesOcclusion(base, width) ? reservoirOcclusionSettings(base, width) : undefined
+
 /** THE FIELD'S SHORT-RANGE OCCLUSION (`irradianceFieldShortRangeAORadius`, the reference's `ComputeScreenSpaceShortRangeAO` run for the field with a reach of twice the radius in pixels), over the tile the radius names. */
 export const encodeFieldOcclusion = (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) =>
-  encodeTileOcclusion(rt, encoder, (base) =>
-    fieldSearchesOcclusion(base) ? fieldOcclusionSettings(base) : undefined,
-  )
+  encodeTileOcclusion(rt, encoder, fieldOcclusionOf)
 
 /** THE RESERVOIR GATHER'S SHORT-RANGE OCCLUSION (`reservoirGatherShortRangeAO`, the same pass with a reach of `reservoirGatherShortRangeAOMaxScreenTraceFraction` of the view's width). */
 export const encodeReservoirOcclusion = (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) =>
-  encodeTileOcclusion(rt, encoder, (base, width) =>
-    reservoirSearchesOcclusion(base, width) ? reservoirOcclusionSettings(base, width) : undefined,
-  )
+  encodeTileOcclusion(rt, encoder, reservoirOcclusionOf)
 
 /** The stage a pass of the frame added (`rt.bounce.stage`) with its kernel, where it is compiled and the radiance cache is there to read. */
 function stageOf(
@@ -759,17 +769,27 @@ const cacheLightOf = (rt: WebgpuPagesRuntime, device: GPUDevice, settings: Scree
 
 /** Asks the screen probes' kernels of the device at a frame's entry, off the frame, once the image is lit by the probes' level
  *  (the blue noise they read is asked beside them, `askBlueNoise`): the kernels compile off the frame (`track`) and the image is
- *  drawn without the probes meanwhile, never compiling a kernel itself. */
+ *  drawn without the probes meanwhile, never compiling a kernel itself. While the session wakes for the bounce's code
+ *  (`WebgpuBounceState.waking`), its images the module off's, they are asked by the bounce as asked (`bounceLitOwed`) —
+ *  with the short-range occlusion's kernel where the irradiance field or the reservoirs gather in their place —, so the
+ *  image that wakes it casts them. Answers whether the kernels the image's gather reads have answered — made, or refused
+ *  (`ScreenProbeStore.reason`) —, or none is owed: what the waking waits for (`wakeBounce`). */
 export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!screenProbesCast(rt)) return
+  const { waking } = rt.bounce
+  if (!(waking ? bounceLitOwed(rt) : bounceLitImage(rt))) return true
+  const source = indirectSourceOf(rt)
   const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)
-  screenProbeKernelsOf(store).kernelsFor(
-    device,
-    settings,
-    cacheLightOf(rt, device, settings),
-    (rt.gpu.surfaces?.closures ?? 1) > 1,
-  )
+  const kernels = screenProbeKernelsOf(store)
+  if (source === 'probes') {
+    const closures = (rt.gpu.surfaces?.closures ?? 1) > 1
+    const made = kernels.kernelsFor(device, settings, cacheLightOf(rt, device, settings), closures)
+    return !!made || store.reason !== null
+  }
+  if (!waking || (source !== 'field' && source !== 'reservoirs')) return true
+  const width = rt.gpu.targetSize[0]
+  const occlusion = source === 'field' ? fieldOcclusionOf(settings) : reservoirOcclusionOf(settings, width)
+  return !occlusion || !!kernels.occlusionFor(device, occlusion) || store.reason !== null
 }
 
 /** Whether the view's screen probes still build their history: the last image cast them, the history is temporal, and fewer

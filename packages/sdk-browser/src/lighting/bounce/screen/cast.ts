@@ -11,6 +11,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceHasLight, wantsContractLighting } from '../../../frame/prepare/lit.ts'
+import { bounceAsked } from '../../../frame/backend/state/bounce.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 
 /** Whether the level draws anything: a level that casts probes does. */
@@ -44,17 +45,27 @@ export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
     : 'probes'
 }
 
+/** Whether the bounce lights this image's pixels by its word `on`, the rest of `bounceLitImage`'s rule read. */
+const litBy = (rt: WebgpuPagesRuntime, on: boolean) =>
+  on &&
+  bounceHasLight(rt) &&
+  wantsContractLighting(rt) &&
+  drawsLit(rt.run.diagnostic) &&
+  levelDraws(rt)
+
 /**
  * Whether the bounce lights this image's pixels, by whatever gathers them (`indirectSourceOf`): the bounce asked, the world holding what it lights with (`bounceHasLight`), a view of the lit image (not a raw
  * diagnostic one), and a level that draws (`levelDraws`). The rule of what does not depend on the final gather: the vectors the velocity stage draws and the translucency volume are made by it, as the reference's
  * are whichever method gathers the opaque surfaces' light.
  */
-export const bounceLitImage = (rt: WebgpuPagesRuntime) =>
-  rt.bounce.wanted &&
-  bounceHasLight(rt) &&
-  wantsContractLighting(rt) &&
-  drawsLit(rt.run.diagnostic) &&
-  levelDraws(rt)
+export const bounceLitImage = (rt: WebgpuPagesRuntime) => litBy(rt, rt.bounce.wanted)
+
+/**
+ * Whether the bounce will light this image's pixels once the session no longer wakes for its code (`WebgpuBounceState.waking`): the rule of
+ * `bounceLitImage` with the bounce as the host and the module ask it (`bounceAsked`), its code's readiness aside. What the code asks of the
+ * device while the session wakes, so the image that wakes it draws what it reads (`askScreenProbes`).
+ */
+export const bounceLitOwed = (rt: WebgpuPagesRuntime) => litBy(rt, bounceAsked(rt))
 
 /**
  * Whether the screen probes' pass runs this image: the bounce lights the image (`bounceLitImage`) and its pixels are gathered by the probes (`indirectSourceOf`). The one reading of that rule: the probes' own pass asks its
