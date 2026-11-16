@@ -153,12 +153,12 @@ export class InputGraph extends MathGraph {
   }
   /** The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and
    *  the same at every image and in every pass, opaque or translucent — held to one of 16 384 parts,
-   *  at its middle (the reference's `PerInstanceRandom`); 0 on any other object. */
+   *  at its middle; 0 on any other object. */
   perInstanceRandom() {
     return this.addNode('perInstanceRandom')
   }
   /** How much of the copy of a model's instances drawn is left by its fade: 1 nearer than its
-   *  start cull distance, falling to 0 at its end (the reference's `PerInstanceFadeAmount`); 1 on
+   *  start cull distance, falling to 0 at its end; 1 on
    *  any other object. */
   perInstanceFadeAmount() {
     return this.addNode('perInstanceFadeAmount')
@@ -196,13 +196,7 @@ export class InputGraph extends MathGraph {
     const { position, filterWidth, ...props } = options
     return this.wire('noise', { position, filterWidth }, given(props))
   }
-  /** A vector noise of `position` (the world position where not wired), Unreal's VectorNoise:
-   *  `cellnoise` (the default) a random colour, each channel 0 to 1, for each unit cell of the
-   *  lattice; `voronoi` the point nearest to the position among the points jittered in the cells
-   *  (rgb) and its distance (a) — every position of one Voronoi cell finds the same point, the
-   *  cell's identifier, which a `cellnoise` of it turns into a random colour for each cell. As the
-   *  reference gives it, the point is taken in the lattice half a cell over at quality 3, and for
-   *  the half-cell points at quality 2: its rgb is then the point's position plus 0.5 on each axis.
+  /**
    *  `quality`, 1 to 4, searches 8, 16, 27 or 32 cells; `tiling` repeats the lattice every
    *  `tileSize` cells. */
   vectorNoise(options: VectorNoiseOptions = {}) {

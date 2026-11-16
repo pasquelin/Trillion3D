@@ -84,7 +84,7 @@ export interface MaterialParameters {
   subsurfaceOpacity?: number
   /** The share of an `eye` surface that is iris, 0 (sclera) to 1. @defaultValue 1 */
   irisMask?: number
-  /** How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity (the reference's iris distance pin). @defaultValue 0.1 */
+  /** How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity. @defaultValue 0.1 */
   irisDistance?: number
   /** The subsurface profile of the pixels of its graph's subsurface-profile and eye shading models: how the light scatters under the surface
    *  (see `SubsurfaceProfile`: `scatterRadius`, `subsurfaceColor`, `falloffColor`, `boundaryColorBleed`, `extinctionScale`,
@@ -184,7 +184,7 @@ export interface MaterialParameters {
     number,
     number,
   ]
-  /** Whether a double-sided see-through surface is drawn in two passes, its back faces then its front faces, so a closed shape shows its far side through its near one; false draws both sides in one pass that culls neither, as the reference does. The two passes cost the surface twice the draws. @defaultValue false */ twoSidedPasses?: boolean
+  /** Whether a double-sided see-through surface is drawn in two passes, its back faces then its front faces, so a closed shape shows its far side through its near one; false draws both sides in one pass that culls neither. The two passes cost the surface twice the draws. @defaultValue false */ twoSidedPasses?: boolean
   /** Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it (a curved surface far away reads rougher, so its highlight does not flicker). @defaultValue false */ normalCurvatureToRoughness?: boolean
   /** The greatest distance, in metres along each axis, the `worldPositionOffset` output may move a vertex: the offset is held to it, and the bounds of the surface's clusters grow by it where the view and the shadows decide what is seen. 0 holds nothing and grows nothing. @defaultValue 0 */ maxWorldPositionOffset?: number
   /** Whether the `worldPositionOffset` output is evaluated whatever the object's switch (`Object3D.evaluateWorldPositionOffset`) and its distance (`Object3D.worldPositionOffsetDisableDistance`) say. @defaultValue false */ alwaysEvaluateWorldPositionOffset?: boolean

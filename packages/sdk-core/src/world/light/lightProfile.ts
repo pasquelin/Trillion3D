@@ -1,7 +1,7 @@
 import { weakValues } from '../../runtime/weakValues.ts'
 
 /**
- * A LIGHT PROFILE (Unreal's IES Texture): the shape of the light a lamp gives, as an IES photometric file
+ * A LIGHT PROFILE: the shape of the light a lamp gives, as an IES photometric file
  * measures it, which any point or spot light wears (`light.iesProfile = profile`), read toward the light's target and round its
  * node's own up. Made by `loader.lightProfile` from a file or its bytes, by the rules the compiler reads a scene's profiles with; a
  * world holds its texture while a light it shows wears it, and lets it go once none does.
@@ -19,8 +19,6 @@ export interface LightProfile {
   readonly texels: Uint16Array<ArrayBuffer>
 }
 
-/** The profiles read so far (`loader.lightProfile`), by id, each held weakly: a lamp that wears one holds it, by the profile or by its
- *  id (`Light.iesProfile`), as Unreal's light holds its IES texture; one nothing holds is let go. */
 const read = weakValues<string, LightProfile>()
 
 /** Lists `profile` among the profiles read. */

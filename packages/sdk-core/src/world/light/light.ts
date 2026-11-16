@@ -213,11 +213,8 @@ export class Light extends Object3D {
    *  channel (`Object3D.lightGroups`). Channel 0 alone by default; written whole, it reaches the
    *  world at once. @defaultValue {"channel0": true, "channel1": false, "channel2": false} */
   declare lightGroups: Readonly<LightGroups>
-  /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a
-   *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
-   *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile
-   *  read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as
-   *  Unreal's light holds its texture; `null` for none. An id of no character is refused with the `TypeError` of `Fields.set`,
+  /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up.
+   *  An id of no character is refused with the `TypeError` of `Fields.set`,
    *  written or given to its maker. @defaultValue null */
   get iesProfile(): string | null {
     return wornProfileId(this)

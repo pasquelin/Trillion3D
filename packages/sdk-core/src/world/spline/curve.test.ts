@@ -1,6 +1,3 @@
-// The curve of a spline mesh: Hermite segments through the points, Catmull-Rom tangents where a
-// point gives none, a share of a segment's length turned back into its parameter, and copies
-// tiled along a segment as Unreal's landscape spline tiles them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -93,7 +90,7 @@ test('a share of the length is run at the parameter that runs it, however fast t
   assert.ok(Math.abs(lengthTable(arc)[LENGTH_STEPS] - (Math.PI * r) / 2) < 0.01)
 })
 
-test('copies are tiled as Unreal tiles them: the nearest whole number, all stretched alike', () => {
+test('copies are tiled: the nearest whole number, all stretched alike', () => {
   near(
     tileShares(10, () => 3, true),
     [0, 1 / 3, 2 / 3, 1],
@@ -118,7 +115,6 @@ test('copies are tiled as Unreal tiles them: the nearest whole number, all stret
     tileShares(10, (at) => (at < 0.5 ? 2 : 6), true),
     [0, 1 / 6, 1 / 3, 1 / 2, 1],
   )
-  // Twenty at most, Unreal's landscape spline segment's.
   assert.equal(tileShares(1000, () => 1, true).length, 21)
   near(
     tileShares(10, () => 3, false),

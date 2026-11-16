@@ -1,6 +1,3 @@
-// A camera's post-process settings, as Unreal's holds its `PostProcessSettings`
-// and `PostProcessBlendWeight`: fields of the world's settings Unreal's has,
-// checked as they are written, the console variables never among them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { camera } from './index.ts'
@@ -86,7 +83,6 @@ test('the settings are checked whole and held frozen, a field left out or null d
   )
   assert.throws(() => resolveCameraPost({ sharpness: 11 }), /sharpness/)
   assert.throws(() => resolveCameraPost({ vignette: -1 }), /vignette/)
-  // A console variable of Unreal's is the world's alone, never a camera's.
   for (const field of ['lutSize', 'tonemapperQuality', 'exposureLensAttenuation', 'bloomQuality'])
     assert.throws(
       () => resolveCameraPost({ [field]: 1 } as CameraPostProcessSettings),

@@ -1,9 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A film camera as Unreal's: its field of view the film's height through the
-// lens (`GetVerticalFieldOfViewInternal`, the crop taken), its current values held to the lens'
-// limits (`RecalcDerivedData`), and its depth of field pass handed the lens (`UpdateCameraLens`).
-// References from Unreal's formulas: 2·atan(height / 2f), in degrees.
 import { FilmCamera } from './filmCamera.ts'
 import { effect } from '../../effect/index.ts'
 import { createSequence } from '../../sequence/sequenceTracks.ts'
@@ -15,7 +11,7 @@ const near = (actual: number, expected: number, what: string) =>
 test('the field of view is the film height through the lens, cropped where the crop is wider', () => {
   const lens = new FilmCamera()
   assert.deepEqual([lens.focalLength, lens.sensorWidth, lens.sensorHeight], [35, 23.76, 13.365])
-  near(lens.fov, 21.618615677829656, 'Unreal default lens on its 16:9 film')
+  near(lens.fov, 21.618615677829656, 'default lens on its 16:9 film')
   lens.focalLength = 50
   lens.cropAspectRatio = 2.39
   near(lens.croppedSensorHeight, 9.94142259414226, 'cropped to 2.39')
@@ -93,7 +89,7 @@ test('a sequence animates the lens like any property; a clone keeps it', () => {
 
 test('the picture keeps the film’s shape by default, the crop’s where it names one', () => {
   const lens = new FilmCamera()
-  assert.equal(lens.constrainAspectRatio, true, 'Unreal’s film camera constrains its aspect ratio')
+  assert.equal(lens.constrainAspectRatio, true, 'the film camera constrains its aspect ratio')
   near(lens.aspect, 23.76 / 13.365, 'its 16:9 film')
   lens.squeezeFactor = 2
   near(lens.aspect, (2 * 23.76) / 13.365, 'an anamorphic lens: desqueezed')

@@ -101,7 +101,7 @@ test('a write to the convolution or the dirt mask names what it changes, and the
   assert.equal(bloom.idle, true)
 })
 
-test('the bloom is drawn at the reference’s defaults: all six levels, no cross, half the width', () => {
+test('the bloom is drawn at its defaults: all six levels, no cross, half the width', () => {
   assert.deepEqual(resolveSettings(BLOOM_RULES, {}), {
     bloomQuality: 'highest',
     bloomCross: 0,
@@ -140,7 +140,7 @@ test('a world starts with the default motion blur and bloom in its chain, which 
   assert.deepEqual([chain.size, chain.revision, asked], [0, 1, 1], 'a removal is')
 })
 
-test('motion blur takes its defaults — the reference’s but a lighter amount — and refuses a value outside its range', () => {
+test('motion blur takes its defaults — but a lighter amount — and refuses a value outside its range', () => {
   const blur = effect.motionBlur()
   assert.deepEqual(
     [blur.amount, blur.max, blur.targetFps, blur.cameraMotion],
@@ -179,7 +179,7 @@ test('a motion blur writes reach the chain, and it is idle where it blurs nothin
   chain.add(blur)
   assert.equal(blur.idle, false)
   blur.max = 0.001
-  assert.equal(blur.idle, true, 'the reference blurs nothing at a longest streak of 0.001')
+  assert.equal(blur.idle, true, 'nothing blurs at a longest streak of 0.001')
   blur.max = 5
   blur.amount = 0
   assert.equal(blur.idle, true, 'nor at an amount of 0')
@@ -199,7 +199,7 @@ test('the passes on the resolved image come first in the order they were added',
   assert.deepEqual(chain.stage('before-tone-mapping'), [bloom])
 })
 
-test('the depth of field takes the reference lens, is off until it has a focus or a depth blur, and runs before the temporal pass', () => {
+test('the depth of field takes the default lens, is off until it has a focus or a depth blur, and runs before the temporal pass', () => {
   let asked = 0
   const chain = new EffectChain(() => void asked++)
   const dof = effect.depthOfField()

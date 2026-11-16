@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { Object3D } from './object3d.ts'
 
-/** The former walks, the reference: each list of children read by its iterator. */
 function traverseBefore(node: Object3D, fn: (node: Object3D) => void) {
   fn(node)
   for (const child of node.children) traverseBefore(child, fn)

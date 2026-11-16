@@ -14,8 +14,8 @@ export const DECAL_OUTPUTS = [
 ] as const satisfies readonly GraphOutput[]
 
 /** Whether a decal laid over the surfaces by `blend` reads `name`: every output it lists, but the
- *  normal under `'alphaComposite'`, which never writes one (the reference's rule,
- * `IsPropertyActive_Internal`, `MD_DeferredDecal`). */
+ *  normal under `'alphaComposite'`, which never writes one.
+ */
 export const decalOutputActive = (name: GraphOutput, blend: GraphBlend) =>
   (DECAL_OUTPUTS as readonly GraphOutput[]).includes(name) &&
   !(name === 'normal' && blend === 'alphaComposite')

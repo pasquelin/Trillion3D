@@ -1,5 +1,3 @@
-// A camera's projection, as Unreal's camera component holds its Projection Mode: switched live on the
-// camera as it stands, its type, matrix and rays following, any other value refused by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { camera } from './index.ts'

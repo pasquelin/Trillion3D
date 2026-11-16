@@ -1,10 +1,5 @@
 /**
- * THE DEFAULT OF A FIELD FOR AN OBJECT'S KIND (`Fields.defaultOf`), as Unreal's class default object
- * holds it: what a fresh object of the kind of the one asked holds, made by the maker of that kind
- * of no option — `light.spot()`, `material.meshPhysical()`, a mesh of its primitive, a pass of its
- * class —, every field read by name (`readField`) at the first ask of that kind, each value frozen,
- * then the object given back: every later ask is a lookup, allocating nothing. A material instance's
- * default is its parent's value, as Unreal's reset to default reads an instance's archetype. The
+ * The
  * fields family's alone (`fieldsCode.ts`).
  */
 import { Light } from '../light/light.ts'
@@ -67,9 +62,8 @@ const HELD = new Map<FieldOwner, Map<string, Readonly<Record<string, unknown>>>>
 const frozen = (value: unknown) =>
   typeof value === 'object' && value !== null ? Object.freeze(value) : value
 
-/** A fresh `type` of kind `kind`, as its maker makes it of no option — Unreal's class default
- *  object, a material starting from its kind's values (`materialKinds.ts`, the one table of them)
- *  —, and what gives it back: what `defaultOf` reads, and the LLM kit's table of defaults too
+/** A fresh `type` of kind `kind`, as its maker makes it of no option
+ *  and what gives it back: what `defaultOf` reads, and the LLM kit's table of defaults too
  *  (`scripts/build/shared-rules/objectMakers.ts`). */
 export function classDefault(type: FieldOwner, kind: string) {
   const maker = MAKERS[type] as KindMaker<object>

@@ -84,7 +84,7 @@ export const material = {
    */
   postProcess: kind(POST_PROCESS_MATERIAL_KIND),
   /**
-   * A material of the decal domain (Unreal's deferred decal): its mesh draws no surface; the box of
+   * A material of the decal domain: its mesh draws no surface; the box of
    * its geometry, placed by its pose, is projected along its `-z` onto the opaque surfaces inside
    * it, before they are lit. Its graph (`material.graph('deferredDecal')`) gives the base colour,
    * metalness, roughness and normal it lays over theirs and the emission it adds, each by its
@@ -104,7 +104,7 @@ export const material = {
    */
   graph: (domain: MaterialDomain) => new MaterialGraph(domain),
   /**
-   * An instance of `parent` (Unreal's Material Instance): every field of the parent, read where the
+   * An instance of `parent`: every field of the parent, read where the
    * parent holds it, and the parent's graph with the parameter values `values` written over its own
    * (`instance.graph.set(name, value)`, `instance.graph.unset(name)`). It shares the parent's
    * program: no compile, no pipeline. See `materialInstance`.
@@ -114,14 +114,14 @@ export const material = {
   instance: (parent: Material, values?: Readonly<Record<string, ParameterValue>>) =>
     materialInstance(parent, values),
   /**
-   * A new, empty material part named `name` (Unreal's Material Part): a sub-graph with
+   * A new, empty material part named `name`: a sub-graph with
    * named inputs (`fn.functionInput`) and outputs (`fn.output`), run by the call nodes of any graph
    * (`graph.call(fn, inputs)`). See `MaterialPart`.
    * @param name - The name its calls name it by.
    */
   function: (name: string) => new MaterialPart(name),
   /**
-   * A parameter collection named `name` holding `values` (Unreal's Material Parameter Collection):
+   * A parameter collection named `name` holding `values`:
    * every graph that reads one of them (`graph.collectionParameter(collection, name)`) takes a
    * write of it (`collection.set`) at the next image. See `ParameterCollection`.
    * @param name - The name graphs read it by: one collection a name at once.

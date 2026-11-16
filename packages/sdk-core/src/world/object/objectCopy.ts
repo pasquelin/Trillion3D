@@ -17,8 +17,7 @@ function hold(into: Object3D, source: Object3D, fields: readonly string[]) {
 }
 
 /** `Object3D.copy`: writes `source`'s name, pose, matrices and flags into `into`, and a `clone` of
- *  each of its children unless told not to — each child keeps its own class. The values are the
- *  reference's; `userData` is copied as JSON, as a saved scene keeps it. */
+ *  each of its children unless told not to — each child keeps its own class. `userData` is copied as JSON, as a saved scene keeps it. */
 export function copyObject<T extends Object3D>(into: T, source: Object3D, recursive: boolean): T {
   if (source === into) return into
   hold(into, source, NAME)

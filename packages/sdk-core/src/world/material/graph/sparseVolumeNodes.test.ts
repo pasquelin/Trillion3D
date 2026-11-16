@@ -5,7 +5,7 @@ import { material } from '../index.ts'
 import { NODE_SPECS } from './nodeSpecs.ts'
 import { validateGraph } from './validate.ts'
 
-test('the nodes start with the reference defaults', () => {
+test('the nodes start with their defaults', () => {
   assert.deepEqual(NODE_SPECS.sparseVolumeTextureSample.props, {
     source: -1,
     name: '',

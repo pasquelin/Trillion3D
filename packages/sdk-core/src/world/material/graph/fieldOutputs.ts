@@ -1,15 +1,7 @@
-/**
- * WHAT A PLAIN FIELD OF A MATERIAL STANDS FOR in a graph, as Unreal's material editor names the pin
- * an input feeds: the output of a graph whose value it gives, and the settings only a graph reads.
- * A surface that wears a graph reads its outputs in the place of most of these fields, wired or not
- * — its records hold the values that change nothing there, and an output its graph leaves unwired
- * takes its default (`GRAPH_OUTPUTS`), as an unwired pin of the reference does —: which, each kind
- * says (`MaterialKindReads.graph`).
- */
 import type { GraphOutput } from './outputs.ts'
 
-/** The fields that stand for each output of a graph (`material.graph`): the reference's pins, a
- *  plain material holding their values. The eye reads its iris mask and distance in the clear
+/**
+ *  The eye reads its iris mask and distance in the clear
  *  coat's two outputs. */
 export const FIELD_OUTPUTS = {
   color: ['baseColor'],

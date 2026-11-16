@@ -85,7 +85,7 @@ test('a graph that wires a water output is thin water, which reads the outputs o
       { type: 'f1', fallback: [0] },
       { type: 'f3', fallback: [1, 1, 1] },
     ],
-    'the reference node’s defaults: no scattering, no absorption, an isotropic phase, no colour scale',
+    'the node’s defaults: no scattering, no absorption, an isotropic phase, no colour scale',
   )
   assert.equal(isWaterGraph({ baseColor: 1 }), false)
   assert.equal(isWaterGraph({ baseColor: 1, phaseG: 1 }), true)

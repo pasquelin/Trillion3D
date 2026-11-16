@@ -1,10 +1,3 @@
-/**
- * THE CURVE OF A SPLINE MESH: its control points resolved into segments, each a cubic Hermite
- * curve between two points (Unreal's `SplineEvalPos` and `SplineEvalTangent`), its length measured
- * and a share of that length turned back into the curve's parameter, so a mesh laid along it is
- * stretched evenly — Unreal's spline mesh reads the parameter itself, and stretches a mesh where
- * the curve runs fast.
- */
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { SplinePoint } from './splineTypes.ts'

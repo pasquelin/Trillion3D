@@ -14,7 +14,7 @@ const shapeRefused = (node?: number) =>
 const isTexture = (value: unknown): value is Texture => !!(value as Texture | null)?.isTexture
 
 /**
- * AN INSTANCE OF A GRAPH (Unreal's Material Instance, its parameters): the nodes, wires, outputs,
+ * AN INSTANCE OF A GRAPH: the nodes, wires, outputs,
  * closures, textures and functions of its parent — the very ones, read where the parent holds them,
  * so that a node written to the parent is the instance's too —, and parameter values of its own
  * written over the parent's (`set`, dropped by `unset`): its values are the parent's at each read,

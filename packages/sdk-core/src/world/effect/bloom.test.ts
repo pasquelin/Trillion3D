@@ -1,6 +1,3 @@
-// A bloom's settings: the reference's defaults, and each refused by the rule its member reads,
-// the refusal naming its path — the glow's own (`bloom.intensity`), the convolution's
-// (`bloom.convolution.intensity`), the dirt mask's (`bloom.dirtMask.intensity`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { effect } from './index.ts'
@@ -40,7 +37,7 @@ test('bloom takes its defaults and refuses a value outside its range', () => {
   assert.throws(() => effect.bloom({ levels: new Array(7).fill({}) }), /at most 6 levels/)
 })
 
-test('the bloom has two methods, a convolution and a dirt mask, off by the reference’s defaults', () => {
+test('the bloom has two methods, a convolution and a dirt mask, off by default', () => {
   const bloom = effect.bloom()
   assert.deepEqual([bloom.method, bloom.gaussianIntensity], ['gaussian', 1])
   const { convolution, dirtMask } = bloom
