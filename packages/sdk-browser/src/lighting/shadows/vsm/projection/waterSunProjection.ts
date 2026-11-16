@@ -123,3 +123,14 @@ export function encodeWaterSunProjection(
   pass.dispatchWorkgroupsIndirect(source.dispatch, 0)
   return mask
 }
+
+/** The water module stopped: the mask of the water's sun shadow of `res` given back, retired with the image that may still name it, the
+ *  pass's group with it; made again by the first image that projects the suns onto the water. Whether it held one. */
+export function releaseWaterSunProjection(res: VsmResources | undefined, device: GPUDevice) {
+  const state = res?.projection
+  const mask = state?.water?.mask
+  if (!state || !mask) return false
+  retire(device, mask)
+  state.water = undefined
+  return true
+}

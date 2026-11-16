@@ -193,12 +193,13 @@ export function peekFieldView(gpu: { viewKey?: object }, device: GPUDevice) {
   return held?.device === device ? held : undefined
 }
 
-/** Lets go (retires: this image's commands may still name it, unless the device was replaced) of the water's sun mask of `gpu`'s view, where the water does not use the field shadow or the view goes. */
+/** Lets go (retires: this image's commands may still name it, unless the device was replaced) of the water's sun mask of `gpu`'s view, where the water does not use the field shadow, the view goes or the water module stops. Whether the view held one. */
 export function releaseFieldWaterMask(gpu: { viewKey?: object }, replaced = false) {
   const held = fieldViews.get(viewKey(gpu))
-  if (!held?.waterMask) return
+  if (!held?.waterMask) return false
   retire(held.waterMask.device, held.waterMask.texture, replaced)
   held.waterMask = undefined
+  return true
 }
 
 /** What the passes hold on a device: the layouts and the stages (asked once, off the frame) every view runs the cascade with. */
