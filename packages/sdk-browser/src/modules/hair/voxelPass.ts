@@ -359,7 +359,7 @@ function makeVoxels(
         indexCapacity,
         params: blockOver(device, buffers.paramsBuffer, HAIR_VOXEL_PARAM_WORDS),
         inject: blockOver(device, buffers.injectBuffer, 4),
-        binds: voxelBinds(),
+        binds: voxelBinds(voxelAggregateLevel(settings.pageResolution)),
       }
     },
   )
@@ -508,14 +508,15 @@ const voxelGroup = (
     entries: sequentialEntries(resources),
   })
 
-/** At least the levels a volume's pages are reduced to, a pipeline each (`voxelAggregateLevel`: 6 for pages of 256 voxels a
- *  side, the most `hairVoxelPageResolution` names). */
-const MIP_LEVELS_HELD = 8
-
 /** The bind groups of a volume's passes, made with it, each kept while the pipeline and what it names stay (`boundGroups`): the
  *  bounds and the voxel sizes of the phase, a macro group's block, the opaque depth and the camera's block. An image that finds
- *  them all makes none. */
-const voxelBinds = () => ({ ...allocationBinds(), ...pageBinds(), ...rasterBinds() })
+ *  them all makes none. `levels`, the levels its pages are reduced to, a pipeline each (`voxelAggregateLevel` of the volume's
+ *  page resolution, part of its key): a group each. */
+const voxelBinds = (levels: number) => ({
+  ...allocationBinds(),
+  ...pageBinds(),
+  ...rasterBinds(levels),
+})
 
 type VoxelBuffers = ReturnType<typeof allocateVoxels>
 
@@ -606,8 +607,8 @@ function pageBinds() {
   }
 }
 
-/** The groups of the raster, the opaque surface's injection and the levels (`voxelBinds`). */
-function rasterBinds() {
+/** The groups of the raster, the opaque surface's injection and the `levels` levels (`voxelBinds`). */
+function rasterBinds(levels: number) {
   return {
     raster: boundGroups<VoxelBuffers, GPUBuffer, undefined>(1, (device, pipeline, set, view) =>
       voxelGroup(
@@ -648,7 +649,7 @@ function rasterBinds() {
     ),
     // The level that ends on 4 voxels a side (`aggregate`) also reads the pages' index.
     mip: boundGroups<VoxelBuffers, boolean, undefined>(
-      MIP_LEVELS_HELD,
+      Math.max(1, levels),
       (device, pipeline, set, aggregate) =>
         voxelGroup(
           device,
