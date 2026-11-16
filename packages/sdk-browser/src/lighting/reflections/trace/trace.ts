@@ -22,7 +22,7 @@ import { REFLECTION_TEMPORAL_WGSL } from '../temporalWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL } from '../resolveWgsl.ts'
 import { BILATERAL_HIT_NOISY_LIT, REFLECTION_BILATERAL_WGSL } from '../bilateralWgsl.ts'
 import { REFLECTION_SAMPLE_WGSL } from '../sampleWgsl.ts'
-import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
 import { reflectionCensusWgsl } from '../censusWgsl.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../viewLayout.ts'
@@ -466,7 +466,7 @@ export const reflectionTraceShader = (
       reflectionLightViewWgsl(REFLECTION_GROUP),
       traceStagesWgsl(statistics, hardware, lanes, light, programs, lit, filterableMip),
       REFLECTION_LOBE_RAYS_WGSL,
-      REFLECTION_SURFACES_WGSL,
+      REFLECTING_PIXEL_WGSL,
       REFLECTION_STORED_RAY_WGSL,
       REFLECTION_TILES_WGSL,
       REFLECTION_TEXEL_WGSL,

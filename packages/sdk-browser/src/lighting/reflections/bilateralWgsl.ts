@@ -16,7 +16,7 @@ import { REFLECTION_SIDE } from './constants.ts'
 import { FRONT_TRACED_FORMAT } from './frontLayer.ts'
 import { FRONT_PACK_WGSL } from './frontPackWgsl.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
-import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_RESOLVE_WGSL, REFLECTION_REUSE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
@@ -220,7 +220,7 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
   'REFLECTION_BILATERAL_WGSL',
   [
     REFLECTION_TILES_WGSL,
-    REFLECTION_SURFACES_WGSL,
+    REFLECTING_PIXEL_WGSL,
     REFLECTION_TEXEL_WGSL,
     REFLECTION_REUSE_WGSL,
     PI,

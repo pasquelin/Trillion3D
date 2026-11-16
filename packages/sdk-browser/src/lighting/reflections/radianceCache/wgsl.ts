@@ -15,7 +15,7 @@ import { REFLECTION_SIDE } from '../constants.ts'
 import { REFLECTION_CLAMP_WGSL } from '../field.ts'
 import { reflectionFogWgsl, REFLECTION_SKYLIGHT_LEAK_WGSL } from '../rayLightWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
-import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../trace/traceBindings.ts'
@@ -173,7 +173,7 @@ var<private> sp:ScreenProbeParams;`,
       COVERAGE_WGSL,
       interleavedGradientNoise,
       blueNoiseWgsl(0, B.blue, true),
-      REFLECTION_SURFACES_WGSL,
+      REFLECTING_PIXEL_WGSL,
       REFLECTION_STORED_RAY_WGSL,
       REFLECTION_TILES_WGSL,
       REFLECTION_TEXEL_WGSL,
