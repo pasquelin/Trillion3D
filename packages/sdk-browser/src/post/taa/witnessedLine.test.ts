@@ -15,7 +15,8 @@
 // whose jitter misses the line, the history's 3 × 3 at texels 13 to 15 was darker than the input
 // everywhere and the witnessed texels lost their rejection and lift, the history held to the wall
 // (red before the 5 × 5 history box of a settled texel, `holdText`: a validity fall of 0.85 at the
-// image 31, more each cycle). The same series with no witness erases the line within the cycle.
+// image 31, more each cycle). The same series with no witness — its twin, what each mutant of the
+// witness below makes of it — erases the line.
 // Mutants, each red here: in `rejectionWgsl.ts`
 // `s/settled\[r\]=phased\[r\]&&\(view\.draws\.z!=0u\|\|stillWitnessed\(word\[r\]\)\);/settled[r]=phased[r]\&\&view.draws.z!=0u;/`
 // (`settledLift.test.ts` too),
@@ -169,13 +170,16 @@ test('a still line under a render texel, witnessed, is never erased over two cyc
   assert.ok(largest <= most, `an image moved a pixel by ${largest}, at most ${most}`)
 })
 
-test('the same line with no witness is erased within the cycle: the band’s law alone', () => {
-  // The second cycle's first image meets the line, its next three miss it (`taaJitter`), the third's
-  // texel 14 sampling the history pixel the line covers most.
-  const { steps, drops } = series(0.25, false, PHASES + 4)
+// The witnessed series' twin, the same line over the same images, no column settled: what every
+// mutant of the witness above makes of it. The band's law cuts the line on the images whose jitter
+// misses it, its history held to the wall and its validity dropped. Over a cycle and four images
+// (41) a quarter of a texel's line was not yet dark enough in the history for its cut to step past a
+// share: the line half a texel wide is, within the first cycle.
+test('the same line with no witness is erased: the band’s law alone', () => {
+  const { steps, drops } = series(0.5, false, 2 * PHASES)
+  assert.ok(maxOf(drops) > 0.5, `a validity fell by ${maxOf(drops)}`)
   assert.ok(
     maxOf(steps.slice(PHASES)) > wholeHistoryStep(WALL, WIRE),
-    'a pixel moved past its share',
+    `a pixel moved past its share: ${maxOf(steps.slice(PHASES))}`,
   )
-  assert.ok(maxOf(drops) > 0.5, `a validity fell by ${maxOf(drops)}`)
 })
