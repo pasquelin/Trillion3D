@@ -17,6 +17,7 @@ import {
   debugVoxelWgsl,
 } from './debugPanelsWgsl.ts'
 import type { HairVoxelSet } from './voxelPass.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}debug panels`
 const ATLAS_PASS = `${LABEL} atlas`
@@ -86,9 +87,10 @@ const voxelGroups = (block: GPUBuffer) =>
 
 /**
  * THE PANELS OF THE DEBUG VIEWS DRAWN BY PIXEL over the display image: the deep shadows' atlases in two squares and the strands' count
- * through the voxels (`debugPanelsWgsl.ts`). Made when a view first shows one; the pipelines compile off the frame.
+ * through the voxels (`debugPanelsWgsl.ts`). Made when a view first shows one; the pipelines compile off the frame, their landing told
+ * `gate`, the frame gate of the runtime that owns the panels (`screenPassReady`).
  */
-export function createDebugPanelsGpu(device: GPUDevice) {
+export function createDebugPanelsGpu(device: GPUDevice, gate: LandingGate) {
   const atlas = screenPassPipeline(device, `${LABEL} atlas`, DEBUG_ATLAS_WGSL, 'debugAtlasFs')
   const atlasBlock = device.createBuffer({
     label: `${LABEL} atlas`,
@@ -114,7 +116,7 @@ export function createDebugPanelsGpu(device: GPUDevice) {
       atlases: { frontView: GPUTextureView; layersView: GPUTextureView },
       scale: number,
     ) {
-      const pipeline = screenPassReady(atlas)
+      const pipeline = screenPassReady(device, atlas, gate)
       if (!pipeline) return
       atlasWords[0] = scale
       device.queue.writeBuffer(atlasBlock, 0, atlasWords)
@@ -128,7 +130,7 @@ export function createDebugPanelsGpu(device: GPUDevice) {
       size: readonly [number, number],
       inputs: DebugVoxelInputs,
     ) {
-      const pipeline = screenPassReady(voxelPipelines.of(inputs.mipmap)(device))
+      const pipeline = screenPassReady(device, voxelPipelines.of(inputs.mipmap)(device), gate)
       if (!pipeline) return
       writeVoxelBlock(device, voxelBlock, voxelWords, size, inputs)
       groups[0] = voxelGroup(device, pipeline, inputs.set, inputs.viewBuffer, inputs.depth)

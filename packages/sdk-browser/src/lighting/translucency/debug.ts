@@ -2,6 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
@@ -90,12 +91,12 @@ export function disposeTranslucentLightVolumeDebug(rt: WebgpuPagesRuntime) {
 export const translucentLightVolumeDebugSubmitted = (rt: object) =>
   states.get(rt as WebgpuPagesRuntime)?.reader.submitted()
 
-/** The text, the lines and the counts of the debug path, made when it is first asked for. */
-function newState(device: GPUDevice): DebugState {
+/** The text, the lines and the counts of the debug path, made when it is first asked for, the text's landing told `gate`. */
+function newState(device: GPUDevice, gate: LandingGate): DebugState {
   const seen = new Uint32Array(DEBUG_COUNT_WORDS)
   const cull = new Float32Array(DEBUG_CULL_WORDS)
   const state: DebugState = {
-    text: createTextOverlay(device),
+    text: createTextOverlay(device, gate),
     lines: createGpuLines(device, BOX_LINE_CAPACITY),
     counts: device.createBuffer({
       label: `${LABEL} debug counts`,
@@ -264,7 +265,7 @@ export function encodeTranslucentLightVolumeDebug(
   // The volume is not made this image (its pipelines compile, a cascade holds nothing): the view waits, what it holds is kept.
   if (!published?.view || !target) return
   let state = states.get(rt)
-  if (!state) states.set(rt, (state = newState(device)))
+  if (!state) states.set(rt, (state = newState(device, rt.run.gate)))
   // Whether the volume published is the marked one: the setting may be on while the image fell back to lighting every cell.
   const marking = published.marked
   state.text.begin(cam)

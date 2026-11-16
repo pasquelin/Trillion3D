@@ -19,11 +19,14 @@ import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
 
+/** The frame gate the passes' landings are told to: none here draws again. */
+const NO_GATE = { resourcesChanged() {} }
+
 test("the debug views' panels and the marked depth's rule are retired with the image that may name them", () => {
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const panels = createDebugPanelsGpu(device)
+  const panels = createDebugPanelsGpu(device, NO_GATE)
   const image = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM })
   const depth = createHairMarkedDepth(device, image)
   // An image drawn into the marked depth makes its rule; its pipeline still compiles, so no tile is
@@ -116,7 +119,7 @@ test('the debug lines pass every instrument draws its text with is retired with 
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const lines = createDebugLinesGpu(device)
+  const lines = createDebugLinesGpu(device, NO_GATE)
   const made = gpu.buffers.length
   assert.ok(made > 0, 'its buffers made with it')
   openEncoder(device, () => device.createCommandEncoder())
@@ -130,8 +133,8 @@ test('the debug lines and panels given back where the owner holds no device go a
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const lines = createDebugLinesGpu(device)
-  const panels = createDebugPanelsGpu(device)
+  const lines = createDebugLinesGpu(device, NO_GATE)
+  const panels = createDebugPanelsGpu(device, NO_GATE)
   const made = gpu.buffers.length
   openEncoder(device, () => device.createCommandEncoder())
   lines.dispose(undefined)

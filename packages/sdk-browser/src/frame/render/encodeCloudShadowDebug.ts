@@ -114,7 +114,7 @@ export function encodeCloudShadowDebug(
     states.set(
       rt,
       (state = {
-        text: createTextOverlay(device),
+        text: createTextOverlay(device, rt.run.gate),
         lines: createGpuLines(device),
         samples: NaN,
         samplesLine: '',

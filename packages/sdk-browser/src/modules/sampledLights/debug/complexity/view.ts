@@ -344,7 +344,7 @@ function drawHeatmap(
   }))
   if (!scene) return
   const heat = (state.heat ??= heatmapPass(device))
-  const pipeline = screenPassReady(heat.pipeline)
+  const pipeline = screenPassReady(device, heat.pipeline, rt.run.gate)
   if (!pipeline) return
   device.queue.writeBuffer(
     heat.block,

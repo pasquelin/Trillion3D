@@ -2,6 +2,7 @@ import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -125,11 +126,12 @@ function encodeGpuBoxes(
 /**
  * THE LINES OF THE DEBUG VIEWS OVER THE DISPLAY: the host's lines (`DebugLines`) and the boxes the GPU writes (`DebugGpuBoxes`) in one buffer,
  * drawn as quads of `LINE_WIDTH` pixels with no depth test, over the image. Made when a view is first shown; its pipelines compile off the frame
- * with no image held for them, as a diagnostic view's screen pass (`screenPassReady`): the lines are drawn from the image they landed.
+ * with no image held for them, as a diagnostic view's screen pass (`screenPassReady`): the lines are drawn from the image they landed,
+ * which their landing tells `gate`, the frame gate of the runtime that owns the pass, so a view at rest is drawn again with them.
  * Its buffers are retired with the image that may still name them (`dispose`, on the device its owner holds then; destroyed at once where it
  * holds none): an instrument may close its view while an image is encoded.
  */
-export function createDebugLinesGpu(device: GPUDevice) {
+export function createDebugLinesGpu(device: GPUDevice, gate: LandingGate) {
   const { pipeline, depthPipeline } = linePipelines(device)
   const buffers = createLineBuffers(device)
   const viewWords = new Float32Array(DEBUG_VIEW_FLOATS)
@@ -152,7 +154,7 @@ export function createDebugLinesGpu(device: GPUDevice) {
       gpuBoxes: DebugGpuBoxes,
       appended?: DebugAppendedLines,
     ) {
-      const draw = screenPassReady(pipeline)
+      const draw = screenPassReady(device, pipeline, gate)
       if (!draw) return
       writeViews(device, buffers, viewWords, viewProjection, size)
       device.queue.writeBuffer(buffers.lines, 0, drawn.data, 0, drawn.count * DEBUG_LINE_FLOATS)
@@ -172,7 +174,7 @@ export function createDebugLinesGpu(device: GPUDevice) {
           pass.drawIndirect(appended.args, 0)
         }
       }
-      if (appended) drawAgainstDepth(device, pass, depthPipeline, groupOf, buffers, appended)
+      if (appended) drawAgainstDepth(device, gate, pass, depthPipeline, groupOf, buffers, appended)
       pass.end()
     },
     /** The buffers retired on `holder`, the device the owner holds now (`retireOrDestroy`). */
@@ -260,13 +262,14 @@ function writeViews(
  *  by the pixel. None while that pipeline compiles or where the kernel gave no depth. */
 function drawAgainstDepth(
   device: GPUDevice,
+  gate: LandingGate,
   pass: GPURenderPassEncoder,
   depthPipeline: ReturnType<typeof linePipelines>['depthPipeline'],
   groupOf: ReturnType<typeof lineGroups>,
   buffers: LineBuffers,
   appended: DebugAppendedLines,
 ) {
-  const againstDepth = screenPassReady(depthPipeline)
+  const againstDepth = screenPassReady(device, depthPipeline, gate)
   if (!againstDepth || !appended.depth) return
   pass.setPipeline(againstDepth)
   pass.setBindGroup(
