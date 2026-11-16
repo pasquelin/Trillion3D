@@ -183,3 +183,15 @@ test("the held set's level of detail is its last plan's: its pages kept though t
   await heldImages(session, held, 2)
   assert.equal(cache.times, 0, 'pages drawn and kept at the scale of its last plan')
 })
+
+test("the held set's occlusion pyramid is built as its last plan asks: over the pages drawn, though the move asks every page", async (t) => {
+  const { session, held, hold } = await levelThree(t)
+  const { rt } = session
+  hold()
+  Object.assign(rt.context, MOVED, { shadowOcclusionFullUpdate: true })
+  // Every page drawn again: the raster runs, and builds the pyramid over what it drew.
+  held.state.cache.invalidate()
+  await heldImages(session, held, 2)
+  assert.ok(held.res.occlusionPass, 'the pyramid built')
+  assert.equal(held.res.occlusionPass.fullUpdate, 0, 'over the pages drawn, as its last plan asks')
+})
