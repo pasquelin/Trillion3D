@@ -19,7 +19,13 @@ import {
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory, followViewCut, stillReachOf, viewSettled } from './landing.ts'
+import {
+  countStillImage,
+  dropTaaHistory,
+  followViewCut,
+  stillReachOf,
+  viewSettled,
+} from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -404,7 +410,7 @@ function keepTaaImage(
   const { targetSize } = rt.gpu
   keepImage(rt, state, cam, targetSize)
   keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize)
-  state.accumulated = still ? state.accumulated + 1 : 1
+  countStillImage(state, still)
   state.sample = (state.sample + 1) % state.phases
 }
 

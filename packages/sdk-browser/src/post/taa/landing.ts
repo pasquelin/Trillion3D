@@ -17,6 +17,7 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   frame.hasHistory = false
   frame.sample = 0
   frame.accumulated = 0
+  frame.followedMotion = false
   frame.stood = 0
   dropFrames(frame.ring)
 }
@@ -105,6 +106,23 @@ export const taaConverged = (
   frame.hasHistory &&
   frame.sample === 0 &&
   frame.accumulated >= taaHistoryImages(frame, render, display, maxSamples)
+
+/** Counts the image just kept among the still images in a row (`TaaFrameState.accumulated`): one
+ *  more where it was still; where it was not, a run begun anew, and a motion the history followed
+ *  (`followedMotion`). */
+export function countStillImage(frame: TaaFrameState, still: boolean) {
+  frame.accumulated = still ? frame.accumulated + 1 : 1
+  frame.followedMotion ||= !still
+}
+
+/** Whether a history still forgets the view before it (`taaConverging`): the images since the view
+ *  last changed (`since`, a revision told) or since the last motion it followed — the still images
+ *  since (`TaaFrameState.accumulated`), none to forget where it followed none (`followedMotion`) —,
+ *  the fewer, short of `forgetting` (`taaForgettingImages`). A motion no revision tells, a
+ *  deformation playing, restarts the second count and not the first: held at the first alone, a
+ *  view kept about a third of what that motion left at half the display's side. */
+export const forgetsViewBefore = (frame: TaaFrameState, since: number, forgetting: number) =>
+  Math.min(since, frame.followedMotion ? frame.accumulated : Infinity) < forgetting
 
 /** The images a history accumulates before it holds its most samples (`taaConverged`): what a
  *  still view's `accumulated` climbs to. Images drawn `render` pixels wide reach each pixel of a
