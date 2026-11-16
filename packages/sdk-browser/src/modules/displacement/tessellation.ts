@@ -283,7 +283,6 @@ export function createTessellation(
   return {
     /** The capacity the settings named when it was made: a held instance is kept while they say it. */
     asked: { candidate: asked.candidate, visible: asked.visible, records: asked.records },
-    ask: () => programs.ask(),
     begin(encoder: GPUCommandEncoder, input: GpuRasterInput, pass: RasterPass) {
       current = input
       if (pass === RASTER_PASS_MAIN) losses.begin(encoder)

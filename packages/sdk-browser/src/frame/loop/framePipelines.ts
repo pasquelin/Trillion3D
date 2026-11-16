@@ -29,11 +29,8 @@ import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
-import {
-  askDisplacedClasses,
-  displacedKeys,
-  startDisplacedClasses,
-} from '../../visibility/tessellation/prismFrame.ts'
+import { displacedKeys, startDisplacedClasses } from '../../visibility/tessellation/prismFrame.ts'
+import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
@@ -265,7 +262,9 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   for (const reason of takeGraphRefusals())
     rt.diag.engineDiagnostic('material-graph-refused', 'A material graph was refused', { reason })
   askShadeClasses(rt, device)
-  askDisplacedClasses(rt)
+  // The image's word on the tessellation, once the class set it shades with is chosen and before
+  // any ask reads it: its programs asked before the first image, swapped in after it.
+  followTessellationReady(rt, device)
   askGuidePass(rt, device)
   askParticles(rt, device)
   // The passes beside the cut — the decode and the bins of its clusters, the transparent entries,

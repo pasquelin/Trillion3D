@@ -41,8 +41,10 @@ function tessellationModules(
 /**
  * The tessellation's pipelines, one for each kernel and none for a pass: what a pass differs by
  * travels in its uniform (`../../visibility/tessellation/uniform.ts`). Each program has a bind group layout of its own
- * (`TESS_PROGRAMS`) and its own module; every pipeline is prepared off the frame (`ask`), which the
- * frame is held on, and compiled on a device only when a displaced surface is drawn.
+ * (`TESS_PROGRAMS`) and its own module; every pipeline is compiled off the frame, never on it, and
+ * on a device only when a displaced surface may be drawn: `all` is what the image's word on the
+ * tessellation waits for (`../../visibility/tessellation/ready.ts`), asked before the session's first
+ * image, swapped in after it with the displaced shading classes, no frame held.
  *
  * The dicing has one entry point a mode of the raster (`MODE_DEPTH`, `MODE_ID`), `dice` indexed by
  * it: a device with the 64-bit atomic maximum has the first alone. Made once a device, a plane
@@ -96,15 +98,7 @@ function tessellationProgramsOf(device: GPUDevice, clipping: boolean, rasters: G
       stage('dice', dice, `tessDice${mode}`),
     ),
   }
-  const all = [...Object.values(stages).flat()]
-  return {
-    layouts,
-    ...stages,
-    /** Asks every pipeline, off the thread, the frame held until they are compiled; whether they
-     *  all are. */
-    ask() {
-      for (const pipeline of all) pipeline.ask()
-      return all.every((pipeline) => pipeline.ready)
-    },
-  }
+  /** Every pipeline of the kernels. */
+  const all = Object.values(stages).flat()
+  return { layouts, ...stages, all }
 }
