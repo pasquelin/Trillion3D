@@ -195,7 +195,7 @@ test('the screen probes leave out the passes their settings leave out, and cast 
   )
   // With no bounce asked there is no global illumination to take the sky light's place: the lighting keeps the sky light's irradiance (mode bit 0), as with no global illumination in the reference.
   const unlit = await probesRuntime({ screenProbes: 'off' })
-  unlit.rt.bounce.wanted = false
+  unlit.rt.bounce.asked = false
   encodeProbeImage(unlit.rt, unlit.h.encoder)
   assert.deepEqual(
     screenProbeWords(unlit.h),
