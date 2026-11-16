@@ -21,6 +21,7 @@
 // (`frame.accumulated >=` → `frame.accumulated + 1000 >=`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
 import { DISPLAY_STEP_ERROR } from './colorSpaceWgsl.ts'
@@ -249,7 +250,7 @@ function largestStep(width: number, settled: boolean) {
     )
     from = last
     const now = colours[0].map((c) => c[0])
-    if (n > PHASES) largest = Math.max(largest, ...now.map((v, i) => Math.abs(v - before![i])))
+    if (n > PHASES) largest = Math.max(largest, maxOf(now.map((v, i) => Math.abs(v - before![i]))))
     before = now
   }
   return largest
