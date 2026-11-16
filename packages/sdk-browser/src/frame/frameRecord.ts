@@ -16,6 +16,10 @@
  * included, so a record at rest changes no image.
  */
 
+/** `T` whose fields are written in place: a record a frame writes (`frameRecord`), an input held
+ *  and written again at each image, an `into` a reader fills. The one declaration of the type. */
+export type Written<T> = { -readonly [K in keyof T]: T[K] }
+
 /** How each record and part goes back to its first state, in the order they were kept. */
 const rests: (() => void)[] = []
 /** The records and parts kept, each once however many records hold it. */

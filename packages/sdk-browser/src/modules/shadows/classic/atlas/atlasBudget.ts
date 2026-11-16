@@ -1,7 +1,7 @@
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import { VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
-import type { Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import type { AtlasLimits } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
+import type { Written } from '../../../../frame/frameRecord.ts'
 
 /**
  * THE SIZE OF THE CLASSIC SHADOWS' ATLASES (`atlasPlan.ts` places the tiles in them): how large an atlas is and how many there are, under

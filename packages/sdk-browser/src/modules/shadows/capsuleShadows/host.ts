@@ -36,7 +36,7 @@ import {
   writeLightDirection,
 } from '../../../lighting/capsuleShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
-import { frameRecord } from '../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
 import { drawn } from '../../../lighting/capsuleShadows/indirectRead.ts'
 import {
   capsuleCasts,
@@ -54,14 +54,12 @@ import {
  * normals the occlusion computed (`capsuleSkyShadows`). A scene with no such object costs a compare and holds nothing.
  */
 
-/** A record a pass is handed, written over in place. */
-type Writable<T> = { -readonly [K in keyof T]: T[K] }
 type Point = [number, number, number]
 type Rect = [number, number, number, number]
 /** The sky light's kind, which says which source gives the light directions (`CapsuleData.derive`). */
 type SkyKind = NonNullable<NonNullable<CapsuleData['derive']>['sky']>
 /** A light the direct passes trace toward, written over for each. */
-type HeldLight = Writable<CapsuleLight> & { position: Point; direction: Point }
+type HeldLight = Written<CapsuleLight> & { position: Point; direction: Point }
 /** A distance-field caster of the indirect shadow: its placement's index and the object it stands for. */
 interface FieldCaster {
   index: number
@@ -115,18 +113,18 @@ interface Held {
   ownersOf: readonly CapsuleObject[] | undefined
   /** The indirect passes' data: its records' and casters' windows made again only where their
    *  length or buffer moved. */
-  readonly data: Writable<CapsuleData> & { derive: { sky: SkyKind | undefined } }
+  readonly data: Written<CapsuleData> & { derive: { sky: SkyKind | undefined } }
   /** The sources of the indirect factors: the frame's, with the meshes' fields where they cast. */
-  readonly indirectSources: Writable<CapsuleSources>
+  readonly indirectSources: Written<CapsuleSources>
   /** The jobs the passes are handed and the lights the direct ones trace toward. */
-  readonly directJob: Writable<Omit<Parameters<typeof encodeCapsuleDirectShadows>[3], 'data'>> & {
-    readonly data: Writable<CapsuleData>
+  readonly directJob: Written<Omit<Parameters<typeof encodeCapsuleDirectShadows>[3], 'data'>> & {
+    readonly data: Written<CapsuleData>
   }
-  readonly indirectJob: Writable<Parameters<typeof encodeCapsuleIndirectShadows>[3]>
-  readonly skyJob: Writable<Parameters<typeof encodeCapsuleSkyShadows>[3]>
+  readonly indirectJob: Written<Parameters<typeof encodeCapsuleIndirectShadows>[3]>
+  readonly skyJob: Written<Parameters<typeof encodeCapsuleSkyShadows>[3]>
   readonly local: HeldLight
   readonly sun: HeldLight
-  readonly sunOutput: Writable<CapsuleSunOutput>
+  readonly sunOutput: Written<CapsuleSunOutput>
   /** A light's rectangle of the mask, then the whole view's, as the passes read them. */
   readonly rect: Rect
   readonly whole: Rect
@@ -145,7 +143,7 @@ interface Held {
 }
 
 const held = new WeakMap<object, Held>()
-const image: Writable<CapsuleImage> = {
+const image: Written<CapsuleImage> = {
   view: [0, 0],
   extent: [0, 0],
   projection: [],

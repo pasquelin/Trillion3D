@@ -17,7 +17,7 @@ import {
   runRayTracedShadow,
   type RayTracedJob,
 } from './rayTracedKit.ts'
-import { frameRecord } from '../../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../../frame/frameRecord.ts'
 import { RAY_TRACED_MERGE_ENTRY, rayTracedMergeProgram } from './rayTracedWgsl.ts'
 
 /** One light to give a ray traced shadow: its rank in the light buffer, the rays a pixel casts to it, and, for a local light, the mask (a view of the format) it is taken into; `denoise` names its key where its shadow is denoised. */
@@ -72,7 +72,7 @@ export interface SunRayTraced {
 }
 
 /** The kernel's run of a light (`runRayTracedShadow`), written in place at each trace. */
-const run: { -readonly [K in keyof RayTracedJob]: RayTracedJob[K] } = frameRecord({
+const run: Written<RayTracedJob> = frameRecord({
   rank: 0,
   samples: 0,
   output: undefined as unknown as GPUTextureView,
