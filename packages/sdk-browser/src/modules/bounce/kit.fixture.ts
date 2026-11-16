@@ -189,7 +189,6 @@ export {
   youngShader,
 } from './screen/youngWgsl.ts'
 export { filterGiProgram } from './translucencyGi/filterWgsl.ts'
-export { reflectionGroupOf } from './translucencyGi/image.ts'
 export { integrateGiProgram } from './translucencyGi/integrateWgsl.ts'
 export { MARK_GI_PROGRAM } from './translucencyGi/markWgsl.ts'
 export { traceGiEntries, traceGiProgram } from './translucencyGi/traceWgsl.ts'
