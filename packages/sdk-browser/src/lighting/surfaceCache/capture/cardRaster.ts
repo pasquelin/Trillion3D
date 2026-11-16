@@ -28,7 +28,7 @@ import { viewWord } from '../../../geometry/dag/viewLayout.ts'
 import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
 import { createGpuDecode, type DecodeInputs } from '../../../visibility/decode/decode.ts'
 import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
-import { PAGE_INFO } from '../../../visibility/pageInfo.ts'
+import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import { RASTER_PASS_MAIN } from '../../../visibility/raster/contract.ts'
 import { createRasterBindings } from '../../../visibility/raster/bindings.ts'
 import type { GpuRasterInput } from '../../../visibility/raster/types.ts'
@@ -102,7 +102,6 @@ const EXPORT_TILE = 8
 /** The decode of the capture's rows, one a device (its groups follow the buffers they name). */
 const cardDecode = oncePerDevice(createGpuDecode)
 
-const PAGE_BYTES = PAGE_INFO.words * 4
 /** Storage a copy writes, read when a buffer is made (the GPU globals exist only there). */
 const storage = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 
@@ -128,7 +127,7 @@ export function cardRasterBytes(side: number, views: number) {
     side * side * 8 +
     cardTableWords(views) * 4 +
     visibleBytes(rows) +
-    rows * PAGE_BYTES +
+    rows * PAGE_INFO_STRIDE +
     4 * (DEFORM.at + DEFORM.list + rows) +
     CARD_REQUEST_BYTES +
     4 * roomFlagWords(views)
@@ -163,7 +162,7 @@ function createBuffers(device: GPUDevice, side: number, views: number) {
     ),
     work: make('visibility', side * side * 8, storage()),
     visible: make('visible clusters', visibleBytes(rows), storage()),
-    pages: make('rows', rows * PAGE_BYTES, storage()),
+    pages: make('rows', rows * PAGE_INFO_STRIDE, storage()),
     decodeWork: make('decode work', 4 * (DEFORM.at + DEFORM.list + rows), storage()),
     decodeArgs: make('decode arguments', DECODE_ARGS_BYTES, storage() | GPUBufferUsage.INDIRECT),
   }
