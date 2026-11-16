@@ -136,6 +136,9 @@ export const MODULE_FILES = {
   // None: the frame reads the lightmap inside the renderer, whose chunk holds its code, and the
   // cache's lightmap file is no build's.
   bakedLight: { families: [], workers: [], resources: [] },
+  // A world whose foliage is off asks it not: a surface read is refused before it is fetched. The
+  // copies of models' instances are the `modelCopies` family's, no module's.
+  foliage: { families: ['modelSurface'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the

@@ -74,6 +74,10 @@ import type { EngineModuleName } from './table.ts'
  * its switch, the loading range and the bricks' memory are read by the lightmap's frame step, and
  * the samples' debug view by the spheres drawn over the lightmap, each only while a lightmap is
  * read; while it is off none is read nor made, and no row of the family changes an image.
+ * The foliage's (`foliage`) is no module's: its `grassDensityScale` grows a terrain's grass, the
+ * terrain module's part `grass`, whatever the foliage module says; its `foliageDensityScale` is
+ * read by the copies that scale with it while the foliage module runs, kept as written while it is
+ * off.
  * Read by the LLM kit (`WORLD_SETTINGS_SCHEMA`, `module`), never by a page:
  * the CDN bundle holds none of it.
  */

@@ -10,13 +10,16 @@ import type { ViewRect } from './views.ts'
 import type { Guides } from '../../modules/guides/engine.ts'
 import { families } from '../host/families.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import type {
-  OverlapBox,
-  SurfaceHit,
-  SurfaceOverlap,
-  SurfaceQueryOptions,
-} from '../../modules/foliage/surfaceQueries.ts'
-import { boxQuery, rayQuery } from '../../modules/foliage/surfaceInputs.ts'
+import {
+  boxQuery,
+  rayQuery,
+  type OverlapBox,
+  type SurfaceHit,
+  type SurfaceOverlap,
+  type SurfaceQueryOptions,
+} from '../../modules/foliage/engine.ts'
+import { refuseFoliageOff } from '../../modules/foliage/world/engine.ts'
+import type { ModuleState } from '../../../../sdk-core/src/modules/descriptor.ts'
 
 /** The surfaces' family (`../../modules/foliage/surfaceCode.ts`), which a query never fetches: none read,
  *  none arrived. */
@@ -72,6 +75,9 @@ export function worldSceneMethods(
   viewport: () => ViewRect | undefined,
   /** The world's guides (`world.guides`), which a raycast meets where asked. */
   guides: Guides,
+  /** The world's word on its foliage module (`world.modules.state('foliage')`), read at each query
+   *  at once of the surfaces. */
+  foliage: () => ModuleState,
 ) {
   return {
     /** A promise of the nearest object under a canvas point (CSS pixels) or along a world ray, or
@@ -104,14 +110,18 @@ export function worldSceneMethods(
     setTransform(nodeName: string, matrix: Float32Array) {
       runtime.moveNamed(nodeName, matrix)
     },
-    ...surfaceQueries(runtime),
+    ...surfaceQueries(runtime, foliage),
   }
 }
 
 /** The queries a world answers at once of the surfaces the models its scene holds now
  *  (`runtime.models`), the surfaces' family's code, each input checked at its door first
- *  (`../../modules/foliage/surfaceInputs.ts`). */
-const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) => ({
+ *  (`../../modules/foliage/surfaceInputs.ts`), each refused while the world's foliage module is off
+ *  (`foliage`, `refuseFoliageOff`): they are the placement's queries, its surfaces let go. */
+const surfaceQueries = (
+  runtime: { readonly models: ReadonlySet<LoadedModel> },
+  foliage: () => ModuleState,
+) => ({
   /**
    * The nearest triangle a world ray meets of the surfaces the scene's models hold, at once — as
    * the reference's line trace against complex collision, which a foliage brush places by —: each
@@ -129,10 +139,11 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    * @param options - `objects`, `skip`, `reach` (0 or more) and `helpers` as `raycast` reads them.
    * @throws `INVALID_RAYCAST` for an origin that is not finite, a direction of no finite length
    *   above 0, or `objects` or `skip` that is no list; `INVALID_RAYCAST_REACH` for a reach below 0
-   *   or not a number.
+   *   or not a number; `MODULE_OFF` while the world's foliage module is off.
    */
   raycastNow(ray: Ray, options?: SurfaceQueryOptions): SurfaceHit | null {
     const query = rayQuery(ray, options)
+    refuseFoliageOff('world.raycastNow', foliage())
     return surfaces.arrived ? surfaces.get()!.raycastNow(runtime.models, query) : null
   },
   /**
@@ -145,10 +156,11 @@ const surfaceQueries = (runtime: { readonly models: ReadonlySet<LoadedModel> }) 
    *   world's axes).
    * @throws `INVALID_OVERLAP` for a centre that is not finite, half extents that are no finite
    *   numbers of 0 or more, a rotation that is not finite or of no length, or `objects` or `skip`
-   *   that is no list.
+   *   that is no list; `MODULE_OFF` while the world's foliage module is off.
    */
   overlapNow(box: OverlapBox, options?: SurfaceQueryOptions): SurfaceOverlap | null {
     const query = boxQuery(box, options)
+    refuseFoliageOff('world.overlapNow', foliage())
     return surfaces.arrived ? surfaces.get()!.overlapNow(runtime.models, query) : null
   },
 })

@@ -10,7 +10,7 @@ import type { RecordDraws } from './models.ts'
 import { eachCellRow } from './modelInstanceCell.ts'
 import { fadeGroupOf, forgetFadeGroup } from './copyFades.ts'
 import { COPY_RANDOM_PARTS } from '../../../materials/graph/instanceWgsl.ts'
-import { densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
+import { densityIn, densityOf, forgetDensity, scalingSettings } from './copyDensity.ts'
 import { clearInstanceData, seatInstanceData } from './copySeat.ts'
 import type { ModelInstances } from './modelInstances.ts'
 
@@ -132,7 +132,7 @@ export function keptCopies(model: ModelInstances): Pick<CopyData, 'kept'> {
   }
   const settings = scalingSettings(model)
   held.random = randomsOf(model)
-  held.scale = settings ? settings.get('foliageDensityScale') : 1
+  held.scale = settings ? densityIn(settings) : 1
   return held
 }
 
