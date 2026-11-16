@@ -30,12 +30,17 @@ import { createAmbientOcclusionGate } from './world/engine.ts'
 const loadCode = () => import('./aoCode.ts')
 
 /** Whether a resource the device made is one a view's occlusion holds, by its label: its textures
- *  and its passes' uniforms (`Trillion3D ambient occlusion <name>`); not the programs' stand-ins,
- *  made once on the session's handle of the device, nor the lighting's own stand-in
- *  (`Trillion3D empty ambient occlusion`), which stay. */
+ *  and its passes' uniforms (`Trillion3D ambient occlusion <name>`), its ray-traced method's
+ *  uniforms (`Trillion3D ray traced ambient occlusion params`), its denoiser's rejection texture
+ *  (`Trillion3D occlusion denoise rejection`) and the strands' sky occlusion its code lays
+ *  (`… sky occlusion`); not the programs' stand-ins, made once on the session's handle of the
+ *  device, nor the lighting's own stand-in (`Trillion3D empty ambient occlusion`), which stay. */
 const heldLabel = (label: string | undefined) =>
   !!label &&
-  label.startsWith('Trillion3D ambient occlusion ') &&
+  (label.startsWith('Trillion3D ambient occlusion ') ||
+    label.startsWith('Trillion3D ray traced ambient occlusion params') ||
+    label === 'Trillion3D occlusion denoise rejection' ||
+    label.includes('sky occlusion')) &&
   !/empty|no history|no vectors/.test(label)
 
 type Session = ReturnType<typeof litSession>
