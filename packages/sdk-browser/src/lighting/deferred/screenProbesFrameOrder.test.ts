@@ -29,7 +29,9 @@ test('the frame stages the reflections, runs the screen probes, the radiance cac
   const surfaces = read('../../frame/render/surfaceLighting.ts')
   assert.ok(
     surfaces.indexOf('encodePreLight(rt, device, encoder, cam, direct, overrides)') <
-      surfaces.indexOf('lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))'),
+      surfaces.indexOf(
+        'lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))',
+      ),
     'the lighting binds after the passes it reads',
   )
 })
@@ -54,7 +56,7 @@ test('the frame builds the translucency lighting volume once the surfaces are li
   assert.ok(body('drawOverLitAndAbove').includes('drawOverLit('))
   const order = [
     'prepareLighting(rt, device, encoder, cam, overrides)',
-    'lightSurfaces(rt, encoder, clear, raw, direct, !slotsReplaceLighting(rt))',
+    'lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))',
     'encodeVolumeAndScattering(rt, device, encoder, cam)',
     'drawOverLitAndAbove(',
   ].map(inFrame)
