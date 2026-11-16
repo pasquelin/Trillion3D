@@ -294,8 +294,9 @@ function createShadowChain(ctx: VsmRenderContext) {
   const listsGroup = listsGroups(ctx.device, programs),
     frameOf = frameGroups(ctx.device, programs)
   const biasGroups = biasGroupsOf(ctx.device, programs)
-  /** What the last frame bound: its fields read only between a `bind` and the next `forget`. */
-  const current = {} as ChainFrame
+  /** What the last frame bound: its fields read only between a `bind` and the next `forget`, none
+   *  before the first `bind` — no kind of light. */
+  const current: ChainFrame = Object.assign({} as ChainFrame, FORGOTTEN)
   const chain: VsmShadowTessellation & {
     programs: ShadowPrograms
     bind(shadow: Tessellation['shadow'], input: TessInput, res: VsmResources, kinds: number): void
@@ -384,8 +385,9 @@ export function askShadowChain(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The chain over the maps `res` lets go of the instance it was last bound to — the displacement
- *  module's stop gave it back (`releaseDisplacement`) —, its programs kept. Nothing where the maps
- *  have no raster context or it never tessellated. */
+ *  module's stop gave it back (`releaseDisplacement`), a frame tessellates no shadow
+ *  (`vsmShadowTessellation`) —, its programs kept. Nothing where the maps have no raster context or
+ *  it never tessellated. */
 export function forgetShadowTessellation(res: VsmResources | undefined) {
   const ctx = res?.render
   if (ctx) chains.get(ctx)?.forget()
@@ -417,10 +419,14 @@ export function vsmShadowTessellation(
   const kinds = tessellationWanted(rt) ? kindsOf(rt) : 0
   const tessellation = rt.vis.gpuRaster?.tessellation
   const input = kinds && tessellation ? frameGeometry(rt) : undefined
-  if (!kinds || !tessellation || !input) return undefined
+  // A frame that tessellates no shadow — the tessellation stopped, its instance given back, no kind
+  // of light asking it — lets the chain go of what the last one bound: the instance, its groups and
+  // the frame's geometry, which it would keep reached.
+  if (!kinds || !tessellation || !input) return void forgetShadowTessellation(vsm.res)
   const chain = chainFor(vsmRenderContext(vsm.res, device, pageLayout, rt.vis.rasters))
   if (!chain.programs.ready(rt.run.gate)) {
     vsm.renderedStamp = 0
+    chain.forget()
     return undefined
   }
   const { shadow } = tessellation
