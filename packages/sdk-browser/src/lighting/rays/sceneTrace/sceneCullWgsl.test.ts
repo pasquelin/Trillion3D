@@ -1,7 +1,3 @@
-// The scene trace's culling of the placements (`sceneCullWgsl.ts`): the program assembles and binds what its layout
-// describes; the shipped WGSL, run in JavaScript, culls a placement as the reference's two tests do — the primitive's
-// bounds (`ShouldCullBounds`) then the instance's (`CullInstance`) — which a twin written from their formulas states
-// independently, on chosen placements and on placements drawn at random.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -62,7 +58,7 @@ test('the program assembles and names the pass’s entry, its group and its bind
   assert.ok(SCENE_TRACE_PARAMS.at.cullWord < SCENE_TRACE_PARAMS.words)
 })
 
-test('the modes are the reference’s: none, behind the camera, far and small, far or small', () => {
+test('the modes are: none, behind the camera, far and small, far or small', () => {
   assert.deepEqual(Object.values(SCENE_CULL_MODE), [0, 1, 2, 3])
   const far = cube(1000, 50), // large and far
     small = cube(100, 0.5), // near enough, tiny: half a metre at 100 is 0.29 degrees
@@ -131,7 +127,7 @@ test('an instance of a mesh is seen between its draw distances alone, from its c
     // A far distance of 0 names no end, as the cut reads it: the near one alone culls.
     [at(100, { near: 150, far: 0 }), DEFAULTS, true],
     [at(100, { near: 50, far: 0 }), DEFAULTS, false],
-    // On either end the instance is seen: the reference keeps the squares' equality.
+    // On either end the instance is seen.
     [at(100, { near: 100, far: 200 }), DEFAULTS, false],
     [at(100, { near: 50, far: 100 }), DEFAULTS, false],
     // With the host's switch off, the cut draws it whatever its distances, and so the rays meet it.

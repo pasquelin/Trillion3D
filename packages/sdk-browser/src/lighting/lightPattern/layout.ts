@@ -12,7 +12,7 @@ import { LIGHT_PATTERN_SHIFT, LIGHT_KIND } from '../../../../sdk-core/src/scene/
  *   texels laid row after row, `side` to a row. Entry 0 is no light pattern.
  * So the atlas and its table are one binding, and none of the stage's storage buffers.
  *
- * An entry is five `vec4f`, the reference's: the head, then the four rows of the matrix that takes
+ * An entry is five `vec4f`: the head, then the four rows of the matrix that takes
  * a world point to the light's own axes (the point as a row vector times the matrix).
  * - head: the fade distance in metres; the light's kind rank (`LIGHT_KIND`) in the low byte of the
  *   second word, the disabled brightness as a half float above it; the slot's corner in the atlas

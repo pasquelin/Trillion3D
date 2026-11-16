@@ -143,7 +143,7 @@ test('the lights are drawn from the farthest to the nearest, the directional one
   assert.equal(held.data[3], 5, 'the range follows the place')
   const doors = (at: number) => [11, 14].map((k) => held.data[at * LIGHT_SHAPE_INSTANCE_FLOATS + k])
   const flat = [Math.fround(Math.cos((88 * Math.PI) / 180)), Math.fround(0.2)]
-  assert.deepEqual(doors(2), flat, 'a rect whose doors shade nothing: the reference’s flat ones')
+  assert.deepEqual(doors(2), flat, 'a rect whose doors shade nothing: the flat ones')
   // The rect's own doors, where they shade: their cosine and their length, as its lanes hold them.
   const packed = packedLights(lights)
   const rect = SCENE_LIGHT_HEADER_FLOATS + 3 * SCENE_LIGHT_FLOATS

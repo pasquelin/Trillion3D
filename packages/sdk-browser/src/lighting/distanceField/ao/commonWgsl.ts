@@ -26,7 +26,7 @@ export const DFAO_FAR_CM = 65500
  * A cone-grid cell stands for 4 × 4 cells of the normals and depths grid, itself half the scene's pixels: the cell
  * `coord` reads the grid's cell `coord · 4 + jitter` (the jitter in the uniform: whole cells), and its position is
  * that of the scene pixel at the top left of the grid's cell, at its centre. A step of a cone is at
- * `scale · ((exponent · i)² + 1)` from the surface. The box distance is the sum of the axes, as the reference's is.
+ * `scale · ((exponent · i)² + 1)` from the surface. The box distance is the sum of the axes.
  */
 export const DFAO_COMMON_WGSL = wgslBlock(
   'DFAO_COMMON_WGSL',

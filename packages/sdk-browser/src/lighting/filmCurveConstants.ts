@@ -134,9 +134,7 @@ export function filmCurveOf(s: FilmCurveSettings) {
 export type FilmCurve = ReturnType<typeof filmCurveOf>
 
 /** The film's constants and the curve of its default settings: what the curve at no setting
- *  (`filmicCurve`) reads, and the fixed numbers every curve does. The reference's own: the
- *  desaturations before and after the curve and the numbers of the glow and of the red modifier are
- *  fixed, no setting of it. */
+ *  (`filmicCurve`) reads, and the fixed numbers every curve does. */
 export const FILM = {
   ...filmCurveOf(resolveSettings(COLOR_GRADING_RULES, {})),
   preDesaturate: 0.96,

@@ -103,7 +103,7 @@ const hi = [0, 0, 0]
 const place = [0, 0, 0]
 const axis = [0, 0, 0]
 
-/** The kinds of the local lights in the order their records are kept: by type, as the reference sorts its lights (points, spots, rectangles). */
+/** The kinds of the local lights in the order their records are kept: by type. */
 const LOCAL_KINDS = [LIGHT_KIND.point, LIGHT_KIND.spot, LIGHT_KIND.rect] as const
 /** Where the records of each kind begin, filled by `gatherLightGridLights` (indexed by kind). */
 const starts = [0, 0, 0, 0]
