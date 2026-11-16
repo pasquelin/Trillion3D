@@ -7,7 +7,7 @@ import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascade
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { markedCells } from './pool.fixture.ts'
-import { poolShapeOf } from './poolLayout.ts'
+import { poolShapeOf } from '../../../lighting/bounce/pool/poolLayout.ts'
 import {
   TRANSLUCENT_MARK_BINDINGS,
   TRANSLUCENT_MARK_PARAMS,

@@ -2,7 +2,7 @@
 // mean offset they summed, keeps it while a pixel reads it, and gives it back with its cell; a pool that is not adaptive takes none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { POOL_ADAPTIVE, POOL_SLOT } from './poolLayout.ts'
+import { POOL_ADAPTIVE, POOL_SLOT } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { poolAt } from './pool.fixture.ts'
 
 const EYE = [5, 5, 5]

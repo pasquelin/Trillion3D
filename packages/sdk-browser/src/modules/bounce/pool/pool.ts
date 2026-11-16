@@ -15,7 +15,7 @@ import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { atlasEntry } from '../atlas.ts'
+import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
 import {
   FINISH_BINDINGS as F,
   MARK_IMAGE_BINDINGS as MI,
@@ -32,8 +32,8 @@ import {
   poolShapeOf,
   poolWorkWords,
   type PoolShape,
-} from './poolLayout.ts'
-import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER, markImageGroups } from './poolMarkWgsl.ts'
+} from '../../../lighting/bounce/pool/poolLayout.ts'
+import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER, markImageGroups } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from './poolWgsl.ts'
 
 /** Statistics in flight at once: one an image at most, never a wait. */
@@ -77,7 +77,7 @@ export type MarkSurface = {
   size: [number, number]
   /** The screen probes the last image cast, none where it cast none. */
   probes: MarkProbes | undefined
-  /** The marks the engine's other passes add (the translucency volume's, `../../translucencyGi/frame.ts`), none while they have none. */
+  /** The marks the engine's other passes add (the translucency volume's, `../../../lighting/translucencyGi/frame.ts`), none while they have none. */
   markers: readonly PoolMarker[]
   /** The translucent surfaces' mark, none while the scene draws none. */
   translucent: TranslucentMarker | undefined

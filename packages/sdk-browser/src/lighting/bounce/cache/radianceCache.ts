@@ -529,7 +529,7 @@ function newCacheState(
 
 /**
  * THE RADIANCE CACHE of the world's probes: a map of the light by direction in every probe of the pool, made over the frames the
- * probes are traced in (`../pool/pool.ts` queues them), and read by the screen probes (`../screen/cacheReadWgsl.ts`).
+ * probes are traced in (`../../../modules/bounce/pool/pool.ts` queues them), and read by the screen probes (`../screen/cacheReadWgsl.ts`).
  * An image that works the pool (`queued`) leaves the update pending: the screen probes, where they cast, do it in their own pass
  * (`encode`), else the frame's end does (`flush`). The update is the tiles of every probe awake, their trace (through the scene's triangles,
  * into the trace atlas and then the raw atlas), the filter and the final maps with their border and levels of detail (`cacheTilesWgsl.ts`,

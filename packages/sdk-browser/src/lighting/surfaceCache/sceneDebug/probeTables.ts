@@ -1,7 +1,7 @@
 import type { ScreenProbeValues } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
 import { VISUALIZE_MODE, VISUALIZE_SCENE_ALIASES } from '../visualizeModes.ts'
-import type { PoolStats } from '../../bounce/pool/pool.ts'
+import type { PoolStats } from '../../../modules/bounce/pool/pool.ts'
 import {
   INTEGRATE_TILE_COUNTS_AT,
   INTEGRATE_TILE_MODE_COUNT,

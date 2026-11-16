@@ -15,7 +15,7 @@ import {
   cacheSplatProgramOf,
   cacheTraceProgramOf,
 } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { POOL_FINISH_SHADER, POOL_SHADER } from '../../lighting/bounce/pool/poolWgsl.ts'
+import { POOL_FINISH_SHADER, POOL_SHADER } from '../../modules/bounce/pool/poolWgsl.ts'
 import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER } from '../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 

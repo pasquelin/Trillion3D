@@ -25,7 +25,7 @@ import { rayFogReadOf } from '../../rays/view/rayFog.ts'
 import { screenTraceable } from '../../reflections/litImage.ts'
 import { demandSurfaceCache, surfaceHitReads } from '../../surfaceCache/frame.ts'
 import { sceneRaysOf } from '../../surfaceCache/lighting/surfaceLighting.ts'
-import type { MarkProbes } from '../pool/pool.ts'
+import type { MarkProbes } from '../../../modules/bounce/pool/pool.ts'
 import { lightingPhase } from '../../surfaceCache/lighting/phase.ts'
 import { bounceHitLightingOf } from '../../../frame/render/bounceHitLighting.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
@@ -752,7 +752,7 @@ export function traceScreenProbes(
   )
 }
 
-/** The probes of the view's turn `turn`, for the pool to mark the cells they stand in from (`../pool/pool.ts`): their records, the
+/** The probes of the view's turn `turn`, for the pool to mark the cells they stand in from (`../../../modules/bounce/pool/pool.ts`): their records, the
  *  count of the adaptive ones placed and the shape of the atlas they lie in. */
 function probesOf(view: ScreenProbeView, geometry: ScreenProbeGeometry, turn: number): MarkProbes {
   return {
