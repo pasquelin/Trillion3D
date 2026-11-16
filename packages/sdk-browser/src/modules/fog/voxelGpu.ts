@@ -116,7 +116,7 @@ function createGraphBuffers(device: GPUDevice) {
      * values (the textures its graph reads warmed in the atlas), none where no object of `objects`
      * wears a graph that compiles.
      */
-    plan(objects: Iterable<ResolvedFogVolume>, atlas?: VoxelGraphMaps) {
+    plan(objects: readonly ResolvedFogVolume[], atlas?: VoxelGraphMaps) {
       sent = undefined
       planned = voxelGraphSet(objects, planned)
       maps = atlas

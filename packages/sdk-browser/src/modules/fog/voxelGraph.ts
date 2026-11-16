@@ -89,11 +89,12 @@ function holdsFound(set: VoxelGraphSet) {
  *  where it holds the same programs: an image whose objects wear the graphs they wore makes no
  *  set. */
 export function voxelGraphSet(
-  objects: Iterable<ResolvedFogVolume>,
+  objects: readonly ResolvedFogVolume[],
   before?: VoxelGraphSet,
 ): VoxelGraphSet | undefined {
   found.clear()
-  for (const { graph } of objects) {
+  for (let i = 0; i < objects.length; i++) {
+    const { graph } = objects[i]!
     const program = graph && volumeProgramOf(graph)
     if (program && !found.has(program.compiled.key)) found.set(program.compiled.key, program)
   }
