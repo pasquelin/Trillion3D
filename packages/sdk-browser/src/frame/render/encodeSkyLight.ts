@@ -20,7 +20,10 @@ import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { airRequests, airShapeOfRuntime, atmosphereDeclared } from './airState.ts'
 import { previousMapsOf } from './encodeAtmosphere.ts'
 import { sceneShownFog } from './fogSettings.ts'
-import { reflectionCapturesSubmitted, startReflectionCapture } from '../../modules/reflectionCaptures/encodeReflectionCapture.ts'
+import {
+  reflectionCapturesLooked,
+  reflectionCaptureStarted,
+} from '../../modules/reflectionCaptures/engine.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
 import {
@@ -222,7 +225,7 @@ export function skyLightSubmitted(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main) return
   if (rt.capture.capturing) return void captureSlotFree(rt)
   const due = dueFor(rt)
-  due.reflections = reflectionCapturesSubmitted(rt)
+  due.reflections = reflectionCapturesLooked(rt)
   const state = skyLightStateOf(rt),
     input = inputsOf(rt, state),
     sky = state.capture,
@@ -246,7 +249,7 @@ function startDue(rt: WebgpuPagesRuntime, due: Due) {
   const { reflections, sky, host, input } = due
   due.reflections = false
   due.sky = due.host = due.input = undefined
-  if (reflections) startReflectionCapture(rt)
+  if (reflections) reflectionCaptureStarted(rt)
   if (sky && host && input && captureSlotFree(rt))
     drawnBy(rt.capture, sky.captureScene(host, input))
 }

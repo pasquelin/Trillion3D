@@ -176,6 +176,15 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The reflection captures' passes, behind the renderer's pass slots too: their code the
+  // `reflectionCaptures` family; their door the slots' row with the look and the start their code
+  // lends the sky light step and the page's ask to capture again; tests read the rest through the
+  // kit.
+  {
+    name: 'reflectionCaptures',
+    folders: ['packages/sdk-browser/src/modules/reflectionCaptures/'],
+    held: true,
+  },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
   // (`build-compiler-wasm.ts`) and other repositories' scripts read it there. Its code is the
   // `browserCompiler` family and its two workers' entries; its doors hold the page's names, the

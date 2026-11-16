@@ -209,6 +209,15 @@ export const families = {
     'translucency lighting volume',
     () => import('../../modules/translucencyVolume/translucencyVolumeCode.ts'),
   ),
+  /** The reflection captures' passes — the captures made and kept, their look at an image
+   *  submitted and their start of the one due, their programs —
+   *  (`../../modules/reflectionCaptures/reflectionCapturesCode.ts`), behind their row of the
+   *  renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a session
+   *  whose scene holds a reflection capture while the settings make them. */
+  reflectionCaptures: family(
+    'reflection captures',
+    () => import('../../modules/reflectionCaptures/reflectionCapturesCode.ts'),
+  ),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache
