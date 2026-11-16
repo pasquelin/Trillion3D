@@ -1,0 +1,34 @@
+// An image the bounce is asked in while its code is absent — refused, as a code not yet arrived
+// is — rigs no probe and casts none, and the pre-light step tells the lighting the probes left it
+// nothing (`leaveToSkyLight`), as their own pass does where they cast none: the image of
+// `bounce: false`, the pixels reading the sky light's irradiance.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+
+test('an image of the bounce asked while its code is absent tells the lighting the sky light, and casts no probe', async (t) => {
+  // Every load of the family refused: the code never arrives.
+  const served = servedFamily('bounce', async () => ({ passSlot: {} }), 1_000)
+  t.after(served.restore)
+  served.open()
+  const session = litSession({ bounce: true })
+  t.after(session.close)
+  await draw(session.backend, 1)
+  const { rt } = session
+  assert.ok(served.asked() > 0, 'the bounce was asked: its code was fetched')
+  const deferred = rt.gpu.deferred
+  assert.ok(deferred, 'the image is lit')
+  const told: number[] = []
+  const set = deferred.setScreenProbes
+  deferred.setScreenProbes = (foliage, albedo, intensity, mode) => {
+    told.push(mode)
+    set(foliage, albedo, intensity, mode)
+  }
+  const drawn = session.drawnImages()
+  await draw(session.backend, 1)
+  assert.equal(session.drawnImages(), drawn + 1, 'the image is drawn, never held for the code')
+  assert.equal(told.length, 1, 'the lighting is told once an image')
+  assert.ok(told[0] === 0 || told[0] === 1, `the sky light's words: mode ${told[0]}`)
+  assert.equal(rt.bounce.probes, undefined, 'no probe rigged')
+  assert.equal(rt.gpu.screenProbes, undefined, 'no screen probe cast')
+})
