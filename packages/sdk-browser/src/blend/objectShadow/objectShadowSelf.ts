@@ -17,7 +17,7 @@ import {
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ObjectShadowFrame } from '../../modules/shadows/engine.ts'
-import { writeShadowTile } from '../../modules/shadows/perObject/transmissionAtlas.ts'
+import { writeShadowTile } from '../../lighting/shadows/perObject/transmissionAtlas.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { deviceMade } from '../../gpu/core/errorScope.ts'
 import { budgetRefused, ledgerTentative } from '../../gpu/core/deviceLedger.ts'

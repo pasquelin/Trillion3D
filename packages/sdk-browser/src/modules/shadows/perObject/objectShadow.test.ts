@@ -5,7 +5,7 @@ import {
   clampShadowResolution,
   makesTranslucentObjectShadow,
   shadowFadeAlpha,
-} from './translucentShadowRules.ts'
+} from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import { objectShadowSize, translucentAtlasSide } from './objectShadowSize.ts'
 import {
   objectShadowInitializer,

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { objectShadowHeldDrawn, objectShadowHoldKey } from './objectShadowHold.ts'
-import type { ObjectShadowFrame } from './objectShadowFrame.ts'
+import type { ObjectShadowFrame } from '../../../modules/shadows/engine.ts'
 
 test('the hold key moves with the pairs the subjects are, their slots and sizes, the settings and whether the atlases were drawn, and is a tuple compared whole', () => {
   const hold = { tuple: [] as number[], epoch: 0 }
