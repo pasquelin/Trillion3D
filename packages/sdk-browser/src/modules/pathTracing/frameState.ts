@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { PathTracingBlocks } from './blocks.ts'
 import type { CloudMapRefusal } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -62,8 +62,7 @@ const states = viewState<PathTracingState>((state) => {
     releaseDenoise(state.denoise)
   }
   const device = state.gpu?.device ?? state.denoise.gpu?.device
-  if (device) retire(device, { destroy: release })
-  else release()
+  retireOrDestroy(device, { destroy: release })
 })
 
 /** The state of the view `rt` draws, made at its first image. */

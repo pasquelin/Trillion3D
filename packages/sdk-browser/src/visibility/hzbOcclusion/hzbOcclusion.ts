@@ -12,7 +12,7 @@ import { liveBuffer } from '../../gpu/bind/liveEntries.ts'
 import { composeGroup, heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import {
   createTransparentOcclusion,
@@ -131,8 +131,7 @@ function release(rt: WebgpuPagesRuntime) {
       if (held.queries) destroyHardwareQueries(held.queries)
     },
   }
-  if (device) retire(device, free)
-  else free.destroy()
+  retireOrDestroy(device, free)
   if (held.ranks.length) setHzbOccludedRanks(rt, [], rt.run.gate.temporalRevision)
 }
 

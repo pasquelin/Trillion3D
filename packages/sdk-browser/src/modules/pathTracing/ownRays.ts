@@ -7,7 +7,7 @@ import { resolveSurfaceCacheSettings } from '../../../../sdk-core/src/lighting/s
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
@@ -102,7 +102,6 @@ export function releasePathTracingRays(rt: WebgpuPagesRuntime) {
     own.maskHold.dispose()
   }
   const { device } = rt.gpu
-  if (device) retire(device, { destroy: release })
-  else release()
+  retireOrDestroy(device, { destroy: release })
   return true
 }

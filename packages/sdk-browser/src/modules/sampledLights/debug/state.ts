@@ -3,7 +3,7 @@
  * filter writes the views' values into. Free of the lighting's own frame code, which imports this.
  */
 import { sizedTexture, type SizedTexture } from '../../../gpu/core/sizedTexture.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { SampledSamples } from '../sampledLights.ts'
 import { DEBUG_PIXEL_BLOCK } from '../spatialDebugWgsl.ts'
@@ -64,8 +64,7 @@ export function debugPixelsTexture(
 export function releaseDebugPixels(rt: WebgpuPagesRuntime) {
   const made = pixels.get(rt)
   const device = rt.gpu.device
-  if (made && device) retire(device, made.texture)
-  else made?.texture.destroy()
+  retireOrDestroy(device, made?.texture)
   return pixels.delete(rt)
 }
 
