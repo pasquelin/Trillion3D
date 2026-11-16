@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { composeGroup, heldGroup } from '../gpu/bind/bindIdentity.ts'
-import { retire } from '../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../gpu/core/frameRetire.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { createTextOverlay, TEXT_LINE } from '../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../diagnostic/see/debugLines.ts'
@@ -89,15 +89,15 @@ interface OverlayOptions {
   program: (device: GPUDevice) => PreparedPipeline<GPUComputePipeline>
 }
 
-/** Gives the view's resources back; whether it held them. */
+/** Gives the view's resources back, retired on the session's device, destroyed at once where it
+ *  has none (`retireOrDestroy`); whether it held them. */
 function disposeOverlay(states: WeakMap<object, OverlayState>, owner: WebgpuPagesRuntime) {
   const state = states.get(owner)
+  if (!state) return false
   const { device } = owner.gpu
-  state?.text.dispose()
-  if (state && device) {
-    if (state.texture) retire(device, state.texture)
-    for (const held of state.buffers.values()) retire(device, held.buffer)
-  }
+  state.text.dispose()
+  retireOrDestroy(device, state.texture)
+  for (const held of state.buffers.values()) retireOrDestroy(device, held.buffer)
   return states.delete(owner)
 }
 
