@@ -173,6 +173,21 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
     free(resource)
 }
 
+/** The water's targets given back while the session lives on (the water module stopped,
+ *  `../passes/waterRelease.ts`): every texture and buffer retired with the image that may still name
+ *  it, the groups made on them with them; the session's exclusion table stays, which the passes that
+ *  cut a water surface by it read whatever the module says. Whether there were any. */
+export function releaseWaterTargets(
+  blendState: { waterTargets: WaterTargets | undefined },
+  device: GPUDevice,
+) {
+  const held = blendState.waterTargets
+  if (!held) return false
+  freeTargets(held, (resource) => retire(device, resource))
+  blendState.waterTargets = undefined
+  return true
+}
+
 /** Gives the water's targets and the session's exclusion table back, at dispose. */
 export function disposeWaterTargets(blendState: {
   waterTargets: WaterTargets | undefined
