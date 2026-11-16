@@ -62,3 +62,20 @@ test('off, the code keeps no record of a view and gives back the one it held, th
   await run.encode()
   assert.ok(occlusions.get(run.rt.gpu)?.view, 'on again: made by the next image')
 })
+
+test("off, an image gives back the strands' sky occlusion of its view, one the stop never walked (a capture's own)", async () => {
+  installGpuGlobals()
+  const gate = createAmbientOcclusionGate()
+  const run = await occlusionRuntime({ ambientOcclusionGate: gate })
+  await run.encode()
+  const given: string[] = []
+  const { hair } = shareOf(given, 'capture')
+  Object.assign(run.rt.gpu, { hair })
+  gate.drawn = false
+  encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
+  assert.deepEqual(given, ['capture'], 'given back once')
+  assert.equal(hair.skyAo, undefined)
+  assert.equal(occlusions.get(run.rt.gpu), undefined, 'its record with it')
+  encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
+  assert.deepEqual(given, ['capture'], 'nothing left to give back')
+})

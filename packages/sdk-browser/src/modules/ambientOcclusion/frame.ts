@@ -21,7 +21,7 @@ import { viewState } from '../../frame/backend/state/viewState.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { encodeHairSkyAo } from '../hair/skyAo/engine.ts'
+import { encodeHairSkyAo, releaseHairSkyAo } from '../hair/skyAo/engine.ts'
 import { occlusionMode, occlusionRuns } from './wanted.ts'
 import { discMethod } from './discFrame.ts'
 import {
@@ -144,6 +144,24 @@ export const occlusions = viewState<AmbientOcclusion>(
   (state) => state.bytes,
 )
 
+/** A view's share of the GPU group as the release reads it: its key, and the strands' view on
+ *  which the occlusion's code lays their sky occlusion. */
+type ViewShare = { viewKey?: object } & Parameters<typeof releaseHairSkyAo>[0]
+
+/** A view parked or let go (`PassSlotCode.releaseView`), the module's stop (`releaseOcclusion`) or
+ *  an image of a view with the module off (`drawOff`): what the occlusion holds for the view of
+ *  `gpu` given back — its state (`occlusions`: its textures, uniforms and bind groups, the horizon
+ *  search's history), its ray-traced method's uniforms, groups and denoiser history, and the
+ *  strands' sky occlusion its code laid on the view (`releaseHairSkyAo`: their texture at the
+ *  occlusion's size, its parameters and group) —, each retired with the image that may still name
+ *  it. Whether it held any. A view with no key of its own held no state, and is given none. */
+export function releaseOcclusionView(gpu: ViewShare) {
+  const strands = releaseHairSkyAo(gpu)
+  if (!gpu.viewKey) return strands
+  releaseRayTracedAo(gpu)
+  return occlusions.release(gpu) || strands
+}
+
 /** Whether the view's occlusion still builds its temporal history: the last image drew the horizon method with its temporal filter,
  *  and fewer images than it takes to bring the history within a tenth of its limit (`settlingImages`) were drawn on it, or fewer than it takes
  *  the history to forget a change since the view last changed (`forgettingImages`, `imagesSinceChange`) — a quiet view is drawn again till then,
@@ -205,15 +223,16 @@ function applyOf(
       : readScreenProbeSetting(rt, 'screenProbeOcclusionIntensity')
 }
 
-/** The module off (`occlusionRuns`): what the view still holds of the occlusion given back — none
- *  once the module's stop gave it back —, no record made nor settings read, nothing of the
- *  ray-traced method asked, and the lighting told none, its stand-in bound; the metric reads the
- *  row's of a view that draws none (`occlusionIdleMetric`). */
+/** The module off (`occlusionRuns`): what the view still holds of the occlusion given back
+ *  (`releaseOcclusionView`, the strands' sky occlusion with it, of a view the module's stop never
+ *  walked too — a capture's own) — none once the stop gave it back —, no record made nor settings
+ *  read, and the lighting told none, its stand-in bound; the metric reads the row's of a view that
+ *  draws none (`occlusionIdleMetric`). */
 function drawOff(
   gpu: WebgpuPagesRuntime['gpu'],
   deferred: NonNullable<WebgpuPagesRuntime['gpu']['deferred']>,
 ) {
-  if (occlusions.release(gpu)) releaseRayTracedAo(gpu)
+  releaseOcclusionView(gpu)
   deferred.setAmbientOcclusion(0, 0)
 }
 
