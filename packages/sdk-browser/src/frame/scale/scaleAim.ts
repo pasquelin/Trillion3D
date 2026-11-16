@@ -1,5 +1,6 @@
 // THE AUTOMATIC SCALE'S CADENCE (`scaleControl.ts`, a scale of `'auto'`): the cadence its budget is
 // for, read from the frame pace (`../framePace.ts`) — the scale and the pace decide one at a time.
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { choose, FRAME_MARGIN_MS, type Schedule } from '../framePaceLaw.ts'
 import { SAMPLE_MS, type Reading } from '../framePaceWindow.ts'
 import { vsyncOf } from '../framePaceTurn.ts'
@@ -109,8 +110,7 @@ export function aimScale(
   const held = p.spacing
   if (a.before) judged(a, gpuMs, period, now)
   // The scale at its least, the pace's frames asking more: the scale holds no faster cadence.
-  else if (!roomBelow(s, bounds) && held > a.aim)
-    a.aim = Math.min(held, Math.max(floor, leastRate(period)))
+  else if (!roomBelow(s, bounds) && held > a.aim) a.aim = clamp(leastRate(period), floor, held)
   // The pace's own cadence faster than the aim: the scale follows it.
   else if (held < a.aim) a.aim = Math.max(held, floor)
   else if (steps(a, p, s >= top - AT, period, floor, now)) {
