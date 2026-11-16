@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CLUSTER_STATS_HOLD, clusterStatsRows, mapClusterCounts } from './clusterStats.ts'
-import { showsClusterStats } from '../throttle.ts'
+import { showsClusterStats, vsmCountsClusters } from '../throttle.ts'
 
 test('the sections: all, 1 or a list holding clusters show the table; none, basic or other sections do not', () => {
   for (const on of ['all', '1', 'ALL', 'basic,Clusters', ' clusters '])
@@ -39,4 +39,13 @@ test('a map is listed while it draws and for the hold after its last cluster, th
     rows = clusterStatsRows([0, 0], name, timers).length
   assert.equal(rows, 1, 'only the header is left')
   assert.equal(timers.size, 0)
+})
+
+test('the clusters are counted for their table only while the instruments module runs', () => {
+  const shadows = { shadowShowStats: 'clusters' }
+  const gate = { drawn: true }
+  assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), true)
+  gate.drawn = false
+  assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), false)
+  assert.equal(vsmCountsClusters({ context: {} } as never, shadows), true, 'a session no world opened')
 })
