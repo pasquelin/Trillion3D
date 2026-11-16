@@ -274,6 +274,30 @@ function encodeLightLists(
 }
 
 /**
+ * The shadow pages of a lit image (`lit`), which its lighting reads; returns the encoder the image goes on in. A plan that fills the
+ * shadow maps from nothing — the cache holds no frame of this view's —, read before they are encoded, has them drawn in a part of
+ * their own, cut on either side (`imageCut.ts`). Before the maps: the lit image's resources resolved for the passes of the
+ * `beforeMarking` point (`../slots/table.ts`), as before they moved, which they read as resolved (`heldDirectLightResources`), then
+ * those passes — the sampled lighting's samples, before the maps' pages are marked, where the samples mark them; nothing otherwise.
+ */
+function encodeShadowPages(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  lit: boolean,
+): GPUCommandEncoder {
+  const filling = lit && shadowsFill(rt.lights.vsm, rt.views.active.id)
+  encoder = cutAtFill(rt, device, encoder, filling)
+  if (lit) {
+    directLightResources(rt)
+    encodePoint(rt, 'beforeMarking', device, encoder, cam)
+    encodeVsmFrame(rt, device, encoder, cam)
+  }
+  return cutAtFill(rt, device, encoder, filling)
+}
+
+/**
  * Direct lighting of an image, in order: the virtual shadow maps' CPU plan, the light buffer, the per-tile
  * light lists (cut by the depth pyramid this image built), the air (the sky's requests, the clouds' shadow maps,
  * the atmosphere's tables, which read the shadow pages of the image before, and the sky light's capture over them),
@@ -318,21 +342,8 @@ export function encodeDirectLights(
   const air = encodeAir(rt, device, encoder, cam, viewProjection, inverseViewProjection)
   // The cards of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceCache/frame.ts`).
   encodeSurfaceCache(rt, device, encoder, cam)
-  // A plan that fills the shadow maps from nothing — the cache holds no frame of this view's —,
-  // read before they are encoded, has them drawn in a part of their own, cut on either side
-  // (`imageCut.ts`).
-  const filling = lit && shadowsFill(lights.vsm, rt.views.active.id)
-  encoder = cutAtFill(rt, device, encoder, filling)
-  // Shadow pages of this image, which the lighting below reads.
-  // The passes of the `beforeMarking` point (`../slots/table.ts`): the sampled lighting's samples, before the maps' pages are marked, where the samples mark them; nothing otherwise.
-  // The lit image's resources resolved for them, as before they moved, which they read as resolved
-  // (`heldDirectLightResources`).
-  if (lit) {
-    directLightResources(rt)
-    encodePoint(rt, 'beforeMarking', device, encoder, cam)
-  }
-  if (lit) encodeVsmFrame(rt, device, encoder, cam)
-  encoder = cutAtFill(rt, device, encoder, filling)
+  // Shadow pages of this image, which the lighting below reads, in a part of their own where they fill.
+  encoder = encodeShadowPages(rt, device, encoder, cam, lit)
   // The light of the cards' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
   lightSurfaceCards(rt, device, encoder, cam, viewProjection)
   // The probes follow what lights the world now, the sky light's cube and the emissive surfaces, as the reference's do.

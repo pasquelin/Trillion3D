@@ -189,7 +189,7 @@ test('the lists of the lights are made before the surface cache is updated, and 
   assert.ok(
     lit.indexOf('const lit = ') < lists &&
       lit.indexOf('if (!lit) followUnlitLights(') > lists &&
-      lit.indexOf('if (lit) encodeVsmFrame(') > cache &&
+      lit.indexOf('encoder = encodeShadowPages(rt, device, encoder, cam, lit)') > cache &&
       lit.indexOf('if (!lit && !(lightable && bounceHasLight(rt))) {') > cache,
     'the unlit view skips the lists and the shadows, follows its lights, and does not leave before the cache',
   )
