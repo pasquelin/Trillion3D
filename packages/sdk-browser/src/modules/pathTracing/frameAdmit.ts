@@ -153,7 +153,7 @@ export function admitClouds(
 ) {
   const gpu = state.gpu!
   const cloudSide = settings.pathTracingCloudAccelerationMapResolution
-  const wanted = tracedCloudsOf(rt, device, settings, held)
+  const wanted = tracedCloudsOf(rt, device, settings, held, state.tracedClouds)
   const refused = wanted && cloudRefusalHolds(state.cloudsRefused, cloudSide, ledgerRoom(device))
   const mapped = !!wanted && !refused && admitCloudMap(device, gpu, cloudSide)
   if (mapped) state.cloudsRefused = undefined

@@ -43,6 +43,9 @@ export interface PathTracingImages {
   readonly radianceCopy: GPUTexelCopyTextureInfo
   readonly albedoCopy: GPUTexelCopyTextureInfo
   readonly normalCopy: GPUTexelCopyTextureInfo
+  /** The images an adaptive sample copies over from the one before, as a copy names them: the radiance, the albedo, the normal, the
+   *  variance and the depth. */
+  readonly copies: readonly GPUTexelCopyTextureInfo[]
 }
 
 /** The usage of the accumulated images, read where the first view is made: no GPU global is read at load. */
@@ -129,20 +132,28 @@ function imageSet(make: PathTracingMakers, parity: number, levels: number): Path
   const variance = make.texture(`variance ${parity}`, PT_VARIANCE_FORMAT, levels)
   const radiance = make.texture(`radiance ${parity}`, PT_RADIANCE_FORMAT),
     albedo = make.texture(`albedo ${parity}`, PT_AOV_FORMAT),
-    normal = make.texture(`normal ${parity}`, PT_AOV_FORMAT)
+    normal = make.texture(`normal ${parity}`, PT_AOV_FORMAT),
+    depth = make.texture(`depth ${parity}`, PT_DEPTH_FORMAT)
   return {
     radiance,
     albedo,
     normal,
     variance,
     varianceTop: variance.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
-    depth: make.texture(`depth ${parity}`, PT_DEPTH_FORMAT),
+    depth,
     radianceView: radiance.createView(),
     albedoView: albedo.createView(),
     normalView: normal.createView(),
     radianceCopy: { texture: radiance },
     albedoCopy: { texture: albedo },
     normalCopy: { texture: normal },
+    copies: [
+      { texture: radiance },
+      { texture: albedo },
+      { texture: normal },
+      { texture: variance },
+      { texture: depth },
+    ],
   }
 }
 

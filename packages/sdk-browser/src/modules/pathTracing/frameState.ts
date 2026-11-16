@@ -14,7 +14,10 @@ import type { PathTracingCounters, PathTracingInputs, PathTracingRun } from './r
 import { newFrame, type PathTracingFrame, type PathTracingProgress, type PathTracingSettings } from './framePlan.ts'
 import type { PathTracingRoom } from './frameAdmit.ts'
 import type { DenoiseNeeds } from './denoiseGpu.ts'
-import type { TracedPlan } from './frameShown.ts'
+import { newShownImage, type ShownImage, type TracedPlan } from './frameShown.ts'
+import type { SettledImage } from './frameRun.ts'
+import type { PathTracingLights } from './lightRecords.ts'
+import { heldClouds, type HeldClouds } from './cloudFrame.ts'
 
 /** What the path tracer keeps of a view between images. */
 export interface PathTracingState {
@@ -72,6 +75,14 @@ export interface PathTracingState {
   readonly progress: PathTracingProgress
   readonly frame: PathTracingFrame
   readonly plan: { -readonly [K in keyof Omit<TracedPlan, 'traced'>]: TracedPlan[K] }
+  /** The image settled (`frame.ts`), the eye, the records written (`writeRecords`), the clouds traced and those at the run's time,
+   *  and what the image draws once the lit image is (`shownImage`): the view's own, written in place by each image. */
+  readonly settled: { -readonly [K in keyof SettledImage]: SettledImage[K] }
+  readonly eye: [number, number, number]
+  readonly records: { lights: PathTracingLights | undefined; resolve: GPUBindGroupEntry[] }
+  readonly tracedClouds: HeldClouds
+  readonly cloudsAt: HeldClouds
+  readonly shown: ShownImage
 }
 
 /**
@@ -125,6 +136,12 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
         size: [0, 0],
         progress: { iteration: 0, lastDenoiserMode: 1, hasHistory: false },
         frame: newFrame(),
+        settled: {} as PathTracingState['settled'],
+        eye: [0, 0, 0],
+        records: { lights: undefined, resolve: [] },
+        tracedClouds: heldClouds(),
+        cloudsAt: heldClouds(),
+        shown: newShownImage(),
         plan: {
           denoiser: undefined,
           planned: undefined as unknown as PathTracingSettings,
