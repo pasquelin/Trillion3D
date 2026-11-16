@@ -1,5 +1,6 @@
 import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
 import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE CASCADES OF A SUN'S CLASSIC SHADOW (`shadowVirtualEnable` off): where each cascade of the view's depth begins and ends, and how far it fades into the
@@ -10,9 +11,6 @@ import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
  * lightShadowOptions.ts`); by default four cascades, each 3 times as long as the one before, a
  * transition of a tenth of a cascade, a shadow distance of 400 metres.
  */
-
-/** A record written in place by the reader that asks it at each image, which then makes nothing. */
-export type Written<T> = { -readonly [K in keyof T]: T[K] }
 
 /** What a sun says of its cascades. */
 export interface SunCascadeSettings {

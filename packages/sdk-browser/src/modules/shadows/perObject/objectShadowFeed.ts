@@ -25,6 +25,7 @@ import {
   translucentNodesOf,
   type TranslucentCaster,
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE FEED OF THE TRANSLUCENT OBJECT SHADOWS: what the scene tells the subjects' table (`objectShadowSubjects`) each image. The objects are
@@ -72,7 +73,7 @@ interface Held {
   }
   readonly found: { subjects: ObjectShadowSubject[]; view: ObjectShadowView }
   /** The settings of the image (`objectShadowSettingsOf`) and what the table reads, refilled each image. */
-  readonly settings: { -readonly [K in keyof ObjectShadowSettings]: ObjectShadowSettings[K] }
+  readonly settings: Written<ObjectShadowSettings>
   readonly input: ObjectShadowTableInput
 }
 const held = new WeakMap<object, Held>()

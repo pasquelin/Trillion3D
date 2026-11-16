@@ -10,8 +10,8 @@ import {
   shadowFadeoutOf,
   type SunCascadeSettings,
   type ViewCascadeSettings,
-  type Written,
 } from './cascadeSplits.ts'
+import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE CLASSIC SHADOWS' WORDS IN THE PROJECTION'S VIEW (`VsmProjectionView.classic`, read by `classicTraceWgsl.ts`): twenty vec4s a frame, written while the shadows are classic

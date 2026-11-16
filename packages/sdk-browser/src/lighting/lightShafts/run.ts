@@ -25,12 +25,11 @@ import {
   writeLightShaftTemporalView,
   type LightShaftTemporalInput,
 } from './temporalDescribe.ts'
+import type { Written } from '../../frame/frameRecord.ts'
 
 /** The words of a uniform being written, reused by every draw. */
 const words = new Float32Array(LIGHT_SHAFT_SLOT_FLOATS) as Float32Array<ArrayBuffer>
 
-/** `T` whose fields are written in place. */
-type Written<T> = { -readonly [K in keyof T]: T[K] }
 /** What a pass's and the temporal filter's uniforms are written from, made by the first draw and
  *  written over by each: a chain allocates nothing. */
 let viewInput: Written<LightShaftViewInput> | undefined
