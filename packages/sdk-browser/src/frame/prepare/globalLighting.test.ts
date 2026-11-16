@@ -118,7 +118,7 @@ function skyFollowed() {
 }
 
 /** A specified cubemap of no cube, `intensity` strong, given the backdrop's picture in its place where
- *  `backdrop` (its intensity) is given, as Unreal's Sky Picture gives its light. */
+ *  `backdrop` (its intensity) is given. */
 function skySource(intensity: number, backdrop?: number): SkyLightSource {
   const part = resolveSkyLight(
     { color: [0.5, 1, 0.25], intensity, realTimeCapture: false, sourceType: 'specifiedCubemap' },

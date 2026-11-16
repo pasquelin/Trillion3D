@@ -9,8 +9,7 @@ import type { CharacterMode } from '../../../../sdk-core/src/collision/character
  * or sets a new one; setting it wakes a still world.
  *
  * The walk wish is the stick along the head's yaw (`right`, `forward`, as the keys) plus a wish
- * along the world's axes (`wishX`, `wishZ`, Unreal's `AddMovementInput`, a script walking toward a
- * point), the two added and cut to a length of 1. A shorter wish is an analog walk: half a stick
+ * along the world's axes, the two added and cut to a length of 1. A shorter wish is an analog walk: half a stick
  * gathers half the acceleration up to half the top speed, never under `minAnalogWalkSpeed`.
  */
 export interface CharacterControlInput {
@@ -18,7 +17,7 @@ export interface CharacterControlInput {
   right?: number
   /** Walk wish ahead along the head's yaw, -1 (back) to 1, as W and S. @defaultValue 0 */
   forward?: number
-  /** Walk wish along the world's x, -1 to 1 (Unreal's `AddMovementInput`). @defaultValue 0 */
+  /** Walk wish along the world's x, -1 to 1. @defaultValue 0 */
   wishX?: number
   /** Walk wish along the world's z, -1 to 1. @defaultValue 0 */
   wishZ?: number

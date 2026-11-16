@@ -71,7 +71,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
  * pace spaces the frames (`ScaleControl.presentsAfter`), the main image the loop draws goes on the
  * canvas `presentsAfter` ticks later, never with its frame (`../render/encoder.ts`
  * `waitsForSlot`): shown a refresh later whether its work ends a refresh before or within that
- * one, as the reference's pacer presents at the frame's start and its interval. The device runs
+ * one. The device runs
  * its work in the order submitted, and a present behind the next frame's work would wait for it:
  * a tick the loop draws puts an image still owed on the canvas first (a tick lost, a hidden page)
  * — unless the image is the only one the loop draws and goes at its slot (`alone`, `slot`), where

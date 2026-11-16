@@ -121,8 +121,7 @@ export function readResolveFrame(
   reduced.cam = cam
   frame.layersComposed = false
   const late = translucency?.late
-  // The motion blur lays the late layers whatever their size, as the reference's does (MotionBlurApply.usf:743-803,
-  // PostProcessMotionBlur.cpp:1035-1051): the smaller ones bilinear, held to the texels drawn.
+  // The motion blur lays the late layers whatever their size: the smaller ones bilinear, held to the texels drawn.
   frame.lateLayers =
     stage === 'after-resolve' && late?.phase === 'drawn'
       ? {

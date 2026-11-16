@@ -103,7 +103,7 @@ test('updateMatrix() each tick on a frozen node, pose unchanged, is nothing', ()
   assert.equal(verdictOf(scan(state)), 'moved', 'a pose recomposed into a new matrix is seen')
 })
 
-test("the reference's own walk over automatic nodes is nothing: a still scene stays still", () => {
+test("the walk over automatic nodes is nothing: a still scene stays still", () => {
   const { parent, mesh, light } = scene()
   parent.add(light)
   const states = [parent, mesh, light].map(snapshot)

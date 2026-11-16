@@ -108,7 +108,7 @@ test('a clip loaded from the tables carries the events its file gives it, and it
   action.onEvent = (name) => void heard.push(name)
   action.play()
   for (let i = 0; i < 6; i++) action.mixer.update(0.25)
-  // The window opens as the clock arrives at its start, as Unreal's notify state, in each lap.
+  // The window opens as the clock arrives at its start, in each lap.
   const lap = ['foot_left', 'swing', 'foot_right']
   assert.deepEqual(heard, [...lap, ...lap.slice(0, 2)], 'a lap and its next')
 })

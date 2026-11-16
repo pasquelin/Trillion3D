@@ -80,8 +80,7 @@ function mapIdsKept({ state: { ids } }: NonNullable<WebgpuPagesRuntime['lights']
 
 /**
  * The paged shadow maps the air's tables are made with, before this image's shadow pages are rendered
- * (`encodePagedShadowFrame`): the pages of the image before, as the reference makes its sky look-up tables
- * before it renders any shadow depth. Their page table, projection records and uniforms are the previous
+ * (`encodePagedShadowFrame`): the pages of the image before. Their page table, projection records and uniforms are the previous
  * frame set's (`PagedShadowResources.prev`, swapped in at the end of that image), of which the pool still holds
  * the pages; the stand-ins where the image before projected none, this one projects none, or a map changed id since (`mapIdsKept`). Chosen once
  * an image.
@@ -112,8 +111,7 @@ export function previousMapsOf(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The air's tables and volume for this image, before the lighting resolve reads them (and before the surface
- * atlas's update, as the reference makes its sky look-up tables): the tables of the air when it changed, the sky around
+ * The air's tables and volume for this image, before the lighting resolve reads them: the tables of the air when it changed, the sky around
  * the eye and the haze volume, and the sky's sums when the sun moved. False when the image shows no atmosphere, or its programs are not compiled yet —
  * then the image draws without one, and `encodeSky` draws nothing.
  */

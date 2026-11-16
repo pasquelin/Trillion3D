@@ -55,7 +55,7 @@ test('a budget not named fits nothing, a time of no timing is left out, a time o
   for (let i = 0; i < 12; i++) assert.equal(unmeasured.image(NO_TIMING), low, 'left out')
   const zero = lowered()
   for (let i = 0; i < 12; i++) zero.image(0)
-  assert.equal(zero.control.pagedShadow.now, 1, 'a time of 0: the most, as the reference gives it')
+  assert.equal(zero.control.pagedShadow.now, 1, 'a time of 0: the most')
 })
 
 test('whatever the time, a fraction stays within the range any budget keeps: 0.01 at the least', () => {

@@ -20,7 +20,6 @@ const press = (
   ...keys,
 })
 
-/** The reference editor's scheme: Alt + left turns, the middle button pans, Alt + right dollies, the right button flies. */
 const ALT_CHORD_SCHEME: PivotGestures = {
   rotate: [{ button: 0, alt: true }],
   pan: [{ button: 1 }],
@@ -41,7 +40,7 @@ test('a chord names its button and the modifiers held or not, the others free; a
   assert.equal(gestureOf(ALT_CHORD_SCHEME, press(0)), null, 'a press no chord names does nothing')
 })
 
-test('a press takes the gesture of the most constrained chord it matches, as an Unreal chord masks the one it adds a modifier to', () => {
+test('a press takes the gesture of the most constrained chord it matches', () => {
   // Blender's scheme: the middle button turns, Shift with it pans, Ctrl with it dollies.
   const blender: PivotGestures = {
     rotate: [{ button: 1 }],

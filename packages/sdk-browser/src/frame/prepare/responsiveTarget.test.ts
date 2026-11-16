@@ -1,8 +1,7 @@
 // The responsiveness the transparents carry into the temporal pass, in a target of its own. A
 // blended scene whose blends carry none, or with no temporal pass, draws exactly what it drew before
 // that target: no clear pass, no target, no attachment in the transparent pass. (This file tested
-// the as-is share a debug view read beside it; the share is gone — a debug view's as-is pixels are
-// composed after the temporal pass from the surfaces, as the reference's buffer visualisation —,
+// the as-is share a debug view read beside it; the share is gone,
 // so the responsiveness is its subject alone.)
 import test from 'node:test'
 import assert from 'node:assert/strict'

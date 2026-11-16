@@ -166,7 +166,7 @@ test('the controller is handed the time of the shadow raster whether or not a bu
 test('each sample resolves the dynamic resolution’s settings of the session into the controller’s', async () => {
   const { rules } = await observed(TWO_PASSES, [], 0, 0, { dynamicResolutionHistorySize: 4 })
   assert.equal(rules.dynamicResolutionHistorySize, 4, 'the session’s')
-  assert.equal(rules.dynamicResolutionHeadroomPercent, 10, 'the reference’s default for the rest')
+  assert.equal(rules.dynamicResolutionHeadroomPercent, 10, 'the default for the rest')
 })
 
 test('the controller is handed whether the image was drawn as one of the frame pace’s paced frames, as its sample recorded it', async () => {

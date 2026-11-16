@@ -5,7 +5,7 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
 /**
  * The render scale a page asks: the fraction of the display, per axis, the image is drawn at before
  * temporal antialiasing rebuilds it to the display. Absent, the default for the display's
- * resolution (`displayResolutionFraction`), fixed, as the reference's screen percentage, whose
+ * resolution (`displayResolutionFraction`), fixed, whose
  * dynamic resolution is off unless a page turns it on: the image is the same moving or still.
  * `'auto'` lets the frame budget choose it between the controller's floor (`autoFloor`) and that
  * default; `{ min, max }` bounds that choice (`max` that default, `min` that floor when absent), a
@@ -27,8 +27,7 @@ export interface RenderScaleBounds {
 const clampScale = (value: number | undefined, fallback: number, least = MIN_RENDER_SCALE) =>
   value === undefined || Number.isNaN(value) ? fallback : clamp(value, least, 1)
 
-/** The least scale the engine picks of its own: half the display per axis, the reference's least
- *  temporal upscale. The display's default fraction is kept at it at least, so a display denser
+/** The least scale the engine picks of its own: half the display per axis. The display's default fraction is kept at it at least, so a display denser
  *  than 3840×2160 draws half of itself per axis, and the controller's floor is at most it. */
 const ENGINE_LEAST = 0.5
 

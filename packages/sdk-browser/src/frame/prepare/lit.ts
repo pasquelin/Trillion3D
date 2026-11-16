@@ -34,8 +34,7 @@ export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'light
 /** Whether this image works the lamps: their lists and their shadows' plan, in a view that draws light. */
 export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litView(rt)
 
-/** A view that captures the scene lighting it, the world holding no lamp: no global illumination there, as the reference allows none in
- *  such a view (`Lumen::IsLumenFeatureAllowedForView`): its cube would hold its own bounce, and its black sky would be traced into the probes. */
+/** A view that captures the scene lighting it, the world holding no lamp: no global illumination there: its cube would hold its own bounce, and its black sky would be traced into the probes. */
 const lamplessCapture = (rt: WebgpuPagesRuntime) =>
   rt.views.active.overrides.cubeCapture && lampCount(rt) === 0
 

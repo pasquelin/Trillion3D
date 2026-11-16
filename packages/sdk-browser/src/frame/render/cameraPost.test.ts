@@ -1,6 +1,3 @@
-// The context a view reads its settings in: the session's own for a camera with no post-process —
-// nothing made —, else the camera's settings over it as Unreal's `OverridePostProcessSettings` takes
-// them, a number blended by the weight, the rest set whole; made again once something it reads moved.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
@@ -62,7 +59,7 @@ test('a number is blended by the weight from the world’s, the rest set whole, 
   assert.equal(
     read(context, 'rayTracedAmbientOcclusionIntensity'),
     0.5,
-    'set whole, as Unreal sets it',
+    'set whole',
   )
   assert.equal(read(context, 'filmGrainIntensity'), 0.25, 'a field the camera leaves: the world’s')
   page.postProcessBlendWeight = 4

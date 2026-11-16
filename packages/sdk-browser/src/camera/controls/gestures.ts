@@ -3,11 +3,9 @@ import { fieldsOf, type Refuse } from '../../../../sdk-core/src/contracts/nameMa
 /**
  * THE GESTURE TABLE OF THE PIVOT CONTROLLERS (`world.controls.gestures`): which press of a pointer button, with which modifiers, does
  * what — turn about the pivot (`rotate`), slide the view (`pan`), move toward the target by dragging (`dolly`), or fly while the button is
- * held (`fly`, the orbit's alone). A press takes the gesture of the most constrained chord it matches — the one that names the most of
- * its button and modifiers, as the reference's chord that adds a modifier masks the other —, chords
+ * held (`fly`, the orbit's alone). A press takes the gesture of the most constrained chord it matches, chords
  * as constrained taken in the order `dolly`, `fly`, `rotate`, `pan`, and keeps it until its button is let go; one that matches none does
- * nothing. Every navigation scheme a 3D tool has — the reference editor's Alt + left to orbit and Alt + right to dolly, Blender's middle
- * button with Shift to pan, a right button that flies — is a table.
+ * nothing. Every navigation scheme a 3D tool has is a table.
  */
 
 /** A press: a pointer button and the modifiers held with it. */

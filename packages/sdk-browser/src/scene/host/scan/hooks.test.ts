@@ -60,7 +60,7 @@ test('a vector the host kept from before the hook still drives the node, and is 
   assert.deepEqual(G.xyz(kept), [5, 6, 7], 'and the kept object reads the node')
 })
 
-test('a hooked node and its vectors keep fast properties for the reference to walk', () => {
+test('a hooked node and its vectors keep fast properties for a walk', () => {
   const probe = `
     import * as G from ${JSON.stringify(new URL('../graph/graph.fixture.ts', import.meta.url).href)};
     import { hookHostNode } from ${JSON.stringify(new URL('./hooks.ts', import.meta.url).href)};
@@ -103,7 +103,7 @@ test('a node every watch has left reaches none, and hooks again for the next', (
   assert.equal(next.revision, 1)
 })
 
-test('the hooked fields read back what was written, for the host and for the reference', () => {
+test('the hooked fields read back what was written, for the host and for a walk', () => {
   const { mesh } = hooked()
   mesh.position.set(1, 2, 3)
   mesh.rotation.set(0.1, 0.2, 0.3)
