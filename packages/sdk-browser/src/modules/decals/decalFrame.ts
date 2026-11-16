@@ -141,7 +141,9 @@ function layersOf(colours: GPUTexture) {
  *  point, the drawn size, the clocks, the pre-exposure and the level offset. */
 function writeView(rt: WebgpuPagesRuntime, gpu: DecalGpu, cam: EngineCamera) {
   const f = gpu.view.words.f
-  const [width, height] = rt.gpu.targetSize
+  const size = rt.gpu.targetSize,
+    width = size[0],
+    height = size[1]
   invertMatrix4(inverseViewProj, viewProj)
   f.set(viewProj, DECAL_VIEW.viewProj)
   f.set(inverseViewProj, DECAL_VIEW.inverseViewProj)
@@ -409,8 +411,8 @@ export function encodeDecals(
   image.textures.length = 0
   if (lit.length) image.emitter = rt
   if (!laid.length) return 0
-  const [base, normal] = layersOf(surfaces.colours)
-  return gpu.lay(encoder, base, normal, scene, laid)
+  const layers = layersOf(surfaces.colours)
+  return gpu.lay(encoder, layers[0], layers[1], scene, laid)
 }
 
 /** Adds the emissions of the decals `encodeDecals` laid this image to the lit image: returns the
