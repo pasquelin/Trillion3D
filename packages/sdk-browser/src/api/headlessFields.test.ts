@@ -5,7 +5,8 @@
 // wrote of it, a level of its own writes over it. `fields()` takes the world as any other.
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
-import { settingFits, type SettingRule } from '../../../sdk-core/src/contracts/settingRules.ts'
+import type { SettingRule } from '../../../sdk-core/src/contracts/settingRules.ts'
+import { another } from './anotherSetting.fixture.ts'
 import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/index.ts'
 import { QUALITY_GROUPS } from '../../../sdk-core/src/runtime/renderSettings.ts'
 import {
@@ -23,22 +24,6 @@ before(async () => {
   byName = await fields()
   createWorld = (await headless()).createWorld
 })
-
-/** A value `rule` takes other than `now`: the other switch, another name, numbers moved within
- *  their range — the first candidate the rule's own check takes. */
-function another(rule: SettingRule, now: unknown): unknown {
-  if (rule.kind === 'flag') return !now
-  if (rule.kind === 'choice') return rule.choices.find((name) => name !== now)
-  if (rule.kind === 'text') return now === 'headless' ? 'a world' : 'headless'
-  if (rule.kind === 'vector') {
-    const [low, high] = rule.range ?? [-1, 2]
-    return (now as number[]).map((n) => (n === (low + high) / 2 ? low : (low + high) / 2))
-  }
-  const at = now as number,
-    [low, high] = rule.range
-  const near = [at + 1, at - 1, at * 2, at / 2, 1, 0.5, 2, 0, low, high, (low + high) / 2]
-  return near.find((n) => n !== at && settingFits(rule, n))
-}
 
 /** `world`, its members named as a page's code names them. */
 const memberIn = (world: World) => world as unknown as Record<string, Record<string, unknown>>
