@@ -162,6 +162,8 @@ var<workgroup> rays:array<vec2u,SP_RAYS>;
 var<workgroup> sums:array<f32,SP_RAYS>;
 /** The probability a direction whose history holds a mover's light is sorted by: above every other. */
 const SP_MOVER_FIRST:f32=3.0e38;
+/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
+const SP_UNASKED:f32=-1.0;
 var<workgroup> subdivided:atomic<u32>;
 /** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
 fn spCosinePdf(index:u32,d:vec3f)->f32{
@@ -175,11 +177,12 @@ fn spCosinePdf(index:u32,d:vec3f)->f32{
  *  leave it under it; above every other where its history holds a mover's light (\`mover\`): its ray traced and refined first, so
  *  the place a mover left takes its still light back the next image. NONE WHERE NO PIXEL ASKS ITS RAY (#1598): the ray \`ray\` the texel
  *  casts this image lies below the horizon of every pixel the probe stands for (\`spPdfWanted\`), where the nine coefficients' lobe still
- *  spilled — on a flat face a fifth of the sphere under it, a ray in five traced into the probe's own surface for no pixel —: its place
- *  goes to the most probable rays (\`spRefine\`). */
+ *  spilled — on a flat face a fifth of the sphere under it, a ray in five traced into the probe's own surface for no pixel —: sorted
+ *  under every other (\`SP_UNASKED\`), its place goes to the most probable rays (\`spRefine\`), and one the merges leave, taking them by
+ *  threes, is cast nowhere (\`SP_RAY_NONE\`). */
 fn spRayPdf(index:u32,t:vec2u,ray:vec3f,lit:bool,share:f32,mover:bool)->f32{
  if(mover){return SP_MOVER_FIRST;}
- if(!spPdfWanted(index,ray)){return 0.0;}
+ if(!spPdfWanted(index,ray)){return SP_UNASKED;}
  var pdf=spCosinePdf(index,equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_TRACE)));
  if(lit){
   let seen=pdf>=sp.weights.z;
@@ -250,7 +253,9 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  raysSort(lane);
  spRefine(lane);
  let settled=rays[lane];
- textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled)),0u,0u,0u));
+ // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
+ let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
+ textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
 }
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)

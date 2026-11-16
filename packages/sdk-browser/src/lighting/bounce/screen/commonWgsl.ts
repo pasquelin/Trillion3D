@@ -169,7 +169,7 @@ const SP_SKY_LEAK = wgslBlock(
 /**
  * A RAY'S END AS THE TRACE STORES IT, and the ray word: the distance it reached (its bits but one, whether what the ray
  * met moves against the probe), the texel of the octahedron a ray is traced through
- * and its level (`spPackRay`; 6, 6 and 4 bits), the size of that level's grid (`spRayMip`).
+ * and its level (`spPackRay`; 6, 6 and 4 bits; bit 16 a ray cast nowhere, `spRayNone`), the size of that level's grid (`spRayMip`).
  */
 export const SP_HITS = wgslBlock(
   'SP_HITS',
@@ -181,6 +181,9 @@ fn spHitWord(distance:f32,moving:bool)->u32{
 fn spHitDistance(word:u32)->f32{return bitcast<f32>(word&0x7ffffffeu);}
 fn spHitMoves(word:u32)->bool{return (word&1u)!=0u;}
 fn spPackRay(coord:vec2u,level:u32)->u32{return (coord.x&63u)|((coord.y&63u)<<6u)|((level&15u)<<12u);}
+/** The bit of a ray word that casts no ray: a direction no pixel of the probe asks, left over by the importance's merges (\`genRays\`). */
+const SP_RAY_NONE:u32=0x10000u;
+fn spRayNone(word:u32)->bool{return (word&SP_RAY_NONE)!=0u;}
 fn spRayCoord(word:u32)->vec2u{return vec2u(word&63u,(word>>6u)&63u);}
 fn spRayLevel(word:u32)->u32{return (word>>12u)&15u;}
 /** Texels a side of the grid a ray of level \`level\` is a texel of, for probes tracing \`trace\` rays a side. */

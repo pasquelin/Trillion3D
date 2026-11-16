@@ -395,9 +395,10 @@ fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_inde
  let atlas=group.xy;
  let index=spIndexOf(atlas);
  let probe=spProbeOrDead(atlas);
- let live=probe.depth>0.0;
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  let at=atlas*SP_TRACE+t;
+ // A ray the importance casts nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) is neither marched nor listed for the scene.
+ let live=probe.depth>0.0&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
  if(lane==0u){
   spCompactBegin();
  }

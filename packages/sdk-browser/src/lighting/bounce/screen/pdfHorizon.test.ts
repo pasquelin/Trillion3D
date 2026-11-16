@@ -100,7 +100,7 @@ test('the rays give a texel whose ray no pixel asks no probability, whatever its
       spCosinePdf: () => 0.09,
       spPdfWanted: () => wanted,
     }).spRayPdf(0, [3, 3], [0, 0, -1], true, 1 / 64, mover)
-  assert.equal(pdf(false, false), 0)
+  assert.equal(pdf(false, false), -1, 'under every other: the merges take it first')
   assert.ok(pdf(true, false) >= 0.005, 'asked: as its lobes and light say')
   assert.ok(pdf(false, true) > 1e30, 'a mover’s direction first')
   // The ray the cut is told of is the one the texel casts this image, and the screen data writes the ball beside the coefficients.
