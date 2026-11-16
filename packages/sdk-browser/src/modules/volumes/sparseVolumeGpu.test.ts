@@ -29,7 +29,8 @@ test('a fallback voxel is the value in the bytes of its format', () => {
 
 test('the packed uniforms hold the volume in pages, the lowest page, the atlas texel and the levels', () => {
   const frame = { pageTableMin: [1, 2, 3], mipCount: 4 } as never
-  const words = packedUniforms(frame, 5, [32, 48, 16], [36, 36, 18])
+  // An atlas of 2, 2 and 1 tiles: 36, 36 and 18 voxels.
+  const words = packedUniforms(frame, 5, [32, 48, 16], [2, 2, 1])
   const floats = new Float32Array(words.buffer)
   assert.deepEqual([...floats.slice(0, 3)], [2, 3, 1])
   assert.equal(words[3], 1 | (2 << 11) | (3 << 22))

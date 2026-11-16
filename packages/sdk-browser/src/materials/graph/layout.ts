@@ -64,11 +64,14 @@ export class Slots {
     return typeof override === 'number' ? override : slot.source!
   }
 
-  /** The scene node each sparse volume slot reads now, in the order of the slots. */
-  sparseNodes(graph: MaterialGraph) {
-    return this.textures
-      .filter((slot) => slot.source !== undefined)
-      .map((slot) => this.sourceOf(slot, graph))
+  /** The scene node each sparse volume slot of `graph` reads now, in the order of the slots,
+   *  written into `into` — a list the caller holds, which a frame refills making nothing. */
+  sparseNodes(graph: MaterialGraph, into: number[] = []) {
+    into.length = 0
+    const { textures } = this
+    for (let i = 0; i < textures.length; i++)
+      if (textures[i].source !== undefined) into.push(this.sourceOf(textures[i], graph))
+    return into
   }
 
   /** The texture `slot`, a texture's, of `graph`, a graph of the program's text, reads now: the one
