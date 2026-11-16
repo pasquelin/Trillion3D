@@ -3,7 +3,6 @@
 // the sky's own capture, which warms meanwhile, reading the light and the shade a shown sky's does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
@@ -15,12 +14,9 @@ import { skyLightFogOf } from '../../frame/render/skyLightFog.ts'
 import { skyLightPending } from '../../frame/render/skyLightState.ts'
 import { landSky, skyShown } from './shown.ts'
 
-/** A runtime whose sky light has a cube ready, past its first image: its sky not shown. */
+/** A runtime whose sky light has a cube ready, given after its first image: its sky not shown. */
 function hiddenLight() {
-  const light = readyLight()
-  const device = {} as GPUDevice
-  noteFirstImage(device)
-  Object.assign(light.rt.gpu, { device })
+  const light = readyLight({} as GPUDevice)
   assert.equal(skyShown(light.rt), false)
   return light
 }
@@ -46,9 +42,8 @@ test("the bounce waits for no cube of a sky not shown, for its real-time capture
 test("the sky's capture reads the sky light and the clouds' shade whether or not the sky is shown", () => {
   installGpuGlobals()
   const { device } = fakeDevice()
-  const { rt, state } = readyLight()
-  noteFirstImage(device)
-  Object.assign(rt.gpu, { device, deferred: { placeholders: { vsmBlueNoise: {} } } })
+  const { rt, state } = readyLight(device)
+  Object.assign(rt.gpu, { deferred: { placeholders: { vsmBlueNoise: {} } } })
   state.params = {} as GPUBuffer
   const shade = { maps: [] } as never
   cloudShadowStateOf(rt).set = shade

@@ -2,17 +2,14 @@
 // a capture holds the sky is the sky light's only once it landed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { heldReflectionCaptures } from '../../frame/render/reflectionCaptureState.ts'
 import { readyLight } from '../../frame/render/skyFollow.fixture.ts'
 import { landSky } from '../sky/kit.fixture.ts'
 import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
 
 test("a capture holds the sky past the sky light's distance only once the sky is shown", () => {
-  const { rt } = readyLight()
-  const device = {} as GPUDevice
-  noteFirstImage(device)
-  Object.assign(rt.gpu, { device })
+  // The sky given after the session's first image: not shown until it lands.
+  const { rt } = readyLight({} as GPUDevice)
   const store = { count: 1, revision: 0, recaptures: 0, values: [] }
   Object.assign(rt.context, { sceneReflectionCapture: store })
   const told: (number | undefined)[] = []

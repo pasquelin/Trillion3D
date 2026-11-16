@@ -19,6 +19,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { applySkyToRuntime, followSkyModule } from '../../modules/sky/kit.fixture.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
+import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 
 /** The sky module's word with the parts `option` names, resolved. */
 export const word = (option: ModuleParts) =>
@@ -44,12 +45,19 @@ export const runtime = (context: SkyQualityOptions) =>
 export const SCENE = {} as SceneCaptureHost
 
 /** A runtime whose sky light has a cube ready (a capture that reads one), over a device that records the
- *  light's read uniform it is given; no capture is encoded (the runtime holds no device until `ready`). */
-export function readyLight() {
+ *  light's read uniform it is given; no capture is encoded (the runtime holds no device until `ready`).
+ *  Its sky is given before the session's first image, so it is shown at once (`landSky`); given
+ *  `shownOn`, the device of a session whose first image was shown before the word came, it is
+ *  given after it and not shown until it lands (`skyShown`), as a sky turned on late. */
+export function readyLight(shownOn?: GPUDevice) {
   installGpuGlobals()
   const rt = runtime({})
   const main = { overrides: { skyLighting: true } }
   Object.assign(rt, { views: { main, active: main }, capture: { capturing: false } })
+  if (shownOn) {
+    noteFirstImage(shownOn)
+    Object.assign(rt.gpu, { device: shownOn })
+  }
   applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
   followSkyModule(rt, {} as GPUDevice)
   // Its light read as it was drawn: what carries it to the backdrop's intensity of now is 1 (`readCaptured`'s `scale`).
