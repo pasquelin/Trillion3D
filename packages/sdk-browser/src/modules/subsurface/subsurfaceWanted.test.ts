@@ -114,3 +114,11 @@ test('the row wants nothing where no surface may carry the model, whatever the s
   const asked = (dimension: Dimension) => dimension !== 'surfaces'
   assert.equal(SUBSURFACE_SLOT.wanted(runtimeOf(device, asked)), true)
 })
+
+test('the row wants nothing once the settings leave the pass off, the image a view read them on included', () => {
+  const all = () => true
+  const rt = runtimeOf(fakeDevice().device, all)
+  assert.equal(SUBSURFACE_SLOT.wanted(rt), true, 'on: wanted')
+  ;(rt.context as unknown as Record<string, unknown>).subsurfaceScattering = false
+  assert.equal(SUBSURFACE_SLOT.wanted(rt), false, 'off: the very next ask reads it')
+})
