@@ -12,6 +12,7 @@ import type { ExplorerSession } from '../../session/session.ts'
 import { createExplorerStreaming } from '../../scene/drive/streaming.ts'
 import { createPartitionFrame } from '../../scene/drive/partitionFrame.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import { partitionStreaming } from '../../modules/worldPartition/world/engine.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 type Inputs = {
@@ -42,7 +43,7 @@ function partitionJoins(
       holdPartitions(streamer, cells, roots)
       appendAll(prepared.worldRoots, roots)
       await primeFirstView(session, { partitions: cells }, camera, streamer, {
-        streaming: resolveWorldStreaming(prepared.context),
+        streaming: partitionStreaming(prepared.context, session.options.partition),
         running: placedAgain ? followCells.running : undefined,
       })
     },
@@ -51,8 +52,9 @@ function partitionJoins(
   }
 }
 
-/** The cells the session places each frame, over its streaming settings and the HLOD cell it
- *  shows (`SessionState.hlodCell`) as they stand. */
+/** The cells the session places each frame, over its streaming settings — the HLOD actors off
+ *  where its world's partition module says so (`partitionStreaming`) — and the HLOD cell it shows
+ *  (`SessionState.hlodCell`) as they stand. */
 function cellFrame(
   prepared: PreparedExplorer,
   { onPartitionOutgrown: renew, partition }: ExplorerSession['options'],
@@ -69,7 +71,7 @@ function cellFrame(
     engine,
     renew,
     budget: frameBudget,
-    streaming: () => resolveWorldStreaming(prepared.context, streamingNow),
+    streaming: () => partitionStreaming(prepared.context, partition, streamingNow),
     hlodCell: () => state.hlodCell,
     partition,
   })
