@@ -158,12 +158,13 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   const { manifestUrl, metadataUrl, base, resources } = inputs
   // The optional families the first frame draws with load beside the scene (#1353).
   const families = sessionFamilies(options, diagnosticChannel.enabled)
-  // So does the material graph's compiler, where the scene handed in wears a graph (`drawnGraphs`).
-  void graphsArriving(drawnGraphs(inputs.scene?.draws ?? []))
   // The machine is read before the scene: a browser that grants no WebGPU device is refused by
   // name before anything is read for it.
   const { capabilities, gpuDevice } = await probeExplorerCapabilities(session)
   resources.gpuDevice = gpuDevice
+  // The material graph's compiler loads beside the scene where the scene handed in wears a graph
+  // (`drawnGraphs`), once a device is granted: a browser refused downloads none of it.
+  void graphsArriving(drawnGraphs(inputs.scene?.draws ?? []))
   // The WebGPU page raster on the device granted above: its renderer, its own chunk (#1353), and
   // the SDK module load beside the scene; a page's own factory carries its code (`loadEngineCode`).
   const factory = options.engine ?? webgpuEngine
