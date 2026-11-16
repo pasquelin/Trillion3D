@@ -49,8 +49,8 @@ interface SpheresState {
 const states = new WeakMap<WebgpuPagesRuntime, SpheresState>()
 const RENDER_MATRIX = new Float64Array(16)
 
-/** Gives the spheres' buffer back. */
-export function disposeTranslucencyVolumeSpheres(rt: WebgpuPagesRuntime) {
+/** Gives the spheres' buffer back at once, the setting off (`encodeTranslucencyVolumeSpheres`). */
+function disposeTranslucencyVolumeSpheres(rt: WebgpuPagesRuntime) {
   states.get(rt)?.viewers.buffer.destroy()
   states.delete(rt)
 }
