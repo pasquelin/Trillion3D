@@ -11,12 +11,16 @@ import {
   SHADOW_RULES,
 } from './shadowOptions.ts'
 
+/** The rows of the shadow maps' settings by quality level: smooth, balanced, fine. */
 const ROWS = {
   shadowMarkCoarsePagesLocal: [2, 2, 2],
+  // -1.5 at the third level: a low sun's shadow of a ledge steps in texels at 0 (declared).
   shadowResolutionLodBiasDirectional: [0, 0, -1.5],
   shadowResolutionLodBiasDirectionalMoving: [0, 0, 0],
+  // -1 from the second level: spot shadows step in texels at 1 and 0 (declared).
   shadowResolutionLodBiasLocal: [1, -1, -1],
   shadowResolutionLodBiasLocalMoving: [2, 2, 1],
+  // No ray at any level: the filtered read of the map, not a traced one (declared).
   shadowRayCountDirectional: [0, 0, 0],
   shadowSamplesPerRayDirectional: [2, 2, 4],
   shadowRayCountLocal: [0, 0, 0],
@@ -91,6 +95,7 @@ test('the shadow maps’ settings refuse what they cannot take, in words', () =>
     'shadowDynamicResolutionMaxComputeResolutionLodBiasLocal',
   ] as const)
     refuses(field, -1, /at least 0/)
+  // The map bias's history weight is a free number: beyond 0 to 1 is taken as given.
   for (const weight of [-0.5, 1.5])
     assert.equal(
       resolveSetting(SHADOW_RULES.shadowDynamicResolutionPerPagedShadowBiasHistoryWeight, weight),

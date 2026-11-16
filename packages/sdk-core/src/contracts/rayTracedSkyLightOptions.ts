@@ -15,7 +15,7 @@ import {
  * THE VIEW'S SETTINGS OF THE RAY-TRACED SKY LIGHT (`packages/sdk-browser/src/lighting/skyLightTraced/`): the sky light's diffuse light found by casting rays from each
  * pixel through the scene's triangles toward the sky, drawn by the importance table of the sky (the same table the path tracer samples), instead of reading the nine
  * harmonics of the capture. It is listed with the shadow settings (`./shadowOptions.ts`); run-time settings, as `./settingRules.ts` says, the quality levels write none
- * of them.
+ * of them. Each setting has a default such that the sky light stays the harmonics' until a view or a sky light asks for the rays.
  *
  * - `rayTracedSkyLight` (off): the sky lights that follow the view (`castRayTracedShadow` `'useProjectSetting'`, the default of a sky light) are lit by rays;
  * - `rayTracedSkyLightAllowed` (on): the project's switch; it reads off while `rayTracingEnable` is off, which no sky light gets round;
@@ -32,7 +32,7 @@ import {
  * - `rayTracedSkyLightDecoupleSampleGeneration` (on): the rays' directions are drawn once in a table of 256 by 256 pixels, repeated over the image, by a pass of
  *   their own; off, each pixel draws its own (the cosine lobe about its normal);
  * - `rayTracedSkyLightHairVoxel` (on): the hair strands' voxels take part in the occlusion of a surface by hair;
- * - `rayTracedSkyLightHairOcclusionThreshold` (1): the hair count the strands' voxels must hold along a ray before it counts as blocked;
+ * - `rayTracedSkyLightHairOcclusionThreshold` (1): the hair count the strands' voxels must hold along a ray before it counts as blocked (from 0; at 0 the march never stops early, so the strands never block a ray);
  * - `rayTracedSkyLightScreenPercentage` (100): the share of the image's resolution the rays are cast at, held from 25 to 100 and made a whole division of the image (50 casts at half
  *   the resolution), only where the denoiser is on.
  */
@@ -112,7 +112,7 @@ export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  the default). @defaultValue true */
     rayTracedSkyLightHairVoxel: flag('rayTracedSkyLightHairVoxel', true),
     /** The hair count the strands' voxels must hold along a sky ray before the ray counts as
-     *  blocked. Takes
+     *  blocked (1 by default, from 0; at 0 the strands never block a ray). Takes
      *  a finite number of at least 0. @defaultValue 1 */
     rayTracedSkyLightHairOcclusionThreshold: nonNegative(
       'rayTracedSkyLightHairOcclusionThreshold',

@@ -9,7 +9,8 @@ import {
 /**
  * The run-time settings of the rectangle lights' source-texture atlas (`packages/sdk-browser/src/modules/rectLightPictures/`):
  * the textures the rectangle lights name (`SceneLight.sourceTexture`) are kept in one square atlas, a slot each, with a chain of
- * mip levels the lighting reads by the solid angle the light covers.
+ * mip levels the lighting reads by the solid angle the light covers. Run-time settings, as `./settingRules.ts` says: no compiler
+ * job names them, so no manifest carries them; each is read again at each image.
  *
  * - `rectLightAtlasMaxResolution` (4096, from 64 to 16384): the most texels a side of the atlas; past it the textures are packed
  *   a mip level smaller until they fit;

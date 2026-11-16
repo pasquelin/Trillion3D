@@ -202,7 +202,8 @@ const FEEDBACK_RULES = /* @__PURE__ */ (() =>
     /** Levels added to the one a ray's cone calls for when it tells which finer page it would have
      *  read (-0.5 by default); lower asks coarser pages, higher finer ones. @defaultValue -0.5 */
     surfaceAtlasFeedbackResLevelBias: number('surfaceAtlasFeedbackResLevelBias', -0.5, ANY),
-    /** Levels added in its place for a ray that reads the finest pages, a reflected ray.
+    /** Levels added in its place for a ray that reads the finest pages, a reflected ray (1, so what a
+     *  pane mirrors keeps its thin bars).
      *  @defaultValue 1 */
     surfaceAtlasFeedbackHiResLevelBias: number('surfaceAtlasFeedbackHiResLevelBias', 1, ANY),
   }))()
@@ -304,6 +305,7 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
       'surfaceAtlasDirectLightingGlobalSdfShadowRayBias',
       1,
     ),
+    // Off: a mesh's coarse field shadows the mesh's own surface under a low sun, and the street then loses half of its bounce (declared, 2026-11-01).
     /** Whether the shadow of a sun on the imprints, where the scene has no acceleration structures, is
      *  traced through the distance fields of the meshes the imprints' volume reaches rather than
      *  through the lower resolution global field (off by default: a low sun's ray reads its own
@@ -325,6 +327,8 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
       'surfaceAtlasDirectLightingCloudTransmittance',
       true,
     ),
+    // Off: WebGPU traces the triangles by a tree walked in compute,
+    // many times the field's march, which a project asks for (as the reflections' mirror rays).
     /** Whether the shadows of the lights on the surface atlas are traced through the scene's
      *  triangles, once for each texel whose light-pattern and cloud mask does not settle it: on
      *  WebGPU a tree walked in compute, many times the cost of the field's march, so off by
@@ -523,6 +527,7 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
       5,
       [0, 1000],
     ),
+    // Off: the triangles' walk in compute, asked for by a project.
     /** Whether the radiosity's rays go through the scene's triangles: on WebGPU a tree walked in
      *  compute, many times the cost of the field's march, so off by default; off, or where the
      *  scene has no acceleration structures, they are marched through the world field.
@@ -667,7 +672,11 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * The surface atlas: the imprints each mesh carries (flat boxes along its faces, built by the compiler),
  * the atlas their captured surface — albedo, normal, emission, depth — is kept in, and the
  * light of that surface (`packages/sdk-core/src/lighting/surfaceAtlas/`), which the rays that
- * leave the screen read where they hit a mesh.
+ * leave the screen read where they hit a mesh. Run-time settings, as `./settingRules.ts` says: no
+ * compiler job names them, so no manifest carries them; each is read again at each image, and each
+ * default is the row of the highest level of the global illumination — the level `'ultra'`
+ * (`../bounce/viewProbeLevels.ts`), whose row the defaults are; the lower levels hold another row of some of them
+ * (`SURFACE_ATLAS_LEVEL_ROWS`), which a setting a host names overrides. Lengths are in centimetres, as the world field's (`./worldFieldOptions.ts`).
  *
  * THE ATLAS. `surfaceAtlasAtlasSize` (4096) is its side in texels, cut into pages of 128 × 128, and
  * `surfaceAtlasResolution` (1, from 0.5) a factor on the pages along a side, held between 1 and 64
@@ -806,10 +815,13 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * `surfaceAtlasFeedback` (on) it also tells which finer page it would have read: one report in each
  * tile of `surfaceAtlasFeedbackTileSize` (16) pixels a side, for the level the ray's cone would fill.
  * A page is requested when more than
- * `surfaceAtlasFeedbackMinPageHits` reports named it in an image, a mapped page being kept by a single one, and at most
+ * `surfaceAtlasFeedbackMinPageHits` (1) reports named it in an image, a mapped page being kept by a single one, and at most
  * `surfaceAtlasFeedbackUniqueElements` (1024) pages are told in an image. The level a ray tells is the one its cone
- * calls for plus `surfaceAtlasFeedbackResLevelBias` (-0.5, half a level coarser), or `surfaceAtlasFeedbackHiResLevelBias`
+ * calls for plus `surfaceAtlasFeedbackResLevelBias` (-0.5, half a level coarser), or `surfaceAtlasFeedbackHiResLevelBias` (1, a level finer)
  * for a ray that reads the finest pages (`reflectionHiResSurface`).
+ * Both biases are for what a pane mirrors: a small pane sends a far surface few reports, and at coarser numbers its imprint stayed so coarse
+ * that the thin bars of a facade fell between its texels and showed as a few wide ones (measured against a camera placed behind the wall as
+ * the pane's mirror: a tower's grid has its true pitch at these numbers alone).
  *
  * THE DEBUG TABLES. `surfaceAtlasLightingStats` (0) writes over the image the table of one update of the lighting: 1 the
  * direct light's, 2 the indirect's — the histogram of the tiles by priority bucket, the bucket the budget ends in and its tiles, the

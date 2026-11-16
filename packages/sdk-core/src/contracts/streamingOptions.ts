@@ -20,20 +20,30 @@ import {
  * `./settingRules.ts` says, read again at each update of the streaming.
  */
 
+/** The pending pages' default: 128. */
 export const DEFAULT_STREAMING_MAX_PENDING_PAGES = 128
+/** The installs' default: 128. */
 export const DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME = 128
+/** The low mark's default: 70 %. */
 export const DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT = 70
+/** The high mark's default: 85 %. */
 export const DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT = 85
+/** The lowest scale's default: 0.3. */
 export const DEFAULT_STREAMING_QUALITY_MIN_SCALE = 0.3
+/** The tries again of a failed read of a streaming page: 3 by default. */
 export const DEFAULT_STREAMING_NUM_RETRIES = 3
+/** The least requests the readout holds: 65 536 by default. */
 export const DEFAULT_STREAMING_MIN_REQUESTS = 65_536
+/** The most requests the readout holds: 1 048 576 by default. */
 export const DEFAULT_STREAMING_MAX_REQUESTS = 1_048_576
+/** The simulated bandwidth's default: −1, none — a negative limit is no limit. */
 export const DEFAULT_STREAMING_BANDWIDTH_LIMIT = -1
 
 /** How many times a failed read of a streaming page is tried again: a whole number a 32-bit
  *  counter holds; negative tries without end. A texture level is not counted: it is asked again,
  *  whatever the failure, by each frame that wants it. */
 const NUM_RETRIES: SettingRange = INT32_RANGE
+/** The requests the readout holds, from 4 096 to 1 048 576. */
 const REQUESTS_RANGE: SettingRange = [4096, 1_048_576]
 
 /** The streaming's settings by field, in the order the streaming reads them: the 128 KiB streaming

@@ -1,5 +1,7 @@
 /**
- * `partitionGridOptions.ts` reads a job's grids by them.
+ * What a grid of the partition takes (`partitionGrid`, each entry of `partitionGrids`): the names
+ * of its settings, each scheme's own, and the scalar ones as rules (`settingRules.ts`), with
+ * their defaults. `partitionGridOptions.ts` reads a job's grids by them.
  */
 import {
   DEFAULT_PARTITION_CELL_SIZE,
@@ -34,6 +36,7 @@ export const PARTITION_GRID_SETTINGS = /* @__PURE__ */ (() =>
     ...HASH_SET_GRID_SETTINGS,
     ...SPATIAL_HASH_GRID_SETTINGS,
   ] as const)()
+/** The main grid's `blockOnSlowStreaming` when the job says nothing: off. */
 export const DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING = false
 /** The bounds a cell of a loose grid's finest level streams by (`streamBounds`): the box around
  *  its content, its cell's box — of unbounded height on a flat grid —, or the first clipped to the
@@ -41,16 +44,29 @@ export const DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING = false
 export const PARTITION_STREAM_BOUNDS = ['content', 'cell', 'clipped'] as const
 /** One of `PARTITION_STREAM_BOUNDS`. */
 export type PartitionStreamBounds = (typeof PARTITION_STREAM_BOUNDS)[number]
+/** The main grid's stream bounds when the job names none: its content clipped to
+ *  its cell. */
 export const DEFAULT_PARTITION_STREAM_BOUNDS = 'clipped' satisfies PartitionStreamBounds
+/** Whether a loose grid lies flat on the ground when the job says nothing: it does —
+ *  height neither places an object nor keeps a cell out. */
 export const DEFAULT_PARTITION_FLAT = true
+/** The settings one HLOD level's grid may name (`hlodGrids`), each the main grid's times
+ *  `2 << level` when left out. */
 export const PARTITION_HLOD_GRID_SETTINGS = ['cellSize', 'loadingRange'] as const
-/** What a grid of HLOD layers' own may name:
+/** What a grid of HLOD layers' own may name (`hlodLayerGrids`):
  *  the layers it streams, then a level's grid settings, each its level's grid's when
  *  left out. */
 export const PARTITION_HLOD_LAYER_GRID_SETTINGS = /* @__PURE__ */ (() =>
   ['layers', ...PARTITION_HLOD_GRID_SETTINGS] as const)()
+/** Whether a square grid's levels nest when the job says nothing: they do — the cells of each level
+ *  align with those of the level below; off, each level but the top
+ *  is one cell wider, its edges off those of the level below. */
 export const DEFAULT_PARTITION_NESTED_LEVELS = true
+/** Whether a wished cell of a square grid pulls in the coarser cells overlapping it when the job
+ *  says nothing: it does (its levels snap to the lower ones). */
 export const DEFAULT_PARTITION_PULL_COARSER = true
+/** Whether an object no wider than a finest cell of a square grid goes to the one under its
+ *  centre when the job says nothing: it does. */
 export const DEFAULT_PARTITION_SMALL_BY_CENTRE = true
 
 /** The scalar settings of a grid, each a rule (`settingRules.ts`) the reading below asks what it

@@ -11,11 +11,20 @@ import {
 } from './settingRules.ts'
 import type { Object3D } from '../world/object/object3d.ts'
 
+/**
+ * A STREAMING SOURCE OF A PAGE'S OWN, BESIDE THE CAMERA: what a streaming source carries — its name, whether it streams, its
+ * priority, the state it asks of the cells, the grids it targets and its shapes
+ * —, each setting a rule (`./settingRules.ts`) its handle's member and
+ * the options of `addSource` are checked by, the one refusal for both, each with its default
+ * (`packages/sdk-browser/src/modules/worldGrid/partitionCode.ts`, `packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
+ */
+
 /** What a source asks of the cells it reaches: `activated`, loaded and drawn; `loaded`, loaded and
  * kept in memory. */
 export type StreamingSourceTarget = 'activated' | 'loaded'
 
-/**
+/** A source's own settings: streaming, a normal priority (0 the
+ *  highest, 255 the lowest), the cells activated, every grid targeted (`include` of none).
  *  @unpublished name: a page's label for the source, its node's name unless one is given, a member
  *  of its own and no setting a form edits (`PartitionSourceFields`,
  *  `packages/sdk-browser/src/api/sourceByName.ts`). */
@@ -38,6 +47,8 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
     targetBehavior: choice('targetBehavior', 'include', ['include', 'exclude']),
   }))()
 
+/** A shape's settings: each grid's own loading range unscaled, a radius
+ *  of 100 m otherwise, a whole sphere, at the source, opening along its forward (`-z`). */
 export const STREAMING_SHAPE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether its radius is each grid's loading range times `rangeScale`; `false`, `radius` for

@@ -8,6 +8,9 @@ import {
 } from './settingRules.ts'
 
 /**
+ * The traced translucency (`packages/sdk-browser/src/modules/reflections/translucency/`), settings of the
+ * reflections family (`./reflectionOptions.ts`, which lists `TRACED_TRANSLUCENCY_RULES`): run-time settings as `./settingRules.ts` says.
+ *
  * THE TRACED TRANSLUCENCY. The see-through surfaces are drawn in the scene's colour by rays cast through the scene's triangles instead of the
  * raster pass: one ray a pixel of the front transparent layer, from the eye to just short of the opaque depth, followed through the
  * surfaces it meets (the primary path) and, off each, a reflection ray and a refraction ray (the secondary paths), until the throughput of the
@@ -31,6 +34,7 @@ import {
 const TRANSLUCENCY_TYPES = ['raster', 'rayTraced'] as const
 /** The tri-state of a switch the scene can also decide: it follows the scene (the first name), is off, or is on. */
 const FOLLOW_OR = <const F extends string>(follow: F) => [follow, 'off', 'on'] as const
+/** The traced translucency's settings by field, each with its default. */
 export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
   /** The scene's translucency method: 'raster' (the default) draws the see-through surfaces with
    *  the raster passes, 'rayTraced' casts rays through the scene's triangles for them (see

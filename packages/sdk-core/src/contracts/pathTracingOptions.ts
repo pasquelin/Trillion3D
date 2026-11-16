@@ -93,7 +93,7 @@ export const PATH_TRACING_VISUALIZE_MODES = [
  *   culls the lights a point need not look at, its side, the most lights a cell keeps, and the axis it is projected along (-1 the best).
  *
  * The visualization (`pathTracingVisualize`, `none`): one of `PATH_TRACING_VISUALIZE_MODES`, a field of the first hit drawn in place of the lit image, one sample, no denoiser; `pathTracingVisualizeMaxCount` (16) the lights (or the cells' lights) the
- * views that turn a count into a colour take as the red end of their ramp (a cell past it is pink); `pathTracingVisualizeAmbientOcclusionMaxDistance` how far the occlusion ray of the views that need a little shading goes, a negative value
+ * views that turn a count into a colour take as the red end of their ramp (a cell past it is pink); `pathTracingVisualizeAmbientOcclusionMaxDistance` (2, metres) how far the occlusion ray of the views that need a little shading goes, a negative value
  * shading by the facing ratio instead; `pathTracingVisualizeIncludeTranslucent` (on) whether the views see the meshes that are translucent whole (off, the rays go through them and only the opaque surfaces show), and
  * `pathTracingVisualizeSamplesPerPixel` (1) the samples the `PrimaryRays` view gathers (the other views take one). The views see every layer a ray goes through, the colours of the layers added in proportion to
  * what they cover, and `PrimaryRays` is the path tracer itself with no air or cloud, no denoiser and no adaptive sampling.
@@ -323,7 +323,7 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 16 */
     pathTracingVisualizeMaxCount: count('pathTracingVisualizeMaxCount', 16, 1),
     /** How far, in metres, the occlusion ray goes that gives the views of the payload a little
-     *  shading; a negative value shades by the
+     *  shading (2 by default); a negative value shades by the
      *  facing ratio instead. Takes a number from -1000000 to 1000000. @defaultValue 2 */
     pathTracingVisualizeAmbientOcclusionMaxDistance: number(
       'pathTracingVisualizeAmbientOcclusionMaxDistance',

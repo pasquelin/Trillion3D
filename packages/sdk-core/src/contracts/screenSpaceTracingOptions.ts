@@ -14,8 +14,9 @@ import {
 /**
  * THE VIEW'S SETTINGS OF THE SCREEN-SPACE TRACES: the two methods that answer a surface's reflection and
  * its indirect diffuse light from the image alone — a ray marched through the depth pyramid, which reads the
- * last lit image where it meets a surface — and the settings of each.
- * A quality
+ * last lit image where it meets a surface — and the settings of each. Run-time settings, as `./settingRules.ts`
+ * says: no compiler job names them, no manifest carries them, each is read again at each image by
+ * `packages/sdk-browser/src/lighting/screenSpaceTracing/`. A quality
  * preset writes none of them.
  *
  * THE METHODS. `reflectionMethod` and `globalIlluminationMethod` name what answers the view's reflections
@@ -60,6 +61,7 @@ const SCREEN_SPACE_METHODS = ['off', 'scene', 'screen'] as const
 /** One of the methods. */
 export type ScreenSpaceMethod = (typeof SCREEN_SPACE_METHODS)[number]
 
+/** The settings of the screen-space traces by field, each with its default. */
 export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** What answers the reflections: scene (the default), the rays traced through the scene;

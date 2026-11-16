@@ -19,7 +19,8 @@ import {
  * the water's volume between its surface and the scene behind is integrated analytically (in-scattering
  * of the sun and of the ambient light, colored absorption of what lies behind), what lies behind is read
  * where the refraction moved the pixel (and the pixel's depth where the water is shallow), and the
- * reflections of the surface are traced as the transparents' front layer is.
+ * reflections of the surface are traced as the transparents' front layer is. Run-time settings, as
+ * `./settingRules.ts` says; the quality levels write none of them.
  *
  * THE SWITCH. `thinWater` turns the whole system off: no water is drawn.
  *
@@ -68,10 +69,13 @@ import {
  * ever in the water.
  */
 
+/** The reflection techniques of `thinWaterReflection`, the default first. */
 const WATER_REFLECTIONS = ['enabled', 'disabled', 'captures', 'screenSpace'] as const
 
+/** The passes of `thinWaterVelocityOutputPass`, the default first. */
 const WATER_VELOCITY_PASSES = ['depthPrepass', 'none', 'basePass'] as const
 
+/** The water's run-time settings by field, each with its default. */
 export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the thin water is drawn; true by default. @defaultValue true */
