@@ -7,6 +7,7 @@ import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from '../../frame/render/reflectionCaptureState.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
+import { reflectionCapturesRun } from './world/gate.ts'
 
 /**
  * THE REFLECTION CAPTURES IN THE FRAME: the scene's captures (`context.sceneReflectionCapture`, the settings `reflectionCaptures…`) looked
@@ -42,9 +43,12 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   const { device } = rt.gpu
   if (!store || !device) return false
   let captures = heldReflectionCaptures.get(rt)
-  // No capture: nothing is read, made or kept.
-  const settings = store.count === 0 ? undefined : readReflectionCaptureSettings(rt)
-  // No capture, or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
+  // No capture, or the module off (`reflectionCapturesRun`): nothing is read, made or kept.
+  const settings =
+    store.count === 0 || !reflectionCapturesRun(rt.context)
+      ? undefined
+      : readReflectionCaptureSettings(rt)
+  // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
   if (!settings?.reflectionCaptures) {
     if (captures) {
       captures.dispose()

@@ -80,6 +80,12 @@ import type { EngineModuleName } from './table.ts'
  * volume module says — as they do while the setting `translucencyVolume` is off, the image the
  * module off draws —, though its other rows act through the volume's passes alone, none made while
  * it is off; the module is a switch over that setting, not that setting.
+ * The reflection captures' (`reflectionCapture`, the family whole) are the reflection captures
+ * module's: their switch, their cubes' side, supersampling and near plane, the lights' functions in
+ * them and their diffuse light are read by the captures' code alone as it makes them and writes
+ * their records — the lighting reads only the records written —; while it is off no capture is made
+ * and no row of the family changes an image; its field `reflectionCaptures` stays the captures' own
+ * switch beneath the module's word.
  * The instruments have no family of their own: the debug settings their views read
  * (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`,
  * `translucencyVolumeDebug`, `globalDistanceFieldDebugShowStats`, the atlases' and the surface
@@ -112,4 +118,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   lightProfile: 'lightProfiles',
   tessellation: 'displacement',
   volumetricLightmap: 'bakedLight',
+  reflectionCapture: 'reflectionCaptures',
 }
