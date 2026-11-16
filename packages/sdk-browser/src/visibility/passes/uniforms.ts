@@ -3,7 +3,7 @@ import { viewProj } from '../../frame/backend/helpers.ts'
 import { slotCount } from '../bins/contract.ts'
 import type { WebgpuVisState } from '../../frame/backend/state/vis.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import { imageFeedbackWord } from '../../modules/virtualTextures/imageWord.ts'
+import { imageFeedbackWord } from '../../modules/virtualTextures/hearing/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import {
