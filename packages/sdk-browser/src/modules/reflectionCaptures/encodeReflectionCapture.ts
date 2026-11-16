@@ -3,7 +3,7 @@ import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contract
 import { createReflectionCaptures } from './capture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { breakHeldFrame } from '../../frame/backend/state/view.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from '../../frame/render/reflectionCaptureState.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
@@ -11,7 +11,9 @@ import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 /**
  * THE REFLECTION CAPTURES IN THE FRAME: the scene's captures (`context.sceneReflectionCapture`, the settings `reflectionCaptures…`) looked
  * at once an image is submitted and, when one is due, drawn aside between two images (`ReflectionCaptures.run`), as the sky light's
- * captured scene is. The lighting reads the cube array they make through the set the module holds (`reflectionCaptureReadOf`).
+ * captured scene is — the look and the start lent to the renderer's sky light step as the code loads (`./capturesLent.ts`) —, and
+ * given back at the module's stop or the session's close (`releaseReflectionCaptures`). The lighting reads the cube array they make
+ * through the set the module holds (`reflectionCaptureReadOf`).
  */
 /** The captures of a store as a list, made again when its revision moves. */
 const listed = new WeakMap<object, { revision: number; captures: ResolvedReflectionCapture[] }>()
@@ -76,14 +78,6 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   })
 }
 
-/** The page asked the reflection captures again (`recaptureReflectionCaptures`): the main view
- *  alone draws once, its hold broken, whose image's look reads the ask and starts them; their
- *  landing draws the views with the new cubes (`captured`). No scene or resource revision moves,
- *  no history is dropped. */
-export function recaptureReflections(rt: WebgpuPagesRuntime) {
-  breakHeldFrame(rt, rt.views.main, CAUSE.reflectionRecapture)
-}
-
 /** The first reflection capture due drawn, in the step that finds the slot free, under way till
  *  its run applied it (`drawnBy`); one due while another capture holds the slot waits for it, told
  *  as it lets go (`captureSlotFree`). */
@@ -91,4 +85,20 @@ export function startReflectionCapture(rt: WebgpuPagesRuntime) {
   const captures = heldReflectionCaptures.get(rt),
     host = reflectionCaptureHosts.get(rt)
   if (captures && host && captureSlotFree(rt)) drawnBy(rt.capture, captures.run(host))
+}
+
+/** The captures' release (`PassSlotCode.release`): what the session `rt` holds of them given back
+ *  — the lighting reads none from now on, their cube array, records and depth stand-in retired
+ *  with the image that may still name them —, the module's stop (`Engine.releasePassSlot`) and the
+ *  session's close (`releaseSlotsHeld`). A run under way draws nothing more into them. The read
+ *  side the lighting binds whatever the captures do — the stand-in of no capture — stays, and so do
+ *  their programs, found made by the next captures of the device. Whether it held any: the image
+ *  after is then drawn again. */
+export function releaseReflectionCaptures(rt: WebgpuPagesRuntime) {
+  const captures = heldReflectionCaptures.get(rt)
+  if (!captures) return false
+  heldReflectionCaptures.delete(rt)
+  const { device } = rt.gpu
+  captures.dispose((held) => retireOrDestroy(device, held))
+  return true
 }
