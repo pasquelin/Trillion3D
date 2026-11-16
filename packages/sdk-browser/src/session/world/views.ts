@@ -320,7 +320,9 @@ const resized = (
 /** Draws every view due in the frame under way, after its main image (`createDrawFrame`). */
 function drawDue(state: ViewsState, refreshMs: number | null) {
   const { records, drawn, drawnRecords } = state
-  drawn.length = drawnRecords.length = 0
+  // Written in place, cut to their count: emptied by `length = 0`, each gave its store back and the
+  // next write made one, at each frame.
+  let n = 0
   const now = frameStart()
   // The world canvas's drawing size, read at the first view over a rectangle of it.
   let over: Readonly<{ width: number; height: number }> | undefined
@@ -342,9 +344,10 @@ function drawDue(state: ViewsState, refreshMs: number | null) {
     info.delta = record.drawnAt === -Infinity ? 0 : (now - record.drawnAt) / SECOND_MS
     info.metrics = metrics
     record.drawnAt = now
-    drawn.push(metrics)
-    drawnRecords.push(record)
+    drawn[n] = metrics
+    drawnRecords[n++] = record
   }
+  if (drawn.length !== n) drawn.length = drawnRecords.length = n
 }
 
 /** What the views of `world` keep, before any is added. */
