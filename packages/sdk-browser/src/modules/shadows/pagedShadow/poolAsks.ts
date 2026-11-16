@@ -48,7 +48,6 @@ export function noteOverflow(asks: PagedShadowViewAsks, share: number, bias: num
  *  a real change, which forgets the overflow. With none, it needs its target. */
 export function noteFit(asks: PagedShadowViewAsks, share: number, bias: number, target: number) {
   if (asks.edgeBias !== NONE) {
-    // The first share measured at its need since the overflow is the reference there.
     if (bias === asks.need && asks.needShare === NONE) asks.needShare = share
     if (!asksLess(asks, share, bias)) return
   }
@@ -57,9 +56,9 @@ export function noteFit(asks: PagedShadowViewAsks, share: number, bias: number, 
 }
 
 /** Whether the view, drawn at `bias`, asks the share `share` of the pool a margin less than it was
- *  measured asking at that bias since its last overflow: the overflow's own share at its bias, the
- *  reference at its need. Two shares of this one view measured at one bias are compared, never one
- *  carried to another by a model; at any other bias nothing is said. */
+ *  measured asking at that bias since its last overflow: the overflow's own share at its bias. Two
+ *  shares of this one view measured at one bias are compared, never one carried to another by a
+ *  model; at any other bias nothing is said. */
 function asksLess(asks: PagedShadowViewAsks, share: number, bias: number) {
   const was = bias === asks.edgeBias ? asks.edgeShare : bias === asks.need ? asks.needShare : NONE
   return was !== NONE && share <= Math.fround(was * (1 - PAGED_SHADOW_PRESSURE_MARGIN))

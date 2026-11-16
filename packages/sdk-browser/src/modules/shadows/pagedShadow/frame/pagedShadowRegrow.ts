@@ -59,15 +59,11 @@ export function growEnginePagedShadow(
 }
 
 /**
- * A pool drawn short of the one asked (`pagedShadowAsked`, the setting's fixed size) grows back once the
- * budget's room holds a larger one: the pool the GPU budget drew short — the reference's pool is
- * never smaller than its setting, a GPU budget being no part of it. At most every `PAGED_SHADOW_PRESSURE_CALM_FRAMES` frames — the wait
- * before it raises a resolution the budget lowered —, and only by the pages the room holds beside
- * what the frame keeps (`bytesBeside`, the held lists as large as they are): no frame
- * flips between two pools, as a live set never shrinks. The new set is made while the held one
- * lives when both fit, and replaces it; otherwise the held one is retired first (`grantEnginePagedShadow`),
- * and if the device refuses the larger set, the held size is made again. The cache restarts — every
- * page drawn again —, in the same frame: no frame goes without shadows.
+ * At most every `PAGED_SHADOW_PRESSURE_CALM_FRAMES` frames — the wait before it raises a resolution the budget lowered —, and only by
+ * the pages the room holds beside what the frame keeps (`bytesBeside`, the held lists as large as they are): no frame flips between two
+ * pools, as a live set never shrinks. The new set is made while the held one lives when both fit, and replaces it; otherwise the held
+ * one is retired first (`grantEnginePagedShadow`), and if the device refuses the larger set, the held size is made again. The cache
+ * restarts — every page drawn again —, in the same frame: no frame goes without shadows.
  */
 export function regrowEnginePagedShadow(
   rt: WebgpuPagesRuntime,

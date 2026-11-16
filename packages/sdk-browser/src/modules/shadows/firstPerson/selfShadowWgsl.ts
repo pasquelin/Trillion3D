@@ -53,10 +53,8 @@ export const SELF_SHADOW_ENTRIES = {
  * - `selfShadowDownsample`: each pixel of the half-resolution grid keeps, of its four, the first-person pixel with the lowest or the highest
  *   depth (the mode: the lowest value, the highest, or one then the other in a checkerboard) and its normal, octahedral at eight bits an
  *   axis, with its offset in the four; a grid pixel with no first-person pixel keeps the far depth (zero) and nothing else.
- * - `selfShadowTrace` (a layer of the grid a sun): from the pixel's point, moved off the surface along its normal by twice the distance to the corner of
- *   its texel measured along the normal, a ray toward the sun marches the depth pyramid (`screenMarch`, the reference's walk over the closest depth
- *   with the surface's thickness a share of its depth, its base level the lower of the full-resolution depth and its bilinear filter, with no depth plane there: `smooth`). A hit shadows the pixel; the grid keeps the distance, in pixels, from the pixel to the hit,
- *   as a share of 64 of them under 254/255, and one where nothing was hit. At the full resolution the shadow itself is taken into the sun's mask by the minimum.
+ * - `selfShadowTrace` (a layer of the grid a sun): from the pixel's point, moved off the surface along its normal by twice the distance to the corner of its texel measured along the normal, a ray toward the sun marches the depth pyramid. A hit shadows the pixel;
+ *   the grid keeps the distance, in pixels, from the pixel to the hit, as a share of 64 of them under 254/255, and one where nothing was hit. At the full resolution the shadow itself is taken into the sun's mask by the minimum.
  * - `selfShadowBlur`: a 3 x 3 filter weighed by the likeness of the depths, the shadow lerped from the pixel's own to the filtered by the mean hit
  *   distance of the neighbours that were hit (contact hardening).
  * - `selfShadowUpsample`: each first-person pixel of the image reads the four grid pixels around it, weighs them by the bilinear weights and the
@@ -69,8 +67,7 @@ export const SELF_SHADOW_ENTRIES = {
  * ray goes to the light's centre, ends there, and a pixel the light does not reach (`lightReaches`: its range, a spot's cone, a rectangle's face) is
  * not traced and stays lit.
  *
- * The depth is the device's, reversed: zero is the far plane. A shadow is a visibility, one for none, kept as it is (the reference stores its square
- * root in eight bits and squares it back to weigh).
+ * The depth is the device's, reversed: zero is the far plane. A shadow is a visibility, one for none, kept as it is.
  */
 const PARAMS_WGSL = wgslBlock(
   'SELF_SHADOW_PARAMS_WGSL',

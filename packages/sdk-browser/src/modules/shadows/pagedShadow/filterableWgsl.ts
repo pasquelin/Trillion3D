@@ -261,9 +261,8 @@ const PREVIOUS_SAMPLE = wgslBlock(
   /* wgsl */ `
 struct PagedShadowPrevSample{valid:bool,value:f32,}
 /** The value at \`here\`, a place in the frame of the map of the group's page, in the previous frame's clipmap: that of
- *  the level the place falls in. The bias is the previous records' (the reference reads the current buffer at the
- *  previous ids, ProjectionCommon.ush:62-71, an unrelated map once ids move). Valid where the previous receiver cover
- *  holds the texel (the maps that keep one) and the page was a secondary request. */
+ *  the level the place falls in. The bias is the previous records'. Valid where the previous receiver cover holds the
+ *  texel (the maps that keep one) and the page was a secondary request. */
 fn pagedShadowFilterablePrevious(here:vec3f)->PagedShadowPrevSample{
  var r:PagedShadowPrevSample;
  let b=pagedShadowBlendGroup.base;

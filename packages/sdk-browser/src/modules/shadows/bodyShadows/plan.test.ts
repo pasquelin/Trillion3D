@@ -25,7 +25,7 @@ import {
 test('the factors are computed at half the image each way unless the full resolution is asked', () => {
   assert.equal(capsuleDownsample(false), 2)
   assert.equal(capsuleDownsample(true), 1)
-  // An odd image keeps its last row and column (the reference rounds down and loses them).
+  // An odd image keeps its last row and column.
   assert.deepEqual(capsuleFactorsSize([1921, 1081], 2), [961, 541])
   assert.deepEqual(capsuleFactorsSize([1921, 1081], 1), [1921, 1081])
 })
@@ -200,7 +200,6 @@ test('the upsample uniform: the image and the factors’ sizes, the tiles, the a
     selfShadowIntensity: 0.8,
     depth: [0.1, 0, 1],
   })
-  // The factors of an image of odd size are rounded up (`ceilDiv`): the reference rounds down and loses the last row and column, a bug of its that is corrected here.
   assert.deepEqual(
     [...out.slice(UPSAMPLE_PARAMS.low, UPSAMPLE_PARAMS.low + 4)],
     [961, 541, 960, 540],

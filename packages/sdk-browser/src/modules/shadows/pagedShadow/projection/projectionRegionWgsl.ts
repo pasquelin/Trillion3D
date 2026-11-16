@@ -23,7 +23,7 @@ fn pagedShadowLightParticipates(k:u32,info:PagedShadowSurfaceInfo,shiftedPositio
 `
 
 /** The light's region test of a strand (`../../../../lighting/shadows/pagedShadow/inputType.ts`): where the lighting gives the light energy, no
- *  back face culled — a strand has none —, as the reference spares its hair input. */
+ *  back face culled — a strand has none —. */
 const STRANDS_REGION_WGSL = /* wgsl */ `/** The region test of a strand: whether light k reaches it (localLightReaches; a sun always). */
 fn pagedShadowLightParticipates(k:u32,info:PagedShadowSurfaceInfo,shiftedPositionIn:vec3f)->bool{
  if(!info.valid){return false;}
@@ -42,8 +42,7 @@ export const pagedShadowProjectionRegionWgsl = (input: PagedShadowInputType, cul
 export const PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL = /* wgsl */ `/** The share of a light a subsurface receiver (info.opacity) lets through its shadow: where the
  *  trace was shadowed at all, the light that travels the mean distance its rays were stopped at
  *  through the material — e^(−distance · density), the density of the opacity: −0.05 · ln(1 − opacity)
- *  per centimetre, or a toon pixel's profile's extinction — added to the share its rays missed, and squared, as the shadow factor of the
- *  reference is for consistency with its square-rooted mask. */
+ *  per centimetre, or a toon pixel's profile's extinction — added to the share its rays missed, and squared. */
 fn pagedShadowSubsurfaceShadow(r:PagedShadowTraceResult,info:PagedShadowSurfaceInfo)->PagedShadowTraceResult{
  if(info.opacity<0.0||r.rayCount==0u||r.shadowFactor>=1.0){return r;}
  let density=select(subsurfaceDensity(info.opacity),info.extinction,info.toon);

@@ -60,8 +60,7 @@ export function heldPagedShadow(rt: WebgpuPagesRuntime, device: GPUDevice, cam: 
 
 /** Whether the settings `asked` make the set `pagedShadow` again. */
 function settingsRemake(pagedShadow: EnginePagedShadow, asked: PagedShadowAsked) {
-  // The pool size the setting asks moved: the pool is made again and its pages dropped, as the
-  // reference makes a pool whose size changed again.
+  // The pool size the setting asks moved: the pool is made again and its pages dropped.
   if (pagedShadow.poolAsked !== asked.poolPages) return true
   const kept = askedOfLayout(pagedShadow.res.layout)
   // The occlusion culling turned on or off, or its second layer, the pages kept from one frame to
@@ -69,9 +68,8 @@ function settingsRemake(pagedShadow: EnginePagedShadow, asked: PagedShadowAsked)
   // (`shadowUseReceiverMaskLocal`) asked where the set's cover holds the suns' alone, or the cover
   // masks asked (`shadowUseReceiverMaskDirectional`) where the set made none: the set made again,
   // with its pyramid or without, its pages and cache drawn again. A cover that holds more than is
-  // asked still works. The prefiltered distant shadow (`shadowPrefilteredDistant`)
-  // turned on or off: the set made again, with its pools or without, as the reference makes its pool
-  // again.
+  // asked still works. The prefiltered distant shadow (`shadowPrefilteredDistant`) turned on or off:
+  // the set made again, with its pools or without.
   return (
     kept.occlusion !== asked.occlusion ||
     kept.dynamicHzb !== dynamicHzbOf(asked.occlusion, asked.cacheEnabled, asked.dynamicHzb) ||

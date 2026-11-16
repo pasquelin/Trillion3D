@@ -31,7 +31,6 @@ test('the views’ kernels are programs a device takes, and name no word of the 
   assertProgramAssembles(SUNS, 'pagedShadowVisualizeSuns', 'the suns’ kernel')
   assertProgramAssembles(LOCALS, 'pagedShadowVisualizeLocals', 'the local lights’ kernel')
   assertProgramAssembles(PER_LIGHT, 'pagedShadowVisualizeLocals', 'the per-light kernel')
-  // What these files write: no backtick in the text, none of the reference’s names.
   for (const code of [
     PAGED_SHADOW_VISUALIZE_OUTPUT_WGSL.text,
     PAGED_SHADOW_VISUALIZE_RAY_COLOR_WGSL.text,
@@ -77,7 +76,7 @@ test('each mode id is one bit, and a constant of the output function', () => {
     assert.match(SUNS, new RegExp(`const ${modeConstant(view)}:u32=${id}u;`))
 })
 
-test('the output function draws each mode with the reference’s weights', () => {
+test('the output function draws each mode with its weights', () => {
   const out = functionsOf(SUNS, ['pagedShadowVisualizeOutput'])
   // One light shown alone and in full, else a quarter of each light added.
   assert.match(out, /if\(one&&u32\(pagedShadowViz\.light\)!=k\)\{return accumulator;\}/)
@@ -100,7 +99,7 @@ test('the output function draws each mode with the reference’s weights', () =>
   assert.match(out, /if\(output\.a>0\.0\)\{return output;\}\n return accumulator;/)
 })
 
-test('the page state words are the pool’s own for the reference’s', () => {
+test('the page state words are the pool’s own', () => {
   const out = functionsOf(SUNS, ['pagedShadowVisualizeOutput'])
   assert.match(out, /pageFlags&PAGED_SHADOW_PAGE_DYNAMIC_STALE/)
   assert.match(out, /pageFlags&PAGED_SHADOW_PAGE_STATIC_STALE/)

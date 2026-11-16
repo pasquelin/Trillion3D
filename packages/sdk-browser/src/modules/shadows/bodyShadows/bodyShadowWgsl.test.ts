@@ -93,7 +93,7 @@ test('the tile’s barriers stand at the entry’s top level, never inside a bra
   }
 })
 
-test('the modes differ where the reference’s do', () => {
+test('the modes differ', () => {
   const [directional, point, indirect, skylight] = MODES.map((mode) => shader(mode))
   assert.ok(point.includes('fn capsuleCone(sphere:vec4f)') && point.includes('toLight/distance'))
   assert.ok(directional.includes('capsuleParams.lightAim.xyz,cos(capsuleParams.lightAim.w)'))
@@ -126,7 +126,7 @@ test('the modes differ where the reference’s do', () => {
   assert.ok(!skylight.includes('capsuleTileCounts'))
 })
 
-test('the faults of the reference are not carried: the tile’s box from its corners, a capsule along the ray, a shape of no radius', () => {
+test('the known faults are not carried: the tile’s box from its corners, a capsule along the ray, a shape of no radius', () => {
   const code = shader('directional')
   assert.ok(code.includes('for(var corner=0u;corner<4u;corner++)'))
   assert.ok(code.includes('acrossSquared>1.0e-6*shape.length*shape.length'))

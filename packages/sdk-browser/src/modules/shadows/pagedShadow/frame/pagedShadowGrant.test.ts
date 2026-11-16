@@ -126,8 +126,8 @@ test('the most pool pages the setting names is the pool, rounded up to a whole r
   assert.equal(await pool({ shadowMaxPoolPages: 700 }), 48 * MIB, '700 reads as 768: six rows')
 })
 
-// The pool is the setting's, whatever the view (the reference sizes it from its setting alone): a
-// device holds the pages its binding allows, no more.
+// The pool is the setting's, whatever the view: a device holds the pages its binding allows, no
+// more.
 test('a device whose binding holds fewer pages than the setting names holds the largest pool that fits', async () => {
   installGpuGlobals()
   const sizes: number[] = []

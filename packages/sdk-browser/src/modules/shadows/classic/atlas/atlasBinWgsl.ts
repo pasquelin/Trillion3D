@@ -1,8 +1,8 @@
 /**
  * THE ATLAS DRAWS' SECOND SORT (`shadowVirtualEnable` off). The cull's bin sorted the casters' records by tier (`pagedShadowRenderBin`); the atlas draws each atlas page and layer in a render
- * pass of its own, so the records are sorted again, by (tier, page, layer) — the texture layer of the tile their map lies in —, as the reference binds the casters of each shadow
- * depth target to the pass that draws it: a pass draws only its records, none is read and dropped by another's vertex stage. Records whose map has no tile, whose mip is not the
- * tile's, or that are a movable caster's in a map that leaves them out are left out of the sort, so no pass draws them.
+ * pass of its own, so the records are sorted again, by (tier, page, layer) — the texture layer of the tile their map lies in —: a pass draws only its records, none is read and dropped by
+ * another's vertex stage. Records whose map has no tile, whose mip is not the tile's, or that are a movable caster's in a map that leaves them out are left out of the sort, so no pass draws
+ * them.
  *
  * Three kernels over the sorted list (`binRecords`), with the main draw arguments (`binArgs`: where each tier's records lie):
  * - `pagedShadowAtlasBinCount`: a thread a record, the count of its slot (`tier * buckets + bucket`);

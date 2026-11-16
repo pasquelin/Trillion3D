@@ -455,7 +455,7 @@ function takePerLightPath(
     source,
     mask,
     ranks: perLightRanks,
-    // The classic projection clears each light's mask layer before it draws it, as the reference's classic branch does and its virtual one does not.
+    // The classic projection clears each light's mask layer before it draws it.
     forceClear:
       pagedShadow.state.maps.shadows.shadowForcePerLightMaskClear ||
       !pagedShadow.state.maps.shadows.shadowVirtualEnable,
@@ -644,9 +644,9 @@ function chooseProjectionPass(frame: PagedShadowFrame, variant: OnePassVariant, 
   image.forced = image.onePass && !shadowsOnePass(rt)
 }
 
-/** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the
- *  reference, `maskDenoiseIterations`), written in place into its record of them — where each image made it —, its frame begun,
- *  its resources let go where neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
+/** @internal The image's denoise passes, the suns' and the local lights', written in place into its record of them — where each
+ *  image made it —, its frame begun, its resources let go where neither kind has passes and the suns' disk spreads no penumbra
+ *  (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
   { device, pagedShadow }: { device: GPUDevice; pagedShadow: { state: { maps: { shadows: ShadowValues } } } },
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,

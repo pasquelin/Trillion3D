@@ -1,11 +1,9 @@
-// A cell of the placement tree is visited by a shadow view only where a page it draws can need one of
-// its members (`traversalWgsl.ts`, `pagedShadowDescentCellDraws`): the cell's box asks the pages of each layer
-// one of its members may draw into, by its class (`pagedShadowDescentMemberClass`, a group's the union of its
-// members', a cell's of its groups'), as the reference tests a chunk of its instance hierarchy
-// against the view's uncached pages, its static chunks apart. The box of a member lies in its cell's,
-// and the page test only keeps more of a
-// larger box (`descentDrawn.test.ts`): here the cell's box is the member's, and what is proved is the
-// class — a member the levels keep is never in a cell this rejects.
+// A cell of the placement tree is visited by a shadow view only where a page it draws can need one of its
+// members (`traversalWgsl.ts`, `pagedShadowDescentCellDraws`): the cell's box asks the pages of each layer one
+// of its members may draw into, by its class (`pagedShadowDescentMemberClass`, a group's the union of its
+// members', a cell's of its groups'), its static chunks apart. The box of a member lies in its cell's, and the
+// page test only keeps more of a larger box (`descentDrawn.test.ts`): here the cell's box is the member's, and
+// what is proved is the class — a member the levels keep is never in a cell this rejects.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

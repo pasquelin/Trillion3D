@@ -1,10 +1,10 @@
 /**
- * THE FROXEL GRID OF A VIEW, as the page marking reads the depth by it (the reference's froxel
- * renderer): the screen cut into tiles of `FROXEL_TILE_SIZE` pixels and the depth into slices as deep as
- * they are wide at their near end — a perspective view's grow by a constant factor, an orthographic
- * view's by a constant step —, a froxel being a tile and a slice. The depth fills the froxels that
- * hold a visible surface (`froxelBuildWgsl.ts`); a froxel is a box in the view's space, small enough
- * to bound the pixels it stands for (`froxelMarkWgsl.ts`).
+ * THE FROXEL GRID OF A VIEW, as the page marking reads the depth by it: the screen cut into tiles of
+ * `FROXEL_TILE_SIZE` pixels and the depth into slices as deep as they are wide at their near end — a
+ * perspective view's grow by a constant factor, an orthographic view's by a constant step —, a froxel
+ * being a tile and a slice. The depth fills the froxels that hold a visible surface
+ * (`froxelBuildWgsl.ts`); a froxel is a box in the view's space, small enough to bound the pixels it
+ * stands for (`froxelMarkWgsl.ts`).
  *
  * `PagedShadowFroxelGrid` holds the grid's constants and the view's: its view-to-shifted matrix, its depth
  * words, its rect, and the room the list of froxels has.
@@ -58,9 +58,6 @@ export interface FroxelGridInputs {
   markLocalLights: boolean
 }
 
-/** Writes the grid into `out` (`PAGED_SHADOW_FROXEL_GRID_BYTES`): the reference's constants — a froxel a tile
- *  of the view's depth, as wide as it is deep (`radius`, the narrower of the tile's two spans in
- *  the view's space at unit depth), the near plane read off the projection. */
 export function writeFroxelGrid(out: ArrayBuffer, input: FroxelGridInputs) {
   const { f, u } = wordViews(out),
     m = input.viewToClip,

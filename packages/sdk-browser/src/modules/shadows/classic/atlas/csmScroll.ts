@@ -23,7 +23,6 @@ export interface CascadeCacheSettings {
   readonly maxExtraStaticSubjects: number
 }
 
-/** @internal The reference's defaults of the three settings (read by csmScroll.test.ts). */
 export const DEFAULT_CASCADE_CACHE: CascadeCacheSettings = {
   enabled: false,
   overlapAreaThrottle: 0.75,

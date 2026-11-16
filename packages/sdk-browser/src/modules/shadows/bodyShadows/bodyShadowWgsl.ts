@@ -32,12 +32,8 @@ import {
  * The scene's depth is the host's: it defines `capsuleSceneDepth(pixel)` (the linear depth of the view, positive, in metres) and, for the indirect
  * kinds, `capsuleCastsIndirect(pixel)` (whether the pixel is of an object that casts an indirect body shadow).
  *
- * The reference's code has faults this program does not carry. The tile's bounding spheres are worked out from the four corners of the tile
- * (the reference flips the vertical axis of the lower corner and so takes the vertical extent at the nearer depth alone, and measures the
- * radius of the farther group from the corner of the nearer one); its tiles are the exact pixels the workgroup covers (the reference splits the
- * rectangle in as many equal parts as there are tiles, which drift from the pixels' by up to a tile at the far edge); the sky is skipped pixel
- * by pixel (the reference skips it by tile, so a tile on the sky's edge shades the sky); a capsule along the ray no longer divides by zero,
- * and a shape of radius zero casts nothing.
+ * The tile's bounding spheres are worked out from the four corners of the tile; its tiles are the exact pixels the workgroup covers; the sky is
+ * skipped pixel by pixel; a capsule along the ray no longer divides by zero, and a shape of radius zero casts nothing.
  */
 
 /** The four ways a pass reads its light. */

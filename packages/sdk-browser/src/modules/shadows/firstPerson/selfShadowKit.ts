@@ -44,15 +44,13 @@ const DOWNSAMPLE = 0,
   BLUR = 2,
   UPSAMPLE = 3
 
-/** The shader's mode of the downsample for each setting (0 the closest, 1 the farthest, 2 the checkerboard): the reference remaps its setting to the shader's modes the same way
- *  (the shader's 0 keeps the lowest device depth, the farthest under the reversed depth). */
 const DOWNSAMPLE_MODE = [1, 0, 2] as const
 
 /** The words of the uniform: the sizes, the counts, the trace's numbers and a record a light. */
 const PARAM_WORDS = 24 + 4 * SELF_SHADOW_MAX_LIGHTS
 /** The word of the uniform the lights' records begin at: after the sizes, the counts, the trace's numbers, the window, its ends and the layer base. */
 const LIGHTS_AT = 24
-/** The least a depth threshold may be, as the reference's: the weights divide by it. */
+/** The least a depth threshold may be: the weights divide by it. */
 const TINY_TOLERANCE = 1e-8
 
 /** The stages of the four kernels for a march that gives up on occupancy or never (`ENTRIES`, then

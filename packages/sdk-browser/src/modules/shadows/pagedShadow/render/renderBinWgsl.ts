@@ -21,17 +21,12 @@ import {
   PAGED_SHADOW_RENDER_SOFTWARE_VIEWS_WGSL,
 } from './renderParamsWgsl.ts'
 
-/** THE SHADOW RASTER'S BIN (`renderCullWgsl.ts`): a thread a record the cull emitted, placed among
- *  its bin's — the raster's bins, one draw each —, as the reference scatters its visible clusters
- *  into their raster bins, and the page table put in the record: the index of the first page of its
- *  window, which both rasters read the window's pages from (the software raster into its group's
- *  memory, as the reference's does). The pages of its rect that the cull matched are marked drawn by
- *  the cull, as the reference's cull marks a page it keeps (`pagedShadowCullMarks`); on a device with fewer
+/** THE SHADOW RASTER'S BIN (`renderCullWgsl.ts`): a thread a record the cull emitted, placed among its bin's — the raster's bins, one draw each —, and the page table put in the record: the
+ *  index of the first page of its window, which both rasters read the window's pages from. The pages of its rect that the cull matched are marked drawn by the cull; on a device with fewer
  *  storage buffers a stage than that asks, by the bin — those the record's marks match, no other. A bin's places are taken a subgroup at a time where the device has subgroups — one counter
- *  add a bin and subgroup, the places of its lanes after it by an exclusive sum — and a workgroup at
- *  a time without (`pagedShadowBinPlace`): the same places, the order of a bin's records apart. Where the
- *  software raster does not bind the projection data (`pagedShadowViewsLaid`), the entry `pagedShadowRenderLayViews`
- *  lays the view of each map of the pass for it (`pagedShadowLayView`): a thread a map. */
+ *  add a bin and subgroup, the places of its lanes after it by an exclusive sum — and a workgroup at a time without (`pagedShadowBinPlace`): the same places, the order of a bin's records
+ *  apart. Where the software raster does not bind the projection data (`pagedShadowViewsLaid`), the entry `pagedShadowRenderLayViews` lays the view of each map of the pass for it
+ *  (`pagedShadowLayView`): a thread a map. */
 
 /** @internal Group 0 of `pagedShadowRenderBin` where the bin marks the pages drawn. */
 export const PAGED_SHADOW_RENDER_BIN_SPECS: readonly PagedShadowBindingSpec[] = [

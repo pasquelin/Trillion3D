@@ -31,12 +31,11 @@ import type { Written } from '../../../frame/frameRecord.ts'
  * THE FEED OF THE TRANSLUCENT OBJECT SHADOWS: what the scene tells the subjects' table (`objectShadowSubjects`) each image. The objects are
  * the roots whose blended surface asks its shadow (`transparentShadow`), whatever the maps, and, with the classic maps (`shadowVirtualEnable`
  * off) and the project switch on (`translucentObjectShadows`), the roots whose nodes cast a volumetric translucent shadow
- * (`castVolumetricTranslucentShadow`), as the reference has them; found again only when the roots, any node's switches or the blend items
- * moved (`translucentCastersOf`, the lighting's: the blends' table reads them whatever the shadows draw), their bounds read from their world
- * each image. The lights are the shadowed ones the shadow plan projects. A blended surface's shadow
- * is thus its opacity filtered into the light's mask, the same at every image, where a cutout by a noise of the map's pixel left a grain the
- * held image kept. Lengths are centimetres, the unit the table is written in. A scene with no such object costs a compare and holds nothing.
- * The records the table reads are held and refilled each image.
+ * (`castVolumetricTranslucentShadow`); found again only when the roots, any node's switches or the blend items moved (`translucentCastersOf`,
+ * the lighting's: the blends' table reads them whatever the shadows draw), their bounds read from their world each image. The lights are the
+ * shadowed ones the shadow plan projects. A blended surface's shadow is thus its opacity filtered into the light's mask, the same at every
+ * image, where a cutout by a noise of the map's pixel left a grain the held image kept. Lengths are centimetres, the unit the table is
+ * written in. A scene with no such object costs a compare and holds nothing. The records the table reads are held and refilled each image.
  */
 
 const CM = 100

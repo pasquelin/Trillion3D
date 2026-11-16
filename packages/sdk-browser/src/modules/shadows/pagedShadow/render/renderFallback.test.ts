@@ -1,5 +1,5 @@
 // The base triangles' fallback of a displaced surface in the shadow maps: its displacement, in pixels from the mip view's scale and the object's nearest depth, at or under the size it fades
-// out below, gives the surface up to its base triangles, whole, as the reference's instance falls back (`pagedShadowRenderFallsBack`). One or the other, never both.
+// out below, gives the surface up to its base triangles, whole. One or the other, never both.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
