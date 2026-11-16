@@ -156,10 +156,10 @@ export function exposureChanged(rt: WebgpuPagesRuntime) {
  * grid from. Nothing for an unlit view or one
  * the diagnostics show in raw values (`raw`). With no scene, or while the measure's programs are not
  * compiled, the image is shown at the exposure the CPU knows over the pre-exposure
- * (`PreExposure.shown`), which the meter keeps as what it was shown at (`unmeasured`) — as while
- * the automatic exposure's code is absent, which makes and runs the measure (`exposureMeasureReady`,
- * `../../modules/autoExposure/meter/engine.ts`). The meter is made at the first image that needs
- * it. `settings` are the image's (`exposureSettings`), read once for the finishing as well; `pre`
+ * (`PreExposure.shown`), which the meter keeps as what it was shown at (`unmeasured`); while the
+ * automatic exposure's code, which makes and runs the measure, is absent, the exposure is held
+ * (`heldExposureOf`, `exposureMeasureLent`, `../../modules/autoExposure/meter/engine.ts`). The
+ * meter is made at the first image that needs it. `settings` are the image's (`exposureSettings`), read once for the finishing as well; `pre`
  * its pre-exposure (`preExposureOf`).
  */
 export function encodeExposure(
