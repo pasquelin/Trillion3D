@@ -1,6 +1,6 @@
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { lightProfileAtlasAsked } from '../../diagnostic/views/wanted.ts'
+import { lightProfileAtlasAsked } from '../../modules/instruments/wanted.ts'
 import {
   LIGHT_PROFILE_BLIT_PASS,
   LIGHT_PROFILE_DEBUG_PASS,
