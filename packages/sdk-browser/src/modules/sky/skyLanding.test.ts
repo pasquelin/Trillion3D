@@ -25,6 +25,8 @@ import {
 import { heard } from '../shadows/shadowedWorld.fixture.ts'
 import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
+import { backdropDrawOf, skyBackdropPending } from './frame/skyBackdrop.ts'
+import { texture } from '../../materials/live/index.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { createSkyGate } from './world/engine.ts'
@@ -66,11 +68,22 @@ function shownParts({ rt }: Session) {
 }
 
 /** The module started on `session`: its world's gate turned, the session told, the word given. */
-function start(session: Session, gate: ReturnType<typeof createSkyGate>) {
+function start(
+  session: Session,
+  gate: ReturnType<typeof createSkyGate>,
+  parts: Parameters<typeof word>[0] = { skyLight: true, clouds: true },
+) {
   gate.drawn = true
   session.backend.passSlotStarted()
-  session.backend.applySky(word({ skyLight: true, clouds: true }))
+  session.backend.applySky(word(parts))
 }
+
+/** A backdrop's picture made at once on the device once its program landed: four by two texels. */
+const picture = () => texture.data(new Float32Array(4 * 2 * 4), 4, 2, 'rgba32f')
+
+/** What the sky pass would draw of the backdrop this image (`backdropDrawOf`), none where nothing. */
+const backdropDrawn = ({ rt }: Session) =>
+  backdropDrawOf(rt, cameraAt(0.3, 5), new Float64Array(16)) !== undefined
 
 /** The resources of the view's ray-traced sky light alive on `session`'s device, by their labels. */
 const traced = (session: Session) =>
@@ -183,20 +196,22 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
   }
 })
 
-test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube and the clouds' shade wait for the clouds", async () => {
+test("hidden, the sky's readers show nothing of a part already ready: the sky light's cube, the clouds' shade and the backdrop wait for the clouds", async () => {
   const served = servedFamily('sky', () => import('./skyCode.ts'))
   served.open()
   const gate = createSkyGate()
   const session = litSession({ skyGate: gate })
-  // The clouds' tracing alone held: the capture makes its cube and the maps their shade meanwhile.
+  // The clouds' tracing alone held: the capture makes its cube, the maps their shade and the
+  // backdrop its picture meanwhile.
   const { hold, land } = programsHeld(session, /cloud view tracing/)
   const { rt } = session
-  const ready = () => !!skyLightReady(skyLightStateOf(rt)) && !!cloudShadowStateOf(rt).set
+  const ready = () =>
+    !!skyLightReady(skyLightStateOf(rt)) && !!cloudShadowStateOf(rt).set && !skyBackdropPending(rt)
   try {
     await session.backend.prepare()
     await draw(session.backend, 2)
     hold()
-    start(session, gate)
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
     for (let image = 0; image < 200 && !ready(); image++) {
       session.backend.render(cameraAt(0.2 + image * 0.01, 5))
       await turn()
@@ -204,10 +219,36 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
     assert.equal(ready(), true, "the sky light's cube whole and the clouds' shade built")
     assert.equal(skyShown(rt), false, 'hidden while the clouds compile')
     assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })
+    assert.equal(backdropDrawn(session), false, 'no backdrop drawn, its picture built')
     land()
     await untilShown(session)
     await draw(session.backend, 1)
     assert.deepEqual(shownParts(session), { clouds: true, light: true, held: true, shade: true })
+    assert.equal(backdropDrawn(session), true, 'the backdrop drawn with the rest')
+  } finally {
+    land()
+    await session.close()
+    served.restore()
+  }
+})
+
+test("a stage of the clouds' shadow maps refused keeps the sky hidden no longer: it lands without their shade", async () => {
+  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  served.open()
+  const gate = createSkyGate()
+  const session = litSession({ skyGate: gate })
+  const { hold, land } = programsHeld(session, /$^/, /cloud shadow trace/)
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    hold()
+    start(session, gate)
+    await untilShown(session)
+    assert.equal(skyShown(session.rt), true, "landed though the maps' trace is refused")
+    await draw(session.backend, 1)
+    const parts = shownParts(session)
+    assert.equal(parts.shade, false, 'no shade without its trace')
+    assert.equal(parts.clouds && parts.light && parts.held, true, 'the rest of the sky drawn')
   } finally {
     land()
     await session.close()
