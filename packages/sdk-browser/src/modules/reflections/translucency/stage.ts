@@ -268,6 +268,27 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return state
 }
 
+/** The image's parameters (`RTT_PARAMS`), as words and as floats over the same bytes: written in
+ *  place by each image (`writeParams`) — a frame allocates none —, the queue taking them at its
+ *  write. */
+const paramWords = new Uint32Array(RTT_PARAMS.words)
+const paramFloats = new Float32Array(paramWords.buffer)
+
+/** `a`, `b`, `c` and `d` written into `into` from `at`. */
+function put4(
+  into: Uint32Array | Float32Array,
+  at: number,
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+) {
+  into[at] = a
+  into[at + 1] = b
+  into[at + 2] = c
+  into[at + 3] = d
+}
+
 /** Writes the image's parameters (`RTT_PARAMS`) into the stage's uniform. */
 function writeParams(
   device: GPUDevice,
@@ -278,37 +299,32 @@ function writeParams(
   historyValid: boolean,
 ) {
   const reflection = rt.gpu.reflection!
-  const words = new Uint32Array(RTT_PARAMS.words)
-  const floats = new Float32Array(words.buffer)
   const P = RTT_PARAMS.at
   // The rays' noise turns on the lighting's phase: a view at rest holds the canonical one.
-  words.set(
-    [textures.trace[0], textures.trace[1], textures.block, lightingPhase(rt) & 0xffff],
-    P.size,
-  )
+  const { trace, block } = textures
+  put4(paramWords, P.size, trace[0], trace[1], block, lightingPhase(rt) & 0xffff)
   const flags =
     (tracedRefractionOn(v) ? RTT_FLAG.refraction : 0) |
     (v.rayTracedTranslucencySampleTranslucentReflectionInReflections
       ? RTT_FLAG.sampleReflection
       : 0) |
     (v.rayTracedTranslucencyForceOpaque ? RTT_FLAG.forceOpaque : 0)
-  words.set([tracedPrimaryEventsOf(v), tracedSecondaryEventsOf(v), flags, 0], P.events)
-  floats.set(
-    [
-      v.rayTracedTranslucencyPathThroughputThreshold,
-      v.rayTracedTranslucencyMaxRayIntensity,
-      reflection.frame.preExposure ?? 1,
-      0,
-    ],
+  put4(paramWords, P.events, tracedPrimaryEventsOf(v), tracedSecondaryEventsOf(v), flags, 0)
+  put4(
+    paramFloats,
     P.limits,
+    v.rayTracedTranslucencyPathThroughputThreshold,
+    v.rayTracedTranslucencyMaxRayIntensity,
+    reflection.frame.preExposure ?? 1,
+    0,
   )
-  floats.set([0, 0, historyValid ? 1 : 0, 0], P.history)
+  put4(paramFloats, P.history, 0, 0, historyValid ? 1 : 0, 0)
   state.params ??= device.createBuffer({
     label: 'Trillion3D traced translucency parameters',
     size: RTT_PARAMS.words * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  device.queue.writeBuffer(state.params, 0, words)
+  device.queue.writeBuffer(state.params, 0, paramWords)
 }
 
 /** The scene trace of the image the see-through surfaces' rays are cast through (`sceneRaysOf`). */
