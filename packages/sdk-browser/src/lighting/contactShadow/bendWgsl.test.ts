@@ -12,7 +12,7 @@
 //   no light pixel:    sed -E -i '' 's/wave\.along<2\.0\);/wave.along<0.0);/' <file>
 //   no mix:            sed -E -i '' 's/let surface=select\(near,mix\(/let surface=select(near,near+0.0*mix(/' <file>
 //   an edge's next pixel never mixed: sed -E -i '' 's/both\|\|abs\(near\+beyond-2\.0\*across\)<=\$\{wgslF32\(PLANE_SLACK\)\}\*abs\(beyond-near\)/both/' <file>
-//   no edge depth:     sed -E -i '' 's/!runsOn&&z>zPrev&&select\(back>0\.0,back<0\.0,fract\(minor\)>0\.5\)/false/' <file>
+//   no edge depth:     sed -E -i '' 's/!runsOn&&z>zPrev&&select\(back>0\.0,\(back<0\.0\),fract\(minor\)>0\.5\)/false/' <file>
 //   no thickness:      sed -E -i '' 's/least=\(caster\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(caster/' <file>
 //   ten times thicker: sed -E -i '' 's/least=\(caster\*\(1\.0-2\.0\*bend\.tune\.x\)/least=(caster*(1.0-20.0*bend.tune.x)/' <file>
 //   no piercing:       sed -E -i '' 's/if\(before<most&&runsOn\)/if(false)/' <file>
