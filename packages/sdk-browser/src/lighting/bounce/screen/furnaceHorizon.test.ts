@@ -95,6 +95,21 @@ function settle(pdf: (t: number[], ray: Vec3) => number, j: number[]) {
   return settled
 }
 
+/** The horizon of a probe whose record is `brdfSh`, made on its octahedron as the composite's and the conversion's workgroup make it. */
+function horizonOf(brdfSh: number[]) {
+  const horizon = shaderRun<{
+    spFillHorizon: (index: number, valid: boolean, lane: number) => void
+    spTexelWhole: (t: number[]) => boolean
+    spLanding: (texel: number[], picked: number[]) => number[]
+    spTexelBasis: (index: number, t: number[]) => number[]
+  }>(convert, ['spFillHorizon', 'spTexelWhole', 'spLanding', 'spTexelBasis'], {
+    brdfSh,
+    spCornerWanted: [],
+  })
+  for (let lane = 0; lane < RAYS; lane++) horizon.spFillHorizon(0, true, lane)
+  return horizon
+}
+
 /** The irradiance over π at each of `at` of a probe whose pixels hold `normals`, under the radiance 1 where `open(d)` and `below`
  *  elsewhere, by the shipped law (`cut`) or with every direction asked (the law before it). */
 function furnace(
@@ -115,16 +130,7 @@ function furnace(
       mover: boolean,
     ) => number
   }>(rays, ['spRayPdf'], cut ? scope : { ...scope, spPdfWanted: () => true })
-  // The probe's horizon on its octahedron, as the composite's and the conversion's workgroup make it.
-  const horizon = shaderRun<{
-    spFillHorizon: (index: number, valid: boolean, lane: number) => void
-    spLanding: (texel: number[], picked: number[]) => number[]
-    spTexelBasis: (index: number, t: number[]) => number[]
-  }>(convert, ['spFillHorizon', 'spLanding', 'spTexelBasis'], {
-    brdfSh: scope.brdfSh,
-    spCornerWanted: [],
-  })
-  for (let lane = 0; lane < RAYS; lane++) horizon.spFillHorizon(0, true, lane)
+  const horizon = horizonOf(scope.brdfSh)
   const gather = new Float64Array(RAYS)
   for (let image = 0; image < JITTERS * JITTERS; image++) {
     const j = [((image % JITTERS) + 0.5) / JITTERS, (Math.floor(image / JITTERS) + 0.5) / JITTERS]
@@ -226,4 +232,37 @@ test('a direction no pixel asks is sorted under every other, and one the merges 
     /let live=probe\.depth>0\.0&&!\(spFlag\(SP_FLAG_IMPORTANCE\)&&spRayNone\(spRayWordAt\(vec2i\(at\)\)\)\);/,
   )
   assert.match(compositeShader(SIDE, SIDE, [4, 2]), /if\(imported&&spRayNone\(word\)\)\{return;\}/)
+})
+
+test('a ray lands in the texel its noise picks only where both it and its own are whole: by the horizon it keeps its light in its own, never in one under the plane that holds no basis', () => {
+  const horizon = horizonOf(record([[0, 0, 1]]))
+  const texels = Array.from({ length: RAYS }, (_, s) => [s % SIDE, Math.floor(s / SIDE)])
+  const none = (t: number[]) => horizon.spTexelBasis(0, t).every((b) => b === 0)
+  const seen = { whole: 0, ownCut: 0, pickedCut: 0, intoNone: 0 }
+  for (const own of texels)
+    for (const step of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]) {
+      const picked = [own[0]! + step[0]!, own[1]! + step[1]!]
+      if (picked[0]! >= SIDE || picked[1]! >= SIDE) continue
+      // The ray's point in texels less a half: its own texel is `own`.
+      const landed = [...horizon.spLanding(own, picked)]
+      const [ownWhole, pickedWhole] = [horizon.spTexelWhole(own), horizon.spTexelWhole(picked)]
+      if (ownWhole && pickedWhole) {
+        assert.deepEqual(landed, picked)
+        seen.whole++
+        continue
+      }
+      assert.deepEqual(landed, own, `${own} picking ${picked}`)
+      if (!ownWhole) seen.ownCut++
+      if (!pickedWhole) seen.pickedCut++
+      if (!ownWhole && !none(own) && none(picked)) seen.intoNone++
+    }
+  // Every case is met: a cut texel's ray picking a texel wholly under the plane would land its light where no basis reads it.
+  assert.ok(
+    Object.values(seen).every((n) => n > 0),
+    JSON.stringify(seen),
+  )
 })
