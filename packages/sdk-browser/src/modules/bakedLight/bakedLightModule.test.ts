@@ -26,6 +26,7 @@ import {
   type VolumetricLightmapReader,
 } from './fileLoad.ts'
 import { followBakedLight, volumetricLightmapOf } from './frame.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { visualizeStateOf } from './visualizeState.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
@@ -236,6 +237,19 @@ test("the lightmap never leaves the image when the shadows' code arrives after t
     session.backend.render(cameraAt(image * 0.02, 5))
     assert.equal(volumetricLightmapOf(rt, device), rt.volumetricLightmap?.gpu, 'still read')
   }
+})
+
+// Caught: the predicate read through the last image's reading of the settings (`settingsOf`),
+// which still says off: the start asked no image.
+test('the setting turned on after the last image, then the module started: an image asked', async (t) => {
+  const world = bakedWorld(t, { volumetricLightmap: false })
+  const session = await world.open()
+  await settleImages(session)
+  world.modules.page.set('bakedLight', false)
+  session.rt.context.volumetricLightmap = true
+  settingsWritten(session.rt.context)
+  world.modules.page.set('bakedLight', true)
+  assert.deepEqual(world.followed, [false, true], 'the start reads the setting as written now')
 })
 
 test('the start asks no image of a session whose scene baked no lightmap', async (t) => {
