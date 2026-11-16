@@ -331,11 +331,11 @@ const spScreenTraceBlock = (lanes: MarchLanes, hierarchical: boolean) =>
   )
 
 /**
- * THE SCREEN STAGE, a group a probe, a thread each of its rays. It writes every ray's radiance (`packLight`, dithered by the ray's noise) and end, and
- * lists, for the scene stage, every ray the screen did not answer — those that left the screen, whose hit was dropped or that
- * reached the end of the screen's range: the probe cache answers what the near scene leaves of them —: the threads that want a place rank themselves in
- * the order of their lanes (`spCompact`), the group takes its place in the list once (`sceneRaysAppend`, the dispatch raised with it), each entry the ray's texel (the distance the
- * screen left it at is its end's, which the scene stage reads). A probe that stands on no lit surface lists none (the reference's `ShouldTraceViewProbeTexel`).
+ * THE SCREEN STAGE, a group a probe, a thread each of its rays. It writes every ray's radiance (`packLight`, dithered by the ray's noise) and end, and lists, for the scene stage,
+ * every ray the screen did not answer — those that left the screen, whose hit was dropped or that reached the end of the screen's range: the probe cache answers what the near
+ * scene leaves of them —: the threads that want a place rank themselves in the order of their lanes (`spCompact`), the group takes its place in the list once (`sceneRaysAppend`,
+ * the dispatch raised with it), each entry the ray's texel (the distance the screen left it at is its end's, which the scene stage reads). A probe that stands on no lit surface
+ * lists none.
  */
 const spTraceScreenEntry = (
   lanes: MarchLanes,

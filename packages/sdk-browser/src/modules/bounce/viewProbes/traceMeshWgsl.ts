@@ -20,7 +20,7 @@ import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactW
 /** The list the meshes' stage traces: as the first compaction appends to it, and as the trace is dispatched over it. */
 const MESH_RAYS = { name: 'meshRays', group: TRACE_MESH_LIST, fn: 'spListedMesh' }
 
-/** The imprint interpolation radius a hit of the meshes' fields reads the surface atlas over, in centimetres (`ImprintInterpolateInfluenceRadius`, 10 in the reference). */
+/** The imprint interpolation radius a hit of the meshes' fields reads the surface atlas over, in centimetres. */
 const IMPRINT_INTERPOLATION_RADIUS = 10
 
 /**

@@ -151,9 +151,9 @@ fn gbufferOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
 )
 
 /**
- * THE PROBES MOVED BY THE WORLD FIELD (`fieldOffsets`, `ComputeProbeWorldOffsetsCS`, the field permutation): for every probe the frame queued that stands within a twentieth of a cell of a surface, a workgroup
- * that tries 64 places of a 4 × 4 × 4 grid spanning a quarter of the cell round it, the best of each eight and then of those eight, and moves the probe there when that place is a twentieth of a cell off the surfaces or
- * more. The place is added to the offset the probe had (the reference stores it alone, which moves a probe that had an offset to a place it did not measure: fixed), in the slot and in the queue's entry.
+ * THE PROBES MOVED BY THE WORLD FIELD (`fieldOffsets`, `ComputeProbeWorldOffsetsCS`, the field permutation): for every probe the frame queued that stands within a twentieth of a cell of a surface, a workgroup that
+ * tries 64 places of a 4 × 4 × 4 grid spanning a quarter of the cell round it, the best of each eight and then of those eight, and moves the probe there when that place is a twentieth of a cell off the surfaces or
+ * more. The place is added to the offset the probe had, in the slot and in the queue's entry.
  */
 export const fieldOffsetsProgram = (filterableMip: boolean) =>
   wgslProgram(

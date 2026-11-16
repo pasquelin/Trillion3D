@@ -207,15 +207,14 @@ function bestHit({ origin: o, direction: d }: RayQuery): SurfaceHit | null {
 }
 
 /**
- * The nearest triangle of the surfaces the scene's models hold the ray meets, at once
- * (`world.raycastNow`, the reference's line trace against complex collision): each model tested
- * (`testOne`) at each of its worlds (`eachWorld`) — a model's instances at each copy drawn, found
- * by the boxes of their index (`copyIndex.ts`) —, either face, within the reach; `null` for none.
- * The ray is checked at its door (`rayQuery`) and taken into each world's frame, its parameter
- * kept: no rounding of a hit's distance by a scale. Cost: per model, a box test — for a model's
- * instances, the index's nodes and copies whose boxes the ray meets before the best hit —; per tile
- * its box meets, a walk of its tree. The walk makes nothing — no record a model, a copy or a tile
- * —: what is made is the answer. No model is held past the query, one that throws — a page's
+ * The nearest triangle of the surfaces the scene's models hold the ray meets, at once: each model
+ * tested (`testOne`) at each of its worlds (`eachWorld`) — a model's instances at each copy drawn,
+ * found by the boxes of their index (`copyIndex.ts`) —, either face, within the reach; `null` for
+ * none. The ray is checked at its door (`rayQuery`) and taken into each world's frame, its
+ * parameter kept: no rounding of a hit's distance by a scale. Cost: per model, a box test — for a
+ * model's instances, the index's nodes and copies whose boxes the ray meets before the best hit —;
+ * per tile its box meets, a walk of its tree. The walk makes nothing — no record a model, a copy or
+ * a tile —: what is made is the answer. No model is held past the query, one that throws — a page's
  * getter, its `_collides` — included.
  */
 export function raycastNow(models: Models, query: RayQuery): SurfaceHit | null {

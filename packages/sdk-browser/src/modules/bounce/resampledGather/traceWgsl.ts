@@ -37,7 +37,7 @@ export const reservoirTraceSceneEntries = () => sceneMaskedLayoutEntries(TRACE_T
 const TRACE_RAY_WGSL = wgslBlock(
   'RESERVOIR_TRACE_RAY_WGSL',
   [],
-  `/** The light the imprints of the placement a hit met hold at its point, over the cone's footprint 'width' plus 'spread' times the distance (the reference's ray cone), as 'tracedHitLight' reads it over a share of the sphere: none for the back of a one-sided primitive or a hit nearer than the nearest that lights anything. */
+  `/** The light the imprints of the placement a hit met hold at its point, over the cone's footprint 'width' plus 'spread' times the distance, as 'tracedHitLight' reads it over a share of the sphere: none for the back of a one-sided primitive or a hit nearer than the nearest that lights anything. */
 fn rsHitLight(hit:StHit,origin:vec3f,d:vec3f,width:f32,spread:f32)->vec3f{
  let hitCm=hit.distance*f32(BOUNCE_CM);
  if((!hit.frontFace&&!hit.twoSided)||hitCm<rs.trace.y){return vec3f(0.0);}

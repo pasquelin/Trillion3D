@@ -20,7 +20,7 @@ test('the field searches the occlusion over a tile of its radius in pixels, held
   assert.equal(
     field(32).downsampleFactor,
     32,
-    'the reference’s default radius of 32 pixels: a reach of 64',
+    'the default radius of 32 pixels: a reach of 64',
   )
   assert.equal(field(1).downsampleFactor, 4)
   assert.equal(field(500).downsampleFactor, 64)

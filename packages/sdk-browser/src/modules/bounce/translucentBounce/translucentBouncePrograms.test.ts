@@ -38,7 +38,7 @@ test('a cone’s light gets the sky light that leaks, the view probes’ own, at
     /let far=spFarOf\(giOrigin,d,gi\.trace\.x\);\s*return far\.radiance\+spSkyLeak\(d,far\.distance\);/,
   )
   assert.match(program, /return reflectionEnvironment\(d,0\.0\)\+spSkyLeak\(d,spMaxTrace\(\)\);/)
-  // The exposure and the limit come after the cone's light, as the reference's do.
+  // The exposure and the limit come after the cone's light.
   assert.match(
     program,
     /radiance=giCone\(equalAreaDecode\(\(cone\+share\.noise\)\/f32\(res\)\)\)\*gi\.trace\.z;/,
@@ -51,7 +51,7 @@ test('the cones’ light is in half floats by default, in the 11-11-10 floats wh
   assert.equal(
     values.translucentBounceLightingDataFormat,
     'rgba16',
-    'the default keeps more precision than the reference’s 11-11-10 floats, on purpose',
+    'the default keeps more precision than 11-11-10 floats, on purpose',
   )
   assert.equal(
     translucentBounceConeFormat(
@@ -63,7 +63,7 @@ test('the cones’ light is in half floats by default, in the 11-11-10 floats wh
   assert.equal(
     translucentBounceConeFormat(tier1, 'r11g11b10'),
     'rg11b10ufloat',
-    'the reference’s format',
+    'the 11-11-10 format',
   )
   assert.equal(translucentBounceConeFormat(none, 'r11g11b10'), 'rgba16float')
   assert.equal(translucentBounceConeFormat(tier1, 'rgba16'), 'rgba16float')
@@ -113,7 +113,7 @@ test('the programs bind the textures and buffers their layouts name, and nothing
   assert.equal(TRACE_GI_BINDINGS.at.frame, 1)
 })
 
-test('the integration writes the fog’s volume before the history and the intensity, then the volume the surfaces read as the reference splits it', () => {
+test('the integration writes the fog’s volume before the history and the intensity, then the volume the surfaces read', () => {
   const text = integrateGiProgram('rgba16float', 'rgba16float')
   assert.match(text, /var fogVolume:texture_storage_3d/)
   const bound = [...text.matchAll(/@group\(0\) @binding\((\d+)\)/g)].map((m) => m[1])

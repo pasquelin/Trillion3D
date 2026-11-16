@@ -14,16 +14,11 @@ import {
 import { MARK_GI_BINDING } from './markWgsl.ts'
 
 /**
- * The marks a pool runs for the cells' probes (`MarkSurface.markers`): the cells' mark while the volume is made and reads the probe
- * cache — the reference registers its marking only then — of the pool that holds it: the world's (`'shared'`) or the volume's own
- * (`'own'`), else none.
- *
  * WHEN IT RUNS. In the pool's pass (`encodePass`, `encodeDirectLights`), ahead of the update that consumes the marks, and AFTER the visibility passes of
- * this very image (`encodeVis.ts`: `encodeWebgpuVisibilityPasses` — the opaque depth in level 0 and the culling layer's farthest built from
- * the whole depth, `passes.ts` — then `encodeSurfaceLighting`): the cells are marked against this image's opaque depth, as the reference marks
- * against this image's farthest depth. The mark reads the opaque depth and the culling layer alone (`giVisible`, `hizOpaqueDepth`,
- * `hizCellCullFarthest`), which the transparents' front pass and the combined pyramid's full build (`encodeDepthPyramid`) leave as they are:
- * nothing waits for them.
+ * this very image (`encodeVis.ts`: `encodeWebgpuVisibilityPasses` — the opaque depth in level 0 and the culling layer's farthest built from the whole
+ * depth, `passes.ts` — then `encodeSurfaceLighting`): the cells are marked against this image's opaque depth. The mark reads the opaque depth and the
+ * culling layer alone (`giVisible`, `hizOpaqueDepth`, `hizCellCullFarthest`), which the transparents' front pass and the combined pyramid's full build
+ * (`encodeDepthPyramid`) leave as they are: nothing waits for them.
  *
  * WHAT IS THIS IMAGE'S, AND WHAT LAGS. The image has ONE submit (`submitColorCopy`), and every uniform is written with `queue.writeBuffer`,
  * which the queue runs before that submit's commands whatever the order the CPU wrote it in: the mark pass reads this image's frame of the

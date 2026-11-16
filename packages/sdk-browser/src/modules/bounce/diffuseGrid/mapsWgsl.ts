@@ -82,7 +82,7 @@ export const occlusionEntries = (filterableMip: boolean) => {
   ]
 }
 
-/** The texels a side of the radiance a probe's irradiance is summed from (the reference's `DOWNSAMPLED_RADIANCE_SIZE`). */
+/** The texels a side of the radiance a probe's irradiance is summed from. */
 const DOWNSAMPLED = 8
 
 /** The declarations of the irradiance maps' kernel: the cache's parameters, the queue, the final radiance map, the irradiance atlas and the constants. */
@@ -143,9 +143,9 @@ fn irradianceMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
 
 /**
  * THE IRRADIANCE MAPS (`irradianceMaps`, `CalculateProbeIrradianceCS`): for every probe the frame queued, a workgroup, the irradiance of each texel of its irradiance map — `resolution` texels a
- * side and a border of one, the border the texel its wrap names (`octWrapBorder`) —: the probe's final radiance map (its first level, past its border), downsampled to 8 × 8 texels by their
- * means, summed over the directions in the hemisphere of the texel's direction, each weighed by its cosine, over the sum of the weights: the cosine-weighted mean radiance, not scaled by pi, as the
- * reference writes it. The result is the texel of the irradiance atlas at the probe's slot (`cacheTileOf`).
+ * side and a border of one, the border the texel its wrap names (`octWrapBorder`) —: the probe's final radiance map (its first level, past its border), downsampled to 8 × 8 texels by their means,
+ * summed over the directions in the hemisphere of the texel's direction, each weighed by its cosine, over the sum of the weights: the cosine-weighted mean radiance, not scaled by pi. The result is
+ * the texel of the irradiance atlas at the probe's slot (`cacheTileOf`).
  */
 export const irradianceProgram = (
   resolution: number,
@@ -161,9 +161,8 @@ export const irradianceProgram = (
   ])
 
 /**
- * WHETHER A PROBE STANDS OUTSIDE EVERY SURFACE (`fieldProbeOutside`, the reference's `RWProbeValid` of the software trace): the probe's centre is farther from the nearest surface of the world field
- * than half the voxel of the finest clipmap it lies a voxel inside of, times the covered pages' expansion scale (`gdfView.expandCovered`); a probe inside a surface is invalid and its weight is nearly none
- * in the interpolation. With no clipmap in the field the probe is valid.
+ * WHETHER A PROBE STANDS OUTSIDE EVERY SURFACE: the probe's centre is farther from the nearest surface of the world field than half the voxel of the finest clipmap it lies a voxel inside of, times the
+ * covered pages' expansion scale (`gdfView.expandCovered`); a probe inside a surface is invalid and its weight is nearly none in the interpolation. With no clipmap in the field the probe is valid.
  */
 const probeOutsideWgsl = (filterableMip: boolean) =>
   wgslBlock(
@@ -191,10 +190,8 @@ const probeOutsideWgsl = (filterableMip: boolean) =>
 
 /**
  * THE OCCLUSION MAPS (`occlusionMaps`, `PrepareProbeOcclusionCS`, the unfiltered path): for every probe the frame queued, a workgroup, a texel of its occlusion map — `resolution` texels a side and a border of
- * one, the border the texel its wrap names — holds the distance the probe's ray in that direction went and its square, `(d, d²)`, the distance of a two-sided surface four times (a ray that met one is
- * not an occluder). The map reads the raw atlas of the probe's rays at the texel in the same direction, whatever the two resolutions are: where they differ the reference writes zero (its own visual assert),
- * the nearest texel is taken here. The probe's validity (its inside a surface, in the reference's software path) is read from the global field, its coarse mip through the hardware's filter
- * where `filterableMip`, as in the layout (`occlusionEntries`).
+ * one, the border the texel its wrap names — holds the distance the probe's ray in that direction went and its square, `(d, d²)`, the distance of a two-sided surface four times (a ray that met one is not an
+ * occluder). The probe's validity is read from the global field, its coarse mip through the hardware's filter where `filterableMip`, as in the layout (`occlusionEntries`).
  */
 export const occlusionProgram = (
   resolution: number,

@@ -148,7 +148,7 @@ test('a placement is exact where it stretches first, turns with one stretch or s
 })
 
 // A grey picture is written a grey PNG, a colour one an RGB PNG: what a glTF reader decodes of
-// them is what the engine samples (`textureRgba`, Unreal's G8 and RGB8 reads).
+// them is what the engine samples.
 test('grey and colour texels are written as grey and RGB PNGs, read back as the engine samples them', async () => {
   const grey = texture.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r')
   const colour = texture.data(

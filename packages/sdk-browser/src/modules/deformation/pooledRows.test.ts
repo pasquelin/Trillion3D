@@ -3,7 +3,7 @@
 // makes no buffer, so the device's ledger and the frame targets it funds stay as they were — and
 // otherwise into one twice as large at least, as a growing list doubles (`grownLength`). Into the
 // table held, the rows of the blocks that read as they were written are not written again: a growth
-// writes the blocks it appended alone, as the reference uploads the primitives an update added.
+// writes the blocks it appended alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

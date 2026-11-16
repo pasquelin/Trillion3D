@@ -19,14 +19,12 @@ import {
  *   sky and the sky light shows there — with the colour multiplied by the alpha (the cube's colour is premultiplied before its mips are
  *   made). The radial distance of a pixel is the depth along the axis, `near / z` for the reversed infinite projection, times the length
  *   of the pixel's ray;
- * - `shCubeMain` writes the cube's smallest mips from the nine harmonics of the capture (`irradiance`, the packed form the sky light
- *   reads): the diffuse light along the texel's direction, the harmonics' evaluation with the cosine lobe in their weights. The
- *   reference evaluates the harmonics alone (the radiance they hold, with no cosine lobe) and reads the result as irradiance, which is the
- *   light of the whole sphere, not of the hemisphere; here the two diffuse paths give the same quantity — the mean radiance weighted by the cosine;
+ * - `shCubeMain` writes the cube's smallest mips from the nine harmonics of the capture (`irradiance`, the packed form the sky light reads): the
+ *   diffuse light along the texel's direction, the harmonics' evaluation with the cosine lobe in their weights.
  * - `irradianceCubeMain` writes the cube of 8 texels the exhaustive way: the texel's diffuse light is the sum of the source mip's texels,
  *   each weighted by its solid angle and by its cosine with the texel's normal, over the sum of the weights; the pair of opposite
  *   faces of an axis is read as one, the half space of the normal choosing which;
- * - `halveCubeMain` writes a mip of the cube from the mip above, each texel the mean of four (the reference's mip generation).
+ * - `halveCubeMain` writes a mip of the cube from the mip above, each texel the mean of four.
  */
 export const CAPTURE_COPY_LAYOUT = fieldLayout('CaptureCopyBlock', [
   ['flags', 'vec4u'],

@@ -24,7 +24,7 @@ const FOG_PROGRAM = traceTracedShader(8, [4, 4], true)
 /** What an image with all of it can read, its thicknesses the traced stage's tests are written at. */
 const READS = { ...IMAGE_READS, relativeThickness: 0.03, historyThickness: 0.004 }
 
-test('a hit is read as the reference reads it: only a stopped trace that held no hit is a black hit, one that held a hit keeps its light, a near or back-face hit brings nothing, the imprints of the placement met give the light', () => {
+test('a hit is read as follows: only a stopped trace that held no hit is a black hit, one that held a hit keeps its light, a near or back-face hit brings nothing, the imprints of the placement met give the light', () => {
   const ray = PROGRAM.slice(PROGRAM.indexOf('fn spTracedRay('), PROGRAM.indexOf('@compute'))
   assert.match(ray, /if\(!hit\.hit\)\{\n {2}out\.hit=!stComplete;\n {2}return out;\n \}/)
   assert.match(
@@ -150,7 +150,7 @@ test('the traced numbers reach the parameters, and the thickness scale is one on
   assert.equal(floats(at.trace)[0], 1, 'and one wherever the rays go through the triangles')
 })
 
-test('the switch and its numbers carry the reference defaults', () => {
+test('the switch and its numbers carry their defaults', () => {
   const { values } = viewProbeSettings()
   assert.deepEqual(
     [

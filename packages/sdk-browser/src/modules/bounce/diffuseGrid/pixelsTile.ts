@@ -2,7 +2,7 @@ import { reverseBits32 } from '../../../../../math/src/scalar/bits.ts'
 import { nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 
-/** The bits of `value` taken from the even places of a Morton code, packed (the reference's `ReverseMortonCode2`). */
+/** The bits of `value` taken from the even places of a Morton code, packed. */
 function compactBits(value: number) {
   let x = value & 0x55555555
   x = (x ^ (x >>> 1)) & 0x33333333

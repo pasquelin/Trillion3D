@@ -1,5 +1,5 @@
 // The cube captures' programs (`compositeWgsl.ts`, `captureWgsl.ts`, `localLightWgsl.ts`) assemble, hold their entries and bindings, and
-// follow the engine's rules for shader text (no word of the reference, no reserved WGSL word as a name, no backtick).
+// follow the engine's rules for shader text.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -85,7 +85,7 @@ const listed = new Set(
   ).split('\n'),
 )
 
-test('the text follows the rules: no word of the reference, no reserved name, no backtick', () => {
+test('the text follows the rules: no product name, no reserved name, no backtick', () => {
   for (const [name, text] of Object.entries(programs)) {
     assert.doesNotMatch(text, /unreal|epic|lumen|nanite|substrate/i, name)
     for (const line of text.split('\n'))
