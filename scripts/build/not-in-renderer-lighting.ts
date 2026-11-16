@@ -172,7 +172,11 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/bounce/'],
     // Its row of the pass slots, what decides it and the reading of its code once its family
     // arrived, which the renderer calls where it called it before (`engine.js`): the settings read,
-    // no pass.
-    held: ['sdk-browser/src/modules/bounce/engine.js'],
+    // no pass; and the world's gate on its images, which the core holds and the session's word on
+    // the bounce, the row and the reading of the code read (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/bounce/world/gate.js',
+      'sdk-browser/src/modules/bounce/engine.js',
+    ],
   },
 ]

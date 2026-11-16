@@ -33,7 +33,7 @@ function runtimeOver(
     },
     setup: { geometryPool: { slots: 0 }, texturePool: {} },
     lights: createWebgpuLightState(),
-    bounce: createWebgpuBounceState(false),
+    bounce: createWebgpuBounceState(false, {}),
     views: { main: { scale: createScaleControl(undefined) } },
   } as unknown as WebgpuPagesRuntime
 }

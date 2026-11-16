@@ -33,7 +33,7 @@ function rigged() {
   const device = gpu.device as unknown as GPUDevice
   const first = cutOver(0)
   const rt = {
-    bounce: { wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
+    bounce: { asked: true, wanted: true, reason: null, passMs: 0, sceneEpoch: -1 },
     lights: { buffer: device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE }) },
     gpu: { device, deferred: {} },
     run: { gpuSelection: first, gate: { resourcesChanged() {}, revisions: { scene: 0 } } },

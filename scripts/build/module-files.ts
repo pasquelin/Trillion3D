@@ -168,6 +168,9 @@ export const MODULE_FILES = {
   // A world whose traced reflections are off asks them not: their row wants no image, the
   // settings resolved as `reflectionQuality: 'off'`, the see-through surfaces drawn by the raster.
   reflections: { families: ['reflections'], workers: [], resources: [] },
+  // A world whose bounce is off asks it not, nor one whose host switched the bounce off where the
+  // reservoirs gather no pixel: its row wants no image, the pixels read the sky light's irradiance.
+  bounce: { families: ['bounce'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
