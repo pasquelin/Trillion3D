@@ -53,8 +53,6 @@ export const SKY_TRACE_BINDINGS = {
  * nodes, the page index and the voxels. They are read under names led by `sky` (`voxelNamesOf`), the cut's tables of group 0 being named `nodes` already.
  */
 export const SKY_TRACE_HAIR = { group: 3, params: 0, nodes: 1, pageIndex: 2, voxels: 3 } as const
-/** The storage buffers a stage of the trace binds with the strands' voxels: the six it binds without them and the voxels' three. */
-export const SKY_TRACE_STORAGE_WITH_HAIR = 9
 /** The bindings of the pass that draws the rays' directions. */
 export const SKY_RAYS_BINDINGS = { params: 0, rays: 1, skyTexture: 2, skyPdf: 3 } as const
 export const SKY_TRACE_ENTRY = 'skyLightTrace'

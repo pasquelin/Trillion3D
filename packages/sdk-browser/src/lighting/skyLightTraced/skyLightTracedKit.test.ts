@@ -5,11 +5,11 @@ import { layoutProblems } from '../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { storageBufferCount, withinDefaults } from '../../gpu/core/stageLimits.fixture.ts'
 import { NO_SCENE_MASKS } from '../rays/sceneTrace/sceneMaskPrograms.ts'
 import { skyLightTracedKit } from './skyLightTracedKit.ts'
+import { SKY_TRACE_STORAGE_WITH_HAIR } from './skyLightTracedGate.ts'
 import {
   SKY_COMPOSITE_ENTRY,
   SKY_RAYS_ENTRY,
   SKY_TRACE_ENTRY,
-  SKY_TRACE_STORAGE_WITH_HAIR,
   skyCompositeProgram,
   skyRaysProgram,
   skyTraceProgram,
