@@ -170,6 +170,16 @@ fn covers(s: u32, alpha: f32, metal: f32) -> f32 {
     return opacity * clamp(lit, 0.0, 1.0);
 }
 
+// What surface `s` shows at a point of base colour `colour`, shading normal `normal`, roughness and
+// metallic `rough_metal`, emission `emission`, specular `specular`, base colour's alpha `alpha` and
+// occlusion `occlusion`: its layer covers the share its blending and its transmission leave
+// (`covers`).
+fn surface_shade(s: u32, colour: vec3f, normal: vec3f, rough_metal: vec2f, emission: vec3f,
+    specular: f32, alpha: f32, occlusion: f32) -> Shade {
+    return Shade(colour, normal, rough_metal, covers(s, alpha, rough_metal.y), emission, specular,
+        alpha, occlusion);
+}
+
 // What a translucent texel or pixel shows, composed over the layers it meets front to back
 // (`../seen.rs`): each channel but the normal summed at the share each layer covers of what the
 // layers before it left, and the share no layer has covered yet (`left`). The capture's views
@@ -278,8 +288,7 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         let r = read_uv(t, at, s, 4u, steps);
         specular = specular * filtered(more.y, wraps(s, 4u), r.uv, r.across).w;
     }
-    let cover = covers(s, base.w, rough_metal.y);
-    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w, 1.0);
+    return surface_shade(s, colour, normal, rough_metal, emission, specular, base.w, 1.0);
 }
 
 // Whether `x` is a NaN, tested on its bits, which no compiler folds away.
