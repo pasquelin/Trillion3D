@@ -209,8 +209,9 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // youngest (\`bilateralTop\`), yet holds that image's light. Counted as none, the fresh light was taken whole and the image the pixel
    // restarted on dropped: its block's jitter pixel one image's rays, its neighbours four fifths of the last, a grain behind a mover.
    let chosen=max(select(fromHit.count,fromSurface.count,surfaceChosen),1.0);
-   // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser.
-   let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen),held);
+   // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser; a mirror's light
+   // that is a mover's, its own image (\`temporalMostImages\`).
+   let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen,moverHit),held);
    // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where its layer moves
    // by nothing of its own, \`frontStillAt\`), the box this image alone draws leaving it where it was. Its rays' answers turn image after image between what
    // the per-image draws pick — a hit or the next stage, the screen's light or the cache's, a step of the march — and a still eye's jitter, whose cycle is prime, never

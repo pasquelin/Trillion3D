@@ -588,7 +588,10 @@ neither is kept, and no dark smear trails each wheel's reflection on the road. W
 rays, as the screen probes tell theirs (`spCrossesLeft`): a ray that entered a box a mover stood in at the
 last image and left it before what answered it (`reflectionThroughLeft`) tells the pixel that weighed it,
 and a pixel reads its whole window of such pixels (`temporalLeftAround`), so a rough lobe's tail, which its
-own few rays cross by chance, is told as its axis is. In motion every history is resampled and keeps the short law:
+own few rays cross by chance, is told as its axis is. A pixel whose light is a mover's holds one image on a
+true mirror, lerped up to the setting's by the roughness over 0.05 (`temporalMostImages`): its ray is exact,
+and its history a moving reflection resampled or read where it no longer stands, whose blurred edges the
+image after the mover stopped kept a third of. In motion every history is resampled and keeps the short law:
 a sharper kernel keeps more noise at every frequency it keeps more content at (twelve images through a
 five-tap Catmull-Rom keep 32 % more noise power at 0.3 of Nyquist than the short law's ten read
 bilinearly, roughness 0.04), so no longer law read through it is as near the 64-sample reference as the

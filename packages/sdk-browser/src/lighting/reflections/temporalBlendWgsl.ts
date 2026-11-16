@@ -64,10 +64,16 @@ export const REFLECTION_TEMPORAL_BLEND_WGSL = wgslBlock(
  *  history is resampled, each image softening what it holds, and the short law holds: a sharper kernel keeps more of the noise at every
  *  frequency it keeps more of the content at, so no longer law read through it stays as near the reference as the short one read
  *  bilinearly for every share of noise (\`docs/engine/light-that-bounces.md\`). A history settled at rest, the clamp leaving it in place,
- *  holds more, whatever it is read from (\`temporalRestImages\`). */
-fn temporalMostImages(rough:f32,still:bool)->f32{
+ *  holds more, whatever it is read from (\`temporalRestImages\`). Where the pixel's light is a mover's (\`mover\`) at full resolution, a true
+ *  mirror's ray is its own pixel's, exact, and its history either resampled where the moving reflection's image stood, each image blurring
+ *  its edges, or read where it no longer stands: one image, lerped up to the setting's by the roughness over the mirror's. Held to two,
+ *  the image after a mover stopped kept a third of the motion's blurred edges, which the 3 × 3's least and most of an edge hold, and
+ *  forgot them as one over the count: the reflected block's outline more than four images after it stopped. */
+fn temporalMostImages(rough:f32,still:bool,mover:bool)->f32{
  let full=all(reflectionBlock()==vec2u(1u));
- return select(reflectionHistoryLaw(rough,full),reflectionView.denoise.x,still&&full&&rough>0.0);
+ let most=reflectionView.denoise.x;
+ if(mover&&full){return mix(min(1.0,most),most,saturate(rough/REFLECTION_MIRROR_ROUGHNESS));}
+ return select(reflectionHistoryLaw(rough,full),most,still&&full&&rough>0.0);
 }
 /** The images a settled history holds (\`temporalPixel\`: read at rest, its hit not followed moving, the clamp leaving it in place), \`most\`
  *  the images its lobe holds otherwise, \`mirror\` the lobe's share of a mirror (one less its roughness over \`REFLECTION_MIRROR_ROUGHNESS\`):
