@@ -235,6 +235,13 @@ export function encodeLightFunctions(
 export const lightFunctionRevision = (rt: Rt, consumer: LightFunctionConsumer) =>
   lightFunctionResources(rt, consumer) ? rt.lights.lightFunction!.atlas.changes : -1
 
+/** How the content of the atlas's slots stands for a consumer: −1 where it reads none, else how many
+ *  times a slot was drawn with new content (`LightFunctionAtlas.drawnAnew`), never for a clock nor a
+ *  detail — what caches the light a consumer gets through it over many images (the surface cache)
+ *  settles again when it moves. */
+export const lightFunctionContent = (rt: Rt, consumer: LightFunctionConsumer) =>
+  lightFunctionResources(rt, consumer) ? rt.lights.lightFunction!.atlas.drawnAnew : -1
+
 /** What a consumer binds to read the light functions, or none when it is not one that asks or the
  *  atlas is not made: the atlas, whose table is under its slots (`layout.ts`). */
 export function lightFunctionResources(rt: Rt, consumer: LightFunctionConsumer) {

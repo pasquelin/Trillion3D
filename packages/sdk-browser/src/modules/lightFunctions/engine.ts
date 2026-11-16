@@ -3,7 +3,7 @@
  * programs asked at the frame's entry (`askLightFunctionPrograms`), the plan and the lamps' entries
  * written and the atlas drawn before the light buffer goes up (`encodeLightFunctions`) —, whether
  * an image drawn meanwhile is drawn again (`lightFunctionsWaiting`), what each consumer binds and
- * its revision (`lightFunctionResources`, `lightFunctionRevision`), the lamps the surface cache
+ * its revisions (`lightFunctionResources`, `lightFunctionRevision`, `lightFunctionContent`), the lamps the surface cache
  * evaluates apart from the atlas and its format and slot's detail (`standaloneLightFunctions`,
  * `markStandalonePending`, `lightFunctionFormatOf`, `lightFunctionSlotSize`), the lamps that wear
  * one (`wearing`), the module's word — the one reading every reader of a lamp's function shares
@@ -19,6 +19,7 @@ export {
   encodeLightFunctions,
   followLightFunctions,
   lightFunctionFormatOf,
+  lightFunctionContent,
   lightFunctionResources,
   lightFunctionRevision,
   lightFunctionSlotSize,
