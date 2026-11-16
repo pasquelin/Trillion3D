@@ -1,7 +1,3 @@
-// The texture filtering's two ceilings: the values of each quality level are the reference's texture
-// quality rows (sampler ceiling 1/2/4/8/8, streamed textures' 4/4/8/8/8), the top and cinematic
-// levels write nothing, the resolver takes whole numbers from 1 to 16 only, and a streamed
-// texture's ceiling is a power of two.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../runtime/qualityLevels.ts'
@@ -20,7 +16,7 @@ test('the defaults are the top texture quality row, 8 and 8', () => {
   })
 })
 
-test('the taps are off at every quality level: the reference holds one value of it', () => {
+test('the taps are off at every quality level', () => {
   for (const level of QUALITY_PRESETS)
     assert.equal(ceilings(level).virtualTextureAnisotropicFiltering, false, level)
   assert.equal(
@@ -33,7 +29,7 @@ test('the taps are off at every quality level: the reference holds one value of 
   )
 })
 
-test('each quality level writes the reference row of its own: smooth, balanced, fine, max, cinematic', () => {
+test('each quality level writes a row of its own: smooth, balanced, fine, max, cinematic', () => {
   const rows = [
     [1, 4],
     [2, 4],

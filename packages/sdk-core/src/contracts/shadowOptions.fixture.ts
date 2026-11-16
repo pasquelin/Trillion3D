@@ -9,7 +9,6 @@ import { SHADOW_RULES } from './shadowOptions.ts'
 export const presetShadows = (level: 'smooth' | 'balanced' | 'fine' | 'max') =>
   resolveSettings(SHADOW_RULES, QUALITY_LEVELS.shadows[level] as never)
 
-/** The shadow maps' own settings at their defaults, the reference's fourth row. */
 export const SHADOW_MAP_DEFAULTS = {
   ...{ shadowClipmapFirstLevel: 3, shadowClipmapLastLevel: 22 },
   ...{ shadowClipmapFirstCoarseLevel: 15, shadowClipmapLastCoarseLevel: 18 },

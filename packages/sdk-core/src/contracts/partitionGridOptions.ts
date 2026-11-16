@@ -35,9 +35,6 @@ export type PartitionHlodGrid = {
   loadingRange?: number
 }
 
-/** A grid of HLOD layers' own, the reference's HLOD setup of a partition: the layers it streams,
- *  each on the grid at its level, then that grid's settings, each its level's grid's when left
- *  out. */
 export type PartitionHlodLayerGrid = PartitionHlodGrid & {
   /** The names of the layers (`hlod.layers`), at least one, none in another such grid. */
   layers: readonly string[]
@@ -72,9 +69,8 @@ export type PartitionGridSettings = {
    *  The actors of another layer are built all the same, always loaded, as those of a layer not
    *  spatially loaded. Left out, every layer of the job's HLOD. */
   hlodLayers?: readonly string[]
-  /** `hashSet`: grids of HLOD layers' own, the reference's HLOD setups: each layer an entry
-   *  names streams on a grid of the entry's at its level, its settings the entry's, each else its
-   *  level's (`hlodGrids`), else the layer's own; every other layer on its level's grid. A layer
+  /**
+   *  A layer
    *  `hlodLayers` leaves out, or not spatially loaded, is refused. Left out, none. */
   hlodLayerGrids?: readonly PartitionHlodLayerGrid[]
   /** `spatialHash`: whether each level's cells nest in the next one's. @defaultValue false */
@@ -275,13 +271,12 @@ export const isGridName = (value: unknown): value is string =>
 /**
  * The streaming grids the compiler reads for `option` under `scheme`: none when left out.
  * @param option - One or more grids, each the settings of `partitionGrid` under a `name`, the
- * first the default grid, whose name may be left out (the reference's default grid's of the
- * scheme: `MainPartition` under `hashSet`, `MainGrid` under `spatialHash`).
+ * first the default grid, whose name may be left out.
  * @param scheme - The partition's scheme.
  * @returns The compiler's form (`PartitionGridsWire`), `undefined` for none.
  * @throws TypeError naming the entry and what it takes when one is wrong: a name missing, no grid
- * name (`isGridName`) or one another grid has (names are told apart without regard to case, as
- * the reference's are); a setting the grid does not take; a square setting — the whole
+ * name (`isGridName`) or one another grid has;
+ * a setting the grid does not take; a square setting — the whole
  * partition's — that a later grid names unlike the first's.
  */
 export function resolvePartitionGrids(

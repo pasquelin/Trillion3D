@@ -37,22 +37,8 @@ const SHADING_REJECTION_MODES = ['responsive', 'stability'] as const
 /** The shading ranges the thin geometry detection counts as thin geometry, by the number the measure reads. */
 export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all', 'varying'] as const
 
-/** The temporal pass's settings by field, each with the reference's default:
- *  `temporalResurrection`, `temporalReprojectionField` and `temporalShadingRejectionFlickering`,
- *  `'level'` — whether the history keeps older frames to bring a pixel's detail back after a
- *  disocclusion, whether it reprojects by a vector, its jacobian and a boundary rather than the
- *  dilated vector alone, and whether the shading rejection widens by the flicker measure: the
- *  reference makes each a setting of its own whose default the quality level writes (low: none;
- *  medium: the resurrection; high and max: all three), so `'level'` takes the level's value and
- *  `'on'` or `'off'` the setting's own, at any level that runs the pass —;
- *  `temporalThinGeometry`, off — whether the pass looks for geometry thinner than a pixel, a wire
- *  or a rail the pixels it crosses see on some images and not on others, and relaxes the history's
- *  clamp where it finds it, at the cost of the finding in every image, at any level that runs the
- *  pass; `temporalResurrectionFrames`, 2 — the frames the resurrection keeps for good, beside the
- *  last two, rounded up to an even count —, which costs a history's bytes each;
- *  `temporalResurrectionInterval`, 31 — the images between two stored for good, made odd —;
- *  `temporalReprojectionFieldSpeed`, 0.125 — the speed, in display pixels an image, from which the
- *  reprojection field anti-aliases its dilation by the depth. The last three apply where the pass
+/**
+ *  The last three apply where the pass
  *  resurrects and reprojects by a field. `temporalWaveOps`, true — whether the pass's
  *  programs that gather over a tile run through the lanes of a subgroup instead of workgroup
  *  memory, where the device grants subgroups and runs them at a size the programs are written for

@@ -25,11 +25,10 @@ import {
 
 /** The patches a queue may hold at most: the 16 bytes a patch takes, addressed in 32 bits. */
 const PATCH_ENTRIES: readonly [number, number] = [1, 134217727]
-/** The patches a queue holds when none is named: 2 Mi, the reference's own. */
 const DEFAULT_PATCHES = 2_097_152
 
 /**
- * The tessellation's settings by field, each with the reference's default:
+ * The tessellation's settings by field:
  * - `tessellation` (on): whether a displaced material is tessellated at all; off, every one draws
  *   as the flat surface its triangles describe, and nothing of the tessellation runs;
  * - `tessellationDicingRate` (2): the size, in pixels, of the micro-triangles a triangle is diced

@@ -14,10 +14,8 @@ import {
  * THE AMBIENT OCCLUSION'S THIRD METHOD, the ray-traced one (`packages/sdk-browser/src/modules/ambientOcclusion/rayTraced/`): each pixel casts rays over the
  * hemisphere of its surface's geometric normal, through the scene's triangles (the scene trace the lighting makes, `rayTracingFile`), and keeps the
  * share that arrive, every ray weighted by the cosine the shading normal gives it. It takes the place of the screen-space search wherever it is on
- * (a scene without triangles keeps the search), and what the lighting does with the texture (`ambientOcclusionMode`) is the same. Run-time settings,
- * as `./settingRules.ts` says, each the reference's, its lengths in metres:
- * - `rayTracedAmbientOcclusion` (`'auto'`): `'off'`, `'on'`, or `'auto'`, which follows `rayTracedAmbientOcclusionEnabled`
- *   (the console variable, -1 / 0 / 1);
+ * (a scene without triangles keeps the search), and what the lighting does with the texture (`ambientOcclusionMode`) is the same.
+ * - `rayTracedAmbientOcclusion` (`'auto'`): `'off'`, `'on'`, or `'auto'`, which follows `rayTracedAmbientOcclusionEnabled`;
  * - `rayTracedAmbientOcclusionAllowed` (on): the project's scalability switch; it reads off while `rayTracingEnable` is off;
  * - `rayTracedAmbientOcclusionEnabled` (off) with `rayTracedAmbientOcclusionPostProcessSamplesPerPixel` (1), `rayTracedAmbientOcclusionRadius`
  *   (2 m, to 100) and `rayTracedAmbientOcclusionIntensity` (1, 0 to 1): the post-process volume's four; an intensity of 0 draws none;
@@ -25,8 +23,8 @@ import {
  * - `rayTracedAmbientOcclusionTwoSidedGeometry` (off): the geometry occludes from both faces; off, back faces are passed;
  * - `rayTracedAmbientOcclusionMaterials` (off): the masked surfaces are cut by their mask; off, every triangle is opaque;
  * - `rayTracedAmbientOcclusionDenoiser` (on): the rays' occlusion and the distance of the nearest blocker they found are denoised (reconstruction, pre-convolutions, rejection
- * pre-convolution, accumulation in time, optional convolution of the history) by the shadow denoiser's kernels run on this signal (the reference's,
- *   its values 1 and 2 being one denoiser here); off keeps the raw rays;
+ * pre-convolution, accumulation in time, optional convolution of the history) by the shadow denoiser's kernels run on this signal;
+ *   off keeps the raw rays;
  * - `rayTracedAmbientOcclusionDenoiserReconstructionSamples` (16, from 1 to 56): the most samples of the reconstruction;
  * - `rayTracedAmbientOcclusionDenoiserPreConvolution` (2, from 0 to 4): the pre-convolution passes after it;
  * - `rayTracedAmbientOcclusionDenoiserKernelSpreadFactor` (4, from 0 to 64): the spread of the first pre-convolution, in pixels, doubling with each;
@@ -35,16 +33,14 @@ import {
  * - `rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor` (7, from 0 to 64): the spread of that convolution, in pixels.
  */
 
-/** The reference's centimetres: one metre of ours is this many. */
 const CM = CENTIMETRES_PER_METRE
 
 /** The values `rayTracedAmbientOcclusion` takes. */
 const RAY_TRACED_AO_MODES = ['auto', 'off', 'on'] as const
 
-/** The rules of the ray-traced occlusion, each with the reference's default. */
 export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** The ray-traced occlusion's switch (the reference's -1 / 0 / 1): 'off' never, 'on' always,
+    /** The ray-traced occlusion's switch: 'off' never, 'on' always,
      *  'auto' (the default) where rayTracedAmbientOcclusionEnabled is on. Takes one of 'auto',
      *  'off', 'on'. @defaultValue "auto" */
     rayTracedAmbientOcclusion: choice('rayTracedAmbientOcclusion', 'auto', RAY_TRACED_AO_MODES),

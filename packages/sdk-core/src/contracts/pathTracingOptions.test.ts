@@ -1,11 +1,10 @@
-// The view's path tracer settings: off by default, each default the reference's, each read by its rule.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PATH_TRACING_MEANINGS } from '../llm/pathTracingMeanings.ts'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
 import { PATH_TRACING_RULES } from './pathTracingOptions.ts'
 
-test('the path tracer is off, and its other settings hold the reference defaults', () => {
+test('the path tracer is off, and its other settings hold their defaults', () => {
   const defaults = resolveSettings(PATH_TRACING_RULES, {})
   assert.equal(defaults.pathTracing, false)
   assert.equal(defaults.pathTracingSamplesPerPixel, 2048)

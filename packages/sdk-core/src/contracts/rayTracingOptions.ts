@@ -1,8 +1,7 @@
 import { flagSetting as flag, rulesOf, type SettingOptions } from './settingRules.ts'
 
 /**
- * THE PROJECT'S RAY TRACING SWITCH, one setting every feature that traces the scene's triangles hangs on: `rayTracingEnable`, on — the value
- * of a new project in the reference. On, each feature takes its own setting (`reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
+ * On, each feature takes its own setting (`reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
  * `viewProbeProbeCacheHardwareRayTracing`, `surfaceAtlasDirectLightingHardwareRayTracing`, `surfaceAtlasRadiosityHardwareRayTracing`,
  * `translucentBounceHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`, `visualizeHardwareRayTracing`,
  * `densityVolumesHardwareRayTracing`, `sampledLightsHardwareRayTracing`); off, each of them reads off whatever it is itself (`gatedFlagSetting`), so every feature

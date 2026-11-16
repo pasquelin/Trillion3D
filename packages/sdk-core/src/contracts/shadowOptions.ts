@@ -17,9 +17,8 @@ import {
 
 /**
  * THE VIEW'S SHADOW SETTINGS: how a directional light's shadows are cut by distance and the shadow
- * maps' own. A sun's shadow maps are cut from the eye's view and take every cluster caster at any
- * distance: the reference's far-shadow test reaches the subjects it gathers on the CPU, which are no
- * cluster geometry, and every caster the engine draws is made of clusters. The distance is the sun's
+ * maps' own.
+ * The distance is the sun's
  * own (`shadowDistance`, metres, per light, `lightShadowOptions.ts`), scaled by the view's
  * `shadowDistanceScale`; the edge of the sun's near levels lies a little past it, by the sun's near levels, their overlap and the cascades after
  * them (`sunCascades.ts`), which the quality levels write the rows of with the scale. The cascade
@@ -35,23 +34,8 @@ import {
  *  tenth) and any tolerance a view asks. A bias of this size draws the coarsest cluster or the finest one whatever the exact number. */
 export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
 
-/** The settings of the shadows by field, each with the reference's default:
- *  `shadowDistanceScale`, 1, from 0 to 2 — the factor on every sun's shadow distance; 0 gives the
- *  culling nothing to test against, so it culls nothing —, `farShadowCulling`, on — whether a sun has
- *  a near edge and the distance-field cascade that follows it —, and the three that shape the edge
- *  (`sunCascades`):
- *  `shadowNearLevels`, 10, from 0 to 10 — how many near levels the sun's shadows have, no more than
- *  the light's own `shadowCascades` —, `shadowOverlapScale`, 1, from 0 to 2 — the factor on the
- *  share of its span a level overlaps into the next — and `shadowFarField`, on — whether the
- *  distance-field cascade follows the near levels, where the scene has distance fields —, the one
- *  of the raster's view passes: `shadowMultipassViews`, on — whether the lights whose maps would
- *  pass the maps one pass takes (the rows of the cull's dispatch, a light a row, 65 535 on any
- *  device, `pagedShadowViewsPerPass` in
- *  `packages/sdk-browser/src/lighting/shadows/pagedShadow/render/renderViewPasses.ts`) are drawn in several
- *  passes, each light whole in one, or, off, every light in one pass: the pages are the same either
- *  way —, the level of detail the shadow maps take of the clusters: `shadowGeometryLodBias`, 0.5 where the reference takes 1, within
- *  `SHADOW_GEOMETRY_LOD_BIAS_LIMIT` stops either way — each map's view selects its own clusters, at the error the cut allows times two to this bias over
- *  the streaming's quality scale, in the map's pixels: 0 the cut's own error, higher coarser. At 1 a simplified surface stands further from the one lit than the receiver's bias reaches, and it
+/**
+ *  At 1 a simplified surface stands further from the one lit than the receiver's bias reaches, and it
  *  shadows that surface or whatever lies just before it: a band across a pane. At 0 a thin ceiling lost its shadow at the resting view of `light-that-bounces`
  *  (12.5 m), the sun coming through it; at 0.5 a strip of it does at 14 m alone, the cause not found: the default stands between —, the occlusion culling of the shadow
  *  maps' casters: `shadowOcclusionCulling`, on — whether the raster culls the casters hidden in a

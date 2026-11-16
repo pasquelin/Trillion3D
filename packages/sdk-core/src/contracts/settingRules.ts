@@ -8,8 +8,7 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  * partition's streaming and the HLOD warm-up (`./worldStreamingOptions.ts`), the cut
  * (`./cutOptions.ts`), the animation (`./animationOptions.ts`), the material shading
  * (`./shadingOptions.ts`), the automatic and the local exposure (`./exposureOptions.ts`), the
- * temporal pass (`./temporalOptions.ts`). Each setting is a rule (`SettingRule`) — its kind, its
- * field, its default, the reference's, and, a number, its range, a choice, the names it takes —
+ * temporal pass (`./temporalOptions.ts`). Each setting is a rule (`SettingRule`)
  * built by `flagSetting`, `numberSetting`, `integerSetting`, `vectorSetting`, `colourSetting`,
  * `linearRgbSetting`, `positiveSetting`, `nonNegativeSetting`,
  * `countSetting` or `choiceSetting`, so its default's type is its value's: a switch a boolean, a
@@ -27,9 +26,8 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  *
  * RUN-TIME SETTINGS. The families this reads are the engine's own, read again at each frame,
  * or at each update of the streaming: no compiler job names them, so no manifest carries them and
- * no cache key holds them. Only the cut's view distance scale has quality levels
- * (`VIEW_DISTANCE_SCALE_LEVELS`): the scalability groups of the reference leave every other one at
- * its default, so a quality preset writes none (`../runtime/qualityLevels.ts`). Each
+ * no cache key holds them.
+ * Each
  * is a world option (`WorldOptions`), a session option (`MeasuredWorldOptions`), a render setting
  * of the view distance's group (`packages/sdk-browser/src/session/world/settings.ts`), and the LLM
  * schemas name it by its field and say what it means (`../llm/settingProperties.ts`). Each is read
@@ -42,7 +40,7 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
 /** The range a number setting takes, both ends included. */
 export type SettingRange = readonly [number, number]
 /** One setting: its kind — the render settings' (`../runtime/renderSettings.ts`) —, its field, its
- *  default — the reference's — and, a number, its range; a choice, the names it takes. A number
+ *  default and, a number, its range; a choice, the names it takes. A number
  *  `above` its range's start excludes it, `excluding` takes one value out of its range (zero, where
  *  a quotient would divide by it), `distance` makes it a distance in metres that also takes `true`,
  *  its default, and `false`, none (0: `distanceSetting`), and `takes` says in words what it takes
@@ -99,7 +97,7 @@ export type RulesByField<T extends SettingRules> = {
   readonly [K in keyof T as T[K]['field']]: T[K]
 }
 /** What a LEVEL rule — a choice whose first name is `'off'` — takes besides its names: a switch, `true` its
- *  default level, `false` `'off'` (the reference's anti-aliasing option reads its levels so); none for any other. */
+ *  default level, `false` `'off'`; none for any other. */
 type LevelSwitch<R> = R extends {
   readonly kind: 'choice'
   readonly choices: readonly ['off', ...string[]]
@@ -201,8 +199,6 @@ const bounded = <F extends string, K extends 'int' | 'float'>(
   above = false,
 ) =>
   heldAsGiven({ kind, field, default: value, range, takes, ...(above && { above: true as const }) })
-/** A finite number but zero of field `field` and default `value`, `takes` its words: a scale the
- *  engine divides by, which may be negative where the reference lets it. */
 export const nonZeroSetting = <F extends string>(field: F, value: number, takes: string) =>
   heldAsGiven({ ...bounded('float', field, value, ANY_NUMBER, takes), excluding: 0 })
 /** A finite number from 0 up to `end`, `end` itself refused — and 0 too where `above` —, of field
@@ -282,8 +278,6 @@ export const linearRgbSetting = <F extends string>(
 /** A text of field `field` and default `value`: any string, a name to match (empty: none named). */
 export const textSetting = <F extends string>(field: F, value: string) =>
   ({ kind: 'text', field, default: value }) as const
-/** A name of field `field` that names something: a string of at least one character, as Unreal's
- *  property refuses an empty name its metadata asks for (`NoEmpty`); none (`''`) by default. */
 export const nameSetting = <F extends string>(field: F) =>
   ({ kind: 'text', field, default: '', nonEmpty: true }) as const
 

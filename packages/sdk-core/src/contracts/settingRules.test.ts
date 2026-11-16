@@ -178,7 +178,7 @@ test('a watch of a family reads it into one object and says whether any setting 
   assert.deepEqual([watch.moved, first.frames, first.scale], [true, 6, 1])
 })
 
-test('the tessellation rules default to the reference and refuse what they do not take', () => {
+test('the tessellation rules have their defaults and refuse what they do not take', () => {
   assert.deepEqual(resolveSettings(TESSELLATION_RULES, {}), {
     tessellation: true,
     tessellationDicingRate: 2,

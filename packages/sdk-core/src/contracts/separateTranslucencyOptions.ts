@@ -9,9 +9,7 @@ import {
 /**
  * The run-time settings of the resolution the translucent layers are drawn at (`packages/sdk-browser/src/blend/translucency.ts`). The layers
  * are drawn apart from the lit image, into targets of their own; with a share under 100 those targets, and the depth the layers are tested
- * against (the scene's depth taken at the targets' size), are smaller than the image, and the composition scales them up. Run-time settings,
- * as `./settingRules.ts` says: no compiler job names them, so no manifest carries them; each is read again at each image, a change of the
- * share or of the basis remaking the targets, and each default is the reference's.
+ * against (the scene's depth taken at the targets' size), are smaller than the image, and the composition scales them up.
  *
  * - `translucencyScreenPercentage` (100, from 0 to 100): the share of the resolution the translucent layers are drawn at; 100 draws them at
  *   the image's size, over the scene's own depth;

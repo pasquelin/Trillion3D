@@ -420,18 +420,15 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       'sampledLightsVisualizeShadowCasterPoorDistance',
       0.25,
     ),
-    /** Whether the shadow caster views (2 and 3, and the overview) cast one ray from the eye
-     *  through each pixel against the scene’s triangles and paint what it meets, as the reference
-     *  does with its hardware rays (true, the default; off with the project’s rayTracing switch).
+    /**
      *  @defaultValue true */
     sampledLightsHardwareRayTracing: gatedFlag(
       'sampledLightsHardwareRayTracing',
       true,
       'rayTracingEnable',
     ),
-    /** Whether the shadow caster views’ rays honour the surfaces’ cut-out masks (0, none, the
-     *  default: the rays meet every triangle whole; 1 and 2 evaluate the masks, the reference’s
-     *  any-hit and closest-hit evaluation, which meet the same surface here). Takes a whole number
+    /** Whether the shadow caster views’ rays honour the surfaces’ cut-out masks.
+     *  Takes a whole number
      *  from 0 to 2. @defaultValue 0 */
     sampledLightsEvaluateMaterialMode: integer('sampledLightsEvaluateMaterialMode', 0, [0, 2]),
     /** Whether the shadow caster views’ rays meet the back of one-sided triangles as well as their
