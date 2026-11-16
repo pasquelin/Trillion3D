@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { hitScope, orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
 /** The rough metal's lobe of the rough chart (`bench/kit/charts/rough-reflection.ts`). */

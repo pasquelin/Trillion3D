@@ -13,7 +13,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { hitScope, orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history } from './bilateralTop.fixture.ts'
 
 type Vec2 = [number, number]

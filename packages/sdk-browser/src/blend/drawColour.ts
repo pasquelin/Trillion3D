@@ -30,8 +30,9 @@ const dualColour: GPURenderPassColorAttachment[] = [translucencyColour]
 const modulationOnly: GPURenderPassColorAttachment[] = [modulationColour]
 const modulationMarked: GPURenderPassColorAttachment[] = [modulationColour, modulationColour]
 
-/** A colour attachment the blend pass loads and stores, its view set each image. */
-const loaded = (): GPURenderPassColorAttachment => ({
+/** A colour attachment a pass loads and stores, its view set each image: the blend's, the
+ *  decals'. */
+export const loaded = (): GPURenderPassColorAttachment => ({
   view: undefined as unknown as GPUTextureView,
   loadOp: 'load',
   storeOp: 'store',

@@ -1,6 +1,6 @@
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { imagesToForget } from '../bounce/screen/historyReady.ts'
+import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { temporalPixelOf } from './temporalPixel.fixture.ts'
 
 const IDENTITY = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])

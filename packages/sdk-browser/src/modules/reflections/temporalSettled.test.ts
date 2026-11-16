@@ -14,7 +14,7 @@ import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_NOISE_TURNS } from '../../lighting/reflections/constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
 const DEPTH = 10

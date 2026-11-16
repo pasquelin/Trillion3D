@@ -19,7 +19,8 @@
 // each place, a method call on an object of no type the scan reads among them.
 //
 // The readings live in `passSites/`: the program parsed and indexed (`program`), a name's
-// declaration (`scope`), the types as written (`types`), what an expression is worth (`value`,
+// declaration (`scope`), the types as written (`types`) and the strings a union of them says
+// (`literals`), what an expression is worth (`value`,
 // `values`, `bindings`), a function's calls (`callers`), the labels a site gives (`labels`), and a
 // helper's read at its calls (`helpers`).
 import ts from 'typescript'

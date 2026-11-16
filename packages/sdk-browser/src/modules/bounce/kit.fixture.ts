@@ -81,6 +81,7 @@ export type { FrameAtlases } from './cache/frameAtlases.ts'
 export { createRadianceCache, tracedOf } from './cache/radianceCache.ts'
 export {
   irradianceEntries,
+  irradianceFieldFormat,
   irradianceProgram,
   occlusionEntries,
   occlusionProgram,

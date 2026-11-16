@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { temporalPixelOf } from './temporalPixel.fixture.ts'
-import { runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { runScope } from './temporalRun.fixture.ts'
 
 export const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-5, `${what}: ${a} against ${b}`)

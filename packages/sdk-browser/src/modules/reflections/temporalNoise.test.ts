@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 
 /** The depth of the pixel's surface in the last view, and of every history texel. */
 const DEPTH = 10

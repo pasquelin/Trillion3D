@@ -4,13 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAX_WASM_RAM_BUDGET_MB } from '../../../sdk-core/src/contracts/compilerAbi.ts'
 import { readFileSync } from 'node:fs'
-import {
-  jobMemory,
-  MEMORY_REFUSED_EVENT,
-  megabytesOf,
-  PAGE_BYTES,
-  wantOfMemory,
-} from './wasmLimits.ts'
+import { jobMemory, MEMORY_REFUSED_EVENT, megabytesOf, wantOfMemory } from './wasmLimits.ts'
+import { PAGE_BYTES } from '../wasm/wasmMemory.ts'
 
 /** A module as the compiler's is built: a few pages of data and main stack, 4 GiB to grow in. */
 const MODULE = { initial: 17, maximum: 65536 }

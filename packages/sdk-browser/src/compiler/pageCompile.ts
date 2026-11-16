@@ -49,14 +49,8 @@ import {
 } from './browserCompile.ts'
 import type { HostEnd, HostJob } from './compilerHost.ts'
 import type { HostIn, HostOut } from './compilerHostWorker.ts'
-import {
-  jobMemory,
-  MEMORY_REFUSED_EVENT,
-  megabytesOf,
-  memoryLimits,
-  wantOfMemory,
-  type MemoryPages,
-} from './wasmLimits.ts'
+import { jobMemory, MEMORY_REFUSED_EVENT, megabytesOf, wantOfMemory } from './wasmLimits.ts'
+import { memoryLimits, type MemoryPages } from '../wasm/wasmMemory.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
 import { withBakedGraphs } from '../materials/graph/bake/bakedMaterials.ts'
 

@@ -37,7 +37,8 @@ export const sunsArray = (kind: DenoiseKind) => kind === 'sun' || kind === 'penu
 /** The words of the filter's uniform (`DenoiseParams`): twelve vectors of four. */
 export const DENOISE_PARAM_WORDS = 48
 
-/** The stats of a tile are two words: the bits of what is above 0 and of what is below 1. */
+/** @internal The stats of a tile are two words: the bits of what is above 0 and of what is below
+ *  1. Read by name by `denoise.test.ts`. */
 export const TILE_STAT_WORDS = 2
 
 /** The passes a frame may encode: a slot of the uniform ring each; past them a mask is left as it is. */

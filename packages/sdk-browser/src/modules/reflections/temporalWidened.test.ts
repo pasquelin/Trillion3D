@@ -9,7 +9,7 @@
 // Mutant: in `temporalWgsl.ts`, `*atLight*(1.0-mirrorShare),atRest);` as `*atLight,atRest);`, red (the true mirror's leftover kept).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { imagesToForget } from '../bounce/screen/historyReady.ts'
+import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { stillMirrorImage } from './temporalRun.fixture.ts'
 
 const DEPTH = 10
