@@ -11,7 +11,13 @@ import {
 import { idleTooLong } from '../../../gpu/core/idleKeep.ts'
 import { localMaskMerge, type LocalMaskFormat, type LocalMaskLayers } from '../localMaskMerge.ts'
 import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
-import { lastTracedAt, releaseRayTracedGroups, runRayTracedShadow } from './rayTracedKit.ts'
+import {
+  lastTracedAt,
+  releaseRayTracedGroups,
+  runRayTracedShadow,
+  type RayTracedJob,
+} from './rayTracedKit.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { RAY_TRACED_MERGE_ENTRY, rayTracedMergeProgram } from './rayTracedWgsl.ts'
 
 /** One light to give a ray traced shadow: its rank in the light buffer, the rays a pixel casts to it, and, for a local light, the mask (a view of the format) it is taken into; `denoise` names its key where its shadow is denoised. */
@@ -65,9 +71,22 @@ export interface SunRayTraced {
   slot: number
 }
 
+/** The kernel's run of a light (`runRayTracedShadow`), written in place at each trace. */
+const run: { -readonly [K in keyof RayTracedJob]: RayTracedJob[K] } = frameRecord({
+  rank: 0,
+  samples: 0,
+  output: undefined as unknown as GPUTextureView,
+  hits: undefined,
+  layerBase: 0,
+  rect: undefined,
+})
+
+/** Whether each light of a call ran (`encodeLocalRayTraced`), written by index. */
+const traced: boolean[] = frameRecord([])
+
 /**
- * One light's trace into layer `k` of `out`: over `rect` (the drawn image by default) into the layer's visibility, with a `denoise` key with the blockers'
- * distances beside it, the job queued in `queue` for the denoiser over the same `rect` (`denoise.sun`: the layer of the suns' mask its result is taken into). Whether the kernel ran.
+ * One light's trace into layer `k` of `out`: over `rect` (the drawn image by default) into the layer's visibility, with a denoise `key` with the blockers'
+ * distances beside it, the job queued in `queue` for the denoiser over the same `rect` (`sun`: the layer of the suns' mask its result is taken into). Whether the kernel ran.
  */
 function traceInto(
   rt: WebgpuPagesRuntime,
@@ -80,33 +99,32 @@ function traceInto(
   light: { rank: number; samples: number },
   rect: SelfShadowRect | undefined,
   queue: ShadowDenoiseJob[],
-  denoise: { key: string | number | undefined; sun?: ShadowDenoiseJob['sun'] },
+  key: string | number | undefined,
+  sun?: ShadowDenoiseJob['sun'],
 ) {
-  const ran = runRayTracedShadow(
-    rt,
-    encoder,
-    settings,
-    rays,
-    {
-      rank: light.rank,
-      samples: light.samples,
-      output: out.storage,
-      hits: denoise.key !== undefined ? out.hits?.storage : undefined,
-      layerBase: k,
-      rect,
-    },
-    views,
-  )
-  if (ran && denoise.key !== undefined)
+  run.rank = light.rank
+  run.samples = light.samples
+  run.output = out.storage
+  run.hits = key !== undefined ? out.hits?.storage : undefined
+  run.layerBase = k
+  run.rect = rect
+  const ran = runRayTracedShadow(rt, encoder, settings, rays, run, views)
+  if (ran && key !== undefined)
     queue.push({
-      key: denoise.key,
+      key,
       rank: light.rank,
       rect,
       visibility: out.layers[k]!,
       hits: out.hits!.layers[k]!,
-      sun: denoise.sun,
+      sun,
     })
   return ran
+}
+
+/** Whether a light of `jobs` is denoised. */
+function anyDenoised(jobs: readonly LocalRayTraced[]) {
+  for (let k = 0; k < jobs.length; k++) if (jobs[k]!.denoise !== undefined) return true
+  return false
 }
 
 /**
@@ -134,21 +152,23 @@ export function encodeLocalRayTraced(
     device,
     rt.gpu.allocatedSize,
     jobs.length,
-    canDenoise && jobs.some((j) => j.denoise !== undefined),
+    canDenoise && anyDenoised(jobs),
     rt.run.frame,
   )
   const whole = [x0, y0, x1, y1] as const
   const denoised: ShadowDenoiseJob[] = []
-  const traced = jobs.map((job, k) =>
-    traceInto(rt, encoder, settings, rays, views, out, k, job, job.rect ?? whole, denoised, {
-      key: canDenoise ? job.denoise : undefined,
-    }),
-  )
+  for (let k = 0; k < jobs.length; k++) {
+    const job = jobs[k]!
+    const key = canDenoise ? job.denoise : undefined
+    const rect = job.rect ?? whole
+    traced[k] = traceInto(rt, encoder, settings, rays, views, out, k, job, rect, denoised, key)
+  }
   encodeShadowDenoise(rt, encoder, cam, settings, denoised)
-  jobs.forEach((job, k) => {
+  for (let k = 0; k < jobs.length; k++) {
+    const job = jobs[k]!
     if (traced[k])
       merger.merge(device, encoder, job.format, job.target, out.layers[k]!, job.rect ?? whole)
-  })
+  }
 }
 
 /** The suns' ray traced shadow that is denoised: traced whole into scratch layers, denoised, and taken into their layers of the suns' mask by the minimum. */
@@ -173,12 +193,11 @@ export function encodeSunRayTraced(
     rt.run.frame,
   )
   const denoised: ShadowDenoiseJob[] = []
-  suns.forEach((sun, k) =>
-    traceInto(rt, encoder, settings, rays, views, out, k, sun, undefined, denoised, {
-      key: sun.key,
-      sun: { mask: sun.mask, slot: sun.slot },
-    }),
-  )
+  for (let k = 0; k < suns.length; k++) {
+    const sun = suns[k]!
+    const into = { mask: sun.mask, slot: sun.slot }
+    traceInto(rt, encoder, settings, rays, views, out, k, sun, undefined, denoised, sun.key, into)
+  }
   // The suns come here only where the denoiser can run (`canDenoise`), so each traced layer is denoised and taken into the mask: no second trace.
   encodeShadowDenoise(rt, encoder, cam, settings, denoised)
 }
