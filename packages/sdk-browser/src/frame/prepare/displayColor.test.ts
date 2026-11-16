@@ -37,9 +37,10 @@ function made(renderWidth: number, water: boolean) {
   }
   const asked = frameTargetAllocation(rt, size)
   makeTargets(rt, gpu.device, size, asked)
-  // The reflection's grids are made by the first image that traces, and the budget counts them
-  // from the start (`reflectionBytes`): the bytes made are the bytes asked once that image has.
-  void rt.gpu.reflection!.grids
+  // The reflection's grids, the trace's own state's (`traced`, `traceState.ts`), are made by the
+  // first image that traces, and the budget counts them from the start (`reflectionBytes`): the
+  // bytes made are the bytes asked once that image has.
+  void rt.gpu.reflection!.traced.grids
   // The distortion's targets are charged beside the targets (`frameExtraBytes`); a scene without
   // it keeps two 1×1 stand-ins no one charges, as it keeps those of the translucency (its three
   // targets and its passes' words) and the reflection's vectors.
