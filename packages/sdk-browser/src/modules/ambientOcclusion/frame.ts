@@ -85,8 +85,9 @@ export interface AmbientOcclusion extends JoinedObject {
   revision: number
   /** Bytes the textures hold. */
   readonly bytes: number
-  /** What the frame's metrics publish of it, refilled at each read (`ambientOcclusionMetrics`). */
-  readonly metrics: AmbientOcclusionFrameMetrics
+  /** What the frame's metrics last published of it (`ambientOcclusionMetrics`): made anew only
+   *  where a value moved, never rewritten, so a result a caller holds stays its own. */
+  metrics: AmbientOcclusionFrameMetrics | undefined
   /** Gives the textures back. */
   dispose(): void
 }
@@ -125,7 +126,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
     why: undefined,
     refusal: undefined,
     revision: -1,
-    metrics: { method: settings.method, drawn: false, bytes: 0, why: null },
+    metrics: undefined,
     get bytes() {
       return state.view?.bytes ?? 0
     },
@@ -349,14 +350,16 @@ function imageOf(
 }
 
 /** What the frame's metrics publish of the occlusion: which method, whether the image drew it, the bytes it holds and, where a
- *  view could not be made, the budget's reason — written into the record the state holds (`AmbientOcclusion.metrics`), the same
- *  one at each read, so a read makes none. */
+ *  view could not be made, the budget's reason — the record the state last published (`AmbientOcclusion.metrics`) while none of
+ *  them moved, so a read at rest makes none; a new one where one did, the one a caller holds never rewritten. */
 export function ambientOcclusionMetrics(state: AmbientOcclusion | undefined) {
   if (!state) return undefined
-  const { metrics } = state
-  metrics.method = state.settings.method
-  metrics.drawn = state.output !== undefined
-  metrics.bytes = state.bytes
-  metrics.why = state.why ?? null
-  return metrics
+  const { method } = state.settings
+  const drawn = state.output !== undefined,
+    { bytes } = state,
+    why = state.why ?? null
+  const last = state.metrics
+  if (last?.method === method && last.drawn === drawn && last.bytes === bytes && last.why === why)
+    return last
+  return (state.metrics = { method, drawn, bytes, why })
 }
