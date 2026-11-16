@@ -13,11 +13,15 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { fogSession } from './fogSession.fixture.ts'
+import { later } from './localFogView.fixture.ts'
 
-/** Draws images of `fog`'s session until its view holds the lists' buffer, or sixteen. */
+/** Draws images of `fog`'s session until its view holds the lists' buffer, or sixteen, the passes
+ *  asked off the frame let settle between them. */
 async function drawnUntilTiled(fog: ReturnType<typeof fogSession>) {
-  for (let image = 0; image < 16 && !fog.session.rt.gpu.localFog?.tiles; image++)
+  for (let image = 0; image < 16 && !fog.session.rt.gpu.localFog?.tiles; image++) {
     await draw(fog.session.backend, 1)
+    await later()
+  }
   return !!fog.session.rt.gpu.localFog?.tiles
 }
 
