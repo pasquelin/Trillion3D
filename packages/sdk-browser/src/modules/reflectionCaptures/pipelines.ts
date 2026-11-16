@@ -6,7 +6,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { askedPipelines, cubeFilterLayouts, cubeFilterStages } from '../sky/skyLight/engine.ts'
+import { askedPipelines } from '../../lighting/deferred/askedPipelines.ts'
+import { cubeFilterLayouts, cubeFilterStages } from '../sky/skyLight/engine.ts'
 import { surfaceRewritePipeline } from '../../lighting/deferred/surfaceOverride.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from '../sky/read/engine.ts'
 import {

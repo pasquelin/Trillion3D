@@ -11,7 +11,7 @@ import {
   COPY_SCENE_ENTRY,
 } from './copyWgsl.ts'
 import { surfaceRewritePipeline } from '../../../lighting/deferred/surfaceOverride.ts'
-import { askedPipelines, lazily } from './askedPipelines.ts'
+import { askedPipelines, lazily } from '../../../lighting/deferred/askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 
 const FRAGMENT = 2
