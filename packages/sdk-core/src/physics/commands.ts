@@ -55,7 +55,7 @@ export class CommandWriter {
       filterKey(bodyCollision({ type: 'dynamic', decorative: true }), false),
       BUILT_IN_FILTER.decorative,
     ],
-    [filterKey(AVATAR, false), BUILT_IN_FILTER.avatar],
+    [filterKey(AVATAR, false), BUILT_IN_FILTER.pawn],
   ])
   /** The record a filter is written in. */
   private readonly filterRecord = new Uint32Array(FILTER_WORDS)
