@@ -82,7 +82,11 @@ test('a sun whose light function reads the world’s time keeps the image waitin
     assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes it in`)
     image()
   }
-  assert.equal(sunFogWaiting(rt), false, 'taken in, the time stood since the view’s last image: at rest')
+  assert.equal(
+    sunFogWaiting(rt),
+    false,
+    'taken in, the time stood since the view’s last image: at rest',
+  )
   view.step()
   assert.equal(sunFogWaiting(rt), true, 'the time moved: the view is drawn again')
   image()

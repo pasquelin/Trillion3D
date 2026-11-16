@@ -5,7 +5,11 @@
  */
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
-import { SAMPLED_TILE, SAMPLED_TILE_MODES, SAMPLED_TILE_SIZE } from '../../../lighting/lightSampling/parameters.ts'
+import {
+  SAMPLED_TILE,
+  SAMPLED_TILE_MODES,
+  SAMPLED_TILE_SIZE,
+} from '../../../lighting/lightSampling/parameters.ts'
 import { DEBUG_COLORS, type DebugLines, debugColor } from '../../../diagnostic/see/debugLines.ts'
 
 /** @internal The names the table writes, by tile mode. */

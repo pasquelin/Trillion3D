@@ -147,7 +147,11 @@ test('the traced scene kernel is kept by the rays a side of a probe, the samples
   const { device } = fakeDevice()
   const store = createScreenProbeStore()
   const kernelOf = (options: Parameters<typeof screenProbeSettings>[0]) =>
-    screenProbeKernelsOf(store).tracedMakerFor(device, screenProbeSettings(options), WORD_LIGHT_FORMAT)(NO_SCENE_MASKS)
+    screenProbeKernelsOf(store).tracedMakerFor(
+      device,
+      screenProbeSettings(options),
+      WORD_LIGHT_FORMAT,
+    )(NO_SCENE_MASKS)
   const kernel = kernelOf({ screenProbes: 'ultra' })
   assert.equal(
     kernelOf({ screenProbes: 'ultra', screenProbeGatherNumMips: 2 }),
@@ -196,7 +200,10 @@ test('a device that refused the kernels is the store’s reason only while it is
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
   const store = createScreenProbeStore()
   const refusing = fakeDevice({ failCompile: true }).device
-  assert.equal(screenProbeKernelsOf(store).kernelsFor(refusing, settings, WORD_LIGHT_FORMAT), undefined)
+  assert.equal(
+    screenProbeKernelsOf(store).kernelsFor(refusing, settings, WORD_LIGHT_FORMAT),
+    undefined,
+  )
   await settled()
   assert.ok(store.reason, 'the owner’s refusal is the reason')
   const next = fakeDevice().device
@@ -205,7 +212,11 @@ test('a device that refused the kernels is the store’s reason only while it is
   await settled()
   assert.equal(store.reason, null, 'the new owner compiled')
   const late = createScreenProbeStore()
-  screenProbeKernelsOf(late).kernelsFor(fakeDevice({ failCompile: true }).device, settings, WORD_LIGHT_FORMAT)
+  screenProbeKernelsOf(late).kernelsFor(
+    fakeDevice({ failCompile: true }).device,
+    settings,
+    WORD_LIGHT_FORMAT,
+  )
   screenProbeKernelsOf(late).kernelsFor(fakeDevice().device, settings, WORD_LIGHT_FORMAT)
   await settled()
   assert.equal(late.reason, null, 'a refusal of a device that is no longer the owner is ignored')

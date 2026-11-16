@@ -10,7 +10,10 @@ import { functionsOf, wgslConstants } from '../../../../materials/texture/shader
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 
 import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
-import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  VSM_RENDER_WINDOW_PAGES,
+  VSM_RENDER_WINDOW_PAGES_SOFTWARE,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 
 import { vsmRenderRasterWgsl } from './renderRasterWgsl.ts'

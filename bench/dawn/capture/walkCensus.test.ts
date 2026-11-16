@@ -1,9 +1,7 @@
 // The census of a probe behind the pixel's surface (`walkCensus.ts`, #1598): which census an engine's integration takes, and its line.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  integrateShader,
-} from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
+import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { censusLine, kindOf } from './walkCensus.ts'
 
 test('the census follows the engine at hand: the behind weight here, the walk’s list of round 12, neither before', () => {

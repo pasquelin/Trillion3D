@@ -61,8 +61,9 @@ export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
     /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
      *  the step rebounds not at all. Takes a finite number of at least 0. @defaultValue 10 */
     restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
-    /** How far bodies sink into each other before their contacts push them apart, m. Takes a
-     *  finite number from 0 to 0.1. @defaultValue 0.02 */
+    /** How far bodies sink into each other before their contacts push them apart, m: a body at rest
+     *  pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Takes a number
+     *  from 0 to 0.1. @defaultValue 0.02 */
     penetrationSlop: numberSetting('penetrationSlop', DEFAULT_PENETRATION_SLOP, [
       0,
       MAX_PENETRATION_SLOP,

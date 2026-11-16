@@ -31,11 +31,7 @@ const LABELS = [
  *  on its bounce, its modules over the bounce's life (`createSlotLife`) told as a world tells its open
  *  session — `session`, once opened: on, its views drawn again; off, what it holds given back —, the
  *  family served by the test behind its gate, `refusals` loads refused first (`servedFamily`). */
-export function bouncedWorld(
-  t: TestContext,
-  settings: Record<string, unknown> = {},
-  refusals = 0,
-) {
+export function bouncedWorld(t: TestContext, settings: Record<string, unknown> = {}, refusals = 0) {
   const served = servedFamily('bounce', () => import('./bounceCode.ts'), refusals)
   const gate = createBounceGate()
   const released: boolean[] = []

@@ -3,9 +3,7 @@
 // and the clear of them, and the compaction, each in the forms the device picks (the 64-bit maximum or two phases, two,
 // four or eight samples a pixel), the visibility by the hardware raster and its resolve, the materials of the samples, the depth of the nearest strand and the patch of
 // the surfaces, and the shadow maps' marking and projection over the strands.
-import {
-  screenStageShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { screenStageShader } from '../../modules/bounce/kit.fixture.ts'
 import {
   ADD_INDIRECT_WGSL,
   ADD_NODE_WGSL,

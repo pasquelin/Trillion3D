@@ -110,10 +110,10 @@ test('a growth under a session at rest, its start under way, makes no compute of
   await prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
   assert.deepEqual(made(), before, 'no pipeline nor buffer made')
   assert.equal(loads.mock.callCount(), 0, 'its code not even asked: the restart takes the root')
-  assert.deepEqual([session.rt.vis.deformationCompute, deformationStages.known(gpu.device)], [
-    undefined,
-    undefined,
-  ])
+  assert.deepEqual(
+    [session.rt.vis.deformationCompute, deformationStages.known(gpu.device)],
+    [undefined, undefined],
+  )
 })
 
 test('a deforming source that joins a session left at rest with its module on deforms', async () => {

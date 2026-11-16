@@ -4,9 +4,15 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { TraceInputs, TraceResources } from '../trace/traceGroups.ts'
 import { rayFogBindEntries } from '../../../lighting/rays/view/rayFog.ts'
-import { REFLECTION_FOG_BINDINGS, REFLECTION_TRACE_BINDINGS } from '../../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_FOG_BINDINGS,
+  REFLECTION_TRACE_BINDINGS,
+} from '../../../lighting/reflections/trace/traceBindings.ts'
 import { radianceCacheKernels } from './kernels.ts'
-import { RADIANCE_CACHE_BINDINGS, RADIANCE_CACHE_PROBES } from '../../../lighting/reflections/radianceCache/wgsl.ts'
+import {
+  RADIANCE_CACHE_BINDINGS,
+  RADIANCE_CACHE_PROBES,
+} from '../../../lighting/reflections/radianceCache/wgsl.ts'
 
 /** The two dispatches of the radiance cache in the trace's passes (`encodeReflectionTrace`): `limits` before the screen stage, `reads` after the scene stage,
  *  each over the opaque surface's tracing tiles. */

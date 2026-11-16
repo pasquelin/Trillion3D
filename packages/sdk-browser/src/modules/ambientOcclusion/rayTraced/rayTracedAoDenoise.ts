@@ -1,6 +1,4 @@
-import type {
-  RayTracedAmbientOcclusionSettings,
-} from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
+import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {

@@ -13,7 +13,11 @@ import {
   priorityWord,
   SELECTION_HEADER_WORDS,
 } from '../../../../geometry/dag/readoutWords.ts'
-import { noteVsmRequestSet, vsmDescentRequestsSubmitted, vsmShadowRequestCuts } from '../../../../lighting/shadows/vsm/traversal/requests.ts'
+import {
+  noteVsmRequestSet,
+  vsmDescentRequestsSubmitted,
+  vsmShadowRequestCuts,
+} from '../../../../lighting/shadows/vsm/traversal/requests.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'

@@ -18,7 +18,11 @@ import { growEngineVsm, regrowEngineVsm } from './vsmRegrow.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { setMoveHeld } from './vsmSetMove.ts'
 import { forgetSetMove } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
-import { ensureMasks, masksGrowth, sharedMaskSize } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
+import {
+  ensureMasks,
+  masksGrowth,
+  sharedMaskSize,
+} from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import { projectionReady, vsmProjectionReserve } from '../projection/projectionStore.ts'

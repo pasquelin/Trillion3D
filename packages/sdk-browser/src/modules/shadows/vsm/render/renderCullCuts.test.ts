@@ -7,7 +7,10 @@ import assert from 'node:assert/strict'
 import { cutAt, cutsOf } from '../../../../../../../bench/dawn/passes/shaderCuts.ts'
 import { OFF, ON } from '../prefiltered.fixture.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
-import { assertCutsHold, cutFault } from '../../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
+import {
+  assertCutsHold,
+  cutFault,
+} from '../../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
 
 /** The cull's steps: the caster's layer in the map, its frustum and depth range, its object's box,
  *  then for each mip its rects, its pages to draw, its level of detail, the occlusion's tests and

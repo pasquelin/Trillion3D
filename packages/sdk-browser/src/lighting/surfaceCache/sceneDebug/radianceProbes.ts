@@ -289,7 +289,9 @@ function encodeRadianceProbes(
   const levels = cascades.levels
     .map((_, level) => level)
     .filter((level) => view.radianceProbeLevel < 0 || view.radianceProbeLevel === level)
-  const buffers = levels.map((level) => levelBuffersOf(device, kept, level, cascades.cells * perCell))
+  const buffers = levels.map((level) =>
+    levelBuffersOf(device, kept, level, cascades.cells * perCell),
+  )
   levels.forEach((level, at) => {
     words.set(viewProjection, 0)
     uints.set([level, view.radianceProbes, flags, adaptive ? POOL_ADAPTIVE.probes : 0], 16)

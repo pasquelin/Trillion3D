@@ -131,8 +131,7 @@ export function encodeGlobalFieldStats(
   const frame = rt.distanceFields
   const res = frame?.scene.field.resources
   const { displayView, displaySize } = rt.gpu
-  if (!globalFieldStatsAsked(rt) || !frame || !res || !displayView)
-    return void disposePageStats(rt)
+  if (!globalFieldStatsAsked(rt) || !frame || !res || !displayView) return void disposePageStats(rt)
   const { pages, totals } = programs(device)
   const pagesPipeline = pages.get(),
     totalsPipeline = totals.get()

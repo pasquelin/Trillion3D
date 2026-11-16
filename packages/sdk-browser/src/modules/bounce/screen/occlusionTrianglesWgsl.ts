@@ -7,14 +7,23 @@ import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { overflowTilesBlock } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskedLayoutEntries, sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  sceneMaskedLayoutEntries,
+  sceneMaskWgsl,
+} from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_BENT_WGSL } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { SP_OCCLUSION_CELLS, type OcclusionShape } from './occlusionWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { SP_FIXED_CAST } from './traceWgsl.ts'
 
 /** The bindings of the occlusion cast through the scene's triangles in group 0, clear of the cut's tables (1, 6, 7, 9): the screen probes' parameters, the image's

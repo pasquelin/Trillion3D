@@ -143,7 +143,8 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
 
 test("the renderer's chunk and those it imports hold the ambient occlusion's row, never its code", () => {
   const renderer = familyChunks[0],
-    occlusion = familyChunks[familyModules.indexOf('sdk-browser/src/modules/ambientOcclusion/aoCode.js')]
+    occlusion =
+      familyChunks[familyModules.indexOf('sdk-browser/src/modules/ambientOcclusion/aoCode.js')]
   const door = { 'sdk-browser/src/modules/ambientOcclusion/engine.js': 300 },
     code = { 'sdk-browser/src/modules/ambientOcclusion/frame.js': 9000 }
   // A chunk the renderer alone imports: one the core imports too (`trillion3d-chunk-A.js`) is the

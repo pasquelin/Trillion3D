@@ -62,7 +62,7 @@ test('the stages the first image of a layer about to join binds are compiled bef
   assert.deepEqual(prepared.sort(), ['front 1', 'object shadow'])
 })
 
-test("a water surface about to join asks the front layer from its join on: the stage its first image binds is made before it", async () => {
+test('a water surface about to join asks the front layer from its join on: the stage its first image binds is made before it', async () => {
   const prepared: string[] = []
   const stage = (name: string) => ({ prepare: async () => void prepared.push(name) })
   const blendPipelines = {

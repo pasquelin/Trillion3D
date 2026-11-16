@@ -26,9 +26,15 @@ import { SP_TARGET_DITHER, spCommon, spParams } from '../../../lighting/bounce/s
 import { spProbeRecords, spReach } from './probesWgsl.ts'
 import { rayFogLayoutEntries, type RayFogBindings } from '../../../lighting/rays/view/rayFog.ts'
 import { rayFogWgsl } from '../../../lighting/bounce/screen/rayFogWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { spRays } from './traceWgsl.ts'
-import { poseTableEntry, sceneHitVelocityAt } from '../../../lighting/rays/sceneTrace/sceneHitVelocityWgsl.ts'
+import {
+  poseTableEntry,
+  sceneHitVelocityAt,
+} from '../../../lighting/rays/sceneTrace/sceneHitVelocityWgsl.ts'
 
 /** The scene stage's bindings: the probes' records and pixels, the ray words, the radiance and ends written (the ends read and
  *  written in place), the cascades' uniform, the lights (the sky they hold), the list of the rays the screen left, the engine's blue

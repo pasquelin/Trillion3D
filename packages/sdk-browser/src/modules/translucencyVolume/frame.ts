@@ -17,7 +17,10 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import { ambientCubemapReady } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { lightFunctionResources } from '../lightFunctions/engine.ts'
-import { vsmConsumerResources, vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import {
+  vsmConsumerResources,
+  vsmOrStandIns,
+} from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
 import type { CascadeView } from './bounds.ts'
 import { sampledTranslucencyCells, sampledVolumeFog } from '../sampledLights/engine.ts'
 import {
@@ -25,7 +28,10 @@ import {
   type TranslucencyInputs,
   type TranslucencyVolumeGpu,
 } from './gpu.ts'
-import { disposeTranslucencyVolume, type TranslucencyVolumeState } from '../../lighting/translucency/read.ts'
+import {
+  disposeTranslucencyVolume,
+  type TranslucencyVolumeState,
+} from '../../lighting/translucency/read.ts'
 import { translucencyVolumeRuns } from './world/gate.ts'
 
 const newState = (): TranslucencyVolumeState => ({

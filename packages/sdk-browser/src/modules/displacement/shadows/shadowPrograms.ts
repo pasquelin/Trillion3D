@@ -2,10 +2,7 @@ import { NO_RASTERS, type GraphRasters } from '../../../materials/graph/graphRas
 import { COMPUTE, computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import {
-  tessLayoutEntries,
-  type TessProgram,
-} from '../../../visibility/tessellation/bindings.ts'
+import { tessLayoutEntries, type TessProgram } from '../../../visibility/tessellation/bindings.ts'
 import { planSource } from '../planWgsl.ts'
 import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
 import { vsmOcclusionEntries, vsmRenderParamsEntry } from '../../shadows/vsm/engine.ts'

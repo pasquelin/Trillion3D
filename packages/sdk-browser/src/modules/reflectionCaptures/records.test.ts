@@ -2,7 +2,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveReflectionCapture } from '../../../../sdk-core/src/scene/reflectionCapture/contracts.ts'
-import { CAPTURE_BLOCK_WORDS, CAPTURE_HEADER_WORDS, CAPTURE_RECORD_WORDS } from '../../lighting/reflectionCapture/layout.ts'
+import {
+  CAPTURE_BLOCK_WORDS,
+  CAPTURE_HEADER_WORDS,
+  CAPTURE_RECORD_WORDS,
+} from '../../lighting/reflectionCapture/layout.ts'
 import { packReflectionCaptures, reflectionCaptureSorted } from './records.ts'
 
 const R = resolveReflectionCapture

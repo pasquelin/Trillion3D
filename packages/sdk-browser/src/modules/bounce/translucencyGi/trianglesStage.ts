@@ -11,11 +11,17 @@ import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { startedTracedKernel } from '../cache/cacheKernels.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
+import {
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import { sceneRaysOf, type SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { TranslucencyGiState } from './gpu.ts'
 import type { GiResources } from '../../../lighting/translucencyGi/resources.ts'
 import type { GiTraceInputs } from './traceGroup.ts'

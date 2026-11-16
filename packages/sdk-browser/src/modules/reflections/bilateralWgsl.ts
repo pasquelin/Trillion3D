@@ -15,12 +15,21 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { REFLECTION_SIDE } from '../../lighting/reflections/constants.ts'
 import { FRONT_TRACED_FORMAT } from '../../lighting/reflections/frontLayer.ts'
 import { FRONT_PACK_WGSL } from '../../lighting/reflections/frontPackWgsl.ts'
-import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_TILES_WGSL,
+  REFLECTION_TRACE_BINDINGS as B,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
-import { REFLECTION_RESOLVE_WGSL, REFLECTION_REUSE_WGSL } from '../../lighting/reflections/resolveWgsl.ts'
+import {
+  REFLECTION_RESOLVE_WGSL,
+  REFLECTION_REUSE_WGSL,
+} from '../../lighting/reflections/resolveWgsl.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
-import { REFLECTION_PROBES_LEFT_WGSL, reflectionEnvironmentLobesWgsl } from '../../lighting/reflections/weight.ts'
+import {
+  REFLECTION_PROBES_LEFT_WGSL,
+  reflectionEnvironmentLobesWgsl,
+} from '../../lighting/reflections/weight.ts'
 import { REFLECTION_GROUP, reflectionBindingsWgsl } from '../../lighting/rays/view/viewLayout.ts'
 import { HIT_LIGHT_WGSL } from '../../lighting/rays/hit/constants.ts'
 

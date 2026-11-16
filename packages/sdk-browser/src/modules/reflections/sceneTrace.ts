@@ -4,7 +4,10 @@ import { REFLECTION_FATE_WGSL } from '../../lighting/reflections/censusWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../lighting/reflections/constantsWgsl.ts'
 import { RADIANCE_ANSWER, REFLECTION_LOBE_WGSL } from '../../lighting/reflections/field.ts'
 import { REFLECTION_REACH_WGSL } from '../../lighting/reflections/reach.ts'
-import { reflectionFieldWgsl, reflectionSurfaceHitWgsl } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  reflectionFieldWgsl,
+  reflectionSurfaceHitWgsl,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 
 /** What the scene stage answers (`reflectionSceneTrace`, here and in `sceneTraceHardware.ts`): the ray's answer, and whether it left the scene. */

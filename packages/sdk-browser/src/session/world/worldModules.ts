@@ -943,7 +943,10 @@ export function createWorldModules(host: ModulesHost) {
   let sky: SkyRun | undefined
   let disposed = false
   // Its stop reads the module's state, once the manager is made.
-  const compiler = createCompilerLife(() => manager.state('compiler'), () => disposed)
+  const compiler = createCompilerLife(
+    () => manager.state('compiler'),
+    () => disposed,
+  )
   const context = contextOf(host, compiler)
   const hearing = pictureHearing(host.pictured)
   const manager = createModuleManager<ModuleName, Context, Run>(

@@ -27,7 +27,10 @@ function gridModel() {
 
 test('the world partition module is on by default, with its part hlod and no settings family', () => {
   const { name, enabledByDefault, requires, parts } = WORLD_PARTITION_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['worldPartition', true, [], ['hlod']])
+  assert.deepEqual(
+    [name, enabledByDefault, requires, parts],
+    ['worldPartition', true, [], ['hlod']],
+  )
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldPartition')
   assert.deepEqual(owned, [])
 })

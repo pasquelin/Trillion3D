@@ -56,7 +56,10 @@ test('a scene that comes to hold a capture draws on without the code, and a read
 test("a scene with no capture, or the setting off, runs its frames and never loads the captures' code", async () => {
   const served = servedFamily('reflectionCaptures', loadReflectionCapturesCode)
   served.open()
-  for (const session of [capturesSession({}, false), capturesSession({ reflectionCaptures: false })])
+  for (const session of [
+    capturesSession({}, false),
+    capturesSession({ reflectionCaptures: false }),
+  ])
     try {
       await session.backend.prepare()
       await session.draw(3)

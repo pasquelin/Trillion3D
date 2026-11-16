@@ -9,10 +9,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import {
-  sortsFoldedDepth,
-  startDepthFold,
-} from '../../blend/objectShadow/objectShadowDepthFold.ts'
+import { sortsFoldedDepth, startDepthFold } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { SORTED_TRANSLUCENCY_SLOT } from './engine.ts'
 import { sortedTranslucencyArrived } from './kit.fixture.ts'
 

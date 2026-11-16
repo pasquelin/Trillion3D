@@ -218,8 +218,8 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  asked of it first (on by default, a declared deviation from the reference, so what a
      *  reflection shows does not follow what the camera sees); what the field does not hold or no
      *  card lights stays what the screen shows, and so does a hit whose ray's footprint is narrower
-     *  than the field's voxels there, a mirror's: the field would draw it as blocks. off takes every
-     *  hit, as the reference. @defaultValue true */
+     *  than the field's voxels there, a mirror's: the field would draw it as blocks. off takes
+     *  every hit, as the reference. @defaultValue true */
     reflectionScreenFieldlessOnly: flag('reflectionScreenFieldlessOnly', true),
     /** The iterations of the march a reflected ray makes of the depth pyramid before the scene
      *  answers (50 by default): a ray whose march spends them has hit nothing on the screen and
@@ -247,9 +247,6 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     /** Whether a reflected ray that left the outermost clipmap of the global distance field looks
      *  once more at what the screen shows, from there up to reflectionDistantScreenDistance, before
      *  the sky answers (on by default); it needs reflectionScreenTraces. false, it goes to the sky.
-     *  A ray that reads the radiance cache past its distance takes the cache's light instead, and
-     *  one the screen walked that far has nothing left to meet there: neither looks, the cache on or
-     *  off (a declared deviation: the reference's rays never look while the cache is on).
      *  @defaultValue true */
     reflectionDistantScreenTraces: flag('reflectionDistantScreenTraces', true),
     /** The steps of that far screen trace (16 by default), taken in a straight line over the
@@ -568,9 +565,8 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintBlue: nonNegative('reflectionSkylightLeakingTintBlue', 1),
     /** The albedo, from 0 up (0.25 by default), a hit surface is taken to have when it reflects the
-     *  leaking sky light: it scales reflectionSkylightLeaking. A hit no card lights, and the lit image
-     *  does not show, reflects the sky light's diffuse light at its face by it, never black. Takes a
-     *  finite number of at least 0. @defaultValue 0.25 */
+     *  leaking sky light: it scales reflectionSkylightLeaking. Takes a finite number of at least 0.
+     *  @defaultValue 0.25 */
     reflectionSkylightLeakingAverageAlbedo: nonNegative(
       'reflectionSkylightLeakingAverageAlbedo',
       0.25,

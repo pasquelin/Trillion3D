@@ -12,7 +12,10 @@ import { servedFamily } from '../../../frame/slots/passSlot.fixture.ts'
 import { readyMaterial } from './standaloneMask.ts'
 
 test('a light function whose graph waits for the compiler waits, not pending, no program weighed for it', () => {
-  const served = servedFamily('materialGraph', () => import('../../../materials/graph/graphCode.ts'))
+  const served = servedFamily(
+    'materialGraph',
+    () => import('../../../materials/graph/graphCode.ts'),
+  )
   try {
     const graph = material.graph('lightFunction')
     graph.output('emissive', graph.constant(1, 0.5, 0.25))

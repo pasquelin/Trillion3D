@@ -7,10 +7,7 @@ import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { taaRenderJitter, taaRenderMatrix } from './frame.ts'
 import { askVelocity } from './velocityFrame.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import {
-  noteTessellating,
-  tessellationDrawable,
-} from '../../visibility/tessellation/wanted.ts'
+import { noteTessellating, tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 import { runtime } from './frame.fixture.ts'
 import { jitterViewProjection, TAA_SAMPLES } from './jitter.ts'

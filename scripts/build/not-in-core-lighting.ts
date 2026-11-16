@@ -28,10 +28,7 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     // The ambient occlusion: its row, its passes, their programs and the views' state, fetched
     // with the renderer and its family by the first image that may draw it while its module runs.
     name: 'the ambient occlusion',
-    under: [
-      'sdk-browser/src/modules/ambientOcclusion/',
-      'sdk-core/src/modules/ambientOcclusion/',
-    ],
+    under: ['sdk-browser/src/modules/ambientOcclusion/', 'sdk-core/src/modules/ambientOcclusion/'],
     // The module's price, which the core reads through its light doors
     // (`modules/ambientOcclusion/world/engine.ts`,
     // `sdk-core/src/modules/ambientOcclusion/engine.ts`): the world's gate on its images, which its
@@ -58,7 +55,10 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     // fetched with the renderer and their family by the first image of a session whose blended
     // surfaces are lit from it, or by such layers as they join, while their module runs.
     name: 'the translucency lighting volume',
-    under: ['sdk-browser/src/modules/translucencyVolume/', 'sdk-core/src/modules/translucencyVolume/'],
+    under: [
+      'sdk-browser/src/modules/translucencyVolume/',
+      'sdk-core/src/modules/translucencyVolume/',
+    ],
     // The module's price, which the core reads through its light doors
     // (`modules/translucencyVolume/world/engine.ts`, `sdk-core/src/modules/translucencyVolume/engine.ts`):
     // the world's gate on its images and its one reading, which its life
@@ -73,7 +73,10 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     // holds, fetched with the renderer and their family by the first image of a session whose scene
     // holds a capture, while their module runs.
     name: 'the reflection captures',
-    under: ['sdk-browser/src/modules/reflectionCaptures/', 'sdk-core/src/modules/reflectionCaptures/'],
+    under: [
+      'sdk-browser/src/modules/reflectionCaptures/',
+      'sdk-core/src/modules/reflectionCaptures/',
+    ],
     // The module's price, which the core reads through its light doors
     // (`modules/reflectionCaptures/world/engine.ts`, `sdk-core/src/modules/reflectionCaptures/engine.ts`):
     // the world's gate on its images and its one reading, which its life
@@ -88,7 +91,10 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     // runtime holds, fetched with the renderer and their family by the first image of a session
     // whose scene holds one, while their module runs.
     name: 'the planar reflections',
-    under: ['sdk-browser/src/modules/planarReflections/', 'sdk-core/src/modules/planarReflections/'],
+    under: [
+      'sdk-browser/src/modules/planarReflections/',
+      'sdk-core/src/modules/planarReflections/',
+    ],
     // The module's price, which the core reads through its light doors
     // (`modules/planarReflections/world/engine.ts`, `sdk-core/src/modules/planarReflections/engine.ts`):
     // the world's gate on its images and its one reading, which its life

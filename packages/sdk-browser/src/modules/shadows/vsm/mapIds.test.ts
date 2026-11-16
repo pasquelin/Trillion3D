@@ -18,7 +18,10 @@ import {
 import { VsmMapIds } from './mapIds.ts'
 import { VsmLightCache } from './lightCache.ts'
 import { VsmCacheManager } from './cacheManager.ts'
-import { VSM_MAX_SINGLE_PAGE_MAPS, VSM_RECORD_MAP_COUNT } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAX_SINGLE_PAGE_MAPS,
+  VSM_RECORD_MAP_COUNT,
+} from '../../../lighting/shadows/vsm/constants.ts'
 
 /** An entry of `maps` maps, distant or not (`VsmLightCache.updateLocal`). */
 const entryOf = (id: string, maps: number, distant = false) => {

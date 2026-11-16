@@ -24,7 +24,10 @@ import {
   NO_SCENE_MASKS,
   type SceneMaskPrograms,
 } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskedLayoutEntries, sceneMaskWgsl } from '../../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import {
+  sceneMaskedLayoutEntries,
+  sceneMaskWgsl,
+} from '../../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 
 /** The format of the texture the rays write what they met in. */

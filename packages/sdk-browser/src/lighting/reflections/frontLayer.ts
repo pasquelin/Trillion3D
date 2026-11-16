@@ -318,11 +318,7 @@ function releaseFrontLit(
  *  with the image that may still name them, their bytes taken off `bytes` — the traced reflections
  *  module's stop: the next pass that writes the reflecting surface makes them again. Whether it
  *  held them. */
-function releaseFrontGrids(
-  device: GPUDevice,
-  held: FrontHeld,
-  bytes: { targetBytes: number },
-) {
+function releaseFrontGrids(device: GPUDevice, held: FrontHeld, bytes: { targetBytes: number }) {
   const { grids } = held
   const [width, height] = grids.pixels
   if (width * height <= 1) return false

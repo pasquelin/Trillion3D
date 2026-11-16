@@ -18,17 +18,28 @@ import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
 import { lightFunctionLayoutEntry } from '../../../lighting/lightFunction/bindings.ts'
 import { lightProfileLayoutEntries } from '../../../lighting/lightProfile/profileBindings.ts'
 import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../../lighting/rays/hit/constants.ts'
-import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../../lighting/rays/hit/hostWgsl.ts'
+import {
+  litDirectHostWgsl,
+  litListWgsl,
+  litPathHostOf,
+} from '../../../lighting/rays/hit/hostWgsl.ts'
 import { LIT_THREADS } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../../lighting/rays/hit/pathWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import { VISUALIZE_MODE } from '../../../lighting/surfaceCache/visualizeModes.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
 import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
-import { BOUNCE_CM_WGSL, tracedCardLightWgsl, tracedLitCardsWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
+import {
+  BOUNCE_CM_WGSL,
+  tracedCardLightWgsl,
+  tracedLitCardsWgsl,
+} from '../../../lighting/bounce/tracedHitWgsl.ts'
 import {
   CACHE_LIT_BINDINGS as O,
   CACHE_SPLAT_BINDINGS,

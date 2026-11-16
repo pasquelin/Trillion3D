@@ -64,7 +64,11 @@ function profiledWorld(t: TestContext, read = ANSWERED) {
   const life = createSlotLife(gate, () => {
     if (session) followed.push(session.backend.followLightProfiles())
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, lightProfiles: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lightProfiles: life,
+  })
   t.after(async () => {
     modules.dispose()
     await session?.close()
@@ -95,7 +99,11 @@ test("the profiles' word turns their world's gate and tells the world; a session
   const gate = createLightProfilesGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, lightProfiles: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lightProfiles: life,
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('lightProfiles')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
@@ -159,7 +167,9 @@ test('a profile read under way at the stop is aborted and its end told nowhere; 
   // A cache whose read ends only when its asker aborts it.
   const world = profiledWorld(t, (_id, signal) => {
     signals.push(signal!)
-    return new Promise((_, refuse) => signal!.addEventListener('abort', () => refuse(signal!.reason)))
+    return new Promise((_, refuse) =>
+      signal!.addEventListener('abort', () => refuse(signal!.reason)),
+    )
   })
   const session = world.open()
   const failed = t.mock.method(session.rt.diag, 'diagnosticFailure', () => {})

@@ -16,7 +16,11 @@
 // view's shadows at its peak for as long as it stayed away; one asked and held at rest keeps it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_POOL_PAGES, VSM_PRESSURE_BIAS_STEP, VSM_PRESSURE_CALM_FRAMES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_POOL_PAGES,
+  VSM_PRESSURE_BIAS_STEP,
+  VSM_PRESSURE_CALM_FRAMES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../../lighting/shadows/vsm/mapSettings.ts'
 import {

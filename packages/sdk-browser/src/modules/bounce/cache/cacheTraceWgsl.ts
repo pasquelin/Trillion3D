@@ -1,11 +1,19 @@
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslFn, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf, lightWordsWgsl } from '../../../gpu/core/lightWords.ts'
-import { rawChannels, rawDeps, rawLightOf, rawWordOf } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
+import {
+  rawChannels,
+  rawDeps,
+  rawLightOf,
+  rawWordOf,
+} from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
 import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'

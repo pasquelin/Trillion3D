@@ -121,7 +121,10 @@ export const MODULES = [
   // world (`life/`); tests read the rest through the kit.
   {
     name: 'foliage',
-    folders: ['packages/sdk-browser/src/modules/foliage/', 'packages/sdk-core/src/modules/foliage/'],
+    folders: [
+      'packages/sdk-browser/src/modules/foliage/',
+      'packages/sdk-core/src/modules/foliage/',
+    ],
     held: true,
   },
   // The glTF export, a module of no image: its code the `gltfExport` family. Its doors the core's

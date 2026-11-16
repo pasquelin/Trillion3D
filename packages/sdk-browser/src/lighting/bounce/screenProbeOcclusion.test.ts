@@ -6,11 +6,7 @@ import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbe
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { fastAcos } from '../../../../math/src/wgsl/geometry.ts'
-import {
-  kernelShapeOf,
-  screenProbeSources,
-  SP_QUANTIZE,
-} from '../../modules/bounce/kit.fixture.ts'
+import { kernelShapeOf, screenProbeSources, SP_QUANTIZE } from '../../modules/bounce/kit.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { SP_THIN_FEATURE } from './screen/traceFeatureWgsl.ts'
 import { code } from './screenProbeUltra.fixture.ts'

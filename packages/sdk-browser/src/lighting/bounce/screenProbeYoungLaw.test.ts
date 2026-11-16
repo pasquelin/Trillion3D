@@ -4,9 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import {
-  youngShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { youngShader } from '../../modules/bounce/kit.fixture.ts'
 import * as law from '../../../../math/src/wgsl/youngHistory.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
 import { near } from './screenProbeYoung.fixture.ts'

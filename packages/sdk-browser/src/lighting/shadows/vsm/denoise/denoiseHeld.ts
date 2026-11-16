@@ -38,7 +38,10 @@ export interface DenoiseState {
 /** The groups of one mask's passes, each made again only where what it names moved
  *  (`createCachedGroup`): the tile statistics', the marks', and the filter passes', which take turns
  *  between the mask and the two scratch images — never one a frame. */
-export type DenoiseGroups = Record<'tiles' | 'mark' | 'filter', ReturnType<typeof createCachedGroup>>
+export type DenoiseGroups = Record<
+  'tiles' | 'mark' | 'filter',
+  ReturnType<typeof createCachedGroup>
+>
 
 export const states = new WeakMap<GPUDevice, DenoiseState>()
 
@@ -73,5 +76,6 @@ export function disposeDenoise(device: GPUDevice) {
   releaseDenoise(device)
   states.delete(device)
   retire(device, state.ring)
-  if (state.tiles) for (const buffer of [state.tiles.args, state.tiles.counter]) retire(device, buffer)
+  if (state.tiles)
+    for (const buffer of [state.tiles.args, state.tiles.counter]) retire(device, buffer)
 }

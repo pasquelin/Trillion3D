@@ -2,7 +2,12 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { composeMatrix4 } from '../../../../math/src/matrix/matrix4Compose.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../../math/src/vector/vector.ts'
-import { BOX_VALUES, boxEmpty, boxTransform, boxUnionBox } from '../../../../math/src/geometry/box.ts'
+import {
+  BOX_VALUES,
+  boxEmpty,
+  boxTransform,
+  boxUnionBox,
+} from '../../../../math/src/geometry/box.ts'
 import { checked } from '../../geometry/cluster/checked.ts'
 import { cookedPhysics, type CookedPhysics, type CookedTile } from '../../physics/cooked/engine.ts'
 import { cookedHref, type Model } from '../../physics/tiles/engine.ts'

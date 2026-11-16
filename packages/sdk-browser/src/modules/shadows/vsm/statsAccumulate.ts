@@ -22,7 +22,11 @@ import {
   VSM_COUNTERS,
   VSM_STATS_WORDS,
 } from '../../../lighting/shadows/vsm/constants.ts'
-import { vsmBufferGroup, vsmComputePipe, type VsmComputePipe } from '../../../lighting/shadows/vsm/passKit.ts'
+import {
+  vsmBufferGroup,
+  vsmComputePipe,
+  type VsmComputePipe,
+} from '../../../lighting/shadows/vsm/passKit.ts'
 
 /** @internal The most frames one accumulation holds; the frames past it are not kept. */
 export const VSM_ACCUMULATE_MAX_FRAMES = 512 * 1024

@@ -76,15 +76,15 @@ test('the screen probes, the occlusion, the shadows and the subsurface read the 
 
 test('the occlusion’s horizon noise turns on the lighting phase, its history age on the image number', () => {
   assert.match(readFileSync(HORIZON_PARAMS_SOURCE, 'utf8'), /pauseJitter \? 0 : image\.noiseIndex/)
-  assert.match(
-    readFileSync(SUBSURFACE_FRAME_SOURCE, 'utf8'),
-    /image\.frame = lightingPhase\(rt\)/,
-  )
+  assert.match(readFileSync(SUBSURFACE_FRAME_SOURCE, 'utf8'), /image\.frame = lightingPhase\(rt\)/)
 })
 
 test('the translucency volume’s noise and the feedback’s place in its tile count from the light’s start', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.match(read('../../../modules/bounce/translucencyGi/image.ts'), /IMAGE\.frame = lightingPhase\(rt\)/)
+  assert.match(
+    read('../../../modules/bounce/translucencyGi/image.ts'),
+    /IMAGE\.frame = lightingPhase\(rt\)/,
+  )
   assert.match(
     read('../feedbackBuffer.ts'),
     /feedbackTileJitter\(Math\.max\(0, cache\.feedbackFrame - from\), tile\)/,

@@ -12,7 +12,10 @@ import {
   encodeVsmPageMapping,
   keepVsmFrame,
 } from './pageManagementEncode.ts'
-import { VSM_PER_PAGE_BIN_COUNT, vsmPmContextBytes } from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
+import {
+  VSM_PER_PAGE_BIN_COUNT,
+  vsmPmContextBytes,
+} from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
 import {
   VSM_PM_GROUP_PARAMS,
   VSM_PM_GROUP_PER_PAGE,

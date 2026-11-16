@@ -2,7 +2,10 @@
  * THE PLAN'S UPLOADS (`frameSetup.ts`): the projection data the page marking reads, by id, and the
  * next-map data the page address update reads, by previous id — each where it changed alone.
  */
-import { VSM_MAX_SINGLE_PAGE_MAPS, VSM_PROJECTION_RECORD_BYTES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAX_SINGLE_PAGE_MAPS,
+  VSM_PROJECTION_RECORD_BYTES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import {
   VSM_HISTORY_BLEND_WORD,
   VSM_HISTORY_SUN_WORD,

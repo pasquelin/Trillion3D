@@ -3,7 +3,12 @@
 // (`depthField.fixture.ts`) of boxes seen by a camera (`boxes.fixture.ts`).
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { depthField, depthLoads, HIZ_DEPTH_READERS, type DepthField } from '../../lighting/reflections/depthField.fixture.ts'
+import {
+  depthField,
+  depthLoads,
+  HIZ_DEPTH_READERS,
+  type DepthField,
+} from '../../lighting/reflections/depthField.fixture.ts'
 import { viewOf, type Views } from '../../lighting/reflections/sceneView.fixture.ts'
 import { reflectionStagesWgsl } from '../../lighting/reflections/wgsl.ts'
 import { reflectionSceneTraceWgsl } from './sceneTrace.ts'

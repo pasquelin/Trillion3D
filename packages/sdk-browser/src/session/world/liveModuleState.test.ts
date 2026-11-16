@@ -39,7 +39,11 @@ test("a world disposed whose scene still names it: its export, its fit and its s
   modules.dispose()
   assert.ok((await scene.exportGltf()).json, 'written, as before its module')
   refuseFitOff(root)
-  assert.equal(liveModuleState(foliageWordsOf(root)(), 'foliage'), undefined, 'no word: a read goes on')
+  assert.equal(
+    liveModuleState(foliageWordsOf(root)(), 'foliage'),
+    undefined,
+    'no word: a read goes on',
+  )
 })
 
 test("one refusal of a module's calls: its part too, and none asked of the manager where the module's own word says it runs", () => {
@@ -51,7 +55,9 @@ test("one refusal of a module's calls: its part too, and none asked of the manag
     details: { module: 'terrain', part: 'grass' },
   })
   modules.page.set('terrain', false)
-  assert.throws(() => refuseModuleOff('terrain.create', 'terrain', modules.page), { code: 'MODULE_OFF' })
+  assert.throws(() => refuseModuleOff('terrain.create', 'terrain', modules.page), {
+    code: 'MODULE_OFF',
+  })
   const unasked = { state: () => assert.fail('the manager asked') }
   assert.doesNotThrow(() => refuseModuleOff('a hot call', 'terrain', unasked, true))
   modules.dispose()

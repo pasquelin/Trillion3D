@@ -35,7 +35,10 @@ import {
   type HeldWaits,
 } from '../../classic/atlas/resolutionBudget.ts'
 import type { VsmFramePlan } from '../frameSetup.ts'
-import { writeLocalShadowResolution, type VsmGateView } from '../../../../lighting/shadows/vsm/localGate.ts'
+import {
+  writeLocalShadowResolution,
+  type VsmGateView,
+} from '../../../../lighting/shadows/vsm/localGate.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 const data = new ArrayBuffer(DENSE_MAX_ENTRIES * DENSE_ENTRY_WORDS * 4)

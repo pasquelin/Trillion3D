@@ -6,7 +6,11 @@ import {
   type Written,
 } from '../../../lighting/shadows/classic/cascadeSplits.ts'
 import { localMip } from './denseLevels.ts'
-import { localTileSide, type AtlasMap, type DrawBias } from '../../../lighting/shadows/classic/atlas/atlasPlan.ts'
+import {
+  localTileSide,
+  type AtlasMap,
+  type DrawBias,
+} from '../../../lighting/shadows/classic/atlas/atlasPlan.ts'
 import { spotDrawBias, type DrawBiasSettings, type UserBias } from './atlas/drawBias.ts'
 import { heldSunCascades } from './denseCascades.ts'
 

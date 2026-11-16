@@ -49,7 +49,12 @@ test('turned on after the first image: no part of the sky while its programs com
       assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the programs')
       assert.equal(skyShown(session.rt), false, 'not shown while its programs compile')
       assert.equal(session.rt.gpu.clouds, undefined, 'no cloud drawn, none of the view made')
-      assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })
+      assert.deepEqual(shownParts(session), {
+        clouds: false,
+        light: false,
+        held: false,
+        shade: false,
+      })
     }
     assert.notEqual(cloudShadowStateOf(session.rt).source, undefined, 'its sources set meanwhile')
     land()
@@ -60,7 +65,11 @@ test('turned on after the first image: no part of the sky while its programs com
     // The image the landing came in at its entry, read as it was drawn: every part in it.
     const parts = shownParts(session)
     assert.equal(parts.clouds && parts.light && parts.held, true, 'every part in the landing image')
-    assert.equal(parts.shade, cloudShadowStateOf(session.rt).set !== undefined, 'the shade it built')
+    assert.equal(
+      parts.shade,
+      cloudShadowStateOf(session.rt).set !== undefined,
+      'the shade it built',
+    )
   } finally {
     land()
     await session.close()
@@ -101,7 +110,7 @@ test('a program of the sky refused keeps it hidden no longer: the sky lands with
     hold()
     start(session, gate)
     await untilShown(session)
-    assert.equal(skyShown(session.rt), true, 'landed though the clouds\' tracing is refused')
+    assert.equal(skyShown(session.rt), true, "landed though the clouds' tracing is refused")
     await draw(session.backend, 1)
     const parts = shownParts(session)
     assert.equal(parts.clouds, false, 'no cloud drawn without its tracing')
@@ -132,7 +141,12 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
     }
     assert.equal(ready(), true, "the sky light's cube whole and the clouds' shade built")
     assert.equal(skyShown(rt), false, 'hidden while the clouds compile')
-    assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })
+    assert.deepEqual(shownParts(session), {
+      clouds: false,
+      light: false,
+      held: false,
+      shade: false,
+    })
     assert.equal(backdropDrawn(session), false, 'no backdrop drawn, its picture built')
     land()
     await untilShown(session)

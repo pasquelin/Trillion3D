@@ -30,9 +30,7 @@ export const translucencyGiSettings = (rt: WebgpuPagesRuntime) =>
  *  surface the transparent pass draws — not one a class move retired (`drawnBlendItems`) —, the fog's cells or a heterogeneous volume
  *  its module draws (`drawsVolumes`). */
 const hasReaders = (rt: WebgpuPagesRuntime) =>
-  drawnBlendItems(rt.blendState) > 0 ||
-  sceneBuildsFogVolume(rt) ||
-  drawsVolumes(rt.context)
+  drawnBlendItems(rt.blendState) > 0 || sceneBuildsFogVolume(rt) || drawsVolumes(rt.context)
 
 /** Whether the volume is made this image: the setting is on, the lit image is shown, the screen probes cast (their parameters are the
  *  march's, and, where the cache is shared, they own the radiance cache the cells read) and the scene holds something that reads it. */

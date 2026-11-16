@@ -8,7 +8,10 @@ import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
 import { VSM_PREFILTERED_WGSL } from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import { vsmFilterableKernels } from './filterableWgsl.ts'
 import { vsmFroxelPageMarkingWgsl } from './froxel/froxelMarkWgsl.ts'
-import { vsmCoarseMarkingWgsl, vsmPixelPageMarkingWgsl } from '../../../lighting/shadows/vsm/markingWgsl.ts'
+import {
+  vsmCoarseMarkingWgsl,
+  vsmPixelPageMarkingWgsl,
+} from '../../../lighting/shadows/vsm/markingWgsl.ts'
 import { vsmPageManagementKernels } from './pageManagementWgsl.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmRenderCullWgsl } from './render/renderCullWgsl.ts'

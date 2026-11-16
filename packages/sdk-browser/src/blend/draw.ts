@@ -256,8 +256,13 @@ export function drawBlendPass(
   pass.end()
   overdraw?.after(encoder)
   if (sorted)
-    encoded += sortedTranslucencyCode()!.encodeOit(rt, device, encoder, sorted, (sortedPass, ranked) =>
-      drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
+    encoded += sortedTranslucencyCode()!.encodeOit(
+      rt,
+      device,
+      encoder,
+      sorted,
+      (sortedPass, ranked) =>
+        drawBlendRuns(rt, device, sortedPass, ranked, { view: views.colour, nearFirst: true }),
     )
   encoded += drawModulation(rt, device, encoder, dual, drawn, allRuns, holdout, target)
   encoded += drawResponsive(rt, device, encoder, pipelines, views.responsive, target)

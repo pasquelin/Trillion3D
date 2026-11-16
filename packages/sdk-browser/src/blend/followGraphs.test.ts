@@ -24,7 +24,11 @@ function glassRuntime() {
   const refused: string[] = []
   let reads = 0
   const rt = {
-    context: { shadowVirtualEnable: false, translucentObjectShadows: false, oitSortedPixels: false },
+    context: {
+      shadowVirtualEnable: false,
+      translucentObjectShadows: false,
+      oitSortedPixels: false,
+    },
     gpu: { device },
     vis: {
       blendPipelines: { world: { exclusion: false, objectShadow: false, oit: false }, graphs: [] },
@@ -58,7 +62,11 @@ test('a build refused over a glass’s graph costs no image; the glass marked ag
   const { rt, device, glass, refused, reads, reset } = glassRuntime()
   followBlendGraphs(rt, new Set([glass]))
   await blendWorldLanding(rt)
-  assert.deepEqual(refused, ['forward-material-pipeline-failed'], 'the build over the glass refused')
+  assert.deepEqual(
+    refused,
+    ['forward-material-pipeline-failed'],
+    'the build over the glass refused',
+  )
   reset()
   for (let entry = 0; entry < 10; entry++) followBlendWorld(rt, device)
   assert.equal(reads(), 0, 'refused at this plan and variant: no item read at the frames’ entries')

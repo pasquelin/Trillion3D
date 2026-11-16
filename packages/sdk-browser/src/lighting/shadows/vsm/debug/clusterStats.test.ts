@@ -47,5 +47,9 @@ test('the clusters are counted for their table only while the instruments module
   assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), true)
   gate.drawn = false
   assert.equal(vsmCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), false)
-  assert.equal(vsmCountsClusters({ context: {} } as never, shadows), true, 'a session no world opened')
+  assert.equal(
+    vsmCountsClusters({ context: {} } as never, shadows),
+    true,
+    'a session no world opened',
+  )
 })

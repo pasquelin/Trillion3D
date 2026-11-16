@@ -26,11 +26,23 @@ test("the front layer's grids are given back a texel, retired, their bytes taken
   const counted = bytes.targetBytes
   assert.equal(layer.releaseGrids(bytes), true)
   assert.deepEqual(layer.grids.pixels, [1, 1], 'a texel again')
-  assert.equal(counted - bytes.targetBytes, gridBytes(8, 4) - gridBytes(1, 1), 'its bytes taken off')
+  assert.equal(
+    counted - bytes.targetBytes,
+    gridBytes(8, 4) - gridBytes(1, 1),
+    'its bytes taken off',
+  )
   const textures = grown.textures as unknown[]
-  assert.equal(textures.some((made) => gpu.destroyed.includes(made as never)), false, 'retired')
+  assert.equal(
+    textures.some((made) => gpu.destroyed.includes(made as never)),
+    false,
+    'retired',
+  )
   destroyRetired(device)
-  assert.equal(textures.every((made) => gpu.destroyed.includes(made as never)), true, 'destroyed')
+  assert.equal(
+    textures.every((made) => gpu.destroyed.includes(made as never)),
+    true,
+    'destroyed',
+  )
   layer.begin(2, front, 1, bytes)
   assert.deepEqual(layer.grids.pixels, [8, 4], 'made again by the next reflecting pass')
 })
@@ -44,9 +56,16 @@ test("a closure's grids are given back, made again by the next read", () => {
   })
   const [side] = createClosureSides(device, 8, 4, 2, target, 2).sides
   const given: unknown[] = []
-  assert.equal(side!.releaseGrids((grids) => given.push(grids)), false, 'none made yet')
+  assert.equal(
+    side!.releaseGrids((grids) => given.push(grids)),
+    false,
+    'none made yet',
+  )
   const made = side!.grids
-  assert.equal(side!.releaseGrids((grids) => given.push(grids)), true)
+  assert.equal(
+    side!.releaseGrids((grids) => given.push(grids)),
+    true,
+  )
   assert.deepEqual([given.length, given[0] === made], [1, true])
   assert.notEqual(side!.grids, made, 'made again by the next read')
 })
@@ -59,13 +78,19 @@ test("the meshes' grid the trace made of its own is given back, never one the sc
   const given: unknown[] = []
   traced.meshes.grid.view = view('own')
   const before = traced.meshes
-  assert.equal(traced.releaseMeshes((made) => given.push(made)), true)
+  assert.equal(
+    traced.releaseMeshes((made) => given.push(made)),
+    true,
+  )
   assert.equal(given.length, 1)
   assert.notEqual(traced.meshes, before, 'the stage made anew')
   assert.equal(traced.meshes.grid.view, undefined)
   // A view whose screen probes keep a grid reads theirs (`reflectionMeshesOf`): theirs to give back.
   traced.meshes.grid = { view: view('lent'), why: undefined }
-  assert.equal(traced.releaseMeshes((made) => given.push(made)), false)
+  assert.equal(
+    traced.releaseMeshes((made) => given.push(made)),
+    false,
+  )
   traced.meshes.grid.view = view('own again')
   traced.dispose()
   assert.deepEqual(disposed, ['own again'], 'the disposal gives back its own alone')

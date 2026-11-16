@@ -9,9 +9,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { historyReads } from './probeHistory.fixture.ts'
-import {
-  probeFilterShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { probeFilterShader } from '../../modules/bounce/kit.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 
 const program = probeFilterShader(8, [4, 2])

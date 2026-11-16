@@ -35,7 +35,11 @@ function sampledWorld(t: TestContext) {
     if (on) session.backend.passSlotStarted()
     else released.push(session.backend.releasePassSlot('sampledLights'))
   })
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, sampledLights: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    sampledLights: life,
+  })
   const settings = createWorldSettings()
   followSettingWord(settings, modules.page, 'sampledLights')
   t.after(() => {
@@ -115,8 +119,5 @@ test("an editor's off holds over the page's setting; cleared, the page's word ho
     ['editor', false],
   )
   world.modules.page.editor.clear('sampledLights')
-  assert.deepEqual(
-    [world.modules.page.state('sampledLights').by, world.gate.drawn],
-    ['page', true],
-  )
+  assert.deepEqual([world.modules.page.state('sampledLights').by, world.gate.drawn], ['page', true])
 })

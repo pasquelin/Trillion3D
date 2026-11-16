@@ -26,10 +26,18 @@ test("the reservoirs' scene trace kept while the session wakes for the bounce's 
   const { device } = fakeDevice()
   const rt = gatherRuntime(
     device,
-    { finalGatherMethod: 'reservoirs', screenProbeSceneTraces: true, screenProbeHardwareRayTracing: true },
+    {
+      finalGatherMethod: 'reservoirs',
+      screenProbeSceneTraces: true,
+      screenProbeHardwareRayTracing: true,
+    },
     false,
   )
   assert.equal(reservoirsTraced(rt), false, 'the bounce off: none')
   rt.bounce.waking = true
-  assert.equal(reservoirsTraced(rt), true, 'waking for its code: kept ahead of the image that wakes it')
+  assert.equal(
+    reservoirsTraced(rt),
+    true,
+    'waking for its code: kept ahead of the image that wakes it',
+  )
 })

@@ -1,9 +1,7 @@
 // The screen probes' pre-blur near what moves (`preBlurWgsl.ts`, `spPreBlur`) run alone in JavaScript (`shaderRun`) on a field the
 // tests write (`screenProbePreBlur.test.ts`, `screenProbeNearMovers.test.ts`).
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  temporalShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The pre-blur alone, at the pixel (32, 32) of a 64 × 64 image of probe tile 16, eight taps over four pixels turned by a quarter: the
  *  pixel reads 0.5 of light and of occlusion, every neighbour `light` where it is read and 0.8 of occlusion, its surface on the pixel's

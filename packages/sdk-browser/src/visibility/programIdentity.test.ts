@@ -13,7 +13,12 @@ import { binsSource } from './bins/binsWgsl.ts'
 import { measureSource } from '../geometry/dag/info/measureWgsl.ts'
 import { rasterSource } from './raster/shader.ts'
 import { depthExportShader, exportSource } from './raster/exportWgsl.ts'
-import { diceSource, planSource, seedSource, splitSource } from '../modules/displacement/kit.fixture.ts'
+import {
+  diceSource,
+  planSource,
+  seedSource,
+  splitSource,
+} from '../modules/displacement/kit.fixture.ts'
 import { SHADE_BINS_SHADER, SHADE_BINS_SUBGROUP_SHADERS } from './shader/shadeBinKernelsWgsl.ts'
 import { SHADE_SHADER } from './shader/shadeWgsl.ts'
 import { VIS_SHADER } from './shader/visShader.fixture.ts'

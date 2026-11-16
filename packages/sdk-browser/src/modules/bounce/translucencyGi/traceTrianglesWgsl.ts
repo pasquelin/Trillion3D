@@ -20,12 +20,19 @@ import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
 import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spReach } from '../screen/probesWgsl.ts'
 import { bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
+import {
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
+import {
+  giFormatWgsl,
+  giQuantizeWgsl,
+  GI_VISIBLE_WGSL,
+} from '../../../lighting/translucencyGi/frameWgsl.ts'
 import { TRANSLUCENCY_GI_GROUP } from '../../../lighting/translucencyGi/layout.ts'
 import { GI_PARAMS_WGSL, GI_SHARED_WGSL, TRACE_GI_LIGHT } from './traceWgsl.ts'
 

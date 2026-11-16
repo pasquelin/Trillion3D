@@ -3,7 +3,12 @@ import { standInTexture } from '../../gpu/core/standIns.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
-import { PASS_ARG_WORDS, PASS_DISPATCH_WORDS, PATCH_WORDS, TABLE_DATA_WORD } from '../../visibility/tessellation/contract.ts'
+import {
+  PASS_ARG_WORDS,
+  PASS_DISPATCH_WORDS,
+  PATCH_WORDS,
+  TABLE_DATA_WORD,
+} from '../../visibility/tessellation/contract.ts'
 import { buildTessellationTable } from './table/build.ts'
 import {
   TESS_CHAINS,

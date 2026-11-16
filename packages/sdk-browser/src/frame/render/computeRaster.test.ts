@@ -73,7 +73,12 @@ test('a frame that tessellates nothing allocates, compiles and dispatches nothin
 /** The kernels a frame of `run`, a raster that tessellates, dispatches once its capacity is
  *  followed and the kernels it binds landed: the image's word asks them
  *  (`../../visibility/tessellation/ready.ts`), the frame binds them once they landed. */
-async function tessellatedFrame({ device, raster, frame, askKernels }: ReturnType<typeof rasterOf>) {
+async function tessellatedFrame({
+  device,
+  raster,
+  frame,
+  askKernels,
+}: ReturnType<typeof rasterOf>) {
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
   askKernels()
   await new Promise((done) => setTimeout(done, 0))

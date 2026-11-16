@@ -14,12 +14,18 @@ import {
   VSM_TRACE_KINDS_LOCAL,
   VSM_TRACE_KINDS_SUN,
 } from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
-import { VSM_PROJECTION_MAX_PASS_LIGHTS, VSM_PROJECTION_VIEW_BYTES } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import {
+  VSM_PROJECTION_MAX_PASS_LIGHTS,
+  VSM_PROJECTION_VIEW_BYTES,
+} from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { writeVsmProjectionFrame, type VsmProjectionLight } from './projectionPass.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { VSM_PROJECTION_HEADER_WORDS, VSM_PROJECTION_VIEW_WORD } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import {
+  VSM_PROJECTION_HEADER_WORDS,
+  VSM_PROJECTION_VIEW_WORD,
+} from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { VSM_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'

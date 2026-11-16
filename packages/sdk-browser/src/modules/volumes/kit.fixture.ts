@@ -22,10 +22,7 @@ export {
   SV_FLUSH_REFINED_WGSL,
   SV_REFINE_SPARSE_VOXELS_WGSL,
 } from './sparseVoxels/refineSparseVoxelsWgsl.ts'
-export {
-  SV_BOX_HIERARCHY_WGSL,
-  SV_MIN_LEVEL_WGSL,
-} from './sparseVoxels/boxHierarchyWgsl.ts'
+export { SV_BOX_HIERARCHY_WGSL, SV_MIN_LEVEL_WGSL } from './sparseVoxels/boxHierarchyWgsl.ts'
 export { SV_BLAS_WGSL } from './sparseVoxels/sparseVoxelBlasWgsl.ts'
 export { AVSM_COMBINE_WGSL } from './volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
 export { AVSM_COMPRESS_WGSL } from './volumetricShadow/compressVolumetricShadowMapWgsl.ts'

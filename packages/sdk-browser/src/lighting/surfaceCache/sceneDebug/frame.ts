@@ -383,7 +383,14 @@ function drawPointViews(
   }
   if (cacheView?.radiosityProbes) {
     state.radiosityProbes ??= createRadiosityProbes(device)
-    state.radiosityProbes.encode(rt, encoder, gpu.displayView!, gpu.displaySize, relative, cacheView)
+    state.radiosityProbes.encode(
+      rt,
+      encoder,
+      gpu.displayView!,
+      gpu.displaySize,
+      relative,
+      cacheView,
+    )
   } else if (state.radiosityProbes) {
     retirePart(rt.gpu.device, state.radiosityProbes)
     state.radiosityProbes = undefined

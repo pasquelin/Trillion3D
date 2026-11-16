@@ -33,7 +33,11 @@ import {
   poolWorkWords,
   type PoolShape,
 } from '../../../lighting/bounce/pool/poolLayout.ts'
-import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER, markImageGroups } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
+import {
+  MARK_IMAGE_SHADER,
+  MARK_PROBES_SHADER,
+  markImageGroups,
+} from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from './poolWgsl.ts'
 import type { MarkProbes, MarkSurface, PoolStats } from '../../../lighting/bounce/pool/marks.ts'
 

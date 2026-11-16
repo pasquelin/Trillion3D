@@ -11,7 +11,11 @@
  * hold them (`planVirtualShadowFrame`). The next-map data each map leaves under its previous id is kept
  * here too. Where each map's table lies is the table packing's (`tableBlocks.ts`).
  */
-import { VSM_MAX_SINGLE_PAGE_MAPS, VSM_RECORD_MAP_COUNT, VSM_NEXT_ID_VALID } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAX_SINGLE_PAGE_MAPS,
+  VSM_RECORD_MAP_COUNT,
+  VSM_NEXT_ID_VALID,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmLightCache, VsmNextMap } from './lightCache.ts'
 
 /** Next-map data stride on the GPU (`VsmNextMap`). */

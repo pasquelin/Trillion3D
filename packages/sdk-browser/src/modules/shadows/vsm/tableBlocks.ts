@@ -8,7 +8,11 @@
  * the tables adds (`vsmTableLevelOrigin`). A light far from the eye thus takes one entry, a near one
  * a whole block: the tables follow the view, whatever the count of lights.
  */
-import { VSM_LEVEL0_PAGES, VSM_MIPS, VSM_PAGE_TABLE_BLOCK_HEIGHT } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_LEVEL0_PAGES,
+  VSM_MIPS,
+  VSM_PAGE_TABLE_BLOCK_HEIGHT,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VSM_TABLES_PER_ROW } from '../../../lighting/shadows/vsm/layout.ts'
 
 /** The rows a table of side `side` spans: its level and its mip tail below, one for a one-entry

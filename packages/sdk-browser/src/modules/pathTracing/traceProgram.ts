@@ -1,4 +1,7 @@
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { PT_AIR_BINDINGS, PT_AIR_STRUCT } from './airMediumWgsl.ts'
 import { ptCloudDeclarations } from './cloudMediumWgsl.ts'

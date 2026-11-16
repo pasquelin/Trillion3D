@@ -4,7 +4,11 @@ import { PAGE_INFO_WGSL } from '../../../../visibility/shader/pageWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL } from '../../vsm/render/renderParamsWgsl.ts'
-import { ATLAS_MAP_WORDS, ATLAS_TILE_NO_DYNAMIC, atlasTileAt } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
+import {
+  ATLAS_MAP_WORDS,
+  ATLAS_TILE_NO_DYNAMIC,
+  atlasTileAt,
+} from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
 
 /**
  * THE ATLAS BUFFER AS THE SHADERS READ IT, and the depth bias a map's casters are drawn with (`DrawBias`, `drawBias.ts`). The atlas raster reads the tiles in both stages; the pool

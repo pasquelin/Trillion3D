@@ -1,6 +1,9 @@
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
-import { cloudSeparatesAir, type CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
+import {
+  cloudSeparatesAir,
+  type CloudPart,
+} from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import { cloudMaterialReadsTime } from '../../../../../sdk-core/src/modules/sky/cloudMaterial.ts'
 import { cloudShadowOfLight } from '../../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import { cloudDebugSetup, cloudsInView, cloudSetupOf, type CloudSetup } from './cloudModes.ts'

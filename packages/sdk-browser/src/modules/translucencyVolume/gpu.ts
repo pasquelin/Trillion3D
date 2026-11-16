@@ -8,7 +8,10 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { TRANSLUCENCY_VOLUME_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SimpleLights } from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import type { TranslucencyVolumeValues } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
-import { cloudShadowBindEntries, type CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
+import {
+  cloudShadowBindEntries,
+  type CloudShadowSet,
+} from '../../lighting/atmosphere/cloudShadowRead.ts'
 import {
   createProgramGroups,
   heldProgramGroup,
@@ -27,7 +30,12 @@ import { FILTER_BINDING } from './filterWgsl.ts'
 import { INJECT_BINDING } from './injectWgsl.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 import type { SampledVolumeBinding } from '../sampledLights/engine.ts'
-import { ARGS_BINDING, CLEAR_BINDING, DILATE_BINDING, GATHER_BINDING } from '../../lighting/translucency/markWgsl.ts'
+import {
+  ARGS_BINDING,
+  CLEAR_BINDING,
+  DILATE_BINDING,
+  GATHER_BINDING,
+} from '../../lighting/translucency/markWgsl.ts'
 import {
   TRANSLUCENCY_CASCADES,
   TRANSLUCENCY_FRAME,

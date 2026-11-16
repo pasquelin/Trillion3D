@@ -6,7 +6,10 @@ import {
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import { litHostLayoutOf, litListKernels } from '../../../lighting/reflections/hitLighting/kernels.ts'
+import {
+  litHostLayoutOf,
+  litListKernels,
+} from '../../../lighting/reflections/hitLighting/kernels.ts'
 import { reflectionSceneLayout } from '../../../lighting/rays/view/layouts.ts'
 import {
   probeLitCompactEntries,

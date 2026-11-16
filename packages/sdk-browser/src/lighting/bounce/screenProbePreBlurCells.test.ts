@@ -5,9 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  temporalShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 
 type Surface = { lit: boolean; P: number[]; N: number[]; z: number; foliage: boolean }
 

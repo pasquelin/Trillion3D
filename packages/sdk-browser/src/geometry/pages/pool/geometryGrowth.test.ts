@@ -66,9 +66,16 @@ test('a table replaced while an image is encoded goes once that image is submitt
   const encoder = openEncoder(device, () => device.createCommandEncoder())
   vertexPool.place(G.triangleAttributes(), true) // past the room: the pool doubles
   destroyRetired(device)
-  assert.deepEqual(made.map((table) => table.freed), [false, false], 'the open image may bind it')
+  assert.deepEqual(
+    made.map((table) => table.freed),
+    [false, false],
+    'the open image may bind it',
+  )
   destroyRetired(device, encoder)
-  assert.deepEqual(made.map((table) => table.freed), [true, false])
+  assert.deepEqual(
+    made.map((table) => table.freed),
+    [true, false],
+  )
 })
 
 test('a growth whose table is written into the one held keeps it: none made or freed, the same one handed', () => {

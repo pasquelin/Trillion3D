@@ -19,11 +19,22 @@ import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../../lighting/direct/lightWgsl.ts'
 import { pixelCellWgsl } from '../../../../lighting/direct/lightingWgsl.ts'
 import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE, VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_CONSTANTS_WGSL,
+  VSM_PROJECTION_GROUP_SIZE,
+  VSM_UNIT_PER_CM,
+} from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
-import { vsmGrayscale, vsmIntToColor, vsmVirtualPageColor } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
+import {
+  vsmGrayscale,
+  vsmIntToColor,
+  vsmVirtualPageColor,
+} from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
 import { VSM_TRACE_RESULT_WGSL } from '../../../../lighting/shadows/vsm/trace/traceCommonWgsl.ts'
-import { VSM_TRACE_KINDS_LOCAL, VSM_TRACE_KINDS_SUN } from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import {
+  VSM_TRACE_KINDS_LOCAL,
+  VSM_TRACE_KINDS_SUN,
+} from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
 import type { VsmBindingSpec } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import {

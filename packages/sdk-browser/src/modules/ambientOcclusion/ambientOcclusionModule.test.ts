@@ -9,9 +9,7 @@
 // while the module is off is told so, as a stop is, and draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  AMBIENT_OCCLUSION_MODULE,
-} from '../../../../sdk-core/src/modules/ambientOcclusion/descriptor.ts'
+import { AMBIENT_OCCLUSION_MODULE } from '../../../../sdk-core/src/modules/ambientOcclusion/descriptor.ts'
 import { MODULE_SETTING_FAMILIES } from '../../../../sdk-core/src/modules/settingFamilies.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -113,10 +111,7 @@ const rowRuntime = (gate: { drawn: boolean }, context: Record<string, unknown> =
 
 test('the ambient occlusion module is on by default, with no part; its settings are its own', () => {
   const { name, enabledByDefault, requires, parts } = AMBIENT_OCCLUSION_MODULE
-  assert.deepEqual(
-    [name, enabledByDefault, requires, parts],
-    ['ambientOcclusion', true, [], []],
-  )
+  assert.deepEqual([name, enabledByDefault, requires, parts], ['ambientOcclusion', true, [], []])
   assert.equal(MODULE_SETTING_FAMILIES.ambientOcclusion, 'ambientOcclusion')
 })
 
@@ -202,7 +197,7 @@ test('on: the occlusion drawn; off: all its views held given back, none drawn no
   assert.ok(told.mode > 0, 'back on: applied again')
 })
 
-test("a view parked or let go gives back its occlusion: its state, made again by its next image", async (t) => {
+test('a view parked or let go gives back its occlusion: its state, made again by its next image', async (t) => {
   const world = occlusionWorld(t)
   const session = world.open()
   world.served.open()

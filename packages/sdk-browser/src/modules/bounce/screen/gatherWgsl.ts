@@ -10,7 +10,12 @@ import {
 } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { BLUE_NOISE_HALF_PERIOD, blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
-import { SP_TARGET_DITHER, spCoefficientTexel, spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import {
+  SP_TARGET_DITHER,
+  spCoefficientTexel,
+  spCommon,
+  spParams,
+} from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,

@@ -1,7 +1,10 @@
 // The ray traced shadow of the projection (`../../rayTraced/`): which lights cast theirs by rays this image, and how it is taken into the masks the projection reads.
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { sceneRaysOf, type SceneRays } from '../../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import {
   encodeLocalRayTraced,
   encodeSunRayTraced,
@@ -11,7 +14,10 @@ import {
 } from '../../rayTraced/rayTracedLocal.ts'
 import { runRayTracedShadow } from '../../rayTraced/rayTracedKit.ts'
 import { shadowDenoiseReady } from '../../../../lighting/denoise/shadowDenoiseFrame.ts'
-import { rayTracedDenoised, rayTracedSamples } from '../../../../lighting/shadows/rayTraced/rayTracedLights.ts'
+import {
+  rayTracedDenoised,
+  rayTracedSamples,
+} from '../../../../lighting/shadows/rayTraced/rayTracedLights.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { projectedLightRect } from '../projection/perLightScissor.ts'

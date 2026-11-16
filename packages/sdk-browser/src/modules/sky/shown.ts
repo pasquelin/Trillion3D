@@ -34,5 +34,4 @@ const imageShown = ({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) =>
  *  preparation waits for them; after it, once the sky's code landed them (`landSky`). Not shown, its
  *  readers show nothing of the sky — no cloud, no backdrop, no cloud shadow, the sky light's
  *  stand-in and no held sky light —, its sources set all the same. Allocation-free. */
-export const skyShown = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
-  landed.has(rt) || !imageShown(rt)
+export const skyShown = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) => landed.has(rt) || !imageShown(rt)

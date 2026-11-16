@@ -11,7 +11,12 @@ import {
 import { REFLECTION_COUNTED_STORAGE } from '../../../lighting/reflections/constants.ts'
 import { REFLECTION_RAY_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { reflectionTraceShader } from './trace.ts'
-import { KERNELS, device, filterableDevice, reached } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
+import {
+  KERNELS,
+  device,
+  filterableDevice,
+  reached,
+} from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
 for (const statistics of [false, true]) {

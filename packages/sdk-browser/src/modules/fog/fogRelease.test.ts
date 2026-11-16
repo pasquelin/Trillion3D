@@ -95,6 +95,10 @@ test("a view let go, which names no device, destroys its local volumes' lists at
   const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
   const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }
   assert.equal(disposeLocalFog(gpu), true, 'it held them')
-  assert.deepEqual([destroyed, gpu.localFog], [['tiles'], undefined], 'destroyed at once, forgotten')
+  assert.deepEqual(
+    [destroyed, gpu.localFog],
+    [['tiles'], undefined],
+    'destroyed at once, forgotten',
+  )
   assert.equal(disposeLocalFog(gpu), false, 'nothing left')
 })

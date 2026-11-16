@@ -11,7 +11,10 @@ import { directLightWgsl } from '../../../lighting/direct/lightWgsl.ts'
 import { ENERGY_TERMS_WGSL } from '../../../lighting/direct/energyTermsWgsl.ts'
 import { PROFILE_LIGHT_WGSL } from '../../../lighting/direct/profileModelWgsl.ts'
 import { TOON_APPLY_WGSL } from '../../../lighting/direct/toonModelWgsl.ts'
-import { SHADING_MODEL_LIGHT_WGSL, SHADING_MODEL_PIXEL_WGSL } from '../../../lighting/direct/shadingModelWgsl.ts'
+import {
+  SHADING_MODEL_LIGHT_WGSL,
+  SHADING_MODEL_PIXEL_WGSL,
+} from '../../../lighting/direct/shadingModelWgsl.ts'
 import { toonTablesBinding } from '../../../lighting/toon/tablesWgsl.ts'
 
 /**

@@ -5,7 +5,10 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { captureSlotFree, drawnBy } from '../../frame/io/captureSlot.ts'
-import { heldReflectionCaptures, reflectionCaptureHosts } from '../../frame/render/reflectionCaptureState.ts'
+import {
+  heldReflectionCaptures,
+  reflectionCaptureHosts,
+} from '../../frame/render/reflectionCaptureState.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { skyShown } from '../sky/read/engine.ts'
 import { reflectionCapturesRun } from './world/gate.ts'

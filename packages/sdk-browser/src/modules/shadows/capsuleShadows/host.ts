@@ -26,10 +26,7 @@ import {
   type CapsuleState,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
-import {
-  writeObjectShapes,
-  type CapsuleObject,
-} from '../../../lighting/capsuleShadows/gather.ts'
+import { writeObjectShapes, type CapsuleObject } from '../../../lighting/capsuleShadows/gather.ts'
 import { capsuleDirectOn } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
 import {
   CAPSULE_SHAPE_FLOATS,

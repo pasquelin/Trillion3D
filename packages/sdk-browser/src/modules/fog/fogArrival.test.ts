@@ -30,7 +30,11 @@ test('a session whose scene holds a local fog volume ends its preparation once t
   const fog = fogSession()
   try {
     const { preparing } = await preparationWaiting(fog.session, CODE)
-    assert.equal(fog.published(), undefined, 'nothing of the volume drawn while the code is on its way')
+    assert.equal(
+      fog.published(),
+      undefined,
+      'nothing of the volume drawn while the code is on its way',
+    )
     served.open()
     await preparing
     await draw(fog.session.backend, 2)
@@ -50,7 +54,11 @@ test('a fog volume added once the frames run is drawn without the code, never he
     assert.equal(served.asked(), 0, 'no volume: the code never asked')
     fog.add()
     await readWaitsForCode(fog.session, served, CODE, () =>
-      assert.equal(fog.published(), undefined, 'drawn without the volume while the code is on its way'),
+      assert.equal(
+        fog.published(),
+        undefined,
+        'drawn without the volume while the code is on its way',
+      ),
     )
     await draw(fog.session.backend, 2)
     assert.equal(fog.published(), 1, 'the volume drawn once the code arrived')

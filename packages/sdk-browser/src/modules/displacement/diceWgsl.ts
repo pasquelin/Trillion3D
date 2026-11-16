@@ -27,7 +27,12 @@ import { RASTER_TRI_WGSL } from '../../visibility/raster/triWgsl.ts'
 import { pixelOffset, visWorkDeclaration, visWriteWgsl } from '../../visibility/raster/pixelWgsl.ts'
 import { visPageIndex, visTriangle } from '../../visibility/visWords.ts'
 import { TESS_BINDINGS, TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
-import { ARG_VISIBLE, MAX_PATTERN_VERTICES, NEAR_CUT, NEAR_DROP } from '../../visibility/tessellation/contract.ts'
+import {
+  ARG_VISIBLE,
+  MAX_PATTERN_VERTICES,
+  NEAR_CUT,
+  NEAR_DROP,
+} from '../../visibility/tessellation/contract.ts'
 import { DICE_CUTOUT_WGSL, DICE_PATCH_WGSL } from './diceSetupWgsl.ts'
 import { displacedClip } from './domainWgsl.ts'
 import { PATTERN_WGSL } from './patchWgsl.ts'

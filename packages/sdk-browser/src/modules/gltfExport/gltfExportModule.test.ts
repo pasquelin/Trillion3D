@@ -47,7 +47,11 @@ test('off, an export of a world’s scene is refused before the writer is fetche
   assert.equal(families.gltfExport.arrived, false, 'the writer never fetched')
   modules.set('gltfExport', true)
   const { json } = readGlb((await scene.exportGlb()).glb)
-  assert.equal((json as { asset: { version: string } }).asset.version, '2.0', 'written once it runs')
+  assert.equal(
+    (json as { asset: { version: string } }).asset.version,
+    '2.0',
+    'written once it runs',
+  )
 })
 
 test('an export whose writer arrives after the stop is refused; a scene of no world exports', async (t) => {

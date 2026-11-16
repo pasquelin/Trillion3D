@@ -289,7 +289,12 @@ function encodeRadiosityProbes(
     threads: surface.cache.pages.length * perPage * perPage,
   })
   const { harmonics } = resources
-  drawProbeSpheres(device, encoder, kept, target, size, draw, { probeList, harmonics, sceneDepth, tone })
+  drawProbeSpheres(device, encoder, kept, target, size, draw, {
+    probeList,
+    harmonics,
+    sceneDepth,
+    tone,
+  })
   return true
 }
 

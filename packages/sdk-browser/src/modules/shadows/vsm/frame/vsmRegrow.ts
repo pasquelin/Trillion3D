@@ -2,7 +2,10 @@
 // budget's room holds a larger pool than pressure left it (`vsmGrant.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
-import { VSM_PRESSURE_CALM_FRAMES, VSM_PROJECTION_RECORD_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_PRESSURE_CALM_FRAMES,
+  VSM_PROJECTION_RECORD_BYTES,
+} from '../../../../lighting/shadows/vsm/constants.ts'
 import { constructGpuResources, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { engineVsmSideBytes } from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'

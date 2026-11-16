@@ -3,7 +3,11 @@ import {
   type ResolvedLocalFogVolume,
 } from '../../../../sdk-core/src/scene/localFog/contracts.ts'
 import { distanceVector3, length3 } from '../../../../math/src/vector/vector.ts'
-import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
+import {
+  LOCAL_FOG_FLAG,
+  LOCAL_FOG_INSTANCE,
+  LOCAL_FOG_SLOT,
+} from '../../lighting/fog/localLayout.ts'
 import type { LocalFogTiling } from '../../lighting/fog/localTiling.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 

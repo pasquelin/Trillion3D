@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
-import { biasSlope, cascadeBiasInDistance, spotBiasInDistance } from '../../../../lighting/shadows/classic/classicBias.fixture.ts'
+import {
+  biasSlope,
+  cascadeBiasInDistance,
+  spotBiasInDistance,
+} from '../../../../lighting/shadows/classic/classicBias.fixture.ts'
 import { cascadeDrawBias, spotDrawBias, type DrawBiasSettings } from './drawBias.ts'
 
 const settings: DrawBiasSettings = {

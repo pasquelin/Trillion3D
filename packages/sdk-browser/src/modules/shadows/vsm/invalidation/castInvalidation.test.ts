@@ -11,7 +11,10 @@ import { VsmLightCache } from '../lightCache.ts'
 import { encodeCastInvalidation, endCastInvalidation, vsmCastMaps } from './castInvalidation.ts'
 import { CAST_BOX_WORDS, vsmCastBoxes } from './castBoxes.ts'
 import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
-import { createCastChanges, type CastChanges } from '../../../../lighting/shadows/casters/castChanges.ts'
+import {
+  createCastChanges,
+  type CastChanges,
+} from '../../../../lighting/shadows/casters/castChanges.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'

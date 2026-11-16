@@ -19,11 +19,7 @@ import {
   PAGE_NORMAL_WGSL,
 } from '../../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../../../visibility/shader/pageUvSetWgsl.ts'
-import {
-  PAGE_BINDING,
-  PAGE_INFO_WGSL,
-  maskKeepWgsl,
-} from '../../../visibility/shader/pageWgsl.ts'
+import { PAGE_BINDING, PAGE_INFO_WGSL, maskKeepWgsl } from '../../../visibility/shader/pageWgsl.ts'
 import { wpoGraphWgsl } from '../../../visibility/shader/wpoGraphWgsl.ts'
 import { TESS_BINDINGS as B } from '../../../visibility/tessellation/bindings.ts'
 import {
@@ -39,16 +35,10 @@ import {
   WINDOW_WORDS,
 } from '../../../visibility/tessellation/contract.ts'
 import { diceKernelText, type DiceTarget } from '../diceWgsl.ts'
-import {
-  DICE_CUTOUT_WGSL,
-  DICE_PATCH_WGSL,
-} from '../diceSetupWgsl.ts'
+import { DICE_CUTOUT_WGSL, DICE_PATCH_WGSL } from '../diceSetupWgsl.ts'
 import { pointDisplacement } from '../domainWgsl.ts'
 import { PATTERN_PLAIN_WGSL } from '../patchWgsl.ts'
-import {
-  TESS_LISTS_WGSL,
-  TESS_READ_PLAIN_WGSL,
-} from '../queueWgsl.ts'
+import { TESS_LISTS_WGSL, TESS_READ_PLAIN_WGSL } from '../queueWgsl.ts'
 import { visTriangle } from '../../../visibility/visWords.ts'
 import {
   DRAW_LIFT_WGSL,

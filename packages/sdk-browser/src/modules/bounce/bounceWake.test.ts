@@ -57,7 +57,11 @@ test('asked by the host after a preparation that fetched no code: drawn as off, 
   assert.equal(world.served.asked(), 0, 'no code fetched for a bounce switched off')
   setWebgpuBounce(session.rt, true)
   // The same pair, the bounce asked and its code behind the closed gate: not one image held for it.
-  assert.equal(unflushedPair(session, 0.2), control, 'drawn as the control, never held for the code')
+  assert.equal(
+    unflushedPair(session, 0.2),
+    control,
+    'drawn as the control, never held for the code',
+  )
   assert.ok(world.served.asked() > 0, 'the code fetched once the host asked the bounce')
   world.served.open()
   await session.backend.flush()

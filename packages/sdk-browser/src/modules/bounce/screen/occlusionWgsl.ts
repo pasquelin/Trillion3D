@@ -23,7 +23,10 @@ import { SP_FIXED_CAST, SP_HIT_HISTORY } from './traceWgsl.ts'
 import { SP_BENT_WGSL, spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** The occlusion's bindings: the image's normals and flags beside its depth, the occlusion written (as `F.occlusion` says; with the
  *  bent normal, `occlusionEntries` binds it as `F.bentOcclusion`). */

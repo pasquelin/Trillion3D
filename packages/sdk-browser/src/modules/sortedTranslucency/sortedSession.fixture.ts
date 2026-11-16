@@ -66,7 +66,9 @@ export function sortedSession(context: Partial<EngineContext> = {}) {
      *  first composition. */
     firstImageSorted: () => {
       const at = gpu.commands.indexOf(COLLECT_COMMAND)
-      return at >= 0 && at < gpu.commands.findIndex((command) => command.includes(HDR_COMPOSITION_PASS))
+      return (
+        at >= 0 && at < gpu.commands.findIndex((command) => command.includes(HDR_COMPOSITION_PASS))
+      )
     },
     /** The collect passes the device recorded so far: one an image that sorted. */
     collected: () => gpu.commands.filter((command) => command === COLLECT_COMMAND).length,

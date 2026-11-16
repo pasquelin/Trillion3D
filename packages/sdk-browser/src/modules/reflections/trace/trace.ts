@@ -1,5 +1,8 @@
 import { TOON_TABLES_NONE_WGSL } from '../../../lighting/toon/tablesWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { directLightWgsl } from '../../../lighting/direct/lightWgsl.ts'
 import { LOBES_DECODE_WGSL, LOBES_LIGHTING_WGSL } from '../../../lighting/direct/lobesWgsl.ts'
@@ -13,7 +16,10 @@ import {
   REFLECTION_INDIRECT_BINDINGS,
   REFLECTION_TRACE_BINDINGS as B,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { LIT_DIRECT_WGSL, LIT_FINISH_WGSL } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
+import {
+  LIT_DIRECT_WGSL,
+  LIT_FINISH_WGSL,
+} from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import type { HitLitMode } from '../../../lighting/rays/hit/constants.ts'
 import { REFLECTION_GRID_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
@@ -25,7 +31,10 @@ import { REFLECTION_SAMPLE_WGSL } from '../../../lighting/reflections/sampleWgsl
 import { REFLECTION_SURFACES_WGSL } from '../../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../../../lighting/reflections/storedRayWgsl.ts'
 import { reflectionCensusWgsl } from '../../../lighting/reflections/censusWgsl.ts'
-import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../../../lighting/rays/view/viewLayout.ts'
+import {
+  REFLECTION_GROUP,
+  reflectionLightViewWgsl,
+} from '../../../lighting/rays/view/viewLayout.ts'
 import { REFLECTION_LOBE_RAYS_WGSL } from '../../../lighting/reflections/weight.ts'
 import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../../../lighting/reflections/wgsl.ts'

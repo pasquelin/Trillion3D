@@ -13,7 +13,11 @@ import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { REFLECTION_DEPTH_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { KERNELS, device, reached } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
+import {
+  KERNELS,
+  device,
+  reached,
+} from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
 import { PREVIEW_LAYOUT_NAMES } from '../../../../../sdk-core/src/texture/previewFormat.ts'
 
 // The reflection group's layout reads the stage flags (`GPUShaderStage`).

@@ -1,7 +1,15 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { volumetricFogKnobs } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import { writeFogVolumeFrame, type FogVolumeImage, type FogVolumePrevious } from '../../lighting/fog/frame.ts'
-import { DEFAULT_MAX_VOLUME_DIMENSION, historyHorizon, type FogGrid } from '../../lighting/fog/layout.ts'
+import {
+  writeFogVolumeFrame,
+  type FogVolumeImage,
+  type FogVolumePrevious,
+} from '../../lighting/fog/frame.ts'
+import {
+  DEFAULT_MAX_VOLUME_DIMENSION,
+  historyHorizon,
+  type FogGrid,
+} from '../../lighting/fog/layout.ts'
 import { NO_GRID, gridsOf } from './gridsOf.ts'
 import { graphPass } from './graphPass.ts'
 import { createFogGroups, encodeFogPasses, type FogPassInputs } from './passes.ts'

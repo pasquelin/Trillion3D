@@ -16,8 +16,15 @@ import { spCommon } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spReach } from '../screen/probesWgsl.ts'
 import { bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { spMarchWgsl, TRACE_SCENE_HIT } from '../screen/traceSceneWgsl.ts'
-import { giFormatWgsl, giQuantizeWgsl, GI_VISIBLE_WGSL } from '../../../lighting/translucencyGi/frameWgsl.ts'
-import { TRANSLUCENCY_GI_GROUP, TRANSLUCENCY_GI_SLOT_SIDE } from '../../../lighting/translucencyGi/layout.ts'
+import {
+  giFormatWgsl,
+  giQuantizeWgsl,
+  GI_VISIBLE_WGSL,
+} from '../../../lighting/translucencyGi/frameWgsl.ts'
+import {
+  TRANSLUCENCY_GI_GROUP,
+  TRANSLUCENCY_GI_SLOT_SIDE,
+} from '../../../lighting/translucencyGi/layout.ts'
 
 /** The trace's bindings in group 0, numbered as the screen probes' scene stage numbers what it shares (the parameters, the cascades, the
  *  lights, the blue noise, the radiance cache's maps from 18, the distance field and surface cache from `TRACE_SCENE_HIT`): the
