@@ -58,15 +58,21 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
     colorAttachments: [],
     depthStencilAttachment: target,
   }
+  /** Gives the texture back, which no pass reads: the pass's depth and its group, which named it and the image's targets, go
+   *  with it, where they kept the retired view reached while the view lived. */
+  const release = () => {
+    depth.drop()
+    target.view = undefined as unknown as GPUTextureView
+    binds.clear()
+  }
   return {
     /** The depth written the last image it was asked for, none before or once it was given back. */
     get view() {
       return depth.view
     },
-    /** Gives the texture back, which no pass reads. */
-    release: depth.drop,
+    release,
     dispose() {
-      depth.drop()
+      release()
       retireOrDestroy(device, rule?.buffer)
       rule = undefined
     },
