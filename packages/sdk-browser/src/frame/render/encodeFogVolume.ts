@@ -1,4 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import { retireDisposable, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import { fogCubemapView, type createFogCubemap } from '../../lighting/fog/cubemapGpu.ts'
@@ -157,7 +158,7 @@ export function encodeFogVolume(
     // The air's haze lies over the surfaces with no fog: the fog's switches reach it all the same.
     if (rt.lights.buffer && airShown(rt))
       publishFogView(rt, device, rt.lights.buffer, cam, undefined, fogSettingsOf(rt), undefined)
-    return void (gpu.fogVolume && disposeFogVolume(gpu))
+    return void (gpu.fogVolume && disposeFogVolume(gpu, device))
   }
   const settings = fogSettingsOf(rt)
   const sky = skyLightFogOf(rt, fog, settings)
@@ -165,7 +166,7 @@ export function encodeFogVolume(
     // A height fog alone still starts at the view's clip plane.
     if (rt.lights.buffer)
       publishFogView(rt, device, rt.lights.buffer, cam, undefined, settings, fog)
-    return void (gpu.fogVolume && disposeFogVolume(gpu))
+    return void (gpu.fogVolume && disposeFogVolume(gpu, device))
   }
   const held = fogVolumeStateOf(gpu)
   const cubemap = fogCubemapView(device, held, fog.cubemap)
@@ -174,9 +175,15 @@ export function encodeFogVolume(
   held.skyRead = skyReadOf(held.skyRead, read, sky)
 }
 
-/** The fog's volume released: its passes, its textures, the cubemap's. */
-export function disposeFogVolume(gpu: Pick<WebgpuGpuState, 'fogVolume'>) {
-  gpu.fogVolume?.gpu?.dispose()
-  gpu.fogVolume?.cube?.made.destroy()
+/** The fog's volume released — its passes, its textures, the cubemap's —, each retired on `device`
+ *  with the image that may still name it, its bytes given back to the budget at once; destroyed at
+ *  once where there is no device. */
+export function disposeFogVolume(
+  gpu: Pick<WebgpuGpuState, 'fogVolume'>,
+  device: GPUDevice | undefined,
+) {
+  const state = gpu.fogVolume
   gpu.fogVolume = undefined
+  retireDisposable(device, state?.gpu)
+  retireOrDestroy(device, state?.cube?.made.texture)
 }

@@ -54,7 +54,6 @@ export function createFogCubemap(device: GPUDevice, cube: ResolvedFogCubemap) {
     texture,
     view: texture.createView({ dimension: 'cube' }),
     bytes: cubemapBytes(size),
-    destroy: () => texture.destroy(),
   }
 }
 
@@ -93,7 +92,7 @@ export function fogCubemapView(
   cube: ResolvedFogCubemap | undefined,
 ) {
   if (held.cube && held.cube.texels !== cube?.texels) {
-    retire(device, held.cube.made)
+    retire(device, held.cube.made.texture)
     held.cube = undefined
   }
   if (cube && !held.cube) held.cube = { texels: cube.texels, made: createFogCubemap(device, cube) }

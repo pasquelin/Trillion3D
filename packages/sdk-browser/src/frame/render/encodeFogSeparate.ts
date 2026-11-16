@@ -13,6 +13,7 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cameraSeen, NEVER_SEEN, previousCameraOf } from '../backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { fogLays } from './encodeHeightFog.ts'
 import { fogSettingsOf, sceneShownFog } from './fogSettings.ts'
 import { noiseFrame } from './noiseFrame.ts'
@@ -60,14 +61,14 @@ export function planSeparateFog(
   if (gpu.fogSeparate) gpu.fogSeparate.look = gpu.fogSeparate.temporal = undefined
   const binding = gpu.deferred?.fogBinding()
   if (!fogLays(rt, air)) {
-    disposeFogSeparate(gpu)
+    disposeFogSeparate(gpu, device)
     return false
   }
   if (!binding || !gpu.hdrView) return false
   const settings = fogSettingsOf(rt)
   const separate = separateFogOf(settings, sceneShownFog(rt))
   if (!separate) {
-    disposeFogSeparate(gpu)
+    disposeFogSeparate(gpu, device)
     return false
   }
   const state = (gpu.fogSeparate ??= newState(rt, device))
@@ -180,8 +181,14 @@ export function finishSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEnc
   state.gpu.upsample(encoder, hdr, look)
 }
 
-/** Releases the fog textures and passes of a view. */
-export function disposeFogSeparate(gpu: Pick<WebgpuGpuState, 'fogSeparate'>) {
-  gpu.fogSeparate?.gpu.dispose()
+/** Releases the fog textures and passes of a view, retired whole on `device` with the image that may
+ *  still name them, their bytes given back to the budget at once; destroyed at once where there is
+ *  no device. */
+export function disposeFogSeparate(
+  gpu: Pick<WebgpuGpuState, 'fogSeparate'>,
+  device: GPUDevice | undefined,
+) {
+  const made = gpu.fogSeparate?.gpu
   gpu.fogSeparate = undefined
+  retireDisposable(device, made)
 }
