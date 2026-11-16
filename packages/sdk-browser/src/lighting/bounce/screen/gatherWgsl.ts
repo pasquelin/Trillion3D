@@ -11,7 +11,8 @@ import {
 import { ditherLight, packLight, unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { BLUE_NOISE_HALF_PERIOD, blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SP_TARGET_DITHER, spCoefficientTexel, spCommon, spParams } from './commonWgsl.ts'
-import { spProbes } from './probesWgsl.ts'
+import { SP_HORIZON, SP_TEXEL_BASIS } from './horizonWgsl.ts'
+import { spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
   SCREEN_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -19,7 +20,7 @@ import {
 } from './screenProbeLayout.ts'
 
 /** The composite's bindings: the probes' records and pixels, the ray words, what the trace wrote, the
- *  gathered texels written and the share of each probe's rays that move. */
+ *  gathered texels written, the share of each probe's rays that move and the lobes of its pixels (their horizon, `SP_HORIZON`). */
 export const COMPOSITE_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   ray: [5, 'uint'],
@@ -29,10 +30,11 @@ export const COMPOSITE_BINDINGS = bindingTable({
   moving: [9, 'buffer'],
   blue: [10, 'float'],
   ao: [11, { store: F.extraAo }],
+  brdf: [12, 'buffer-read'],
 })
 
-/** The conversion's bindings: the probes' records, the gathered radiance, the irradiance written; with the extra ambient occlusion, the occlusion by
- *  direction it reads (the one by normal it writes in the irradiance's alpha). */
+/** The conversion's bindings: the probes' records, the gathered radiance, the irradiance written, the lobes of the probes' pixels (their horizon,
+ *  `SP_HORIZON`); with the extra ambient occlusion, the occlusion by direction it reads (the one by normal it writes in the irradiance's alpha). */
 export const CONVERT_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   info: [1, 'float'],
@@ -41,6 +43,7 @@ export const CONVERT_BINDINGS = bindingTable({
   gather: [4, 'float'],
   irradiance: [5, { store: F.irradiance }],
   ao: [6, 'float'],
+  brdf: [7, 'buffer-read'],
 })
 
 const C = COMPOSITE_BINDINGS.at
@@ -97,12 +100,14 @@ fn spHitFromCode(code:f32)->f32{
  * point, in workgroup memory: `0xFFFFFFFF` over the rays, so that no sum overflows — to one of the four texels round the point of
  * the octahedron it was traced through, the one the tile's blue noise picks by how near it is (`blueNoiseVec2` at the rays'
  * turn, offset by half the frames' period from the read that picked the ray's point): the octahedron's low resolution does not show, and a ray that moves a little moves
- * its light by a share of a texel. A texel keeps the distance of the nearest hit it received, and the weights of the rays that move, in the same
- * fixed point.
+ * its light by a share of a texel. A ray lands in its own texel where that one or the one picked is not whole (`SP_HORIZON`): the light of
+ * a direction above the horizon never lands where it is read as coming from below it (#1598: in a white furnace a flat probe read 0.94,
+ * the light of its grazing directions spread into the texels the horizon cuts, read at their centres on it or under it). A texel keeps the
+ * distance of the nearest hit it received, and the weights of the rays that move, in the same fixed point.
  */
 const SP_COMPOSITE_RAY = wgslBlock(
   'SP_COMPOSITE_RAY',
-  [unpackLight],
+  [unpackLight, SP_HORIZON],
   `const SP_ACCUMULATED_WORDS:u32=SP_TEXELS*${ACCUMULATED}u;
 @group(0) @binding(${C.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${C.ray}) var rayWords:texture_2d<u32>;
@@ -126,7 +131,7 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
  let texel=(vec2f(coord)+blueNoiseVec2(tile,sp.mode.w))*(f32(SP_GATHER)/mip)-vec2f(0.5);
  let floored=floor(texel);
  let shifted=select(vec2i(1),vec2i(0),texel-floored<blueNoiseVec2(tile,sp.mode.w+${BLUE_NOISE_HALF_PERIOD}u));
- let landed=octWrapBorder(vec2u(vec2i(floored)+shifted+vec2i(1)),SP_GATHER+2u,1u);
+ let landed=spLanding(texel,octWrapBorder(vec2u(vec2i(floored)+shifted+vec2i(1)),SP_GATHER+2u,1u));
  let base=(landed.y*SP_GATHER+landed.x)*${ACCUMULATED}u;
  let share=4294967295.0/f32(SP_RAYS);
  let fixed=vec3u(max(lighting,vec3f(0.0))*(share/spMaxRay()));
@@ -153,7 +158,7 @@ fn spCompositeRay(atlas:vec2u,index:u32,t:vec2u){
 const spComposite = (extraAo: boolean) =>
   wgslBlock(
     `SP_COMPOSITE(${extraAo})`,
-    [SP_COMPOSITE_RAY, SP_QUANTIZE, SP_TARGET_DITHER],
+    [SP_COMPOSITE_RAY, SP_QUANTIZE, SP_TARGET_DITHER, spPdfLobes(C.brdf)],
     `@group(0) @binding(${C.gather}) var gatherOut:texture_storage_2d<${F.gather},write>;
 ${extraAo ? `@group(0) @binding(${C.ao}) var aoOut:texture_storage_2d<${F.extraAo},write>;\n` : ''}@group(0) @binding(${C.moving}) var<storage,read_write> probeMoving:array<f32>;
 var<workgroup> movingBytes:atomic<u32>;
@@ -167,8 +172,9 @@ fn composite(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index)
   atomicStore(&accumulated[texelLane*${ACCUMULATED}u+${HIT_WORD}u],bitcast<u32>(SP_PROBE_MAX_HIT));
  }
  if(lane==0u){atomicStore(&movingBytes,0u);}
- workgroupBarrier();
  let valid=spProbeOrDead(atlas).depth>0.0;
+ spFillHorizon(index,valid,lane);
+ workgroupBarrier();
  if(valid){spCompositeRay(atlas,index,t);}
  workgroupBarrier();
  for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){
@@ -290,10 +296,13 @@ const SP_IRRADIANCE_AT_WGSL = `fn spIrradianceAt(n:vec3f)->vec3f{
 const convertLoad = (extraAo: boolean) => `@compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn convert(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let atlas=group.xy;
+ let index=spIndexOf(atlas);
  let valid=spProbeOrDead(atlas).depth>0.0;
+ spFillHorizon(index,valid,lane);
+ workgroupBarrier();
  for(var texelLane=lane;texelLane<SP_TEXELS;texelLane+=SP_RAYS){
   let t=vec2u(texelLane%SP_GATHER,texelLane/SP_GATHER);
-  let b=spBasis(equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_GATHER)));
+  let b=spTexelBasis(index,t);
   for(var k=0u;k<9u;k++){basis[texelLane*9u+k]=b[k];}
   let kept=textureLoad(gatherIn,vec2i(atlas*SP_GATHER+t),0);
   light[texelLane]=select(vec3f(0.0),kept.rgb,valid);
@@ -349,7 +358,8 @@ ${
 
 /**
  * THE CONVERSION TO IRRADIANCE: the probe's filtered radiance projected on the order-2 basis (`spBasis`: the mean over the
- * `G × G` texels, each the same solid angle, times 4π — the projection of a radiance sampled on the sphere in equal areas),
+ * `G × G` texels, each the same solid angle, times 4π — the projection of a radiance sampled on the sphere in equal areas — each texel
+ * by its own basis, `spTexelBasis`: its centre's, or, where the probe's horizon cuts it, its part's above the horizon, none below it),
  * and kept as the pixels read it. A group a probe, a thread each texel (and more, where the gather is coarser than the rays). The nine coefficients of each channel are the
  * probe's: stored as they are (a texel a coefficient, nine to a probe) where the format is the harmonics', or evaluated at the
  * normals of an octahedral map of `IRRADIANCE_PROBE_SIDE` texels a side and a border of one (`irradianceShader`; the border the texel its wrap names, `octWrapBorder`) where it is the octahedral irradiance. The irradiance, and the constant
@@ -364,7 +374,14 @@ ${
 const spConvert = (extraAo: boolean, waves: number) =>
   wgslBlock(
     `SP_CONVERT(${extraAo}, ${waves})`,
-    [TWO_PI, SP_QUANTIZE, SP_TARGET_DITHER, ...(extraAo ? [] : [spCoefficientTexel(false)])],
+    [
+      TWO_PI,
+      SP_QUANTIZE,
+      SP_TARGET_DITHER,
+      SP_TEXEL_BASIS,
+      spPdfLobes(V.brdf),
+      ...(extraAo ? [] : [spCoefficientTexel(false)]),
+    ],
     [
       convertDeclarations(extraAo, waves),
       SP_IRRADIANCE_AT_WGSL,

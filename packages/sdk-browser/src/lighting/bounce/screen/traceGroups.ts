@@ -170,7 +170,7 @@ function compositeGroups(g: GroupParts, kernels: CastKernels) {
         gather: r.gather[1],
         blue: inputs.blue,
         ...(features.extraAo && { ao: r.extraAo[0] }),
-        ...buffers({ moving: r.moving }),
+        ...buffers({ moving: r.moving, brdf: r.brdf }),
       }),
     ),
     probeFilter: groupOf(
@@ -222,7 +222,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
       namedEntries(CONVERT_BINDINGS.at, {
         ...common,
         ...probe,
-        ...buffers({ counts: r.counts }),
+        ...buffers({ counts: r.counts, brdf: r.brdf }),
         gather: r.gather[final],
         irradiance: r.irradiance,
         ...(features.extraAo && { ao: r.extraAo[final] }),
