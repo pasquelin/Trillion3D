@@ -18,6 +18,7 @@ import {
   forgettingRead,
   readBase,
   readSidecar,
+  sidecarAnnounced,
   verifiedPart,
   type ForgettingReader,
 } from '../../geometry/cluster/sidecarFile.ts'
@@ -119,8 +120,7 @@ export function volumetricLightmapReader(
   meter: ByteMeter,
   readRange: ReadRange,
 ): VolumetricLightmapReader | undefined {
-  if ((metadata as unknown as { volumetricLightmap?: unknown }).volumetricLightmap === undefined)
-    return undefined
+  if (!sidecarAnnounced(metadata, 'volumetricLightmap')) return undefined
   return forgettingRead(
     (own) => readVolumetricLightmap(metadata, base, own, meter, readRange),
     signal,

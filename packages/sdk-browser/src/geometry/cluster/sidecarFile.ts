@@ -29,6 +29,11 @@ export async function readSidecar<S extends { readonly file: string }>(
   return { section, bytes }
 }
 
+/** Whether the manifest announces a sidecar `key` at all — a section of that name, its contents
+ *  checked by whoever reads it —: a cache whose job made none has no reader of it. */
+export const sidecarAnnounced = (metadata: ClusterManifest, key: string) =>
+  (metadata as unknown as Readonly<Record<string, unknown>>)[key] !== undefined
+
 /** What the manifest says of the sidecar `key`: its section and the size and digest of its file, none where it has no section. A section
  *  `assertSection` refuses, or whose file `files` does not list, throws. */
 export function announcedSidecar<S extends { readonly file: string }>(
@@ -95,8 +100,7 @@ export function forgettingSidecarReader<S extends { readonly file: string }, T>(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): ForgettingReader<T> | undefined {
-  if ((metadata as unknown as Readonly<Record<string, unknown>>)[key] === undefined)
-    return undefined
+  if (!sidecarAnnounced(metadata, key)) return undefined
   return forgettingRead(
     (own) =>
       readSidecar(metadata, key, assertSection, base, own, meter).then((file) =>
