@@ -184,6 +184,14 @@ test('with physics the arm sweeps from the eye to the camera and stops where the
   live(1 / 60)
   assert.deepEqual(at(camera), [0, EYE, 4])
   assert.equal(asked.length, 2)
+  // The sweep asked before the collision went off answers late: no sweep is asked, nothing moves.
+  const still = redraws()
+  asked[1].answer(0.5)
+  assert.equal(redraws(), still, 'an answer to a sweep no more asked moves nothing')
+  controls.armCollision = true
+  live(1 / 60)
+  assert.equal(asked.length, 3, 'on again, a sweep asked at once')
+  assert.deepEqual(at(camera), [0, EYE, 4], 'its answer not come yet: the arm at its length')
   controls.dispose()
 })
 
