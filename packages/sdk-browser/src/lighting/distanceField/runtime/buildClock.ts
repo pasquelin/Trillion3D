@@ -9,7 +9,8 @@ export interface FieldBuildRecord {
   /** The field's number, NaN where the build gave none. */
   mesh: number
   /** The page's time it was asked (`performance.now`, ms): read beside the page's first image, it tells what held its ask — the scene of
-   *  fields asks its builds once every pass of the global field is compiled (`../scene.ts` `update`). */
+   *  fields asks its builds at the first image whose cut holds the root, the global field's passes compiled or not (`../scene.ts`
+   *  `update`). */
   askedAtMs: number
   /** Its triangles, and the voxels its plan names. */
   triangles: number
