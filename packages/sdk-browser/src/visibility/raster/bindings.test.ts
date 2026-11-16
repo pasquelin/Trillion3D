@@ -177,7 +177,7 @@ test('the shadow maps’ tessellation waits for its pipelines, then takes the ki
   }
   const context = { shadowGeometryLodBias: 3 }
   ask(context)
-  assert.deepEqual(scales, [shadowLodScale(rtOf(context))])
+  assert.deepEqual(scales, [shadowLodScale(rtOf(context), context)])
   assert.equal(scales[0], 0.125)
 })
 
