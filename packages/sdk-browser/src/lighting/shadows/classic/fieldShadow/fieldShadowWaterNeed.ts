@@ -1,5 +1,5 @@
 import { readSingleLayerWaterSetting } from '../../../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
-import { waterWanted } from '../../../../modules/water/waterTargets.ts'
+import { waterWanted } from '../../../../modules/water/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 
 /**

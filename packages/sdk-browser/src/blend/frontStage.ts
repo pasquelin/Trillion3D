@@ -16,7 +16,7 @@ import type { Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import { NO_WPO, type WpoSet } from '../materials/graph/wpoProgram.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
-import { waterTableLayout } from '../modules/water/waterExclusionTable.ts'
+import { waterTableLayout } from '../modules/water/engine.ts'
 import { PLAIN_VARIANT, type BlendVariant } from './variant.ts'
 
 /** What a front pass of the transparents `items` writes (`FrontOutputs`): nothing past the covering

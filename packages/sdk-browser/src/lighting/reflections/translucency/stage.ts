@@ -14,7 +14,7 @@ import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
 } from '../../../../../sdk-core/src/contracts/tracedTranslucencyOptions.ts'
-import { waterFrontOf } from '../../../modules/water/waterReflection.ts'
+import { waterFrontOf } from '../../../modules/water/engine.ts'
 import {
   TRACED_TRANSLUCENCY_COMPOSE_PASS,
   TRACED_TRANSLUCENCY_DENOISE_PASS,

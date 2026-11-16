@@ -16,8 +16,7 @@ import { WORDS } from '../vertexReadsWgsl.ts'
 import { BLEND_LOBELESS_WGSL } from '../physicalWgsl.ts'
 import { BLEND_FRAGMENT_KEPT_WGSL } from '../frontStageWgsl.ts'
 import { GRAPH_FLAG, waterOf } from '../graphWgsl.ts'
-import { withWaterBody } from '../../modules/water/waterBodyLane.ts'
-import { WATER_EXCLUSION_WGSL } from '../../modules/water/waterExclusionTable.ts'
+import { WATER_EXCLUSION_WGSL, withWaterBody } from '../../modules/water/engine.ts'
 
 /** The group the translucent object shadow stage's own resources are bound in, after the blend's items group, and its two bindings (the draw's uniform and the materials). */
 const OBJECT_SHADOW_DRAW_GROUP = 1

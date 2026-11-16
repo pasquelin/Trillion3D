@@ -15,7 +15,7 @@ import { blendFrontShader } from './frontStageWgsl.ts'
 import { blendObjectShadowShader } from './objectShadow/objectShadowWgsl.ts'
 import { blendRadianceMarkShader } from './radianceMarkWgsl.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
-import { waterWgsl } from '../modules/water/waterStageWgsl.ts'
+import { waterWgsl } from '../modules/water/engine.ts'
 
 /** The program of a translucent graph that reads no copy: a colour, an opacity by the time and a
  *  normal. */

@@ -11,7 +11,7 @@ import {
 import { TRANSLUCENT_SHADOW_FORMAT } from '../../lighting/shadows/perObject/translucentShadowRules.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
-import { waterTableLayout } from '../../modules/water/waterExclusionTable.ts'
+import { waterTableLayout } from '../../modules/water/engine.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 

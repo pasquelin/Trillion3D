@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { isPending, isReady, REFLECTION_HIT_GROUP } from '../rays/sceneTrace/sceneMaskHold.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
-import { waterFrontOf } from '../../modules/water/waterReflection.ts'
+import { waterFrontOf } from '../../modules/water/engine.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'

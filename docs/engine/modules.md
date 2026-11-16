@@ -575,7 +575,8 @@ benchmark, the guides, the ambient occlusion — `lighting/ao/`, behind the rend
 the path tracing — `modules/pathTracing/`, behind them too —, the volumes — `modules/volumes/`,
 behind them too —, the decals — `modules/decals/`, behind them too —, the subsurface scattering —
 `modules/subsurface/`, behind them too —, the sampled lighting — `modules/sampledLights/`, behind
-them too —, the compiler — `compiler/` in the
+them too —, the single-layer water — `modules/water/`, behind them too, its code under `passes/`,
+ahead of its descriptor —, the compiler — `compiler/` in the
 browser, named in place, where the native build writes its WebAssembly —, the deformation —
 `deformation/` in the browser, named in place ahead of its descriptor, its doors the renderer's
 `engine.ts`, the core's pass labels `labels/engine.ts` and the soft bodies' source
