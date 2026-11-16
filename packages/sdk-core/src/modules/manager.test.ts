@@ -202,3 +202,20 @@ test('a module whose stop throws as it starts again is stopped once, and starts 
     ['stop', 3],
   ])
 })
+
+test('whether a module runs is what the last apply started and no stop took out since', () => {
+  const manager = createModuleManager([PICTURED], {
+    pictured: { start: () => ({}), stop: () => {} },
+  })
+  assert.equal(manager.runs('pictured'), false, 'none before an apply')
+  manager.apply(undefined)
+  assert.equal(manager.runs('pictured'), true)
+  manager.set('page', 'pictured', false)
+  assert.equal(manager.runs('pictured'), true, 'a word alone stops nothing')
+  manager.apply(undefined)
+  assert.equal(manager.runs('pictured'), false)
+  manager.set('page', 'pictured', true)
+  manager.apply(undefined)
+  manager.dispose()
+  assert.equal(manager.runs('pictured'), false, 'none once disposed')
+})
