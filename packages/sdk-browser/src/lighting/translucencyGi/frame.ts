@@ -36,15 +36,14 @@ export const translucencyGiSettling = (gpu: Pick<WebgpuGpuState, 'translucencyGi
   return !!held?.published.volume && held.frames < held.horizon
 }
 
-/** The volume released: its textures. */
+/** The volume released: its textures, retired on `device` with the image that may still name them
+ *  — the bounce's stop, a view let go (`disposeViewPasses`) —, destroyed at once where there is no
+ *  device (`giveBack`). */
 export function disposeTranslucencyGi(
   gpu: Pick<WebgpuGpuState, 'translucencyGi'>,
-  device?: GPUDevice,
+  device: GPUDevice | undefined,
 ) {
-  const held = gpu.translucencyGi
-  if (held?.resources) {
-    if (device) giveBack(device, held.resources)
-    else held.resources.destroy()
-  }
+  const resources = gpu.translucencyGi?.resources
   gpu.translucencyGi = undefined
+  if (resources) giveBack(device, resources)
 }

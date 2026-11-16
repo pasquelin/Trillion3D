@@ -276,7 +276,7 @@ function writeTileMetrics(pool: TilePoolMetrics, out: PublishedMetrics) {
  *  and the atmosphere. The sampled lighting's are its code's (`releaseSlotsHeld`). */
 function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.deferred?.dispose()
-  disposeViewPasses(gpu)
+  disposeViewPasses(gpu, gpu.device)
   gpu.guides?.dispose()
   gpu.guides = undefined
   releaseParticles(gpu)
