@@ -96,6 +96,7 @@ import { createSurfaceTables, type SurfaceTables } from './tables.ts'
 import { landedSoFar, surfacesChanged } from './surfacesChanged.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { surfaceCacheViewsAsked } from '../../modules/instruments/engine.ts'
+import { waterFrontOf } from '../../modules/water/engine.ts'
 
 /**
  * THE SURFACE CACHE IN THE FRAME. A session whose cache carries the meshes' cards
@@ -375,7 +376,8 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrame
  *  (`ST_MEET_CULLED`); the other rays through the triangles, which do not meet the culled objects, as far as the culling radius where they
  *  are culled (`rayTracingCulling` over 0, `rayTracingCullingRadius`). The field's view distance where it makes no clipmap. */
 export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  const reflections = rt.distanceFields?.reflections(rt.context)
+  // Read from the view's reflection's one reader of its settings, as its trace reads them.
+  const reflections = rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt))
   const longestRay = (reflections?.traceDistance ?? 0) * CM
   const scene = hasRayTracing(rt)
   const traced = scene && reflections && castsSceneRays(reflections) ? longestRay : 0
@@ -399,7 +401,8 @@ export const cardsKeptTo = (rt: WebgpuPagesRuntime, state: SurfaceCacheFrameStat
 export function litFieldReach(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)
-  return clipmaps === 0 || !rt.distanceFields?.reflections(rt.context)?.marchesField
+  return clipmaps === 0 ||
+    !rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField
     ? 0
     : Math.min(clipmapExtent(settings, clipmaps - 1), cardsKeptTo(rt, state))
 }
