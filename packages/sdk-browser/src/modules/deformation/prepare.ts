@@ -89,8 +89,8 @@ export function deformationAhead(
  * compute together as it lands, where `stands()` still says it wants them and none stands on it
  * yet: a compute that lands for a session that no longer wants it — the module stopped, the
  * session closed while it was made — or beside one made meanwhile is given back at once, bound by
- * no encoder, so the session never holds a compute without its code, and its next start makes both again;
- * the module off or the session closed, the device lets go of the stage too
+ * no encoder, so the session never holds a compute without its code, and its next start makes
+ * both again; the module off or the session closed, the device lets go of the stage too
  * (`forgetDeformationStages`).
  */
 export async function prepareDeformationCompute(

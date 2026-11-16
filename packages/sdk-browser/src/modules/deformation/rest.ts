@@ -35,11 +35,10 @@ function restReaches(rt: WebgpuPagesRuntime) {
  * (`forgetDeformationStages`: a pipeline the device keeps for the engine, `pipelineCache.ts`, is
  * found made by the next start, never compiled again); every root's reach given back
  * (`restReaches`), and the boxes the waves held on a sea's pages (`releaseWavePages`); its
- * deformation made at rest
- * (`remakeDeformation`), no record, no track and no result left, the float pool's tail laid out
- * again whole over none (`placeDeformation`) — the float-pool blocks' table retired, the
- * placements' records, the transparent spans and items pointed at their pages' own vertices —;
- * and the code dropped: no frame encodes the stage, its next start loads it again.
+ * deformation made at rest (`remakeDeformation`), no record, no track and no result left, the
+ * float pool's tail laid out again whole over none (`placeDeformation`) — the float-pool blocks'
+ * table retired, the placements' records, the transparent spans and items pointed at their pages'
+ * own vertices —; and the code dropped: no frame encodes the stage, its next start loads it again.
  */
 export function restDeformation(rt: WebgpuPagesRuntime) {
   const { vis, gpu } = rt,
