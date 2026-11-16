@@ -22,8 +22,9 @@ const defaults = () =>
 const settings = (values: Partial<MeshDistanceFieldTraceValues> = {}) =>
   resolveMeshDistanceFieldTrace({ ...defaults(), ...values })
 
-test('the trace is off by default, as the reference leaves it, and on once switched', () => {
-  assert.equal(settings().enabled, false)
+test('the trace is on by default, as the detail tracing of the reference, and off once switched off', () => {
+  assert.equal(settings().enabled, true)
+  assert.equal(settings({ meshDistanceFieldTrace: false }).enabled, false)
   assert.equal(settings({ meshDistanceFieldTrace: true }).enabled, true)
   assert.equal(
     settings({ meshDistanceFieldTrace: true, meshDistanceFieldTraceAllow: false }).enabled,

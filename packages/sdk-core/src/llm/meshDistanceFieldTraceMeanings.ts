@@ -5,7 +5,7 @@ export const MESH_DISTANCE_FIELD_TRACE_MEANINGS: Readonly<
   Record<MeshDistanceFieldTraceField, string>
 > = {
   meshDistanceFieldTrace:
-    "Whether the rays of the indirect light and the reflections march the meshes' own distance fields over the first stretch of each ray, in place of the global distance field alone (off by default): more exact, and dearer where meshes overlap.",
+    "Whether the rays of the indirect light and the reflections march the meshes' own distance fields over the first stretch of each ray, in place of the global distance field alone (on by default): more exact — the global field holds a surface and what stands on it as one —, and dearer where meshes overlap.",
   meshDistanceFieldTraceAllow:
     "The quality's allowance of the meshes' fields trace (on by default): the trace runs only where this and meshDistanceFieldTrace are both on.",
   meshDistanceFieldDetailTraces: "The view's own switch of the detail traces (on by default).",
