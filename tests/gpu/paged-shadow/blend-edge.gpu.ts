@@ -5,7 +5,7 @@
 // taps' alone pixel for pixel, the same as a second device's with the test (the floor), and the answers swapped move pixels
 // — the test answered them. The layouts made must hold the bounds for the blends' fragment stage (`holdsShadowEdges`).
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/blend-edge.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/blend-edge.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

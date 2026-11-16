@@ -9,7 +9,7 @@
 // again — both pools hold the same words under every mapped page, both layers, and both images are
 // one; the engine as it ships rejects cells the other opens.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/descent-pages.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/descent-pages.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

@@ -1,6 +1,6 @@
 // The shadow masks an engine's last frame left, word for word: the suns' and the one-pass projection's local lights', read by
 // a kernel (the masks hold no copy). What the classic atlas proof counts its rays in (`classicAtlasPage.ts`), what the
-// animated caster proof compares between its worlds (`../pagedShadow/animatedCasterPage.ts`) and what the edge proof reads of each
+// animated caster proof compares between its worlds (`../paged-shadow/animatedCasterPage.ts`) and what the edge proof reads of each
 // scene (`../lighting/shadowEdgePage.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'

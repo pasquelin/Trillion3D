@@ -5,7 +5,7 @@
 // the kernels that walk every placement leave them, word for word: the list's header as it is, its records as a set, the
 // GPU's appends taking any order. On most frames the walk lists fewer placements than the roots hold.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/cast-walk.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/cast-walk.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
