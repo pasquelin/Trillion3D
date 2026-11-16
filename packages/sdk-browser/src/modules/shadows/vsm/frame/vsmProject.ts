@@ -41,10 +41,8 @@ import {
   capsuleLocalLayers,
   encodeCapsuleSunMasks,
 } from '../../capsuleShadows/host.ts'
-import {
-  encodeObjectShadowDepths,
-  releaseObjectShadowDraw,
-} from '../../../../blend/objectShadow/objectShadowDraw.ts'
+import { releaseObjectShadowDraw } from '../../../../blend/objectShadow/objectShadowDraw.ts'
+import { encodeObjectShadowDepths } from '../../perObject/objectShadowDepths.ts'
 import {
   objectShadowFrameOf,
   releaseObjectShadows,
