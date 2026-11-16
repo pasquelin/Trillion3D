@@ -74,12 +74,14 @@ const firstPerson = new Float64Array(4)
 const fieldBand: [number, number] = [0, 0]
 
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
- *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
+ *  programs read: `traced`, whether the trace runs this image, `sceneRays` the scene trace its rays
+ *  are cast through (`reflectionSceneRays`); unchanged, nothing is sent. */
 function writeFrame(
   rt: WebgpuPagesRuntime,
   reflection: ScreenReflection,
   settings: ReflectionSettings,
   traced: boolean,
+  sceneRays: ReturnType<typeof reflectionSceneRays>,
 ) {
   const { gpu, run } = rt,
     { frame } = reflection
@@ -116,7 +118,7 @@ function writeFrame(
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
   // where its rays go through the scene's triangles.
-  const marched = settings.marchesField && !reflectionSceneRays(rt, settings)
+  const marched = settings.marchesField && !sceneRays
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
@@ -172,6 +174,9 @@ export interface StagedReflections {
   lightView: NonNullable<ReturnType<typeof reflectionLightView>>
   surfaces: NonNullable<WebgpuPagesRuntime['gpu']['surfaces']>
   settings: ReflectionSettings
+  /** The scene trace this image's rays are cast through (`reflectionSceneRays`), read once an
+   *  image: none where they are marched through the field. */
+  sceneRays: ReturnType<typeof reflectionSceneRays>
 }
 
 /**
@@ -226,9 +231,10 @@ export function stageReflections(
       !!lights.buffer &&
       !!deferred
   // Every image whose radiance is built is staged, reflecting or not.
-  writeFrame(rt, reflection, settings, traced)
+  const sceneRays = reflectionSceneRays(rt, settings)
+  writeFrame(rt, reflection, settings, traced, sceneRays)
   if (!depth || !traced || !stages) return undefined
-  return { reflection, stages, depth, lightView, surfaces, settings }
+  return { reflection, stages, depth, lightView, surfaces, settings, sceneRays }
 }
 
 /** Whether the reflections have a lit image to keep: an image they staged (`stageReflections` told its
