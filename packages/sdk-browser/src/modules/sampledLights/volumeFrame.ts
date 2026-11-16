@@ -141,7 +141,8 @@ function imageOf(
 /**
  * Samples, traces and hashes the fog's volume of this image, before the fog is built: where the fog's volume (`medium`) is built, or the translucency volume lit from the sampled lighting shares the samples. Nothing
  * where the settings leave the lights to the walk of their lists, or while the pipelines compile. Where no translucency volume
- * is made (`translucencyVolumeOn`), the samples of its own cells are given back, retired: its injection, which alone reaches them, does not run.
+ * is made (`translucencyVolumeOn`), or it shares the fog's samples (`sampledLightsVolumeUnified`), the samples of its own cells are
+ * given back, retired: its injection, which alone reaches them, does not run or reads the fog's.
  */
 export function encodeSampledVolume(
   rt: WebgpuPagesRuntime,
@@ -155,8 +156,10 @@ export function encodeSampledVolume(
   shared.set(rt, frameInputs)
   const settings = followSampledLights(rt)
   const volumeOn = translucencyVolumeOn(rt.context)
-  // No translucency volume made (its module or its setting off): what its own samples held goes.
-  if (!volumeOn) findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()
+  // No translucency volume made (its module or its setting off), or one sharing the fog's samples:
+  // what the samples of its own cells held goes.
+  if (!volumeOn || settings.sampledLightsVolumeUnified)
+    findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()
   const sharesWithTranslucency =
     settings.sampledLightsTranslucencyVolume && settings.sampledLightsVolumeUnified && volumeOn
   if (

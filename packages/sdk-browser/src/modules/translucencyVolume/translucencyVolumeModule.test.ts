@@ -180,12 +180,13 @@ const OWN_SAMPLES = { ...SAMPLED, sampledLightsVolumeUnified: false }
 
 /** The sampled volume's grids — samples, rays, trace lists, hashes — `session`'s device made and
  *  has not destroyed, by their labels. */
-const sampledGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
+const liveGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
   [...gpu.buffers, ...gpu.textures].filter(
     (resource) =>
       /^Trillion3D sampled volume (samples|rays|trace|hash)/.test(resource.label ?? '') &&
       !gpu.destroyed.includes(resource),
-  ).length
+  )
+const sampledGrids = (session: ReturnType<typeof volumeSession>) => liveGrids(session).length
 
 test("its setting off, then the module off, the sampled lighting gives back the samples of the volume's own cells, retired", async (t) => {
   const world = volumeWorld(t, OWN_SAMPLES)
@@ -203,4 +204,19 @@ test("its setting off, then the module off, the sampled lighting gives back the 
   world.modules.page.set('translucencyVolume', false)
   await session.draw(3)
   assert.equal(sampledGrids(session), 0, 'the module off: given back')
+})
+
+test("the volume sharing the fog's samples again, the sampled lighting gives back those of its own cells, retired", async (t) => {
+  const world = volumeWorld(t, OWN_SAMPLES)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => sampledGrids(session) > 0)
+  const own = liveGrids(session)
+  assert.ok(own.length > 0, "the volume's own cells sampled")
+  // The fog's samples drawn for it from now on, under the same labels: its own grids are followed.
+  session.shareSamples(true)
+  await session.draw(3)
+  const { destroyed } = session.gpu
+  assert.equal(own.filter((grid) => !destroyed.includes(grid)).length, 0, 'its own given back')
 })

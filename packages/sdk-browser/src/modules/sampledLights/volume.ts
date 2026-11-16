@@ -437,7 +437,7 @@ export function createSampledVolume(device: GPUDevice) {
     /** The fog's volume released: the settings leave the lights to the walk of their lists. */
     releaseFog: fog.release,
     /** The translucency volume's own volume released, retired: no cell of its own is sampled this
-     *  image (`encodeSampledVolume`). */
+     *  image — no volume made, or one sharing the fog's samples (`encodeSampledVolume`). */
     releaseTranslucency: translucency.release,
     dispose() {
       fog.dispose()
