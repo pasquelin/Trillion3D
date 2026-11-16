@@ -360,6 +360,12 @@ export function createTessellation(
     shadow: shadowSide(resources, write),
     /** The patches it lost (`losses.ts`). */
     losses,
+    /** The bytes its resources and its losses' readback hold: what a retire of it whole gives back
+     *  (`retireDisposable`). */
+    get bytes() {
+      return resources.bytes + losses.bytes
+    },
+    /** Destroys them at once: given back through `retireDisposable`. */
     dispose() {
       losses.dispose()
       resources.dispose()

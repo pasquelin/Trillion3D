@@ -1,6 +1,6 @@
 import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { followTessellation, type Tessellation } from '../../modules/displacement/engine.ts'
 import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { rasterListWords } from './contract.ts'
@@ -40,7 +40,7 @@ export function rasterRoom(r: Roomed, rasters: GraphRasters, clipping: boolean) 
     releaseTessellation(device: GPUDevice) {
       const held = r.tessellation
       r.tessellation = undefined
-      retireOrDestroy(device, held && { destroy: () => held.dispose() })
+      retireDisposable(device, held)
       return !!held
     },
     /** Lists for `capacity` clusters, made now and put in place by `commit`: what the next image
