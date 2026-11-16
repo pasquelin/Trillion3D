@@ -10,7 +10,7 @@ import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
 import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { probeRayWgsl } from '../../../lighting/bounce/probeRayWgsl.ts'
-import { probeRayTracedWgsl } from '../../../lighting/bounce/probeRayTracedWgsl.ts'
+import { probeRayTracedWgsl } from './probeRayTracedWgsl.ts'
 import { SKY_READ_WGSL } from '../../../lighting/atmosphere/skyReadWgsl.ts'
 import { skyLightReadWgsl } from '../../sky/skyLight/read.ts'
 import {
@@ -238,7 +238,7 @@ fn spreadTile(base:vec2u,at:vec2u,local:vec2u,trace:u32,lane:u32,seen:vec3f,word
  *
  * Marched through the global distance field (`CACHE_TRACE_PROGRAM`) the rays are written to the raw atlas by the probe's slot, as found, the
  * raw texel's word rounding the light to its format. Cast through the scene's triangles, where the scene has acceleration structures
- * (`CACHE_TRACED_PROGRAM`, `../../../lighting/bounce/probeRayTracedWgsl.ts`: the cut's tables beside the cache's, the scene trace in group 1), each is written to the
+ * (`CACHE_TRACED_PROGRAM`, `./probeRayTracedWgsl.ts`: the cut's tables beside the cache's, the scene trace in group 1), each is written to the
  * trace atlas at the place of its tile in the list (`traceAtlasAt`), quantised as that atlas keeps it, dithered by a hash of that place and
  * the image's turn; `CACHE_SPLAT_PROGRAM` then spreads the trace atlas into the raw atlas by slot.
  */

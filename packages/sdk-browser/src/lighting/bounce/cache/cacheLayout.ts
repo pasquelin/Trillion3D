@@ -94,7 +94,7 @@ export const CACHE_PDF_UNITS = 2147483647 / 100000
  * are cut at; `downsampleSq`, the square of the distance from the eye past which a probe is always traced at half the side;
  * `supersampleSq`, the square of the one within which it is traced at twice it; `tileThreshold`, the value of the screen probes' lobes above which a tile is traced at the next level
  * where the tiles follow them; `filterAngle`, the angle the filter weighs by; `eye`,
- * the eye's place; `traced`, what the rays cast through the scene's triangles are made with (`probeRayTracedWgsl.ts`): how far short
+ * the eye's place; `traced`, what the rays cast through the scene's triangles are made with (`../../../modules/bounce/cache/probeRayTracedWgsl.ts`): how far short
  * of the probes' reach they end, in metres, the depth bias the cards are read at their hits with and the distance under which a hit
  * brings no light, in centimetres; `lit`, the word of the hit lighting's mode when the rays' hits are lit where they stand (`hitLightWord`), zero otherwise, and `litExposure`, the exposure of the image the update was queued in (its view's last, as the CPU knows it), which the lights' strength is read under.
  */
