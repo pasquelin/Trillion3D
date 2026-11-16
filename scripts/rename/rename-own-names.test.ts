@@ -151,6 +151,20 @@ test('an article follows the first sound of the word the rename gives', () => {
   assert.equal(renamed('const x = a\n// pawn'), 'const x = a\n// avatar')
 })
 
+test('a word the rename would write twice is written once; one the text held twice stays', () => {
+  // The new name's last word is the word the text goes on with...
+  assert.equal(renamed('// the surface cache atlas'), '// the surface atlas')
+  assert.equal(renamed('const surfaceCacheAtlasSize = 1'), 'const surfaceAtlasSize = 1')
+  assert.equal(renamed("const view = 'surface-cache-atlas'"), "const view = 'surface-atlas'")
+  assert.equal(renamed('SHADOW_VSM_MAPS'), 'SHADOW_PAGED_MAPS', 'its plural carried')
+  // ...or its first word is the word the text stands after.
+  assert.equal(renamed('screenProbeRadianceCacheTiles'), 'viewProbeCacheTiles')
+  assert.equal(renamed('SCREEN_PROBE_RADIANCE_CACHE_TILES'), 'VIEW_PROBE_CACHE_TILES')
+  assert.equal(renamed('// the screen probe radiance cache'), '// the view probe cache')
+  // A doubling the old name already had is no word the rename wrote.
+  assert.equal(renamed('type GlobalDistanceFieldField = 1'), 'type WorldFieldField = 1')
+})
+
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
   // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab
   // case.
