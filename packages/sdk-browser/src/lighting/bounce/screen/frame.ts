@@ -1,7 +1,6 @@
 import { meshStageOf, meshTraceSettingsOf, wantsMeshStage } from './meshStage.ts'
 import { isPending, isReady } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
-import { INDIRECT_DIFFUSE_LIGHT_VIEW, lightViewCode } from '../../../visibility/shader/shadeMode.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
@@ -492,9 +491,9 @@ function runOf(
 }
 
 /** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
- *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the
- *  indirect diffuse light alone traces no screen (the reference skips it for that view): the rays
- *  all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
+ *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); under a
+ *  view of one lighting term the held image is still lit as beauty lights it (`litFirst.ts`), so every view traces the screen —,
+ *  and the surfaces' `vectors` where the history is read. */
 function imageReads(
   rt: WebgpuPagesRuntime,
   state: ScreenProbeView,
