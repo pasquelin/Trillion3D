@@ -298,8 +298,12 @@ function drawVoxelView(state: DebugState, frame: DebugFrame, depth: GPUTextureVi
   state.panels!.encodeVoxels(frame.encoder, frame.target, frame.size, voxels)
 }
 
-/** `state`'s record of an image, written for this one: the boxes emptied. */
-function frameOf(
+/** What a field of the image's record names before the image writes it: nothing. */
+const NONE = undefined as unknown
+
+/** @internal `state`'s record of an image, written for this one: the boxes emptied, and what an image before named — the nodes,
+ *  the boxes' buffers, the volume, its view block and the depth — let go, written again by the image that draws it. */
+export function frameOf(
   state: DebugState,
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -313,9 +317,9 @@ function frameOf(
     target,
     size: rt.gpu.displaySize,
     boxes: {},
-    macro: { count: 0, aabb: undefined as unknown as GPUBuffer },
-    frusta: { count: 0, viewInfos: undefined as unknown as GPUBuffer },
-    nodes: { count: 0, nodes: undefined as unknown as GPUBuffer },
+    macro: { count: 0, aabb: NONE as GPUBuffer },
+    frusta: { count: 0, viewInfos: NONE as GPUBuffer },
+    nodes: { count: 0, nodes: NONE as GPUBuffer },
     voxels: { mipmap: false } as DebugFrame['voxels'],
   })
   frame.rt = rt
@@ -324,6 +328,11 @@ function frameOf(
   frame.target = target
   frame.size = rt.gpu.displaySize
   frame.boxes.macro = frame.boxes.frusta = frame.boxes.nodes = undefined
+  frame.macro.aabb = frame.frusta.viewInfos = frame.nodes.nodes = NONE as GPUBuffer
+  const { voxels } = frame
+  voxels.set = NONE as DebugFrame['voxels']['set']
+  voxels.viewBuffer = NONE as GPUBuffer
+  voxels.depth = NONE as GPUTextureView
   return frame
 }
 
