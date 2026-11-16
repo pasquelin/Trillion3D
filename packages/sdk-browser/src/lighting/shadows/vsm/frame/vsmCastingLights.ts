@@ -56,8 +56,8 @@ type LightsRead = {
   seen: ReturnType<typeof createViewFingerprint> | undefined
 }
 const lightsRead = new WeakMap<object, LightsRead>()
-/** The key the current call asks, rewritten by each. */
-const asked: ReadKey = { epoch: 0, settings: 0, read: undefined, fields: false }
+/** The key the current call asks, rewritten by each; the settings it names let go at a session's close. */
+const asked: ReadKey = frameRecord({ epoch: 0, settings: 0, read: undefined, fields: false })
 
 /** Whether the lights last read (`read`) are those the key `asked` and the view ask for now. */
 function readStands(
