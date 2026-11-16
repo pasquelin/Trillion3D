@@ -13,7 +13,7 @@ import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
 import { encodePlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { encodeLightShaftOcclusion } from '../../modules/sky/lightShafts/frame.ts'
+import { encodeLightShaftOcclusion } from '../../lighting/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,
   encodeScreenSpaceReflections,

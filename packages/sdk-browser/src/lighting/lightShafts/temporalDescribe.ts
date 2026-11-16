@@ -1,20 +1,20 @@
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { sum } from '../../../../../math/src/scalar/quantile.ts'
-import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { sum } from '../../../../math/src/scalar/quantile.ts'
+import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import {
   inverseAtRenderOrigin,
   matrixAtRenderOrigin,
-} from '../../../../../math/src/projection/renderOrigin.ts'
+} from '../../../../math/src/projection/renderOrigin.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
   computeUniformEntry,
-} from '../../../gpu/core/computeBindings.ts'
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import type { CameraImage } from '../../../frame/backend/state/previousCamera.ts'
-import { quantizationError } from '../../../post/taa/colorSpaceWgsl.ts'
-import { stochasticSlot, type TaaFrameState } from '../../../post/taa/frameState.ts'
-import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+} from '../../gpu/core/computeBindings.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { CameraImage } from '../../frame/backend/state/previousCamera.ts'
+import { quantizationError } from '../../post/taa/colorSpaceWgsl.ts'
+import { stochasticSlot, type TaaFrameState } from '../../post/taa/frameState.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { LIGHT_SHAFT_SAMPLER } from './describe.ts'
 import { LIGHT_SHAFT_FORMAT, type LightShaftSizes } from './layout.ts'
 import {

@@ -25,7 +25,7 @@ export const FOG_VIEW_SLOT = {
    *  it (`z`), which a read multiplies the light of a cell by to have the light as it is. */
   exposure: 9,
   /** The light shafts' occlusion mask the fog reads, written by the pass that draws it
-   *  (`../../modules/sky/lightShafts/maskWgsl.ts`) after the volume's block is: the bounds of the
+   *  (`../lightShafts/mask.ts`) after the volume's block is: the bounds of the
    *  mask's reads, `(minX, minY, maxX, maxY)` in texture coordinates, then the scene's texture
    *  size in `xy` and its inverse in `zw`. */
   lightShaftBounds: 10,

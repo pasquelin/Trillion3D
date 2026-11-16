@@ -1,6 +1,6 @@
-import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import type { PreExposure } from '../../../post/exposure/pre.ts'
-import type { TaaFrameState } from '../../../post/taa/frameState.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { PreExposure } from '../../post/exposure/pre.ts'
+import type { TaaFrameState } from '../../post/taa/frameState.ts'
 import type { LightShaftFrame } from './run.ts'
 
 /** What the shafts' temporal pass takes of the image: the temporal state, the camera, and the image's
