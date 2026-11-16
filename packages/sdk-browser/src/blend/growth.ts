@@ -173,10 +173,10 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // the coverage, which reads every item's program (`covered`), is checked only where none answers.
   if (!before || following.has(rt) || vis.feedbackAside) return
   const plan = blendState.planPass,
-    refused = refusedFor.get(rt)
-  if (refused && refused.plan === plan && sameVariant(refused.asks, worldVariant(rt))) return
+    refused = refusedFor.get(rt),
+    asks = worldVariant(rt)
+  if (refused && refused.plan === plan && sameVariant(refused.asks, asks)) return
   if (followsWorld(rt) && covered(rt)) return
-  const asks = worldVariant(rt)
   const work = buildGranted(
     rt,
     device,
