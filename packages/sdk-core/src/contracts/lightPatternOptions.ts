@@ -15,8 +15,7 @@ import {
  * a light that holds a light pattern material (`material.lightPattern`) multiplies its colour, at
  * each point it lights, by what the material gives there. The materials of the scene's lights are
  * drawn once each, into a slot of one atlas, and every consumer reads the atlas by the light's
- * index. Run-time settings, as `./settingRules.ts` says: no compiler job names them, so no manifest
- * carries them; each is read again at each image, and each default is the reference's.
+ * index.
  *
  * `lightPatternAtlas` is the switch of the whole system; the consumers' say which read the
  * atlas — the opaque lighting, the volumetric fog's local lights (its sun always reads it), the
@@ -27,13 +26,12 @@ import {
 /** What an atlas texel holds: `'grey'`, one channel in [0, 1], the colour's mean; `'colour'`, three. */
 const LIGHT_PATTERN_FORMATS = ['grey', 'colour'] as const
 
-/** The smallest slot, in texels a side: the reference never makes one smaller. */
 const LIGHT_PATTERN_SLOT_LEAST = 32
 /** The fewest and the most slots an atlas has a side: its slots number the square of its size, 256
  *  at most. */
 const LIGHT_PATTERN_SIZE_RANGE = [2, 16] as const
 
-/** The light patterns' settings by field, each with the reference's default:
+/** The light patterns' settings by field:
  *  `lightPatternAtlas` (on) — whether the atlas is made —; `lightPatternSlotResolution` (128) —
  *  texels a side of a slot, at least 32 —; `lightPatternAtlasSize` (4) — slots a side of the atlas,
  *  from 2 to 16, so 16 materials at the default —; `lightPatternMaxLights` (−1, no limit) — the most

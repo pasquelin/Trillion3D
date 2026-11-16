@@ -39,7 +39,6 @@ export type SceneExposure = number | 'auto'
  *  automatic one) or `false` (none: exposure 1). */
 export type ExposureOption = SceneExposure | boolean
 
-/** The exposure of a view that names none, the reference's own default: the automatic one. */
 export const DEFAULT_EXPOSURE: SceneExposure = 'auto'
 /** The exposure that leaves radiance as it is. */
 export const UNIT_EXPOSURE = 1
@@ -61,8 +60,7 @@ export function resolveExposure(option?: ExposureOption | null): SceneExposure {
   return option
 }
 
-/** The buckets of the histogram the automatic exposure measures: a power of two, 64 in the
- *  reference. Not a setting: the measure's shader is built on it. */
+/** The buckets of the histogram the automatic exposure measures: a power of two. Not a setting: the measure's shader is built on it. */
 export const EXPOSURE_HISTOGRAM_BUCKETS = 64
 /** The middle grey the measured mean is brought to, before the bias: 18 % reflectance. The one
  *  constant every pass reads: the meter, the curve's read, the local exposure, the film's pivot. */
@@ -87,9 +85,6 @@ export const exposureSaturationLuminance = (lens: number) => EXPOSURE_SATURATION
  *  that reads it is multiplied by. */
 export const cachedPreExposure = (stops: number) => 2 ** -stops
 
-/** How the luminance of a pixel is read from its colour, the reference's three ways: `uniform`
- *  the mean of the three channels, `ntsc` the legacy video weights, `workingSpace` the weights of
- *  the sRGB primaries (`luminance`, `packages/math/src/wgsl/color.ts`). */
 export const EXPOSURE_LUMINANCE_WEIGHTS = /* @__PURE__ */ (() =>
   ({
     uniform: [1 / 3, 1 / 3, 1 / 3],
@@ -99,7 +94,7 @@ export const EXPOSURE_LUMINANCE_WEIGHTS = /* @__PURE__ */ (() =>
 const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
 
 /**
- * The settings of the exposure by field, each with the reference's default:
+ * The settings of the exposure by field:
  * - `exposureBias` (+1): stops added to the target, the mean landing at 0.18 · 2^bias before the
  *   display curve;
  * - `exposureMinBrightness` (−10) and `exposureMaxBrightness` (+20): the range of the mean the
@@ -154,10 +149,9 @@ const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
  * neighbourhood — a bilateral grid of the half-size image, which keeps the edges, blended with a
  * wide blur of it —, and a detail layer, what the pixel adds to it; the base is pulled toward
  * middle grey by a contrast scale, the detail kept by its strength. It runs on the lit image after
- * the exposure and before the curve, on by default: both contrasts are 0.8, a new project's (the
- * reference's engine default is 1, neutral, which a new project sets to 0.8). A contrast of 1 for
- * both layers with a detail strength of 1 would leave the image as it is, drawing none of it. Each
- * setting has the reference's default:
+ * the exposure and before the curve, on by default: both contrasts are 0.8, a new project's.
+ * A contrast of 1 for
+ * both layers with a detail strength of 1 would leave the image as it is, drawing none of it.
  * - `localExposureHighlightContrast` (0.8) and `localExposureShadowContrast` (0.8): the scale of
  *   the base layer above and under middle grey; under 1 the highlights come down and the shadows
  *   come up;

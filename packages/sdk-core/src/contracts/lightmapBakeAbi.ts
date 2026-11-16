@@ -1,13 +1,10 @@
 /**
  * The compiler's bake of the baked light volume (`bakedLightVolumeFile.ts` reads what it
  * writes), written once as rules (`settingRules.ts`) and read by the job's resolver, the options
- * schema and the compiler's Rust (`scripts/build/shared-rules/lightmapBake.ts`). The job field
- * `lightmapBake` is `true` (the defaults), `false` or none (no bake), or an object of the
- * settings below, each left out for its default — the reference's. The reference's own lengths
- * are in centimetres; ours are metres.
+ * schema and the compiler's Rust (`scripts/build/shared-rules/lightmapBake.ts`).
  *
- * - `detailCellSize`: the size of a cell of the finest level, in metres (2: the reference's
- *   200 cm); halving it can multiply the memory by up to eight.
+ * - `detailCellSize`: the size of a cell of the finest level, in metres;
+ *   halving it can multiply the memory by up to eight.
  * - `qualityMultiplier`: the multiple of `giSamples` the volume's probes take (4).
  * - `giSamples`: the paths a probe takes for a unit of quality (512).
  * - `maxRefinementLevels`: the levels of bricks, 1 to 4 (3): the file names a brick's span in
@@ -18,10 +15,10 @@
  * - `irradianceCacheSpacing`: the size of a cache cell, in metres (0.32).
  * - `irradianceCacheCornerRejection`: how near a hit may be, in spacings, for the cache to be
  *   read there (1).
- * - `automaticVolumeExpand`: how far the scene's box grows, in metres, when no volume is named
- *   (5: the reference's 500 cm), so that probes on its surfaces lie inside.
+ * - `automaticVolumeExpand`: how far the scene's box grows, in metres, when no volume is named,
+ *   so that probes on its surfaces lie inside.
  * - `automaticVolumeLimit`: the half-size, in metres, past which the scene's box is cut to a cube
- *   of that half-size around its centre (100: the reference's 10000 cm).
+ *   of that half-size around its centre.
  * - `maximumBrickMemory`: the memory, in megabytes, the bricks of the finest level may take (30):
  *   past it the finest bricks furthest from the geometry are dropped, and the coarser brick over
  *   them lights where they were. It holds where the volume is one piece (`loadingCellSize` 0);
@@ -30,8 +27,8 @@
  * - `sphericalHarmonicSmoothing`: how much the spherical harmonics of a sample are smoothed where
  *   highly directional light rings them into black areas on the far side, 0 none to 1 strong
  *   (0.02); the smoothing is only applied where the ringing is.
- * - `loadingCellSize`: the size, in metres, of a cell of the grid the finest bricks stream by
- *   (32: the reference's 3200 cm); the coarser bricks are always loaded. A multiple of a finest
+ * - `loadingCellSize`: the size, in metres, of a cell of the grid the finest bricks stream by;
+ *   the coarser bricks are always loaded. A multiple of a finest
  *   brick's side (4 detail cells), rounded to the nearest; 0 keeps the volume in one piece, and the
  *   memory limit trims it.
  * - `minBrickError`: the error, as the root mean square of the ambient light, under which a finest
@@ -65,10 +62,8 @@ export const LIGHTMAP_BAKE_VOLUMES = 'volumes'
 export const LIGHTMAP_BAKE_SKY = 'skyLight'
 /** The product holding the baked lightmap, and the manifest's section naming it. */
 export const LIGHTMAP_BAKE_FILE = 'volumetric-lightmap.bin'
-/** The reference's length unit per metre, which its sizes are written in. */
 export const LIGHTMAP_BAKE_UNITS_PER_METRE = 100
 
-/** The bake's settings with their defaults, the reference's. */
 export const LIGHTMAP_BAKE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The size, in metres, of a cell of the volume at its finest level, used around geometry;

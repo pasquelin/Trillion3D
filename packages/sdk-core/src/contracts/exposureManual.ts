@@ -76,10 +76,7 @@ const greyOf = (settings: ExposureValues, factor: number) =>
   Math.log2(EXPOSURE_MIDDLE_GREY * factor * 2 ** settings.localExposureMiddleGreyBias)
 
 /**
- * The manual exposure of `settings` for a camera of f-stop `aperture`, the compensation curve baked
- * in `table` (`exposureCurveTable`) and the local exposure's two contrast curves in `contrast`
- * (`exposureCurveScaleTable`, none: scales of 1), read at the same mean as the reference's last average
- * scene luminance, which the manual method's histogram of no pixel gives. Written into `out` when given, else a new object.
+ * Written into `out` when given, else a new object.
  */
 export function manualExposure(
   settings: ExposureValues,
@@ -110,7 +107,7 @@ export function fixedExposure(
 ): HeldExposure {
   out.exposure = exposure
   out.mean = 1 / exposure
-  out.scales[0] = out.scales[1] = 1 // no eye adaptation runs: the reference keeps no average luminance, so no contrast curve is read
+  out.scales[0] = out.scales[1] = 1 // no eye adaptation runs: no average luminance is kept, so no contrast curve is read
   out.compensation = 1
   out.grey = greyOf(settings, 1)
   return out

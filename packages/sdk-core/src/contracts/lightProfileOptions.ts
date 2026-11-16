@@ -10,9 +10,7 @@ import { LIGHT_PROFILE_SLICES } from '../scene/light/contracts.ts'
 /**
  * The run-time settings of the light profiles' atlas (`packages/sdk-browser/src/modules/lightProfiles/`): the
  * profiles the lights name (`SceneLight.iesProfile`) are kept in one texture, a slice each, made as large as
- * the profiles asked need and no larger, and made again when more are asked than it holds. Run-time settings,
- * as `./settingRules.ts` says: no compiler job names them, so no manifest carries them; each is read again at
- * each image, and each default is the reference's.
+ * the profiles asked need and no larger, and made again when more are asked than it holds.
  *
  * - `lightProfileAtlasResolution` (256, from 16 to 4096): the texels a side of a slice; a profile of another side is resampled
  *   to it (bilinear, clamped) when it is written;

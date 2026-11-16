@@ -21,9 +21,6 @@ import {
 /** A picture a host gives the dirt mask (`HostImage`). */
 export type BloomDirtImage = HostImage
 
-/** The dirt mask's scalar settings: its strength, 0 or more, 0 the reference's default — no dirt,
- *  and the dirt added to the glow is linear in it; what the LLM kit publishes
- *  (`../llm/bloomSchema.ts`). */
 export const BLOOM_DIRT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Strength of the dirt mask, 0 or more: each pixel of the glow is multiplied by 1 + mask ×
@@ -49,7 +46,6 @@ export interface ResolvedBloomDirtMask extends SettingValues<typeof BLOOM_DIRT_R
   readonly tint: readonly [number, number, number]
 }
 
-/** The colour of the dirt the reference starts with: a grey 0.5. */
 const DEFAULT_TINT = Object.freeze([0.5, 0.5, 0.5] as const)
 
 /**

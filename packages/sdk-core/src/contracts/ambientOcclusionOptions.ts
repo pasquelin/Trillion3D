@@ -37,20 +37,14 @@ import {
  * and the two never meet, unless `ambientOcclusionWithViewProbes` is on and that occlusion is off, when it
  * occludes the probes' light and nothing else (`ambientOcclusionMode`).
  *
- * The four settings the quality levels write (the resolutions, the ceiling, the climb and the radius scale) default to the row of
- * the reference's default quality level — the fourth of its five, the one its engine starts at —, not to the value its own
- * variable holds before any level is applied (a climb of 0.5): the top level of ours, `max`, then writes nothing.
- *
- * Lengths are in metres, the reference's centimetres over a hundred; a setting that is a share of the
- * depth (the bias) or of the image keeps its own number. Run-time settings, as `./settingRules.ts`
+ * Run-time settings, as `./settingRules.ts`
  * says: read again at each image, never written in a manifest.
  */
 
-/** The reference's lengths are in centimetres: one metre of ours is this many. */
 const CM = CENTIMETRES_PER_METRE
 
 /**
- * The settings by field, each with the reference's default:
+ * The settings by field:
  * - `ambientOcclusion` (on): the master switch; off, no occlusion is drawn;
  * - `ambientOcclusionIntensity` (0.5), from 0 to 1: how much of the occlusion shows; 0 is off;
  * - `ambientOcclusionStaticFraction` (1), from 0 to 1: the share of what the base pass left in the
@@ -172,9 +166,7 @@ export type AmbientOcclusionOptions = SettingOptions<typeof AMBIENT_OCCLUSION_RU
 export type AmbientOcclusionValues = SettingValues<typeof AMBIENT_OCCLUSION_RULES>
 
 /**
- * What each quality level below the top writes: the resolutions, the ceiling of the quality, how fast
- * the samples climb the depth pyramid and the scale of the radius — the reference's own five post-process
- * levels. `smooth` searches none (no occlusion), `balanced` and `fine` follow the quality at the
+ * `smooth` searches none (no occlusion), `balanced` and `fine` follow the quality at the
  * larger radius; `max` writes nothing, the defaults (`runtime/qualityLevels.ts`); `cinematic` writes
  * its fifth row, the defaults again with the horizon search's four directions.
  */
@@ -265,13 +257,6 @@ const ambientOcclusionLevels = (levels: number, quality: number, compute: boolea
 const ambientOcclusionShaderQuality = (quality: number) =>
   +(quality > 75) + +(quality > 55) + +(quality > 25) + +(quality > 5)
 
-/**
- * The numbers the passes run on, from the settings: the radius scaled and in centimetres, the quality
- * the ceiling leaves, the resolutions and the samples it picks, and whether anything draws — on, with an
- * intensity, a radius of at least a tenth of a centimetre and a resolution to search; the other
- * clauses the reference asks of the view (a sky light, reflections, the base pass's share) all hold
- * in every view this engine draws, so none is read.
- */
 export function resolveAmbientOcclusion(values: AmbientOcclusionValues): AmbientOcclusionSettings {
   const quality = ambientOcclusionQuality(
     values.ambientOcclusionQuality,

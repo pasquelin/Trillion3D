@@ -13,11 +13,10 @@ import { offsetSwitchesSet } from '../world/object/offsetSwitches.ts'
 
 const RENDER = 1 << 16
 
-test('the settings default to the reference values', () => {
+test('the settings default to their values', () => {
   const settings = resolveSettings(MARKED_DEPTH_RULES, {})
   assert.equal(settings.markedDepth, 1)
   assert.equal(settings.markedDepthTemporalAAJitter, true)
-  // The reference's order and fast clear could change no pixel here: the family has neither.
   assert.equal('markedDepthOrder' in settings, false)
   assert.equal('markedDepthEnableFastClear' in settings, false)
 })

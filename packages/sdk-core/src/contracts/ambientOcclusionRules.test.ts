@@ -9,10 +9,8 @@ import {
 } from './ambientOcclusionOptions.ts'
 import { resolveSetting, resolveSettings, type SettingRule } from './settingRules.ts'
 
-test('the ambient occlusion settings read by their rules with the reference’s defaults, its lengths in metres', () => {
+test('the ambient occlusion settings read by their rules with their defaults, its lengths in metres', () => {
   const values = resolveSettings(AMBIENT_OCCLUSION_RULES, {})
-  // The reference's post-process defaults (intensity 0.5, radius 200, fade 8000 and 5000 centimetres, power 2, bias 3,
-  // quality 50, mip blend 0.6, scale 1.7, threshold 0.01) and the rows of the reference's default quality level (the level-3 row).
   assert.deepEqual(values, {
     ambientOcclusion: true,
     ambientOcclusionIntensity: 0.5,
@@ -32,8 +30,6 @@ test('the ambient occlusion settings read by their rules with the reference’s 
     ambientOcclusionMipLevelFactor: 0.4,
     ambientOcclusionRadiusScale: 1,
     ambientOcclusionWithViewProbes: false,
-    // The pixel passes, the compute pass's smoothing on where it is made, and the reference's method (the disc search) and the horizon search's defaults: its own radius of 200 centimetres, two directions,
-    // a 5 × 5 spatial filter, the thickness bias 0.5, both filters on, the temporal share 0.1.
     ambientOcclusionCompute: 0,
     ambientOcclusionComputeSmooth: true,
     ambientOcclusionMethod: 'disc',
@@ -47,8 +43,6 @@ test('the ambient occlusion settings read by their rules with the reference’s 
     ambientOcclusionHorizonTemporal: true,
     ambientOcclusionHorizonSpatial: true,
     ambientOcclusionHorizonBlend: 0.1,
-    // The ray-traced occlusion: the reference's console variable at -1 (the post-process volume decides, off), the volume's one sample, 200 centimetres and full intensity,
-    // one-sided geometry and no mask test.
     rayTracedAmbientOcclusion: 'auto',
     rayTracedAmbientOcclusionAllowed: true,
     rayTracedAmbientOcclusionEnabled: false,
@@ -58,7 +52,6 @@ test('the ambient occlusion settings read by their rules with the reference’s 
     rayTracedAmbientOcclusionIntensity: 1,
     rayTracedAmbientOcclusionTwoSidedGeometry: false,
     rayTracedAmbientOcclusionMaterials: false,
-    // Its denoiser: the reference's defaults (the screen-space denoiser's occlusion variables).
     rayTracedAmbientOcclusionDenoiser: true,
     rayTracedAmbientOcclusionDenoiserReconstructionSamples: 16,
     rayTracedAmbientOcclusionDenoiserPreConvolution: 2,
@@ -93,7 +86,6 @@ test('the ambient occlusion settings read by their rules with the reference’s 
 })
 
 test('the quality levels write the rows of the levels under the default one, the top level none', () => {
-  // The reference's default quality level is the top one of ours: `max` writes nothing, `fine` the row of the level under it.
   assert.deepEqual(Object.keys(AMBIENT_OCCLUSION_PRESET_LEVELS), [
     'smooth',
     'balanced',
@@ -116,7 +108,7 @@ test('the quality levels write the rows of the levels under the default one, the
   })
 })
 
-test('the ambient occlusion’s quality picks its resolutions and its samples as the reference’s does', () => {
+test('the ambient occlusion’s quality picks its resolutions and its samples', () => {
   const settings = (
     options: Parameters<typeof resolveSettings<typeof AMBIENT_OCCLUSION_RULES>>[1],
   ) => resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, options))
@@ -168,7 +160,6 @@ test('the ambient occlusion’s quality picks its resolutions and its samples as
     { ambientOcclusionRadius: 0.001, ambientOcclusionRadiusScale: 0.5 },
   ])
     assert.equal(settings(off).enabled, false, JSON.stringify(off))
-  // The smooth level writes no resolution at all: the reference's first post-process level.
   assert.equal(settings(AMBIENT_OCCLUSION_PRESET_LEVELS.smooth).enabled, false)
   assert.equal(settings(AMBIENT_OCCLUSION_PRESET_LEVELS.balanced).enabled, true)
 })

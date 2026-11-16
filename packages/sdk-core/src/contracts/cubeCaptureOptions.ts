@@ -11,8 +11,7 @@ import { floorPow2 } from '../../../math/src/scalar/integers.ts'
 
 /**
  * THE CUBE CAPTURES' SETTINGS: how the captures of the scene (`../scene/cubeCapture/contracts.ts`) are made
- * and read. Run-time settings, as `./settingRules.ts` says; the quality levels write none of them, and each default is the
- * reference's.
+ * and read. Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  *
  * - `cubeCaptures` (on): the captures light the surfaces; off, none is made nor read;
  * - `cubeCaptureResolution` (128, a power of two from 16 to 1024, the nearest below is taken): the side of every capture's cube;

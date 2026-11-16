@@ -16,7 +16,7 @@ import {
  * `skinnedInstance.animationMinScreenSize` (`./objectOptions.ts`).
  */
 
-/** The animation's settings by field, each with the reference's default: a tenth of the screen
+/** The animation's settings by field: a tenth of the screen
  *  under which an instanced skinned object stops animating — the diameter of its bounds over the
  *  view's height —, the banks' keys blended, the world's own pace. */
 export const ANIMATION_RULES = /* @__PURE__ */ (() =>

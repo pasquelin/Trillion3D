@@ -1,16 +1,12 @@
 /**
  * The settings of a mesh's distance field, written once as rules (`settingRules.ts`) and read by
  * the mesh build's resolver (`meshBuildOptions.ts`), the options schema and the compiler's Rust
- * (`scripts/build/shared-rules/distanceField.ts`). They are `meshBuild` settings (`meshBuildAbi.ts`):
- * a rule's, the scene's, the mesh's own glTF `extras`, the default — the reference's.
+ * (`scripts/build/shared-rules/distanceField.ts`).
  *
- * The field is a mesh's signed distance, sampled in bricks of 8³ bytes around its surface. The
- * reference's own lengths are in centimetres; ours are metres, so a density of the reference's
- * `0.2` voxels per centimetre is 20 per metre (`DISTANCE_FIELD_UNITS_PER_METRE`).
+ * The field is a mesh's signed distance, sampled in bricks of 8³ bytes around its surface.
  *
- * - `distanceField`: whether the mesh's field is built (`true`, the default: the reference's
- *   gameplay templates, third person, first person and top down, turn the generation on in a new
- *   project). A scene lit by the field-sky occlusion or traced by the software ray tracing
+ * - `distanceField`: whether the mesh's field is built.
+ *   A scene lit by the field-sky occlusion or traced by the software ray tracing
  *   needs it; `false` builds none.
  * - `distanceFieldScale`: the mesh's resolution scale, a number of at least 0 (1): the voxels a
  *   unit of its size holds are the density times this scale. 0 builds no field for the mesh; a scale
@@ -20,9 +16,7 @@
  *   mesh's own double-sided materials are two-sided either way): no back face then makes a voxel
  *   inside the mesh.
  * - `distanceFieldDensity`: the voxels a centimetre of a mesh of scale 1 holds, a finite number
- *   (0.2): changing it rebuilds every field. The reference's build reads its density unclamped —
- *   a mesh's bricks are rounded and held between 1 and what `distanceFieldMaxResolution` allows —;
- *   only its editor's field is held to 0.05 to 0.4, which a job is not.
+ *   (0.2): changing it rebuilds every field.
  * - `distanceFieldMaxResolution`: the most voxels along one axis a mesh's field holds, a whole
  *   number of at least 1 (256): a mesh of scale 1 or less holds half of it.
  */
@@ -36,8 +30,6 @@ import {
   rulesOf,
 } from './settingRules.ts'
 
-/** The reference's length unit per metre: its centimetres, which its density and its resolution
- *  scale are written in. */
 export const DISTANCE_FIELD_UNITS_PER_METRE = 100
 /** The voxels along one side of a brick that belong to it alone (the eighth, shared with the next
  *  brick, is its filtering border), the bricks of a field's cell. */
@@ -53,8 +45,8 @@ export const DISTANCE_FIELD_OBJECT_BORDER = 1
 /** The most bricks along one axis a field's indirection table holds, less one. */
 export const DISTANCE_FIELD_MAX_INDIRECTION = 1024
 /** The voxel, in the field's unit (centimetres), past which a mesh's field is cut into tiles; an
- *  addition of the engine (the reference keeps one field per mesh, at most 128 voxels along an
- *  axis, which loses a long mesh's thin parts), about the finest clipmap voxel of the global field
+ *  addition of the engine,
+ *  about the finest clipmap voxel of the global field
  *  (50 m over 128 voxels). */
 export const DISTANCE_FIELD_TILE_VOXEL = 40
 /** The product holding every mesh's field, and the manifest's section naming it. */
@@ -93,7 +85,6 @@ export const DISTANCE_FIELD_FLAG_HLOD_CELL = 2
  *  cell, `0xffffffff` where the cell holds none), then the bricks, 512 bytes each. */
 export const DISTANCE_FIELD_MIP_BYTES = 56
 
-/** The mesh build settings of a distance field, with their defaults, the reference's. */
 export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the mesh's signed distance field is built, in bricks of voxels around its surface,

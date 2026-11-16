@@ -92,9 +92,8 @@ test('the cut’s GPU time budget is off, its lowest scale 30 % from 1 to 100, t
   assert.throws(() => resolveSetting(bandwidth, '1' as never), /a number from/)
 })
 
-test('the dynamic resolution’s eleven settings default to the reference’s but the budget, and refuse what they do not take', () => {
+test('the dynamic resolution’s eleven settings default to their own values but the budget, and refuse what they do not take', () => {
   const rules = DYNAMIC_RESOLUTION_RULES
-  // The budget 0: the frame cap interval, the display refresh by default, where the reference fixes 33.3.
   assert.deepEqual(
     Object.values(rules).map((rule) => resolveSetting(rule)),
     [0, 0, 10, 0, 16, 0.9, 8, 0.9, 2, 2, false],

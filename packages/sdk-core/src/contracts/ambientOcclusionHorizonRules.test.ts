@@ -8,7 +8,7 @@ import {
 } from './ambientOcclusionOptions.ts'
 import { resolveSetting, resolveSettings } from './settingRules.ts'
 
-test('the horizon search reads its filter, its thickness, its directions and its radius as the reference does', () => {
+test('the horizon search reads its filter, its thickness, its directions and its radius', () => {
   const horizon = (
     options: Parameters<typeof resolveSettings<typeof AMBIENT_OCCLUSION_RULES>>[1],
   ) => resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, options))
@@ -93,7 +93,6 @@ test('the ray-traced occlusion is wanted where allowed, on and of an intensity, 
       .wanted,
     false,
   )
-  // The console variable's rays win over the volume's where it is not -1, even at 0.
   assert.equal(
     settings({ rayTracedAmbientOcclusionPostProcessSamplesPerPixel: 4 }).rayTraced.samples,
     4,

@@ -36,20 +36,12 @@ import {
  * to the next (the samples are at the standard multisample positions of that count);
  * `hairVisibilityComputeRaster` picks who writes them: off, the device's own rasterizer draws the
  * ribbons into a four-sample target, a pass for each four samples; on, a compute raster does, whatever
- * the device's own multisample counts; `hairVisibilityComputeRasterForward`, off, takes the place of both when on (as the
- * reference's one setting holds either mode): no sample is kept, every control point of the strands is lit and a
+ * the device's own multisample counts; `hairVisibilityComputeRasterForward`, off, takes the place of both when on:
+ * no sample is kept, every control point of the strands is lit and a
  * tiled compute raster shades the segments between them into the image (`hairVisibilityComputeRasterNumBinners`
  * workgroups bin the segments in tiles of 32 pixels, up to `hairVisibilityComputeRasterMaxTiles` tiles of 1024 segments,
  * and `hairVisibilityComputeRasterNumRasterizers` workgroups shade them);
- * `hairVisibilityMeanSamplesPerPixel` scales the memory kept for them (0 to 1). A pixel counts
- * as fully covered from `hairVisibilityFullCoverageThreshold`;
- * `hairVisibilitySortByDepth` orders the samples of a pixel by depth and gives them their coverage
- * from the ordered transmittance; `hairVisibilityResolutionScaleAware` scales the strands with the
- * resolution scale;
- * `hairVelocityType` takes the velocity a pixel of strands writes from the velocity of its samples (the nearest, the default, their mean, or the
- * largest); `hairVisibilityWriteVelocityCoverageThreshold` is the share of the pixel the strands cover from which it writes one (0, every pixel
- * with strands), and `hairVelocityThreshold` the velocity, in the reference's pixel unit (a quarter pixel at 1, the default), above which a sample marks its
- * pixel to be resolved at once by the temporal pass, without its history's smear.
+ * `hairVisibilityMeanSamplesPerPixel` scales the memory kept for them (0 to 1).
  * `hairRenderMarkedDepth`, off, makes the strands write the depth of their nearest sample into a marked depth target of the view (`hairMarkedDepthCoverageThreshold`
  * is the share of a pixel they must cover to write it: 0, every pixel with strands, the default).
  * The compute raster draws the segments binned in tiles of `hairVisibilityComputeRasterTileSize` pixels (the furthest opaque depth of each tile is found first,
@@ -271,10 +263,8 @@ const visibilityRules = () =>
      *  or max): the nearest sample's, the mean of the samples', or the largest of them; closest by
      *  default. Takes one of 'closest', 'average', 'max'. @defaultValue "closest" */
     hairVelocityType: choice('hairVelocityType', 'closest', VELOCITY_TYPES),
-    /** Velocity, from 0 to 512, in the reference's pixel unit (a quarter pixel at 1: the unit is
-     *  one half over the smaller side of the image in the screen's -1 to 1 span), above which a
-     *  sample of strands marks its pixel to be resolved at once by the temporal pass, which keeps
-     *  no history of it, sharper but noisier (1 by default). Takes a whole number from 0 to 512.
+    /**
+     *  Takes a whole number from 0 to 512.
      *  @defaultValue 1 */
     hairVelocityThreshold: integer('hairVelocityThreshold', 1, [0, 512]),
     /** Share of a pixel, from 0 to 1, the strands must cover for the pixel to write the strands'

@@ -118,8 +118,6 @@ const levelOf = (size: number, grey: number): ResolvedBloomLevel =>
 export const BLOOM_LEVEL_COUNT = 6
 
 /**
- * The glow's own settings, by field, each with the reference's default and the range its member
- * holds it to — what `effect.bloom`, a setter and a write by name read:
  * - `method` gaussian: the sum of blurs, the cheap glow of a game; the convolution is for stills.
  * - `intensity` 0.675, 0 or more: the share of the image's energy the glow adds, 0.675 × the tints'
  *   sum (0.795) over the six levels, about 9 % of the light. Sensitivity: linear — 1.35 doubles
@@ -154,8 +152,7 @@ export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
   }))()
 
 /**
- * The levels, finest to widest: sizes 0.3, 1, 2, 10, 30 and 64, tints 0.3465, 0.138, 0.1176,
- * 0.066, 0.066 and 0.061, greys, the reference's own. Each is a look: the wider levels carry less
+ * Each is a look: the wider levels carry less
  * of the glow so that it falls off smoothly from the bright pixel.
  */
 const DEFAULT_LEVELS = Object.freeze(

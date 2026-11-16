@@ -20,23 +20,17 @@ import { refusal } from './nameMatch.ts'
  * sensor of `sensorWidth`), its aperture (`aperture`, an f-stop) and the focus (`focusDistance`) —,
  * larger for what is nearer or farther than the focus; the image is then blurred by those discs, the
  * foreground and the background each as a layer, with the shape of the lens' diaphragm
- * (`bladeCount` blades, rounded when `aperture` is above `minAperture`). The pass is OFF until the
- * focus distance (or the depth blur radius) is above 0, as the reference's; it costs nothing then.
+ * (`bladeCount` blades, rounded when `aperture` is above `minAperture`).
  *
- * The pass holds the lens and the camera's film (`DepthOfFieldOptions`) — the camera of this
- * engine has none of them, so the pass is where they are set —, in the scene's units: metres, as
- * every distance of the engine, the reference's centimetres. How the blur
+ * How the blur
  * is drawn — the quality, the rings of the gather, the scattering of the bright highlights, the
  * out-of-focus recombine — is the view's: run-time settings (`./depthOfFieldRules.ts`).
  */
 
 /** The largest finite number: the open end of a range. */
 
-/** The pass's scalar settings, by field, each with the reference's default and the range the
- *  reference clamps it to:
+/**
  *  - `enabled` (`true`): the pass's own switch;
- *  - `focusDistance` (0 m): the distance in focus; 0 or less is off, as the reference's, whose
- *    default is a distance that cannot be focused on;
  *  - `aperture` (f/4) and `minAperture` (f/1.2): the lens' f-stop, and the one of its widest
  *    opening, past which the diaphragm's blades show as rounded; an `aperture` at or below the
  *    widest draws circles, a widest of 0 draws straight blades;
@@ -151,7 +145,6 @@ export interface ResolvedDepthOfField extends SettingValues<typeof DEPTH_OF_FIEL
   readonly matteBox: readonly ResolvedMatteBoxFlag[]
 }
 
-/** The flags a matte box holds with none drawn: the reference's default. */
 const NO_FLAGS: readonly ResolvedMatteBoxFlag[] = Object.freeze(
   Array.from({ length: MATTE_BOX_FLAGS }, () => Object.freeze({ pitch: 0, roll: 0, length: 0 })),
 )
@@ -181,8 +174,8 @@ export function resolveMatteBox(flags: readonly MatteBoxFlag[] | undefined) {
 }
 
 /**
- * The depth of field an option names: every field it leaves out is the default (`DEPTH_OF_FIELD_VOLUME_RULES`,
- * the reference's). The one reading of the option, whoever takes it — `effect.depthOfField`, a setter.
+ * The depth of field an option names: every field it leaves out is the default.
+ * The one reading of the option, whoever takes it — `effect.depthOfField`, a setter.
  * @throws TypeError naming the field and what it takes when one is out of its range.
  */
 export function resolveDepthOfField(options: DepthOfFieldOptions = {}): ResolvedDepthOfField {
@@ -190,6 +183,6 @@ export function resolveDepthOfField(options: DepthOfFieldOptions = {}): Resolved
 }
 
 /** Whether the depth of field draws nothing: it is switched off, or it has neither a focus
- *  distance nor a depth blur radius above 0 (the reference's switch on). */
+ *  distance nor a depth blur radius above 0. */
 export const depthOfFieldIdle = (value: ResolvedDepthOfField) =>
   !value.enabled || !(value.focusDistance > 0 || value.depthBlurRadius > 0)
