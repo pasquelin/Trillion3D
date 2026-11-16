@@ -94,6 +94,12 @@ type SourceValues = SettingValues<typeof STREAMING_SOURCE_RULES>
 /** What `addSource` takes: the node, its settings by rule, its grids and shapes. */
 const SOURCE_FIELDS = ['object', ...Object.keys(STREAMING_SOURCE_RULES), 'targetGrids', 'shapes']
 
+/** The sources no longer the world's: removed (`removeSource`), or let go at the world partition
+ *  module's stop (`letGo`). A write to one is kept and moves nothing — no revision, no frame —, as
+ *  the page's write to a source it removed always was: none refused, so a page's own clean-up of its
+ *  sources runs whatever the module says. */
+const released = new WeakSet<object>()
+
 /** A page's source (`PartitionSource`): its settings checked by their rules at each write. */
 class SourceHandle implements PartitionSource {
   /** Always `true`: tells a source apart from any other object (`Fields.partitionSource`). */
@@ -119,6 +125,11 @@ class SourceHandle implements PartitionSource {
     if (options.targetGrids !== undefined) this.#targetGrids = gridNames(options.targetGrids)
     if (options.shapes !== undefined) this.#shapes = shapesOf(options.shapes)
   }
+  /** What a write that changed it moves: every partition wishes again at the next frame, while it
+   *  is the world's (`released`). */
+  #moved() {
+    if (!released.has(this)) moved(this.#owner)
+  }
   /** Writes `field` by its rule, then asks the frame that reads it — nothing when it holds that
    *  value already: a write that changes nothing replans nothing. */
   #write(field: Exclude<keyof SourceValues, 'name'>, value: unknown) {
@@ -127,7 +138,7 @@ class SourceHandle implements PartitionSource {
     const values = this.#values as Record<string, SettingValue>
     if (sameValue(values[field], next)) return
     values[field] = next
-    moved(this.#owner)
+    this.#moved()
   }
   /** Its name, for a page's own lists: the node's name unless one is given; `null` gives it
    *  back. */
@@ -174,7 +185,7 @@ class SourceHandle implements PartitionSource {
     const next = grids === null ? NONE : gridNames(grids)
     if (sameValues(next, this.#targetGrids)) return
     this.#targetGrids = next
-    moved(this.#owner)
+    this.#moved()
   }
   /** Its shapes, each resolved; none, one sphere of each grid's range. @defaultValue [] */
   get shapes(): readonly StreamingSourceShapeValues[] {
@@ -184,7 +195,7 @@ class SourceHandle implements PartitionSource {
     const next = shapes === null ? NONE : shapesOf(shapes)
     if (sameShapes(next, this.#shapes)) return
     this.#shapes = next
-    moved(this.#owner)
+    this.#moved()
   }
 }
 
@@ -299,6 +310,7 @@ function streamingComplete(
  *  grid of the scene's models given back its compiled loading range; the next frame wishes again. */
 function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard) {
   const { partition: feed, runtime } = parts
+  for (const source of sources) released.add(source)
   sources.length = 0
   heard.clear()
   feed.tell = undefined
@@ -336,6 +348,7 @@ function createPartition(parts: WorldParts): { handle: WorldPartition; release()
     removeSource(source) {
       const at = sources.indexOf(source as SourceHandle)
       if (at < 0) return false
+      released.add(source)
       sources.splice(at, 1)
       moved(parts)
       return true
