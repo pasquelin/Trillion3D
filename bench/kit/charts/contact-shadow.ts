@@ -12,20 +12,21 @@
  * contact shadow darkens the mat. A darkness left on the mat where the block no longer is is a
  * trail. A grey pillar in the foreground hides and uncovers the mat under the strafing camera.
  *
- * Kept out, so that the contact shadow alone, as the resolve smooths it, can leave a dark trail: the
- * block and the pillar cast no shadow of the sun's maps (the shadow cache), and the pillar no contact
- * shadow either, so the block's is the one read, under the strafe too; the block is lit by
- * nothing, its own light white, so its own image holds no darkness; the room's indirect light, its
- * reflections and its short-range occlusion — which darkens the mat at the block's foot too, with a
- * history of its own — are off. That hides no interaction this chart judges: the ray reads the
- * depth whatever lit it; the shadow cache, the occlusion and the bounce have their charts, and the
- * chart of them all at once holds their meeting. The block's mark is its contact shadow: hidden,
- * the block casts none.
+ * Its page shows the whole engine: every pass at the quality preset's value, the block and the
+ * pillar casting their shadows. Its `isolated` control — on in its proof — keeps out, so that the
+ * contact shadow alone, as the resolve smooths it, can leave a dark trail: the block and the pillar
+ * cast no shadow of the sun's maps (the shadow cache), and the pillar no contact shadow either, so
+ * the block's is the one read, under the strafe too; the room's indirect light, its reflections and
+ * its short-range occlusion — which darkens the mat at the block's foot too, with a history of its
+ * own — are off. The block is lit by nothing either way, its own light white, so its own image holds
+ * no darkness. That hides no interaction this chart judges: the ray reads the depth whatever lit it;
+ * the shadow cache, the occlusion and the bounce have their charts, and the chart of them all at
+ * once holds their meeting. The block's mark is its contact shadow: hidden, the block casts none.
  */
 import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS } from './ghost.ts'
 import { MAT, matChart } from './mat.ts'
-import { keepFrom, keepOut, room } from './room.ts'
+import { room } from './room.ts'
 
 /** Where everything stands once the motion stops: the block on the mat, the eye above, its aim. */
 const REST: ChartPose = { mover: [0, 0.27, 0], eye: [0.5, 2, 5], target: [0.5, 0.2, 0] }
@@ -40,16 +41,15 @@ export const contactShadow: Chart<GhostDressed> = {
   id: 'contact-shadow',
   title: 'Contact shadow: a block on a white mat',
   shows:
-    'A white block slides and stops on a white mat, its contact shadow darkening the mat at its foot, or the camera slides past a pillar. The block casts no shadow of the sun and is lit by nothing, so only its contact shadow can trail.',
+    'A white block slides and stops on a white mat, its contact shadow darkening the mat at its foot, or the camera slides past a pillar. Every pass is on, as on a page; the isolated switch keeps the others out, so only the contact shadow can trail.',
   right:
     'Once all stops, the mat where the block passed is as bright as around it. While it moves, the dark line stays at its foot and none is left behind.',
   proof: 'tests/gpu/ghost/contact-shadow.gpu.ts',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     room(world, engine, { wallZ: -2.5, sunContact: CONTACT })
-    keepOut(world, { indirect: true, reflections: true, occlusion: true })
     const reach = (half: number) => half + SHADOW_REACH
-    const { dressed, block, pillar } = matChart(world, engine, {
+    return matChart(world, engine, {
       rest: REST,
       from: BLOCK_FROM,
       half: BLOCK,
@@ -58,9 +58,11 @@ export const contactShadow: Chart<GhostDressed> = {
       ],
       history: 'temporal',
       carrier: 'contactShadow',
+      keeps: {
+        passes: ['indirect', 'reflections', 'occlusion'],
+        block: { shadow: true },
+        pillar: { shadow: true, contact: true },
+      },
     })
-    keepFrom(block, { shadow: true })
-    keepFrom(pillar, { contact: true })
-    return dressed
   },
 }

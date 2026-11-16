@@ -17,25 +17,25 @@
  * trail. A grey pillar in the foreground, mirrored too, hides and uncovers the floor under the
  * strafing camera.
  *
- * Kept out, so that the reflections' history alone can leave a blue trail: the temporal
- * antialiasing is off — its history would keep the reflected block where it passed —, and so are
- * the indirect light and the short-range occlusion; the bloom, which keeps no history but spreads
- * the block's blue round where it and its reflection are now; the block and the pillar cast no
- * shadow. Those
- * are passes; the scene is never kept from the pass under test: the block gives the surface cache
- * its cards and stands in the distance fields as any surface does, because a mirror's ray the
- * screen cannot answer — the block's underside, which the eye above never sees, what lies past the
- * screen's edge — goes on into the scene, and a ray that meets nothing there in a room without a
- * sky comes back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). The chart shows
- * what a page gets by default and sets no switch of the engine beyond the passes it keeps out: the
- * black patches a mirror shows where its rays leave the screen are the engine's, and its proof reads
- * them (`tests/gpu/ghost/mirrorBlack.ts`). The block's mark is its blue: hidden, a grey
- * (`colourMark`).
+ * Its page shows the whole engine: every pass at the quality preset's value, the block and the
+ * pillar casting their shadows. Its `isolated` control — on in its proof — keeps out, so that the
+ * reflections' history alone can leave a blue trail: the temporal antialiasing is off — its history
+ * would keep the reflected block where it passed —, and so are the indirect light and the
+ * short-range occlusion; the bloom, which keeps no history but spreads the block's blue round where
+ * it and its reflection are now; the block and the pillar cast no shadow. Those are passes; the
+ * scene is never kept from the pass under test: the block gives the surface cache its cards and
+ * stands in the distance fields as any surface does, because a mirror's ray the screen cannot
+ * answer — the block's underside, which the eye above never sees, what lies past the screen's
+ * edge — goes on into the scene, and a ray that meets nothing there in a room without a sky comes
+ * back black (`reflectionEnvironment`, `lighting/reflections/field.ts`). The chart sets no switch
+ * of the engine beyond what its isolation keeps out: the black patches a mirror shows where its
+ * rays leave the screen are the engine's, and its proof reads them
+ * (`tests/gpu/ghost/mirrorBlack.ts`). The block's mark is its blue: hidden, a grey (`colourMark`).
  */
 import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
 import { MAT, matOf } from './mat.ts'
-import { boxOfHalf, keepFrom, keepOut, pillar, room } from './room.ts'
+import { boxOfHalf, isolation, pillar, room } from './room.ts'
 
 /** Where everything stands once the motion stops: the block above the floor, the eye, its aim. */
 const REST: ChartPose = { mover: [0, 0.6, 0], eye: [0.5, 1.6, 5.5], target: [0.5, 0.2, 0] }
@@ -92,7 +92,6 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
     dress(world, engine) {
       const { geometry, material, object } = engine
       room(world, engine, { wallZ: -2.5 })
-      keepOut(world, { temporal: true, indirect: true, occlusion: true, bloom: true })
       const metal = matOf(engine, { color: '#d4d4d4', metalness: 1, roughness })
       const glow = material.meshStandard({
         color: '#000000',
@@ -100,7 +99,6 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
         emissiveIntensity: 1.5,
       })
       const block = object.mesh(boxOfHalf(geometry, BLOCK), glow)
-      keepFrom(block, { shadow: true })
       const standing = pillar(engine, PILLAR_AT)
       world.scene.add(metal, block, standing.node)
       const walked = ghostDressed(world, block, {
@@ -116,6 +114,13 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
           history: 'reflections',
           carrier: 'colour',
           mark: colourMark(glow, 'emissive', BLUE),
+          isolate: isolation(world, {
+            passes: ['temporal', 'indirect', 'occlusion', 'bloom'],
+            nodes: [
+              [block, { shadow: true }],
+              [standing.node, { shadow: true }],
+            ],
+          }),
         },
       })
       return { ...walked, mirrorPlaces: MIRROR_PLACES }

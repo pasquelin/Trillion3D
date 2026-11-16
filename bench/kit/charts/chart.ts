@@ -66,8 +66,9 @@ export interface Dressed {
 export const turned = (key: string | undefined, ...names: string[]) =>
   key === undefined || names.includes(key)
 
-/** The histories a ghost chart's world may keep, of which it leaves one on: the temporal resolve's,
- *  the screen probes', the reflections', the shadow maps' cache of pages (`room.ts`, `keepOut`). */
+/** The histories a ghost chart's world may keep, of which its isolation leaves one on: the temporal
+ *  resolve's, the screen probes', the reflections', the shadow maps' cache of pages (`room.ts`,
+ *  `isolation`). */
 export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'
 
 /** What carries the mover's signature, which its mark switches: its own colour — seen, bounced or
@@ -77,9 +78,10 @@ export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'
 export type Carrier = 'colour' | 'shadow' | 'contactShadow' | 'presence'
 
 /** What a chart a ghost proof holds isolates: the one history that can trail, what carries the
- *  mover's signature into it, and the switch of that signature. A chart of every pass at once — a
- *  street's case, where trails no chart of one pass shows can meet (`car.ts`) — isolates none:
- *  every history its world keeps (`'every'`), its mover present in each. */
+ *  mover's signature into it, the switch of that signature, and the switch of the isolation itself.
+ *  A chart of every pass at once — a street's case, where trails no chart of one pass shows can meet
+ *  (`car.ts`) — isolates none: every history its world keeps (`'every'`), its mover present in
+ *  each. */
 export interface Isolation {
   readonly history: History | 'every'
   readonly carrier: Carrier
@@ -88,6 +90,14 @@ export interface Isolation {
    *  that lights the room —, from the next frame. A proof's twin walks the motion with it hidden
    *  and shows it at the stop (`tests/gpu/ghost/ghostPlay.ts`). */
   mark(shown: boolean): void
+  /** On, keeps out of the world the passes that are not under test and its nodes from those that
+   *  would carry the mover into another history, so that one history alone can leave a trail: the
+   *  proof's view. Off, gives every pass back to the quality preset and every node its switches as
+   *  made: the whole engine, the page's view (`room.ts`, `isolation`). Off till it is told: on a
+   *  page the chart's `isolated` control tells it (`GHOST_CONTROLS`), a ghost proof sets it on where
+   *  it dresses the chart (`tests/gpu/ghost/ghostWorld.ts`). None for a chart of every pass at
+   *  once. */
+  readonly isolate?: (on: boolean) => void
 }
 
 /** What a ghost chart's `dress` hands back beside it: what a page and a proof both need to replay

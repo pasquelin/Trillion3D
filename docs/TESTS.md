@@ -201,10 +201,14 @@ darkness) in a neutral room (`room.ts`), and a mark that shows or hides it alone
 its colour made a grey, or its shadow not cast). Three motions, each a pure function of time ending
 on one pose: the mover goes and stops, the camera strafes past a pillar and stops, both. Their speed
 runs from under a pixel an image to past the mover's width; a ceiling on the images a second only
-lowers the rate. Its world keeps out every history but the one under test (`keepOut`, `keepFrom`),
-and the bloom where its mark is a colour; its header says which and why that hides no interaction
-it judges, and `isolation.test.ts` holds it (`Isolation`: one history runs, the mover carries its
-mark into it). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays
+lowers the rate. Its page shows the whole engine: every pass at the quality preset's value, every
+node in each. Its `isolated` control, off on the page, keeps out every history but the one under
+test, and the bloom where its mark is a colour (`Isolation.isolate`, `isolation` in `room.ts`): the
+proof's view, which a proof sets on where it dresses the chart (`ghostDress`, `ghostWorld.ts`),
+whatever the page's default. Its header says what the control keeps out and why that hides no
+interaction it judges, and `isolation.test.ts` holds both views (`Isolation`: by default every pass
+at the preset and every node in each; isolated, one history runs, the mover carries its mark into
+it; the control turned both ways, the page's view given back). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays
 each motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the
 world's fixed time step, its temporal sequences running as a page's run them; and in a page's
 regime, on the Debug page's canvas at 60 images a second slow and very fast, its render scale
@@ -282,8 +286,8 @@ was read against and their difference eight times over (`.mesure/out/ghost/<id>/
 asserts once; contact sheets only for the cases `TRILLION3D_GHOST_SHEETS` names. Each proof names
 one mutant of its pass that turns it red.
 
-To add a ghost chart: its module and its line in the index, its isolation and mark, and its mirror's
-places where it has one; its proof file calling `proveChart`; a history not yet in `ghostPasses.ts`
+To add a ghost chart: its module and its line in the index, its controls (`GHOST_CONTROLS`), what
+its isolation keeps out (`isolation`) and its mark, and its mirror's places where it has one; its proof file calling `proveChart`; a history not yet in `ghostPasses.ts`
 gets its law there, read from the engine, and says whether its pass carries the mover past its
 boxes. A chart a browser must judge — a beat exists only on a display — names the checker of a play
 of its page in Chrome (`bench/runner/charts/<name>Check.ts`,

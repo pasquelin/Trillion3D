@@ -19,7 +19,7 @@
  * there.
  */
 import { turned, type Chart, type ChartPose, type GhostDressed, type Vec3 } from './chart.ts'
-import { GHOST_CONTROLS, ghostDressed } from './ghost.ts'
+import { ghostDressed, WALK_CONTROLS } from './ghost.ts'
 import { boxOfHalf, keepFrom, room, shownNodes } from './room.ts'
 import type { Value } from '../controls.ts'
 
@@ -66,7 +66,7 @@ export const cadence: Chart<GhostDressed> = {
     'The bar moves by the same step at every image and the GPU waits a few milliseconds at most. Images per second at most is a ceiling: the rate the panel reads may sit under it, never over it.',
   proof: 'bench/runner/charts/cadenceCheck.ts',
   controls: {
-    ...GHOST_CONTROLS,
+    ...WALK_CONTROLS,
     gpuLoad: [0, MOST_PANES, 0, 2],
     cpuLoad: [0, MOST_CPU_MS, 0, 0.5],
   },
