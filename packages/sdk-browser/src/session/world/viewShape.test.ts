@@ -24,6 +24,7 @@ const shaped = (aspect: number) => {
   return camera
 }
 
+// Rounded: 400 / 2.39 = 167.36 high, the top bar (200 - 167) / 2 = 16.5, 17.
 test('a wider picture keeps the whole width, bars above and below; a narrower the height, bars at the sides', () => {
   assert.deepEqual(constrainedRect(rect(10, 20, 400, 200), 4, into()), rect(10, 70, 400, 100))
   assert.deepEqual(constrainedRect(rect(10, 20, 400, 200), 1, into()), rect(110, 20, 200, 200))

@@ -30,6 +30,7 @@ test('the image effects’ levels write the depth of field’s gather and its ac
     'depthOfFieldTemporalQuality',
   ] as const
   const none = undefined // not written
+  // The rows: off at the lowest, then fewer rings, less scatter, a smaller circle, the faster accumulation.
   const rows = {
     smooth: ['off', none, none, none, none, none, none, none],
     balanced: [none, 'low', 3, 'off', 'off', 'off', 0.006, 'low'],

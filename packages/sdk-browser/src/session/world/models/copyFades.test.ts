@@ -1,5 +1,5 @@
 // The fade groups of the copies of models' instances: one group a pair of distances, shared and counted, freed by its last holder; none
-// without an end; the table the decode reads, one word a
+// without an end (wholly visible); the table the decode reads, one word a
 // group, the start and one over the run at the view's scale, 1 for an
 // end at or before the start, and the same table while nothing moved; past the last group, none, the
 // page told once by name. The groups are the engine's,

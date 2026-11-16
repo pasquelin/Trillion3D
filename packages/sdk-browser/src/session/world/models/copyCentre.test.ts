@@ -1,4 +1,4 @@
-// A copy of a model of several meshes fades and is measured as one: each mesh's row carries the centre of the
+// A copy of a model of several meshes fades and is measured as one, to its bounds' centre: each mesh's row carries the centre of the
 // whole model's box in that mesh's frame, so the trunk and the crown of a tree, two nodes apart,
 // measure their fade to one point of the world — the record a raster reads (`placementSource`), the
 // item a translucent pass reads and the scene trace's copy words all from it.
