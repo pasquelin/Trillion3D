@@ -105,8 +105,12 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/planarReflections/'],
     // Their row of the pass slots and what decides it, and the four calls the renderer makes where
     // it made them before they moved, each the code's once its family arrived (`engine.ts`: the
-    // scene's store read, no pass).
-    held: ['sdk-browser/src/modules/planarReflections/engine.js'],
+    // module's word and the scene's store read, no pass), with the one reading of that word
+    // (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/planarReflections/engine.js',
+      'sdk-browser/src/modules/planarReflections/world/gate.js',
+    ],
   },
   {
     // The single-layer water's passes and their own programs, fetched with its family
