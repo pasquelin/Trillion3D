@@ -5,7 +5,7 @@ import { firstImageShown } from '../../../deferred/compileLedger.ts'
 import { shadowsRun } from '../../../../modules/shadows/world/engine.ts'
 import { drawsLit } from '../../../../visibility/shader/shadeMode.ts'
 
-/** Whether a light may take a shadow by the word of the session `rt`: the shadows module runs
+/** @internal Whether a light may take a shadow by the word of the session `rt`: the shadows module runs
  *  (`shadowsRun`, the world's word read live) and `shadowQuality` is above 0, the code's readiness
  *  aside. Allocation-free. */
 export const shadowsWanted = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>

@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { spCoefficientTexel } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { INTEGRATE_TILE_SIDE } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
-/** The probes along a side of a workgroup's tile of their coefficients (`spCoefficientTile`): those its pixels can read, at the jitter of a
+/** @internal The probes along a side of a workgroup's tile of their coefficients (`spCoefficientTile`): those its pixels can read, at the jitter of a
  *  tile or less. */
 export const PROBE_TILE_SIDE = 5
 /** The coefficients a probe keeps: its nine spherical harmonics. */

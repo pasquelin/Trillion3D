@@ -13,7 +13,7 @@ const gone = new WeakSet<ModuleWords>()
 export const wordsGone = (words: ModuleWords) => void gone.add(words)
 
 /**
- * THE MODULE'S WORD A CALL THAT NEEDS IT READS — the one reader of the refusals of a module's calls
+ * @internal THE MODULE'S WORD A CALL THAT NEEDS IT READS — the one reader of the refusals of a module's calls
  * (`MODULE_OFF`: the terrain's makers, the glTF export, the foliage's surfaces and queries at once,
  * a ragdoll's fit, the world partition's page control): module `name`'s state in the world whose
  * words are `words`; none for no world, nor for a world disposed, whose modules read off with no
