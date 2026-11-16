@@ -4,7 +4,8 @@
 // that hold a cost, the least whole cadence at each delay (`holdingSchedules`). Each is the engine's own
 // scale control with its pace's three answers to the loop replaced (`answer`): every other member
 // the loop calls stays the engine's, and a change of those three is a type error here.
-import { play, type Load, type Stage } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import type { Load, Stage } from './paceGridStage.fixture.ts'
 import { display, type Display } from './paceGridQueue.fixture.ts'
 import { even, judge, MARGIN_MS } from './paceGridRule.fixture.ts'
 import { createScaleControl, type ScaleControl } from './scale/scaleControl.ts'

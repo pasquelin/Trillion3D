@@ -5,7 +5,8 @@
 // the spacing and (c) at the ticks the page is given (listed under it down to (d)'s floor), the pace
 // never turning again (no cycle), never slotting a frame on a refresh it has not measured nor on one
 // the display no longer refreshes at.
-import { createStage, play } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import { createStage } from './paceGridStage.fixture.ts'
 import { display, type Events } from './paceGridQueue.fixture.ts'
 import { broken, floors, judge, shows, underC } from './paceGridRule.fixture.ts'
 import { FOLLOW_MS, row, table, TAIL_MS } from './paceGridTable.fixture.ts'
