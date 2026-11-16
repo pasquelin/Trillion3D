@@ -45,6 +45,7 @@ test('the table names each module once, requires only its own, and each module i
       'ambientOcclusion',
       'hair',
       'fog',
+      'translucencyVolume',
       'lightProfiles',
       'lightFunctions',
       'autoExposure',
