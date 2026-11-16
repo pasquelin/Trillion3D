@@ -12,6 +12,7 @@ import { sceneMaskBindings } from '../../../lighting/rays/sceneTrace/sceneMaskWg
 import { TRACE_TRACED_FOG } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { rayFogReadOf } from '../../../lighting/rays/view/rayFog.ts'
 import { frontStamp } from '../../../lighting/reflections/frontLayer.ts'
+import { untag } from '../../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { encodeTracedTranslucency } from './stage.ts'
 
 type Session = ReturnType<typeof litSession>
@@ -67,8 +68,9 @@ async function traced({ rt, gpu }: Session) {
   } finally {
     Object.assign(rt, { surfaceCache: kept })
   }
+  // The device records the label it received: the session's handle tagged it (`untag`).
   const group = gpu.bindGroups
-    .filter(({ label }) => label === 'Trillion3D traced translucency trace')
+    .filter(({ label }) => untag(label) === 'Trillion3D traced translucency trace')
     .at(-1)
   const entries = Array.from(group?.entries ?? [])
   const bound = (binding: number) => entries.find((entry) => entry.binding === binding)?.resource
