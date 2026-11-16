@@ -125,6 +125,23 @@ function lineGroupOf(
   return kept.group
 }
 
+/** A list of bindings a caller keeps from image to image, rewritten in place, so that its group is
+ *  kept with it (`lineGroupOf`): `list` what the kernel binds, by binding; `records` the record of
+ *  each buffer bound whole, its own and reused (`bindBuffer`). */
+export interface HeldBindings {
+  readonly list: (GPUBindingResource | undefined)[]
+  readonly records: { buffer: GPUBuffer }[]
+}
+
+export const heldBindings = (): HeldBindings => ({ list: [], records: [] })
+
+/** `buffer` bound whole at `binding` of `held`, through the record that binding keeps. */
+export function bindBuffer(held: HeldBindings, binding: number, buffer: GPUBuffer) {
+  const record = (held.records[binding] ??= { buffer })
+  record.buffer = buffer
+  held.list[binding] = record
+}
+
 /** The kernels' pass: one descriptor, made once. */
 const LINE_PASS: GPUComputePassDescriptor = { label: LABEL }
 
@@ -164,11 +181,21 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     more?: readonly (GPUBindingResource | undefined)[],
   ) => runLineKernel(device, encoder, stage, resources, x, y, more)
   const uniforms = new Map<string, GPUBuffer>()
+  const held = new Map<string, HeldBindings>()
+  // The finishing kernel's bindings: the buffers these lines own, for their life.
+  const finishing = [{ buffer: count }, { buffer: args }, { buffer: lines }]
   return {
     lines,
     count,
     capacity,
     run,
+    /** The bindings the kernel `name` runs over, kept with these lines (`heldBindings`): written in
+     *  place at each image, its group kept while what they name stands, gone with the lines. */
+    bindings(name: string) {
+      let kept = held.get(name)
+      if (!kept) held.set(name, (kept = heldBindings()))
+      return kept
+    },
     /** The uniform of the kernel `name`, written with `data` (a kernel has a buffer of its own: the commands of an image read it as the last write left it). */
     uniform(name: string, data: ArrayBuffer) {
       let buffer = uniforms.get(name)
@@ -189,7 +216,7 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     begin: (encoder: GPUCommandEncoder) => encoder.clearBuffer(count),
     /** Writes the arguments of the draw once every kernel has appended its lines. */
     end(encoder: GPUCommandEncoder) {
-      run(encoder, finish(device), [{ buffer: count }, { buffer: args }, { buffer: lines }], 1)
+      run(encoder, finish(device), finishing, 1)
     },
     /** Gives the buffers back, retired with the image that may still name them: a view may close
      *  while an image is encoded. */
@@ -198,6 +225,8 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
       retire(device, count)
       retire(device, args)
       for (const buffer of uniforms.values()) retire(device, buffer)
+      uniforms.clear()
+      held.clear()
     },
   }
 }

@@ -85,12 +85,15 @@ interface MaterialKept {
   readonly found: GPUBuffer
   readonly reader: ReturnType<typeof createGpuPeriodicReadback>
   readonly cursor: Float32Array<ArrayBuffer>
+  /** What the kernel binds, its query and result bound once, the surfaces' views written in place
+   *  at each image: its group kept while they stand (`runLineKernel`). */
+  readonly bound: (GPUBindingResource | undefined)[]
 }
 
 /** Reads the pixel under `cursorAt` (display pixels of a display of `size`; the middle where a coordinate is negative) into `kept`; whether the surfaces were there to read. */
 function encodeMaterialProperties(
   device: GPUDevice,
-  { query, found, reader, cursor }: MaterialKept,
+  { query, found, reader, cursor, bound }: MaterialKept,
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
   cursorAt: readonly [number, number],
@@ -100,23 +103,18 @@ function encodeMaterialProperties(
   const stage = kernel(device)
   if (!surfaces || !stage.get()) return false
   const unset = cursorAt[0] < 0 || cursorAt[1] < 0
-  cursor.set([
-    unset ? size[0] / 2 : cursorAt[0],
-    unset ? size[1] / 2 : cursorAt[1],
-    size[0],
-    size[1],
-  ])
+  cursor[0] = unset ? size[0] / 2 : cursorAt[0]
+  cursor[1] = unset ? size[1] / 2 : cursorAt[1]
+  cursor[2] = size[0]
+  cursor[3] = size[1]
   device.queue.writeBuffer(query, 0, cursor)
   const views = surfaces.views()
-  if (!surfaces.lobesView || views.slice(0, 4).some((view) => !view)) return false
-  const bound: (GPUBindingResource | undefined)[] = []
-  bound[AT.query] = { buffer: query }
+  if (!surfaces.lobesView || !views[0] || !views[1] || !views[2] || !views[3]) return false
   bound[AT.base] = views[0]
   bound[AT.normal] = views[1]
   bound[AT.emission] = views[2]
   bound[AT.flags] = views[3]
   bound[AT.lobes] = surfaces.lobesView
-  bound[AT.found] = { buffer: found }
   runLineKernel(device, encoder, stage, bound, 1)
   if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
     reader.sampled(rt.run.frame)
@@ -142,7 +140,10 @@ export function createMaterialProperties(device: GPUDevice) {
     { label: 'Trillion3D debug material properties readback', bytes: FOUND_BYTES, eager: true },
     (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
   )
-  const kept: MaterialKept = { query, found, reader, cursor: new Float32Array(4) }
+  const bound: (GPUBindingResource | undefined)[] = []
+  bound[AT.query] = { buffer: query }
+  bound[AT.found] = { buffer: found }
+  const kept: MaterialKept = { query, found, reader, cursor: new Float32Array(4), bound }
   return {
     /** Reads the pixel under `cursorAt` (`encodeMaterialProperties`). */
     encode: (
@@ -151,9 +152,8 @@ export function createMaterialProperties(device: GPUDevice) {
       cursorAt: readonly [number, number],
       size: readonly [number, number],
     ) => encodeMaterialProperties(device, kept, rt, encoder, cursorAt, size),
-    /** The text of the view, from the result as last read back (none before the first). */
-    /** The table of the material read back, written again only where what was read moved
-     *  (`tableMoved`). */
+    /** The text of the view, from the result as last read back (none before the first): the table
+     *  of the material, written again only where what was read moved (`tableMoved`). */
     text(): readonly string[] {
       if (!reader.ready) return NO_TEXT
       if (tableMoved(table, words)) table.lines = materialPropertiesLines(words)

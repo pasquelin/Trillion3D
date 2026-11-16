@@ -31,15 +31,15 @@ export interface ProbeLineState {
 
 /** What the rays' view asks of the image (`ProbeTraceOptions`): one record, rewritten at each image
  *  and read by its encode, let go of at a session's close (`frameRecord`). */
-const traceAsk = frameRecord({
-  cursor: [0, 0] as readonly [number, number],
-  size: [0, 0] as readonly [number, number],
+const traceAsk = frameRecord<ProbeTraceOptions>({
+  cursor: [0, 0],
+  size: [0, 0],
   frozen: false,
   importance: false,
   tonemapped: false,
   depthTested: false,
-  tone: [] as readonly GPUBindingResource[],
-} satisfies ProbeTraceOptions)
+  tone: [],
+})
 
 function traceAskOf(
   rt: WebgpuPagesRuntime,

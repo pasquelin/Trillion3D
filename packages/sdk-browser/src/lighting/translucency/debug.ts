@@ -7,7 +7,11 @@ import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
 import type { PublishedVolume } from '../../modules/translucencyVolume/engine.ts'
-import { createGpuLines, type GpuLines } from '../surfaceCache/sceneDebug/gpuLines.ts'
+import {
+  bindBuffer,
+  createGpuLines,
+  type GpuLines,
+} from '../surfaceCache/sceneDebug/gpuLines.ts'
 import {
   DEBUG_BOXES_BINDING,
   DEBUG_COUNT_WORDS,
@@ -15,12 +19,12 @@ import {
   DEBUG_CULL_WORDS,
   TV_DEBUG_BOXES_WGSL,
   TV_DEBUG_CULL_WGSL,
-  debugGroups,
+  debugGroupSide,
 } from './debugWgsl.ts'
 import { translucencyVolumeTableAsked } from '../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { TRANSLUCENCY_CASCADES } from './layout.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { heldTable, tableMoved, type HeldTable } from '../surfaceCache/sceneDebug/heldTable.ts'
 
 const LABEL = 'Trillion3D translucency volume'
 /** The most groups a dispatch holds along an axis: a cube whose depth slabs stacked pass it is not counted nor boxed. */
@@ -55,6 +59,13 @@ interface DebugState {
   /** The planes the cells are counted against, then the word that says whether the cells are marked. */
   readonly cull: Float32Array<ArrayBuffer>
   readonly cullWords: Uint32Array
+  /** The table's rows, label then value, kept by the numbers they say (`writeTable`), and the
+   *  widest row's pixels. */
+  readonly table: HeldTable
+  tableWidth: number
+  /** A cascade's box corners, written in place at each image. */
+  readonly low: Float64Array
+  readonly high: Float64Array
 }
 const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 
@@ -99,6 +110,10 @@ function newState(device: GPUDevice): DebugState {
     ),
     cull,
     cullWords: new Uint32Array(cull.buffer),
+    table: heldTable(),
+    tableWidth: 0,
+    low: new Float64Array(3),
+    high: new Float64Array(3),
   }
   return state
 }
@@ -115,42 +130,67 @@ function row(state: DebugState, line: number, label: string, value = '') {
 const countText = (count: number, cells: number) =>
   `${count} / ${cells} (${((count * 100) / cells).toFixed(1).padStart(4)}%)`
 
-/** The table of the volume, from the cascades' boxes and the counts last read back, its backdrop first and the text over it. */
-function writeTable(state: DebugState, published: PublishedVolume, marking: boolean) {
+/** The rows of the table of the volume, label then value (`''` for none) for each row, from the
+ *  cascades' boxes and the counts last read back. */
+function tableRows(state: DebugState, published: PublishedVolume, marking: boolean) {
   const cells = published.dim ** 3
-  const rows: (readonly [string, string?])[] = [['Translucency Lighting Volume']]
+  const rows: string[] = ['Translucency Lighting Volume', '']
+  let markedCells = 0
   for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++) {
     const side = (1 / published.scale[4 * cascade]!).toFixed(2)
     // Where the cells are not marked, every cell is lit: the marked count is the cube's.
     const marked = marking ? state.seen[TRANSLUCENCY_CASCADES + cascade]! : cells
+    if (marking) markedCells += marked
     rows.push(
-      [`- Cascade ${cascade}:`],
-      ['    - Size = ', `${side}, ${side}, ${side}`],
-      ['    - # Visible Voxels = ', countText(state.seen[cascade]!, cells)],
-      ['    - # Marked Voxels  = ', countText(marked, cells)],
+      `- Cascade ${cascade}:`,
+      '',
+      '    - Size = ',
+      `${side}, ${side}, ${side}`,
+      '    - # Visible Voxels = ',
+      countText(state.seen[cascade]!, cells),
+      '    - # Marked Voxels  = ',
+      countText(marked, cells),
     )
   }
   // The boxes past the lines' room are dropped by the pass that appends them: said, so the missing ones are not taken for unmarked cells.
-  const edges = marking
-    ? BOX_EDGES *
-      state.seen
-        .subarray(TRANSLUCENCY_CASCADES, 2 * TRANSLUCENCY_CASCADES)
-        .reduce((sum, n) => sum + n, 0)
-    : 0
+  const edges = BOX_EDGES * markedCells
   if (edges > state.lines.capacity)
-    rows.push([
+    rows.push(
       '- Boxes dropped = ',
       `${ceilDiv(edges - state.lines.capacity, BOX_EDGES)} (lines full)`,
-    ])
-  const width = maxOf(rows.map(([label, value = '']) => (label.length + value.length) * ADVANCE))
+    )
+  return rows
+}
+
+/** The table of the volume, its backdrop first and the text over it: its rows written again only
+ *  where a number they say moved (`tableMoved`) — the cube's side, whether it is marked, each
+ *  cascade's scale and the counts last read back. */
+function writeTable(state: DebugState, published: PublishedVolume, marking: boolean) {
+  const { table } = state
+  const { next } = table
+  next[0] = published.dim
+  next[1] = marking ? 1 : 0
+  let n = 2
+  for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++)
+    next[n++] = published.scale[4 * cascade]!
+  for (let at = 0; at < state.seen.length; at++) next[n++] = state.seen[at]!
+  next.length = n
+  if (tableMoved(table)) {
+    const rows = (table.lines = tableRows(state, published, marking))
+    let width = 0
+    for (let at = 0; at < rows.length; at += 2)
+      width = Math.max(width, (rows[at]!.length + rows[at + 1]!.length) * ADVANCE)
+    state.tableWidth = width
+  }
+  const rows = table.lines
   state.text.lines.filled(
     TABLE_AT - ADVANCE / 2,
     TABLE_AT - TEXT_LINE / 2,
-    TABLE_AT + width + ADVANCE / 2,
-    TABLE_AT + rows.length * TEXT_LINE - TEXT_LINE / 2,
+    TABLE_AT + state.tableWidth + ADVANCE / 2,
+    TABLE_AT + (rows.length / 2) * TEXT_LINE - TEXT_LINE / 2,
     BACKDROP,
   )
-  rows.forEach(([label, value], line) => row(state, line, label, value))
+  for (let at = 0; at < rows.length; at += 2) row(state, at / 2, rows[at]!, rows[at + 1])
 }
 
 /** The cells in view (and marked) counted, and the marked cells' boxes appended, over the cube of the volume. */
@@ -168,25 +208,22 @@ function describeCells(
     state.seen.fill(0)
     state.dim = published.dim
   }
-  const [x, y] = debugGroups(published.dim)
+  const x = debugGroupSide(published.dim),
+    y = x * x
   if (y > MOST_GROUPS) return
-  CULL_SLOTS.forEach((slot, at) =>
-    state.cull.set(cam.planesRelative.subarray(slot, slot + 4), at * 4),
-  )
+  const planes = cam.planesRelative
+  for (let at = 0; at < CULL_SLOTS.length; at++)
+    for (let k = 0; k < 4; k++) state.cull[at * 4 + k] = planes[CULL_SLOTS[at]! + k]!
   state.cullWords[DEBUG_CULL_PLANES * 4] = marking ? 1 : 0
   encoder.clearBuffer(state.counts)
-  state.lines.run(
-    encoder,
-    cullKernel(device),
-    [
-      { buffer: published.frame },
-      { buffer: state.lines.uniform('planes', state.cull.buffer) },
-      published.marks,
-      { buffer: state.counts },
-    ],
-    x,
-    y,
-  )
+  // Each kernel's bindings, kept with the lines and written in place: its group kept with them.
+  const { lines } = state
+  const cells = lines.bindings('cells')
+  bindBuffer(cells, 0, published.frame)
+  bindBuffer(cells, 1, lines.uniform('planes', state.cull.buffer))
+  cells.list[2] = published.marks
+  bindBuffer(cells, 3, state.counts)
+  lines.run(encoder, cullKernel(device), cells.list, x, y)
   if (
     state.reader.due(rt.run.frame) &&
     state.reader.copy(encoder, state.counts, 0, state.seen.byteLength)
@@ -196,12 +233,12 @@ function describeCells(
   }
   // Where the cells are not marked there are no marked cells to box.
   if (!marking) return
-  const boxes: (GPUBindingResource | undefined)[] = []
-  boxes[DEBUG_BOXES_BINDING.frame] = { buffer: published.frame }
-  boxes[DEBUG_BOXES_BINDING.marks] = published.marks
-  boxes[DEBUG_BOXES_BINDING.lines] = { buffer: state.lines.lines }
-  boxes[DEBUG_BOXES_BINDING.count] = { buffer: state.lines.count }
-  state.lines.run(encoder, boxesKernel(device), boxes, x, y)
+  const boxes = lines.bindings('boxes')
+  bindBuffer(boxes, DEBUG_BOXES_BINDING.frame, published.frame)
+  boxes.list[DEBUG_BOXES_BINDING.marks] = published.marks
+  bindBuffer(boxes, DEBUG_BOXES_BINDING.lines, lines.lines)
+  bindBuffer(boxes, DEBUG_BOXES_BINDING.count, lines.count)
+  lines.run(encoder, boxesKernel(device), boxes.list, x, y)
 }
 
 /**
@@ -228,14 +265,14 @@ export function encodeTranslucencyVolumeDebug(
   const marking = published.marked
   state.text.begin(cam)
   state.lines.begin(encoder)
+  const { low, high } = state
   for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++) {
-    const low = published.corner.subarray(4 * cascade, 4 * cascade + 3)
     const size = 1 / published.scale[4 * cascade]!
-    state.text.lines.box(
-      low,
-      [low[0]! + size, low[1]! + size, low[2]! + size],
-      cascade === 0 ? DEBUG_COLORS.green : DEBUG_COLORS.yellow,
-    )
+    for (let axis = 0; axis < 3; axis++) {
+      low[axis] = published.corner[4 * cascade + axis]!
+      high[axis] = low[axis]! + size
+    }
+    state.text.lines.box(low, high, cascade === 0 ? DEBUG_COLORS.green : DEBUG_COLORS.yellow)
   }
   describeCells(rt, device, encoder, state, published, cam, marking)
   writeTable(state, published, marking)

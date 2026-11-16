@@ -5,7 +5,11 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createTextOverlay } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import type { CloudSkyMapFrame } from '../../lighting/atmosphere/cloudShadowRead.ts'
-import { createGpuLines, type GpuLines } from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
+import {
+  bindBuffer,
+  createGpuLines,
+  type GpuLines,
+} from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
 import {
   CLOUD_SHADOW_DEBUG_GROUP,
   CLOUD_SHADOW_DEBUG_WGSL,
@@ -27,6 +31,9 @@ const kernel = autoKernel('Trillion3D cloud map debug', CLOUD_SHADOW_DEBUG_WGSL,
 interface DebugState {
   readonly text: ReturnType<typeof createTextOverlay>
   readonly lines: GpuLines
+  /** The sample count the line below says, NaN before the first: written again where it moved. */
+  samples: number
+  samplesLine: string
 }
 
 const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
@@ -68,20 +75,25 @@ function appendMap(
   state.text.lines.frustumFrom(worldFromClip(map.cameraFromClip, camera), 0, 1, color)
   words.set(map.cameraFromClip, 0)
   words.set(map.rayDirection, 16)
-  words.set([camera[0]! - cam.eye[0]!, camera[1]! - cam.eye[1]!, camera[2]! - cam.eye[2]!], 20)
+  for (let axis = 0; axis < 3; axis++) words[20 + axis] = camera[axis]! - cam.eye[axis]!
   const groups = ceilDiv(map.side, CLOUD_SHADOW_DEBUG_GROUP)
-  state.lines.run(
-    encoder,
-    kernel(device),
-    [
-      { buffer: state.lines.uniform(name, words.buffer) },
-      view,
-      { buffer: state.lines.lines },
-      { buffer: state.lines.count },
-    ],
-    groups,
-    groups,
-  )
+  // The map's bindings, kept with the lines and written in place: its group kept with them.
+  const { lines } = state
+  const held = lines.bindings(name)
+  bindBuffer(held, 0, lines.uniform(name, words.buffer))
+  held.list[1] = view
+  bindBuffer(held, 2, lines.lines)
+  bindBuffer(held, 3, lines.count)
+  lines.run(encoder, kernel(device), held.list, groups, groups)
+}
+
+/** The sample count's line, written again only where the count it says moved. */
+function samplesText(state: DebugState, samples: number) {
+  if (!Object.is(state.samples, samples)) {
+    state.samples = samples
+    state.samplesLine = `Shadow Sample Count = ${samples.toFixed(1)}`
+  }
+  return state.samplesLine
 }
 
 /** After the image's maps: the maps asked for drawn over the display, the lines of the other views left as they are. */
@@ -99,18 +111,21 @@ export function encodeCloudShadowDebug(
   if (!set || !gpu.displayView) return
   let state = states.get(rt)
   if (!state)
-    states.set(rt, (state = { text: createTextOverlay(device), lines: createGpuLines(device) }))
+    states.set(
+      rt,
+      (state = {
+        text: createTextOverlay(device),
+        lines: createGpuLines(device),
+        samples: NaN,
+        samplesLine: '',
+      }),
+    )
   const camera = set.camera ?? cam.eye
   state.text.begin(cam)
   state.lines.begin(encoder)
   if (shadow) {
-    const [, height] = gpu.displaySize
-    state.text.lines.text(
-      `Shadow Sample Count = ${shadow.samples.toFixed(1)}`,
-      0,
-      height * TEXT_AT,
-      TEXT_COLOR,
-    )
+    const height = gpu.displaySize[1]
+    state.text.lines.text(samplesText(state, shadow.samples), 0, height * TEXT_AT, TEXT_COLOR)
     appendMap(
       device,
       encoder,

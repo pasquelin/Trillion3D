@@ -9,7 +9,7 @@ import {
   DEBUG_CULL_WORDS,
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
-  debugGroups,
+  debugGroupSide,
 } from '../../lighting/translucency/debugWgsl.ts'
 
 test('the debug settings default to the reference', () => {
@@ -32,8 +32,8 @@ test('a held cascade keeps its box and follows the cells count', () => {
 })
 
 test('the debug dispatch covers the cube', () => {
-  assert.deepEqual(debugGroups(64), [16, 256])
-  assert.deepEqual(debugGroups(30), [8, 64])
+  assert.equal(debugGroupSide(64), 16, '256 slabs along the second axis')
+  assert.equal(debugGroupSide(30), 8, '64 slabs along the second axis')
 })
 
 test('the spheres keep the raster depth of their cubes and read no scene depth', () => {

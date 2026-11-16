@@ -16,7 +16,14 @@ import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_VIEW_BINDING,
 } from '../../rays/view/viewLayout.ts'
-import { gpuLineColor, gpuLineSink, type GpuLines } from './gpuLines.ts'
+import {
+  bindBuffer,
+  gpuLineColor,
+  gpuLineSink,
+  heldBindings,
+  type GpuLines,
+  type HeldBindings,
+} from './gpuLines.ts'
 
 /**
  * THE REFLECTION RAY UNDER THE CURSOR over the image (`reflectionVisualizeTraces`). One thread finds the grid texel the cursor falls in, reads the ray its pixel cast this image (the depth
@@ -88,12 +95,16 @@ interface ReflectionKept {
   readonly found: GPUBuffer
   readonly reader: ReturnType<typeof createGpuPeriodicReadback>
   readonly cursor: Float32Array<ArrayBuffer>
+  /** What the kernel binds in its two groups, written in place at each image: their groups kept
+   *  while what they name stands (`runLineKernel`). */
+  readonly surfaces: HeldBindings
+  readonly views: HeldBindings
 }
 
 /** Appends the line of the ray under `cursorAt` (display pixels of a display of `size`) to `sink`; whether the reflections had an image traced to read. */
 function encodeReflectionTraces(
   device: GPUDevice,
-  { query, found, reader, cursor }: ReflectionKept,
+  { query, found, reader, cursor, surfaces, views }: ReflectionKept,
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
   sink: GpuLines,
@@ -106,19 +117,20 @@ function encodeReflectionTraces(
   // trace's code or kernels not yet landed —, casts no ray: none to read, its grids not made.
   if (!reflection || !deferred || reflectionsPending(reflection)) return false
   if (!reflectionsRun(rt.context) || !reflection.frame.settings?.enabled) return false
-  cursor.set([cursorAt[0], cursorAt[1], size[0], size[1]])
+  cursor[0] = cursorAt[0]
+  cursor[1] = cursorAt[1]
+  cursor[2] = size[0]
+  cursor[3] = size[1]
   device.queue.writeBuffer(query, 0, cursor)
-  const surfaces: (GPUBindingResource | undefined)[] = []
-  surfaces[B.raysRead] = reflection.traced.grids.rays
-  surfaces[AT.query] = { buffer: query }
-  surfaces[AT.fresh] = reflection.traced.grids.fresh
-  surfaces[AT.found] = { buffer: found }
-  surfaces[AT.lines] = { buffer: sink.lines }
-  surfaces[AT.count] = { buffer: sink.count }
-  const views: (GPUBindingResource | undefined)[] = []
-  views[REFLECTION_VIEW_BINDING] = { buffer: reflection.uniform }
-  views[REFLECTION_LIGHT_VIEW_BINDING] = { buffer: deferred.uniform }
-  sink.run(encoder, kernel(device), surfaces, 1, 1, views)
+  surfaces.list[B.raysRead] = reflection.traced.grids.rays
+  bindBuffer(surfaces, AT.query, query)
+  surfaces.list[AT.fresh] = reflection.traced.grids.fresh
+  bindBuffer(surfaces, AT.found, found)
+  bindBuffer(surfaces, AT.lines, sink.lines)
+  bindBuffer(surfaces, AT.count, sink.count)
+  bindBuffer(views, REFLECTION_VIEW_BINDING, reflection.uniform)
+  bindBuffer(views, REFLECTION_LIGHT_VIEW_BINDING, deferred.uniform)
+  sink.run(encoder, kernel(device), surfaces.list, 1, 1, views.list)
   if (reader.due(rt.run.frame) && reader.copy(encoder, found, 0, FOUND_BYTES))
     reader.sampled(rt.run.frame)
   return true
@@ -160,7 +172,14 @@ export function createReflectionTraces(device: GPUDevice) {
     { label: 'Trillion3D debug reflection trace readback', bytes: FOUND_BYTES, eager: true },
     (mapped) => words.set(new Float32Array(mapped, 0, words.length)),
   )
-  const kept: ReflectionKept = { query, found, reader, cursor: new Float32Array(4) }
+  const kept: ReflectionKept = {
+    query,
+    found,
+    reader,
+    cursor: new Float32Array(4),
+    surfaces: heldBindings(),
+    views: heldBindings(),
+  }
   return {
     /** Appends the line of the ray under the cursor to `sink` (`encodeReflectionTraces`). */
     encode: (
