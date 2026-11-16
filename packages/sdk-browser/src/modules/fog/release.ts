@@ -4,7 +4,7 @@
 // (`releaseSlotsHeld`). What the renderer holds of the fog whatever the code does — the cubemap,
 // the view block, the stand-ins — stays; the programs on the session's handle of the device stay
 // with it, found made by the next image that asks them.
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
@@ -24,7 +24,7 @@ function releaseVolume(device: GPUDevice | undefined, gpu: WebgpuView['gpu'], no
   const state = gpu.fogVolume
   const made = state?.gpu
   if (!state || !made) return false
-  retireOrDestroy(device, { destroy: () => made.dispose() })
+  retireDisposable(device, made)
   state.gpu = state.revision = undefined
   if (none) {
     state.read = withoutVolume(state.read, none.volume)
