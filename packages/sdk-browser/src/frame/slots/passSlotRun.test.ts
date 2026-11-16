@@ -16,6 +16,7 @@ import { askPassSlots, encodePoint, fillSlotResources, slotMetric, slotsSettling
 import { servedOcclusion, turn } from './passSlot.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import type { PassSlotCode } from './passSlot.ts'
 import { BITS, encoder, heard, recordingCode, runtime, view } from './passSlotRun.fixture.ts'
 
 installGpuGlobals()
@@ -78,6 +79,30 @@ test('once the code arrived, each read is its code’s, and its passes are encod
     assert.equal(slotsSettling(runtime(), BITS), 0, 'a history settled owes nothing')
   } finally {
     quiet.restore()
+  }
+})
+
+// What a point's passes hand back — the surface the single-layer water's passes shaded — rides on
+// the frame the point hands them (`PassFrame.water`), cleared at each point: no state outside the
+// call carries it, and a point that shaded none hands back none, whatever one before shaded.
+test('what the passes hand back at a point is that point’s alone: none at the next that shaded none', async () => {
+  let shades = true
+  const code: PassSlotCode = {
+    encode(_rt, _point, frame) {
+      if (shades) frame.water = view
+    },
+  }
+  const served = servedOcclusion(async () => ({ passSlot: code }))
+  served.open()
+  await served.demand.load()
+  try {
+    const at = () =>
+      encodePoint(runtime(), 'occlusion', {} as GPUDevice, encoder, {} as EngineCamera).water
+    assert.equal(at(), view, 'the surface shaded at the point')
+    shades = false
+    assert.equal(at(), undefined, 'none where the point shaded none')
+  } finally {
+    served.restore()
   }
 })
 

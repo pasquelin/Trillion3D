@@ -48,8 +48,8 @@ const CODE_LABELS = PASS_SLOTS.map((slot) => `${slot.family} code`)
  *  code makes its state there; a view let go is let go here too. */
 const PASSED = PASS_SLOTS.map(() => new WeakSet<object>())
 
-/** What a point hands its passes, refilled at each call. */
-const passFrame = frameRecord({} as PassFrame)
+/** What a point hands its passes and they hand back, refilled at each call. */
+const passFrame = frameRecord({ water: undefined } as PassFrame)
 
 /** The ranks of the rows standing at each point, in the table's order: found once, never at a
  *  frame, so a point walks its own rows alone. */
@@ -64,24 +64,27 @@ PASS_SLOTS.forEach((slot, at) => {
 
 /** The passes of the rows standing at `point`, in the table's order, whose code arrived: each
  *  encoded where the renderer called it before it moved. A row whose code is absent draws nothing:
- *  the image is drawn without it while it is on its way (`askPassSlots`). */
+ *  the image is drawn without it while it is on its way (`askPassSlots`). Returns what the passes
+ *  handed back at this point alone (`PassFrame.water`), read before the next point. */
 export function encodePoint(
   rt: WebgpuPagesRuntime,
   point: PassPoint,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-) {
+): Readonly<PassFrame> {
   passFrame.device = device
   passFrame.encoder = encoder
   passFrame.cam = cam
+  passFrame.water = undefined
   const rows = POINT_ROWS.get(point)
-  if (!rows) return
+  if (!rows) return passFrame
   for (let i = 0; i < rows.length; i++) {
     const at = rows[i]
     PASSED[at].add(viewKey(rt.gpu))
     slotCode(PASS_SLOTS[at])?.encode?.(rt, point, passFrame)
   }
+  return passFrame
 }
 
 /** Each row's telling of its code's arrival, by the row's rank (`arrivalTelling`): a runtime told
