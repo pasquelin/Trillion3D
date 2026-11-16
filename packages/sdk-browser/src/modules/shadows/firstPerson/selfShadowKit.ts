@@ -281,7 +281,7 @@ function dispatch(
  * (`layerBase` and up) of `output` (a storage array of `r32float`), each a pass over all the lights, over `rect` (the drawn image where none) and, at the half resolution, the
  * margin its readers need; at the full resolution (`shadowFirstPersonSelfShadowRawFullResolution`) the trace alone, into `output`.
  * A sun's layer takes the shadow by the minimum, a local light's is written, at the first-person pixels. Nothing while a stage compiles; whether it ran.
- * `views` are the surfaces' views (the normals at 1, the flags at 3).
+ * `views` are the surfaces' views (the normals and the flags read at their names' places, `viewOf`).
  */
 export function runSelfShadow(
   rt: WebgpuPagesRuntime,

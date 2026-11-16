@@ -59,7 +59,7 @@ export function localLightsReachFirstPerson(
  * sun's is traced beside the suns', `encodeFirstPersonSelfShadow`), the kernels (`runSelfShadow`) trace the first-person pixels toward the light, over
  * `scissor` (first column and row, one past the last; the drawn image by default), and its layer is taken into the light's mask by the minimum over the
  * same rectangle, as the square root the masks keep. The lights go in runs of `SELF_SHADOW_MAX_LIGHTS`, none left out. `views` are the surfaces' views (the
- * normals at 1, the flags at 3). Nothing for a light that does not reach them.
+ * normals and the flags read at their names' places, `viewOf`). Nothing for a light that does not reach them.
  */
 export function encodeLocalSelfShadows(
   rt: WebgpuPagesRuntime,

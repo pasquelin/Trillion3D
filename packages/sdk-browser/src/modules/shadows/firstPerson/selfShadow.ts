@@ -43,7 +43,7 @@ export function keepFirstPersonSelfShadow(gpu: { viewKey?: object }, frame: numb
 
 /**
  * THE FIRST-PERSON SELF SHADOW OF THE SUNS (`selfShadowWgsl.ts`), after the projection has written the suns' mask: the kernels (`runSelfShadow`) run over the
- * suns, each taking its shadow into its layer of `sunMask` by the minimum, a run for each `SELF_SHADOW_MAX_LIGHTS` of them. `views` are the surfaces' views (the normals at 1, the flags at 3).
+ * suns, each taking its shadow into its layer of `sunMask` by the minimum, a run for each `SELF_SHADOW_MAX_LIGHTS` of them. `views` are the surfaces' views (the normals and the flags read at their names' places, `viewOf`).
  */
 export function encodeFirstPersonSelfShadow(
   rt: WebgpuPagesRuntime,
