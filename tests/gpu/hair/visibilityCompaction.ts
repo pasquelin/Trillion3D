@@ -10,7 +10,7 @@ import {
   HAIR_NODE_DATA_WORDS,
   HAIR_NODE_GROUP_SIZE,
   HAIR_TILE_ALL,
-} from '../../../packages/sdk-browser/src/hair/visibility/engine.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import {
   HAIR_COVERAGE_BITS,
   HAIR_COVERAGE_STEPS,
@@ -21,7 +21,7 @@ import {
   hairUnitByte,
   unpackHairDepth,
   unpackHairSample,
-} from '../../../packages/sdk-browser/src/hair/kit.fixture.ts'
+} from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 import { UNLIT_FLAG } from '../../../packages/sdk-browser/src/materials/surface/surfaceModelWord.ts'
 import {
   inTiles,

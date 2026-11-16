@@ -14,7 +14,7 @@ import { resolvedFamilies } from './engine/familySettings.ts'
 import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
 import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
-import { hairStrandsReader } from '../hair/file/engine.ts'
+import { hairStrandsReader } from '../modules/hair/file/engine.ts'
 import {
   readVolumetricLightmap,
   type ReadLightmap,

@@ -46,7 +46,7 @@ import {
 } from './projectionEntryWgsl.ts'
 import type { VsmInputType } from '../inputType.ts'
 import { FLAT_INDEX_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../../hair/visibility/engine.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_LISTS } from '../../../../modules/hair/visibility/engine.ts'
 import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
 import { vsmProjectionPrefilteredWgsl } from './projectionPrefilteredWgsl.ts'
 import { VSM_SHADOW_FILTER_WGSL } from '../trace/shadowFilterWgsl.ts'
@@ -130,7 +130,7 @@ export const VSM_PROJECTION_BINDING = {
    *  at each pixel (`capsuleShadows/host.ts`), read where the pass packs a light's share. */
   capsule: 19,
   /** The suns', local lights' and per-light passes, where the strands cast their shadow on the surfaces by their own deep shadows or voxels (the `hair` cut): a layer a light of the frame,
-   *  the share of the light the strands let through at each pixel (`hair/surfaceShadowPass.ts`), read where the pass writes a light's share. */
+   *  the share of the light the strands let through at each pixel (`modules/hair/surfaceShadowPass.ts`), read where the pass writes a light's share. */
   hairShadow: 20,
   /** The passes of the virtual shadow map views alone (`visualizeWgsl.ts`): their uniform (the view, the light, the kept pages), the suns' colour the local lights' pass adds to, and the colour written. */
   visualize: 21,

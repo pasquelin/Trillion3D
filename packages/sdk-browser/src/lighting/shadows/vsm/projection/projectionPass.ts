@@ -22,7 +22,7 @@ import {
   VSM_PROJECTION_VIEW_WORD,
   type VsmTraceCounts,
 } from './projectionView.ts'
-import type { HairShadowSource } from '../../../../hair/view/engine.ts'
+import type { HairShadowSource } from '../../../../modules/hair/view/engine.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'
 import { vsmPerFrameSet, type VsmResources } from '../resources.ts'
 import type { ClassicViewInputs } from '../../classic/classicView.ts'
@@ -117,7 +117,7 @@ export interface VsmProjectionTarget {
   /** The capsule shadows of the local lights: a layer a light of the frame (`VSM_PROJECTION_BINDING.capsule`); absent, none is read and the pass
    *  is the one without them. */
   capsule?: GPUTextureView
-  /** The shadow the hair strands cast on the surfaces: a layer a light of the frame (`VSM_PROJECTION_BINDING.hairShadow`, `hair/surfaceShadowPass.ts`); absent, none is read and the passes
+  /** The shadow the hair strands cast on the surfaces: a layer a light of the frame (`VSM_PROJECTION_BINDING.hairShadow`, `modules/hair/surfaceShadowPass.ts`); absent, none is read and the passes
    *  are the ones without it (the `hair` cut). */
   hairShadow?: GPUTextureView
   /** False: the local lights' one-pass projection is left out (`shadowOnePassProjection`), each shadowed

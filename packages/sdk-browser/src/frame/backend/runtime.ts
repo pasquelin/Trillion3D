@@ -7,7 +7,7 @@ import type { GrowthInFlight } from '../../placement/growth/webgpuGrowth.ts'
 import type { RayQueue } from '../../lighting/rays/rayQueue.ts'
 import type { ViewOriginCast } from '../../physics/engine.ts'
 import type { DistanceFieldFrameState } from '../../lighting/distanceField/frame.ts'
-import type { HairFrameState } from '../../hair/engine.ts'
+import type { HairFrameState } from '../../modules/hair/engine.ts'
 import type { SurfaceCacheFrameState } from '../../lighting/surfaceCache/frame.ts'
 import type { VolumetricLightmapFrameState } from '../../lighting/volumetricLightmap/frame.ts'
 import { explorerSwitch } from '../../../../sdk-core/src/runtime/explorerSwitches.ts'
@@ -112,7 +112,8 @@ export interface WebgpuPagesRuntime {
    *  of a session whose cache carries any (`../../lighting/distanceField/frame.ts`). */
   distanceFields?: DistanceFieldFrameState
   /** The hair strands of the cache on the GPU, made at the first image that draws them, while they
-   *  are on: the scene's, never a view's (`../../hair/frame.ts`; the view's are `gpu.hair`). */
+   *  are on: the scene's, never a view's (`../../modules/hair/frame.ts`; the view's are
+   *  `gpu.hair`). */
   hair?: HairFrameState
   /** The surface cache of the meshes' cards — its atlas, its tables, its capture —, made at the first image that
    *  asks for it, of a session whose cache carries cards (`../../lighting/surfaceCache/frame.ts`). */

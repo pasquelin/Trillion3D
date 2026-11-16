@@ -3,7 +3,7 @@
 // name it.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { releaseHairSkyAo } from '../../hair/skyAo/engine.ts'
+import { releaseHairSkyAo } from '../hair/skyAo/engine.ts'
 import { occlusions } from './frame.ts'
 import { releaseRayTracedAo } from './rayTraced/rayTracedAoMethod.ts'
 

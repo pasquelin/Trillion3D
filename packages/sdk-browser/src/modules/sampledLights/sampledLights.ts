@@ -84,7 +84,7 @@ import {
   HAIR_SURFACE_TRACE_SETTINGS,
   hairSurfaceTraceWgsl,
 } from './hairSurfaceTraceWgsl.ts'
-import type { HairVoxelSet, HairVoxelSettings } from '../../hair/view/engine.ts'
+import type { HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
 import {
   SAMPLED_TILE,
   SAMPLED_TILE_MODES,

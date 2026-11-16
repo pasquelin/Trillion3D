@@ -83,8 +83,8 @@ export interface VisBuffer {
  * write a pixel by into the one `work` buffer, zero the background: the identifier
  * `(row+1)<<8 | triangle` of the nearest depth key (`VIS_KEY_WGSL`), and between fragments at
  * exactly that depth the greatest identifier — a sixty-four-bit maximum of `(depth, identifier)`,
- * the depth in the high word. The hair strands' raster (`../../hair/rasterPass.ts`) writes its
- * samples by the same rule into a buffer of its own (`VisBuffer`).
+ * the depth in the high word. The hair strands' raster (`../../modules/hair/rasterPass.ts`) writes
+ * its samples by the same rule into a buffer of its own (`VisBuffer`).
  *
  * **With the 64-bit atomic maximum** (`wide`, the device feature `atomic-vec2u-min-max`,
  * `../../gpu/core/wideAtomics.ts`) the pixel is one `atomic<vec2<u32>>`, the identifier its first

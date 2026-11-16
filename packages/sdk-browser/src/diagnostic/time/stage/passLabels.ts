@@ -276,7 +276,7 @@ export const SEE_THROUGH_BACKGROUND_PASS = 'Trillion3D see-through background'
 /** The capture of the emission and occlusion layer (`../../../frame/io/surfaceCapture.ts`). */
 export const CAPTURE_PASS = 'Trillion3D capture emission and occlusion'
 
-/** The hair strands' passes (`../../../hair/`): the tangents of the groups, the bounds of the instances
+/** The hair strands' passes (`../../../modules/hair/`): the tangents of the groups, the bounds of the instances
  *  and of the macro groups, the transmittance of the ribbons, the tiles they touch, the clear and the
  *  raster of the visibility samples and their compaction; their labels open with this. They form
  *  one family, as one scope holds them in a frame, and are filed with the geometry. */

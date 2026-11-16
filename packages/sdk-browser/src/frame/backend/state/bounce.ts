@@ -31,7 +31,7 @@ export interface WebgpuBounceState {
    *  (`lighting/bounce/screen/frame.ts`). */
   screen?: ScreenProbeStore
   /** A stage a pass of the frame adds to the screen probes' pass, set again at each image by the pass that brings it (the hair strands'
-   *  environment light, `hair/environment.ts`): none else. */
+   *  environment light, `modules/hair/environment.ts`): none else. */
   stage?: ScreenProbeStage
   /** In-flight making of the probes; it is launched only once, at the first light. */
   pending: Promise<unknown> | undefined

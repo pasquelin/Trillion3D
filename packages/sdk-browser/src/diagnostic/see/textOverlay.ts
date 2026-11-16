@@ -4,14 +4,14 @@ import {
   createDebugLinesGpu,
   type DebugAppendedLines,
   type DebugLinesGpu,
-} from '../../hair/debugLines/engine.ts'
+} from '../../modules/hair/debugLines/engine.ts'
 
 /** The pixels between two lines of text in a diagnostic view's table. */
 export const TEXT_LINE = 14
 
 /**
  * THE TEXT OF A DIAGNOSTIC VIEW over the display image: the words and figures a view writes (`lines.text`, the mini font of `debugFont.ts`) and the pass that draws them as lines
- * (`../../hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner.
+ * (`../../modules/hair/debugLines/engine.ts`), made at the first image that draws any and kept by their owner.
  */
 export function createTextOverlay(device: GPUDevice) {
   const lines: DebugLines = createDebugLines()

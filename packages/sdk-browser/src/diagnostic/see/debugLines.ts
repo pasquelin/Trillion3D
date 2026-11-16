@@ -2,7 +2,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { transformPointRow } from '../../../../math/src/vector/vector.ts'
 import { textSegments } from './debugFont.ts'
 
-/** The floats of a line (`DEBUG_LINE_STRUCT`, `../../hair/debugLines/engine.ts`): the first end and its colour (the bytes r, g, b, a of a word), the second end and the space the ends are in. */
+/** The floats of a line (`DEBUG_LINE_STRUCT`, `../../modules/hair/debugLines/engine.ts`): the first end and its colour (the bytes r, g, b, a of a word), the second end and the space the ends are in. */
 export const DEBUG_LINE_FLOATS = 8
 /** The lines the host writes in an image, at most. */
 export const DEBUG_CPU_LINES = 16384

@@ -221,7 +221,7 @@ export const oneLightLayoutEntries = (
   ),
 ]
 
-/** The strands' samples' lighting (`../../hair/hairLightWgsl.ts`): the local lights' group and the clouds' shade, which the
+/** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' group and the clouds' shade, which the
  *  suns of a cell are lit with. */
 export const hairLayoutEntries = (
   lobes: boolean,

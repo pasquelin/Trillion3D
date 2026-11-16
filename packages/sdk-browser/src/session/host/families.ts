@@ -195,10 +195,10 @@ export const families = {
    *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
   water: family('single-layer water', () => import('../../modules/water/passes/waterCode.ts')),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
-   *  and debug views — (`../../hair/hairCode.ts`), behind their row of the renderer's pass slots
-   *  (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache carries
-   *  strands while they are on. */
-  hair: family('hair strands', () => import('../../hair/hairCode.ts')),
+   *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
+   *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache
+   *  carries strands while they are on. */
+  hair: family('hair strands', () => import('../../modules/hair/hairCode.ts')),
   /** The debug views drawn over the composed image that belong to no module behind a row of its
    *  own (`../../diagnostic/views/debugViewsCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image that asks one. */
