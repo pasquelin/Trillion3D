@@ -117,7 +117,6 @@ function neededOf(rt: WebgpuPagesRuntime) {
     !deferred ||
     !depth ||
     !lightView ||
-    !vis.reflectionPipelines ||
     !lights.buffer ||
     !run.depthDrawn
   )

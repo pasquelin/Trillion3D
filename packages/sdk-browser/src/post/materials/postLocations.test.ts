@@ -164,7 +164,7 @@ function placedFrame(location: 'translucencyAfterDof' | 'ssrInput' | 'replacingT
       hdrTexture: {},
       deferred: {},
     },
-    vis: { reflectionPipelines: {} },
+    vis: { gpuHiz: {} },
     views: { active: { overrides: { reflections: true, lighting: true, post: true } } },
     run: {
       diagnostic: 'beauty',

@@ -200,7 +200,9 @@ export function stageReflections(
     lightView = reflectionLightView(rt)
   // This image traces nothing until its trace says so (`census.copy`).
   reflection?.census.idle()
-  if (!reflection || !stages || !lightView) {
+  // The view is staged wherever the depth pyramid it marches stands, whether the trace's kernels are
+  // made or not: the screen probes and the translucency's light read it.
+  if (!reflection || !hiz || !lightView) {
     // No reflection, no look: the view goes back to the plain light rather than keep the last one written.
     gpu.deferred?.setReflectionLook(1, 1)
     return undefined
@@ -230,14 +232,15 @@ export function stageReflections(
       !!deferred
   // Every image whose radiance is built is staged, reflecting or not.
   writeFrame(rt, reflection, settings, traced)
-  if (!hiz || !depth || !traced) return undefined
+  if (!depth || !traced || !stages) return undefined
   return { reflection, stages, depth, lightView, surfaces, settings }
 }
 
 /** Whether the reflections have a lit image to keep: an image they staged (`stageReflections` told its
- *  view of it). */
+ *  view of it), wherever the depth pyramid the view marches stands — whether the trace's kernels are
+ *  made or not. */
 const holdsLit = ({ gpu, vis }: WebgpuPagesRuntime) =>
-  !!vis.reflectionPipelines && !!gpu.hdrTexture && !!gpu.deferred
+  !!vis.gpuHiz && !!gpu.hdrTexture && !!gpu.deferred
 
 /** Whether this image's lit colour is kept for the next image's reflections (`holdReflectionImage`),
  *  so that what is composed onto it is what they read. */
