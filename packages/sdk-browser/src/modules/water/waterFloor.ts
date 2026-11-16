@@ -51,17 +51,23 @@ const skipped: Object3D[] = frameRecord([])
 /** Fills `skipped` with what the cast must not meet: the body, the translucent surfaces, and the objects that move (a skin, a morph or a
  *  deformation, a node that says it is movable). What is left is the scene's static, opaque geometry. */
 function skipDynamic(rt: WebgpuPagesRuntime, body: Object3D) {
-  skipped.length = 0
-  skipped.push(body)
-  for (const item of rt.blendState.blendGpu) {
-    const node = blendNodeOf(item)
-    if (node) skipped.push(node)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each cast.
+  let n = 0
+  skipped[n++] = body
+  const items = rt.blendState.blendGpu
+  for (let k = 0; k < items.length; k++) {
+    const node = blendNodeOf(items[k])
+    if (node) skipped[n++] = node
   }
-  for (const root of rt.layout.selectionRoots) {
+  const roots = rt.layout.selectionRoots
+  for (let k = 0; k < roots.length; k++) {
+    const root = roots[k]
     if (!root.deformation && ((root.mark ?? 0) & MOVABLE_ROOT) === 0) continue
     const node = rootSource(root)
-    if (node) skipped.push(node)
+    if (node) skipped[n++] = node
   }
+  if (skipped.length !== n) skipped.length = n
   return skipped
 }
 

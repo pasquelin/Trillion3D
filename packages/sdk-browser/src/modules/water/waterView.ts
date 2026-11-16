@@ -199,8 +199,12 @@ const found: Resolved[] = frameRecord([]),
 
 /** Fills `into` with the bodies the sphere touches. */
 function sweep(into: Resolved[], eye: ArrayLike<number>, radius: number, lift: number) {
-  into.length = 0
-  for (const body of bodies) if (touches(body, eye, radius, lift)) into.push(body)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
+  for (let k = 0; k < bodies.length; k++)
+    if (touches(bodies[k], eye, radius, lift)) into[n++] = bodies[k]
+  if (into.length !== n) into.length = n
 }
 
 /** No body, the camera outside. */
@@ -224,9 +228,15 @@ export function classifyWaterView(
   floorUnder?: FloorUnder,
 ) {
   reset(out)
-  bodies.length = 0
-  for (const item of water)
-    if (isBody(item)) bodies.push(resolve(item, bodies.length, eye, floorUnder))
+  // The lists written in place, cut to their count: emptied by `length = 0`, each gave its store
+  // back and the next write made one, at each image.
+  let n = 0
+  for (let k = 0; k < water.length; k++)
+    if (isBody(water[k])) {
+      bodies[n] = resolve(water[k], n, eye, floorUnder)
+      n++
+    }
+  if (bodies.length !== n) bodies.length = n
   sweep(found, eye, trace, trace)
   if (!found.length) return out
   if (found.length > 1) found.sort(ranked)
@@ -235,15 +245,16 @@ export function classifyWaterView(
   for (const body of found) under ||= body.level + VIEW_TOLERANCE > eye[1]
   // Above the water, the extended sphere finds the bodies the waves reach; under it, the precise sphere finds those that really overlap.
   if (under) sweep(found, eye, precise, 0)
-  kept.length = 0
-  let highest = -Infinity
+  let highest = -Infinity,
+    weighed = 0
   for (const body of found) {
     if (!body.underwater || excluded(body, eye)) continue
     // Only a body whose surface, waves included, is higher than the one before it is weighed.
     if (body.surface <= highest) continue
     highest = body.surface
-    kept.push(body)
+    kept[weighed++] = body
   }
+  if (kept.length !== weighed) kept.length = weighed
   let definitely = false,
     possibly = false
   for (const body of kept) {
