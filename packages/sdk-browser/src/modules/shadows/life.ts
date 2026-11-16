@@ -56,8 +56,9 @@ const pageGroupDecided = (lights: WebgpuPagesRuntime['lights']) =>
  * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
  * the shadows in and draws the view again, told once. Before the session's first image — the module
  * turned on while it loads — the round is one more program that image waits for, as the
- * preparation's are: the first image is drawn with the shadows, and every one after it. Nothing
- * asked while one is under way.
+ * preparation's are: the first image is drawn with the shadows, and every one after it. Where
+ * every one is compiled already, or none can be listed, the session lands at once: the frame that
+ * asked draws its shadows, nothing told. Nothing asked while one is under way.
  */
 export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
@@ -70,6 +71,9 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     // A device without compute pipelines makes none, as at the preparation: they land at once, the
     // frames asking them where they are first used.
   }
+  // Every one compiled already — by another session of the device, or before the module's stop — or
+  // none to make: landed at once, the image of this frame drawn with the shadows.
+  if (compiles.length === 0) return landShadows(lights)
   const token = {}
   asking.set(lights, token)
   const made = Promise.allSettled(compiles).then(() => {

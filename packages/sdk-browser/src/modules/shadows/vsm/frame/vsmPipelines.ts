@@ -4,7 +4,11 @@
 import { prepareDenoise } from '../denoise/denoisePass.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
-import { shadowsOn, tracesTranslucent } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import {
+  shadowsAsked,
+  shadowsOn,
+  tracesTranslucent,
+} from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { vsmSunLevels, type VsmMapSettings } from '../../../../lighting/shadows/vsm/mapSettings.ts'
 import { vsmCountersOn } from './engineVsm.ts'
 import { vsmSunOccluders } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
@@ -31,8 +35,9 @@ import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/m
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { vsmFirstSetLayout, vsmReserveSetLayout } from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
-import { castDiffStages, prepareCastDiff } from '../../../../lighting/shadows/casters/castDiff.ts'
-import { prepareCasterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts'
+import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import { compileOf } from '../../../../lighting/shadows/vsm/passKit.ts'
 import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
 import { compiledOrSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
@@ -44,19 +49,20 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
  * compute pipe of the passes (`vsmComputePipe`), the raster's render pipeline on the shadow page
  * group, the projection's opaque pipelines, the diff of the instances' boxes (`prepareCastDiff`) and the decode of the casters (`prepareCasterDecode`). That frame compiles
  * none of them unless the budget grants a smaller pool, or other lights a larger set. Nothing while
- * no light casts (`prepareReserveVsmPipelines`).
+ * no light casts (`prepareReserveVsmPipelines`), nor for a view that draws no shadow
+ * (`shadowsAsked`: a raw view plans no map).
  */
 export function prepareVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!castingLights(rt)) return []
+  if (!shadowsAsked(rt) || !castingLights(rt)) return []
   return compileVsmPipelines(rt, device, vsmFirstSetLayout(rt, frameLights(rt, 'reserve')))
 }
 
 /**
- * The same pipelines for a scene with no casting light yet, where the shadows are on: laid out for the one sun its page adds (`vsmReserveSetLayout`), since they depend on the set's
+ * The same pipelines for a scene with no casting light yet, where the shadows are on and the view may draw one (`shadowsAsked`): laid out for the one sun its page adds (`vsmReserveSetLayout`), since they depend on the set's
  * layout and on no particular lamp. The first frame of that sun compiles none unless its first set is two suns or more, local lights alone, or a pool the budget grants smaller.
  */
 export function prepareReserveVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (castingLights(rt) || !shadowsOn(rt)) return []
+  if (!shadowsAsked(rt) || castingLights(rt) || !shadowsOn(rt)) return []
   return compileVsmPipelines(
     rt,
     device,
@@ -75,20 +81,21 @@ export function wantedVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return compileVsmPipelines(rt, device, layout)
 }
 
-/** The compiles of every shadow pipeline over `layout`, none without the shadow page group. */
+/** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`): none where
+ *  every one is, nor without the shadow page group. */
 function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: VsmLayout) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return []
   return [
-    ...framePipelines(rt, device, layout, pageLayout, false).map((stage) => stage.prepare()),
+    ...framePipelines(rt, device, layout, pageLayout, false).map(compileOf),
     ...(vsmThrottled(vsmMapSettings(rt).shadows)
-      ? throttledPipelines(rt, device, layout).map((stage) => stage.prepare())
+      ? throttledPipelines(rt, device, layout).map(compileOf)
       : []),
     ...vsmProjectionStages(
       device,
       layout,
       onePassMaskFormat(readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')),
-    ).map((stage) => stage.prepare()),
+    ).map(compileOf),
     ...(readShadowSetting(rt, 'shadowDenoise')
       ? prepareDenoise(device, [
           ...(readShadowSetting(rt, 'shadowDenoiseIterationsDirectional')
@@ -106,8 +113,8 @@ function compileVsmPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: 
       : []),
     // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
     ...(vsmSunOccluders(vsmMapSettings(rt).shadows) ? prepareDenoise(device, ['penumbra']) : []),
-    prepareCastDiff(device),
-    prepareCasterDecode(device),
+    // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
+    compileOf(casterDecode(device)),
   ].filter((compile): compile is Promise<void> => compile !== undefined)
 }
 

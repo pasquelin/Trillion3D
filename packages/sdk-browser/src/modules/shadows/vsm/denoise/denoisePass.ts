@@ -29,6 +29,7 @@ import {
   type TileBuffers,
 } from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
+import { compileOf } from '../../../../lighting/shadows/vsm/passKit.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
   VSM_DENOISE_PASS,
@@ -367,15 +368,16 @@ export interface DenoiseTarget {
   layers: number
 }
 
-/** The compiles of the kernels of `kinds`, started ahead of the frames that run them (`prepare`). */
+/** The compiles of the kernels of `kinds`, started ahead of the frames that run them (`prepare`);
+ *  none for a kernel compiled already (`compileOf`). */
 export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[]) => {
   const { mark, args } = markPipesOf(device)
   return [
-    mark.prepare().then(() => undefined),
-    args.prepare().then(() => undefined),
+    compileOf(mark),
+    compileOf(args),
     ...kinds.flatMap((kind) => {
       const { pipeline, stats } = pipesOf(device, kind)
-      return [pipeline.prepare().then(() => undefined), stats.prepare().then(() => undefined)]
+      return [compileOf(pipeline), compileOf(stats)]
     }),
   ]
 }
