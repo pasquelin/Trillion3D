@@ -61,11 +61,18 @@ export async function heldImages(session: Session, held: object, count: number) 
   assert.equal(session.waitedFor().includes('shadows set programs'), false, 'no frame waits')
 }
 
-/** The programs held landed (`land`) and told (`causes`), then two images of `session` drawn. */
+/** The programs held landed (`land`) and told (`causes`), then two images of `session` drawn, each
+ *  shadowed: the image that swaps the next set in, and the one after it. */
 export async function landed(session: Session, land: () => void, causes: number[]) {
   land()
   for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
-  await draw(session.backend, 2)
+  for (let image = 0; image < 2; image++) {
+    const drawn = session.drawnImages()
+    session.backend.render(cameraAt(0.2 + image * 0.02, 5))
+    await turn()
+    assert.equal(session.drawnImages(), drawn + 1, 'drawn')
+    assert.equal(shadowed(session), true, 'every image across the swap shadowed')
+  }
 }
 
 /** How many times `causes` holds the landing of a program. */
