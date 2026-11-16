@@ -10,7 +10,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createLightFunctionAtlas, type LightFunctionAtlas } from './atlas.ts'
 import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import { mapsOf } from '../../lighting/lightFunction/maps.ts'
-import { graphSlotOf, graphWaits } from '../../lighting/lightFunction/graphSlot.ts'
+import { graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
 import { clockMoves } from '../../materials/graph/clocks.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import {
@@ -109,7 +109,6 @@ const named = new WeakMap<object, number>()
 /** Names a graph the atlas could not compile, once per version of its material: its slot is drawn
  *  from the material's parameters, as a material with no graph is. */
 function nameRefusal(rt: Rt, material: Material) {
-  if (graphWaits(material)) return
   const slot = graphSlotOf(material)
   if (!slot || !('error' in slot) || named.get(material) === material.version) return
   named.set(material, material.version)

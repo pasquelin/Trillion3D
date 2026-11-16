@@ -2,7 +2,7 @@ import type { MaterialGraph } from '../../../../sdk-core/src/world/material/grap
 import type { DecalBlend } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
 import type { ResolvedDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
-import { compileHeld, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { timeReadOf } from '../../materials/graph/clocks.ts'
 import { DECAL_COLOR_SAMPLE, DECAL_GIVEN, decalWgsl } from './decalWgsl.ts'
@@ -93,10 +93,9 @@ export function decalProgramOf(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
 }
 
 /** The program of `decal` where it compiles, else none: none either while the material graph's
- *  compiler its graph is compiled by is absent (`compilerAbsent`), the decal not laid until it
+ *  compiler its graph is compiled by is absent (`compileKept`), the decal not laid until it
  *  arrived. */
 export function usableDecalProgram(decal: Pick<ResolvedDecal, 'graph' | 'blend'>) {
-  if (decal.graph && compilerAbsent()) return undefined
-  const made: DecalProgram | GraphRefusal = decalProgramOf(decal)
+  const made: DecalProgram | GraphRefusal | undefined = decalProgramOf(decal)
   return isRefusal(made) ? undefined : made
 }
