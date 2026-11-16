@@ -11,6 +11,7 @@ import { REFLECTION_SIDE } from '../constants.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './traceBindings.ts'
 import { REFLECTION_MOVERS_WGSL } from '../moversWgsl.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 
 /** The word a ray's entry in the list of the rays the screen missed takes once the meshes' fields stage answered it whole: the scene stage leaves it. It is a
  *  pattern no distance has (a NaN). */
@@ -148,7 +149,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    var lit=surface.radiance;
    if(!surface.valid){lit=reflectionUncardedLight(face);}
    let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
-   textureStore(traceOut,vec2i(g),freshPack(radiance,bias+left,reflectionMoverHolds(own.P+R*(bias+left),derived.reach*0.01)));
+   textureStore(traceOut,vec2i(g),freshPack(reflectionShownBy(radiance,REFLECTION_STAGE_MESHES),bias+left,reflectionMoverHolds(own.P+R*(bias+left),derived.reach*0.01)));
    pendingMesh.entries[slot]=vec2u(entry.x,${REFLECTION_MESH_ANSWERED});
    return;
   }
@@ -191,6 +192,7 @@ const traceBlock = () =>
       viewDepthCmOfDevice,
       REFLECTION_CONSTANTS_WGSL,
       REFLECTION_MOVERS_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
     ],
     MESH_REACH_TEXT + TRACE_MESHES_TEXT,
   )
