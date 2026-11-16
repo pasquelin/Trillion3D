@@ -18,7 +18,7 @@ class TileCountsHeld {
    *  cards follow as they follow tiles landing (`landed`). */
   refreshed = 0
   /** What the surface cache's cards follow of the pages, as it lands
-   *  (`../../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
+   *  (`../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
    *  model's image was copied into (`refreshed`). */
   landed() {
     return this.served + this.refreshed
