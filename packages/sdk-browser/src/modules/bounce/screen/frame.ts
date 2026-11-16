@@ -38,7 +38,11 @@ import {
   indirectSourceOf,
   screenProbesCast,
 } from '../../../lighting/bounce/screen/cast.ts'
-import { leaveToSkyLight, tellLighting } from '../../../lighting/bounce/screen/indirectWords.ts'
+import {
+  castNoProbes,
+  leaveToSkyLight,
+  tellLighting,
+} from '../../../lighting/bounce/screen/indirectWords.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { encodeOcclusionOnly } from './encode.ts'
 import { OCCLUSION_BINDINGS } from './occlusionWgsl.ts'
@@ -677,8 +681,7 @@ export function placeScreenProbes(
   const settings = store.read(rt.context)
   if (!screenProbesCast(rt)) {
     release(rt)
-    leaveToSkyLight(rt, settings)
-    store.metrics = undefined
+    castNoProbes(rt)
     return
   }
   const skip = (why: string) => {
