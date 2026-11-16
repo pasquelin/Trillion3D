@@ -120,8 +120,10 @@ test('the reflections trace with its budgets: 50 screen iterations, a far trace 
     { reflectionReconstructionRoughnessScale: 0 },
   ])
     assert.throws(() => resolveSettings(anyRules, refused), TypeError, JSON.stringify(refused))
+  // The iterations have no upper bound: any count is taken.
   assert.equal(reflections({ reflectionScreenSteps: 300 }).screenSteps, 300)
   assert.equal(reflections({ reflectionDistantScreenSteps: 1000 }).distantSteps, 1000)
+  // The march is never given up for want of lanes by default: a minimum occupancy of 0.
   assert.equal(reflections({}).screenMinimumOccupancy, 0)
   assert.equal(reflections({ reflectionScreenMinimumOccupancy: 8 }).screenMinimumOccupancy, 8)
   // The bilateral filter's boost: zero turns it off, and it never passes the images a history holds; its depth weight is 10 000.
