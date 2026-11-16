@@ -28,7 +28,20 @@ import {
  *  limit, every cell wished starting at once. */
 const LOADING_CELLS: readonly [number, number] = INT32_RANGE
 
-/**
+/** The rules of the view's streaming and of the HLOD warm-up, by field, each with its
+ *  default. The view's streaming: 4 cells loading at once, an angle weight of 0.4, the wider then
+ *  the higher priority first, each grid's own range unscaled, a radius of 100 m otherwise, no sector, a whole
+ *  turn, no cell kept out by its height, a blocking grid blocking, under a ratio of 0.25, the
+ *  HLOD actors on, the cells wished again only once the view moved 4 m or turned 10° (an update
+ *  optimisation on, never forced to run; a quantization of 0 compares the exact value), no shape
+ *  forced to the ground, no extra radius (metres) nor angle (degrees), the cells wished to
+ *  activate, not only to load, the view's priority 128 (normal; 0 the highest, 255 the lowest),
+ *  its velocity not added to the axis the cells are sorted along, and no HLOD level forced (-1:
+ *  each level shows where its distance puts it; 0 the objects, n the stand-ins of level n,
+ *  wherever the view reaches, objects in no HLOD layer within their main grid's range, and none
+ *  with the HLOD actors off — `packages/sdk-browser/src/geometry/partition/source.ts`), and the
+ *  camera a streaming source by default: off, the cells stream around the page's sources alone
+ *  (`packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
  *  The HLOD warm-up: on, 5 frames, the geometry asked, the textures asked at twice the size
  *  covered, 2048 texels at most. */
 export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
@@ -133,6 +146,9 @@ export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
      *  stand-ins of level n (the finer levels and the objects wished nowhere). Takes a whole number
      *  from -1 to 255. @defaultValue -1 */
     hlodForcedLevel: integer('hlodForcedLevel', -1, [-1, 255]),
+    /** Whether the camera is a streaming source: true, the cells within each grid's range of the view load; false, the cells stream
+     *  around the page's own sources alone (world.partition(), addSource) — none at all while it
+     *  adds none —, and so do a terrain's components. @defaultValue true */
     worldStreamingCameraSource: flag('worldStreamingCameraSource', true),
     /** Whether a switch that draws an HLOD actor whose layer asks a warm-up (every builder but
      *  instanced) waits on it: its geometry, and its textures at the size it covers on screen,
@@ -253,6 +269,9 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
      *  stand-ins of level n (the finer levels and the objects wished nowhere). Takes a whole number
      *  from -1 to 255. @defaultValue -1 */
     forcedLevel: WORLD_STREAMING_RULES.hlodForcedLevel,
+    /** Whether the camera is a streaming source: true, the cells within each grid's range of the view load; false, the cells stream
+     *  around the page's own sources alone (world.partition(), addSource) — none at all while it
+     *  adds none —, and so do a terrain's components. @defaultValue true */
     cameraSource: WORLD_STREAMING_RULES.worldStreamingCameraSource,
   }) as const)()
 /** How the view streams a partitioned scene's cells, every setting named. */

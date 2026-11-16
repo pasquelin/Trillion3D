@@ -18,8 +18,11 @@ export const PARTITION_GRID_FIELD = 'partitionGrid'
 /** The command line's flag setting the partition's main grid, its JSON after the `=`. The
  *  settings it may name, each scheme's own among them, are `partitionOptions.ts`'s. */
 export const PARTITION_GRID_OPTION = '--partition-grid='
+/** The main grid's cell side, metres, when the job names none. */
 export const DEFAULT_PARTITION_CELL_SIZE = 128
+/** The main grid's loading range, metres, when the job names none. */
 export const DEFAULT_PARTITION_LOADING_RANGE = 256
+/** The main grid's priority when the job names none. */
 export const DEFAULT_PARTITION_PRIORITY = 0
 /** The most a grid's priority may be: a 32-bit word of the partition's root. */
 export const MAX_PARTITION_PRIORITY = 0xffffffff
@@ -40,10 +43,14 @@ export const PARTITION_GRID_NAME_KEY = 'name'
 /** The characters a grid's name may not hold, which a grid name splits into parts by: a name
  *  holding one can never be matched. Read by the grids' names and by `runtimeGrid`. */
 export const PARTITION_GRID_NAME_FORBIDDEN = ':.'
+/** The name of the first grid when its entry names none, and of the only grid of a job naming no
+ *  `partitionGrids`, under `hashSet`. */
 export const DEFAULT_PARTITION_GRID_NAME = 'MainPartition'
+/** The same under `spatialHash`. */
 export const DEFAULT_SPATIAL_HASH_GRID_NAME = 'MainGrid'
-/**
- *  Here, with the ABI, so that a
+/** The schemes: `hashSet`, the default, a loose hierarchical grid each cell of which
+ *  streams by its content; `spatialHash`, a square grid over the world each cell of which
+ *  streams by its square (`partitionOptions.ts` resolves a job's). Here, with the ABI, so that a
  *  partition's root is checked (`tablePartition.ts`) without the job's options. */
 export const PARTITION_SCHEMES = ['hashSet', 'spatialHash'] as const
 /** One of `PARTITION_SCHEMES`. */

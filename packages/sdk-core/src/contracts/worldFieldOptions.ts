@@ -16,6 +16,7 @@ import {
  * composite every mesh's distance field around the viewer (`../lighting/worldField.ts`),
  * read by the field-sky occlusion of the sky light and by the volumetric fog's sky visibility,
  * and the atlas the meshes' fields are streamed into (`packages/sdk-browser/src/lighting/distanceField/`).
+ * Each setting has its default; lengths are in centimetres, as the sky light's settings are.
  *
  * The clipmaps:
  * - `worldField` (true): whether the clipmaps are made at all;
@@ -58,8 +59,7 @@ import {
  *   while a ray is marched through the field, the voxels along a clipmap and the half-extent of the
  *   first clipmap, each next twice the one before, take these in place of `worldFieldResolution`,
  *   `worldFieldViewDistance` and `worldFieldClipmapExponent`;
- * - `worldFieldTraceViewDistance`:
- *   the distance the scene is kept to while rays are marched through the field; the clipmaps are `worldFieldClipmaps` and
+ * - `worldFieldTraceViewDistance` (80000): the distance the scene is kept to while rays are marched through the field; the clipmaps are `worldFieldClipmaps` and
  *   one more where the extent of the clipmap after them reaches it, two more where the extent of the second after them does, so a reflected
  *   ray meets what stands far off when the screen does not show it: on long-district's panes a tower off the screen was in no reflection;
  * - `worldFieldCoveredExpandSurfaceScale` (1) and

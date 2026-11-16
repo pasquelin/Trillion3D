@@ -23,6 +23,7 @@ export const PAGED_SHADOW_UNFILTERED_RAYS = 8
 /** The clipmaps, the coarse pages, the marking of pages and the first person clipmap. */
 const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    // 3 rather than 6: the 1.28 m level steps a millimetre part's shadow over a pixel's width near the eye (declared).
     /** The finest level of a directional light's clipmap, a power of two of centimetres: level L
      *  covers a radius of 2^(L+1) cm (3, the default: 16 cm; 6 is 1.28 m). Takes a whole number
      *  from 0 to 30. @defaultValue 3 */
@@ -806,6 +807,11 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   }))()
 
 /**
+ * THE SHADOW MAPS' OWN SETTINGS (`shadowOptions.ts` lists them with the sun's): each a setting with
+ * its number and the rows of its quality levels — `smooth` the first level,
+ * `balanced` the second, `fine` the third, `max` the fourth, which writes nothing (so `max` reads
+ * every setting at its default), `cinematic` the fifth.
+ *
  * | setting | default | smooth balanced fine cinematic |
  * |---|---|---|
  * | `shadowClipmapFirstLevel` | 3 | |
@@ -956,6 +962,17 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `lightMaxDrawDistanceScale` | 1 | |
  * | `lightDrawRangeFollowsFieldOfView` | true | |
  *
+ * `shadowCoarsePagePixelThresholdStatic` and `shadowCoarsePagePixelThresholdDynamicClusters` are the pixel
+ * footprints, in the map's finest level, under which an object is drawn into the fine pages alone
+ * and not into the coarse ones, the object judged whole (its placement's bounds), by the layer it
+ * is cached in: static (1) or dynamic (4:
+ * every caster here is cluster geometry — it reaches the maps through the candidates of the cut's clusters, the tessellated, voxel,
+ * sprite, line, skinned, instanced and first-person rows too (`pagedShadow/render/renderCandidatesWgsl.ts`) —, so a
+ * threshold for other geometry has no use). `shadowCoarsePagesIncludeNonClusterCasters` is the switch
+ * that says whether the casters that are not clusters, of which there is none here, are judged by those thresholds (true) or kept out
+ * of the coarse pages (false); false puts every cluster caster, all of them, in the coarse pages whatever its footprint, the thresholds
+ * then read by none.
+ *
  * `shadowClipmapMinCameraViewportWidth` is the narrowest view width, in pixels, the sun's clipmap resolution is
  * judged at: 0, the default, reads the width the view is drawn at alone; raise it so that a lowered render
  * resolution does not coarsen the sun's shadows.
@@ -1056,8 +1073,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * cleared already. `shadowCacheDebugSkipDynamicPageInvalidation` applies none of the invalidations a cached page
  * carries (the moved casters' static and dynamic ones, the deferred ones, the receiver cover's): the shadows keep
  * the pages as they were drawn, so they show a moved object's old shadow; for finding whether an invalidation is
- * the cause of an artefact.
- * `shadowDynamicDeallocationMode` is what a frame that shadows no light
+ * the cause of an artefact. It skips no more: a page cached whole under an offset the map allows is still handed
+ * to the casters' cull, nothing drawn in it. `shadowDynamicDeallocationMode` is what a frame that shadows no light
  * (`shadowQuality` 0) does with the set it holds: 1 frees its pool and tables; 0 and 2 keep them, their cache
  * dropped so that the pages are drawn again when the shadows come back (0 frees only where a many-light shading
  * mode is in use, which this engine does not have, so it keeps them as 2 does). Keeping costs the pool's memory
@@ -1080,7 +1097,10 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowMarchRayLengthScaleDirectional` the length of a directional light's ray, in units of the receiver's distance
  * to the eye.
  *
- * It is an edge-aware
+ * `shadowDenoise` (the master switch of both) and `shadowDenoiseIterations` / `shadowDenoiseIterationsDirectional` are a deliberate addition:
+ * a spatial denoise of the shadow masks, run after the projection wrote them and before the lighting reads them (the
+ * suns' mask, the one-pass mask's lanes, each per-light layer), so that the soft shadows show no per-pixel grain, which
+ * flickers in motion, and no blocks in a deep penumbra. It is an edge-aware
  * a-trous filter of 5x5 taps, `shadowDenoiseIterations` times over the local lights' masks (0 to 4, 2 by default; each
  * doubles the step of the taps, 0 is the same as off) and `shadowDenoiseIterationsDirectional` times over the suns' mask
  * (0 to 4, 1 by default: a sun's disk is small and its penumbrae thin, the first pass covers them, and a second
@@ -1088,7 +1108,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * normal and by the shadow value itself, which keeps the hard edges; its step grows with the penumbra the local
  * variance of the mask shows, and a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is.
  * It gives cleaner shadows without temporal flicker, at a measured cost of about 2 ms a pass on a 4112x2294 display (the
- * grain removed): it is on by default because the grain is a visible defect (measured on orbit-around-a-clockwork at max: 2 iterations about 3.9 ms, +4.4 ms on the frame; 1 iteration 2.0 ms); a penumbra tile list will bring the cost down.
+ * grain removed): it is on by default because the grain is a visible defect (measured on orbit-around-a-clockwork at max: 2 iterations about 3.9 ms, +4.4 ms on the frame; 1 iteration 2.0 ms); a penumbra tile list will bring the cost down. Off, the masks and the image are
+ * those of the shadow maps alone.
  *
  * `shadowRasterIndirectionMultiplier` is the factor, never read under 1, of the cut's cap of visible clusters
  * (`cutMaxVisibleClusters`) that sizes each of the raster's record lists.
@@ -1188,6 +1209,7 @@ const BALANCED_SHADOWS = {
   shadowMarkCoarsePagesLocal: 2,
   shadowResolutionLodBiasDirectional: 0,
   shadowResolutionLodBiasDirectionalMoving: 0,
+  // -1 from this level up: spot shadows step in texels at a coarser bias (declared, 2026-10-30).
   shadowResolutionLodBiasLocal: -1,
   shadowResolutionLodBiasLocalMoving: 2,
   shadowRayCountDirectional: 0,
@@ -1202,6 +1224,7 @@ const BALANCED_SHADOWS = {
 /** What the fine level writes of the shadow settings. */
 const FINE_SHADOWS = {
   shadowMarkCoarsePagesLocal: 2,
+  // -1.5: a low sun's shadow of a ledge or a crease steps in texels at 0 (declared, 2026-11-01).
   shadowResolutionLodBiasDirectional: -1.5,
   shadowResolutionLodBiasDirectionalMoving: 0,
   shadowResolutionLodBiasLocal: -1,
@@ -1231,6 +1254,9 @@ const CINEMATIC_SHADOWS = {
   shadowQuality: 5,
 } as const
 
+/** What the quality levels below the top one write of those settings: the rows of the first three
+ *  levels; `max` writes nothing (`runtime/qualityLevels.ts`); `cinematic`
+ *  writes its fifth row. */
 export const SHADOW_MAP_PRESET_LEVELS = /* @__PURE__ */ (() =>
   ({
     smooth: SMOOTH_SHADOWS,

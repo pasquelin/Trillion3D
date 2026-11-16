@@ -14,7 +14,8 @@ import {
  * THE AMBIENT OCCLUSION'S THIRD METHOD, the ray-traced one (`packages/sdk-browser/src/modules/ambientOcclusion/rayTraced/`): each pixel casts rays over the
  * hemisphere of its surface's geometric normal, through the scene's triangles (the scene trace the lighting makes, `rayTracingFile`), and keeps the
  * share that arrive, every ray weighted by the cosine the shading normal gives it. It takes the place of the screen-space search wherever it is on
- * (a scene without triangles keeps the search), and what the lighting does with the texture (`ambientOcclusionMode`) is the same.
+ * (a scene without triangles keeps the search), and what the lighting does with the texture (`ambientOcclusionMode`) is the same. Run-time settings,
+ * as `./settingRules.ts` says, its lengths in metres:
  * - `rayTracedAmbientOcclusion` (`'auto'`): `'off'`, `'on'`, or `'auto'`, which follows `rayTracedAmbientOcclusionEnabled`;
  * - `rayTracedAmbientOcclusionAllowed` (on): the project's scalability switch; it reads off while `rayTracingEnable` is off;
  * - `rayTracedAmbientOcclusionEnabled` (off) with `rayTracedAmbientOcclusionPostProcessSamplesPerPixel` (1), `rayTracedAmbientOcclusionRadius`
@@ -33,11 +34,13 @@ import {
  * - `rayTracedAmbientOcclusionDenoiserHistoryConvolutionKernelSpreadFactor` (7, from 0 to 64): the spread of that convolution, in pixels.
  */
 
+/** One metre is this many centimetres. */
 const CM = CENTIMETRES_PER_METRE
 
 /** The values `rayTracedAmbientOcclusion` takes. */
 const RAY_TRACED_AO_MODES = ['auto', 'off', 'on'] as const
 
+/** The rules of the ray-traced occlusion, each with its default. */
 export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The ray-traced occlusion's switch: 'off' never, 'on' always,
