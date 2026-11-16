@@ -114,7 +114,11 @@ const radianceCacheKernels = wgslBlock(
  let far=reflectionView.march.w;
  let alpha=saturate((rough-bounds.x)/(bounds.y-bounds.x));
  let reach=min(max(mix(reflectionView.cacheTrace.x,reflectionView.cacheTrace.y,alpha),cover.minTrace),far);
- textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(select(reach,-reach,reach<far*0.99)),0u,0u,0u));
+ // The word's lowest bit is the scene stage's alone: set where the ray met nothing within its distance (\`traceSceneRay\`), it hands the ray to
+ // \`cacheReads\`. Kept clear here (the limit's last bit, a ten-millionth of it): left as the float's own, it was set at about one texel in two
+ // and the cache was laid over every such ray, whichever stage had met a surface on it — the wall at the foot of a rough plate read through
+ // the probes, which hold what lies past it (a dark band).
+ textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(select(reach,-reach,reach<far*0.99))&~1u,0u,0u,0u));
 }
 fn cacheReadsTexel(g:vec2u){
  sp=spBase;
