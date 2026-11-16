@@ -250,8 +250,13 @@ The memory of the light, in ten lines (#1598):
   recoloured, switched; `lightChanges.ts`, by the light store's epoch and records; a sun that
   changed marks every point). Unmarked before, the floor and the wall a moving column's shadow
   crossed took the light it hid at a tenth an image (the lead's +4 of 3.9-5.3 k pixels in the
-  colour-bounce room, 0.5-1.6 k with the lamp's shadows off). Where nothing moved and no light
-  changed the list is empty: every hit as before, bit for bit. A texel reads
+  colour-bounce room, 0.5-1.6 k with the lamp's shadows off). A ray that crossed the place a
+  mover left is marked so too, from its probe to where its light came from (`spCrossesLeft`: the
+  list keeps each cluster's box before, at the cluster's rank): what stood there hid or lit what
+  the ray now reaches. Unmarked, the floor before the place a red box jumped from kept its glow a
+  second (the pixels' history, a tenth an image), where the place it arrived took it in one image.
+  Where nothing moved and no light changed the list is empty: every hit as before, bit for bit,
+  a ray reading the list's head alone. A texel reads
   the last image's four probes round where its probe stood, bilinear, each on its plane, and passes
   one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
   hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant

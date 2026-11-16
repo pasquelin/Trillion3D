@@ -195,7 +195,9 @@ const SP_TRACED_MOVING = wgslBlock(
   'SP_TRACED_MOVING',
   [SP_TRACED_START, spLightChangesRead(T.changes)],
   `fn spTracedMoving(probe:SpProbe,ray:SpTraced,d:vec3f)->bool{
- return spPoseHitMoving(probe,ray.speed)||spLightChanged(spTracedStart(probe,d)+d*ray.distance);
+ let start=spTracedStart(probe,d);
+ let hit=start+d*ray.distance;
+ return spPoseHitMoving(probe,ray.speed)||spLightChanged(hit)||spCrossesLeft(start,hit);
 }`,
 )
 
