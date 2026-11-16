@@ -167,6 +167,8 @@ test('a particle about on the floor slides on from where it is, not jumped back 
 })
 
 test('the depth is compared one radius ahead, within the bounds; one wholly behind it dies', () => {
+  // Behind the surface before the move and after, dead; one
+  // coming out from behind it lives.
   assert.equal(alive(fall([0, -0.5, 0], [0, 3, 0])), false, 'behind it: dead')
   const out = fall([0, -0.5, 0], [0, 15, 0])
   assert.ok(alive(out) && near(out.position[1], 0.5), `out from behind: ${out.position}`)
