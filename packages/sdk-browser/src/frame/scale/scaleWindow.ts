@@ -4,6 +4,7 @@ import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dyn
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
+import { createScaleAim, forgetAim } from './scaleAim.ts'
 
 /**
  * The state of the render scale controller (`scaleControl.ts`), fields of one object stored in
@@ -15,7 +16,9 @@ import { createDynamicResolution, resetDynamicResolution } from './dynamicResolu
  * the heuristic reads, written in place by the frame (`../prepare/timing.ts`), `cpuMs` the CPU
  * time of the engine's last image; `at` the refresh the history was learnt on; the images drawn
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
- * on, and whether the last one was; whether the GPU timer answers.
+ * on, and whether the last one was; whether the GPU timer answers; `aim` the cadence an automatic
+ * scale's budget is for (`scaleAim.ts`) and `floor` the least a step toward a faster one draws at,
+ * 0 for none.
  */
 export function createScaleWindow(bounds: RenderScaleBounds) {
   return {
@@ -36,6 +39,8 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     held: 0,
     holding: false,
     timed: false,
+    aim: createScaleAim(),
+    floor: 0,
   }
 }
 
@@ -79,5 +84,9 @@ export function holdFrame(w: ScaleWindow) {
 }
 
 /** What was learnt goes: another display, refresh, bounds or frame cap, or the GPU timer fell
- *  silent. */
-export const forgetHistory = (w: ScaleWindow) => resetDynamicResolution(w.dynamic, w)
+ *  silent — the automatic scale's aim with it, back at the cap's. */
+export function forgetHistory(w: ScaleWindow) {
+  resetDynamicResolution(w.dynamic, w)
+  forgetAim(w.aim)
+  w.floor = 0
+}

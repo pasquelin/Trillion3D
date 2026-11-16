@@ -104,22 +104,25 @@ test("a page's frame cap stays the floor: frames on time under it leave the pace
   assert.deepEqual(cadence(run(over, 2, () => 40, slowed.at).begun), new Set([5]))
 })
 
-test('a scale the dynamic resolution can still lower is fitted to the refresh, never paced', () => {
+test('an automatic scale whose least fits no refresh takes the cadence the pace holds there, then rises to fill it, and keeps it for a lighter scene a small step cannot bring under a refresh', () => {
   const control = createScaleControl('auto')
-  // 10 ms at the scale's least: spaced by 11 ms, one or two refreshes. Then a scene the resolution
-  // fits above its least, a little under a refresh — a cost the pace, judging it alone, would space.
-  const heavy = run(control, 4, (_, s) => 40 * s * s, undefined, { steer: true })
-  assert.equal(control.wanted(), control.bounds.min)
-  assert.equal(control.presentsAfter, 1, 'paced at the least scale')
-  const last = [...cadence(heavy.begun.slice(-30))]
-  assert.ok(
-    last.every((n) => n === 1 || n === 2),
-    last.join(' '),
-  )
-  const later = run(control, 4, (_, s) => 20 * s * s, heavy.at, { steer: true })
+  // 40 ms at full scale: the scale goes down to fit a refresh, to its least, 10 ms — two refreshes
+  // with the margin. The pace's two refreshes are its aim then, 16.7 ms, 15 with the heuristic's
+  // headroom: the scale rises to √(15 / 40).
+  const heavy = run(control, 6, (_, s) => 40 * s * s, undefined, { steer: true })
+  const two = Math.sqrt((2 * HZ120 * 0.9) / 40)
+  assert.ok(control.wanted() <= two + 1e-12, `${control.wanted()} fills ${two}`)
+  assert.ok(control.wanted() >= two / 1.02 ** 2, `${control.wanted()} near ${two}`)
+  assert.equal(control.presentsAfter, 1, 'each image two on')
+  assert.deepEqual(cadence(heavy.begun.slice(-30)), new Set([2]))
+  // 20 ms at full scale, 7.5 there: with the margin past a refresh. Two refreshes kept, the scale
+  // risen to √(15 / 20), under its most: no step tried — a refresh would ask half its pixels.
+  const later = run(control, 6, (_, s) => 20 * s * s, heavy.at, { steer: true })
   const steady = run(control, 2, (_, s) => 20 * s * s, later.at, { steer: true })
-  assert.ok(control.wanted() > control.bounds.min, `${control.wanted()}`)
-  assert.deepEqual(cadence(steady.begun), new Set([1]))
+  const lighter = Math.sqrt((2 * HZ120 * 0.9) / 20)
+  assert.ok(control.wanted() <= lighter + 1e-12, `${control.wanted()} fills ${lighter}`)
+  assert.ok(control.wanted() >= lighter / 1.02 ** 2, `${control.wanted()} near ${lighter}`)
+  assert.deepEqual(cadence(steady.begun), new Set([2]))
 })
 
 test('a GPU timer gone silent puts the pace back at every refresh', () => {

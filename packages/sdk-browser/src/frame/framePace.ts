@@ -71,6 +71,10 @@ export function createFramePace() {
     /** When the pace last took another schedule, ms: the frames late at it are those drawn since
      *  (`framePaceWindow.ts` `lateSince`). */
     changedAt: -Infinity,
+    /** The most refreshes the pace may space its frames by: the cadence an automatic scale aims at
+     *  while it can still go down (`scale/scaleAim.ts` `boundOf`) — a frame that costs more lowers
+     *  the scale first —, none else. */
+    bound: Infinity,
     /** The refreshes the next frame begins after the last: the spacing's whole numbers in turn. */
     interval: 1,
     /** Whether the images go on the canvas a refresh later (`framePaceLaw.ts` `delayOf`). */

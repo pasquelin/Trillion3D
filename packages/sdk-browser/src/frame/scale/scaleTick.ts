@@ -1,10 +1,11 @@
-import { frameTimeBudget, resetFrameCap, spans, type FrameCap } from '../cadence.ts'
+import { resetFrameCap, spans, type FrameCap } from '../cadence.ts'
 import { paceCost, paceFrame, resetPace } from '../framePace.ts'
 import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
+import { aimOf, aimScale, boundOf, unpaced } from './scaleAim.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
  *  render targets' memory cap and the frame cap (`../cadence.ts`). */
@@ -58,14 +59,19 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
 }
 
 /** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
- *  loop's to set: a scale the dynamic resolution can still lower is fitted to the cap's interval by
- *  it, the pace at every refresh meanwhile; a fixed scale, or one at its least, is not. Nor is a
- *  frame whose image is `withheld` while the view loads (`../loop/firstImage.ts`): the page sees
- *  no cadence of it, and its images — streaming, compiling, filling caches — are the opening's,
- *  not the cost of the play the pace is for; the load runs unpaced, the window starts at its end. */
+ *  loop's to set: an automatic scale that can still go down and aims at the cap's interval is
+ *  fitted to it by the dynamic resolution, the pace at every refresh meanwhile (`unpaced`); one
+ *  that aims at a slower cadence holds the pace to it while it can go down (`boundOf`): a frame
+ *  that costs more lowers the scale first, the cadence only at its least. Nor is a frame whose
+ *  image is `withheld` while the view loads (`../loop/firstImage.ts`) one of the pace's: the page
+ *  sees no cadence of it, and its images — streaming, compiling, filling caches — are the
+ *  opening's, not the cost of the play the pace is for; the load runs unpaced, the window starts at
+ *  its end. */
 function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
-  const { w, cap, refresh } = p
-  if (withheld || (w.bounds.auto && Math.min(w.s, w.max) > w.bounds.min)) resetPace(cap.pace)
+  const { w, cap, refresh } = p,
+    s = Math.min(w.s, w.max)
+  cap.pace.bound = boundOf(w.aim, w.bounds, s, cap.floor)
+  if (withheld || unpaced(w.aim, w.bounds, s, cap.floor)) resetPace(cap.pace)
   else paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
 }
 
@@ -76,8 +82,9 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
  * image was drawn (`drawnPaced`, `paceCost`), and one frame of the history, then
  * the fractions refreshed (`dynamicResolution.ts`). An image not drawn at the controller's scale
  * (`steered`), or of a scale that is fixed or a timer silent, is recorded by none. The budget is the
- * page's (`dynamicResolutionFrameTimeBudgetMs`), the frame cap's interval where it names none, less
- * what a frame must take to be over it.
+ * page's (`dynamicResolutionFrameTimeBudgetMs`), else the interval of the cadence the automatic
+ * scale aims at, judged on the pace first (`scaleAim.ts`) — the frame cap's at first —, less what
+ * a frame must take to be over it; the scale no lower than a step toward a faster cadence allows.
  */
 export function observeFrame(
   p: ScaleParts,
@@ -91,17 +98,20 @@ export function observeFrame(
   const { w, refresh, cap } = p
   if (gpuMs === null) return
   w.timedAt = w.images
-  // An image drawn above the least scale the dynamic resolution could still lower is no cost of
-  // the pace's (`paceDrawn`): read a frame or two late, it would be filed after the pace begins.
-  if (!(w.bounds.auto && scale > w.bounds.min))
+  // An image the automatic scale fits to the cap's interval alone is no cost of the pace's
+  // (`paceDrawn`): read a frame or two late, it would be filed after the pace begins.
+  if (!unpaced(w.aim, w.bounds, scale, cap.floor))
     paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs, drawnPaced)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
+  const period = refresh.display,
+    top = Math.min(w.bounds.max, w.max)
+  aimScale(w.aim, cap.pace, w.bounds, top, scale, gpuMs, period, cap.floor, cap.drawnAt)
+  w.floor = w.aim.floor
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   const {
     dynamicResolutionFrameTimeBudgetMs: named,
     dynamicResolutionOverBudgetHeadroomPercent: late,
   } = w.rules
-  w.dynamic.budgetMs =
-    (named > 0 ? named : frameTimeBudget(cap, refresh.display)) * (1 - late / 100)
+  w.dynamic.budgetMs = (named > 0 ? named : aimOf(w.aim, cap.floor) * period) * (1 - late / 100)
   refreshFraction(w.dynamic, w)
 }
