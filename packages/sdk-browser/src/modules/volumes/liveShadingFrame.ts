@@ -1,4 +1,5 @@
 import { type EngineCamera } from '../../camera/engineCamera.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { beginFrame, type FrameContext, frameView } from './liveShadingContext.ts'
@@ -48,7 +49,8 @@ function finishShadows(c: FrameContext) {
 function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
   const { held, device, encoder, scaled } = c
   if (!held.camera || held.camera.size[0] !== scaled[0] || held.camera.size[1] !== scaled[1]) {
-    held.camera?.texture.destroy()
+    // The image being encoded may still name it.
+    if (held.camera) retire(device, held.camera.texture)
     const texture = device.createTexture({
       label: 'Trillion3D heterogeneous volume camera map',
       size: [scaled[0], scaled[1], 2],

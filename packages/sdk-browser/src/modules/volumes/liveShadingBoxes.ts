@@ -1,3 +1,4 @@
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { type FrameContext } from './liveShadingContext.ts'
 import { bufferOf } from './liveShadingState.ts'
 import { VG_PARAMS_STRIDE } from './voxelGrid/gridPasses.ts'
@@ -52,7 +53,7 @@ export function boxHierarchyOf(
   if (!minTexture) {
     for (const [other, old] of held.caches)
       if (other.startsWith(`min:${id}:`)) {
-        old.destroy()
+        retire(device, old)
         held.caches.delete(other)
       }
     minTexture = device.createTexture({

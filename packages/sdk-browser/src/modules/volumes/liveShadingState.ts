@@ -163,7 +163,7 @@ export const sceneOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
     const old = scene
     old.closed = true
     // The device was replaced: no command naming the old part will be submitted, so it goes at once.
-    releaseScene(old)
+    retireSceneGpu(old, true)
     scene = undefined
   }
   if (!scene)
@@ -195,7 +195,8 @@ export function bufferOf(
 ) {
   let buffer = held.buffers.get(key)
   if (buffer?.size !== size) {
-    buffer?.destroy()
+    // The image being encoded may still name the one it replaces.
+    if (buffer) retire(held.device, buffer)
     buffer = device.createBuffer({ label: `Trillion3D heterogeneous volume ${key}`, size, usage })
     held.buffers.set(key, buffer)
   }
@@ -212,22 +213,25 @@ export function stepImage(
 ) {
   let image = held.steps.get(key)
   if (image?.width !== size[0] || image.height !== size[1] || image.format !== format) {
-    image?.destroy()
+    if (image) retire(held.device, image)
     image = createVolumeImage(device, size, `Trillion3D heterogeneous volume ${key}`, format)
     held.steps.set(key, image)
   }
   return image
 }
 
-/** Lets go of what a view held of the volumes. */
-function release(held: State) {
-  for (const buffer of held.buffers.values()) buffer.destroy()
-  for (const image of held.steps.values()) image.destroy()
+/** Lets go of what a view held of the volumes, each buffer and texture retired on its device with
+ *  the image that may still name it, the bytes the budget knows of it given back at once; at once
+ *  where the device was `replaced`. */
+function release(held: State, replaced: boolean) {
+  const { device } = held
+  for (const buffer of held.buffers.values()) retire(device, buffer, replaced)
+  for (const image of held.steps.values()) retire(device, image, replaced)
   held.buffers.clear()
   held.steps.clear()
-  for (const cache of held.caches.values()) cache.destroy()
-  held.targets?.images.forEach((image) => image.destroy())
-  held.camera?.texture.destroy()
+  for (const cache of held.caches.values()) retire(device, cache, replaced)
+  if (held.targets) for (const image of held.targets.images) retire(device, image, replaced)
+  if (held.camera) retire(device, held.camera.texture, replaced)
   held.camera = undefined
   held.maps = []
   held.packedMaps = undefined
@@ -236,24 +240,33 @@ function release(held: State) {
   held.targets = undefined
 }
 
-/** Takes what the scene's part holds on the GPU (the frames uploaded and the stand-ins) out of it at once, to be destroyed later: the scene made again meanwhile uploads its own. */
-function detachGpu(scene: SceneState) {
-  const gone: { destroy(): void }[] = [
-    ...[...scene.uploads.values()].map((upload) => upload.gpu),
-    ...[scene.stand, scene.standOut, scene.standPages, scene.standBeer, scene.standVelocity].filter(
-      (texture) => !!texture,
-    ),
-    ...scene.standBeerOut.values(),
-  ]
+/** A frame uploaded given back, its page table and atlases retired on `device` one texture at a time,
+ *  the bytes the budget knows of each given back at once; at once where the device was `replaced`. */
+function retireUpload(device: GPUDevice, gpu: SparseVolumeFrameGpu, replaced: boolean) {
+  retire(device, gpu.pageTable, replaced)
+  for (const texture of gpu.tiles) if (texture) retire(device, texture, replaced)
+}
+
+/** Takes what the scene's part holds on the GPU (the frames uploaded and the stand-ins) out of it at
+ *  once, each texture retired on the scene's device with the image that may still name it, the bytes
+ *  the budget knows of it given back at once — at once where the device was `replaced` —: the scene
+ *  made again meanwhile uploads its own. */
+function retireSceneGpu(scene: SceneState, replaced: boolean) {
+  const gone = (texture: GPUTexture | undefined) => {
+    if (texture) retire(scene.device, texture, replaced)
+  }
+  for (const { gpu } of scene.uploads.values()) retireUpload(scene.device, gpu, replaced)
+  gone(scene.stand)
+  gone(scene.standOut)
+  gone(scene.standPages)
+  gone(scene.standBeer)
+  gone(scene.standVelocity)
+  for (const texture of scene.standBeerOut.values()) gone(texture)
   scene.uploads.clear()
   scene.stand = scene.standOut = scene.standPages = undefined
   scene.standBeerOut.clear()
   scene.standBeer = scene.standVelocity = undefined
-  return { destroy: () => gone.forEach((resource) => resource.destroy()) }
 }
-
-/** Lets go of what the scene's part held on the GPU: the frames uploaded and the stand-ins. */
-const releaseScene = (scene: SceneState) => detachGpu(scene).destroy()
 
 /** Lets go of the scene's part a runtime kept past its last view, after `IDLE_KEEP_IMAGES` images without one (a short off period re-reads and recompiles nothing). */
 export function dropIdleScene(rt: WebgpuPagesRuntime) {
@@ -271,14 +284,13 @@ export function releaseViewVolumes(gpu: { viewKey?: object }, replaced = false) 
   const found = states.get(key)
   states.delete(key)
   if (found) {
-    const { device, scene } = found
-    const gone = (resource: { destroy(): void }) => retire(device, resource, replaced)
-    gone({ destroy: () => release(found) })
+    const { scene } = found
+    release(found, replaced)
     scene.holders.delete(key)
     if (!scene.holders.size) {
       // The GPU part is taken out at once and retired (the commands that may name it are done after the submit); the parsed file and the programs stay for a short off period (`dropIdleScene`).
       scene.idleSince = scene.owner.run.frame
-      gone(detachGpu(scene))
+      retireSceneGpu(scene, replaced)
     }
   }
   publishHeterogeneousCamera(gpu, undefined)
@@ -305,10 +317,11 @@ export function releaseSessionVolumes(rt: WebgpuPagesRuntime) {
 
 /** Lets go of the held resources whose role (their key) `drops` names: the buffers, the images and the cache textures a switched-off option left. */
 export function dropHeld(held: State, drops: (key: string) => boolean) {
-  for (const group of [held.buffers, held.steps, held.caches] as Map<string, { destroy(): void }>[])
+  for (const group of [held.buffers, held.steps, held.caches] as Map<string, GPUBuffer | GPUTexture>[])
     for (const [key, resource] of group)
       if (drops(key)) {
-        resource.destroy()
+        // The image being encoded may still name it.
+        retire(held.device, resource)
         group.delete(key)
       }
 }
@@ -525,7 +538,7 @@ export function uploadOf(
   for (const [other, old] of uploads)
     if (old.owner === owner) {
       uploads.delete(other)
-      retire(device, old.gpu)
+      retireUpload(device, old.gpu, false)
     }
   const upload: Upload = {
     owner,

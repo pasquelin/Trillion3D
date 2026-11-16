@@ -1,4 +1,5 @@
 import { length3 } from '../../../../math/src/vector/vector.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import {
   readHeterogeneousVolumeSetting,
@@ -200,7 +201,8 @@ function ensureTargets(
   factor: number,
 ) {
   if (!held.targets || held.targets.size[0] !== scaled[0] || held.targets.size[1] !== scaled[1]) {
-    held.targets?.images.forEach((image) => image.destroy())
+    // The image being encoded may still name them.
+    if (held.targets) for (const image of held.targets.images) retire(device, image)
     held.targets = {
       size: scaled,
       factor,
