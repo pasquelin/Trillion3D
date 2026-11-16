@@ -191,17 +191,11 @@ export interface SlotGate {
   drawn: boolean
 }
 
-/** What a module behind a row of the renderer's pass slots starts and stops — the path tracer's,
- *  the volumes', the decals', the subsurface scattering's, the sampled lighting's, the water's, the
- *  ambient occlusion's, the hair strands', the fog's, the translucency volume's, the reflection captures', the planar reflections', the sorted translucency's, the light that bounces', the shadows', the automatic
- *  exposure's, the displacement's, the instruments' —, and of the light
- *  profiles, the light functions, the rect light pictures, the virtual textures' streaming and the
- *  baked light, which have no row, the session following their word when told
- *  (`Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`,
- *  `Engine.followVirtualTextures`, `Engine.followBakedLight`): its life
- *  (`createSlotLife`), its gate
- *  on the world's sessions written as the module runs, each call harmless where the gate already
- *  stands so. Declared here, beside the hooks that call it, as the physics' is. */
+/** What a slot module (`SlotModule`) starts and stops — one behind a row of the renderer's pass
+ *  slots, or one the renderer's own frame fills for, which has no row, the session following its
+ *  word when told (`Engine.followLightProfiles` and its kin) —: its life (`createSlotLife`), its
+ *  gate on the world's sessions written as the module runs, each call harmless where the gate
+ *  already stands so. Declared here, beside the hooks that call it, as the physics' is. */
 export interface SlotLife extends ModuleLife {
   /** The world's sessions draw what the row draws again, the open one asked an image. */
   start(): void
@@ -744,11 +738,7 @@ const moduleHooks = (
 })
 
 /**
- * The modules of one world: every module of the engine (`ENGINE_MODULES`) — the sky, the stats, the
- * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
- * guides, the path tracing, the compiler, the volumes, the decals, the subsurface scattering, the
- * sampled lighting, the water, the deformation, the ambient occlusion, the hair, the fog, the
- * translucency volume, the reflection captures, the planar reflections, the sorted translucency, the light that bounces, the shadows, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export and the world partition —, their
+ * The modules of one world: every module of the engine (`ENGINE_MODULES`), their
  * layered options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, nothing of its code fetched nor held, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
@@ -757,11 +747,7 @@ const moduleHooks = (
  * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no local fog volume drawn, held nor fetched, the height fog's analytic law drawn all the same, the translucency volume no volume made, held nor fetched, the surfaces lit from it reading black, the reflection captures no capture made, held nor fetched, the lighting reading none, the scene's captures kept declared, the planar reflections no mirrored view drawn, laid, held nor fetched, the scene's planar reflections kept declared, the sorted translucency no layer sorted, held nor fetched, every layer blended in drawing order, the light that bounces no probe rigged, held nor fetched, the pixels reading the sky light's irradiance, the shadows no map planned, held nor fetched, no light taking a shadow, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light functions no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched, the glTF export no export written nor fetched, the world partition none of the page's sources, ranges nor cell listeners held and no HLOD cell held nor drawn. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
- * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
- * the guides, the compiler, the volumes, the decals, the subsurface scattering, the water, the
- * deformation, the ambient occlusion, the hair, the fog, the translucency volume, the reflection captures, the planar reflections, the sorted translucency, the light that bounces, the shadows, the light
- * profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual
- * textures, the baked light, the foliage, the instruments, the glTF export, the world partition) start as
+ * on by default (`ModuleDescriptor.enabledByDefault`) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
