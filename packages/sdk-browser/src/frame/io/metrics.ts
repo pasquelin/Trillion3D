@@ -4,6 +4,7 @@ import { disposeSkyMeshes } from '../render/encodeSkyMeshes.ts'
 import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
+import { releaseLightFunctions } from '../../modules/lightFunctions/frame.ts'
 import { releaseRectLightAtlas } from '../../lighting/rectLightAtlas/frame.ts'
 import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
 import { disposeTranslucencyVolumeSpheres } from '../../lighting/translucency/debugSpheres.ts'
@@ -355,6 +356,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     disposeHzbOcclusion,
     disposeTreeLeaves,
     releaseUnlitLights,
+    releaseLightFunctions,
     releaseLightProfiles,
     releaseRectLightAtlas,
     disposeVsmVisualizeView,
