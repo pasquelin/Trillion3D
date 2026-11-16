@@ -30,7 +30,7 @@ of the module off, no frame held, until the code arrived, then swaps the sky's p
 given after the first image does, their programs asked off the frame and each landing told. The
 module's stop gives back all a session holds of the sky — the word followed with its sources, the
 clouds' material, the sky light's cubes and capture, the clouds' shadow maps, the backdrop, the sky
-meshes' capture with its views and every view's clouds —
+meshes' capture with its views, every view's clouds and the sky light's read uniform —
 (`releaseSky`, `PassSlotCode.release`). What every lit pass, ray, cache and blend binds whatever the
 module says stays in the renderer (its group of `scripts/build/not-in-renderer-lighting.ts`): the sky
 light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for

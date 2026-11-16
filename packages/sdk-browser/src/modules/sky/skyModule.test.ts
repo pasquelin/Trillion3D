@@ -84,9 +84,8 @@ test('turned on after the first image: the image of the module off until the cod
     assert.equal(session.backend.releasePassSlot('sky'), true, 'it held the sky')
     session.backend.applySky(undefined)
     await settleImages(session, 2)
-    // The sky light's read uniform, which the lighting's read side writes, aside.
     assert.deepEqual(
-      skyLive(session.gpu).filter((line) => !off.includes(line) && !/sky light read/.test(line)),
+      skyLive(session.gpu).filter((line) => !off.includes(line)),
       [],
       'every resource of the sky given back',
     )
