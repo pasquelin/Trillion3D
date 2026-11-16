@@ -270,11 +270,12 @@ export function cloudProgramsReady(
   return ready
 }
 
-/** Whether a program of the view's clouds is compiled — or, with `refusedToo`, refused. */
+/** Whether a program of the view's clouds is compiled — or, with `refusedToo`, its compile ended
+ *  (`PreparedPipeline.ended`: compiled or refused). */
 const made = (
-  pass: { pipeline: { readonly ready: boolean; readonly refused: boolean } },
+  pass: { pipeline: { readonly ready: boolean; readonly ended: boolean } },
   refusedToo: boolean,
-) => pass.pipeline.ready || (refusedToo && pass.pipeline.refused)
+) => (refusedToo ? pass.pipeline.ended : pass.pipeline.ready)
 
 /**
  * One image of the clouds of a view, encoded on `f.encoder` over its lit image: the scene's depth

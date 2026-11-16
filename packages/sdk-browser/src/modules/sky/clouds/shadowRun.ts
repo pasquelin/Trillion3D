@@ -34,10 +34,6 @@ import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 
 export type { CloudShadowLightInput, CloudShadowRunInput } from './shadowRunLight.ts'
 
-/** Whether a pipeline's compile ended: compiled, or refused. */
-const ended = (pipeline: { readonly ready: boolean; readonly refused: boolean }) =>
-  pipeline.ready || pipeline.refused
-
 /**
  * The shadow maps' run: `encode` builds the maps of an image on `encoder` and returns what the
  * lookups read; `dispose` releases the textures. Its programs land as
@@ -86,7 +82,7 @@ export function createCloudShadowRun(
      *  meanwhile (`followSkyLanding`). */
     get settled() {
       const { trace, filtering, blending } = made
-      return ended(trace) && ended(filtering) && ended(blending) && ended(occlusion.filtering)
+      return trace.ended && filtering.ended && blending.ended && occlusion.filtering.ended
     },
     /** The maps of this image on `encoder`, for the lookups. */
     encode: (encoder: GPUCommandEncoder, input: CloudShadowRunInput) =>

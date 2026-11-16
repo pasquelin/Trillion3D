@@ -243,11 +243,11 @@ export function skyBackdropWanted(rt: WebgpuPagesRuntime) {
 }
 
 /** Whether the backdrop holds the sky's landing back no more (`followSkyLanding`): none shown, or its
- *  pass's program landed or refused (`backdropPass`). */
+ *  pass's program's compile ended, landed or refused (`backdropPass`, `PreparedPipeline.ended`). */
 export function skyBackdropSettled(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   if (!state?.part || !backdropShown(state.part)) return true
-  return !backdropPass(state.device).pending
+  return backdropPass(state.device).ended
 }
 
 /** Gives back what the backdrop of `rt` holds: its world is closing. */
