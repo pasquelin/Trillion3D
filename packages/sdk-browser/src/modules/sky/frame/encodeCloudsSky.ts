@@ -65,6 +65,17 @@ interface SkyState {
   cubes?: SkyCubes
   /** What the sky light was last handed of the backdrop (`followSkyBackdrop`). */
   backdrop?: SkyLightBackdrop
+  /** What the sky's parts want of the air this image, written each image whether or not the sky
+   *  is shown (`requestSkyAir`): the variants of the air the air is asked for once it is, and the
+   *  landing waits for before (`followSkyLanding`). */
+  readonly air: SkyAirWanted
+}
+
+/** What the sky's parts want of the air (`SkyState.air`): the haze apart, the haze around the sky
+ *  light's capture. */
+export interface SkyAirWanted {
+  separate: boolean
+  capture360: boolean
 }
 
 const states = new WeakMap<WebgpuPagesRuntime, SkyState>()
@@ -133,6 +144,7 @@ export function applySkyToRuntime(
         clock: () => rt.run.graphClocks.time,
         dirty: true,
         cubemaps: {},
+        air: { separate: false, capture360: false },
       }),
     )
   }

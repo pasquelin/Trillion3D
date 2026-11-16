@@ -31,23 +31,27 @@ import { writeSkyLightParams } from '../../../frame/render/skyLightParams.ts'
 /**
  * THE SKY LIGHT'S CAPTURE IN THE FRAME: the capture made over the air's tables that the sky
  * module's light (`SkyLightSource`, `frame/render/skyLightState.ts`) asks for, and its steps of a
- * frame — the air asked for what the capture needs (`requestSkyAir`, before the air is encoded),
+ * frame — what the capture wants of the air (`skyLightAirWanted`, before the air is encoded),
  * the real-time capture encoded (`encodeSkyCapture`, before the surface cards that read the light),
  * the captured scene found due once the frame is submitted (`skySceneDue`, which
  * `frame/render/encodeSkyLight.ts` starts between two frames). The light's read uniform is written
  * by the read side (`writeSkyLightParams`).
  */
 
-/** What the capture asks of the air this image, written before the air is encoded: the place it
- *  captures from, the haze apart when the clouds ask for it and the haze all around that place when
- *  the capture draws the clouds. Rewritten each image, so a source taken away asks nothing. */
-export function requestSkyAir(rt: WebgpuPagesRuntime) {
+/** What the capture wants of the air this image, written before the air is encoded: the place it
+ *  captures from, asked of the air at once, and into `wanted` the haze apart when the clouds ask for
+ *  it and the haze all around that place when the capture draws the clouds — asked of the air by the
+ *  view's clouds once the sky is shown (`requestSkyAir`). Rewritten each image, so a source taken
+ *  away asks nothing. */
+export function skyLightAirWanted(
+  rt: WebgpuPagesRuntime,
+  wanted: { separate: boolean; capture360: boolean },
+) {
   const source = skyLightStateOf(rt).source
-  const requests = airRequests(rt)
   const clouds = source?.clouds
-  requests.capturePosition = source?.position
-  requests.separate = !!clouds && cloudSeparatesAir(clouds.part.settings)
-  requests.capture360 =
+  airRequests(rt).capturePosition = source?.position
+  wanted.separate = !!clouds && cloudSeparatesAir(clouds.part.settings)
+  wanted.capture360 =
     !!clouds &&
     cloudsInView(clouds.part.settings, true) &&
     clouds.part.quality.cloudAerialPerspective
