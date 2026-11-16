@@ -86,7 +86,7 @@ function airVariants(resources: AirResources) {
     /** The pipeline of the variant `name` (the haze apart, the capture's volume), its compile
      *  started now off the frame where it was not, no frame waiting for it: what a sky not shown
      *  yet warms before any image asks it (`variantsReady`), read without asking. */
-    variant: (name: 'hazeSeparate' | 'capture360') => resources.pass(name, false).pipeline,
+    variant: (name: 'hazeSeparate' | 'capture360') => resources.warm(name).pipeline,
   }
 }
 
