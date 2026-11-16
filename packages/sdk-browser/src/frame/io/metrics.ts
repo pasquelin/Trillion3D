@@ -21,6 +21,7 @@ import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { disposeClipmapVirtualSpace } from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeView.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { disposeSurfaceRewrite } from '../../lighting/deferred/surfaceOverride.ts'
 import { releaseLightShapes } from '../../lighting/lightShape/frame.ts'
 import { releaseToonTables } from '../../lighting/toon/buffer.ts'
 import { disposeRootWorlds } from '../../placement/roots/rootWorlds.ts'
@@ -289,6 +290,7 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
     disposeSampledLights(gpu.device)
     disposeSampledVolumes(gpu.device)
     disposeSampledHair(gpu.device)
+    disposeSurfaceRewrite(gpu.device)
   }
   gpu.deferred?.dispose()
   disposeViewPasses(gpu)
