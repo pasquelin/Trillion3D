@@ -1,6 +1,7 @@
 // The custom depth's emission holds its bind groups for one session (`createCustomDepthEmit`): two
 // sessions drawn in turn each keep theirs, where groups shared by the module were made again at each
-// call and kept a closed session's inputs; a session's close lets its groups go.
+// call and kept a closed session's inputs; a session's close lets its groups go, and so do an image
+// that emits nothing and a switch to the other variant, which keep no group naming inputs unbound.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -65,4 +66,34 @@ test('an image begins its pass on a kept descriptor, the target named for the pa
   const [, second, third] = passDescriptors as GPURenderPassDescriptor[]
   assert.equal(second, third, 'no descriptor made by an image')
   assert.equal(second!.depthStencilAttachment!.view, undefined, 'the depth target let go once begun')
+})
+
+test('an image that emits nothing lets its group go, and a mode switch the variant it stops binding', async () => {
+  const { device, bindGroups } = fakeDevice()
+  const depthOnly = createCustomDepthTargets(),
+    withStencil = createCustomDepthTargets()
+  depthOnly.ensure(device, 4, 4, false)
+  withStencil.ensure(device, 4, 4, true)
+  const emit = createCustomDepthEmit()
+  const inputs = inputsOf(device)
+  const encode = (targets: typeof depthOnly, given: CustomDepthInputs | undefined) =>
+    emit.encode(device, device.createCommandEncoder(), targets, given)
+  encode(depthOnly, inputs) // asks the depth pipeline
+  encode(withStencil, inputs) // asks the stencil's
+  await pipelinesSettled(device)
+  encode(depthOnly, inputs)
+  const made = bindGroups.length
+  encode(depthOnly, inputs)
+  assert.equal(bindGroups.length, made, 'kept while it is bound')
+  encode(depthOnly, undefined)
+  encode(depthOnly, inputs)
+  assert.equal(bindGroups.length, made + 1, 'an image that drew no cluster let it go: made anew')
+  encode(withStencil, inputs)
+  assert.equal(bindGroups.length, made + 2, 'the stencil’s group')
+  encode(depthOnly, inputs)
+  assert.equal(
+    bindGroups.length,
+    made + 3,
+    'the depth’s group was let go as the stencil’s was bound: made anew',
+  )
 })
