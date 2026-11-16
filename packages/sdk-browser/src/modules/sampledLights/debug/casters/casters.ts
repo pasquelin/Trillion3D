@@ -9,7 +9,7 @@ import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/core/sizedTexture.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { isPending, isReady } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { SceneMaskPrograms } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -350,8 +350,6 @@ export function releaseCasters(rt: WebgpuPagesRuntime) {
     state.hair = releaseSized(device, state.hair)
   }
   // The image being encoded may still name them: retired, destroyed after its submit.
-  for (const params of [state.params, state.hairParams])
-    if (params && device) retire(device, params)
-    else params?.destroy()
+  for (const params of [state.params, state.hairParams]) retireOrDestroy(device, params)
   return states.delete(rt)
 }

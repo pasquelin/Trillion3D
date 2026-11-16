@@ -88,6 +88,14 @@ export function retire(device: GPUDevice, resource: Retired, replaced = false) {
   }
 }
 
+/** `resource` retired on `device` (`retire`) where there is one, else destroyed at once: with no
+ *  device, no encoder can name it. Nothing where there is no resource. */
+export function retireOrDestroy(device: GPUDevice | undefined, resource: Retired | undefined) {
+  if (!resource) return
+  if (device) retire(device, resource)
+  else resource.destroy()
+}
+
 /** The encoders of released sessions each device let go unsettled (`liveRecord`). */
 const orphansOf = oncePerDevice(() => ({ count: 0 }))
 

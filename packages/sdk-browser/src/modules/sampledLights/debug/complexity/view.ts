@@ -13,7 +13,7 @@ import {
 } from '../../../../diagnostic/see/screenPass.ts'
 import { TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/core/sizedTexture.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { DEBUG_COLORS, debugColor, type DebugLines } from '../../../../diagnostic/see/debugLines.ts'
@@ -119,13 +119,11 @@ export function disposeComplexity(rt: WebgpuPagesRuntime) {
   if (!state) return false
   // The image being encoded may still name them: retired, destroyed after its submit.
   const device = rt.gpu.device
-  const give = (resource: { destroy(): void } | undefined) =>
-    resource && (device ? retire(device, resource) : resource.destroy())
-  give(state.result)
+  retireOrDestroy(device, state.result)
   state.ring.destroy()
-  give(state.cost?.texture)
-  give(state.scene?.texture)
-  give(state.heat?.block)
+  retireOrDestroy(device, state.cost?.texture)
+  retireOrDestroy(device, state.scene?.texture)
+  retireOrDestroy(device, state.heat?.block)
   return states.delete(rt)
 }
 

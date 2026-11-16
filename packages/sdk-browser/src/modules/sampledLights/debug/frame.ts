@@ -5,7 +5,7 @@
  */
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
@@ -142,8 +142,7 @@ export function disposeSampledDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   const device = rt.gpu.device
   states.delete(rt)
-  if (state && device) retire(device, { destroy: () => destroyState(state) })
-  else if (state) destroyState(state)
+  if (state) retireOrDestroy(device, { destroy: () => destroyState(state) })
   const pixels = releaseDebugPixels(rt)
   const casters = releaseCasters(rt)
   return disposeComplexity(rt) || !!state || pixels || casters
