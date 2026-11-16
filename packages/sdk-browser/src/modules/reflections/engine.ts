@@ -16,6 +16,7 @@ import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
 import { reflectionsRun } from './world/gate.ts'
+import { reflectionsWanted } from './wanted.ts'
 
 export type { ReflectionPipelines } from './reflectionStages.ts'
 export type { SurfaceGroups, TraceInputs } from './trace/traceGroups.ts'
@@ -38,8 +39,9 @@ export const reflectionsTraceReady = (
 ) => !!families.reflections.held() && !!vis.reflectionPipelines
 
 /** The traced reflections' code fetched as the preparation of the session `rt` starts, where the
- *  module runs: the row's `wanted` is the module's word alone, known at once, so the code is on its
- *  way before the step that makes the depth pyramid and the trace's kernels with it
+ *  module runs: the preparation makes the trace's kernels on the module's word alone, whatever the
+ *  settings and the view say, as it made them before the trace was a module — known at once —, so
+ *  the code is on its way before the step that makes the depth pyramid and the trace's kernels with it
  *  (`prepareReflectionKernels`), which then compile beside the visibility programs as they did
  *  before the trace was a module. Nothing awaited. */
 export function reflectionsAhead(rt: Pick<WebgpuPagesRuntime, 'context'>) {
@@ -65,13 +67,14 @@ export async function prepareReflectionKernels(rt: WebgpuPagesRuntime, device: G
 
 /** The traced reflections' row of the pass slots: at no point of the frame — its code is called by
  *  the pre-light step, the transparents and the view's staging where the renderer called it
- *  (`reflectionsCode`) —, wanted by every session where the module runs (`reflectionsRun`), whose
- *  preparation makes the trace's kernels whatever its settings say (`prepareReflectionKernels`),
- *  else its code's ask (`PassSlotCode.ask`). A SUPERSET of what the code draws, read from the
- *  module's word alone. No lit resource, switch nor metric: while the code is absent the view is
- *  staged and traced by none. */
+ *  (`reflectionsCode`) —, wanted by an image that would trace (`reflectionsWanted`: the module runs,
+ *  the view holds its reflection and is lit, the settings trace), a SUPERSET of what the code draws,
+ *  never more. A session's preparation fetches the code and makes the trace's kernels on the
+ *  module's word alone, whatever its settings and view say (`reflectionsAhead`,
+ *  `prepareReflectionKernels`); else they are its code's ask (`PassSlotCode.ask`). No lit resource,
+ *  switch nor metric: while the code is absent the view is staged and traced by none. */
 export const REFLECTIONS_SLOT: PassSlot = {
   family: 'reflections',
   points: [],
-  wanted: (rt) => reflectionsRun(rt.context),
+  wanted: reflectionsWanted,
 }
