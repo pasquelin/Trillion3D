@@ -48,7 +48,13 @@ export type WebgpuBindIdentity = {
  *  it kept them reached (destroyed, for a replaced target) until a new identity took its slot. */
 const ROUNDS_HELD = 2
 
-export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
+/** `forgotten` is told the slot of each identity forgotten — unnamed for `ROUNDS_HELD` rounds,
+ *  `forget`, `clear` —: a family that keeps something by slot lets it go then, not when a new
+ *  identity takes the slot. */
+export function createWebgpuBindIdentity(
+  depth = 1,
+  forgotten?: (slot: number) => void,
+): WebgpuBindIdentity {
   /** The identities held, by slot, and when each was last named. */
   const held: unknown[][] = [[]],
     named = [0],
@@ -72,7 +78,10 @@ export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
       let at = -1
       for (let k = 0; k < held.length; k++)
         if (at < 0 && sameValues(held[k], next)) at = k
-        else if (held[k].length && clock - named[k] > ROUNDS_HELD * depth) held[k].length = 0
+        else if (held[k].length && clock - named[k] > ROUNDS_HELD * depth) {
+          held[k].length = 0
+          forgotten?.(k)
+        }
       const moved = at < 0
       if (moved) adoptEntries((held[(at = freeSlot())] ??= []), next)
       identity.slot = at
@@ -81,9 +90,13 @@ export function createWebgpuBindIdentity(depth = 1): WebgpuBindIdentity {
     },
     forget() {
       held[identity.slot].length = 0
+      forgotten?.(identity.slot)
     },
     clear() {
-      for (const kept of held) kept.length = 0
+      for (let k = 0; k < held.length; k++) {
+        held[k].length = 0
+        forgotten?.(k)
+      }
       next.length = 0
     },
     entriesMoved(layout: unknown) {

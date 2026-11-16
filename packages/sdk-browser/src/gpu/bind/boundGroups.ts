@@ -5,7 +5,8 @@ import { createWebgpuBindIdentity } from './bindIdentity.ts'
  * (`createWebgpuBindIdentity`, the engine's one bind-group cache): `depth` is how many pipelines
  * take turns with the resources, each its own group (the pipelines' layouts are their own,
  * `'auto'`). The returned reader gives the group of `pipeline` over `a`, `b` and `c`, made by `make`
- * when one of them moved; it allocates nothing. The reader belongs to the resources it binds: it is
+ * when one of them moved; it allocates nothing. A group whose identity is forgotten (`ROUNDS_HELD`)
+ * is let go with it, what it names with it. The reader belongs to the resources it binds: it is
  * made with them and goes when they do.
  */
 export function boundGroups<A, B, C, D = undefined>(
@@ -19,8 +20,8 @@ export function boundGroups<A, B, C, D = undefined>(
     d: D,
   ) => GPUBindGroup,
 ) {
-  const identity = createWebgpuBindIdentity(depth)
-  const groups: GPUBindGroup[] = []
+  const groups: (GPUBindGroup | undefined)[] = []
+  const identity = createWebgpuBindIdentity(depth, (slot) => (groups[slot] = undefined))
   return (
     device: GPUDevice,
     pipeline: GPUComputePipeline | GPURenderPipeline,
