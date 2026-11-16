@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from './deviceLedger.ts'
-import { destroyRetired, openEncoder, retire } from './frameRetire.ts'
+import { destroyRetired, openEncoder, retire, retireDisposable } from './frameRetire.ts'
 
 const buffer = (device: GPUDevice, size: number) =>
   device.createBuffer({ size, usage: GPUBufferUsage.STORAGE })
@@ -35,4 +35,24 @@ test('a set retired whole gives back the bytes it declares', () => {
   buffer(device, 100)
   destroyRetired(device, encoder)
   assert.deepEqual([ledger.bytes, ledger.room], [100, 28])
+})
+
+test('a part retired whole (`retireDisposable`) gives back the bytes it holds, then destroys them once', () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 128 })
+  const parts = [buffer(device, 60), buffer(device, 40)]
+  let disposed = 0
+  const part = {
+    bytes: 100,
+    dispose: () => (disposed++, parts.forEach((made) => made.destroy())),
+  }
+  const encoder = openEncoder(device, () => device.createCommandEncoder())
+  retireDisposable(device, part)
+  assert.equal(ledger.room, 128, 'its bytes given back to the room')
+  buffer(device, 100)
+  assert.deepEqual([ledger.bytes, disposed], [200, 0], 'live while the image may bind it')
+  destroyRetired(device, encoder)
+  assert.deepEqual([ledger.bytes, ledger.room, disposed], [100, 28, 1], 'destroyed: given back once')
+  retireDisposable(undefined, { bytes: 0, dispose: () => void disposed++ })
+  assert.equal(disposed, 2, 'no device: disposed at once')
 })

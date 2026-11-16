@@ -1,4 +1,4 @@
-import { gpuDeviceLedgerOf, type GpuDeviceLedger } from './deviceLedger.ts'
+import { gpuDeviceLedgerOf, type GpuDeviceLedger, type HeldAllocation } from './deviceLedger.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 import { queueSubmits, sessionReleased, sharedGpuDevice } from './sessionHandle.ts'
 
@@ -104,6 +104,26 @@ export function retireOrDestroy(device: GPUDevice | undefined, resource: Retired
   if (!resource) return
   if (device) retire(device, resource)
   else resource.destroy()
+}
+
+/**
+ * `part` — what destroys its buffers and textures at once (`HeldAllocation.dispose`) — given back whole
+ * with the image that may still name them: its dispose run once no encoder open at its retire may
+ * bind them (`retire`), at once where there is no device or `device` was `replaced`; its bytes,
+ * read now (`HeldAllocation.bytes`), given back to the ledger's admissions from now as a buffer's
+ * retired alone are (`retiredBytes`, `GpuDeviceLedger.retiring`). The one retire of a part, where
+ * a dispose wrapped in a resource of no bytes gave the ledger none back. Nothing where there is no
+ * part.
+ */
+export function retireDisposable(
+  device: GPUDevice | undefined,
+  part: HeldAllocation | undefined,
+  replaced = false,
+) {
+  if (!part) return
+  const retired = { destroy: () => part.dispose(), retiredBytes: part.bytes }
+  if (device) retire(device, retired, replaced)
+  else retired.destroy()
 }
 
 /** The encoders of released sessions each device let go unsettled (`liveRecord`). */
