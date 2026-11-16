@@ -360,11 +360,11 @@ export class PathTracingGpu {
     this.cloudNamesOf = undefined
   }
 
-  /** Gives the clouds' two maps back to the budget: they are made again when the clouds are traced next. */
+  /** Gives the clouds' two maps back to the budget, retired with the image that may still name them: they are made again when the clouds are traced next. */
   releaseCloudMap() {
     for (const map of this.cloudMaps) {
-      map.destroy()
       this.made.splice(this.made.indexOf(map), 1)
+      retire(this.device, map)
     }
     this.cloudMaps = []
     this.cloudMapViews = []
