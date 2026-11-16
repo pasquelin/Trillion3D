@@ -12,7 +12,7 @@
 // moved box's shadow drawn anew, never the one its last turn left — beyond the noise of two worlds of
 // one pose, while it differs from the image before the move.
 //
-//   node bench/dawn/proofs.ts tests/gpu/pagedShadow/keeps-nothing-hold.gpu.ts
+//   node bench/dawn/proofs.ts tests/gpu/paged-shadow/keeps-nothing-hold.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'

@@ -40,7 +40,7 @@ export const DIAGNOSTIC_GPU_VARIANTS = [
   'resolve-ids',
   /** The shadow descent's class kernels are not dispatched (`modules/shadows/pagedShadow/frame/pagedShadowRasterScene.ts`):
    *  every cell of the placement tree stays untested and is opened as its views' maps allow — the production
-   *  pages and image to the bit, the descent pages' proof's witness (`tests/gpu/pagedShadow/descent-pages.gpu.ts`) —,
+   *  pages and image to the bit, the descent pages' proof's witness (`tests/gpu/paged-shadow/descent-pages.gpu.ts`) —,
    *  the descent's duration without its class rejection. */
   'descent-cells-untested',
 ] as const

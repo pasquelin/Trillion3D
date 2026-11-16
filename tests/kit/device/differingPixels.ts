@@ -1,5 +1,5 @@
 // The pixels where two images of one size differ by more than a threshold, located: what the proofs that
-// compare an image with its reference read of where they differ (`tests/gpu/pagedShadow/animatedCasterReading.ts`,
+// compare an image with its reference read of where they differ (`tests/gpu/paged-shadow/animatedCasterReading.ts`,
 // `tests/gpu/lighting/perLightShadowReading.ts`).
 
 /** The box of the pixels found: first column and row, last column and row; none where none is. */
