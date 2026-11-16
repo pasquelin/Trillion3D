@@ -36,9 +36,14 @@ const encoder = {} as GPUCommandEncoder
 /** The surfaces of resident clusters, none: no row wants a target a surface asks for. */
 const NO_SURFACES: never[] = []
 
+/** The session's blend state as it opens: no water item, so the water's row wants no image
+ *  (`waterWanted`). */
+const NO_WATER = { waterItems: [] }
+
 /** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or
  *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
- *  no surface of a resident cluster, which the other rows' questions read (`wantsSubsurface`). */
+ *  no surface of a resident cluster nor water item, which the other rows' questions read
+ *  (`wantsSubsurface`, `waterWanted`). */
 const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
     context,
@@ -48,6 +53,7 @@ const runtime = (lit = true, context: Record<string, unknown> = {}) =>
     views: { active: { overrides: { lighting: true } } },
     gpu: { deferred: {} },
     layout: { clusters: { infoEpoch: 0, surfaces: { list: () => NO_SURFACES } } },
+    blendState: NO_WATER,
   }) as unknown as WebgpuPagesRuntime
 
 /** A code that records its calls, settling as `settles` says. */
