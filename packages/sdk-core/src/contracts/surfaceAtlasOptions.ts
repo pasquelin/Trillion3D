@@ -26,7 +26,7 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
      *  by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a side are
      *  used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at least 1.
      *  @defaultValue 4096 */
-    surfaceAtlasAtlasSize: count('surfaceAtlasAtlasSize', 4096, 1),
+    surfaceAtlasSize: count('surfaceAtlasSize', 4096, 1),
     /** A factor from 0.5 to 1 on the atlas's pages along a side, and on the resolutions of the
      *  imprints (1 by default): a smaller one keeps the surface at lower detail in less memory. Takes
      *  a number from 0.5 to 1. @defaultValue 1 */
@@ -678,7 +678,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * (`../bounce/viewProbeLevels.ts`), whose row the defaults are; the lower levels hold another row of some of them
  * (`SURFACE_ATLAS_LEVEL_ROWS`), which a setting a host names overrides. Lengths are in centimetres, as the world field's (`./worldFieldOptions.ts`).
  *
- * THE ATLAS. `surfaceAtlasAtlasSize` (4096) is its side in texels, cut into pages of 128 × 128, and
+ * THE ATLAS. `surfaceAtlasSize` (4096) is its side in texels, cut into pages of 128 × 128, and
  * `surfaceAtlasResolution` (1, from 0.5) a factor on the pages along a side, held between 1 and 64
  * in all; it scales the imprints' resolutions too. An imprint is kept at a resolution — a power of two from
  * 8 to 2048 texels along its longer side; one of the lower levels is a part of a page — that follows

@@ -1,7 +1,7 @@
 import { ledgerAdmitted } from '../../gpu/core/deviceLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { countingAllocator, gpuAllocator } from '../../gpu/core/resourceAllocator.ts'
-import { SURFACE_ATLAS_ATLAS_LABEL } from '../../diagnostic/time/stage/passLabels.ts'
+import { SURFACE_ATLAS_LABEL } from '../../diagnostic/time/stage/passLabels.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf } from '../../gpu/core/lightWords.ts'
 import { shadowFactorWords } from './lighting/layout.ts'
@@ -193,7 +193,7 @@ function blockLayers(device: GPUDevice, allocator: ReturnType<typeof gpuAllocato
     if (!(Object.values(BLOCK_FORMATS) as GPUTextureFormat[]).includes(format))
       return allocator.texture(name, [size, height], format, { usage: usage(format) })
     const texture = device.createTexture({
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} ${name}`,
+      label: `${SURFACE_ATLAS_LABEL} ${name}`,
       size: [size, size],
       format,
       usage: blockUsage(),
@@ -216,7 +216,7 @@ function blocksOf(
       BLOCK_LAYERS.map((name) => [name, kept.get(name)!]),
     ) as NonNullable<SurfaceAtlases['blocks']>['textures'],
     staging: device.createBuffer({
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} block staging`,
+      label: `${SURFACE_ATLAS_LABEL} block staging`,
       size: stagingOf(captureSide).bytes,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     }),
@@ -243,7 +243,7 @@ function clearLayer(
 ): void {
   encoder
     .beginRenderPass({
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} clear ${name}`,
+      label: `${SURFACE_ATLAS_LABEL} clear ${name}`,
       colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [value, 0, 0, 0] }],
     })
     .end()
@@ -269,7 +269,7 @@ function clearLayers(
 /** The buffer of zeros the layers cleared by copies are cleared from. */
 const zeroStrip = (device: GPUDevice) =>
   device.createBuffer({
-    label: `${SURFACE_ATLAS_ATLAS_LABEL} zeros`,
+    label: `${SURFACE_ATLAS_LABEL} zeros`,
     size: ZERO_STRIP_BYTES,
     usage: GPUBufferUsage.COPY_SRC,
   })
@@ -283,7 +283,7 @@ function makeAtlases(
   light: LightAtlasFormat,
   bytes: number,
 ): SurfaceAtlases {
-  const allocator = gpuAllocator(device, SURFACE_ATLAS_ATLAS_LABEL)
+  const allocator = gpuAllocator(device, SURFACE_ATLAS_LABEL)
   const { layer, kept, copied } = blockLayers(device, allocator)
   const { physical, capture, factors, captureFactors } = allocate(
     layer,

@@ -103,7 +103,7 @@ test("the indirect light's levels write the view probes' level, the medium one t
         settings.get('viewProbeOcclusionSlices'),
         settings.get('viewProbeNearOcclusionDownsampleFactor'),
         settings.get('viewProbeOcclusionFoliageStrength'),
-        settings.get('surfaceAtlasAtlasSize') === 2048,
+        settings.get('surfaceAtlasSize') === 2048,
       ],
       medium ? ['diffuseGrid', 1, 1, 1, true] : ['viewProbes', -1, -1, -1, false],
       `${preset} medium row`,

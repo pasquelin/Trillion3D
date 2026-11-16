@@ -158,7 +158,7 @@ function cacheOf(faces: readonly RigFace[]) {
   const side = PAGE_SIZE * Math.max(2, Math.ceil(Math.sqrt(faces.length * 6)) + 1)
   const cache = createSurfaceAtlas(
     resolveSettings(SURFACE_ATLAS_RULES, {
-      surfaceAtlasAtlasSize: side,
+      surfaceAtlasSize: side,
       surfaceAtlasMeshImprintsCullFaces: false,
       surfaceAtlasMeshImprintsMinSize: 0,
     }),

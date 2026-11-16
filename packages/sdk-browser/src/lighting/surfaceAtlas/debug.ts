@@ -61,7 +61,7 @@ function createViewerPipeline(device: GPUDevice) {
     ],
   })
   const module = device.createShaderModule({
-    label: 'Trillion3D surface atlas atlas view',
+    label: 'Trillion3D surface atlas view',
     code: ATLAS_VIEW_WGSL,
   })
   const pipeline = preparedPipeline(
@@ -72,7 +72,7 @@ function createViewerPipeline(device: GPUDevice) {
       layout,
       'atlas',
       [{ format: CANVAS_FORMAT }],
-      'Trillion3D surface atlas atlas view',
+      'Trillion3D surface atlas view',
     ),
   ).ask()
   return { layout, pipeline }
@@ -140,7 +140,7 @@ const atlasGroup = (
 export function createAtlasViewer(device: GPUDevice) {
   const { layout, pipeline } = createViewerPipeline(device)
   const uniform = device.createBuffer({
-    label: 'Trillion3D surface atlas atlas view uniform',
+    label: 'Trillion3D surface atlas view uniform',
     size: ATLAS_VIEW_UNIFORM.words * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })

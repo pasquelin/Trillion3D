@@ -31,7 +31,7 @@ test('the defaults are the highest levels’ row: the ultra and cinematic levels
   assert.deepEqual(at('off'), defaults)
   assert.deepEqual(
     [
-      defaults.surfaceAtlasAtlasSize,
+      defaults.surfaceAtlasSize,
       defaults.surfaceAtlasImprintMinResolution,
       defaults.surfaceAtlasDirectLightingMaxLightsPerTile,
       defaults.surfaceAtlasDirectLightingUpdateFactor,
@@ -99,7 +99,7 @@ test('the high level holds the row of the atlas, the imprints, the lights and th
   const high = at('high')
   assert.deepEqual(
     [
-      high.surfaceAtlasAtlasSize,
+      high.surfaceAtlasSize,
       high.surfaceAtlasImprintMinResolution,
       high.surfaceAtlasImprintMaxResolution,
       high.surfaceAtlasDirectLightingMaxLightsPerTile,
@@ -120,7 +120,7 @@ test('the high level holds the row of the atlas, the imprints, the lights and th
   )
   assert.deepEqual(
     [
-      medium.surfaceAtlasAtlasSize,
+      medium.surfaceAtlasSize,
       medium.surfaceAtlasImprintTexelDensityScale,
       medium.surfaceAtlasImprintMaxResolution,
       medium.surfaceAtlasDirectLightingUpdateFactor,
@@ -131,14 +131,14 @@ test('the high level holds the row of the atlas, the imprints, the lights and th
 })
 
 test('a setting a host names keeps its value over the level’s row, the others follow the row', () => {
-  const named = at('high', { surfaceAtlasAtlasSize: 1024, surfaceAtlasRadiosityProbeSpacing: 2 })
+  const named = at('high', { surfaceAtlasSize: 1024, surfaceAtlasRadiosityProbeSpacing: 2 })
   assert.deepEqual(
-    [named.surfaceAtlasAtlasSize, named.surfaceAtlasRadiosityProbeSpacing],
+    [named.surfaceAtlasSize, named.surfaceAtlasRadiosityProbeSpacing],
     [1024, 2],
   )
   assert.equal(named.surfaceAtlasDirectLightingUpdateFactor, 64)
   // A setting left out as null is not named.
-  assert.equal(at('high', { surfaceAtlasAtlasSize: null }).surfaceAtlasAtlasSize, 3584)
+  assert.equal(at('high', { surfaceAtlasSize: null }).surfaceAtlasSize, 3584)
 })
 
 test('every row names settings of the cache and takes values they take', () => {
@@ -173,7 +173,7 @@ test('a tracked context is read once a write at one level, whole again at anothe
   )
   const into = settingsRecord(SURFACE_ATLAS_RULES)
   resolveSurfaceAtlasSettings(options, 'high', into)
-  assert.equal(into.surfaceAtlasAtlasSize, 3584, 'the high row')
+  assert.equal(into.surfaceAtlasSize, 3584, 'the high row')
   const first = reads
   resolveSurfaceAtlasSettings(options, 'high', into)
   assert.ok(

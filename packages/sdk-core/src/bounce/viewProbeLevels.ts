@@ -28,7 +28,7 @@ export const VIEW_PROBE_PRESET_LEVELS = {
     viewProbeNearOcclusionDownsampleFactor: 1,
     viewProbeOcclusionSlices: 1,
     viewProbeOcclusionFoliageStrength: 1,
-    surfaceAtlasAtlasSize: 2048,
+    surfaceAtlasSize: 2048,
     surfaceAtlasImprintTexelDensityScale: 50,
     surfaceAtlasImprintMinResolution: 2,
     surfaceAtlasImprintMaxResolution: 256,
@@ -159,7 +159,7 @@ export const VIEW_PROBE_LEVEL_KNOBS: Readonly<Record<CastingLevel, LevelKnobs>> 
 export const SURFACE_ATLAS_LEVEL_ROWS: Readonly<Record<ViewProbeLevel, SurfaceAtlasOptions>> = {
   off: {},
   high: {
-    surfaceAtlasAtlasSize: 3584,
+    surfaceAtlasSize: 3584,
     surfaceAtlasImprintTexelDensityScale: 100,
     surfaceAtlasImprintMinResolution: 4,
     surfaceAtlasImprintMaxResolution: 512,

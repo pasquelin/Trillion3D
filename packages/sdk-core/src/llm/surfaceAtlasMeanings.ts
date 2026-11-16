@@ -4,7 +4,7 @@ const R = SURFACE_ATLAS_RULES
 
 /** What the settings of the imprints the atlas keeps and the resolutions they are kept at mean. */
 const ATLAS_MEANINGS = /* @__PURE__ */ (() => ({
-  surfaceAtlasAtlasSize: `The side in texels of the atlas that holds the captured surface of the meshes' imprints (${R.surfaceAtlasAtlasSize.default} by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a side are used from 1 to 64 (a count outside is clamped to it). A change empties the atlas.`,
+  surfaceAtlasSize: `The side in texels of the atlas that holds the captured surface of the meshes' imprints (${R.surfaceAtlasSize.default} by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a side are used from 1 to 64 (a count outside is clamped to it). A change empties the atlas.`,
   surfaceAtlasResolution: `A factor from 0.5 to 1 on the atlas's pages along a side, and on the resolutions of the imprints (${R.surfaceAtlasResolution.default} by default): a smaller one keeps the surface at lower detail in less memory. A change of the atlas's pages empties it.`,
   surfaceAtlasSceneDetail: `Divides the least resolution an imprint is kept at, from 0.125 to 8 (${R.surfaceAtlasSceneDetail.default} by default): a higher detail keeps smaller imprints, a lower one fewer.`,
   surfaceAtlasImprintTexelDensityScale: `An imprint's resolution along its longer side, before its limits, is this number (${R.surfaceAtlasImprintTexelDensityScale.default} by default) times its larger half side over the eye's distance from it, a metre at least.`,

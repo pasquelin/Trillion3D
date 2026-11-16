@@ -568,7 +568,7 @@ for the site and the editor to follow in the same merge.
 | `singleLayerWaterWaveOps` | `thinWaterWaveOps` |
 | `surfaceCacheAllowCardDownsampleFromSelf` | `surfaceAtlasAllowImprintDownsampleFromSelf` |
 | `surfaceCacheAllowCardSharing` | `surfaceAtlasAllowImprintSharing` |
-| `surfaceCacheAtlasSize` | `surfaceAtlasAtlasSize` |
+| `surfaceCacheAtlasSize` | `surfaceAtlasSize` |
 | `surfaceCacheCaptureLodScaleFactor` | `surfaceAtlasCaptureLodScaleFactor` |
 | `surfaceCacheCardCaptureEnableInvalidation` | `surfaceAtlasImprintCaptureEnableInvalidation` |
 | `surfaceCacheCardCaptureFactor` | `surfaceAtlasImprintCaptureFactor` |

@@ -21,7 +21,7 @@ import { createSurfaceAtlas, type SurfaceAtlas } from './state.ts'
 import { updateSurfaceAtlas } from './update.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_ATLAS_RULES>
-resolveSettingsInto(SURFACE_ATLAS_RULES, { surfaceAtlasAtlasSize: 1024 }, settings)
+resolveSettingsInto(SURFACE_ATLAS_RULES, { surfaceAtlasSize: 1024 }, settings)
 const BOX = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshImprintsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
 
