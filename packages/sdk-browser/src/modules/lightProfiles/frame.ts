@@ -13,6 +13,7 @@ import {
   requestLightProfiles,
   type LightProfileRegistry,
 } from './profileSync.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** What the frame keeps of the light profiles: the atlas, the profiles read, and the sync that follows the lights. */
 export interface LightProfileFrame {
@@ -33,7 +34,7 @@ type Rt = WebgpuPagesRuntime
 /** Whether the light profiles module lets the session's lamps wear their profiles: the world's word, read live
  *  (`EngineContext.lightProfilesGate`); absent — a session no world opened —, they do. The one reading the frame's step, the
  *  lit programs' key (`profiledLights`) and the session's following of the word share. */
-const lightProfilesOn = (rt: Rt) => rt.context.lightProfilesGate?.drawn !== false
+const lightProfilesOn = (rt: Rt) => slotGateRuns(rt.context.lightProfilesGate)
 
 /** The lights that wear a profile as the image draws them: the store's count (`profiled`), none while the module is off, so a
  *  program is asked as for a scene that names no profile. */

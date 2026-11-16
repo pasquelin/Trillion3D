@@ -23,6 +23,7 @@ import { exposureMeasureReady } from '../../modules/autoExposure/meter/engine.ts
 import type { PreExposure } from './pre.ts'
 import type { MeterInput } from './meterRun.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** The byte of the composition's view uniform that holds the scale it multiplies the image by: the
  *  exposure over the image's pre-exposure, the second word of `preExposure` (`VIEW_LAYOUT`). */
@@ -105,7 +106,7 @@ const meterMaskOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  *  module's word, which its row of the pass slots and its code's asks read through
  *  `exposureMeasureWanted`, and the frame's exposure directly. Allocation-free. */
 export const exposureMeasured = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
-  rt.context.autoExposureGate?.drawn !== false && measureAsked(rt, exposureSettings(rt))
+  slotGateRuns(rt.context.autoExposureGate) && measureAsked(rt, exposureSettings(rt))
 
 /** Whether the scene asks its exposure measured — the automatic one, by a method that measures
  *  the image (`settings`) —, the module's word aside. An exposure held where it does, the module

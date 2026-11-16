@@ -4,6 +4,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE SORTED TRANSLUCENCY MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -22,7 +23,7 @@ export const createSortedTranslucencyGate = (): SlotGate => ({ drawn: true })
  *  the module's word, which the world's variant of the blend programs, the row of the pass slots,
  *  the code's own ask and draw and the object shadow's fold of the depth share. Allocation-free. */
 export const sortedTranslucencyRuns = (context: Pick<EngineContext, 'sortedTranslucencyGate'>) =>
-  context.sortedTranslucencyGate?.drawn !== false
+  slotGateRuns(context.sortedTranslucencyGate)
 
 /** Whether the sorting is asked now in the session of `rt`: the sorted translucency module running
  *  (`sortedTranslucencyRuns`), the project switch and the run-time switch on, the separate

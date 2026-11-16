@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE BAKED LIGHT MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -18,4 +19,4 @@ export const createBakedLightGate = (): SlotGate => ({ drawn: true })
  *  module's word, which the session's opening read of the file, the lightmap's frame step and the
  *  session's following of a turn share. Allocation-free. */
 export const bakedLightRuns = (context: Pick<EngineContext, 'bakedLightGate'>) =>
-  context.bakedLightGate?.drawn !== false
+  slotGateRuns(context.bakedLightGate)

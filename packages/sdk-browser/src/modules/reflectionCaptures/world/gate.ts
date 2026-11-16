@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE REFLECTION CAPTURES MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -19,4 +20,4 @@ export const createReflectionCapturesGate = (): SlotGate => ({ drawn: true })
  *  the module's word, which the captures' row of the pass slots, their code's look at an image and
  *  the page's ask to capture again share. Allocation-free. */
 export const reflectionCapturesRun = (context: Pick<EngineContext, 'reflectionCapturesGate'>) =>
-  context.reflectionCapturesGate?.drawn !== false
+  slotGateRuns(context.reflectionCapturesGate)

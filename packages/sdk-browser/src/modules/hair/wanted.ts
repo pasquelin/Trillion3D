@@ -4,6 +4,7 @@
 // pass.
 import { readHairStrandsSetting } from '../../../../sdk-core/src/contracts/hairStrandsOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** Whether the image of `rt` may draw strands: the hair module runs (`EngineContext.hairGate`, the
  *  world's word read live — on where no world opened the session), the session's cache carries
@@ -12,6 +13,6 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
  *  setting decides as a saved scene, the page or the editor wrote it. The one reading of the
  *  module's word. Allocation-free. */
 export const hairWanted = (rt: WebgpuPagesRuntime) =>
-  rt.context.hairGate?.drawn !== false &&
+  slotGateRuns(rt.context.hairGate) &&
   !!rt.context.hairStrandsFile &&
   readHairStrandsSetting(rt, 'hairStrands')

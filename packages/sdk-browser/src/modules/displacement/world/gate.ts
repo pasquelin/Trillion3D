@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE DISPLACEMENT MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -20,4 +21,4 @@ export const createDisplacementGate = (): SlotGate => ({ drawn: true })
  *  runtime names no context. The one reading of the module's word, which every reader of the
  *  tessellation shares through `displacementOn` (`../wanted.ts`). Allocation-free. */
 export const displacementRuns = (context: Pick<EngineContext, 'displacementGate'> | undefined) =>
-  context?.displacementGate?.drawn !== false
+  slotGateRuns(context?.displacementGate)

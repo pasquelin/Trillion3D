@@ -11,6 +11,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { holdDeformationRanks } from './deformationRanks.ts'
 import { stopped } from '../../frame/io/lost.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /**
  * A growth of the float pool (`prepareWebgpuGeometry`'s `grown`): its wider buffers and the
@@ -30,7 +31,7 @@ function followPoolGrowth(rt: WebgpuPagesRuntime, device: GPUDevice, growth: Ver
  *  as it follows a turn (`followDeformationGate`); a session no world opened, a measurement's, has
  *  none and deforms. */
 export const deformationOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  rt.context.deformationGate?.drawn !== false
+  slotGateRuns(rt.context.deformationGate)
 
 /**
  * The session's deformation made anew over its roots, in their order, as its preparation makes it:

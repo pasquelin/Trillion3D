@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE INSTRUMENTS MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its
@@ -23,4 +24,4 @@ export const createInstrumentsGate = (): SlotGate => ({ drawn: true })
  *  and the settings say. Here, at the module's light door, so that every one of them reads it
  *  without a ring through the row, which reads two of them. Allocation-free. */
 export const debugViewsDrawn = (rt: { readonly context: Pick<EngineContext, 'instrumentsGate'> }) =>
-  rt.context.instrumentsGate?.drawn !== false
+  slotGateRuns(rt.context.instrumentsGate)

@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE SHADOWS MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its switches
@@ -18,4 +19,4 @@ export const createShadowsGate = (): SlotGate => ({ drawn: true })
  *  the shadows' gate (`lighting/shadows/vsm/frame/vsmGates.ts`, `shadowsWanted`) folds in.
  *  Allocation-free. */
 export const shadowsRun = (context: Pick<EngineContext, 'shadowsGate'>) =>
-  context.shadowsGate?.drawn !== false
+  slotGateRuns(context.shadowsGate)

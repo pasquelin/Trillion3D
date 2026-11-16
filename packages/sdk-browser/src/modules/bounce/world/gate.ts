@@ -1,5 +1,6 @@
 import type { SlotGate } from '../../../session/world/worldModules.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
+import { slotGateRuns } from '../../../session/moduleGates.ts'
 
 /**
  * THE BOUNCE MODULE'S WORD ON A WORLD'S IMAGES, one for the world's life, held with its switches and
@@ -18,4 +19,4 @@ export const createBounceGate = (): SlotGate => ({ drawn: true })
  *  the session's word on the bounce (`WebgpuBounceState.wanted`, `bounceAsked`), the row of the pass
  *  slots and the reading of the code the renderer calls share. Allocation-free. */
 export const bounceRuns = (context: Pick<EngineContext, 'bounceGate'>) =>
-  context.bounceGate?.drawn !== false
+  slotGateRuns(context.bounceGate)

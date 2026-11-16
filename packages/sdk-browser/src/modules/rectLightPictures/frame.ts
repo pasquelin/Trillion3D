@@ -29,6 +29,7 @@ import {
   type AtlasTexture,
 } from './gpu.ts'
 import { forgetPictures, heldPictures, releasePictures, type Pictures } from './pictures.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** What the frame keeps of the rectangle lights' atlas: the slots, the texture, and the slot each textured light holds. */
 export interface RectLightAtlasFrame {
@@ -56,7 +57,7 @@ type Rt = WebgpuPagesRuntime
 /** Whether the rect light pictures module lets the session's rectangles wear their pictures: the world's word, read live
  *  (`EngineContext.rectLightPicturesGate`); absent — a session no world opened —, they do. */
 const rectLightPicturesOn = (rt: Pick<Rt, 'context'>) =>
-  rt.context.rectLightPicturesGate?.drawn !== false
+  slotGateRuns(rt.context.rectLightPicturesGate)
 
 /** The rectangle lights that wear a picture as the image draws them: the store's count (`sourceTextured`), none while the rect light
  *  pictures module is off, so a program is asked and bound as for a scene whose rectangles name none. The one reading of the module's

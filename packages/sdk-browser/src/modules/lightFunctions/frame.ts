@@ -26,6 +26,7 @@ import {
   type LightFunctionPlanner,
   type WearingLight,
 } from './plan.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** The consumers of the atlas, by the setting that turns each on: the opaque lighting, the volumetric
  *  fog, the bounce's lights, the translucent layers. */
@@ -52,7 +53,7 @@ type Rt = WebgpuPagesRuntime
 
 /** Whether the light functions module runs: the world's word, read live (`EngineContext.lightFunctionsGate`); absent — a session no
  *  world opened —, it does. */
-const lightFunctionsOn = (rt: Pick<Rt, 'context'>) => rt.context.lightFunctionsGate?.drawn !== false
+const lightFunctionsOn = (rt: Pick<Rt, 'context'>) => slotGateRuns(rt.context.lightFunctionsGate)
 
 /** Whether the view's lamps wear their light functions: the view draws them (`ViewOverrides.lightFunctions`) and the light
  *  functions module runs. The one reading of the atlas, of the lamps the surface cache evaluates apart from it, of the fog's sun

@@ -7,12 +7,13 @@ import {
   subsurfaceReadingOf,
 } from '../../lighting/subsurfaceProfile/viewProfiles.ts'
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** Whether the subsurface module lets the session's views scatter (`EngineContext.subsurfaceGate`),
  *  read live: a session no world handed a gate scatters, as before the module. The one reading of
  *  the row and the code (`./frame.ts`), so what the row wants follows what the code draws. */
 export const subsurfaceRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  rt.context.subsurfaceGate?.drawn !== false
+  slotGateRuns(rt.context.subsurfaceGate)
 
 /**
  * Whether the image would draw the subsurface scattering, or set the lighting's switches of it: the

@@ -15,6 +15,7 @@ import { readShortRangeOcclusion } from '../../../../sdk-core/src/bounce/screenP
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litView } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
+import { slotGateRuns } from '../../session/moduleGates.ts'
 
 /** A runtime's reading of the occlusion's settings: resolved again only when one moved, so a frame
  *  that reads them allocates nothing. */
@@ -51,7 +52,7 @@ function settingsOf(rt: WebgpuPagesRuntime) {
  * the editor wrote them.
  */
 export const occlusionRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  rt.context.ambientOcclusionGate?.drawn !== false
+  slotGateRuns(rt.context.ambientOcclusionGate)
 
 /**
  * The mode an image of `settings` draws the occlusion in (`ambientOcclusionMode`), the ray-traced
