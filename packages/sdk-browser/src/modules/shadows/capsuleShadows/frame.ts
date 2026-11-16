@@ -191,6 +191,7 @@ export function lightmapGroupOf(
   lightmap: VolumetricLightmapGpu | undefined,
 ) {
   const held = view.groups.lightmap
+  held.used = true
   asked[0] = lightmap
   return (
     keptGroup(held, 1) ??
@@ -229,6 +230,23 @@ const pass: Pass = frameRecord({
   settings: none,
   at: slotOffsets({ window: { shapes: 0, lights: 0, casters: 0 } }, 0),
 })
+
+/** The groups over other modules' resources — the baked light's lightmap, the sky light's harmonics —
+ *  that no pass of the image bound, let go with what they name, at the image's end (`endCapsuleImage`):
+ *  a module stopped holds nothing through a view's groups past the first image after its stop, where
+ *  they stayed until an image derived the directions again. */
+export function letGoUnusedReads(view: CapsuleView) {
+  letGoUnused(view.groups.lightmap)
+  letGoUnused(view.groups.sky)
+}
+
+function letGoUnused(held: Kept) {
+  if (!held.used) {
+    held.over.length = 0
+    held.group = undefined
+  }
+  held.used = false
+}
 
 /** No attachment: the upsample's pass between two images. */
 const NO_ATTACHMENTS: readonly GPURenderPassColorAttachment[] = []
@@ -361,6 +379,7 @@ function directionsGroup({ device, view, slot, at }: Pass, layout: GPUBindGroupL
 /** The group of the sky light's harmonics `sky`, kept while they are the same. */
 function skyGroup(view: CapsuleView, device: GPUDevice, layout: GPUBindGroupLayout, sky: SkyLightReadSet) {
   const held = view.groups.sky
+  held.used = true
   asked[0] = sky.harmonics
   asked[1] = sky.params
   return (

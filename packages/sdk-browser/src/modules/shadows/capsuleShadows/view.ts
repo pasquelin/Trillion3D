@@ -83,6 +83,8 @@ export interface CapsuleView {
 export interface Kept {
   readonly over: unknown[]
   group: GPUBindGroup | undefined
+  /** Whether a pass of this image bound it: the image's end lets an unused one go (`letGoUnusedReads`). */
+  used: boolean
 }
 
 /** The groups a view keeps: one of the lightmap, the sky light and the fields' scene; by slot those
@@ -99,7 +101,7 @@ export interface CapsuleGroups {
 }
 
 /** A kept group, none made yet. */
-const kept = (): Kept => ({ over: [], group: undefined })
+const kept = (): Kept => ({ over: [], group: undefined, used: false })
 
 /** The groups of a view, none made yet. */
 export const createCapsuleGroups = (): CapsuleGroups => ({

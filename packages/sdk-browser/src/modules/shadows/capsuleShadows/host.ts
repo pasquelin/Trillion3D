@@ -25,6 +25,7 @@ import {
   type CapsuleState,
   type CapsuleSunOutput,
   letGoCapsulePass,
+  letGoUnusedReads,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
 import { writeObjectShapes, type CapsuleObject } from '../../../lighting/capsuleShadows/gather.ts'
@@ -788,13 +789,15 @@ function letGoImage(h: Held) {
 /**
  * THE END OF A SESSION'S IMAGE FOR ITS CAPSULE SHADOWS, once every pass of it is encoded (`finishVsmFrame`, the shadows' frame end): what
  * the records the passes were handed named of the image let go — the frame's sources (`forgetCapsuleSources`), the session's jobs
- * (`letGoImage`), the last pass's (`letGoCapsulePass`) and the targets drawn into —, so a module stopped between two images (the baked
- * light's lightmap, the sky's read) is named by none of them; the next image writes them again before it reads them.
+ * (`letGoImage`), the last pass's (`letGoCapsulePass`), the targets drawn into and the view's groups over the lightmap and the sky
+ * light no pass of the image bound (`letGoUnusedReads`) —, so a module stopped between two images (the baked light's lightmap, the sky's
+ * read) is named by none of them past the next image; the next image writes them again before it reads them.
  */
 export function endCapsuleImage(rt: WebgpuPagesRuntime) {
   forgetCapsuleSources(rt)
   const h = held.get(rt)
   if (h) letGoImage(h)
+  if (h?.state.view) letGoUnusedReads(h.state.view)
   letGoCapsulePass()
   layerTarget.view = clearLayer.view = factorsClear.view = factorsTarget.view = undefined as never
 }
