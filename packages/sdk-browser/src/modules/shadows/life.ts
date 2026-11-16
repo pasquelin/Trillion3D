@@ -9,7 +9,7 @@ import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
 import { firstImageShown, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
-import { releaseDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
+import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
 import { destroyEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import {
@@ -80,7 +80,7 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * share (`releaseShadowsView`) with its per-object depth pass's buffers, the light profiles' table
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
  * their pool, tables, mask and readbacks, the casters' words, diff and feed, each retired with the
- * image that may still name it; the denoise's scratch and tile lists, the maps' debug view —; and
+ * image that may still name it; the denoise's scratch, tile lists and uniform ring, the maps' debug view —; and
  * the maps' programs forgotten, an ask under way with them, so the module's next start asks them
  * again (`askShadowPrograms`). Whether it held any: the image after is then drawn again.
  */
@@ -104,7 +104,7 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   lights.casts = undefined
   lights.casters = undefined
   retireOrDestroy(device, { destroy: () => releaseShadowCasters(casters) })
-  if (device) releaseDenoise(device)
+  if (device) disposeDenoise(device)
   disposeVsmVisualizeView(rt)
   return held
 }

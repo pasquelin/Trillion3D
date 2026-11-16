@@ -1,7 +1,7 @@
 // What the shadow mask denoise holds on a device (`denoisePass.ts`): its uniform ring, the scratch
 // textures of each kind, the tile list's buffers and the groups over them, and their release — what
-// the plan calls where the denoise is off and the session's close calls (`frame/io/metrics.ts`),
-// whatever the denoise draws. No pass.
+// the plan calls where the denoise is off and the session's close (`frame/io/metrics.ts`) and the
+// shadows module's stop call, whatever the denoise draws. No pass.
 import type { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import type { DenoiseKind } from '../../../../modules/shadows/engine.ts'
@@ -65,7 +65,8 @@ export function releaseDenoise(device: GPUDevice) {
 /** Gives back everything the denoise holds on `device`, the session's handle — what `releaseDenoise`
  *  lets go, and what it keeps: the uniform ring, the tile list's arguments and counter —, retired, as
  *  an image being encoded may still name them, and forgets the device: the session's close
- *  (`disposeLighting`), after which no frame of it runs. */
+ *  (`disposeLighting`), after which no frame of it runs, and the shadows module's stop
+ *  (`releaseShadows`), after which the next frame that denoises makes them anew. */
 export function disposeDenoise(device: GPUDevice) {
   const state = states.get(device)
   if (!state) return
