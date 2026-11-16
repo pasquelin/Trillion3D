@@ -17,7 +17,7 @@ import {
   type ObjectShadowProjector,
 } from './objectShadowProject.ts'
 import { translucentAtlasSide } from './objectShadowSize.ts'
-import type { ObjectShadowSettings } from './translucentShadowRules.ts'
+import type { ObjectShadowSettings } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
 
 /**

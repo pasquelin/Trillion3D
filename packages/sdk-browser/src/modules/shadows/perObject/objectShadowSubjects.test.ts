@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OBJECT_SHADOW_DEFAULTS } from './translucentShadowRules.ts'
+import { OBJECT_SHADOW_DEFAULTS } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import {
   objectShadowSubjects,
   type ObjectShadowLightRecord,

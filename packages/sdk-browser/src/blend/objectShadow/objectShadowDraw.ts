@@ -19,7 +19,7 @@ import { asksTransparentShadow } from '../../materials/surface/transparentShadow
 import {
   objectShadowHeldDrawn,
   objectShadowHoldKey,
-} from '../../modules/shadows/perObject/objectShadowHold.ts'
+} from '../../lighting/shadows/perObject/objectShadowHold.ts'
 import type { ObjectShadowFrame } from '../../modules/shadows/engine.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
