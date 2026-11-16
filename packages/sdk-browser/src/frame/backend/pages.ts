@@ -16,6 +16,7 @@ import { releaseParticles } from '../../modules/particles/gpu/engine.ts'
 import { releaseEffects } from '../../modules/effects/engine.ts'
 import { releaseGuidePass } from '../render/encodeGuides.ts'
 import { passSlotEngine } from '../slots/run.ts'
+import { followDeformationGate } from '../../modules/deformation/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../render/encodeReflectionCapture.ts'
 import { renderPlanarReflections } from '../render/encodePlanarReflection.ts'
@@ -106,6 +107,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     releaseEffects: (off) => releaseEffects(rt, off, viewGpu),
     releaseGuides: () => releaseGuidePass(rt.gpu),
     ...passSlotEngine(rt),
+    followDeformation: () => followDeformationGate(rt),
     captureDrawing: () => captureDrawing(rt.capture),
     /** The only engine that carries the contract's shadow atlas: everything else is read in its methods. */
     lighting: { shadows: true },

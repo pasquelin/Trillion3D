@@ -5,7 +5,7 @@ import {
 } from '../../geometry/pages/pool/geometryPrepare.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
-import { assignDeformationOutputs, followPooledBlocks } from './outputs.ts'
+import { assignDeformationOutputs, followPooledBlocks, restOutputs } from './outputs.ts'
 import { followBlendScene } from '../../blend/resources.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -24,6 +24,38 @@ function followPoolGrowth(rt: WebgpuPagesRuntime, device: GPUDevice, growth: Ver
   rt.run.gate.resourcesChanged(CAUSE.vertexPoolGrown)
 }
 
+/** Whether the deformation module lets the session `rt` deform: the world's word on its sessions
+ *  (`EngineContext.deformationGate`), read as the session is prepared, as a source joins it and
+ *  as it follows a turn (`followDeformationGate`); a session no world opened, a measurement's, has
+ *  none and deforms. */
+export const deformationOn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  rt.context.deformationGate?.drawn !== false
+
+/**
+ * The session's deformation made anew over its roots, in their order, as its preparation makes it:
+ * the records of its roots behind the tracks of the banks they name, and the result blocks of their
+ * pages (`assignDeformationOutputs`), which lie after the records in the float pool's tail;
+ * `still`, its module off, a deformation at rest — no record, no track, no result —, each root's
+ * pages read as they lie, at their rest pose. The rows of the transparent clusters are written
+ * again at their next draw. The tail is laid out by the caller, once the code that reads it stands
+ * (`placeDeformation`).
+ */
+export function remakeDeformation(rt: WebgpuPagesRuntime, still: boolean) {
+  const { vis, layout, setup } = rt,
+    roots = layout.selectionRoots
+  const deformation = createSessionDeformation([], still)
+  // Where the tail lies until the caller lays it out again: a turn that leaves its floats as they
+  // were lays out nothing, and a compaction writes the block there (`holdDeformationRanks`).
+  deformation.place(vis.deformation?.base ?? 0)
+  vis.deformation = deformation
+  setup.deformationBlocks.length = 0
+  if (still) restOutputs(roots)
+  else
+    appendAll(setup.deformationBlocks, assignDeformationOutputs(roots, deformation.tracks.shared))
+  deformation.append(roots)
+  if (vis.deformedEntries) vis.deformedEntries.stale = true
+}
+
 /** The stage's code, awaited by a session that deforms (`deformationCode.ts`), kept once loaded. */
 export async function loadDeformationCode(vis: WebgpuPagesRuntime['vis'], deforms: boolean) {
   if (deforms) vis.deformationCode ??= await families.deformation.load()
@@ -36,10 +68,15 @@ export async function loadDeformationCode(vis: WebgpuPagesRuntime['vis'], deform
  * (`deformationStagesAhead`), nothing awaiting either — the prepare's steps and a joining source's
  * await the code and the compute where they need them (`loadDeformationCode`,
  * `prepareDeformationCompute`), and find the pipelines built or building on the device. A refusal
- * is theirs to say.
+ * is theirs to say. Nothing is asked while the module is off for the session `rt`
+ * (`deformationOn`).
  */
-export function deformationAhead(device: GPUDevice, deforms: boolean) {
-  if (!deforms) return
+export function deformationAhead(
+  rt: Pick<WebgpuPagesRuntime, 'context'>,
+  device: GPUDevice,
+  deforms: boolean,
+) {
+  if (!deforms || !deformationOn(rt)) return
   families.deformation
     .load()
     .then((code) => code.deformationStagesAhead(device))
@@ -58,7 +95,11 @@ export async function prepareDeformationCompute(rt: WebgpuPagesRuntime, device: 
  * One setup for the deformation of every placement, sharing the vertex pool. A session that
  * deforms — a root with a record, a page with deformed results, a bank's track to play — first
  * awaits the family's code (`deformationCode.ts`), as its scene's other resources, before any
- * frame; one that does not loads none of it, and its pool holds no block.
+ * frame; one that does not loads none of it, and its pool holds no block. A session prepared while
+ * the module is off (`deformationOn`) deforms nothing: its deformation is made at rest
+ * (`remakeDeformation`), its roots drawn at their rest pose, and it follows the module's start as
+ * it is told (`followDeformationGate`). The pool reads the session's deformation as it stands, made
+ * anew by a turn.
  */
 export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, layout, setup } = rt
@@ -69,25 +110,20 @@ export async function prepareDeformationGeometry(rt: WebgpuPagesRuntime, device:
   vis.geometryBlocks.clear()
   vis.deformationCode = undefined // a refused import below leaves no earlier prepare's code
   vis.deformationCompute = undefined
+  holdDeformationRanks(rt)
   // The results of every deformed page of every placement, in the float pool's tail — the
   // blocks the placements playing a track share among them, kept by the session —, then the
-  // records, which take each root's own results as it joins.
-  vis.deformation = createSessionDeformation()
-  holdDeformationRanks(rt)
-  setup.deformationBlocks.length = 0
-  appendAll(
-    setup.deformationBlocks,
-    assignDeformationOutputs(layout.selectionRoots, vis.deformation.tracks.shared),
-  )
-  vis.deformation.append(layout.selectionRoots)
-  const code = await loadDeformationCode(vis, deformsAny(layout.selectionRoots))
+  // records, which take each root's own results as it joins; none while the module is off.
+  const on = deformationOn(rt)
+  remakeDeformation(rt, !on)
+  const code = await loadDeformationCode(vis, on && deformsAny(layout.selectionRoots))
   Object.assign(
     vis,
     prepareWebgpuGeometry(
       device,
       setup.allPages,
       vis.geometryBlocks,
-      vis.deformation,
+      () => vis.deformation,
       (growth) => followPoolGrowth(rt, device, growth),
       code?.pooledDeformationRows,
       setup.deformationBlocks,

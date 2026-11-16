@@ -30,8 +30,9 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   }
   holdGraphRasters(rt, gpuDevice)
   // The deformation stage's pipelines compile from now on, beside the lighting programs and every
-  // step below, for roots that deform: the step that makes its compute finds them on the device.
-  deformationAhead(gpuDevice, deformsAny(rt.layout.selectionRoots))
+  // step below, for roots that deform while its module runs: the step that makes its compute finds
+  // them on the device.
+  deformationAhead(rt, gpuDevice, deformsAny(rt.layout.selectionRoots))
   await preparePrograms(rt, gpuDevice, step)
   preparePresenter(rt, gpuDevice)
   await prepareGeometryAndBlend(rt, gpuDevice, step)

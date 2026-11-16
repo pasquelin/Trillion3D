@@ -13,7 +13,7 @@ import { createPageStreamer } from '../../../geometry/streaming/pageStreamer.ts'
 import { loadImportedLights } from '../../../lighting/importedLights.ts'
 import { loadPreparedScene } from '../../../scene/drive/loadScene.ts'
 import type { ExplorerScene } from '../../prepare.ts'
-import { loadClusterManifest } from '../../../scene/manifestRead.ts'
+import { loadClusterManifest, manifestFamilies } from '../../../scene/manifestRead.ts'
 import { keepLights, keepWorldRoots, LoadedModel, type ModelRecord } from './loadedModel.ts'
 import type { ModelCell } from './modelCellRead.ts'
 import type { TablePartition } from '../../../../../sdk-core/src/scene/core/tablePartition.ts'
@@ -64,6 +64,9 @@ export type ModelReading = {
   /** Told the manifest once read, before the scene it names: the world's running session asks
    *  what the model will draw with (`Engine.foreseeManifest`). */
   onManifest?: (metadata: ClusterManifest) => void
+  /** Whether the world's models deform, the deformation module's word: none fetches the
+   *  deformation's code ahead while it is off (`manifestFamilies`). None: they do. */
+  deforms?: () => boolean
 }
 
 /**
@@ -81,6 +84,7 @@ export async function loadModel(manifestUrl: string, options: ModelReading): Pro
   // A scope the page named is enforced; none named, the model is read at the one its pointer
   // declares (`loadClusterManifest`).
   const loaded = await loadClusterManifest(manifestUrl, options.scope, signal, meter)
+  manifestFamilies(loaded.metadata, options.deforms?.() !== false)
   const { metadata, metadataUrl, base, declared } = loaded,
     scope = metadata.scope
   options.onManifest?.(metadata)
