@@ -22,7 +22,7 @@ test('every cell of either cascade, marked or not, adds the cube mean colour (it
     assert.ok(program.includes('f32(textureNumLevels(ambientCube)-1u)'))
     assert.ok(
       program.indexOf('ambient+=vec4f(ambientCubeAverage()') <
-        program.indexOf('vec4f(ambient.rgb*tv.weights.x,ambient.a)'),
+        program.indexOf('vec4f(ambient.rgb*lv.weights.x,ambient.a)'),
     )
   }
 })

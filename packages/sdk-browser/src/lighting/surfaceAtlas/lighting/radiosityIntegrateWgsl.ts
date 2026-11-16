@@ -93,7 +93,7 @@ fn ${RADIOSITY_INTEGRATE_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(num_
  addProbe(texel,page,corner+vec2u(0u,1u),(1.0-along.x)*along.y,&sum,&total);
  addProbe(texel,page,corner+vec2u(1u,1u),along.x*along.y,&sum,&total);
  let normal=texel.normal;
- let transfer=tvBasis(normal)*vec4f(TV_L0,TV_L1,TV_L1,TV_L1);
+ let transfer=lvBasis(normal)*vec4f(LV_LOBE_L0,LV_LOBE_L1,LV_LOBE_L1,LV_LOBE_L1);
  var radiance=max(vec3f(dot(sum[0],transfer),dot(sum[1],transfer),dot(sum[2],transfer)),vec3f(0.0));
  if(total>0.0){radiance/=total;}
  if(lgFlag(FLAG_TEMPORAL)){

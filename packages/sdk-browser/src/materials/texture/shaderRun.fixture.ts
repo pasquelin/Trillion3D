@@ -47,7 +47,7 @@ export function shaderRun<T>(input: WgslSource, names: string[], scope: object):
       )
       .join('\n')
     // A private variable with an initial value is a variable the functions may write, its own. A
-    // constant is taken where the functions name it or a constant taken names it (`const TV_L0 = PI`),
+    // constant is taken where the functions name it or a constant taken names it (`const LV_LOBE_L0 = PI`),
     // after the constants it names: WGSL's module scope holds in any order — a fragment's constant may
     // name one its program declares below it (`SP_TILE_SIDE` of `SP_GROUP`) —, JavaScript's `const`
     // is read only once written. The text's order where none names another.

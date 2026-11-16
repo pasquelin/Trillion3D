@@ -638,6 +638,70 @@
       ]
     },
     {
+      "term": "translucent light volume initials (TV: the other engine's translucency volume)",
+      "forms": [
+        ["TV_DEBUG_BOXES_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL"],
+        ["TV_DEBUG_CORNER_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_CORNER_WGSL"],
+        ["TV_DEBUG_CULL_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL"],
+        ["TV_DEBUG_VISUALIZE_WGSL", "TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL"],
+        ["TV_FRAME_WGSL", "TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL"],
+        ["TV_L0", "LV_LOBE_L0"],
+        ["TV_L1", "LV_LOBE_L1"],
+        ["TV_SH_WGSL", "TRANSLUCENT_LIGHT_VOLUME_SH_WGSL"],
+        ["TV_TEXEL_WGSL", "TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL"],
+        ["TV_Y0", "LV_BASIS_Y0"],
+        ["TV_Y1", "LV_BASIS_Y1"],
+        ["TvTexel", "LvTexel"],
+        ["tvAmbient", "lvAmbient"],
+        ["tvArgs", "lvArgs"],
+        ["tvAt", "lvTexelAt"],
+        ["tvBasis", "lvBasis"],
+        ["tvBlurWeight", "lvBlurWeight"],
+        ["tvBlurred", "lvBlurred"],
+        ["tvBorder", "lvBorder"],
+        ["tvCellPoint", "lvCellPoint"],
+        ["tvCount", "lvCount"],
+        ["tvDebugBoxes", "lvDebugBoxes"],
+        ["tvDebugCorner", "lvDebugCorner"],
+        ["tvDebugCull", "lvDebugCull"],
+        ["tvDilated", "lvDilated"],
+        ["tvDirectional", "lvDirectional"],
+        ["tvEmpty", "lvEmpty"],
+        ["tvHistoryMarks", "lvHistoryMarks"],
+        ["tvInject", "lvInject"],
+        ["tvInjectWeighted", "lvInjectWeighted"],
+        ["tvInjected", "lvInjected"],
+        ["tvInjectedIn", "lvInjectedIn"],
+        ["tvIrradiance", "lvIrradiance"],
+        ["tvList", "lvList"],
+        ["tvLoad", "lvLoad"],
+        ["tvMarked", "lvMarked"],
+        ["tvMarkedCount", "lvMarkedCount"],
+        ["tvMarkedIn", "lvMarkedIn"],
+        ["tvMarks", "lvMarks"],
+        ["tvNormalisedAmbient", "lvNormalisedAmbient"],
+        ["tvPointOffset", "lvPointOffset"],
+        ["tvRanks", "lvRanks"],
+        ["tvSlab", "lvSlab"],
+        ["tvStore", "lvStore"],
+        ["tvVisualizeFs", "lvVisualizeFs"],
+        ["tvVisualizeVs", "lvVisualizeVs"],
+        ["tvVolume", "lvVolume"],
+        ["tvWritten", "lvWritten"]
+      ]
+    },
+    {
+      "term": "translucent light volume frame uniform (the programs' tv)",
+      "only": [
+        "packages/sdk-browser/src/blend/radianceMark",
+        "packages/sdk-browser/src/lighting/translucency/",
+        "packages/sdk-browser/src/modules/translucentLightVolume/"
+      ],
+      "forms": [
+        ["tv", "lv"]
+      ]
+    },
+    {
       "term": "light function",
       "forms": [
         ["lightFunction", "lightPattern"],

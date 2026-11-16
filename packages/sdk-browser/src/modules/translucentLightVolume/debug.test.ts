@@ -7,8 +7,8 @@ import { holdCascade, newCascade } from './bounds.ts'
 import { injectProgram } from './injectWgsl.ts'
 import {
   DEBUG_CULL_WORDS,
-  TV_DEBUG_CULL_WGSL,
-  TV_DEBUG_VISUALIZE_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
   debugGroupSide,
 } from '../../lighting/translucency/debugWgsl.ts'
 
@@ -37,16 +37,16 @@ test('the debug dispatch covers the cube', () => {
 })
 
 test('the spheres keep the raster depth of their cubes and read no scene depth', () => {
-  assert.doesNotMatch(TV_DEBUG_VISUALIZE_WGSL, /frag_depth/)
-  assert.doesNotMatch(TV_DEBUG_VISUALIZE_WGSL, /sceneDepth/)
+  assert.doesNotMatch(TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL, /frag_depth/)
+  assert.doesNotMatch(TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL, /sceneDepth/)
 })
 
 test('the cells are counted marked only where the marks are made', () => {
   assert.equal(DEBUG_CULL_WORDS, 24)
-  assert.match(TV_DEBUG_CULL_WGSL, /if\(cull\.marked!=0u\)\{\s*if\(textureLoad\(tvMarks/)
+  assert.match(TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL, /if\(cull\.marked!=0u\)\{\s*if\(textureLoad\(lvMarks/)
 })
 
 test('the spheres do not multiply the pre-exposure again: the volume is written with it', () => {
-  assert.match(injectProgram(false), /ambient\.rgb\*tv\.weights\.x/)
-  assert.doesNotMatch(TV_DEBUG_VISUALIZE_WGSL, /preExposure|tv\.weights/)
+  assert.match(injectProgram(false), /ambient\.rgb\*lv\.weights\.x/)
+  assert.doesNotMatch(TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL, /preExposure|lv\.weights/)
 })

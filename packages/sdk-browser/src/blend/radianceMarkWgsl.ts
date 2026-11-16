@@ -73,7 +73,7 @@ fn markFarthest(uv:vec2f)->f32{
  var base=vec4f(1.0);
  if(!thin&&in.alphaAo.x>0.0){base=blendBase(in,g);}
  if(!blendFragmentKept(in,base,thin,front)){discard;return;}
- if(tv.marks.x!=0u){markVolumeVoxels(in.view);}
+ if(lv.marks.x!=0u){markVolumeVoxels(in.view);}
  if(!own&&translucencyMedium(flags)){return;}
  markTranslucent(in.position.xy,in.view);
 }`,

@@ -21,12 +21,12 @@ import {
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import {
   DEBUG_CUBE_VERTICES,
-  TV_DEBUG_VISUALIZE_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
 import type { PublishedVolume } from './gpu.ts'
 import { TRANSLUCENCY_CASCADES } from '../../lighting/translucency/layout.ts'
 
-/** The words of a sphere draw's uniform (`TV_DEBUG_VISUALIZE_WGSL`'s `Viewer`): the view-projection, the radius, the cascade and the cells a side, padded to a vector. */
+/** The words of a sphere draw's uniform (`TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL`'s `Viewer`): the view-projection, the radius, the cascade and the cells a side, padded to a vector. */
 const VIEWER_WORDS = 20
 
 /** The spheres' pipeline, once a device and compiled off the frame. */
@@ -35,10 +35,10 @@ const spheresPipeline = oncePerDevice((device: GPUDevice) =>
     label: TRANSLUCENT_LIGHT_VOLUME_SPHERES_PASS,
     module: device.createShaderModule({
       label: TRANSLUCENT_LIGHT_VOLUME_SPHERES_PASS,
-      code: TV_DEBUG_VISUALIZE_WGSL,
+      code: TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
     }),
-    vertex: 'tvVisualizeVs',
-    fragment: 'tvVisualizeFs',
+    vertex: 'lvVisualizeVs',
+    fragment: 'lvVisualizeFs',
     layout: 'auto',
     targets: [{ format: HDR_FORMAT, writeMask: COLOUR_ONLY }],
   }),

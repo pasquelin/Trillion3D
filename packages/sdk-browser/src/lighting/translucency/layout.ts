@@ -10,7 +10,7 @@ import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
  * band 0 of each colour and, in its alpha, the share of the sun's light that reached the cell; `directional`,
  * one coefficient a band-1 axis, the colours' luminance (the direction of the light has no colour). Both are half floats
  * (`VOLUME_FORMAT`) in one 3D texture of `dim` cells a side and four slabs of `dim` slices along the depth (`volumeExtent`): the
- * inner cascade's ambient light, its directional light, the outer cascade's ambient and its directional (`tvSlab`). The injection and the
+ * inner cascade's ambient light, its directional light, the outer cascade's ambient and its directional (`lvSlab`). The injection and the
  * filters write that layout; the surfaces sample it with a trilinear sampler (`readWgsl.ts`), two samples per cascade where the
  * light has a direction, one where it has none, as a pair of filtered 3D textures per cascade would be read; the slice of a sample is
  * held half a slice inside its slab so that the filter never mixes two. Where the temporal filter is on, the volume
