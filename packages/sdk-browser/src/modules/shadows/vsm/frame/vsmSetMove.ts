@@ -50,15 +50,18 @@ const sameAsk = (was: VsmAsked, asked: VsmAsked) =>
  *  session's last plan (`plannedShadowSettings`), copied once, with the frame's records every plan
  *  rewrites (the depth of field's bias, the first-person clipmap, the moves). None before its first
  *  plan. */
-function lastPlanMaps(rt: WebgpuPagesRuntime, vsm: EngineVsm, move: SetMove | undefined) {
+function lastPlanMaps(
+  rt: WebgpuPagesRuntime,
+  vsm: EngineVsm,
+  move: SetMove | undefined,
+): HeldMapSettings | undefined {
   if (move?.from === vsm) return move.maps
   const planned = vsm.state.maps
   const session = sessionMapSettings(rt)
   if (planned !== session && planned !== VSM_DEFAULT_MAPS) return planned as HeldMapSettings
   const shadows = plannedShadowSettings(rt)
   if (!shadows) return undefined
-  const copy: HeldMapSettings = { ...session, shadows: { ...shadows } }
-  return copy
+  return { ...session, shadows: { ...shadows } }
 }
 
 /**
