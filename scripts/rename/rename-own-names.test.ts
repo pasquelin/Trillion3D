@@ -91,6 +91,24 @@ test('a minus before or after a name in code is no kebab name', () => {
   assert.equal(renamed('fn vsm_pages(a_vsm: u32) {}', 'a.rs'), 'fn paged_shadow_pages(a_paged_shadow: u32) {}')
 })
 
+test('a name joined by a dot is code even in a sentence: a label, a key, a member', () => {
+  const sentences = [
+    "const found = find(['vsm.render.raster *', 'no such pass'])",
+    "  'pass.vsm castDiff': word('VSM caster changes'),",
+    "const line = 'const filling = shadowsFill(rt.lights.vsm, id)'",
+    '// the lanes the mask keeps (vsm.onePassMaxLights), one sample of the VSM.',
+  ].join('\n')
+  assert.equal(
+    renamed(sentences),
+    [
+      "const found = find(['pagedShadow.render.raster *', 'no such pass'])",
+      "  'pass.pagedShadow castDiff': word('paged shadow map caster changes'),",
+      "const line = 'const filling = shadowsFill(rt.lights.pagedShadow, id)'",
+      '// the lanes the mask keeps (pagedShadow.onePassMaxLights), one sample of the paged shadow map.',
+    ].join('\n'),
+  )
+})
+
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
   // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab case.
   for (const [, to] of MAP.folders)

@@ -200,6 +200,13 @@ function render(
   return plural(c.to, mark)
 }
 
+/** Whether the match `start`..`end` is joined by a dot to a name (`vsm.render`, `lights.vsm`):
+ *  a path of code, a label or a key, even inside a sentence, never a word of prose. */
+function dotted(text: string, start: number, end: number) {
+  if (text[end] === '.' && /[A-Za-z_$]/.test(text[end + 1] ?? '')) return true
+  return text[start - 1] === '.' && /[\w$]/.test(text[start - 2] ?? '')
+}
+
 /** Whether `start`..`end` lies in a long run of base-64 characters. */
 function inBlob(text: string, start: number, end: number) {
   while (start > 0 && BLOB.test(text[start - 1]!)) start--
@@ -250,7 +257,7 @@ export function renameText(
       if (c.kind === 'prose' && /\s/.test(hit[0]) && !isProse(start)) continue
       const end = start + hit[0].length
       if (isFrozen(start, end) || inBlob(text, start, end)) break
-      const next = render(c, hit, text, end, place, isProse(start))
+      const next = render(c, hit, text, end, place, isProse(start) && !dotted(text, start, end))
       out += text.slice(last, start) + next
       last = end
       word.lastIndex = end
