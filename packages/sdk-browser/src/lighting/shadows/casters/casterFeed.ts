@@ -26,8 +26,8 @@ import { releaseCasterFeed } from './release.ts'
  *  follow the buffers they name, which only the casters use. */
 export const casterDecode = oncePerDevice(createGpuDecode)
 
-/** The decode compiled off the thread before the first lit frame, with the other shadow pipelines
- *  (`prepareVsmPipelines`): no frame waits for it. */
+/** The decode compiled off the thread, awaited by a caller that decodes at once (a test); the
+ *  preparation asks it with the other shadow pipelines (`casterDecode`, `prepareVsmPipelines`). */
 export const prepareCasterDecode = (device: GPUDevice) =>
   casterDecode(device)
     .prepare()
