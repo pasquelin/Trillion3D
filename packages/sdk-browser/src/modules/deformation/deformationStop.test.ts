@@ -1,6 +1,7 @@
 // A stop of the deformation module that lands while the stage's compute is being made leaves the
 // session nothing: the compute retired as it lands, the session holding neither it nor its code,
-// so the next start makes both again and draws its models deformed. A deformation made anew keeps
+// so the next start makes both again and draws its models deformed; the device lets go of the stage
+// on every path of a stop, one asked ahead included. A deformation made anew keeps
 // the roots a class move parked at rest, as the one it replaces held them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +10,8 @@ import { families } from '../../session/host/families.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
-import { remakeDeformation } from './prepare.ts'
+import { deformationAhead, remakeDeformation } from './prepare.ts'
+import { deformationStages } from './stages.ts'
 import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
 
 /** Some turns of the event loop: what the awaits under way take. */
@@ -45,6 +47,7 @@ test('a stop while a growth makes the compute leaves the session nothing; the st
   const destroyed = gpu.destroyed.length
   destroyRetired(gpu.device)
   assert.ok(gpu.destroyed.length > destroyed, 'the compute that landed is given back')
+  assert.equal(deformationStages.known(gpu.device), undefined, 'and the stage it was made of')
   session.roots.push(joining)
   joinDeformation(rt as never, [joining] as never, 1)
   gate.drawn = true
@@ -53,6 +56,41 @@ test('a stop while a growth makes the compute leaves the session nothing; the st
   assert.equal(rt.vis.deformationCode, families.deformation.get(), 'its code loaded again')
   assert.ok(rt.vis.deformationCompute && joining.deformationOutputs?.[0], 'drawn deformed again')
   assert.deepEqual(session.failed, [])
+})
+
+test('a compute that lands after a stop no session heard lets go of its stage', async () => {
+  const gpu = fakeDevice()
+  await families.deformation.load()
+  const gate = { drawn: true }
+  const session = sessionOf(gpu.device, gate, [still()])
+  await session.prepared()
+  const land = holdPipelines(gpu.device)
+  const joining = { pages: [morphed()], world: {} }
+  const growing = prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
+  await turns()
+  gate.drawn = false
+  land()
+  await growing
+  assert.equal(deformationStages.known(gpu.device), undefined)
+})
+
+test('a stage asked ahead is built only while the module runs, and goes with its stop', async () => {
+  const gpu = fakeDevice()
+  await families.deformation.load()
+  const gate = { drawn: true }
+  const session = sessionOf(gpu.device, gate, [still()])
+  await session.prepared()
+  deformationAhead(session.rt as never, gpu.device, true)
+  gate.drawn = false
+  await turns()
+  assert.equal(deformationStages.known(gpu.device), undefined, 'stopped before the code came')
+  gate.drawn = true
+  deformationAhead(session.rt as never, gpu.device, true)
+  await turns()
+  assert.ok(deformationStages.known(gpu.device), 'built ahead')
+  gate.drawn = false
+  follow(session.rt)
+  assert.equal(deformationStages.known(gpu.device), undefined, 'let go by the stop')
 })
 
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
