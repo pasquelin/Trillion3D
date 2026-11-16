@@ -22,8 +22,7 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  * - `rotation` (0, degrees): the picture turned about the up axis, counter-clockwise seen from
  *   above, the sky light's picture with it (the actor's yaw);
  * - `visible` (true): off, the backdrop is neither drawn nor the sky light's picture — the light
- *   takes its own sky —, its picture kept on the device, so showing it again sends nothing
- *   (`SetVisibility`, the actor's components with it);
+ *   takes its own sky —, its picture kept on the device, so showing it again sends nothing;
  * - `map`, the field that is no setting: the picture, any texture of a picture or of raw texels
  *   (`texture.image`, `.canvas`, `.video`, `.data`, half floats and floats among them): bytes are a
  *   picture's colours, decoded from sRGB, half floats and floats linear light, whatever the

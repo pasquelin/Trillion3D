@@ -8,7 +8,7 @@
  * transmittance is `exp(−∫ extinction dt)`. The GPU marches this for the sky and the haze
  * (`lighting/atmosphere/`); the sun's light reaching the ground needs one ray only, so it is
  * integrated here, once, when the atmosphere or the sun moves: a surface is lit by the sun's
- * illuminance times that transmittance (`SunLight`), and the sky by the same sun outside the air.
+ * illuminance times that transmittance, and the sky by the same sun outside the air.
  */
 import type { ResolvedAtmosphere } from './atmosphere.ts'
 import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'

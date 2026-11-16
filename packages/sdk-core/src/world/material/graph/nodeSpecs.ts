@@ -30,8 +30,7 @@ const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
 const PARAMETER = [...COLOUR, 'rg']
 
 /** The modes of a sparse volume read's level: the computed one, an absolute one, the computed plus a
- * bias, or the one the coordinate's derivatives give (
- *). */
+ * bias, or the one the coordinate's derivatives give. */
 export const SPARSE_MIP_MODES = ['none', 'level', 'bias', 'derivative'] as const
 
 /** How a coordinate past the volume's sides reads: the edge, wrapped around, or mirrored
@@ -55,8 +54,8 @@ export const NOISE_FUNCTIONS = [
 export type NoiseFunction = (typeof NOISE_FUNCTIONS)[number]
 
 /** The functions of a `vectorNoise` node: a random colour for each
- *  unit cell of the lattice (`cellnoise`, `VNF_CellnoiseALU`), and the point nearest among the points
- *  jittered in the cells with its distance (`voronoi`, `VNF_VoronoiALU`) — the same point for every
+ *  unit cell of the lattice (`cellnoise`), and the point nearest among the points
+ *  jittered in the cells with its distance (`voronoi`) — the same point for every
  *  position of one Voronoi cell, the cell's identifier. */
 export const VECTOR_NOISE_FUNCTIONS = ['cellnoise', 'voronoi'] as const
 

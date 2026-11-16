@@ -144,7 +144,7 @@ export type SoundOptions = Partial<SoundFields> & {
 export class Sound extends Object3D {
   /** Always `true`: tells a sound apart. */ readonly isSound = true as const
   /** The kind of node, `'Sound'`. @defaultValue "Sound" */ override type = 'Sound'
-  /** Whether it starts as soon as it enters a world, as an `AudioComponent`'s auto activation.
+  /** Whether it starts as soon as it enters a world.
    *  @defaultValue true */
   declare autoplay: boolean
   /** Whether it plays again from its start once at its end. @defaultValue false */

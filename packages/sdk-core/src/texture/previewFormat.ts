@@ -71,7 +71,7 @@ export type TextureLayout = (typeof PREVIEW_LAYOUT_NAMES)[number]
  * floats of a chain kept as they are (`rgba32f`, `r32f` and `r16f` files), `gray`, one channel kept to the bit in
  * eight-bit texels (`g8`, read as grey), and `displacement`, the same from the alpha channel
  * (`a8`, read in all four channels) — all of the stored family alone. A chain in any takes the
- * lane its pool is read from (`TextureLane`).
+ * lane its pool is read from.
  */
 export const PREVIEW_STORED_LAYOUTS = [
   'lossless',

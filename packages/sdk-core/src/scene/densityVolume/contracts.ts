@@ -25,32 +25,31 @@ export interface SceneDensityVolume {
   /** Its place: sixteen numbers, column-major, its own space to the world's, metres. The identity
    *  by default. */
   matrix?: readonly number[]
-  /** The frame it shows while it does not play (`Frame`, 0). */
+  /** The frame it shows while it does not play (0). */
   frame?: number
-  /** The frames a second it plays at (`FrameRate`, 24). */
+  /** The frames a second it plays at (24). */
   frameRate?: number
-  /** The first and the last frame it plays between (`StartFrame` 0, `EndFrame` the volume's last). */
+  /** The first and the last frame it plays between (0 and the volume's last). */
   startFrame?: number
   endFrame?: number
-  /** Whether it plays (false), and whether it starts again at its end (
-   *  false). */
+  /** Whether it plays (false), and whether it starts again at its end
+   *  (false). */
   playing?: boolean
   looping?: boolean
-  /** Added to the mip level it streams at; higher is earlier coarser (`StreamingMipBias`, 0). */
+  /** Added to the mip level it streams at; higher is earlier coarser (0). */
   streamingMipBias?: number
-  /** Whether it waits for its tiles instead of showing a coarser mip (
-   *  false). */
+  /** Whether it waits for its tiles instead of showing a coarser mip
+   *  (false). */
   blockingRequests?: boolean
   /** Whether its pivot is its centre, else its lowest corner (false). */
   pivotAtCentroid?: boolean
-  /** The march's step, in voxels (`StepFactor`, 1); its shadow rays' (`ShadowStepFactor`, 2); the
-   *  bias of its shadows (`ShadowBiasFactor`, 0.5); the downsample of its lighting
-   *  (`LightingDownsampleFactor`, 2). */
+  /** The march's step, in voxels (1); its shadow rays' (2); the bias of its shadows (0.5); the
+   *  downsample of its lighting (2). */
   stepFactor?: number
   shadowStepFactor?: number
   shadowBiasFactor?: number
   lightingDownsampleFactor?: number
-  /** Whether it casts shadows onto the scene (`CastShadow`, true), when the setting allows it. */
+  /** Whether it casts shadows onto the scene (true), when the setting allows it. */
   castShadow?: boolean
   /** Whether it shows in the scene's main pass (true); off, only its shadow stays. */
   visible?: boolean
@@ -58,8 +57,7 @@ export interface SceneDensityVolume {
   holdout?: boolean
   /** A graph of the volume domain (`material.graph('volume')`) that gives its extinction
    *  (`subsurfaceColor`), its albedo (`baseColor`) and its emission (`emissive`) at each point of its
-   *  march, reading the sparse volume with the sparse volume nodes. A volume with none is not drawn
-   * (`GetDensityVolumeMaterial`). */
+   *  march, reading the sparse volume with the sparse volume nodes. A volume with none is not drawn. */
   graph?: MaterialGraph
 }
 
@@ -156,8 +154,8 @@ export function resolveDensityVolume(
 }
 
 /** The corners of a volume of `resolution` voxels in its own space: its lowest corner at the origin,
- * or centred on it where it pivots at its centroid (
- *). Written into `out`, which a frame may hold. */
+ * or centred on it where it pivots at its centroid.
+ * Written into `out`, which a frame may hold. */
 export function densityVolumeBounds(
   resolution: Vec3,
   pivotAtCentroid: boolean,
