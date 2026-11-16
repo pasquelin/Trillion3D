@@ -132,7 +132,7 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
   const standIns = createDeferredPlaceholders(device)
   // The field the scene stage marches the faces' rays through, of the same faces; none without them.
   const marched = rigField(device, standIns, frame.proxy?.faces)
-  // The surface atlas the hits of those rays read (`rigCache.ts`): a imprint set for each face, lit by the face's radiance; the stand-ins, whose
+  // The surface atlas the hits of those rays read (`rigCache.ts`): an imprint set for each face, lit by the face's radiance; the stand-ins, whose
   // tables hold no placement, as an image whose cache is not made binds them, where the frame has no face.
   const imprints = createHitImprints(device)
   let cache: ReturnType<typeof rigCache> | undefined

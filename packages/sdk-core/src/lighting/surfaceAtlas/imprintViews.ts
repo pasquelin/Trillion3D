@@ -3,7 +3,7 @@ import type { AtlasRect } from './captures.ts'
 import type { Imprint } from './imprintTypes.ts'
 
 /**
- * THE VIEW A IMPRINT'S PAGE IS CAPTURED FROM: an orthographic view along the imprint's depth axis, from
+ * THE VIEW AN IMPRINT'S PAGE IS CAPTURED FROM: an orthographic view along the imprint's depth axis, from
  * outside the mesh, whose picture is the part of the imprint the page covers. The view sees the box of
  * the imprint whole: its near plane is the imprint's outer face, its far plane the inner one, so the
  * depth it writes is the imprint's own (`depth` 1 at the outer face, 0 at the inner one, as the engine's
@@ -13,7 +13,7 @@ import type { Imprint } from './imprintTypes.ts'
  * first axis and its height along its second, the first row of the picture at the top of the imprint
  * (`v` 0). Its clip space maps the page onto the whole of [-1, 1] in x and y, and the imprint's depth
  * onto [0, 1]: `clip = M · (p - anchor)` for a world point `p` in metres, `M` the matrix `viewProjection`
- * holds by column. The anchor is the imprint's centre, so that a matrix of floats holds a imprint far from the
+ * holds by column. The anchor is the imprint's centre, so that a matrix of floats holds an imprint far from the
  * origin to the same precision as one near it.
  *
  * The imprint's three axes make a left-handed frame (`axisX = axisZ × axisY`), so the view MIRRORS the world:
@@ -21,7 +21,7 @@ import type { Imprint } from './imprintTypes.ts'
  * `-axisZ` would see. The raster that culls by the material's side takes it into account (`imprintWinding`).
  */
 
-/** The view of one page of a imprint. */
+/** The view of one page of an imprint. */
 export interface ImprintView {
   /** The imprint's centre in metres: the point the matrix is relative to. */
   readonly anchor: readonly [number, number, number]

@@ -37,8 +37,8 @@ export interface ControlsLoop {
   readonly waiting: boolean
 }
 
-/** What the avatar family's part of the controls asks of the handle (`createAvatarHands`): a avatar
- *  whose body left the world let go of (`lost`), the physics a avatar's arm sweeps in, the guides
+/** What the avatar family's part of the controls asks of the handle (`createAvatarHands`): an avatar
+ *  whose body left the world let go of (`lost`), the physics an avatar's arm sweeps in, the guides
  *  an arm draws its markers with, where what a page's callback throws is told (`report`, the
  *  world's `diagnostic.error`). */
 export interface HandsDeps {
@@ -50,12 +50,12 @@ export interface HandsDeps {
 
 /**
  * THE AVATAR FAMILY'S PART OF `world.controls` (`modules/avatar/avatarHands.ts`), made once a controller
- * of the character or a avatar is: what a world that plays neither never fetches nor steps — the character
- * let go while a avatar is in hand (`park`, `resume`, `parked`, `end`), a avatar let go released
+ * of the character or an avatar is: what a world that plays neither never fetches nor steps — the character
+ * let go while an avatar is in hand (`park`, `resume`, `parked`, `end`), an avatar let go released
  * (`release`), the arm of the controller in place worked out again at a write and whether that
- * write moves the camera of what the player drives (`heard`), what a avatar's controller and the
+ * write moves the camera of what the player drives (`heard`), what an avatar's controller and the
  * character are handed — the avatar, its arm and probe, the world's guides, where a page's callback
- * that throws is told — (`bind`), a new camera followed (`follow`), the halves of the loop a avatar
+ * that throws is told — (`bind`), a new camera followed (`follow`), the halves of the loop an avatar
  * steps (`fit`).
  */
 export interface AvatarHands {
@@ -77,7 +77,7 @@ export interface AvatarHands {
  *  from — which `unpossess` gives back —, and whether the body in hand was seen in a world — once
  *  it leaves it the avatar is let go, a controller made again meanwhile (a new camera) forgetting
  *  nothing. While the world's avatar module is off (`avatarsOff`, `modules/avatar/life/life.ts`), the
- *  character and a avatar are held as declared: none made, none waited for, nothing fetched. */
+ *  character and an avatar are held as declared: none made, none waited for, nothing fetched. */
 export type ControlState = {
   kind: WorldControls
   enabled: boolean
@@ -119,7 +119,7 @@ const wake = (
 }
 
 /** Lets go of the controller in place: disposed, unless the avatar family keeps it — the character
- *  let go while a avatar is taken (`AvatarHands.park`). */
+ *  let go while an avatar is taken (`AvatarHands.park`). */
 function leave(state: ControlState) {
   const leaving = state.current
   state.current = null
@@ -128,7 +128,7 @@ function leave(state: ControlState) {
 
 /** The controller of `state.kind`: the character kept standing, taken again (`AvatarHands.resume`);
  *  or one made; or none while the avatar family it needs is on its way, its round heard (`hear`).
- *  No frame waits for it meanwhile. The avatar module off, the character and a avatar are made none and
+ *  No frame waits for it meanwhile. The avatar module off, the character and an avatar are made none and
  *  waited for by no round: their family is never asked. */
 function take(state: ControlState, make: () => Controller | null, invalidate: () => void) {
   const resumed = state.hands?.resume() ?? null
@@ -152,7 +152,7 @@ function hear(state: ControlState, invalidate: () => void) {
 }
 
 /** The settings kept, handed on to the controller in place and to each one `kind` makes, and the
- *  controller made again — the character let go while a avatar is in hand kept standing, taken again
+ *  controller made again — the character let go while an avatar is in hand kept standing, taken again
  *  —, `made` told each time. */
 export function controllerSlot(
   state: ControlState,

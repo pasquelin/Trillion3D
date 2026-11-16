@@ -4,7 +4,7 @@ import { createKeyedHeap } from '../../../../sdk-core/src/lighting/surfaceAtlas/
 import type { SurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { createPageReads } from './pageReads.ts'
 
-/** A cache whose page `i` is of the placement `placements[i]`, mapped and drawn unless `pages` says otherwise — `null` for a hole a imprint
+/** A cache whose page `i` is of the placement `placements[i]`, mapped and drawn unless `pages` says otherwise — `null` for a hole an imprint
  *  let go left —, at update frame 7. */
 function cacheOf(placements: readonly number[], pages: Record<number, object | null> = {}) {
   const at = (i: number) => ({ physX: 0, physY: 0, pending: false, imprint: i, ...pages[i] })
@@ -106,7 +106,7 @@ test('an ask that maps after what landed was followed since its capture is owed 
   assert.deepEqual(owed(cache), [], 'a capture since that follow waits for the next')
 })
 
-test('a hole a imprint let go left among the pages owes nothing, and is passed over', () => {
+test('a hole an imprint let go left among the pages owes nothing, and is passed over', () => {
   const cache = cacheOf([0, 0, 0], { 1: null })
   const reads = createPageReads(cache)
   for (const page of [0, 1, 2]) reads.captured(page, 0)

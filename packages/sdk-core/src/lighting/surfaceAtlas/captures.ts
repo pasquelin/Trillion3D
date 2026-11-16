@@ -27,7 +27,7 @@ import {
  * THE CAPTURES: what the surface atlas makes of the requests an image serves — which pages are
  * mapped in the atlas, which are drawn, in what order the room is made.
  *
- * A request for the coarsest mip of a imprint is served first, in the order of the requests: the room
+ * A request for the coarsest mip of an imprint is served first, in the order of the requests: the room
  * for all its pages is made — by letting pages of the finer mips that were not read for two
  * feedback frames leave —, and where there is none the level is lowered until there is; the old
  * coarsest mip and the levels under the new one are freed; the new mip is made, locked, and every
@@ -81,7 +81,7 @@ export interface CaptureWork {
   readonly pages: CapturePage[]
   /** The texels of the pages in the atlas. */
   texels: number
-  /** Whether any page copies a imprint. */
+  /** Whether any page copies an imprint. */
   hasImprintCopy: boolean
   /** Whether the atlas was remade or emptied: its textures start again. */
   reset: boolean
@@ -182,7 +182,7 @@ function levelThatFits(c: Capturing, imprint: Imprint, level: number) {
 }
 
 /** Makes the coarsest mip of the imprint `imprintIndex` at `level`, as `request` asked, and queues all its
- *  pages: copied from the imprint's own finer pages when it lowers its level, else from a imprint of its
+ *  pages: copied from the imprint's own finer pages when it lowers its level, else from an imprint of its
  *  kind that has the texels, else drawn. */
 function makeCoarsestMip(c: Capturing, request: SurfaceRequest, level: number) {
   const { cache } = c
@@ -218,7 +218,7 @@ function makeCoarsestMip(c: Capturing, request: SurfaceRequest, level: number) {
   c.dirty.add(request.imprint)
 }
 
-/** Serves a request for the coarsest mip of a imprint. */
+/** Serves a request for the coarsest mip of an imprint. */
 function serveCoarse(c: Capturing, request: SurfaceRequest) {
   const imprint = c.cache.imprints.at(request.imprint)
   const level = levelThatFits(c, imprint, request.resLevel)

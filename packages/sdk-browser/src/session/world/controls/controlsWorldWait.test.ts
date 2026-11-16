@@ -1,5 +1,5 @@
 // The avatar family is waited for by the world whose controls wait for it, never by another: in two
-// worlds `createWorld` made, the one that took a avatar before the family came opens its session once
+// worlds `createWorld` made, the one that took an avatar before the family came opens its session once
 // the family has come; the other opens at once. No fixture loads the family first.
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -33,7 +33,7 @@ export const VISUALIZE_MODE = {
 
 const M = VISUALIZE_MODE
 
-/** The modes a imprint's layer is shown for, which the read library substitutes for the final light of each imprint. */
+/** The modes an imprint's layer is shown for, which the read library substitutes for the final light of each imprint. */
 const VISUALIZE_LAYER_MODES = [
   M.albedo,
   M.normals,
@@ -96,7 +96,7 @@ export function visualizeOutputOf(mode: number): VisualizeOutput {
   }
 }
 
-/** Whether `mode` is a layer mode: a imprint gives the layer the mode names in place of its final light. */
+/** Whether `mode` is a layer mode: an imprint gives the layer the mode names in place of its final light. */
 export const isLayerMode = (mode: number | undefined): mode is number =>
   mode !== undefined && (VISUALIZE_LAYER_MODES as readonly number[]).includes(mode)
 

@@ -134,7 +134,7 @@ test('a single report keeps a mapped page, though it takes more to ask for one: 
   assert.equal(report(cache, imprintIndex, resLevel + 1, 0, 2).length, 1, 'two do')
 })
 
-test('a page the update would not serve is no work left: a imprint the view does not keep, or a level under its coarsest, asks every image and keeps no still view drawing', () => {
+test('a page the update would not serve is no work left: an imprint the view does not keep, or a level under its coarsest, asks every image and keeps no still view drawing', () => {
   const { cache, imprintIndex, resLevel } = finerPage()
   const imprint = cache.imprints.at(imprintIndex)
   const asked = (level: number) => {
@@ -156,6 +156,6 @@ test('a page the update would not serve is no work left: a imprint the view does
   assert.deepEqual(
     asked(resLevel + 2),
     { asked: 0, served: 0 },
-    'a imprint the view does not keep: dropped, no work left',
+    'an imprint the view does not keep: dropped, no work left',
   )
 })

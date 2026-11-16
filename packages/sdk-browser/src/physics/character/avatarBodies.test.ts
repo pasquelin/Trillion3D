@@ -1,4 +1,4 @@
-// The bodies a avatar's arm passes through, read under its node only once a body under it was made or
+// The bodies an avatar's arm passes through, read under its node only once a body under it was made or
 // let go of, or its tree changed, never per sweep: one named by itself, several by an ignore set
 // sent when they change and given back, emptied, for the next avatar.
 import test from 'node:test'
@@ -7,7 +7,7 @@ import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createIgnoreSetIds, avatarBodies } from './avatarBodies.ts'
 
-/** A avatar of a group holding an arm holding a wheel, the arm's body 7; each read of the bodies
+/** An avatar of a group holding an arm holding a wheel, the arm's body 7; each read of the bodies
  *  under it counted and each set written kept. */
 function avatarScene() {
   const avatar = new Object3D(),
@@ -32,7 +32,7 @@ function avatarScene() {
   return { avatar, arm, wheel, ids, seen, sent, sets, bodiesOf }
 }
 
-test('a avatar passes through its one body by itself, its several by an ignore set sent as they change', () => {
+test('an avatar passes through its one body by itself, its several by an ignore set sent as they change', () => {
   const { avatar, arm, wheel, ids, seen, sent, bodiesOf } = avatarScene()
   const own = bodiesOf(avatar)
   // A group with no body of its own, its child's body: that one alone, no set.
@@ -79,7 +79,7 @@ test('a avatar passes through its one body by itself, its several by an ignore s
   assert.deepEqual([own.body(), own.set()], [NO_INDEX, 0])
 })
 
-test('a avatar let go of gives its set back, emptied, and the next avatar takes it again', () => {
+test('an avatar let go of gives its set back, emptied, and the next avatar takes it again', () => {
   const { avatar, ids, wheel, sent, bodiesOf } = avatarScene()
   ids.set(wheel, 2)
   const first = bodiesOf(avatar)

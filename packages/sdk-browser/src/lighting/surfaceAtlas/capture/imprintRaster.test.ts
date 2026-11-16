@@ -83,7 +83,7 @@ const lacking = ({ run, vis, gpu, rootWorlds }: WebgpuPagesRuntime) =>
 const bindingsOf = (entries: Iterable<{ binding: number }>) =>
   [...entries].map(({ binding }) => binding).sort((a, b) => a - b)
 
-test('a imprint capture draws through the engine’s path, each group binding what its layout holds', async (t) => {
+test('an imprint capture draws through the engine’s path, each group binding what its layout holds', async (t) => {
   // The kit's doubles run the world's kernels; the capture's buffers hold no cluster to replay.
   let capturing = false
   const gpu = fakeDevice({ kernel: () => (capturing ? () => {} : undefined) })

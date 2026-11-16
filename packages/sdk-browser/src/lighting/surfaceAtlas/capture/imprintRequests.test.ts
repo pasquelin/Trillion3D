@@ -51,7 +51,7 @@ async function capture(
   await landing()
 }
 
-test('the leaves a imprint lacks reach the streaming behind the views’ readbacks', async () => {
+test('the leaves an imprint lacks reach the streaming behind the views’ readbacks', async () => {
   const device = fakeDevice().device as unknown as GPUDevice
   const session = { frame: 0 }
   const handed = { cuts: [], first: null }
@@ -69,7 +69,7 @@ test('the leaves a imprint lacks reach the streaming behind the views’ readbac
   assert.equal(imprintRequestCuts(session, handed), handed, 'none once released')
 })
 
-test('the shadows’ requests stay in the list a imprint’s join', async () => {
+test('the shadows’ requests stay in the list an imprint’s join', async () => {
   const device = fakeDevice().device as unknown as GPUDevice
   const session = { frame: 0 }
   const shadows = { result: { requests: { pages: [1], counts: [1], priorities: [1], count: 1 } } }

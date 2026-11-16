@@ -22,7 +22,7 @@ function postIgnore(parts: SessionParts, set: number, ids: Uint32Array) {
  * The sweeps of the possessed avatars' arms a session answers (`world.controls.possess`): one per
  * avatar node, through every body under it (`avatarBodies.ts`), the bodies made and let go of told to
  * the avatars in hand alone (`BodySlots.heard`, unset while there is none) and the tree's changes
- * through `structure`, ahead of the controls'. A avatar let go of (`unprobe`) gives its ignore set
+ * through `structure`, ahead of the controls'. An avatar let go of (`unprobe`) gives its ignore set
  * back, emptied, for the next.
  */
 export function createAvatarProbes(parts: SessionParts, controls: ProbeControls) {
@@ -56,7 +56,7 @@ export function createAvatarProbes(parts: SessionParts, controls: ProbeControls)
       probes.delete(node)
       if (!live.size) slots.heard = null
     },
-    /** The scene's tree changed — under `node` where it is known —: a avatar it hangs under reads
+    /** The scene's tree changed — under `node` where it is known —: an avatar it hangs under reads
      *  its bodies again, and the bodies are reconciled before the next frame. */
     structure(node?: Object3D) {
       if (node) for (const own of live) own.moved(node)

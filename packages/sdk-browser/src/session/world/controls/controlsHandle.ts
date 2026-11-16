@@ -17,8 +17,8 @@ import { freeLock } from '../../../camera/controls/look.ts'
 import { avatarSwitch, type AvatarSwitch } from '../../../modules/avatar/life/engine.ts'
 
 /** `possess`, `unpossess` and a `kind` written over `state` (`possession.ts`): the one check of a
- *  kind asked with a avatar in hand (`refused`: `NO_VEHICLE`, `NO_AVATAR`), a kind taken asking its
- *  first frame — one written not —, a avatar let go released by the avatar family's part, which alone
+ *  kind asked with an avatar in hand (`refused`: `NO_VEHICLE`, `NO_AVATAR`), a kind taken asking its
+ *  first frame — one written not —, an avatar let go released by the avatar family's part, which alone
  *  made what holds it (`AvatarHands.release`). */
 function handsOf(
   state: ControlState,
@@ -39,7 +39,7 @@ function handsOf(
 }
 
 /** The handle's own members: the controller's kind, whether it listens, its target. The pointer
- *  lock on `surface` is the handle's, not its controller's: a kind or a avatar changed keeps it. */
+ *  lock on `surface` is the handle's, not its controller's: a kind or an avatar changed keeps it. */
 function steering(
   state: ControlState,
   standingTarget: Vector3,
@@ -100,7 +100,7 @@ function lifetime(
     set autoUpdate(on: boolean) {
       loop.autoUpdate = on
     },
-    /** Integrates a steered controller over `delta` seconds — a avatar's camera placed after its
+    /** Integrates a steered controller over `delta` seconds — an avatar's camera placed after its
      *  body —; a pivot one re-reads its pose, and an orbit turns by `autoRotate`. A paused
      *  controller does nothing. */
     update(delta = 0) {
@@ -108,7 +108,7 @@ function lifetime(
       loop.place?.()
     },
     /** The world's camera changed: the controller follows it — the character, in hand or let go
-     *  while a avatar is, keeps its body and places the new camera; any other is made again on it. */
+     *  while an avatar is, keeps its body and places the new camera; any other is made again on it. */
     follow() {
       if (!state.hands?.follow(camera())) rebuild()
     },
@@ -160,14 +160,14 @@ const characterReads = (state: ControlState) => {
 const possessing = (state: ControlState, hands: Possession) => ({
   possess: hands.possess,
   unpossess: hands.unpossess,
-  /** What is in hand: `'character'`, a avatar, or `null` for none. */
+  /** What is in hand: `'character'`, an avatar, or `null` for none. */
   get avatar(): AvatarTarget | null {
     return state.kind === 'character' ? 'character' : state.avatar
   },
 })
 
 /** What the controller in place acts on (`controlTargets`); the avatar family's part — made with the
- *  first controller of the character or a avatar, so once the family has come, never fetching it —
+ *  first controller of the character or an avatar, so once the family has come, never fetching it —
  *  hands them theirs. */
 const binding =
   (state: ControlState, targets: () => ReturnType<typeof controlTargets>, deps: HandsDeps) =>
@@ -194,22 +194,22 @@ export const controlsAvatarSwitch = (controls: object) => avatarSwitches.get(con
 /**
  * `world.controls`: the controller driving the world's camera from the canvas, live. Changing
  * `kind` releases the one in place and makes the next; `enabled` pauses it; a gesture redraws;
- * `possess` takes the character or a avatar in hand (`possession.ts`).
+ * `possess` takes the character or an avatar in hand (`possession.ts`).
  *
  * THE LIMITS AND SPEEDS BELONG TO THE HANDLE, not to the controller in place: a write is kept,
  * handed to the live controller when it has that setting, and handed again to every controller
  * `kind` makes later. A controller without that setting ignores it — the distances bound the
  * pivot controllers (orbit, trackball, pan-zoom), the angles and `autoRotate` the orbit alone;
- * `movementSpeed` drives flight and first person, `lookSpeed` those two, the character and a avatar,
- * `minPitch` and `maxPitch` first person, the character and a avatar, the turn speeds, the stick inputs,
+ * `movementSpeed` drives flight and first person, `lookSpeed` those two, the character and an avatar,
+ * `minPitch` and `maxPitch` first person, the character and an avatar, the turn speeds, the stick inputs,
  * `inputResponse`, `autoForward` and `pointerLook` flight, `rotateSpeed` and `zoomSpeed` the pivot controllers, the body,
- * speeds, jump and hooks the character, `input` the character and a avatar — so a page may set them before or after it picks its
- * controller. The arm camera (`arm…`) is the character's, or while a avatar is in hand that avatar's
+ * speeds, jump and hooks the character, `input` the character and an avatar — so a page may set them before or after it picks its
+ * controller. The arm camera (`arm…`) is the character's, or while an avatar is in hand that avatar's
  * own (`Avatar.arm`). The character's body is Jolt's, in the world's physics, and meets the
  * simulation's bodies (`physics` below); until the physics runs it stands where it was put. A cruising flight or a turning orbit moves on every frame, so the
  * handle asks for the first one, as for an `input` asking a move, and for a setting
  * that moves the camera of what the player drives (its body, head or arm camera); a paused controller,
- * or any other kind, leaves the scene still. The character and a avatar are the avatar family's
+ * or any other kind, leaves the scene still. The character and an avatar are the avatar family's
  * (`../../host/families.ts`): made at the first frame once it has come, the world's frames drawn
  * meanwhile with the camera where it stands; a session opening loads it with its scene. While the
  * world's avatar module is off, none is made and its family is neither fetched nor waited for, the
@@ -223,7 +223,7 @@ export function worldControlsHandle(
   invalidate: () => void,
   physics: CharacterSource | null = null,
   guides: () => Guides | null = () => null,
-  /** Where a avatar's callback that throws is told: the world's `diagnostic.error`. */
+  /** Where an avatar's callback that throws is told: the world's `diagnostic.error`. */
   report: (error: unknown) => void = (error) => console.error('[trillion3d] world.controls', error),
 ) {
   if (initial === 'avatar') throw noAvatar()
@@ -248,7 +248,7 @@ export function worldControlsHandle(
     invalidate()
   }
   const targets = controlTargets(physics, rebind, () => state.kind === 'vehicle', report)
-  // The world's physics started or stopped: the character's body and a avatar's probe follow it.
+  // The world's physics started or stopped: the character's body and an avatar's probe follow it.
   physics?.watch(rebind)
   const hasVehicle = () => !!targets.accessors.vehicle
   const hands = handsOf(state, rebuild, invalidate, hasVehicle, report)

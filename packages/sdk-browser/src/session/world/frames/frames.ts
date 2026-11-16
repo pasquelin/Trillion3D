@@ -276,7 +276,7 @@ function prepare(state: FramesState, seconds: number) {
  * and write their tracks (an animation track's clip times among them), the scene's clips advance —
  * as the world's animation module lets them (`animation`, `advanceAnimation`) —, the physics draws
  * its bodies — streaming around the avatar in hand — and is owed the same seconds, the controller
- * places a camera on an arm where they put what it hangs from — a avatar's body, a bone
+ * places a camera on an arm where they put what it hangs from — an avatar's body, a bone
  * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
  * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
  * camera the controller placed the frame before; its streaming reads the avatar of this frame, read after its camera. A clip that advanced or a body that moved is noted as

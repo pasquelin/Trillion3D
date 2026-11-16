@@ -76,7 +76,7 @@ interface Held {
   rank: number
   version: number
   live: boolean
-  /** Whether the cache followed it when it was last told: not one too small for a imprint (`setPlacement`). */
+  /** Whether the cache followed it when it was last told: not one too small for an imprint (`setPlacement`). */
   followed: boolean
   /** The list of surfaces it was last told it wears, by its share number (`shareOf`): none before, or for no number. */
   share: ShareNode | undefined
@@ -272,7 +272,7 @@ const TOLD = frameRecord({
 
 /** Tells the cache the placement `entry` stands as its roots have it now: what its shown primitives wear, under
  *  `hardware` tracing. The placements the cache holds changed where it comes, or where the cache follows it now and
- *  did not, or no more — grown or shrunk past a imprint's least face, lit or put out. */
+ *  did not, or no more — grown or shrunk past an imprint's least face, lit or put out. */
 function tell(
   state: PlacementState,
   cache: SurfaceAtlas,

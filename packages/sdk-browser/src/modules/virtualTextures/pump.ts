@@ -33,7 +33,7 @@ type PumpParts = {
  *  millisecond budgets being the host's ceilings above it. */
 const MAX_TILES_PER_PASS = 32
 
-/** Whether the tile `key` is at the coarsest tile level of its texture, the last below its tail: the level a imprint reads before the finer tiles come. */
+/** Whether the tile `key` is at the coarsest tile level of its texture, the last below its tail: the level an imprint reads before the finer tiles come. */
 const atCoarsestLevel = (atlas: TileRequest['atlas'], key: TileRequest['key']) =>
   key.level >= atlas.textures[key.slot].layout.tail - 1
 

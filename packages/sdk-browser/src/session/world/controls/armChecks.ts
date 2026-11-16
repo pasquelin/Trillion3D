@@ -76,7 +76,7 @@ export const ARM_CHECKS: Readonly<Partial<Record<keyof ArmCameraSettings, ArmChe
 export const keptArmValue = (name: string, value: unknown) =>
   name in POINTS && value !== null ? Object.freeze(Array.from(value as ArrayLike<number>)) : value
 
-/** How `possess` refuses a setting of a avatar's arm (`Avatar.arm`), as a write of it is refused. */
+/** How `possess` refuses a setting of an avatar's arm (`Avatar.arm`), as a write of it is refused. */
 const refuseArm = refusal('world.controls.possess')
 
 /** `NO_AVATAR`: the `'avatar'` controls asked for with no avatar in hand. */
@@ -96,7 +96,7 @@ export function checkTarget(target: unknown): asserts target is AvatarTarget {
   if (typeof avatar?.body?.updateWorldMatrix !== 'function')
     throw new EngineError(
       'INVALID_AVATAR',
-      `world.controls.possess takes 'character' or a avatar whose body is a node of the scene, got ${String(target)}`,
+      `world.controls.possess takes 'character' or an avatar whose body is a node of the scene, got ${String(target)}`,
     )
   // Each setting its arm gives (`Avatar.arm`) checked as a write of it is; left out, the default.
   for (const [name, value] of Object.entries(avatar.arm ?? {}))

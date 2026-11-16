@@ -7,7 +7,7 @@ const GREEN = [0, 1, 0] as const,
 const DOT = 8
 
 /**
- * A arm camera's lag markers drawn through the world's guides (`world.guides`, the engine's one
+ * An arm camera's lag markers drawn through the world's guides (`world.guides`, the engine's one
  * place for lines over a scene), never a box of their own: two dots and the line between, written
  * in place each frame they show, taken out of the guides when they stop: the engine's own, a page's
  * `world.guides.clear()` leaves them.

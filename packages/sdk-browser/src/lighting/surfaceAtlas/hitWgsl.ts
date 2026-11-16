@@ -27,7 +27,7 @@ import {
  * and their imprints: the object's instance is the placement of the cache by `hitInstances` (the table of `../reflections/hitInstances.ts`,
  * at binding `instances`), whose mesh imprints (`scPlacementMeshImprints`) are read at the point (`scSampleMeshImprints`), the imprints' range
  * `IMPRINT_RANGE_IN_VOXELS` voxels of the clipmap, the footprint of the ray's cone at the hit (`spread`, the tangent of its half angle,
- * times the hit time) its radius — the finest page of a imprint in the atlas for a ray that asks it (`hiRes`). The objects are read in
+ * times the hit time) its radius — the finest page of an imprint in the atlas for a ray that asks it (`hiRes`). The objects are read in
  * turn until the weights the imprints gave reach 0.9; the light of the surface is the sums over their weight (`scEvaluate`, the final
  * layer's). The answer (`ScHitSurface`) holds that light, the surface's face and whether any imprint gave any weight: where none did the
  * hit is dark and `valid` is false, which a reader that has another answer for the ray (the reflections') takes up.

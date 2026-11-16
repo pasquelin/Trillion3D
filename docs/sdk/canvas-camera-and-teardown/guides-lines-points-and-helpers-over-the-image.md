@@ -28,7 +28,7 @@ marks.remove()
   views of that camera alone when it changes; a transform control draws its handles so.
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
   or a matrix), `remove()`; `world.guides.clear()` removes all the page drew — a transform
-  control's handles and a arm camera's lag markers stay, drawn (and pressed), theirs to take away.
+  control's handles and an arm camera's lag markers stay, drawn (and pressed), theirs to take away.
   Re-placing a guide at its pose changes nothing, so a still view stays held.
 - `lines` and `points` take `colors`, one linear `r, g, b` an end or a dot in place of `color` (a
   segment shades from one end's to the other's), and their handle is rewritten in place:

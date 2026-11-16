@@ -1,5 +1,5 @@
 // Whether `world.controls` steps on the real time (`realTime`): a camera's controller does by
-// default, a avatar's does not; a page
+// default, an avatar's does not; a page
 // may say either, and `null` gives the kind's back; anything else is refused by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ import { controlSettingAccessors } from './controlsAccessors.ts'
 import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
 import type { WorldControls } from '../camera.ts'
 
-test('a camera’s controller steps on the real time by default, a avatar’s on the world’s', () => {
+test('a camera’s controller steps on the real time by default, an avatar’s on the world’s', () => {
   const viewers: WorldControls[] = ['orbit', 'fly', 'firstPerson', 'trackball', 'panZoom']
   const avatars: WorldControls[] = ['character', 'vehicle', 'avatar']
   /** Whether controls of `kind` holding `realTime` step on the real time. */

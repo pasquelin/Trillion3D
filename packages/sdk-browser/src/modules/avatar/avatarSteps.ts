@@ -4,14 +4,14 @@ import { leftWorld } from './avatarUse.ts'
 
 /**
  * The avatar family's halves of the world's loop (`session/world/controls/controlsLoop.ts`), put in
- * place by `fit` for a controller that has them: a avatar's — the character's included — advanced
+ * place by `fit` for a controller that has them: an avatar's — the character's included — advanced
  * ahead of the frame, the character let go resting, and placed once the frame's animation and
  * physics drew what its arm hangs from. Only the controller that advanced in that frame is placed:
- * one taken in hand during the frame (a `possess` from a avatar's `drive`, from `onLand`, from a
+ * one taken in hand during the frame (a `possess` from an avatar's `drive`, from `onLand`, from a
  * mixer's event) leaves the camera where it stood until its first advance, at the next frame, has
  * set it up. Its eyes, by the same rule, are read only once it has advanced: until then the
  * streaming keeps the eyes of the avatar before, or the camera where there was none — never a body
- * not yet set up, standing at the origin. A avatar whose body left the world is let go of (`lost`)
+ * not yet set up, standing at the origin. An avatar whose body left the world is let go of (`lost`)
  * before it steps.
  */
 export function avatarSteps(

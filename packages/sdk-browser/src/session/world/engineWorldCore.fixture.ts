@@ -19,7 +19,7 @@ import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 
 /** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
- *  window that hears listeners as a page's does — a controller of the character or a avatar listens
+ *  window that hears listeners as a page's does — a controller of the character or an avatar listens
  *  on it for the keys and the pointer lock —, nothing sending it any. Its textures are made as a
  *  page's are, by the device's own `createTexture` as the device was made (`ownTextureMakers`),
  *  however late the canvas is: never through the one the session's ledger follows, which counted

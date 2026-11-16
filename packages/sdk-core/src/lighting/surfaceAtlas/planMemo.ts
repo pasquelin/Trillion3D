@@ -16,10 +16,10 @@ import type { HeldRequest, IndexList, SurfaceAtlas, SurfaceRequest } from './sta
 
 /**
  * WHAT THE LAW LAST SAID OF A MESH IMPRINTS, so that an image asks it only about the mesh imprints whose answers may have
- * changed (`planRequests`). The law's level of a imprint never rises as the eye's distance to its box grows
+ * changed (`planRequests`). The law's level of an imprint never rises as the eye's distance to its box grows
  * (`imprintResLevel`: a division, a minimum, a truncation and powers of two, each monotonic in floating point too), nor
  * does the bin of a request fall (`distanceBin`), and that distance — the least over the eyes of a point's distance
- * to a box, held at a metre at least — moves no more than the eyes do in the space of the mesh imprints. So a imprint the
+ * to a box, held at a metre at least — moves no more than the eyes do in the space of the mesh imprints. So an imprint the
  * law gives the same level, and its request the same bin, at its distance less a slack and plus that slack keeps
  * them while every eye stays within the slack of where it was asked: its answers — the levels, and the requests of
  * the imprints still waiting for room in the atlas — stand, and are given again as they are.
@@ -37,7 +37,7 @@ export interface MeshImprintsLaw {
   /** The mesh imprints whose answers hold until the eyes travel past them, and the odometer's epoch they were given
    *  under. */
   readonly watch: Watch
-  /** The mesh imprints asked again at the next image, by index: made, moved, a imprint served, or gone; `sorting`, what
+  /** The mesh imprints asked again at the next image, by index: made, moved, an imprint served, or gone; `sorting`, what
    *  their sort works through (`sortStable`). */
   readonly due: IndexList
   sorting: Int32Array
@@ -118,7 +118,7 @@ export function noteLaw(
 export const holdLaw = (cache: SurfaceAtlas, instance: MeshImprintsInstance, room: number) =>
   cache.law.watch.arm(instance.index, heldUntil(cache.travel, room / instance.stretch))
 
-/** The slack the law's own steps give a imprint at `distance` and `level`: the nearer of the two distances where the
+/** The slack the law's own steps give an imprint at `distance` and `level`: the nearer of the two distances where the
  *  truncated texels leave their power of two, or the greatest distance; none where a cap or the fixed resolution
  *  holds the texels (the quarters of `lawSlack` find it). */
 function stepSlack(
@@ -145,7 +145,7 @@ function stepSlack(
 }
 
 /** Whether the law says `level` at `distance` less `slack` and plus it, and so all between, as it never rises with
- *  the distance; a imprint past the law (-1) stays past it farther. The near end is read as the law reads a distance,
+ *  the distance; an imprint past the law (-1) stays past it farther. The near end is read as the law reads a distance,
  *  held at a metre (`viewerDistance`): below, its arithmetic means nothing. The arguments after `level` are the
  *  law's. */
 function says(
@@ -171,7 +171,7 @@ function says(
   )
 }
 
-/** How far the eye's distance `distance` to a imprint may move with the law still saying `level`, no farther than
+/** How far the eye's distance `distance` to an imprint may move with the law still saying `level`, no farther than
  *  `bound`: `bound` itself where the law says `level` over it, else the first of the law's own step (`stepSlack`),
  *  `distance / 4`, `/ 16` and `/ 64` below `bound` over which it does, 0 for none. The law says a level over a span
  *  only if it says it over every shorter one, so none above `bound` is asked once it failed. The arguments from
@@ -213,7 +213,7 @@ const sits = (slack: number, distance: number, push: number, bin: number) =>
   distanceBin(viewerDistance(distance - slack) + push) === bin &&
   distanceBin(distance + slack + push) === bin
 
-/** How far the eye's distance `distance` to a imprint whose request is pushed back by `push` and falls in `bin` may move
+/** How far the eye's distance `distance` to an imprint whose request is pushed back by `push` and falls in `bin` may move
  *  with the request still falling in `bin`, no farther than `bound`: `bound` itself where it does over it, else the
  *  span to the nearer edge of the bin (`distanceBin`: from the base, the powers of two), 0 for none.
  *  Where `distanceBin`'s own arithmetic turns lies an ulp from the edge, far inside the margin the room of a slack

@@ -33,7 +33,7 @@ export const CONTROL_SETTINGS = {
 export type ControlSetting = keyof typeof CONTROL_SETTINGS
 
 /** A controller as the world drives it: a pivot one carries a `target`, a steered one integrates
- *  over a delta in `update`, one on a arm camera advances and places its camera apart
+ *  over a delta in `update`, one on an arm camera advances and places its camera apart
  *  (`ArmControls`). */
 export type Controller = NonNullable<ReturnType<typeof worldControls>> & {
   target?: Vector3

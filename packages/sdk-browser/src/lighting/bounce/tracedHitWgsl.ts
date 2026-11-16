@@ -52,7 +52,7 @@ export const tracedLitImprintsWgsl = (depthBias: string, nearest: string) =>
  * share: the hit `hit` of the ray from the world point `origin` along `d` (a trace in the scene trace's group `scene.group`) brings the light the
  * imprints of the placement it met hold at its point (`scHitPlacement` by the object the hit names, `scEvaluateMeshImprints`: the coarse pages, no
  * feedback), with the hit's normal, the footprint of the cone of a ray of `side²` that share the sphere at the hit's distance, and
- * `depthBias` centimetres of sampling depth bias, for how far a texel of a imprint may lie from the point; the back of a one-sided primitive
+ * `depthBias` centimetres of sampling depth bias, for how far a texel of an imprint may lie from the point; the back of a one-sided primitive
  * brings none, nor does a hit nearer than `nearest` centimetres (the imprints are too coarse to tell a surface from the one it lights).
  */
 export const tracedHitLightWgsl = (

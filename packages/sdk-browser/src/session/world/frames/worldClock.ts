@@ -35,7 +35,7 @@ const READ = new Float64Array(1)
  * THE WORLD'S CLOCK (`world.clock`): the seconds the
  * world lived, which its frames step every clocked part of it by — a material graph's `time` and
  * the exposure's adaptation, the clips, the sequences, the particles, born and in flight, the
- * physics, a avatar's controller, the frame hooks' `delta` and `time`, and the world's sounds. Paused, it
+ * physics, an avatar's controller, the frame hooks' `delta` and `time`, and the world's sounds. Paused, it
  * stands and every one of them with it: the world is still drawn, its
  * camera moved by the page or a gesture, the image's own clock runs. Dilated, a real second lives `timeDilation` of the
  * world's. Each frame's real seconds —

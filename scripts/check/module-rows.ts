@@ -143,7 +143,7 @@ export const MODULES = [
   // the core's (`engine.ts`: whether a kind is the family's, its round, the types the controls
   // name), its life in a world (`life/`) and its public face (`index.ts`); tests read the rest
   // through the kit. The controls' handle, the possession and the arm's checks
-  // (`session/world/controls/`) stand outside, the core's: they hold a avatar declared while the
+  // (`session/world/controls/`) stand outside, the core's: they hold an avatar declared while the
   // module is off.
   {
     name: 'avatar',

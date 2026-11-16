@@ -115,7 +115,7 @@ export interface Guides {
    *   whether it is drawn in the `foreground`.
    */
   add(object: Object3D, options?: GuideAddOptions): GuideHandle
-  /** Removes every guide the page drew; a transform control's handles (`controls.transform`) and a
+  /** Removes every guide the page drew; a transform control's handles (`controls.transform`) and an
    *  arm camera's lag markers (`armDrawLagMarkers`) stay, the engine's own to draw and take away. */
   clear(): void
 }
@@ -180,7 +180,7 @@ export const anyGuideShown = (guides: Guides) => !!heldBy.get(guides)?.shown()
 /** The guides module's word on `guides` (`GuidesGate`), none for a set `createGuideSet` did not
  *  make. */
 export const guidesGate = (guides: Guides) => heldBy.get(guides)?.gate
-/** `handle` made a guide the engine draws for itself — a transform control's handles, a arm camera's lag markers —, which a
+/** `handle` made a guide the engine draws for itself — a transform control's handles, an arm camera's lag markers —, which a
  *  page's `clear` leaves: what drew it takes it away (`remove`). */
 export function engineGuide<H extends GuideHandle>(handle: H) {
   const entry = drawnBy.get(handle)

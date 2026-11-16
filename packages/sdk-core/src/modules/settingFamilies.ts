@@ -91,7 +91,7 @@ import type { EngineModuleName } from './table.ts'
  * atlas's and probes' debug rows…) are rows of the families of what they show, whose other rows act
  * whatever the instruments module says — a family is one module's whole or none.
  * The avatar has no family of its own: the arm camera's, the character's and the controllers' settings
- * are `world.controls`' own (`world.controls.arm…`, a avatar's `arm`), no world settings' family, and
+ * are `world.controls`' own (`world.controls.arm…`, an avatar's `arm`), no world settings' family, and
  * the controls keep them while the module is off.
  * The foliage's (`foliage`) is no module's: its `grassDensityScale` grows a terrain's grass, the
  * terrain module's part `grass`, whatever the foliage module says; its `foliageDensityScale` is

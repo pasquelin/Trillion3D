@@ -3,18 +3,18 @@ import type { SpanArray } from './spanArray.ts'
 
 /**
  * IMPRINT SHARING: imprints that look alike — the same mesh with the same materials, the same face, the same
- * proportions (`Imprint.sharingId`) — are captured once. A imprint that needs a surface looks for one of
+ * proportions (`Imprint.sharingId`) — are captured once. An imprint that needs a surface looks for one of
  * its kind whose coarsest level is at least as fine as it needs, and the capture copies that
  * imprint's texels, mirrored if the placement of one turned the width round and not the other's.
  * Each imprint still keeps its own pages, and its own light.
  *
- * The imprints of one kind are a list whose places are kept while others come and go, and a imprint's
+ * The imprints of one kind are a list whose places are kept while others come and go, and an imprint's
  * place is `Imprint.sharingIndex`. The changes of an image are told at the end of the pass that
  * makes them, in the order of the sharing id, removals before additions of the same id, so that a
  * kind whose last imprint goes and whose first returns in one image keeps its list.
  */
 
-/** A imprint of one kind that can be copied: its coarsest level, and whether its placement turned the
+/** An imprint of one kind that can be copied: its coarsest level, and whether its placement turned the
  *  width round. */
 interface Sharer {
   readonly imprint: number
@@ -51,7 +51,7 @@ function createSharerList() {
   return sharing
 }
 
-/** A imprint that left its list, or joined it, until the pass ends. */
+/** An imprint that left its list, or joined it, until the pass ends. */
 interface Removal {
   readonly id: number
   readonly index: number
@@ -108,7 +108,7 @@ export function createImprintSharing() {
   const removals: Removal[] = []
   const additions: Addition[] = []
   return {
-    /** A imprint of the kind `id` whose coarsest level is at least as fine as `resLevel`, if there is
+    /** An imprint of the kind `id` whose coarsest level is at least as fine as `resLevel`, if there is
      *  one (`id` -1 is none). */
     find(id: number, resLevel: number) {
       return id < 0 ? undefined : lists.get(id)?.find(resLevel)

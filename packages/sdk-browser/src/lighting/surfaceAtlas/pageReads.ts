@@ -24,7 +24,7 @@ export function createPageReads(cache: SurfaceAtlas) {
   /** By placement, the tiles landed of its textures as a follow reads them (`owe`): one map, emptied at each. */
   const landedNow = new Map<number, number>()
   let followed = 0
-  /** The page `index` if it may be captured again: held — a imprint let go leaves a hole —, in the atlas, not on its way back, captured. */
+  /** The page `index` if it may be captured again: held — an imprint let go leaves a hole —, in the atlas, not on its way back, captured. */
   const owable = (index: number) => {
     if (!cache.pages.has(index)) return undefined
     const page = cache.pages.at(index)

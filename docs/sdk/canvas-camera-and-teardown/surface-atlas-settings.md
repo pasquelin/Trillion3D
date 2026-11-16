@@ -13,7 +13,7 @@ Defaults = view probes' level `ultra` row (`cinematic` same); level `high` has a
   (`2`), `surfaceAtlasOrthographicImprintMinResolution` (`1`; `0` takes the plain one),
   `surfaceAtlasSceneDetail` (`1`, 0.125 to 8: divides the least resolution),
   `surfaceAtlasImprintCaptureMargin` (`0`: added to the longest of a reflected ray and the world field's outermost clipmap
-  half side, past which a imprint is not kept).
+  half side, past which an imprint is not kept).
 - `surfaceAtlasMeshImprintsMinSize` (`10`: largest face area must exceed its square, a fifth if
   emissive), `surfaceAtlasMeshImprintsCullFaces` (`true`).
 - `runtimeMeshImprints` (`true`): a run-time mesh with no compiler imprints gets six axis-aligned 5 cm
@@ -99,7 +99,7 @@ surfaceAtlasDirectLightingStochasticSamplePerTexel: 2 }`.
 
 ## Reading and writing
 
-A imprint read returns albedo over π times direct and indirect light, plus emission. Limit: the
+An imprint read returns albedo over π times direct and indirect light, plus emission. Limit: the
 capture's raster is not plugged in yet, so imprints hold no surface to light. A write names changed
 settings, `null` restores a default; a value of another kind is refused by name. A change to atlas
 pages, compression, sharing or downsampling empties the atlas.

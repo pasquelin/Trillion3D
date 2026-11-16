@@ -22,7 +22,7 @@ import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { ImprintImage } from './raster.ts'
 
 /**
- * THE SHADING OF A CAPTURE: the engine's material classes shade the surfaces a imprint raster drew
+ * THE SHADING OF A CAPTURE: the engine's material classes shade the surfaces an imprint raster drew
  * (`raster.ts`) as they shade the image's — one compute stage a class over the texels of its bin —,
  * into surfaces of the capture atlas's size: the base colour and metalness, the normal and
  * roughness, the emission, the thin sheets' transmission colour, the lobes (a clear coat's weight and roughness, which the
@@ -32,7 +32,7 @@ import type { ImprintImage } from './raster.ts'
  * materials, the textures and the graphs are the scene's, bound as the image's own group binds them.
  *
  * The capture's classes write the emission layer whether the image's do or not (`imprints`):
- * a imprint keeps the emission of its surface. The texture feedback is not written: a capture asks
+ * an imprint keeps the emission of its surface. The texture feedback is not written: a capture asks
  * for no texture a view would not. The shading places a texel on its triangle by the view of its row
  * (`IMPRINT_VIEWS`, `../../../visibility/shader/pixelTriangleWgsl.ts`): the records of the views are
  * in the rows of the identifier texture past the image (`imprintRasterWgsl.ts`), so the pages of every

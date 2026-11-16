@@ -57,8 +57,8 @@
  * - `maxMeshCards`, `meshCardMinDensity`, `meshCardNormalThreshold`: the imprints the compiler finds
  *   for the mesh (`meshImprintsAbi.ts`) — boxes, each looking at the mesh along one of the six axis
  *   directions, that cover its surface —: the most it keeps, a whole number from 0 to
- *   `MAX_MESH_CARDS` (12, and 0 builds none), how much of its box's face a imprint's surfaces must
- *   fill to be kept, a number from 0 to 1 (0.2), and how squarely a surface must face a imprint's
+ *   `MAX_MESH_CARDS` (12, and 0 builds none), how much of its box's face an imprint's surfaces must
+ *   fill to be kept, a number from 0 to 1 (0.2), and how squarely a surface must face an imprint's
  *   direction to be covered by it, the cosine of the angle between them, a number from 0 to 1
  *   (0.25);
  * - `displacementMaps`, `displacementUvChannel`, `displacementEdgeSplit`: the height maps baked
@@ -184,14 +184,14 @@ export type MeshBuildSettings = {
   /** The most voxels along one axis a field holds, at least 1; a mesh of scale 1 or less holds
    *  half. @defaultValue 256 */
   distanceFieldMaxResolution?: number
-  /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_CARDS`: a
+  /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_CARDS`: an
    *  imprint is a box looking at the mesh along one of the six axis directions, and more imprints cover
    *  the surface better. 0 builds none. @defaultValue 12 */
   maxMeshCards?: number
-  /** How much of its box's face the surfaces a imprint covers must fill for the imprint to be kept, a
+  /** How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept, a
    *  number from 0 to 1. @defaultValue 0.2 */
   meshCardMinDensity?: number
-  /** How squarely a surface must face a imprint's direction to be covered by it, the cosine of the
+  /** How squarely a surface must face an imprint's direction to be covered by it, the cosine of the
    *  angle between them, a number from 0 to 1. @defaultValue 0.25 */
   meshCardNormalThreshold?: number
   /** The height maps baked into the mesh's triangles — `{ texture: { index }, magnitude, center }`,

@@ -16,7 +16,7 @@ export const atmosphere = (rank: number, perPixel: boolean) => {
   return rows
 }
 
-/** The box of a tile whose centre is `centre` (metres), `reach` centimetres to each side, in a imprint at the world's axes
+/** The box of a tile whose centre is `centre` (metres), `reach` centimetres to each side, in an imprint at the world's axes
  *  whose object is in the light groups `channels` (a mask, channel 0 alone by default). */
 export const tileBox = (centre: V, reach: number, channels = 1) => ({
   imprint: {

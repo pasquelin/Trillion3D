@@ -18,7 +18,7 @@ export interface ImprintWords {
   readonly u32: Uint32Array
 }
 
-/** The words of a imprint's record. */
+/** The words of an imprint's record. */
 export const IMPRINT_WORDS = 28
 /** The bit of the imprint's flags word (word 3) its object's light groups start at, three bits, stored
  *  (`storedLightGroups`: zero is the default). */
@@ -50,7 +50,7 @@ function writeMipRecord(u32: Uint32Array, at: number, imprint: Imprint, resLevel
 }
 
 /**
- * Writes the record of `imprint` at word `at` of `words`, `IMPRINT_WORDS` words, zero for a imprint not
+ * Writes the record of `imprint` at word `at` of `words`, `IMPRINT_WORDS` words, zero for an imprint not
  * there (`undefined`); `lightGroups` is the mask of its object's light groups. In order:
  *
  * - 0..2 the centre's high part; 3 flags: the width's and the height's bias (bits 0-7 and 8-15), the

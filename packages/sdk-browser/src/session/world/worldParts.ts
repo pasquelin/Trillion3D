@@ -151,7 +151,7 @@ function worldLoaderOf(
 }
 
 /** The world's `world.controls` (`worldControlsHandle`) over its camera, its physics' character and
- *  its guides: a avatar's callback that throws is its `diagnostic.error`, never the end of a change. */
+ *  its guides: an avatar's callback that throws is its `diagnostic.error`, never the end of a change. */
 const worldControlsOf = (
   options: WorldOptions,
   state: WorldState,
