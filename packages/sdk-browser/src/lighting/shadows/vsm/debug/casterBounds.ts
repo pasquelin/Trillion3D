@@ -13,7 +13,7 @@ import {
   MOBILITY_OFTEN_MOVING,
   MOBILITY_SHADOWLESS,
 } from '../../mobilityBits.ts'
-import { shadowCastersAsked } from '../../../../modules/instruments/wanted.ts'
+import { shadowCastersAsked } from '../../../../modules/instruments/engine.ts'
 
 /** How the shadows keep a placement, and the colour its box is drawn with. */
 export interface CasterClass {

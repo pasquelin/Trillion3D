@@ -17,7 +17,7 @@ import {
   TV_DEBUG_CULL_WGSL,
   debugGroups,
 } from './debugWgsl.ts'
-import { translucencyVolumeTableAsked } from '../../modules/instruments/wanted.ts'
+import { translucencyVolumeTableAsked } from '../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { TRANSLUCENCY_CASCADES } from './layout.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
