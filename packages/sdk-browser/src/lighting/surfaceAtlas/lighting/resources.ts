@@ -8,7 +8,7 @@ import {
 } from '../../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import { SURFACE_ATLAS_ATLAS_LABEL } from '../../../diagnostic/time/stage/passLabels.ts'
+import { SURFACE_ATLAS_LABEL } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { AtlasFormat } from '../../lightPattern/renderWgsl.ts'
 import {
   LIGHTING_PARAMS,
@@ -136,7 +136,7 @@ function makeLighting(
     {
       key: [shape],
       what: 'the surface atlas lighting',
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} lighting`,
+      label: `${SURFACE_ATLAS_LABEL} lighting`,
     },
     (allocator) => allocate(allocator, shape),
     () => ({ shape }),
@@ -190,7 +190,7 @@ function makeTracedShadows(
     {
       key: keyCopy(asked),
       what: 'the traced shadows',
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} traced shadows`,
+      label: `${SURFACE_ATLAS_LABEL} traced shadows`,
     },
     (allocator) => allocateTraced(allocator, lightTiles, format),
   )
@@ -239,7 +239,7 @@ function makeFieldShadowMasks(
     {
       key: keyCopy(asked),
       what: 'the shadow masks',
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} shadow masks`,
+      label: `${SURFACE_ATLAS_LABEL} shadow masks`,
     },
     (allocator) => allocateFieldMasks(allocator, lightTiles, format),
   )
@@ -276,7 +276,7 @@ function makeLightSlots(
     {
       key: keyCopy(asked),
       what: 'the light tiles of the lights',
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} light slots`,
+      label: `${SURFACE_ATLAS_LABEL} light slots`,
     },
     (allocator) => allocateLightSlots(allocator, slots),
   )
@@ -356,7 +356,7 @@ function makeStochastic(
     {
       key: keyCopy(asked),
       what: 'the stochastic direct light',
-      label: `${SURFACE_ATLAS_ATLAS_LABEL} stochastic direct light`,
+      label: `${SURFACE_ATLAS_LABEL} stochastic direct light`,
     },
     (allocator) => allocateStochastic(allocator, shape),
   )

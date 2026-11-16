@@ -301,7 +301,7 @@ export const SURFACE_ATLAS_PASS = 'Trillion3D surface atlas'
  *  light, the radiosity and the final light of the pages' texels, in one compute pass. */
 export const SURFACE_ATLAS_LIGHTING_PASS = 'Trillion3D surface atlas lighting'
 /** What every allocation of the surface atlas's atlases is labelled with (`../../../lighting/surfaceAtlas/atlases.ts`). */
-export const SURFACE_ATLAS_ATLAS_LABEL = 'Trillion3D surface atlas atlas'
+export const SURFACE_ATLAS_LABEL = 'Trillion3D surface atlas'
 
 /** The paged shadow maps' passes: their labels carry their chunk, set or kernel. */
 export const PAGED_SHADOW_PASSES = definePassFamily({

@@ -1971,37 +1971,37 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'imprint capture flags growth',
     "Copies the imprint captures' flag table into a larger one when the captures outgrow it; once a growth.",
   ),
-  'pass.surface atlas atlas clear depth': word(
+  'pass.surface atlas clear depth': word(
     'surface atlas clear depth',
-    "Clears the surface atlas atlas's depth layer to a texel with no surface; when the atlas is made or reset.",
+    "Clears the surface atlas's depth layer to a texel with no surface; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear albedo': word(
+  'pass.surface atlas clear albedo': word(
     'surface atlas clear albedo',
-    "Clears the surface atlas atlas's albedo layer; when the atlas is made or reset.",
+    "Clears the surface atlas's albedo layer; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear normal': word(
+  'pass.surface atlas clear normal': word(
     'surface atlas clear normal',
-    "Clears the surface atlas atlas's normal layer; when the atlas is made or reset.",
+    "Clears the surface atlas's normal layer; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear emissive': word(
+  'pass.surface atlas clear emissive': word(
     'surface atlas clear emission',
-    "Clears the surface atlas atlas's emission layer; when the atlas is made or reset.",
+    "Clears the surface atlas's emission layer; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear direct': word(
+  'pass.surface atlas clear direct': word(
     'surface atlas clear direct light',
-    "Clears the surface atlas atlas's direct lighting layer; when the atlas is made or reset, or its direct light goes stale.",
+    "Clears the surface atlas's direct lighting layer; when the atlas is made or reset, or its direct light goes stale.",
   ),
-  'pass.surface atlas atlas clear indirect': word(
+  'pass.surface atlas clear indirect': word(
     'surface atlas clear indirect light',
-    "Clears the surface atlas atlas's indirect lighting layer; when the atlas is made or reset.",
+    "Clears the surface atlas's indirect lighting layer; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear final': word(
+  'pass.surface atlas clear final': word(
     'surface atlas clear final light',
-    "Clears the surface atlas atlas's final lighting layer; when the atlas is made or reset.",
+    "Clears the surface atlas's final lighting layer; when the atlas is made or reset.",
   ),
-  'pass.surface atlas atlas clear frames': word(
+  'pass.surface atlas clear frames': word(
     'surface atlas clear radiosity frames',
-    "Clears the surface atlas atlas's radiosity frames layer; when the atlas is made or reset.",
+    "Clears the surface atlas's radiosity frames layer; when the atlas is made or reset.",
   ),
   'pass.surface atlas feedback table arguments': word(
     'surface atlas feedback arguments',
@@ -2015,8 +2015,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'surface atlas feedback compaction',
     'Compacts the imprints the image asked for into a list; rises with the imprints seen.',
   ),
-  'pass.surface atlas atlas view': word(
-    'surface atlas atlas view',
+  'pass.surface atlas view': word(
+    'surface atlas view',
     "Draws the surface atlas's atlas debug view; only while it is shown.",
   ),
   'pass.inspection reflections': word(

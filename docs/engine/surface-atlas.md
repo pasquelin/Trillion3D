@@ -3,7 +3,7 @@
 The compiler gives each mesh a few **imprints** (`meshCards.bin`, [FORMAT.md](../FORMAT.md)): flat boxes
 along its faces, each looking at the mesh along one of the six axis directions. The cache keeps what
 each imprint sees (albedo, normal, emission, depth) in one **atlas** of 4096 × 4096 texels
-(`surfaceAtlasAtlasSize`), in pages of 128 × 128; a ray hitting a mesh reads the surface colour there.
+(`surfaceAtlasSize`), in pages of 128 × 128; a ray hitting a mesh reads the surface colour there.
 An imprint's resolution follows its screen size (power of two, 8 to 512 texels on its longer side). A
 wanted imprint's coarsest level is locked in the atlas; a finer page is captured when rays ask for it and
 leaves when none read it for 256 images. Code: `packages/sdk-core/src/lighting/surfaceAtlas/`
@@ -149,7 +149,7 @@ atlas (`debug.ts`): a layer, or each tile's imprint, coarsest-level flag or capt
 `metrics.surfaceAtlas`: fill, placements, imprints, pages, captured, copied, waiting, why off.
 
 ```ts
-world.surfaceAtlas = { surfaceAtlasAtlasSize: 2048 } // a smaller atlas, in less memory
+world.surfaceAtlas = { surfaceAtlasSize: 2048 } // a smaller atlas, in less memory
 world.diagnostic.mode = 'surface-atlas-fill' // the atlas: coarsest levels in green, finer pages in blue
 world.onFrame(({ metrics }) => {
   console.log(metrics.surfaceAtlas) // { pagesUsed, pagesTotal, captured, copied, waiting, why, ... }

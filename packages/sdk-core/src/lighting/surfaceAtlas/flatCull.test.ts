@@ -23,7 +23,7 @@ resolveSettingsInto(SURFACE_ATLAS_RULES, {}, defaults)
 /** Few captures and few removes an image: placements wait to be given imprints and to lose them, the nearest first. */
 const settings = {
   ...defaults,
-  surfaceAtlasAtlasSize: 1024,
+  surfaceAtlasSize: 1024,
   surfaceAtlasImprintCapturesPerFrame: 3,
   surfaceAtlasRemovesPerFrame: 2,
 }

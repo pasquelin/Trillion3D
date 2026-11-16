@@ -6,7 +6,7 @@ Defaults = view probes' level `ultra` row (`cinematic` same); level `high` has a
 
 ## Atlas and imprints
 
-- `surfaceAtlasAtlasSize` (`4096`, texels a side, pages of 128), `surfaceAtlasResolution` (`1`, from
+- `surfaceAtlasSize` (`4096`, texels a side, pages of 128), `surfaceAtlasResolution` (`1`, from
   0.5: factor on pages a side, held 1 to 64, and on imprint resolutions).
 - Imprint resolution: `surfaceAtlasImprintTexelDensityScale` (`100`), `surfaceAtlasImprintMaxTexelDensity`
   (`0.2`), `surfaceAtlasImprintMaxResolution` (`512`, up to 2048), `surfaceAtlasImprintMinResolution`
@@ -105,13 +105,13 @@ settings, `null` restores a default; a value of another kind is refused by name.
 pages, compression, sharing or downsampling empties the atlas.
 
 ```js
-const world = createWorld('viewer', { surfaceAtlasAtlasSize: 2048 }) // a smaller atlas, in less memory
+const world = createWorld('viewer', { surfaceAtlasSize: 2048 }) // a smaller atlas, in less memory
 world.surfaceAtlas = { surfaceAtlasImprintCapturesPerFrame: 150 } // half the captures of an image
 world.surfaceAtlas = { surfaceAtlasFeedback: false } // only the coarsest level of each imprint is kept
 world.surfaceAtlas = { surfaceAtlasGpuDrivenUpdate: true } // a GPU pass lists the meshes to give imprints and to take them from, read back a few images late
 world.surfaceAtlas = { surfaceAtlasCompress: 0 } // the colour layers stay plain: four times the memory, no block loss
 world.surfaceAtlas = { rayTracingExcludeSky: false } // the rays meet a sky dome too
-world.surfaceAtlas = { surfaceAtlasAtlasSize: null, surfaceAtlasImprintCapturesPerFrame: null } // back to the defaults
+world.surfaceAtlas = { surfaceAtlasSize: null, surfaceAtlasImprintCapturesPerFrame: null } // back to the defaults
 ```
 
 ## Ray tracing switch
