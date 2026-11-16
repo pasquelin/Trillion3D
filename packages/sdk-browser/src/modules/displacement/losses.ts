@@ -57,6 +57,10 @@ export function createTessellationLosses(
     submitted: reader.submitted,
     /** What the samples that came back counted so far; none before the first. */
     stats: (): TessellationLoss | null => (reader.ready ? total : null),
+    /** The bytes its readback's staging holds. */
+    get bytes() {
+      return reader.bytes
+    },
     dispose: reader.dispose,
   }
 }
