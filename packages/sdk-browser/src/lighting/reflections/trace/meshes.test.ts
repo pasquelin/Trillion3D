@@ -37,8 +37,8 @@ test('the program without the stage has neither kernel, and its scene stage stil
 test('the stage tells a hit’s light a mover’s where the hit lies in the box a placement that moved stands in, and its layout holds the movers’ list it reads (#1598)', () => {
   const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
   assert.ok(
-    code.includes('freshPack(radiance,bias+left,reflectionMoverHolds(own.P+R*(bias+left)))'),
-    'the hit’s point, metres along the ray from the pixel’s',
+    code.includes('reflectionMoverHolds(own.P+R*(bias+left),derived.reach*0.01)'),
+    'the hit’s point, metres along the ray from the pixel’s, and its reach',
   )
   const layout = traceLayouts(layoutDevice, false).meshTrace as unknown as {
     entries: { binding: number }[]
