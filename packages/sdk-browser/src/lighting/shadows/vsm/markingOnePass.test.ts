@@ -9,12 +9,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { replayWrites } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import {
-  createVsmMarking,
-  perPageSlot,
-  VSM_PER_PAGE_BIN_COUNT,
-  vsmMarkingBytes,
-} from './markingPass.ts'
+import { createVsmMarking, perPageSlot } from './markingPass.ts'
+import { VSM_PER_PAGE_BIN_COUNT, vsmMarkingBytes } from './bytes/passStateBytes.ts'
 import {
   vsmCoarseMarkingWgsl,
   vsmMarkingClears,

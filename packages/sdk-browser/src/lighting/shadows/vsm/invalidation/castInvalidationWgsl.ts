@@ -62,8 +62,6 @@ const CAST_PARAMS = wgslStruct(
   [],
   'struct VsmCastParams{mapCount:u32,boxCount:u32,useHzb:u32,_pad1:u32,}',
 )
-/** Bytes of the stale's parameters (`VsmCastParams`). */
-export const VSM_CAST_PARAMS_BYTES = 16
 
 /** The pass's entry, one thread a (record, map) pair. */
 export const CAST_INVALIDATION_ENTRY = 'vsmStaleCasts'

@@ -4,9 +4,12 @@
 // plan's (`vsmPlanSteps.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { VsmFrameLight } from '../frameSetup.ts'
-import { vsmPmContextBytes } from '../pageManagementPass.ts'
-import { vsmProjectionBytesToMake } from '../projection/projectionStore.ts'
-import { VSM_CAST_PARAMS_BYTES } from '../invalidation/castInvalidationWgsl.ts'
+import {
+  engineVsmSideBytes,
+  VSM_CAST_PARAMS_BYTES,
+  vsmPmContextBytes,
+  vsmProjectionBytesToMake,
+} from '../bytes/passStateBytes.ts'
 import {
   maskNeedsFor,
   sunMapsFor,
@@ -16,7 +19,7 @@ import {
   reserveSetOptions,
   vsmAsked,
 } from './vsmLightMaps.ts'
-import { engineVsmSideBytes, type EngineVsm } from './engineVsm.ts'
+import type { EngineVsm } from './engineVsm.ts'
 import { masksGrowth, sharedMaskSize } from './vsmMask.ts'
 import { vsmRenderContextBytes } from '../setHeld.ts'
 import { vsmRenderFloorBytes } from '../render/renderLists.ts'
