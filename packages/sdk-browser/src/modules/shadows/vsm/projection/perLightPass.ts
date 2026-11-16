@@ -31,7 +31,7 @@ import {
   perLightStride,
   recordOffset,
 } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
-import { passGroupFor } from './projectionPass.ts'
+import { groupExtras, passGroupFor } from './projectionPass.ts'
 import type {
   VsmProjectionFrame,
   VsmProjectionLight,
@@ -126,6 +126,9 @@ class PerLightFrame implements PerLightLights {
   /** Whether the layers do not hold the masks of the lights' last frame: set where the projection ran or is not held, until every
    *  light's mask has been encoded. */
   private stale = true
+  /** The rectangle of the light whose mask is encoded, first and past-the-last pixels, written over
+   *  for each (`encodeMask`): the callbacks read it as they are called. */
+  private readonly rect: [number, number, number, number] = [0, 0, 0, 0]
 
   markStale() {
     this.stale = true
@@ -195,12 +198,14 @@ class PerLightFrame implements PerLightLights {
       encoder.beginRenderPass(CLEAR).end()
     }
     const at = i * this.strideWords + PER_LIGHT_RECORD_AT.rect
-    const [x0, y0, x1, y1] = [
-      this.ints[at],
-      this.ints[at + 1],
-      this.ints[at + 2],
-      this.ints[at + 3],
-    ]
+    const rect = this.rect
+    const x0 = (rect[0] = this.ints[at]),
+      y0 = (rect[1] = this.ints[at + 1]),
+      x1 = (rect[2] = this.ints[at + 2]),
+      y1 = (rect[3] = this.ints[at + 3])
+    const extras = groupExtras()
+    extras.perLight = this.records
+    extras.hairShadow = hairShadow
     const compute = encoder.beginComputePass(PROJECT)
     compute.setBindGroup(0, vsmPerFrameSet(state.tables, res, tablesGroup, p, p.vsmLayout))
     compute.setPipeline(projection)
@@ -214,7 +219,7 @@ class PerLightFrame implements PerLightLights {
         frame.hizDepth,
         source,
         mask.view,
-        { perLight: this.records, hairShadow },
+        extras,
       ),
       recordOffset(this.offsets, i),
     )
@@ -226,8 +231,8 @@ class PerLightFrame implements PerLightLights {
     compute.end()
     const light = frame.lights[this.ints[i * this.strideWords + PER_LIGHT_RECORD_AT.record]]
     const layer = mask.layers[i % mask.layers.length]
-    this.inputs.afterMask?.(encoder, light, layer, [x0, y0, x1, y1])
-    this.inputs.afterLayer?.(encoder, light, layer, [x0, y0, x1, y1])
+    this.inputs.afterMask?.(encoder, light, layer, rect)
+    this.inputs.afterLayer?.(encoder, light, layer, rect)
     // The last light's mask encoded: the layers hold the frame's.
     if (i === this.count - 1) this.stale = false
   }

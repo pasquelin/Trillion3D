@@ -10,6 +10,7 @@
  * same split double the projection data carries.
  */
 import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
+import { frameRecord } from '../../../../frame/frameRecord.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -179,6 +180,25 @@ type PassGroupExtras = {
   strands?: HairShadowSource
 }
 
+/** The extras a pass's group is asked with: one record, emptied for each ask (`groupExtras`) and
+ *  after it (`passGroupFor`), where each ask made one. */
+const extras: PassGroupExtras = frameRecord({
+  capsule: undefined,
+  hairShadow: undefined,
+  lightGrid: undefined,
+  filterableMerged: undefined,
+  perLight: undefined,
+  strands: undefined,
+})
+
+/** The record of the extras of the next ask of a pass's group, emptied: its caller writes those it binds. */
+export function groupExtras() {
+  extras.capsule = extras.hairShadow = undefined
+  extras.lightGrid = extras.filterableMerged = extras.perLight = undefined
+  extras.strands = undefined
+  return extras
+}
+
 /** The resources a pass's group names, noted in the group's identity: the group is made again when one of them moved. */
 function noteGroupInputs(
   held: HeldGroup,
@@ -223,17 +243,13 @@ export function passGroupFor(
   hizDepth: HizDepth,
   source: VsmProjectionSource,
   mask: GPUTextureView,
-  { lightGrid, filterableMerged, perLight, strands, capsule, hairShadow }: PassGroupExtras = {},
+  asked: PassGroupExtras = groupExtras(),
 ) {
+  const { lightGrid, filterableMerged, perLight, strands, capsule, hairShadow } = asked
   const locals = !!lightGrid
-  noteGroupInputs(held, groupLayout, hizDepth, source, mask, {
-    lightGrid,
-    filterableMerged,
-    perLight,
-    strands,
-    capsule,
-    hairShadow,
-  })
+  noteGroupInputs(held, groupLayout, hizDepth, source, mask, asked)
+  // Nothing of the frame named past the ask.
+  if (asked === extras) groupExtras()
   if (held.identity.moved())
     held.group = device.createBindGroup({
       label: locals
@@ -389,12 +405,35 @@ function encodeSunsProjection(
   pass.setPipeline(compiled)
   pass.setBindGroup(
     1,
-    passGroupFor(device, state, state.suns, groupLayout, frame.hizDepth, source, target.suns, {
-      filterableMerged: res.filterable?.merged,
-      hairShadow: target.hairShadow,
-    }),
+    passGroupFor(
+      device,
+      state,
+      state.suns,
+      groupLayout,
+      frame.hizDepth,
+      source,
+      target.suns,
+      sunExtras(res, target),
+    ),
   )
   pass.dispatchWorkgroups(vsmProjectionGroups(frame.width), vsmProjectionGroups(frame.height), 1)
+}
+
+/** The extras of the suns' group: the prefiltered distant shadow and the strands' shadow. */
+function sunExtras(res: VsmResources, target: VsmProjectionTarget) {
+  const asked = groupExtras()
+  asked.filterableMerged = res.filterable?.merged
+  asked.hairShadow = target.hairShadow
+  return asked
+}
+
+/** The extras of the local lights' group: the grid, the capsules' layers and the strands' shadow. */
+function localExtras(target: VsmProjectionTarget) {
+  const asked = groupExtras()
+  asked.lightGrid = target.lightGrid
+  asked.capsule = target.capsule
+  asked.hairShadow = target.hairShadow
+  return asked
 }
 
 /**
@@ -454,7 +493,7 @@ export function encodeVirtualShadowProjection(
         frame.hizDepth,
         source,
         target.locals!,
-        { lightGrid: target.lightGrid, capsule: target.capsule, hairShadow: target.hairShadow },
+        localExtras(target),
       ),
     )
     pass.setPipeline(compiled)
