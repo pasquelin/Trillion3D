@@ -1,6 +1,7 @@
 // The bounce and a sky that lands after the session's first image: while it is not shown the probes
 // follow no sky light (`followGlobalLighting` reads none), and its landing is a change of the light
-// they hold — the sky's epoch rises once, so the bounce begins its light again.
+// they hold — the sky's epoch rises once, so the bounce begins its light again. Which images read
+// the sky's parts for its landing at all (`skyAwaitsLanding`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
@@ -8,7 +9,7 @@ import { followGlobalLighting } from '../../frame/prepare/globalLighting.ts'
 import { runtime, SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { applySkyToRuntime, skyStateOf } from './frame/encodeCloudsSky.ts'
-import { landDueSky } from './landing.ts'
+import { landDueSky, skyAwaitsLanding } from './landing.ts'
 import { landSky, skyShown } from './shown.ts'
 
 /** A runtime past its first image, its bounce's colours and loss as an image leaves them. */
@@ -48,4 +49,19 @@ test("the landing taken at the frame's entry raises the sky's epoch once", () =>
   assert.equal(rt.bounce.skyEpoch, epoch + 1, 'the bounce begins its light again')
   landDueSky(rt)
   assert.equal(rt.bounce.skyEpoch, epoch + 1, 'once')
+})
+
+test("only the main view's image of a word followed reads the sky's parts for its landing, until it is due", () => {
+  const rt = shownOnce()
+  const main = {},
+    mirror = {}
+  Object.assign(rt, { views: { main, active: main } })
+  assert.equal(skyAwaitsLanding(rt), false, 'no word given')
+  applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
+  assert.equal(skyAwaitsLanding(rt), true, "the main view's image")
+  rt.views.active = mirror as never
+  assert.equal(skyAwaitsLanding(rt), false, 'a view drawn beside it')
+  rt.views.active = main as never
+  skyStateOf(rt)!.landingDue = true
+  assert.equal(skyAwaitsLanding(rt), false, 'due: no image reads them again')
 })
