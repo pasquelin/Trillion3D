@@ -121,8 +121,8 @@ const VOLUME_AND_SKY_SETTINGS = /* @__PURE__ */ (() =>
     },
   }) satisfies Partial<Record<keyof LightmapBakeWire, JsonSchemaProperty>>)()
 
-/** The settings of the bake (`lightmapBakeOptions.ts`).
- */
+/** The settings of the bake (`lightmapBakeOptions.ts`). Each one's kind and bounds are its rule's
+ *  (`LIGHTMAP_BAKE_RULES`). */
 const settings: Record<keyof LightmapBakeWire, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
   ...DENSITY_AND_CACHE_SETTINGS,
   ...VOLUME_AND_SKY_SETTINGS,

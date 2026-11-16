@@ -1,5 +1,11 @@
 /**
- * The table holds no node, so the node the arm hangs from (`armParent`) is said here,
+ * The schema of the engine's arm camera (`world.controls.arm…`, a possessed avatar's `arm`): each
+ * field's kind, meaning, unit and whether it may be unset as its declaration says them, and the
+ * bounds of its numbers (`ARM_CAMERA_RULES`) — the table printed from
+ * `ArmCameraSettings` (`OBJECT_DEFAULTS_SCHEMA.fields.ArmCameraSettings`), the one source of
+ * them —, at the arm component's default (`ARM_CAMERA_DEFAULTS`), the
+ * character's said where it differs (`CHARACTER_ARM_DEFAULTS`), as `RAGDOLL_SCHEMA` publishes a
+ * ragdoll's. The table holds no node, so the node the arm hangs from (`armParent`) is said here,
  * and the names of the probe's channel are the engine's list (`COLLISION_CHANNELS`), whose
  * numbered names its declaration reads as any word.
  */
@@ -26,6 +32,7 @@ function declared(name: Field): ObjectFieldSchema {
   return name === 'armProbeChannel' ? { ...printed, enum: COLLISION_CHANNELS } : printed
 }
 
+/** Field `name` (`declared`) at its default, the character's said where it differs. */
 function field(name: Field): ObjectFieldSchema {
   const armDefault = ARM_CAMERA_DEFAULTS[name],
     character = CHARACTER_ARM_DEFAULTS[name],

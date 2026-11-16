@@ -131,7 +131,9 @@ export function ruleFormats(
 }
 
 /**
- *  A field the table names that `properties` lacks is
+ *  `properties`, each field `units` names marked the unit it is counted in (`unit`), an object's
+ *  fields by a table of their own: the schema a form reads, where a tool's parameters stay plain
+ *  JSON Schema. A field the table names that `properties` lacks is
  *  refused by name, so a table cannot outlive its field. */
 export function withUnits(
   properties: Readonly<Record<string, JsonSchemaProperty>>,
