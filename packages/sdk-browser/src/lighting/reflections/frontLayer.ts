@@ -221,14 +221,15 @@ function createFrontSurface(device: GPUDevice, width: number, height: number): F
   }
 }
 
-/** `texture` at the view's size, the texel it replaces retired after the frame, and the bytes it adds:
- *  `bytes`, or a texel of its format a pixel past the one it had. */
+/** `texture` at the view's size, the one it replaces retired after the frame, and the bytes it adds:
+ *  `bytes`, or a texel of its format for each pixel it holds past the ones the replaced texture held. */
 function growFront(
   device: GPUDevice,
   size: { width: number; height: number },
   texture: GPUTexture,
   remake: () => GPUTexture,
-  bytes = (size.width * size.height - 1) * texelBytesOf(texture.format),
+  bytes = (size.width * size.height - texture.width * texture.height) *
+    texelBytesOf(texture.format),
 ) {
   if (holds(size, texture)) return { texture, bytes: 0 }
   retire(device, texture)
