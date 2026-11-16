@@ -122,6 +122,7 @@ test('while the program is not ready, the workers measure a build whole: the dev
     assert.ok(runs[0].long && runs[0].signal, 'long work its caller may withdraw')
     assert.ok(records[0].cpu && records[0].chunks === 0)
     assert.equal(fields.building, false)
+    fields.dispose()
     device.dispose()
   }
 })

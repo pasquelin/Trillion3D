@@ -8,13 +8,14 @@ import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTra
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import type { BuildClock, FieldBuildRecord } from './buildClock.ts'
 import type { KernelProgram } from './voxelKernel.ts'
+import type { KernelLine } from './voxelLine.ts'
 
 /**
  * THE LINE OF A PAGE'S RUN-TIME FIELD BUILDS (`runtimeFields.ts`): what its builds share, what one is, and how one ends.
  */
 
 /** What a step's end is to whoever waits for it, whatever it was. */
-const ENDED = () => undefined
+export const ENDED = () => undefined
 
 /** The two halves of a build that run off the page's thread, as `run` says and told what they took (the triangles are nine floats each);
  *  the requests the workers hold queued; how many builds they may measure whole at once while the device cannot — none by default. */
@@ -53,7 +54,7 @@ export interface Build {
 /** What the builds of `createRuntimeFields` share. */
 export interface Fields {
   readonly abort: AbortController
-  readonly kernel: VoxelKernel & Partial<KernelProgram>
+  readonly kernel: VoxelKernel & Partial<KernelProgram & KernelLine>
   readonly tasks: RuntimeFieldTasks
   readonly failed: (error: unknown) => void
   readonly built: () => void
