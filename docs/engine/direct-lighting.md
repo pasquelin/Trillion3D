@@ -117,7 +117,7 @@ the shadow itself.
 
 Translucent forward light loops (blend, transmissive layers, water) take occlusion 1.
 
-A light's **shadow bits** , built per light on CPU into its kind word
+A light's **shadow bits**, built per light on CPU into its kind word
 (`LIGHT_FIELD.kind`, `LIGHT_SHADOWED_SHIFT`, `scene/light/fields.ts:kindWordOf`): 3 where it casts and the view's dynamic
 shadows are on (shadow quality above 0), else 1 where it casts (static shadow) or wears a light
 pattern with no atlas slot, else 0.

@@ -70,7 +70,7 @@ How it sorts (WebGPU has no raster-ordered view):
   frame of many millions of fragments), which makes the demand it reports a lower bound once the pool is spent: a demand that reaches the pool
   asks for a larger pool, which at least doubles each time.
 - A device that binds too little for the samples asked, even with the slots split over the two buffers, keeps the most that fit (the square
-  below: `16`, `9`, `4` or `1`) and warns once per device, instead of leaving the layers blended ; only where not even one sample fits are the layers blended. Each pass of an image reads a uniform buffer of its
+  below: `16`, `9`, `4` or `1`) and warns once per device, instead of leaving the layers blended; only where not even one sample fits are the layers blended. Each pass of an image reads a uniform buffer of its
   own (the engine's per-encoder uniform pool: given back when the encoder is submitted or dropped, so an image that is not submitted leaves
   nothing behind), and the pool's demand is the largest of the passes'.
 - Memory goes through the engine's budget: every buffer is asked of the device apart from the frame, under its out-of-memory scope and

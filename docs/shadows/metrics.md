@@ -185,7 +185,7 @@ in this frame), a view's slot from `PagedShadowCacheManager.viewSlotOf` (16 slot
 (`MOBILITY_DEFORMS`) stales its dynamic layer, static kept, in the maps of the views it turned in
 (record `views` word); its stop stales nothing; a first sighting is no transition.
 `pagedShadowRenderCullView` draws a dynamic-cached caster as moving, and one that turned this frame into
-every page it overlaps .
+every page it overlaps.
 
 ## Oriented bounds, and the pyramid
 
