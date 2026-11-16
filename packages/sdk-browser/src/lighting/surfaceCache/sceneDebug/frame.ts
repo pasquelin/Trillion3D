@@ -3,7 +3,7 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
-import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { retirePart } from './retirePart.ts'
 import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import {
@@ -93,12 +93,6 @@ const stateOf = (rt: WebgpuPagesRuntime, device: GPUDevice): DebugState => {
   }
   return state
 }
-
-/** A view's part given back with the image that may still name what it holds: its whole dispose
- *  run once no encoder open may bind its buffers and textures (`retire`), at once where the session
- *  has no device. */
-const retirePart = (device: GPUDevice | undefined, part: { dispose(): void } | undefined) =>
-  part && retireOrDestroy(device, { destroy: () => part.dispose() })
 
 /** Gives the passes of a runtime's surface cache debug views back, each part retired with the
  *  image that may still name it; whether it held them. */
@@ -312,14 +306,14 @@ function drawSceneOrHistory(
     state.scene ??= createSceneVisualize(device)
     sceneLabels = state.scene.encode(rt, encoder, gpu.displayView!, gpu.displaySize, probeView)
   } else if (state.scene) {
-    state.scene.dispose()
+    retirePart(rt.gpu.device, state.scene)
     state.scene = undefined
   }
   if (historyShown) {
     state.history ??= createHistoryVisualize(device)
     state.history.encode(rt, encoder, probeView.sceneMode)
   } else if (state.history) {
-    state.history.dispose()
+    retirePart(rt.gpu.device, state.history)
     state.history = undefined
   }
   return sceneLabels
@@ -351,7 +345,7 @@ function cursorCardDraw(
         cacheView,
       )
   } else if (state.cursorCard) {
-    state.cursorCard.dispose()
+    retirePart(rt.gpu.device, state.cursorCard)
     state.cursorCard = undefined
   }
   return cursorCard
@@ -376,7 +370,7 @@ function drawPointViews(
     if (state.material.encode(rt, encoder, probeView.cursor, gpu.displaySize))
       writeTable(state, gpu.displaySize, state.material.text(), views.line)
   } else if (state.material) {
-    state.material.dispose()
+    retirePart(rt.gpu.device, state.material)
     state.material = undefined
   }
   const relative = cam.viewProjectionRelative
@@ -384,14 +378,14 @@ function drawPointViews(
     state.spheres ??= createRadianceProbes(device)
     state.spheres.encode(rt, encoder, gpu.displayView!, gpu.displaySize, relative, probeView)
   } else if (state.spheres) {
-    state.spheres.dispose()
+    retirePart(rt.gpu.device, state.spheres)
     state.spheres = undefined
   }
   if (cacheView?.radiosityProbes) {
     state.radiosityProbes ??= createRadiosityProbes(device)
     state.radiosityProbes.encode(rt, encoder, gpu.displayView!, gpu.displaySize, relative, cacheView)
   } else if (state.radiosityProbes) {
-    state.radiosityProbes.dispose()
+    retirePart(rt.gpu.device, state.radiosityProbes)
     state.radiosityProbes = undefined
   }
 }
