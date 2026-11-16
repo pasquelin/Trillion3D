@@ -309,4 +309,15 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The glTF export, a module of no image: its code the `gltfExport` family. Its doors the core's
+  // (`engine.ts`: the export's types) and the world's word an export reads (`world/`); tests read
+  // the rest through the kit.
+  {
+    name: 'gltfExport',
+    folders: [
+      'packages/sdk-browser/src/modules/gltfExport/',
+      'packages/sdk-core/src/modules/gltfExport/',
+    ],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

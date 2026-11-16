@@ -8,9 +8,10 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { saveScene } from '../saved/write.ts'
 import type { SavedScene } from '../saved/format.ts'
-import type { GlbExport, GltfExport, GltfExportOptions } from '../../modules/gltfExport/export.ts'
+import type { GlbExport, GltfExport, GltfExportOptions } from '../../modules/gltfExport/engine.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { families } from '../host/families.ts'
+import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
@@ -158,18 +159,26 @@ export class Scene extends Object3D {
    *  the clips given (`options.animations`) with their events. `helper` marks are left out. A
    *  loaded model, whose vertices live in GPU pages, is not inlined: its node is written empty with
    *  its manifest address, and it is listed in `skipped` with whatever else glTF cannot hold.
+   *  Refused (`MODULE_OFF`) while the glTF export module of the world whose scene this is is off,
+   *  before its code is fetched and as it arrives; a scene of no world exports whatever any world
+   *  says.
    *  @param root - The subtree to write, placed where the scene shows it; the whole scene unset.
    *  @param options - A camera to write beside it (`world.camera`), the clips to write. */
   async exportGlb(root: Object3D = this, options?: GltfExportOptions): Promise<GlbExport> {
+    refuseGltfExportOff('scene.exportGlb', this)
     const gltf = await families.gltfExport.load()
+    refuseGltfExportOff('scene.exportGlb', this)
     return gltf.exportGlb(root, options)
   }
   /** `exportGlb`'s content as a glTF 2.0 document (`.gltf`) and the bytes of its one buffer, named
-   *  `options.bufferUri` (`'scene.bin'` unset): the pictures live in that buffer too.
+   *  `options.bufferUri` (`'scene.bin'` unset): the pictures live in that buffer too. Refused
+   *  (`MODULE_OFF`) as `exportGlb` is.
    *  @param root - The subtree to write; the whole scene unset.
    *  @param options - A camera to write beside it, the clips to write, the buffer's address. */
   async exportGltf(root: Object3D = this, options?: GltfExportOptions): Promise<GltfExport> {
+    refuseGltfExportOff('scene.exportGltf', this)
     const gltf = await families.gltfExport.load()
+    refuseGltfExportOff('scene.exportGltf', this)
     return gltf.exportGltf(root, options)
   }
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;

@@ -369,6 +369,11 @@ const switchHooks = (life: 'effects' | 'guides'): ModuleHooks<Context, Run> => (
   update: (run, parts) => (run as EffectsLife | GuidesLife | undefined)?.switch(parts),
 })
 
+/** The start and stop of a module that is a word alone, read where a call asks it — the glTF
+ *  export's (`refuseGltfExportOff`), which an export reads before its code is fetched —: the world
+ *  holds nothing of it to start nor to give back. */
+const WORD_HOOKS: ModuleHooks<Context, Run> = { start: () => undefined, stop: () => {} }
+
 /** The benchmark module's start and stop: the world's benchmark's life (`BenchmarkLife`), which a
  *  start leaves as it stands — a run is asked, never resumed — and a stop ends the runs of. */
 const BENCHMARK_HOOKS: ModuleHooks<Context, Run> = {
@@ -516,6 +521,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   foliage: false,
   // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   instruments: false,
+  // A word alone, read by an export: nothing drawn.
+  gltfExport: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -749,6 +756,7 @@ const moduleHooks = (
   bakedLight: lifeHooks('bakedLight'),
   foliage: lifeHooks('foliage'),
   instruments: lifeHooks('instruments'),
+  gltfExport: WORD_HOOKS,
 })
 
 /**
@@ -756,20 +764,20 @@ const moduleHooks = (
  * physics, the terrain, the particles, the audio, the animation, the effects, the benchmark, the
  * guides, the path tracing, the compiler, the volumes, the decals, the subsurface scattering, the
  * sampled lighting, the water, the deformation, the ambient occlusion, the hair, the fog, the light
- * profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage and the instruments —, their
+ * profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments and the glTF export —, their
  * layered options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no local fog volume drawn, held nor fetched, the height fog's analytic law drawn all the same, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light functions no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no local fog volume drawn, held nor fetched, the height fog's analytic law drawn all the same, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light functions no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched, the glTF export no export written nor fetched. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (the terrain, the particles, the audio, the animation, the effects, the benchmark,
  * the guides, the compiler, the volumes, the decals, the subsurface scattering, the water, the
  * deformation, the ambient occlusion, the hair, the fog, the light profiles, the light
  * functions, the automatic exposure, the rect light pictures, the displacement, the virtual
- * textures, the baked light, the foliage, the instruments) start as
+ * textures, the baked light, the foliage, the instruments, the glTF export) start as
  * the world's modules are made, before any word: none holds anything yet, so their start builds
  * nothing and fetches nothing, and a word that switches one off later stops it.
  */
