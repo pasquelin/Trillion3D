@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
+import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
@@ -34,8 +35,9 @@ const B = PROBE_FILTER_BINDINGS.at
 const PLANE_SCALE = -10000
 const PLANE_MIN_WEIGHT = 0.1
 
-/** The images a moving probe's direction keeps at most (`SP_MOVING_IMAGES`): its own light changes as it moves. */
-const MOVING_IMAGES = 7
+/** The square root of the sphere's solid angle: a texel of the equal-area map of `G` texels a side spans `√(4π) / G` of an angle, the
+ *  root of its own solid angle (`SP_TEXEL_ANGLE`). */
+const TEXEL_ANGLE_SIDE = Math.sqrt(4 * Math.PI)
 
 /**
  * THE WORD A DIRECTION'S HISTORY KEEPS, the `w` of the probes' radiance history (`SCREEN_PROBE_FORMATS.gather`, a
@@ -89,10 +91,14 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * composite's noise lands in it, over a texel of the octahedron's breadth, and on any surface seen aslant it ranged
  * past a quarter of its distance from image to image — a still direction lost its history at every few images and
  * a still wall boiled. What moves is told by the marks. The marks are a still probe's (its surface's speed none); a
- * probe on a mover sees the still world move against it at every ray: it reads its history whatever the marks,
- * `SP_MOVING_IMAGES` images at most, and marks every direction it writes a mover's — the light it kept was seen from
- * the places it went through, so the image it stops its history is dropped (#1598: kept as a still one's, the stopped
- * block's own lit face took seven to ten images to settle).
+ * probe on a mover sees the still world move against it at every ray: it reads its history whatever the marks, each
+ * direction held to the images over which the probe moves across its hit by half a texel at most (`spMovingImages`: half a
+ * texel's breadth, `SP_TEXEL_ANGLE`, times the hit's distance over the probe's speed, one image at least) — the light it
+ * keeps was seen from places whose view of that hit differs by less than the texel's own breadth, which the landing
+ * blurs already. It writes its directions still, so the image it stops it reads them on and climbs to the longest (#1598:
+ * held to seven images whatever its hits, a block stopped at 6 m/s kept a metre of its path and its lit face took seven
+ * to ten images to settle; every direction dropped the image it stopped, its faces showed one image of rays, the worst
+ * block of a stop 27 to 29 at the first image against 2.7 to 4 at rest).
  * The new light enters at the engine's accumulation share of the images the history holds, the weighed mean of the
  * neighbours read (`accumulationShare`), held to the pixels' longest (`sp.counts.x`,
  * `screenProbeMaxFramesAccumulated`): a still direction averages as many images as a pixel's history did. A texel
@@ -119,7 +125,7 @@ const SP_PROBE_FILTER = wgslBlock(
   ],
   `const SP_FILTER_PLANE_SCALE:f32=${PLANE_SCALE};
 const SP_FILTER_MIN_WEIGHT:f32=${PLANE_MIN_WEIGHT};
-const SP_MOVING_IMAGES:f32=${MOVING_IMAGES}.0;
+const SP_TEXEL_ANGLE:f32=${wgslF32(TEXEL_ANGLE_SIDE)}/f32(SP_GATHER);
 @group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
 @group(0) @binding(${B.history}) var historyRadiance:texture_2d<f32>;
@@ -128,6 +134,11 @@ const SP_MOVING_IMAGES:f32=${MOVING_IMAGES}.0;
 @group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${F.gather},write>;
 /** A direction's history read round a point: the light, the weight found, the images held, the farthest halved hit. */
 struct SpProbeHistory{radiance:vec3f,found:f32,held:f32,hit:f32,}
+/** The images a direction of a probe on a mover keeps at most: those over which the probe, moving \`speed\` metres an image, moves across
+ *  the direction's hit (\`hit\`, its code halved, \`SP_DIRECTION_WORD\`) by half a texel at most — one at least, \`longest\` at most. */
+fn spMovingImages(speed:f32,hit:f32,longest:f32)->f32{
+ return clamp(floor(0.5*SP_TEXEL_ANGLE*spHitFromCode(2.0*hit)/speed),1.0,longest);
+}
 /** What every texel of a probe reads alike (\`spFilterProbeOf\`): its signed depth and its surface's speed, and the last image's four
  *  uniform probes round where it stood (\`spHistoryNeighbour\`, each packed \`x | y << 16\`) with the bilinear share of each that stood on
  *  its plane (\`spCornerShare\`), -1 for one that did not, and for all four where the history is not read or it stood off the last image. */
@@ -219,17 +230,18 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   let history=spDirectionHistory(probe,t,marks);
   // A still probe's texel beside one a mover's ray met cannot vouch for its history: it holds the light of the directions round it.
   if(history.found>0.0&&!(marks&&beside)){
-   let longest=f32(sp.counts.x);
-   let most=select(min(SP_MOVING_IMAGES,longest),longest,marks);
+   kept=select(history.hit,hit,code>0.0);
+   // A probe on a mover keeps a direction as long as its view of the hit moves by half a texel at most.
+   var most=f32(sp.counts.x);
+   if(!marks){most=spMovingImages(probe.speed,kept,most);}
    light=mix(history.radiance,fresh.rgb,accumulationShare(history.held,1.0,most));
    images=accumulationCount(history.held,1.0,most);
-   kept=select(history.hit,hit,code>0.0);
    out=vec4f(spQuantize(light,spTargetDither(id,10)),select(2.0*kept,code,code>0.0));
   }
  }
  textureStore(filtered,vec2i(id),out);
- // A probe on a mover writes every direction a mover's: its history is dropped the image it stops.
- textureStore(historyOut,vec2i(id),vec4f(light,spHistoryWord(kept,images,mover||!marks)));
+ // A probe on a mover writes its directions still: the image it stops, it reads them on.
+ textureStore(historyOut,vec2i(id),vec4f(light,spHistoryWord(kept,images,mover)));
 }
 @compute @workgroup_size(8,8)
 fn probeFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){
