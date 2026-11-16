@@ -107,13 +107,16 @@ test('switched off while the host runs, the host is told to stop, let go, and th
 })
 
 /** A stand-in compiler whose fit tells whether its signal was aborted as it began, and answers
- *  once `release` is called or rejects as its signal aborts. */
-function standInFit(t: TestContext) {
+ *  once `release` is called or rejects as its signal aborts — or, `late`, ends only at `release`,
+ *  cancelled then if its signal aborted meanwhile, as a host ends past its grace. */
+function standInFit(t: TestContext, late = false) {
   const ends: (() => void)[] = []
   const fitRagdollInPage = (_: unknown, job: { signal?: AbortSignal }) =>
     new Promise((resolve, reject) => {
       const aborted = job.signal?.aborted ?? false
-      job.signal?.addEventListener('abort', () => reject(new Error('cancelled')), { once: true })
+      const cancel = () => reject(new Error('cancelled'))
+      if (late) return void ends.push(() => (job.signal?.aborted ? cancel() : resolve({ aborted })))
+      job.signal?.addEventListener('abort', cancel, { once: true })
       ends.push(() => resolve({ aborted }))
     })
   t.mock.method(families.browserCompiler, 'load', async () => ({ fitRagdollInPage }) as never)
@@ -147,6 +150,18 @@ test("a fit ended lets go of the world's stop and of the page's signal", async (
   release()
   await fit
   assert.deepEqual(heard(), before, 'no listener of the fit left on either')
+})
+
+test("a fit the page stopped first keeps its own end, the module switched off meanwhile", async (t) => {
+  const { modules, root } = fitWorld()
+  const { release } = standInFit(t, true)
+  const { fitRagdollInPage } = await compilerForFit(root)
+  const page = new AbortController()
+  const fit = fitRagdollInPage(source, { signal: page.signal }, [])
+  page.abort()
+  modules.set('compiler', false)
+  release()
+  await assert.rejects(fit, { message: 'cancelled' }, "the page's cancel, not the module's")
 })
 
 test('two fits the stop refuses are refused each by an error of its own', async (t) => {

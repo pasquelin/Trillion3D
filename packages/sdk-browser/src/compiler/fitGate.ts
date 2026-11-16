@@ -87,7 +87,10 @@ export async function compilerForFit(root: Object3D) {
       try {
         return await fitRagdollInPage(source, { ...job, signal: own.signal }, forced)
       } catch (error) {
-        throw stop.aborted ? moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by) : error
+        // Refused by the module only where its stop is what cancelled the run: a page that stopped
+        // its own fit first keeps its own end, whatever the module does meanwhile.
+        const stopped = own.signal.aborted && own.signal.reason === stop.reason
+        throw stopped ? moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by) : error
       } finally {
         for (const leave of leaves) leave()
       }
