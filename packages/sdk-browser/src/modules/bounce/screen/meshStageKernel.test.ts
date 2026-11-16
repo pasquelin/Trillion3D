@@ -1,11 +1,11 @@
-// The kernels of the meshes' fields stage (`meshStage.ts`): they are ready once compiled, read live; and the lists of the rays are emptied together at the placement (`encode.ts`).
+// The kernels of the meshes' fields stage (`meshStageKernel.ts`): they are ready once compiled, read live; and the lists of the rays are emptied together at the placement (`encode.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { resetRayLists } from '../../../modules/bounce/screen/encode.ts'
-import { meshStageKernel } from './meshStage.ts'
-import { traceSceneEntries } from '../../../modules/bounce/screen/traceSceneWgsl.ts'
+import { resetRayLists } from './encode.ts'
+import { meshStageKernel } from './meshStageKernel.ts'
+import { traceSceneEntries } from './traceSceneWgsl.ts'
 
 test('the meshes’ stage kernel is ready when its compaction and its trace are compiled, and says so live', async () => {
   // The trace reads the meshes' fields: more storage buffers than WebGPU's default, as the engine's device is granted.
