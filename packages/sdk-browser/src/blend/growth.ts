@@ -102,14 +102,6 @@ const followsExclusion = (rt: WebgpuPagesRuntime) => {
   return !water || water.exclusion === worldVariant(rt).exclusion
 }
 
-/** Whether the programs in place are the variant the world asks (`worldVariant`, `sameVariant`) at every frame's entry, nothing made: the
- *  water's cut left out where there are no water programs, which hold none to follow; true where there are no programs. The water's
- *  programs are made with the cut of the programs' variant (`pipelines.ts`), so that variant's is theirs. */
-const followsWorld = (rt: WebgpuPagesRuntime) => {
-  const programs = rt.vis.blendPipelines
-  return !programs || sameVariant(programs.world, worldVariant(rt), !!programs.water)
-}
-
 /** The runtimes whose programs are being built again for the world, by the build in flight (what a barrier waits for, `blendWorldLanding`),
  *  and the variant a refused build was made for (not made again until the plan or the verdict changes, or programs that no longer draw
  *  the items as they are mark the runtime again, `followBlendGraphs`). */
@@ -126,8 +118,17 @@ export function blendWorldLanding(rt: WebgpuPagesRuntime) {
 }
 
 /** The runtimes whose blend programs may no longer draw the items they hold as they now are
- *  (`followBlendGraphs`): checked again at the next image's entry (`followBlendWorld`). */
+ *  (`followBlendGraphs`, `growBlend`): checked again at the next image's entry
+ *  (`followBlendWorld`). */
 const uncovered = new WeakSet<WebgpuPagesRuntime>()
+
+/** The programs of `rt` checked against its items at the next image's entry (`covered`), and
+ *  built again over them where they no longer draw them: a build refused before, made for the items
+ *  as they were, is no answer for those that took new values or joined since. */
+function checkCoverage(rt: WebgpuPagesRuntime) {
+  uncovered.add(rt)
+  refusedFor.delete(rt)
+}
 
 /** Whether the programs of `rt` draw the items it holds as they are, as far as is known: those of a
  *  runtime marked (`uncovered`) checked once more (`programsCover`), the mark dropped once they do. */
@@ -148,12 +149,7 @@ function covered(rt: WebgpuPagesRuntime) {
 export function followBlendGraphs(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) {
   const items = rt.blendState.blendGpu
   for (let at = 0; at < items.length; at++)
-    if (surfaces.has(items[at].surface)) {
-      uncovered.add(rt)
-      // A build refused before is no answer for items that took new values since: built again over them.
-      refusedFor.delete(rt)
-      return
-    }
+    if (surfaces.has(items[at].surface)) return checkCoverage(rt)
 }
 
 /**
@@ -176,7 +172,10 @@ export function followBlendWorld(rt: WebgpuPagesRuntime, device: GPUDevice) {
     refused = refusedFor.get(rt),
     asks = worldVariant(rt)
   if (refused && refused.plan === plan && sameVariant(refused.asks, asks)) return
-  if (followsWorld(rt) && covered(rt)) return
+  // The programs in place are the variant the world asks — the water's cut left out where there are
+  // no water programs, which hold none to follow: theirs is made with the programs' variant
+  // (`pipelines.ts`) — and draw the items as they are.
+  if (sameVariant(before.world, asks, !!before.water) && covered(rt)) return
   const work = buildGranted(
     rt,
     device,
@@ -399,4 +398,8 @@ export function growBlend(
     growTransparentOcclusion(rt)
   }
   mountBlendResources(rt, device)
+  // A graph a copy's surface took while it joined — the compiler arrived after its programs were
+  // granted (`prepareBlendGrowth`) — marked no item (`followBlendGraphs`): the coverage is checked
+  // once, at the next image's entry.
+  if (added.length) checkCoverage(rt)
 }

@@ -3,9 +3,11 @@
 // the blend programs its copy is drawn by among them —, so they are built with its graph; one that
 // joined within a refused round's pause, drawn without it, has the blend programs built again with
 // it by the images after the compiler arrived, its rows taking it (`followCompiled`,
-// `followReleased`, `followBlendGraphs`). A session closed while a
-// join waits for the round has the join answer it closed, never thrown, nothing of its surface taken;
-// so do a world DAG's roots whose actors wear a graph (`addWebgpuWorldRoots`), which wait for it too.
+// `followReleased`, `followBlendGraphs`); a copy joined has the programs checked against it at the
+// next image's entry, a graph its rows took while it joined marking none (`growBlend`). A session
+// closed while a join waits for the round has the join answer it closed, never thrown, nothing of
+// its surface taken; so do a world DAG's roots whose actors wear a graph (`addWebgpuWorldRoots`),
+// which wait for it too.
 // No fixture holds the compiler here: the family is the test's own (`servedFamily`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -51,6 +53,25 @@ test('a glass wearing a graph joins once the compiler arrived: its blend program
     const { refused } = await joining
     assert.equal(refused, undefined)
     assert.equal(blendGraphs(opened.rt), 1, 'the blend programs hold its graph')
+  } finally {
+    opened.dispose()
+    served.restore()
+  }
+})
+
+test('a glass whose copy joined after its programs were granted without its graph: the next image’s entry builds them again with it', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  served.open()
+  const opened = await session(1)
+  try {
+    assert.equal((await opened.join(1, undefined, false, glass())).refused, undefined)
+    // The programs as a grant made before the compiler arrived leaves them: its graph taken by the
+    // glass's rows at an image while the copy still joined (`followBlendGraphs`), no item marked.
+    // No image was drawn since the join (`session`'s `join`): its own mark is the only one.
+    const programs = opened.rt.vis.blendPipelines as unknown as { graphs: unknown[] }
+    programs.graphs = []
+    await blendWorldLanding(opened.rt)
+    assert.equal(blendGraphs(opened.rt), 1, 'its coverage checked once the copy joined: built again')
   } finally {
     opened.dispose()
     served.restore()
