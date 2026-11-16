@@ -1597,8 +1597,11 @@ compile side by side with the visibility programs as they did: a device that can
 the preparation; a session prepared while the module is off reads none. Where the preparation did not
 make them — the module turned on, or its code arrived, after the pyramid — they are the code's ask
 (`askReflectionKernels`, `PassSlotCode.ask`), at each entry and once more at the preparation's end:
-before the first image the frames wait for them; after it no frame waits, the image drawn untraced
-until they landed. What the lighting, the screen probes, the forward programs and the
+before the first image the frames wait for them; after it no frame waits. Until the code is held
+and the kernels landed, the one reader of the session's views resolves the settings as
+`reflectionQuality: 'off'` as well (`reflectionsTraceReady`, read with the module's word): the
+image of the module off, never a view lit from a reflection no ray traced, then the trace swapped
+in at the kernels' landing, told once. What the lighting, the screen probes, the forward programs and the
 debug views read of a view's reflection whatever the trace does stays outside
 (`lighting/reflections/`: the view, its target, lit image, front layer, closures' sides, the trace's
 records and grids, the march's, sample's, reach's and resolve's texts, the hit lighting's list and

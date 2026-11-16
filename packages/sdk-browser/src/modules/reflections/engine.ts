@@ -28,6 +28,15 @@ export type { HardwareGroups } from './trace/traceHardwareGroups.ts'
 export const reflectionsCode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   reflectionsRun(rt.context) ? families.reflections.held() : undefined
 
+/** Whether the session whose visibility state is `vis` holds what its trace runs on: the traced
+ *  reflections' code arrived and the session's kernels landed (`vis.reflectionPipelines`). Until
+ *  both, its views' reflections' settings resolve as `reflectionQuality: 'off'`
+ *  (`createReflectionSettingsReader`): the image of the module off, never a view lit from a
+ *  reflection no ray traced. Allocation-free. */
+export const reflectionsTraceReady = (
+  vis: Pick<WebgpuPagesRuntime['vis'], 'reflectionPipelines'>,
+) => !!families.reflections.held() && !!vis.reflectionPipelines
+
 /** The traced reflections' code fetched as the preparation of the session `rt` starts, where the
  *  module runs: the row's `wanted` is the module's word alone, known at once, so the code is on its
  *  way before the step that makes the depth pyramid and the trace's kernels with it

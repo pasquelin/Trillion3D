@@ -27,6 +27,7 @@ import { translucencyDepthPipelines } from '../../blend/translucencyDepth.ts'
 import { upsampleResponsivePipelines } from '../../blend/translucencyResponsive.ts'
 import { translucencyFits } from '../../blend/translucencyScale.ts'
 import { createScreenReflection } from '../../lighting/reflections/gpu.ts'
+import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
 import { dropAside, releaseSet } from './targetsSet.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -238,7 +239,7 @@ function makeDisplayTargets(
 
 /** The backdrop, the translucency targets and the screen reflection, at the render size. */
 function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: FrameSize) {
-  const { gpu } = rt,
+  const { gpu, vis } = rt,
     { renderWidth: width, renderHeight: height } = size
   gpu.backdrop = createBackdrop(device, width, height, holdsRefraction(rt))
   makeTranslucencyTargets(rt, device, size)
@@ -249,6 +250,9 @@ function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: Frame
     sceneBlends(rt),
     rt.setup.reflectionStatistics,
     closuresHeld(viewClosureMax(rt)),
+    // Its settings trace once the session holds the trace's code and kernels: the image of the
+    // traced reflections module off until both landed.
+    () => reflectionsTraceReady(vis),
   )
 }
 

@@ -10,6 +10,8 @@
 // first image, no frame waits for any compile, the kernels swapped in once they landed. A device
 // that cannot make the trace's kernels refuses the scene at its preparation, as it always did; the
 // code is fetched as the preparation starts, and the kernels compile beside the visibility programs.
+// Turned on after the first image, the images are drawn as with the module off until the code is
+// held and the kernels landed — never a view lit from a reflection no ray traced —, then traced.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { REFLECTIONS_MODULE } from '../../../../sdk-core/src/modules/reflections/descriptor.ts'
@@ -18,6 +20,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { createReflectionSettingsReader } from '../../lighting/reflections/settings.ts'
 import { createReflectionsGate } from './world/engine.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 
 type Session = ReturnType<typeof litSession>
 
@@ -204,4 +207,40 @@ test('opened with the module off, turned on after its first image: no frame held
   const waited = await until(session, () => held(session).kernels && held(session).grids > 0)
   assert.deepEqual(waited, [], 'no frame waited for any compile')
   assert.deepEqual([held(session).kernels, held(session).grids > 0], [true, true])
+})
+
+test("turned on after the first image: drawn as `reflectionQuality: 'off'` until the code is held and the kernels landed, no frame held, then traced", async (t) => {
+  const world = tracedWorld(t)
+  world.modules.page.set('reflections', false)
+  const session = world.open()
+  const { rt, backend } = session
+  await backend.prepare()
+  await draw(backend, 2)
+  world.modules.page.set('reflections', true)
+  // Each image staged, unflushed (a page's read waits for the code and the kernels): whether the
+  // session held the code and the kernels as it was drawn, and whether its view was staged traced.
+  const drawn: [ready: boolean, traced: boolean][] = []
+  const waited: string[] = []
+  const image = () => {
+    const ready = !!world.served.demand.held() && !!rt.vis.reflectionPipelines
+    const staged = rt.gpu.reflection?.stagedFrame
+    backend.render(cameraAt(0.1 + drawn.length * 0.02, 5))
+    for (const label of session.waitedFor()) waited.push(label)
+    const reflection = rt.gpu.reflection
+    if (reflection && reflection.stagedFrame !== staged)
+      drawn.push([ready, !!reflection.frame.settings?.enabled])
+  }
+  // The code on its way behind the test's gate: the images drawn without it.
+  image()
+  image()
+  world.served.open()
+  for (let at = 0; at < 50 && !drawn.at(-1)?.[1]; at++) {
+    await turn()
+    image()
+  }
+  assert.deepEqual(waited, [], 'no frame waited for the code nor the kernels')
+  assert.ok(drawn.some(([ready]) => !ready), 'images drawn before the code and the kernels landed')
+  const wrong = drawn.filter(([ready, traced]) => ready !== traced)
+  assert.deepEqual(wrong, [], "drawn as 'off' until both landed, traced from the image after")
+  assert.equal(drawn.at(-1)?.[1], true, 'then traced')
 })

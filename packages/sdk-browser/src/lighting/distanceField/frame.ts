@@ -19,6 +19,7 @@ import {
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { createReflectionSettingsReader } from '../reflections/settings.ts'
+import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'
 import {
   createDistanceFieldScene,
@@ -102,7 +103,9 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         : undefined,
     ),
     settings: {} as GlobalDistanceFieldSettings,
-    reflections: createReflectionSettingsReader(),
+    // Read as the views' reflections read them: the march through the field asked once the session
+    // holds the trace's code and kernels.
+    reflections: createReflectionSettingsReader(() => reflectionsTraceReady(rt.vis)),
     time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
