@@ -1,5 +1,6 @@
 import { isTexture } from '../texture/contract.ts'
 import { EngineError } from '../contracts/cache.ts'
+import { renamed } from '../contracts/renamedNames.ts'
 import { STRONGEST_FIRST, type RenderSettingSource } from '../runtime/renderSettings.ts'
 import {
   mergeModuleParts,
@@ -220,17 +221,22 @@ export function createModuleManager<Name extends string, Context, Instance>(
       descriptorOf(name),
       STRONGEST_FIRST.flatMap((source) => layers[source].get(name) || []),
     )
+  // A module named as it was before it was renamed (a page's word, an editor's project) is read
+  // under its new name.
+  const current = (name: Name) => renamed('module', name)
   const manager: ModuleManager<Name, Context> = {
-    set(source, name, value) {
+    set(source, given, value) {
+      const name = current(given)
       const decision = resolveModuleOption(descriptorOf(name), value)
       if (decision === undefined) layers[source].delete(name)
       else layers[source].set(name, decision)
       written.add(name)
     },
     clear: (source, name) => manager.set(source, name, null),
-    word: (source, name) => layers[source].get(name),
-    runs: (name) => running.has(name),
-    state(name) {
+    word: (source, name) => layers[source].get(current(name)),
+    runs: (name) => running.has(current(name)),
+    state(given) {
+      const name = current(given)
       descriptorOf(name)
       const by = disposed ? undefined : enabledModules(descriptors, byName, layers).get(name)
       const decided = decidingSource(layers, name) ?? 'default'
