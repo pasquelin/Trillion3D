@@ -500,7 +500,6 @@ const historiesText = (
  var guide:array<vec4f,${rows}>;var other:array<vec4f,${rows}>;var blurIn:Px;
  for(var r=0;r<${rows};r++){
   guide[r]=guideAt(back[r]);
-  if(resurrecting){other[r]=resurrectedGuideAt(pixel[r],closest[r]);}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
@@ -526,22 +525,9 @@ const historiesText = (
    exposedHistory[r]=${cast(V3, 'guide[r].rgb*guide[r].rgb')};
   }
  }
+ // The resurrected frame's guide and the texels closer to it, filled where a tile resurrects
+ // (\`resurrectText\`).
  var closer:array<bool,${rows}>;
- if(resurrecting){
-  var gap:PxW1;
-  for(var r=0;r<${rows};r++){
-   let ei=exposedInput[r];let past=${cast(V3, 'other[r].rgb*other[r].rgb')};
-   let d=abs(ei-exposedHistory[r])-abs(ei-past);
-   gap[r]=d.x+d.y+d.z;
-  }
-  let total=sum3x3W1(gap);
-  var counts:PxW1;
-  for(var r=0;r<${rows};r++){counts[r]=select(${F}(0.0),${F}(1.0),total[r]>${wgslF32(CLOSER_SUM)});}
-  let count=sum3x3W1(counts);
-  for(var r=0;r<${rows};r++){
-   closer[r]=count[r]>${wgslF32(CLOSER_MORE_THAN)}&&(word[r]&${REPROJECT_BITS.resurrectionOffScreen}u)==0u&&!asksRestart(word[r]);
-  }
- }
  // @cut histories keep: if(f32(exposedInput[0].x)+f32(exposedInput[1].y)+f32(exposedHistory[${Math.min(2, rows - 1)}].z)+f32(exposedHistory[${Math.min(3, rows - 1)}].x)+f32(blurIn[0].w)+select(0.0,1.0,closer[0])+select(0.0,1.0,closer[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(3.0));}`
 
 /** The rejection of the last image's history. A settled texel holds the input in its history's box
@@ -580,8 +566,37 @@ const holdText = (
  // @cut measure keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(6.0));}
  var resurrect:array<bool,${rows}>;`
 
-/** The resurrected frame's rejection, measured where some texel of the workgroup is closer. */
-const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(resurrecting){
+/** The texels closer to the resurrected frame than to the last image's history: over the 3×3, the
+ *  channels' differences to the last image's history less those to the frame's sum past
+ *  `CLOSER_SUM` at more than `CLOSER_MORE_THAN` texels, the texel not off the frame's screen, its
+ *  material asking no restart. */
+const closerText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => `   var gap:PxW1;
+   for(var r=0;r<${rows};r++){
+    let ei=exposedInput[r];let past=${cast(V3, 'other[r].rgb*other[r].rgb')};
+    let d=abs(ei-exposedHistory[r])-abs(ei-past);
+    gap[r]=d.x+d.y+d.z;
+   }
+   let total=sum3x3W1(gap);
+   var counts:PxW1;
+   for(var r=0;r<${rows};r++){counts[r]=select(${F}(0.0),${F}(1.0),total[r]>${wgslF32(CLOSER_SUM)});}
+   let count=sum3x3W1(counts);
+   for(var r=0;r<${rows};r++){
+    closer[r]=count[r]>${wgslF32(CLOSER_MORE_THAN)}&&(word[r]&${REPROJECT_BITS.resurrectionOffScreen}u)==0u&&!asksRestart(word[r]);
+   }`
+
+/** The resurrected frame's rejection, measured where some texel of the workgroup is closer. The
+ *  frame's guide is read and the texels closer to it found only in a tile where some written texel
+ *  is rejected below `NOT_GOOD_ENOUGH`, the one a texel closer must be to be worth it: elsewhere no
+ *  texel is resurrected whatever the frame holds, and the tile reads none of it. */
+const resurrectText = (rows: LaneRows, t: RejectionTypes) => {
+  const { F, V3, cast } = t
+  return ` if(resurrecting){
+  var rejectedSome=false;
+  for(var r=0;r<${rows};r++){rejectedSome=rejectedSome||(blend[r]<${wgslF32(NOT_GOOD_ENOUGH)}&&inner[r]);}
+  if(anyThread(rejectedSome)){
+   for(var r=0;r<${rows};r++){other[r]=resurrectedGuideAt(pixel[r],closest[r]);}
+${closerText(rows, t)}
+  }
   var worth=false;
   for(var r=0;r<${rows};r++){worth=worth||(closer[r]&&blend[r]<${wgslF32(NOT_GOOD_ENOUGH)}&&inner[r]);}
   if(anyThread(worth)){
@@ -603,6 +618,7 @@ const resurrectText = (rows: LaneRows, { F, V3, cast }: RejectionTypes) => ` if(
   }
  }
  // @cut resurrect keep: if(f32(blend[0])+f32(blend[1])+f32(blend[${Math.min(2, rows - 1)}])+f32(blend[${Math.min(3, rows - 1)}])+f32(clampBlend[0])+f32(clampBlend[${Math.min(3, rows - 1)}])+select(0.0,1.0,resurrect[0])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(7.0));}`
+}
 
 /** The history each pixel keeps, its edges' 3×3 minimum, and the lift and the raise its words
  *  store. */
