@@ -7,7 +7,6 @@ import { resolveSurfaceCacheSettings } from '../../../../sdk-core/src/lighting/s
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
@@ -91,17 +90,16 @@ export function noteTraceRefusal(rt: WebgpuPagesRuntime, why: string | undefined
  *  nothing a view shows — lit as without the tracer — and nothing wakes for it; the next image drawn for anything else asks again. */
 export const pathTracingRefused = (rt: WebgpuPagesRuntime) => owned.get(rt)?.said !== undefined
 
-/** Gives back the path tracer's own scene trace and its hold, retired with the image that may
- *  still name them (`retire`): the view is no more path traced. Whether the session held them. */
+/** Gives back the path tracer's own scene trace, retired with the image that may still name it
+ *  (it retires its own), and its hold: the view is no more path traced. Whether the session held
+ *  them. */
 export function releasePathTracingRays(rt: WebgpuPagesRuntime) {
   const own = owned.get(rt)
   if (!own) return false
   owned.delete(rt)
-  const release = () => {
-    own.sceneTrace?.dispose()
-    own.maskHold.dispose()
-  }
-  const { device } = rt.gpu
-  retireOrDestroy(device, { destroy: release })
+  // The trace retires its own textures and buffers with the bytes they hold (`HeldSet.dispose`,
+  // `ensureSet`); the hold names programs alone, no GPU memory.
+  own.sceneTrace?.dispose()
+  own.maskHold.dispose()
   return true
 }
