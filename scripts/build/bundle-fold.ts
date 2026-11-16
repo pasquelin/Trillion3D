@@ -55,6 +55,7 @@ export const FAMILY_MODULES = {
   translucencyVolume: ['sdk-browser/src/modules/translucencyVolume/translucencyVolumeCode.js'],
   sortedTranslucency: ['sdk-browser/src/modules/sortedTranslucency/sortedTranslucencyCode.js'],
   reflectionCaptures: ['sdk-browser/src/modules/reflectionCaptures/reflectionCapturesCode.js'],
+  planarReflections: ['sdk-browser/src/modules/planarReflections/planarReflectionsCode.js'],
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
   displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],

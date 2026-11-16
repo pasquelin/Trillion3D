@@ -24,7 +24,7 @@ import { followVirtualTextures } from '../../modules/virtualTextures/follow/engi
 import { followBakedLight } from '../../modules/bakedLight/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../../modules/reflectionCaptures/engine.ts'
-import { renderPlanarReflections } from '../../modules/planarReflections/encodePlanarReflection.ts'
+import { renderPlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { renderSkyMeshes, type PersistentViews } from '../render/encodeSkyMeshes.ts'
 import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'

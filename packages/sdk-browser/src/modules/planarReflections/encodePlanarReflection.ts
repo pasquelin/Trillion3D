@@ -319,6 +319,17 @@ export function disposePlanarReflections(rt: WebgpuPagesRuntime) {
   states.delete(rt)
 }
 
+/** The planar reflections module's stop (`PassSlotCode.release`): every mirrored view given up as
+ *  when the scene holds none (`releaseAll`) — it leaves the persistent views at once, and what it
+ *  holds on the GPU is retired once the device answered what it asked —, the pipelines kept on the
+ *  session's handle of the device, found made by the next mirror. Whether it held any. */
+export function releasePlanarReflections(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt)
+  if (!state?.held.size) return false
+  releaseAll(rt, state)
+  return true
+}
+
 /** The first layer of the reflection target `target` as a 2D view, kept for the target it was made on. */
 function firstLayer(state: PlanarState, target: GPUTexture) {
   if (state.layer?.target !== target)
