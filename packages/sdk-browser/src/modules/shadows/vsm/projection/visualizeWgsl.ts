@@ -1,6 +1,6 @@
 /**
  * THE VIRTUAL SHADOW MAP VIEWS' PROJECTION (`visualizePass.ts`): the two kernels that draw, for each pixel, what its lights' last rays read, in the colour the chosen view gives it. They are the
- * suns' and the local lights' projection (`projectionWgsl.ts`) run again with a trace that keeps the page its last ray read (`vsmSeen`, `../trace/traceRayWgsl.ts`), and write a colour
+ * suns' and the local lights' projection (`projectionWgsl.ts`) run again with a trace that keeps the page its last ray read (`vsmSeen`, `../../../../lighting/shadows/vsm/trace/traceRayWgsl.ts`), and write a colour
  * where the projection writes a share: the suns' kernel writes the sum of the suns, the local lights' kernel reads it and adds the local lights', in the order of the lights. A light
  * the view chooses (`shadowVisualizeLightName`) is drawn alone and in full colour; else every light adds a quarter of its colour to the pixel's. The views of the pages read the page's
  * state in the pool's page record (`vsmPoolPageInfo`).
@@ -15,25 +15,25 @@ import { wgslF32 } from '../../../../../../math/src/wgsl/number.ts'
 import { greenToRedTurbo } from '../../../../../../math/src/wgsl/turbo.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { NO_INDEX } from '../../../../../../math/src/wgsl/constants.ts'
-import { VIEW_WGSL } from '../../../deferred/worldAtWgsl.ts'
-import { DIRECT_LIGHT_WGSL } from '../../../direct/lightWgsl.ts'
-import { pixelCellWgsl } from '../../../direct/lightingWgsl.ts'
-import { SHADOW_SLICE_WGSL } from '../../../direct/shadowSlice.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE, VSM_UNIT_PER_CM } from '../constants.ts'
-import { VSM_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
-import { vsmGrayscale, vsmIntToColor, vsmVirtualPageColor } from '../debug/pageColorWgsl.ts'
-import { VSM_TRACE_RESULT_WGSL } from '../trace/traceCommonWgsl.ts'
-import { VSM_TRACE_KINDS_LOCAL, VSM_TRACE_KINDS_SUN } from '../trace/traceWgsl.ts'
-import type { VsmBindingSpec } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
+import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
+import { DIRECT_LIGHT_WGSL } from '../../../../lighting/direct/lightWgsl.ts'
+import { pixelCellWgsl } from '../../../../lighting/direct/lightingWgsl.ts'
+import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
+import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE, VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { vsmGrayscale, vsmIntToColor, vsmVirtualPageColor } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
+import { VSM_TRACE_RESULT_WGSL } from '../../../../lighting/shadows/vsm/trace/traceCommonWgsl.ts'
+import { VSM_TRACE_KINDS_LOCAL, VSM_TRACE_KINDS_SUN } from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import type { VsmBindingSpec } from '../../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import {
   LOCALS_LANE_LIGHT,
   LOCALS_OWN,
   VSM_PROJECTION_PIXEL_OF_WGSL,
-} from '../../../../modules/shadows/vsm/projection/projectionEntryWgsl.ts'
-import { VSM_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
-import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from '../../../../modules/shadows/vsm/projection/projectionPixelWgsl.ts'
-import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from '../../../../modules/shadows/vsm/projection/projectionRegionWgsl.ts'
+} from './projectionEntryWgsl.ts'
+import { VSM_LIGHT_GRID_WGSL } from '../../../../lighting/shadows/vsm/projection/lightGridWgsl.ts'
+import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
+import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
 import {
   BINDINGS_WGSL,
   PROJECTION_VIEW,
@@ -41,7 +41,7 @@ import {
   VSM_PROJECTION_BINDING,
   projectionCommon,
   traceDeps,
-} from '../../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+} from './projectionWgsl.ts'
 
 /** The tables the views read: the projection's but the counters, with the pool's page records. */
 const VSM_VISUALIZE_VSM_SPECS: readonly VsmBindingSpec[] = [
@@ -189,7 +189,7 @@ fn vsmVisualizeOutput(k:u32,r:VsmTraceResult,accumulator:vec4f,directional:bool)
 
 /**
  * @internal The colour a light adds at a pixel in the overdraw view (`vsmVisualizeOutput`, in the place of the views' above in a pool that holds the slice of counts): the count of draws of the pool texel the
- * light's last ray read, in the red channel, the lights' counts added when every light is shown. The post pass (`../../../../modules/shadows/vsm/debug/visualizeView.ts`) gives the count its colour.
+ * light's last ray read, in the red channel, the lights' counts added when every light is shown. The post pass (`../debug/visualizeView.ts`) gives the count its colour.
  */
 export const VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL = wgslBlock(
   'VSM_VISUALIZE_OVERDRAW_OUTPUT_WGSL',

@@ -5,7 +5,7 @@ import {
   vsmVisualizeLocalsWgsl,
   vsmVisualizePerLightWgsl,
   vsmVisualizeSunsWgsl,
-} from '../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
+} from '../../modules/shadows/vsm/projection/visualizeWgsl.ts'
 import { vsmDenoiseWgsl } from '../../modules/shadows/vsm/denoise/denoiseWgsl.ts'
 import { vsmPenumbraWgsl } from '../../modules/shadows/vsm/denoise/penumbraWgsl.ts'
 import {

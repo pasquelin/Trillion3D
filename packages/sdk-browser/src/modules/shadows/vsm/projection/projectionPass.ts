@@ -40,7 +40,7 @@ import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { writeVsmProjectionView } from './projectionViewWrite.ts'
 import { registeredToonProfiles, toonShadowExtinctions } from '../../../../lighting/toon/registry.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
-import type { VsmVisualizeRequest } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
+import type { VsmVisualizeRequest } from './visualizePass.ts'
 
 /** The camera the pixels are reconstructed with. */
 interface VsmProjectionCamera {

@@ -15,7 +15,7 @@ import { releaseVsmHairProjection } from '../../../../lighting/shadows/vsm/setHe
 import { PER_LIGHT_MASK_LAYERS, onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
-import { encodeVsmVisualize, vsmVisualizeRequest } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
+import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
 import {
   encodeFirstPersonSelfShadow,
   keepFirstPersonSelfShadow,

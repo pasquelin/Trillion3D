@@ -29,7 +29,7 @@ import {
   vsmVisualizePerLightWgsl,
   vsmVisualizeSpecs,
   vsmVisualizeSunsWgsl,
-} from '../../../lighting/shadows/vsm/projection/visualizeWgsl.ts'
+} from './projection/visualizeWgsl.ts'
 
 const MAPS = { coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 } as const
 const OFF = vsmLayout(MAPS)

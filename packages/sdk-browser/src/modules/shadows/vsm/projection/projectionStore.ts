@@ -8,7 +8,7 @@ import { VSM_PROJECTION_VIEW_BYTES } from '../../../../lighting/shadows/vsm/proj
 import { vsmFrameSetHeld, type VsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { ViewWords } from './projectionViewWrite.ts'
 import type { PerLightLights } from './perLightPass.ts'
-import type { VsmVisualizeRequest } from '../../../../lighting/shadows/vsm/projection/visualizePass.ts'
+import type { VsmVisualizeRequest } from './visualizePass.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 
