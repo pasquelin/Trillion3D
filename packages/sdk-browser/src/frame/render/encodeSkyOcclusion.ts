@@ -10,7 +10,7 @@ import type { DistanceFieldScene } from '../../lighting/distanceField/scene.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { viewOf } from '../../materials/surface/surfaceOutputs.ts'
-import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
+import type { DfaoInputs } from '../../lighting/distanceField/ao/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord, type Written } from '../frameRecord.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
@@ -34,15 +34,6 @@ const held = frameRecord<Written<SkyOcclusionGate>>({
 
 /** The place of the normals in the surfaces' views. */
 const NORMALS_VIEW = viewOf('normalRough')
-
-/** What the frame gives the occlusion (`sourcesOf`), written in place at each ask and read by the
- *  caller at once. */
-const sources = frameRecord({
-  device: undefined as unknown as GPUDevice,
-  depth: undefined as unknown as HizDepth,
-  normals: undefined as unknown as GPUTextureView,
-  vectors: undefined as GPUTextureView | undefined,
-})
 
 /**
  * WHETHER THE SKY LIGHT IS OCCLUDED BY THE DISTANCE FIELDS THIS IMAGE, the gate: the view is the main one
@@ -92,18 +83,23 @@ export function skyOcclusionPlanned(rt: WebgpuPagesRuntime) {
   return !!sourcesOf(rt, false)
 }
 
-/** What the frame gives the occlusion that it draws from: the depth pyramid this image built, the surfaces' normals,
- *  the vectors of motion the velocity stage measured; none while the frame lacks the first two. Written in place (`sources`). */
-export function sourcesOf(rt: WebgpuPagesRuntime, drawn = true) {
+/** What the occlusion draws from (`sourcesOf`), written into the record it is given. */
+export type SkyOcclusionSources = Pick<DfaoInputs, 'depth' | 'surfaceNormals' | 'vectors'>
+
+/** The device the occlusion is drawn on where the frame gives it what it draws from — the depth pyramid this image built, the
+ *  surfaces' normals, the vectors of motion the velocity stage measured —, written into `into` where it is given; none while the
+ *  frame lacks the first two. */
+export function sourcesOf(rt: WebgpuPagesRuntime, drawn = true, into?: SkyOcclusionSources) {
   const { gpu, vis, run } = rt
   const depth = vis.gpuHiz?.depth()
   const normals = gpu.surfaces?.views()[NORMALS_VIEW]
   if (!gpu.device || !depth || !normals || (drawn && !run.depthDrawn)) return undefined
   if (!wantsContractLighting(rt) || !drawsLit(run.diagnostic)) return undefined
-  const { velocity } = gpu
-  sources.device = gpu.device
-  sources.depth = depth
-  sources.normals = normals
-  sources.vectors = velocity?.active && velocity.measured ? velocity.vectors : undefined
-  return sources
+  if (into) {
+    const { velocity } = gpu
+    into.depth = depth
+    into.surfaceNormals = normals
+    into.vectors = velocity?.active && velocity.measured ? velocity.vectors : undefined
+  }
+  return gpu.device
 }

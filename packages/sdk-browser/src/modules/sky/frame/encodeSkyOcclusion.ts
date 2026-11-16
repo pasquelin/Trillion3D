@@ -45,7 +45,8 @@ const image = frameRecord<DfaoImage>({
   velocity: false,
 })
 
-/** What the occlusion is given, written over at each image: a frame record (`frameRecord`). */
+/** What the occlusion is given, written over at each image (`frameRecord`) and let go once it is
+ *  encoded: no resource of an image named past it. */
 const inputs: DfaoInputs = frameRecord<DfaoInputs>({
   depth: undefined as never,
   surfaceNormals: undefined as never,
@@ -118,18 +119,15 @@ export function encodeSkyOcclusion(
   state.read = undefined
   state.use = NO_SKY_LIGHT_OCCLUSION
   const gate = rt.bounce.wanted ? undefined : skyOcclusionGate(rt, false)
-  const sources = gate && sourcesOf(rt)
-  if (!gate || !sources) return releaseSkyOcclusion(state)
+  const device = gate && sourcesOf(rt, true, inputs)
+  if (!gate || !device) return releaseSkyOcclusion(state)
   const { scene, part, settings } = gate
   // The camera the history's image was drawn with: the view's, where that image is the one before; a history that skipped an
   // image holds none and starts again, as after a cut.
   const before = cameraSeen(previousCameraOf(rt), state.seen)
   const cut = rt.run.gate.temporalRevision !== state.revision || !before
   state.revision = rt.run.gate.temporalRevision
-  const drawn = describe(rt, cam, before, !!sources.vectors)
-  inputs.depth = sources.depth
-  inputs.surfaceNormals = sources.normals
-  inputs.vectors = sources.vectors
+  const drawn = describe(rt, cam, before, !!inputs.vectors)
   inputs.field = scene
   inputs.objects = scene.meshes.generation > 0 ? scene.meshes : undefined
   inputs.settings = settings
@@ -137,13 +135,15 @@ export function encodeSkyOcclusion(
   occlusionDistances(rt.distanceFields!.settings, part.light.occlusionMaxDistance, inputs.distances)
   inputs.historyCut = cut
   inputs.skyShadows = shadowsCode()?.capsuleSkyShadows(rt, cam)
-  const view = encodeDistanceFieldOcclusion(state.dfao, sources.device, encoder, inputs)
-  // Nothing of the image named past its encode: the sky's shadows are the capsules' callback.
-  inputs.skyShadows = undefined
+  const view = encodeDistanceFieldOcclusion(state.dfao, device, encoder, inputs)
+  // Nothing of the image named past its encode: its targets, its fields, the sky's shadows (the
+  // capsules' callback).
+  inputs.depth = inputs.surfaceNormals = undefined as never
+  inputs.vectors = inputs.field = inputs.objects = inputs.skyShadows = undefined
   state.seen = rt.run.frame
   if (!view) return
   writeDfaoRead(state.dfaoRead, drawn, settings)
-  sources.device.queue.writeBuffer(view.readParams, 0, state.dfaoRead)
+  device.queue.writeBuffer(view.readParams, 0, state.dfaoRead)
   state.read = readOf(state, view.packed, view.readParams)
   state.use = useOf(state, settings.specularMode, settings.specularStrength)
 }
