@@ -67,12 +67,21 @@ export interface StandaloneState {
   /** Whether the last image marked other lights than the image before (`writeLightBits`): a light joined or left the lights evaluated
    *  apart — its material ready at last, its function taken off —, which moves the light its pages hold. */
   moved: boolean
+  /** The lights ready of an image (`readyStandalone`): their records, kept from one image to the next and rewritten in place, and
+   *  the answer that lists them — read before the next image asks again. */
+  readonly lightsHeld: HeldLight[]
+  readonly apart: { readonly ready: ReadyLight[]; pending: boolean }
+  /** The dispatches of an image (`uploadStandalone`): their records, kept and rewritten in place the same way, and the answer that
+   *  lists them. */
+  readonly passesHeld: HeldPass[]
+  readonly prepared: { readonly passes: StandalonePass[]; flags: GPUBuffer; given: GPUBuffer | undefined }
 }
 
 export function createStandaloneState(device: GPUDevice): StandaloneState {
+  const flags = flagsBuffer(device, 1)
   return {
     device,
-    flags: flagsBuffer(device, 1),
+    flags,
     flagWords: 1,
     flagsHeld: new Uint32Array(1),
     flagsNext: new Uint32Array(1),
@@ -81,6 +90,10 @@ export function createStandaloneState(device: GPUDevice): StandaloneState {
     blocksHeld: new Uint8Array(0),
     blocksNext: new Uint8Array(0),
     moved: false,
+    lightsHeld: [],
+    apart: { ready: [], pending: false },
+    passesHeld: [],
+    prepared: { passes: [], flags, given: undefined },
   }
 }
 
@@ -166,10 +179,9 @@ function writeMaterialBlock(
 
 /** A light function material ready to be drawn or evaluated: its program, the block of its material and its bytes, the bind entries of
  *  the maps it reads (none for a plain material), and whether its maps are read at the detail the slot shows. One record for each
- *  material, rewritten at each ask (`readyMaterial`): read before the material is asked again. */
+ *  material of a runtime, rewritten at each ask (`readyMaterial`): read before the material is asked again. */
 export interface ReadyMaterial {
   readonly program: StandaloneMaskProgram
-  readonly block: ArrayBuffer
   readonly bytes: Uint8Array<ArrayBuffer>
   readonly entries: readonly GPUBindGroupEntry[]
   readonly warm: boolean
@@ -187,11 +199,14 @@ interface HeldReady {
   warm: boolean
 }
 
-/** The answer of each material (`HeldReady`), made at its first ask. */
-const heldReady = new WeakMap<Material, HeldReady>()
+/** The answer of each material (`HeldReady`) by runtime, made at its first ask: what it names of a runtime — the bind entries of
+ *  its maps, their views and sampler — goes with the runtime, never kept by a material the page keeps after the session closed. */
+const heldReady = new WeakMap<object, WeakMap<Material, HeldReady>>()
 
-function heldReadyOf(material: Material) {
-  let held = heldReady.get(material)
+function heldReadyOf(rt: WebgpuPagesRuntime, material: Material) {
+  let ofRuntime = heldReady.get(rt)
+  if (!ofRuntime) heldReady.set(rt, (ofRuntime = new WeakMap()))
+  let held = ofRuntime.get(material)
   if (!held) {
     const block = new ArrayBuffer(0)
     held = {
@@ -204,7 +219,7 @@ function heldReadyOf(material: Material) {
       entries: NO_ENTRIES,
       warm: false,
     }
-    heldReady.set(material, held)
+    ofRuntime.set(material, held)
   }
   return held
 }
@@ -228,7 +243,7 @@ export function readyMaterial(
   if (graphWaits(material)) return 'waits'
   const maps = mapsOf(rt)
   const graph = usableGraphStandalone(material)
-  const held = heldReadyOf(material)
+  const held = heldReadyOf(rt, material)
   const { program, places } = held
   program.graph = graph
   program.mapped = !graph && !!material.emissiveMap
@@ -258,6 +273,21 @@ export interface ReadyLight {
   readonly material: Uint8Array<ArrayBuffer>
 }
 
+/** A light ready, as its state keeps it (`StandaloneState.lightsHeld`): rewritten at each image. */
+type HeldLight = { -readonly [K in keyof ReadyLight]: ReadyLight[K] }
+
+/** The lights apart from the atlas ready this image, and whether one is not. */
+export interface StandaloneReady {
+  readonly ready: readonly ReadyLight[]
+  readonly pending: boolean
+}
+
+/** No light ready: one list, shared and never written. */
+export const NO_READY_LIGHTS: readonly ReadyLight[] = Object.freeze([])
+
+/** The answer of an image with no light apart from the atlas: one record, shared and never written. */
+const NONE_READY: StandaloneReady = Object.freeze({ ready: NO_READY_LIGHTS, pending: false })
+
 /** One dispatch of an image: the kernel over a light's block, at `offset` of the buffer, `bytes` long, over the tiles of the light's
  *  `slot` (its rank) in the compacted list. */
 interface StandalonePass {
@@ -268,6 +298,9 @@ interface StandalonePass {
   /** The bind entries of the colour atlas of the maps, none for a material that reads no texture. */
   readonly maps: readonly GPUBindGroupEntry[]
 }
+
+/** A dispatch, as its state keeps it (`StandaloneState.passesHeld`): rewritten at each image. */
+type HeldPass = { -readonly [K in keyof StandalonePass]: StandalonePass[K] }
 
 /** What the image does with the lights apart from the atlas: the dispatches, the bits that mark the lights, the buffer of the blocks. */
 export interface StandalonePrepared {
@@ -280,35 +313,42 @@ export interface StandalonePrepared {
  * The lights apart from the atlas that are ready this image, and whether one is not (`pending`) — one whose graph waits for the
  * material graph's compiler is left out and not pending (`readyMaterial`). Each light's material is
  * compiled for the kernel (`graphStandaloneOf`) and its kernel started; its textures are asked to join the colour atlas of the maps
- * and to be read at the detail a slot of `slotSize` texels shows.
+ * and to be read at the detail a slot of `slotSize` texels shows. The answer is `state`'s, rewritten at each image (none apart: one
+ * shared and never written, `NONE_READY`): an image makes nothing.
  */
 export function readyStandalone(
+  state: StandaloneState,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   format: AtlasFormat,
   slotSize: number,
-): { ready: ReadyLight[]; pending: boolean } {
-  const ready: ReadyLight[] = []
-  let pending = false
+): StandaloneReady {
+  const lights = standaloneLightFunctions(rt)
+  if (!lights.length) return NONE_READY
+  const { apart, lightsHeld } = state
+  const { ready } = apart
+  ready.length = 0
+  apart.pending = false
   asked.device = device
   asked.format = format
-  for (const light of standaloneLightFunctions(rt)) {
+  for (let at = 0; at < lights.length; at++) {
+    const light = lights[at]!
     const material = readyMaterial(rt, light.material, kernelReady, slotSize)
     if (material === 'waits') continue
     if (!material) {
-      pending = true
+      apart.pending = true
       continue
     }
-    if (!material.warm) pending = true
-    ready.push({
-      light,
-      kernel: kernelOf(device, format, material.program),
-      mapped: standaloneMaskMapped(material.program),
-      bytes: standaloneMaskBytes(material.program),
-      material: material.bytes,
-    })
+    if (!material.warm) apart.pending = true
+    const held = (lightsHeld[ready.length] ??= {} as HeldLight)
+    held.light = light
+    held.kernel = kernelOf(device, format, material.program)
+    held.mapped = standaloneMaskMapped(material.program)
+    held.bytes = standaloneMaskBytes(material.program)
+    held.material = material.bytes
+    ready.push(held)
   }
-  return { ready, pending }
+  return apart
 }
 
 /** The device and the format of the masks `readyStandalone` asks the kernels of, rewritten by each
@@ -370,9 +410,14 @@ export function uploadStandalone(
   ready: readonly ReadyLight[],
 ): StandalonePrepared {
   writeLightBits(state, rt, device, ready)
+  const { prepared, passesHeld } = state
+  const { passes } = prepared
+  passes.length = 0
+  prepared.flags = state.flags
   if (!ready.length) {
     releaseBlocks(state, device)
-    return { passes: [], flags: state.flags, given: undefined }
+    prepared.given = undefined
+    return prepared
   }
   const align = device.limits.minUniformBufferOffsetAlignment
   let widest = 0
@@ -405,15 +450,16 @@ export function uploadStandalone(
     state.blocksNext = state.blocksHeld
     state.blocksHeld = data
   }
-  return {
-    passes: ready.map((r, at) => ({
-      slot: r.light.slot,
-      kernel: r.kernel,
-      offset: at * stride,
-      bytes: r.bytes,
-      maps: (r.mapped && maps.entries()) || [],
-    })),
-    flags: state.flags,
-    given: state.given,
+  for (let at = 0; at < ready.length; at++) {
+    const r = ready[at]!
+    const pass = (passesHeld[at] ??= {} as HeldPass)
+    pass.slot = r.light.slot
+    pass.kernel = r.kernel
+    pass.offset = at * stride
+    pass.bytes = r.bytes
+    pass.maps = (r.mapped && maps.entries()) || NO_ENTRIES
+    passes.push(pass)
   }
+  prepared.given = state.given
+  return prepared
 }

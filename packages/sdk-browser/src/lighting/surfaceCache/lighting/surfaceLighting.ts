@@ -62,6 +62,7 @@ import { LIGHTING_PARAMS, lightSlotsOf } from './layout.ts'
 import {
   createStandaloneState,
   disposeStandaloneState,
+  NO_READY_LIGHTS,
   readyStandalone,
   uploadStandalone,
   type ReadyLight,
@@ -943,7 +944,8 @@ export function lightFunctionsUploaded(
 function lightStep(step: LightingStep) {
   const { state, rt, device, encoder, cache, settings, atlases, inputs, shape, format } = step
   // The light functions the atlas holds no slot of: those ready have their masks made by the program of their material.
-  const apart = readyStandalone(rt, device, format, lightFunctionSlotSize(rt, device))
+  const standalone = (state.standalone ??= createStandaloneState(device))
+  const apart = readyStandalone(standalone, rt, device, format, lightFunctionSlotSize(rt, device))
   markStandalonePending(rt, apart.pending)
   const { traced, scene, rays } = tracedOf(
     state,
@@ -985,7 +987,7 @@ function lightStep(step: LightingStep) {
       rt,
       device,
       settings,
-      traced || field ? apart.ready : [],
+      traced || field ? apart.ready : NO_READY_LIGHTS,
     ),
   })
   const runs = stillRuns(rt, state, settings, historyLost, !!stochastic)

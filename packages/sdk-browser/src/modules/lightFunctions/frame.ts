@@ -183,15 +183,18 @@ const standaloneHeld = new WeakMap<
   { epoch: number; plan: LightFunctionPlan | undefined; lights: StandaloneLight[] }
 >()
 
+/** The lights apart of a view that has none: one list, shared and never written, asked at every lit image. */
+const NO_STANDALONE: readonly StandaloneLight[] = Object.freeze([])
+
 /**
  * The lights whose light function the surface cache evaluates apart from the atlas: those that wear one while the view draws
  * light functions, less those the atlas holds a slot of AND the cache reads (`lightFunctionBounce`). A light is without a slot
  * where the atlas is not made (off, no consumer, no light function drawn), where the cache is not among the atlas's readers, or
  * where a limit left the light out (`planLightFunctions`).
  */
-export function standaloneLightFunctions(rt: Rt): StandaloneLight[] {
+export function standaloneLightFunctions(rt: Rt): readonly StandaloneLight[] {
   const { store } = rt.lights
-  if (store.lightFunctionCount === 0 || !lightFunctionsDrawn(rt)) return []
+  if (store.lightFunctionCount === 0 || !lightFunctionsDrawn(rt)) return NO_STANDALONE
   const plan = lightFunctionResources(rt, 'lightFunctionBounce')
     ? rt.lights.lightFunction?.plan
     : undefined
