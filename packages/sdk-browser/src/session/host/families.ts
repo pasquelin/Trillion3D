@@ -218,6 +218,15 @@ export const families = {
     'reflection captures',
     () => import('../../modules/reflectionCaptures/reflectionCapturesCode.ts'),
   ),
+  /** The sorted translucency's own passes — the buffers a pixel's layers are collected in, their
+   *  grants, the combination that composes them and its programs, the frame's asks —
+   *  (`../../modules/sortedTranslucency/sortedTranslucencyCode.ts`), behind their row of the
+   *  renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a session
+   *  whose blend programs collect the layers a pixel sorts (the project switch `oitSortedPixels`). */
+  sortedTranslucency: family(
+    'sorted translucency',
+    () => import('../../modules/sortedTranslucency/sortedTranslucencyCode.ts'),
+  ),
   /** The hair strands' passes — their visibility, lighting, composition, shadow over the surfaces
    *  and debug views — (`../../modules/hair/hairCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session whose cache

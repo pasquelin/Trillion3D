@@ -140,6 +140,20 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
+    // The sorted translucency's own passes, fetched with their family
+    // (`modules/sortedTranslucency/sortedTranslucencyCode.ts`) by the first image of a session whose
+    // blend programs collect the layers a pixel sorts: the buffers, their grants, the combination,
+    // its text and programs, the frame's asks. What the blend programs, their layouts and the debug
+    // views bind whatever the sorting does is no part of it (`blend/oit/`: the stage that collects,
+    // the buffer's layout, the device's verdicts and the groups' layouts, the debug figures).
+    name: 'the sorted translucency',
+    under: ['sdk-browser/src/modules/sortedTranslucency/'],
+    // Their row of the pass slots and what decides it, and the reading of their code once its
+    // family arrived, which the renderer calls where it called it before (`engine.js`): the scene's
+    // blend programs read, no pass.
+    held: ['sdk-browser/src/modules/sortedTranslucency/engine.js'],
+  },
+  {
     // The reflection captures' passes, fetched with their family
     // (`modules/reflectionCaptures/reflectionCapturesCode.ts`) by the first image of a session whose
     // scene holds a capture while the settings make them: the captures made and kept, their
