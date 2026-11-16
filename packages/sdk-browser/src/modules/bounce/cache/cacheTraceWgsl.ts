@@ -169,7 +169,7 @@ fn traceTileRay(queued:QueuedProbe,trace:u32,texel:vec2u,rank:u32,local:vec2u)->
  let ray=probeRay(queuedPosition(queued),d,begin,bounce.reach.x,f32(trace),cacheNoiseOrigin(queued.cell,queued.level+(queued.rank<<8u))+texel);
  let apart=(cache.flags&CACHE_FLAG_SKY)!=0u;
  let lit=select(ray.lighting+ray.open*skyProbeRadiance(d),ray.lighting,apart);
- // The rays cast through the triangles of a cache that makes irradiance maps add the sky light that leaks onto what they met (GetSkylightLeaking, ProbeCacheHardwareRayTracing.usf:306-309).
+ // The rays cast through the triangles of a cache that makes irradiance maps add the sky light that leaks onto what they met.
  let leaks=cacheLeaks()${hitShaded ? '&&probeMark.x==0u' : ''};
  let light=lit+select(vec3f(0.0),cacheSkyLeak(d,ray.distance),leaks);
  let seen=traceRayLight(light*bounce.reach.z,rank,local);

@@ -72,7 +72,7 @@ fn lineAt(pixel:vec4f)->vec4f{
   }
  }
  // Where the scene hides the selection: a diagonal pattern at half the display's resolution, 0.2
- // and 0.68 of the line (\`PostProcessSelectionOutline.usf\`).
+ // and 0.68 of the line.
  let pattern=f32(((u32(at.x)>>1u)+(u32(at.y)>>1u))%2u)*0.6;
  let seen=mix(mix(0.2,1.0,pattern),1.0,shown);
  let share=clamp(outline.width+1.0-sqrt(nearest),0.0,1.0)*outline.color.a*seen;
