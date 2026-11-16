@@ -135,13 +135,15 @@ export function lightProfileResources(rt: Rt): LightProfileResources | undefined
  *  the same views and samplers, read by every lit pass of every image. */
 const resourcesHeld = new WeakMap<Rt, LightProfileResources>()
 
-/** Hands the atlas to the retire list and aborts the files still read for it: the session's end, or the module's stop. */
+/** Hands the atlas to the retire list and aborts the files still read for it, and forgets what the programs last bound of it — its
+ *  view, retired —: the session's end, or the module's stop. */
 export function releaseLightProfiles(rt: Rt) {
   const frame = rt.lights.lightProfile
   if (!frame) return
   frame.reads.abort(ABANDONED)
   frame.atlas.destroy()
   rt.lights.lightProfile = undefined
+  resourcesHeld.delete(rt)
 }
 
 /** The module stopped: every lamp's slice let go (each shines as a lamp with no profile), then the atlas retired — destroyed at
