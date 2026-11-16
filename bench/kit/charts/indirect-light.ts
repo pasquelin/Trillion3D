@@ -1,15 +1,17 @@
 /**
  * INDIRECT LIGHT (#1598): the screen probes (`packages/sdk-browser/src/lighting/bounce/screen/`) keep
- * each pixel's indirect light over the images — its light, rough specular and short memory
- * (`temporalWgsl.ts`), up to `screenProbeMaxFramesAccumulated` frames, each new image entering at the
- * accumulation share of the frames held —, reprojected from the last image's. What takes it away: a
- * history texel facing another way than the pixel is another surface's, always (`030a743d5c`), one
- * at another depth too; the light that changed against its short memory past three noises is taken
- * to this image's (`spLightChanged`); near what moves the fresh light is pre-blurred and the history
- * held to its box, its count cut by how far it lay outside (`SP_TEMPORAL_HELD`, `7421cf8377`). A
- * history that followed a change forgets the light before it under one display step within
- * `imagesToForget` of the frames it holds, and the hold draws on until then (`screenProbesSettling`,
- * `frame.ts`).
+ * the indirect light's memory in the probes, by direction (`probeFilterWgsl.ts`): each texel of a
+ * probe's octahedron blends this image's rays with what the last image's probes held in that
+ * direction, up to `screenProbeMaxFramesAccumulated` images, each new image entering at the
+ * accumulation share of the images held. What takes it away: a direction drops its history the image
+ * its fresh ray meets a moving surface, the image its history's ray had met one (a mark in its word),
+ * and where its hit moved past a quarter of its distance; a direction whose history is a mover's is
+ * traced first (`importanceWgsl.ts`). A pixel keeps no history of its light: it reads the four probes
+ * round it as they stand, this image (`spPickProbes`, `temporalWgsl.ts`), and keeps a history of its
+ * short-range occlusion alone, taken from the last image's where it faces the same way at the same
+ * depth (`030a743d5c`). A view that changed forgets the light before it under one display step
+ * within `imagesToForget` of the images a direction holds, and the frame loop draws on until then
+ * (`screenProbesSettling`, `frame.ts`).
  *
  * The chart: a matte red box slides and stops on a white mat under the room's sun; its red light
  * bounces onto the mat around it. A red tint left on the mat where the box no longer is is a history
