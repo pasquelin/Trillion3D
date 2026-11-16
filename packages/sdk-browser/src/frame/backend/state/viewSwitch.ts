@@ -4,16 +4,12 @@ import { disposeFogSeparate } from '../../render/encodeFogSeparate.ts'
 import { disposeFogVolume } from '../../render/encodeFogVolume.ts'
 import { disposeTranslucencyVolume } from '../../../lighting/translucency/read.ts'
 import { disposeTranslucencyGi } from '../../../lighting/translucencyGi/frame.ts'
-import { releaseObjectShadows } from '../../../modules/shadows/perObject/objectShadowFrame.ts'
-import { releaseFieldShadow } from '../../../modules/shadows/classic/fieldShadow/fieldShadowKit.ts'
 import { disposeLocalFog } from '../../render/localFogGpu.ts'
 import { disposeLightShafts } from '../../../modules/sky/lightShafts/frame.ts'
 import { disposeCloudView } from '../../../modules/sky/clouds/viewTargets.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
-import { releaseFirstPersonSelfShadow } from '../../../modules/shadows/firstPerson/selfShadow.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
-import { releaseRayTracedLocal } from '../../../modules/shadows/rayTraced/rayTracedLocal.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
 import { viewKey } from './viewKey.ts'
 import { disposeViewStates } from './viewState.ts'
@@ -97,17 +93,14 @@ export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
   // What the pass slots' code holds for the view: the heterogeneous volumes', the hair strands',
-  // the sampled lighting's, the subsurface scattering's.
+  // the sampled lighting's, the subsurface scattering's, the shadows' (the ray-traced local
+  // shadows', the first-person shadow's, the field shadows', the per-object shadows').
   releaseSlotViews(gpu)
   // The states the stages keep by view (`viewState`) go, each by its own disposer: the ambient occlusion's among them.
   disposeViewStates(gpu)
   releaseShadowDenoise(gpu)
-  releaseRayTracedLocal(gpu)
-  releaseFirstPersonSelfShadow(gpu)
   disposeFogVolume(gpu)
   disposeFogSeparate(gpu)
-  releaseFieldShadow(gpu)
-  releaseObjectShadows(gpu)
   disposeTranslucencyVolume(gpu)
   disposeTranslucencyGi(gpu)
   disposeLocalFog(gpu)

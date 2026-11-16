@@ -14,7 +14,7 @@ import { writeDfaoRead } from '../../lighting/distanceField/ao/readWgsl.ts'
 import { releaseSkyOcclusion } from '../../lighting/distanceField/ao/state.ts'
 import type { DistanceFieldScene } from '../../lighting/distanceField/scene.ts'
 import { NO_SKY_LIGHT_OCCLUSION } from '../../modules/sky/skyLight/read.ts'
-import { capsuleSkyShadows } from '../../modules/shadows/capsuleShadows/host.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { noiseFrame } from './noiseFrame.ts'
@@ -162,7 +162,7 @@ export function encodeSkyOcclusion(
     image: drawn,
     distances: occlusionDistances(rt.distanceFields!.settings, part.light.occlusionMaxDistance),
     historyCut: cut,
-    skyShadows: capsuleSkyShadows(rt, cam),
+    skyShadows: shadowsCode()?.capsuleSkyShadows(rt, cam),
   })
   state.seen = rt.run.frame
   if (!view) return

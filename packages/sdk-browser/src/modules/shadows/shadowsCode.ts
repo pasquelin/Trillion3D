@@ -1,0 +1,50 @@
+// THE SHADOWS' CODE, the `shadows` family (`session/host/families.ts`): the shadow maps — their plan,
+// pool, marking, raster, projection, denoise, views and frame end —, the classic atlas and the field
+// shadows, the capsule, contact, first-person, per-object and ray-traced shadows — called where the
+// renderer called them before they moved, through the door's reading of the family (`./engine.ts`,
+// `shadowsCode`): the maps' pipelines made by the preparation (`prepareVsmPipelines`,
+// `prepareReserveVsmPipelines`), the frame's plan and the maps encoded among the lights
+// (`planVsmFrame`, `encodeVsmFrame`), the projection held for the pre-light step and the indirect
+// capsule shadows before it (`encodeHeldVsmProjection`, `encodeCapsuleIndirectFactors`), the sky
+// light's capsule shadow over the occlusion (`capsuleSkyShadows`), the contact shadows' marches
+// (`bendStages`, `bendSettingsOf`, `encodeBendContactShadow`), the transparents' and the water's
+// layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
+// end, an image submitted or dropped (`finishVsmFrame`, `vsmSubmitted`, `vsmImageDropped`), the
+// programs asked ahead (`askPerLightLights`, `startOnePassVariants`) and the maps' debug view
+// (`encodeVsmVisualizeView`) —; and what a view parked or disposed gives back, as the pass slots call
+// it once the family arrived (`frame/slots/run.ts`). What the lighting reads of the shadows whatever
+// they draw — the gates, the maps' settings, layouts and bytes, the masks' formats, the traces' and
+// samples' texts, the casters' feed, the held state's releases — is the lighting's
+// (`lighting/shadows/`, `lighting/capsuleShadows/`, `lighting/contactShadow/`): while this is absent no
+// light takes a shadow (`shadowlessLights`), the image of `shadowQuality: 0`.
+import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
+import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
+import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
+import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
+import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
+
+export { capsuleSkyShadows, encodeCapsuleIndirectFactors } from './capsuleShadows/host.ts'
+export { bendSettingsOf, bendStages, encodeBendContactShadow } from './contactShadow/bendPass.ts'
+export { encodeVsmVisualizeView } from './vsm/debug/visualizeView.ts'
+export { startOnePassVariants } from './vsm/frame/onePassAhead.ts'
+export { askPerLightLights } from './vsm/frame/vsmAskProjection.ts'
+export { encodeVsmFrame } from './vsm/frame/vsmEncode.ts'
+export { finishVsmFrame, vsmImageDropped, vsmSubmitted } from './vsm/frame/vsmFrameEnd.ts'
+export { drawsFrontBeforeMarking, drawsWaterBeforeMarking } from './vsm/frame/vsmFrontLayer.ts'
+export {
+  planVsmFrame,
+  prepareReserveVsmPipelines,
+  prepareVsmPipelines,
+} from './vsm/frame/vsmPlan.ts'
+export { encodeHeldVsmProjection } from './vsm/frame/vsmProject.ts'
+
+export const passSlot: PassSlotCode = {
+  // A view parked or disposed: the ray-traced local shadows', the first-person shadow's, the field
+  // shadows' and the per-object shadows' share of it, retired where an image may still name it.
+  releaseView(gpu) {
+    releaseRayTracedLocal(gpu)
+    releaseFirstPersonSelfShadow(gpu)
+    releaseFieldShadow(gpu)
+    releaseObjectShadows(gpu)
+  },
+}
