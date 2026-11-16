@@ -26,13 +26,26 @@ async function isolated(t: TestContext, chart: Chart) {
   return opened
 }
 
-/** Whether each history a ghost chart's world may keep runs, by the world's own switch: the shadow
+/** Each pass a chart may keep out of `world` (`keepOut`): its level or its switch, as it reads. */
+const passesOf = (world: ChartWorld) => ({
+  temporal: world.temporalAntialiasing,
+  indirect: world.indirectLight.screenProbes,
+  reflections: world.reflections.reflectionQuality,
+  occlusion: world.ambientOcclusion.ambientOcclusion,
+  bloom: world.bloom.bloomQuality,
+})
+type Passes = ReturnType<typeof passesOf>
+
+/** Whether a pass runs at its level or its switch (`passesOf`): neither `'off'` nor `false`. */
+const runs = (value: Passes[keyof Passes]) => value !== 'off' && value !== false
+
+/** The pass whose level or switch each history a ghost chart's world may keep runs by: the shadow
  *  maps' cache is every world's, judged by what its mover casts (`CARRIES`). */
-const RUNS: Record<Exclude<History, 'shadowMaps'> | 'occlusion', (world: ChartWorld) => boolean> = {
-  temporal: (world) => world.temporalAntialiasing !== 'off',
-  bounce: (world) => world.indirectLight.screenProbes !== 'off',
-  reflections: (world) => world.reflections.reflectionQuality !== 'off',
-  occlusion: (world) => world.ambientOcclusion.ambientOcclusion !== false,
+const PASS_OF: Record<Exclude<History, 'shadowMaps'> | 'occlusion', keyof Passes> = {
+  temporal: 'temporal',
+  bounce: 'indirect',
+  reflections: 'reflections',
+  occlusion: 'occlusion',
 }
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
@@ -47,8 +60,9 @@ test('a chart keeps no node from the scene a pass it leaves on traces, by defaul
   for (const chart of CHARTS) {
     const views = { dressed: await dressed(t, chart), isolated: await isolated(t, chart) }
     for (const [view, { world }] of Object.entries(views)) {
-      const reflected = RUNS.reflections(world)
-      const traced = reflected || RUNS.bounce(world)
+      const passes = passesOf(world)
+      const reflected = runs(passes.reflections)
+      const traced = reflected || runs(passes.indirect)
       world.scene.traverse((node) => {
         const { affectIndirectLighting, affectDistanceFieldLighting } = node
         const { visibleInReflections, visibleInRayTracing } = node
@@ -61,15 +75,6 @@ test('a chart keeps no node from the scene a pass it leaves on traces, by defaul
       })
     }
   }
-})
-
-/** Each pass a chart may keep out of `world` (`keepOut`): its level or its switch, as it reads. */
-const passesOf = (world: ChartWorld) => ({
-  temporal: world.temporalAntialiasing,
-  indirect: world.indirectLight.screenProbes,
-  reflections: world.reflections.reflectionQuality,
-  occlusion: world.ambientOcclusion.ambientOcclusion,
-  bloom: world.bloom.bloomQuality,
 })
 
 /** What a chart's isolation sets, as `world` reads it: each pass it may keep out (`passesOf`), and
@@ -85,11 +90,11 @@ function viewOf(world: ChartWorld) {
 
 /** That `world` shows the whole engine, as `what` says: every pass at the quality preset's value
  *  (`preset`, a bare world's) and none of them off, every switch of every mesh on. */
-function wholeEngine(world: ChartWorld, preset: ReturnType<typeof passesOf>, what: string) {
+function wholeEngine(world: ChartWorld, preset: Passes, what: string) {
   const { passes, meshes } = viewOf(world)
   assert.deepEqual(passes, preset, `${what}: every pass at the preset's value`)
   for (const [name, value] of Object.entries(passes))
-    assert.ok(value !== 'off' && value !== false, `${what}: ${name} runs`)
+    assert.ok(runs(value), `${what}: ${name} runs`)
   assert.ok(meshes.length > 0 && meshes.flat().every(Boolean), `${what}: every mesh in every pass`)
 }
 
@@ -182,13 +187,14 @@ test('a chart a ghost proof holds, isolated, isolates one history, its mover car
     assert.equal(isolate !== undefined, one, `${chart.id}: an isolation if one history`)
     const { mover } = chartWorld
     assert.ok(CARRIES[carrier](mover, history, world), `${chart.id}: its mover carries its mark`)
+    const passes = passesOf(world)
     if (!one) {
-      for (const [name, runs] of Object.entries(RUNS))
-        assert.ok(runs(world), `${chart.id}: ${name}`)
+      for (const [name, pass] of Object.entries(PASS_OF))
+        assert.ok(runs(passes[pass]), `${chart.id}: ${name}`)
       continue
     }
-    for (const [name, runs] of Object.entries(RUNS))
-      assert.equal(runs(world), name === history, `${chart.id}: ${name} runs only if judged`)
+    for (const [name, pass] of Object.entries(PASS_OF))
+      assert.equal(runs(passes[pass]), name === history, `${chart.id}: ${name} runs only if judged`)
     assert.equal(mover.castShadow, carrier === 'shadow', `${chart.id}: its mover's shadow`)
     const contact = lightsOf(world).some((l) => l.contactShadowLength > 0)
     assert.equal(contact, carrier === 'contactShadow', `${chart.id}: contact shadows`)

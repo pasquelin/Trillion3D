@@ -5,19 +5,28 @@
  * wall, the green lamp between the red and the blue, the red car along the wall —, the camera
  * strafed to its rest, or both. Its boxes are the mover's, then what its hue tints and what it
  * shades: the white wall a metre past it either way (`TINT`, the hand estimates' "fading to none
- * within a metre"), the floor or ground between it and the wall and its shadow's. Its signature is
- * its hue; where it shows at rest, the white it tints there off the mover itself. Its mark is its
- * colour made a grey (`paintMark`), every pass a page's world runs left on: it isolates no history
- * (`'every'`) — the bounce lags, which a world that always stood at its poses has none of (the
- * presence law).
+ * within a metre"), the floor or ground between it and the wall and its shadow's — in the room,
+ * the side wall it comes within a metre of too. Its signature is its hue; where it shows at rest,
+ * the white it tints there off the mover itself. Its mark is its colour made a grey (`paintMark`),
+ * every pass a page's world runs left on: it isolates no history (`'every'`) — the bounce lags,
+ * which a world that always stood at its poses has none of (the presence law).
  *
  * The lamp's mover is a light: what it covers is its pool on the floor — its cone's outer edge
  * there — and the wall its pool tints; nothing of it is seen. The pixels it left are the floor and
  * the wall its pool lit and tinted and no longer does: its direct light follows it at once, so what
- * stays there is the light the floor bounced; the room it never covered is the red and the blue
- * pools and the white beyond, which smoke of its green would tint.
+ * stays there is the light the floor bounced. Its walk starts on the red pool, the green lamp where
+ * the red one stands, and stops midway between the red and the blue: the room it never covered is
+ * the blue pool and the white past it, and the white past the red pool, which smoke of its green
+ * would tint.
  */
-import type { ChartBox, ChartPose, ChartWorld, GhostDressed, Vec3 } from './chart.ts'
+import {
+  span,
+  type ChartBox,
+  type ChartPose,
+  type ChartWorld,
+  type GhostDressed,
+  type Vec3,
+} from './chart.ts'
 import { ghostWalk, paintMark } from './ghost.ts'
 import { CAR_HALF_WIDTH, carBox, TOP } from './blockCar.ts'
 import {
@@ -39,17 +48,6 @@ const RED: Vec3 = [1, -0.5, -0.5],
   GREEN: Vec3 = [-0.5, 1, -0.5],
   BLUE: Vec3 = [-0.5, -0.5, 1]
 
-/** Half the way from `a` to `b`, a millimetre at least: a face's thickness. */
-const halfOf = (a: number, b: number) => Math.max((b - a) / 2, 0.001)
-
-/** The box spanning `x0` to `x1`, `y0` to `y1`, `z0` to `z1`: a face where two are one. */
-function span(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): ChartBox {
-  return {
-    centre: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
-    half: [halfOf(x0, x1), halfOf(y0, y1), halfOf(z0, z1)],
-  }
-}
-
 /** What a situation's walk needs beside it: its way's depth, its pose's point with its mover at `x`
  *  on its way being `[x, 0, lane]` — the floor under it: only its place along the way moves
  *  (`SituationMover.along`), its height and its aim are its own, which its walk's `move` keeps —,
@@ -63,22 +61,32 @@ export interface Walked {
   showsAt(x: number): readonly ChartBox[]
 }
 
-/** The room's back wall's face; the column's half width and depth. */
+/** The room's back wall's face, its side walls' faces across; the column's half width and depth. */
 const BACK = -ROOM.depth / 2
+const SIDES = [-ROOM.width / 2, ROOM.width / 2]
 const [COLUMN_X, COLUMN_H, COLUMN_Z] = [COLUMN.size[0] / 2, COLUMN.size[1] / 2, COLUMN.size[2] / 2]
 
-/** The room: the back wall over and round the column and the floor between; where its blue shows,
- *  the back wall half a metre over its top (+50 % blue by the hand estimate), which the camera sees
- *  past it. */
+/** The room: the back wall over and round the column, the floor between, and each side wall its
+ *  tint reaches — the red one at the walk's start, where the lamp casts the column's shadow too —,
+ *  from the back to the column's front and a metre past it, up to a metre over its top; where its
+ *  blue shows, the back wall half a metre over its top (+50 % blue by the hand estimate), which the
+ *  camera sees past it. */
 export const ROOM_WALK: Walked = {
   lane: COLUMN.z,
   strafe: [-1, 0, 0],
   signature: BLUE,
-  boxes: (x) => [
-    { centre: [x, COLUMN.y, COLUMN.z], half: [COLUMN_X, COLUMN_H, COLUMN_Z] },
-    span(x - COLUMN_X - TINT, x + COLUMN_X + TINT, 0, 2 * COLUMN_H + TINT, BACK, BACK),
-    span(x - COLUMN_X - TINT, x + COLUMN_X + TINT, 0, 0, BACK, COLUMN.z + COLUMN_Z + TINT),
-  ],
+  boxes: (x) => {
+    const [x0, x1] = [x - COLUMN_X - TINT, x + COLUMN_X + TINT]
+    const top = 2 * COLUMN_H + TINT,
+      front = COLUMN.z + COLUMN_Z + TINT
+    const sides = SIDES.filter((side) => x0 <= side && side <= x1)
+    return [
+      { centre: [x, COLUMN.y, COLUMN.z], half: [COLUMN_X, COLUMN_H, COLUMN_Z] },
+      span(x0, x1, 0, top, BACK, BACK),
+      span(x0, x1, 0, 0, BACK, front),
+      ...sides.map((side) => span(side, side, 0, top, BACK, front)),
+    ]
+  },
   showsAt: (x) => [span(x - 0.5, x + 0.5, 2 * COLUMN_H + 0.2, 2 * COLUMN_H + 0.8, BACK, BACK)],
 }
 

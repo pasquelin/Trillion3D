@@ -32,7 +32,14 @@
  * rays leave the screen are the engine's, and its proof reads them
  * (`tests/gpu/ghost/mirrorBlack.ts`). The block's mark is its blue: hidden, a grey (`colourMark`).
  */
-import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
+import {
+  span,
+  type Chart,
+  type ChartBox,
+  type ChartPose,
+  type GhostDressed,
+  type Vec3,
+} from './chart.ts'
 import { colourMark, GHOST_CONTROLS, ghostDressed } from './ghost.ts'
 import { MAT, matOf } from './mat.ts'
 import { boxOfHalf, isolation, pillar, room } from './room.ts'
@@ -46,24 +53,19 @@ const BLUE = '#2050ff'
 /** The pillar's place. The floor is the mat's, of metal (`matOf`), its top at `MAT[1]`. */
 const PILLAR_AT: Vec3 = [-0.4, 1.5, 2.2]
 
-/** A slab of the metal floor's top, `x0` to `x1` across and `z0` to `z1` deep. */
-const slab = (x0: number, x1: number, z0: number, z1: number): ChartBox => ({
-  centre: [(x0 + x1) / 2, MAT[1], (z0 + z1) / 2],
-  half: [(x1 - x0) / 2, 0.001, (z1 - z0) / 2],
-})
-
 /** The places of the mirror where its rays leave the screen, by name, at rest — what the
  *  reflections' proofs read for black (`GhostDressed.mirrorPlaces`): the strip between the
  *  block and its reflection, which shows the block's underside; the floor at the pillar's foot,
- *  which shows its sides; the floor's near corners, which show what lies past the screen's edges. */
+ *  which shows its sides; the floor's near corners, which show what lies past the screen's edges,
+ *  each a slab of the metal floor's top (`MAT[1]`). */
 const MIRROR_PLACES: Readonly<Record<string, ChartBox>> = {
   underBlock: {
     centre: [REST.mover[0], MAT[1], REST.mover[2]],
     half: [BLOCK[0], REST.mover[1] - MAT[1], BLOCK[2]],
   },
-  pillarFoot: slab(PILLAR_AT[0] - 0.5, PILLAR_AT[0] + 0.5, 1.2, MAT[2] / 2),
-  nearLeft: slab(-MAT[0] / 2, -1, 1.2, MAT[2] / 2),
-  nearRight: slab(1.5, MAT[0] / 2, 1.2, MAT[2] / 2),
+  pillarFoot: span(PILLAR_AT[0] - 0.5, PILLAR_AT[0] + 0.5, MAT[1], MAT[1], 1.2, MAT[2] / 2),
+  nearLeft: span(-MAT[0] / 2, -1, MAT[1], MAT[1], 1.2, MAT[2] / 2),
+  nearRight: span(1.5, MAT[0] / 2, MAT[1], MAT[1], 1.2, MAT[2] / 2),
 }
 
 /** `box` mirrored by the floor's top, grown by `blur` metres each way across the floor. */

@@ -9,8 +9,9 @@
  * layers — the live image, its reference, their difference eight times over —, laid by one
  * layout (`sheetLayout`), pure.
  *
- * The cap: 12 tiles a row, 36 a sheet, 8192 pixels a side; past it the images after the stop are
- * thinned to their first ones and the five from the one a check reads (`keptImages`).
+ * The cap: 12 tiles a row, 36 a sheet, 8192 pixels a side; within it the stop and the five from the
+ * one a check reads are kept first, then the last of the motion, then the first ones after the
+ * stop (`keptImages`).
  */
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
@@ -66,16 +67,20 @@ export function sheetFit(crop: Pick<Rect, 'width' | 'height'>, layers: number) {
 }
 
 /** The places a sheet keeps (`Tile.place`) of a play of `motion` images before its stop, whose
- *  pass forgets in `forget` images, at most `most`. */
+ *  pass forgets in `forget` images, at most `most`, in their order. The room goes first to the stop
+ *  and the tail — the image a check reads and the `PAST` after it (from the first after the stop
+ *  where the pass forgets in none) —, then to the last of the motion, then to the first after the
+ *  stop: the stop and the image a check reads are kept wherever `most` holds two. */
 export function keptImages(motion: number, forget: number, most: number) {
-  const before = Math.min(BEFORE, motion, most - 1)
-  const places = Array.from({ length: before + 1 }, (_, k) => k - before)
-  const after = forget + PAST,
-    room = most - places.length
-  if (after <= room) return [...places, ...Array.from({ length: after }, (_, k) => k + 1)]
-  const tail = Math.min(PAST + 1, room)
-  const head = Array.from({ length: room - tail }, (_, k) => k + 1)
-  return [...places, ...head, ...Array.from({ length: tail }, (_, k) => after - tail + k + 1)]
+  const first = Math.max(1, forget)
+  const tail = Math.min(forget + PAST - first + 1, most - 1)
+  const before = Math.min(BEFORE, motion, most - 1 - tail)
+  const head = Math.min(first - 1, most - 1 - tail - before)
+  return [
+    ...Array.from({ length: before + 1 }, (_, k) => k - before),
+    ...Array.from({ length: head }, (_, k) => k + 1),
+    ...Array.from({ length: tail }, (_, k) => first + k),
+  ]
 }
 
 /** Where tile `i` of `count` and its layers stand on a sheet of crops of `crop` (`sheetFit`): the
