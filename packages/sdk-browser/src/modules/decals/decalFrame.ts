@@ -205,12 +205,14 @@ function stagesOf(program: DecalProgram, decal: ResolvedDecal): readonly DecalSt
 
 /** A store's decals at one revision, walked once (`walkOf`): in the order of their `sortOrder`, the
  *  program each wears — none for a graph refused, or waiting for the material graph's compiler
- *  (`waits`) —, their ids, the keys of the programs they wear, and whether the programs were asked
- *  (`askDecalPrograms`) and the others let go (`encodeDecals`). */
+ *  (`waits`) —, the shape of each one's graph it was made of (`NO_GRAPH` for none), their ids, the
+ *  keys of the programs they wear, and whether the programs were asked (`askDecalPrograms`) and the
+ *  others let go (`encodeDecals`). */
 interface Walk {
   readonly revision: number
   readonly decals: readonly ResolvedDecal[]
   readonly programs: readonly (DecalProgram | undefined)[]
+  readonly shapes: readonly number[]
   readonly alive: ReadonlySet<string>
   readonly worn: ReadonlySet<string>
   readonly waits: boolean
@@ -223,14 +225,34 @@ const walks = new WeakMap<DecalGpu, Walk>()
 
 const bySortOrder = (a: ResolvedDecal, b: ResolvedDecal) => a.sortOrder - b.sortOrder
 
-/** The walk of `store` for `gpu`, made once a revision of the store — and once more where a graph
- *  waited for the material graph's compiler, as it arrives: an entry or an image walks no decal
- *  until the store moves. */
+/** The shape a walk holds of a decal that wears no graph: a graph's shape is never negative. */
+const NO_GRAPH = -1
+
+/** Whether each decal of `walk` wears a graph of the shape its program was made of: a graph written
+ *  in place — a node added, an output wired, a material function it calls rewritten — moves its
+ *  shape and not the store's revision (`sameGraphedObject`). */
+function shapesHeld(walk: Walk) {
+  const { decals, shapes } = walk
+  for (let at = 0; at < decals.length; at++)
+    if ((decals[at].graph?.shape ?? NO_GRAPH) !== shapes[at]) return false
+  return true
+}
+
+/** The walk of `store` for `gpu`, made once a revision of the store and the shapes of its graphs —
+ *  and once more where a graph waited for the material graph's compiler, as it arrives: an entry or
+ *  an image compares the shape of each decal's graph, and walks no decal until one of them or the
+ *  store moves. */
 function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>>): Walk {
   const held = walks.get(gpu)
-  if (held?.revision === store.revision && !(held.waits && !compilerAbsent())) return held
+  if (
+    held?.revision === store.revision &&
+    !(held.waits && !compilerAbsent()) &&
+    shapesHeld(held)
+  )
+    return held
   const decals = [...store.values].sort(bySortOrder),
     programs: (DecalProgram | undefined)[] = [],
+    shapes: number[] = [],
     alive = new Set<string>(),
     worn = new Set<string>()
   let waits = false
@@ -240,11 +262,12 @@ function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>
     if (!made) waits = true
     const program = made && !isRefusal(made) ? made : undefined
     programs.push(program)
+    shapes.push(decal.graph?.shape ?? NO_GRAPH)
     alive.add(decal.id)
     if (program) worn.add(program.key)
   }
   const walk: Walk = {
-    ...{ revision: store.revision, decals, programs, alive, worn, waits },
+    ...{ revision: store.revision, decals, programs, shapes, alive, worn, waits },
     ...{ asked: false, kept: false },
   }
   walks.set(gpu, walk)
@@ -257,7 +280,7 @@ function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>
  * (`stagesOf`), asked off the frame — keyed by the store, never by the frustum, so the image a
  * decal first comes into view in finds them made. The frames wait for them (`DecalGpu.ready`): a
  * decal's draw has no stand-in. Asked once a walk of the store (`walkOf`): an ask again of one
- * asked starts nothing, so an entry walks no decal until the store moves.
+ * asked starts nothing, so an entry walks no decal until the store or the shape of a graph moves.
  */
 export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const store = drawnDecals(rt)
