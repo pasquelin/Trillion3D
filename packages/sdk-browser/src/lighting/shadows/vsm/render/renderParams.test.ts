@@ -23,7 +23,7 @@ import {
   VSM_RENDER_ARGS_SOFTWARE_ALL,
   VSM_RENDER_ARGS_SOFTWARE_STATIC,
   VSM_RENDER_PARAMS,
-} from './renderParamsWgsl.ts'
+} from '../bytes/renderBytes.ts'
 import { vsmRenderCandidatesWgsl } from './renderCandidatesWgsl.ts'
 import { vsmLayout } from '../layout.ts'
 import { vsmRenderComputePipes } from './renderPipes.ts'
