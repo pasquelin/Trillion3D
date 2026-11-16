@@ -24,8 +24,9 @@ const settings: SampledLightsSettings = resolveSettings(SAMPLED_LIGHTS_RULES, {}
  * and its code share. `sampledLights` is whether the view is lit by it: the world's gate where one
  * opened the session (`EngineContext.sampledLightsGate`, read live) — the setting is then the page's
  * word on the module, which the gate follows with the editor's, the quality's and the scene's, never
- * read here beside it —, else the session's own setting (a session no world opened). Written over the field at each read, after the stamped reader, which leaves the field as
- * the last read wrote it until a setting is written: every reader reads the gate of now.
+ * read here beside it —, else the session's own setting (a session no world opened). Written over
+ * the field at each read, after the stamped reader, which leaves the field as the last read wrote
+ * it until a setting is written: every reader reads the gate of now.
  */
 export function followSampledLights(rt: WebgpuPagesRuntime): SampledLightsSettings {
   resolveSettingsStamped(SAMPLED_LIGHTS_RULES, rt.context, settings)
