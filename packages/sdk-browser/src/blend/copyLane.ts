@@ -8,7 +8,7 @@ import type { CloudVertexText } from './cloudVertexText.ts'
  * `perInstanceFadeAmount`): its item's random number and the share its fade takes away, measured by
  * the vertex stage from the eye to the centre of the item's bounds as the opaque resolve measures it
  * (`mgInstanceFadeOut`), handed to the fragment in the fourth lane of the barycentric weights
- * (`VSOut.bary`), as the reference hands its `PerInstanceParams` over (`LocalVertexFactory.ush`). It
+ * (`VSOut.bary`), as the reference hands its `PerInstanceParams` over. It
  * is the one lane every blend stage has free, the extras holding seven at most
  * (`../modules/water/waterBodyLane.ts`): the random number is held to the part of 16 384 it lies in, read back
  * at the part's middle — under 1, as the reference's draws are, and the very number every other

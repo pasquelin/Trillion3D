@@ -31,7 +31,7 @@ import {
 import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/engine.ts'
 import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
-import { createPawnLife, type PawnSwitch } from '../../modules/pawn/life/engine.ts'
+import { createAvatarLife, type AvatarSwitch } from '../../modules/avatar/life/engine.ts'
 import { skyLights } from '../../modules/sky/read/engine.ts'
 import { skyDrawsCode } from '../../modules/sky/world/engine.ts'
 import { wordsGone } from './liveModuleState.ts'
@@ -140,19 +140,19 @@ export interface CompilerLife extends ModuleLife {
   signal(): AbortSignal
 }
 
-/** What the pawn module starts and stops: its word on the world's controls (`createPawnLife`,
- *  `pawnSwitch`), made with the world's modules and bound to the controls once they are made, each
+/** What the avatar module starts and stops: its word on the world's controls (`createAvatarLife`,
+ *  `avatarSwitch`), made with the world's modules and bound to the controls once they are made, each
  *  call harmless where they already stand so. Declared here, beside the hooks that call it, as the
  *  physics' is. */
-export interface PawnLife extends ModuleLife {
-  /** The controller of the character or the pawn in hand made again, its family fetched where it
+export interface AvatarLife extends ModuleLife {
+  /** The controller of the character or the avatar in hand made again, its family fetched where it
    *  has not come, its first frame asked. */
   start(): void
-  /** The controllers of the character and the pawn in hand given back, with the controls' part the
-   *  pawn family made; the kind, the pawn in hand and the settings kept. */
+  /** The controllers of the character and the avatar in hand given back, with the controls' part the
+   *  avatar family made; the kind, the avatar in hand and the settings kept. */
   stop(): void
   /** The world's controls, made after its modules: each turn told to them from then on. */
-  bind(controls: PawnSwitch): void
+  bind(controls: AvatarSwitch): void
 }
 
 /** What the foliage module starts and stops: its word on the world's copies that scale with the
@@ -168,7 +168,7 @@ export interface FoliageLife extends ModuleLife {
   stop(): void
 }
 
-/** What the world partition module starts, turns and stops: the life of the page's control of the
+/** What the world grid module starts, turns and stops: the life of the page's control of the
  *  world's partition and of the HLOD actors over its feed (`createPartitionLife`), each call
  *  harmless where the world already stands so. Declared here, beside the hooks that call it, as the
  *  physics' is. */
@@ -239,7 +239,7 @@ type Run =
   | SkyRun
   | StatsRun
   | PhysicsLife
-  | PawnLife
+  | AvatarLife
   | WorldTerrains
   | ParticlesLife
   | AudioLife
@@ -268,15 +268,15 @@ type GivenLives = {
   guides?: GuidesLife
   deformation?: DeformationLife
   foliage?: FoliageLife
-  worldPartition?: PartitionLife
+  worldGrid?: PartitionLife
 } & { [K in SlotModule]?: SlotLife }
 
 /** The lives the world's modules switch (`ModuleLife`), each under its module's name — those the
  *  world gives (`GivenLives`), its physics' bound once the physics is made (`bindPhysics`), the
- *  pawn module's word on its controls, bound to them once they are made (`bindPawn`), and the stop
+ *  avatar module's word on its controls, bound to them once they are made (`bindAvatar`), and the stop
  *  of its ragdoll fits (`CompilerLife`), both made with its modules —: every one is told a session
  *  opened (`sessionOpened`), none by a line of its own. */
-type Lives = GivenLives & { physics?: PhysicsLife; pawn: PawnLife; compiler: CompilerLife }
+type Lives = GivenLives & { physics?: PhysicsLife; avatar: AvatarLife; compiler: CompilerLife }
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
  *  the lives its modules switch, its terrains and its animation. */
@@ -352,7 +352,7 @@ const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
  *  its part, and the sky's code's, which the sky's own hooks follow. */
 type StartedLife = Exclude<
   keyof Lives,
-  'effects' | 'guides' | 'benchmark' | 'worldPartition' | 'sky'
+  'effects' | 'guides' | 'benchmark' | 'worldGrid' | 'sky'
 >
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start
@@ -403,12 +403,12 @@ const TERRAIN_HOOKS: ModuleHooks<Context, Run> = {
   update: (run, parts) => (run as WorldTerrains).grow(parts.grass !== false),
 }
 
-/** The world partition module's start, update and stop: the world's partition's life
+/** The world grid module's start, update and stop: the world's partition's life
  *  (`PartitionLife`), the HLOD actors turned alone as its part `hlod` is switched. */
 const PARTITION_HOOKS: ModuleHooks<Context, Run> = {
   start({ lives }, parts) {
-    lives.worldPartition?.start(parts.hlod !== false)
-    return lives.worldPartition
+    lives.worldGrid?.start(parts.hlod !== false)
+    return lives.worldGrid
   },
   stop: (run) => (run as PartitionLife | undefined)?.stop(),
   update: (run, parts) => (run as PartitionLife | undefined)?.hlod(parts.hlod !== false),
@@ -509,8 +509,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   terrain: false,
   particles: false,
   audio: false,
-  // A start asks its own frame where it makes a controller again (`PawnLife`).
-  pawn: false,
+  // A start asks its own frame where it makes a controller again (`AvatarLife`).
+  avatar: false,
   // Its start asks its own frame where what it held still plays (`WorldAnimation.run`).
   animation: false,
   // A kind switched touches the chain, which asks its own frame (`EffectsLife`).
@@ -533,15 +533,15 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   ambientOcclusion: false,
   hair: false,
   fog: false,
-  translucencyVolume: false,
-  reflectionCaptures: false,
+  translucentLightVolume: false,
+  cubeCaptures: false,
   planarReflections: false,
   sortedTranslucency: false,
   reflections: false,
   bounce: false,
   shadows: false,
   lightProfiles: false,
-  lightFunctions: false,
+  lightPatterns: false,
   autoExposure: false,
   rectLightPictures: false,
   displacement: false,
@@ -553,7 +553,7 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   // A word alone, read by an export: nothing drawn.
   gltfExport: false,
   // A turn of its part `hlod` asks the open session's image itself (`PartitionLife`).
-  worldPartition: false,
+  worldGrid: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -645,13 +645,13 @@ type ModulesHost = {
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
- *  no physics' life bound yet, the pawn's word bound to no controls yet (`createPawnLife`), the
+ *  no physics' life bound yet, the avatar's word bound to no controls yet (`createAvatarLife`), the
  *  world's terrains, the stop of its ragdoll fits (`compiler`), and the lives and the animation
  *  `host` gives. */
 const contextOf = ({ animation, lives }: ModulesHost, compiler: CompilerLife): Context => ({
   world: undefined,
   panel: undefined,
-  lives: { ...lives, pawn: createPawnLife(), compiler },
+  lives: { ...lives, avatar: createAvatarLife(), compiler },
   terrains: createWorldTerrains(),
   animation,
 })
@@ -671,7 +671,7 @@ const moduleHooks = (
   terrain: TERRAIN_HOOKS,
   particles: lifeHooks('particles'),
   audio: lifeHooks('audio'),
-  pawn: lifeHooks('pawn'),
+  avatar: lifeHooks('avatar'),
   animation: ANIMATION_HOOKS,
   effects: switchHooks('effects'),
   benchmark: BENCHMARK_HOOKS,
@@ -687,15 +687,15 @@ const moduleHooks = (
   ambientOcclusion: lifeHooks('ambientOcclusion'),
   hair: lifeHooks('hair'),
   fog: lifeHooks('fog'),
-  translucencyVolume: lifeHooks('translucencyVolume'),
-  reflectionCaptures: lifeHooks('reflectionCaptures'),
+  translucentLightVolume: lifeHooks('translucentLightVolume'),
+  cubeCaptures: lifeHooks('cubeCaptures'),
   planarReflections: lifeHooks('planarReflections'),
   sortedTranslucency: lifeHooks('sortedTranslucency'),
   reflections: lifeHooks('reflections'),
   bounce: lifeHooks('bounce'),
   shadows: lifeHooks('shadows'),
   lightProfiles: lifeHooks('lightProfiles'),
-  lightFunctions: lifeHooks('lightFunctions'),
+  lightPatterns: lifeHooks('lightPatterns'),
   autoExposure: lifeHooks('autoExposure'),
   rectLightPictures: lifeHooks('rectLightPictures'),
   displacement: lifeHooks('displacement'),
@@ -704,7 +704,7 @@ const moduleHooks = (
   foliage: lifeHooks('foliage'),
   instruments: lifeHooks('instruments'),
   gltfExport: WORD_HOOKS,
-  worldPartition: PARTITION_HOOKS,
+  worldGrid: PARTITION_HOOKS,
 })
 
 /**
@@ -714,7 +714,7 @@ const moduleHooks = (
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
  * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
- * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no local fog volume drawn, held nor fetched, the height fog's analytic law drawn all the same, the translucency volume no volume made, held nor fetched, the surfaces lit from it reading black, the reflection captures no capture made, held nor fetched, the lighting reading none, the scene's captures kept declared, the planar reflections no mirrored view drawn, laid, held nor fetched, the scene's planar reflections kept declared, the sorted translucency no layer sorted, held nor fetched, every layer blended in drawing order, the light that bounces no probe rigged, held nor fetched, the pixels reading the sky light's irradiance, the shadows no map planned, held nor fetched, no light taking a shadow, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light functions no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched, the glTF export no export written nor fetched, the world partition none of the page's sources, ranges nor cell listeners held and no HLOD cell held nor drawn. A change is applied at once; one that starts, updates or stops a module the frame draws —
+ * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no fog sphere drawn, held nor fetched, the height fog's analytic law drawn all the same, the translucent light volume no volume made, held nor fetched, the surfaces lit from it reading black, the cube captures no capture made, held nor fetched, the lighting reading none, the scene's captures kept declared, the planar reflections no mirrored view drawn, laid, held nor fetched, the scene's planar reflections kept declared, the sorted translucency no layer sorted, held nor fetched, every layer blended in drawing order, the light that bounces no probe rigged, held nor fetched, the pixels reading the sky light's irradiance, the shadows no map planned, held nor fetched, no light taking a shadow, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light patterns no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched, the glTF export no export written nor fetched, the world grid none of the page's sources, ranges nor cell listeners held and no HLOD cell held nor drawn. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none
  * else does: the physics' switch draws nothing, a word that changes nothing nothing. The modules
  * on by default (`ModuleDescriptor.enabledByDefault`) start as
@@ -857,7 +857,7 @@ function statsPanels(
 }
 
 /** What the world binds to its modules once its parts are made (`createWorldModules`): the world
- *  the stats module watches, the physics' life and the pawn's controls, each before any word on its
+ *  the stats module watches, the physics' life and the avatar's controls, each before any word on its
  *  module. */
 function worldBindings(context: Context, page: ReturnType<typeof pageWords>) {
   return {
@@ -873,8 +873,8 @@ function worldBindings(context: Context, page: ReturnType<typeof pageWords>) {
       context.lives.physics = life
       return (on: boolean) => page.set('physics', on)
     },
-    /** The world's controls bound to the pawn module's word on them, before any word on it. */
-    bindPawn: (controls: PawnSwitch) => context.lives.pawn.bind(controls),
+    /** The world's controls bound to the avatar module's word on them, before any word on it. */
+    bindAvatar: (controls: AvatarSwitch) => context.lives.avatar.bind(controls),
   }
 }
 

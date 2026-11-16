@@ -9,7 +9,7 @@ import {
   bindBuffer,
   createGpuLines,
   type GpuLines,
-} from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
+} from '../../lighting/surfaceAtlas/sceneDebug/gpuLines.ts'
 import {
   CLOUD_SHADOW_DEBUG_GROUP,
   CLOUD_SHADOW_DEBUG_WGSL,

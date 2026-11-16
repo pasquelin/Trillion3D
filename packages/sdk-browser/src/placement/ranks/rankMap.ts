@@ -3,7 +3,7 @@
  * running one over the roots that stay — those let go for good (`ClusterRoot.left`) dropped, the
  * order kept — is adopted between two images, and every table that names a root by its rank, a page
  * by its packed rank or a transparent item by its rank follows it there (`holdRanks`), as the GPU
- * scene's packed primitive arrays follow a removal (`FScene::UpdateAllPrimitiveSceneInfos`). The order
+ * scene's packed primitive arrays follow a removal. The order
  * kept, a rank only ever moves down: a table is compacted in place, run by run (`compactRuns`), a
  * list of ranks stays increasing (`renumberRanks`), and a GPU table is copied run by run into its
  * new one (`copyRuns`): what was written of the ranks that stay — a pose, a composed world, a

@@ -25,7 +25,7 @@ import { PT_STATE_WGSL } from './pathWgsl.ts'
 import { PT_CAPTURE, PT_ROUND_WGSL, PT_VIEW_FLAGS_WGSL, PT_VIEW_WGSL } from './viewWgsl.ts'
 
 /** The words of a placement's record in the table of the surfaces the hits are shaded as: the surface's record in the material table, the row flags with and without the triangle's attributes,
- *  the class key with and without them, and the mask of the lighting channels of the root's object (word 5, which the view of the channels reads). */
+ *  the class key with and without them, and the mask of the light groups of the root's object (word 5, which the view of the channels reads). */
 export const PT_PLACEMENT_WORDS = 6
 
 /** The class number of a hit no class shades: the path tracer's default surface stands in. */
@@ -160,7 +160,7 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  h.material=ptPlacements[at];
  h.flags=select(ptPlacements[at+2u],ptPlacements[at+1u],h.attributed);
  h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);${copies ? ptHitCopyText('stCopyOf(hit.placement)') : ''}
- // The views whose value only the trace knows keep it in the row flags and are shaded as no class: the hash of the instance (with the triangle's or the record's), or the object's lighting channels.
+ // The views whose value only the trace knows keep it in the row flags and are shaded as no class: the hash of the instance (with the triangle's or the record's), or the object's light groups.
  let capture=ptCapture();
  if(capture!=0u){
   h.classKey=${PT_NO_CLASS}u;

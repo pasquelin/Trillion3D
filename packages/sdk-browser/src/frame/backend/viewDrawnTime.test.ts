@@ -2,7 +2,7 @@
 // that moves by the world's time asks its own view (`worldTimeMoved`). A view drawn beside the main
 // one in the same frame never makes the main one's time look stood, nor the other way round. The
 // image's own time is stamped once it is submitted: every pass of it — a decal's, a light
-// function's, the surface cache's — reads the time of the view's last image, never the one it just
+// pattern's, the surface atlas's — reads the time of the view's last image, never the one it just
 // took; a frame that drew none stamps nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'

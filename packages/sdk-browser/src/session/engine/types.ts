@@ -12,25 +12,25 @@ import type {
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
 import type { LightProfileReader } from '../../modules/lightProfiles/file/engine.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
-import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type {
   ReadLightmap,
-  VolumetricLightmapReader,
+  BakedLightVolumeReader,
 } from '../../modules/bakedLight/file/engine.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import type { SceneLocalFogStore } from '../../../../sdk-core/src/scene/localFog/store.ts'
-import type { SceneReflectionCaptureStore } from '../../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import type { SceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
+import type { SceneCubeCaptureStore } from '../../../../sdk-core/src/scene/cubeCapture/store.ts'
 import type { ScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/planarReflection/store.ts'
-import type { SceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+import type { SceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import type { SparseVolumesReader } from '../../modules/volumes/file/engine.ts'
 import type { StageProfile } from '../../../../sdk-core/src/runtime/stageProfile.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
@@ -97,11 +97,11 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  (`world.setRectLightTexture`): the next frame draws it into the atlas, and nothing of the
    *  lights is read again. */
   refreshLightPictures(): void
-  /** The store of the objects voxelised into the fog's volume, or the one of the local fog volumes, has changed: the
+  /** The store of the objects voxelised into the fog's volume, or the one of the fog spheres, has changed: the
    *  next frame will read it. */
   refreshFogVolumes(): void
-  /** The page asked the reflection captures again: the main view alone draws once, whose image's
-   *  look starts them (`encodeReflectionCapture.ts` `recaptureReflections`). */
+  /** The page asked the cube captures again: the main view alone draws once, whose image's
+   *  look starts them (`encodeCubeCapture.ts` `recaptureReflections`). */
   recaptureReflections(): void
   /** The sky module's resolved parts for the engine to draw — the sky light's capture, the clouds
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
@@ -140,9 +140,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   followDeformation(): boolean
   /** The module `name` turned — one the renderer's own frame fills for, which has no row of the pass
    *  slots (`FilledModule`) —, or the session opened under its word: the session follows it, each
-   *  module by its own follow (`followLightProfiles`, `followLightFunctions`,
+   *  module by its own follow (`followLightProfiles`, `followLightPatterns`,
    *  `followRectLightPictures`, `followVirtualTextures`, `followBakedLight`). Off, what the session
-   *  holds of it given back: the light profiles' and the light functions' and the rect light
+   *  holds of it given back: the light profiles' and the light patterns' and the rect light
    *  pictures' lamps let go of their slices, entries or lanes and their atlas retired and destroyed,
    *  the profiles read from the cache let go;
    *  the virtual textures' seat letting go of what it asked and heard, their programs swapped for
@@ -222,7 +222,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   pendingFrame(): Promise<boolean>
   /** The interactive loop's frame began: true where the engine holds it, drawing nothing — to
    *  measure the display, or while a capture of its own draws aside (a sky light's captured scene,
-   *  a reflection capture) —, a frame of the loop drawn once it gave the view back
+   *  a cube capture) —, a frame of the loop drawn once it gave the view back
    *  (`../../frame/loop/interactiveFrame.ts`, `holdsWebgpuFrame`). */
   holdsFrame(): boolean
   /** A frame lived without its image (`MeasuredWorldOptions.drawing`): an image still waiting for
@@ -233,7 +233,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  once the session draws again finds them made or on their way; nothing drawn
    *  (`../../frame/loop/framePipelines.ts`, `askFramePipelines`). */
   foreseeImage(): void
-  /** While a capture is under way — a sky light's captured scene, a reflection capture, a page's
+  /** While a capture is under way — a sky light's captured scene, a cube capture, a page's
    *  own —, what settles once it is over, an engine capture's once its owner applied what it drew,
    *  the frame asked meanwhile then drawn (the cause `captureDue`); none while none is under way
    *  (`../../frame/io/captureSlot.ts`, `captureDrawing`). A frame waits it out (`frameWaits`), as
@@ -303,7 +303,7 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  (`../../../../sdk-core/src/contracts/temporalOptions.ts`), written by `setTemporal`, read at
  *  each image by the pass (`../../post/taa/frame.ts`); the sun's shadows'
  *  (`../../../../sdk-core/src/contracts/shadowOptions.ts`), written by `setShadows`, read at each
- *  frame's shadow planning (`../../lighting/shadows/vsm/frame/vsmMapSettings.ts`); the motion blur's
+ *  frame's shadow planning (`../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts`); the motion blur's
  *  drawing (`../../../../sdk-core/src/contracts/motionBlurOptions.ts`), written by
  *  `setMotionBlur`, read at each image by the blur (`../../frame/render/encodeEffects.ts`);
  *  the depth of field's drawing (`../../../../sdk-core/src/contracts/depthOfFieldRules.ts`), written by
@@ -319,12 +319,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  `setColorGrading`, read at each image by the tone table's baking (`../../post/finish/toneFrame.ts`);
  *  the volumetric fog's (`../../../../sdk-core/src/contracts/volumetricFogOptions.ts`), written by
  *  `setVolumetricFog`, read at each image by the fog volume (`../../frame/render/encodeFogVolume.ts`);
- *  the translucency lighting volume's (`../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts`), written by
- *  `setTranslucencyVolume`, read at each image by the volume's injection (`../../modules/translucencyVolume/frame.ts`);
+ *  the translucent light volume's (`../../../../sdk-core/src/contracts/translucentLightVolumeOptions.ts`), written by
+ *  `setTranslucentLightVolume`, read at each image by the volume's injection (`../../modules/translucentLightVolume/frame.ts`);
  *  the screen-space subsurface scattering's (`../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts`), written by
  *  `setSubsurfaceScattering`, read at each image by its passes (`../../modules/subsurface/frame.ts`);
- *  the screen probes' (`../../../../sdk-core/src/bounce/screenProbeOptions.ts`), written by
- *  `setIndirectLight`, read at each image by the probes (`../../modules/bounce/screen/frame.ts`);
+ *  the view probes' (`../../../../sdk-core/src/bounce/viewProbeOptions.ts`), written by
+ *  `setIndirectLight`, read at each image by the probes (`../../modules/bounce/viewProbes/frame.ts`);
  *  the reflections' trace's (`../../../../sdk-core/src/contracts/reflectionOptions.ts`), written by
  *  `setReflections`, read at each image by the trace (`../../lighting/reflections/frame.ts`);
  *  the screen-space ambient occlusion's (`../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts`), written by
@@ -337,8 +337,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the depth pyramid's (`../../../../sdk-core/src/contracts/hizOptions.ts`), written by `setHiz`,
  *  read at each image by the reflections' depth pyramid (`../../lighting/reflections/frame.ts`) and
  *  the transparent clusters' test (`../../blend/transparent/occlusionHost.ts`);
- *  the light functions' (`../../../../sdk-core/src/contracts/lightFunctionOptions.ts`), written by
- *  `setLightFunction`, read at each image by the atlas (`../../modules/lightFunctions/frame.ts`);
+ *  the light patterns' (`../../../../sdk-core/src/contracts/lightPatternOptions.ts`), written by
+ *  `setLightPattern`, read at each image by the atlas (`../../modules/lightPatterns/frame.ts`);
  *  the light profiles' atlas's (`../../../../sdk-core/src/contracts/lightProfileOptions.ts`), written by
  *  `setLightProfile`, read at each image by the atlas (`../../modules/lightProfiles/frame.ts`);
  *  the software raster, on by default, the projected edge in pixels from which a cluster is
@@ -439,14 +439,14 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   particles?: readonly import('../../../../sdk-core/src/modules/particles/engine.ts').ParticlePool[]
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */
-  distanceFields?: readonly MeshDistanceField[]
-  /** The cards the meshes keep (`meshCards.bin`), none for a cache whose meshes kept none. */
-  meshCards?: readonly MeshCards[]
+  distanceFields?: readonly MeshField[]
+  /** The imprints the meshes keep (`meshCards.bin`), none for a cache whose meshes kept none. */
+  meshImprints?: readonly MeshImprints[]
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader
   /** The reader of the cache's sparse volumes (`sparseVolumes.bin`), none for a cache whose scene cites
-   *  none; called only while a heterogeneous volume its module draws is declared, its read let go
+   *  none; called only while a density volume its module draws is declared, its read let go
    *  when the module stops (`forget`). */
   sparseVolumesFile?: SparseVolumesReader
   /** The reader of the cache's light profiles (`light-profile-*.bin`), called for each profile a light names that is not yet held
@@ -469,24 +469,24 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   rayTracingRead?: Promise<void>
   /** The acceleration structures, once read: until then the rays are the distance field's. */
   rayTracing?: RayTracing
-  /** The scene's volumetric lightmap (`volumetric-lightmap.bin`), none for a cache whose job baked none, nor while the
+  /** The scene's baked light volume (`volumetric-lightmap.bin`), none for a cache whose job baked none, nor while the
    *  baked light module is off (`../../modules/bakedLight/frame.ts`, which lets it go at the module's stop). */
-  volumetricLightmapData?: VolumetricLightmapData
-  /** The reader of that lightmap (`volumetricLightmapReader`), none for a cache whose job baked none: read as the session
+  bakedLightVolumeData?: BakedLightVolumeData
+  /** The reader of that lightmap (`bakedLightVolumeReader`), none for a cache whose job baked none: read as the session
    *  opens while the baked light module runs, by the first image that reads it once the module starts again, its read let
    *  go when the module stops (`forget`). */
-  volumetricLightmapFile?: VolumetricLightmapReader
-  /** That read, once an image asked it after the module's start: settled when `volumetricLightmapData` holds the lightmap
+  bakedLightVolumeFile?: BakedLightVolumeReader
+  /** That read, once an image asked it after the module's start: settled when `bakedLightVolumeData` holds the lightmap
    *  or the read was told as failed; let go at the module's stop. */
-  volumetricLightmapRead?: Promise<void>
-  /** Reads the bricks of one of its streaming cells (`readVolumetricLightmap`); none for a lightmap with all its bricks in its layers. */
-  readVolumetricLightmapCell?: ReadLightmap['readCell']
+  bakedLightVolumeRead?: Promise<void>
+  /** Reads the bricks of one of its streaming cells (`readBakedLightVolume`); none for a lightmap with all its bricks in its layers. */
+  readBakedLightVolumeCell?: ReadLightmap['readCell']
   sceneVolumes?: SceneFogVolumeStore // the objects voxelised into the fog's volume, shared likewise
   sceneDecals?: SceneDecalStore // the decals projected onto the opaque surfaces, shared likewise
-  sceneLocalFog?: SceneLocalFogStore // the local fog volumes, shared likewise
-  sceneReflectionCapture?: SceneReflectionCaptureStore // the reflection captures, shared likewise
+  sceneLocalFog?: SceneLocalFogStore // the fog spheres, shared likewise
+  sceneCubeCapture?: SceneCubeCaptureStore // the cube captures, shared likewise
   scenePlanarReflection?: ScenePlanarReflectionStore // the planar reflections, shared likewise
-  sceneHeterogeneousVolumes?: SceneHeterogeneousVolumeStore // the heterogeneous volumes, shared likewise
+  sceneDensityVolumes?: SceneDensityVolumeStore // the density volumes, shared likewise
   importedLightIds?: string[] // imported light ids in cache order, set by `importedLights()`
   /** Bounced light, on by default (`false` turns it off). */
   bounce?: boolean

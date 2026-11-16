@@ -133,7 +133,7 @@ test('in a session that draws copies that fade, such a copy’s leaf holds the p
   // placement 6 a copy of no fade group, the same centre in its record: its box as it was.
   const centre = [0, 40, 0]
   const records = roots.map((_, w) => ({
-    customDepth: w === 5 ? 3 << PLACEMENT_FADE_SHIFT : 0x207,
+    markedDepth: w === 5 ? 3 << PLACEMENT_FADE_SHIFT : 0x207,
     wpoCentre: w === 5 || w === 6 ? centre : [0, 0, 0],
   }))
   const world = roots[5].world.elements

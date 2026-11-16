@@ -95,9 +95,9 @@ export interface FogVolumeImage {
    *  that pass only then. */
   staticLight: FogStaticLight
   staticBuilt: boolean
-  /** The translucency volume this image made, whose light the cells take in the place of the sky light's: its cells and the
-   *  slices' law as the surfaces read them (`published` of `modules/bounce/translucencyGi/gpu.ts`); none where no volume is made. */
-  translucencyGi?: { readonly grid: ArrayLike<number>; readonly z: ArrayLike<number> }
+  /** The translucent light volume this image made, whose light the cells take in the place of the sky light's: its cells and the
+   *  slices' law as the surfaces read them (`published` of `modules/bounce/translucentBounce/gpu.ts`); none where no volume is made. */
+  translucentBounce?: { readonly grid: ArrayLike<number>; readonly z: ArrayLike<number> }
   /** The rank of the directional light that lights the volume — the one the forward readers take
    *  (`SceneLightStore.forwardDirectionalSlot`): of the highest priority, then the brightest —, −1
    *  for none. */
@@ -238,10 +238,10 @@ function writeMedium(out: Float32Array, image: FogVolumeImage) {
     medium.glow[1] * glowScale,
     medium.glow[2] * glowScale,
   )
-  const { staticLight, translucencyGi } = image
-  if (translucencyGi) {
-    out.set(translucencyGi.grid, at.giGrid)
-    out.set(translucencyGi.z, at.giZ)
+  const { staticLight, translucentBounce } = image
+  if (translucentBounce) {
+    out.set(translucentBounce.grid, at.giGrid)
+    out.set(translucentBounce.z, at.giZ)
   }
   put(
     out,

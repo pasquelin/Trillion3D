@@ -1,7 +1,7 @@
 /**
  * THE IMAGES OF A COMPILED MODEL SHOWN LIVE, a family of their own (`../../host/families.ts`,
  * `modelImages`), behind `LoadedModel.setImage` and `resetImage`: Unreal's texture asset updated in
- * place (`UTexture::UpdateResource`), which every material and component sampling it reads from the
+ * place, which every material and component sampling it reads from the
  * next frame, its cooked mips left on disk.
  *
  * An image of the model is every texture record its scene built over it, copies included

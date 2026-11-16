@@ -6,10 +6,10 @@ import { volumeShadowWgsl } from '../../lighting/direct/shadowWgsl.ts'
 import { TILE_SLICE_WGSL } from '../../lighting/direct/lightingWgsl.ts'
 import { skyLightDiffuseWgsl } from '../sky/read/engine.ts'
 import { cloudShadowReadWgsl } from '../../lighting/atmosphere/cloudShadowRead.ts'
-import { lightFunctionReadWgsl } from '../../lighting/lightFunction/readWgsl.ts'
+import { lightPatternReadWgsl } from '../../lighting/lightPattern/readWgsl.ts'
 import { sunFogReadWgsl } from './sunFunction/readWgsl.ts'
 import { rectSourceWgsl } from '../../lighting/rectLightAtlas/readWgsl.ts'
-import { volumetricLightmapWgsl } from '../../lighting/volumetricLightmap/sampleWgsl.ts'
+import { bakedLightVolumeWgsl } from '../../lighting/bakedLightVolume/sampleWgsl.ts'
 import {
   FOG_BINDING,
   FOG_PROGRAM_BINDINGS,
@@ -56,7 +56,7 @@ const DECLARATIONS = {
   voxelEmitOut: `@group(0) @binding(${b.voxelEmitOut}) var fogVoxelEmitOut:texture_storage_3d<rgba16float,write>;`,
   voxelIn: `@group(0) @binding(${b.voxelIn}) var fogVoxelIn:texture_3d<f32>;`,
   voxelEmitIn: `@group(0) @binding(${b.voxelEmitIn}) var fogVoxelEmitIn:texture_3d<f32>;`,
-  translucencyGi: `@group(0) @binding(${b.translucencyGi}) var fogGiVolume:texture_3d<f32>;`,
+  translucentBounce: `@group(0) @binding(${b.translucentBounce}) var fogGiVolume:texture_3d<f32>;`,
   staticOut: `@group(0) @binding(${b.staticOut}) var fogStaticOut:texture_storage_3d<${FOG_STATIC_FORMAT},write>;`,
   tracedOut: `@group(0) @binding(${b.tracedOut}) var fogTracedOut:texture_storage_3d<${FOG_TRACED_FORMAT},write>;`,
   tracedHeld: `@group(0) @binding(${b.tracedHeld}) var<storage,read> fogTracedHeldWords:array<u32>;`,
@@ -73,11 +73,11 @@ const declarations = (bindings: FogBindings) =>
     .join('\n')
 
 /** A shadowed light's shadow, the sun's or a local light's whose `shadowsFog` is set: one sample of
- *  the light's virtual shadow map at the cell's point. */
+ *  the light's paged shadow map at the cell's point. */
 const SHADOW = volumeShadowWgsl(b)
 
 /** What the fog reads past the light buffer in the scatter: the cubemap, the sampler it and the
- *  volume before are read through, and the lists of the local fog volumes over each tile; without the
+ *  volume before are read through, and the lists of the fog spheres over each tile; without the
  *  lists or the volumes' code where `local` is false. */
 const scatterFog = (local: boolean) =>
   fogBlockOf({
@@ -87,8 +87,7 @@ const scatterFog = (local: boolean) =>
     ...(local ? { tiles: b.localTiles } : { localFog: false }),
   })
 
-/** The fog's text in the static term's pass: the cubemap and the sampler, and no lists of local fog
- *  volumes (it binds none: the view's own list, which it never reads, the pass reading no volume);
+/** The fog's text in the static term's pass: the cubemap and the sampler, and no lists of fog spheres (it binds none: the view's own list, which it never reads, the pass reading no volume);
  *  none of the volumes' code where `local` is false. */
 const staticFog = (local: boolean) =>
   fogBlockOf({
@@ -98,17 +97,17 @@ const staticFog = (local: boolean) =>
     ...(!local && { localFog: false }),
   })
 
-/** The light functions the scatter reads for the sun and, where the setting says, the local lights. */
-const LIGHT_FUNCTION = lightFunctionReadWgsl({
+/** The light patterns the scatter reads for the sun and, where the setting says, the local lights. */
+const LIGHT_PATTERN = lightPatternReadWgsl({
   group: 0,
-  atlas: b.lightFunction,
+  atlas: b.lightPattern,
   eye: 'frame.eye.xyz',
 })
 
-/** The sun's light function: the atlas's where it holds it, else the texture drawn for the fog alone. */
+/** The sun's light pattern: the atlas's where it holds it, else the texture drawn for the fog alone. */
 const SUN_FUNCTION = sunFogReadWgsl(
   { group: 0, texture: b.sunFunction, view: b.sunFunctionView, samplerName: 'fogSampler' },
-  LIGHT_FUNCTION,
+  LIGHT_PATTERN,
 )
 
 /** The clouds' shade the scatter's sun is read through, by the volumes' sampler. */
@@ -127,7 +126,7 @@ const RECT_SOURCE = rectSourceWgsl({ group: 0, atlas: b.rectAtlas, sampler: b.re
 const SKY_LIGHT = skyLightDiffuseWgsl({ group: 0, harmonics: b.skyHarmonics, params: b.skyParams })
 
 /** The scatter, over the sky's visibility `visibility` finds (`FOG_SKY_VISIBILITY_WGSL`, or `FOG_NO_SKY_VISIBILITY_WGSL`),
- *  with the local fog volumes' code unless `local` is false. */
+ *  with the fog spheres' code unless `local` is false. */
 const scatterProgram = (
   bindings: FogBindings,
   visibility: WgslDecl,
@@ -140,7 +139,7 @@ const scatterProgram = (
     SHADOW,
     FOG_FRAME_STRUCT_WGSL,
     scatterFog(local),
-    LIGHT_FUNCTION,
+    LIGHT_PATTERN,
     SUN_FUNCTION,
     RECT_SOURCE,
     CLOUD_SHADOW,
@@ -166,7 +165,7 @@ const staticProgram = (bindings: FogBindings, local: boolean) =>
     FOG_FRAME_STRUCT_WGSL,
     staticFog(local),
     SKY_LIGHT,
-    volumetricLightmapWgsl(0, b.lightmap),
+    bakedLightVolumeWgsl(0, b.lightmap),
     FOG_STATIC_WGSL,
   ])
 
@@ -175,14 +174,14 @@ const staticProgram = (bindings: FogBindings, local: boolean) =>
  * - `furthest`: the furthest depth around each cell of the grid across the image, read from
  *   the depth pyramid the frame builds (`FOG_FURTHEST_WGSL`);
  * - `scatter`: the light each cell scatters, blended with the previous volume (`fogScatterWgsl`), over
- *   the light buffer, the light lists, the sun's shadow — the virtual shadow maps a blended surface
+ *   the light buffer, the light lists, the sun's shadow — the paged shadow maps a blended surface
  *   reads, one sample of the light's map (`directShadowWgsl`) — and the fog's cubemap;
- * - `scatterSky`: the same scatter with the global distance field bound, which finds the share of the sky each sample sees
+ * - `scatterSky`: the same scatter with the world field bound, which finds the share of the sky each sample sees
  *   (`FOG_SKY_VISIBILITY_WGSL`, a sample at a time); made once an image asks for it, the plain `scatter` serving
  *   until then and wherever the field is not asked for;
  * - `scatterSampled`, `scatterSkySampled`: those two with the local lights lit by samples (`sampledLightsVolume`, `fogLightsWgsl`), made once an image asks for them;
  * - `static`: the baked light each cell scatters (`FOG_STATIC_WGSL`), a pass of its own before the scatter,
- *   which binds the most sampled textures a stage may: the volumetric lightmap's eight, the depth, the
+ *   which binds the most sampled textures a stage may: the baked light volume's eight, the depth, the
  *   furthest depths and the cubemap; the scatter loads what it writes as a storage texture;
  * - `integrate`: the sum of the cells along each column (`FOG_INTEGRATE_WGSL`);
  * - `prepare` and `voxelize`: the objects of the volume material domain in the volume, before the
@@ -240,7 +239,7 @@ const fogPrograms = (local: boolean, filterableMip: boolean) =>
   }) as const satisfies Record<FogProgramName, string>
 
 const cached = new Map<string, ReturnType<typeof fogPrograms>>()
-/** The programs of a session, with the local fog volumes' code or without (the project switch `localFogVolumeSupport`), the field's coarse mip read
+/** The programs of a session, with the fog spheres' code or without (the project switch `fogSphereSupport`), the field's coarse mip read
  *  through the hardware's filter or by hand (`filterableMip`, `hasFloat32Filterable`; the layouts follow, `layoutEntries`). Made at the first ask of each. */
 export const fogProgramsFor = (local: boolean, filterableMip: boolean) => {
   const key = `${local},${filterableMip}`
@@ -249,9 +248,8 @@ export const fogProgramsFor = (local: boolean, filterableMip: boolean) => {
   return programs
 }
 
-/** @internal The programs of a session that supports the local fog volumes (the default), the coarse mip read by hand. */
+/** @internal The programs of a session that supports the fog spheres (the default), the coarse mip read by hand. */
 export const FOG_PROGRAMS = fogProgramsFor(true, false)
 
-/** @internal The programs of a session whose project switch `localFogVolumeSupport` is off: none holds any of the local
- *  fog volumes' code; the coarse mip read by hand. */
+/** @internal The programs of a session whose project switch `fogSphereSupport` is off: none holds any of the fog spheres' code; the coarse mip read by hand. */
 export const fogProgramsWithoutLocal = () => fogProgramsFor(false, false)

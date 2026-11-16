@@ -147,7 +147,7 @@ export class InputGraph extends MathGraph {
   cameraPosition() {
     return this.addNode('cameraPosition')
   }
-  /** The position of the object (of the light, in a light function). */
+  /** The position of the object (of the light, in a light pattern). */
   objectPosition(cameraRelative = false) {
     return this.addNode('objectPosition', { cameraRelative })
   }
@@ -179,7 +179,7 @@ export class InputGraph extends MathGraph {
   cameraVector() {
     return this.addNode('cameraVector')
   }
-  /** The scene texture `id` — `sceneColor`, `sceneDepth`, `customDepth`, `customStencil` or `postProcessInput0` (the image so far) — read at `uv`
+  /** The scene texture `id` — `sceneColor`, `sceneDepth`, `markedDepth`, `customStencil` or `postProcessInput0` (the image so far) — read at `uv`
    *  (the pixel's place in the image, 0 to 1, where not wired), `filtered` with bilinear weights; its outputs are rgba, r, g, b and a. The depths
    *  are in metres along the view axis, the stencil the value written by the object. Only a post-process material has scene textures. */
   sceneTexture(id: SceneTextureId = 'postProcessInput0', uv?: Pin, filtered = false) {

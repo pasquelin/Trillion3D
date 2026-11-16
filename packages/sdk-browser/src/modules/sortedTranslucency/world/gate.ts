@@ -1,5 +1,5 @@
 import {
-  OIT_PASS_SEPARATE,
+  OIT_PASS_SPLIT,
   readOrderIndependentTranslucencySetting as readOit,
 } from '../../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import type { SlotGate } from '../../../session/world/worldModules.ts'
@@ -36,4 +36,4 @@ export const oitAsked = (rt: { readonly context: EngineContext }) =>
   sortedTranslucencyRuns(rt.context) &&
   readOit(rt, 'oitSortedPixels') &&
   readOit(rt, 'oitSortedPixelsEnable') &&
-  (readOit(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
+  (readOit(rt, 'oitPassType') & OIT_PASS_SPLIT) !== 0

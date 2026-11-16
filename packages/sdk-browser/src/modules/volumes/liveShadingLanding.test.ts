@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { compiled as volumeGraph } from '../../gpu/core/engineShaders.heterogeneousVolumes.fixture.ts'
+import { compiled as volumeGraph } from '../../gpu/core/engineShaders.densityVolumes.fixture.ts'
 import { composeOf, programOf, type SceneState, type State } from './liveShadingState.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 

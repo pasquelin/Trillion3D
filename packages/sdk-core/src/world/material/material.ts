@@ -19,9 +19,9 @@ import {
   type TranslucencyPass,
 } from '../constants/index.ts'
 import {
-  forgetLightFunctionMaterial,
-  LIGHT_FUNCTION_MATERIAL_KIND,
-} from './lightFunctionMaterial.ts'
+  forgetLightPatternMaterial,
+  LIGHT_PATTERN_MATERIAL_KIND,
+} from './lightPatternMaterial.ts'
 import {
   MATERIAL_TRANSLUCENT_SHADOW_RULES,
   TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT,
@@ -188,7 +188,7 @@ export class Material {
   /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default. @defaultValue 100 @unit centimetres */ translucentShadowStartOffset:
     number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowStartOffset
     .default as number
-  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default. @defaultValue 2 */ translucentSelfShadowDensityScale:
+  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucent light volume; 2 by default; none (`undefined`) is drawn at the default. @defaultValue 2 */ translucentSelfShadowDensityScale:
     number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowDensityScale
     .default as number
   /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by default; none (`undefined`) is drawn at the default. @defaultValue 10 */ translucentSelfShadowSecondDensityScale:
@@ -224,7 +224,7 @@ export class Material {
   /** Whether the fog of a see-through surface is worked out for each pixel instead of each vertex and interpolated: the exact fog, at the cost of a fog computed in every pixel of the surface. A surface of a large triangle, or one close enough to the fog's start to show its steps, wants it. @defaultValue false */ computeFogPerPixel = false
   /** Whether the lights cast contact shadows on a see-through surface lit with `translucencyLighting: 'forward'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.
    *  @example material.meshStandard({ transparent: true, opacity: 0.3, translucencyLighting: 'forward', contactShadows: true }) @defaultValue false */ contactShadows = false
-  /** How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucency lighting volume (`translucencyVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits. @defaultValue "volumetricNonDirectional" */ translucencyLighting: TranslucencyLighting =
+  /** How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits. @defaultValue "volumetricNonDirectional" */ translucencyLighting: TranslucencyLighting =
     DEFAULT_TRANSLUCENCY_LIGHTING
   /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'` (the default), apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass: TranslucencyPass =
     'afterDepthOfField'
@@ -403,10 +403,10 @@ export class Material {
   /** The domain the material is authored in: a volume material (`material.volume`) is voxelised
    *  into the fog's volume where its mesh stands and draws no surface, a decal material
    *  (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A
-   *  volume, light function, post-process or decal material is of its own; every other kind of
+   *  volume, light pattern, post-process or decal material is of its own; every other kind of
    *  `'surface'`. @defaultValue "surface" */
   get domain(): MaterialDomain {
-    if (this.kind === LIGHT_FUNCTION_MATERIAL_KIND) return 'lightFunction'
+    if (this.kind === LIGHT_PATTERN_MATERIAL_KIND) return 'lightPattern'
     if (this.kind === POST_PROCESS_MATERIAL_KIND) return 'postProcess'
     if (this.kind === DECAL_MATERIAL_KIND) return 'deferredDecal'
     return this.kind === VOLUME_MATERIAL_KIND ? 'volume' : 'surface'
@@ -448,7 +448,7 @@ export class Material {
   }
   /** Forgets the wearers: a disposed material repaints nobody. */
   dispose() {
-    forgetLightFunctionMaterial(this)
+    forgetLightPatternMaterial(this)
     this.graph?._listeners.unsubscribe(this.heard)
     this._listeners.clear()
   }

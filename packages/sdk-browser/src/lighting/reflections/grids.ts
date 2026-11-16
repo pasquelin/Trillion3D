@@ -24,7 +24,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   casts none (the clear of an unused tracing tile writes -1), which the resolve reads in place of the neighbour's surface; then the
  *   ray's direction, two halves in a word and the third beside the cone angle in the next — the cone angle the inverse of the ray's pdf,
  *   negative for a pixel of a first-person object —, which the stages trace and the resolve weighs a neighbour's ray on the pixel's own lobe by; then
- *   the furthest the ray goes in metres, an `f32`'s bits, zero for the view's longest ray, negative where it reads the radiance cache past it.
+ *   the furthest the ray goes in metres, an `f32`'s bits, zero for the view's longest ray, negative where it reads the probe cache past it.
  * - THE HISTORY, a texel a pixel in `REFLECTION_HISTORY_FORMAT`: two that take turns as the one the temporal accumulation reads and the
  *   one it writes (`history`, ping-ponged so no kernel reads what it writes). The resolved pixels the
  *   accumulation reads are the view's, one for both surfaces,
@@ -147,7 +147,7 @@ export const createKernelTexture = (
     usage: loadOnlyUsage(),
   })
 
-/** What the images of a keeping window asked of the hit lighting's state: the grid's extent and the vertices of a path. */
+/** What the images of a keeping window asked of the hit shading's state: the grid's extent and the vertices of a path. */
 interface LitAsk {
   width: number
   height: number
@@ -160,26 +160,26 @@ const mostLitAsked = (a: LitAsk, b: LitAsk): LitAsk => ({
   vertices: Math.max(a.vertices, b.vertices),
 })
 
-/** The words of a grid texel's record in the hits' buffer (`sceneTraceHardware.ts`): the found and whole bits with the steps of the walk, the distance, the normal (two 16-bit octahedral coordinates) and the object, and, where the hit lighting runs (`lit`), the key of the hit's material (`REFLECTION_HIT_MATERIAL_WORD`). */
+/** The words of a grid texel's record in the hits' buffer (`sceneTraceHardware.ts`): the found and whole bits with the steps of the walk, the distance, the normal (two 16-bit octahedral coordinates) and the object, and, where the hit shading runs (`lit`), the key of the hit's material (`REFLECTION_HIT_MATERIAL_WORD`). */
 export const reflectionHitWords = (lit: boolean) => (lit ? 5 : 4)
 
-/** The words of a trace in the hit lighting's radiance buffer (`litWgsl.ts`): two `vec4u` for its first vertex, and for each vertex after it (`vertices`, the most a path holds: its reflection bounces over its refraction stretches) `LIT_BOUNCE_VECS` more. */
+/** The words of a trace in the hit shading's radiance buffer (`litWgsl.ts`): two `vec4u` for its first vertex, and for each vertex after it (`vertices`, the most a path holds: its reflection bounces over its refraction stretches) `LIT_BOUNCE_VECS` more. */
 const litRadianceWords = (vertices: number) => 8 + (vertices - 1) * LIT_BOUNCE_VECS * 4
 
 /** The texels of the grid along `pixels` pixels at the blocks of pixels `block` and `frontBlock` of the two surfaces along that axis: the grid's extent of the image (`ReflectionView.grid`), a block of pixels a texel, the finer of the two. */
 export const usedAxis = (pixels: number, block: number, frontBlock: number) =>
   gridSide(pixels, Math.min(block, frontBlock))
 
-/** @internal The bytes of the largest buffer the hit lighting binds for a grid of `grid` texels and paths of `vertices` vertices: the first pass's radiance (`litRadianceWords` words a trace), which the device must bind whole. */
+/** @internal The bytes of the largest buffer the hit shading binds for a grid of `grid` texels and paths of `vertices` vertices: the first pass's radiance (`litRadianceWords` words a trace), which the device must bind whole. */
 export const litBindingBytes = (grid: readonly [number, number], vertices = 1) =>
   grid[0] * grid[1] * litRadianceWords(vertices) * 4
 
-/** Whether the hit lighting's buffers for a grid of `grid` texels and paths of `vertices` vertices fit one binding of `device`, the hits' records and the radiance both. */
+/** Whether the hit shading's buffers for a grid of `grid` texels and paths of `vertices` vertices fit one binding of `device`, the hits' records and the radiance both. */
 export const litFits = (device: GPUDevice, grid: readonly [number, number], vertices = 1) =>
   Math.max(litBindingBytes(grid, vertices), grid[0] * grid[1] * reflectionHitWords(true) * 4) <=
   Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize)
 
-/** The hit lighting's buffers and texture for a grid of `size` texels, the grid the image uses (`ReflectionGrids.lit`): its parameters (the grid's width of the image, written by the stage every image), the list of the traces to
+/** The hit shading's buffers and texture for a grid of `size` texels, the grid the image uses (`ReflectionGrids.lit`): its parameters (the grid's width of the image, written by the stage every image), the list of the traces to
  *  light and its sorted copy, the dispatch arguments, the first pass's radiance and the materials' texture the sort reads. */
 function createLitState(
   device: GPUDevice,
@@ -190,7 +190,7 @@ function createLitState(
   const texels = size[0]! * size[1]!
   const buffer = (name: string, bytes: number, usage: number) =>
     device.createBuffer({
-      label: `Trillion3D reflection hit lighting ${name} ${label}`,
+      label: `Trillion3D reflection hit shading ${name} ${label}`,
       size: bytes,
       usage,
     })
@@ -203,14 +203,14 @@ function createLitState(
     args: buffer('arguments', 24, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
     radiance: buffer('radiance', texels * litRadianceWords(vertices) * 4, GPUBufferUsage.STORAGE),
     materials: device.createTexture({
-      label: `Trillion3D reflection hit lighting materials ${label}`,
+      label: `Trillion3D reflection hit shading materials ${label}`,
       size: [size[0]!, size[1]!],
       format: 'r32uint',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     }),
   }
 }
-/** The buffers and the texture of a hit lighting's state. */
+/** The buffers and the texture of a hit shading's state. */
 const litResources = (state: ReturnType<typeof createLitState>) => [
   state.params,
   state.list,
@@ -223,11 +223,11 @@ const destroyLitState = (state: ReturnType<typeof createLitState>) => {
   for (const resource of litResources(state)) resource.destroy()
 }
 
-/** What an image asks of the hit lighting's state (`HitKeeping.keepLit`): the grid the image uses and its paths' vertices. */
+/** What an image asks of the hit shading's state (`HitKeeping.keepLit`): the grid the image uses and its paths' vertices. */
 type LitAskOf = { grid: readonly [number, number]; vertices: number }
 
 /** What a surface's grids keep for the stages through the scene's triangles, each held while a window of images asks for it
- *  (`keepLit`): the buffer the scene stage keeps its hits in (`hits`) and the hit lighting's state (`lit`). */
+ *  (`keepLit`): the buffer the scene stage keeps its hits in (`hits`) and the hit shading's state (`lit`). */
 class HitKeeping {
   private readonly device: GPUDevice
   private readonly label: string
@@ -240,7 +240,7 @@ class HitKeeping {
         vertices: number
       }
     | undefined
-  // The most the images of the window of keeping asked of the hit lighting's state (`keepLit`), and the image the window began at.
+  // The most the images of the window of keeping asked of the hit shading's state (`keepLit`), and the image the window began at.
   private readonly asked: KeepingWindow<LitAsk> = { most: NO_LIT_ASK, since: 0 }
   // The same for the hits' buffer: the bytes asked since the last `keepLit` (the image's), and the most the window asked.
   private hitsAsked = 0
@@ -268,7 +268,7 @@ class HitKeeping {
     return this.hitBuffer.buffer
   }
 
-  /** Tells the grids what image `frame` asks of the hit lighting's state (`lit`): the grid `grid` the image uses and its paths' `vertices`, or nothing where it does not run. When a window of `IDLE_KEEP_IMAGES` images has asked less than the state kept holds, the state is retired (made again at the size asked, by the next `lit`); the hits' buffer (`hits`) is kept by the same window, over the bytes the images asked of it. */
+  /** Tells the grids what image `frame` asks of the hit shading's state (`lit`): the grid `grid` the image uses and its paths' `vertices`, or nothing where it does not run. When a window of `IDLE_KEEP_IMAGES` images has asked less than the state kept holds, the state is retired (made again at the size asked, by the next `lit`); the hits' buffer (`hits`) is kept by the same window, over the bytes the images asked of it. */
   keepLit(frame: number, ask?: LitAskOf) {
     const hitsEnded = foldWindow(this.hitsWindow, frame, this.hitsAsked || undefined, Math.max, 0)
     this.hitsAsked = 0
@@ -292,9 +292,9 @@ class HitKeeping {
       this.retireLit()
   }
 
-  /** What the hit lighting (`hitLighting/`) keeps for this surface over the grid `grid` the image uses, made at the first call and made again, the one it replaces retired, when a later image needs more (it is let go when a window of images asks less, `keepLit`): the list of the traces to light and its sorted copy, the dispatch arguments, the first pass's radiance and the materials' texture the sort reads. */
+  /** What the hit shading (`hitShading/`) keeps for this surface over the grid `grid` the image uses, made at the first call and made again, the one it replaces retired, when a later image needs more (it is let go when a window of images asks less, `keepLit`): the list of the traces to light and its sorted copy, the dispatch arguments, the first pass's radiance and the materials' texture the sort reads. */
   lit(grid: readonly [number, number], vertices = 1) {
-    // What is kept serves the asked (grid, vertices) while it holds them; otherwise it is retired and made for the asked alone, which the image's fit check (`hitLightingFits`) has passed, so what is created is what was checked.
+    // What is kept serves the asked (grid, vertices) while it holds them; otherwise it is retired and made for the asked alone, which the image's fit check (`hitShadingFits`) has passed, so what is created is what was checked.
     const held = this.litState
     if (held && held.size[0] >= grid[0] && held.size[1] >= grid[1] && held.vertices >= vertices)
       return held.state
@@ -316,7 +316,7 @@ class HitKeeping {
     this.litState = undefined
   }
 
-  /** The bytes its hits' buffer and its hit lighting's state hold. */
+  /** The bytes its hits' buffer and its hit shading's state hold. */
   get bytes() {
     const lit = this.litState ? madeBytesOf(litResources(this.litState.state)) : 0
     return (this.hitBuffer?.buffer.size ?? 0) + lit

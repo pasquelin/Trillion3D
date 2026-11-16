@@ -1,7 +1,7 @@
 import { FLOAT32_STEP } from '../constants.ts'
 import { boxAxisMagnitude, rowReach } from '../geometry/box.ts'
 
-/** Whether the `count` numbers `a` holds from `aAt` are those `b` holds from `bAt`, each `!==`:
+/** Whether the `count` numbers `a` holds from `aAt` are those `b` holds from, each `!==`:
  *  `-0` matches `0` and a `NaN` never matches. The one equality loop of numbers, one copy per kind
  *  of typed array that compares long runs, on purpose: V8 keeps its type feedback per read, shared
  *  by every caller, and a read that saw over four kinds of array costs eight times more. Merged,

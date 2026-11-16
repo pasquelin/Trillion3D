@@ -109,7 +109,7 @@ export interface ClassCut {
   lobes: boolean
 }
 
-/** What a pass reads of a lit pixel: its class's cut, and whether it unpacks the pixel's lighting channels (`channels`: the
+/** What a pass reads of a lit pixel: its class's cut, and whether it unpacks the pixel's light groups (`channels`: the
  *  program's lights test them, `ContractKey.channelless`; a pass that lights no pixel by a light's term reads none). */
 export interface LitPixelCut extends ClassCut {
   channels: boolean
@@ -128,7 +128,7 @@ export const CLASS_CUTS: Record<TileClass, ClassCut> = {
 }
 
 /** The cut of a pass that lights its pixels by a light's term, for the class `tileClass` under the key `key`: the class's, and the
- *  lighting channels where the program's lights test them. */
+ *  light groups where the program's lights test them. */
 export const litCutOf = (
   tileClass: TileClass,
   key: { readonly channelless: boolean; readonly toonData?: boolean; readonly closures?: boolean },
@@ -296,7 +296,7 @@ ${closureModel(lobes)}${scaled(body(add))}
  return closureLight;`
 }
 
-/** The lighting channels of the pixel, unpacked from its flags (`litPixelStatements`, `LitPixelCut.channels`). */
+/** The light groups of the pixel, unpacked from its flags (`litPixelStatements`, `LitPixelCut.channels`). */
 export const LIT_CHANNELS_WGSL = wgslBlock(
   'LIT_CHANNELS_WGSL',
   [channelsOfFlags, SURFACE_CHANNELS_WGSL],

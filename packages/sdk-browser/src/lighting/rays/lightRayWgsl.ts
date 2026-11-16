@@ -1,5 +1,5 @@
 // The ray from a surface point to a point drawn on a light (`rtSample`: a sun's disk, a lamp's sphere, a tube's capsule, a
-// rectangle's face), which the traced shadows, the hit lighting and the fog's traced sun cast through the scene's triangles.
+// rectangle's face), which the traced shadows, the hit shading and the fog's traced sun cast through the scene's triangles.
 import { sampleCone } from '../../../../math/src/wgsl/coneSampling.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { sampleSphereEven } from '../../../../math/src/wgsl/sampling.ts'

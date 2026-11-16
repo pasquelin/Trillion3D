@@ -10,7 +10,7 @@ import { closureTail, litCutOf } from './litSurfaceWgsl.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { indirectLayoutEntries } from './layoutEntries.ts'
-import { SCREEN_CLOSURES_GATHERED } from '../bounce/screen/screenProbeLayout.ts'
+import { SCREEN_CLOSURES_GATHERED } from '../bounce/screen/viewProbeLayout.ts'
 import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslNames.fixture.ts'
 import { TILE_CLASS } from './tileClass.ts'
 
@@ -97,9 +97,9 @@ test('the toon data keeps the ramp once on the pixel and the closure loop beside
   assert.equal(litCutOf(TILE_CLASS.single, { channelless: false }).closures, undefined)
 })
 
-test('the bounce pass of several closures reads the screen probes’ history of the closure it lights, the one-closure pass keeping its text', () => {
+test('the bounce pass of several closures reads the view probes’ history of the closure it lights, the one-closure pass keeping its text', () => {
   const one = litPassShaders(true, { lobeless: true, closures: false }).indirect
-  assert.doesNotMatch(one, /screenClosure|screenIndirectClosures|screenShortRangeGiClosures/)
+  assert.doesNotMatch(one, /screenClosure|screenIndirectClosures|screenNearBounceClosures/)
   assert.equal(one, litPassShaders(true, { lobeless: true }).indirect)
   const text = litPassShaders(true, { lobeless: true, closures: true }).indirect
   assert.deepEqual(unresolvedNames(text), [])
@@ -116,15 +116,15 @@ test('the bounce pass of several closures reads the screen probes’ history of 
   assert.match(
     text,
     new RegExp(
-      `@binding\\(${DEFERRED_BINDINGS.screenShortRangeGiClosures}\\) var screenShortRangeGiClosures:texture_2d_array<f32>;`,
+      `@binding\\(${DEFERRED_BINDINGS.screenNearBounceClosures}\\) var screenNearBounceClosures:texture_2d_array<f32>;`,
     ),
   )
   // The first closure, and any closure where the probes did not gather every one, reads the single-closure bindings; a closure past the first reads its layer.
   assert.match(text, /if\(screenClosure==0u\|\|!screenClosuresGathered\(\)\)/)
   assert.match(text, /textureLoad\(screenIndirectClosures,[^;]*,screenClosure,0\)/)
-  assert.match(text, /textureLoad\(screenShortRangeGiClosures,[^;]*,screenClosure,0\)\.rgb/)
+  assert.match(text, /textureLoad\(screenNearBounceClosures,[^;]*,screenClosure,0\)\.rgb/)
   assert.match(text, new RegExp(`&${SCREEN_CLOSURES_GATHERED}u\\)!=0u`))
-  // The pass without the bounce has no screen probes to read: no closure number is set.
+  // The pass without the bounce has no view probes to read: no closure number is set.
   assert.doesNotMatch(
     litPassShaders(false, { lobeless: true, closures: true }).indirect,
     /screenClosure/,
@@ -147,15 +147,15 @@ test('the bounce layout binds the two arrays of the closures’ history only for
   )
   for (const binding of [
     DEFERRED_BINDINGS.screenIndirectClosures,
-    DEFERRED_BINDINGS.screenShortRangeGiClosures,
+    DEFERRED_BINDINGS.screenNearBounceClosures,
   ]) {
     assert.ok(!bindings(false).includes(binding))
     assert.equal(entry(binding)?.texture?.viewDimension, '2d-array')
   }
   // Sampled both, so the pass holds no fifth storage texture; the words are unsigned integers.
   assert.equal(entry(DEFERRED_BINDINGS.screenIndirectClosures)?.texture?.sampleType, 'uint')
-  assert.ok(!entry(DEFERRED_BINDINGS.screenShortRangeGiClosures)?.storageTexture)
-  // Without the bounce there is no screen probe to read.
+  assert.ok(!entry(DEFERRED_BINDINGS.screenNearBounceClosures)?.storageTexture)
+  // Without the bounce there is no view probe to read.
   assert.deepEqual(
     indirectLayoutEntries({ bounce: false, skyShadowing: false, lobes: true, closures: true }).map(
       (e) => e.binding,

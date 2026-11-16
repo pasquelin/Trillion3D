@@ -3,13 +3,13 @@ import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 import { BEER_DATA_WGSL } from './beerShadowMapWgsl.ts'
 
 /**
- * THE TWO KERNELS OF THE LIVE SHADING (`HeterogeneousVolumesLiveShadingPipeline.usf`), over the
+ * THE TWO KERNELS OF THE LIVE SHADING, over the
  * march of `liveShadingWgsl.ts` and the hooks it lists, with, besides:
  *
  * - `hvInscatteringAt(world, bias)->vec3f`: the light every light of the scene gives the point
  *   (colour times attenuation times the scene's shadow of the light, shadowed by the volume with
  *   hvShadowedInscattering), plus, in the indirect mode 1, the indirect in-scattering times 4 pi
- *   (ComputeInscattering, HeterogeneousVolumesRayMarchingUtils.ush);
+ *   (ComputeInscattering, DensityVolumesRayMarchingUtils.ush);
  * - hvStoreCache(voxel, value): a write of the lighting cache.
  */
 export const HV_KERNELS_WGSL = wgslBlock(
@@ -138,7 +138,7 @@ fn hvLiveShadingMain(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE COMPOSITION (HeterogeneousVolumesComposite.usf): the volume's image upsampled to the view
+ * THE COMPOSITION (DensityVolumesComposite.usf): the volume's image upsampled to the view
  * (nearest or bilinear), then filtered (bilateral, 3x3 or 5x5 Gaussian); the pass blends the result
  * over the lit image, the volume's radiance added and the image times the transmittance the volume
  * left. The program declares hvDownsampled(pixel)->vec4f (the volume's image, at its own pixel),

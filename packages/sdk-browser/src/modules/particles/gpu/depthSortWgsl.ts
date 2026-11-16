@@ -1,5 +1,5 @@
 // A pool's draw order: a sorted pool's (`ParticleBirth.sort`), as Niagara sorts a GPU emitter's
-// particles by their view depth or distance before its translucent draw (`NiagaraSortKeyGen.usf`),
+// particles by their view depth or distance before its translucent draw,
 // or a ribbon's, its particles' birth order (`ParticleBirth.ribbon`): the engine's pool sort
 // (`../../../gpu/sort/sortWgsl.ts`) over the pool's live window, each live slot ranked — by its key
 // between the window's nearest and farthest, the range one dispatch folds first, the farthest first;

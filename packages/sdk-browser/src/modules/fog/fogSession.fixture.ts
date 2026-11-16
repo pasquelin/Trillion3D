@@ -1,8 +1,8 @@
 // A session of the lit quad (`frame/slots/passSlot.fixture.ts`, `litSession`) whose scene holds a
-// store of local fog volumes — one volume in front of the camera where asked, none else — and, where
+// store of fog spheres — one volume in front of the camera where asked, none else — and, where
 // given, a height fog, and what the fog's code made of it. For the fog's pass slot tests
 // (`fogArrival.test.ts`, `fogRelease.test.ts`, `fogModule.test.ts`).
-import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/localFog/store.ts'
+import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
@@ -18,7 +18,7 @@ const TILES = 'Trillion3D fog local volumes tiles'
 
 /** Whether a buffer or texture the device made is one the fog's code holds for the session, by
  *  its label (`Trillion3D fog …`): the volume's frame, grid, static and traced terms, voxelisation,
- *  the sun's light function, the local volumes' lists; not the renderer's — the fog's cubemap and
+ *  the sun's light pattern, the local volumes' lists; not the renderer's — the fog's cubemap and
  *  the stand-ins the programs bind in the fog's place —, nor what the code makes once on the device
  *  (the sun's function's stand-in and block of zeros). */
 const heldLabel = (label: string | undefined) =>

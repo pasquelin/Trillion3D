@@ -82,7 +82,7 @@ test('once the code arrived, each read is its code’s, and its passes are encod
   }
 })
 
-// What a point's passes hand back — the surface the single-layer water's passes shaded — rides on
+// What a point's passes hand back — the surface the thin water's passes shaded — rides on
 // the frame the point hands them (`PassFrame.water`), cleared at each point: no state outside the
 // call carries it, and a point that shaded none hands back none, whatever one before shaded.
 test('what the passes hand back at a point is that point’s alone: none at the next that shaded none', async () => {

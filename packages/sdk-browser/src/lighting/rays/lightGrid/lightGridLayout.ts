@@ -1,4 +1,4 @@
-import type { LightGridSettings } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
+import type { LightGridSettings } from '../../../../../sdk-core/src/contracts/hitShadingOptions.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 

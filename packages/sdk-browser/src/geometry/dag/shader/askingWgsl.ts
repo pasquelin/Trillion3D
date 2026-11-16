@@ -5,7 +5,7 @@ import { FRAME_COUNTERS } from './floorWgsl.ts'
  * THE ROWS THE CAMERA'S CUT ASKS FOR AND NEVER DRAWS (`../asking.ts`): a placement parked while it
  * waits on its hand-over enters queue 0 behind the roots from the host's short list in `work`
  * (`openAsked`, `cutView.askCount`), its root node beside it — its root word stays
- * empty, so every other descent, the shadows', the cards', the rays', never meets it. Its entries
+ * empty, so every other descent, the shadows', the imprints', the rays', never meets it. Its entries
  * carry `ASK_ROW` on their placement word down the levels (`askTag`): its leaves ask their pages, and
  * none of them is a candidate, held for the post pass or drawn (`levelWgsl.ts`, `askingRow`). An
  * empty list costs the descent one compare.

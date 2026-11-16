@@ -32,7 +32,7 @@ export const FOG_BINDING = {
   scatterIn: 11,
   /** The fog's cubemap, a cube texture (`createFogCubemap`). */
   cubemap: 12,
-  /** The virtual shadow maps the sun's shadow reads: the page table, the projection data, the
+  /** The paged shadow maps the sun's shadow reads: the page table, the projection data, the
    *  uniforms, the pool's first slice, and the projection's view. */
   pageTable: 13,
   projectionData: 14,
@@ -53,9 +53,9 @@ export const FOG_BINDING = {
   voxelEmitOut: 25,
   voxelIn: 26,
   voxelEmitIn: 27,
-  /** The light functions' atlas and its table (`lightFunctionReadWgsl`), read by the scatter. */
-  lightFunction: 28,
-  /** The sun's light function drawn for the fog alone (`sunFunction/`): its texture and its view block, read by the scatter's sun
+  /** The light patterns' atlas and its table (`lightPatternReadWgsl`), read by the scatter. */
+  lightPattern: 28,
+  /** The sun's light pattern drawn for the fog alone (`sunFunction/`): its texture and its view block, read by the scatter's sun
    *  where the atlas does not hold its function. */
   sunFunction: 130,
   sunFunctionView: 131,
@@ -67,10 +67,10 @@ export const FOG_BINDING = {
   /** The sky light's harmonics and the view's uniform (`skyLightDiffuseWgsl`), read by the scatter's sky. */
   skyHarmonics: 36,
   skyParams: 37,
-  /** The translucency volume's light before its history (`published.fogView`), read by the scatter's cells in the place of
+  /** The translucent light volume's light before its history (`published.fogView`), read by the scatter's cells in the place of
    *  the sky light's (`fogGiLight`), through the volumes' sampler. */
-  translucencyGi: 38,
-  /** The volumetric lightmap's eleven bindings (`volumetricLightmapWgsl`) from this one, read by the static
+  translucentBounce: 38,
+  /** The baked light volume's eleven bindings (`bakedLightVolumeWgsl`) from this one, read by the static
    *  term's pass. */
   lightmap: 40,
   /** The static term's volume: written by its pass, read by the scatter. */
@@ -84,10 +84,10 @@ export const FOG_BINDING = {
   graphPool2: 63,
   graphPages: 64,
   graphSampler: 65,
-  /** The lists of the local fog volumes over each tile of the view (`localFogTileWord`), read by the
+  /** The lists of the fog spheres over each tile of the view (`localFogTileWord`), read by the
    *  scatter's cells: a read-only storage buffer of words. */
   localTiles: 66,
-  /** The global distance field's six bindings (`globalDistanceFieldReadWgsl`) from this one, read by the sky scatter. */
+  /** The world field's six bindings (`worldFieldReadWgsl`) from this one, read by the sky scatter. */
   field: 70,
   /** The rectangle lights' atlas and its sampler (`rectSourceWgsl`), read by the scatter's local lights. */
   rectAtlas: 76,
@@ -105,7 +105,7 @@ export const FOG_BINDING = {
 /** What a program binds, by name. */
 export type FogBindings = Partial<Record<keyof typeof FOG_BINDING, true>>
 
-/** What the scatter binds; the one that sees the sky adds the global distance field's. */
+/** What the scatter binds; the one that sees the sky adds the world field's. */
 const SCATTER_BINDINGS = {
   lights: true,
   tiles: true,
@@ -124,7 +124,7 @@ const SCATTER_BINDINGS = {
   shadowView: true,
   voxelIn: true,
   voxelEmitIn: true,
-  lightFunction: true,
+  lightPattern: true,
   sunFunction: true,
   sunFunctionView: true,
   cloudShadow: true,
@@ -132,7 +132,7 @@ const SCATTER_BINDINGS = {
   cloudShadowMap1: true,
   skyHarmonics: true,
   skyParams: true,
-  translucencyGi: true,
+  translucentBounce: true,
   staticIn: true,
   localTiles: true,
   rectAtlas: true,

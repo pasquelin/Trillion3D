@@ -11,7 +11,7 @@ export function packView(
     forward: ArrayLike<number>
     depthMap: readonly [number, number]
     perspective: boolean
-    /** The camera's view-projection and the translucency volume's grid and law, none where the image made none. */
+    /** The camera's view-projection and the translucent light volume's grid and law, none where the image made none. */
     viewProj?: ArrayLike<number>
     giGrid?: ArrayLike<number>
     giZ?: ArrayLike<number>

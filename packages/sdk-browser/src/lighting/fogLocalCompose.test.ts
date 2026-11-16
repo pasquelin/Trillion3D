@@ -170,7 +170,7 @@ const TRACE = {
   debugView: 0,
 } as const
 
-test('the project switch off: no program that lays the fog holds any of the local fog volumes’ code, and each holds it with the switch on', () => {
+test('the project switch off: no program that lays the fog holds any of the fog spheres’ code, and each holds it with the switch on', () => {
   const quality = resolveSettings(SKY_QUALITY_RULES, {})
   const [on, off] = [airShapeOf(quality, true), airShapeOf(quality, false)]
   const key = { lobeless: true }

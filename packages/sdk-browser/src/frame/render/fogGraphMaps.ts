@@ -1,5 +1,5 @@
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { joinTexture } from '../../lighting/lightFunction/maps.ts'
+import { joinTexture } from '../../lighting/lightPattern/maps.ts'
 import type { FogAtlas, VoxelGraphMaps } from '../../modules/fog/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 

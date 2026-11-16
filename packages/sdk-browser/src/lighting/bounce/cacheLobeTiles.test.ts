@@ -1,4 +1,4 @@
-// The radiance cache's tiles cut by the lobes the screen probes want light in.
+// The probe cache's tiles cut by the lobes the view probes want light in.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ const WORDS = CACHE_PDF_WORDS
 /** The tiles `cacheLobeTiles` lists for a probe whose lobes are `mean` (the nine means), to `levels` levels, a map of `resolution` texels. */
 function tilesOf(mean: number[], levels: number, resolution = 32, threshold = 0.1) {
   const memory = new Int32Array(WORDS * 2)
-  // The weight is a count of one, the coefficients are in the units the screen probes add them in.
+  // The weight is a count of one, the coefficients are in the units the view probes add them in.
   mean.forEach((value, k) => (memory[WORDS + k] = Math.trunc(value * CACHE_PDF_UNITS)))
   memory[WORDS + 9] = 1
   const entries: number[][] = []

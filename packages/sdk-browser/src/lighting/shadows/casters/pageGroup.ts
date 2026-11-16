@@ -12,18 +12,18 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
  *  A vertex stage then reads four storage buffers there, within the eight any device holds. */
 const UNREAD = [VIS_BINDINGS.uniform, VIS_BINDINGS.instances, VIS_BINDINGS.slotOffsets]
 
-/** Group 0's entries of the shadow raster (`../../../modules/shadows/vsm/render/renderRasterWgsl.ts`): the visibility
+/** Group 0's entries of the shadow raster (`../../../modules/shadows/pagedShadow/render/renderRasterWgsl.ts`): the visibility
  *  layout, less what it never reads. */
 const shadowPageEntries = (device: GPUDevice): GPUBindGroupLayoutEntry[] =>
   withoutBindings(visLayoutEntries(grantsVertexTextures(device)), UNREAD)
 
 /** Group 0's layout of the shadow raster (`shadowPageEntries`): one a device, every session's, so
- *  the raster pipelines made on it serve them all (`vsmRasterPipe`). */
+ *  the raster pipelines made on it serve them all (`pagedShadowRasterPipe`). */
 export const shadowPageLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({ entries: shadowPageEntries(device) }),
 )
 
-/** Group 0's entries of the shadow raster's software half (`../../../modules/shadows/vsm/render/renderSoftwareWgsl.ts`):
+/** Group 0's entries of the shadow raster's software half (`../../../modules/shadows/pagedShadow/render/renderSoftwareWgsl.ts`):
  *  the same, seen by the compute stage. */
 export const shadowPageComputeEntries = (device: GPUDevice): GPUBindGroupLayoutEntry[] =>
   shadowPageEntries(device).map((entry) => ({ ...entry, visibility: GPUShaderStage.COMPUTE }))

@@ -16,15 +16,15 @@ dispatches. The reflections' screen march reads them.
   `visibility/hiz/gpu/rectWgsl.ts`) or, with `hizTransparentTest` `'reference'`, over four texels a side
   (`visibility/hiz/gpu/footprintWgsl.ts`).
 
-The screen probes' trace walks the same pyramid with `screenMarch(..., full)`: `hizFullResDepth` (on)
+The view probes' trace walks the same pyramid with `screenMarch(..., full)`: `hizFullResDepth` (on)
 walks to full-resolution depth; off, it stops at half resolution, each tile's depth scaled by a factor
 rising 0.99 to 1 over the first tenth of the march. Relative thickness:
-`screenProbeRelativeDepthThickness` (0.02) times the depth scale (`screenRelativeThickness`, CPU). A hit
-on a thin light-transmitting sheet (`SUBSURFACE_FLAG`; UE: `bHasBackfaceDiffuse`) is dropped by
-`screenProbeSkipFoliageHits` (on). Thickness is scaled by the probe pixel's surface: 1 with a distance
-field (`hasDistanceFieldRepresentation`, surface flag 8 `FLAG_DISTANCE_FIELD`), else
-`screenProbeThicknessScaleWithoutField` (2) (`screenTraceDepthThresholdScale`). Where foliage hits are
-kept, a hit is followed by `screenProbeThicknessCertaintySteps` (4) samples toward the ray's end over
+`viewProbeRelativeDepthThickness` (0.02) times the depth scale (`screenRelativeThickness`, CPU). A hit
+on a thin light-transmitting sheet (`SUBSURFACE_FLAG`; UE:) is dropped by
+`viewProbeSkipFoliageHits` (on). Thickness is scaled by the probe pixel's surface: 1 with a distance
+field (`hasFieldShape`, surface flag 8 `FLAG_DISTANCE_FIELD`), else
+`viewProbeThicknessScaleWithoutField` (2) (`screenTraceDepthThresholdScale`). Where foliage hits are
+kept, a hit is followed by `viewProbeThicknessCertaintySteps` (4) samples toward the ray's end over
 that many half-resolution texels; dropped if the ray is above the closest depth at any
 (`spThinFeature`); 0 steps while foliage hits are skipped.
 

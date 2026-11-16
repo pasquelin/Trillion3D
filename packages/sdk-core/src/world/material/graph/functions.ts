@@ -2,7 +2,7 @@ import type { GraphNode, Pin } from './graph.ts'
 import { CallGraph, assertSavable } from './calls.ts'
 import { graphError } from './valueType.ts'
 
-/** The type a function input is cast to (Unreal's `EFunctionInputType`): one to four numbers, or a
+/** The type a function input is cast to (Unreal's): one to four numbers, or a
  *  texture object. */
 export type FunctionInputType = 'f1' | 'f2' | 'f3' | 'f4' | 'texture'
 
@@ -29,7 +29,7 @@ export interface FunctionInputOptions {
   readonly usePreviewValueAsDefault?: boolean
 }
 
-/** A material function as a saved world holds it. */
+/** A material part as a saved world holds it. */
 export interface FunctionData {
   /** The name the function is saved under. */
   readonly name: string
@@ -50,7 +50,7 @@ export interface FunctionOutput {
 }
 
 /**
- * A MATERIAL FUNCTION (Unreal's Material Function): a named sub-graph whose inputs
+ * A MATERIAL PART (Unreal's Material Part): a named sub-graph whose inputs
  * (`functionInput`) and outputs (`output`) are named, called from any graph
  * (`graph.call(fn, inputs)`), one function shared by every graph that calls it — a write to it is a
  * write of their programs. Its nodes are those of a graph, its calls of other functions among
@@ -58,9 +58,9 @@ export interface FunctionOutput {
  * it, as written in place of the call (`flatten.ts`). Previewed alone, its inputs read their
  * previews.
  */
-export class MaterialFunction extends CallGraph {
+export class MaterialPart extends CallGraph {
   /** Always `true`: tells a function apart from a graph. */
-  readonly isMaterialFunction = true as const
+  readonly isMaterialPart = true as const
   /** The name its calls name it by. */
   readonly name: string
   /** Its outputs, in the order a call gives them. */
@@ -68,7 +68,7 @@ export class MaterialFunction extends CallGraph {
 
   constructor(name: string) {
     super('surface')
-    if (typeof name !== 'string' || !name) throw graphError('a material function needs a name')
+    if (typeof name !== 'string' || !name) throw graphError('a material part needs a name')
     this.name = name
   }
 
@@ -141,8 +141,8 @@ export class MaterialFunction extends CallGraph {
   /** A function made again from `data`, every node and wire checked as when it was made. */
   static fromJSON(data: FunctionData) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.nodes))
-      throw graphError('not a saved material function')
-    const fn = new MaterialFunction(data.name)
+      throw graphError('not a saved material part')
+    const fn = new MaterialPart(data.name)
     fn.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of data.outputs ?? []) fn.output(name, pin)
     return fn
@@ -150,8 +150,8 @@ export class MaterialFunction extends CallGraph {
 
   /** A copy: the same nodes, textures and outputs, and copies of the functions it calls; its
    *  signature taken, not made again. */
-  clone(): MaterialFunction {
-    const fn = new MaterialFunction(this.name)
+  clone(): MaterialPart {
+    const fn = new MaterialPart(this.name)
     fn.replay(
       [...this.functions.values()].map((held) => held.clone()),
       this.nodes,
@@ -164,7 +164,7 @@ export class MaterialFunction extends CallGraph {
 }
 
 /** The functions `held` holds as a saved world holds them, by name. */
-export const functionsToJSON = (held: ReadonlyMap<string, MaterialFunction>) =>
+export const functionsToJSON = (held: ReadonlyMap<string, MaterialPart>) =>
   Object.fromEntries([...held].map(([name, fn]) => [name, fn.toJSON()]))
 
 /** The functions of saved data made again, each checked: none where none is saved. */
@@ -172,7 +172,7 @@ export function functionsFromJSON(data: Readonly<Record<string, FunctionData>> |
   if (data === undefined) return []
   if (!data || typeof data !== 'object') throw graphError('saved functions are listed by name')
   return Object.entries(data).map(([name, saved]) => {
-    const fn = MaterialFunction.fromJSON(saved)
+    const fn = MaterialPart.fromJSON(saved)
     if (fn.name !== name) throw graphError(`a saved function is listed under another name`)
     return fn
   })

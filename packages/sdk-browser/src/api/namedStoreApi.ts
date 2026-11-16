@@ -22,7 +22,7 @@ export function requiredStore<Store>(store: Store | undefined, noun: string): St
  * The public API of a store of named scene objects (`createNamedStore`), the shape of the light API
  * (`lightApi.ts`): the engine reads the store at the next frame (`refreshFogVolumes`). `noun` names
  * the objects in the refusal of a session without the store; a read hands out detached copies. The
- * objects voxelised into the fog's volume and the local fog volumes are this API over their own
+ * objects voxelised into the fog's volume and the fog spheres are this API over their own
  * stores.
  */
 export function createNamedStoreApi<

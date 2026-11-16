@@ -18,7 +18,7 @@ test('the world makes a gate for every slot module and the deformation, each its
 test('the modules the frame fills for are those with no row, in the table’s order', () => {
   assert.deepEqual(FILLED_MODULE_NAMES, [
     'lightProfiles',
-    'lightFunctions',
+    'lightPatterns',
     'rectLightPictures',
     'virtualTextures',
     'bakedLight',

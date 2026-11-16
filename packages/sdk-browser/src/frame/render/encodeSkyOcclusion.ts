@@ -3,14 +3,14 @@ import {
   settingsRecord,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  DISTANCE_FIELD_OCCLUSION_RULES,
-  resolveDistanceFieldOcclusion,
-  type DistanceFieldOcclusionSettings,
-  type DistanceFieldOcclusionValues,
-} from '../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+  FIELD_SKY_OCCLUSION_RULES,
+  resolveFieldSkyOcclusion,
+  type FieldSkyOcclusionSettings,
+  type FieldSkyOcclusionValues,
+} from '../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { DistanceFieldScene } from '../../lighting/distanceField/scene.ts'
-import { screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
+import { viewProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { viewOf } from '../../materials/surface/surfaceOutputs.ts'
 import type { DfaoInputs } from '../../lighting/distanceField/ao/frame.ts'
@@ -22,20 +22,20 @@ import { wantsContractLighting } from '../prepare/lit.ts'
 interface SkyOcclusionGate {
   readonly scene: DistanceFieldScene
   readonly part: SkyLightPart
-  readonly settings: DistanceFieldOcclusionSettings
+  readonly settings: FieldSkyOcclusionSettings
 }
 
 /** The occlusion's settings as each image reads them, written in place: a record made whole once
  *  (`settingsRecord`), where an empty one filled by its reading turned into a dictionary, each
  *  number it took a new copy. */
-const values: DistanceFieldOcclusionValues = settingsRecord(DISTANCE_FIELD_OCCLUSION_RULES)
+const values: FieldSkyOcclusionValues = settingsRecord(FIELD_SKY_OCCLUSION_RULES)
 
 /** What a gate that holds hands (`skyOcclusionGate`), its settings with it: written in place at
  *  each ask and read by the caller at once. */
 const held = frameRecord<Written<SkyOcclusionGate>>({
   scene: undefined as unknown as DistanceFieldScene,
   part: undefined as unknown as SkyLightPart,
-  settings: {} as DistanceFieldOcclusionSettings,
+  settings: {} as FieldSkyOcclusionSettings,
 })
 
 /** The place of the normals in the surfaces' views. */
@@ -43,10 +43,10 @@ const NORMALS_VIEW = viewOf('normalRough')
 
 /**
  * WHETHER THE SKY LIGHT IS OCCLUDED BY THE DISTANCE FIELDS THIS IMAGE, the gate: the view is the main one
- * (a capture's views are no reflection capture's and the field follows the main camera), its lighting and sky light
- * are on, no screen probes light the pixels, the sky light is dynamic (movable) and casts shadows, the occlusion is
- * allowed (`distanceFieldOcclusion` and a quality of 1 or more) and the scene has distance-field objects. With
- * `volumetric`, the fog's gate: the light casts a volumetric shadow as well, the global distance field is on, and
+ * (a capture's views are no cube capture's and the field follows the main camera), its lighting and sky light
+ * are on, no view probes light the pixels, the sky light is dynamic (movable) and casts shadows, the occlusion is
+ * allowed (`fieldSkyOcclusion` and a quality of 1 or more) and the scene has distance-field objects. With
+ * `volumetric`, the fog's gate: the light casts a volumetric shadow as well, the world field is on, and
  * the view is a perspective one. None where it fails.
  */
 export function skyOcclusionGate(
@@ -58,23 +58,23 @@ export function skyOcclusionGate(
   const part = scene && rt.distanceFields?.skyLight
   if (!scene || !part || rt.views.active !== rt.views.main) return undefined
   const { overrides } = rt.views.active
-  if (!overrides.lighting || !overrides.skyLighting || screenProbesCast(rt)) return undefined
+  if (!overrides.lighting || !overrides.skyLighting || viewProbesCast(rt)) return undefined
   const { light } = part
   if (light.mobility !== 'movable' || !light.castShadows || scene.meshes.count === 0)
     return undefined
-  const settings = resolveDistanceFieldOcclusion(
-    resolveSettingsInto(DISTANCE_FIELD_OCCLUSION_RULES, rt.context, values),
+  const settings = resolveFieldSkyOcclusion(
+    resolveSettingsInto(FIELD_SKY_OCCLUSION_RULES, rt.context, values),
     held.settings,
   )
   if (!settings.allowed) return undefined
   if (volumetric && (!light.castVolumetricShadow || !perspective)) return undefined
-  if (volumetric && !rt.distanceFields!.settings.globalDistanceField) return undefined
+  if (volumetric && !rt.distanceFields!.settings.worldField) return undefined
   held.scene = scene
   held.part = part
   return held
 }
 
-/** The global distance field the fog's samples find the sky's visibility in, where the fog's gate holds
+/** The world field the fog's samples find the sky's visibility in, where the fog's gate holds
  *  (`skyOcclusionGate` with `volumetric`) for a view that is `perspective` or not; none, the sky is wholly visible. */
 export const fogSkyField = (rt: WebgpuPagesRuntime, perspective: boolean) =>
   skyOcclusionGate(rt, true, perspective)?.scene

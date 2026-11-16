@@ -1,4 +1,4 @@
-// A synthetic global distance field for the tests of what reads it (`globalTraceWgsl.test.ts`, the reflection rig's
+// A synthetic world field for the tests of what reads it (`globalTraceWgsl.test.ts`, the reflection rig's
 // room): built the way the passes build one — pages of 7 voxels whose bytes are an exact distance field's, a page
 // table, a coverage atlas, a coarse mip that never overestimates —, the shipped march (`globalTraceWgsl.ts`) run in JavaScript over it
 // (`shaderRun`), or its arrays and view block (`fieldArrays`, `gdfViewWords`) handed to a device.
@@ -6,7 +6,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
 import { globalObjectGridReadWgsl } from './objectGridWgsl.ts'
-import { globalDistanceFieldTraceWgsl } from './globalTraceWgsl.ts'
+import { worldFieldTraceWgsl } from './globalTraceWgsl.ts'
 
 export type Vec3 = [number, number, number]
 const COVERAGE_BIT = 0x80000000
@@ -195,7 +195,7 @@ export function build(field: Field, near = false) {
     ) => { start: number; length: number }
     gdfCoverageSample: (page: number, local: Vec3) => number
   }>(
-    wgslModule(globalDistanceFieldTraceWgsl(0, 0, false, near)),
+    wgslModule(worldFieldTraceWgsl(0, 0, false, near)),
     [
       'gdfTraceInput',
       'gdfTrace',

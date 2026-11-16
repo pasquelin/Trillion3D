@@ -1,7 +1,7 @@
 import { weakValues } from '../../runtime/weakValues.ts'
 
 /**
- * A LIGHT PROFILE (Unreal's IES Texture, `UTextureLightProfile`): the shape of the light a lamp gives, as an IES photometric file
+ * A LIGHT PROFILE (Unreal's IES Texture): the shape of the light a lamp gives, as an IES photometric file
  * measures it, which any point or spot light wears (`light.iesProfile = profile`), read toward the light's target and round its
  * node's own up. Made by `loader.lightProfile` from a file or its bytes, by the rules the compiler reads a scene's profiles with; a
  * world holds its texture while a light it shows wears it, and lets it go once none does.

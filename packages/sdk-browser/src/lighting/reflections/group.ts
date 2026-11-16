@@ -11,8 +11,8 @@ import {
   grantsTranslucentReflection,
   translucentReflectionLight,
 } from '../../gpu/core/translucentReflection.ts'
-import { noRadianceCache } from '../bounce/screen/standIns.ts'
-import { RADIANCE_CACHE_BINDINGS, RADIANCE_CACHE_PROBES } from './radianceCache/wgsl.ts'
+import { noProbeCache } from '../bounce/screen/standIns.ts'
+import { PROBE_CACHE_BINDINGS, PROBE_CACHE_PROBES } from './probeCache/wgsl.ts'
 import { reflectionForwardLayout } from './forwardLayout.ts'
 import { reflectionLightView, type ReflectionHost } from '../rays/view/group.ts'
 import {
@@ -24,7 +24,7 @@ import {
   REFLECTION_VIEW_BINDING,
 } from '../rays/view/viewLayout.ts'
 
-/** What the forward programs read of the scene beside the reflection's own (`translucentReflectionWgsl`): the last lit image, the radiance cache's resources. */
+/** What the forward programs read of the scene beside the reflection's own (`translucentReflectionWgsl`): the last lit image, the probe cache's resources. */
 interface ForwardScene {
   image: GPUTextureView
   params: GPUBuffer
@@ -38,8 +38,8 @@ interface ForwardScene {
 /** The scene each reflection's forward programs read, one object a reflection made once and set again at each bind (nothing is allocated by a bind). */
 const sceneOf = new WeakMap<ScreenReflection, ForwardScene>()
 
-/** The scene a forward program of `reflection` reflects, none on a device that does not grant the sampled textures for it (`grantsTranslucentReflection`): the radiance cache
- *  of the world's probes with the screen probes' parameters when both are made and the cache keeps its maps in the format the layout holds
+/** The scene a forward program of `reflection` reflects, none on a device that does not grant the sampled textures for it (`grantsTranslucentReflection`): the probe cache
+ *  of the world's probes with the view probes' parameters when both are made and the cache keeps its maps in the format the layout holds
  *  (`translucentReflectionLight`), else the stand-ins of no cache. */
 function forwardSceneResources(
   reflection: ScreenReflection,
@@ -50,9 +50,9 @@ function forwardSceneResources(
   const light = translucentReflectionLight(device)
   const probes = rt.bounce?.probes
   const cache = probes?.cache.views
-  const screen = rt.gpu.screenProbes
+  const screen = rt.gpu.viewProbes
   const params = screen?.indirect && screen.resources.params
-  const none = noRadianceCache(device, light)
+  const none = noProbeCache(device, light)
   const real = !!probes && !!cache && !!params && cache.light === light
   let scene = sceneOf.get(reflection)
   if (!scene) sceneOf.set(reflection, (scene = { ...none, image: reflection.lit.image.view }))
@@ -67,7 +67,7 @@ function forwardSceneResources(
 }
 
 /** The forward programs' reflection group of `reflection` (`reflectionForwardLayout`): the view, the depth `depth` (`GpuHiz.depth`; level 0 and its levels, the whole
- *  pyramid with `scene`), the lighting's view `lightView` and the sky light, with `scene` the last lit image and the radiance cache; made again when one of them is not the one it was made over. */
+ *  pyramid with `scene`), the lighting's view `lightView` and the sky light, with `scene` the last lit image and the probe cache; made again when one of them is not the one it was made over. */
 function forwardReflectionGroup(
   reflection: ScreenReflection,
   depth: HizDepth,
@@ -111,14 +111,14 @@ function forwardReflectionGroup(
         ...(scene
           ? [
               { binding: REFLECTION_IMAGE_BINDING, resource: scene.image },
-              ...namedEntries(RADIANCE_CACHE_BINDINGS.at, {
+              ...namedEntries(PROBE_CACHE_BINDINGS.at, {
                 params: { buffer: scene.params },
                 bounceGrid: { buffer: scene.grid },
                 cacheFinal: scene.final,
                 cacheRaw: scene.raw,
                 cacheSky: scene.sky,
               }),
-              { binding: RADIANCE_CACHE_PROBES, resource: scene.table },
+              { binding: PROBE_CACHE_PROBES, resource: scene.table },
             ]
           : []),
       ],

@@ -41,9 +41,9 @@ const visibilityMeanings = () => ({
   renderCurveRasterNumBinners: `Binners the binning pass of the curve raster uses, from 1 to 256: each bins the segments of its own share of the clusters and has its own layers of counts (${R.renderCurveRasterNumBinners.default} by default). Needs renderCurve.`,
   renderCurveRasterNumRasterizers: `Rasterizers the raster pass of the curve raster uses, from 1 to 1024 (${R.renderCurveRasterNumRasterizers.default} by default). Needs renderCurve.`,
   renderCurveRasterMinCoverage: `Coverage, from 0 to 1, under which a raster step of the curve raster stops: a pixel that lets through less than this is done (${R.renderCurveRasterMinCoverage.default} by default). Needs renderCurve.`,
-  hairRenderCustomDepth:
-    'Whether the strands render custom depth: the depth of their first sample of a pixel is written into a custom depth target of the view, which stays 0 where there is none; false by default.',
-  hairCustomDepthCoverageThreshold: `Share of a pixel, from 0 to 1, the strands must cover for it to write the custom depth (${R.hairCustomDepthCoverageThreshold.default} by default, every pixel with strands). Needs hairRenderCustomDepth.`,
+  hairRenderMarkedDepth:
+    'Whether the strands render marked depth: the depth of their first sample of a pixel is written into a marked depth target of the view, which stays 0 where there is none; false by default.',
+  hairMarkedDepthCoverageThreshold: `Share of a pixel, from 0 to 1, the strands must cover for it to write the marked depth (${R.hairMarkedDepthCoverageThreshold.default} by default, every pixel with strands). Needs hairRenderMarkedDepth.`,
   hairRasterizationScale: `Scale, from 0, on the least width a strand is drawn with, in the share of a pixel the samples of the visibility buffer leave it: it snaps a strand to the samples of its pixel (${R.hairRasterizationScale.default} by default). Larger strands cover more of a pixel and look thicker and steadier, smaller ones thinner and noisier.`,
   hairStableRasterizationScale: `Scale, from 1, on the least width of a groom drawn stable, whose width does not follow the samples' share of a pixel (${R.hairStableRasterizationScale.default} by default).`,
   hairStableRasterization:
@@ -127,7 +127,7 @@ const lightMeanings = () => ({
   hairVoxelDepthBiasScaleEnvironment: `Voxels, from 0, by which the start of the rays that trace the strands' occlusion is moved along them (${R.hairVoxelDepthBiasScaleEnvironment.default} by default).`,
   hairVoxelSteppingScaleEnvironment: `Scale of the march's step for the rays that trace the strands' occlusion, held to 1 to 10; below 0 (${R.hairVoxelSteppingScaleEnvironment.default} by default) the voxel stepping scale (hairVoxelSteppingScale) is used.`,
   hairEnvironmentIntegration:
-    "How the strands take the environment's light: 'sh' (default) the sky's diffuse light weighed by the fibre's response, or the radiance cache's along the direction the fibre is seen from when the world is lit by probes; 'adhoc' the reflected direction and the fibre's multiple scattering gathered from the cache or the sky, the hair on the way counted in the voxels; 'uniform' directions spread evenly over the sphere, each weighed by the fibre's response and the voxels' visibility.",
+    "How the strands take the environment's light: 'sh' (default) the sky's diffuse light weighed by the fibre's response, or the probe cache's along the direction the fibre is seen from when the world is lit by probes; 'adhoc' the reflected direction and the fibre's multiple scattering gathered from the cache or the sky, the hair on the way counted in the voxels; 'uniform' directions spread evenly over the sphere, each weighed by the fibre's response and the voxels' visibility.",
   hairSkyLightingSampleCount: `Directions, a whole number from 1, a point of the strands casts for the 'adhoc' and 'uniform' integrations (${R.hairSkyLightingSampleCount.default} by default).`,
   hairSkyLightingDistanceThreshold: `Centimetres, from 1, the voxels are searched for hair on the way of the environment's directions (${R.hairSkyLightingDistanceThreshold.default} by default).`,
   hairSkyLightingScreenTraceOcclusion:
@@ -139,7 +139,7 @@ const lightMeanings = () => ({
   hairSkyAODistanceThreshold: `Centimetres, from 1, the occlusion rays of the strands are marched for (${R.hairSkyAODistanceThreshold.default} by default).`,
   hairVoxelJitter:
     "How the voxelization and the march are jittered: 'randomized' (default) a different offset each image, 'none' no offset, 'constant' the same offset every image.",
-  shadowSmrtSamplesPerRayHair: `Rays, a whole number from 1 to 16, that a pixel of the strands casts toward a light through its shadow map (${R.shadowSmrtSamplesPerRayHair.default} by default); never more than the light casts.`,
+  shadowMarchSamplesPerRayHair: `Rays, a whole number from 1 to 16, that a pixel of the strands casts toward a light through its shadow map (${R.shadowMarchSamplesPerRayHair.default} by default); never more than the light casts.`,
 })
 
 /** The meanings of the G-buffer write and of the debug views' settings. */

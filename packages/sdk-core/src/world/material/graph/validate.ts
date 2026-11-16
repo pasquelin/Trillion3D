@@ -48,8 +48,8 @@ function validateTexture(graph: GraphStore, node: GraphNode) {
 
 /** A sparse volume node names the node of the scene that cites its volume, a sample its mip mode,
  *  its derivatives where that mode reads them (`Missing DDX(UVs) parameter`,
- *  `HLSLMaterialTranslator.cpp:16093-16101`), its addressing and one of the two attribute textures
- *  (`MaterialExpressions.cpp:22285`); it holds a volume or reads one by its wire (`Missing input
+ *), its addressing and one of the two attribute textures
+ *it holds a volume or reads one by its wire (`Missing input
  *  texture`, `:22241`). */
 function validateSparseVolume(node: GraphNode) {
   const { kind, id, props } = node

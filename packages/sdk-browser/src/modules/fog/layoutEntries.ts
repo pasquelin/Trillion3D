@@ -7,9 +7,9 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { globalReadLayoutEntries } from '../../lighting/distanceField/view.ts'
-import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
+import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
 import { rectAtlasLayoutEntries } from '../../lighting/rectLightAtlas/bindings.ts'
-import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
+import { bakedLightVolumeLayoutEntries } from '../../lighting/bakedLightVolume/textures.ts'
 import {
   FOG_BINDING,
   FOG_GRAPH_BINDINGS,
@@ -73,7 +73,7 @@ const ENTRY: Record<
   ),
   voxelIn: computeTextureEntry(FOG_BINDING.voxelIn, 'float', '3d'),
   voxelEmitIn: computeTextureEntry(FOG_BINDING.voxelEmitIn, 'float', '3d'),
-  lightFunction: lightFunctionLayoutEntry(FOG_BINDING.lightFunction),
+  lightPattern: lightPatternLayoutEntry(FOG_BINDING.lightPattern),
   sunFunction: computeTextureEntry(FOG_BINDING.sunFunction, 'float'),
   sunFunctionView: computeUniformEntry(FOG_BINDING.sunFunctionView),
   cloudShadow: computeUniformEntry(FOG_BINDING.cloudShadow),
@@ -81,7 +81,7 @@ const ENTRY: Record<
   cloudShadowMap1: computeTextureEntry(FOG_BINDING.cloudShadowMap1, 'float'),
   skyHarmonics: computeBufferEntry(FOG_BINDING.skyHarmonics, 'uniform'),
   skyParams: computeBufferEntry(FOG_BINDING.skyParams, 'uniform'),
-  translucencyGi: computeTextureEntry(FOG_BINDING.translucencyGi, 'float', '3d'),
+  translucentBounce: computeTextureEntry(FOG_BINDING.translucentBounce, 'float', '3d'),
   staticOut: computeStorageTextureEntry(
     FOG_BINDING.staticOut,
     FOG_STATIC_FORMAT,
@@ -136,6 +136,6 @@ export const layoutEntries = (name: FogProgramName, filterableMip: boolean) =>
       : n === 'field'
         ? globalReadLayoutEntries(FOG_BINDING.field, filterableMip)
         : n === 'lightmap'
-          ? volumetricLightmapLayoutEntries(FOG_BINDING.lightmap)
+          ? bakedLightVolumeLayoutEntries(FOG_BINDING.lightmap)
           : [ENTRY[n]],
   )

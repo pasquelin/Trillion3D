@@ -1,5 +1,5 @@
 // The records a frame reads by name keep V8's fast properties: a struct's words (`fieldLayout`), a
-// session's layout and its cluster state, a surface's record, a readback ring, the card raster and a
+// session's layout and its cluster state, a surface's record, a readback ring, the imprint raster and a
 // guide packing's vertex pair. Each was a dictionary — members given one by one past a few, an
 // accessor in a literal —, every read of it a lookup by name.
 import test from 'node:test'
@@ -10,13 +10,13 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { viewWord } from '../../geometry/dag/viewLayout.ts'
 import { TAA_VIEW } from '../../post/taa/bindingsWgsl.ts'
-import { LIGHTING_PARAMS } from '../../lighting/surfaceCache/lighting/layout.ts'
+import { LIGHTING_PARAMS } from '../../lighting/surfaceAtlas/lighting/layout.ts'
 import { declareSurface, redeclareSurface } from '../../geometry/pages/surfaceRecord.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
-import { fieldSettingsOf } from '../../lighting/surfaceCache/frame.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { fieldSettingsOf } from '../../lighting/surfaceAtlas/frame.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { settingsRecord, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { createCardRaster } from '../../lighting/surfaceCache/capture/cardRaster.ts'
+import { createImprintRaster } from '../../lighting/surfaceAtlas/capture/imprintRaster.ts'
 import { createGuidePacking, createVertexPair } from '../../modules/guides/kit.fixture.ts'
 import { world } from './sharedPages.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -37,12 +37,12 @@ test('a struct’s words are one record made whole, each word where the struct l
   assert.equal(typeof viewWord('occlusion'), 'number')
 })
 
-test('the global distance field’s settings an image asks five times are read once a write', () => {
+test('the world field’s settings an image asks five times are read once a write', () => {
   let reads = 0
   const context = trackSettings(
     new Proxy({}, { get: (target, key) => (reads++, Reflect.get(target, key)) }),
   )
-  const state = { field: settingsRecord(GLOBAL_DISTANCE_FIELD_RULES) }
+  const state = { field: settingsRecord(WORLD_FIELD_RULES) }
   const read = () => fieldSettingsOf({ context } as never, state as never)
   assert.equal(read(), state.field)
   const first = reads
@@ -103,11 +103,11 @@ test('a readback ring keeps fast properties, its bytes those of the buffers it h
   assert.equal(ring.bytes, 0)
 })
 
-test('the card raster and a guide packing’s vertex pair keep fast properties', async () => {
+test('the imprint raster and a guide packing’s vertex pair keep fast properties', async () => {
   const gpu = fakeDevice()
   const { rt } = await world(gpu, declareSurface({ family: 'standard' }))
   for (let made = 0; made < 2; made++) {
-    const raster = createCardRaster(rt, gpu.device, () => [])
+    const raster = createImprintRaster(rt, gpu.device, () => [])
     const pair = createVertexPair(gpu.device, 'guides')
     assert.deepEqual(dictionaries({ raster, pair }), [], `made ${made}`)
     assert.equal(raster.ready(0), false, 'a placement the cut holds no rank of is not drawn')

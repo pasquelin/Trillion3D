@@ -100,7 +100,7 @@ test('a placement that pins its shadows has the pin, and never the moving bit', 
 })
 
 // A placement a deformation moves says so: the pages its casters draw while it moves are marked
-// dirty as they are drawn (`vsmRenderCandidateFlags`).
+// dirty as they are drawn (`pagedShadowRenderCandidateFlags`).
 test('a deformed placement has the deforming bit, a plain one not', () => {
   assert.ok((castFlagsOf({ deformation: {} }) & MOBILITY_DEFORMS) !== 0)
   assert.equal(castFlagsOf({ mark: 0 }) & MOBILITY_DEFORMS, 0)
@@ -182,7 +182,7 @@ test('a new placement that is often moving starts moving, a new still one does n
   assert.deepEqual(moving(0, 5, 6), [false, true, false], 'a kept one is not weighed again')
 })
 
-// The reference's `r.Shadow.CacheWPOPrimitives`: a primitive whose material wears an offset or a
+// The reference's: a primitive whose material wears an offset or a
 // displacement is a mesh shape that is often moving, so it is cached as dynamic when added, unless
 // the option caches such primitives; one pinned to its cached shadows never is.
 test('a placement that wears an offset or a displacement is often moving, unless the primitives that wear one are cached', () => {

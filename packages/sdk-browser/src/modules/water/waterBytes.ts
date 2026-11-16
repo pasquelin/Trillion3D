@@ -1,7 +1,7 @@
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { waterSeparates, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
@@ -15,15 +15,15 @@ import {
 } from './waterLayout.ts'
 
 /**
- * WHAT THE SINGLE-LAYER WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
+ * WHAT THE THIN WATER'S TARGETS COST (`WaterTargets`), counted with the frame's extras
  * (`frameExtraBytes`) where the plan holds a water the settings draw: the copy of the scene's colour and
- * depth at `1 / singleLayerWaterRefractionDownsample` of the render size, the water's depth, the
+ * depth at `1 / thinWaterRefractionDownsample` of the render size, the water's depth, the
  * refraction mask, the water's surface (normal and reflectance), the separated sun where the programs keep it, the tile mask, list and arguments, and
  * the uniform. Zero without water.
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
   if (!waterWanted(rt)) return 0
-  const factor = readSingleLayerWaterSetting(rt, 'singleLayerWaterRefractionDownsample')
+  const factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample')
   const copy = ceilDiv(width, factor) * ceilDiv(height, factor),
     full = width * height,
     tiles = ceilDiv(width, WATER_TILE_PIXELS) * ceilDiv(height, WATER_TILE_PIXELS)

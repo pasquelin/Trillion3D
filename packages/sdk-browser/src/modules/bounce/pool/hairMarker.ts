@@ -39,7 +39,7 @@ function startedKernel(device: GPUDevice) {
 /**
  * THE MARK OF THE CELLS THE STRANDS READ (`PoolMarker`): where the image holds strands, a pass over the tiles that hold them marks the probes
  * round the nearest strand of each tile, as the surfaces' marks do for the surfaces, so that the strands' environment light finds its probes
- * in the radiance cache. The bind group is made again only when the pool's buffers or the strands' moved; none while the strands, the view or
+ * in the probe cache. The bind group is made again only when the pool's buffers or the strands' moved; none while the strands, the view or
  * the pipeline are not there.
  */
 export function hairMarker(rt: WebgpuPagesRuntime): PoolMarker {

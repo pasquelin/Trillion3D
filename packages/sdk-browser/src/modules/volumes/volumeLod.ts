@@ -2,7 +2,7 @@ import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
- * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`, `HeterogeneousVolumes.cpp:801-871`): how many times coarser than its own resolution a
+ * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`): how many times coarser than its own resolution a
  * volume may be sampled from where the view sees it. The level is the log of the volume's smallest side in voxels over the pixels its bounds cover,
  * held between 0 and the coarsest level (the log of that side), and 2 to the level plus the bias is the factor the lighting cache, the occlusion, the
  * baked grid and the march's steps are made coarser by. A volume outside the view's frustum takes the coarsest level.
@@ -16,7 +16,7 @@ export interface LodView {
   /** The tangent of half the horizontal field of view; half the width the view covers, in world units, for an orthographic one (`orthographic`). */
   readonly tanHalfFov: number
   /** Whether the view is orthographic: a pixel is as wide at any distance, `tanHalfFov` over half the view's width in pixels (the reference treats such a
-   *  view as a perspective one, `HeterogeneousVolumes.cpp:856`, and reads the nominal field of view). */
+   * view as a perspective one, and reads the nominal field of view). */
   readonly orthographic?: boolean
   /** The view's width in pixels, and the factor the volumes' image is downsampled by. */
   readonly viewWidth: number

@@ -1,4 +1,4 @@
-// An effect's scalability, as Niagara's world manager culls a system (`NiagaraWorldManager.cpp`,
+// An effect's scalability, as Niagara's world manager culls a system (
 // `DistanceCull`, `ViewBasedCulling`): past its `distance` from the eye at once, or its sphere out
 // of the view for `outsideView` seconds of the world; then it reacts as its `reaction` says —
 // `'pause'` (Niagara's PauseResume: held as it stands, drawn), `'asleep'` (DeactivateResume: it

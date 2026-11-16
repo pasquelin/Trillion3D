@@ -45,7 +45,7 @@ const standing = new WeakMap<CutOptions, CutListCaps>()
 /**
  * The caps `options` name (`capOf`), as they stand: one object for `options` while its three caps
  * stand, a new one from the first read after one moved. The frame reads them at each image (the
- * cut's lists, `GpuSelection.holdLists`; the shadows' casters, `vsmProject.ts`) and every reader
+ * cut's lists, `GpuSelection.holdLists`; the shadows' casters, `pagedShadowProject.ts`) and every reader
  * reads the same object; none writes into it, so a reader that keeps one keeps what it read.
  */
 export function cutListCaps(options: CutOptions = {}): CutListCaps {

@@ -111,29 +111,29 @@ function publishShadowMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.textureScratchBuilds = from.textureScratchBuilds ?? null
   into.textureLiveBytes = from.textureLiveBytes ?? null
   into.lightsActive = from.lightsActive ?? null
-  into.shadowVsmLights = from.shadowVsmLights ?? null
-  into.shadowVsmMaps = from.shadowVsmMaps ?? null
-  into.shadowVsmPagesRequested = from.shadowVsmPagesRequested ?? null
-  into.shadowVsmPagesAllocated = from.shadowVsmPagesAllocated ?? null
-  into.shadowVsmPagesCached = from.shadowVsmPagesCached ?? null
-  into.shadowVsmPagesRendered = from.shadowVsmPagesRendered ?? null
-  into.shadowVsmPagesEmpty = from.shadowVsmPagesEmpty ?? null
-  into.shadowVsmPagesWpoConsidered = from.shadowVsmPagesWpoConsidered ?? null
-  into.shadowVsmFreePages = from.shadowVsmFreePages ?? null
-  into.shadowVsmLodBias = from.shadowVsmLodBias ?? null
-  into.shadowVsmRootsNoted = from.shadowVsmRootsNoted ?? null
-  into.shadowVsmRootsBoxed = from.shadowVsmRootsBoxed ?? null
-  into.shadowVsmProjectionPasses = from.shadowVsmProjectionPasses ?? null
-  into.shadowVsmOverflowFlags = from.shadowVsmOverflowFlags ?? null
+  into.shadowPagedMapLights = from.shadowPagedMapLights ?? null
+  into.shadowPagedMapMaps = from.shadowPagedMapMaps ?? null
+  into.shadowPagedMapPagesRequested = from.shadowPagedMapPagesRequested ?? null
+  into.shadowPagedMapPagesAllocated = from.shadowPagedMapPagesAllocated ?? null
+  into.shadowPagedMapPagesCached = from.shadowPagedMapPagesCached ?? null
+  into.shadowPagedMapPagesRendered = from.shadowPagedMapPagesRendered ?? null
+  into.shadowPagedMapPagesEmpty = from.shadowPagedMapPagesEmpty ?? null
+  into.shadowPagedMapPagesWpoConsidered = from.shadowPagedMapPagesWpoConsidered ?? null
+  into.shadowPagedMapFreePages = from.shadowPagedMapFreePages ?? null
+  into.shadowPagedMapLodBias = from.shadowPagedMapLodBias ?? null
+  into.shadowPagedMapRootsNoted = from.shadowPagedMapRootsNoted ?? null
+  into.shadowPagedMapRootsBoxed = from.shadowPagedMapRootsBoxed ?? null
+  into.shadowPagedMapProjectionPasses = from.shadowPagedMapProjectionPasses ?? null
+  into.shadowPagedMapOverflowFlags = from.shadowPagedMapOverflowFlags ?? null
 }
 
 /** The shadows' stage times and memory, and what the lit image's passes publish of themselves. */
 function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
-  into.shadowVsmInvalidationMs = from.shadowVsmInvalidationMs ?? null
-  into.shadowVsmMarkingMs = from.shadowVsmMarkingMs ?? null
-  into.shadowVsmPageManagementMs = from.shadowVsmPageManagementMs ?? null
-  into.shadowVsmRenderMs = from.shadowVsmRenderMs ?? null
-  into.shadowVsmProjectionMs = from.shadowVsmProjectionMs ?? null
+  into.shadowPagedMapInvalidationMs = from.shadowPagedMapInvalidationMs ?? null
+  into.shadowPagedMapMarkingMs = from.shadowPagedMapMarkingMs ?? null
+  into.shadowPagedMapPageManagementMs = from.shadowPagedMapPageManagementMs ?? null
+  into.shadowPagedMapRenderMs = from.shadowPagedMapRenderMs ?? null
+  into.shadowPagedMapProjectionMs = from.shadowPagedMapProjectionMs ?? null
   into.shadowPoolBytes = from.shadowPoolBytes ?? null
   into.shadowResolutionBias = from.shadowResolutionBias ?? null
   into.gpuLightListsMs = from.gpuLightListsMs ?? null
@@ -144,7 +144,7 @@ function publishLitMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.gpuLightingMs = from.gpuLightingMs ?? null
   into.bounce = from.bounce ?? null
   into.reflections = from.reflections ?? null
-  into.surfaceCache = from.surfaceCache ?? null
+  into.surfaceAtlas = from.surfaceAtlas ?? null
   into.ambientOcclusion = from.ambientOcclusion ?? null
   into.toneTable = from.toneTable ?? null
 }

@@ -101,7 +101,7 @@ function fakeEngine(
     bounce: { wanted: false },
     // No diagnostic GPU variant: the view's own targets, whichever diagnostic view is drawn.
     context: { diagnosticGpuVariant: undefined },
-    lights: { vsm: { settle: { renderedTotal: 0 } } },
+    lights: { pagedShadow: { settle: { renderedTotal: 0 } } },
   } as unknown as WebgpuPagesRuntime
   rt.gpu.surfaces = { views: () => [{}, {}, {}, {}] } as never
   const size = () => [64, 32]

@@ -1,6 +1,6 @@
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../lightingChannelsWgsl.ts'
+import { LIGHT_GROUPS_WGSL } from '../lightGroupsWgsl.ts'
 import {
   LIGHT_CHANNELS_SHIFT,
   LIGHT_KIND_SPAN,
@@ -71,9 +71,9 @@ const KIND_WORD_CONSTS = wgslBlock(
 
 /** A light's kind word (`LIGHT_FIELD.kind`) holds a whole number in the bits of its float, read by `bitcast<u32>`: this accessor is the only
  *  place that reads it, and every reader below takes the light and answers in `u32`. Its parts each above the one before
- *  (`scene/light/contracts.ts`, with the bit budget): its rank, under `LIGHT_KIND_SPAN`; the flags (`LIGHT_FLAG`); the lighting channels stored
+ *  (`scene/light/contracts.ts`, with the bit budget): its rank, under `LIGHT_KIND_SPAN`; the flags (`LIGHT_FLAG`); the light groups stored
  *  (`LIGHT_CHANNELS_SHIFT`); the shadowed value (`LIGHT_SHADOWED_SHIFT`); the profile lane (`LIGHT_PROFILE_SHIFT`); the undrawn bit
- *  (`LIGHT_UNDRAWN_SHIFT`); its light function's index (`LIGHT_FUNCTION_SHIFT`, `lightFunction/readWgsl.ts`). The constant marker bit above
+ *  (`LIGHT_UNDRAWN_SHIFT`); its light pattern's index (`LIGHT_PATTERN_SHIFT`, `lightPattern/readWgsl.ts`). The constant marker bit above
  *  them (`LIGHT_KIND_MARKER`) is masked off. */
 export const kindWord = wgslFn(
   'kindWord',
@@ -103,10 +103,10 @@ export const lightUndrawn = wgslFn(
   'fn lightUndrawn(light:DirectLight)->bool{return (kindWord(light)&KIND_UNDRAWN)!=0u;}',
 )
 
-/** The mask of the lighting channels a light is in, read from the stored bits of its kind word (`storedToChannels` decodes them). */
+/** The mask of the light groups a light is in, read from the stored bits of its kind word (`storedToChannels` decodes them). */
 export const lightChannelsOf = wgslFn(
   'lightChannelsOf',
-  [LIGHTING_CHANNELS_WGSL, kindWord],
+  [LIGHT_GROUPS_WGSL, kindWord],
   `fn lightChannelsOf(light:DirectLight)->u32{return storedToChannels(kindWord(light)>>${LIGHT_CHANNELS_SHIFT}u);}`,
 )
 
@@ -124,7 +124,7 @@ export const LIGHT_SHADOWED_WGSL = wgslBlock(
 )
 
 /** A light's shadow bits, read from its kind word: `SHADOWED_DYNAMIC` where it casts a dynamic shadow, the static value where it
- *  casts a static one or wears a light function with no slot, else `SHADOWED_NONE` (`shadowedBitsOf`). */
+ *  casts a static one or wears a light pattern with no slot, else `SHADOWED_NONE` (`shadowedBitsOf`). */
 export const shadowBitsOf = wgslFn(
   'shadowBitsOf',
   [LIGHT_SHADOWED_WGSL, kindWord],

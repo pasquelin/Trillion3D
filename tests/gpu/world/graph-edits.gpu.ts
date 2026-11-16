@@ -1,5 +1,5 @@
 // A material whose graph is given new shapes in turn — edited node by node —, transparent, cut and
-// moved by its graph under a sun that casts its shadow, a post-process material or a light function,
+// moved by its graph under a sun that casts its shadow, a post-process material or a light pattern,
 // leaves its device holding no more pipelines, nor modules of a program, after the tenth edit than
 // after the first (`graphEditsPage.ts`): every table that compiles a program lets an edit's go with
 // the graph it was compiled of, and the pipelines of a module that held it go with that module
@@ -61,5 +61,5 @@ test('a material cut and moved by its graph, casting its shadow, edited in turn 
 test('a post-process material edited in turn holds no more pipelines than its first edit did', () =>
   assertEdits('runPostEdits'))
 
-test('a light function edited in turn, in the atlas and in the surface cache, holds no more pipelines than its first edit did', () =>
-  assertEdits('runLightFunctionEdits'))
+test('a light pattern edited in turn, in the atlas and in the surface atlas, holds no more pipelines than its first edit did', () =>
+  assertEdits('runLightPatternEdits'))

@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { HAIR_AABB_PRECISION_SCALE } from './boundsWgsl.ts'
+import { HAIR_BOUNDS_QUANTUM_SCALE } from './boundsWgsl.ts'
 import { DEBUG_CPU_LINES, DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { HAIR_DEEP_SHADOW_MAX_SLOTS } from './deepShadowMath.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
@@ -156,8 +156,8 @@ struct DeepViewInfo{toClipScaledBiased:mat4x4f,toClip:mat4x4f,atlasScaleBias:vec
 @compute @workgroup_size(${MAX_MACRO_GROUPS}) fn debugMacroBoxes(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=count.x){return;}
  let at=id.x*6u;
- let lo=vec3f(f32(macroAabb[at]),f32(macroAabb[at+1u]),f32(macroAabb[at+2u]))/${HAIR_AABB_PRECISION_SCALE}.0;
- let hi=vec3f(f32(macroAabb[at+3u]),f32(macroAabb[at+4u]),f32(macroAabb[at+5u]))/${HAIR_AABB_PRECISION_SCALE}.0;
+ let lo=vec3f(f32(macroAabb[at]),f32(macroAabb[at+1u]),f32(macroAabb[at+2u]))/${HAIR_BOUNDS_QUANTUM_SCALE}.0;
+ let hi=vec3f(f32(macroAabb[at+3u]),f32(macroAabb[at+4u]),f32(macroAabb[at+5u]))/${HAIR_BOUNDS_QUANTUM_SCALE}.0;
  debugPutBox(${DEBUG_GPU_LINES.macro}u+id.x*12u,debugBoxCorners(lo,hi),${rgba(DEBUG_COLORS.lightRed)});
 }
 @compute @workgroup_size(${MAX_MACRO_GROUPS}) fn debugNodeBoxes(@builtin(global_invocation_id) id:vec3u){

@@ -39,7 +39,7 @@ function createBrickTexture(device: GPUDevice, sizeXY: number) {
   /** Copies the bricks held into a texture that replaces them, before the frame's writes land. */
   const carry = (from: GPUTexture, to: GPUTexture) => {
     const encoder = device.createCommandEncoder({
-      label: 'Trillion3D mesh distance field atlas growth',
+      label: 'Trillion3D mesh field atlas growth',
     })
     const size = {
       width: from.width,
@@ -65,11 +65,11 @@ function createBrickTexture(device: GPUDevice, sizeXY: number) {
       if (depth * BRICK > limit)
         throw new EngineError(
           'TEXTURE_BUDGET',
-          `the mesh distance field atlas needs ${depth * BRICK} texels deep, the device allows ${limit}`,
+          `the mesh field atlas needs ${depth * BRICK} texels deep, the device allows ${limit}`,
           {},
         )
       const next = device.createTexture({
-        label: 'Trillion3D mesh distance field bricks',
+        label: 'Trillion3D mesh field bricks',
         dimension: '3d',
         size: { width: sizeXY * BRICK, height: sizeXY * BRICK, depthOrArrayLayers: depth * BRICK },
         format: 'r8unorm',
@@ -143,7 +143,7 @@ function createRecordBuffers(device: GPUDevice) {
       const next = recordWords(new ArrayBuffer(words * 4))
       next.u32.set(assets.u32)
       assets = next
-      assetBuffer = remade(device, assetBuffer, next.u32, 'Trillion3D mesh distance field assets')
+      assetBuffer = remade(device, assetBuffer, next.u32, 'Trillion3D mesh field assets')
     },
     /** Room for `words` words of tables. */
     growTable(words: number) {
@@ -152,7 +152,7 @@ function createRecordBuffers(device: GPUDevice) {
       const next = new Uint32Array(size)
       next.set(table)
       table = next
-      tableBuffer = remade(device, tableBuffer, next, 'Trillion3D mesh distance field indirection')
+      tableBuffer = remade(device, tableBuffer, next, 'Trillion3D mesh field indirection')
     },
     /** The record of `asset`'s reversed mip, as `state` holds it, written. */
     writeRecord(state: AtlasState, { asset, reversed }: AssetMip) {
@@ -204,12 +204,12 @@ function writeSceneBlock(
 /** The atlas's resources, for a budget whose first two sides are `sizeXY` bricks. */
 export function createAtlasGpu(device: GPUDevice, sizeXY: number) {
   const sceneBuffer = device.createBuffer({
-    label: 'Trillion3D mesh distance field scene',
+    label: 'Trillion3D mesh field scene',
     size: SCENE_BLOCK.words * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const sampler = device.createSampler({
-    label: 'Trillion3D mesh distance field sampler',
+    label: 'Trillion3D mesh field sampler',
     magFilter: 'linear',
     minFilter: 'linear',
     addressModeU: 'repeat',

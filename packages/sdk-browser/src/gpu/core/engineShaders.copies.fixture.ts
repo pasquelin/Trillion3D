@@ -11,7 +11,7 @@ import { rasterSource } from '../../visibility/raster/shader.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { rayTracedProgram, vsmRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
+import { rayTracedProgram, pagedShadowRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
 import {
   ptFinishProgram,
   ptTraceProgram,
@@ -47,7 +47,7 @@ function copyGraph(transparent = false) {
   return program
 }
 
-/** A single-layer water whose colour is its copy's random number. */
+/** A thin water whose colour is its copy's random number. */
 function copyWater() {
   const g = material.graph('surface')
   g.output('baseColor', g.multiply(g.constant(0.1, 0.3, 0.5), g.perInstanceRandom()))
@@ -89,6 +89,6 @@ export function copyShaders(): Record<string, string> {
     DAG_SELECTION_COPIES: dagSelectionShader(false, true),
     DAG_SELECTION_CLIP_COPIES: dagSelectionShader(true, true),
     TREE_LEAVES_COPIES: treeLeavesWgsl(true),
-    VSM_RENDER_CANDIDATES_COPIES: vsmRenderCandidatesWgsl(true),
+    PAGED_SHADOW_RENDER_CANDIDATES_COPIES: pagedShadowRenderCandidatesWgsl(true),
   }
 }

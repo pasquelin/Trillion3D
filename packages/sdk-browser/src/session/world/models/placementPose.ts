@@ -1,7 +1,7 @@
 /**
  * THE POSE OF ONE PLACEMENT OF A COMPILED MODEL, as Unreal's skinned mesh component keeps its own
  * component-space transforms over a skeletal mesh asset it never writes
- * (`USkinnedMeshComponent::GetComponentSpaceTransforms`). The graph a model's loader built is its
+ *. The graph a model's loader built is its
  * file's: its rest pose, read-only once loaded. Each placement poses the nodes it built
  * (`modelNode`), which a page, a clip, a body or a ragdoll writes; a node written away from its
  * file's pose (`posePlacement`) gives the placement matrices of its own, in the model's frame, over

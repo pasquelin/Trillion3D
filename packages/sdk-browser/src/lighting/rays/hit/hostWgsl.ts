@@ -1,12 +1,12 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import type { LightFunctionBindings } from '../../lightFunction/readWgsl.ts'
+import type { LightPatternBindings } from '../../lightPattern/readWgsl.ts'
 import type { LightProfileBindings } from '../../lightProfile/lightProfileText.ts'
 import type { LitPathHost } from './pathWgsl.ts'
 
-/** Where a host reads the light functions' atlas (as a read-only storage texture) and the light profiles, and the expressions of its eye, of the exposure its lights are strengthened under and of the scale its light is held under (`LitPathHost`): the sides of the path it chooses (`LitPathHost`), all in group 0. */
+/** Where a host reads the light patterns' atlas (as a read-only storage texture) and the light profiles, and the expressions of its eye, of the exposure its lights are strengthened under and of the scale its light is held under (`LitPathHost`): the sides of the path it chooses (`LitPathHost`), all in group 0. */
 export const litPathHostOf = (
   at: {
-    lightFunction: number
+    lightPattern: number
     lightProfile: number
     lightProfileSampler: number
     lightGrid: number
@@ -15,12 +15,12 @@ export const litPathHostOf = (
   exposure: string,
   scale: string,
 ): LitPathHost => ({
-  lightFunction: {
+  lightPattern: {
     group: 0,
-    atlas: at.lightFunction,
+    atlas: at.lightPattern,
     eye,
     storage: true,
-  } satisfies LightFunctionBindings,
+  } satisfies LightPatternBindings,
   lightProfile: {
     group: 0,
     atlas: at.lightProfile,

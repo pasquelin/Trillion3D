@@ -18,7 +18,7 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
  * that would rather choose its own moment; a lock the viewer escapes simply stops the look, and
  * an unlocked drag still turns the head.
  *
- * THE LOCK IS THE SURFACE'S, NOT THE HEAD'S. A head paused or disposed — its pawn let go, another
+ * THE LOCK IS THE SURFACE'S, NOT THE HEAD'S. A head paused or disposed — its avatar let go, another
  * taken, another kind made — keeps it, and the head made next reads it, so a possession under a
  * locked pointer never frees it; `world.controls` lets it go when the page disables or disposes
  * the controls (`freeLock`), and the viewer with Escape.

@@ -1,6 +1,6 @@
 /**
  * THE CASTERS THE SHADOW RASTER DRAWS, as the engine's decode makes them drawable: the candidates
- * kernel (`../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
+ * kernel (`../../../modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts`) lists the clusters the main view's cut would draw
  * there, whatever the frustum and the pyramid say — a shadow is of the world, not of the view —, in the
  * layout of the cut's list of visible clusters (`../../../geometry/dag/visible/layout.ts`: a page, a
  * placement, a tag); the decode of the visible clusters (`../../../visibility/decode/`) makes each its
@@ -78,7 +78,7 @@ export function letCasterWorldsGo(feed: CasterFeed) {
  * rewritten every frame, nothing is copied. The ones replaced are retired, their bytes given back
  * to the budget at once (`GpuDeviceLedger.retiring`): the image encoded may still bind them, so
  * they go after its submit — at once where their device was replaced. A device that refuses the
- * allocation throws, as any shadow allocation does (`constructGpuResources`, `vsmGrant.ts`).
+ * allocation throws, as any shadow allocation does (`constructGpuResources`, `pagedShadowGrant.ts`).
  */
 export function ensureCasterFeed(rt: WebgpuPagesRuntime, device: GPUDevice, need: number) {
   const { lights } = rt
@@ -116,9 +116,9 @@ export function bindCasterInputs(rt: WebgpuPagesRuntime, feed: CasterFeed) {
   return true
 }
 
-/** The decode of the casters in `compute`: the list the candidates closed (`vsmRenderCandidatesDone`)
+/** The decode of the casters in `compute`: the list the candidates closed (`pagedShadowRenderCandidatesDone`)
  *  read as the camera's main pass is, its clusters decoded to `feed.pages`; with `RASTER_PASS_POST`,
- *  the casters behind the list's split (`vsmRenderCandidatesPostDone`), which the descent's post
+ *  the casters behind the list's split (`pagedShadowRenderCandidatesPostDone`), which the descent's post
  *  pass found, as the camera's post pass reads its own. Then, where the session deforms, the
  *  casters it listed because their vertices move deformed to this image's pose, in the same pass,
  *  before anything reads their vertices. */

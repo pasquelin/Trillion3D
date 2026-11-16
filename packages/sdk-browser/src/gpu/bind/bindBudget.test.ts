@@ -44,7 +44,7 @@ async function passLayouts() {
       createTemporalAntialiasing(d, createVelocity(d)),
     ),
     // The lit image's passes bind what each reads alone: the surfaces' colour, the sun's light, the local
-    // lights', the indirect light — with bounce, its probes and surface cache are atlases, no storage buffer.
+    // lights', the indirect light — with bounce, its probes and surface atlas are atlases, no storage buffer.
     'surface colour': device.createBindGroupLayout({ entries: colourLayoutEntries() }),
     'sun light': device.createBindGroupLayout({ entries: sunLayoutEntries(true) }),
     'sun light with the screen-space contact shadows': device.createBindGroupLayout({

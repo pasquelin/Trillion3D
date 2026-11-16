@@ -1,4 +1,4 @@
-// The single-layer water's row of the pass slots wants every image its code draws or writes in
+// The thin water's row of the pass slots wants every image its code draws or writes in
 // (`WATER_SLOT.wanted`): over the shapes that decide what the code does — the defaults, its depth
 // pass off, its reflection off, its velocity with the shading, its switch off, a scene without
 // water, a raw view —, its code there from the first image whatever the row says, every image that
@@ -24,10 +24,10 @@ interface Shape {
 /** The shapes, each drawn on a session of its own. */
 const SHAPES: Readonly<Record<string, Shape>> = {
   'the defaults': {},
-  'its depth pass off': { settings: { singleLayerWaterDepthPrepass: false } },
-  'its reflection off': { settings: { singleLayerWaterReflection: 'disabled' } },
-  'its velocity with the shading': { settings: { singleLayerWaterVelocityOutputPass: 'basePass' } },
-  'its switch off': { settings: { singleLayerWater: false } },
+  'its depth pass off': { settings: { thinWaterDepthPrepass: false } },
+  'its reflection off': { settings: { thinWaterReflection: 'disabled' } },
+  'its velocity with the shading': { settings: { thinWaterVelocityOutputPass: 'basePass' } },
+  'its switch off': { settings: { thinWater: false } },
   'a scene without water': { water: false },
   'a raw view': { diagnostic: 'clusters' },
 }

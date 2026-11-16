@@ -10,7 +10,7 @@ import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
  * the level before it, the level reading it resetting another (`levelStep`) —, so the thread holds
  * them once, past its guard, and every read after gives the bits the atomic would. Every other kernel
  * holds none (`NO_INDEX`) and reads them as before. Every descent built from the shared fragments
- * holds them: the camera's cut, the shadows', the cards'.
+ * holds them: the camera's cut, the shadows', the imprints'.
  */
 export const DAG_HELD_WORDS_WGSL = wgslBlock(
   'DAG_HELD_WORDS_WGSL',

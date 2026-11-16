@@ -63,7 +63,7 @@ export const reflectionLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The reflection group layout of the hit lighting's first pass, once a device: of the reflection group's bindings (`reflectionLayout`) all but the lit image, which
+/** The reflection group layout of the hit shading's first pass, once a device: of the reflection group's bindings (`reflectionLayout`) all but the lit image, which
  *  only the passes that read a hit's screen light read (`reflectionHeld`): one of the compute stage's sixteen sampled textures spared, which the light profiles' atlas takes. */
 export const reflectionHitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
@@ -71,7 +71,7 @@ export const reflectionHitLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The reflection group layout of the screen probes' scene stages, once a device: of the reflection group's bindings (`reflectionLayout`) the ones a ray
+/** The reflection group layout of the view probes' scene stages, once a device: of the reflection group's bindings (`reflectionLayout`) the ones a ray
  *  answered by the scene reads — the view uniform, the lighting's view and the sky light —, not the depth, the lit image nor the front depth, which only the
  *  screen's trace and the pixels read: four of the compute stage's sixteen sampled textures spared, which the fog laid over the rays needs. */
 export const reflectionSceneLayout = oncePerDevice((device: GPUDevice) =>

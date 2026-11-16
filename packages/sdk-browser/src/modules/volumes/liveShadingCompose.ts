@@ -1,4 +1,4 @@
-import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import { readDensityVolumeSetting } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { type VolumeHoldout } from '../../post/volumeHoldout.ts'
 import { HV_BINDING } from './liveShadingProgram.ts'
@@ -17,7 +17,7 @@ export interface ComposeFrame {
   ping: number
   factor: number
   scaled: readonly [number, number]
-  settings: (field: Parameters<typeof readHeterogeneousVolumeSetting>[1]) => number
+  settings: (field: Parameters<typeof readDensityVolumeSetting>[1]) => number
   inverse: ArrayLike<number>
   eye: ArrayLike<number>
   forward: ArrayLike<number>
@@ -96,7 +96,7 @@ function drawCompose(
     0,
   ])
   const render = encoder.beginRenderPass({
-    label: 'Trillion3D heterogeneous volume compose',
+    label: 'Trillion3D density volume compose',
     colorAttachments: [
       { view: pass.view, loadOp: pass.load, storeOp: 'store', clearValue: [0, 0, 0, 1] },
     ],
@@ -135,7 +135,7 @@ function layHoldout(c: ComposeFrame, compose: Composition, holdout: VolumeHoldou
     [0, 0, 0, 0, 0, 0, 0, 0],
   )
   const render = encoder.beginRenderPass({
-    label: 'Trillion3D heterogeneous volume holdout',
+    label: 'Trillion3D density volume holdout',
     colorAttachments: [{ view: gpu.hdrView!, loadOp: 'load', storeOp: 'store' }],
   })
   render.setPipeline(compose.holdout!)
@@ -164,11 +164,11 @@ export function composeVolumes(c: ComposeFrame) {
   // The image is brought back to the view's size by steps of 3 or 2 (the reference iterates the same way),
   // each upsampled and, where the setting asks, filtered; the last is laid over the lit image.
   const modes = [
-    Math.max(settings('heterogeneousVolumesUpsample'), 1),
-    settings('heterogeneousVolumesFilter'),
-    settings('heterogeneousVolumesFilterWidth'),
+    Math.max(settings('densityVolumesUpsample'), 1),
+    settings('densityVolumesFilter'),
+    settings('densityVolumesFilterWidth'),
   ]
-  const iterate = settings('heterogeneousVolumesUpsample') !== 0
+  const iterate = settings('densityVolumesUpsample') !== 0
   let source = target.images[ping]
   let step = factor
   let drawn = 0

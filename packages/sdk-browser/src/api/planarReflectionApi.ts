@@ -6,8 +6,8 @@ import type { ScenePlanarReflectionStore } from '../../../sdk-core/src/scene/pla
 import { createNamedStoreApi, requiredStore, type NamedStoreApiInputs } from './namedStoreApi.ts'
 
 /**
- * Public API of the planar reflections (`ScenePlanarReflection`), the shape of the reflection captures' API
- * (`reflectionCaptureApi.ts`): the frame reads the store again when it changes. A read hands out copies of the numbers and the very
+ * Public API of the planar reflections (`ScenePlanarReflection`), the shape of the cube captures' API
+ * (`cubeCaptureApi.ts`): the frame reads the store again when it changes. A read hands out copies of the numbers and the very
  * objects the reflection hides, which a copy would take apart from the scene.
  */
 export function createExplorerPlanarReflectionApi(

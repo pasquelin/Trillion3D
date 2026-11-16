@@ -53,7 +53,7 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
   assert.ok(text.includes('if(reflectionHitVignette(H,past.pixel)<noise){return seen;}'))
   assert.ok(
     text.includes(
-      'return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&voxel<=reflectionHitSpread(cone)*distance(P,at)&&hasDistanceFieldRepresentation(surfaceFlagsAt(vec2i(H)));',
+      'return reflectionDone(REFLECTION_SCENE_TRACES)&&all(abs(at-eye)<vec3f(reflectionView.fieldReach))&&voxel<=reflectionHitSpread(cone)*distance(P,at)&&hasFieldShape(surfaceFlagsAt(vec2i(H)));',
     ),
     "a march hit on what the fields hold within their box, where they draw what the lobe shows, is the scene trace's (`sceneAnswers.test.ts`)",
   )
@@ -260,7 +260,7 @@ test('the scene stage tells the scene trace whether the ray is cast from a first
   }
 })
 
-test('the scene stage ends a ray in the scene’s hit, else the screen’s far hit where the ray left the scene, else the sky; a ray no card lit is the environment’s', () => {
+test('the scene stage ends a ray in the scene’s hit, else the screen’s far hit where the ray left the scene, else the sky; a ray no imprint lit is the environment’s', () => {
   const P = origin
   const N: Vec3 = [0, 1, 0]
   const end = (options: Parameters<typeof stages>[0]) =>

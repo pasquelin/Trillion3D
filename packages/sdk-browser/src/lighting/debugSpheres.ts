@@ -1,4 +1,4 @@
-// What the two debug sphere draws share (the lightmap's samples, the translucency volume's cells): the pipeline's descriptor, a uniform block rewritten only where it changed (`uniformBlock`), and the pass.
+// What the two debug sphere draws share (the lightmap's samples, the translucent light volume's cells): the pipeline's descriptor, a uniform block rewritten only where it changed (`uniformBlock`), and the pass.
 import { DEPTH_COMPARE_OR_EQUAL } from '../camera/depthConvention.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { preparedPipeline } from './deferred/fullscreen.ts'

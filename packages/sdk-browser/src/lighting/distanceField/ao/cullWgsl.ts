@@ -27,7 +27,7 @@ fn dfCullKeeps(index:u32,bounds:DfObjectBounds,centre:vec3f)->bool{
  let farthest=dfao.distances.w+sphere;
  return distanceSquared<farthest*farthest
   &&dfCullInFrustum(centre,sphere+dfao.distances.x)
-  &&dfCullDrawn(loadDfObjectData(index).drawDistance2,distanceSquared);
+  &&dfCullDrawn(loadFieldObjectData(index).drawDistance2,distanceSquared);
 }`,
   [
     DFAO_COMMON_WGSL,

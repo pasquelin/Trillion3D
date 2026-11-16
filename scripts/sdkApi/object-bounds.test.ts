@@ -13,7 +13,7 @@ import type { SceneLight } from '../../packages/sdk-core/src/scene/light/contrac
 import { validateSceneLight } from '../../packages/sdk-core/src/scene/light/validate.ts'
 import { LIGHT_NUMBER_RULES } from '../../packages/sdk-core/src/scene/light/lightNumberRules.ts'
 import { OBJECT_SWITCH_RULES } from '../../packages/sdk-core/src/contracts/objectAbi.ts'
-import { OBJECT_CAPSULE_SHADOW_RULES } from '../../packages/sdk-core/src/contracts/capsuleShadowOptions.ts'
+import { OBJECT_BODY_SHADOW_RULES } from '../../packages/sdk-core/src/contracts/bodyShadowOptions.ts'
 import { light } from '../../packages/sdk-core/src/world/light/light.ts'
 import { Mesh } from '../../packages/sdk-core/src/world/object/mesh.ts'
 import { geometry } from '../../packages/sdk-core/src/world/geometry/index.ts'
@@ -42,7 +42,7 @@ const LIGHTS = [
   { ...BASE, ...AT, kind: 'rect', direction: [0, 0, -1], right: [1, 0, 0], size: [1, 1] },
 ].flatMap((one) => [
   one,
-  { ...one, lightFunction: 'm' },
+  { ...one, lightPattern: 'm' },
   { ...one, iesProfile: 'p', emitterAxis: [1, 0, 0] },
 ]) as unknown as SceneLight[]
 
@@ -69,7 +69,7 @@ const insideOf = (schema: ObjectFieldSchema) => {
 
 /** A node's switches that are numbers: what a light's record does not carry. */
 const NODE_SWITCHES = new Set<string>(
-  [...Object.values(OBJECT_SWITCH_RULES), ...Object.values(OBJECT_CAPSULE_SHADOW_RULES)].flatMap(
+  [...Object.values(OBJECT_SWITCH_RULES), ...Object.values(OBJECT_BODY_SHADOW_RULES)].flatMap(
     (rule) => (rule.kind === 'int' || rule.kind === 'float' ? [rule.field] : []),
   ),
 )

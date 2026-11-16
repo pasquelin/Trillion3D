@@ -177,10 +177,10 @@ test('a row is misread past 20 % of its booked time, under the tables’ precisi
 
 test('the batches of one pass are one pass: their span is the time any ran, what they share with another counts once', () => {
   const alone = frameOf([
-    ['vsm.render.raster 3', 0, 2],
-    ['vsm.render.raster 4', 1, 3],
+    ['paged shadow map.render.raster 3', 0, 2],
+    ['paged shadow map.render.raster 4', 1, 3],
   ])
-  assert.deepEqual(rows([alone])['vsm.render.raster *'], {
+  assert.deepEqual(rows([alone])['paged shadow map.render.raster *'], {
     booked: 3,
     span: 3,
     shared: 0,
@@ -189,12 +189,12 @@ test('the batches of one pass are one pass: their span is the time any ran, what
   })
   // `clear` runs beside both batches at once: one stretch of 1 ms, not two.
   const beside = frameOf([
-    ['vsm.render.raster 3', 0, 2],
-    ['vsm.render.raster 4', 1, 3],
+    ['paged shadow map.render.raster 3', 0, 2],
+    ['paged shadow map.render.raster 4', 1, 3],
     ['clear', 1, 2],
   ])
   assert.deepEqual(rows([beside]), {
-    'vsm.render.raster *': {
+    'paged shadow map.render.raster *': {
       booked: 3,
       span: 3,
       shared: 1,
@@ -205,7 +205,7 @@ test('the batches of one pass are one pass: their span is the time any ran, what
       booked: 0,
       span: 1,
       shared: 1,
-      overlaps: [['vsm.render.raster *', 1]],
+      overlaps: [['paged shadow map.render.raster *', 1]],
       misread: 'span ≠ booked, shared',
     },
   })

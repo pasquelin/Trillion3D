@@ -1,6 +1,6 @@
-// What a pawn's callback reads is what Unreal's `GetPawn()` reads at that point: inside
-// `onUnpossessed` the pawn let go is still the one in hand (`UnPossessed`), inside `onPossessed` the
-// one taken is (`ReceivePossess`), an arm written there that pawn's. A change asked from a callback
+// What a avatar's callback reads is what Unreal's `GetAvatar()` reads at that point: inside
+// `onUnpossessed` the avatar let go is still the one in hand (`UnPossessed`), inside `onPossessed` the
+// one taken is (`ReceivePossess`), an arm written there that avatar's. A change asked from a callback
 // applies once the change under way and its callbacks are through, so no later callback reads a hand
 // that is not yet, or no longer, its own.
 import test from 'node:test'
@@ -11,27 +11,27 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { handWorld, told } from './controlsHand.fixture.ts'
 import { worldControlsHandle } from './controlsHandle.ts'
 import { armOf } from './possession.ts'
-import type { Pawn } from '../../../modules/pawn/engine.ts'
+import type { Avatar } from '../../../modules/avatar/engine.ts'
 
-test('inside `onUnpossessed` the pawn let go is still in hand; inside `onPossessed` the one taken is', () => {
+test('inside `onUnpossessed` the avatar let go is still in hand; inside `onPossessed` the one taken is', () => {
   const { controls, frame } = handWorld()
   const read: unknown[] = []
-  const pawn = (name: string): Pawn => ({
+  const avatar = (name: string): Avatar => ({
     body: new Object3D(),
-    onPossessed: () => void read.push(`${name}+`, controls.pawn, controls.kind),
-    onUnpossessed: () => void read.push(`${name}-`, controls.pawn, controls.kind),
+    onPossessed: () => void read.push(`${name}+`, controls.avatar, controls.kind),
+    onUnpossessed: () => void read.push(`${name}-`, controls.avatar, controls.kind),
   })
-  const a = pawn('A'),
-    b = pawn('B')
+  const a = avatar('A'),
+    b = avatar('B')
   controls.possess(a)
   frame()
   controls.possess(b)
   controls.possess('character')
   assert.deepEqual(read, [
-    ...['A+', a, 'pawn'],
-    ...['A-', a, 'pawn'],
-    ...['B+', b, 'pawn'],
-    ...['B-', b, 'pawn'],
+    ...['A+', a, 'avatar'],
+    ...['A-', a, 'avatar'],
+    ...['B+', b, 'avatar'],
+    ...['B-', b, 'avatar'],
   ])
   controls.dispose()
 })
@@ -41,10 +41,10 @@ test('a respawn asked in `onUnpossessed` while the page takes another: each told
   const heard: string[] = []
   const c = told(heard, 'C')
   let inB: unknown = null
-  const b: Pawn = {
+  const b: Avatar = {
     body: new Object3D(),
     onPossessed() {
-      inB = controls.pawn
+      inB = controls.avatar
       controls.armLength = 9
     },
     onUnpossessed: () => void heard.push('B-'),
@@ -55,7 +55,7 @@ test('a respawn asked in `onUnpossessed` while the page takes another: each told
   // B is taken, told so with B in hand — its arm written its own —, then let go for the respawn.
   assert.equal(inB, b)
   assert.deepEqual(heard, ['A+', 'A-', 'B-', 'C+'])
-  assert.deepEqual([controls.pawn, armOf(b).armLength, armOf(c).armLength], [c, 9, 3])
+  assert.deepEqual([controls.avatar, armOf(b).armLength, armOf(c).armLength], [c, 9, 3])
   controls.dispose()
 })
 
@@ -71,11 +71,11 @@ test('a change asked from a callback is checked at its call against the hand it 
     }
   }
   // Inside A's `onUnpossessed` while an `unpossess` is under way: A is still in hand, yet the hand
-  // the change leaves holds none, so the pawn controls are refused there and then.
-  controls.possess(told(heard, 'A', () => ask(() => (controls.kind = 'pawn'))))
+  // the change leaves holds none, so the avatar controls are refused there and then.
+  controls.possess(told(heard, 'A', () => ask(() => (controls.kind = 'avatar'))))
   frame()
   controls.unpossess()
-  assert.deepEqual([thrown, controls.kind, controls.pawn], [['NO_PAWN'], 'orbit', null])
+  assert.deepEqual([thrown, controls.kind, controls.avatar], [['NO_AVATAR'], 'orbit', null])
   controls.dispose()
 })
 
@@ -130,7 +130,7 @@ test('a change that fails midway leaves none waiting: the next applies alone', (
   assert.throws(() => controls.possess(told(heard, 'B')), /refused/)
   refuse = false
   controls.possess(d)
-  assert.equal(controls.pawn, d)
+  assert.equal(controls.avatar, d)
   assert.ok(!heard.includes('C+'), 'the change waiting when it failed is dropped')
   controls.dispose()
 })
@@ -139,12 +139,12 @@ test('the vehicle taken away in `onUnpossessed` while `unpossess` gives it back:
   const { controls, frame, reported } = handWorld()
   controls.vehicle = { drive() {} }
   controls.kind = 'vehicle'
-  // Allowed: the pawn is still in hand, the vehicle controls not in place.
+  // Allowed: the avatar is still in hand, the vehicle controls not in place.
   controls.possess(told([], 'A', () => (controls.vehicle = null)))
   frame()
   controls.unpossess()
   const codes = reported.map((error) => (error as { code: string }).code)
-  assert.deepEqual([controls.kind, controls.pawn, codes], ['none', null, ['NO_VEHICLE']])
+  assert.deepEqual([controls.kind, controls.avatar, codes], ['none', null, ['NO_VEHICLE']])
   // Nothing drives without a vehicle: none can be refused it.
   controls.vehicle = null
   controls.dispose()

@@ -1,6 +1,6 @@
 import type { JsonSchemaProperty, Trillion3dTool } from './types.ts'
 import { lightShaftProperties } from './lightShaftSchema.ts'
-import { lightingChannelsProperty } from './lightingChannelsMeanings.ts'
+import { lightGroupsProperty } from './lightGroupsMeanings.ts'
 import { DEFAULT_LIGHT_MOBILITY, LIGHT_MOBILITY } from '../scene/light/contracts.ts'
 import { DEFAULT_TEMPERATURE_KELVIN } from '../scene/light/fields.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
@@ -17,16 +17,16 @@ import { SHADING_RULES } from '../contracts/shadingOptions.ts'
 import { EXPOSURE_RULES } from '../contracts/exposureOptions.ts'
 import { TEMPORAL_RULES } from '../contracts/temporalOptions.ts'
 import { HIZ_RULES } from '../contracts/hizOptions.ts'
-import { LIGHT_FUNCTION_RULES } from '../contracts/lightFunctionOptions.ts'
+import { LIGHT_PATTERN_RULES } from '../contracts/lightPatternOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../contracts/lightProfileOptions.ts'
 import { ORDER_INDEPENDENT_TRANSLUCENCY_RULES } from '../contracts/orderIndependentTranslucencyOptions.ts'
 import { SEPARATE_TRANSLUCENCY_RULES } from '../contracts/separateTranslucencyOptions.ts'
 import { LIGHT_SHAPE_RULES } from '../contracts/lightShapeOptions.ts'
 import { RECT_LIGHT_ATLAS_RULES } from '../contracts/rectLightAtlasOptions.ts'
 import { SIMPLE_LIGHT_RULES } from '../contracts/simpleLightOptions.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../contracts/volumetricLightmapOptions.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../contracts/distanceFieldOcclusionOptions.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../contracts/globalDistanceFieldOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../contracts/bakedLightVolumeOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../contracts/fieldSkyOcclusionOptions.ts'
+import { WORLD_FIELD_RULES } from '../contracts/worldFieldOptions.ts'
 import { SHADOW_RULES } from '../contracts/shadowOptions.ts'
 import { lightProperties } from './lightLampSchema.ts'
 import { MOTION_BLUR_RULES } from '../contracts/motionBlurOptions.ts'
@@ -40,23 +40,23 @@ import { COLOR_GRADING_RULES } from '../contracts/colorGradingOptions.ts'
 import { SUBSURFACE_SCATTERING_RULES } from '../contracts/subsurfaceScatteringOptions.ts'
 import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
 import { HAIR_STRANDS_RULES } from '../contracts/hairStrandsOptions.ts'
-import { CUSTOM_DEPTH_RULES } from '../contracts/customDepthOptions.ts'
+import { MARKED_DEPTH_RULES } from '../contracts/markedDepthOptions.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../contracts/postProcessMaterialOptions.ts'
-import { HETEROGENEOUS_VOLUME_RULES } from '../contracts/heterogeneousVolumeOptions.ts'
-import { SINGLE_LAYER_WATER_RULES } from '../contracts/singleLayerWaterOptions.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_GI_RULES } from '../contracts/translucencyGiOptions.ts'
-import { SCREEN_PROBE_RULES } from '../bounce/screenProbeOptions.ts'
+import { DENSITY_VOLUME_RULES } from '../contracts/densityVolumeOptions.ts'
+import { THIN_WATER_RULES } from '../contracts/thinWaterOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVolumeOptions.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
+import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
-import { MESH_DISTANCE_FIELD_TRACE_RULES } from '../contracts/meshDistanceFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
-import { SURFACE_CACHE_RULES } from '../contracts/surfaceCacheOptions.ts'
+import { SURFACE_ATLAS_RULES } from '../contracts/surfaceAtlasOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
-import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
+import { CUBE_CAPTURE_RULES } from '../contracts/cubeCaptureOptions.ts'
 import { SKY_QUALITY_RULES } from '../modules/sky/engine.ts'
 import { TERRAIN_TOOLS } from './terrainSchema.ts'
 
@@ -136,7 +136,7 @@ const lightBasicProperties = (): Record<string, JsonSchemaProperty> => ({
   castsShadow: {
     type: 'boolean',
     default: false,
-    description: 'Enables virtual shadow map casting.',
+    description: 'Enables paged shadow map casting.',
   },
 })
 
@@ -168,7 +168,7 @@ const lightFogAndShadowProperties = (): Record<string, JsonSchemaProperty> => ({
     description:
       "How this light is meant to move and be lit: 'static' (baked into the lightmaps; it neither moves nor changes and casts no dynamic shadow), 'stationary' (it does not move, its colour and intensity may change; the default, every light kind's) or 'movable' (fully dynamic).",
   },
-  lightingChannels: lightingChannelsProperty(),
+  lightGroups: lightGroupsProperty(),
   transmission: {
     type: 'boolean',
     default: false,
@@ -406,7 +406,7 @@ const VISIBILITY_SETTING_TOOLS: Trillion3dTool[] = [
   ),
 ]
 
-/** The settings of the shading, the exposure, the temporal pass, the Hi-Z, the light functions, the volumetric lightmap, the distance fields and the shadows. */
+/** The settings of the shading, the exposure, the temporal pass, the Hi-Z, the light patterns, the baked light volume, the distance fields and the shadows. */
 const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
   /* @__PURE__ */ settingTool(
     'trillion3d_set_shading',
@@ -429,9 +429,9 @@ const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
     HIZ_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_light_function',
-    "Changes from the next frame how the light functions are drawn: whether the atlas is made, the texels of a slot and the slots of its side, the most lights that read it, whether a texel holds a grey or a colour, and which passes read it: the opaque lighting, the volumetric fog's local lights (its sun always reads it) and the translucent layers (off by default).",
-    LIGHT_FUNCTION_RULES,
+    'trillion3d_set_light_pattern',
+    "Changes from the next frame how the light patterns are drawn: whether the atlas is made, the texels of a slot and the slots of its side, the most lights that read it, whether a texel holds a grey or a colour, and which passes read it: the opaque lighting, the volumetric fog's local lights (its sun always reads it) and the translucent layers (off by default).",
+    LIGHT_PATTERN_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_light_profile',
@@ -464,19 +464,19 @@ const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
     SIMPLE_LIGHT_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_volumetric_lightmap',
-    "Changes from the next frame whether the precomputed indirect light of the scene (its volumetric lightmap) is read, by the fog's static term and by the lighting of movable objects; on by default. Off, every read answers black.",
-    VOLUMETRIC_LIGHTMAP_RULES,
+    'trillion3d_set_baked_light_volume',
+    "Changes from the next frame whether the precomputed indirect light of the scene (its baked light volume) is read, by the fog's static term and by the lighting of movable objects; on by default. Off, every read answers black.",
+    BAKED_LIGHT_VOLUME_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_global_distance_field',
-    "Changes from the next frame how the global distance field is made from the meshes' distance fields (a mesh has one where its build sets distanceField): whether it is made and updated, how many clipmaps (4 by default, at most 6), the view distance and resolution that size them, how often each updates, whether the static meshes are composited apart, the fast camera mode, and the budgets of the atlas the meshes' fields are streamed into. A scene whose meshes built no distance field is not touched.",
-    GLOBAL_DISTANCE_FIELD_RULES,
+    'trillion3d_set_world_field',
+    "Changes from the next frame how the world field is made from the meshes' distance fields (a mesh has one where its build sets distanceField): whether it is made and updated, how many clipmaps (4 by default, at most 6), the view distance and resolution that size them, how often each updates, whether the static meshes are composited apart, the fast camera mode, and the budgets of the atlas the meshes' fields are streamed into. A scene whose meshes built no distance field is not touched.",
+    WORLD_FIELD_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_distance_field_occlusion',
-    "Changes from the next frame how the dynamic sky light is occluded by the distance fields (the global one and the meshes' own, which a mesh has where its build sets distanceField): whether it is drawn and its quality (1 the global field alone, 2 the meshes' fields too), how the cones' samples are spaced, the farthest a pixel is lit by it, the cones' sample set and jitter, the temporal filter, the specular occlusion's mode and strength, and the room of a screen tile for meshes. A scene with no distance field, a sky light that casts no shadow or screen probes lighting the pixels are not touched.",
-    DISTANCE_FIELD_OCCLUSION_RULES,
+    'trillion3d_set_field_sky_occlusion',
+    "Changes from the next frame how the dynamic sky light is occluded by the distance fields (the global one and the meshes' own, which a mesh has where its build sets distanceField): whether it is drawn and its quality (1 the global field alone, 2 the meshes' fields too), how the cones' samples are spaced, the farthest a pixel is lit by it, the cones' sample set and jitter, the temporal filter, the specular occlusion's mode and strength, and the room of a screen tile for meshes. A scene with no distance field, a sky light that casts no shadow or view probes lighting the pixels are not touched.",
+    FIELD_SKY_OCCLUSION_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_shadows',
@@ -533,18 +533,18 @@ const POST_SETTING_TOOLS: Trillion3dTool[] = [
 const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   /* @__PURE__ */ settingTool(
     'trillion3d_set_volumetric_fog',
-    "Changes from the next frame how the fog's volume is drawn where the sky module's height fog turns it on (scene.sky heightFog.volumetric): its quality — the cells' size and depth, off for none —, how a surface filters it, how the volume of the image before is blended in, and the tuning of its lighting samples — and how the local fog volumes (addLocalFogVolume) are drawn: whether at all, whether voxelised into the volume, the most extinction they give it, their start distance, how many a view draws, the size of the screen tiles they are culled by and whether the depth pyramid culls them too, and whether translucent surfaces are fogged by them.",
+    "Changes from the next frame how the fog's volume is drawn where the sky module's height fog turns it on (scene.sky heightFog.volumetric): its quality — the cells' size and depth, off for none —, how a surface filters it, how the volume of the image before is blended in, and the tuning of its lighting samples — and how the fog spheres (addFogSphere) are drawn: whether at all, whether voxelised into the volume, the most extinction they give it, their start distance, how many a view draws, the size of the screen tiles they are culled by and whether the depth pyramid culls them too, and whether translucent surfaces are fogged by them.",
     VOLUMETRIC_FOG_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_translucency_volume',
-    "Changes from the next frame how the translucency lighting volume is made — the field of light round the camera, in two nested cascades of cells, that the see-through surfaces whose material sets translucencyLighting to 'volume', 'volumetric' or 'volumetricNonDirectional' read in place of lighting each pixel by every light: whether it is made, the cells a side of each cascade and the distances they end at, whether the cells are blurred in space or blended with the image before, a noise on the point a surface reads it at and how the cascades follow the camera's field of view. A surface lit 'forward' (what a transmissive surface imported from a scene file is given), or drawn in a mode other than normal or additive, or of a shading model other than the default lit and the thin subsurface, never reads it (a volume mode lights them with no declared light); the default of a material made in code is 'volumetricNonDirectional'.",
-    TRANSLUCENCY_VOLUME_RULES,
+    'trillion3d_set_translucent_light_volume',
+    "Changes from the next frame how the translucent light volume is made — the field of light round the camera, in two nested cascades of cells, that the see-through surfaces whose material sets translucencyLighting to 'volume', 'volumetric' or 'volumetricNonDirectional' read in place of lighting each pixel by every light: whether it is made, the cells a side of each cascade and the distances they end at, whether the cells are blurred in space or blended with the image before, a noise on the point a surface reads it at and how the cascades follow the camera's field of view. A surface lit 'forward' (what a transmissive surface imported from a scene file is given), or drawn in a mode other than normal or additive, or of a shading model other than the default lit and the thin subsurface, never reads it (a volume mode lights them with no declared light); the default of a material made in code is 'volumetricNonDirectional'.",
+    TRANSLUCENT_LIGHT_VOLUME_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_translucency_gi',
-    "Changes from the next frame how the indirect light of the see-through surfaces (blend, water, transmission) is made: a grid of cells fitted to the view, traced each image through the distance field and the radiance cache, filtered in space and time, and read by a surface with one fetch. Whether it is made, the cells' pixel size and depth distribution, the end distance, the cones a cell traces, the brightest cone, the spatial filter, the temporal reprojection and its history weight, and the radiance cache read and its clipmap bias. Off, those surfaces take the sky light irradiance alone.",
-    TRANSLUCENCY_GI_RULES,
+    'trillion3d_set_translucent_bounce',
+    "Changes from the next frame how the indirect light of the see-through surfaces (blend, water, transmission) is made: a grid of cells fitted to the view, traced each image through the distance field and the probe cache, filtered in space and time, and read by a surface with one fetch. Whether it is made, the cells' pixel size and depth distribution, the end distance, the cones a cell traces, the brightest cone, the spatial filter, the temporal reprojection and its history weight, and the probe cache read and its clipmap bias. Off, those surfaces take the sky light irradiance alone.",
+    TRANSLUCENT_BOUNCE_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_subsurface_scattering',
@@ -552,9 +552,9 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     SUBSURFACE_SCATTERING_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_single_layer_water',
-    'Changes from the next frame how the single-layer water is drawn — the surfaces whose material graph wires scatteringCoefficients, absorptionCoefficients, phaseG or colorScaleBehindWater: whether it is drawn, the technique and the downsampling, filtering and denoising of its reflections, the downsampling and the cullings of the refraction of the scene behind it, the shadows of the sun on its volume and the passes and tiles it is drawn with.',
-    SINGLE_LAYER_WATER_RULES,
+    'trillion3d_set_thin_water',
+    'Changes from the next frame how the thin water is drawn — the surfaces whose material graph wires scatteringCoefficients, absorptionCoefficients, phaseG or colorScaleBehindWater: whether it is drawn, the technique and the downsampling, filtering and denoising of its reflections, the downsampling and the cullings of the refraction of the scene behind it, the shadows of the sun on its volume and the passes and tiles it is drawn with.',
+    THIN_WATER_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_hair_strands',
@@ -562,9 +562,9 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     HAIR_STRANDS_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_custom_depth',
-    'Changes from the next frame the custom depth: a second depth of the view, and a stencil, that holds only the objects which set renderCustomDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (customDepth), and whether it keeps the temporal jitter.',
-    CUSTOM_DEPTH_RULES,
+    'trillion3d_set_marked_depth',
+    'Changes from the next frame the marked depth: a second depth of the view, and a stencil, that holds only the objects which set renderMarkedDepth, whatever stands in front of them, for an outline or a post-process material to read. Whether it is drawn and keeps its targets or writes the stencil (markedDepth), and whether it keeps the temporal jitter.',
+    MARKED_DEPTH_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_post_process_material',
@@ -572,9 +572,9 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     POST_PROCESS_MATERIAL_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_heterogeneous_volume_rendering',
-    'Changes from the next frame whether the heterogeneous volumes — volumes of a sparse texture a scene declares — are drawn (on by default), whether the device profile allows them, whether they cast shadows onto the scene and whether they are composited with the translucent surfaces.',
-    HETEROGENEOUS_VOLUME_RULES,
+    'trillion3d_set_density_volume_rendering',
+    'Changes from the next frame whether the density volumes — volumes of a sparse texture a scene declares — are drawn (on by default), whether the device profile allows them, whether they cast shadows onto the scene and whether they are composited with the translucent surfaces.',
+    DENSITY_VOLUME_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_sky_quality',
@@ -583,8 +583,8 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_indirect_light',
-    "Changes from the next frame how a pixel gets the light that bounced before reaching it: the level of the screen probes (off, high, ultra, cinematic) placed on the screen, one a tile of pixels, and how they are traced, filtered in space and time, and occluded at a short range. Off, the pixel reads the world's bounce probes.",
-    SCREEN_PROBE_RULES,
+    "Changes from the next frame how a pixel gets the light that bounced before reaching it: the level of the view probes (off, high, ultra, cinematic) placed on the screen, one a tile of pixels, and how they are traced, filtered in space and time, and occluded at a short range. Off, the pixel reads the world's bounce probes.",
+    VIEW_PROBE_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_reflections',
@@ -598,12 +598,12 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_lighting_data_format',
-    'Changes from the next frame the format the light is kept at between the passes of the indirect light (the screen probes, the radiance cache, the translucency volume): 11-11-10 floats (the default), half floats or single floats.',
+    'Changes from the next frame the format the light is kept at between the passes of the indirect light (the view probes, the probe cache, the translucent light volume): 11-11-10 floats (the default), half floats or single floats.',
     LIGHTING_DATA_FORMAT_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_ray_tracing',
-    "Changes from the next frame whether the world traces rays through the scene's triangles at all (on by default, as a new project has it). Off, every feature that casts them (the reflections, the screen probes and their radiance cache, the surface cache's direct light and radiosity, the translucency volume, the heterogeneous volumes, the scene view) marches the distance fields instead, whatever its own setting.",
+    "Changes from the next frame whether the world traces rays through the scene's triangles at all (on by default, as a new project has it). Off, every feature that casts them (the reflections, the view probes and their probe cache, the surface atlas's direct light and radiosity, the translucent light volume, the density volumes, the scene view) marches the distance fields instead, whatever its own setting.",
     RAY_TRACING_RULES,
   ),
   /* @__PURE__ */ settingTool(
@@ -612,18 +612,18 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     CLOSURE_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_mesh_distance_field_trace',
-    "Changes from the next frame whether the rays of the indirect light, the reflections and the surface cache's shadows march the meshes' own distance fields over the first stretch of each ray, in place of the global distance field alone (off by default; more exact, dearer where meshes overlap): which of those rays do, how far they march the meshes and how far from the camera a mesh is marched, the meshes a cell of the view grid lists, the radius under which a small mesh is left out, the tuning of the mostly two-sided meshes (foliage) and the grid's cell size and depth slices.",
-    MESH_DISTANCE_FIELD_TRACE_RULES,
+    'trillion3d_set_mesh_field_trace',
+    "Changes from the next frame whether the rays of the indirect light, the reflections and the surface atlas's shadows march the meshes' own distance fields over the first stretch of each ray, in place of the world field alone (off by default; more exact, dearer where meshes overlap): which of those rays do, how far they march the meshes and how far from the camera a mesh is marched, the meshes a cell of the view grid lists, the radius under which a small mesh is left out, the tuning of the mostly two-sided meshes (foliage) and the grid's cell size and depth slices.",
+    MESH_FIELD_TRACE_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_surface_cache',
-    "Changes from the next frame how the surface cache of the meshes' cards is kept: the atlas that holds their captured surface (its side, a factor on its pages and on the cards' resolutions), which resolution a card is kept at by its size and distance (the texel density, its limits, the least resolution, the scene's detail, the capture margin), when a mesh gets cards, how many cards an image captures, adds and removes, the share spent capturing pages again, how long a finer page stays unread, whether cards copy the capture of one another, and how the rays' feedback requests finer pages (its tile, level bias, least hits and number of pages). A scene whose meshes built no cards is not touched.",
-    SURFACE_CACHE_RULES,
+    'trillion3d_set_surface_atlas',
+    "Changes from the next frame how the surface atlas of the meshes' imprints is kept: the atlas that holds their captured surface (its side, a factor on its pages and on the imprints' resolutions), which resolution a imprint is kept at by its size and distance (the texel density, its limits, the least resolution, the scene's detail, the capture margin), when a mesh gets imprints, how many imprints an image captures, adds and removes, the share spent capturing pages again, how long a finer page stays unread, whether imprints copy the capture of one another, and how the rays' feedback requests finer pages (its tile, level bias, least hits and number of pages). A scene whose meshes built no imprints is not touched.",
+    SURFACE_ATLAS_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_ambient_occlusion',
-    "Changes from the next frame the screen-space ambient occlusion: the contact shadow a crease or a corner casts on the light that comes from all round, found in the depth the image drew. Its intensity (0 is off), radius, fade distance, power and bias, its quality — the resolutions it searches at and the samples a pixel takes —, the method that finds it (the disc search, or the horizon search with its own radius, directions and filters), the compute pass, and whether it also occludes the screen probes' light. It applies where the bounce (the global illumination) is off.",
+    "Changes from the next frame the screen-space ambient occlusion: the contact shadow a crease or a corner casts on the light that comes from all round, found in the depth the image drew. Its intensity (0 is off), radius, fade distance, power and bias, its quality — the resolutions it searches at and the samples a pixel takes —, the method that finds it (the disc search, or the horizon search with its own radius, directions and filters), the compute pass, and whether it also occludes the view probes' light. It applies where the bounce (the global illumination) is off.",
     AMBIENT_OCCLUSION_RULES,
   ),
   /* @__PURE__ */ settingTool(
@@ -632,9 +632,9 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     AMBIENT_CUBEMAP_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_reflection_capture',
-    "Changes from the next frame how the scene's reflection captures are made and read: whether they light the surfaces, the side of their cubes, the supersampling and near plane of their faces, whether light functions show in them, and whether their small mips hold the diffuse light the surfaces take in place of the sky light's (exhaustive convolution or harmonics).",
-    REFLECTION_CAPTURE_RULES,
+    'trillion3d_set_cube_capture',
+    "Changes from the next frame how the scene's cube captures are made and read: whether they light the surfaces, the side of their cubes, the supersampling and near plane of their faces, whether light patterns show in them, and whether their small mips hold the diffuse light the surfaces take in place of the sky light's (exhaustive convolution or harmonics).",
+    CUBE_CAPTURE_RULES,
   ),
 ]
 

@@ -1,4 +1,4 @@
-// A GRAPH'S MACHINE: which state plays and how much each counts — Unreal's `FAnimNode_StateMachine`.
+// A GRAPH'S MACHINE: which state plays and how much each counts — Unreal's.
 // The ways out of the current state are weighed in priority order and the first whose rule holds
 // is taken, up to three a frame (`MaxTransitionsPerFrame`); each taken way pushes a cross-fade on a
 // stack, and a state's weight is read off the stack (`GetStateWeight`): an interrupted fade keeps
@@ -187,7 +187,7 @@ export class Machine {
   }
   /** Fades into state `to` over `blending` seconds: pushed on the stack, shortened by the weight the
    *  state already holds — the fraction of the fade it stands for, eased back, Unreal's
-   *  `FAnimationActiveTransitionEntry::CalculateInverseAlpha` —; the state entered when it held
+   * —; the state entered when it held
    *  none. */
   take(to: number, smooth: boolean, enter: (to: number, from: number) => void) {
     // The weight it holds read from the machine (`weighed`), never one a call returns.
@@ -223,7 +223,7 @@ export class Machine {
       const fade = this.fades[i]
       fade.elapsed += seconds
       const t = fade.duration > 0 ? Math.min(1, fade.elapsed / fade.duration) : 1
-      // Eased by Unreal's Hermite cubic (`FMath::SmoothStep`), or as it is.
+      // Eased by Unreal's Hermite cubic, or as it is.
       fade.alpha = fade.smooth ? t * t * (3 - 2 * t) : t
       if (t >= 1) done = i
     }

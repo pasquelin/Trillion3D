@@ -1,5 +1,5 @@
 // The sky light in the fog volume (`fogScatterRun.fixture.ts`): scattered only where the scene has one, with
-// the fog's colours too, and replaced by the translucency volume's light where the image made one. Split from
+// the fog's colours too, and replaced by the translucent light volume's light where the image made one. Split from
 // `fogLights.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,7 +27,7 @@ test('the sky light scatters only where the scene has one, with the fog’s colo
   assert.equal(lit({ sky, skyLight: false }), 0)
 })
 
-test('where the image made a translucency volume, the cells take its light along the camera vector in the sky light’s place', () => {
+test('where the image made a translucent light volume, the cells take its light along the camera vector in the sky light’s place', () => {
   const P = pointOf(CELL)
   const toEye = unit(subtract(EYE, P))
   const cameraVector = toEye.map((c) => -c)
@@ -38,7 +38,7 @@ test('where the image made a translucency volume, the cells take its light along
   const ambient = [2, 1, 0.5]
   const weights = [0.3, -0.2, 0.5]
   const world = {
-    translucencyGi: { grid: [44, 25, slices, 1], z: law },
+    translucentBounce: { grid: [44, 25, slices, 1], z: law },
     giTexels: [ambient, weights] as [number[], number[]],
   }
   // The ambient light times the luminance-normalised colour on the bands: the harmonics' constant term, then the linear bands
@@ -71,7 +71,7 @@ test('where the image made a translucency volume, the cells take its light along
   near(dark.slice(0, 3), [0, 0, 0], 'never negative', 0)
   // The volume made none (the cells' last word 0): the sky light lights the cells again.
   const none = scatter(CELL, {
-    translucencyGi: { grid: [44, 25, slices, 0], z: law },
+    translucentBounce: { grid: [44, 25, slices, 0], z: law },
     giTexels: world.giTexels,
     sky: [3, 3, 3],
   })!

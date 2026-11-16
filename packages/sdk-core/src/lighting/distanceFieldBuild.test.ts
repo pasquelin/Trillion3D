@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DISTANCE_FIELD_BRICK, DISTANCE_FIELD_UNIQUE_BRICK } from '../contracts/distanceFieldAbi.ts'
 import { buildDistanceField, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
-import type { MeshDistanceField } from './distanceFieldFile.ts'
+import type { MeshField } from './distanceFieldFile.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 const UNIQUE = DISTANCE_FIELD_UNIQUE_BRICK
@@ -28,7 +28,7 @@ function cube(side = 1) {
 }
 
 /** The voxels `mip` of `field` stores, each as its position (centimetres) and the signed distance (centimetres) its byte holds. */
-function voxelsOf(field: MeshDistanceField, mipRank = 0) {
+function voxelsOf(field: MeshField, mipRank = 0) {
   const mip = field.mips[mipRank]
   const [x, y, z] = mip.indirectionSize
   const centre = field.min.map((l, k) => 50 * (l + field.max[k])) // metres to centimetres, halved

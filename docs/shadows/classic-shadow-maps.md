@@ -1,6 +1,6 @@
 # Classic shadow maps
 
-`shadowVirtualEnable` (`true`) keeps the virtual shadow maps. Set to `false`, every light takes a
+`shadowVirtualEnable` (`true`) keeps the paged shadow maps. Set to `false`, every light takes a
 classic shadow map instead: a map of fixed resolution whose pages are all resident, asked for by the
 lights and not by the pixels of the view (no marking), and drawn by the same raster, into a depth atlas
 (a tile a map, `classic/atlas/`) joined to the same pool. The atlas copies the pool's pages into its

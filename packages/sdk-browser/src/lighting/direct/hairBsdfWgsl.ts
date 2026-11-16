@@ -67,7 +67,7 @@ fn hairF(cosTheta:f32)->f32{
  return f0+(1.0-f0)*m*m*m*m*m;
 }
 // A colour as the absorption that makes a fibre of it, and back.
-fn hairColorToAbsorption(c:vec3f)->vec3f{
+fn absorptionOfHairColour(c:vec3f)->vec3f{
  let b=0.3;
  let b2=b*b;
  let d=5.969-0.215*b+2.532*b2-10.73*b2*b+5.574*b2*b2+0.245*b2*b2*b;
@@ -126,7 +126,7 @@ fn hairShading(base:vec3f,roughness:f32,specular:f32,metallic:f32,backlitMateria
   if((td.flags&${F.legacyAbsorption}u)!=0u){
    tp=pow(abs(base),vec3f(0.5*sqrt(1.0-(h*a)*(h*a))/cosD));
   }else{
-   let absorption=hairColorToAbsorption(base);
+   let absorption=absorptionOfHairColour(base);
    tp=exp(-absorption*2.0*abs(1.0-(h*a)*(h*a)/cosD));
   }
   let np=exp(-3.65*cosPhi-3.98);
@@ -153,15 +153,15 @@ const lutReadText = (
   group: number,
   binding: number,
 ) => `@group(${group}) @binding(${binding}) var hairLut:texture_3d<f32>;
-@group(${group}) @binding(${binding + 1}) var hairLutSampler:sampler;
+@group(${group}) @binding(${binding + 1}) var hairTableSampler:sampler;
 struct HairAverage{front:vec3f,back:vec3f}
-fn sampleHairLut(absorption:vec3f,roughness:f32,sinAngle:f32)->HairAverage{
+fn readHairTable(absorption:vec3f,roughness:f32,sinAngle:f32)->HairAverage{
  let remapped=sqrt(absorption);
  let u=saturate(abs(sinAngle));
  let w=saturate(roughness);
- let r=textureSampleLevel(hairLut,hairLutSampler,vec3f(u,w,saturate(remapped.x)),0.0).xy;
- let g=textureSampleLevel(hairLut,hairLutSampler,vec3f(u,w,saturate(remapped.y)),0.0).xy;
- let b=textureSampleLevel(hairLut,hairLutSampler,vec3f(u,w,saturate(remapped.z)),0.0).xy;
+ let r=textureSampleLevel(hairLut,hairTableSampler,vec3f(u,w,saturate(remapped.x)),0.0).xy;
+ let g=textureSampleLevel(hairLut,hairTableSampler,vec3f(u,w,saturate(remapped.y)),0.0).xy;
+ let b=textureSampleLevel(hairLut,hairTableSampler,vec3f(u,w,saturate(remapped.z)),0.0).xy;
  return HairAverage(vec3f(r.x,g.x,b.x),vec3f(r.y,g.y,b.y));
 }
 fn hairG2(variance:f32,theta:f32)->f32{return exp(-0.5*theta*theta/variance);}
@@ -219,12 +219,12 @@ const TRANSMITTANCE_TEXT = `// The transmittance of a point toward a light: the 
 // replaces it where above 0) and the light's angle along the fibre, then the dual scattering terms.
 fn hairTransmittance(v:vec3f,l:vec3f,base:vec3f,roughness:f32,roughnessOverride:f32,t:vec3f,mask:vec2f,components:u32)->HairTransmittanceData{
  let r=select(roughness,roughnessOverride,roughnessOverride>0.0);
- return dualScattering(mask,sampleHairLut(base,r,dot(l,t)),r,v,l,t,components);
+ return dualScattering(mask,readHairTable(base,r,dot(l,t)),r,v,l,t,components);
 }
 // The fibre's response to the light from the direction it is seen along, as the albedo that weighs a spherical
 // integral of the environment: the BSDF for that imaginary direction with the dual scattering of a mask that holds
 // no hair, times 2 pi, held to 1 so that no energy is added. \`base\` is held above 0 first.
-fn evaluateEnvHair(baseIn:vec3f,roughness:f32,specular:f32,metallic:f32,v:vec3f,n:vec3f,components:u32)->vec3f{
+fn hairEnvironmentLight(baseIn:vec3f,roughness:f32,specular:f32,metallic:f32,v:vec3f,n:vec3f,components:u32)->vec3f{
  let base=max(vec3f(0.0001),baseIn);
  let l=normalize(v-n*dot(v,n));
  let td=hairTransmittance(v,l,base,roughness,0.0,n,vec2f(0.0,1.0),components);
@@ -237,7 +237,7 @@ fn evaluateEnvHair(baseIn:vec3f,roughness:f32,specular:f32,metallic:f32,v:vec3f,
  * mask's hair count and visibility, the terms that join the fibre's BSDF to the hair about it —
  * the global scattering (the light that crosses the hair between the light and the point, spread by the
  * lobes' variances) and the local scattering (the light that returns from the hair behind, shifted and
- * spread). `hairLut` (a 3D texture of the average scattering: front in x, back in y) and `hairLutSampler` are
+ * spread). `hairLut` (a 3D texture of the average scattering: front in x, back in y) and `hairTableSampler` are
  * declared at (`group`, `binding`) and the next binding. `mask` is `(hairCount, visibility)`. A hair count is
  * taken one less, so that the first strand of the hair counts for nothing.
  */

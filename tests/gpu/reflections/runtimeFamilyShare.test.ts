@@ -1,6 +1,6 @@
 // The run-time proxy's family weighs a floor's lobe by the share of it the engine's rays answer (`tracedShare`,
 // `runtimeFamilyExpect.ts`): the shipped rule (`reflectionTraceShare` of the roughness `reflectionSmoothed` biases), at
-// the engine's default settings, which the family's worlds keep. The rest of a lobe is the screen probes' rough light,
+// the engine's default settings, which the family's worlds keep. The rest of a lobe is the view probes' rough light,
 // which the reflection target the proof reads never holds.
 import test from 'node:test'
 import assert from 'node:assert/strict'

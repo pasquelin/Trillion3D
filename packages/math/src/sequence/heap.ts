@@ -30,7 +30,7 @@ function down<T>({ items, before, put }: Heap<T>, at: number) {
  * changed, in O(log n) wherever it stands. The streamer's jobs (`sdk-browser/src/streaming/
  * queueOrder.ts`), the host caches' entries (`cacheEntries.ts`), the failed reads' waits
  * (`failures.ts`), the places a search of the queue visits and the impostor roots waiting on the view (`sdk-core/src/impostor/
- * watch.ts`) are all this heap. Items let go as a counter that only grows passes their key — the surface cache's
+ * watch.ts`) are all this heap. Items let go as a counter that only grows passes their key — the surface atlas's
  * answers held under the eyes' odometer — are the monotone expiry queue's (`expiryQueue.ts`): its buckets hold and
  * let go of one in a few writes, and a reading walks what it passes, not a heap's log n an item.
  */

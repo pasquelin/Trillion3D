@@ -1,12 +1,12 @@
 /**
  * THE SHADING OF THE SAMPLES: for each pixel of the tiles of a mode (the view's lists, `tileListsWgsl`), the samples of the downsampled pixel it stands in are
  * gathered by light, and each light that a visible sample drew is lit on the pixel by the engine's one light term (`declaredLightSplit`, its diffuse and its
- * specular light apart; the light function and the profile in it, the shadow none — the samples are the shadow). A light's weight is the sum of its visible samples'
+ * specular light apart; the light pattern and the profile in it, the shadow none — the samples are the shadow). A light's weight is the sum of its visible samples'
  * weights (one held to `sampledLightsMaxShadingWeight`, or `…Hidden` where its light was hidden last image and was drawn as visible), the merged identical rays counted,
  * over the samples of a pixel, then faded under the least weight (`smoothFalloffMask`). The sums are pre-exposed and divided by the pixel's diffuse colour and its
  * specular share of the environment (`demodulateFactors`), so that the filters after keep the texture's detail: the diffuse in `rgb` of `resolvedDiffuse`, the
  * shading confidence (the share of the draw that sampled the pixel well) in its alpha, the specular in `resolvedSpecular`. A pixel that is no lit surface keeps `-1`.
- * A light the pixel does not share a lighting channel with is left out.
+ * A light the pixel does not share a light group with is left out.
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { LOBES_TARGET_WGSL } from '../../lighting/direct/lobesWgsl.ts'
@@ -267,7 +267,7 @@ const shadingPart5 = (
    specular+=split.specular*weight;
   }
  }
- // The nearest translucent layer may keep the specular light alone: its diffuse light is the translucency volume's.
+ // The nearest translucent layer may keep the specular light alone: its diffuse light is the translucent light volume's.
  if(params.spatialU.w!=0u){diffuse=vec3f(0.0);}
  diffuse*=view.preExposure.x;
  specular*=view.preExposure.x;

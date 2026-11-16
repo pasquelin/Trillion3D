@@ -5,7 +5,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { blendNodeOf, rootSource } from '../../placement/hidden.ts'
 import { MOVABLE_ROOT } from '../../visibility/shader/castingMark.ts'
-import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The height of the scene's geometry under the surface of the body carried by `node` at the camera's xz, when known. */
@@ -113,7 +113,7 @@ function floorUnder(
   eye: ArrayLike<number>,
 ) {
   if (!node) return undefined
-  const trace = readSingleLayerWaterSetting(rt, 'singleLayerWaterUnderwaterTraceDistance')
+  const trace = readThinWaterSetting(rt, 'thinWaterUnderwaterTraceDistance')
   if (
     eye[0] < box[0] - trace ||
     eye[0] > box[3] + trace ||

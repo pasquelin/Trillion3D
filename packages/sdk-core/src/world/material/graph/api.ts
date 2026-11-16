@@ -9,11 +9,11 @@ import { graphError } from './valueType.ts'
 /**
  * THE MATERIAL GRAPH: the nodes of a material wired into its outputs (`output`), written as calls
  * that each give the wire of the node they add. A graph is made for one domain — `'surface'`,
- * `'lightFunction'` or `'volume'` — which says what its outputs may be, and is worn by a material
+ * `'lightPattern'` or `'volume'` — which says what its outputs may be, and is worn by a material
  * of that domain (`material.graph`).
  *
  * ```ts
- * const g = new MaterialGraph('lightFunction')
+ * const g = new MaterialGraph('lightPattern')
  * const spots = g.textureSample(texture, { uv: g.panner({ speed: [0.05, 0] }) })
  * g.output('emissive', g.multiply(g.channel(spots, 'rgb'), g.constant(1, 0.8, 0.5)))
  * ```

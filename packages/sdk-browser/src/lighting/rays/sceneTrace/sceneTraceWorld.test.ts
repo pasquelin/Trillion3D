@@ -91,7 +91,7 @@ test('a placement of the world DAG is the directory at its instance; a cell’s 
     ...new Array<number>(4 * SCENE_CULL_WORDS).fill(0),
     ...[1, 3],
   ])
-  // The stand-ins the surface cache follows after the cut's roots tell the objects: a rank among its roots, the cell's
+  // The stand-ins the surface atlas follows after the cut's roots tell the objects: a rank among its roots, the cell's
   // stand-in in the instance; one for a cell the cut does not draw, or a root that stands for nothing, tells none.
   const standIn = (instance: number, cell: number) => ({
     standsFor: 1,

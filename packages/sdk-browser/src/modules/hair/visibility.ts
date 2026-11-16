@@ -720,8 +720,8 @@ export function encodeHairVisibility(
     encodeSampledVisibility(device, encoder, gpu, record, programs)
   }
   if (programs.forward) {
-    // The forward raster patches no surface, and writes no per-pixel descriptor the custom depth reads: no strand renders custom depth in its image.
-    gpu.customDepth.release()
+    // The forward raster patches no surface, and writes no per-pixel descriptor the marked depth reads: no strand renders marked depth in its image.
+    gpu.markedDepth.release()
   } else {
     if (programs.gbuffer.depth) {
       // The surfaces the strands cover wholly were emptied: their depth becomes the strands'.
@@ -739,17 +739,17 @@ export function encodeHairVisibility(
       )
       depth.end()
     }
-    if (inputs.customDepthCoverage !== undefined)
-      gpu.customDepth.encode(
+    if (inputs.markedDepthCoverage !== undefined)
+      gpu.markedDepth.encode(
         device,
         encoder,
         tiles,
         nodes,
         targets,
         inputs.size,
-        inputs.customDepthCoverage,
+        inputs.markedDepthCoverage,
       )
-    else gpu.customDepth.release()
+    else gpu.markedDepth.release()
   }
   gpu.visible = record.view
   return record.view

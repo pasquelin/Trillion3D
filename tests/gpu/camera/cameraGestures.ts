@@ -103,7 +103,7 @@ export async function openCameraProbe(manifestUrl: string) {
     world,
     canvas,
     pose,
-    async begin(kind: Exclude<WorldControls, 'character' | 'pawn' | 'vehicle' | 'none'>) {
+    async begin(kind: Exclude<WorldControls, 'character' | 'avatar' | 'vehicle' | 'none'>) {
       controls?.dispose()
       controls = worldControls(kind, world.camera, canvas) as Controls
       if (controls.target) {

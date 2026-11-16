@@ -9,7 +9,7 @@ const world = (lamps: number, lights: boolean | undefined) =>
   ({
     bounce: { reason: null, probes: undefined },
     lights: { store: { count: lamps, simple: { count: 0 } } },
-    views: { active: { overrides: { reflectionCapture: false, skyLighting: true } } },
+    views: { active: { overrides: { cubeCapture: false, skyLighting: true } } },
     vis: { shadeCensus: lights === undefined ? undefined : { lights } },
     // No device: before any first image, the sky shown (`skyShown`).
     gpu: {},

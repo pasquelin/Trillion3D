@@ -22,7 +22,7 @@ import {
   scattered,
   type Out,
 } from './surfaceModelTerms.ts'
-import { vsmFacesAwayFromLocal } from '../shadows/vsm/facesAwayWgsl.ts'
+import { pagedShadowFacesAwayFromLocal } from '../shadows/pagedShadow/facesAwayWgsl.ts'
 import { AIR_TINT_WGSL } from '../atmosphere/airTintWgsl.ts'
 import {
   contactShadowWgsl,
@@ -53,7 +53,7 @@ const catcherOf = (cut: LightCut, text: string) => (cut.models ? text : '')
 const WHOLE: Out = (v) => v
 const SPECULAR: Out = (v) => `LightSplit(vec3f(0.0),${v})`
 
-/** The statement after the reach test that leaves out a light the surface shares no lighting channel with
+/** The statement after the reach test that leaves out a light the surface shares no light group with
  *  (`surfaceChannels`, set once a pixel; `lightChannelsOf`): the term's exact zero. */
 const CHANNELS = (zeroTerm: string) => `
  if((lightChannelsOf(light)&surfaceChannels)==0u){return ${zeroTerm};}`
@@ -65,13 +65,13 @@ export const airTintLabel = (airTint: boolean) => (airTint ? '' : ', no air tint
  * The light's shadow terms (`shadowTermsOf`): its shadow `shade` (1 in a program with no shadow code), the
  * pixel's occlusion `ao` (the split term takes 1: the forward light loop does), whether the light has shadow bits
  * (`bits`, `shadowBitsOf`: it casts a shadow, whether it holds a slot or not and whether the program holds the shadow
- * code or not, or wears a light function with no slot), and its contact shadow.
+ * code or not, or wears a light pattern with no slot), and its contact shadow.
  */
 const termsOf = (reads: boolean, contact: boolean, split: boolean) =>
   `shadowTermsOf(${reads ? 'shade' : '1.0'},${split ? '1.0' : 'ao'},bits!=SHADOWED_NONE,${contact ? 'contact' : '1.0'})`
 
 /** The program of a light's irradiance at a point, with (`irradiance`) or without (`bareIrradiance`) its
- *  light function and clouds' shade (`LightTerm`). */
+ *  light pattern and clouds' shade (`LightTerm`). */
 const irradianceLightWgsl = (key: Partial<ContractKey>, term: 'irradiance' | 'bareIrradiance') =>
   wgslBlock(
     `declaredLightWgsl(${variantLabel(key)}, ${term})`,
@@ -93,7 +93,7 @@ const lightDeps = (
   LAMP_WGSL,
   THIN_TRANSMISSION_WGSL,
   ...(held.airTint ? [AIR_TINT_WGSL] : []),
-  vsmFacesAwayFromLocal,
+  pagedShadowFacesAwayFromLocal,
   SHADOW_TERMS_WGSL,
   shadowBitsOf,
   ...(key.channelless ? [] : [lightChannelsOf, SURFACE_CHANNELS_WGSL]),
@@ -107,18 +107,18 @@ const lightDeps = (
  * lighting formula. A light out of range, or fully in shadow, yields exactly zero.
  *
  * `term` is what the light gives (`LightTerm`):
- * - `surface`, a pixel's radiance toward its eye (`declaredLight`): its shadow the virtual shadow
+ * - `surface`, a pixel's radiance toward its eye (`declaredLight`): its shadow the paged shadow
  *   maps' (`shadowFactor`), which hold the receivers the view marks, and its response the surface
  *   model's;
- * - `irradiance`, what a point of the surface cache receives (`declaredIrradiance`), wherever in the
+ * - `irradiance`, what a point of the surface atlas receives (`declaredIrradiance`), wherever in the
  *   world, mostly off screen: no shadow, the program that holds it traces its own, and its response
  *   the cosine alone — the cache multiplies by its albedo over π. The maps would leave an off-screen
  *   point unshadowed, or draw pages no view asks for: each term's visibility is the one its points
- *   can read. `bareIrradiance` (`declaredBareIrradiance`) is the same without the light function and the
+ *   can read. `bareIrradiance` (`declaredBareIrradiance`) is the same without the light pattern and the
  *   clouds' shade, which the program that holds it keeps, with the shadow, in a mask of its own.
  * The lamp's falloff, the range, the rectangle's irradiance and the light's colour and intensity are
- * the same text in both. A light's colour is multiplied by its light function at the point
- * (`lightFunctionOf`, `../lightFunction/readWgsl.ts`) and by its light profile's share toward the point
+ * the same text in both. A light's colour is multiplied by its light pattern at the point
+ * (`lightPatternOf`, `../lightPattern/readWgsl.ts`) and by its light profile's share toward the point
  * (`lightProfileOf`, `../lightProfile/lightProfileWgsl.ts`: 1 for a light with none), in that order, in the surface, split and
  * irradiance terms, the program naming what answers the profile (the stand-in `NO_LIGHT_PROFILE_WGSL` or the atlas's read). The
  * `bareIrradiance` leaves the profile out with the function: the mask that holds it applies it.
@@ -143,7 +143,7 @@ const lightDeps = (
  * rectangle's shading — its clipped polygon and fitted lobe (\`rectLightWgsl.ts\`) — is the largest
  * code of the loop: left out, every punctual light of the loop runs without the registers it holds.
  *
- * With `channelless`, the program of a scene whose lights and objects are all in the default lighting channel
+ * With `channelless`, the program of a scene whose lights and objects are all in the default light group
  * (channel 0 alone): every light shares it with every surface, so the test of the channels
  * (`CHANNELS`: the light's mask against the surface's, after the reach test) answers yes for each and is not
  * compiled.
@@ -199,7 +199,7 @@ export const declaredLightWgsl = (
  let strength=lightStrength(light)*lamp.falloff;
  let transmissionEnergy=strength*terms.transmission;
  let surfaceEnergy=strength*terms.surface;
- let color=light.colorIntensity.rgb*lightFunctionOf(light,P)*${key.profileless ? '' : 'lightProfileOf(light,P)*'}${airTint ? 'airTintOf(rank,light,P)*' : ''}cloudShadowOnSurface(rank,P);${models ? '\n hairLightRank=rank;' : ''}
+ let color=light.colorIntensity.rgb*lightPatternOf(light,P)*${key.profileless ? '' : 'lightProfileOf(light,P)*'}${airTint ? 'airTintOf(rank,light,P)*' : ''}cloudShadowOnSurface(rank,P);${models ? '\n hairLightRank=rank;' : ''}
  // A surface with no thin transmission adds an exact zero: 0·x is ±0, and ±0 added to a term leaves
  // the light's sum as it is (\`exactZeros.test.ts\`). A thin one lets the light through from either
  // side, its direction the lamp's centre (\`thinTransmission\`).
@@ -249,7 +249,7 @@ const SPLIT_TAIL = ` let share=sharesOf(light);
  return LightSplit(split[0]*(color*share.x),(split[1]*share.y+transmitted*share.x)*color);`
 
 /** What a light gives (`declaredLightWgsl`): a pixel's radiance through the maps, the same split
- *  into its diffuse and specular shares, or a point's irradiance, with or without its light function and clouds' shade. */
+ *  into its diffuse and specular shares, or a point's irradiance, with or without its light pattern and clouds' shade. */
 type LightTerm = 'surface' | 'split' | 'irradiance' | 'bareIrradiance'
 
 const ZERO = 'vec3f(0.0)'
@@ -259,7 +259,7 @@ const ZERO = 'vec3f(0.0)'
  *  rectangle's centre on its form factor with no normal, as a punctual light's). Where it holds a
  *  shadow slot (\`shadowed\`) its whole term — front, specular and back — is the shadow's share of
  *  it, read as a lamp's is (\`shadeRead\`) where the projection traced it: a surface it culls
- *  (\`vsmFacesAwayFromLocal\`, a rectangle's source radius half its width) is the term's exact zero,
+ *  (\`pagedShadowFacesAwayFromLocal\`, a rectangle's source radius half its width) is the term's exact zero,
  *  a thin one's back is lit from behind and its normal flipped; else nothing of it for a catcher. Its
  *  diffuse and its specular light, one evaluation (\`rectLightSplit\`), are each weighed by the
  *  light's share of it (\`sharesOf\`) and its surface shadow, the back's by the diffuse share and its
@@ -277,7 +277,7 @@ const rectBranch = (
   let centre=normalize(light.positionRange.xyz-P);
   let bits=shadowBitsOf(light);${contact ? `\n  let contact=contactShadow(light,P,centre,bits);` : ''}
   let terms=${termsOf(shadowed, contact, split)};
-  let given=lightFunctionOf(light,P);
+  let given=lightPatternOf(light,P);
   let surfaceGiven=given*terms.surface;
   let transmissionGiven=given*terms.transmission;
   let share=sharesOf(light);
@@ -311,12 +311,12 @@ const shadeRead = (out: Out, normal: string, facing: string, energy: string, cut
  if(shade<=0.0${cut.models ? `&&pixelModel!=${PIXEL_MODEL.toon}u` : ''}){return ${out(ZERO)};}`
 
 /** A rectangle's shadow read (\`rectBranch\`): the surface faces it where the projection does not
- *  cull it, as it sees it from the point (\`vsmFacesAwayFromLocal\`); its energy a catcher's is the
+ *  cull it, as it sees it from the point (\`pagedShadowFacesAwayFromLocal\`); its energy a catcher's is the
  *  form factor with no normal (\`rectWindowed\`). */
 const rectShadeRead = (out: Out, cut: LightCut) => `
  let toward=light.positionRange.xyz-P;
  let back=${cut.thin ? 'thinSurface()&&dot(N,toward)<0.0' : 'false'};
- let facing=back${cut.models ? `||surfaceModel==${MODEL_FLAG.shadow}u${FACING_MODELS}` : ''}||!vsmFacesAwayFromLocal(toward,N,length(light.shape.xyz));${shadeRead(out, 'select(N,-N,back)', 'facing', 'rectWindowed(r)', cut)}`
+ let facing=back${cut.models ? `||surfaceModel==${MODEL_FLAG.shadow}u${FACING_MODELS}` : ''}||!pagedShadowFacesAwayFromLocal(toward,N,length(light.shape.xyz));${shadeRead(out, 'select(N,-N,back)', 'facing', 'rectWindowed(r)', cut)}`
 
 const shadeStatement = (out: Out, cut: LightCut) => `
  // A surface facing away from the light gets its exact zero whatever the shadow: the shadow's

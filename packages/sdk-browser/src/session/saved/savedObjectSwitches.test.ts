@@ -97,11 +97,11 @@ test('an object that leaves the distance fields’ scene is saved with the world
   )
 })
 
-test('an object’s lighting channels and owner switches, and a light’s channels, are saved with the world, the defaults not written', async () => {
+test('an object’s light groups and owner switches, and a light’s channels, are saved with the world, the defaults not written', async () => {
   const scene = sceneWithLoads([])
   const hands = object.mesh(geometry.box(1, 1, 1))
   hands.name = 'hands'
-  hands.lightingChannels = { channel0: false, channel1: true, channel2: true }
+  hands.lightGroups = { channel0: false, channel1: true, channel2: true }
   hands.onlyOwnerSee = true
   const body = object.mesh(geometry.box(1, 1, 1))
   body.name = 'body'
@@ -109,37 +109,37 @@ test('an object’s lighting channels and owner switches, and a light’s channe
   const floor = object.mesh(geometry.box(1, 1, 1))
   floor.name = 'floor'
   const lamp = light.point()
-  lamp.lightingChannels = { channel0: true, channel1: true, channel2: false }
+  lamp.lightGroups = { channel0: true, channel1: true, channel2: false }
   scene.add(hands, body, floor, lamp)
   const saved = JSON.parse(JSON.stringify(scene.toJSON()))
   const [savedHands, savedBody, savedFloor, savedLamp] = saved.children
-  assert.deepEqual(savedHands.lightingChannels, { channel0: false, channel1: true, channel2: true })
+  assert.deepEqual(savedHands.lightGroups, { channel0: false, channel1: true, channel2: true })
   assert.equal(savedHands.onlyOwnerSee, true)
   assert.equal(savedBody.ownerNoSee, true)
-  for (const key of ['lightingChannels', 'ownerNoSee', 'onlyOwnerSee'])
+  for (const key of ['lightGroups', 'ownerNoSee', 'onlyOwnerSee'])
     assert.equal(key in savedFloor, false, `${key}: the default is not written`)
-  assert.deepEqual(savedLamp.lightingChannels, { channel0: true, channel1: true, channel2: false })
+  assert.deepEqual(savedLamp.lightGroups, { channel0: true, channel1: true, channel2: false })
   const again = sceneWithLoads([])
   await again.fromJSON(saved)
   const [h, b, f, l] = again.children as (typeof hands)[]
-  assert.deepEqual(h.lightingChannels, hands.lightingChannels)
+  assert.deepEqual(h.lightGroups, hands.lightGroups)
   assert.deepEqual(
     [h.onlyOwnerSee, h.ownerNoSee, b.ownerNoSee, f.ownerNoSee],
     [true, false, true, false],
   )
-  assert.deepEqual(l.lightingChannels, lamp.lightingChannels)
+  assert.deepEqual(l.lightGroups, lamp.lightGroups)
   assert.deepEqual(again.toJSON(), saved)
 })
 
 test('a node given a saved switch it refuses keeps every switch it had, the first and the last alike', () => {
   const node = object.mesh(geometry.box(1, 1, 1))
   node.holdout = true
-  node.lightingChannels = { channel0: false, channel1: true, channel2: false }
+  node.lightGroups = { channel0: false, channel1: true, channel2: false }
   const before = { ...offsetSwitchesSet(node) }
   for (const bad of [
     { worldPositionOffsetDisableDistance: -1 },
     { shadowCacheInvalidation: 'sometimes' },
-    { lightingChannels: { channel0: true } },
+    { lightGroups: { channel0: true } },
     { firstPerson: true, firstPersonWorldSpaceRepresentation: true },
     { ownerNoSee: 1 },
   ])

@@ -130,7 +130,7 @@ export const normalCurvatureFlag = wgslFn(
 /** The record's model word holds, from here, eight bits more: the opacity of a thin surface's subsurface
  *  (`VisMaterial.subsurfaceOpacity`), a byte, which the opaque resolve leaves in the alpha of the thin
  *  transmission's target (`subsurface.ts`) under the subsurface flag, as the shadows read it
- *  (`vsmTransmitsShadow`). */
+ *  (`pagedShadowTransmitsShadow`). */
 export const SUBSURFACE_OPACITY_MODEL_SHIFT = MODEL_WORD.subsurfaceOpacity.shift
 /** The byte of an opacity in [0, 1]. */
 export const subsurfaceOpacityCode = (opacity: number) => Math.round(clamp(opacity, 0, 1) * 255)

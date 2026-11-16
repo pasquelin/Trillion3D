@@ -8,7 +8,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_FOG_BINDINGS,
-  DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  DEFERRED_LIGHT_PATTERN_BINDINGS,
 } from '../deferred/bindings.ts'
 import { LOBELESS_KEY, type ContractKey, variantLabel } from '../deferred/contractCuts.ts'
 import { reflectionLobeWgsl } from '../lobeAxisWgsl.ts'
@@ -18,20 +18,20 @@ import { CONTRACT_SHADOW_BINDINGS } from './shadowBindings.ts'
 
 /** What the lit passes bind for their light terms, all of them. */
 const WHOLE_BINDINGS: LightingBindings = {
-  vsmSunMask: CONTRACT_SHADOW_BINDINGS.vsmSunMask,
-  vsmMask: CONTRACT_SHADOW_BINDINGS.vsmMask,
+  pagedShadowSunMask: CONTRACT_SHADOW_BINDINGS.pagedShadowSunMask,
+  pagedShadowMask: CONTRACT_SHADOW_BINDINGS.pagedShadowMask,
   maskFallback: CONTRACT_SHADOW_BINDINGS.fallback,
   fog: DEFERRED_FOG_BINDINGS,
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   cloudShadow: DEFERRED_CLOUD_SHADOW_BINDINGS,
 }
 
-/** What the local lights' pass binds for its light terms: the masks and the light functions. */
+/** What the local lights' pass binds for its light terms: the masks and the light patterns. */
 const LIGHT_BINDINGS: LightingBindings = {
-  vsmSunMask: CONTRACT_SHADOW_BINDINGS.vsmSunMask,
-  vsmMask: CONTRACT_SHADOW_BINDINGS.vsmMask,
+  pagedShadowSunMask: CONTRACT_SHADOW_BINDINGS.pagedShadowSunMask,
+  pagedShadowMask: CONTRACT_SHADOW_BINDINGS.pagedShadowMask,
   maskFallback: CONTRACT_SHADOW_BINDINGS.fallback,
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
 }
 
 /** The light loop at the key `key` (`ContractKey`, `LOBELESS_KEY` unless given): with the environment's

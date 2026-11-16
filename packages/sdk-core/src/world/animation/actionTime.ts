@@ -30,7 +30,7 @@ import { COUNTED, GOAL, SINCE, START, STOP, UNTIL, handed } from './handOver.ts'
 /**
  * Moves `action` to `handed[GOAL]` seconds of its own time and walks what it passed: each stretch
  * of the clip between two of its turning points — a lap's end, a ping-pong's turn, a once action's
- * end — as Unreal's `UAnimSequenceBase::GetAnimNotifies` splits a move at the loop. A `'once'`
+ * end — as Unreal's splits a move at the loop. A `'once'`
  * action whose time moves onto its end stops there (`ends`), its fade and blend out ended with it,
  * told by `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver
  * that ends its actions itself passes `ends` false (`animation.graph`); the mixer's update passes
@@ -102,7 +102,7 @@ export function walkStretch(action: Action, mode: number, take: RootTake | null,
 }
 
 /** The most laps one update's move walks. Unreal gathers a move's notifies over 1 000 laps at
- *  most, its first ones (`UAnimSequenceBase::GetAnimNotifies`, `MaxLoopCount` clamped to 2 to
+ * most, its first ones (`MaxLoopCount` clamped to 2 to
  *  1 000: Engine/Source/Runtime/Engine/Private/Animation/AnimSequenceBase.cpp:398-404); a move
  *  past them here — a hitch, a speed of 1e30 — walks its first `MOST_LAPS − 1` and, in place of
  *  the last of Unreal's, the one its clock lands in, so its windows stand where its clock does; the

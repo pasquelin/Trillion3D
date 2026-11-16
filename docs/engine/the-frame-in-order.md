@@ -12,9 +12,9 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 | Decode and bins of the cut's main pass's visible clusters | `visibility/decode/decode.ts`, `visibility/bins/bins.ts` |
 | Visibility raster, the cut's post pass between its halves | `visibility/passes/passes.ts` |
 | Material surfaces, one dispatch per class | `materials/classes/materialPasses.ts` |
-| Surface cache: card pages captured, once a raster is plugged | `lighting/surfaceCache/frame.ts` |
-| Surface cache: the cards' texels lit, after the lights go up | `lighting/surfaceCache/lighting/frame.ts` |
-| Light buffer, bounce, light grid, virtual shadow maps | `src/frame/render/encodeLights.ts` |
+| Surface atlas: imprint pages captured, once a raster is plugged | `lighting/surfaceAtlas/frame.ts` |
+| Surface atlas: the imprints' texels lit, after the lights go up | `lighting/surfaceAtlas/lighting/frame.ts` |
+| Light buffer, bounce, light grid, paged shadow maps | `src/frame/render/encodeLights.ts` |
 | Lit image: tile classes, colour, sun, local lights, indirect | `lighting/deferred/deferred.ts` |
 | Sky, height fog, haze on the surfaces, clouds | `src/frame/render/encodeClouds.ts`, the clouds `src/modules/sky/clouds/encodeViewClouds.ts` |
 | Transparents, distortion, particles | `src/frame/render/encodeBlend.ts` |
@@ -44,7 +44,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   and its view written, before it draws (`lightSurfaces`) — at both the lit image's resources
   resolved just before, as the frame's own read of them (`heldDirectLightResources`) —; `beforeFog` once the indirect light is
   composed, before the fog's volume is built (`render/preLight.ts`), the sampled lighting's passes
-  there before the sun's light function the fog's volume reads by the table's order;
+  there before the sun's light pattern the fog's volume reads by the table's order;
   `depthPyramidBuilt` once the depth's pyramid is complete and the suns' contact shadows are drawn
   over it, before the sky light's occlusion, and `skyLightWritten` once the sky light's read uniform
   is written again with the image's occlusion, before the indirect light (`encodePreLight`);
@@ -52,19 +52,18 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   transparents' groups are bound (`prepareLighting`);
   `preLight` at the head of the pre-light step, after the direct lights and the transparents' front
   pass (`prepareLighting`); `underTransparents` over the lit image, the sky and the fog on it, before
-  the transparents (`drawOverLit`), and `overTransparents` once they are on it, the translucency
-  volume's spheres there over the heterogeneous volumes by the table's order; `beforeSky` over the
+  the transparents (`drawOverLit`), and `overTransparents` once they are on it, the translucent light volume's spheres there over the density volumes by the table's order; `beforeSky` over the
   lit image once the hair is lit, before the sky, the fog and the transparents
-  (`encodeSurfaceLighting`), the translucency volume built there before the subsurface
+  (`encodeSurfaceLighting`), the translucent light volume built there before the subsurface
   scattering by the table's order, the view's subsurface settings read once at the head
   of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
   (`encodeOverImage`), the hair strands' under the sampled lighting's and the sampled lighting's
   under the subsurface scattering's by the table's order, and `overImageLate` once they and the
   shadow maps' views of what the projection drew lie on it, last of what lies over the image: the
   debug views that belong to no module (the shadow maps' statistics and casters, the sorted
-  translucency's figures, the clouds' maps, the light grid, the translucency volume's table, the
-  global field's page statistics, the two atlases, the surface cache's and the probes' views), the
-  session's store of the screen probes' settings made right after it where no image made it before,
+  translucency's figures, the clouds' maps, the light grid, the translucent light volume's table, the
+  global field's page statistics, the two atlases, the surface atlas's and the probes' views), the
+  session's store of the view probes' settings made right after it where no image made it before,
   as those views made it before they moved; `markedLayers` among the transparents'
   layers the sun's page marking reads, their groups
   bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
@@ -73,7 +72,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   just before (`heldDirectLightResources`); `afterToneTable` once the tone table is baked, before
   the transparents are selected, the bounce's added stage cleared ahead of it
   (`encodeToneAndHair`); `afterSkyTraced` once the sky lit by rays is added to the lit image, before
-  the translucency volume is built (`encodeSurfaceLighting`); `beforeLayers` once what the image
+  the translucent light volume is built (`encodeSurfaceLighting`); `beforeLayers` once what the image
   held back for the water is laid, before the distortion and the translucent layers (`drawLayers`),
   and `afterLayers` once those layers are composed, before the cloud tracing's debug view
   (`encodeBlend`). A row's code chooses
@@ -117,7 +116,7 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   the lit passes walk the lights. What a
   code leaves the other owners (the samples the shadow maps' marking reads, the fog's volume) is a
   record of its read side, none while it is absent; what they call inside their own passes (the
-  translucency volume's cells, the hair strands' draws the sampled lighting lends; the strands'
+  translucent light volume's cells, the hair strands' draws the sampled lighting lends; the strands'
   shadow over the surfaces the shadow maps' projection binds, which the strands' code lends) it
   lends as it loads.
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
@@ -143,15 +142,15 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
 The renderer's chunk never holds a row's code: `check:bundle-size` refuses one of its sources there
 (`scripts/build/not-in-renderer.ts`) but the row's door and its read side. The rows: the ambient occlusion
 ([Ambient occlusion](ambient-occlusion.md)), the path tracer
-([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the heterogeneous volumes
-([Heterogeneous volumes](../sdk/lights/heterogeneous-volumes-voxel-grids-and-the-volumetric-shadow.md)),
+([Path tracer](../sdk/path-tracer-and-its-denoiser.md)), the density volumes
+([Density volumes](../sdk/lights/density-volumes-voxel-grids-and-the-volumetric-shadow.md)),
 the decals ([Decals](../sdk/material-graph/decals.md)), the debug views over the image that belong
 to no other module, the instruments' (`modules/instruments/`, [Modules](modules.md): the shadow maps' views of what the
 projection drew stay in the renderer, which a census shape draws), the sampled lighting
 (`modules/sampledLights/`: the lights' power, its samples, the fog's volume, the lit surfaces and
 the nearest translucent layer, its debug views), the subsurface scattering
-([Subsurface scattering](subsurface-scattering.md)), the single-layer water
-([Single-layer water](material-graph/single-layer-water.md): its passes and their own programs; the
+([Subsurface scattering](subsurface-scattering.md)), the thin water
+([Thin water](material-graph/thin-water.md): its passes and their own programs; the
 blend program's water stage, every predicate the frame reads of it and the camera's place against
 it stay in the renderer, `modules/water/engine.ts`), the hair strands (`modules/hair/`: their
 visibility, lighting, composition, shadow over the surfaces and debug views; the words, tiles,
@@ -160,7 +159,7 @@ pass's patch of the strands' velocity — its three programs, the layout of the 
 its rule — stays the temporal pass's, made only where the strands' code asks it, at the frame's
 entry of an image that may draw them, `askStrandsVelocity`, or where an image patches them), the
 fog ([Fog](fog.md): the volumetric fog's volume — its lights, static and traced terms, voxelisation
-and sun light function — and the local fog volumes' plan, lists and sky term; the volume itself is
+and sun light pattern — and the fog spheres' plan, lists and sky term; the volume itself is
 built inside the renderer's encode of the fog by the call the code lends as it loads,
 `fogVolumePass`, and the cubemap, the view block, what the programs read the fog through and its
 stand-ins, the height fog's pass and the fog drawn into textures of its own stay in the renderer,
@@ -169,15 +168,15 @@ stand-ins, the height fog's pass and the fog drawn into textures of its own stay
 ## An image that fills, cut at its fills
 
 An image mostly redoes a bounded share of the world's work. A fill does at once what images
-otherwise spread or never do again: the global distance field composited whole (its first composite,
+otherwise spread or never do again: the world field composited whole (its first composite,
 its resources made anew, its settings changed, too many regions) or every shadow page of a view
 drawn into a cache that holds no frame of that view's (its first fill, the first after the cache
 began again — wholly, or for that view: a descent budget raised past its raster, a raster skipped
 while the shadows' tessellation compiles, a plan dropped, its sun's clipmap made anew after the
-images of other views left it unasked past `shadowCacheMaxLightAgeSinceLastRequest` (a reflection
-capture's faces, a mirror long out of sight), `VsmCacheManager.restart` —, or a view's first image
+images of other views left it unasked past `shadowCacheMaxLightAgeSinceLastRequest` (a cube
+capture's faces, a mirror long out of sight), `PagedShadowCacheManager.restart` —, or a view's first image
 beside views that kept theirs: a mirror drawn before the main view, a second pane — each view keeps
-its suns' maps, `VsmCacheManager.hasPreviousFrame`). Added
+its suns' maps, `PagedShadowCacheManager.hasPreviousFrame`). Added
 to the rest of the image in one command buffer, fills can run past what the system lets a command
 buffer hold the GPU — macOS ends it (`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and
 the device is lost. A fill therefore ends its part: the image is cut after a field composited whole and
@@ -191,8 +190,8 @@ encoded, not the view's state: an image that fills nothing — a view still load
 command buffer, and a world that has composited its field and drawn its shadows once in each of its
 views submits one an image until that cache begins again (above), whatever its sun does (a sun that
 turns draws its own maps again, the cache keeping its frame). The field's debug settings that composite a clipmap whole at each of its
-turns (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
-`globalDistanceFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
+turns (`worldFieldPartialUpdates` off, `worldFieldForceFullUpdate`,
+`worldFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
 after it: a submit more an image, beside the whole clipmap's work the setting asks.
 `FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. The reference splits a command list past a count of commands for the same reason
 (`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").

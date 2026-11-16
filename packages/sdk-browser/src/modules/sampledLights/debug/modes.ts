@@ -36,7 +36,7 @@ export const COMPLEXITY = {
   hairStrands: 2,
   frontLayer: 3,
   volume: 4,
-  translucencyVolume: 5,
+  translucentLightVolume: 5,
 } as const
 
 const MODE_COMPLEXITY: Partial<Record<DiagnosticMode, number>> = {
@@ -44,7 +44,7 @@ const MODE_COMPLEXITY: Partial<Record<DiagnosticMode, number>> = {
   'sampled-lights-complexity-hair-strands': COMPLEXITY.hairStrands,
   'sampled-lights-complexity-front-layer': COMPLEXITY.frontLayer,
   'sampled-lights-complexity-volume': COMPLEXITY.volume,
-  'sampled-lights-complexity-translucency-volume': COMPLEXITY.translucencyVolume,
+  'sampled-lights-complexity-translucent-light-volume': COMPLEXITY.translucentLightVolume,
 }
 
 /** The input the light complexity view shows: the one the diagnostic mode names, else the setting's; 0 for none, and while the lighting is off. */

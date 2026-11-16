@@ -9,7 +9,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { blueNoiseWgsl } from '../../gpu/noise/blueNoiseWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
-import { GI_SAMPLE_WGSL } from '../../lighting/translucencyGi/frameWgsl.ts'
+import { GI_SAMPLE_WGSL } from '../../lighting/translucentBounce/frameWgsl.ts'
 import { fogBlockOf } from '../../lighting/fog/readWgsl.ts'
 import { fogReadLayoutEntries } from '../../lighting/fog/read.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
@@ -24,7 +24,7 @@ import { BEER_BUILD_WGSL } from './beerShadowMapWgsl.ts'
 import { HV_AMBIENT_OCCLUSION_WGSL } from './ambientOcclusionWgsl.ts'
 import { HV_BAKE_WGSL } from './preshadingBakeWgsl.ts'
 import { HV_GRID_SAMPLE_WGSL } from './gridSampleWgsl.ts'
-import { HV_AVSM_BUILD_WGSL } from './liveShadingAvsmWgsl.ts'
+import { HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
 import { HV_BOX_WALK_WGSL } from './sparseVoxels/boxHierarchyWgsl.ts'
 import { HV_VELOCITY_WGSL } from './liveShadingVelocityWgsl.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
@@ -44,7 +44,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
  * THE PROGRAMS OF THE LIVE SHADING, assembled: the lighting cache and the march over the volume's
- * material (the graph, compiled by `compileGraph`), the lights of the scene and their virtual
+ * material (the graph, compiled by `compileGraph`), the lights of the scene and their paged
  * shadow maps, the sparse volume's textures; and the composition. Group 0, one table of bindings
  * (`HV_BINDING`) so that the shaders, the layouts and the bind groups agree.
  */
@@ -84,8 +84,8 @@ export const HV_BINDING = {
   bakedAlbedo: 55,
   bakedEmission: 56,
   boxes: 57,
-  avsmList: 58,
-  avsmParams: 30,
+  adaptiveVolumeShadowList: 58,
+  adaptiveVolumeShadowParams: 30,
   fogCubemap: 20,
   fogVolume: 21,
   fogSampler: 22,
@@ -96,7 +96,7 @@ export const HV_BINDING = {
 
 /** The program a volume's passes run: the plain one; the one whose march visits only the voxels of a hierarchy of boxes (one more storage buffer, the
  *  boxes); the one that builds the adaptive volumetric shadow map (one more storage buffer, the lists, and a uniform). */
-export type HvVariant = 'plain' | 'boxes' | 'avsm'
+export type HvVariant = 'plain' | 'boxes' | 'adaptiveVolumeShadow'
 
 /** The most sparse volume textures one volume graph reads. */
 export const HV_MAX_SPARSE = 4
@@ -109,7 +109,7 @@ export const svtBindings = (k: number) => ({
 })
 
 /** The sampled textures every program binds whatever the graph: the depth, the lighting cache, the image, the beer map, the blue noise,
- *  the translucency volume, the occlusion, the existence mask, the three baked textures, the fog's cubemap and volume. */
+ *  the translucent light volume, the occlusion, the existence mask, the three baked textures, the fog's cubemap and volume. */
 const HV_SAMPLED_FIXED = 13
 
 /** The sparse volumes a graph may read on a device that lets a stage sample `limit` textures: three sampled textures each, and three more
@@ -193,9 +193,9 @@ fn hvPixelRay(viewPixel:vec2f)->HvPixelRay{
 const variantDeclarations = (variant: HvVariant) =>
   variant === 'boxes'
     ? `@group(0) @binding(${b.boxes}) var<storage,read> hvBoxes:array<u32>;`
-    : variant === 'avsm'
-      ? `@group(0) @binding(${b.avsmList}) var<storage,read_write> avsmList:array<vec2u>;
-@group(0) @binding(${b.avsmParams}) var<uniform> avsmParams:HvAvsmParams;`
+    : variant === 'adaptiveVolumeShadow'
+      ? `@group(0) @binding(${b.adaptiveVolumeShadowList}) var<storage,read_write> adaptiveVolumeShadowList:array<vec2u>;
+@group(0) @binding(${b.adaptiveVolumeShadowParams}) var<uniform> adaptiveVolumeShadowParams:HvAdaptiveVolumeShadowParams;`
       : ''
 
 const declarations = (
@@ -243,7 +243,7 @@ const SVT_SLOTS = wgslBlock(
   `struct SvtSlots{nodes:vec4u,words:array<vec4u,${2 * HV_MAX_SPARSE}>,}`,
 )
 
-/** The shadow read of a light at a point: one sample of the light's virtual shadow map, as the fog reads it. */
+/** The shadow read of a light at a point: one sample of the light's paged shadow map, as the fog reads it. */
 const SHADOW = volumeShadowWgsl(b)
 
 /** The volume's graph, and its three outputs at a point (`hvSampleExtinction`, `hvSampleAlbedo`, `hvSampleEmission`). */
@@ -266,7 +266,7 @@ fn hvContext(world:vec3f)->MgContext{
  return ctx;
 }
 /** The baked texture read at a point of the volume, at the level the setting names (bits 8 to 15 of hv.light.w): trilinear, clamped
- *  (the preshading's SampleExtinction, SampleAlbedo and SampleEmission, HeterogeneousVolumesPreshadingUniformBufferUtils.ush:28-56). */
+ *  (the preshading's SampleExtinction, SampleAlbedo and SampleEmission, DensityVolumesPreshadingUniformBufferUtils.ush:28-56). */
 fn hvBakedAt(local:vec3f)->vec3f{return (local-(hv.boundsOrigin.xyz-hv.boundsExtent.xyz))/(2.0*hv.boundsExtent.xyz);}
 fn hvBakedLevel()->f32{return f32((hv.light.w>>8u)&255u);}
 fn hvSampleExtinction(local:vec3f,world:vec3f)->vec3f{
@@ -355,7 +355,7 @@ fn hvLoadLighting(pixel:vec2u)->vec4f{
  return textureLoad(hvImageIn,vec2i(pixel),0);
 }
 fn hvStoreLighting(pixel:vec2u,value:vec4f){textureStore(hvImageOut,vec2i(pixel),value);}
-/** The light the translucency volume gives a point, its ambient term: the indirect in-scattering a volume takes (the
+/** The light the translucent light volume gives a point, its ambient term: the indirect in-scattering a volume takes (the
  *  reference dots the harmonics with the zonal harmonic of an isotropic phase, which leaves the constant band), times the
  *  factor of the setting; none where the image made no volume or the volume asks for none. */
 fn hvIndirectInscattering(P:vec3f)->vec3f{
@@ -396,7 +396,7 @@ fn hvInscatteringAt(P:vec3f,bias:f32)->vec3f{
   if(!lightReaches(rank,P)){continue;}
   let light=directLights.items[rank];
   if(light.params.z<=0.0){continue;}
-  // The kinds of light the volume takes, and the lights in the view's lighting channel (the first).
+  // The kinds of light the volume takes, and the lights in the view's light group (the first).
   let kind=select(select(select(2u,4u,isSpot(light)),8u,isRect(light)),1u,isSun(light));
   if((kinds&kind)==0u||(lightChannelsOf(light)&1u)==0u){continue;}
   var radiance=light.colorIntensity.rgb*(lightStrength(light)*light.params.z);
@@ -468,7 +468,7 @@ export const liveShadingProgram = (
 ) => {
   const sparse = sparseSlotsOf(c).length
   if (sparse > HV_MAX_SPARSE)
-    throw new Error(`a heterogeneous volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
+    throw new Error(`a density volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
   return wgslProgram(`${declarations(sparse, c.uses.textures, beer, variant)}\n`, [
     DIRECT_LIGHT_WGSL,
     SHADOW,
@@ -484,7 +484,7 @@ export const liveShadingProgram = (
     HV_GRID_SAMPLE_WGSL,
     HV_KERNELS_WGSL,
     BEER_BUILD_WGSL,
-    ...(variant === 'avsm' ? [HV_AVSM_BUILD_WGSL] : []),
+    ...(variant === 'adaptiveVolumeShadow' ? [HV_ADAPTIVE_VOLUME_SHADOW_BUILD_WGSL] : []),
   ] satisfies WgslDecl[])
 }
 
@@ -515,7 +515,7 @@ fn hvDownsampledAt(uv:vec2f)->vec4f{return textureSampleLevel(hvComposeIn,hvSamp
 @fragment fn hvComposeFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
  return hvFiltered(vec2i(at.xy));
 }
-/** The composition with the translucency (HeterogeneousVolumesComposite.usf:26-35, :209): the transmittance the volumes leave is the beer map of the
+/** The composition with the translucency (DensityVolumesComposite.usf:26-35, :209): the transmittance the volumes leave is the beer map of the
  *  camera's at the distance of the opaque surface under the pixel, each of the four texels round it read by the exponential fitted to its two ends
  *  (BeerShadowMap_SampleTransmittance), blended bilinearly. */
 @fragment fn hvComposeBeerFragment(@builtin(position) at:vec4f)->@location(0) vec4f{
@@ -624,7 +624,7 @@ export const liveShadingLayoutEntries = (
     : []),
   ...fogReadLayoutEntries(HV_FOG_BINDINGS, GPUShaderStage.COMPUTE),
   ...(variant === 'boxes' ? [computeBufferEntry(b.boxes, 'read-only-storage')] : []),
-  ...(variant === 'avsm'
-    ? [computeBufferEntry(b.avsmList, 'storage'), computeUniformEntry(b.avsmParams)]
+  ...(variant === 'adaptiveVolumeShadow'
+    ? [computeBufferEntry(b.adaptiveVolumeShadowList, 'storage'), computeUniformEntry(b.adaptiveVolumeShadowParams)]
     : []),
 ]

@@ -1,6 +1,6 @@
 import { controlSettingAccessors } from './controlsAccessors.ts'
 import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
-import './pawnFamily.fixture.ts'
+import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'

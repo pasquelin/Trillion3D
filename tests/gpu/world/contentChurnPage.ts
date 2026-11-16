@@ -1,7 +1,7 @@
 // Page of the content churn proof (`content-churn.gpu.ts`): a lit world — a floor and a box under a
 // sun that casts its shadow — is given, `ROUNDS` times, lights of each kind that shines on it (points,
-// one casting its shadow, a spot casting its shadow, a rectangle), a sprite, a local fog volume, a
-// reflection capture and another box of the first's shape and material, each drawn until its image
+// one casting its shadow, a spot casting its shadow, a rectangle), a sprite, a fog sphere, a
+// cube capture and another box of the first's shape and material, each drawn until its image
 // settled, then taken all away and drawn again until it settled. After each round, the collector run,
 // the page reads the bytes its device allocated (`gpuAllocatedBytes`), the pipelines it keeps and
 // holds (`pipelinesKept`), its modules that hold a material's program (`programModulesLive`) and the
@@ -50,8 +50,8 @@ async function settled(world: World, device: GPUDevice, image: string) {
   return changed(world, image, LOOK)
 }
 
-/** One round's content: a light of each kind that shines on the box, a sprite, a local fog volume,
- *  a reflection capture and another box worn as the first. */
+/** One round's content: a light of each kind that shines on the box, a sprite, a fog sphere,
+ *  a cube capture and another box worn as the first. */
 function content(
   shape: ReturnType<typeof geometry.box>,
   paint: ReturnType<typeof material.meshStandard>,
@@ -62,9 +62,9 @@ function content(
   const rect = light.rectArea({ intensity: 5, position: [0, 2, -1.5] })
   const sprite = object.sprite()
   sprite.position.set(-1.2, 1.2, 0)
-  const fog = object.localFogVolume()
+  const fog = object.fogSphere()
   fog.position.set(1, 0.5, -1)
-  const capture = object.reflectionCapture()
+  const capture = object.cubeCapture()
   const box = object.mesh(shape, paint)
   box.position.x = 1.4
   return [point, plain, spot, rect, sprite, fog, capture, box]

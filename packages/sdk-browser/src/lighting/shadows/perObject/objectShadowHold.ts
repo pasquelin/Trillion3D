@@ -2,7 +2,7 @@
 import type { ObjectShadowFrame } from '../../../modules/shadows/engine.ts'
 
 /**
- * The key the held projection of the masks compares for this frame (`vsmProjectionHold.ts`): the count of the times the frame's tuple moved, which is compared whole
+ * The key the held projection of the masks compares for this frame (`pagedShadowProjectionHold.ts`): the count of the times the frame's tuple moved, which is compared whole
  * (value by value, against the last one held, never reduced to a hash that can meet another's): whether the depth pass drew the atlases, the settings the subjects
  * were sized by, and for each subject its light, caster, place, fade, size, border, light frame and depth terms, and the slot it was given (atlas, corner) with
  * the atlas's side. The casters' and lights' transforms, the materials and the camera also move the projection's own revisions (scene, view), which the hold compares too.

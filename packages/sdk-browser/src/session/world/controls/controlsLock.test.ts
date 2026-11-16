@@ -1,4 +1,4 @@
-// The pointer lock under `world.controls` is the canvas's, not its controller's: a pawn taken,
+// The pointer lock under `world.controls` is the canvas's, not its controller's: a avatar taken,
 // another let go, another kind made keep it, and no release reaches the page, which reads one as a
 // pause; the page alone lets it go — by the document, by `enabled = false`, by `dispose` —, and
 // the viewer with Escape.
@@ -21,7 +21,7 @@ function lockedWorld() {
   return { ...hand, owner, press, locked, exits: () => exits }
 }
 
-test('a pointer locked under the character stays locked through a possess, another pawn, the character again and another kind, never released', () => {
+test('a pointer locked under the character stays locked through a possess, another avatar, the character again and another kind, never released', () => {
   const { controls, frame, press, locked, exits } = lockedWorld()
   frame()
   press()

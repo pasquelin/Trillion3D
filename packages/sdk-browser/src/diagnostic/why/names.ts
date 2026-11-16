@@ -45,9 +45,9 @@ export const UNSETTLED_REASONS = [
   'exposure',
   'finishing',
   'fogVolume',
-  'translucencyVolume',
-  'translucencyGi',
-  'screenProbes',
+  'translucentLightVolume',
+  'translucentBounce',
+  'viewProbes',
   'occlusion',
   'casterSettling',
   'noisePhase',
@@ -59,22 +59,22 @@ export type UnsettledReason = (typeof UNSETTLED_REASONS)[number]
 export const EVERY_IMAGE_TERMS = [
   'taaConverging',
   'frameDifference',
-  'surfaceCache',
+  'surfaceAtlas',
   'pathTracing',
   'guides',
   'hairDebug',
   'effects',
   'postProcessMaterialsAnimated',
   'particles',
-  'lightFunctions',
-  'fogSunLightFunction',
+  'lightPatterns',
+  'fogSunLightPattern',
   'lightProfiles',
   'ambientCubemap',
   'lightShapes',
   'graphsAnimated',
   'blendGraphsAnimated',
   'fogVolumeAnimated',
-  'heterogeneousVolumesPlaying',
+  'densityVolumesPlaying',
   'decals',
   'clouds',
   'skyCubemaps',
@@ -127,7 +127,7 @@ export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
  * reader that draws a still view, `drawStill`); false for the
  * work that ends — a history, a load, a compile, a settle, a revision —, for a term of such work
  * that also draws for a clock, whose clock leaves it while the world's stands (a decal's, a light
- * function's, the fog sun's, the clouds': `clockStands`), and for a diagnostic view that draws every
+ * pattern's, the fog sun's, the clouds': `clockStands`), and for a diagnostic view that draws every
  * image whatever the clock. While a reference capture stands both clocks, the world's and the
  * image's, nothing of the first kind changes the image: its hold asks only the second
  * (`STANDING_ASKS`, `../../frame/reference/referenceStand.ts`). A paused world stands its time alone:
@@ -138,22 +138,22 @@ export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
 export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   taaConverging: false,
   frameDifference: false,
-  surfaceCache: false,
+  surfaceAtlas: false,
   pathTracing: false,
   guides: false,
   hairDebug: false,
   effects: false,
   postProcessMaterialsAnimated: true,
   particles: true,
-  lightFunctions: false,
-  fogSunLightFunction: false,
+  lightPatterns: false,
+  fogSunLightPattern: false,
   lightProfiles: false,
   ambientCubemap: false,
   lightShapes: true,
   graphsAnimated: true,
   blendGraphsAnimated: true,
   fogVolumeAnimated: true,
-  heterogeneousVolumesPlaying: true,
+  densityVolumesPlaying: true,
   decals: false,
   clouds: false,
   skyCubemaps: false,
@@ -182,9 +182,9 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   exposure: true,
   finishing: false,
   fogVolume: false,
-  translucencyVolume: false,
-  translucencyGi: false,
-  screenProbes: false,
+  translucentLightVolume: false,
+  translucentBounce: false,
+  viewProbes: false,
   occlusion: false,
   casterSettling: false,
   noisePhase: false,
@@ -217,7 +217,7 @@ const asksOf = (standing: boolean): HoldAsks => ({
 })
 
 /** Whether the world's clock stands for a reference capture (`STANDING_ASKS`): a term of work that
- *  also draws for a clock — a decal's, a light function's or the fog sun's graph that reads the time,
+ *  also draws for a clock — a decal's, a light pattern's or the fog sun's graph that reads the time,
  *  clouds drifting or flashing — leaves that clock out of it then, read only where the term animates,
  *  so the hold waits for its work alone and a play reads nothing more. */
 export const clockStands = (rt: { run: { gate?: { hold?: { asks: HoldAsks } } } }) =>
@@ -252,9 +252,9 @@ export const WHY_CAUSES = [
   'placementsComposed',
   // The view revision: another camera or a cut of its history (`trackViewCamera`); its pose,
   // projection or viewport; its depth range or quality; and what breaks a view's held image —
-  // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the custom depth's
+  // the simple lights, a sky face waiting, a mirror drawn, a mirror's settings, the marked depth's
   // jitter, the shadow settings or origin, a capture's accumulation, targets made, the camera's
-  // post-process, the reflection captures the page asked again.
+  // post-process, the cube captures the page asked again.
   'cameraCut',
   'viewMoved',
   'viewQuality',
@@ -262,7 +262,7 @@ export const WHY_CAUSES = [
   'skyFaceWaiting',
   'reflectionDrawn',
   'reflectionChanged',
-  'customDepthMoved',
+  'markedDepthMoved',
   'referenceReleased',
   'shadowOrigin',
   'captureAccumulation',
@@ -292,7 +292,7 @@ export const WHY_CAUSES = [
   'tilesServed',
   'layersGrown',
   'bounceSwitched',
-  'screenProbes',
+  'viewProbes',
   'bounceProbes',
   'memoryBudget',
   'texturePoolGrown',
@@ -321,7 +321,7 @@ export const WHY_CAUSES = [
   'hairStrands',
   'rayTracing',
   // The baked light's lightmap read again once its module started: the image is drawn with it.
-  'volumetricLightmap',
+  'bakedLightVolume',
   // A program an image was drawn without while it compiled landed: the image is drawn with it.
   'programLanded',
   // The world's own.
@@ -333,13 +333,13 @@ export const WHY_CAUSES = [
 export const CAUSE = ranksOf(WHY_CAUSES)
 
 /** What a view is to the engine: the world's main view, a view the page added (`world.addView`),
- *  the engine's own views drawn beside them — a planar reflection, the custom depth, a face of the
+ *  the engine's own views drawn beside them — a planar reflection, the marked depth, a face of the
  *  sky meshes' cube —, or a view drawn aside, a capture. */
 export const VIEW_ROLES = [
   'main',
   'pageView',
   'planarReflection',
-  'customDepth',
+  'markedDepth',
   'skyFace',
   'aside',
 ] as const

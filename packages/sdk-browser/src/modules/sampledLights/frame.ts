@@ -1,19 +1,19 @@
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
+import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { NO_CAMERA, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { reflectionGroup, reflectionLightView } from '../../lighting/rays/view/group.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { planMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { planMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { readClosureSetting } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import { readRectLightAtlasSetting } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
-import { surfaceFieldOf } from '../../lighting/surfaceCache/frame.ts'
+import { surfaceFieldOf } from '../../lighting/surfaceAtlas/frame.ts'
 import { blueNoiseNow } from '../../gpu/noise/blueNoiseTextures.ts'
 import { CUTS, FULL_CONTRACT, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import { createLightPower, type LightPowerImage } from './lightPower.ts'
 import { createPreviousRanks } from './previousRanks.ts'
-import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { lightPatternResources } from '../lightPatterns/engine.ts'
 import {
   createSampledLights,
   type SampledLightsInputs,
@@ -118,18 +118,18 @@ function sampledInputs(
   inputs.tiles = direct.tiles ?? placeholders.tiles
   inputs.sunRanks = direct.sunRanks ?? placeholders.sunRanks
   inputs.toonTables = direct.toonTables ?? placeholders.toonTables
-  inputs.lightFunction = direct.lightFunction ?? placeholders.lightFunction
+  inputs.lightPattern = direct.lightPattern ?? placeholders.lightPattern
   inputs.lightProfile = direct.lightProfile ?? placeholders.lightProfile
   inputs.texturedRects = readRectLightAtlasSetting(rt, 'sampledLightsTexturedRectLights')
   inputs.noise = noise.view
   inputs.reflection = reflectionOf(rt)
-  inputs.vsm = direct.vsm
+  inputs.pagedShadow = direct.pagedShadow
   inputs.image = rt.run.frame
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
   inputs.field = surfaceFieldOf(rt, device)
   // The nearest translucent layer has no motion vectors: it is reprojected by the camera's motion alone.
-  inputs.vectors = target ? undefined : screenProbeVectors(rt)
+  inputs.vectors = target ? undefined : viewProbeVectors(rt)
   inputs.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
   inputs.stochasticClosures =
     key.closures === true && readClosureSetting(rt, 'stochasticClosureLighting')
@@ -386,7 +386,7 @@ export function encodeSampledLights(
  * Encodes the sampled lighting of the nearest translucent layer (`sampledLightsFrontLayer`), after the transparents' front pass wrote the layer as a surface (`FrontLayer.surfaceFrom`):
  * the layer's colour, normal, flags and depth lit as the opaque surfaces are, its own histories. Nothing while the layer is not lit by it, or the pass did not write the layer this image.
  * The layer's light is left where the blend's fragments read it (`frontLightWgsl.ts`), with a mark that says what it holds: no diffuse light where the layer keeps the specular light alone
- * (the translucency volume's diffuse light is then added), no sun where the directional lights do not join the sampling (the forward loop lights the layer with them).
+ * (the translucent light volume's diffuse light is then added), no sun where the directional lights do not join the sampling (the forward loop lights the layer with them).
  */
 export function encodeSampledFront(
   rt: WebgpuPagesRuntime,
@@ -446,11 +446,11 @@ const disposePower = (held: NonNullable<SampledView['power']>) => {
   held.ranks.dispose()
 }
 
-/** Whether anything reads the ranks the lights had in the image before: a guide by history of the surfaces, of the fog volume or of the translucency volume. */
+/** Whether anything reads the ranks the lights had in the image before: a guide by history of the surfaces, of the fog volume or of the translucent light volume. */
 const readsRanks = (values: SampledLightsSettings) =>
   values.sampledLightsGuideByHistory ||
   values.sampledLightsVolumeGuideByHistory ||
-  values.sampledLightsTranslucencyVolumeGuideByHistory
+  values.sampledLightsTranslucentLightVolumeGuideByHistory
 
 /**
  * Measures the change of each light's power since the image before, once an image, before anything that samples the lights reads it (the surfaces' draw, the volume's): the ratios are
@@ -473,13 +473,13 @@ export function encodeLightPower(
   input.image = rt.run.frame
   input.lights = buffer
   input.lightCount = sampledLightSlots(rt)
-  input.lightFunction =
-    lightFunctionResources(rt, 'lightFunctionDeferred') ?? deferred.placeholders.lightFunction
+  input.lightPattern =
+    lightPatternResources(rt, 'lightPatternDeferred') ?? deferred.placeholders.lightPattern
   input.eye = eye
   input.preExposure = pre.now
   input.exposure = pre.exposure
   input.measured = values.sampledLightsPowerDelta
-  input.lightFunctions = values.sampledLightsPowerDeltaLightFunctions
+  input.lightPatterns = values.sampledLightsPowerDeltaLightPatterns
   const ratios = held.power.encode(encoder, input)
   // The record's ratios are written in place: none is this image's where the pass made none.
   if (!ratios) {

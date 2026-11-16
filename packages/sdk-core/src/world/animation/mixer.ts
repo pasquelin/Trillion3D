@@ -342,7 +342,7 @@ export class Action {
   }
   /** Fades in over `seconds`: its weight counts from its fade's factor now — 0 for a stopped
    *  action, which starts playing — up to all of it, linearly (Unreal's montage blend in). Seconds
-   *  below 0 or `NaN` are none, as Unreal's `FAlphaBlend::SetBlendTime`. */
+   * below 0 or `NaN` are none, as Unreal's. */
   fadeIn(seconds: number) {
     if (!this.playingNow) {
       this._fade = 0
@@ -370,7 +370,7 @@ export class Action {
     return this
   }
   /** Heads the fade to `to`, 0 or 1, over `handed[FADE]` seconds: none of them — 0, below or `NaN`,
-   *  as Unreal's `FAlphaBlend::SetBlendTime` keeps no time below 0 —, a rate the next update ends
+   * as Unreal's keeps no time below 0 —, a rate the next update ends
    *  the fade at (`stepFade`). */
   #fadeTo(to: number) {
     const seconds = handed[FADE]

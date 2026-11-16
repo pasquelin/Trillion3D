@@ -15,7 +15,7 @@ import { tintSet } from '../../../../sdk-core/src/world/light/lightAirSettings.t
 import { settingsSet } from '../../../../sdk-core/src/world/light/lightShaftSettings.ts'
 import { settingsSet as cloudShadowSettingsSet } from '../../../../sdk-core/src/world/light/lightCloudShadowSettings.ts'
 import { settingsSet as shadowSettingsSet } from '../../../../sdk-core/src/world/light/lightShadowSettings.ts'
-import { LIGHT_FUNCTION_DEFAULTS } from '../../../../sdk-core/src/scene/light/lightFunction.ts'
+import { LIGHT_PATTERN_DEFAULTS } from '../../../../sdk-core/src/scene/light/lightPattern.ts'
 import { settingsSet as contactShadowSettingsSet } from '../../../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
@@ -287,29 +287,29 @@ function saveLight(lamp: Light, { materials }: Tables): NonNullable<SavedNode['l
     ...(Object.keys(cloudShadows).length ? { cloudShadows } : {}),
     ...(Object.keys(contactShadows).length ? { contactShadows } : {}),
     ...(Object.keys(shadows).length ? { shadows } : {}),
-    ...(lamp.lightFunction ? { lightFunction: saveLightFunction(lamp, materials) } : {}),
+    ...(lamp.lightPattern ? { lightPattern: saveLightPattern(lamp, materials) } : {}),
   }
 }
 
-/** The light function `lamp` wears: its material by rank, and each setting against its default
- *  (`LIGHT_FUNCTION_DEFAULTS`). */
-function saveLightFunction(lamp: Light, materials: Tables['materials']) {
-  const { scale, fadeDistance, disabledBrightness, coneAngle } = LIGHT_FUNCTION_DEFAULTS
-  const at = lamp.lightFunctionScale
+/** The light pattern `lamp` wears: its material by rank, and each setting against its default
+ *  (`LIGHT_PATTERN_DEFAULTS`). */
+function saveLightPattern(lamp: Light, materials: Tables['materials']) {
+  const { scale, fadeDistance, disabledBrightness, coneAngle } = LIGHT_PATTERN_DEFAULTS
+  const at = lamp.lightPatternScale
   return {
-    material: rank(materials, lamp.lightFunction!),
+    material: rank(materials, lamp.lightPattern!),
     ...(at.x === scale[0] && at.y === scale[1] && at.z === scale[2]
       ? {}
-      : { lightFunctionScale: at.toArray() }),
-    ...(lamp.lightFunctionFadeDistance === fadeDistance
+      : { lightPatternScale: at.toArray() }),
+    ...(lamp.lightPatternFadeDistance === fadeDistance
       ? {}
-      : { lightFunctionFadeDistance: lamp.lightFunctionFadeDistance }),
-    ...(lamp.lightFunctionDisabledBrightness === disabledBrightness
+      : { lightPatternFadeDistance: lamp.lightPatternFadeDistance }),
+    ...(lamp.lightPatternDisabledBrightness === disabledBrightness
       ? {}
-      : { lightFunctionDisabledBrightness: lamp.lightFunctionDisabledBrightness }),
-    ...(lamp.lightFunctionConeAngle === coneAngle
+      : { lightPatternDisabledBrightness: lamp.lightPatternDisabledBrightness }),
+    ...(lamp.lightPatternConeAngle === coneAngle
       ? {}
-      : { lightFunctionConeAngle: lamp.lightFunctionConeAngle }),
+      : { lightPatternConeAngle: lamp.lightPatternConeAngle }),
   }
 }
 

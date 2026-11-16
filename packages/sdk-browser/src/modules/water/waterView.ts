@@ -1,7 +1,7 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { hypot2 } from '../../../../math/src/float/hypot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { blendNodeOf, notDrawn } from '../../placement/hidden.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -17,7 +17,7 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 /**
  * WHERE THE CAMERA STANDS AGAINST THE WATER, tested once an image (`waterViewOf`): the camera is outside the water bodies, may
  * intersect them (`possibly`: a wave or the near plane's corner can reach it), or is under their surface. A body is a surface whose
- * material is single-layer water (`BlendGpuItem.water`): a volume, the footprint of its world box (x and z) from its bottom (`depth`
+ * material is thin water (`BlendGpuItem.water`): a volume, the footprint of its world box (x and z) from its bottom (`depth`
  * metres under the surface at rest, `mesh.waterBody`; unset, the scene's geometry under the camera, a ray cast down from the surface;
  * or its box's own bottom when that is deeper) to its top (the surface at rest
  * plus its crest, the highest of the waves that carry it, `mesh.waves`; none for a flat surface).
@@ -50,7 +50,7 @@ export interface WaterFacts {
 
 /**
  * The water's verdict of an image, the one every stage reads: when the sky, the fog, the haze and the clouds are laid against the water.
- * - `'none'`: the image draws no single-layer water;
+ * - `'none'`: the image draws no thin water;
  * - `'before'`: the camera is under the water (`depth` above zero), so they are laid before the water, which is shaded over them, and
  *   the translucent layers are drawn before it too;
  * - `'after'`: the camera is out of the water, so they wait for the water and are laid over it.
@@ -285,7 +285,7 @@ const views = new WeakMap<WebgpuPagesRuntime, WaterView & { frame: number }>()
 /**
  * Where the main camera stands against the water this image, and the stage that follows (`WaterView.stage`), tested on the first ask of
  * the image and held for the rest of it. Outside the water where the image draws none, the test is off
- * (`singleLayerWaterUnderwaterTest`) or no body is near.
+ * (`thinWaterUnderwaterTest`) or no body is near.
  */
 export function waterViewOf(rt: WebgpuPagesRuntime): Readonly<WaterView> {
   let held = views.get(rt)
@@ -298,16 +298,16 @@ export function waterViewOf(rt: WebgpuPagesRuntime): Readonly<WaterView> {
     held.stage = 'none'
     return held
   }
-  if (readSingleLayerWaterSetting(rt, 'singleLayerWaterUnderwaterTest')) {
+  if (readThinWaterSetting(rt, 'thinWaterUnderwaterTest')) {
     const cam = rt.run.gate.cam
-    const trace = readSingleLayerWaterSetting(rt, 'singleLayerWaterUnderwaterTraceDistance')
+    const trace = readThinWaterSetting(rt, 'thinWaterUnderwaterTraceDistance')
     classifyWaterView(
       held,
       rt.blendState.waterItems,
       cam.eye,
       nearCornerDistance(cam),
       trace,
-      readSingleLayerWaterSetting(rt, 'singleLayerWaterUnderwaterPreciseTraceDistance'),
+      readThinWaterSetting(rt, 'thinWaterUnderwaterPreciseTraceDistance'),
       floorOf(rt),
     )
   }

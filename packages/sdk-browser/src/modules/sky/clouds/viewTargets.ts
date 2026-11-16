@@ -309,8 +309,7 @@ export function createCloudViewGpu(device: GPUDevice) {
     state: createCloudViewState(),
     /** What the last image left for the translucent surfaces; none before an image that draws. */
     shown: undefined as CloudShown | undefined,
-    /** The composition of the last image where it waits for its stage (`encodeCloudView`'s `deferred`): the single-layer
-     *  water to be shaded, which gives the texture whose alpha marks the water's pixels, or, for a debug view of the
+    /** The composition of the last image where it waits for its stage (`encodeCloudView`'s `deferred`): the thin water to be shaded, which gives the texture whose alpha marks the water's pixels, or, for a debug view of the
      *  tracing (`cloudDebugView`), the translucent surfaces to be drawn; none else. */
     deferred: undefined as CloudDeferred | undefined,
     last: emptyLast(),

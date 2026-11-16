@@ -1,9 +1,9 @@
-// The screen probes round the van's face (`vanPose.ts`, #1598): for the uniform probes of a window
+// The view probes round the van's face (`vanPose.ts`, #1598): for the uniform probes of a window
 // of tiles about the pixel (e) puts the face on, and the adaptive ones its tiles list (`header`,
 // `indices`: at each rank of a tile its number, after the uniform probes), what the image left of
 // each — its record, its pixel, its share of moving rays, its rays' light and ends, its gathered
-// radiance — and, from its own point and normal, thirteen marches through the field and the cards as
-// the scene stage marches (`spMarch`: each hit's instance, the cards' light there unfaded and the
+// radiance — and, from its own point and normal, thirteen marches through the field and the imprints as
+// the scene stage marches (`spMarch`: each hit's instance, the imprints' light there unfaded and the
 // stage's fade); then the integration's and the history's texels about the face pixel, and the
 // parameters. One kernel a slot over the view's own resources (`vanProbesReport.ts` decodes them).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
@@ -24,10 +24,10 @@ import {
 } from './vanProbesReport.ts'
 import { readStaging } from './stagingRead.ts'
 
-const LABEL = 'bench van-pose screen probes'
-const ENTRY = 'vanScreenProbes'
+const LABEL = 'bench van-pose view probes'
+const ENTRY = 'vanViewProbes'
 const NONE = 0xffffffff
-/** How far each march goes, centimetres: past the radiance cache's near reach. */
+/** How far each march goes, centimetres: past the probe cache's near reach. */
 const REACH = 300
 /** The bindings past the hit's reads (`HIT_FIRST` to 23): the integration's and the history's texels, the probes' pixels and moving
  *  shares, each tile's kept ranks and the number of each. */
@@ -40,7 +40,7 @@ const hitBindings = (engine: Engine) => engine.hit.surfaceHitBindingsFrom(0, HIT
  *  its block of words written (`blockWords`), the first then the face pixel's texels and the parameters. A rank its tile keeps no
  *  probe at writes none as its index, one whose number lies past the atlas `BEYOND` and the number in its pixel's word. */
 function screenWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
-  const { at, words } = engine.screen.SCREEN_PROBE_PARAMS
+  const { at, words } = engine.screen.VIEW_PROBE_PARAMS
   const vectors = words / 4
   const f = (word: string, value: string) => `vanOut[${word}]=bitcast<u32>(${value});`
   return engine.assemble.wgslProgram(
@@ -158,16 +158,16 @@ fn vanBlock()->u32{
   )
 }
 
-/** The kernel over the screen probes, or why the device refused it. */
+/** The kernel over the view probes, or why the device refused it. */
 export type ScreenKernel = Kernel | { refused: string }
 
-/** The kernel over the screen probes on `device`, for the light the cache of `rt` stores, or why the device refused it. */
+/** The kernel over the view probes on `device`, for the light the cache of `rt` stores, or why the device refused it. */
 export async function openScreenKernel(
   engine: Engine,
   device: GPUDevice,
   rt: WebgpuPagesRuntime,
 ): Promise<ScreenKernel> {
-  const light = engine.light.surfaceCacheLightOf(rt, device)
+  const light = engine.light.surfaceAtlasLightOf(rt, device)
   const filterableMip = engine.filterable.hasFloat32Filterable(device.features)
   const b = hitBindings(engine)
   const { computeBufferEntry } = engine.bindings
@@ -201,14 +201,14 @@ export async function openScreenKernel(
   return closeKernel(device, { label: LABEL, entryPoint: ENTRY, code }, { light, b, layout })
 }
 
-/** A read of the screen probes: its words, the side of the records and of the gathered radiance it
+/** A read of the view probes: its words, the side of the records and of the gathered radiance it
  *  read, and its error; or why it read none. */
 export type ScreenRead =
   { error: string } | { error: string | null; words: Uint32Array; side: 0 | 1; final: 0 | 1 }
 
-/** Reads the window `ask` of the screen probes of `rt`'s view from what the image left, in one
+/** Reads the window `ask` of the view probes of `rt`'s view from what the image left, in one
  *  submit after its work, uncounted. */
-export async function readScreenProbes(
+export async function readViewProbes(
   io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
@@ -216,11 +216,11 @@ export async function readScreenProbes(
   ask: ProbeWindow,
 ): Promise<ScreenRead> {
   if ('refused' in kernel) return { error: `the kernel refused: ${kernel.refused}` }
-  const view = rt.gpu.screenProbes
-  if (!view?.indirect) return { error: 'the view casts no screen probes' }
+  const view = rt.gpu.viewProbes
+  if (!view?.indirect) return { error: 'the view casts no view probes' }
   const { device } = io
   const r = view.resources
-  const params = engine.screen.SCREEN_PROBE_PARAMS
+  const params = engine.screen.VIEW_PROBE_PARAMS
   const bytes = (slotCount(ask) * blockWords(ask) + 72 + params.words) * 4
   const usage = GPUBufferUsage
   const made = [

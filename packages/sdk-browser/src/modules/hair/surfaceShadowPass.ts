@@ -9,8 +9,8 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { preparedComputePipeline } from '../../lighting/deferred/fullscreen.ts'
-import { frameLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { frameLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -321,7 +321,7 @@ function bindSurfaceShadow(
 /**
  * The shadow the hair strands cast on the surfaces, for the lights of the classic shadow mode (`lightIds`, the projected lights in the order the projection reads them): a layer a light of
  * the shadow the strands let through at each pixel, by the light's deep shadow or else by the voxels (`hairSurfaceShadowWgsl`), which the projection takes the least of with the
- * shadow maps' (`VsmProjectionTarget.hairShadow`). `normals` are the surfaces' (xyz the world normal). None where the strands have neither a deep shadow nor a volume, or the pass compiles.
+ * shadow maps' (`PagedShadowProjectionTarget.hairShadow`). `normals` are the surfaces' (xyz the world normal). None where the strands have neither a deep shadow nor a volume, or the pass compiles.
  */
 export function encodeHairSurfaceShadow(
   rt: WebgpuPagesRuntime,

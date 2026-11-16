@@ -12,44 +12,44 @@ import {
   indirectWordsProgram,
 } from './indirectWordsWgsl.ts'
 import { heldIndirectWords } from './indirectWordsHeld.ts'
-import { screenProbeSettingsOf } from './settingsOf.ts'
-import { screenProbesCut } from './cast.ts'
-import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { viewProbeSettingsOf } from './settingsOf.ts'
+import { viewProbesCut } from './cast.ts'
+import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 
 const NORMALS_VIEW = viewOf('normalRough')
 
 /** What the lighting is told of the probes (`mode`, the bits of the parameters' mode word it reads): the setting's occlusion strengths and albedo ceiling, and the mode. */
 export function tellLighting(
-  deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setScreenProbes'>,
-  settings: ScreenProbeSettings,
+  deferred: Pick<NonNullable<WebgpuPagesRuntime['gpu']['deferred']>, 'setViewProbes'>,
+  settings: ViewProbeSettings,
   mode: number,
 ) {
   const { values } = settings
-  deferred.setScreenProbes(
+  deferred.setViewProbes(
     settings.occlusionFoliageStrength,
-    values.screenProbeOcclusionMaxAlbedo,
-    values.screenProbeOcclusionIntensity,
+    values.viewProbeOcclusionMaxAlbedo,
+    values.viewProbeOcclusionIntensity,
     mode,
   )
 }
 
 /** The lighting told the probes left it nothing this image: it reads their occlusion alone, which is none, over the sky light's irradiance (mode bit 0),
- *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`screenProbesCut`):
- *  their light is then told, none of it left, so the pixels are black, as the reference's are with its screen probe gather off. The probes' pass
- *  tells it where it skips an image it casts in (`modules/bounce/screen/frame.ts`); an image that casts none tells it through `castNoProbes`. */
-export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ScreenProbeSettings) {
-  if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, screenProbesCut(rt) ? 0 : 1)
+ *  never the black a pixel the probes could not read has where they gather — except where the host switched the probes off under a bounce it asked (`viewProbesCut`):
+ *  their light is then told, none of it left, so the pixels are black, as the reference's are with its view probe gather off. The probes' pass
+ *  tells it where it skips an image it casts in (`modules/bounce/viewProbes/frame.ts`); an image that casts none tells it through `castNoProbes`. */
+export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ViewProbeSettings) {
+  if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, viewProbesCut(rt) ? 0 : 1)
 }
 
-/** An image that casts no screen probe — their pass casting none (`screenProbesCast`, `modules/bounce/screen/frame.ts`), or the
+/** An image that casts no view probe — their pass casting none (`viewProbesCast`, `modules/bounce/viewProbes/frame.ts`), or the
  *  bounce's code absent (the pre-light step) —: the lighting told the probes left it nothing (`leaveToSkyLight`), and no count of an
- *  image before kept as this one's (`ScreenProbeStore.metrics`). The one rule of both. */
+ *  image before kept as this one's (`ViewProbeStore.metrics`). The one rule of both. */
 export function castNoProbes(rt: WebgpuPagesRuntime) {
-  leaveToSkyLight(rt, screenProbeSettingsOf(rt))
+  leaveToSkyLight(rt, viewProbeSettingsOf(rt))
   if (rt.bounce.screen) rt.bounce.screen.metrics = undefined
 }
 
-/** The mode these words tell the lighting (`screenProbes.w`): their light, not the sky light's over their occlusion (bit 0 clear); no back of a thin sheet gathered (bit 1); no occlusion for the lighting to apply (bit 2) —
+/** The mode these words tell the lighting (`viewProbes.w`): their light, not the sky light's over their occlusion (bit 0 clear); no back of a thin sheet gathered (bit 1); no occlusion for the lighting to apply (bit 2) —
  *  the openness is in the bent normal, which the specular occlusion reads — or, where the words hold an occlusion the lighting applies (`appliesOcclusion`), the same without bit 2. */
 const WORDS_MODE_OCCLUDING = 2
 const WORDS_MODE = WORDS_MODE_OCCLUDING + 4
@@ -69,7 +69,7 @@ export interface IndirectSource {
   /** Whether the openness texture holds the bent normal's word (`spBentPack`) of the pixel's own texel, else an amount. */
   openBent: boolean
   exposure: number
-  /** Whether the lighting applies the occlusion the words hold (the field's short-range occlusion), else it finds it applied already (the screen's own light). */
+  /** Whether the lighting applies the occlusion the words hold (the field's near occlusion), else it finds it applied already (the screen's own light). */
   appliesOcclusion: boolean
 }
 
@@ -131,7 +131,7 @@ function heldOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 const WORDS_PASS: GPUComputePassDescriptor = { label: 'Trillion3D indirect words' }
 
 /**
- * THE ONE WRITE OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT, for a source other than the screen probes (`indirectSourceOf`): the irradiance field's gather, the screen's own
+ * THE ONE WRITE OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT, for a source other than the view probes (`indirectSourceOf`): the diffuse grid's gather, the screen's own
  * indirect light. It encodes the writer (`indirectWordsProgram`) over the image, so that this image's lighting reads `indirectWordsView`. Nothing while the writer compiles or the frame lacks the
  * surfaces: the lighting then takes the sky light's irradiance. Answers whether it wrote.
  */
@@ -180,7 +180,7 @@ export function writeIndirectWords(
   if (rt.gpu.deferred)
     tellLighting(
       rt.gpu.deferred,
-      screenProbeSettingsOf(rt),
+      viewProbeSettingsOf(rt),
       source.appliesOcclusion ? WORDS_MODE_OCCLUDING : WORDS_MODE,
     )
   return true

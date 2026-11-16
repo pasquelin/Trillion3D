@@ -1,4 +1,4 @@
-import type { DistanceFieldOcclusionSettings } from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
@@ -140,7 +140,7 @@ const SPHERE_RADIUS_SCALE = 1 / Math.cos(Math.PI / BOUNDING_SPHERE_RINGS)
 function putImageParams(
   floats: Float32Array,
   image: DfaoImage,
-  settings: DistanceFieldOcclusionSettings,
+  settings: FieldSkyOcclusionSettings,
   history: DfaoHistory,
   grid: readonly number[],
 ) {
@@ -186,7 +186,7 @@ export function writeDfaoParams(
   floats: Float32Array,
   words: Uint32Array,
   image: DfaoImage,
-  settings: DistanceFieldOcclusionSettings,
+  settings: FieldSkyOcclusionSettings,
   scene: DfaoScene,
   history: DfaoHistory,
 ) {

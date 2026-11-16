@@ -29,7 +29,7 @@ async function isolated(t: TestContext, chart: Chart) {
 /** Each pass a chart may keep out of `world` (`keepOut`): its level or its switch, as it reads. */
 const passesOf = (world: ChartWorld) => ({
   temporal: world.temporalAntialiasing,
-  indirect: world.indirectLight.screenProbes,
+  indirect: world.indirectLight.viewProbes,
   reflections: world.reflections.reflectionQuality,
   occlusion: world.ambientOcclusion.ambientOcclusion,
   bloom: world.bloom.bloomQuality,
@@ -49,11 +49,11 @@ const PASS_OF: Record<Exclude<History, 'shadowMaps'> | 'occlusion', keyof Passes
 }
 
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
-// from the cards or the fields is what a ray of the reflections or of the screen probes leaving
+// from the imprints or the fields is what a ray of the reflections or of the view probes leaving
 // the screen meets nothing at — in a room with no sky, black (`reflection.ts`) —, one kept from
 // the reflections what their captures and rays never see. Mutants: the reflections' block, or the
-// indirect light's box, kept from its cards and fields again by its isolation (`[box, { shadow:
-// true, cards: true, fields: true }]`), each red isolated; the reflections' block kept from their
+// indirect light's box, kept from its imprints and fields again by its isolation (`[box, { shadow:
+// true, imprints: true, fields: true }]`), each red isolated; the reflections' block kept from their
 // rays alone (`block.visibleInRayTracing = false`), red.
 test('a chart keeps no node from the scene a pass it leaves on traces, by default and isolated', async (t) => {
   freshPanels(t)
@@ -139,7 +139,7 @@ function presenceOf(mover: ChartNodeOf) {
 }
 
 /** Whether the mover carries its mark into the history the chart judges: its colour seen by it —
- *  the image, the bounce's cards and fields, the reflections' captures and rays —, its shadow cast
+ *  the image, the bounce's imprints and fields, the reflections' captures and rays —, its shadow cast
  *  into the maps, its contact shadow cast, or itself, in every pass that lights the room. */
 const CARRIES: Record<
   Carrier,

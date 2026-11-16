@@ -225,7 +225,7 @@ function heldFor(
  *  still pending beside it, are of the residency before the park: it draws from a readback asked
  *  after the park, never from those. A view that stops drawing runs no image to trim its shadow
  *  state: it lets go of the denoiser's and every pass slot row's share of it (`releaseSlotViews`) —
- *  the heterogeneous volumes' memory and its place among the scene's holders, the path tracer's
+ *  the density volumes' memory and its place among the scene's holders, the path tracer's
  *  accumulation, the hair strands' view, the sampled lighting's and the subsurface scattering's
  *  histories, the shadows' traced lights, self shadow, field cascade and per-object shadows — when
  *  it parks: a mirror

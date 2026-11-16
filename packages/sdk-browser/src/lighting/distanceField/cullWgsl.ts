@@ -3,7 +3,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
-import { GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { WORLD_FIELD_MAX_CLIPMAPS } from '../../../../sdk-core/src/lighting/worldField.ts'
 import { squaredDistanceBetweenBoxes } from './aabbWgsl.ts'
 import { clipmapCommonWgsl } from './clipmapCommonWgsl.ts'
 import { OBJECT_FLAGS } from './layout.ts'
@@ -42,7 +42,7 @@ export const CULL_BLOCK = fieldLayout('DfCull', [
 ] as const)
 
 /** The words of the objects buffer before the lists: one count for each clipmap of a cache. */
-export const OBJECT_COUNTS = GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS
+export const OBJECT_COUNTS = WORLD_FIELD_MAX_CLIPMAPS
 
 /** The entries of the three passes. */
 export const CULL_ENTRIES = {
@@ -79,7 +79,7 @@ fn loadPackedClipmap(rank:u32)->PackedClipmap{
 @compute @workgroup_size(${LANES}) fn ${CULL_ENTRIES.clipmap}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let index=flatIndex(id,n,${LANES}u);
  if(index>=dfScene.objects){return;}
- let bounds=loadDfObjectBounds(index);
+ let bounds=loadFieldObjectBounds(index);
  let moving=bounds.flags&FLAG_MOVING;
  let kind=cull.acceptMobility==2u||moving==cull.acceptMobility;
  let shown=(bounds.flags&FLAG_VISIBLE)!=0u||(bounds.flags&FLAG_HIDDEN_LIGHTING)!=0u;
@@ -194,7 +194,7 @@ var<workgroup> cellCount:atomic<u32>;
 var<workgroup> cellStart:u32;
 var<workgroup> listedCells:u32;
 fn objectInCell(object:u32,cellCentre:vec3f)->bool{
- let bounds=loadDfObjectBounds(object);
+ let bounds=loadFieldObjectBounds(object);
  let centre=dfToTranslated(bounds.center,DfVec3(clip.translationHigh,clip.translationLow));
  return squaredDistanceBetweenBoxes(cellCentre,clip.cullTileExtent,centre,bounds.boxExtent)<=clip.influenceRadiusSq;
 }

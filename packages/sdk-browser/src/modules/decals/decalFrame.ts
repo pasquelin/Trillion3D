@@ -8,7 +8,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { renderMipBias } from '../../frame/backend/state/renderScale.ts'
-import { joinTexture } from '../../lighting/lightFunction/maps.ts'
+import { joinTexture } from '../../lighting/lightPattern/maps.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../materials/surface/surfaceOutputs.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
@@ -240,7 +240,7 @@ const bySortOrder = (a: ResolvedDecal, b: ResolvedDecal) => a.sortOrder - b.sort
 const NO_GRAPH = -1
 
 /** Whether each decal of `walk` wears a graph of the shape its program was made of: a graph written
- *  in place — a node added, an output wired, a material function it calls rewritten — moves its
+ *  in place — a node added, an output wired, a material part it calls rewritten — moves its
  *  shape and not the store's revision (`sameGraphedObject`). */
 function shapesHeld(walk: Walk) {
   const { decals, shapes } = walk

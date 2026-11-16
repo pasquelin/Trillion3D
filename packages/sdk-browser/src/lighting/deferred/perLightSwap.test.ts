@@ -1,4 +1,4 @@
-// A shadowed lamp added after the session's first image, or a lit program the lights' key changed to (a reflection capture made), on
+// A shadowed lamp added after the session's first image, or a lit program the lights' key changed to (a cube capture made), on
 // the per-light path: what the path needs is swapped in, never held for. Every image is lit; until the path lands every local light is
 // lit by the batched loop — the image the batched configuration draws —, from the image after its landing by the path, the view told
 // of the landing. A pipeline the device refuses is said once by name, and the images go on with the batched loop. An image drawn
@@ -130,7 +130,7 @@ test('an image drawn while the path compiles binds no record of a light drawn al
   assert.equal(binds(images[2].groups, perLight.records), true, 'the path binds them once landed')
 })
 
-/** The packed mask the one-pass projection writes, as the lighting binds it (`vsmShadowMask`). */
+/** The packed mask the one-pass projection writes, as the lighting binds it (`pagedShadowMapMask`). */
 const LOCALS = {} as GPUTextureView
 
 /** One image under the lamp with masks of their own: the frame's entry asks the path for them (`askPerLightLights`, `packed`
@@ -146,7 +146,7 @@ async function ownMaskImage(
   const onePass = !(lights.projected.ready && made.lighting.perLightDraws(direct, false))
   const perLight = onePass ? lights.packed : lights.perLight
   const drawn = frameOf(made.gpu, () =>
-    made.draw({ ...LAMP, perLight, vsmMask: onePass ? LOCALS : undefined }),
+    made.draw({ ...LAMP, perLight, pagedShadowMask: onePass ? LOCALS : undefined }),
   )
   await made.lighting.settle()
   await pipelinesSettled(made.device)
@@ -171,6 +171,6 @@ test('masks of their own, a lit key changed: each image the path cannot draw pro
   for (const { lit, groups } of images.slice(0, 2)) {
     assert.equal(lit, true)
     assert.equal(binds(groups, LOCALS), true, 'the loop reads the one pass’s mask')
-    assert.equal(binds(groups, made.lighting.placeholders.vsmMask), false, 'never the stand-in')
+    assert.equal(binds(groups, made.lighting.placeholders.pagedShadowMask), false, 'never the stand-in')
   }
 })

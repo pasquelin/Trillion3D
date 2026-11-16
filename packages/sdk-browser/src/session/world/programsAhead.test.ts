@@ -69,14 +69,14 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   for (const scale of [0.5, 1])
     for (let step = 0; step < 8; step++) await frame(() => session.setRenderScale(scale))
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
-  // What no frame waits for — the classes of the cards' capture first — is asked once every program
+  // What no frame waits for — the classes of the imprints' capture first — is asked once every program
   // the first image binds landed: none of those is in flight then, nor asked after, and it holds none.
   assert.ok(
     asked.some(({ held }) => held),
     'the ledger reads the session’s compiles: some are asked while the frames wait for others',
   )
-  const ahead = asked.findIndex(({ name }) => name.startsWith('card classes '))
-  assert.ok(ahead > 0, 'the classes of the cards’ capture are asked at prepare')
+  const ahead = asked.findIndex(({ name }) => name.startsWith('imprint classes '))
+  assert.ok(ahead > 0, 'the classes of the imprints’ capture are asked at prepare')
   const behind = asked.slice(ahead).filter(({ frame, held }) => frame < 0 && held)
   assert.deepEqual(behind, [], 'asked behind every program the first image binds, holding none')
   // The composition's kernels too, though no parent of this world composes: a parent a page or the

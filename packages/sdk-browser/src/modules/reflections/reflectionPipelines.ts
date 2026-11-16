@@ -17,12 +17,12 @@ import {
   hardwareSceneLayout,
   hardwareTraceLayout,
 } from '../../lighting/reflections/trace/traceBindings.ts'
-import type { HitLitMode } from '../../lighting/rays/hit/constants.ts'
+import type { HitShadedMode } from '../../lighting/rays/hit/constants.ts'
 
-/** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitLitMode`): the trace's own (`none`, no hit lighting code in it), the one that also marks the hits to light again and holds the hit lighting's first pass (`direct`), or the one whose cards are read for their indirect light, for the second (`finish`). */
+/** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitShadedMode`): the trace's own (`none`, no hit shading code in it), the one that also marks the hits to light again and holds the hit shading's first pass (`direct`), or the one whose imprints are read for their indirect light, for the second (`finish`). */
 const traceModulesOver = oncePerDeviceOverPrograms(
-  (device: GPUDevice, key: `${LightAtlasFormat} ${HitLitMode}`, programs) => {
-    const [light, lit] = key.split(' ') as [LightAtlasFormat, HitLitMode]
+  (device: GPUDevice, key: `${LightAtlasFormat} ${HitShadedMode}`, programs) => {
+    const [light, lit] = key.split(' ') as [LightAtlasFormat, HitShadedMode]
     return device.createShaderModule({
       label: `Trillion3D reflection scene trace ${lit} ${sceneMaskKey(programs)}`,
       code: reflectionTraceShader(false, true, 'none', light, undefined, programs, lit),
@@ -33,7 +33,7 @@ export const reflectionTraceModule = (
   device: GPUDevice,
   light: LightAtlasFormat,
   programs: SceneMaskPrograms,
-  lit: HitLitMode,
+  lit: HitShadedMode,
 ) => traceModulesOver(device, `${light} ${lit}`, programs)
 /** The entry the scene stage runs, in either of its programs. */
 const SCENE_ENTRY = 'traceScene'
@@ -66,7 +66,7 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
         ],
       }),
     }
-    // Where the hit lighting runs the program also marks the hits to light again, and is the very module its first pass runs (`hitLighting/traceKernels.ts`).
+    // Where the hit shading runs the program also marks the hits to light again, and is the very module its first pass runs (`hitShading/traceKernels.ts`).
     const module = reflectionTraceModule(
       device,
       light,
@@ -106,7 +106,7 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
 
 type HardwareKey = `${LightAtlasFormat} ${boolean}`
 const hardwareKeys = new Map<LightAtlasFormat, readonly [HardwareKey, HardwareKey]>()
-/** The key of the scene stage's kernels for a format of the cache's light and whether the hit lighting runs: the strings are made once each, the stage asking for its kernels every image. */
+/** The key of the scene stage's kernels for a format of the cache's light and whether the hit shading runs: the strings are made once each, the stage asking for its kernels every image. */
 export function hardwareKernelKey(light: LightAtlasFormat, lit: boolean): HardwareKey {
   let keys = hardwareKeys.get(light)
   if (!keys) hardwareKeys.set(light, (keys = [`${light} false`, `${light} true`]))

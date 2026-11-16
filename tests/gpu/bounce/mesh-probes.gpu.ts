@@ -1,4 +1,4 @@
-// The screen probes trace the meshes' own distance fields (`meshStage.ts`, `traceMeshWgsl.ts`): their rays the screen leaves are put in a list of the rays the meshes are traced for (the first
+// The view probes trace the meshes' own distance fields (`meshStage.ts`, `traceMeshWgsl.ts`): their rays the screen leaves are put in a list of the rays the meshes are traced for (the first
 // compaction), traced through the fields of the meshes the view's grid holds, and the scene stage takes the rest. Proved on a scene of a ground and a block over it
 // (`meshProbesScene.ts`), compiled with the native compiler, lit by the sun and held at a pose that sees the ground under the block, in five worlds:
 //   0. the meshes' fields built, the probes tracing them;      1. the same, the probes not tracing them;
@@ -57,7 +57,7 @@ function compare(a: readonly number[], b: readonly number[]) {
 const LIT = 64,
   HOLE = 8
 
-test('the screen probes trace the meshes’ distance fields: the first compaction lists rays, the image has no hole, the light under the block changes and without fields nothing does', async () => {
+test('the view probes trace the meshes’ distance fields: the first compaction lists rays, the image has no hole, the light under the block changes and without fields nothing does', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'meshProbesPage.ts'),
     'bounceMeshProbes',

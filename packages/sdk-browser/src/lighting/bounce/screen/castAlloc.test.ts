@@ -15,8 +15,8 @@ test('the indirect source is read without creating anything, the reservoirs aske
   const rt = {
     context: trackSettings({
       finalGatherMethod: 'reservoirs',
-      screenProbeSceneTraces: true,
-      screenProbeHardwareRayTracing: true,
+      viewProbeSceneTraces: true,
+      viewProbeHardwareRayTracing: true,
     }),
   } as unknown as WebgpuPagesRuntime
   assert.equal(indirectSourceOf(rt), 'reservoirs')

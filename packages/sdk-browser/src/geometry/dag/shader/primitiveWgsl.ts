@@ -5,7 +5,7 @@ import { outsidePlanesFn } from './outsidePlanesWgsl.ts'
 
 /** The largest scale of a placement's three axes — the longest column of its linear part `l`: the
  *  level of detail scales an error and a radius by it (`placedScale`, `error.ts`), the camera's cut,
- *  the shadow views' descent and casters and the cards' alike. An error may lie along any axis, so
+ *  the shadow views' descent and casters and the imprints' alike. An error may lie along any axis, so
  *  only the largest keeps the promise that a coarser level strays no further than the threshold: the
  *  reference's smallest shows a pressed sphere's facets, its error a quarter of what the eye sees at
  *  a scale of 0.25. A length is the root of a square and the root is monotone, so the largest is

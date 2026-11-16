@@ -92,7 +92,7 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
     // A device lists every limit: those its test granted, WebGPU's defaults for the rest — its
     // largest buffer among them, which a buffer grown by the CPU is held to (`grownBufferSize`),
     // its largest storage binding, which a resource sized to fit one is held to
-    // (`reservoirPoolsFit`), and its array layers, which the reflection captures' cube array is
+    // (`reservoirPoolsFit`), and its array layers, which the cube captures' cube array is
     // sized by.
     limits: {
       ...WEBGPU_DEFAULT_LIMITS,

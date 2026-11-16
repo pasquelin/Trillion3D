@@ -9,7 +9,7 @@ import {
 export const LIGHTING_ONLY_BRIGHTNESS = '0.3'
 
 /** The codes of the views of the lit image a lighting program tests (`LIT_VIEWS`, `lightViewCode`; zero the lit image itself): the reflection
- *  alone, the share of the light the shadows let through, the lighting on a grey surface, the irradiance the screen probes hold, the indirect
+ *  alone, the share of the light the shadows let through, the lighting on a grey surface, the irradiance the view probes hold, the indirect
  *  diffuse light alone on a grey. */
 export const LIT_VIEW = {
   reflections: lightViewCode('reflections'),

@@ -114,7 +114,7 @@ function createBody(state: DriverState, at: ArrayLike<number>) {
     floats = new Float32Array(words.buffer)
   floats.set([s.capsuleRadius, s.capsuleHeight, s.maxSlope, s.stepHeight, s.mass], 1)
   floats.set([s.pushStrength, at[0], at[1], at[2]], 6)
-  words[10] = BUILT_IN_FILTER.pawn
+  words[10] = BUILT_IN_FILTER.avatar
   floats[11] = s.canCrouch ? s.crouchedHeight : s.capsuleHeight
   words[12] = s.crouchKeepsBase ? 1 : 0
   state.feet.set(at)

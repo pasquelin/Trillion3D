@@ -33,7 +33,7 @@ export interface DebugGpuBoxes {
   readonly nodes?: { readonly count: number; readonly nodes: GPUBuffer }
 }
 
-/** Lines a kernel appended in a buffer of its own, and the indirect arguments of the draw that counts them (`../../lighting/surfaceCache/sceneDebug/gpuLines.ts`);
+/** Lines a kernel appended in a buffer of its own, and the indirect arguments of the draw that counts them (`../../lighting/surfaceAtlas/sceneDebug/gpuLines.ts`);
  *  `depth` the opaque depth the lines of the world that are depth tested are drawn against. */
 export interface DebugAppendedLines {
   readonly lines: GPUBuffer

@@ -144,7 +144,7 @@ test('an image is composed with the surface flags and base colour, one group per
   lighting.dispose()
 })
 
-test('the lit pass reads the screen probes where it bounces; a program with no bounce, or a blend, knows nothing of them', () => {
+test('the lit pass reads the view probes where it bounces; a program with no bounce, or a blend, knows nothing of them', () => {
   const bounced = contractLightingShader(true)
   assert.ok(bounced.includes(`@binding(${DEFERRED_BINDINGS.screenIndirect}) var screenIndirect`))
   assert.ok(bounced.includes('fn screenIndirectAt(coord:vec2i)'))
@@ -162,7 +162,7 @@ test('the lit pass reads the screen probes where it bounces; a program with no b
   assert.equal(new Set(bindings).size, bindings.length, 'no two resources share a binding')
 })
 
-test('the indirect pass names the screen probes result: a group is made for each result and kept for its turn', async () => {
+test('the indirect pass names the view probes result: a group is made for each result and kept for its turn', async () => {
   const h = gpuHarness(),
     lighting = await createDeferredLighting(h.device, undefined, {
       precompile: true,

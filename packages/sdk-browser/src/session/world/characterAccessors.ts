@@ -3,8 +3,8 @@ import type { CharacterArmSettings } from '../../camera/controls/characterArm.ts
 import type { CONTROL_SETTINGS } from './controls/controlsSettings.ts'
 
 /** The character's settings of `world.controls`, kept like the others (`controls/controlsAccessors.ts`):
- *  the body's own, every default read from an adult human (`body.CharacterSettings`), the spring
- *  arm a camera seen from outside stands on (`CharacterArmSettings`), and the callbacks and the
+ *  the body's own, every default read from an adult human (`body.CharacterSettings`), the arm
+ *  camera a camera seen from outside stands on (`CharacterArmSettings`), and the callbacks and the
  *  input the world reads, typed by the one table (`CONTROL_SETTINGS`). */
 export interface CharacterSettings extends body.CharacterSettings, CharacterArmSettings {
   /** Character only: called on landing with the downward speed in m/s; `null` by default. */

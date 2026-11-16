@@ -1,19 +1,19 @@
 # Light that bounces
 
 Dynamic, on by default (`bounce: false` turns it off; the `bounce` module, on by default, is a
-switch over it: off, the image `bounce: false` draws, and nothing of it fetched or held). World probes hold a radiance cache: a
-per-probe direction map of light, traced through the global distance field with surface-cache light
-at hits (`bounce/cache/`, `bounce/probeRayWgsl.ts`, `lighting/surfaceCache/hitWgsl.ts`), a budget of
-probes per frame (level's `radianceProbeBudget` × `screenProbeUpdateSpeed`, `bounce/`). Screen
+switch over it: off, the image `bounce: false` draws, and nothing of it fetched or held). World probes hold a probe cache: a
+per-probe direction map of light, traced through the world field with surface-atlas light
+at hits (`bounce/cache/`, `bounce/probeRayWgsl.ts`, `lighting/surfaceAtlas/hitWgsl.ts`), a budget of
+probes per frame (level's `radianceProbeBudget` × `viewProbeUpdateSpeed`, `bounce/`). View
 probes read it for rays the screen and near scene did not answer, and light pixels (below). Hit
 light = cache's final lighting: declared lights' direct light, shadows traced through the field,
 sky, cache's own radiosity.
 
-Its code — probes and pool, radiance cache, screen probes' kernels and passes, irradiance field,
-reservoir gather, the translucency volume's making and its own cache — is the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
+Its code — probes and pool, probe cache, view probes' kernels and passes, diffuse grid,
+resampled gather, the translucent light volume's making and its own cache — is the `bounce` family (`modules/bounce/bounceCode.ts`), behind a row of the pass slots
 (`modules/bounce/engine.ts`, `BOUNCE_SLOT`): fetched as the preparation starts where an image would
 run it (the bounce asked; the reservoirs gather none without it, `bounce: false` drawing the sky
-light's image whatever the final gather says); its ask rigs the probes and asks the screen probes'
+light's image whatever the final gather says); its ask rigs the probes and asks the view probes'
 kernels at each frame entry. While it is absent no probe is rigged, the pre-light step tells the
 lighting the probes left it nothing and the metrics count none (`castNoProbes`): the image of
 `bounce: false`. A session whose preparation ended without the code wakes for it
@@ -24,12 +24,12 @@ probes (`askBounce`). So does one whose rig comes to be owed after its first ima
 the host's word on with the code loaded, a view that draws light after one that drew none, a lamp, a
 sky light or a surface that gives light come later (`wakeForRig`). What the rest reads
 whatever the bounce does stays in `lighting/bounce/` — settings, the rules of what casts, the marks'
-shapes, the writer of the lighting's words, the holds' releases, the screen probes' store
+shapes, the writer of the lighting's words, the holds' releases, the view probes' store
 (`screen/store.ts`: the settings' watch, the metrics, the meshes' grid the reflections share, the
-stand-ins — the grid and the stand-ins given back at the module's stop, `ScreenProbeStore.release`, the
+stand-ins — the grid and the stand-ins given back at the module's stop, `ViewProbeStore.release`, the
 grid kept where the reflections' meshes' stage culls through it: the store its one owner, which gives it
 back at a later stop that finds none culling or at its disposal), the meshes' stage the reflections run too (`screen/meshStage.ts`) — and in
-`lighting/translucencyGi/` — the volume's texture or its stand-in the blends and the fog bind, its
+`lighting/translucentBounce/` — the volume's texture or its stand-in the blends and the fog bind, its
 layout, settings and read texts. Tests, proofs and the bench read the module's interior through its
 kit (`modules/bounce/kit.fixture.ts`).
 
@@ -37,14 +37,13 @@ The module's word (`world.modules.set('bounce', …)`, the world's gate read liv
 into the session's word every image reads (`rt.bounce.wanted` = the host's `bounce` word, while the
 module runs, the session is not waking for its code and its probes were not refused). `bounce: false` keeps the pool for a
 switch back; the module's stop gives back everything (`modules/bounce/release.ts`): the probes and
-their radiance cache, the irradiance field's and the translucency volume's own caches, each view's
-screen probes, translucency volume and reservoirs, the screen probes' kernels, the field's
+their probe cache, the diffuse grid's and the translucent light volume's own caches, each view's
+view probes, translucent light volume and reservoirs, the view probes' kernels, the field's
 occlusion, the meshes' grid and the stand-ins, retired, the last image's counts and a refused rig's
 reason forgotten; the session's close gives them back through the same release. Started again after
 the first image, the images are the module off's, no frame held, until the code rigged the probes
-again and what the image's gather reads answered — the screen probes' kernels, or the short-range
-occlusion's and the irradiance field's probes or the reservoirs' kernels where they gather
-(`wakeBounce`, `askScreenProbes`, `askGatherAhead`) —, then bounce, converging as after a first rig ([Modules](modules.md)).
+again and what the image's gather reads answered — the view probes' kernels, or the near occlusion's and the diffuse grid's probes or the reservoirs' kernels where they gather
+(`wakeBounce`, `askViewProbes`, `askGatherAhead`) —, then bounce, converging as after a first rig ([Modules](modules.md)).
 
 ## Where probes are
 
@@ -59,21 +58,21 @@ level: sky light answers (below).
 A level holds 110 592 cells, four 442 368; a probe is made only
 for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/pool/`).
 
-- Image casting screen probes marks from their points once placed (uniform ones, one per tile, and
+- Image casting view probes marks from their points once placed (uniform ones, one per tile, and
   adaptive ones: `bounce/pool/poolMarkWgsl.ts`, `markProbes`). Pool pass runs after placement
-  (`frame/render/preLight.ts`: `placeScreenProbes`, `encodeQueuedBounce`, `traceScreenProbes`);
+  (`frame/render/preLight.ts`: `placeViewProbes`, `encodeQueuedBounce`, `traceViewProbes`);
   placement also asks the probes of their pixels (`screenData`).
 - Each point finds the finest level holding it (where two levels share the answer, per-pixel
   per-frame noise marks both in turn) and sets a bit for each of the eight probes around it; sky
   marks nothing.
 - Image casting none marks from last image's cast points; if none, a thread takes a pixel of the
-  image downsampled by `screenProbeInterpolateDownsampleFactor` (2) then
-  `screenProbeMarkDownsampleFactor` (2), one of a four-rooks pattern turning with frame
+  image downsampled by `viewProbeInterpolateDownsampleFactor` (2) then
+  `viewProbeMarkDownsampleFactor` (2), one of a four-rooks pattern turning with frame
   (`markImage`).
 - Same pass (`modules/bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
-  `screenProbeRadianceCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
+  `viewProbeProbeCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
 - Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
@@ -82,18 +81,18 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
 
 Full update (`modules/bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
 image marks, traces all in that image, no budget. Happens on pool's first pass, the pass after
-radiance cache maps were remade, and when sun colour (first directional light giving indirect
+probe cache maps were remade, and when sun colour (first directional light giving indirect
 light) or sky light colour changes by more than 4× between images (`frame/prepare/globalLighting.ts`;
-setting `surfaceCachePropagateGlobalLightingChange`, on by default, turns the last off). Any other
+setting `surfaceAtlasPropagateGlobalLightingChange`, on by default, turns the last off). Any other
 light or placement change only reopens the series: probes traced anew at budget.
 
 ## What lit passes read
 
 A one-layer table (`bounce/atlas.ts`) names the pool slot holding each
 cell of each level (`publishTable` of `modules/bounce/pool/poolWgsl.ts`). Table names a probe once its first
-trace is queued, forgets it when given back; radiance cache tags say which cell and level a map was
-made for, mismatch = none. Screen probes find eight probes round a point in it, read their maps
-(`bounce/screen/cacheReadWgsl.ts`).
+trace is queued, forgets it when given back; probe cache tags say which cell and level a map was
+made for, mismatch = none. View probes find eight probes round a point in it, read their maps
+(`bounce/viewProbes/cacheReadWgsl.ts`).
 
 ## What is traced, in what order
 
@@ -104,17 +103,17 @@ made for, mismatch = none. Screen probes find eight probes round a point in it, 
 - Already-traced probes take what budget leaves, by priority: frames from probe's trace to last use,
   over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`) until every
   probe is traced since lights last changed; then series closes, frame holds.
-- A probe costs a whole map's cost, 1/4 past `screenProbeRadianceCacheDownsampleDistance`, 4× within
-  `screenProbeRadianceCacheSupersampleDistance`.
-- Budget = level's `radianceProbeBudget` (100, 150 or 350 probes) × `screenProbeUpdateSpeed` (held
+- A probe costs a whole map's cost, 1/4 past `viewProbeProbeCacheDownsampleDistance`, 4× within
+  `viewProbeProbeCacheSupersampleDistance`.
+- Budget = level's `radianceProbeBudget` (100, 150 or 350 probes) × `viewProbeUpdateSpeed` (held
   0.5 to 4): a probe count, not a duration (`passMs` in `metrics.bounce` publishes last pass
   duration).
-- Probe map traced in 8 by 8 ray tiles. Default (`screenProbeRadianceCacheTraceTiles: 'automatic'`):
-  screen probes add their pixels' cosine lobes to world probes round them (`scatterLobes`), and each
+- Probe map traced in 8 by 8 ray tiles. Default (`viewProbeProbeCacheTraceTiles: 'automatic'`):
+  view probes add their pixels' cosine lobes to world probes round them (`scatterLobes`), and each
   world probe's tiles are cut by them: first-level tile (half side) cut in four where lobes weigh
   anything in its direction, again where they weigh more than
-  `screenProbeRadianceCacheSupersampleTileBrdfThreshold` (0.1), as far as probe distance allows (one
-  level past downsample distance, two within it, three within supersample distance). No screen
+  `viewProbeProbeCacheSupersampleTileBrdfThreshold` (0.1), as far as probe distance allows (one
+  level past downsample distance, two within it, three within supersample distance). No view
   probe lobes, or `'half'`, `'full'`, `'supersampled'` (one level for every probe): uniform tiles.
 - New trace replaces probe map's radiance: written whole into raw atlas, then filtered with six
   neighbours' into final.
@@ -122,39 +121,39 @@ made for, mismatch = none. Screen probes find eight probes round a point in it, 
 ```ts
 const world = createWorld(canvas, {
   // Trace at twice the resolution the directions the pixels read most (lobes weighing above 0.2 rather than 0.1).
-  screenProbeRadianceCacheSupersampleTileBrdfThreshold: 0.2,
-  // The irradiance field gathers the indirect light; its probes are moved off the surfaces before they are traced.
-  finalGatherMethod: 'irradianceField',
-  radianceCacheIrradianceProbeOffsetMode: 'gbuffer', // 'none', 'gbuffer' (the default) or 'globalDistanceField'
+  viewProbeProbeCacheSupersampleTileBrdfThreshold: 0.2,
+  // The diffuse grid gathers the indirect light; its probes are moved off the surfaces before they are traced.
+  finalGatherMethod: 'diffuseGrid',
+  probeCacheIrradianceProbeOffsetMode: 'gbuffer', // 'none', 'gbuffer' (the default) or 'worldField'
 })
 ```
 
-Irradiance field probes need not stay on cell centre (`radianceCacheIrradianceProbeOffsetMode`):
+Diffuse grid probes need not stay on cell centre (`probeCacheIrradianceProbeOffsetMode`):
 
 - `'gbuffer'`: before a queued probe is traced, one workgroup looks at its projected pixel and 63
-  more within 16 pixels (`modules/bounce/irradianceField/offsets.ts`); each pixel showing a surface at least as
+  more within 16 pixels (`modules/bounce/diffuseGrid/offsets.ts`); each pixel showing a surface at least as
   near as the probe votes for a place 1/5 along its normal and 4/5 toward the eye, 3/4 of 1/4 cell
   off the surface, if within 1/4 cell of cell centre; probe stands at mean of votes (keeps place if
   none voted).
-- `'globalDistanceField'`: probe within 1/20 cell of a global-distance-field surface tries 64 places
+- `'worldField'`: probe within 1/20 cell of a world-field surface tries 64 places
   within 1/4 cell and moves to the one farthest from surfaces.
 - `'none'`: every probe on cell centre.
 - Offset lasts with probe slot; adaptive probes move like others.
-- Reference differences: with `'globalDistanceField'` found place is added to the offset the probe
+- Reference differences: with `'worldField'` found place is added to the offset the probe
   already had, and the sum is held within 1/4 cell of cell centre, as `'gbuffer'` votes are.
 
 A probe ray leaving the scene reaches sky (`lighting/atmosphere/skyReadWgsl.ts`): share of ray scene
 lets through × sky light cube radiance in its direction (sky above horizon, sky light ground colour
 below, black default), only where a sky light gives it (sky module's `skyLight` part).
 
-- Pixel screen probes read takes sky light diffuse from them; pixel they did not read takes sky
+- Pixel view probes read takes sky light diffuse from them; pixel they did not read takes sky
   light's own unoccluded irradiance (`bounce/applyWgsl.ts`).
 - Scene with no sky light: environment (ambient, hemisphere) is the pixel's own term.
 - Sky light capturing in real time: probes wait for its first capture.
 - A lamp or a sky light that lights the world rigs the probes, as Lumen has no lamp term. Bounce off,
   or the sky's first capture not there yet: sky light lights with unoccluded irradiance everywhere.
 - Last lamp gone: rigged probes keep working, on sky light and emissive surfaces, and lamp's light
-  leaves. A world with neither lamp nor sky light rigs none, casts no screen probe, and its emissive
+  leaves. A world with neither lamp nor sky light rigs none, casts no view probe, and its emissive
   surfaces bounce no light.
 - A capture of the scene that lights it, no lamp in the world: no global illumination in its view,
   as Lumen allows none there. With a lamp it still reads the probes and its eye moves them.
@@ -162,29 +161,29 @@ below, black default), only where a sky light gives it (sky module's `skyLight` 
   lamp. The same colour given again at a relight changes nothing.
 
 A cell no probe holds, or probe never traced for it, answers "not yet": next level reads and, past
-last, sky light. A surface hit by a probe ray, screen probe ray or reflection is read in surface
-cache (`lighting/surfaceCache/hitWgsl.ts`). A hit where cache holds no card, or no mesh card covers
-the point, is dark, fills as cards are captured. Bounce counts publish probes alive and holding
+last, sky light. A surface hit by a probe ray, view probe ray or reflection is read in surface
+atlas (`lighting/surfaceAtlas/hitWgsl.ts`). A hit where cache holds no imprint, or no mesh imprint covers
+the point, is dark, fills as imprints are captured. Bounce counts publish probes alive and holding
 nothing yet (`liveProbes`, `unfilledProbes`).
 
-Probe ray cut at `screenProbeMaxTraceDistance` (200 m default, the one distance probes and surface
-cache lighting trace to; a reflected ray has its own, `reflectionMaxTraceDistance`), past which sky answers. It leaves the probe centre, at nearest
-probe ray start = diagonal of probe cell, and marches the global distance field (`gdfTrace`,
+Probe ray cut at `viewProbeMaxTraceDistance` (200 m default, the one distance probes and surface
+atlas lighting trace to; a reflected ray has its own, `reflectionMaxTraceDistance`), past which sky answers. It leaves the probe centre, at nearest
+probe ray start = diagonal of probe cell, and marches the world field (`gdfTrace`,
 [Distance fields](distance-fields.md#distance-fields)): at most 256 steps per clipmap, surface
 expanded by largest distance march read, ray stopped on a sample no mesh covers by noise; a ray
-starting inside a surface brings back no light. Hit light read in surface cache at march end point
+starting inside a surface brings back no light. Hit light read in surface atlas at march end point
 (`scGlobalHit`): field gradient gives face, object grid cell one voxel off it gives objects near (up
-to four, nearest first) whose mesh cards are read, three voxels wide, until weights reach 0.9, ray
-cone at hit = radius, coarsest card page, no feedback written. Still view whose cut refines or whose
+to four, nearest first) whose mesh imprints are read, three voxels wide, until weights reach 0.9, ray
+cone at hit = radius, coarsest imprint page, no feedback written. Still view whose cut refines or whose
 pages arrive marks new surfaces' cells again (`modules/bounce/pool/pool.ts`,
 `frame/render/encodeLights.ts`). Frame metrics publish pool state as `metrics.bounce`
 (`BounceFrameMetrics`): probes exist, alive, still unfilled, cells marked and refused, probes
 queued, placements holding a box (`geometry/dag/placement/placementBoxes.ts`).
 
-## What pixels read of screen probes
+## What pixels read of view probes
 
-Code `bounce/screen/`, settings `screenProbe…` in
-`bounce/screenProbeOptions.ts`. A screen probe ray the screen did not answer is answered by one
+Code `bounce/viewProbes/`, settings `viewProbe…` in
+`bounce/viewProbeOptions.ts`. A view probe ray the screen did not answer is answered by one
 scene stage (`traceSceneWgsl.ts`, one pass), in order:
 
 - The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
@@ -194,19 +193,19 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   pixel its ray enters, and the change would move it back, one image in two, onto the surface the
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
-- Ray marched through global distance field from where screen lost it (two biases back) to range
-  radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
+- Ray marched through world field from where screen lost it (two biases back) to range
+  probe cache is trusted (`spLocalReachBiased`); hit gives surface atlas final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
 - Ray leaving probe's surface that the field says meets that same surface again in the fade
   (`spMetOwnSurface` in `spMarch`, #1598): a hit within two of the field's texels of the probe's
   plane, the field's face there within 60° of the probe's normal. A level's field is as thick as
   its texel, so a ray leaving a flat face at a low slant stays within it. On a van's rear face at
   67 m, the 60° and 85° rays met the face again 29–38 cm on, faded to nothing: more than half the
-  rays black, the face blotchy. Such a ray is answered as one that met nothing (radiance cache or
+  rays black, the face blotchy. Such a ray is answered as one that met nothing (probe cache or
   sky). A ray into the surface, a hit past the fade, and a hit on another surface (a wall across a
   corner, its face turned from the probe's) are answered as before. Cost: a few operations per hit
-  in the fade, and the radiance cache's read for the rays it frees.
-- Radiance cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
+  in the fade, and the probe cache's read for the rays it frees.
+- Probe cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
   distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
   the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
   the wall. Each read as standing in the surface's plane: parallax correction balances only between
@@ -219,19 +218,19 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   by its share and the pixels' history averages them. Drawn at nothing, a probe took the finer
   level to its very edge: there its rays traced twice as far and read cells twice as wide, a line of
   light round the eye at each level's edge that moved with it.
-- `screenProbeSceneTraces` turns march off: screen, then radiance cache alone. Stage asks for surface
-  cache (`demandSurfaceCache`) as reflections do.
+- `viewProbeSceneTraces` turns march off: screen, then probe cache alone. Stage asks for surface
+  atlas (`demandSurfaceAtlas`) as reflections do.
 
-Pixel keeps one `rgba32uint` texture of four words (`SCREEN_PROBE_FORMATS.history`), each
+Pixel keeps one `rgba32uint` texture of four words (`VIEW_PROBE_FORMATS.history`), each
 accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
 reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-short-range occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
+near occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
 history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
 
-- Two counts a pixel, each up to `screenProbeMaxFramesAccumulated` images (10), new sample at the
+- Two counts a pixel, each up to `viewProbeMaxFramesAccumulated` images (10), new sample at the
   engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
   the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
-  leaves whole where the occlusion's 3 × 3 clamp holds its history (`screenProbeOcclusionClampScale`
+  leaves whole where the occlusion's 3 × 3 clamp holds its history (`viewProbeOcclusionClampScale`
   above zero: a moved occluder is followed by the clamp, not by a cut history). How far the clamp
   moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
   the word, which a still view's noise stays under; where a mover stands over or beside the pixel
@@ -281,7 +280,7 @@ history, the young history's filter's words laid over it where the temporal pass
   This replaces the fast update's cut to one image and the hold there; they remain the floor where
   the pre-blur holds less than the weight of the pixel and one neighbour.
   - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
-    under a moving body: three wheels. Given way wholly (`screenProbeMaxFastUpdate` 1), the raw short
+    under a moving body: three wheels. Given way wholly (`viewProbeMaxFastUpdate` 1), the raw short
     history showed blotches a probe tile wide behind the car.
   - Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
     box and kept a soft lobe of it. Without the stop, a road pixel the darkness just left took the
@@ -300,7 +299,7 @@ history, the young history's filter's words laid over it where the temporal pass
     texel and occlusion texel, about 60 operations each; sixteen more where its history is cut under
     two images. Nothing else reads them.
 - The light's short memory, no setting, a cut beside the fast update's for a change no mover
-  explains (`spLightChanged`; one `r32uint` a pixel and a turn, `SCREEN_PROBE_FORMATS.short`): the
+  explains (`spLightChanged`; one `r32uint` a pixel and a turn, `VIEW_PROBE_FORMATS.short`): the
   luminance the integration left the pixel the image before and the noise it read with, two half
   floats. The noise is the relative deviation of the four probes the pixel reads (by their weights:
   what one probe drawn of them, or their weights moved by the jitter, makes of an image), the last
@@ -317,7 +316,7 @@ history, the young history's filter's words laid over it where the temporal pass
     contacts stayed behind the car for 6 to 10 images; a still view's flicker rose. With the fast
     update the floor and the noise measured, a still pixel is written bit for bit as before.
   - The integration leaves its light (its 11-11-10 word), the moving share with the noise (half
-    floats), rough specular and back in one `rgba32uint` texel (`SCREEN_PROBE_FORMATS.integrated`,
+    floats), rough specular and back in one `rgba32uint` texel (`VIEW_PROBE_FORMATS.integrated`,
     three textures before, the same bytes), and a downsampled integration's offsets are read as a
     sampled texture: the temporal pass binds 10 sampled textures (11 with the offsets; 16 with the
     reflection group's) and 4 storage ones, WebGPU's defaults, at every level; 7 storage with the
@@ -376,14 +375,14 @@ history, the young history's filter's words laid over it where the temporal pass
   texture is admitted on its own after the probes: refused by the budget, the probes are drawn as
   without the filter (no pixel set aside; the occlusion keeps its own count near movers, the view of
   the history's frames shows the bounced light), said once, and it comes in when room does.
-- View `screen-probe-history-frames` rides the same path: every lit pixel is set aside, and the
+- View `view-probe-history-frames` rides the same path: every lit pixel is set aside, and the
   filter gives the lighting its counts in place of its words (light's frames red, occlusion's green,
   over the longest; blue where the filter stands in), under the exposure the bounced light's view
   (`BOUNCE_LIGHT_VIEW`) multiplies back; the history is left as it is. No pass, binding or program
   more.
-- `screenProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
+- `viewProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
   images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
-  (`screenProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
+  (`viewProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
   image's probes it reads.
 - The moving probes' history, without that setting, no setting of its own (`spMovingHistory` in
   `probeFilterWgsl.ts`, #1598). A probe some of whose rays meet what moves against it (`probeMoving`
@@ -401,7 +400,7 @@ history, the young history's filter's words laid over it where the temporal pass
   no ray fell in, a texel with no history, an image with none. The temporal filter of the probes
   therefore runs at every level that casts, with its two history textures. Cost: one pass over the
   probes' texels, four history reads per moving probe's texel.
-- Spatial filter (`spatialWgsl.ts`, `screenProbeSpatialFilterPasses` passes): a probe's texel
+- Spatial filter (`spatialWgsl.ts`, `viewProbeSpatialFilterPasses` passes): a probe's texel
   averages the same texel of the four probes beside it, each by its depth and by the angle of its
   hit seen from the probe. A disoccluded probe drops the angle test. A probe over a hundredth of its
   rays moving drops it too and takes eight probes more (the diagonals, two tiles off), but on its
@@ -426,21 +425,21 @@ history, the young history's filter's words laid over it where the temporal pass
   pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
   open sky leaves, tone-mapped, bilinear in probe octahedron, mixed toward diffuse light over pi by
   roughness (`integrateWgsl.ts`, `SP_ROUGH_SPECULAR`), for pixel at or under
-  `screenProbeMaxRoughnessToEvaluateRoughSpecular` (0.8; `…ForFoliage` for transmitting sheets,
+  `viewProbeMaxRoughnessToEvaluateRoughSpecular` (0.8; `…ForFoliage` for transmitting sheets,
   reflections' level row: 0.4 at `high`, 0.8 above and where off). World probes no longer light
   specular of opaque pixels whose reflection ray is not traced; reflections' resolve reads it
   (`screenRoughAt`, under `screenSpecularOcclusion`).
 - Pixel with physical lobes (clear coat) never takes the whole-traced-reflection shortcut: rough
   specular is evaluated on base normal and roughness.
 - Sheet back: irradiance of probes along opposite hemisphere, gathered where
-  `screenProbeTwoSidedFoliageBackfaceDiffuse` on and level allows (`high` not; `ultra`, `cinematic`
+  `viewProbeTwoSidedFoliageBackfaceDiffuse` on and level allows (`high` not; `ultra`, `cinematic`
   yes), pixel's own side otherwise (`screenBackAt`).
-- Short-range occlusion keeps bent normal (mean unoccluded horizon-search directions, in pixel
-  frame, 11 + 11 + 10 bits, amount in fourth word) where `screenProbeBentNormal` on and level allows
+- Near occlusion keeps bent normal (mean unoccluded horizon-search directions, in pixel
+  frame, 11 + 11 + 10 bits, amount in fourth word) where `viewProbeBentNormal` on and level allows
   (`ultra`, `cinematic`); specular occlusion = share of reflection cone covered by open-sky cone.
-  Thin double-sided sheet pixels: amount mixed toward 1 by `screenProbeOcclusionFoliageStrength`
+  Thin double-sided sheet pixels: amount mixed toward 1 by `viewProbeOcclusionFoliageStrength`
   (level row default, 0.7; `balanced` preset writes 1) before blending with history.
-- Short-range occlusion's noise (its slices' angle, its steps' offset, the hemisphere's rays) is the
+- Near occlusion's noise (its slices' angle, its steps' offset, the hemisphere's rays) is the
   blue noise of its texel, not of the pixel the texel stands for: at half size (`high`) that pixel
   is two apart from its neighbours' and moves among its cell's four every image, so the mask read
   there was blue neither across the texels nor in time, and a texel's neighbourhood and images drew
@@ -519,7 +518,7 @@ Code `lighting/reflections/` (the view, what the lighting, the probes and the fo
 read whatever the trace does) and `modules/reflections/` (the trace, its kernels and its
 accumulation), settings `contracts/reflectionOptions.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
-texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or radiance cache).
+texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or probe cache).
 The trace is the `reflections` module, on by default, a switch over `reflectionQuality`: off, the
 settings resolve as `'off'` whatever the level says, the see-through surfaces are drawn by the
 raster, and the trace's code is never fetched ([Modules](modules.md)).
@@ -531,7 +530,7 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   where its lobe traces, draws its ray (direction, cone angle, inverse ray pdf at least 10⁻⁵,
   negative for first-person object pixel) into the ray texture beside pixel depth (negated where it
   casts none). Ray goes as far as longest ray whatever pixel roughness.
-- A ray the screen missed marches the global distance field, which melts what is thin. One of the
+- A ray the screen missed marches the world field, which melts what is thin. One of the
   opaque layer whose pixel roughness is at most 0.1 (none past 0.15, drawn by the noise between), and whose march came within a voxel of a
   surface after leaving its own, or met one, is then traced through the scene's triangles from
   there, its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
@@ -543,8 +542,8 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1, as reference).
-  Without it a transparent surface reflects, along mirror direction, screen probes' radiance cache
-  where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, and,
+  Without it a transparent surface reflects, along mirror direction, view probes' probe cache
+  where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
   device granting 23 sampled textures per stage (`grantsTranslucentReflection`), environment alone
   otherwise. Its front pass writes covering depth alone.
@@ -690,35 +689,35 @@ shortened to 10.6 of 12 weighs 0.19: its own, no tap read); radius the lobe's fo
 distance × 3 r² over a pixel at depth plus hit distance) or, while young,
 `reflectionBilateralRadius` / √(images + 1) where wider, held to `reflectionBilateralRadius`; none for a
 true mirror whose hit's light carries no noise of the image — its one ray is its reflection —, the young
-reach for one whose hit lighting draws soft shadows or paths past a bounce (`bilateralHitNoisy`: hit
-lighting on, shadow mode soft or bounces past one); taps twice the setting's over images + 1 while
+reach for one whose hit shading draws soft shadows or paths past a bounce (`bilateralHitNoisy`: hit
+shading on, shadow mode soft or bounces past one); taps twice the setting's over images + 1 while
 young, never fewer; a quiet pixel's neighbours weighed by the share's square (and by the share for
 luminance), fading out as its history fills; edge weight and tonemap of the law. The composition is the
-reference's spatial filter's, not the screen probes': the pixel's own sample weighs one, the taps a
+reference's spatial filter's, not the view probes': the pixel's own sample weighs one, the taps a
 2 × 2-seeded disc. A settled pixel whose footprint is under a pixel keeps its own. The traced
 translucency's filter takes the same law over its own lobe's term (the radius times saturate(8 r)), a
 smooth front's path kept as it is. Rays, resolve, accumulation and filter read top-layer roughness pulled
 toward a mirror under `reflectionSmoothBias` (0.1, a declared deviation: the reference has none; 0 turns
 it off) — the lobe the rays are drawn from (`reflectionCastRay`). A pixel whose lobe casts no ray
 (rougher than `reflectionMaxRoughnessToTrace`) reflects surroundings through its lobe and, where
-screen probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
+view probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
 lobe share in the band where its ray gives way (`reflectionRoughnessFadeLength`), resolve reading
 the share no ray answered from reflection target alpha (`reflectionLeftShare`). Environment alone
 answers transparents and the part of a ray scene did not settle, sky light's where one shines.
 
 A hit's history under jitter: a still hit is read in the last lit image at the pixel it was found
 at, carried there by the camera's motion alone, the change of sub-pixel jitter between the two
-images taken out (`stillPast`, `bounce/screen/vectorsWgsl.ts`; the reference's
+images taken out (`stillPast`, `bounce/viewProbes/vectorsWgsl.ts`; the reference's
 `GetHistoryScreenPosition` and `ReprojectHit`, whose `ClipToPrevClip` holds no jitter); a hit on a
 surface that moves by itself, at its own position (where it lies in its pixel, not the pixel's
-centre) less its vector, drawn without jitter. The screen probes take that position back to the
+centre) less its vector, drawn without jitter. The view probes take that position back to the
 world point it stood at with the last image's own jitter on, as the last view-projection drew it
 (`spMotionOf`): a dynamic surface that stands reads no speed whatever the jitter of either image,
 and a near probe never takes it for a moving light. The march puts a
 hit on the edge of the pixel it enters, and the change of jitter would move it back, one image in
 two, into the pixel the ray came from: a surface the depth test turns away or another light. The
 trace's hits (`reflectionPast`), the lit image's check of a scene hit (`reflectionLitHolds`) and a
-translucent surface's march (`translucentScreen`) read it, as the screen probes' hits
+translucent surface's march (`translucentScreen`) read it, as the view probes' hits
 (`spHitHistory`) and their pixels' and probes' histories (`spReproject`, `spHistoryLighting`,
 `spHistoryRadiance`: read where the last image's jitter put a still point, a history is resampled
 each image, its grain smeared and crawling), the reflections' histories (`temporalHistory`,
@@ -726,33 +725,32 @@ each image, its grain smeared and crawling), the reflections' histories (`tempor
 point's past by one function over the vectors each binds (`screenPast`).
 
 Before it, a ray the screen left near a pixel within the meshes' reach is traced through the meshes' own fields its pixel's cell
-lists (`trace/meshesWgsl.ts`, 1.8 m, the screen probes' trace distance), and on for a hit while it stands within four half voxels of
+lists (`trace/meshesWgsl.ts`, 1.8 m, the view probes' trace distance), and on for a hit while it stands within four half voxels of
 the global field over its surface's plane (`reflectionFieldBand`, at most twice that distance): there the field, its voxels (36 cm in
 the finest clipmap) coarser than the gap under a car's floor, holds road and floor as one, and its march slid through the gap and left
 the ray open — a mirror under a car showed the sky. A ray that meets nothing there is handed to the field at 1.8 m as before.
 
-Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
-distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
+Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the world field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
 screen stopped knowing the ray, less four half voxels of the clipmap holding that point, to longest
 ray (`reflectionMaxTraceDistance`, 2 km), scene edge or surface screen met, nearest. Surface expanded by
 largest distance read; step = distance × factor pixel noise draws between 0.95 and its reciprocal
 near a mirror (whole from a π/256 cone).
 
-- Surface hit read in [surface cache](surface-cache.md#surface-cache) final lighting (`scGlobalHit`,
-  `surfaceCache/hitWgsl.ts`): as for probe rays, but cards read on finest page of a card in atlas
+- Surface hit read in [surface atlas](surface-atlas.md#surface-atlas) final lighting (`scGlobalHit`,
+  `surfaceAtlas/hitWgsl.ts`): as for probe rays, but imprints read on finest page of a imprint in atlas
   (`reflectionHiResSurface`, on; off: coarsest), ray cone radius at hit (lobe's and pixel's). Grid
   object named by instance, which `hitInstances.ts` table turns into its cache placement.
 - Where lit image agrees with depth at hit it is taken instead when asked (`reflectionSampleSceneColor`, off by default, a declared deviation), light
-  fogged along ray. Hit no card gave weight to takes lit image where it holds the point, else sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
+  fogged along ray. Hit no imprint gave weight to takes lit image where it holds the point, else sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
 - March meeting nothing leaves scene: screen looked at once more from where ray leaves field's
   outermost clipmap (`gdfClipRayOutside`), then environment answers.
-- One switch, `screenProbeSceneTraces`, shared with screen probes. On and level traces: field takes
-  sizes of rays marched through it (`sizeForTraces`), surface cache and field object grid asked for
-  (`demandSurfaceCache`) and rays write cache feedback.
+- One switch, `viewProbeSceneTraces`, shared with view probes. On and level traces: field takes
+  sizes of rays marched through it (`sizeForTraces`), surface atlas and field object grid asked for
+  (`demandSurfaceAtlas`) and rays write cache feedback.
 - Bindings: field's six resources (`REFLECTION_FIELD_WGSL`, bindings 39 to 44 of trace group 0), its
   object grid (54), cache tables, depth and final layers, feedback buffer (45 to 53), placements
   table (55): fourteen of sixteen guaranteed sampled textures. Scene with no distance field binds
-  stand-in (`createNoFieldRead`), rays answer nothing; cache not made yet: `hitCards.ts` stand-ins.
+  stand-in (`createNoFieldRead`), rays answer nothing; cache not made yet: `hitImprints.ts` stand-ins.
 - Stage returns (hit light, or sky a ray reaches) take, before fog and under ray ceiling, sky light
   diffuse at hit normal (zero normal for sky) × `reflectionSkylightLeaking` (0 default: none), tint
   (`reflectionSkylightLeakingTintRed`, `…Green`, `…Blue`, white default) and hit average albedo

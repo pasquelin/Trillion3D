@@ -56,7 +56,7 @@ function closurePins(graph: GraphStore): Pin[] {
  * reads (`closurePins`) — that reads the time, the camera or the object (`FROZEN`), by the rank
  * of the node of `graph` it stands for (the call, for a node of a function) and what it reads, each
  * node and reading once, in the order of the ranks. Unreal's bake reads them alike, frozen
- * (`ExportMaterialProxy.h`): the warning the compiler gives names each.
+ *: the warning the compiler gives names each.
  */
 export function frozenNodes(graph: MaterialGraph, baked: readonly GraphOutput[]): FrozenNodeWire[] {
   const { graph: flat, origin } = flattenCalls(graph)

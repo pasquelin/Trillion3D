@@ -8,7 +8,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
  * from the depth `fadeout.x` over `1 / fadeout.y` (`shadowFadeoutOf`, none at 0); the sharpening a light asks
  * of its filtered visibility (`SceneLight.shadowSharpen`): its distance from one half stretched by `1 + 7 · sharpen`, the penumbra eight times narrower at 1,
  * the visibility left as it is at 0; and the two in the reference's order (`classicShaped`): sharpened, then squared by the blur's correction
- * (`ShadowProjectionPixelShader.usf`: the sharpen, then `ApplyPCFOverBlurCorrection`), before a cascade's blend and the fade-out.
+ * (: the sharpen, then `ApplyPCFOverBlurCorrection`), before a cascade's blend and the fade-out.
  */
 export const CLASSIC_PCF_WGSL = wgslBlock(
   'CLASSIC_PCF_WGSL',

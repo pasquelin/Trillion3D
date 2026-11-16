@@ -7,7 +7,7 @@ import { releaseOwned } from './lifecycle.ts'
 import { loadPreparedScene } from '../scene/drive/loadScene.ts'
 import { primePartitions } from '../scene/drive/partitionFrame.ts'
 import type { CellPrimeIo } from '../geometry/partition/cellsPrime.ts'
-import { partitionStreaming } from '../modules/worldPartition/world/engine.ts'
+import { partitionStreaming } from '../modules/worldGrid/world/engine.ts'
 import type { Inputs } from './prepare.ts'
 
 /** The scene the session draws: the one handed in, or the one the cache prepared, read through

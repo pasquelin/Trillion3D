@@ -3,7 +3,7 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { normalMatrix3 } from '../../../../math/src/matrix/matrix3.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
 import { halfExtent } from './objectBoxes.ts'
 
@@ -36,7 +36,7 @@ export function recordWords(buffer: ArrayBuffer): RecordWords {
 export interface ObjectSource {
   /** The world matrix of the placement, metres, by column. */
   readonly world: ArrayLike<number>
-  readonly field: MeshDistanceField
+  readonly field: MeshField
   /** The mesh's asset, in the scene's table. */
   readonly asset: number
   /** The placement's rank among the roots of the cut, for the passes that name a placement. */
@@ -50,7 +50,7 @@ export interface ObjectSource {
     readonly perInstance?: boolean
   }
   /** The view distance's scale those distances are taken at (`viewDistanceFactor`), as the cut takes
-   *  them: the reference's `MaxCullDistance * ViewDistanceScale` (`DistanceFieldObjectManagement.cpp`);
+   * them: the reference's `MaxCullDistance * ViewDistanceScale`;
    *  1 where none. */
   readonly drawScale?: number
   /** Whether an instance's distances cull it (`cutDrawDistanceCulling`), as the cut, the scene trace's
@@ -94,7 +94,7 @@ const extent = new Float64Array(3)
 export function objectWorldBox(
   out: Float64Array,
   world: ArrayLike<number>,
-  field: MeshDistanceField,
+  field: MeshField,
 ) {
   const { min, max } = field
   for (let k = 0; k < 3; k++) {
@@ -150,7 +150,7 @@ function takeWorld(world: ArrayLike<number>, high: Float32Array, at: number) {
 /** The transforms from word `d`: the world to the volume at `d + 4` and the volume to the world at
  *  `d + 24`, three rows of four each, then the scale on each volume axis. `extent` is left holding
  *  the volume's extent. */
-function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshDistanceField) {
+function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshField) {
   for (let k = 0; k < 3; k++) {
     volumeCentre[k] = 0.5 * (min[k] + max[k])
     half[k] = 0.5 * (max[k] - min[k])
@@ -188,7 +188,7 @@ function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshDistanc
 
 /** The volume's extent at word `at`, then how far a surface is expanded when a distance is taken: a
  *  share of the finest mip's voxel. */
-function writeExtent(f32: Float32Array, at: number, field: MeshDistanceField, share: number) {
+function writeExtent(f32: Float32Array, at: number, field: MeshField, share: number) {
   const bricks = field.mips[0].indirectionSize
   const size = length3(
     (share * extent[0]) / (bricks[0] * UNIQUE_BRICK),

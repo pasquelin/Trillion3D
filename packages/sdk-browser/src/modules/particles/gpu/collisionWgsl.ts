@@ -1,5 +1,5 @@
 // A particle's collision with the scene's depth, as Unreal's GPU particles collide
-// (`ParticleSimulationShader.usf`, `CollideWithDepthBuffer`, its improved test,
+// (`CollideWithDepthBuffer`, its improved test,
 // `IMPROVED_DEPTH_BUFFER_COLLISION`, the depth buffer collision Niagara's GPU module keeps): the depth
 // where the particle heads, one radius ahead of it, read back into the pool's frame, within the
 // image drawn at the depth's top left; the plane of that point and two neighbours; the sphere of the

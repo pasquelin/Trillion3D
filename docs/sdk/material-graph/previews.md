@@ -10,7 +10,7 @@ context.putImageData(new ImageData(new Uint8ClampedArray(data.buffer), width, he
 ```
 
 `capture.graphNode(graph, pin, { width, height, time, device })` previews one node of a graph or of a
-material function with no world: its value at each pixel of a unit square — its texture coordinates
+material part with no world: its value at each pixel of a unit square — its texture coordinates
 the pixel's place, u right and v down, its world position (u, 1 − v, 0) facing the camera at
 (0.5, 0.5, 1), its normal +z, its vertex colour white, its time `time` (0) —, as `data` (four bytes a
 pixel, sRGB, top row first) and `values` (four numbers a pixel, linear). A scalar shows grey, a pair

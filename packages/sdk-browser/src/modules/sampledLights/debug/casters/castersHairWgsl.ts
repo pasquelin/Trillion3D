@@ -19,7 +19,7 @@ import {
   VOXEL_PARAMS_WGSL,
   voxelTraversalWgsl,
 } from '../../../hair/view/engine.ts'
-import { EYE_RAY_WGSL } from '../../../../lighting/surfaceCache/sceneDebug/hardware/traceWgsl.ts'
+import { EYE_RAY_WGSL } from '../../../../lighting/surfaceAtlas/sceneDebug/hardware/traceWgsl.ts'
 import { CASTER_HIT_FOUND, CASTER_HITS_FORMAT, CASTERS_GROUP } from './castersWgsl.ts'
 
 /** @internal The object a hit of the hair carries: one of its own, for the colour of its own in the view of the instances. */

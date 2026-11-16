@@ -9,7 +9,7 @@ import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
 
 /** The groups of the modules — the sky, the guides, the animation's cinematics and graph, the
  *  hardware benchmark, the terrain, the audio, the effects, the browser compiler, the deformation,
- *  the foliage, the glTF export, the pawn, the world partition's page control —, each with its folders
+ *  the foliage, the glTF export, the avatar, the world grid's page control —, each with its folders
  *  and the files of it the core holds all the same (`NotInCore`), then those of the modules that
  *  light the image and of those that draw in it. */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
@@ -78,14 +78,14 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The sequencer and the cine camera, fetched with the cinematics family by a page that plays a
+    // The sequence player and the film camera, fetched with the cinematics family by a page that plays a
     // sequence or looks through a lens; the core holds only the hook the frame moves a playing
     // sequence by (`sdk-core/src/world/animation/sequenceSteps.js`).
     name: 'the cinematics',
     under: [
       'sdk-browser/src/cinematics/',
       'sdk-core/src/world/sequence/',
-      'sdk-core/src/world/camera/cine/',
+      'sdk-core/src/world/camera/film/',
     ],
     held: [],
   },
@@ -231,36 +231,36 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The pawn: the controllers of the character and of a possessed pawn, the spring arm they stand
-    // the camera on and the controls' part the family makes, fetched with the `pawn` family by the
-    // first world whose controls ask for one while its pawn module runs.
-    name: 'the pawn',
-    under: ['sdk-browser/src/modules/pawn/', 'sdk-core/src/modules/pawn/'],
-    // The module's price, which the core reads through its light doors (`modules/pawn/engine.ts`,
-    // `life/engine.ts`, `sdk-core/src/modules/pawn/engine.ts`): whether a kind of controls is the
+    // The avatar: the controllers of the character and of a possessed avatar, the arm camera they stand
+    // the camera on and the controls' part the family makes, fetched with the `avatar` family by the
+    // first world whose controls ask for one while its avatar module runs.
+    name: 'the avatar',
+    under: ['sdk-browser/src/modules/avatar/', 'sdk-core/src/modules/avatar/'],
+    // The module's price, which the core reads through its light doors (`modules/avatar/engine.ts`,
+    // `life/engine.ts`, `sdk-core/src/modules/avatar/engine.ts`): whether a kind of controls is the
     // family's and its round, the module's life in a world and its word on the controls, and the
     // descriptor the table lists.
     held: [
-      'sdk-browser/src/modules/pawn/pawnUse.js',
-      'sdk-browser/src/modules/pawn/life/life.js',
-      'sdk-core/src/modules/pawn/descriptor.js',
+      'sdk-browser/src/modules/avatar/avatarUse.js',
+      'sdk-browser/src/modules/avatar/life/life.js',
+      'sdk-core/src/modules/avatar/descriptor.js',
     ],
   },
   {
-    // The world partition's page control: its streaming sources, its grids' loading ranges, its
+    // The world grid's page control: its streaming sources, its grids' loading ranges, its
     // cells' events and the streaming's completion, fetched with the `partition` family by the
     // first `world.partition()` of a world whose partition module runs. The streaming itself is the
     // engine's (`geometry/partition/`), no part of it.
-    name: 'the world partition',
-    under: ['sdk-browser/src/modules/worldPartition/', 'sdk-core/src/modules/worldPartition/'],
+    name: 'the world grid',
+    under: ['sdk-browser/src/modules/worldGrid/', 'sdk-core/src/modules/worldGrid/'],
     // The module's price, which the core reads through its light doors
-    // (`modules/worldPartition/world/engine.ts`, `life/engine.ts`,
-    // `sdk-core/src/modules/worldPartition/engine.ts`): the refusal of a call while it is off and
+    // (`modules/worldGrid/world/engine.ts`, `life/engine.ts`,
+    // `sdk-core/src/modules/worldGrid/engine.ts`): the refusal of a call while it is off and
     // the one reading of its part `hlod`, its life in a world, and the descriptor the table lists.
     held: [
-      'sdk-browser/src/modules/worldPartition/world/word.js',
-      'sdk-browser/src/modules/worldPartition/life/life.js',
-      'sdk-core/src/modules/worldPartition/descriptor.js',
+      'sdk-browser/src/modules/worldGrid/world/word.js',
+      'sdk-browser/src/modules/worldGrid/life/life.js',
+      'sdk-core/src/modules/worldGrid/descriptor.js',
     ],
   },
   ...NOT_IN_CORE_LIGHTING,

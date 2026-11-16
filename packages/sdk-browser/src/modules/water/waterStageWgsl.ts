@@ -49,7 +49,7 @@ fn waterSunOf(P:vec3f,N:vec3f)->WaterSun{
  let index=rank-1u;
  let light=directLights.items[index];
  sun.toward=-light.directionCone.xyz;
- var color=light.colorIntensity.rgb*lightFunctionOf(light,P)*airTintOf(index,light,P);
+ var color=light.colorIntensity.rgb*lightPatternOf(light,P)*airTintOf(index,light,P);
  if(water.modes.z!=0u){color*=cloudShadowOnSurface(index,P);}
  sun.illuminance=color*lightStrength(light);
  sun.shadow=select(1.0,shadowFactor(i32(light.params.y),light,P,N,true),castsShadow(light));
@@ -234,7 +234,7 @@ const waterCompositeWgsl =
 /** The depth-only entry `fsWaterDepth`. */
 const waterDepthWgsl = (
   shade: CloudVertexText,
-) => `// The water's depth alone (\`singleLayerWaterDepthPrepass\`): the fragments the shading keeps.
+) => `// The water's depth alone (\`thinWaterDepthPrepass\`): the fragments the shading keeps.
 @fragment fn fsWaterDepth(in:VSOut,@builtin(front_facing) front:bool){${shade.entry}
  let g=blendGrads(in);
  if(!waterKeeps(in,blendBase(in,g),front)){discard;}
@@ -242,7 +242,7 @@ const waterDepthWgsl = (
 `
 
 /**
- * THE WATER'S FRAGMENT (`fsWater`), the colour of a pixel of single-layer water, written over the
+ * THE WATER'S FRAGMENT (`fsWater`), the colour of a pixel of thin water, written over the
  * scene (no blend: the scene behind is read from its copy, `waterVolume`): the surface lit by the
  * declared lights as a physical surface (its diffuse share under the coverage the base material has
  * over the water, `s.alpha`, its specular share whole), its ambient light and emission, the volume
@@ -250,9 +250,9 @@ const waterDepthWgsl = (
  * the reflection composite reads (`WaterOut`). The reflection is no part of it: no image-based light of the
  * water is added here, the composite adds it (`fsWaterComposite`) from the transparents' front
  * layer (`surfaceReflection`: the traced radiance where the water is the front surface of its pixel,
- * else the field's), weighed on the surface's reflectance as every reflection is; `singleLayerWaterReflection`
+ * else the field's), weighed on the surface's reflectance as every reflection is; `thinWaterReflection`
  * picks it (`water.modes.x`): none, the field alone (the captures and the sky), or the front layer. The sun of the volume is the
- * forward directional light (`directLights.forwardRank`), its colour times its light function and
+ * forward directional light (`directLights.forwardRank`), its colour times its light pattern and
  * the air's transmittance toward it, its shadow the shadow maps' (laid on the separated sun, `waterSunShadow.ts`). Under a view of the
  * lit image the water is lit as the view lights an opaque surface (`blendViewSurface`: the lighting view's grey, no specular, no
  * emission), and every view but the lighting one writes its term in place of the lit water (`waterViewText`).
@@ -288,7 +288,7 @@ const waterStage = (o: StageOptions, exclusion: boolean) =>
 /**
  * The water stage of the blend module of `key` (`../shader.ts`): `fsWater`, the water's fragment
  * (`waterStage`), on the lights split as the transmissive layers' are, and the surface read as theirs
- * (`stageSurface`). Only a scene with single-layer water holds it; the module's text is otherwise
+ * (`stageSurface`). Only a scene with thin water holds it; the module's text is otherwise
  * what it was. The water casts no contact shadow ray of its own, it is no translucent blend mode in the reference: its prologue is the
  * water's (`stagePrologue`), which sets no ask (`asksContact`), so its ray never marches, while its lights are
  * the module's (`scene`, as the transmissive stages' are, one text of the split term's functions in a module that holds

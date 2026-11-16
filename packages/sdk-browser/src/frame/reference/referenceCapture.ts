@@ -1,7 +1,7 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { CLOCK_ONLY, type DrawnBecause } from '../../diagnostic/why/names.ts'
-import type { ReferenceModeKeep, ReferenceMode } from './referenceMode.ts'
+import type { ExactModeKeep, ExactMode } from './referenceMode.ts'
 import { sampleOffsets } from './referenceSamples.ts'
 import type { ReferenceStand } from './referenceStand.ts'
 
@@ -54,7 +54,7 @@ const held = (metrics: ReferenceMetrics) =>
   owedToClock(metrics.drawnBecause)
 
 /** Shadows that draw coarser than they ask because of their page pool (`shadowResolutionBias` above
- *  0, `vsmStats.ts`): a pool the GPU budget shrank, or a full one whose fill raised the maps'
+ *  0, `pagedShadowStats.ts`): a pool the GPU budget shrank, or a full one whose fill raised the maps'
  *  resolution bias. Such an image never passes for the reference. */
 const shadowsReduced = (bias: number) =>
   new EngineError(
@@ -64,7 +64,7 @@ const shadowsReduced = (bias: number) =>
   )
 
 /** The hold's bounds, frames and seconds, from `started`; whether either is passed at `frames`. */
-const bounded = (mode: ReferenceMode, inputs: ReferenceInputs, started: number, frames: number) =>
+const bounded = (mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) =>
   frames >= mode.holdFrames || inputs.now() - started >= mode.holdSeconds * 1000
 
 /**
@@ -75,7 +75,7 @@ const bounded = (mode: ReferenceMode, inputs: ReferenceInputs, started: number, 
  * still drawn for (`drawnBecause`): coarse shadows as `REFERENCE_SHADOWS_REDUCED`, any other as
  * `REFERENCE_NOT_HELD`.
  */
-async function holdView(mode: ReferenceMode, inputs: ReferenceInputs, stand: ReferenceStand) {
+async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: ReferenceStand) {
   const started = inputs.now()
   for (let frames = 1; ; frames++) {
     stand.settleExposure()
@@ -106,7 +106,7 @@ async function holdView(mode: ReferenceMode, inputs: ReferenceInputs, stand: Ref
  * no longer holds, refused by name (`REFERENCE_NOT_HELD`), never drawn again at the same offset.
  * Returns that frame's metrics.
  */
-async function drawSample(mode: ReferenceMode, inputs: ReferenceInputs, sample: number) {
+async function drawSample(mode: ExactMode, inputs: ReferenceInputs, sample: number) {
   const started = inputs.now()
   for (let frames = 1; ; frames++) {
     inputs.render()
@@ -132,7 +132,7 @@ const withheld = (sample: number) =>
     { sample, reason: null, verdict: 'withheld' },
   )
 
-/** The samples ran past their bound (`ReferenceMode.samplesSeconds`) before sample `sample`. */
+/** The samples ran past their bound (`ExactMode.samplesSeconds`) before sample `sample`. */
 const samplesSlow = (sample: number, seconds: number, bound: number) =>
   new EngineError(
     'REFERENCE_SAMPLE_NOT_DRAWN',
@@ -152,7 +152,7 @@ const resized = (details: Record<string, number>) =>
  *  still view at its offset (`ReferenceStand.sample`), their light summed by the frame
  *  (`ViewOverrides.mean`): the image the last one shows, read back, is the reference. */
 async function drawSamples(
-  mode: ReferenceMode,
+  mode: ExactMode,
   inputs: ReferenceInputs,
   stand: ReferenceStand,
   [width, height]: number[],
@@ -212,9 +212,9 @@ export const refusedWhileDrawing = <T>(
  * the samples run past `mode.samplesSeconds`,
  * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
  * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
- * drew (`ReferenceMode.last`).
+ * drew (`ExactMode.last`).
  */
-export function referenceCapture({ mode, keep }: ReferenceModeKeep, inputs: ReferenceInputs) {
+export function referenceCapture({ mode, keep }: ExactModeKeep, inputs: ReferenceInputs) {
   let running = false
   const capture = async (asked?: ReferenceSize) => {
     if (running) throw captureBusy()

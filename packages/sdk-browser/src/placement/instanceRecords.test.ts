@@ -1,5 +1,5 @@
 // A copy of a model's instances carries its random number and fade group in its placement's record
-// (`PlacementInfo.random`, `customDepth`), made from its row: a row whose copy's data changed marks
+// (`PlacementInfo.random`, `markedDepth`), made from its row: a row whose copy's data changed marks
 // its record and draws the image again, though nothing moved; a row written as it was, or carrying
 // none, marks nothing. A new scale of the view's distances sends the fade groups' table again
 // (`copyFades.ts`), a few words, and makes no record again.

@@ -105,7 +105,7 @@ test('a capture refused its size says so, never reading the kept image', async (
 test('the exact image a capture draws is a frame: stamped, the views beside it drawn first', async (t) => {
   const { rt, backend, frame, shown } = await movingBackend(t)
   try {
-    const asking = t.mock.method(rt.vis.rootOffsets, 'askingCustomDepth', () => new Set([0]))
+    const asking = t.mock.method(rt.vis.rootOffsets, 'askingMarkedDepth', () => new Set([0]))
     await frame(40, 32)
     const stamp = rt.timing.mainImage
     const asked = asking.mock.callCount()
@@ -113,7 +113,7 @@ test('the exact image a capture draws is a frame: stamped, the views beside it d
     assert.equal((await backend.capture()).length, 44 * 32 * 4)
     assert.deepEqual(shown(), [44, 32])
     assert.notEqual(rt.timing.mainImage, stamp, 'the frame’s stamp')
-    assert.ok(asking.mock.callCount() > asked, 'the custom depth drawn before it')
+    assert.ok(asking.mock.callCount() > asked, 'the marked depth drawn before it')
     asking.mock.restore()
   } finally {
     backend.dispose()

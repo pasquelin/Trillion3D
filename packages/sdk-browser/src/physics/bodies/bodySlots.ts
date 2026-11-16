@@ -84,7 +84,7 @@ function namedBy(of: SlotIds['of']) {
  * earlier body, in a tick or a ray's hit, names nothing. `meshes` is the page's column of it, by
  * slot, for the poses; `nested` the slots of a compiled model's bodies that move their node.
  * `heard`, where set, is told each body made or let go of, by its node and engine id: what a
- * possessed pawn's arm passes through follows it (`../character/pawnBodies.ts`), read by
+ * possessed avatar's arm passes through follows it (`../character/avatarBodies.ts`), read by
  * `bodiesOf`.
  */
 export function createBodySlots(size: number) {
@@ -107,7 +107,7 @@ export function createBodySlots(size: number) {
     },
     /** Slot `index` given back: no id of it names anything until it is taken again. */
     release(index: number) {
-      // A world with no pawn in hand reads nothing more.
+      // A world with no avatar in hand reads nothing more.
       const owner = slots.heard ? ids.at(index) : null
       if (owner) slots.heard?.(nodeOf(owner), engineId(index, ids.generation[index]), false)
       ids.release(index)

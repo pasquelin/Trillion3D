@@ -39,9 +39,9 @@ export const CLOUD_TRACE_EXTRA_BINDING = {
   /** The empty-space table (`emptySpace.ts`), read by load. */
   startDistance: 0,
   /** The shadow maps' page table, projection data, uniforms and pool, as a blend pass samples
-   *  them (`vsmConsumerResources`), and the projection's view. */
-  vsm: { pageTable: 1, projectionData: 2, uniforms: 3, pool: 4 },
-  vsmView: 5,
+   *  them (`pagedShadowConsumerResources`), and the projection's view. */
+  pagedShadow: { pageTable: 1, projectionData: 2, uniforms: 3, pool: 4 },
+  pagedShadowView: 5,
   /** The view's light grid: the lists of lamps of its cells (`lightGrid.ts`). */
   tileLights: 6,
   /** The sky light's harmonics and its read uniform (`SkyLightDiffuseBindings`). */
@@ -188,11 +188,11 @@ export function cloudTraceExtraLayoutEntries(p: CloudTraceKey): GPUBindGroupLayo
     ...(p.emptySpace ? [computeTextureEntry(b.startDistance, 'unfilterable-float')] : []),
     ...(p.opaqueShadow
       ? [
-          computeBufferEntry(b.vsm.pageTable, 'read-only-storage'),
-          computeBufferEntry(b.vsm.projectionData, 'read-only-storage'),
-          computeUniformEntry(b.vsm.uniforms),
-          computeBufferEntry(b.vsm.pool, 'read-only-storage'),
-          computeUniformEntry(b.vsmView),
+          computeBufferEntry(b.pagedShadow.pageTable, 'read-only-storage'),
+          computeBufferEntry(b.pagedShadow.projectionData, 'read-only-storage'),
+          computeUniformEntry(b.pagedShadow.uniforms),
+          computeBufferEntry(b.pagedShadow.pool, 'read-only-storage'),
+          computeUniformEntry(b.pagedShadowView),
         ]
       : []),
     ...(p.localLights ? [computeBufferEntry(b.tileLights, 'read-only-storage')] : []),
@@ -201,7 +201,7 @@ export function cloudTraceExtraLayoutEntries(p: CloudTraceKey): GPUBindGroupLayo
   ]
 }
 
-/** What the options of the tracing read beyond the air: the virtual shadow maps' tables, bound
+/** What the options of the tracing read beyond the air: the paged shadow maps' tables, bound
  *  where the sun's opaque shadow is read, the light grid's lists, where the lamps light the cloud,
  *  the sky light's harmonics, where the scene has no air, and the clouds' shadow maps (or their
  *  stand-in), where the material's shade is read from them, and the empty-space table, where the
@@ -242,11 +242,11 @@ export function cloudTraceExtraEntries(
       : []),
     ...(p.opaqueShadow && maps
       ? [
-          { binding: b.vsm.pageTable, resource: { buffer: maps.pageTable } },
-          { binding: b.vsm.projectionData, resource: { buffer: maps.projectionData } },
-          { binding: b.vsm.uniforms, resource: { buffer: maps.uniforms } },
-          { binding: b.vsm.pool, resource: { buffer: maps.pool } },
-          { binding: b.vsmView, resource: { buffer: maps.view } },
+          { binding: b.pagedShadow.pageTable, resource: { buffer: maps.pageTable } },
+          { binding: b.pagedShadow.projectionData, resource: { buffer: maps.projectionData } },
+          { binding: b.pagedShadow.uniforms, resource: { buffer: maps.uniforms } },
+          { binding: b.pagedShadow.pool, resource: { buffer: maps.pool } },
+          { binding: b.pagedShadowView, resource: { buffer: maps.view } },
         ]
       : []),
     ...(p.localLights && tileLights

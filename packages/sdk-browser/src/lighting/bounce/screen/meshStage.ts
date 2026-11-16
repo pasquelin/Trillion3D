@@ -2,10 +2,10 @@ import { withoutBindings } from '../../../gpu/core/computeBindings.ts'
 import { MESH_FIELD_BOUNDS } from '../../distanceField/sceneBindings.ts'
 import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
 import {
-  MESH_DISTANCE_FIELD_TRACE_RULES,
-  resolveMeshDistanceFieldTrace,
-  type MeshDistanceFieldTraceSettings,
-} from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+  MESH_FIELD_TRACE_RULES,
+  resolveMeshFieldTrace,
+  type MeshFieldTraceSettings,
+} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import {
   resolveSettings,
   resolveSettingsStamped,
@@ -20,17 +20,17 @@ import {
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 
-/** @internal The storage buffers the widest stage of the screen probes that traces the meshes binds in all (`meshStageKernel`). */
+/** @internal The storage buffers the widest stage of the view probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
 /** @internal The same of the reflections (`reflectionMeshKernel`). */
 export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
 
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */
-const values = resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {})
+const values = resolveSettings(MESH_FIELD_TRACE_RULES, {})
 
 /** The stages that trace the meshes' fields: their setting, the storage buffers their widest kernel binds, and their name. */
 const MESH_TRACE_STAGES = [
-  ['screenProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, 'screen probes'],
+  ['viewProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, 'view probes'],
   ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, 'reflections'],
 ] as const
 
@@ -50,13 +50,13 @@ function sayMeshTraceRefused(
   rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
 }
 
-/** The settings of the meshes' fields trace of the view (`meshDistanceFieldTrace*`, off by default as the reference's project setting is). */
+/** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, off by default as the reference's project setting is). */
 export function meshTraceSettingsOf(
   rt: Pick<WebgpuPagesRuntime, 'context' | 'diag'>,
   device: Pick<GPUDevice, 'limits'>,
-): MeshDistanceFieldTraceSettings {
-  resolveSettingsStamped(MESH_DISTANCE_FIELD_TRACE_RULES, rt.context, values)
-  const settings = resolveMeshDistanceFieldTrace(values)
+): MeshFieldTraceSettings {
+  resolveSettingsStamped(MESH_FIELD_TRACE_RULES, rt.context, values)
+  const settings = resolveMeshFieldTrace(values)
   // A device that binds less than a stage leaves its rays to the global field, as its setting off does, and says so where the trace was asked.
   const granted = stageStorageGranted(device, 'compute')
   for (const [stage, wanted, name] of MESH_TRACE_STAGES) {
@@ -72,7 +72,7 @@ export function meshTraceSettingsOf(
   return settings
 }
 
-/** What the stage of either caller is drawn with (`meshStageOf`): the screen probes' kernels
+/** What the stage of either caller is drawn with (`meshStageOf`): the view probes' kernels
  *  (`meshStageKernel`, the bounce's code) or the reflections' (`reflectionMeshKernel`) — the layouts
  *  of the group 2 and of the grid, and the two stages, each read once `ready`. */
 export interface MeshStageKernel {
@@ -123,14 +123,14 @@ export const newMeshStageState = (): MeshStageState => ({
 })
 
 /**
- * Whether this image traces the meshes' fields for the screen probes (`meshDistanceFieldTrace`, the quality's allowance, the view's detail flag and `screenProbeMeshDistanceFieldTrace`), the probes
- * tracing the scene through the global distance field and not the scene's triangles.
+ * Whether this image traces the meshes' fields for the view probes (`meshFieldTrace`, the quality's allowance, the view's detail flag and `viewProbeMeshFieldTrace`), the probes
+ * tracing the scene through the world field and not the scene's triangles.
  */
 export const wantsMeshStage = (
-  trace: MeshDistanceFieldTraceSettings,
+  trace: MeshFieldTraceSettings,
   sceneTraces: boolean,
   traced: boolean,
-) => sceneTraces && !traced && trace.enabled && trace.screenProbes
+) => sceneTraces && !traced && trace.enabled && trace.viewProbes
 
 /** What the grid is told of an image, written over at each (`gridInputsOf`): the grid reads it at once. */
 const INPUTS: MeshGridInputs = {
@@ -160,7 +160,7 @@ function gridInputsOf(
   viewProjection: ArrayLike<number>,
   depth: MeshGridInputs['depth'],
   objects: MeshGridInputs['objects'],
-  settings: MeshDistanceFieldTraceSettings,
+  settings: MeshFieldTraceSettings,
 ): MeshGridInputs {
   const { cam } = rt.run.gate
   const inputs = INPUTS,
@@ -192,7 +192,7 @@ export function meshStageOf(
   encoder: GPUCommandEncoder,
   state: MeshStageState,
   kernel: MeshStageKernel,
-  settings: MeshDistanceFieldTraceSettings,
+  settings: MeshFieldTraceSettings,
   viewProjection: ArrayLike<number>,
   rays: GPUBuffer,
 ): MeshStageRun | undefined {

@@ -15,10 +15,10 @@ import {
 /** The most rays a light traces. */
 export const SHADOW_RAY_COUNT_MAX = 16
 
-/** The rays a trace that nothing averages takes (`vsmEffectiveRays`): a frame with no temporal accumulation (a still capture, antialiasing that is not temporal) or a
+/** The rays a trace that nothing averages takes (`pagedShadowEffectiveRays`): a frame with no temporal accumulation (a still capture, antialiasing that is not temporal) or a
  *  translucent fragment's own trace, which no mask denoise filters, where one ray (`shadowRayCountDirectional`, `shadowRayCountLocal`) would leave binary noise or a frozen
  *  pattern. A light of no ray (0, the default) keeps its filtered read, which holds no noise. */
-export const VSM_UNFILTERED_RAYS = 8
+export const PAGED_SHADOW_UNFILTERED_RAYS = 8
 
 /** The clipmaps, the coarse pages, the marking of pages and the first person clipmap. */
 const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
@@ -443,8 +443,8 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     /** Share (0.9, the default; from 0 to 1, a value outside is used as written and the easing then
      *  overshoots) of a shadow map's compute bias that the frame before keeps when it is eased, to
      *  smooth it over time; used while a time or load budget is on. @defaultValue 0.9 */
-    shadowDynamicResolutionPerVsmBiasHistoryWeight: number(
-      'shadowDynamicResolutionPerVsmBiasHistoryWeight',
+    shadowDynamicResolutionPerPagedShadowBiasHistoryWeight: number(
+      'shadowDynamicResolutionPerPagedShadowBiasHistoryWeight',
       0.9,
       ANY_NUMBER,
     ),
@@ -472,39 +472,39 @@ const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
     /** The widest angle, in radians (0.03, the default), a point, spot or rectangle light's ray may
      *  span from the light: smaller limits the penumbra's size on the screen, larger adds noise.
      *  Takes a finite number above 0. @defaultValue 0.03 */
-    shadowSmrtMaxRayAngleFromLight: positive('shadowSmrtMaxRayAngleFromLight', 0.03),
+    shadowMarchMaxRayAngleFromLight: positive('shadowMarchMaxRayAngleFromLight', 0.03),
     /** The steepest depth slope (0.05, the default) the trace extends an occluder's surface with
      *  behind a sample, for point, spot and rectangle lights: higher softens penumbra edges and can
      *  leak light behind a second occluder; 0 turns the extrapolation off. Takes a finite number of
      *  at least 0. @defaultValue 0.05 */
-    shadowSmrtExtrapolateMaxSlopeLocal: nonNegative('shadowSmrtExtrapolateMaxSlopeLocal', 0.05),
+    shadowMarchExtrapolateMaxSlopeLocal: nonNegative('shadowMarchExtrapolateMaxSlopeLocal', 0.05),
     /** The steepest depth slope (5, the default) the trace extends an occluder's surface with
      *  behind a sample, for directional lights: higher softens penumbra edges and can leak light
      *  behind a second occluder; 0 turns the extrapolation off. Takes a finite number of at least
      *  0. @defaultValue 5 */
-    shadowSmrtExtrapolateMaxSlopeDirectional: nonNegative(
-      'shadowSmrtExtrapolateMaxSlopeDirectional',
+    shadowMarchExtrapolateMaxSlopeDirectional: nonNegative(
+      'shadowMarchExtrapolateMaxSlopeDirectional',
       5,
     ),
     /** The dither (2, the default) of the start of a ray of a point, spot or rectangle light, in
      *  shadow map texels, which hides aliasing from too little resolution; too high leaks light
      *  near occluders; 0 shows the texels. Takes a finite number of at least 0. @defaultValue 2 */
-    shadowSmrtTexelDitherScaleLocal: nonNegative('shadowSmrtTexelDitherScaleLocal', 2),
+    shadowMarchTexelDitherScaleLocal: nonNegative('shadowMarchTexelDitherScaleLocal', 2),
     /** The dither (2, the default) of the start of a ray of a directional light, in texels of the
      *  clipmap level at the receiver's distance, which hides aliasing from too little resolution;
      *  too high leaks light near occluders; 0 shows the texels. Takes a finite number of at least
      *  0. @defaultValue 2 */
-    shadowSmrtTexelDitherScaleDirectional: nonNegative('shadowSmrtTexelDitherScaleDirectional', 2),
+    shadowMarchTexelDitherScaleDirectional: nonNegative('shadowMarchTexelDitherScaleDirectional', 2),
     /** The largest receiver-plane depth slope bias (50, the default) of a ray of a point, spot or
      *  rectangle light: low values show artifacts where the shadow resolution is short, high ones
      *  worsen light leaks near occluders and sparkles in shadow. Takes a finite number of at least
      *  0. @defaultValue 50 */
-    shadowSmrtMaxSlopeBiasLocal: nonNegative('shadowSmrtMaxSlopeBiasLocal', 50),
+    shadowMarchMaxSlopeBiasLocal: nonNegative('shadowMarchMaxSlopeBiasLocal', 50),
     /** The length of a directional light's ray (1.5, the default), in units of the receiver's
      *  distance to the eye: shorter limits the penumbra's size on the screen, longer needs more
      *  samples to keep the shadow attached to its contact. Takes a finite number above 0.
      *  @defaultValue 1.5 */
-    shadowSmrtRayLengthScaleDirectional: positive('shadowSmrtRayLengthScaleDirectional', 1.5),
+    shadowMarchRayLengthScaleDirectional: positive('shadowMarchRayLengthScaleDirectional', 1.5),
     /** Resolution bias of a directional light's maps while it rests: each unit below 0 doubles the
      *  resolution, each above halves it (-1.5, the default and the value of 'fine' and 'cinematic';
      *  0 at the two lower quality levels). Takes a number from -16 to 16. @defaultValue -1.5 */
@@ -582,7 +582,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  at or below it, and a device whose binding holds fewer pages draws the largest pool that
      *  fits — 4096 pages need a 256 MiB binding, 8192 a 512 MiB one): more space means finer
      *  shadows for more memory. Takes a whole number of at least 1. @defaultValue 4096 */
-    shadowMaxPhysicalPages: count('shadowMaxPhysicalPages', 4096, 1),
+    shadowMaxPoolPages: count('shadowMaxPoolPages', 4096, 1),
     /** Distant point, spot and rectangle lights: 1 (the default) takes a light whose shadow map
      *  fits in one page — its pixel footprint is below the finest threshold — as distant: its map
      *  is its last mip alone, always marked, drawn once and then kept, whatever moves, until its
@@ -598,7 +598,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
       INT32_RANGE[1],
     ]),
     // Followed by the shadow maps at each image; the translucent programs read the shadows by the verdict of the open.
-    /** Whether the shadows are the virtual shadow maps (true, the default). @defaultValue true */
+    /** Whether the shadows are the paged shadow maps (true, the default). @defaultValue true */
     shadowVirtualEnable: atOpen(flag('shadowVirtualEnable', true), 'the translucent surfaces'),
     /** The most cascades a sun's classic shadow is drawn in (10, the default, from 0 to 10; 0 gives
      *  a sun no classic shadow). Takes a whole number from 0 to 10. @defaultValue 10 */
@@ -646,11 +646,11 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  its width, height and area, and the total area. Takes a whole number from -1 to 2147483647.
      *  @defaultValue -1 */
     shadowShowClipmapStats: integer('shadowShowClipmapStats', -1, [-1, INT32_RANGE[1]]),
-    /** Which sections of the virtual shadow maps' statistics are written over the image: the empty
+    /** Which sections of the paged shadow maps' statistics are written over the image: the empty
      *  string (the default) none; 'all' or '1' every section; 'basic' the basic ones; else section
      *  names separated by commas, case ignored. @defaultValue "" */
     shadowShowStats: text('shadowShowStats', ''),
-    /** Where the virtual shadow map views (the diagnostic modes 'virtual-shadow-map-shadow-factor',
+    /** Where the paged shadow map views (the diagnostic modes 'paged-shadow-map-shadow-factor',
      *  '…-clipmap-or-mip', '…-virtual-page', '…-cached-page', '…-ray-count', '…-general-debug',
      *  '…-dirty-page', '…-gpu-invalidated-page', '…-merged-page' and '…-overdraw') are drawn: 0
      *  (the default) over the whole image, 1 in a thumbnail of a third of the image's width and
@@ -661,12 +661,12 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  hides the others (false, the default: the pages to draw again are shown, the kept ones only
      *  for the one light named by shadowVisualizeLightName). @defaultValue false */
     shadowVisualizeCachedPagesOnly: flag('shadowVisualizeCachedPagesOnly', false),
-    /** Which light the virtual shadow map views show, by its name: the empty string (the default)
+    /** Which light the paged shadow map views show, by its name: the empty string (the default)
      *  all the lights that cast, their colours added; else the light whose name is exactly that,
      *  or, failing one, the first whose name contains it, shown alone and with the full colours.
      *  @defaultValue "" */
     shadowVisualizeLightName: text('shadowVisualizeLightName', ''),
-    /** How bright the overdraw view ('virtual-shadow-map-overdraw') shows each draw of a texel, as
+    /** How bright the overdraw view ('paged-shadow-map-overdraw') shows each draw of a texel, as
      *  a percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x
      *  scale / 100) on an inferno colour map, so a larger value reaches the bright end with fewer
      *  draws. Takes a number from 0 to 100. @defaultValue 15 */
@@ -889,16 +889,16 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowDynamicResolutionMaxPagePoolLoadFactor` | 0.85 | |
  * | `shadowDynamicResolutionTimeBudgetMs` | 0 | |
  * | `shadowDynamicResolutionLoadBudget` | 0 | |
- * | `shadowDynamicResolutionPerVsmBiasHistoryWeight` | 0.9 | |
+ * | `shadowDynamicResolutionPerPagedShadowBiasHistoryWeight` | 0.9 | |
  * | `shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional` | 99999 | |
  * | `shadowDynamicResolutionMaxComputeResolutionLodBiasLocal` | 99999 | |
- * | `shadowSmrtMaxRayAngleFromLight` | 0.03 | |
- * | `shadowSmrtExtrapolateMaxSlopeLocal` | 0.05 | |
- * | `shadowSmrtExtrapolateMaxSlopeDirectional` | 5 | |
- * | `shadowSmrtTexelDitherScaleLocal` | 2 | |
- * | `shadowSmrtTexelDitherScaleDirectional` | 2 | |
- * | `shadowSmrtMaxSlopeBiasLocal` | 50 | |
- * | `shadowSmrtRayLengthScaleDirectional` | 1.5 | |
+ * | `shadowMarchMaxRayAngleFromLight` | 0.03 | |
+ * | `shadowMarchExtrapolateMaxSlopeLocal` | 0.05 | |
+ * | `shadowMarchExtrapolateMaxSlopeDirectional` | 5 | |
+ * | `shadowMarchTexelDitherScaleLocal` | 2 | |
+ * | `shadowMarchTexelDitherScaleDirectional` | 2 | |
+ * | `shadowMarchMaxSlopeBiasLocal` | 50 | |
+ * | `shadowMarchRayLengthScaleDirectional` | 1.5 | |
  * | `shadowDenoise` | true | |
  * | `shadowDenoiseIterations` | 2 | |
  * | `shadowDenoiseIterationsDirectional` | 1 | |
@@ -911,7 +911,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowSamplesPerRayDirectional` | 4 | 2 2 4 8 |
  * | `shadowRayCountLocal` | 0 | 0 0 0 0 |
  * | `shadowSamplesPerRayLocal` | 4 | 2 2 4 8 |
- * | `shadowMaxPhysicalPages` | 4096 | 512 512 2048 8192 |
+ * | `shadowMaxPoolPages` | 4096 | 512 512 2048 8192 |
  * | `shadowDistantLightMode` | 1 | |
  * | `shadowMaxDistantUpdatePerFrame` | 1 | |
  * | `shadowVirtualEnable` | true | |
@@ -968,7 +968,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * and not into the coarse ones, the object judged whole (its placement's bounds), by the layer it
  * is cached in: static (1) or dynamic (4, the reference's value for cluster geometry:
  * every caster here is cluster geometry — it reaches the maps through the candidates of the cut's clusters, the tessellated, voxel,
- * sprite, line, skinned, instanced and first-person rows too (`vsm/render/renderCandidatesWgsl.ts`) —, so the reference's
+ * sprite, line, skinned, instanced and first-person rows too (`pagedShadow/render/renderCandidatesWgsl.ts`) —, so the reference's
  * threshold for other geometry, 16, has no use). `shadowCoarsePagesIncludeNonClusterCasters` is the reference's switch
  * that says whether the casters that are not clusters, of which there is none here, are judged by those thresholds (true) or kept out
  * of the coarse pages (false); false puts every cluster caster, all of them, in the coarse pages whatever its footprint, the thresholds
@@ -1024,7 +1024,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowOnePassProjectionMaxLightsPerPixel` is the most local lights a pixel keeps the shadow of in its mask, 4 bits a
  * light, from 1 to 32 (a mask of 32 bits a pixel up to 8 lights, 64 up to 16, 128 up to 32); a light of the pixel's cell
  * past them is read from one sample of its own map by the lighting.
- * `shadowAllowScreenOverflowMessages` lets the shadow stats (`shadowVsmOverflowFlags`) report the overflows seen in the
+ * `shadowAllowScreenOverflowMessages` lets the shadow stats (`shadowPagedMapOverflowFlags`) report the overflows seen in the
  * last 10 seconds, for a host to show: the one-pass projection's lights past the mask, the page pool, the casters'
  * list, the raster's records list and the map slots; false reports none. Each kind is logged once either way, and an overflow can show
  * as missing shadow.
@@ -1060,7 +1060,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * load past which the bias rises), or by the dynamic resolution's fit of the shadow raster's GPU time to the
  * milliseconds named (`shadowDynamicResolutionTimeBudgetMs`, which needs the render scale on `auto` and a GPU
  * timer; it wins when both are named); with both at 0 nothing is counted, made or run.
- * `shadowDynamicResolutionPerVsmBiasHistoryWeight` (any number, 0.9) is the share of a map's bias the frame before keeps
+ * `shadowDynamicResolutionPerPagedShadowBiasHistoryWeight` (any number, 0.9) is the share of a map's bias the frame before keeps
  * when it is eased, meant from 0 to 1 and taken as given beyond; `shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional` and `...Local` cap, for the
  * suns' maps and the local lights', the levels this throttle adds, beyond the pool's bias, within
  * `shadowDynamicResolutionMaxResolutionLodBias`.
@@ -1091,11 +1091,11 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowPrefilteredDistantHistoryBlendFactor` (0 to 1) is the share of the frame before that the filtered occlusion keeps
  * of itself: higher updates slower and aliases more over time, 0 turns the reprojection off.
  *
- * The `shadowSmrt...` settings shape the shadow trace of a ray: `shadowSmrtMaxRayAngleFromLight` is the widest angle, in radians, a local light's ray may span from its light,
- * `shadowSmrtExtrapolateMaxSlope...` the steepest slope the march extends an occluder with (0 turns the
- * extrapolation off), `shadowSmrtTexelDitherScale...` the dither of a ray's start in the shadow map's texels,
- * `shadowSmrtMaxSlopeBiasLocal` the largest receiver-plane bias of a local ray and
- * `shadowSmrtRayLengthScaleDirectional` the length of a directional light's ray, in units of the receiver's distance
+ * The `shadowMarch...` settings shape the shadow trace of a ray: `shadowMarchMaxRayAngleFromLight` is the widest angle, in radians, a local light's ray may span from its light,
+ * `shadowMarchExtrapolateMaxSlope...` the steepest slope the march extends an occluder with (0 turns the
+ * extrapolation off), `shadowMarchTexelDitherScale...` the dither of a ray's start in the shadow map's texels,
+ * `shadowMarchMaxSlopeBiasLocal` the largest receiver-plane bias of a local ray and
+ * `shadowMarchRayLengthScaleDirectional` the length of a directional light's ray, in units of the receiver's distance
  * to the eye.
  *
  * `shadowDenoise` (the master switch of both) and `shadowDenoiseIterations` / `shadowDenoiseIterationsDirectional` are a deliberate addition beyond the reference, which has no such pass:
@@ -1131,14 +1131,14 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * frames that hold shadow maps, a negative value goes on until set back to 0; the rows are then reported once as a CSV
  * (the engine diagnostic `shadow-stats`).
  *
- * `shadowMaxPhysicalPages` is the most pages the pool takes, rounded up to whole rows of 128 pages
+ * `shadowMaxPoolPages` is the most pages the pool takes, rounded up to whole rows of 128 pages
  * (the reference's rule): the rows' 512, 512, 2048, 4096 and 8192. A pool slice is one buffer bound whole, 64 KiB a
  * page, so a device whose binding (`maxStorageBufferBindingSize`, `maxBufferSize`) holds fewer pages
  * draws the largest pool that fits, 4096 pages needing a 256 MiB binding and 8192 a 512 MiB one
- * (`vsm/layoutBytes.ts:vsmPoolPagesBound`). A light traces at most `SHADOW_RAY_COUNT_MAX` (16) rays.
+ * (`pagedShadow/layoutBytes.ts:pagedShadowPoolPagesBound`). A light traces at most `SHADOW_RAY_COUNT_MAX` (16) rays.
  *
- * The last eleven are the gates a local light's shadow passes (`vsm/localGate.ts`) and its distant
- * mode (`modules/shadows/vsm/distantLights.ts`). A point or rectangle light takes a shadow only where
+ * The last eleven are the gates a local light's shadow passes (`pagedShadow/localGate.ts`) and its distant
+ * mode (`modules/shadows/pagedShadow/distantLights.ts`). A point or rectangle light takes a shadow only where
  * `shadowPointLightShadows` and `shadowPointLightCubemaps` are on; a light takes one while its
  * resolution — its radius on the screen, times its kind's texels per pixel, times its own
  * `shadowResolutionScale` (held to `shadowMaxResolution` less the map's border) — is past
@@ -1149,7 +1149,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * none) is distant: its map is the last mip alone, drawn once and kept, updated
  * `shadowMaxDistantUpdatePerFrame` lights a frame, the oldest first (-1 all of them, 0 none).
  *
- * `shadowQuality` is the one gate every light passes, the sun's included (`vsm/frame/vsmMapSettings.ts`,
+ * `shadowQuality` is the one gate every light passes, the sun's included (`pagedShadow/frame/pagedShadowMapSettings.ts`,
  * `shadowsOn`): at 0 no light takes a shadow — no map, no page, no trace, no pool made, the lit
  * programs without their shadow code —, at 1 to 5 every light takes the same one, these maps having
  * a single method. The first quality level writes 0, the second 3, the third and the fifth 5.
@@ -1200,7 +1200,7 @@ const SMOOTH_SHADOWS = {
   shadowSamplesPerRayDirectional: 2,
   shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 2,
-  shadowMaxPhysicalPages: 512,
+  shadowMaxPoolPages: 512,
   shadowMaxResolution: 512,
   shadowQuality: 0,
 } as const
@@ -1217,7 +1217,7 @@ const BALANCED_SHADOWS = {
   shadowSamplesPerRayDirectional: 2,
   shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 2,
-  shadowMaxPhysicalPages: 512,
+  shadowMaxPoolPages: 512,
   shadowMaxResolution: 1024,
   shadowQuality: 3,
 } as const
@@ -1234,7 +1234,7 @@ const FINE_SHADOWS = {
   shadowSamplesPerRayDirectional: 4,
   shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 4,
-  shadowMaxPhysicalPages: 2048,
+  shadowMaxPoolPages: 2048,
   shadowMaxResolution: 1024,
   shadowQuality: 5,
 } as const
@@ -1250,7 +1250,7 @@ const CINEMATIC_SHADOWS = {
   shadowSamplesPerRayDirectional: 8,
   shadowRayCountLocal: 0,
   shadowSamplesPerRayLocal: 8,
-  shadowMaxPhysicalPages: 8192,
+  shadowMaxPoolPages: 8192,
   shadowMaxResolution: 4096,
   shadowQuality: 5,
 } as const

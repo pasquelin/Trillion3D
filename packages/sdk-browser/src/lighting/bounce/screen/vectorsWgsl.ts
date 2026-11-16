@@ -29,7 +29,7 @@ export const SURFACE_PAST_WGSL = wgslBlock(
  * pixel whose depth it met, on that pixel's edge: moved by the change of jitter, it would fall back, about one image in two, into the
  * pixel the ray came from, the surface the ray passed in front of, and take that light. The one reading every pass shares: the
  * screen hits of the bounce (`spHitHistory`), of the reflections (`reflectionPast`) and of the translucent surfaces
- * (`translucentScreen`), the screen probes' histories (their pixels', `spReproject`, and their probes', `spHistoryLighting`,
+ * (`translucentScreen`), the view probes' histories (their pixels', `spReproject`, and their probes', `spHistoryLighting`,
  * `spHistoryRadiance`: a history read where the change of jitter moved it is resampled each image, its grain smeared and crawling
  * under a still view), the reflections' (`temporalHistory`, `rttHistoryOf`) and the reservoirs' (`rsPast`).
  */

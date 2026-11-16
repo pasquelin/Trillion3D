@@ -12,7 +12,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  * are read there, from the one uniform every pass of the image reads).
  *  - `viewProj`, the view-projection the depth was drawn with, and `radianceViewProj`, the one the
  *    lit image was drawn with;
- *  - `radiance`, the lit image's drawn size (`xy`), the exposure the CPU knows for this image (`z`, which the hit lighting's lights are strengthened under), and the reciprocal of the
+ *  - `radiance`, the lit image's drawn size (`xy`), the exposure the CPU knows for this image (`z`, which the hit shading's lights are strengthened under), and the reciprocal of the
  *    pre-exposure its light was written multiplied by (`w`);
  *  - `slab`, the geometry of a surface's thickness (`screenBack`): the world size of a pixel at
  *    a unit clip `w` (`x`), the depth at an infinite distance under a perspective, the eye's plane
@@ -57,11 +57,11 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    bias of every roughness (`w`, `reflectionSmoothed`, `surfacesWgsl.ts`);
  *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w` unused (the period of the ray directions is the CPU's, `stageReflectionImage`);
  *  - `leak`, the share of the sky light's diffuse light that leaks onto a hit of the scene, by channel (`xyz`: the leaking
- *    times its tint, shared with the screen probes; `w`: the albedo a hit is taken to reflect it with);
+ *    times its tint, shared with the view probes; `w`: the albedo a hit is taken to reflect it with);
  *  - `eyeSpread`, the angle one pixel spans at the eye (`eyeToPixelSpread`, `screenSlab.ts`), none under an orthographic projection;
  *  - `hardware`, for a ray cast through the scene's triangles (`sceneTraceHardware.ts`): the metres it goes along itself at least (`x`), how far its
  *    start is moved off the surface along the normal as far as the ray leans on it (`y`), the metres its start is pulled back from where the screen
- *    stopped knowing it (`z`), and the centimetres a texel of a card may lie from the point it hit (`w`, the surface cache's sampling depth bias);
+ *    stopped knowing it (`z`), and the centimetres a texel of a imprint may lie from the point it hit (`w`, the surface atlas's sampling depth bias);
  *  - `firstPerson`, the sphere that holds the stand-ins of the first-person objects (`firstPersonBounds.ts`): its centre in the world (`xyz`) and its
  *    radius (`w`), none when it is 0; `firstPersonMinimum`, the metres at least a ray the screen missed is handed to the scene trace at when it meets that
  *    sphere (`reflectionClipFirstPerson`, `firstPerson.ts`); `fieldReach`, the metres from the eye along an axis within which the scene trace answers for a surface the fields hold (`reflectionSceneAnswers`, `seen.ts`), none when it is 0;
@@ -69,11 +69,11 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    most, per metre of its distance from the eye (`fieldBandOf`): the band over a surface in which the field holds the surface and what stands on it as one,
  *    which the meshes' fields stage traces a ray through for a hit (`reflectionFieldBand`, `trace/meshesWgsl.ts`), and the voxel a screen hit's footprint is
  *    weighed against before the field takes it (`reflectionSceneAnswers`, `seen.ts`), none when both are 0;
- *  - `cache`, for the rough reflections that read the radiance cache (`cacheLimits`, `cacheReads`, `radianceCache/wgsl.ts`): the roughness it is read from (`x`) and
+ *  - `cache`, for the rough reflections that read the probe cache (`cacheLimits`, `cacheReads`, `probeCache/wgsl.ts`): the roughness it is read from (`x`) and
  *    the one the rays are shortest at (`y`), the width of the noise added to a roughness (`z`), the scale of the sphere a probe is read through (`w`);
  *    `cacheTrace`: the metres a ray goes at the first roughness (`x`) and at the second (`y`), and whether the probes are drawn stochastically (`z`);
  *  - `translucent`, what the forward programs reflect of the scene (`translucentWgsl.ts`): the quality of the march of the last lit image (`x`, 0: none) and whether they
- *    read the radiance cache (`y`, one or zero), the hit lighting's switches (`z`) and its mode (`w`, `../hit/constants.ts`);
+ *    read the probe cache (`y`, one or zero), the hit shading's switches (`z`) and its mode (`w`, `../hit/constants.ts`);
  *  - `jitter`, the device offset the temporal anti-aliasing shifts `viewProj` by (`xy`) and the one it shifted
  *    `radianceViewProj` by (`zw`): what the surfaces' vectors, drawn without it, are compared after;
  *  - `radianceInverse`, the inverse of `radianceViewProj` (zero where it has none): its third column the last image's eye as a
@@ -145,7 +145,7 @@ export const REFLECTION_IMAGE_BINDING = 9
 export const REFLECTION_FRONT_BINDING = 10
 
 /** Where the reflection group holds the sky light's resources (`skyLightReadWgsl`): its cubes, their
- *  sampler, the harmonics and the view's uniform, so that the trace, the screen probes and the forward
+ *  sampler, the harmonics and the view's uniform, so that the trace, the view probes and the forward
  *  passes that bounce light read the sky as the reflection does. */
 export const REFLECTION_SKY_LIGHT = {
   group: REFLECTION_GROUP,
@@ -172,8 +172,8 @@ const reflectionViewWgsl = (group: number) =>
 override REFLECTION_LAYER:u32=0u;
 fn reflectionBlock()->vec2u{return select(reflectionView.grid.zw,reflectionView.front.yz,REFLECTION_LAYER==1u);}
 fn reflectionDone(bit:u32)->bool{return (select(reflectionView.scene.z,reflectionView.scene.w,REFLECTION_LAYER==1u)&bit)!=0u;}
-/** The furthest the ray in hand goes in metres, none (zero) where the view's longest ray holds, and whether it reads the radiance cache where it
- *  meets nothing within it (reflectionStoredRay sets both from the ray's texel: the cache's shortening of a rough reflection's ray, radianceCacheWgsl.ts);
+/** The furthest the ray in hand goes in metres, none (zero) where the view's longest ray holds, and whether it reads the probe cache where it
+ *  meets nothing within it (reflectionStoredRay sets both from the ray's texel: the cache's shortening of a rough reflection's ray, probeCacheWgsl.ts);
  *  reflectionFar the distance the stages hold their march to. */
 var<private> reflectionLimit:f32;
 var<private> reflectionCached:bool;

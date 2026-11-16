@@ -1,5 +1,5 @@
-import { numClipmaps } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { numClipmaps } from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { createGlobalGroups, type GlobalGroups } from './globalGroups.ts'
 import type { GlobalPipelines } from './globalPipelines.ts'
@@ -24,11 +24,11 @@ import {
 } from './view.ts'
 
 /**
- * THE GLOBAL DISTANCE FIELD OF A VIEW, from the meshes' fields in the scene: its resources, made when
+ * THE WORLD FIELD OF A VIEW, from the meshes' fields in the scene: its resources, made when
  * the settings give them a new shape, its plan of the clipmaps from frame to frame
  * (`updateRegions.ts`), the update encoded each frame (`globalUpdate.ts`), and the view block the
  * programs that read it are given (`view.ts`). The field is kept only while the setting is on and the
- * scene holds a placement with a mesh distance field; otherwise its resources are freed and the view
+ * scene holds a placement with a mesh field; otherwise its resources are freed and the view
  * block answers as a scene with no distance field does. The resources a program binds change when
  * the field's shape does: `generation` says so.
  */
@@ -80,7 +80,7 @@ function release(state: FieldState) {
 /** The resources of the settings' shape and the groups over them; whether the resources are new. */
 function ensure(
   state: FieldState,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   mesh: MeshFieldState,
   traced: boolean,
   grid: boolean,
@@ -107,14 +107,14 @@ function planFrame(
   state: FieldState,
   mesh: MeshFieldState,
   frame: GlobalFieldFrame,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   clipmaps: number,
   reallocated: boolean,
 ) {
   const { region } = state
-  if (settings.globalDistanceFieldForceUpdateOnce && !state.forcedOnceBefore)
+  if (settings.worldFieldForceUpdateOnce && !state.forcedOnceBefore)
     region.forcedOnce = true
-  state.forcedOnceBefore = settings.globalDistanceFieldForceUpdateOnce
+  state.forcedOnceBefore = settings.worldFieldForceUpdateOnce
   return planRegions(region, {
     settings,
     clipmaps,
@@ -133,7 +133,7 @@ function encodeFrame(
   encoder: GPUCommandEncoder,
   mesh: MeshFieldState,
   frame: GlobalFieldFrame,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   plan: RegionPlan,
 ) {
   return encodeGlobalUpdate(encoder, {
@@ -168,11 +168,11 @@ function updateField(
   encoder: GPUCommandEncoder,
   mesh: MeshFieldState,
   frame: GlobalFieldFrame,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
 ) {
   const { device, pipelines, viewWords, viewBuffer } = state
   const clipmaps = numClipmaps(settings)
-  if (!settings.globalDistanceField || mesh.objects === 0 || clipmaps === 0) {
+  if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)
@@ -204,7 +204,7 @@ function updateField(
 /** The uniform buffer of the view block. */
 const createViewBuffer = (device: GPUDevice) =>
   device.createBuffer({
-    label: 'Trillion3D global distance field view',
+    label: 'Trillion3D world field view',
     size: GDF_VIEW.words * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
@@ -247,7 +247,7 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
       encoder: GPUCommandEncoder,
       mesh: MeshFieldState,
       frame: GlobalFieldFrame,
-      settings: GlobalDistanceFieldSettings,
+      settings: WorldFieldSettings,
     ) {
       return updateField(state, encoder, mesh, frame, settings)
     },

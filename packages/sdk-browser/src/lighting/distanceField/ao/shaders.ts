@@ -21,7 +21,7 @@ export const coneObjectsKey = (shape: ConeObjectsShape) =>
   `coneObjects${shape.global ? 'Global' : ''}${shape.traverseMips ? 'Mips' : ''}` as const
 
 /**
- * EVERY PROGRAM OF THE DISTANCE-FIELD OCCLUSION, by name, each variant its own: the cones against the global field
+ * EVERY PROGRAM OF THE FIELD-SKY OCCLUSION, by name, each variant its own: the cones against the global field
  * with the meshes' fields traced beside it or without, against the meshes' fields with the global field tracing
  * the rest or not and climbing the mips or not. The passes compile these (`pipelines.ts`) and the list of the
  * engine's texts holds each.

@@ -9,7 +9,7 @@ import {
   globalBoundsAndMinimumVoxelSize,
   outwardFrustumPlanes,
   tanHalfFov,
-  topLevelGridResolution,
+  highGridResolution,
   unionBounds,
   viewBoundsAndMinimumVoxelSize,
   viewFrustumCorners,
@@ -95,15 +95,15 @@ test('the global bounds hold every volume and the voxel is held to the in-frustu
 
 test('the top-level resolution covers the bounds with the cells of the bottom and indirection levels at the smallest voxel, held to 128 x 128 x 256', () => {
   const bounds = { origin: [0, 0, 0] as const, extent: [10, 10, 10] as const }
-  assert.deepEqual(topLevelGridResolution(bounds, 0.1, SETTINGS), [13, 13, 13])
+  assert.deepEqual(highGridResolution(bounds, 0.1, SETTINGS), [13, 13, 13])
   assert.deepEqual(
-    topLevelGridResolution(bounds, 0.1, { ...SETTINGS, indirectionGrid: false }),
+    highGridResolution(bounds, 0.1, { ...SETTINGS, indirectionGrid: false }),
     [50, 50, 50],
   )
   const huge = { origin: [0, 0, 0] as const, extent: [1000, 1000, 1000] as const }
-  assert.deepEqual(topLevelGridResolution(huge, 0.1, SETTINGS), [128, 128, 256])
+  assert.deepEqual(highGridResolution(huge, 0.1, SETTINGS), [128, 128, 256])
   assert.deepEqual(
-    topLevelGridResolution({ ...bounds, extent: [0, 0, 0] }, 0.1, SETTINGS),
+    highGridResolution({ ...bounds, extent: [0, 0, 0] }, 0.1, SETTINGS),
     [1, 1, 1],
   )
 })

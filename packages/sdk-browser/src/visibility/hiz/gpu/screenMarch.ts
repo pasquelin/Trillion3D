@@ -6,8 +6,8 @@ import type { MarchLanes } from './screenMarchLanes.ts'
 /**
  * THE ENGINE'S SCREEN MARCH (`screenMarch`): where a ray crosses the depth the image drew, by a
  * hierarchical traversal of the depth pyramid (`hizDepthWgsl`, bound at `group`, `binding`): the
- * reflection's screen answer, with its reach and its thickness. The virtual shadow maps' contact
- * ray is not a march: four samples of level 0 (`vsmScreenRayFrom`), a contact ray being short.
+ * reflection's screen answer, with its reach and its thickness. The paged shadow maps' contact
+ * ray is not a march: four samples of level 0 (`pagedShadowScreenRayFrom`), a contact ray being short.
  *
  * The ray is `o + d·t`, `o` in pixels and reversed depth, `t` from 0 to `end` (`screenMarchEnd`:
  * the image's edge, or the ray's far end). It returns the `t` it stopped at, the plane (depth at its
@@ -23,15 +23,15 @@ import type { MarchLanes } from './screenMarchLanes.ts'
  * (`screenMarchReference`), over the closest depth of each texel's centre; the engine's own
  * (`screenMarchPlanes`), over the planes of the pixels. The reference's walk goes down to the
  * full-resolution depth, or, `full` false, stops at the half-resolution level (`hizFullResDepth`,
- * read by the screen probes' trace; the reflections' goes down). The surface's thickness is two values, the march picking its own: `pixels`
+ * read by the view probes' trace; the reflections' goes down). The surface's thickness is two values, the march picking its own: `pixels`
  * for the planes' march, in pixels of footprint, and `relative` for the reference's walk, a share
- * of the surface's depth (`reflectionRelativeDepthThickness` or `screenProbeRelativeDepthThickness`, `screenRelativeThickness`).
+ * of the surface's depth (`reflectionRelativeDepthThickness` or `viewProbeRelativeDepthThickness`, `screenRelativeThickness`).
  *
  * `smooth` (off by default; the first-person self shadow's): the reference walk's full-resolution depth is the lower of the pixel's and its bilinear
  * filter, with no depth plane at the base level (`screenMarchReference`); it needs `full`.
  *
  * `lanes` (`screenMarchLanes.ts`): the reference walk gives up when no more than `occupancy` lanes of its subgroup are still walking (the call takes
- * that last argument), the reflections' minimum occupancy; `none`, the default, is the walk without that test, which the screen probes read. Under
+ * that last argument), the reflections' minimum occupancy; `none`, the default, is the walk without that test, which the view probes read. Under
  * `polyfill` every thread of the workgroup must call `screenMarch`, in uniform control flow, a thread with no ray calling it with `end` zero.
  */
 export const SCREEN_MARCH_WGSL = (

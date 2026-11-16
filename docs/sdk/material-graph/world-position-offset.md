@@ -67,7 +67,7 @@ View switches:
   first-person shadow mark (`shadowFirstPersonPixelRequestBias`,
   `shadowFirstPersonRequestMinLevelClamp`); no dynamic shadow of its own.
 - **`firstPersonWorldSpaceRepresentation`** (boolean, `false`): the player's body standing for it:
-  the main camera does not draw it (reference `bOwnerNoSee`); it casts into a second sun clipmap
+  the main camera does not draw it (reference); it casts into a second sun clipmap
   (`shadowFirstPersonClipmap`, `docs/SHADOWS.md`), no regular map.
 - **`castHiddenShadow`** (boolean, `false`): a hidden object (`visible = false`) keeps casting.
 - **`holdout`** (boolean, `false`): with `film.propagateAlpha` and `film.primitiveAlphaHoldout` on,
@@ -114,14 +114,14 @@ Switches of every object, saved with the world, the reference's primitive flags.
 while it holds its default: a bit of a record the pass reads already, never a per-pixel test.
 
 - **`visibleInReflections`** (boolean, `true`): `false` leaves the object out of the captures of the
-  scene that lights it, the reflection captures and the sky light's captured scene
-  (`bVisibleInReflectionCaptures`). The views, the screen's reflections and the traced ones still
+  scene that lights it, the cube captures and the sky light's captured scene
+. The views, the screen's reflections and the traced ones still
   show it. Its transparent surfaces stay in the captures, as for `Camera.hidden`.
 - **`visibleInRayTracing`** (boolean, `true`): `false` leaves it out of the rays traced through the
-  scene's triangles (the mirror reflections' walk, `bVisibleInRayTracing`); the distance fields
+  scene's triangles (the mirror reflections' walk); the distance fields
   still hold it.
-- **`affectIndirectLighting`** (boolean, `true`): `false` gives it no card in the surface cache
-  (`bAffectDynamicIndirectLighting`): it bounces no light and gives none, and a ray that meets it
+- **`affectIndirectLighting`** (boolean, `true`): `false` gives it no imprint in the surface atlas
+: it bounces no light and gives none, and a ray that meets it
   in the distance fields reads it dark. It still stops the rays while it is in the fields.
 - **`editorHelper`** (boolean, `false`): an editor's mark — a lamp's or camera's body —, as Unreal's
   visualization components: `true` writes `castShadow`, `affectIndirectLighting`,

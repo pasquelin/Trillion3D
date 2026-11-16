@@ -1,4 +1,4 @@
-// Single-layer water is drawn on the device a page is granted (`singleLayerPage.ts`): over an unlit floor, the water's
+// Thin water is drawn on the device a page is granted (`singleLayerPage.ts`): over an unlit floor, the water's
 // pixels are the floor seen through its depth and dimmed by its absorption as the water's volume works it out
 // (`singleLayerCases.ts`), the floor itself where an exclusion volume cuts the water, a blended pane's blend over the
 // water where it stands — the front pass drawn with the volume in the world —, and beside a pane whose fog is laid per
@@ -46,7 +46,7 @@ function failuresOf(reading: CaseReading) {
   return failures
 }
 
-test('single-layer water draws over its floor, cut by an exclusion volume, under a pane and beside a pane fogged per vertex', async () => {
+test('thin water draws over its floor, cut by an exclusion volume, under a pane and beside a pane fogged per vertex', async () => {
   const result = (await runPageProof(
     resolve(import.meta.dirname, 'singleLayerPage.ts'),
     'singleLayer',

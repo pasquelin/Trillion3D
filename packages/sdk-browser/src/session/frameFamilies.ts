@@ -27,7 +27,7 @@ const used: FamilyName[] = []
  * the animation graph's family: its pose is never drawn without it) — while the world's animation
  * module runs, its frames waiting for none of it while it is off. Those the scene's surfaces
  * use — transmission, deformation — are its engine's, awaited where it prepares them; the engine
- * paints its diagnostic views itself. The controls of what the player drives (the pawn family)
+ * paints its diagnostic views itself. The controls of what the player drives (the avatar family)
  * draw nothing: no frame waits for them — the world draws on with the controls it has, and makes
  * theirs at the first frame once they came (`world/controls/controlsLoop.ts`); of the waits, the
  * opening's alone holds for them, loading them with its scene (`familyUse.ts`, `sessionFamilies`).

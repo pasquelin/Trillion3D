@@ -1,4 +1,4 @@
-// The radiance cache's trace, spread: the rays of the trace atlas spread to the texels they stand for, the order of the trace tiles and the sky light that leaks onto a hit.
+// The probe cache's trace, spread: the rays of the trace atlas spread to the texels they stand for, the order of the trace tiles and the sky light that leaks onto a hit.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

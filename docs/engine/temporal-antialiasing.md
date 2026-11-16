@@ -513,7 +513,7 @@ the power its nine newest times go as, under 30 a second's target, as soon as th
 it; back up, in one step, once the cost
 left a tenth of a higher rung's target free for 4 s; the frames begun that interval apart at the
 least while it holds the scale down, the pace begun again at it by a step down), never where the
-world's clock is its own (a fixed time step, a reference). The history at the drawn size — the screen probes' —
+world's clock is its own (a fixed time step, a reference). The history at the drawn size — the view probes' —
 starts over at each step, the indirect light gathering again for a few images; this pass's history,
 at the display's size, reprojects through it. The heuristic runs only where the page asks `'auto'` (from the controller's floor
 to that default; `AUTO_RESOLUTION` in `world.quality.resolution`) or `{ min, max }` (a resolution

@@ -17,7 +17,7 @@ export type ContractKey = {
    *  hair model: no contact shadow code (`../contactShadow/contactShadowWgsl.ts`). The frame's cut: the
    *  translucent programs' is the scene's (`TranslucentScene`, `../../blend/shader.ts`). */
   contactless: boolean
-  /** Every light and every object the scene lights is in the default lighting channel (channel 0 alone): no
+  /** Every light and every object the scene lights is in the default light group (channel 0 alone): no
    *  light is left out of a surface by its channels, so no test of them
    *  (`../direct/lightLoopWgsl.ts`, `lightChannelsOf`). The cut of a scene that uses none. */
   channelless: boolean
@@ -27,7 +27,7 @@ export type ContractKey = {
   /** The image sets no ambient cubemap: no cube read in the indirect pass, no cube, sampler or colour bound
    *  (`ambientCubemapWgsl.ts`). The opaque lit passes' alone: a translucent program's key leaves the cube out. */
   cubeless: boolean
-  /** The image makes no reflection capture: no capture read in the indirect pass, no cube array, sampler nor records bound (`reflectionCapture/localLightWgsl.ts`).
+  /** The image makes no cube capture: no capture read in the indirect pass, no cube array, sampler nor records bound (`cubeCapture/localLightWgsl.ts`).
    *  The opaque lit passes' alone. Left out, the code is kept. */
   captureless?: boolean
   /** The sampled lighting lights the local lights (`modules/sampledLights/`): the local lights' pass adds the light it left (`sampledLight`) in place of walking the lights,
@@ -35,7 +35,7 @@ export type ContractKey = {
   sampled?: boolean
   /** The sampled lighting lights the directional lights too: the sun's pass lights none. Left out, false. */
   sampledSun?: boolean
-  /** The image holds the shadows the heterogeneous volumes cast (`heterogeneousVolumesShadows` on, a volume in the scene): the opaque lit
+  /** The image holds the shadows the density volumes cast (`densityVolumesShadows` on, a volume in the scene): the opaque lit
    *  passes read them (`beerShadowReadWgsl.ts`) and bind their buffer. Left out, false: no read, no binding. */
   volumeShadow?: boolean
   /** The view's pixels hold several closures (`supportsMultipleClosures`): the opaque lit passes loop over a pixel's closures and sum them by coverage
@@ -130,7 +130,7 @@ export function keyOf(narrow: boolean, set: number) {
 
 /** The set of a program's twin: every code path but the lobes and the contact shadows, which only a
  *  scene whose surfaces carry a lobe, or whose lights cast a ray, compiles (`createLitVariants`). The twin keeps the
- *  test of the lighting channels, as it keeps the shadow and rectangle code: the wide program a scene with none of
+ *  test of the light groups, as it keeps the shadow and rectangle code: the wide program a scene with none of
  *  them compiles beside its own, which lights a light or an object put in a channel at once (a program that holds
  *  the test serves the frame meanwhile, `servingOf`); and the light profile code, which a scene with no profiled
  *  light leaves out of its own, bound to the stand-in atlas where the frame has none; and the ambient cubemap's code, bound

@@ -10,18 +10,18 @@ import {
 import { applyOverride, namesOverride, readOverride } from './worldOverride.ts'
 import { abSides } from '../report/abSides.ts'
 
-/** The world's accessor of the screen probes' settings, as the families name it. */
-const probes = memberOf(familyOfSetting('screenProbeShortRangeOcclusion')!)
+/** The world's accessor of the view probes' settings, as the families name it. */
+const probes = memberOf(familyOfSetting('viewProbeNearOcclusion')!)
 
 test('an override is an object of the world’s accessors, each setting its family’s', () => {
-  const asked = { [probes]: { screenProbeShortRangeOcclusion: false } }
+  const asked = { [probes]: { viewProbeNearOcclusion: false } }
   assert.deepEqual(readOverride(JSON.stringify(asked)), asked)
   assert.throws(() => readOverride('{indirect'), { message: /^BENCH_WORLD_OVERRIDE: .*not JSON$/ })
   assert.throws(() => readOverride('[1]'), {
     message: "BENCH_WORLD_OVERRIDE: [1]: an object of the world's settings, by accessor",
   })
-  assert.throws(() => readOverride('{"shadows":{"screenProbeShortRangeOcclusion":false}}'), {
-    message: `BENCH_WORLD_OVERRIDE: world.shadows has no setting screenProbeShortRangeOcclusion (it is world.${probes}'s)`,
+  assert.throws(() => readOverride('{"shadows":{"viewProbeNearOcclusion":false}}'), {
+    message: `BENCH_WORLD_OVERRIDE: world.shadows has no setting viewProbeNearOcclusion (it is world.${probes}'s)`,
   })
   assert.throws(() => readOverride(`{"${probes}":{"noSuchSetting":1}}`), {
     message: `BENCH_WORLD_OVERRIDE: world.${probes} has no setting noSuchSetting`,
@@ -52,7 +52,7 @@ test('a setting the session reads as it opens, or a member that is no family, is
 
 test('an override is written through the world’s accessors and read back; one not taken, or a family it lacks, refused by name', () => {
   // A family whose setter clamps its range to 4 at most, as an accessor may.
-  let held = { screenProbeShortRangeOcclusion: true, screenProbeRange: 2 }
+  let held = { viewProbeNearOcclusion: true, viewProbeRange: 2 }
   const world = {
     get [probes]() {
       return held
@@ -61,17 +61,17 @@ test('an override is written through the world’s accessors and read back; one 
       held = {
         ...held,
         ...value,
-        screenProbeRange: Math.min(4, value.screenProbeRange ?? held.screenProbeRange),
+        viewProbeRange: Math.min(4, value.viewProbeRange ?? held.viewProbeRange),
       }
     },
   }
-  const asked = { [probes]: { screenProbeShortRangeOcclusion: false } }
+  const asked = { [probes]: { viewProbeNearOcclusion: false } }
   assert.equal(
     applyOverride(world, asked),
-    `world override after the page's script: ${JSON.stringify(asked)}; the world holds ${JSON.stringify(asked)} (before: ${JSON.stringify({ [probes]: { screenProbeShortRangeOcclusion: true } })})`,
+    `world override after the page's script: ${JSON.stringify(asked)}; the world holds ${JSON.stringify(asked)} (before: ${JSON.stringify({ [probes]: { viewProbeNearOcclusion: true } })})`,
   )
-  assert.throws(() => applyOverride(world, { [probes]: { screenProbeRange: 9 } }), {
-    message: /^BENCH_VARIANTS: world override: .*screenProbeRange reads back 4 after 9 was written/,
+  assert.throws(() => applyOverride(world, { [probes]: { viewProbeRange: 9 } }), {
+    message: /^BENCH_VARIANTS: world override: .*viewProbeRange reads back 4 after 9 was written/,
   })
   assert.throws(() => applyOverride(world, { exposure: { exposureBias: 1 } }), {
     message: /^BENCH_VARIANTS: world override: the world has no setting family exposure/,

@@ -1,5 +1,5 @@
-// The programs of the bounce whose rays are marched through the global distance field (or cast through the scene's triangles) and read the surface cache at their hits —
-// the screen probes' scene stage, marched or traced, and the radiance cache's trace — hold in their layout every binding of
+// The programs of the bounce whose rays are marched through the world field (or cast through the scene's triangles) and read the surface atlas at their hits —
+// the view probes' scene stage, marched or traced, and the probe cache's trace — hold in their layout every binding of
 // group 0 their entry reaches, bind the cache's depth and final layers and no other, and fit WebGPU's default limits, the scene
 // stage with the reflection group it reads beside.
 import test from 'node:test'
@@ -29,45 +29,45 @@ const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
 
 const PROGRAMS = {
-  'the screen probes’ scene stage': {
+  'the view probes’ scene stage': {
     program: traceSceneShader(8, [4, 4], false, [], undefined, false),
     entry: 'traceScene',
     entries: () => traceSceneEntries(false, undefined, false),
-    cards: TRACE_SCENE_HIT.cards,
+    imprints: TRACE_SCENE_HIT.imprints,
   },
-  'the screen probes’ scene stage, the fog on its rays': {
+  'the view probes’ scene stage, the fog on its rays': {
     program: traceSceneShader(8, [4, 4], true, [], undefined, false),
     entry: 'traceScene',
     entries: () => traceSceneEntries(true, undefined, false),
-    cards: TRACE_SCENE_HIT.cards,
+    imprints: TRACE_SCENE_HIT.imprints,
   },
-  'the screen probes’ scene stage through the scene’s triangles': {
+  'the view probes’ scene stage through the scene’s triangles': {
     program: traceTracedShader(8, [4, 4], false),
     entry: 'traceTriangles',
     entries: () => traceTracedEntries(false),
-    cards: TRACE_TRACED_HIT.cards,
+    imprints: TRACE_TRACED_HIT.imprints,
   },
-  'the screen probes’ scene stage through the scene’s triangles, the fog on its rays': {
+  'the view probes’ scene stage through the scene’s triangles, the fog on its rays': {
     program: traceTracedShader(8, [4, 4], true),
     entry: 'traceTriangles',
     entries: () => traceTracedEntries(true),
-    cards: TRACE_TRACED_HIT.cards,
+    imprints: TRACE_TRACED_HIT.imprints,
   },
-  'the radiance cache’s trace': {
+  'the probe cache’s trace': {
     program: CACHE_TRACE_PROGRAM,
     entry: 'traceTiles',
     entries: () => cacheTraceEntries(undefined, false),
-    cards: CACHE_TRACE_HIT.cards,
+    imprints: CACHE_TRACE_HIT.imprints,
   },
-  'the radiance cache’s trace through the scene’s triangles': {
+  'the probe cache’s trace through the scene’s triangles': {
     program: CACHE_TRACED_PROGRAM,
     entry: 'traceTiles',
     entries: () => cacheTracedLayouts()[0],
-    cards: CACHE_TRACED_HIT.cards,
+    imprints: CACHE_TRACED_HIT.imprints,
   },
 } as const
 
-for (const [name, { program, entry, entries, cards }] of Object.entries(PROGRAMS)) {
+for (const [name, { program, entry, entries, imprints }] of Object.entries(PROGRAMS)) {
   test(`${name} holds the bindings its code reaches, the cache’s depth and final layers among them and no other layer`, () => {
     const held = new Set(entries().map(({ binding }) => binding))
     const names = reachedBindings(program, [entry])
@@ -77,16 +77,16 @@ for (const [name, { program, entry, entries, cards }] of Object.entries(PROGRAMS
         `${entry} reaches ${variable} (${binding}), the layout holds none`,
       )
     // The cache's tables, its depth and its final light: offsets 0, 1 and 7 of its layers.
-    const layers = [0, 1, 7].map((at) => cards + at)
+    const layers = [0, 1, 7].map((at) => imprints + at)
     const library = [...names.keys()]
-      .filter((binding) => binding >= cards && binding < cards + 8)
+      .filter((binding) => binding >= imprints && binding < imprints + 8)
       .sort((a, b) => a - b)
     assert.deepEqual(library, layers)
     assert.ok(
       layers.every((binding) => held.has(binding)),
       'what a hit reads is bound',
     )
-    assert.ok(![2, 3, 4, 5, 6].some((at) => held.has(cards + at)))
+    assert.ok(![2, 3, 4, 5, 6].some((at) => held.has(imprints + at)))
   })
 }
 

@@ -46,7 +46,7 @@ export type AirBindings = {
   /** The fog's cubemap and volume, which the fog the program lays over the clouds and the sky light's faces
    *  reads (`AIR_FOG_BINDINGS`). */
   fog?: boolean
-  /** The virtual shadow maps the air's lights shade the air with (`airShadowWgsl.ts`); the program
+  /** The paged shadow maps the air's lights shade the air with (`airShadowWgsl.ts`); the program
    *  declares `airToScene`. The buffer is declared whole. */
   shadow?: boolean
   /** The blue noise the march jitters its samples by (`blueNoiseScalar`, `../../gpu/noise/blueNoiseWgsl.ts`). */

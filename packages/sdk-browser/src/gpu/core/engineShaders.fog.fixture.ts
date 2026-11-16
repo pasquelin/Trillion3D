@@ -29,7 +29,7 @@ import {
   voxelGraphSet,
   sunFogRenderWgsl,
 } from '../../modules/fog/kit.fixture.ts'
-import { usableGraphStandalone } from '../../lighting/lightFunction/graphSlot.ts'
+import { usableGraphStandalone } from '../../lighting/lightPattern/graphSlot.ts'
 
 /** The voxelisation of fog objects that wear a graph: a density from a parameter and the time, and one
  *  that reads a texture at the cell's position. */
@@ -49,20 +49,20 @@ function fogGraphShader(textured: boolean) {
   return fogGraphProgram(set)
 }
 
-/** The sun's light function drawn for the fog from a graph: a panned texture, or the sine of the time on a colour. */
+/** The sun's light pattern drawn for the fog from a graph: a panned texture, or the sine of the time on a colour. */
 function sunFogGraphShader(textured: boolean) {
-  const g = material.graph('lightFunction')
+  const g = material.graph('lightPattern')
   const colour = textured
     ? g.channel(g.textureSample(new Texture(), { uv: g.panner({ speed: [0.05, 0] }) }), 'rgb')
     : g.constant(1, 0.5, 0.25)
   g.output('emissive', g.multiply(colour, g.sine(g.time(), 2)))
-  const graph = usableGraphStandalone(material.lightFunction({ graph: g }))
-  if (!graph) throw new Error('the sun light function fixture does not compile')
+  const graph = usableGraphStandalone(material.lightPattern({ graph: g }))
+  if (!graph) throw new Error('the sun light pattern fixture does not compile')
   return sunFogRenderWgsl({ graph, mapped: false })
 }
 
 /** The texts of the fog's passes: the volume's (`../../lighting/fog/`), the pass that traces the lights' shadows, the voxelisation of the objects
- *  that wear a graph, and the local fog volumes' — the sky light's term written into the light buffer,
+ *  that wear a graph, and the fog spheres' — the sky light's term written into the light buffer,
  *  the culling by tile with and without the depth pyramid (`../../modules/fog/localPrograms.ts`). */
 export const FOG_SHADERS = {
   ...Object.fromEntries(
@@ -88,10 +88,10 @@ export const FOG_SHADERS = {
   FOG_SEPARATE_TEMPORAL_PACKED: fogTemporalWgsl('rg11b10ufloat'),
 }
 
-/** The programs that lay the fog as a session whose project switch `localFogVolumeSupport` is off makes
+/** The programs that lay the fog as a session whose project switch `fogSphereSupport` is off makes
  *  them (`rt.setup.localFog`): the fog volume's passes, the fog pass, the blend and its
  *  transmissive stages, the clouds' composition and trace. Swept like the rest: each
- *  declares every name it uses, with none of the local fog volumes' code. */
+ *  declares every name it uses, with none of the fog spheres' code. */
 export const NO_LOCAL_FOG_SHADERS = {
   ...Object.fromEntries(
     Object.entries(fogProgramsWithoutLocal()).map(([name, code]) => [
@@ -106,7 +106,7 @@ export const NO_LOCAL_FOG_SHADERS = {
   ...noLocalAir(),
 }
 
-/** The clouds' programs of a session without the local fog volumes. */
+/** The clouds' programs of a session without the fog spheres. */
 function noLocalAir() {
   const shape = airShapeOf(resolveSettings(SKY_QUALITY_RULES, {}), false)
   return {

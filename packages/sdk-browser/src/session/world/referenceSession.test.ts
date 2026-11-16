@@ -33,7 +33,7 @@ test('its capture is the reference’s, drawn on the engine’s frames: refused 
   const drawn = session.capture()
   // The reference draws the main view's frames: a view drawn aside meanwhile is refused by name.
   await assert.rejects(session.captureView(4, 4), { code: 'REFERENCE_CAPTURE_BUSY' })
-  // The mock device brings no readback back, so its surface cache never lands: the view never holds.
+  // The mock device brings no readback back, so its surface atlas never lands: the view never holds.
   await assert.rejects(drawn, (error: { code?: string; details?: Record<string, unknown> }) => {
     assert.equal(error.code, 'REFERENCE_NOT_HELD')
     assert.equal(error.details?.frames, 12)

@@ -74,12 +74,12 @@ const viewReads = (view: ReflectionTraceView) => ({
 
 /**
  * THE TRACE'S OWN STATE OF A VIEW'S REFLECTION at `width × height`, apart from the view it traces for
- * (`ScreenReflection`, which the screen probes, the translucency's light, the lighting and the screen's
+ * (`ScreenReflection`, which the view probes, the translucency's light, the lighting and the screen's
  * march read whatever the trace does): the opaque surface's resolved pixels (`resolveWgsl.ts`; the
  * front surface's are its front layer's), the opaque surface's grids (`grids.ts`) — the tile lists, the
  * rays and the history the accumulation reads and writes —, made when first read, by the first image
  * that traces, the bind groups of its kernels, what the meshes' fields stage keeps between two images,
- * what the image binds for the trace and what it asks of the hit lighting's state. What it reads of
+ * what the image binds for the trace and what it asks of the hit shading's state. What it reads of
  * the view is the view's, read through it (`ReflectionTraceView`): it is the trace's resources
  * (`TraceResources`).
  */
@@ -117,7 +117,7 @@ export function createReflectionTrace(
     get meshes() {
       return meshes.get()
     },
-    /** The screen probes' store's grid culled through, the stage's own given back (`heldMeshes`). */
+    /** The view probes' store's grid culled through, the stage's own given back (`heldMeshes`). */
     borrowMeshes: meshes.borrow,
     /** The meshes' grid the stage made of its own given back through `give` — the traced
      *  reflections module's stop —, its state made anew: whether it held one. */
@@ -125,7 +125,7 @@ export function createReflectionTrace(
     /** What the image binds for the trace (`bindTraceInputs`), filled only by an image that traces
      *  the reflections: the traced translucency reads its own (`encodeTracedTranslucency`). */
     inputs: {} as TraceInputs,
-    /** What the image's trace asked of the hit lighting's state (`traceReflections`), folded once at the end of the image (`keepReflectionGrids`): one record the trace keeps and fills in place, `set` false where the image traced nothing. */
+    /** What the image's trace asked of the hit shading's state (`traceReflections`), folded once at the end of the image (`keepReflectionGrids`): one record the trace keeps and fills in place, `set` false where the image traced nothing. */
     litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
     /** Whether the mirror rays' program was seen compiling, and has not cast its first image (`hardware.ts`). */
     mirrorProgramWaited: false,
@@ -139,14 +139,14 @@ export function createReflectionTrace(
 export type ReflectionTrace = ReturnType<typeof createReflectionTrace>
 
 /** What the meshes' fields stage keeps of a view between two images (`trace/meshes.ts`), and the
- *  grid it made of its own — a view whose screen probes keep a grid reads theirs, the store's to
+ *  grid it made of its own — a view whose view probes keep a grid reads theirs, the store's to
  *  give back (`reflectionMeshesOf`) —, given back on asking: the stage's state made anew. */
 function heldMeshes() {
   let state = newMeshStageState()
   let own = state.grid
   return {
     get: () => state,
-    /** The screen probes' store's `grid` culled through in place of the stage's own, the own one
+    /** The view probes' store's `grid` culled through in place of the stage's own, the own one
      *  retired the first time: it is never culled nor read again. Allocation-free while it borrows. */
     borrow(grid: MeshGridHeld) {
       if (state.grid === grid) return

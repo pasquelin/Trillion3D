@@ -1,27 +1,27 @@
-// A recapture of the reflection captures asked by the page wakes what draws it and nothing more:
+// A recapture of the cube captures asked by the page wakes what draws it and nothing more:
 // where the store holds a capture, the main view alone draws once (its hold broken under its own
 // cause, no scene or resource revision moved), and that image's look reads the ask and starts the
-// captures (`modules/reflectionCaptures/encodeReflectionCapture.ts`); where it holds none, nothing is drawn for it.
+// captures (`modules/cubeCaptures/encodeCubeCapture.ts`); where it holds none, nothing is drawn for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { drawnQuad } from '../frame/backend/drawnQuad.fixture.ts'
-import { recaptureReflections } from '../modules/reflectionCaptures/engine.ts'
-import { createExplorerReflectionCaptureApi } from './reflectionCaptureApi.ts'
+import { recaptureReflections } from '../modules/cubeCaptures/engine.ts'
+import { createExplorerCubeCaptureApi } from './cubeCaptureApi.ts'
 
 test('a recapture asked draws the main view once where the store holds a capture, and nothing where it holds none', () => {
-  const store = createSceneReflectionCaptureStore()
+  const store = createSceneCubeCaptureStore()
   let asked = 0
-  const api = createExplorerReflectionCaptureApi({
+  const api = createExplorerCubeCaptureApi({
     check: () => {},
     store,
     engine: { refreshFogVolumes() {}, recaptureReflections: () => void asked++ } as never,
   })
-  api.recaptureReflectionCaptures()
+  api.recaptureCubeCaptures()
   assert.equal(asked, 0, 'no capture: nothing drawn for it')
-  api.addReflectionCapture({ id: 'c0' })
-  api.recaptureReflectionCaptures()
+  api.addCubeCapture({ id: 'c0' })
+  api.recaptureCubeCaptures()
   assert.equal(store.recaptures, 2, 'each ask counted for the look')
   assert.equal(asked, 1, 'the main view asked to draw once')
 })

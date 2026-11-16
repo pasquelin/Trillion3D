@@ -1,6 +1,6 @@
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { sphereMeetsCone } from '../../../../../math/src/geometry/sphere.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { PagedShadowProjectionLight } from '../pagedShadow/projection/projectionPass.ts'
 
 /** The sphere a spot's cone is tested against, written in place at each test. */
 const sphere = new Float64Array(4)
@@ -12,7 +12,7 @@ const sphere = new Float64Array(4)
  * them all).
  */
 export function lightAffectsSphere(
-  light: VsmProjectionLight,
+  light: PagedShadowProjectionLight,
   centre: ArrayLike<number>,
   radius: number,
 ) {

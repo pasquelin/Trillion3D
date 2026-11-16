@@ -1,6 +1,6 @@
 // Where the character's camera hangs: a point of its body turned by the look's yaw alone
 // (`armPivot`), lowered with a crouch; a node — a bone — read where the frame draws it (`armParent`).
-import './pawnFamily.fixture.ts'
+import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -115,7 +115,7 @@ test('a write of the arm that is not one is refused, nothing changed; its points
   controls.dispose()
 })
 
-test('the lag markers of the character’s arm and of a pawn’s are drawn through the world’s guides', () => {
+test('the lag markers of the character’s arm and of a avatar’s are drawn through the world’s guides', () => {
   let drawn = 0
   const shape = () => {
     drawn++
@@ -139,6 +139,6 @@ test('the lag markers of the character’s arm and of a pawn’s are drawn throu
   assert.equal(drawn, 2, 'the character’s: its points and its line')
   controls.possess({ body: new Object3D(), arm })
   for (let i = 0; i < 3; i++) controls.update(1 / 60)
-  assert.equal(drawn, 4, 'a pawn’s too')
+  assert.equal(drawn, 4, 'a avatar’s too')
   controls.dispose()
 })

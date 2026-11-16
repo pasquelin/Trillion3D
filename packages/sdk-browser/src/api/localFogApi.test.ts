@@ -1,11 +1,11 @@
-// The local fog volumes' API (`./localFogApi.ts`): each write goes through the store and asks the engine to
+// The fog spheres' API (`./localFogApi.ts`): each write goes through the store and asks the engine to
 // read it again, what is handed out is a copy, a session without the store refuses.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/localFog/store.ts'
+import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
 import { createExplorerLocalFogApi } from './localFogApi.ts'
 
-test('the local fog volumes: added, changed, removed and listed through the store, the engine told each time, the list a copy', () => {
+test('the fog spheres: added, changed, removed and listed through the store, the engine told each time, the list a copy', () => {
   const store = createSceneLocalFogStore()
   let refreshed = 0,
     checked = 0
@@ -14,21 +14,21 @@ test('the local fog volumes: added, changed, removed and listed through the stor
     store,
     engine: { refreshFogVolumes: () => refreshed++ } as never,
   })
-  api.addLocalFogVolume({ id: 'valley', heightDensity: 2 })
-  api.setLocalFogVolume('valley', { albedo: [1, 0.5, 0.25] })
+  api.addFogSphere({ id: 'valley', heightDensity: 2 })
+  api.setFogSphere('valley', { albedo: [1, 0.5, 0.25] })
   assert.deepEqual([refreshed, checked], [2, 2])
-  const [listed] = api.localFogVolumes()
+  const [listed] = api.fogSpheres()
   assert.deepEqual([listed.id, listed.heightDensity, listed.albedo], ['valley', 2, [1, 0.5, 0.25]])
   // Changing the copy changes nothing held.
   Reflect.set(listed.albedo, 0, 0)
   Reflect.set(listed.matrix, 12, 99)
   assert.deepEqual([store.get('valley')!.albedo[0], store.get('valley')!.matrix[12]], [1, 0])
-  assert.throws(() => api.addLocalFogVolume({ id: 'valley' }), {
-    code: 'DUPLICATE_SCENE_LOCAL_FOG_VOLUME',
+  assert.throws(() => api.addFogSphere({ id: 'valley' }), {
+    code: 'DUPLICATE_SCENE_FOG_SPHERE',
   })
-  api.removeLocalFogVolume('valley')
-  assert.deepEqual([api.localFogVolumes().length, refreshed], [0, 3])
+  api.removeFogSphere('valley')
+  assert.deepEqual([api.fogSpheres().length, refreshed], [0, 3])
   // A session with no store refuses.
   const none = createExplorerLocalFogApi({ check: () => {}, store: undefined, engine: {} as never })
-  assert.throws(() => none.addLocalFogVolume({ id: 'a' }), { code: 'SCENE_LIGHTS_UNAVAILABLE' })
+  assert.throws(() => none.addFogSphere({ id: 'a' }), { code: 'SCENE_LIGHTS_UNAVAILABLE' })
 })

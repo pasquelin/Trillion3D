@@ -121,7 +121,7 @@ const CORNER_SIGNS = [1, 1, 1, -1, -1, 1, -1, -1]
 /**
  * The bounds of the cube of half side `half` (metres) about `centre` (metres, from the eye), for the light shining from the direction
  * `toLight` (a unit vector): the hull of the cube and of the space it sweeps toward the light, for a volume of
- * the scene (the surface cache's cube about the view), written into `into`.
+ * the scene (the surface atlas's cube about the view), written into `into`.
  */
 export function boxBounds(
   centre: readonly [number, number, number],

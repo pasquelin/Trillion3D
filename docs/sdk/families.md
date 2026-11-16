@@ -13,7 +13,7 @@ Thirteen families describe the scene:
 | `texture`, `loader` | pictures                                                                                        | `const albedo = await loader.texture('wood.jpg')`, `albedo.wrap = wrap.repeat`                                       |
 | `helper`            | marks                                                                                           | `helper.grid(20, 20)`, `helper.axes(2)`                                                                              |
 | `controls`          | mouse handles moving an object                                                                  | `controls.transform(world).attach(ball)`                                                                             |
-| `animation`         | clips, mixers and sequences ([sequencer](sequencer.md#sequencer-and-cine-camera))               | `animation.createMixer(set)`, `animation.clip('bob', 2, [track])`, `await animation.sequence(world.scene, spec)`     |
+| `animation`         | clips, mixers and sequences ([sequence player](sequence-player.md#sequence-player-and-film-camera))               | `animation.createMixer(set)`, `animation.clip('bob', 2, [track])`, `await animation.sequence(world.scene, spec)`     |
 | `buffer`            | hand-built geometry                                                                             | `geometry.createBuffer({ position: buffer.float32(vertices, 3), index: buffer.uint32(indices) })`                    |
 | `effect`            | post-processing                                                                                 | [Canvas, camera and teardown](canvas-camera-and-teardown.md#canvas-camera-and-teardown)                              |
 | constants           | `blending`, `side`, `wrap`, `filter`, `colorSpace`, `toneMapping`, one named value per constant | `steel.side = side.double`, `world.toneMapping = toneMapping.none`                                                   |
@@ -69,9 +69,9 @@ The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`,
 `listener` (its ears: [Sound](sound.md)), `onFrame`, `render`, `invalidate` and `dispose`. The
 `object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
 `object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes where
-Unreal places their actors: `object.planarReflection(settings)`, `object.reflectionCapture(settings)`
-and `object.localFogVolume(settings)` ([reflections](canvas-camera-and-teardown/ambient-cubemap-and-reflection-captures.md),
-[local fog volumes](lights/height-fog-part.md#local-fog-volumes)). There is no level-of-detail object and no batched
+Unreal places their actors: `object.planarReflection(settings)`, `object.cubeCapture(settings)`
+and `object.fogSphere(settings)` ([reflections](canvas-camera-and-teardown/ambient-cubemap-and-cube-captures.md),
+[fog spheres](lights/height-fog-part.md#fog-spheres)). There is no level-of-detail object and no batched
 mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are
 one batch; `object.instanced` places one at many matrices with no node each, and
 `object.instances(source, { capacity })` a mesh or a whole compiled model, one row per copy in the

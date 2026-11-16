@@ -71,7 +71,7 @@ export type ShadeOptions = {
   graph?: ShadeGraph
   /** The expression of the side of the surface a pixel is seen from (`screenFace`): the triangle's winding on the screen, unless the caller knows it (a hit of a ray). */
   screenFace?: string
-  /** What the emission's fourth channel holds in place of the occlusion: the resolve's capture twin (`CARD_VIEWS`) writes a surface's cover there, which a card reads for it (`resolvePages`). */
+  /** What the emission's fourth channel holds in place of the occlusion: the resolve's capture twin (`IMPRINT_VIEWS`) writes a surface's cover there, which a imprint reads for it (`resolvePages`). */
   fourth?: string
 }
 
@@ -286,7 +286,7 @@ export const shadeShader = ({
     voxel,
     displaced,
     graph: graph && shadeGraph(graph),
-    fourth: 'select(ao,layerCover(m.transmission,metal,rough),CARD_VIEWS)',
+    fourth: 'select(ao,layerCover(m.transmission,metal,rough),IMPRINT_VIEWS)',
   }
   const parts = [SURFACE_HEAD, SURFACE_READS, SURFACE_VIEWS, SURFACE_NORMALS, SURFACE_TAIL]
   return wgslProgram(parts.map((part) => part(o)).join(''), [

@@ -13,7 +13,7 @@ const copyRowBytes = (width: number, format: GPUTextureFormat) =>
 /** A buffer of zeros that holds the widest level of a texture of `format` and `size`, made for the clear and given back with it. */
 function zeroBuffer(device: GPUDevice, size: readonly [number, number], format: GPUTextureFormat) {
   const buffer = device.createBuffer({
-    label: 'Trillion3D radiance cache clear v1',
+    label: 'Trillion3D probe cache clear v1',
     size: copyRowBytes(size[0], format) * size[1],
     usage: GPUBufferUsage.COPY_SRC,
   })
@@ -37,7 +37,7 @@ function clearTexture(device: GPUDevice, encoder: GPUCommandEncoder, texture: GP
 }
 
 /**
- * The final maps of the radiance cache and the sky's share set to black (`screenProbeRadianceCacheForceFullUpdate`), before the update
+ * The final maps of the probe cache and the sky's share set to black (`viewProbeProbeCacheForceFullUpdate`), before the update
  * that traces every probe anew: no probe's map is read from what an image before left.
  */
 export function clearCacheMaps(

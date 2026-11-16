@@ -26,7 +26,7 @@ const materialReadsTs = () => `${header(
     'packages/sdk-core/src/physics/matter.ts',
     'packages/sdk-core/src/world/material/postProcessMaterial.ts',
     'packages/sdk-browser/src/session/world/decals.ts',
-    'packages/sdk-browser/src/lighting/lightFunction/graphSlot.ts',
+    'packages/sdk-browser/src/lighting/lightPattern/graphSlot.ts',
     'packages/sdk-core/src/world/material/graph/outputs.ts',
     'packages/sdk-core/src/world/material/graph/fieldOutputs.ts',
     'packages/sdk-core/src/llm/materialBlend.ts',

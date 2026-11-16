@@ -13,17 +13,17 @@ test('a directional light’s cascades and distance-field cascade are its own se
     [sun.shadowCascades, sun.shadowCascadeExponent, sun.shadowCascadeTransition],
     [4, 3, 0.1],
   )
-  assert.deepEqual([sun.distanceFieldShadows, sun.distanceFieldShadowDistance], [true, 512])
+  assert.deepEqual([sun.fieldShadowCascade, sun.fieldShadowDistance], [true, 512])
   const named = light.directional({
     ...{ shadowCascades: 2, shadowCascadeExponent: 2, shadowCascadeTransition: 0.2 },
-    ...{ distanceFieldShadows: false },
-    ...{ distanceFieldShadowDistance: false },
+    ...{ fieldShadowCascade: false },
+    ...{ fieldShadowDistance: false },
   })
   assert.deepEqual(
     [named.shadowCascades, named.shadowCascadeExponent, named.shadowCascadeTransition],
     [2, 2, 0.2],
   )
-  assert.deepEqual([named.distanceFieldShadows, named.distanceFieldShadowDistance], [false, 0])
+  assert.deepEqual([named.fieldShadowCascade, named.fieldShadowDistance], [false, 0])
   assert.equal(named.clone().shadowCascadeTransition, 0.2, 'a clone keeps them')
   assert.throws(() => (sun.shadowCascadeExponent = 0.5), /shadowCascadeExponent/)
   assert.throws(() => (sun.shadowCascadeTransition = 1.5), /shadowCascadeTransition/)
@@ -33,7 +33,7 @@ test('a directional light’s cascades and distance-field cascade are its own se
   scene.add(sun)
   const before = heard.length
   sun.shadowCascades = 3
-  sun.distanceFieldShadows = false
+  sun.fieldShadowCascade = false
   assert.equal(heard.length, before + 2, 'each write reaches the world at once')
   assert.throws(() => (sun.shadowCascades = 1.5), /shadowCascades: must be a whole number/)
 })
@@ -44,15 +44,15 @@ test('a sun’s cascades reach its record when they differ from the default, and
     lamp.shadowCascades = 2
     assert.equal('shadowCascades' in lampRecord(lamp, 'l', () => 9)!, false, kind)
   }
-  const cut = new Light('directional', { shadowCascades: 2, distanceFieldShadows: false })
+  const cut = new Light('directional', { shadowCascades: 2, fieldShadowCascade: false })
   const cutRecord = lampRecord(cut, 'c', () => 9)!
   assert.deepEqual(
-    [cutRecord.shadowCascades, cutRecord.distanceFieldShadows, 'shadowDistance' in cutRecord],
+    [cutRecord.shadowCascades, cutRecord.fieldShadowCascade, 'shadowDistance' in cutRecord],
     [2, false, false],
   )
   const kept = lightFromRecord({ ...cutRecord, shadowCascadeExponent: 2 })
   assert.deepEqual(
-    [kept.shadowCascades, kept.distanceFieldShadows, kept.shadowCascadeExponent],
+    [kept.shadowCascades, kept.fieldShadowCascade, kept.shadowCascadeExponent],
     [2, false, 2],
   )
 })

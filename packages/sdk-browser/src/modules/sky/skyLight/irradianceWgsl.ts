@@ -33,8 +33,8 @@ const ADD_THREADS = `
  * term's constant of each channel (red, green, blue), three the quadratic terms of each, and one
  * the last term of the three channels and 1. No mean brightness of the cube is kept (an eighth
  * vector): the one reader that uses it weighs the reflections of a surface lit by baked light — a
- * lightmap, or the volumetric lightmap read at the surface — by it, under a sky light that is not
- * movable; the volumetric lightmap here lights the volumetric fog alone (`modules/fog/staticPass.ts`),
+ * lightmap, or the baked light volume read at the surface — by it, under a sky light that is not
+ * movable; the baked light volume here lights the volumetric fog alone (`modules/fog/staticPass.ts`),
  * no surface, so none has a baked light to be mixed with.
  * The sums are added in the order above whatever the device's scheduling.
  */

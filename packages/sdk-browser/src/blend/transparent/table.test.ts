@@ -113,7 +113,7 @@ test('the table is the source draw order, the culling walk separating equal rank
   assert.equal(table.maxVertexWords, 3)
 })
 
-test('the table counts the items lit from the translucency lighting volume as they join it', () => {
+test('the table counts the items lit from the translucent light volume as they join it', () => {
   const [a, b] = [mesh('a'), mesh('b')]
   const ra = root([rec(a, 0, 7)]),
     rb = root([rec(b, 1, 2)])

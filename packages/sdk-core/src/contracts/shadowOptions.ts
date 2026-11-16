@@ -1,7 +1,7 @@
 import { SHADOW_MAP_PRESET_LEVELS, SHADOW_MAP_RULES } from './shadowMapOptions.ts'
 import { SUN_SHADOW_RULES } from './sunShadowOptions.ts'
 import { CONTACT_SHADOW_RULES } from './contactShadowOptions.ts'
-import { CAPSULE_SHADOW_RULES } from './capsuleShadowOptions.ts'
+import { BODY_SHADOW_RULES } from './bodyShadowOptions.ts'
 import { TRANSLUCENT_OBJECT_SHADOW_RULES } from './translucentObjectShadowOptions.ts'
 import { RAY_TRACED_SHADOW_RULES } from './rayTracedShadowOptions.ts'
 import { RAY_TRACED_SKY_LIGHT_RULES } from './rayTracedSkyLightOptions.ts'
@@ -46,8 +46,8 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  distance-field cascade follows the near levels, where the scene has distance fields —, the one
  *  of the raster's view passes: `shadowMultipassViews`, on — whether the lights whose maps would
  *  pass the maps one pass takes (the rows of the cull's dispatch, a light a row, 65 535 on any
- *  device, `vsmViewsPerPass` in
- *  `packages/sdk-browser/src/lighting/shadows/vsm/render/renderViewPasses.ts`) are drawn in several
+ *  device, `pagedShadowViewsPerPass` in
+ *  `packages/sdk-browser/src/lighting/shadows/pagedShadow/render/renderViewPasses.ts`) are drawn in several
  *  passes, each light whole in one, or, off, every light in one pass: the pages are the same either
  *  way —, the level of detail the shadow maps take of the clusters: `shadowGeometryLodBias`, 0.5 where the reference takes 1, within
  *  `SHADOW_GEOMETRY_LOD_BIAS_LIMIT` stops either way — each map's view selects its own clusters, at the error the cut allows times two to this bias over
@@ -62,7 +62,7 @@ export const SHADOW_GEOMETRY_LOD_BIAS_LIMIT = 100
  *  overdraw; it doubles the pyramid's memory) —, and `shadowOcclusionFullUpdate`, off — whether that
  *  pyramid is built again over every page each frame rather than over the pages drawn —, then the
  *  far levels' and the distance-field cascade's (`SUN_SHADOW_RULES`), the contact shadows'
- *  (`CONTACT_SHADOW_RULES`), the capsule shadows' (`CAPSULE_SHADOW_RULES`), the ray-traced shadows' (`RAY_TRACED_SHADOW_RULES`), the ray-traced sky light's (`RAY_TRACED_SKY_LIGHT_RULES`) and the shadow maps' own
+ *  (`CONTACT_SHADOW_RULES`), the body shadows' (`BODY_SHADOW_RULES`), the ray-traced shadows' (`RAY_TRACED_SHADOW_RULES`), the ray-traced sky light's (`RAY_TRACED_SKY_LIGHT_RULES`) and the shadow maps' own
  *  (`SHADOW_MAP_RULES`). */
 export const SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -120,7 +120,7 @@ export const SHADOW_RULES = /* @__PURE__ */ (() =>
     shadowOcclusionFullUpdate: flag('shadowOcclusionFullUpdate', false),
     ...SUN_SHADOW_RULES,
     ...CONTACT_SHADOW_RULES,
-    ...CAPSULE_SHADOW_RULES,
+    ...BODY_SHADOW_RULES,
     ...TRANSLUCENT_OBJECT_SHADOW_RULES,
     ...RAY_TRACED_SHADOW_RULES,
     ...RAY_TRACED_SKY_LIGHT_RULES,

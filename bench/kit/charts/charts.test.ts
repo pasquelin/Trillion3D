@@ -217,13 +217,13 @@ test('the car’s page drives it at the speed chosen, a new speed going on from 
 test('the car’s switch keeps a pass out and gives it back to the world’s preset', async (t) => {
   freshPanels(t)
   const { world, dressed: chartWorld } = await dressed(t, car)
-  const preset = world.indirectLight.screenProbes
+  const preset = world.indirectLight.viewProbes
   controls(car.controls ?? {}, chartWorld.onChange)
   pressControl('indirectLight', false)
-  assert.equal(world.indirectLight.screenProbes, 'off', 'switched off')
+  assert.equal(world.indirectLight.viewProbes, 'off', 'switched off')
   pressControl('indirectLight', true)
   assert.notEqual(preset, 'off', 'the preset runs the pass')
-  assert.equal(world.indirectLight.screenProbes, preset, 'switched on, the preset')
+  assert.equal(world.indirectLight.viewProbes, preset, 'switched on, the preset')
 })
 
 // Mutant: the car's walk without its `move` (the body set at the pose's place), red on the ride.

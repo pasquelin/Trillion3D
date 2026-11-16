@@ -19,7 +19,7 @@ import {
   HAIR_NODE_OFFSET_MASK,
   HAIR_ONLY_DEPTH_FORMAT,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 
 /** How much of the strands `hairWriteGBufferData` writes into the surfaces: nothing, a placeholder, the normal and the roughness, the whole surface. */
@@ -64,7 +64,7 @@ export const hairGbufferOverrideWgsl = (write: number) =>
 @group(0) @binding(5) var hairOnlyDepth:texture_storage_2d<${HAIR_ONLY_DEPTH_FORMAT},read>;
 @group(0) @binding(6) var colours:texture_storage_2d_array<${SURFACE_COLOURS_FORMAT},write>;
 @group(0) @binding(7) var words:texture_storage_2d_array<${SURFACE_WORDS_FORMAT},write>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairGbufferOverride(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairGbufferOverride(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
  let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  if(!at.ok){return;}
  let pixel=at.pixel;

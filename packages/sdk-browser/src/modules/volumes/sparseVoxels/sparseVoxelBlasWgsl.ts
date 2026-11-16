@@ -13,7 +13,7 @@ export const SV_BLAS_WGSL = wgslProgram(
 @group(0) @binding(3) var<storage,read_write> positions:array<f32>;
 
 @compute @workgroup_size(64)
-fn createSparseVoxelBlas(@builtin(global_invocation_id) id:vec3u){
+fn createSparseCellBlas(@builtin(global_invocation_id) id:vec3u){
  let at=id.y*SV_ROW_THREADS+id.x;
  if(at>=listCounter[0]){return;}
  let box=svVoxelBounds(voxels[at],params);

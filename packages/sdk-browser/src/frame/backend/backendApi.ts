@@ -54,7 +54,7 @@ import { sweepSession } from '../io/sessionSweep.ts'
 import { namesNoSession } from '../../gpu/core/sessionHandle.ts'
 import { families } from '../../session/host/families.ts'
 import { claimWebgpuDevice, markWebgpuLost, stopped } from '../io/lost.ts'
-import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
+import { setViewOriginCast } from '../../lighting/shadows/pagedShadow/frame/pagedShadowViewOrigin.ts'
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import {

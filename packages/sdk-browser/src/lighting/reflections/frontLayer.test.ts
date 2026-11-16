@@ -30,7 +30,7 @@ const floatBits = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0
 
 type Reflected = { base: Vec3; coat: Vec3 }
 
-/** The translucency volume's read, which the forward program lists and these tests do not run. */
+/** The translucent light volume's read, which the forward program lists and these tests do not run. */
 const GI_STUB = wgslBlock(
   'GI_STUB',
   [],
@@ -85,7 +85,7 @@ test('one chain: only the trace marches the field and samples a lobe; a forward 
   for (const name of [
     'rtRadiance',
     'rtProxy',
-    'scSampleMeshCards',
+    'scSampleMeshImprints',
     'gdfTrace',
     'reflectionSceneTrace',
     'reflectionSampleDirection',

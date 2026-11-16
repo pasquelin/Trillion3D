@@ -47,10 +47,10 @@ export type ShadeClasses = {
    *  surface came to emit or occlude switches to once they are compiled
    *  (`../../frame/loop/framePipelines.ts`). */
   withEmissiveAo(): ShadeClasses
-  /** The same classes for the capture of the surface cache's cards, made once — itself when it is
-   *  one: each row is placed by the view of its own (`CARD_VIEWS`), and the layer is written. The
+  /** The same classes for the capture of the surface atlas's imprints, made once — itself when it is
+   *  one: each row is placed by the view of its own (`IMPRINT_VIEWS`), and the layer is written. The
    *  main view's sets fold that read away. */
-  cards(): ShadeClasses
+  imprints(): ShadeClasses
   /** The same classes compiled to stop at diagnostic stage `stage` of the shading kernel
    *  (`SHADE_STAGE`, `../shader/shadeEntryWgsl.ts`), made once — itself at 0. */
   staged(stage: number): ShadeClasses
@@ -146,7 +146,7 @@ function shadeDescriptorOf(
   return (
     key: number,
     layer: boolean,
-    cards: boolean,
+    imprints: boolean,
     stage: number,
     displaced = false,
   ): GPUComputePipelineDescriptor => {
@@ -156,7 +156,7 @@ function shadeDescriptorOf(
     const constants: Record<string, number> = { CLASS_KEY: graph?.features ?? key, ...fed }
     if (graph) constants.CLASS_BIN = key
     if (!layer) constants.EMISSIVE_AO = 0
-    if (cards) constants.CARD_VIEWS = 1
+    if (imprints) constants.IMPRINT_VIEWS = 1
     if (stage) constants.SHADE_STAGE = stage
     const { layout: used, module } = displaced
       ? displacedParts(graph)
@@ -203,11 +203,11 @@ function classSetsOf(
     modules.keep(liveProgramKeys(made))
   }
   // The capture's twin, one for the plain set and the layered one alike.
-  let cardSet: ShadeClasses | undefined
-  const classSet = (layer: boolean, cards = false, stage = 0): ShadeClasses => {
-    const set = classPipelines(device, (key) => shadeDescriptor(key, layer, cards, stage))
+  let imprintSet: ShadeClasses | undefined
+  const classSet = (layer: boolean, imprints = false, stage = 0): ShadeClasses => {
+    const set = classPipelines(device, (key) => shadeDescriptor(key, layer, imprints, stage))
     const displaced = classPipelines(device, (key) =>
-      shadeDescriptor(key, layer, cards, stage, true),
+      shadeDescriptor(key, layer, imprints, stage, true),
     )
     let layered: ShadeClasses | undefined
     const stages = new Map<number, ShadeClasses>()
@@ -216,11 +216,11 @@ function classSetsOf(
       displaced: displaced.of,
       prune,
       withEmissiveAo: () => (layer ? shade : (layered ??= classSet(true, false, stage))),
-      cards: () => (cards ? shade : (cardSet ??= classSet(true, true))),
+      imprints: () => (imprints ? shade : (imprintSet ??= classSet(true, true))),
       staged: (at) => {
         if (at === stage) return shade
         let twin = stages.get(at)
-        if (!twin) stages.set(at, (twin = classSet(layer, cards, at)))
+        if (!twin) stages.set(at, (twin = classSet(layer, imprints, at)))
         return twin
       },
     }

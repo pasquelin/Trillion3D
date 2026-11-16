@@ -164,7 +164,7 @@ export const ragdollOption: JsonSchemaProperty = /* @__PURE__ */ (() => optionOf
 /** The same option as a form reads it (`RAGDOLL_SCHEMA.fit.ragdoll`): each number counted in a
  *  unit marked it, as Unreal's `meta=(Units=…)` — the sizes in metres, the mass in kilograms, the
  *  angles and the joints' bounds in degrees; a share and a count none, and the human volume none,
- *  cubic metres having no `EUnit`, its sentence naming them. */
+ * cubic metres having no, its sentence naming them. */
 export const ragdollFormOption: JsonSchemaProperty = /* @__PURE__ */ (() =>
   optionOf(
     withUnits(settings, {

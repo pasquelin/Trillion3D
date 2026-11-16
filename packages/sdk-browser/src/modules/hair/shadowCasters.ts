@@ -20,7 +20,7 @@ export type HairShadowLight = Pick<
  * reaches a groom whose sphere meets its range (a spot's cone must hold it too, the exact test of the
  * light's own bounds query); a sun reaches it when its bounds, extended along the sun's direction by
  * `distance` on each side, meet the camera's frustum, both held in the sun's frame. That is the test
- * the virtual shadow maps' views all fall under at this phase: their sun clipmaps follow the camera
+ * the paged shadow maps' views all fall under at this phase: their sun clipmaps follow the camera
  * and their local maps lie within the light's range. What a light brings to every groom of an image —
  * the sun's frame and the camera's planes in it, a spot's cone — is worked out once for the image
  * (`hairShadowPlan`), the grooms then asked of it (`hairReachedByLight`).

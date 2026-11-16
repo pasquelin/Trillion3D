@@ -1,5 +1,5 @@
 // Whether the scene view keeps the scene trace for the image (`sceneVisualizeTraced`) is asked at
-// every lit image (`lighting/surfaceCache/lighting/frame.ts`, `tracesTriangles`), in a world that
+// every lit image (`lighting/surfaceAtlas/lighting/frame.ts`, `tracesTriangles`), in a world that
 // asks no view as in one that shows it: read through the probes' views without a record
 // (`probeSceneTraced`), it creates nothing — measured as the optimiser compiles it, escape analysis
 // off, on a process of its own (`heapGrowth.fixture.ts`, imported first).
@@ -10,7 +10,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createInstrumentsGate } from './world/engine.ts'
 import { sceneVisualizeTraced } from './wanted.ts'
 
-/** The main view of a session under the mode `diagnostic`, its screen probes' options `values` in
+/** The main view of a session under the mode `diagnostic`, its view probes' options `values` in
  *  its context, its instruments running. */
 function runtime(diagnostic: string, values: Record<string, unknown> = {}) {
   const view = {}

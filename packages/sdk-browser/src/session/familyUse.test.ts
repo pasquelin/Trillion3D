@@ -25,15 +25,15 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
   assert.ok(!frameFamilies(held).includes('guides'), 'a hidden guide draws nothing')
 })
 
-test('while a world’s controls wait for what the player drives, its opening loads the pawn family and no frame waits for it', (t) => {
+test('while a world’s controls wait for what the player drives, its opening loads the avatar family and no frame waits for it', (t) => {
   // The family on its way, never fetched here.
-  t.mock.method(families.pawn, 'get', () => undefined)
-  t.mock.method(families.pawn, 'settled', () => Promise.resolve())
-  const pawns = { waiting: true }
-  const options: MeasuredWorldOptions = { manifestUrl: '', pawns }
+  t.mock.method(families.avatar, 'get', () => undefined)
+  t.mock.method(families.avatar, 'settled', () => Promise.resolve())
+  const avatars = { waiting: true }
+  const options: MeasuredWorldOptions = { manifestUrl: '', avatars }
   assert.deepEqual(frameFamilies(options), [], 'no frame waits for it: each draws on')
   assert.ok(sessionFamilies(options, false), 'an opening loads it with its scene')
-  pawns.waiting = false
+  avatars.waiting = false
   assert.equal(sessionFamilies(options, false), undefined, 'no longer waiting: nor does an opening')
 })
 

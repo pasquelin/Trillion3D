@@ -1,4 +1,4 @@
-// A graph that calls material functions compiles to one program, the functions' nodes written in
+// A graph that calls material parts compiles to one program, the functions' nodes written in
 // place of each call (`compileOnce.ts`, `flatten.ts`), its inputs cast as Unreal's FunctionInput.
 import test from 'node:test'
 import assert from 'node:assert/strict'

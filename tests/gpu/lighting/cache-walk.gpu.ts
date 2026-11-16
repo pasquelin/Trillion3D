@@ -1,6 +1,6 @@
-// The surface cache's held answers draw what the walk of every placement and every card draws, on the engine as it
-// draws: the same world and the same frames — the eye crossing a field of boxes far enough for verdicts and card
-// levels to turn, placements and cards waiting for room, a box moved, the sun changed, then a still eye — drawn as
+// The surface atlas's held answers draw what the walk of every placement and every imprint draws, on the engine as it
+// draws: the same world and the same frames — the eye crossing a field of boxes far enough for verdicts and imprint
+// levels to turn, placements and imprints waiting for room, a box moved, the sun changed, then a still eye — drawn as
 // the cache runs, holding its answers while the eyes travel within them, and walking everything at each image
 // (`cacheWalkPage.ts`). A second run as the cache runs is the witness: it decides one history and leaves one atlas,
 // to the pixel, which the full walk must decide and leave too. The scene's images are no one history run to run while
@@ -21,7 +21,7 @@ import {
 import { assertApart, type Apart } from '../world/appendCases.ts'
 import type { run } from './cacheWalkPage.ts'
 
-test('the held answers of the surface cache draw what the walk of every card draws, at every frame', async () => {
+test('the held answers of the surface atlas draw what the walk of every imprint draws, at every frame', async () => {
   const result = (await runPageProof(
     resolve(import.meta.dirname, 'cacheWalkPage.ts'),
     'cacheWalk',

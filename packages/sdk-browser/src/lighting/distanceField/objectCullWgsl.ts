@@ -65,7 +65,7 @@ fn ${entry}(@builtin(global_invocation_id) id:vec3u,@builtin(local_invocation_in
  if(lane==0u){atomicStore(&groupCount,0u);}
  workgroupBarrier();
  if(id.x<${meshes}){
-  let bounds=loadDfObjectBounds(id.x);
+  let bounds=loadFieldObjectBounds(id.x);
   let centre=bounds.center.hi+bounds.center.lo;
   if(dfCullKeeps(id.x,bounds,centre)){groupObjects[atomicAdd(&groupCount,1u)]=id.x;}
  }

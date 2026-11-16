@@ -10,7 +10,7 @@ import { disposeDistanceFields, encodeDistanceFields } from './frame.ts'
 import { rig } from './frameRig.fixture.ts'
 
 /** The labels of the update's passes, the static meshes' and the movable ones'. */
-const UPDATE = 'Trillion3D global distance field update'
+const UPDATE = 'Trillion3D world field update'
 
 /** The images of `seen` seen from `eye`, each a frame of its own (the clipmaps take their turn by
  *  it), answering whether it composited the field whole; the images until the field's pipelines are
@@ -52,7 +52,7 @@ test('the field is composited whole by its first composite alone, never by an im
 test('a debug setting that composites the field whole at each turn makes every image a fill, a still one too', async (t) => {
   const seen = rig(3)
   t.after(() => disposeDistanceFields(seen.rt))
-  Object.assign(seen.rt.context, { globalDistanceFieldForceFullUpdate: true })
+  Object.assign(seen.rt.context, { worldFieldForceFullUpdate: true })
   const { image, first } = imagesOf(seen, [0, 0, 0])
   assert.equal((await first()).at(-1), true, 'its first composite is whole')
   for (let still = 0; still < 3; still++) assert.equal(await image(), true, `still image ${still}`)

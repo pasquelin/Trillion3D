@@ -10,7 +10,7 @@ import { blueNoisePending } from '../../gpu/noise/blueNoiseTextures.ts'
  * breaks), and the final image of the establishment is drawn at zero. `beginNoiseImage` advances it once an image; `noiseFrame` only reads.
  */
 export function noiseFrame(
-  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceCache' | 'lights' | 'context' | 'gpu'>,
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceAtlas' | 'lights' | 'context' | 'gpu'>,
 ) {
   // A session that freezes its temporal sequences draws every image on the final image's phase.
   if (rt.context.freezeTemporalSequences === true) return 0
@@ -21,12 +21,12 @@ export function noiseFrame(
   return Math.max(0, rt.run.frame - Math.max(start, anchor))
 }
 
-/** The image the surface cache's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
-function lightStart(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'lights' | 'gpu'>) {
+/** The image the surface atlas's light began on: zero with no cache or no light to begin, `undefined` while it can begin and has not. */
+function lightStart(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'lights' | 'gpu'>) {
   // The blue noise's file is an input of the light, cache or none (`lightInputsReady`): until
   // it lands the light has not begun, so that its beginning drops the stand-in's history.
   if (lightCanBegin(rt) && blueNoisePending(rt.gpu.device)) return undefined
-  const cache = rt.surfaceCache
+  const cache = rt.surfaceAtlas
   if (!cache) return 0
   const begunAt = cache.lighting?.begunAt
   return begunAt === undefined && lightCanBegin(rt) ? undefined : (begunAt ?? 0)
@@ -39,7 +39,7 @@ function lightStart(rt: Pick<WebgpuPagesRuntime, 'surfaceCache' | 'lights' | 'gp
  * zero. Returns whether the image must be drawn for the clock: within the cycle, or the final image. A term unsettled again after the final image continues the index from it.
  */
 export function beginNoiseImage(
-  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceCache' | 'lights' | 'gpu'>,
+  rt: Pick<WebgpuPagesRuntime, 'run' | 'surfaceAtlas' | 'lights' | 'gpu'>,
   quiet: boolean,
   accumulating: boolean,
 ) {
@@ -92,6 +92,6 @@ export function beginNoiseImage(
 export const imagesSinceChange = (run: WebgpuPagesRuntime['run']) =>
   run.frame - (run.gate?.hold?.noise?.changedAt ?? -Infinity)
 
-/** Whether the surface cache's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
+/** Whether the surface atlas's light can begin in this session: it lights the scene's lights from their buffer, and a store with no lit light has none. */
 const lightCanBegin = ({ lights }: Pick<WebgpuPagesRuntime, 'lights'>) =>
   !!lights?.buffer && !lights.store.unlit

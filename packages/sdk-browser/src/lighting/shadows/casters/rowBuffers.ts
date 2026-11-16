@@ -2,7 +2,7 @@
  * THE BYTES OF THE CASTERS' SHADOW DATA, and the layouts they are sized by: the placements' buffer
  * (`rootWords.ts`, read by `rootWordsWgsl.ts`), what the diff remembers of each placement
  * (`castChanges.ts`) and the casters' feed (`casterFeed.ts`). The buffers are made at these sizes, and
- * the shadows reserve them before the first frame a light casts (`vsmReserveBytes`) without loading
+ * the shadows reserve them before the first frame a light casts (`pagedShadowReserveBytes`) without loading
  * a pass.
  */
 import { DECODE_ARGS_BYTES, DEFORM } from '../../../visibility/decode/contract.ts'
@@ -57,6 +57,6 @@ export const casterFeedBytes = (cap: number) =>
 /** GPU bytes the casters' shadow data takes at `roots` placements and `cap` candidates — the
  *  placements' words and what the diff remembers of them, the casters' list and decoded clusters —,
  *  as their buffers are sized: what the first frame a light casts makes, and what the shadows
- *  reserve for it before (`vsmReserveBytes`). */
+ *  reserve for it before (`pagedShadowReserveBytes`). */
 export const shadowRowBytes = (roots: number, cap: number) =>
   shadowRootBytes(roots) + casterFeedBytes(cap)

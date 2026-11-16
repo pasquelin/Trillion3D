@@ -13,9 +13,9 @@ import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { CACHE_FILTER_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,
-  RADIANCE_CACHE_FLAGS,
-  RADIANCE_CACHE_PARAMS,
-  radianceCacheTempFormats,
+  PROBE_CACHE_FLAGS,
+  PROBE_CACHE_PARAMS,
+  probeCacheTempFormats,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import {
   rawChannels,
@@ -31,10 +31,10 @@ import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.
 const NEIGHBOURS = 6
 
 const filterDeclarations = (format: LightAtlasFormat) => {
-  const T = radianceCacheTempFormats(format)
-  return `${RADIANCE_CACHE_PARAMS.wgsl}
+  const T = probeCacheTempFormats(format)
+  return `${PROBE_CACHE_PARAMS.wgsl}
 @group(0) @binding(${B.queue}) var<storage,read> probeQueue:array<u32>;
-@group(0) @binding(${B.params}) var<uniform> cache:RadianceCacheParams;
+@group(0) @binding(${B.params}) var<uniform> cache:ProbeCacheParams;
 @group(0) @binding(${B.raw}) var cacheRaw:texture_2d<u32>;
 @group(0) @binding(${B.filtered}) var filteredOut:texture_storage_2d<${T.filtered},write>;
 @group(0) @binding(${B.filteredSky}) var filteredSkyOut:texture_storage_2d<${T.filteredSky},write>;
@@ -44,7 +44,7 @@ ${wgslConsts({
   CACHE_SLOT_OFFSET: POOL_SLOT.offset,
   CACHE_TILE_SIDE,
   CACHE_NEIGHBOURS: NEIGHBOURS,
-  CACHE_FLAG_SKY: RADIANCE_CACHE_FLAGS.sky,
+  CACHE_FLAG_SKY: PROBE_CACHE_FLAGS.sky,
 })}
 var<workgroup> neighbourSlot:array<u32,CACHE_NEIGHBOURS>;
 var<workgroup> neighbourPosition:array<vec3f,CACHE_NEIGHBOURS>;`
@@ -138,7 +138,7 @@ fn filterMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  * surface stands between the two: the ray of each probe, started twice the nearest a ray starts at past the other, ends before it reaches
  * the other's point (the distance the other's map holds in that direction). The result, dithered by the blue noise of the texel and the
  * image's turn, is the texel of the filter's own atlas, at the probe's rank in the queue (`cacheTempTileOf`): `fixupMaps` copies it to the
- * final atlas (`cacheFixupWgsl.ts`). Without the filter (`RADIANCE_CACHE_FLAGS.filter`) this kernel does not run and the final map is
+ * final atlas (`cacheFixupWgsl.ts`). Without the filter (`PROBE_CACHE_FLAGS.filter`) this kernel does not run and the final map is
  * the raw one. The share of a ray that left the scene (`cacheSkyOf`), where the sky is kept apart, is filtered by the same weights into the
  * sky's atlas.
  */

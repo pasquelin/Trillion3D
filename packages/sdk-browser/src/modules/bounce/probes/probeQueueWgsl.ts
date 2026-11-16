@@ -37,7 +37,7 @@ fn packQueued(slot:u32,level:u32,downsampled:bool,rank:u32)->u32{
 )
 
 /**
- * Queue entry `entry`, as the radiance cache's kernels read it (`../../../lighting/bounce/cache/`): its slot in the pool, its level, the cell the probe
+ * Queue entry `entry`, as the probe cache's kernels read it (`../../../lighting/bounce/cache/`): its slot in the pool, its level, the cell the probe
  * carries and its offset from the cell's place (`queuedPosition`: where the probe stands), its rank, whether its map is traced at half its side, and whether the level exists.
  */
 export const QUEUED_PROBE_WGSL = wgslBlock(

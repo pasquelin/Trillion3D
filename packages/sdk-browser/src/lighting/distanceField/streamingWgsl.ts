@@ -61,14 +61,14 @@ export const STREAMING_SHADER = wgslProgram(
  if(index>=dfScene.objects){return;}
  var wanted=1u;
  if(stream.forceMips==0u){
-  let bounds=loadDfObjectBounds(index);
+  let bounds=loadFieldObjectBounds(index);
   let centre=dfAddDemote(bounds.center,DfVec3(stream.translationHigh,stream.translationLow));
   if(squaredDistanceBetweenBoxes(stream.mip1Centre,stream.mip1Extent,centre,bounds.boxExtent)<=0.0){
    let inner=squaredDistanceBetweenBoxes(stream.mip2Centre,stream.mip2Extent,centre,bounds.boxExtent);
    wanted=select(2u,3u,inner<=0.0);
   }
  }else{wanted=stream.forceMips;}
- if(wanted>1u){atomicMax(&wantedMips[loadDfObjectData(index).asset],wanted);}
+ if(wanted>1u){atomicMax(&wantedMips[loadFieldObjectData(index).asset],wanted);}
 }
 @compute @workgroup_size(${LANES}) fn ${STREAM_ENTRIES.requests}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let asset=flatIndex(id,n,${LANES}u);

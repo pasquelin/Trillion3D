@@ -37,7 +37,7 @@ import { askLanded } from './append/classMoves.ts'
  * and join it (`startGrownCut`). What an image's entry does first, and what a world's change list
  * does before it hands a mesh over to a row that joined (`PlacementGrowth.joinLanded`): the image
  * that follows draws it, as the GPU scene's update adds and removes primitives together before the
- * frame that draws them (`FScene::UpdateAllPrimitiveSceneInfos`).
+ * frame that draws them.
  */
 export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return

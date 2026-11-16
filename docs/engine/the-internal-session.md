@@ -55,7 +55,7 @@ phase; its pump spends its own frame's budget; its bind groups name its own targ
 shared pages; its material table is indexed by its own rows, a record a few hundred bytes. A
 texture worn in two worlds is one slot: its picture sent once, its tail pinned once, each tile
 copied once, read by both; a tile one world landed is resident for every world, each told
-(`onColorChanged`), and counted as served for every world's cards (`SHARED_COUNTS`). A write to a
+(`onColorChanged`), and counted as served for every world's imprints (`SHARED_COUNTS`). A write to a
 texture is followed once and told to each world; a value written to a material reaches each
 world's record. The virtual textures module is a world's word on its own column alone
 (`SeatOptions.streams`): a world that switches it off asks, serves and grows nothing, and still

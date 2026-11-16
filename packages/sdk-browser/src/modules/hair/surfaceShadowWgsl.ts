@@ -46,7 +46,7 @@ const COVERAGE_THRESHOLD = 0.995
 
 /**
  * THE SHADOW THE STRANDS CAST ON THE SURFACES, for the classic shadow mode: for each light (a layer) and each pixel that shows a surface, the share of the light the strands let through — read by
- * the projection of the shadows (`VSM_PROJECTION_BINDING.hairShadow`), which takes the least of it and the shadow map's. A light that has a deep shadow takes its filter on the depth the
+ * the projection of the shadows (`PAGED_SHADOW_PROJECTION_BINDING.hairShadow`), which takes the least of it and the shadow map's. A light that has a deep shadow takes its filter on the depth the
  * strands left in the atlas (a 2x2, a 4x4, a Gaussian of 8 or of 16 taps, or a Gaussian of 8 taps on the hair count of the layers, `hairDeepShadowMaskKernelType`), the least over the slots
  * its macro groups were given, a pixel the strands cover whole left lit; another light (a shadow the strands cast with the voxels) the least over the macro groups of the hair on the way to the
  * light through the voxels, a pixel the strands nearly cover (0.995 of it) left out. A light the strands do not shade leaves 1.

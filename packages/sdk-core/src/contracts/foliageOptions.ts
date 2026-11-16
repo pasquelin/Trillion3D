@@ -7,7 +7,7 @@ import { nonNegativeSetting, numberSetting, rulesOf, type SettingOptions } from 
  * random number is not above it (`ModelInstances.enableDensityScaling`); and the density a
  * terrain's grass is grown at, times its own (`grassDensityScale`, `grass.DensityScale`). Run-time
  * settings, as `./settingRules.ts` says; the view distance's group scales the copies' cull
- * distances, as the reference's `r.ViewDistanceScale` does. The foliage module (`world.modules`,
+ * distances, as the reference's does. The foliage module (`world.modules`,
  * `foliage`, on by default) is a switch over the copies' density, never in its place: off, no copy
  * that scales with it is drawn whatever `foliageDensityScale` says, which stays as written; the
  * grass grows by `grassDensityScale` whatever it says.

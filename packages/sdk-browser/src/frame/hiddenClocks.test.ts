@@ -26,7 +26,7 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 
 /** The lamp's shadow taken at the grid's size: on views 32 pixels wide its shadow is some 17 texels
  *  across, under the fade's least (`shadowMinResolution`, 32), and the local lights' gate takes it
- *  away (`vsmLocalShadowGate`) — no map, no turn of it to watch. With no fade every size is whole. */
+ *  away (`pagedShadowLocalShadowGate`) — no map, no turn of it to watch. With no fade every size is whole. */
 const LAMP_SHADOW = { shadowFadeResolution: 0 }
 /** Every lamp distant, its map drawn: its plans read the casters' clocks too. */
 const DISTANT = { ...LAMP_SHADOW, shadowDistantLightMode: 2 }

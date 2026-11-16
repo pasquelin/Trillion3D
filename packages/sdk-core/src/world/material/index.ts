@@ -3,7 +3,7 @@ import type { MaterialParameters } from './materialParameters.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { MaterialDomain } from '../../contracts/volumeMaterial.ts'
 import { POST_PROCESS_MATERIAL_KIND } from './postProcessMaterial.ts'
-import { MaterialFunction } from './graph/functions.ts'
+import { MaterialPart } from './graph/functions.ts'
 import { ParameterCollection, type CollectionValue } from './graph/collections.ts'
 import { GraphInstance } from './graph/instance.ts'
 import type { ParameterValue } from './graph/graph.ts'
@@ -64,7 +64,7 @@ export const material = {
    */
   volume: kind('volume'),
   /**
-   * A material of the light function domain: what a light that wears it (`light.lightFunction`)
+   * A material of the light pattern domain: what a light that wears it (`light.lightPattern`)
    * multiplies its colour by, at each point its projection maps to a coordinate of the material.
    * The colour it gives is its emission: `emissive` times `emissiveIntensity`, times `emissiveMap`
    * read at that coordinate (the map's own wrap, filters, repeat, offset and rotation apply), white
@@ -72,12 +72,12 @@ export const material = {
    * and no depth, so it is drawn once into an atlas slot. A mesh that wears it is drawn with the
    * default material, as the material a domain cannot draw falls back to.
    */
-  lightFunction: kind('lightFunction'),
+  lightPattern: kind('lightPattern'),
   /**
    * A material of the post-process domain: a graph evaluated at every pixel of the image by a full-screen pass, its
    * `emissive` output the colour the pixel takes (its `opacity` output the alpha, where `blendableOutputAlpha` is on).
    * Its texture coordinates are the pixel's place in the image and its `sceneTexture` nodes read the image so far, the
-   * depth, the custom depth and the custom stencil. It joins the image through `world.effects.blendables`, at its
+   * depth, the marked depth and the custom stencil. It joins the image through `world.effects.blendables`, at its
    * `blendableLocation` (after the tone mapping by default), after the materials of a lower `blendablePriority`; with
    * `enableStencilTest` it draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue`.
    * A mesh that wears it is drawn with the default material.
@@ -95,10 +95,10 @@ export const material = {
    */
   deferredDecal: kind(DECAL_MATERIAL_KIND),
   /**
-   * A new, empty material graph for `domain` — `'surface'`, `'lightFunction'`, `'volume'`,
+   * A new, empty material graph for `domain` — `'surface'`, `'lightPattern'`, `'volume'`,
    * `'postProcess'` or `'deferredDecal'` —: nodes wired into the outputs the domain reads, compiled
    * to the shader that computes them. A material of that domain wears it with `{ graph }`
-   * (`material.lightFunction({ graph })`); its outputs then replace the parameters they stand for.
+   * (`material.lightPattern({ graph })`); its outputs then replace the parameters they stand for.
    * See `MaterialGraph`.
    * @param domain - The domain whose outputs the graph is wired into.
    */
@@ -114,12 +114,12 @@ export const material = {
   instance: (parent: Material, values?: Readonly<Record<string, ParameterValue>>) =>
     materialInstance(parent, values),
   /**
-   * A new, empty material function named `name` (Unreal's Material Function): a sub-graph with
+   * A new, empty material part named `name` (Unreal's Material Part): a sub-graph with
    * named inputs (`fn.functionInput`) and outputs (`fn.output`), run by the call nodes of any graph
-   * (`graph.call(fn, inputs)`). See `MaterialFunction`.
+   * (`graph.call(fn, inputs)`). See `MaterialPart`.
    * @param name - The name its calls name it by.
    */
-  function: (name: string) => new MaterialFunction(name),
+  function: (name: string) => new MaterialPart(name),
   /**
    * A parameter collection named `name` holding `values` (Unreal's Material Parameter Collection):
    * every graph that reads one of them (`graph.collectionParameter(collection, name)`) takes a
@@ -145,4 +145,4 @@ export const material = {
 }
 
 export { Material, MaterialGraph, type MaterialParameters }
-export { GraphInstance, MaterialFunction, ParameterCollection, type MaterialInstance }
+export { GraphInstance, MaterialPart, ParameterCollection, type MaterialInstance }

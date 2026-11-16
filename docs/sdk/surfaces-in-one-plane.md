@@ -36,7 +36,7 @@ wall.renderOrder = 1 // now the wall shows over the poster
   still orders what is laid last over a pixel.
 
 Each winner is lifted by its step on every path that draws or reads the surface: both rasterizers,
-the cards the indirect light captures, and the pick (`world.raycast` names the object the image
+the imprints the indirect light captures, and the pick (`world.raycast` names the object the image
 shows). Shadow maps keep the depth alone: both surfaces cast the same shadow, so none is needed.
 
 ## When it is decided

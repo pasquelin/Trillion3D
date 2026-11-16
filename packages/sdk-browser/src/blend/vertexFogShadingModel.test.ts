@@ -41,7 +41,7 @@ import {
 import { blendFrontLit, blendReflects, blendFrontShader, ownLayerText } from './frontStageWgsl.ts'
 
 test('the vertex stage carries the shading model to the fragments: the unlit one clears the lit flag, a hair reflects nothing', () => {
-  for (const code of [blendShader({}), blendShader({}, { translucencyVolume: true })]) {
+  for (const code of [blendShader({}), blendShader({}, { translucentLightVolume: true })]) {
     assert.match(
       code,
       /fn blendShadingFlags\(flags:u32,model:u32\)->u32\{return shadingFlagsOfNumber\(flags,shadingNumberOfModel\(model\)\);\}/,
@@ -106,7 +106,7 @@ test('the front pass writes a reflecting surface exactly where the blend fragmen
   )
 })
 
-test('a layer its own stage lights — a transmissive one, the single-layer water — is written reflecting whatever lighting mode it names, as its stage reflects it', () => {
+test('a layer its own stage lights — a transmissive one, the thin water — is written reflecting whatever lighting mode it names, as its stage reflects it', () => {
   // The mode a material made in code names by default: a medium with no direction.
   const medium = {
     lit: true,

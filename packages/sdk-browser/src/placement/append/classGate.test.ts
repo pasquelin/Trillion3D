@@ -1,5 +1,5 @@
 // An object enters the GPU scene once the pipelines of its classes are compiled, the image's and the
-// cards' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
+// imprints' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compiledClasses, joiningClasses, objectClassesCompiled } from './classGate.ts'
@@ -27,38 +27,38 @@ const setOf = (made: Map<number, ReturnType<typeof pending>>) => ({
   },
 })
 
-test("an object whose class compiles has not entered: it does, with its cards, once the image's and the cards' class landed", async () => {
+test("an object whose class compiles has not entered: it does, with its imprints, once the image's and the imprints' class landed", async () => {
   const image = new Map<number, ReturnType<typeof pending>>(),
-    cards = new Map<number, ReturnType<typeof pending>>()
-  const classes = { ...setOf(image), cards: () => setOf(cards) } as never
+    imprints = new Map<number, ReturnType<typeof pending>>()
+  const classes = { ...setOf(image), imprints: () => setOf(imprints) } as never
   let entered = false
   const gate = compiledClasses(classes, [5, 9], true).then(() => (entered = true))
   await Promise.resolve()
-  assert.equal(entered, false, 'no placement, no caster, no card yet')
+  assert.equal(entered, false, 'no placement, no caster, no imprint yet')
   assert.deepEqual([...image.keys()], [5, 9])
-  assert.deepEqual([...cards.keys()], [5, 9], "the cards' twin is asked too")
+  assert.deepEqual([...imprints.keys()], [5, 9], "the imprints' twin is asked too")
   image.get(5)!.land()
   image.get(9)!.land()
-  cards.get(5)!.land()
+  imprints.get(5)!.land()
   await Promise.resolve()
   await Promise.resolve()
-  assert.equal(entered, false, 'a class of the cards still compiles')
-  cards.get(9)!.land()
+  assert.equal(entered, false, 'a class of the imprints still compiles')
+  imprints.get(9)!.land()
   await gate
   assert.equal(entered, true, 'it enters at the arrival')
 })
 
-test('a session without a cache asks no card; a refused compile does not keep the object out for ever', async () => {
+test('a session without a cache asks no imprint; a refused compile does not keep the object out for ever', async () => {
   const image = new Map<number, ReturnType<typeof pending>>()
   let twinAsked = false
   const classes = {
     ...setOf(image),
-    cards: () => ((twinAsked = true), setOf(new Map())),
+    imprints: () => ((twinAsked = true), setOf(new Map())),
   } as never
   const gate = compiledClasses(classes, [3], false)
   image.get(3)!.refuse(new Error('REFUSED'))
   await gate
-  assert.equal(twinAsked, false, 'no cache, no card')
+  assert.equal(twinAsked, false, 'no cache, no imprint')
   assert.equal(
     await compiledClasses(undefined, [3], true),
     undefined,

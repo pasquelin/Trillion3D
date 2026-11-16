@@ -17,7 +17,7 @@
 //   packages/sdk-core/src/collision/characterSettings.ts
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
-//   packages/sdk-core/src/collision/springArmSettings.ts
+//   packages/sdk-core/src/collision/armCameraSettings.ts
 //   packages/sdk-core/src/world/effect/bloom.ts
 //   packages/sdk-core/src/world/effect/depthOfField.ts
 //   packages/sdk-core/src/world/effect/motionBlur.ts
@@ -39,8 +39,8 @@ import { MATERIAL_READS } from './materialReads.ts'
  * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
  * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
  * (`world.clock`), a character's body,
- * head and spring arm (`world.controls` of kind `character`), a possessed pawn's spring arm
- * (`Pawn.arm`), each effect pass
+ * head and arm camera (`world.controls` of kind `character`), a possessed avatar's arm camera
+ * (`Avatar.arm`), each effect pass
  * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
  * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
  * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
@@ -74,7 +74,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         'lineDashed',
         'sprite',
         'volume',
-        'lightFunction',
+        'lightPattern',
         'postProcess',
         'deferredDecal',
         'shadow',
@@ -107,7 +107,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     CharacterSettings: { plain: null, kinds: [] },
     HeadSettings: { plain: null, kinds: [] },
     CharacterArmSettings: { plain: null, kinds: [] },
-    SpringArmSettings: { plain: null, kinds: [] },
+    ArmCameraSettings: { plain: null, kinds: [] },
     Bloom: { plain: null, kinds: [] },
     DepthOfField: { plain: null, kinds: [] },
     MotionBlur: { plain: null, kinds: [] },
@@ -184,12 +184,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', kind: 'volume', field: 'emissiveOnly', default: false },
     {
       type: 'Material',
-      kind: 'lightFunction',
+      kind: 'lightPattern',
       field: 'emissive',
       default: [1, 1, 1],
       format: 'color',
     },
-    { type: 'Material', kind: 'lightFunction', field: 'domain', default: 'lightFunction' },
+    { type: 'Material', kind: 'lightPattern', field: 'domain', default: 'lightPattern' },
     { type: 'Material', kind: 'postProcess', field: 'domain', default: 'postProcess' },
     {
       type: 'Material',
@@ -248,7 +248,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'maxDistanceFadeRange', default: 0 },
     {
       type: 'Light',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'Light', field: 'iesProfile', default: null },
@@ -261,9 +261,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'atmosphereSunIndex', default: 0 },
     { type: 'Light', field: 'sunDiskTint', default: [1, 1, 1], format: 'color' },
     { type: 'Light', field: 'shadowsFog', default: false },
-    { type: 'Light', field: 'lightFunctionFadeDistance', default: 1000 },
-    { type: 'Light', field: 'lightFunctionDisabledBrightness', default: 0.5 },
-    { type: 'Light', field: 'lightFunctionConeAngle', default: 0 },
+    { type: 'Light', field: 'lightPatternFadeDistance', default: 1000 },
+    { type: 'Light', field: 'lightPatternDisabledBrightness', default: 0.5 },
+    { type: 'Light', field: 'lightPatternConeAngle', default: 0 },
     { type: 'Light', field: 'shaftOcclusion', default: false },
     { type: 'Light', field: 'shaftOcclusionDarkness', default: 0.05 },
     { type: 'Light', field: 'shaftOcclusionDepthRange', default: 1000 },
@@ -291,10 +291,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'shadowCascades', default: 4 },
     { type: 'Light', field: 'shadowCascadeExponent', default: 3 },
     { type: 'Light', field: 'shadowCascadeTransition', default: 0.1 },
-    { type: 'Light', field: 'distanceFieldShadows', default: true },
-    { type: 'Light', field: 'distanceFieldShadowDistance', default: 512 },
-    { type: 'Light', field: 'distanceFieldShadowTraceDistance', default: 100 },
-    { type: 'Light', field: 'distanceFieldShadowRayStartOffsetDepthScale', default: 0.003 },
+    { type: 'Light', field: 'fieldShadowCascade', default: true },
+    { type: 'Light', field: 'fieldShadowDistance', default: 512 },
+    { type: 'Light', field: 'fieldShadowTraceDistance', default: 100 },
+    { type: 'Light', field: 'fieldShadowRayStartOffsetDepthScale', default: 0.003 },
     { type: 'Light', field: 'shadowDistanceFadeoutFraction', default: 0.1 },
     { type: 'Light', field: 'contactShadowLength', default: 0 },
     { type: 'Light', field: 'contactShadowLengthInWorldSpace', default: false },
@@ -323,8 +323,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     { type: 'Light', field: 'ownerNoSee', default: false },
     { type: 'Light', field: 'onlyOwnerSee', default: false },
-    { type: 'Light', field: 'renderCustomDepth', default: false },
-    { type: 'Light', field: 'customDepthStencilValue', default: 0 },
+    { type: 'Light', field: 'renderMarkedDepth', default: false },
+    { type: 'Light', field: 'markedDepthStencilValue', default: 0 },
     { type: 'Light', field: 'visibleInReflections', default: true },
     { type: 'Light', field: 'visibleInRayTracing', default: true },
     { type: 'Light', field: 'affectIndirectLighting', default: true },
@@ -373,13 +373,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     {
       type: 'Camera',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'Camera', field: 'ownerNoSee', default: false },
     { type: 'Camera', field: 'onlyOwnerSee', default: false },
-    { type: 'Camera', field: 'renderCustomDepth', default: false },
-    { type: 'Camera', field: 'customDepthStencilValue', default: 0 },
+    { type: 'Camera', field: 'renderMarkedDepth', default: false },
+    { type: 'Camera', field: 'markedDepthStencilValue', default: 0 },
     { type: 'Camera', field: 'visibleInReflections', default: true },
     { type: 'Camera', field: 'visibleInRayTracing', default: true },
     { type: 'Camera', field: 'affectIndirectLighting', default: true },
@@ -410,13 +410,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     {
       type: 'Mesh',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'Mesh', field: 'ownerNoSee', default: false },
     { type: 'Mesh', field: 'onlyOwnerSee', default: false },
-    { type: 'Mesh', field: 'renderCustomDepth', default: false },
-    { type: 'Mesh', field: 'customDepthStencilValue', default: 0 },
+    { type: 'Mesh', field: 'renderMarkedDepth', default: false },
+    { type: 'Mesh', field: 'markedDepthStencilValue', default: 0 },
     { type: 'Mesh', field: 'visibleInReflections', default: true },
     { type: 'Mesh', field: 'visibleInRayTracing', default: true },
     { type: 'Mesh', field: 'affectIndirectLighting', default: true },
@@ -451,13 +451,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SplineMesh', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     {
       type: 'SplineMesh',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'SplineMesh', field: 'ownerNoSee', default: false },
     { type: 'SplineMesh', field: 'onlyOwnerSee', default: false },
-    { type: 'SplineMesh', field: 'renderCustomDepth', default: false },
-    { type: 'SplineMesh', field: 'customDepthStencilValue', default: 0 },
+    { type: 'SplineMesh', field: 'renderMarkedDepth', default: false },
+    { type: 'SplineMesh', field: 'markedDepthStencilValue', default: 0 },
     { type: 'SplineMesh', field: 'visibleInReflections', default: true },
     { type: 'SplineMesh', field: 'visibleInRayTracing', default: true },
     { type: 'SplineMesh', field: 'affectIndirectLighting', default: true },
@@ -557,13 +557,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     {
       type: 'Sound',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'Sound', field: 'ownerNoSee', default: false },
     { type: 'Sound', field: 'onlyOwnerSee', default: false },
-    { type: 'Sound', field: 'renderCustomDepth', default: false },
-    { type: 'Sound', field: 'customDepthStencilValue', default: 0 },
+    { type: 'Sound', field: 'renderMarkedDepth', default: false },
+    { type: 'Sound', field: 'markedDepthStencilValue', default: 0 },
     { type: 'Sound', field: 'visibleInReflections', default: true },
     { type: 'Sound', field: 'visibleInRayTracing', default: true },
     { type: 'Sound', field: 'affectIndirectLighting', default: true },
@@ -660,13 +660,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'AudioVolume', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
     {
       type: 'AudioVolume',
-      field: 'lightingChannels',
+      field: 'lightGroups',
       default: { channel0: true, channel1: false, channel2: false },
     },
     { type: 'AudioVolume', field: 'ownerNoSee', default: false },
     { type: 'AudioVolume', field: 'onlyOwnerSee', default: false },
-    { type: 'AudioVolume', field: 'renderCustomDepth', default: false },
-    { type: 'AudioVolume', field: 'customDepthStencilValue', default: 0 },
+    { type: 'AudioVolume', field: 'renderMarkedDepth', default: false },
+    { type: 'AudioVolume', field: 'markedDepthStencilValue', default: 0 },
     { type: 'AudioVolume', field: 'visibleInReflections', default: true },
     { type: 'AudioVolume', field: 'visibleInRayTracing', default: true },
     { type: 'AudioVolume', field: 'affectIndirectLighting', default: true },
@@ -751,26 +751,26 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'CharacterArmSettings', field: 'armLagSubstepping', default: true },
     { type: 'CharacterArmSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
     { type: 'CharacterArmSettings', field: 'armDrawLagMarkers', default: false },
-    { type: 'SpringArmSettings', field: 'armLength', default: 3 },
-    { type: 'SpringArmSettings', field: 'armOffset', default: [0, 0, 0] },
-    { type: 'SpringArmSettings', field: 'armTargetOffset', default: [0, 0, 0] },
-    { type: 'SpringArmSettings', field: 'armPivot', default: null },
-    { type: 'SpringArmSettings', field: 'armPitch', default: null },
-    { type: 'SpringArmSettings', field: 'armFollowsLook', default: false },
-    { type: 'SpringArmSettings', field: 'armInheritPitch', default: true },
-    { type: 'SpringArmSettings', field: 'armInheritYaw', default: true },
-    { type: 'SpringArmSettings', field: 'armInheritRoll', default: true },
-    { type: 'SpringArmSettings', field: 'armCollision', default: true },
-    { type: 'SpringArmSettings', field: 'armProbeRadius', default: 0.12 },
-    { type: 'SpringArmSettings', field: 'armProbeChannel', default: 'camera' },
-    { type: 'SpringArmSettings', field: 'armLag', default: false },
-    { type: 'SpringArmSettings', field: 'armLagSpeed', default: 10 },
-    { type: 'SpringArmSettings', field: 'armLagMaxDistance', default: 0 },
-    { type: 'SpringArmSettings', field: 'armRotationLag', default: false },
-    { type: 'SpringArmSettings', field: 'armRotationLagSpeed', default: 10 },
-    { type: 'SpringArmSettings', field: 'armLagSubstepping', default: true },
-    { type: 'SpringArmSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
-    { type: 'SpringArmSettings', field: 'armDrawLagMarkers', default: false },
+    { type: 'ArmCameraSettings', field: 'armLength', default: 3 },
+    { type: 'ArmCameraSettings', field: 'armOffset', default: [0, 0, 0] },
+    { type: 'ArmCameraSettings', field: 'armTargetOffset', default: [0, 0, 0] },
+    { type: 'ArmCameraSettings', field: 'armPivot', default: null },
+    { type: 'ArmCameraSettings', field: 'armPitch', default: null },
+    { type: 'ArmCameraSettings', field: 'armFollowsLook', default: false },
+    { type: 'ArmCameraSettings', field: 'armInheritPitch', default: true },
+    { type: 'ArmCameraSettings', field: 'armInheritYaw', default: true },
+    { type: 'ArmCameraSettings', field: 'armInheritRoll', default: true },
+    { type: 'ArmCameraSettings', field: 'armCollision', default: true },
+    { type: 'ArmCameraSettings', field: 'armProbeRadius', default: 0.12 },
+    { type: 'ArmCameraSettings', field: 'armProbeChannel', default: 'camera' },
+    { type: 'ArmCameraSettings', field: 'armLag', default: false },
+    { type: 'ArmCameraSettings', field: 'armLagSpeed', default: 10 },
+    { type: 'ArmCameraSettings', field: 'armLagMaxDistance', default: 0 },
+    { type: 'ArmCameraSettings', field: 'armRotationLag', default: false },
+    { type: 'ArmCameraSettings', field: 'armRotationLagSpeed', default: 10 },
+    { type: 'ArmCameraSettings', field: 'armLagSubstepping', default: true },
+    { type: 'ArmCameraSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
+    { type: 'ArmCameraSettings', field: 'armDrawLagMarkers', default: false },
     { type: 'Bloom', field: 'method', default: 'gaussian' },
     { type: 'Bloom', field: 'intensity', default: 0.675 },
     { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
@@ -901,7 +901,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       translucentSelfShadowDensityScale: {
         type: 'number',
         description:
-          "The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.",
+          "The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucent light volume; 2 by default; none (`undefined`) is drawn at the default.",
         minimum: 0,
         nullable: true,
       },
@@ -1001,7 +1001,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'string',
         enum: ['forward', 'volume', 'volumetric', 'volumetricNonDirectional'],
         description:
-          "How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucency lighting volume (`translucencyVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits.",
+          "How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucent light volume (`translucentLightVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits.",
       },
       translucencyPass: {
         type: 'string',
@@ -1050,9 +1050,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       domain: {
         type: 'string',
-        enum: ['surface', 'volume', 'lightFunction', 'postProcess', 'deferredDecal'],
+        enum: ['surface', 'volume', 'lightPattern', 'postProcess', 'deferredDecal'],
         description:
-          "The domain the material is authored in: a volume material (`material.volume`) is voxelised into the fog's volume where its mesh stands and draws no surface, a decal material (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A volume, light function, post-process or decal material is of its own; every other kind of `'surface'`.",
+          "The domain the material is authored in: a volume material (`material.volume`) is voxelised into the fog's volume where its mesh stands and draws no surface, a decal material (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A volume, light pattern, post-process or decal material is of its own; every other kind of `'surface'`.",
         readOnly: true,
       },
       albedo: {
@@ -1119,7 +1119,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       enableStencilTest: {
         type: 'boolean',
         description:
-          'Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs `customDepth` 3).',
+          'Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs `markedDepth` 3).',
         nullable: true,
       },
       stencilCompare: {
@@ -1161,13 +1161,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'hair',
           'cloth',
           'eye',
-          'singleLayerWater',
+          'thinWater',
           'thinTranslucent',
           'toon',
           'fromMaterialExpression',
         ],
         description:
-          "The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`, `twoSidedFoliage`, `hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`), `subsurfaceProfile` (`subsurfaceProfile`, `subsurfaceOpacity`) and `eye` (`irisMask`) light their pixels as the model; `clearCoat` and `cloth` are the `clearcoat` and `sheen` parameters, `subsurface` and `twoSidedFoliage` the `subsurfaceColor` of a double-sided surface. A graph that wires the `shadingModel` output decides for its material as `fromMaterialExpression` does.",
+          "The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`, `twoSidedFoliage`, `hair`, `cloth`, `eye`, `thinWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`), `subsurfaceProfile` (`subsurfaceProfile`, `subsurfaceOpacity`) and `eye` (`irisMask`) light their pixels as the model; `clearCoat` and `cloth` are the `clearcoat` and `sheen` parameters, `subsurface` and `twoSidedFoliage` the `subsurfaceColor` of a double-sided surface. A graph that wires the `shadingModel` output decides for its material as `fromMaterialExpression` does.",
         nullable: true,
       },
       subsurfaceOpacity: {
@@ -1501,7 +1501,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       shadowBias: {
         type: 'number',
         description:
-          "The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against a surface shadowing itself; the virtual shadow maps place their own. A write reaches the world at once.",
+          "The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against a surface shadowing itself; the paged shadow maps place their own. A write reaches the world at once.",
         minimum: 0,
         maximum: 4,
       },
@@ -1541,7 +1541,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minimum: 0,
         unit: 'metres',
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -1555,7 +1555,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false): it lights the surfaces of an object, and its shadow holds the object, only where the two share a channel (`Object3D.lightingChannels`). Channel 0 alone by default; written whole, it reaches the world at once.',
+          'The light groups the light is in (`{ channel0, channel1, channel2 }`, each true or false): it lights the surfaces of an object, and its shadow holds the object, only where the two share a channel (`Object3D.lightGroups`). Channel 0 alone by default; written whole, it reaches the world at once.',
       },
       iesProfile: {
         type: 'string',
@@ -1617,22 +1617,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Whether the light's shadow also shadows the volumetric fog; a directional light's does by default, the other kinds' do not.",
       },
-      lightFunctionFadeDistance: {
+      lightPatternFadeDistance: {
         type: 'number',
         description:
-          'The distance in metres from the eye past which the light function has faded over a fifth of it to `lightFunctionDisabledBrightness`; 1000.',
+          'The distance in metres from the eye past which the light pattern has faded over a fifth of it to `lightPatternDisabledBrightness`; 1000.',
         exclusiveMinimum: 0,
         unit: 'metres',
       },
-      lightFunctionDisabledBrightness: {
+      lightPatternDisabledBrightness: {
         type: 'number',
-        description: 'The brightness of the light where its light function is faded out; 0.5.',
+        description: 'The brightness of the light where its light pattern is faded out; 0.5.',
         minimum: 0,
       },
-      lightFunctionConeAngle: {
+      lightPatternConeAngle: {
         type: 'number',
         description:
-          "A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default, lays it flat on the face's plane.",
+          "A rectangle's light pattern cone, its half-angle in degrees, at most 89; 0, the default, lays it flat on the face's plane.",
         minimum: 0,
         unit: 'degrees',
       },
@@ -1756,26 +1756,26 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minimum: 0,
         maximum: 1,
       },
-      distanceFieldShadows: {
+      fieldShadowCascade: {
         type: 'boolean',
         description:
           'Directional only: whether the cascade of the distance fields follows its near levels, where the scene has distance fields.',
       },
-      distanceFieldShadowDistance: {
+      fieldShadowDistance: {
         type: 'number',
         description:
           "Directional only: where that cascade ends, in metres, scaled by the view's `distanceFieldDistanceScale`.",
         minimum: 0,
         unit: 'metres',
       },
-      distanceFieldShadowTraceDistance: {
+      fieldShadowTraceDistance: {
         type: 'number',
         description:
           'Directional only: how far, in metres, a ray of that cascade goes toward the light.',
         exclusiveMinimum: 0,
         unit: 'metres',
       },
-      distanceFieldShadowRayStartOffsetDepthScale: {
+      fieldShadowRayStartOffsetDepthScale: {
         type: 'number',
         description:
           "Directional only: the share of a pixel's depth a ray of that cascade starts off the surface by, over a fixed 2 cm.",
@@ -1893,7 +1893,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -1913,7 +1913,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
         minimum: 0,
         maximum: 1,
       },
@@ -1927,22 +1927,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'integer',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
         minimum: 0,
         maximum: 255,
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -1952,7 +1952,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       editorHelper: {
         type: 'boolean',
@@ -2093,7 +2093,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -2113,9 +2113,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -2129,7 +2129,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+          'The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -2141,20 +2141,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'number',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -2164,7 +2164,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       maxDrawDistance: {
         type: 'number',
@@ -2259,7 +2259,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -2279,11 +2279,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
         minimum: 0,
         maximum: 1,
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -2297,7 +2297,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+          'The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -2309,22 +2309,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'integer',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
         minimum: 0,
         maximum: 255,
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -2334,7 +2334,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       maxDrawDistance: {
         type: 'number',
@@ -2456,7 +2456,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -2476,9 +2476,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -2492,7 +2492,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+          'The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -2504,20 +2504,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'number',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -2527,7 +2527,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       maxDrawDistance: {
         type: 'number',
@@ -2937,7 +2937,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       clock: {
         type: 'number',
         description:
-          "The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of every world. Read only.",
+          "The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a sequence player's track measures its drift on, at the clock's pace whatever its pitch; 0 out of every world. Read only.",
         unit: 'seconds',
         readOnly: true,
       },
@@ -3019,7 +3019,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -3039,9 +3039,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -3055,7 +3055,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+          'The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -3067,20 +3067,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'number',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -3090,7 +3090,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       maxDrawDistance: {
         type: 'number',
@@ -3575,7 +3575,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectDistanceFieldLighting: {
         type: 'boolean',
         description:
-          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+          'Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
       },
       castCapsuleDirectShadow: {
         type: 'boolean',
@@ -3595,9 +3595,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
         description:
-          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+          "The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1; 0.1 by default.",
       },
-      lightingChannels: {
+      lightGroups: {
         type: 'object',
         properties: {
           channel0: {
@@ -3611,7 +3611,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         required: ['channel0', 'channel1', 'channel2'],
         additionalProperties: false,
         description:
-          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+          'The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -3623,20 +3623,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
       },
-      renderCustomDepth: {
+      renderMarkedDepth: {
         type: 'boolean',
         description:
-          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+          'Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
-      customDepthStencilValue: {
+      markedDepthStencilValue: {
         type: 'number',
         description:
-          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.",
       },
       visibleInReflections: {
         type: 'boolean',
         description:
-          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+          "Whether the captures of the scene that lights it draw the object: the cube captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
       },
       visibleInRayTracing: {
         type: 'boolean',
@@ -3646,7 +3646,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       affectIndirectLighting: {
         type: 'boolean',
         description:
-          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+          'Whether the object gives the indirect light: its imprints in the surface atlas, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
       },
       maxDrawDistance: {
         type: 'number',
@@ -3707,7 +3707,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       paused: {
         type: 'boolean',
         description:
-          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
+          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, avatar's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
       },
       timeDilation: {
         type: 'number',
@@ -3995,7 +3995,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armFollowsLook: {
         type: 'boolean',
         description:
-          "Whether the arm turns as the player's look rather than as the body (Unreal's `bUsePawnControlRotation`); true for the character by default.",
+          "Whether the arm turns as the player's look rather than as the body (Unreal's `bUseAvatarControlRotation`); true for the character by default.",
       },
       armOffset: {
         type: 'array',
@@ -4021,7 +4021,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
@@ -4106,7 +4106,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's `bDrawDebugLagMarkers`); false by default.",
       },
     },
-    SpringArmSettings: {
+    ArmCameraSettings: {
       armLength: {
         type: 'number',
         description:
@@ -4138,7 +4138,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a avatar's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
         unit: 'metres',
         nullable: true,
       },
@@ -4152,7 +4152,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armFollowsLook: {
         type: 'boolean',
         description:
-          "Whether the arm turns as the player's look rather than as its parent (Unreal's `bUsePawnControlRotation`); true for the character, false for a pawn by default.",
+          "Whether the arm turns as the player's look rather than as its parent (Unreal's `bUseAvatarControlRotation`); true for the character, false for a avatar by default.",
       },
       armInheritPitch: {
         type: 'boolean',

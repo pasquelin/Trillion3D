@@ -1,15 +1,15 @@
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
 import {
-  advanceHeterogeneousVolumeFrame,
+  advanceDensityVolumeFrame,
   playsOn,
-} from '../../../../sdk-core/src/scene/heterogeneousVolume/playback.ts'
+} from '../../../../sdk-core/src/scene/densityVolume/playback.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
 import {
-  heterogeneousVolumeBounds,
-  type ResolvedHeterogeneousVolume,
-} from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+  densityVolumeBounds,
+  type ResolvedDensityVolume,
+} from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import type { CompiledGraph } from '../../materials/graph/compile.ts'
@@ -47,7 +47,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 
 /** The pipelines of a program, by the slot they fill. */
-type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'avsm'
+type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'adaptiveVolumeShadow'
 
 export interface Program {
   readonly compiled: CompiledGraph
@@ -64,7 +64,7 @@ export interface Program {
   existence?: GPUComputePipeline
   dilate?: GPUComputePipeline
   bake?: GPUComputePipeline
-  avsm?: GPUComputePipeline
+  adaptiveVolumeShadow?: GPUComputePipeline
   /** The module the pipelines are of, and the pass that samples the material at the voxels of a grid (made when a grid is built, `voxelGrid/gridVolume.ts`). */
   module?: GPUShaderModule
   raster?: GPUComputePipeline
@@ -157,7 +157,7 @@ export interface State {
   /** The volumes the view's last image placed, a record each written in place (`placeVolumes`). */
   placed: Placement[]
   /** The clocks the volumes the view's last image placed read (`timeReadOf`): the world's time where one plays on (`placementOf`'s
-   *  `moving`), 0 for none; the hold draws the view again where it moved since (`heterogeneousVolumesPlaying`). */
+   *  `moving`), 0 for none; the hold draws the view again where it moved since (`densityVolumesPlaying`). */
   animated: number
   /** The options whose held resources the view let go of, a bit each, as its last image found them off (`releaseSwitchedOff`):
    *  walked again only where one more turned off since. */
@@ -209,7 +209,7 @@ export function bufferOf(
   if (buffer?.size !== size) {
     // The image being encoded may still name the one it replaces.
     if (buffer) retire(held.device, buffer)
-    buffer = device.createBuffer({ label: `Trillion3D heterogeneous volume ${key}`, size, usage })
+    buffer = device.createBuffer({ label: `Trillion3D density volume ${key}`, size, usage })
     held.buffers.set(key, buffer)
   }
   return buffer
@@ -226,7 +226,7 @@ export function stepImage(
   let image = held.steps.get(key)
   if (image?.width !== size[0] || image.height !== size[1] || image.format !== format) {
     if (image) retire(held.device, image)
-    image = createVolumeImage(device, size, `Trillion3D heterogeneous volume ${key}`, format)
+    image = createVolumeImage(device, size, `Trillion3D density volume ${key}`, format)
     held.steps.set(key, image)
   }
   return image
@@ -364,16 +364,16 @@ function compileVolumeGraph(graph: MaterialGraph) {
     named: true,
   })
   if (!compiled.uses.sparseVolumes)
-    throw new Error('a heterogeneous volume graph reads a sparse volume')
+    throw new Error('a density volume graph reads a sparse volume')
   if (sparseSlotsOf(compiled).length > HV_MAX_SPARSE)
-    throw new Error(`a heterogeneous volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
+    throw new Error(`a density volume graph reads at most ${HV_MAX_SPARSE} sparse volumes`)
   return compiled
 }
 
 /** The volume's graph compiled for this pass, kept: none where it does not compile or reads what the pass cannot bind, nor while
  *  the material graph's compiler is absent (`compileKept`): the volume is drawn once it arrived. Asked at each image, it makes
  *  nothing once compiled. */
-export function compiledOf(volume: ResolvedHeterogeneousVolume): CompiledGraph | undefined {
+export function compiledOf(volume: ResolvedDensityVolume): CompiledGraph | undefined {
   if (!volume.graph) return undefined
   const made = compileKept(volume.graph, 'heterogeneous', compileVolumeGraph)
   return isRefusal(made) ? undefined : made
@@ -405,9 +405,9 @@ export function programOf(
   )
   if (sparse > allowed) {
     rt.diag.diagnosticFailure(
-      'heterogeneous-volume-program-failed',
+      'density-volume-program-failed',
       new Error(
-        `a heterogeneous volume graph reads ${sparse} sparse volumes, the device lets it read ${allowed}`,
+        `a density volume graph reads ${sparse} sparse volumes, the device lets it read ${allowed}`,
       ),
     )
     const empty = device.createBindGroupLayout({ entries: [] })
@@ -421,7 +421,7 @@ export function programOf(
   const program: Program = { compiled, beerFormat: beer, holdout, variant, layout }
   programs.push(program)
   const module = device.createShaderModule({
-    label: 'Trillion3D heterogeneous volume',
+    label: 'Trillion3D density volume',
     code: liveShadingProgram(compiled, beer, holdout, variant),
   })
   program.module = module
@@ -432,8 +432,8 @@ export function programOf(
 /** The kernels of a program and their entry points: the program that builds the adaptive map has
  *  that one kernel to run; the others, all but that one. */
 const kernelsOf = (variant: HvVariant): readonly (readonly [PipelineSlot, string])[] =>
-  variant === 'avsm'
-    ? [['avsm', 'hvAvsmShadowMain']]
+  variant === 'adaptiveVolumeShadow'
+    ? [['adaptiveVolumeShadow', 'hvAdaptiveVolumeShadowShadowMain']]
     : [
         ['cache', 'hvLightingCacheMain'],
         ['march', 'hvLiveShadingMain'],
@@ -456,11 +456,11 @@ function askKernels(
 ) {
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [made.layout] })
   const failed = (error: unknown) =>
-    rt.diag.diagnosticFailure('heterogeneous-volume-program-failed', error)
+    rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const [slot, entryPoint] of kernelsOf(made.variant))
     device
       .createComputePipelineAsync({
-        label: `Trillion3D heterogeneous volume ${slot}`,
+        label: `Trillion3D density volume ${slot}`,
         layout: pipelineLayout,
         compute: { module, entryPoint },
       })
@@ -537,15 +537,15 @@ export function composeOf(
   const { scene } = held
   scene.compose = compose
   const module = device.createShaderModule({
-    label: 'Trillion3D heterogeneous volume compose',
+    label: 'Trillion3D density volume compose',
     code: compositeProgram(),
   })
   const failed = (error: unknown) =>
-    rt.diag.diagnosticFailure('heterogeneous-volume-program-failed', error)
+    rt.diag.diagnosticFailure('density-volume-program-failed', error)
   for (const { slot, label, layout, fragment, target } of composePipelines(format))
     device
       .createRenderPipelineAsync({
-        label: `Trillion3D heterogeneous volume ${label}`,
+        label: `Trillion3D density volume ${label}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layouts[layout]] }),
         vertex: { module, entryPoint: 'hvComposeVertex' },
         fragment: { module, entryPoint: fragment, targets: [target] },
@@ -582,28 +582,28 @@ export function uploadOf(
 export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTextureFormat) {
   held.scene.sampler ??= device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
   held.scene.stand ??= device.createTexture({
-    label: 'Trillion3D heterogeneous volume stand-in',
+    label: 'Trillion3D density volume stand-in',
     dimension: '3d',
     size: [1, 1, 1],
     format: 'rgba16float',
     usage: GPUTextureUsage.TEXTURE_BINDING,
   })
   held.scene.standPages ??= device.createTexture({
-    label: 'Trillion3D heterogeneous volume stand-in pages',
+    label: 'Trillion3D density volume stand-in pages',
     dimension: '3d',
     size: [1, 1, 1],
     format: 'r32uint',
     usage: GPUTextureUsage.TEXTURE_BINDING,
   })
   held.scene.standOut ??= device.createTexture({
-    label: 'Trillion3D heterogeneous volume stand-in out',
+    label: 'Trillion3D density volume stand-in out',
     dimension: '3d',
     size: [1, 1, 1],
     format: HV_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   held.scene.standBeer ??= device.createTexture({
-    label: 'Trillion3D heterogeneous volume stand-in beer map',
+    label: 'Trillion3D density volume stand-in beer map',
     size: [1, 1],
     format: 'rgba16float',
     usage: GPUTextureUsage.TEXTURE_BINDING,
@@ -612,14 +612,14 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
     held.scene.standBeerOut.set(
       beerFormat,
       device.createTexture({
-        label: 'Trillion3D heterogeneous volume stand-in beer map out',
+        label: 'Trillion3D density volume stand-in beer map out',
         size: [1, 1],
         format: beerFormat,
         usage: GPUTextureUsage.STORAGE_BINDING,
       }),
     )
   held.scene.standVelocity ??= device.createTexture({
-    label: 'Trillion3D heterogeneous volume stand-in velocity',
+    label: 'Trillion3D density volume stand-in velocity',
     size: [1, 1],
     format: VECTOR_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING,
@@ -629,7 +629,7 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
 /** The world's seconds the playing volumes advance at an image of `clocks`, the world's time its own
  *  (`GraphClocks.time`, never the real one): since the last image that placed one (`lastClock`, set
  *  to it where this one `places` one), none at the first, never back. As Unreal's
- *  `UHeterogeneousVolumeComponent::TickComponent` steps its frame by the world's delta, a paused
+ * steps its frame by the world's delta, a paused
  *  world's volume stands, a dilated one plays slower, and a sleep of the page leaps nothing. */
 export function playbackSeconds(
   scene: { lastClock: number },
@@ -645,7 +645,7 @@ export function playbackSeconds(
  *  world and back, its bounds in its own space (`centre`, `extent`) and in the world (`world`), whether it plays on (`moving`), and its level of
  *  detail in the image (`lod`, written by the frame once its downsampling is known, `beginFrame`). A record its view holds, rewritten at each image. */
 export interface Placement {
-  volume: ResolvedHeterogeneousVolume
+  volume: ResolvedDensityVolume
   entry: SparseVolumeEntry
   index: number
   readonly toWorld: Float64Array
@@ -659,7 +659,7 @@ export interface Placement {
 
 /** A placement of nothing yet, to be written (`placementOf`). */
 const newPlacement = (): Placement => ({
-  volume: undefined as unknown as ResolvedHeterogeneousVolume,
+  volume: undefined as unknown as ResolvedDensityVolume,
   entry: undefined as unknown as SparseVolumeEntry,
   index: 0,
   toWorld: new Float64Array(16),
@@ -685,14 +685,14 @@ const volumeMatrix = new Float64Array(16),
 export function placementOf(
   held: State,
   sparse: SparseVolumes,
-  volume: ResolvedHeterogeneousVolume,
+  volume: ResolvedDensityVolume,
   dt: number,
   into: Placement = newPlacement(),
 ) {
   const entry = sparse.volumeOfNode(volume.source)!
   const frameCount = entry.frames.length
   const from = volume.playing ? (held.scene.frames.get(volume.id) ?? volume.frame) : volume.frame
-  const shown = advanceHeterogeneousVolumeFrame(volume, frameCount, dt, from)
+  const shown = advanceDensityVolumeFrame(volume, frameCount, dt, from)
   held.scene.frames.set(volume.id, shown)
   const index = Math.min(Math.floor(shown), frameCount - 1)
   // The volume's voxels to the world: the frame's own transform, then the object's.
@@ -700,7 +700,7 @@ export function placementOf(
   frameMatrix.set(entry.frames[index].matrix)
   multiplyMatrix4(into.toWorld, volumeMatrix, frameMatrix)
   invertMatrix4(into.toLocal, into.toWorld)
-  const bounds = heterogeneousVolumeBounds(entry.resolution, volume.pivotAtCentroid, voxelBounds)
+  const bounds = densityVolumeBounds(entry.resolution, volume.pivotAtCentroid, voxelBounds)
   for (let k = 0; k < 3; k++) {
     into.centre[k] = (bounds.min[k] + bounds.max[k]) / 2
     into.extent[k] = (bounds.max[k] - bounds.min[k]) / 2
@@ -715,11 +715,11 @@ export function placementOf(
 
 /** `volumes` placed for this image (`placementOf`) into the records `held.placed` holds, written by index and cut to their count only where it
  *  changed; the clocks they read written in `held` (`State.animated`): the world's time where one plays on, 0 for none — what the hold asks whether it
- *  moved since the view's last image (`heterogeneousVolumesPlaying`). */
+ *  moved since the view's last image (`densityVolumesPlaying`). */
 export function placeVolumes(
   held: State,
   sparse: SparseVolumes,
-  volumes: readonly ResolvedHeterogeneousVolume[],
+  volumes: readonly ResolvedDensityVolume[],
   dt: number,
 ) {
   const { placed } = held
@@ -735,7 +735,7 @@ export function placeVolumes(
 }
 
 /** Whether a volume the view's last image placed plays on and the world's time moved since (`clockMoves`): its frame steps by the world's
- *  time, as Unreal's `UHeterogeneousVolumeComponent` ticks every frame; a paused world's stands, and a view that draws no volume asks
+ * time, as Unreal's ticks every frame; a paused world's stands, and a view that draws no volume asks
  *  nothing. */
-export const heterogeneousVolumesPlaying = (rt: WebgpuPagesRuntime) =>
+export const densityVolumesPlaying = (rt: WebgpuPagesRuntime) =>
   clockMoves(rt, states.get(viewKey(rt.gpu))?.animated ?? 0)

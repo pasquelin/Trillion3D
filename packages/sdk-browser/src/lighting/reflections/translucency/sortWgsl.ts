@@ -15,7 +15,7 @@ export const SORT_BINDINGS = { traces: 0, sorted: 1, materials: 2, args: 3 } as 
  * THE TRACES SORTED BY THE MATERIAL OF THEIR HIT (`sortTracesByMaterial`), so that the threads of the second, hit-lit trace that follow one another
  * shade the same material: a workgroup takes `SORT_TRACES` consecutive entries of the compacted list `traces` (a count first, then the entries, a texel's
  * place and its hit distance as the reflections' lists hold them), counts them in `SORT_BINS` bins by the material id of the texel they stand for
- * (`materials`, the low fifteen bits of the word the first trace wrote, the sixteenth saying the hit needs the hit lighting) modulo the bins, takes each bin's
+ * (`materials`, the low fifteen bits of the word the first trace wrote, the sixteenth saying the hit needs the hit shading) modulo the bins, takes each bin's
  * offset as the sum of the bins before it and writes the entries to `sorted`, bin by bin, in the order the counts gave them. The entries of a group stay in its
  * range. `sortTracesArgs` makes the indirect dispatch of the sort from the count: one workgroup for each `SORT_TRACES` entries.
  */

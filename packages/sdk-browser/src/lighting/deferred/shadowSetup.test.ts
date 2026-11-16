@@ -1,5 +1,5 @@
 // The passes that light a surface read what a shadow read needs once a pixel: the sun's pass and the local
-// lights' set the mask's pixel (`vsmMaskAt`) before their lights, the local lights' pass reads its cell of the
+// lights' set the mask's pixel (`pagedShadowMaskAt`) before their lights, the local lights' pass reads its cell of the
 // light grid once and walks that list; the sun's reads no cell, it walks the directional lights by their
 // ranks. The program with no shadow code never reads a shadow.
 import test from 'node:test'
@@ -38,9 +38,9 @@ test('the passes set the mask’s pixel once, the local lights’ reads its cell
     const { sun, local } = litPassShaders(bounce, { narrow, unshadowed: !shadowed, lobeless: true })
     const sunMain = entryOf(sun, 'sunMain'),
       localMain = entryOf(local, 'localMain')
-    assert.equal(sunMain.match(/vsmMaskAt\(coord\);/g)?.length, 1, 'the mask’s pixel, once')
+    assert.equal(sunMain.match(/pagedShadowMaskAt\(coord\);/g)?.length, 1, 'the mask’s pixel, once')
     assert.equal(
-      localMain.match(/vsmMaskAt\(coord,record\);/g)?.length,
+      localMain.match(/pagedShadowMaskAt\(coord,record\);/g)?.length,
       1,
       'the mask’s pixel and its cell, once',
     )

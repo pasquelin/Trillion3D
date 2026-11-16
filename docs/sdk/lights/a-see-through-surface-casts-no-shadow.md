@@ -13,7 +13,7 @@ a shadow, opacity 1 a full one. The shadow is grey, not tinted by the surface's 
 material.meshStandard({ transparent: true, opacity: 0.5, transparentShadow: true })
 ```
 
-The object casts a translucent object shadow, under the virtual shadow maps as under the classic
+The object casts a translucent object shadow, under the paged shadow maps as under the classic
 ones: its opacity (`opacity` times the map's alpha) is drawn from the light into a small map of its
 own, whose frame follows the object's edges, and laid into the light's mask (after the shadow denoise for
 a sun and for a local light shaded alone; with `shadowOnePassProjection`, a local light's share is

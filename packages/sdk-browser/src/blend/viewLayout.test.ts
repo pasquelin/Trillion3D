@@ -9,7 +9,7 @@ import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { BAKE_BYTES } from '../lighting/toneBakeWgsl.ts'
 
 test('the view table yields the shipped struct and its WGSL offsets', () => {
-  // The view ends with the translucency lighting volume's boxes and the global illumination volume's grid, after a copy of the tone table's baking words, whose
+  // The view ends with the translucent light volume's boxes and the global illumination volume's grid, after a copy of the tone table's baking words, whose
   // structure it names.
   assert.ok(
     wgslSource(BLEND_VIEW_WGSL).endsWith(
@@ -27,7 +27,7 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   assert.deepEqual([VIEW.giGrid, VIEW.giZ], [60 + BAKE_BYTES / 4 + 20, 60 + BAKE_BYTES / 4 + 24])
   // The alpha holdout's switch follows the read words.
   assert.equal(VIEW.holdout, 60 + BAKE_BYTES / 4 + 28)
-  // The heterogeneous volumes' camera map's switch and factor take the two words the holdout leaves before the next vec4 boundary.
+  // The density volumes' camera map's switch and factor take the two words the holdout leaves before the next vec4 boundary.
   assert.deepEqual(
     [VIEW.volumeCamera, VIEW.volumeCameraFactor],
     [VIEW.holdout + 1, VIEW.holdout + 2],

@@ -14,8 +14,8 @@ import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import type { PagedShadowFrame } from '../../pagedShadow/frame/pagedShadowProject.ts'
 import { cascadeRun, listRun } from './fieldRun.ts'
 import { createPreparedField, type FieldKit } from './fieldShadowKit.ts'
 import { sameRun, writeParams } from './fieldCascadeSuns.ts'
@@ -27,7 +27,7 @@ test('a classic image’s cascade run allocates nothing', () => {
     color: [1, 1, 1],
     castsShadow: true,
     direction: [0.3, -1, 0.2],
-    distanceFieldShadowDistance: 600,
+    fieldShadowDistance: 600,
   }
   const world = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 1])
   const cam = { near: 0.1, fov: 60, aspect: 16 / 9, perspective: 1, world, eye: [0, 2, 0] }
@@ -37,11 +37,11 @@ test('a classic image’s cascade run allocates nothing', () => {
       projected: [{ id: 'sun', clipmap: { light: { shadow: true, direction: [0.3, -1, 0.2] } } }],
     },
     cam,
-  } as unknown as VsmFrame
+  } as unknown as PagedShadowFrame
   const shadows = {
-    ...VSM_DEFAULT_SHADOWS,
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
     distanceFieldShadowing: true,
-    distanceFieldShadowQuality: 1,
+    fieldShadowQuality: 1,
   }
   const objects = { generation: 3, revision: 1 }
   const count = cascadeRun(frame, shadows, 1, objects)

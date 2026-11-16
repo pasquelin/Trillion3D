@@ -1,4 +1,4 @@
-// The heterogeneous volumes are a module, on by default: a world that says nothing draws them as it
+// The density volumes are a module, on by default: a world that says nothing draws them as it
 // always did. Their code is asked only by a session whose store holds a volume its module draws;
 // switched off, a session draws none, asks none of their code, reads none of their file and gives
 // back at once all it holds of them — each view's state and the scene's part, their file's read

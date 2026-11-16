@@ -5,7 +5,7 @@
 // created, given, written — colour, roughness, class (opaque to masked) —; the sun's colour, turn and
 // shadow; a lamp added, moved, removed; the
 // world's clock run, paused, resumed; the canvas resized; a capture drawn aside, the shown image
-// read; a reflection capture added, asked again, rewritten as it is, removed; a second world opened
+// read; a cube capture added, asked again, rewritten as it is, removed; a second world opened
 // on the device. Rows the fake device cannot play are listed with their reason.
 import test from 'node:test'
 import { MAIN_KEY, drawBeside, openGrid, type Grid } from './restGrid.fixture.ts'
@@ -111,23 +111,23 @@ async function clockAndCanvasRows(rows: GridRow[], grid: Grid) {
 }
 
 /** Captures as a page asks them: one drawn aside (`captureView`, its own view `aside:-1`), the
- *  shown image read (`capture`), the reflection captures (`addReflectionCapture`, …). */
+ *  shown image read (`capture`), the cube captures (`addCubeCapture`, …). */
 async function captureRows(rows: GridRow[], grid: Grid) {
   const { reads, captures } = grid.session
   const aside = () => reads.captureView(16, 16)
   await changeRow(rows, grid, 'a capture drawn aside', aside, ['aside:-1'])
   await noOpRow(rows, grid, 'the shown image read', () => reads.capture(), { rule: 'R3 (a read)' })
   const hall = { id: 'hall', influenceRadius: 5 }
-  const added = () => captures.addReflectionCapture(hall)
-  await changeRow(rows, grid, 'a reflection capture added', added, MAIN)
+  const added = () => captures.addCubeCapture(hall)
+  await changeRow(rows, grid, 'a cube capture added', added, MAIN)
   // A page's ask to capture again: the captures drawn again, and the view that shows their light
   // drawn with them.
-  const again = () => captures.recaptureReflectionCaptures()
-  await changeRow(rows, grid, 'the reflection captures asked again', again, ['aside:-1', ...MAIN])
-  const same = () => captures.setReflectionCaptureObject('hall', { influenceRadius: 5 })
-  await noOpRow(rows, grid, 'a reflection capture written as it is', same)
-  const removed = () => captures.removeReflectionCapture('hall')
-  await changeRow(rows, grid, 'a reflection capture removed', removed, MAIN)
+  const again = () => captures.recaptureCubeCaptures()
+  await changeRow(rows, grid, 'the cube captures asked again', again, ['aside:-1', ...MAIN])
+  const same = () => captures.setCubeCaptureObject('hall', { influenceRadius: 5 })
+  await noOpRow(rows, grid, 'a cube capture written as it is', same)
+  const removed = () => captures.removeCubeCapture('hall')
+  await changeRow(rows, grid, 'a cube capture removed', removed, MAIN)
 }
 
 /** A second world opened on the device, drawn in the same ticks: nothing of the first's image. */

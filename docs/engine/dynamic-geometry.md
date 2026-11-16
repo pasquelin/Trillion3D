@@ -57,6 +57,6 @@ by its own frames, and `usage` keeps what the page declared. A geometry declared
 `usage: 'dynamic'`, before or during a stroke, never rests; the rest stops with its world. As the
 reference draws
 an edited landscape its static way again once its edits stop for a lag
-(`ALandscapeProxy::UpdateNaniteRepresentation`), and caches a primitive as static again once it
-stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`), which the shadows do for a
+and caches a primitive as static again once it
+stopped invalidating, which the shadows do for a
 moved node ([SHADOWS.md](../shadows/one-frame.md#one-frame)).

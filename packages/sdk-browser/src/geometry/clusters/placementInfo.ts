@@ -108,13 +108,13 @@ const make = (s: InfoTables, rank: number) => {
   const evaluate = object?.evaluate ?? true,
     velocity = object?.velocity ?? true
   words[base + at.deform] = source.deformWord(rank)
-  // A copy of a model's instances: its random number, and its fade group above the custom depth's
+  // A copy of a model's instances: its random number, and its fade group above the marked depth's
   // bits, its fade measured to the centre of the whole copy (`PlacementRows.instanceData`).
   const row = source.row(rank),
     group = rowFadeGroup(row),
     random = rowRandom(row)
   if (random || group) source.drawsCopy(group !== 0)
-  const faded = words[base + at.customDepth] >>> PLACEMENT_FADE_SHIFT !== 0
+  const faded = words[base + at.markedDepth] >>> PLACEMENT_FADE_SHIFT !== 0
   words[base + at.switches] =
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
@@ -127,7 +127,7 @@ const make = (s: InfoTables, rank: number) => {
   words[base + at.infoShift] = source.infoShift(rank)
   words[base + at.pageBase] = source.pageBase(rank)
   floats[base + at.random] = random
-  words[base + at.customDepth] = (object?.customDepth ?? 0) | (group << PLACEMENT_FADE_SHIFT)
+  words[base + at.markedDepth] = (object?.markedDepth ?? 0) | (group << PLACEMENT_FADE_SHIFT)
   if (group) source.centre(rank, centre)
   // A copy that fades took or left its group, or its centre moved: the point it is culled at did.
   let moved = faded !== (group !== 0)

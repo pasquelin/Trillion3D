@@ -3,7 +3,7 @@ import { PI } from '../../../../../math/src/wgsl/constants.ts'
 import { skyLightReadWgsl, type SkyLightBindings } from './read.ts'
 
 /**
- * THE DISTANCE-FIELD OCCLUSION APPLIED TO THE SKY LIGHT, over the light's read (`skyLightReadWgsl`) and the bent normal a
+ * THE FIELD-SKY OCCLUSION APPLIED TO THE SKY LIGHT, over the light's read (`skyLightReadWgsl`) and the bent normal a
  * pixel reads (`dfaoBentNormal`, `lighting/distanceField/ao/readWgsl.ts`, listed by the program beside this block). What
  * the occlusion applies is the uniform's (`writeSkyLightRead`): the tint and the least occlusion, the contrast curve and the
  * exponent, how the occlusions combine (`mode.x`, 0 the least of them, 1 their product), whether a bent normal is applied
@@ -20,7 +20,7 @@ import { skyLightReadWgsl, type SkyLightBindings } from './read.ts'
  * - `skyLightDiffuseOccluded(visibility)`: `scale · diffuse light(normal) + add`, what the surface's diffuse colour
  *   multiplies; this one and the back's give none while the ray-traced sky light supplies the diffuse light (`replaced.x`, `writeSkyLightRead`);
  * - `skyLightBackOccluded(visibility, normal)`: a two-sided surface's back, `scale · diffuse light(-normal)` with the SAME scale as the
- *   front's (the distance-field occlusion included) and no `add`: the tint belongs to the front's diffuse colour alone;
+ *   front's (the field-sky occlusion included) and no `add`: the tint belongs to the front's diffuse colour alone;
  * - `skyLightSpecularOcclusion(bent, reflection, roughness, twoSided)`: the specular occlusion, with a bent normal
  *   applied: the length of the bent normal in mode 0, else the intersection of the reflection cone (half angle
  *   `max(roughness, 0.1) · π`) with the unoccluded one (`length · π` over the strength), smoothed, and shadowed outright

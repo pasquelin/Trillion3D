@@ -55,10 +55,10 @@ function sceneRays(frame: number) {
  *  stand-in scene trace: whether it drew, and what its trace's group 0 bound at the lights and the
  *  fog. */
 async function traced({ rt, gpu }: Session) {
-  const kept = rt.surfaceCache
+  const kept = rt.surfaceAtlas
   const reflection = rt.gpu.reflection!
   reflection.front.drawn = frontStamp(rt.run.frame)
-  Object.assign(rt, { surfaceCache: { lighting: { rays: sceneRays(rt.run.frame) } } })
+  Object.assign(rt, { surfaceAtlas: { lighting: { rays: sceneRays(rt.run.frame) } } })
   let drew = false
   try {
     for (let at = 0; at < 50 && !drew; at++) {
@@ -66,7 +66,7 @@ async function traced({ rt, gpu }: Session) {
       await turn()
     }
   } finally {
-    Object.assign(rt, { surfaceCache: kept })
+    Object.assign(rt, { surfaceAtlas: kept })
   }
   // The device records the label it received: the session's handle tagged it (`untag`).
   const group = gpu.bindGroups

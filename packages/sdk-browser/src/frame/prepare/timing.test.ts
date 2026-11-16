@@ -12,7 +12,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import {
   SURFACE_COLOUR_PASS,
   RASTER_IDENTIFIERS_PASS,
-  VSM_PASS_PREFIX,
+  PAGED_SHADOW_PASS_PREFIX,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { NO_TIMING } from '../scale/dynamicResolution.ts'
 import { plant } from '../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
@@ -28,13 +28,13 @@ async function observed(
   edgeBudgetMs = 0,
   beside = 0,
   context: object = {},
-  vsmBudgetMs = 0,
+  pagedShadowBudgetMs = 0,
   recorded: object = {},
 ) {
   const f = timedDevice(),
     seen: (number | null)[] = [],
     edge: number[] = [],
-    vsm: number[] = [],
+    pagedShadow: number[] = [],
     paced: (boolean | undefined)[] = [],
     rules: Record<string, unknown> = {}
   // The main view drawn, alone: its scale the world's controller, automatic — the timer samples
@@ -43,19 +43,19 @@ async function observed(
     scale: {
       bounds: { auto: true },
       edge: { budgetMs: edgeBudgetMs },
-      vsm: { budgetMs: vsmBudgetMs },
+      pagedShadow: { budgetMs: pagedShadowBudgetMs },
       rules,
       observe: (
         gpuMs: number | null,
         _scale: number,
         _steered: boolean,
         edgeMs: number,
-        vsmMs: number,
+        pagedShadowMs: number,
         drawnPaced?: boolean,
       ) => {
         seen.push(gpuMs)
         edge.push(edgeMs)
-        vsm.push(vsmMs)
+        pagedShadow.push(pagedShadowMs)
         paced.push(drawnPaced)
       },
     },
@@ -81,7 +81,7 @@ async function observed(
   timing.submitted(encoder, { frame: 1, renderScale: 1, ...recorded })
   await timing.flush()
   timing.dispose()
-  return { seen, edge, vsm, paced, rules }
+  return { seen, edge, pagedShadow, paced, rules }
 }
 
 const TWO_PASSES: [bigint, bigint][] = [
@@ -135,32 +135,32 @@ test('the controller is handed the time of the main view’s visibility passes a
 })
 
 test('with a shadow time budget the controller is handed the time of the shadow raster, from its first pass to its last', async () => {
-  const labels = [`${VSM_PASS_PREFIX}render.cull 0`, SURFACE_COLOUR_PASS]
-  assert.deepEqual((await observed(TWO_PASSES, labels, 0, 0, {}, 4)).vsm, [2], 'the raster alone')
+  const labels = [`${PAGED_SHADOW_PASS_PREFIX}render.cull 0`, SURFACE_COLOUR_PASS]
+  assert.deepEqual((await observed(TWO_PASSES, labels, 0, 0, {}, 4)).pagedShadow, [2], 'the raster alone')
   assert.deepEqual(
-    (await observed(TWO_PASSES, [], 0, 0, {}, 4)).vsm,
+    (await observed(TWO_PASSES, [], 0, 0, {}, 4)).pagedShadow,
     [0],
     'a frame that ran none: the raster cost nothing',
   )
   // The raster's cull 1 → 3 ms, a pass of another stage 4 → 5, the pyramid's build 6 → 9: the whole
   // scope is 1 → 9 ms, the gap and the pass between them in it; the passes' own times add up to 5.
   const across = [
-    `${VSM_PASS_PREFIX}render.cull 0`,
+    `${PAGED_SHADOW_PASS_PREFIX}render.cull 0`,
     SURFACE_COLOUR_PASS,
-    `${VSM_PASS_PREFIX}occlusion.build`,
+    `${PAGED_SHADOW_PASS_PREFIX}occlusion.build`,
   ]
   const spread: [bigint, bigint][] = [
     [1n, 3n],
     [4n, 5n],
     [6n, 9n],
   ]
-  assert.deepEqual((await observed(spread, across, 0, 0, {}, 4)).vsm, [8])
+  assert.deepEqual((await observed(spread, across, 0, 0, {}, 4)).pagedShadow, [8])
 })
 
 test('the controller is handed the time of the shadow raster whether or not a budget is named: it keeps 0 for one that is not', async () => {
-  const labels = [`${VSM_PASS_PREFIX}render.cull 0`, SURFACE_COLOUR_PASS]
-  assert.deepEqual((await observed(TWO_PASSES, labels)).vsm, [2], 'a raster that ran')
-  assert.deepEqual((await observed(TWO_PASSES, [])).vsm, [0], 'none that ran')
+  const labels = [`${PAGED_SHADOW_PASS_PREFIX}render.cull 0`, SURFACE_COLOUR_PASS]
+  assert.deepEqual((await observed(TWO_PASSES, labels)).pagedShadow, [2], 'a raster that ran')
+  assert.deepEqual((await observed(TWO_PASSES, [])).pagedShadow, [0], 'none that ran')
 })
 
 test('each sample resolves the dynamic resolution’s settings of the session into the controller’s', async () => {

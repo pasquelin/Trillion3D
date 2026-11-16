@@ -7,7 +7,7 @@ import { createDfshState } from './frame.ts'
 
 installGpuGlobals()
 
-test("the lists of a sun can be copied out: the cards' direct light reads copies of them", () => {
+test("the lists of a sun can be copied out: the imprints' direct light reads copies of them", () => {
   const { device } = fakeDevice()
   const view = ensureDfshView(createDfshState(), device, {
     objects: 4,

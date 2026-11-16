@@ -24,7 +24,7 @@ export type RasterLayout = {
 
 /** The software raster's entries over the image `current()` reads, `work` and the pass lists
  *  `lists`, those of the bindings `held` holds: a program that does not read the image's final depth,
- *  the pyramid's level 0 — the cards' raster, the camera's on a device with the 64-bit word —, has no
+ *  the pyramid's level 0 — the imprints' raster, the camera's on a device with the 64-bit word —, has no
  *  binding of it in its layout, and a group naming one is refused by the device. */
 const rasterEntries = (
   held: readonly GPUBindGroupLayoutEntry[],

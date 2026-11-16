@@ -1,6 +1,6 @@
 /**
  * EACH CELL A PARTITION'S PLACEMENT LOADS, SHOWS, HIDES OR LETS GO, TOLD WHILE A PAGE LISTENS
- * (`world.partition()`, `onCell`): the reference's runtime cell states (`UWorldPartitionRuntimeCell`,
+ * (`world.partition()`, `onCell`): the reference's runtime cell states (
  * loaded and activated) and its level streaming's `OnLevelShown` and `OnLevelHidden`, which here
  * differ: a cell file is placed (`loaded`) before the cut shows it as its main cell (`shown`), and
  * a placed one hides while its HLOD 0 actor stands for it; an HLOD actor is held and read
@@ -22,7 +22,7 @@ import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 export type StreamingCellState = 'loaded' | 'unloaded' | 'shown' | 'hidden'
 
 /**
- * A cell of a partitioned model that loaded, showed, hid or was let go (`WorldPartition.onCell`).
+ * A cell of a partitioned model that loaded, showed, hid or was let go (`WorldGrid.onCell`).
  * A `cell` is a cell file of a main grid — its objects, placed on rows —; an `hlod` cell is the
  * HLOD actor standing for a cell of the chain, held while its parent cell loads.
  */
@@ -36,7 +36,7 @@ export type StreamingCellEvent<Model = object> = {
   /** Its rank: a cell file's in the partition (`HlodCellInfo.objects`' cells), an HLOD cell's in
    *  the chain (`world.diagnostic.hlodCell`). */
   readonly cell: number
-  /** The rank of its grid among the model's (`WorldPartition.grids`): a cell file's main grid, the
+  /** The rank of its grid among the model's (`WorldGrid.grids`): a cell file's main grid, the
    *  grid of the cell an actor stands for. */
   readonly grid: number
   /** The level of its cell on its grid, 0 the finest. */

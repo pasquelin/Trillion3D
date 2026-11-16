@@ -33,9 +33,9 @@ function clears(views: readonly GPUTextureView[], bytes: number, label: string) 
  * THE CLEAR OF THE CLOSURE SLICES of a record that holds several closures (`SurfaceBuffer.closures`): the surface views the resolve's own
  * clear covers (`../../frame/prepare/attachments.ts`) are the single-closure record's, and a render pass holds a sample's colour
  * attachments to 32 bytes, so the words past the flags — the coverages and the closure offsets — are cleared by passes of no draw beside it,
- * the pixels no class shades holding no closure; and the normal and roughness of every closure past the first, the pixel data the screen
+ * the pixels no class shades holding no closure; and the normal and roughness of every closure past the first, the pixel data the view
  * probes read of a closure (`SurfaceBuffer.closureNormals`), cleared as the reference clears its packed pixel data of the closures past the
- * first (`StochasticLighting.cpp:816`): a pixel without the closure shows a normal of zero, which no lit surface has. The rest of the
+ * first: a pixel without the closure shows a normal of zero, which no lit surface has. The rest of the
  * slices' colours are not: a reader takes them only where the coverage is not zero, and the resolve writes both together. None for a record
  * of one closure. Made once for a record.
  */

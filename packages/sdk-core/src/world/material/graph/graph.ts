@@ -51,7 +51,7 @@ export interface GraphData {
   readonly values?: Record<string, number | readonly number[]>
   /** The closure tree (`closures.ts`), none for a surface of one closure wired on `outputs`. */
   readonly closures?: { readonly nodes: readonly ClosureNode[]; readonly root: number }
-  /** The material functions its call nodes run, by name (`functions.ts`). */
+  /** The material parts its call nodes run, by name (`functions.ts`). */
   readonly functions?: Readonly<Record<string, FunctionData>>
 }
 

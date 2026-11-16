@@ -66,7 +66,7 @@ type MediumFacts = Pick<VisMaterial, 'translucencyLighting'> &
 
 /** Whether a blend of material `mat` is lit as a medium, which reflects nothing (`lightsAsMedium`), the CPU's twin of the
  *  stages' `!own&&translucencyMedium(flags)` (`ownLayerText`): never a layer its own stage lights — a transmissive one, the
- *  single-layer water (`blendLightSource`'s `own`) —, which reads no lighting mode and reflects as a surface does. */
+ *  thin water (`blendLightSource`'s `own`) —, which reads no lighting mode and reflects as a surface does. */
 const litAsMedium = (mat: MediumFacts) =>
   !((mat.transmission ?? 0) > 0 || mat.water === true) && lightsAsMedium(mat.translucencyLighting)
 
@@ -91,7 +91,7 @@ export const blendFrontLit = (mat: Pick<VisMaterial, 'lit'> & MediumFacts) =>
   mat.lit && !litAsMedium(mat)
 
 /** The WGSL test of a fragment whose layer its own stage lights, after the stage's `thin` (a transmissive record) and `g`: a thin
- *  layer, and the single-layer water where a program of the module wears it (`graphs`). That stage reads no lighting mode
+ *  layer, and the thin water where a program of the module wears it (`graphs`). That stage reads no lighting mode
  *  (`blendLightSource`: `own`), so the layer is never a medium: the front stage writes it reflecting and the radiance mark
  *  stage marks the cache it reads (`surfaceReflection`), whatever mode its material names. */
 export const ownLayerText = (graphs: readonly SurfaceProgram[]) =>
@@ -175,7 +175,7 @@ const frontKeptText = (
  let g=blendGrads(in);
  let base=blendBase(in,g);
  // A thin translucent layer (a transmissive record) covers its pixel whole, whatever its opacity, and is cut by none; a layer its
- // own stage lights (\`own\`: it, the single-layer water) covers its pixel whole and is never a medium.
+ // own stage lights (\`own\`: it, the thin water) covers its pixel whole and is never a medium.
  let thin=materialAt(in.${WORDS.material}&${FACING_MATERIAL_MASK}u).transmission>0.0;
  let own=${ownLayerText(graphs)};
  let covers=own||blendAlpha(in,base)>=REFLECTION_FRONT_COVERAGE;

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
 import { inverse3 } from '../../../../math/src/matrix/matrix3.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
 import {
   objectWorldBox,
@@ -33,7 +33,7 @@ const fieldOf = (
     max,
     mostlyTwoSided,
     mips: [{ indirectionSize: bricks }],
-  }) as unknown as MeshDistanceField
+  }) as unknown as MeshField
 
 /** Record `index` of two records written over untouched words, as floats, and as the words themselves. */
 function written(source: ObjectSource, share: number, index = 0) {

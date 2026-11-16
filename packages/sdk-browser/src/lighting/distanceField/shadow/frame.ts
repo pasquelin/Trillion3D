@@ -9,7 +9,7 @@ import type { DfshPrograms } from './pipelines.ts'
 import type { DfshView } from './view.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-const LABEL = 'Trillion3D sun distance-field shadow'
+const LABEL = 'Trillion3D sun field shadow'
 const CULL_PASS: GPUComputePassDescriptor = { label: `${LABEL} cull` }
 const OFFSETS_PASS: GPUComputePassDescriptor = { label: `${LABEL} offsets` }
 const SCATTER = frameRecord(tileScatterTargets(LABEL))
@@ -65,7 +65,7 @@ function scatter(
 
 /** A sun's meshes listed by the tiles of its shadow space: the meshes culled to it, then — scattered to the grid of tiles — their
  *  tiles counted, given their runs and written (the count and the runs only where the lists are compacted,
- *  `distanceFieldShadowCompactTiles`). The passes go into the run `steps` is in. */
+ *  `fieldShadowCompactTiles`). The passes go into the run `steps` is in. */
 function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, list: SunList) {
   const { side, index, objects, settings } = list
   const { compactTiles } = settings
@@ -100,7 +100,7 @@ function listMeshes(programs: DfshPrograms, view: DfshView, groups: DfshGroups, 
   scatter(steps.apart(), programs, view, groups, side, offset, 'write')
 }
 
-/** A sun's meshes listed by the tiles of its shadow space, in `encoder` (`listMeshes`): the suns of the surface cache, which are
+/** A sun's meshes listed by the tiles of its shadow space, in `encoder` (`listMeshes`): the suns of the surface atlas, which are
  *  traced from the cache's own rays. */
 export function encodeShadowTiles(
   encoder: GPUCommandEncoder,

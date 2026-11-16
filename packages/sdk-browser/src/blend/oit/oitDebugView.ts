@@ -7,8 +7,8 @@ import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../../frame/backend/ru
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import {
-  OIT_PASS_REGULAR,
-  OIT_PASS_SEPARATE,
+  OIT_PASS_MAIN,
+  OIT_PASS_SPLIT,
   oitSampleCount,
   readOrderIndependentTranslucencySetting as read,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
@@ -42,9 +42,9 @@ export function oitDebugLines(
   const global = [
     `Method          : ${method === 0 ? 'K-Buffer' : 'MLAB'}`,
     `Max Sample Count: ${samples}`,
-    `Current Pass    : ${pass & OIT_PASS_REGULAR ? 'Regular Translucency' : 'Separate Translucency'}`,
-    `Transp. Regular : ${passes & OIT_PASS_REGULAR ? 'On' : 'Off'}`,
-    `Transp. Separate: ${passes & OIT_PASS_SEPARATE ? 'On' : 'Off'}`,
+    `Current Pass    : ${pass & OIT_PASS_MAIN ? 'Regular Translucency' : 'Separate Translucency'}`,
+    `Transp. Regular : ${passes & OIT_PASS_MAIN ? 'On' : 'Off'}`,
+    `Transp. Separate: ${passes & OIT_PASS_SPLIT ? 'On' : 'Off'}`,
   ]
   const own = figures
     ? [
@@ -96,7 +96,7 @@ export function encodeOitDebug(
     read(rt, 'oitMethod'),
     oitSampleCount(read(rt, 'oitMaxSampleCount')),
     read(rt, 'oitPassType'),
-    OIT_PASS_SEPARATE,
+    OIT_PASS_SPLIT,
     pixel,
     state.figures,
     (z) => oitSceneDepth(cam.projection, z),

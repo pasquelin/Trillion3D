@@ -16,7 +16,7 @@ import { octDecode } from '../../../../../math/src/wgsl/octahedral.ts'
 import { VIEW_RAY_WGSL, WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { SURFACE_COLOUR_LAYERS, SURFACE_WORDS } from '../../../materials/surface/surfaceOutputs.ts'
 import { SURFACE_F0_WGSL, specularOfFlags } from '../../../materials/surface/surfaceSpecular.ts'
-import { vsmIntToColor } from '../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
+import { pagedShadowIntToColor } from '../../../lighting/shadows/pagedShadow/debug/pageColorWgsl.ts'
 import { SCREEN_PASS_VERTEX } from '../../../diagnostic/see/screenPass.ts'
 import { HIZ_OPAQUE_LAYER } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { VISUALIZE } from './modes.ts'
@@ -76,7 +76,7 @@ ${SCREEN_PASS_VERTEX}
   let sky=drawnDepth<=1.0e-8;
   let surface=!sky;
   if(mode==${V.shadowCasters}u&&found){
-   return vec4f(sqrt(vsmIntToColor(hit.z+1u)*(0.5*dot(lightDirection,hitNormal)+0.5)),1.0);
+   return vec4f(sqrt(pagedShadowIntToColor(hit.z+1u)*(0.5*dot(lightDirection,hitNormal)+0.5)),1.0);
   }
   if(mode==${V.shadowCasterQuality}u){
    let farthest=1.0e16;
@@ -154,5 +154,5 @@ ${SCREEN_PASS_VERTEX}
  }
  return vec4f(saturate(shade),1.0);
 }`,
-  [VIEW_RAY_WGSL, WORLD_AT_WGSL, SURFACE_F0_WGSL, specularOfFlags, octDecode, vsmIntToColor],
+  [VIEW_RAY_WGSL, WORLD_AT_WGSL, SURFACE_F0_WGSL, specularOfFlags, octDecode, pagedShadowIntToColor],
 )

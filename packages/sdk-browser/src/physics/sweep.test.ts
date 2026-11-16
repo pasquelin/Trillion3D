@@ -1,4 +1,4 @@
-// A camera's sweep, as a spring arm casts it each frame: `world.raycast(at, { shape })` stops at
+// A camera's sweep, as a arm camera casts it each frame: `world.raycast(at, { shape })` stops at
 // the first body that blocks its channel, as wide as its shape, and passes the character it follows.
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -1,6 +1,6 @@
 // The sprite corner's axis lengths (`spriteAt`, `spriteWgsl.ts`) moved from `hypot3` to the engine's
 // one length rule, `length3` (docs/MATHS.md "Lengths"), the order of the WGSL `length()` it twins.
-// The card corner reaches the GPU as float32: the sweep holds the old expression as its oracle and
+// The imprint corner reaches the GPU as float32: the sweep holds the old expression as its oracle and
 // proves every written coordinate keeps its float32 bits.
 import test from 'node:test'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'

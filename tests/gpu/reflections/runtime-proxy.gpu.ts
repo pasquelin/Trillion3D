@@ -6,7 +6,7 @@
 // grazing to straight down, with the temporal accumulation on or off. The rule is analytic
 // (`runtimeFamilyExpect.ts`): at each floor pixel the exact geometry gives the lobe's radiance and the
 // floor's split-sum weight, and the reflection target the engine wrote must show the share of it its rays
-// answer (`tracedShare`: all of it under a roughness of 0.3, none from 0.4, the rest the screen probes')
+// answer (`tracedShare`: all of it under a roughness of 0.3, none from 0.4, the rest the view probes')
 // within the declared tolerance — a hit pixel the body's radiance, a miss pixel the (black) environment.
 // A case passes at `PASS_RATE` of its decided pixels; the worst pixel of each case is reported, and the
 // decided and failing pixels by what their mirror ray meets first (`byFirst`), each hold's frames (`holds`).

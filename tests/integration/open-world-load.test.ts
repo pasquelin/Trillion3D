@@ -16,7 +16,7 @@
 import test from 'node:test'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { compiler } from './world-partition.fixture.ts'
+import { compiler } from './world-grid.fixture.ts'
 import { assertOpensUnderCap } from './view-rows-load.fixture.ts'
 import { readJson } from '../../scripts/git/repository-files.ts'
 

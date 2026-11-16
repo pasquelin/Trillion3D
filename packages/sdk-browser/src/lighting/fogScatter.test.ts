@@ -252,7 +252,7 @@ test('a fog made to match the volume has its glow follow the density: the fog’
   near(scatter(CELL, { ...world, settings: off })!.slice(0, 3), [0, 0, 0], 'off', 1e-9)
 })
 
-test('the local fog volumes add to the medium of a cell their extinction, their albedo’s scattering and their emissive light, from the cell’s sample and its depth', () => {
+test('the fog spheres add to the medium of a cell their extinction, their albedo’s scattering and their emissive light, from the cell’s sample and its depth', () => {
   const P = pointOf(CELL)
   const rel = subtract(P, EYE)
   // A volume centred on the cell's sample: the fade is 1 there, the height law at its own height 0.

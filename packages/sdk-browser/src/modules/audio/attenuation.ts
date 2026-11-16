@@ -6,7 +6,7 @@ import { length3, lengthVector3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * HOW LOUD AND HOW MUFFLED A SOUND REACHES THE LISTENER, from where the two stand: the reference
- * editor's attenuation (`FBaseAttenuationSettings::Evaluate`, `AttenuationEval`), its air absorption
+ * editor's attenuation (`AttenuationEval`), its air absorption
  * (`GetAttenuationFrequency`), its listener focus and its reverb send, in metres and degrees. Pure:
  * the voices read it whenever the sound or the listener moved; nothing here allocates.
  */
@@ -258,7 +258,7 @@ export function reverbWet(settings: SoundAttenuation | null, distance: number) {
 export const SPEED_OF_SOUND = 330
 
 /**
- * The pitch's multiplier of the Doppler effect (`USoundNodeDoppler`): `towards` the metres a second
+ * The pitch's multiplier of the Doppler effect: `towards` the metres a second
  * the sound moves toward the listener less those the listener moves away from it, weighed by
  * `intensity` (0 none, 1 the air's). Bounded so a source at the speed of sound stays finite.
  */

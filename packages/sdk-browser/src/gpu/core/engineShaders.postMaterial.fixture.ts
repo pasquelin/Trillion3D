@@ -17,7 +17,7 @@ function graphModule() {
   const here = g.texCoord(0)
   const colour = g.sceneTexture('postProcessInput0', here, true)
   const depth = g.channel(g.sceneTexture('sceneDepth'), 'r')
-  const custom = g.channel(g.sceneTexture('customDepth'), 'r')
+  const custom = g.channel(g.sceneTexture('markedDepth'), 'r')
   const stencil = g.channel(g.sceneTexture('customStencil'), 'r')
   const size = g.sceneTextureSize('sceneColor', true)
   const tint = g.vectorParameter('tint', [1, 0.5, 0.25, 1])

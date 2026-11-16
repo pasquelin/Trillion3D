@@ -29,7 +29,7 @@ export const WEBGPU_STAGE_GROUPS = {
   hiZ: 'surfaces',
   geometry: 'surfaces',
   coplanar: 'surfaces',
-  surfaceCache: 'light',
+  surfaceAtlas: 'light',
   shadows: 'light',
   lightLists: 'light',
   bounce: 'light',

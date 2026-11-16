@@ -77,7 +77,7 @@ export function createClusterSyncFor(
     write: createInfoWriter(rt.vis),
     classes: rt.vis.presentClasses,
     drawnClasses: rt.vis.drawnClasses,
-    cardClasses: rt.vis.cardClasses,
+    imprintClasses: rt.vis.imprintClasses,
     displacedClasses: rt.vis.displacedClasses,
     casterClocks: rt.vis.casterClocks,
     // Origin of the resource change: the page enters residency or leaves it.

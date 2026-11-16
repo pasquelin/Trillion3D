@@ -1,14 +1,14 @@
 /**
- * INDIRECT LIGHT (#1598): the screen probes (`packages/sdk-browser/src/lighting/bounce/screen/`) keep
+ * INDIRECT LIGHT (#1598): the view probes (`packages/sdk-browser/src/lighting/bounce/screen/`) keep
  * the indirect light's memory in one place, each pixel's history (`temporalWgsl.ts`): a pixel reads
  * the four probes round it this image (`spPickProbes`, `integrateWgsl.ts`) and blends that read with
  * its history, taken from the last image's where it faces the same way at the same depth, up to
- * `screenProbeMaxFramesAccumulated` images, each new image entering at one over one and the images
+ * `viewProbeMaxFramesAccumulated` images, each new image entering at one over one and the images
  * held. What takes it away: the share of the light the pixel reads that moves — its probes' rays that
  * met a surface moving against them — cuts the images it holds (`spFastAmount`); the probes keep no
  * memory of their own. A view that changed forgets the light before it under one display step within
  * `imagesToForget` of the images a pixel holds, and the frame loop draws on until then
- * (`screenProbesSettling`, `frame.ts`).
+ * (`viewProbesSettling`, `frame.ts`).
  *
  * The chart: a matte red box slides and stops on a white mat under the room's sun; its red light
  * bounces onto the mat around it. A red tint left on the mat where the box no longer is is a history
@@ -19,11 +19,11 @@
  * casting their shadows. Its `isolated` control — on in its proof — keeps out, so that the probes'
  * history alone can leave a red trail: the box and the pillar cast no shadow (the shadow maps'
  * cache); the temporal antialiasing is off — it would keep the box's own red where it passed —, and
- * so are the reflections and the short-range occlusion; and the bloom, which keeps no history but
+ * so are the reflections and the near occlusion; and the bloom, which keeps no history but
  * spreads a red round where it is now. Those are passes; the scene is never kept from the pass
- * under test: the box gives the surface cache its cards and stands in the distance fields as any
+ * under test: the box gives the surface atlas its imprints and stands in the distance fields as any
  * surface does, because a probe's ray the screen cannot answer — the box's sides the eye does not
- * see, what lies past the screen's edge — goes on into the fields and the cards, and the box kept
+ * see, what lies past the screen's edge — goes on into the fields and the imprints, and the box kept
  * out of them was a red light the probes could not find there. The box's mark is its red: hidden, a
  * grey (`colourMark`).
  */

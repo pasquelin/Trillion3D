@@ -4,11 +4,11 @@ import { effectsMoved } from '../render/encodeEffects.ts'
 import { blendablesAnimated } from '../render/encodeBlendables.ts'
 import { guidesMoved } from '../render/encodeGuides.ts'
 import { particlesMoved } from '../../modules/particles/gpu/engine.ts'
-import { lightFunctionsWaiting } from '../../modules/lightFunctions/engine.ts'
+import { lightPatternsWaiting } from '../../modules/lightPatterns/engine.ts'
 import { lightProfilesWaiting } from '../../modules/lightProfiles/engine.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
-import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
+import { surfaceAtlasBusy } from '../../lighting/surfaceAtlas/frame.ts'
 import { slotDrawsAgain } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
@@ -28,13 +28,13 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
 
 /**
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
- * and effects that may still require drawing this quiet source; a surface cache that has captures
- * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
+ * and effects that may still require drawing this quiet source; a surface atlas that has captures
+ * left (`surfaceAtlasBusy`); a path-traced view with samples left to gather or a denoiser to run
  * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebug`, their row of the
- * pass slots); the sun's light function drawn for the fog's volume while it waits or its graph reads a clock that moved
- * (`fogSunLightFunction`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
- * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
- * moves (`heterogeneousVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
+ * pass slots); the sun's light pattern drawn for the fog's volume while it waits or its graph reads a clock that moved
+ * (`fogSunLightPattern`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * or the world's while it is not paused); a density volume that plays on while the world's time
+ * moves (`densityVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
@@ -47,22 +47,22 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
 const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefined> = {
   taaConverging: (rt) => taaConverging(rt),
   frameDifference: (rt) => rt.run.diagnostic === 'frame-difference',
-  surfaceCache: surfaceCacheBusy,
+  surfaceAtlas: surfaceAtlasBusy,
   pathTracing: (rt) => slotDrawsAgain(rt, 'pathTracing'),
   guides: guidesMoved,
   hairDebug: (rt) => slotDrawsAgain(rt, 'hairDebug'),
   effects: effectsMoved,
   postProcessMaterialsAnimated: (rt) => clockMoves(rt, blendablesAnimated(rt)),
   particles: particlesMoved,
-  lightFunctions: lightFunctionsWaiting,
-  fogSunLightFunction: (rt) => slotDrawsAgain(rt, 'fogSunLightFunction'),
+  lightPatterns: lightPatternsWaiting,
+  fogSunLightPattern: (rt) => slotDrawsAgain(rt, 'fogSunLightPattern'),
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
   graphsAnimated: graphsMoving,
   blendGraphsAnimated: (rt) => clockMoves(rt, rt.vis.blendPipelines?.graphClocks ?? 0),
   fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
-  heterogeneousVolumesPlaying: (rt) => slotDrawsAgain(rt, 'heterogeneousVolumesPlaying'),
+  densityVolumesPlaying: (rt) => slotDrawsAgain(rt, 'densityVolumesPlaying'),
   decals: (rt) => slotDrawsAgain(rt, 'decals'),
   // The sky's code's: none while it is absent, which draws no cloud nor cube.
   clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
@@ -72,15 +72,15 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
 }
 /** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */
 const TERMS = EVERY_IMAGE_TERMS.map((name) => TESTS[name])
-/** The rank in `TERMS` of the one term a face of the sky meshes' capture answers to, and the custom depth's (`drawsNoLight`):
+/** The rank in `TERMS` of the one term a face of the sky meshes' capture answers to, and the marked depth's (`drawsNoLight`):
  *  what it draws moving by itself, the sky surfaces' graphs and the opaque ones'. The others light or finish an image
  *  it does not draw, and would draw it again for work that is not its own. */
 const FACE_TERM = EVERY_IMAGE_TERMS.indexOf('blendGraphsAnimated'),
-  CUSTOM_DEPTH_TERM = EVERY_IMAGE_TERMS.indexOf('graphsAnimated')
+  MARKED_DEPTH_TERM = EVERY_IMAGE_TERMS.indexOf('graphsAnimated')
 
 /** The rank of the one term a view that draws no light answers to, -1 for a view that answers to them all. */
-const ownTerm = ({ skyMeshCapture, customDepthCapture }: ViewOverrides) =>
-  skyMeshCapture ? FACE_TERM : customDepthCapture ? CUSTOM_DEPTH_TERM : -1
+const ownTerm = ({ skyMeshCapture, markedDepthCapture }: ViewOverrides) =>
+  skyMeshCapture ? FACE_TERM : markedDepthCapture ? MARKED_DEPTH_TERM : -1
 
 /** Whether the view's temporal pass still converges (`taaRuns`, `taaConverged`): its history not
  *  yet whole, so a quiet view is drawn again. Once whole, the image last drawn is the converged one

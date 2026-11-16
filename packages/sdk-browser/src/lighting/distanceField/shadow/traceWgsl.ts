@@ -9,7 +9,7 @@ import { dfshTraceObjectWgsl } from './traceObjectWgsl.ts'
  * the word `lists.y` of the sun's block, their counts from `lists.z` and the entries from `lists.w`, a sun's after its predecessor's (its tiles from the
  * word `counts.z` of its block, its entries from `lists.x`): the tile's meshes in the order of
  * the list, a ray with no cone (no tangent, no least radius), the meshes' surfaces expanded, until it is wholly
- * occluded; 1 outside the grid of tiles. The cards' direct light reads it for the suns (`lighting/surfaceCache/lighting/meshShadowWgsl.ts`).
+ * occluded; 1 outside the grid of tiles. The imprints' direct light reads it for the suns (`lighting/surfaceAtlas/lighting/meshShadowWgsl.ts`).
  * `dfshTraceThroughTileWith` is the same walk for a ray with a cone (the tangent of its half angle and its least radius, centimetres, in `cone`), the tile of the point `at`, and the meshes' surfaces expanded or not: the sun's cascade on the view reads it (`classic/fieldShadow/`).
  */
 export const dfshTileTraceWgsl = (group: number, suns: number) =>

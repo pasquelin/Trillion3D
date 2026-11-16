@@ -1,6 +1,6 @@
 // The placement record's switches word carries the object's bits (`PLACEMENT_INFO.at.switches`): a default object
 // carries none, one that lets the contact shadow rays through carries `PLACEMENT_NO_CONTACT_SHADOW`, beside the marks
-// it already carried, and its lighting channels stored from `PLACEMENT_CHANNELS_SHIFT` (zero for the default).
+// it already carried, and its light groups stored from `PLACEMENT_CHANNELS_SHIFT` (zero for the default).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementWords } from './placementInfo.fixture.ts'
@@ -50,13 +50,13 @@ test('a placement carries the contact shadow mark only for an object that lets t
   assert.equal(plain, base, 'a placement with no row')
 })
 
-test('a placement carries the object’s lighting channels stored, in bits of their own', () => {
+test('a placement carries the object’s light groups stored, in bits of their own', () => {
   const stops = object.mesh(geometry.box(1, 1, 1))
   const lit = object.mesh(geometry.box(1, 1, 1))
-  lit.lightingChannels = { channel0: false, channel1: true, channel2: true }
+  lit.lightGroups = { channel0: false, channel1: true, channel2: true }
   const first = object.mesh(geometry.box(1, 1, 1))
   first.firstPerson = true
-  first.lightingChannels = { channel0: true, channel1: true, channel2: false }
+  first.lightGroups = { channel0: true, channel1: true, channel2: false }
   const rowOf = (node: typeof stops) => objectOffsetRow(node, [0, 0, 0])
   assert.equal(rowOf(stops).bits, 0, 'the default channels name nothing')
   const [none, channelled, withMark] = switchesOf([rowOf(stops), rowOf(lit), rowOf(first)])

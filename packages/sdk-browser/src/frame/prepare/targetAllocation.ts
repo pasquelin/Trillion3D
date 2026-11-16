@@ -137,7 +137,7 @@ export function frameTargetAllocation(rt: WebgpuPagesRuntime, size: FrameSize, a
 
 /** What a frame of `size` asks of the budget beside its targets (`frameTargetAllocation`'s
  *  `additional`, `requestFrameTargets`): the capture's reserve while one is under way, the
- *  distortion's targets, the single-layer water's and the translucency's at the render size. */
+ *  distortion's targets, the thin water's and the translucency's at the render size. */
 export function frameExtraBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
   const extent = translucencyExtentOf(rt, size)
   return (

@@ -7,9 +7,9 @@ import { addLight, assignDrawn, createLightTable, removeLight } from './storeTab
 import {
   LIGHT_CHANNELS_SHIFT,
   LIGHT_FLAG,
-  LIGHT_FUNCTION_BITS,
-  LIGHT_FUNCTION_ENTRIES,
-  LIGHT_FUNCTION_SHIFT,
+  LIGHT_PATTERN_BITS,
+  LIGHT_PATTERN_ENTRIES,
+  LIGHT_PATTERN_SHIFT,
   LIGHT_KIND,
   LIGHT_KIND_MARKER,
   LIGHT_KIND_SPAN,
@@ -25,7 +25,7 @@ import {
   LIGHT_UNDRAWN_SHIFT,
   type SceneLight,
 } from './contracts.ts'
-import { LIGHTING_CHANNEL_COUNT } from '../../contracts/lightingChannelsAbi.ts'
+import { LIGHT_GROUP_COUNT } from '../../contracts/lightGroupsAbi.ts'
 import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -36,16 +36,16 @@ test('a light’s kind word holds its shadowed bits as the reference gives them:
   const bits = (id: string) => (kindWord(store, id) >>> LIGHT_SHADOWED_SHIFT) & dynamic
   store.add({ ...LIGHT, id: 'casts' })
   store.add({ ...LIGHT, id: 'plain', castsShadow: false })
-  store.add({ ...LIGHT, id: 'worn', castsShadow: false, lightFunction: 'stripes' })
+  store.add({ ...LIGHT, id: 'worn', castsShadow: false, lightPattern: 'stripes' })
   assert.deepEqual([bits('casts'), bits('plain'), bits('worn')], [dynamic, none, staticBits])
   assert.equal(store.kindOf(store.slotOf('worn')), LIGHT_KIND.point, 'the rank is kept')
   const slot = store.slotOf('worn')
-  store.assignLightFunction(slot, 3)
+  store.assignLightPattern(slot, 3)
   assert.equal(bits('worn'), none, 'a slot clears the bit')
-  assert.equal(store.lightFunctionOf(slot), 3)
+  assert.equal(store.lightPatternOf(slot), 3)
   store.set('worn', { intensity: 5 })
   assert.equal(bits('worn'), none, 'a write of the light keeps the slot')
-  store.assignLightFunction(slot, 0)
+  store.assignLightPattern(slot, 0)
   assert.equal(bits('worn'), staticBits, 'no slot again: the bit is back')
   // Without the dynamic shadows a light that casts still has the static bit.
   store.setShadowView({ dynamicShadows: false })
@@ -54,7 +54,7 @@ test('a light’s kind word holds its shadowed bits as the reference gives them:
   assert.deepEqual([bits('casts'), bits('plain'), bits('worn')], [dynamic, none, staticBits])
 })
 
-test('the kind word’s parts each sit above the one below: the rank, the flags, the channels stored, the shadowed value, the profile, the undrawn bit, the light function’s index, then the marker', () => {
+test('the kind word’s parts each sit above the one below: the rank, the flags, the channels stored, the shadowed value, the profile, the undrawn bit, the light pattern’s index, then the marker', () => {
   const flags = Object.values(LIGHT_FLAG)
   assert.deepEqual(
     flags,
@@ -62,7 +62,7 @@ test('the kind word’s parts each sit above the one below: the rank, the flags,
     'one bit a flag, above the rank',
   )
   assert.equal(2 ** LIGHT_CHANNELS_SHIFT, 2 * maxOf(flags), 'the channels sit above the flags')
-  assert.equal(LIGHT_SHADOWED_SHIFT, LIGHT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
+  assert.equal(LIGHT_SHADOWED_SHIFT, LIGHT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)
   assert.equal(
     LIGHT_SHADOWED_MASK,
     LIGHT_SHADOWED.dynamic,
@@ -79,12 +79,12 @@ test('the kind word’s parts each sit above the one below: the rank, the flags,
     'the undrawn bit sits above the profile',
   )
   assert.equal(
-    LIGHT_FUNCTION_SHIFT,
+    LIGHT_PATTERN_SHIFT,
     LIGHT_UNDRAWN_SHIFT + 1,
     'the index sits above the undrawn bit',
   )
   assert.equal(
-    LIGHT_FUNCTION_SHIFT + LIGHT_FUNCTION_BITS,
+    LIGHT_PATTERN_SHIFT + LIGHT_PATTERN_BITS,
     LIGHT_PAYLOAD_BITS,
     'the index fills the payload up to the marker',
   )
@@ -99,11 +99,11 @@ test('the kind word’s payload fills bits 0 to 22 and never reaches bit 23, whi
   const budget =
     Math.log2(LIGHT_KIND_SPAN) +
     Object.keys(LIGHT_FLAG).length +
-    LIGHTING_CHANNEL_COUNT +
+    LIGHT_GROUP_COUNT +
     LIGHT_SHADOWED_BITS +
     LIGHT_PROFILE_BITS +
     1 +
-    LIGHT_FUNCTION_BITS
+    LIGHT_PATTERN_BITS
   assert.equal(budget, LIGHT_PAYLOAD_BITS, '2 + 3 + 3 + 2 + 6 + 1 + 6 = 23')
   assert.equal(LIGHT_KIND_MARKER, 2 ** LIGHT_PAYLOAD_BITS)
   const floatOf = (word: number) => new Float32Array(new Uint32Array([word]).buffer)[0]!
@@ -120,10 +120,10 @@ test('the kind word’s payload fills bits 0 to 22 and never reaches bit 23, whi
       shadowsFog: true,
       transmission: true,
       mobility: 'movable',
-      lightingChannels: { channel0: false, channel1: true, channel2: true },
+      lightGroups: { channel0: false, channel1: true, channel2: true },
     },
     NO_LIGHT_SHADOW_VIEW,
-    LIGHT_FUNCTION_ENTRIES - 1,
+    LIGHT_PATTERN_ENTRIES - 1,
     2 ** LIGHT_PROFILE_BITS - 1,
   )
   const table = createLightTable()
@@ -140,16 +140,16 @@ test('the kind word’s payload fills bits 0 to 22 and never reaches bit 23, whi
   assert.equal(word >>> LIGHT_PAYLOAD_BITS, 1, 'bit 23 alone is above the payload')
 })
 
-test('the greatest light function index the word has bits for encodes and decodes exactly through the word, and no light is refused for it', () => {
+test('the greatest light pattern index the word has bits for encodes and decodes exactly through the word, and no light is refused for it', () => {
   const light: SceneLight = {
     ...{ ...LIGHT, castsShadow: true, shadowsFog: true },
     ...{ transmission: true, mobility: 'movable' },
   }
-  const greatest = LIGHT_FUNCTION_ENTRIES - 1
+  const greatest = LIGHT_PATTERN_ENTRIES - 1
   const word = kindWordOf(light, NO_LIGHT_SHADOW_VIEW, greatest)
-  assert.equal((word >>> LIGHT_FUNCTION_SHIFT) % LIGHT_FUNCTION_ENTRIES, greatest)
+  assert.equal((word >>> LIGHT_PATTERN_SHIFT) % LIGHT_PATTERN_ENTRIES, greatest)
   assert.equal(
-    word % 2 ** LIGHT_FUNCTION_SHIFT,
+    word % 2 ** LIGHT_PATTERN_SHIFT,
     LIGHT_KIND.point +
       LIGHT_FLAG.castsShadow +
       LIGHT_FLAG.shadowsFog +
@@ -157,10 +157,10 @@ test('the greatest light function index the word has bits for encodes and decode
       (LIGHT_SHADOWED.dynamic << LIGHT_SHADOWED_SHIFT),
     'the rank, the flags and the shadowed value it keeps',
   )
-  // The table counts the lights that wear a light function, and takes as many as it is asked: a wearer set again keeps its place,
+  // The table counts the lights that wear a light pattern, and takes as many as it is asked: a wearer set again keeps its place,
   // one removed makes room.
   const table = createLightTable()
-  addLight(table, { ...LIGHT, id: 'last', castsShadow: false, lightFunction: 'stripes' })
+  addLight(table, { ...LIGHT, id: 'last', castsShadow: false, lightPattern: 'stripes' })
   addLight(table, { ...LIGHT, id: 'bare', castsShadow: false })
   assert.equal(table.wearing, 1)
   removeLight(table, 'last')
@@ -210,20 +210,20 @@ test('a rectangle that casts, and shadows the fog, carries both flags and counts
   assert.deepEqual([store.shadowedLocals, store.rects], [0, 1], 'a rectangle that casts none')
 })
 
-test('a light’s lighting channels sit stored in the bits of its kind word above the flags, under its shadowed value, and leave its rank and flags as they are', () => {
+test('a light’s light groups sit stored in the bits of its kind word above the flags, under its shadowed value, and leave its rank and flags as they are', () => {
   const store = createSceneLightStore()
   const word = (id: string) => kindWord(store, id)
   const channelsOf = (id: string) =>
-    (word(id) >>> LIGHT_CHANNELS_SHIFT) % 2 ** LIGHTING_CHANNEL_COUNT
+    (word(id) >>> LIGHT_CHANNELS_SHIFT) % 2 ** LIGHT_GROUP_COUNT
   store.add({ ...LIGHT, id: 'default' })
   const second = { channel0: false, channel1: true, channel2: false }
-  store.add({ ...LIGHT, id: 'one', lightingChannels: second })
+  store.add({ ...LIGHT, id: 'one', lightGroups: second })
   const cast = LIGHT_KIND.point + LIGHT_FLAG.castsShadow
   // Stored: the default is zero, so a word nothing wrote channels in says channel 0 alone.
   assert.equal(channelsOf('default'), 0, 'no channel bits for the default')
   assert.equal(channelsOf('one'), 3, '0b010 ^ 0b001')
   assert.equal(rankAndFlags(word('one')), cast, 'the rank and the flags hold no channel')
-  store.set('one', { lightingChannels: { channel0: true, channel1: true, channel2: true } })
+  store.set('one', { lightGroups: { channel0: true, channel1: true, channel2: true } })
   assert.equal(channelsOf('one'), 6)
   store.set('one', { castsShadow: false })
   assert.equal(channelsOf('one'), 6, 'a flag changes, the channels stay')

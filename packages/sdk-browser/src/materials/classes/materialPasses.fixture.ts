@@ -58,7 +58,7 @@ export function resolveFixture(classes: number[], compiled: number[]) {
       // Every resident cluster shown, none casting a clock.
       drawnClasses: presentClasses,
       casterClocks: createPresentClasses(),
-      cardClasses: createPresentClasses(),
+      imprintClasses: createPresentClasses(),
       displacedClasses: createPresentClasses(),
       visView: 'ids',
       gpuRaster: { shadingMask: 'masks' },

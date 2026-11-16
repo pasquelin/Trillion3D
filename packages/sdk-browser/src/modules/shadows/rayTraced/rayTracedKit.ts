@@ -28,7 +28,7 @@ import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskH
 import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { SelfShadowRect } from '../firstPerson/selfShadowWindow.ts'
 import {
   RAY_TRACED_BINDINGS as B,
@@ -122,7 +122,7 @@ const runEntries = (): GPUBindGroupEntry[] => [
 ]
 
 /** The kernel's pass, the same at every run. */
-const PASS: GPUComputePassDescriptor = { label: 'vsm.rayTracedShadow' }
+const PASS: GPUComputePassDescriptor = { label: 'pagedShadow.rayTracedShadow' }
 
 /** The name of the group of the run of uniform `index`, made once an index. */
 const runNames: string[] = []

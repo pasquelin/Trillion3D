@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { MATERIAL_WGSL } from './materialWgsl.ts'
 import { HAIR_DEFAULT_MATERIAL, HAIR_FLAG } from './materialMath.ts'
 import {
-  packHairSample,
+  packHairPoint,
   unpackHairDepth,
-  unpackHairSample,
+  unpackHairPoint,
   type HairSample,
 } from './materialMath.fixture.ts'
 import { HAIR_DEPTH_SCALE, HAIR_NODE_DATA_WORDS } from './visibilityMath.ts'
@@ -26,9 +26,9 @@ const SAMPLE: HairSample = {
 }
 
 test('a sample is five words, and its fields come back within a step of their byte', () => {
-  const words = packHairSample(SAMPLE)
+  const words = packHairPoint(SAMPLE)
   assert.equal(words.length, HAIR_NODE_DATA_WORDS)
-  const back = unpackHairSample(words)
+  const back = unpackHairPoint(words)
   assert.equal(back.depth, SAMPLE.depth)
   assert.equal(back.controlPoint, SAMPLE.controlPoint)
   assert.equal(back.macroGroup, SAMPLE.macroGroup)
@@ -43,10 +43,10 @@ test('a sample is five words, and its fields come back within a step of their by
 })
 
 test('the control point takes 28 bits and the macro group the four above, as the words say', () => {
-  const words = packHairSample({ ...SAMPLE, controlPoint: 0x0fffffff, macroGroup: 0xf })
+  const words = packHairPoint({ ...SAMPLE, controlPoint: 0x0fffffff, macroGroup: 0xf })
   assert.equal(words[1], 0xffffffff)
   assert.equal(
-    packHairSample({ ...SAMPLE, controlPoint: 0x1fffffff, macroGroup: 0 })[1],
+    packHairPoint({ ...SAMPLE, controlPoint: 0x1fffffff, macroGroup: 0 })[1],
     0x0fffffff,
   )
 })

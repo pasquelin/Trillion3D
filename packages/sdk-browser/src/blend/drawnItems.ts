@@ -18,7 +18,7 @@ export const drawnBlendItems = ({
 /**
  * The transparent pass turned off: a class move retired the last item it drew. What its readers
  * take from then on is what a session that never held a blend leaves them, set once, at the turn:
- * no run (`runCount`, which the water and the translucency volume read besides the pass), and a
+ * no run (`runCount`, which the water and the translucent light volume read besides the pass), and a
  * front layer no image's pass drew — its stamps zero, as before any (`frontStamp`) —, so that
  * neither this image nor the page marking that reads the image before's (`markingFrontLayer`) takes
  * the last blended front depth; every other reader of the layer takes it only where this very

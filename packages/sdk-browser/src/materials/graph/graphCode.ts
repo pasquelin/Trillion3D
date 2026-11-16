@@ -33,14 +33,14 @@ export interface GraphReadingOptions {
 }
 
 /** The domains whose pass reads a texture's footprint from the screen's derivatives: the light
- *  function's atlas (`graphSlot.ts`), the image's pass (`postProgram.ts`) and the decals' pass
+ *  pattern's atlas (`graphSlot.ts`), the image's pass (`postProgram.ts`) and the decals' pass
  *  (`decalProgram.ts`). */
-const SCREEN_DOMAINS: readonly MaterialDomain[] = ['lightFunction', 'postProcess', 'deferredDecal']
+const SCREEN_DOMAINS: readonly MaterialDomain[] = ['lightPattern', 'postProcess', 'deferredDecal']
 
 /** What the pass of `domain` compiles a graph with, for `reading`: a surface as `programOf` does
  *  (`surfaceProgram.ts`: the transparent pass for a surface of a blended mode, the opaque resolve
  *  otherwise, both carrying the vertex colour), a decal as its pass does (`decalProgram.ts`), the
- *  image's pass with the vertex colour (`postProgram.ts`), a light function and a volume without
+ *  image's pass with the vertex colour (`postProgram.ts`), a light pattern and a volume without
  *  (`graphSlot.ts`, `voxelGraph.ts`). */
 function passOptions(domain: MaterialDomain, reading: GraphReadingOptions): CompileOptions {
   const blend = reading.blend ?? 'opaque'

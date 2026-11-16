@@ -8,7 +8,7 @@ import {
 import type { SkyQualityValues } from '../../../../../sdk-core/src/modules/sky/quality.ts'
 import { cloudShadowOfLight } from '../../../../../sdk-core/src/scene/light/lightCloudShadow.ts'
 import { createCloudMaterialGpu, type CloudMaterialGpu } from '../clouds/materialGpu.ts'
-import { vsmConsumerResources } from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { pagedShadowConsumerResources } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import type { SceneCaptureHost } from '../skyLight/captureScene.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { airStateOf, atmosphereDeclared } from '../../../frame/render/airState.ts'
@@ -188,7 +188,7 @@ function followQuality(rt: WebgpuPagesRuntime, state: SkyState) {
 export function sunChannelOf(rt: WebgpuPagesRuntime) {
   const { store } = rt.lights
   const sun = store.atmosphereLight(0)
-  if (!sun?.castsShadow || !vsmConsumerResources(rt)) return NO_INDEX
+  if (!sun?.castsShadow || !pagedShadowConsumerResources(rt)) return NO_INDEX
   const slice = store.sliceOf(store.slotOf(sun.id))
   return slice >= 0 ? slice & 63 : NO_INDEX
 }

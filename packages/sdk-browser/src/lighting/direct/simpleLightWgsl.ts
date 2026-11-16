@@ -3,8 +3,8 @@ import { SIMPLE_WORD } from '../../../../sdk-core/src/scene/light/fields.ts'
 
 /**
  * What a program reads of a simple light's word (`LIGHT_FIELD.simpleWord`, `SIMPLE_WORD`): the simple lights follow the scene's lights in rank (`directLights.count` is the rank of the first), a
- * scene light's word is 0. Which pass lights the light (`sampledTakes`: the sampled lighting, or the classic pass alone), whether the sampled lighting traces a shadow ray for it, whether the translucency
- * lighting volume takes it. The rank a light had in the image before, by which the sampling reads its history, is not here: it is per view (`../../modules/sampledLights/previousRanks.ts`).
+ * scene light's word is 0. Which pass lights the light (`sampledTakes`: the sampled lighting, or the classic pass alone), whether the sampled lighting traces a shadow ray for it, whether the translucent
+ * light volume takes it. The rank a light had in the image before, by which the sampling reads its history, is not here: it is per view (`../../modules/sampledLights/previousRanks.ts`).
  */
 export const SIMPLE_LIGHT_WGSL = wgslBlock(
   'SIMPLE_LIGHT_WGSL',
@@ -20,7 +20,7 @@ fn simpleWordOf(rank:u32)->u32{
 fn sampledTakes(rank:u32)->bool{return (simpleWordOf(rank)&SIMPLE_CLASSIC)==0u;}
 /** Whether the sampled lighting traces a shadow ray for the simple light rank, which holds no shadow map. */
 fn simpleCastsSampled(rank:u32)->bool{return (simpleWordOf(rank)&SIMPLE_SAMPLED_SHADOW)!=0u;}
-/** Whether the translucency lighting volume takes light rank: every light of the scene, and the simple lights whose entry says so. */
+/** Whether the translucent light volume takes light rank: every light of the scene, and the simple lights whose entry says so. */
 fn simpleInjected(rank:u32)->bool{return rank<directLights.count||(simpleWordOf(rank)&SIMPLE_TRANSLUCENCY)!=0u;}
 `,
 )

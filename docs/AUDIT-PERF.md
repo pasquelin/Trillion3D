@@ -45,8 +45,8 @@ the plays; frame p95/p99 are the intervals between drawn images in the bench, wh
 | ----------------------------- | ------- | ------------------------ | ------------- | -------------- | ------------------ | ------- | ---------- | --------- | ---------- | ------ | -------------------- | ------------ | -------------------------------------------------- |
 | a-first-world                 | still   | 0.00 / 0.00 / 0.0        | —             | 0.1            | 0.1 / 0.2          | 10      | 0          | 24        | 0/0        | 0      | 0 (0, 0)             | 113          | held:720                                           |
 | a-first-world                 | move    | 21.07 / 21.55 / 22.7     | 6.02          | 22.5           | 24.2 / 28.7        | 4       | 43         | 24        | 34/38      | 33     | 361 (93, 13)         | 1964         | cutMoving:1434 held:3 view:3                       |
-| a-first-world                 | back    | 21.59 / 25.69 / 29.5     | 5.50          | 22.0           | 23.5 / 25.9        | 3       | 43         | 24        | 34/38      | 33     | 182 (44, 26)         | 1898         | cutMoving:717 screenProbes:3                       |
-| a-first-world                 | rest    | 14.08 / 14.38 / 29.0     | 5.29          | 20.4           | 21.9 / 29.6        | 6       | 40         | 24        | 34/36      | 29     | 377 (66, 54)         | 1747         | taaConverging:900 screenProbes:177 cutMoving:3     |
+| a-first-world                 | back    | 21.59 / 25.69 / 29.5     | 5.50          | 22.0           | 23.5 / 25.9        | 3       | 43         | 24        | 34/38      | 33     | 182 (44, 26)         | 1898         | cutMoving:717 viewProbes:3                       |
+| a-first-world                 | rest    | 14.08 / 14.38 / 29.0     | 5.29          | 20.4           | 21.9 / 29.6        | 6       | 40         | 24        | 34/36      | 29     | 377 (66, 54)         | 1747         | taaConverging:900 viewProbes:177 cutMoving:3     |
 | a-walk-across-emerald-square  | still   | 41.37 / 90.25 / 106.2    | 21.89         | 70.7           | 108.1 / 150.9      | 7       | 55         | 1587938   | 34/39      | 36     | 1595 (111, 681)      | 4710         | texturesPending:718 metricsPending:2               |
 | a-walk-across-emerald-square  | move    | 55.27 / 79.69 / 95.7     | 24.17         | 79.8           | 102.5 / 124.8      | 6       | 55         | 1341264   | 34/48      | 61     | 1516 (262, 166)      | 5445         | cutMoving:1400 metricsPending:37 texturesPending:3 |
 | a-walk-across-emerald-square  | back    | 54.95 / 59.47 / 67.5     | 22.02         | 77.4           | 84.1 / 88.8        | 3       | 55         | 1213120   | 34/50      | 79     | 751 (147, 91)        | 6245         | cutMoving:720                                      |
@@ -62,7 +62,7 @@ the plays; frame p95/p99 are the intervals between drawn images in the bench, wh
 | ten-thousand-objects          | still   | 0.00 / 16.67 / 17.0      | 12.55         | 0.2            | 31.4 / 32.6        | 121     | 0          | 2182286   | 0/0        | 0      | 25 (13, 2)           | 754          | held:609 taaConverging:108 noisePhase:3            |
 | ten-thousand-objects          | move    | 20.32 / 22.19 / 25.8     | 13.23         | 35.5           | 41.2 / 49.3        | 7       | 43         | 2187216   | 34/39      | 36     | 393 (163, 14)        | 3461         | cutMoving:1431 held:3 view:3                       |
 | ten-thousand-objects          | back    | 20.52 / 23.02 / 31.9     | 13.99         | 36.1           | 39.5 / 47.9        | 2       | 43         | 2191627   | 34/39      | 38     | 234 (87, 19)         | 3571         | cutMoving:720                                      |
-| ten-thousand-objects          | rest    | 16.74 / 17.58 / 37.7     | 14.06         | 32.5           | 35.1 / 45.2        | 5       | 40         | 2171069   | 34/37      | 30     | 289 (115, 14)        | 3186         | taaConverging:900 screenProbes:123 cutMoving:51    |
+| ten-thousand-objects          | rest    | 16.74 / 17.58 / 37.7     | 14.06         | 32.5           | 35.1 / 45.2        | 5       | 40         | 2171069   | 34/37      | 30     | 289 (115, 14)        | 3186         | taaConverging:900 viewProbes:123 cutMoving:51    |
 
 | scene                         | ready s | GPU memory MiB (frame targets) | pipelines (shader modules) | JS heap MiB |
 | ----------------------------- | ------- | ------------------------------ | -------------------------- | ----------- |
@@ -88,10 +88,10 @@ streaming at every segment: `texturesPending`; `ten-thousand-objects` by 0.23 Mp
 | ------------------------- | ------------- | ------------ | ------------- | ------ | ------- |
 | temporal resolve (TSR)    | 5.47          | 6.02         | 5.65          | 5.83   | 6.15    |
 | material bins and shading | 1.00          | 0.61         | 2.59          | 6.80   | 7.67    |
-| screen probes             | 2.50          | 2.29         | 4.46          | 4.22   | 5.16    |
+| view probes             | 2.50          | 2.29         | 4.46          | 4.22   | 5.16    |
 | reflection scene          | 0.01          | 0.01         | 3.73          | 2.44   | 5.08    |
 | raster occluder depth     | 0.14          | 1.55         | 0.47          | 2.66   | 6.44    |
-| VSM render cull           | 0.31          | 1.32         | 1.77          | 3.61   | 3.01    |
+| paged shadow map render cull           | 0.31          | 1.32         | 1.77          | 3.61   | 3.01    |
 | visibility primary        | 0.03          | 0.03         | 0.38          | 3.29   | 4.26    |
 | raster identifiers        | 0.12          | 1.57         | 0.48          | 1.41   | 3.54    |
 | DAG selection             | 0.31          | 1.38         | 1.50          | 1.61   | 2.16    |
@@ -115,17 +115,17 @@ whose result nothing reads); "compromis visuel": the image changes, listed, neve
 
 | #   | lead                                                                                                                                                                                                                                   | proof (file:line, numbers)                                                                                                                                                                                                                                                                                                                                                                                                   | gain expected                                                                               | risk                                                                                                                                                                                                | effort                               | state                    |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------ |
-| L1  | The surface cache walks every placement it holds at every image, though nothing moved: visibility, lighting channels and the material's version of each, 10 000 times a frame on `ten-thousand-objects`                                | `lighting/surfaceCache/frame.ts:715` calls `placements.sync` → `poll` (`placements.ts`), with no revision gate; the distance fields' twin walk cost 0.61 ms at 10 000 objects and was gated in `eb9c50d844`, whose message leaves this one open ("surfaceCache/placements.ts keeps a poll of its own"). `ten-thousand-objects` spends 13.2 ms of engine CPU against 6.0 for the light scene with the same commands per image | 0.5–1 ms CPU at 10 000 objects (est. from the twin), growing with the objects; nothing at 2 | low: a write that bypasses its home (`worldMoved`, `settleRoot`, `followHidden`, `markCasting`, `surfaceWritten`, `rootOffsets.hold`) would be missed; the same contract as `rootsRevision`, tested | small                                | kept with L5, see step 3 |
-| L5  | The card law is asked about every card of every mesh cards at every image, though the eye moved a few centimetres: 60 000 cards on `ten-thousand-objects`                                                                              | `sdk-core/src/lighting/surfaceCache/requests.ts` `planSlice`: `cardResLevel` per card per eye per image; the law is monotone in the distance (`cardResolution.ts` `cardResLevel`), so a settled card keeps its level while the eye stays within a span of its distance                                                                                                                                                       | the law's CPU, ~6 ms an image at 10 000 boxes in a CPU micro-benchmark                      | low if the slack is proven: a wrong skip leaves a card at a stale level                                                                                                                             | medium                               | kept with L1, see step 3 |
+| L1  | The surface atlas walks every placement it holds at every image, though nothing moved: visibility, light groups and the material's version of each, 10 000 times a frame on `ten-thousand-objects`                                | `lighting/surfaceAtlas/frame.ts:715` calls `placements.sync` → `poll` (`placements.ts`), with no revision gate; the distance fields' twin walk cost 0.61 ms at 10 000 objects and was gated in `eb9c50d844`, whose message leaves this one open ("surfaceAtlas/placements.ts keeps a poll of its own"). `ten-thousand-objects` spends 13.2 ms of engine CPU against 6.0 for the light scene with the same commands per image | 0.5–1 ms CPU at 10 000 objects (est. from the twin), growing with the objects; nothing at 2 | low: a write that bypasses its home (`worldMoved`, `settleRoot`, `followHidden`, `markCasting`, `surfaceWritten`, `rootOffsets.hold`) would be missed; the same contract as `rootsRevision`, tested | small                                | kept with L5, see step 3 |
+| L5  | The imprint law is asked about every imprint of every mesh imprints at every image, though the eye moved a few centimetres: 60 000 imprints on `ten-thousand-objects`                                                                              | `sdk-core/src/lighting/surfaceAtlas/requests.ts` `planSlice`: `imprintResLevel` per imprint per eye per image; the law is monotone in the distance (`imprintResolution.ts` `imprintResLevel`), so a settled imprint keeps its level while the eye stays within a span of its distance                                                                                                                                                       | the law's CPU, ~6 ms an image at 10 000 boxes in a CPU micro-benchmark                      | low if the slack is proven: a wrong skip leaves a imprint at a stale level                                                                                                                             | medium                               | kept with L1, see step 3 |
 | L2  | Small copies and clears scattered between the compute passes: 33 copies and 12 clears an image on the light scene, 85–129 copies on Bistro and long-district; each run of copies between two compute passes is a blit encoder on Metal | counts from the reference (`Commands per frame`); list heads reset by copy at `gpu/dispatch/list.ts:39` (`resetListIn`), 122 copy sites in `sdk-browser/src`; a compute→blit switch measured at 3.7–43 µs depending on the passes' size (step 3)                                                                                                                                                                             | measured bound: < 1.1 % of the frame even if every copy left (step 3)                       | medium: a copy moved earlier must not cross a pass that reads or writes its buffers                                                                                                                 | high: the copies live in ~50 modules | rejected (< 3 %)         |
 | L3  | Programs compiled while the scene plays: 37 (still) and 74 (move) on Emerald, 111 (move) on Bistro over three plays                                                                                                                    | probe `pipelinesMadeInSegment`; one hitch carried 3 of them (Bistro frame 305, 161 ms, with the ray file's 381 MiB upload)                                                                                                                                                                                                                                                                                                   | measured bound: every hitch of the reference together is ≤ 2.1 % of the frame time (step 3) | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
-| L4  | The engine's own JS allocations, 0.40–0.56 MiB an image on the light scene                                                                                                                                                             | heap sampling of `move`: `resolveSettingsInto` (`sdk-core/src/contracts/settingRules.ts:397`) 24 KiB, `encodeReflectionTrace` (`modules/reflections/trace/traceEncode.ts:318`) 19, the full-screen draw's closure (`post/filters/fullscreenDraw.ts:14`) 16, the surface cache's `bindAll` (`lighting/surfaceCache/lighting/passes.ts:198`) 15, the screen probes' `dispatchOver` (`modules/bounce/screen/encode.ts:83`) 13 | measured bound: all GC pauses, the bench's included, are ≤ 1.7 % of the frame (step 3)      | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
+| L4  | The engine's own JS allocations, 0.40–0.56 MiB an image on the light scene                                                                                                                                                             | heap sampling of `move`: `resolveSettingsInto` (`sdk-core/src/contracts/settingRules.ts:397`) 24 KiB, `encodeReflectionTrace` (`modules/reflections/trace/traceEncode.ts:318`) 19, the full-screen draw's closure (`post/filters/fullscreenDraw.ts:14`) 16, the surface atlas's `bindAll` (`lighting/surfaceAtlas/lighting/passes.ts:198`) 15, the view probes' `dispatchOver` (`modules/bounce/viewProbes/encode.ts:83`) 13 | measured bound: all GC pauses, the bench's included, are ≤ 1.7 % of the frame (step 3)      | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
 
 ### Read and found at Unreal's parity (no lossless lead)
 
 - **Temporal resolve (TSR), 5.5–6.2 ms in every scene**: the same passes and constants as Unreal's TSR — shading
   rejection tiles of 32 with an overscan of 3 (`post/taa/rejectionNetworkWgsl.ts:10`, Unreal
-  `TemporalSuperResolution.cpp:205`, `r.TSR.ShadingRejection.TileOverscan` 3, clamped at 2763), the update and
+clamped at 2763), the update and
   resolve at display resolution. A wider tile would raise the useful lanes from 66 to 74 % but no longer fits the
   32 KiB of workgroup memory (measured in an earlier mission). Uniform branches already pipeline constants
   (`RESURRECTION`, `HALF`); the quality flags are all taken at `fine`.
@@ -156,7 +156,7 @@ base's own spread (two base plays, A/A). The leads were measured against the ref
 change, rebased, against `develop` at `c90d46019b` (its final measure below). Leads whose mechanism alone cannot reach
 3 % of the frame were measured by that bound rather than built across the engine.
 
-### L1 — the surface cache's placements polled only when what they read moved: under 3 % alone
+### L1 — the surface atlas's placements polled only when what they read moved: under 3 % alone
 
 First version (`71e1104920`): `placements.sync` skipped its walk of every placement when `rootsRevision`, a new count
 of surface writes (`surfacesRevision`, beside `surfaceJournals`) and a new count of the objects' rows
@@ -175,26 +175,26 @@ CPU micro-benchmark of the sync alone, 10 000 run-time boxes, nothing written be
 interleaved (`pollbench.ts`): 0.68–0.84 ms an image (median; p90 1.6–18 ms, the walk's garbage) → 0.0001–0.0004 ms.
 Alone, below 3 % of the frame in motion: not kept alone (see L1+L5).
 
-### L5 — the law asks only the mesh cards whose answers may have changed: under 3 % alone
+### L5 — the law asks only the mesh imprints whose answers may have changed: under 3 % alone
 
-First version (`e739e8f7fc` alone, `c0ff49426a` over L1): `planSlice` (`sdk-core/src/lighting/surfaceCache/requests.ts`) leaves
-unasked a mesh cards whose every card is settled (at the level its coarsest mip was made for, or out of the law) while
-every eye stayed, in its space, within the least slack of its cards: the law (`cardResLevel`) never rises with the
+First version (`e739e8f7fc` alone, `c0ff49426a` over L1): `planSlice` (`sdk-core/src/lighting/surfaceAtlas/requests.ts`) leaves
+unasked a mesh imprints whose every imprint is settled (at the level its coarsest mip was made for, or out of the law) while
+every eye stayed, in its space, within the least slack of its imprints: the law (`imprintResLevel`) never rises with the
 distance, and the distance moves no more than the eyes do, so its level cannot have changed (`planMemo.ts`). Proof:
 4 tests (`planMemo.test.ts`: 600 images of 400 boxes with a walk, a sway, a stop, two eyes, a jump, few captures then
 many, a fast camera; a box grown where it stands; an eye that leaves; the slack over 2 000 random cases), every
-decision equal image by image to a side that asks every card; mutants: 7 of 8 caught (the eighth only asks more).
+decision equal image by image to a side that asks every imprint; mutants: 7 of 8 caught (the eighth only asks more).
 
-CPU micro-benchmark of the whole update (`updateSurfaceCache`), 10 000 boxes of 1–3 m in a ring, eye moving 3 cm an
+CPU micro-benchmark of the whole update (`updateSurfaceAtlas`), 10 000 boxes of 1–3 m in a ring, eye moving 3 cm an
 image, 5 interleaved fresh processes (`planbench.ts`): 24.4 → 17.9 ms an image (median of medians, −27 %); half the
-mesh cards stay asked there, their cards waiting for room in a full atlas.
+mesh imprints stay asked there, their imprints waiting for room in a full atlas.
 
 Bench, alone, `ten-thousand-objects` (3 rounds): frame +0.1 % (move), −2.7 % (back), −5.7 % (rest); engine CPU −2.2,
 −5.0, −9.1 %; `a-first-world` images identical to the pixel on `still`, `move`, `rest` in all 3 rounds.
 
-### L1 + L5 together — the surface cache's image walks only what may have changed: kept
+### L1 + L5 together — the surface atlas's image walks only what may have changed: kept
 
-Each alone stayed under 3 % of the frame in motion; both act on the same per-image CPU walk of the surface cache, so
+Each alone stayed under 3 % of the frame in motion; both act on the same per-image CPU walk of the surface atlas, so
 they are measured and kept as one change. `ten-thousand-objects`, 9 rounds (3 at 12:15, 6 at 13:14, under a machine
 loaded by other sessions: load 20–50), median of the per-round ratios B/A, rounds where B is faster:
 
@@ -246,11 +246,11 @@ own share of the allocations is 0.4–0.56 MiB of 1.7–6.2 MiB an image. Below 
 
 ### The kept change, final: reviewed, rebased, measured
 
-`perf(surface cache)` on `develop` at `c90d46019b` (one commit). After the reviews (simplification, then correctness):
-the memo lives in fields of the mesh cards (`MeshCardsInstance.lawEyes`, `lawSlack`, `lawStamp`) and of the cache
+`perf(surface atlas)` on `develop` at `c90d46019b` (one commit). After the reviews (simplification, then correctness):
+the memo lives in fields of the mesh imprints (`MeshImprintsInstance.lawEyes`, `lawSlack`, `lawStamp`) and of the cache
 (`lawLimits`, `lawStamp`), not in side maps; a placement that only moves or turns keeps its memo (the eyes, taken in its
-space, see it), a new scale takes it away (`moveMeshCards`); a mesh cards' slack is worked out only once all its cards
-are settled, each card first tried at the slack already found; the poll's surfaces are read from the engine's write
+space, see it), a new scale takes it away (`moveMeshImprints`); a mesh imprints' slack is worked out only once all its imprints
+are settled, each imprint first tried at the slack already found; the poll's surfaces are read from the engine's write
 journal (`surfaceJournals`) rather than a second count, and its channels from `rootOffsets.channelsRevision`, which
 moves with the channel bits alone; a poll that throws is taken again. Tests: the 38 of the touched files and the
 1 084 related ones green (`check:changed`); mutants: 8 of 9 caught on the memo (the ninth drops a check the law's
@@ -261,9 +261,9 @@ by image, median of the per-image ratios, two processes):
 
 | eye speed                | 3 cm an image   | 10 cm           | 30 cm           | 100 cm        |
 | ------------------------ | --------------- | --------------- | --------------- | ------------- |
-| `updateSurfaceCache` B/A | −40.5 / −39.6 % | −22.7 / −21.6 % | −15.4 / −13.7 % | +1.0 / +4.0 % |
+| `updateSurfaceAtlas` B/A | −40.5 / −39.6 % | −22.7 / −21.6 % | −15.4 / −13.7 % | +1.0 / +4.0 % |
 
-At a metre an image (a jump every image) every mesh cards is asked again and the slack is worked out for nothing: up to
+At a metre an image (a jump every image) every mesh imprints is asked again and the slack is worked out for nothing: up to
 4 % of the update there, which stays in the noise of the frame.
 
 Final A/B, `develop` at `c90d46019b` (A) against the change (B), 15:02–15:56, the bench as in the method. Frame and
@@ -284,7 +284,7 @@ sessions' engine tabs parked, two rounds in each order (`districtpairs.mjs`: eac
 round set aside where the post effects' fixed GPU work differs by more than 10 % between its two plays). The GPU is
 the same (±0.8 %); the frame and the engine CPU are lower still, moving and coming back. At rest the second play of a
 round stutters whatever it runs (the base played second: 39 hitches, the change played first: 5): the two forward
-rounds, the change second, give +69 % and +9 %, the reversed one −5 %; the change's whole work there, 131 mesh cards and
+rounds, the change second, give +69 % and +9 %, the reversed one −5 %; the change's whole work there, 131 mesh imprints and
 310 placements, is bounded at 0.3 ms an image, far below that swing. The single rounds of the light scene, the Bistro
 and Emerald, run in the first window, swing as much (the light scene's GPU +37 % on two placements) and are used for
 their images only.
@@ -292,11 +292,11 @@ their images only.
 ### A defect of the kept change, found and mended
 
 Building the last lead, a property test of the slack under a bound found a defect of the kept change: `lawSlack`
-checked the law at the distance less the slack, which, under the bound another card of the mesh cards gives, can fall
-below zero, where the law's arithmetic means nothing. A card too small to be kept near the eye (level -1) then passed
-the check and its mesh cards were left unasked, though the eye coming nearer would have asked them again: a decision
-the memo could have taken differently from asking every card. Mended in `ab9fa08b56` (merged): the near end is read as
-the law reads a distance, held at a metre (`viewerDistance`); a test of 4 000 cases of small cards near the eye under
+checked the law at the distance less the slack, which, under the bound another imprint of the mesh imprints gives, can fall
+below zero, where the law's arithmetic means nothing. A imprint too small to be kept near the eye (level -1) then passed
+the check and its mesh imprints were left unasked, though the eye coming nearer would have asked them again: a decision
+the memo could have taken differently from asking every imprint. Mended in `ab9fa08b56` (merged): the near end is read as
+the law reads a distance, held at a metre (`viewerDistance`); a test of 4 000 cases of small imprints near the eye under
 bounds up to three times their distance fails before and passes after. Its cost, the update alone (`planpair.ts`):
 +3.2 % at 3 cm an image, +0.2 % at a metre, the price of the cases it held wrongly.
 
@@ -306,7 +306,7 @@ and −4.9 % frame, engine CPU +7.8 and −8.9 %. With the reversed round above,
 
 ## Result
 
-**Kept: one change** (`perf(surface cache)`, the image walks only the placements and mesh cards whose answers may have
+**Kept: one change** (`perf(surface atlas)`, the image walks only the placements and mesh imprints whose answers may have
 changed), the CPU's alone: the GPU does the very same work. Cumulative gain over `develop`, on the scene where the CPU
 weighs (`ten-thousand-objects`, 10 000 objects): the bench's frame −3.1 % moving, −6.6 % coming back, −19.6 % at rest
 (4 rounds; the first version over 9 rounds: −4.2, −6.8, −6.7 %), engine CPU −8 to −25 %. On the four other scenes the
@@ -355,8 +355,8 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
   GPU): replayed alone (18:38–18:42), identical to the pixel on still, move and rest, its `back` 49 kpx, max 25, SSIM
   0.99999, as between two base plays. Under 3 % on the reference scenes: reverted. Worth taking up with a scene that
   writes a few surfaces among thousands of placements.
-- _A card past the law's reach keeps the way back to it as its slack_: built and measured (`54133c07d2`, not kept).
-  Its level -1 gave no step, so its mesh cards were asked every image within 1/64 of the distance past the edge; the
+- _A imprint past the law's reach keeps the way back to it as its slack_: built and measured (`54133c07d2`, not kept).
+  Its level -1 gave no step, so its mesh imprints were asked every image within 1/64 of the distance past the edge; the
   slack is now the distance past the reach, checked by the law as every slack. The update alone, 10 000 boxes in a
   ring across the reach (`edgepair.ts`, base and change in one process): 0.30–0.34 → 0.29–0.30 ms an image (−2.5 to
   −7.1 %), under 0.02 ms saved, 0.1 % of the lightest reference frame. The bench, one round of every scene against the
@@ -370,10 +370,10 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 | #   | proposal                                                                                       | gain expected (M2 Max, Retina)                                                   | expected impact                                      |
 | --- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | P1  | Render scale floor in motion back to 0.25 (`e61665844c`, reverted by the boss in `81e86aec39`) | Chrome then: a-first-world 56.7 → 70.6 FPS, long-district 27.9 → 36.5            | coarser contact shadows and reflections while moving |
-| P2  | TSR history below display resolution (Unreal's `r.TSR.History.ScreenPercentage` < 100)         | the update and resolve scale with it: ~1.5–2.5 ms of the 5.5–6.2                 | softer still image                                   |
+| P2 | TSR history below display resolution (Unreal's < 100) | the update and resolve scale with it: ~1.5–2.5 ms of the 5.5–6.2 | softer still image |
 | P3  | Quality `balanced` or `smooth` instead of `fine`                                               | earlier Chrome measure, a-first-world: fine 57.3, balanced 66.8, smooth 99.8 FPS | fewer rays, coarser shadows and GI                   |
 | P4  | Bloom blurred by linear sampling (half the taps) or one level fewer                            | ~0.3–0.4 ms                                                                      | glow's shape and rounding                            |
-| P5  | Screen probes: fewer probes or rays (Unreal's `r.Lumen.ScreenProbeGather.*`)                   | 1–2.5 ms of 2.3–5.2                                                              | noisier indirect light                               |
-| P6  | VSM soft filter 2×2 instead of 4×4 texels                                                      | ~0.5 ms of `vsm.projection` 1.2–1.5                                              | grazing teeth back at shadow edges                   |
+| P5 | View probes: fewer probes or rays (Unreal's) | 1–2.5 ms of 2.3–5.2 | noisier indirect light |
+| P6  | paged shadow map soft filter 2×2 instead of 4×4 texels                                                      | ~0.5 ms of `pagedShadow.projection` 1.2–1.5                                              | grazing teeth back at shadow edges                   |
 | P7  | The ray file's upload spread over frames                                                       | the 161 ms hitch on Bistro gone                                                  | mirror reflections take the file a few frames later  |
 | P8  | Motion blur off                                                                                | 0.47 ms in motion                                                                | no blur                                              |

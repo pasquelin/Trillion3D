@@ -1,5 +1,5 @@
 // The page of `bounce-under-jitter.gpu.ts`: the reference proof's emitter world with its bounce on (`lampWorld`, a small bright lamp
-// before a dim wall), its screen probes in their own reference mode (`screenProbeReferenceMode`: a thousand rays a probe, no importance
+// before a dim wall), its view probes in their own reference mode (`viewProbeExactMode`: a thousand rays a probe, no importance
 // sampling, every pixel integrated numerically), so that a probe's light is its rays' mean, not the luck of the one ray that meets the
 // lamp. The probes' output (the history the lighting reads, before any antialiasing) is read over 64 drawn frames held steady, then
 // over 64 drawn with the temporal antialiasing's own sub-pixel jitter; the mean light of the far wall and of the halo round the lamp
@@ -28,7 +28,7 @@ const KERNEL = `@group(0) @binding(0) var history:texture_2d<u32>;
 
 export async function run() {
   const lit = await openWorld({ factor: 4 }, lampWorld(true), {
-    screenProbeReferenceMode: true,
+    viewProbeExactMode: true,
   })
   flat(lit.world)
   const steadyHeld = await held(lit.world)
@@ -53,7 +53,7 @@ export async function run() {
       if (!keep) continue
       const temporal = rt.gpu.temporal?.frame
       if (temporal?.active) jitters.add(temporal.jitter.join())
-      const history = rt.gpu.screenProbes?.indirect
+      const history = rt.gpu.viewProbes?.indirect
       if (!history) continue
       const words = (await computeReadback(device, pipeline, W * H * 8, [W / 8, H / 8], {
         inputs: [history],

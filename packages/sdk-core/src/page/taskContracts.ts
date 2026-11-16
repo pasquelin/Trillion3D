@@ -2,7 +2,7 @@ import type { EngineErrorCode } from '../contracts/errorCodes.ts'
 import type { RayTracing } from '../lighting/rayTracingFile.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import type { PreparedField } from '../lighting/distanceFieldGpu.ts'
-import type { MeshDistanceField } from '../lighting/distanceFieldFile.ts'
+import type { MeshField } from '../lighting/distanceFieldFile.ts'
 import type { RayTracingTree } from '../lighting/rayTracingTree.ts'
 import type { readCellPage } from '../scene/core/tablePartition.ts'
 import type { DrawnTriangles } from '../world/geometry/drawn.ts'
@@ -184,7 +184,7 @@ export type PageTaskBlocks = {
   /** `fieldPlan`: what the device is sent and reads the voxels by, none for a mesh with no triangle to measure; its buffer transferred. */
   fieldPlan?: PreparedField | null
   /** `fieldFinish`: the field, none for a mesh with no triangle to measure; its buffers transferred. */
-  distanceField?: MeshDistanceField | null
+  distanceField?: MeshField | null
   /** `rayTracing`: the file parsed, its words transferred, or the fingerprint found where it is not the one announced. */
   rayTracing?: { file?: RayTracing; sha256?: string }
   /** Task time, measured by the executor itself. */

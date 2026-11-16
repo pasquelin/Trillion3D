@@ -1,6 +1,6 @@
 import { encodePack, packedWordsOf, packResourcesOf } from './beerShadowMapPack.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import {
   boundingSphere,
   HV_SHADOW_BYTES,
@@ -9,9 +9,9 @@ import {
   writeShadowUniforms,
   type ShadowLight,
 } from './beerShadowMapGpu.ts'
-import { AVSM_BLOCK_MARK, avsmSettingsOf, packAvsmMaps } from './liveShadingAvsm.ts'
+import { ADAPTIVE_VOLUME_SHADOW_BLOCK_MARK, adaptiveVolumeShadowSettingsOf, packAdaptiveVolumeShadowMaps } from './liveShadingAdaptiveVolumeShadow.ts'
 import { bufferOf, stepImage, type State } from './liveShadingState.ts'
-import { fitAvsmResolution } from './volumetricShadow/avsmBlockPlan.ts'
+import { fitAdaptiveVolumeShadowResolution } from './volumetricShadow/adaptiveVolumeShadowBlockPlan.ts'
 
 /** The volumes placed in the image, as their shadows read them. */
 type ShadowPlaced = readonly {
@@ -39,7 +39,7 @@ export interface ShadowSetup {
 interface HeldSetup extends ShadowSetup {
   held: State
   device: GPUDevice
-  settings: (field: HeterogeneousVolumeField) => number
+  settings: (field: DensityVolumeField) => number
   beerFormat: GPUTextureFormat
   readonly faces: number[]
   readonly kinds: (kind: number) => boolean
@@ -93,9 +93,9 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] }
  *  until their lists and blocks fit the device's largest binding; the setting's where no light has a map. */
 function shadowResolution(setup: HeldSetup) {
   const { settings, lights, faces } = setup
-  const requested = settings('heterogeneousVolumesShadowsResolution')
+  const requested = settings('densityVolumesShadowsResolution')
   // The voxel grids' shadows are lists of samples too, whichever map they are kept in.
-  const listed = setup.adaptive || settings('heterogeneousVolumesShadowsPipeline') === 1
+  const listed = setup.adaptive || settings('densityVolumesShadowsPipeline') === 1
   if (!listed || !lights.length) return requested
   let slices = 0
   for (let k = 0; k < lights.length; k++) {
@@ -103,10 +103,10 @@ function shadowResolution(setup: HeldSetup) {
     slices = Math.max(slices, lights[k].slice)
   }
   if (faces.length !== lights.length) faces.length = lights.length
-  return fitAvsmResolution(
+  return fitAdaptiveVolumeShadowResolution(
     requested,
     faces,
-    avsmSettingsOf(settings).maxSampleCount,
+    adaptiveVolumeShadowSettingsOf(settings).maxSampleCount,
     setup.device.limits.maxStorageBufferBindingSize,
     2 + slices,
   )
@@ -131,7 +131,7 @@ export function shadowSetup(
   device: GPUDevice,
   rt: WebgpuPagesRuntime,
   placed: ShadowPlaced | undefined,
-  settings: (field: HeterogeneousVolumeField) => number,
+  settings: (field: DensityVolumeField) => number,
   beerFormat: GPUTextureFormat,
   /** Whether the device can bind the program that builds the adaptive map for every volume placed; else the maps are the Beer maps. */
   adaptiveFits = true,
@@ -143,20 +143,20 @@ export function shadowSetup(
   setup.beerFormat = beerFormat
   // No light has a map to make while the volumes cast no shadows (the grids of the voxel-grid pipeline are still built, `ShouldBuildVoxelGrids`).
   const { lights } = setup
-  if (placed && settings('heterogeneousVolumesShadows'))
+  if (placed && settings('densityVolumesShadows'))
     shadowLightsOf(rt.lights.store, setup.kinds, lights)
   else if (lights.length) lights.length = 0
   // The adaptive maps keep samples a texel: their resolution is halved until their lists and blocks fit the device's largest binding.
-  setup.adaptive = adaptiveFits && settings('heterogeneousVolumesShadowsType') === 0
+  setup.adaptive = adaptiveFits && settings('densityVolumesShadowsType') === 0
   setup.resolution = shadowResolution(setup)
   if (placed && lights.length)
     writeShadowUniforms(device, lights, setup.uniformOf, {
       resolution: setup.resolution,
       sphere: boundingSphere(placed),
-      near: settings('heterogeneousVolumesShadowsNearClippingDistance'),
+      near: settings('densityVolumesShadowsNearClippingDistance'),
       precision: setup.adaptive
-        ? AVSM_BLOCK_MARK
-        : settings('heterogeneousVolumesShadowsPrecision'),
+        ? ADAPTIVE_VOLUME_SHADOW_BLOCK_MARK
+        : settings('densityVolumesShadowsPrecision'),
     })
   writeStand(setup)
   if (setup.built.size) setup.built.clear()
@@ -194,16 +194,16 @@ export function packShadowMaps(
   })
 }
 
-/** Packs the adaptive maps the image built into the buffer the lit passes read (`packAvsmMaps`); none left where there are none. */
+/** Packs the adaptive maps the image built into the buffer the lit passes read (`packAdaptiveVolumeShadowMaps`); none left where there are none. */
 export function packAdaptiveMaps(
   held: State,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   shadow: ShadowSetup,
-  settings: (field: HeterogeneousVolumeField) => number,
+  settings: (field: DensityVolumeField) => number,
 ) {
   held.maps = []
-  held.packedMaps = packAvsmMaps({
+  held.packedMaps = packAdaptiveVolumeShadowMaps({
     held,
     device,
     encoder,

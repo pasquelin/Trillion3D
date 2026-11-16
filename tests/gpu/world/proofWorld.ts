@@ -11,7 +11,7 @@ import type { SceneLight } from '../../../packages/sdk-core/src/scene/light/cont
 import { compiledFrame, compilesFlushed } from '../../kit/device/frame.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
 
-/** Frames a pose gets to be held before the proof gives up on it: the surface cache's light
+/** Frames a pose gets to be held before the proof gives up on it: the surface atlas's light
  *  settles over `settleImages` images after its last capture (255 at the defaults), its captures
  *  confirmed a few images after they are drawn — twice when its light begins again after the first
  *  captures (a transmissive surface the translucency lighting reaches late), so two countdowns. */

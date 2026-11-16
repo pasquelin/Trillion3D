@@ -3,7 +3,7 @@
 // session's close call. Apart from the view's draw, which reads the temporal pass's matrix
 // (`../../post/taa/frame.ts`): the lightmap's frame step gives the block back at a stop, and the
 // frame step is what the lit passes read, so the draw behind it would close a ring through them.
-import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { BAKED_LIGHT_VOLUME_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createCachedGroup } from '../../gpu/bind/cachedGroup.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
@@ -23,12 +23,12 @@ interface VisualizeState {
   /** The surfaces' base colour and words the spheres are drawn into, written over at each draw. */
   readonly targets: GPUTextureView[]
 }
-type Lightmap = NonNullable<WebgpuPagesRuntime['volumetricLightmap']>['gpu']
+type Lightmap = NonNullable<WebgpuPagesRuntime['bakedLightVolume']>['gpu']
 const states = new WeakMap<WebgpuPagesRuntime, VisualizeState>()
 
 /** Gives the spheres' buffer back: retired on `device` where one is given — the baked light module's stop, outside a
  *  frame —, destroyed at once else. */
-export function disposeVolumetricLightmapVisualize(rt: WebgpuPagesRuntime, device?: GPUDevice) {
+export function disposeBakedLightVolumeVisualize(rt: WebgpuPagesRuntime, device?: GPUDevice) {
   retireOrDestroy(device, states.get(rt)?.block.buffer)
   states.delete(rt)
 }
@@ -43,7 +43,7 @@ export function visualizeStateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
 function newState(device: GPUDevice): VisualizeState {
   const block = uniformBlock(
     device,
-    `${VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS} viewer`,
+    `${BAKED_LIGHT_VOLUME_VISUALIZE_PASS} viewer`,
     VISUALIZE_VIEWER_WORDS * 4,
   )
   const lightmapResources: [Lightmap | undefined] = [undefined]

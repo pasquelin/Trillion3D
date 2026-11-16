@@ -2,7 +2,7 @@
 // with `textureLoad`, so the lit passes hold the storage buffers WebGPU guarantees. Defects these tests catch: an atlas that drops the
 // last entries or outgrows the 2D texture limit, a table the pool writes where the shaders do not read it.
 import test from 'node:test'
-import type { ScreenProbeView } from '../../modules/bounce/engine.ts'
+import type { ViewProbeView } from '../../modules/bounce/engine.ts'
 import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
@@ -15,21 +15,21 @@ import { bounceBindingsWgsl } from './gridWgsl.ts'
 import { ATLAS_CALLS, simulatedAtlas } from './atlas.fixture.ts'
 import { ensureBounceFits } from './limits.ts'
 import {
-  ensureScreenProbeView,
+  ensureViewProbeView,
   kernelShapeOf,
   raysKey,
-  screenProbeSources,
+  viewProbeSources,
   shapeKey,
   simulatedPool,
 } from '../../modules/bounce/kit.fixture.ts'
-import type { ScreenProbeOptions } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import type { ViewProbeOptions } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import {
   adaptiveSamples,
   atlasFits,
   geometryOfTile,
-  screenProbeGeometry,
-} from './screen/screenProbeLayout.ts'
+  viewProbeGeometry,
+} from './screen/viewProbeLayout.ts'
 
 test('the table the pool writes is the one the shaders read: a cell names the probe it holds', () => {
   const cascades = { ...createBounceCascades([0, 0, 0, 10, 10, 10]), probes: 64 }
@@ -112,20 +112,20 @@ test('a cell table within the 2D limit is made, and a larger one is refused', ()
   )
 })
 
-test('the screen probes cut the image into tiles, an atlas row of adaptive probes below each fraction of the rows', () => {
-  const ultra = screenProbeGeometry(1920, 1080, screenProbeSettings())
+test('the view probes cut the image into tiles, an atlas row of adaptive probes below each fraction of the rows', () => {
+  const ultra = viewProbeGeometry(1920, 1080, viewProbeSettings())
   assert.deepEqual(
     [ultra.tile, ultra.tilesX, ultra.tilesY, ultra.rows, ultra.uniform, ultra.maxAdaptive],
     [16, 120, 68, 102, 8160, 4080],
   )
   assert.deepEqual([ultra.samplesX, ultra.samplesY, ultra.tracing], [4, 2, 8])
-  const bare = screenProbeGeometry(
+  const bare = viewProbeGeometry(
     1920,
     1080,
-    screenProbeSettings({ screenProbeAdaptiveFraction: 0 }),
+    viewProbeSettings({ viewProbeAdaptiveFraction: 0 }),
   )
   assert.deepEqual([bare.rows, bare.maxAdaptive], [68, 0])
-  const small = screenProbeGeometry(1, 1, screenProbeSettings())
+  const small = viewProbeGeometry(1, 1, viewProbeSettings())
   assert.deepEqual([small.tilesX, small.tilesY, small.uniform], [1, 1, 1])
   assert.deepEqual([16, 8, 4].map(adaptiveSamples), [
     [4, 4],
@@ -133,38 +133,38 @@ test('the screen probes cut the image into tiles, an atlas row of adaptive probe
     [2, 2],
   ])
   // An image drawn smaller in the targets of a larger one keeps the larger one's tile: its probes lie in the atlas they were made for.
-  const drawn = geometryOfTile(1280, 720, ultra.tile, screenProbeSettings())
+  const drawn = geometryOfTile(1280, 720, ultra.tile, viewProbeSettings())
   assert.deepEqual([drawn.tile, drawn.tilesX, drawn.rows], [16, 80, 67])
   assert.ok(drawn.tilesX <= ultra.tilesX && drawn.rows <= ultra.rows)
   // A device that holds textures to 8192 texels: the gathered radiance holds its border (18 texels a probe at the cinematic level), so that at 3840 pixels the tile of 8 (8640 texels wide)
   // doubles, and at 5120 pixels too, until the atlas fits.
-  const cinematic = screenProbeSettings({ screenProbes: 'cinematic' })
-  assert.equal(screenProbeGeometry(3840, 2160, cinematic, 8192).tile, 16)
-  const wide = screenProbeGeometry(5120, 2880, cinematic, 8192)
+  const cinematic = viewProbeSettings({ viewProbes: 'cinematic' })
+  assert.equal(viewProbeGeometry(3840, 2160, cinematic, 8192).tile, 16)
+  const wide = viewProbeGeometry(5120, 2880, cinematic, 8192)
   assert.deepEqual([wide.tile, wide.tilesX * 18 <= 8192, wide.rows * 18 <= 8192], [16, true, true])
   // Levels of detail whose border alone fills a texture: the tile doubles to its largest and the atlas still does not fit, which the view refuses.
-  const deep = screenProbeSettings({ screenProbeGatherNumMips: 12 })
-  const crowded = screenProbeGeometry(1920, 1080, deep, 8192)
+  const deep = viewProbeSettings({ viewProbeGatherNumMips: 12 })
+  const crowded = viewProbeGeometry(1920, 1080, deep, 8192)
   assert.deepEqual([crowded.tile, atlasFits(crowded, deep, 8192)], [64, false])
   assert.ok(atlasFits(wide, cinematic, 8192))
 })
 
 test('the key of the whole shape tells the settings that share the kernels from those that do not, and names the rays of the traced stage', () => {
-  const key = (options: ScreenProbeOptions) => shapeKey(kernelShapeOf(screenProbeSettings(options)))
+  const key = (options: ViewProbeOptions) => shapeKey(kernelShapeOf(viewProbeSettings(options)))
   assert.equal(
-    key({ screenProbeSpatialFilterPasses: 1 }),
+    key({ viewProbeSpatialFilterPasses: 1 }),
     key({}),
     'a count the code does not hold',
   )
   for (const other of [
-    { screenProbeGatherNumMips: 2 },
-    { screenProbeExtraAmbientOcclusion: true },
-    { screenProbes: 'high' as const },
+    { viewProbeGatherNumMips: 2 },
+    { viewProbeExtraAmbientOcclusion: true },
+    { viewProbes: 'high' as const },
   ])
     assert.notEqual(key(other), key({}), JSON.stringify(other))
   // The temporal filter of the probes runs at every level that casts (the moving probes' own history, #1598): its setting is a flag.
   assert.equal(
-    key({ screenProbeTemporalFilterProbes: true }),
+    key({ viewProbeTemporalFilterProbes: true }),
     key({}),
     'the filter of the probes a flag',
   )
@@ -178,11 +178,11 @@ test('the key of the whole shape tells the settings that share the kernels from 
 
 test('a view is remade for what its resources read and left be for what only the kernels read', () => {
   const { device } = fakeDevice()
-  const settings = screenProbeSettings({})
+  const settings = viewProbeSettings({})
   /** Whether a view made for `settings` is the one held for `next`. */
   const held = (next: typeof settings) => {
-    const view = (ensureScreenProbeView(undefined, device, [64, 64], settings) as ScreenProbeView)
-    return ensureScreenProbeView(view, device, [64, 64], next) === view
+    const view = (ensureViewProbeView(undefined, device, [64, 64], settings) as ViewProbeView)
+    return ensureViewProbeView(view, device, [64, 64], next) === view
   }
   assert.ok(held({ ...settings }), 'the same settings, a new object')
   // The pyramid and the power of the occlusion are in the kernels' key (`shapeKey`) alone.
@@ -195,25 +195,25 @@ test('a view is remade for what its resources read and left be for what only the
   assert.ok(held(kernelsOnly))
   // The radiance history of the probes is made at every level that casts (the moving probes' own, #1598): its setting is a flag.
   assert.ok(
-    held(screenProbeSettings({ screenProbeTemporalFilterProbes: true })),
+    held(viewProbeSettings({ viewProbeTemporalFilterProbes: true })),
     'the filter of the probes a flag',
   )
   for (const other of [
-    { screenProbeGatherNumMips: 2 },
-    { screenProbeExtraAmbientOcclusion: true },
-    { screenProbeBentNormal: false },
-    { screenProbeAdaptiveFraction: 0.25 },
-    { screenProbes: 'high' as const },
+    { viewProbeGatherNumMips: 2 },
+    { viewProbeExtraAmbientOcclusion: true },
+    { viewProbeBentNormal: false },
+    { viewProbeAdaptiveFraction: 0.25 },
+    { viewProbes: 'high' as const },
   ])
-    assert.ok(!held(screenProbeSettings(other)), JSON.stringify(other))
+    assert.ok(!held(viewProbeSettings(other)), JSON.stringify(other))
 })
 
 test('the kernels are keyed by what their code depends on: a switch of the occlusion recompiles those alone, the scene’s a flag of the parameters none', () => {
-  const keys = (options: ScreenProbeOptions) =>
+  const keys = (options: ViewProbeOptions) =>
     Object.fromEntries(
       Object.entries(
-        screenProbeSources(
-          kernelShapeOf(screenProbeSettings(options)),
+        viewProbeSources(
+          kernelShapeOf(viewProbeSettings(options)),
           undefined,
           undefined,
           undefined,
@@ -226,12 +226,12 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
   const changed = (other: Record<string, string>) =>
     Object.keys({ ...ultra, ...other }).filter((name) => ultra[name] !== other[name])
   assert.deepEqual(
-    changed(keys({ screenProbeSceneTraces: false })),
+    changed(keys({ viewProbeSceneTraces: false })),
     [],
     'the scene stage is a flag of the parameters: no kernel',
   )
   assert.deepEqual(
-    changed(keys({ screenProbes: 'high' })).sort(),
+    changed(keys({ viewProbes: 'high' })).sort(),
     [
       'composite',
       'convert',
@@ -256,7 +256,7 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
     'a level that changes the samples, the rays and the occlusion',
   )
   assert.deepEqual(
-    changed(keys({ screenProbeSpatialFilterPasses: 1, screenProbeQuality: 1 })),
+    changed(keys({ viewProbeSpatialFilterPasses: 1, viewProbeQuality: 1 })),
     [],
     'the passes are a count',
   )

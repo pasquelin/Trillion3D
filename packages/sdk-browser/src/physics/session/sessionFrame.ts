@@ -95,7 +95,7 @@ function sendFrame(c: SessionParts, hooked: boolean, pushed: number) {
 }
 
 /** Writes into `out` the eyes of what the player views from — Unreal's view target's
- *  (`GetActorEyesViewPoint`): the pawn in hand's —; `false` when the camera is the view target. */
+ *  (`GetActorEyesViewPoint`): the avatar in hand's —; `false` when the camera is the view target. */
 export type ViewTargetEyes = (out: Float64Array) => boolean
 
 /** The frame's time and its physics. */
@@ -118,7 +118,7 @@ export function createSessionFrame(c: SessionParts) {
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
      *  commands sent — the forces applied since the last frame among them —, then the steps it
      *  owes, one at a time while the page's hooks are held (`stepEach`). The tiles stream around
-     *  the view target's `eyes` where the controls give them — the pawn in hand, drawn at this
+     *  the view target's `eyes` where the controls give them — the avatar in hand, drawn at this
      *  frame's time, as Unreal's streaming source is —, else around the camera. Whether a body is
      *  still on its way, the worker steps on or a hook waits for the steps to come (and asks for
      *  the next frame). The leaves of the bodies let go of are told last (`tellLeft`). */

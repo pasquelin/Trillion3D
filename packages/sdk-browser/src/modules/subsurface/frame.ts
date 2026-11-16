@@ -11,7 +11,7 @@ import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { Velocity } from '../../post/taa/velocity.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import {
   subsurfaceReadingOf,
   type SubsurfaceReading,

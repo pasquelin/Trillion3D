@@ -120,7 +120,7 @@ the farthest first from the eye (Niagara's sort mode): premultiplied smoke cover
 should. Each image sorts the pool on the GPU, its live particles ranked in 1,024 steps between its
 nearest and its farthest, for seven dispatches; `'none'`, the default, draws them as they lie in the
 pool. Pools themselves are drawn far to near by their origin, unless their `sortPriority` says
-otherwise (Unreal's translucency sort priority, as a local fog volume's): a pool of a lower priority
+otherwise (Unreal's translucency sort priority, as a fog sphere's): a pool of a lower priority
 is drawn behind one of a higher wherever each stands — smoke of 0 under the fire of 1 it rises from
 —, those of one priority far to near; 0 by default, any finite number. The pools of one effect — of
 one place and one priority, which the distance cannot order — are drawn as Niagara draws a system's
@@ -226,7 +226,7 @@ lives is skipped, its births counted, so a long advance costs what the effect's 
 `handle.restart()` empties it and starts its clock from 0, its births numbered from 0 again: with an
 `advance`, a seek backward replays the same effect. `warmup` is stepped when the emitter is made and
 at each restart: clouds and smoke formed from the first image. A sequence's `particles` track drives
-the clock from its head (`docs/sdk/sequencer.md`).
+the clock from its head (`docs/sdk/sequence-player.md`).
 
 ```js
 const clouds = world.particles.add({ capacity: 4000, rate: 50, lifetime: 20, warmup: 20 })

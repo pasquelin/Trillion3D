@@ -35,7 +35,7 @@ export interface GridView {
   readonly planes: Float64Array
 }
 
-/** The settings the plan reads (the reference's cvars, `heterogeneousVolumeOptions.ts`). */
+/** The settings the plan reads (the reference's cvars, `densityVolumeOptions.ts`). */
 export interface GridSettings {
   readonly maxTraceDistance: number
   readonly downsampleFactor: number
@@ -82,7 +82,7 @@ export function unionBounds(a: GridBounds | undefined, b: GridBounds): GridBound
   return { origin: [x[0], y[0], z[0]], extent: [x[1], y[1], z[1]] }
 }
 
-/** Whether the box meets the view's frustum (`FConvexVolume::IntersectBox`). */
+/** Whether the box meets the view's frustum. */
 const meetsFrustum = (view: GridView, box: GridBounds) =>
   !frustumExcludesBox(
     view.planes,
@@ -158,7 +158,7 @@ export function globalBoundsAndMinimumVoxelSize(
 
 /** The cells along a side of the ortho grid's top level: the bounds over the voxels one top-level cell holds at the smallest voxel,
  *  held to 128 a side, 256 deep (`CalculateTopLevelGridResolution`). */
-export function topLevelGridResolution(
+export function highGridResolution(
   bounds: GridBounds,
   globalMinimumVoxelSize: number,
   s: GridSettings,

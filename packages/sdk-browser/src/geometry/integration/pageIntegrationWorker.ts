@@ -6,7 +6,7 @@ import type { WorkerScope } from '../../session/host/workerScope.ts'
 /**
  * Entry point of the page-integration worker. Platform adapter: this file is loaded only in a
  * module `Worker`, it takes no decision, and it never sees a page's bytes — only the request's
- * card and the arrived packet's length.
+ * imprint and the arrived packet's length.
  *
  */
 const scope = globalThis as unknown as WorkerScope

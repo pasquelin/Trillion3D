@@ -54,17 +54,17 @@ test('a setting whose family acts through one module alone names it; every other
     [
       'deformation: animation',
       'lightProfiles: lightProfile',
-      'bakedLight: volumetricLightmap',
+      'bakedLight: bakedLightVolume',
       'pathTracing: pathTracing',
-      'bounce: translucencyGi',
+      'bounce: translucentBounce',
       'hair: hairStrands',
-      'volumes: heterogeneousVolumeRendering',
+      'volumes: densityVolumeRendering',
       'displacement: tessellation',
       'effects: motionBlur',
       'effects: depthOfField',
       'effects: bloom',
       'ambientOcclusion: ambientOcclusion',
-      'reflectionCaptures: reflectionCapture',
+      'cubeCaptures: cubeCapture',
       'sky: skyQuality',
     ],
   )
@@ -73,8 +73,8 @@ test('a setting whose family acts through one module alone names it; every other
   // Gaussian blur's reach the local exposure too.
   assert.equal(WORLD_SETTINGS_SCHEMA.bloomQuality!.module, 'effects')
   assert.equal(WORLD_SETTINGS_SCHEMA.gaussianSampleScale!.module, undefined)
-  // The volumetric fog acts whatever the sky says: a session's opening and the local fog volumes
+  // The volumetric fog acts whatever the sky says: a session's opening and the fog spheres
   // read it.
-  assert.equal(WORLD_SETTINGS_SCHEMA.localFogVolumeSupport!.module, undefined)
+  assert.equal(WORLD_SETTINGS_SCHEMA.fogSphereSupport!.module, undefined)
   assert.equal(WORLD_SETTINGS_SCHEMA.pixelError!.module, undefined)
 })

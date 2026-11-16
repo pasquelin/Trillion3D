@@ -7,7 +7,7 @@ import { docOf, moduleOf } from './source.ts'
 import { header } from './statements.ts'
 
 /** The modules of the calls that add the nodes, each a class `MaterialGraph` extends, and the
- *  material function's, whose inputs only it adds. */
+ *  material part's, whose inputs only it adds. */
 const CALLS = [
   'packages/sdk-core/src/world/material/graph/wired.ts',
   'packages/sdk-core/src/world/material/graph/math.ts',

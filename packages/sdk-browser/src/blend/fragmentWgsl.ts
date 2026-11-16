@@ -50,7 +50,7 @@ struct BlendLayer{kept:bool,s:BlendSurface,}
 // and each layer of them would light the pixel for nothing.
 fn blendClear(in:VSOut,base:vec4f)->bool{return (${modeIs('normal', 'additive')})&&blendAlpha(in,base)<=0.0&&!${materialFlagOf('sky')};}
 // The surface of a fragment its stage keeps, of base sample \`base\`: its lobes begun, then its surface
-// (\`blendSurface\`). A blend layer's (\`blendLayer\`) and the single-layer water's (\`waterFragment\`).
+// (\`blendSurface\`). A blend layer's (\`blendLayer\`) and the thin water's (\`waterFragment\`).
 fn blendLayerBegin(in:VSOut,front:bool,g:BlendGrads,base:vec4f)->BlendSurface{
  blendPhysicalBegin(in,g);
 ${stageLobes(o) && o.graphs ? ' blendGraphLobes(g.graph);\n' : ''} return blendSurface(in,front,g,base);
@@ -94,7 +94,7 @@ fn frontLitLight(position:vec4f)->vec3f{
 fn frontLitMark(position:vec4f)->u32{return u32(unpack2x16float(textureLoad(frontTraced,frontLitRow(position)).y).y+0.5);}
 /** The suns' light of the layer by the forward loop, where the sampled light holds none (the directional lights are not part of it): the lights of the cell the fragment stands in that are suns. */
 fn frontSunLighting(s:BlendSurface,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->vec3f{
- vsmTraceAt(pixel);
+ pagedShadowTraceAt(pixel);
  let slice=cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles)));
  var result=vec3f(0.0);
  let shading=clothSurface(lobeSurface(s.rgb,s.metal,s.rough,s.N,V));lobeView(shading);
@@ -107,12 +107,12 @@ fn frontSunLighting(s:BlendSurface,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->vec3f{
 }
 `
 
-/** The call that reads the translucency lighting volume for the fragment `in`: the plain read, or, in a program that reads its object's shadow, the read less the sun's part its own object
- *  shadows (`translucencyVolumeLightSelf`, `selfShadowRecordOf`). */
+/** The call that reads the translucent light volume for the fragment `in`: the plain read, or, in a program that reads its object's shadow, the read less the sun's part its own object
+ *  shadows (`translucentLightVolumeLightSelf`, `selfShadowRecordOf`). */
 const volumeLightCall = (selfShadow: boolean) =>
   selfShadow
-    ? `translucencyVolumeLightSelf(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy,V,s.subsurface,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u,selfShadowRecordOf(in))`
-    : 'translucencyVolumeLight(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy)'
+    ? `translucentLightVolumeLightSelf(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy,V,s.subsurface,pixelModelOf(flags)==${PIXEL_MODEL.subsurface}u,selfShadowRecordOf(in))`
+    : 'translucentLightVolumeLight(s.rgb,s.metal,s.N,in.view,translucencyLightingOf(flags),in.position.xy)'
 
 /** Whether a layer of flags `flags` walks the declared lights, the forward branch of `blendLightsOf`: its pipeline's lighting is forward, and
  *  its material's mode too, or it is a shadow catcher. The views of the lit image read the same test (`blendViewLight`). */
@@ -121,7 +121,7 @@ const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(translucencyLightingOf(flag
 /** The light of a layer by how its material is lit (`blendLightsOf`): the mode alone says it, whatever the layer's blend mode, and the
  *  plan puts each layer in the pipeline of its lighting (`BLEND_LIGHTINGS`, `blendLightingOf`), so the pipeline's constant `BLEND_LIGHTING`
  *  folds the other lightings' code away. Forward, each declared light read for the pixel, and a shadow catcher always; in a volume mode no
- *  declared light, and, with `volume`, the translucency lighting volume's at the point (`translucencyVolumeLight`) in a normal or
+ *  declared light, and, with `volume`, the translucent light volume's at the point (`translucentLightVolumeLight`) in a normal or
  *  additive layer of a surface the volume lights (`volumeLightsShading`, `LIGHTLESS_MODEL`) in the volume pipeline alone; a medium has no
  *  reflection (`blendMedium`). */
 const blendLightsOfText = (
@@ -131,7 +131,7 @@ const blendLightsOfText = (
 ) => `// The lighting program this pipeline draws (\`BLEND_LIGHTINGS\`), one constant of the pipeline: the code of the other lightings is folded away.
 override ${BLEND_LIGHTING}:u32=0u;
 // The layer's light, by its material's lighting mode (\`translucencyLightingOf\`): forward lights it with the declared lights, a shadow
-// catcher always; a volume mode lights it with no declared light${volume ? ", but, in a normal or additive layer of a surface the volume lights, the translucency lighting volume's at its point" : ''}.
+// catcher always; a volume mode lights it with no declared light${volume ? ", but, in a normal or additive layer of a surface the volume lights, the translucent light volume's at its point" : ''}.
 fn blendLightsOf(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f,flags:u32)->vec3f{
  if(${WALKS_LIGHTS}){${
    sampledFront
@@ -142,7 +142,7 @@ fn blendLightsOf(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f,flags:u
    var lit=frontLitLight(in.position);${
      volume
        ? `
-   // The layer that keeps the specular light alone takes the diffuse light of the translucency volume (and not its specular).
+   // The layer that keeps the specular light alone takes the diffuse light of the translucent light volume (and not its specular).
    if((mark&${FRONT_MARK.specularOnly}u)!=0u){lit+=${volumeLightCall(selfShadow)};}`
        : ''
    }
@@ -290,7 +290,7 @@ ${layerBody('fsFiltered', 'BlendOut')}{return blendFragment(in,front,maskAt(in.p
 /** The fragment stage of the runs, its surface, lobes, channel test and contact shadows those of its options
  *  (`StageOptions`) and its entry points; with `graphs`, the lobes and the specular of the items' graphs are set before it
  *  lights a fragment; `shade`, the words of the clouds per vertex (`cloudVertexText.ts`); with `volume`, the light of a
- *  surface whose material is lit from the translucency lighting volume is the volume's
+ *  surface whose material is lit from the translucent light volume is the volume's
  *  (`blendLightsOf`), and a medium has no reflection; with `oit`, it holds the stage that collects the layers a pixel sorts
  *  (`oit/oitWgsl.ts`). */
 export const blendFragmentWgsl = (
@@ -306,7 +306,7 @@ export const blendFragmentWgsl = (
   const { graphs, shade, depth, volume, oit, selfShadow, foldedDepth } = o,
     lobes = stageLobes(o)
   return wgslBlock(
-    `blendFragmentWgsl(${stageLabel(o)}${volume ? ', translucency volume' : ''}${volume && selfShadow ? ', self shadow' : ''}${oit ? `, sorted pixels${foldedDepth ? ', folded depth' : ''}` : ''})`,
+    `blendFragmentWgsl(${stageLabel(o)}${volume ? ', translucent light volume' : ''}${volume && selfShadow ? ', self shadow' : ''}${oit ? `, sorted pixels${foldedDepth ? ', folded depth' : ''}` : ''})`,
     [
       ...stageImports(o),
       ...(oit ? [oitCollectWgsl(shade, foldedDepth ? OIT_DEPTH_FOLDED_WGSL : undefined)] : []),

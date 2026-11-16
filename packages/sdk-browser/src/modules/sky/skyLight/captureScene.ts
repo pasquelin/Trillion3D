@@ -37,7 +37,7 @@ export interface SceneCaptureHost {
 /** The views of the capture's faces: no sky light, no direct, reflected or probe lighting that is
  *  not the scene's own — the lights, as lit (the emissive-only capture has none) —, no traced
  *  reflection, every surface rough and, for an emissive-only capture, black in its diffuse and
- *  its specular colour, no particle, shaft, light function nor effect, and a reflection capture,
+ *  its specular colour, no particle, shaft, light pattern nor effect, and a cube capture,
  *  which the scene's fog shows in by its own switch (`ViewOverrides`). The detail asked is the
  *  quality's scale, 1 when it is not above zero. */
 function skyLightCaptureOverrides(part: SkyLightPart): ViewOverrides {
@@ -53,11 +53,11 @@ function skyLightCaptureOverrides(part: SkyLightPart): ViewOverrides {
     specular: emissiveOnly ? [0, 0, 0, 0] : undefined,
     particles: false,
     lightShafts: false,
-    lightFunctions: false,
+    lightPatterns: false,
     post: false,
     staticSceneOnly: light.mobility === 'static',
     lodScale: scale > 0 ? scale : 1,
-    reflectionCapture: true,
+    cubeCapture: true,
   }
 }
 

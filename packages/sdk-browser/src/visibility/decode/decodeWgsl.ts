@@ -149,7 +149,7 @@ const FADES_BINDING_TEXT = `@group(0) @binding(${B.fades}) var<storage,read> fad
 /** What the copies' variant writes of a copy of a model's instances: its random number (in its record's last free word), the
  *  centre of the whole copy its fade is measured to, and its fade group's start and scale (\`fades\`, the view's scale in them;
  *  group 0 holds none, and so does a group past the table) — read where its record names a number or a group alone. */
-const COPY_TEXT = ` let fade=p.customDepth>>${PLACEMENT_FADE_SHIFT}u;
+const COPY_TEXT = ` let fade=p.markedDepth>>${PLACEMENT_FADE_SHIFT}u;
  if(p.random!=0.0||fade!=0u){
   page.random=p.random;
   page.wpoCentre=p.wpoCentre;

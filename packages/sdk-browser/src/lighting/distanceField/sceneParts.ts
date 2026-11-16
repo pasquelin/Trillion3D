@@ -1,5 +1,5 @@
 import { floorPow2 } from '../../../../math/src/scalar/integers.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import type { AtlasGpu } from './atlasGpu.ts'
 import type { AtlasBudget } from './atlasState.ts'
@@ -13,16 +13,16 @@ import { sceneBindGroup } from './sceneBindings.ts'
  *  blocks — fixed by the first ones read. */
 export function createBudget() {
   let fixed: Pick<AtlasBudget, 'sizeXY' | 'blockBricks'> | undefined
-  return (settings: GlobalDistanceFieldSettings): AtlasBudget => {
+  return (settings: WorldFieldSettings): AtlasBudget => {
     fixed ??= {
-      sizeXY: floorPow2(settings.meshDistanceFieldBrickAtlasSize),
-      blockBricks: settings.meshDistanceFieldBlockBricks,
+      sizeXY: floorPow2(settings.meshFieldBrickAtlasSize),
+      blockBricks: settings.meshFieldBlockBricks,
     }
     return {
       ...fixed,
-      maxDepth: settings.meshDistanceFieldBrickAtlasDepth,
-      uploadBytes: settings.meshDistanceFieldUploadKiB * 1024,
-      reverseOrder: settings.meshDistanceFieldReverseAllocation,
+      maxDepth: settings.meshFieldBrickAtlasDepth,
+      uploadBytes: settings.meshFieldUploadKiB * 1024,
+      reverseOrder: settings.meshFieldReverseAllocation,
     }
   }
 }

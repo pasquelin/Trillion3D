@@ -28,7 +28,7 @@ import { REQUEST_CATEGORY, REQUEST_PRIORITY_MAX, REQUEST_PRIORITY_MIN } from '..
 
 /** A request's priority word of category `category` (the top two bits) for priority `p`, the float's
  *  bits below them, within the range the host's heap keeps (`../request/request.ts`): the camera's
- *  (`requestPriority`) and a shadow view's (`../../../modules/shadows/vsm/traversal/`). */
+ *  (`requestPriority`) and a shadow view's (`../../../modules/shadows/pagedShadow/traversal/`). */
 export const requestPriorityOf = (category: number, p: string) =>
   `clamp((${category}u<<30u)|(bitcast<u32>(${p})>>2u),${REQUEST_PRIORITY_MIN}u,${REQUEST_PRIORITY_MAX}u)`
 
@@ -42,7 +42,7 @@ export const DAG_EDGE_SCALES_WGSL = wgslBlock(
  *  cosine of its angle to the axis, the near plane taking the points past it; none (zero) for a
  *  sphere wholly behind the near plane; one for an orthographic view. \`near\` is the view's near plane,
  *  \`perspective\` whether it is a perspective view. The camera's (\`edgeScales\`) and the shadow views'
- *  (\`vsmRenderEdgeScales\`) alike. */
+ *  (\`pagedShadowRenderEdgeScales\`) alike. */
 fn edgeScalesAt(c:vec3f,r:f32,near:f32,perspective:bool)->vec2f{
  if(!perspective){return vec2f(1.0);}
  let distSq=dot(c,c);let z=-c.z;

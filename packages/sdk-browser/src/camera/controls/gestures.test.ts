@@ -21,7 +21,7 @@ const press = (
 })
 
 /** The reference editor's scheme: Alt + left turns, the middle button pans, Alt + right dollies, the right button flies. */
-const UNREAL: PivotGestures = {
+const ALT_CHORD_SCHEME: PivotGestures = {
   rotate: [{ button: 0, alt: true }],
   pan: [{ button: 1 }],
   dolly: [{ button: 2, alt: true }],
@@ -34,11 +34,11 @@ test('a chord names its button and the modifiers held or not, the others free; a
   assert.equal(chordMatches({ alt: true }, press(2, { altKey: true })), true, 'any button')
   assert.equal(chordMatches({ button: 1, ctrl: true }, press(1)), false)
   assert.equal(chordMatches({ meta: true }, press(0, { metaKey: true })), true)
-  assert.equal(gestureOf(UNREAL, press(2, { altKey: true })), 'dolly', 'dolly before fly')
-  assert.equal(gestureOf(UNREAL, press(2)), 'fly')
-  assert.equal(gestureOf(UNREAL, press(0, { altKey: true })), 'rotate')
-  assert.equal(gestureOf(UNREAL, press(1, { altKey: true })), 'pan')
-  assert.equal(gestureOf(UNREAL, press(0)), null, 'a press no chord names does nothing')
+  assert.equal(gestureOf(ALT_CHORD_SCHEME, press(2, { altKey: true })), 'dolly', 'dolly before fly')
+  assert.equal(gestureOf(ALT_CHORD_SCHEME, press(2)), 'fly')
+  assert.equal(gestureOf(ALT_CHORD_SCHEME, press(0, { altKey: true })), 'rotate')
+  assert.equal(gestureOf(ALT_CHORD_SCHEME, press(1, { altKey: true })), 'pan')
+  assert.equal(gestureOf(ALT_CHORD_SCHEME, press(0)), null, 'a press no chord names does nothing')
 })
 
 test('a press takes the gesture of the most constrained chord it matches, as an Unreal chord masks the one it adds a modifier to', () => {
@@ -67,7 +67,7 @@ test('a press takes the gesture of the most constrained chord it matches, as an 
 
 test('an orbit follows the table it is given: each gesture on its own press, a plain press free for the page', () => {
   const { camera, surface, controls } = fixtureOrbit(10)
-  controls.gestures = UNREAL
+  controls.gestures = ALT_CHORD_SCHEME
   fixtureDrag(surface, 40, 0)
   assert.deepEqual(at(camera), [0, 0, 10], 'a plain left drag is not the orbit’s')
   fixtureDrag(surface, 40, 0, { altKey: true })

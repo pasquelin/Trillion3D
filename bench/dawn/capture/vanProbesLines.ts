@@ -1,4 +1,4 @@
-// The screen probes round the van's face as the run says them (`vanProbes.ts`, #1598): each probe's
+// The view probes round the van's face as the run says them (`vanProbes.ts`, #1598): each probe's
 // point off the face's plane, its normal against the face's, the weight the integration's plane test
 // gives it, its light at each stage, and what its marches meet — the uniform probes of the window,
 // and the adaptive ones its tiles list —; then the face pixel's integration and history. Pure: what
@@ -32,7 +32,7 @@ const HEADS = [
 /** A probe's block, whatever lists it: its record, its rays, its gather, its marches. */
 type Block = Omit<ProbeBlock, 'tile'>
 
-/** A march as a probe's line says it: its hit, centimetres, the instance, the luminance of the cards' light there before the
+/** A march as a probe's line says it: its hit, centimetres, the instance, the luminance of the imprints' light there before the
  *  fade (`-` where they give none) and the fade. */
 const marchWord = (m: Block['marches'][number]) => {
   if (m.hit < 0) return '-'
@@ -77,13 +77,13 @@ export function probeRow(face: Face, b: Block, label: string, scale: number) {
 /** The marches of the probe `b`, labelled `label`, with its point off the face. */
 export const marchesLine = (face: Face, b: Block, label: string) =>
   `${PREFIX} marches of ${label} at ${fixed(offFace(face, b), 1)} cm off the face,` +
-  ` hit cm/instance/cards' light unfaded/fade: ` +
+  ` hit cm/instance/imprints' light unfaded/fade: ` +
   b.marches.map((m, k) => `${DIRECTION_NAMES[k]} ${marchWord(m)}`).join('; ')
 
-/** The lines of a read of the screen probes: the parameters, a row a probe of the window (the four
+/** The lines of a read of the view probes: the parameters, a row a probe of the window (the four
  *  tiles round the face pixel, jitter and noise aside, marked `*`), the marches of the probe nearest
  *  the face pixel, then the face pixel's integration and history. `at` is where each parameter lies
- *  among the words (`SCREEN_PROBE_PARAMS.at`). */
+ *  among the words (`VIEW_PROBE_PARAMS.at`). */
 export function probeLines(
   face: Face,
   window: ProbeWindow,
@@ -102,7 +102,7 @@ export function probeLines(
     [0, 1].every((k) => [0, 1].includes(t[k] - Math.floor(window.pixel[k] / tile)))
   const canvas = face.canvas.map(Math.round).join(', ')
   const lines = [
-    `${PREFIX} screen probes (records ${sides.side}, gather ${sides.final}): image` +
+    `${PREFIX} view probes (records ${sides.side}, gather ${sides.final}): image` +
       ` ${u('size', 0)}×${u('size', 1)}, tile ${tile}, grid ${u('grid', 0)}×${u('grid', 1)},` +
       ` jitter ${u('mode', 0)}; bias ${p('scene', 0).toFixed(3)} m, marches from` +
       ` ${p('motion', 3).toFixed(4)} m, speed threshold ${short('motion', 0)}, plane weights` +

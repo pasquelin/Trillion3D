@@ -26,7 +26,7 @@ import {
  * carries curves loads them as it loads any other object. One switch stands for the three that
  * gate the strands of a new project (the feature's presence, the whole hair system, the strands
  * among its forms): the last two are on and add no state of their own, the first is off until a
- * scene asks for the feature, so the switch is off. The hair that is a card or a mesh is a
+ * scene asks for the feature, so the switch is off. The hair that is a imprint or a mesh is a
  * surface this engine already draws. The hair module (`world.modules`, `hair`, on by default) is a
  * switch over it, never in its place: off, no strand is drawn whatever it says, nothing in their
  * place, and these settings stay as written; on, it decides.
@@ -50,7 +50,7 @@ import {
  * largest); `hairVisibilityWriteVelocityCoverageThreshold` is the share of the pixel the strands cover from which it writes one (0, every pixel
  * with strands), and `hairVelocityThreshold` the velocity, in the reference's pixel unit (a quarter pixel at 1, the default), above which a sample marks its
  * pixel to be resolved at once by the temporal pass, without its history's smear.
- * `hairRenderCustomDepth`, off, makes the strands write the depth of their nearest sample into a custom depth target of the view (`hairCustomDepthCoverageThreshold`
+ * `hairRenderMarkedDepth`, off, makes the strands write the depth of their nearest sample into a marked depth target of the view (`hairMarkedDepthCoverageThreshold`
  * is the share of a pixel they must cover to write it: 0, every pixel with strands, the default).
  * The compute raster draws the segments binned in tiles of `hairVisibilityComputeRasterTileSize` pixels (the furthest opaque depth of each tile is found first,
  * so that no segment behind a tile is binned; `hairVisibilityComputeRasterNumBinners` workgroups bin, `hairVisibilityComputeRasterNumRasterizers` draw the tiles,
@@ -120,7 +120,7 @@ import {
  * voxelization and the march are jittered.
  *
  * THE ENVIRONMENT'S LIGHT. `hairEnvironmentIntegration` is how the strands take it: `sh`, the default, the sky's diffuse light weighed by the fibre's response (or, with
- * the bounce, the radiance cache's along the direction the fibre is seen from); `adhoc`, the reflected direction and the fibre's multiple scattering gathered from
+ * the bounce, the probe cache's along the direction the fibre is seen from); `adhoc`, the reflected direction and the fibre's multiple scattering gathered from
  * the cache or the sky, the hair on the way counted in the voxels; `uniform`, directions spread evenly over the sphere, each weighed by the fibre's response and the voxels' visibility.
  * `hairSkyLightingSampleCount` is the directions a point casts, `hairSkyLightingDistanceThreshold` the centimetres the voxels are searched,
  * `hairSkyLightingScreenTraceOcclusion` whether the screen occludes the directions (`uniform`, and `sh` with the cache), and
@@ -131,7 +131,7 @@ import {
  * voxel density where it is below 0), the stepping `hairVoxelSteppingScaleEnvironment` (the voxel stepping where below 0) and the start of the
  * rays moved `hairVoxelDepthBiasScaleEnvironment` voxels along them.
  *
- * THE SHADOW RAYS. `shadowSmrtSamplesPerRayHair` is the rays a pixel of the strands casts toward a
+ * THE SHADOW RAYS. `shadowMarchSamplesPerRayHair` is the rays a pixel of the strands casts toward a
  * light, held to the number the light casts.
  *
  * THE G-BUFFER. `hairWriteGBufferData` writes the strands into the surfaces after they are laid on the image, for the passes that read the
@@ -303,10 +303,10 @@ const visibilityRules = () =>
     /** Whether the surfaces the strands cover cast contact shadows; true by default. @defaultValue
      *  true */
     hairCastContactShadow: flag('hairCastContactShadow', true),
-    /** Whether the strands render custom depth: the depth of their first sample of a pixel is
-     *  written into a custom depth target of the view, which stays 0 where there is none; false by
+    /** Whether the strands render marked depth: the depth of their first sample of a pixel is
+     *  written into a marked depth target of the view, which stays 0 where there is none; false by
      *  default. @defaultValue false */
-    hairRenderCustomDepth: flag('hairRenderCustomDepth', false),
+    hairRenderMarkedDepth: flag('hairRenderMarkedDepth', false),
     /** Whether the curve raster pipeline runs: the strands' curves are cut into segments, binned
      *  into tiles of 32 pixels by the depth of the scene in each tile, and compacted into depth
      *  slices for a software raster; false by default, experimental. @defaultValue false */
@@ -326,9 +326,9 @@ const visibilityRules = () =>
      *  lets through less than this is done (0.05 by default). Takes a number from 0 to 1.
      *  @defaultValue 0.05 */
     renderCurveRasterMinCoverage: number('renderCurveRasterMinCoverage', 0.05, [0, 1]),
-    /** Share of a pixel, from 0 to 1, the strands must cover for it to write the custom depth (0 by
+    /** Share of a pixel, from 0 to 1, the strands must cover for it to write the marked depth (0 by
      *  default, every pixel with strands). Takes a number from 0 to 1. @defaultValue 0 */
-    hairCustomDepthCoverageThreshold: number('hairCustomDepthCoverageThreshold', 0, [0, 1]),
+    hairMarkedDepthCoverageThreshold: number('hairMarkedDepthCoverageThreshold', 0, [0, 1]),
     /** Scale, from 0, on the least width a strand is drawn with, in the share of a pixel the
      *  samples of the visibility buffer leave it: it snaps a strand to the samples of its pixel
      *  (0.5 by default). Takes a finite number of at least 0. @defaultValue 0.5 */
@@ -411,7 +411,7 @@ const volumeRules = () =>
      *  @defaultValue -1 */
     hairVoxelSteppingScaleEnvironment: number('hairVoxelSteppingScaleEnvironment', -1, ANY_NUMBER),
     /** How the strands take the environment's light: 'sh' (default) the sky's diffuse light weighed
-     *  by the fibre's response, or the radiance cache's along the direction the fibre is seen from
+     *  by the fibre's response, or the probe cache's along the direction the fibre is seen from
      *  when the world is lit by probes; 'adhoc' the reflected direction and the fibre's multiple
      *  scattering gathered from the cache or the sky, the hair on the way counted in the voxels;
      *  'uniform' directions spread evenly over the sphere, each weighed by the fibre's response and
@@ -586,7 +586,7 @@ const lightRules = () =>
     /** Rays, a whole number from 1 to 16, that a pixel of the strands casts toward a light through
      *  its shadow map (1 by default); never more than the light casts. Takes a whole number from 1
      *  to 16. @defaultValue 1 */
-    shadowSmrtSamplesPerRayHair: integer('shadowSmrtSamplesPerRayHair', 1, [
+    shadowMarchSamplesPerRayHair: integer('shadowMarchSamplesPerRayHair', 1, [
       1,
       SHADOW_RAY_COUNT_MAX,
     ]),

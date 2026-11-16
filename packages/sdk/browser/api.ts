@@ -7,7 +7,7 @@ export { budget } from '../../sdk-browser/src/api/budgetFamily.ts'
 export { camera } from '../../sdk-browser/src/api/cinematicsFamily.ts'
 export type {
   CineCalls,
-  CineCamera,
+  FilmCamera,
   SequenceCalls,
 } from '../../sdk-browser/src/api/cinematicsFamily.ts'
 export { capability } from '../../sdk-browser/src/api/capability/index.ts'
@@ -42,7 +42,7 @@ export type {
 export type {
   PartitionSource,
   StreamingGrid,
-  WorldPartition,
+  WorldGrid,
 } from '../../sdk-browser/src/api/partitionFamily.ts'
 export type {
   PartitionSourceByName,

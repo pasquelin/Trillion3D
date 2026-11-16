@@ -3,7 +3,7 @@ import {
   DISTANCE_FIELD_UNITS_PER_METRE,
 } from '../contracts/distanceFieldAbi.ts'
 import { resolveSettings } from '../contracts/settingRules.ts'
-import type { DistanceFieldMip, MeshDistanceField } from './distanceFieldFile.ts'
+import type { DistanceFieldMip, MeshField } from './distanceFieldFile.ts'
 import { BRICK_VOXELS, gridOf, type DistanceFieldBuildSettings } from './distanceFieldGrid.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import { sceneOf, type Scene, type Vec3 } from './distanceFieldScene.ts'
@@ -61,7 +61,7 @@ export function assemble(
   mesh: number,
   { scene, grid }: Plan,
   voxelsOf: (mip: number, rank: number) => Uint8Array | undefined,
-): MeshDistanceField {
+): MeshField {
   const mips = grid.mips.map((mip, index): DistanceFieldMip => {
     const cells = mip.bricks[0] * mip.bricks[1] * mip.bricks[2]
     const indirection = new Uint32Array(cells).fill(NO_BRICK)

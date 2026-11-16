@@ -45,7 +45,7 @@ fn dfCullKeeps(index:u32,bounds:DfObjectBounds,centre:vec3f)->bool{
   &&distanceSquared<reach*reach
   &&(sphere>msdf.distances.z||emissive)
   &&dfCullInFrustum(centre,sphere+msdf.distances.y)
-  &&dfCullDrawn(loadDfObjectData(index).drawDistance2,distanceSquared);
+  &&dfCullDrawn(loadFieldObjectData(index).drawDistance2,distanceSquared);
 }`,
   [
     COMMON,
@@ -84,7 +84,7 @@ struct ScatterVertex{
 @vertex
 fn msdfScatterVs(@location(0) corner:vec4f,@builtin(instance_index) instance:u32)->ScatterVertex{
  let object=culledObjects[instance];
- let bounds=loadDfObjectBounds(object);
+ let bounds=loadFieldObjectBounds(object);
  let center=bounds.center.hi+bounds.center.lo;
  let radius=(bounds.sphereRadius+msdf.distances.y)*msdf.distances.w/0.7;
  return ScatterVertex(msdf.viewProjection*vec4f(corner.xyz*radius+center,1.0),vec4f(center,bounds.sphereRadius),object);
@@ -117,7 +117,7 @@ fn msdfSliceSpan(pixel:vec2u,viewZ:f32,reach:f32)->vec2u{
 @fragment
 fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
  let pixel=vec2u(v.position.xy);
- let data=loadDfObjectData(v.object);
+ let data=loadFieldObjectData(v.object);
  let objectView=(msdf.worldToView*vec4f(v.center.xyz,1.0)).xyz;
  let toView=mat3x3f(abs(msdf.worldToView[0].xyz),abs(msdf.worldToView[1].xyz),abs(msdf.worldToView[2].xyz));
  let extent=toView*msdfWorldExtent(v.object,data.extent)+vec3f(msdf.distances.y);
@@ -147,7 +147,7 @@ fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
    var corner=length(msdfCellWorld(coord,vec3f(1.0))-centre);
    corner=max(length(msdfCellWorld(coord,vec3f(0.0,0.0,1.0))-centre),corner);
    let radius=corner+msdf.distances.y;
-   reaches=distanceToNearestSurfaceForObject(data,DfVec3(centre,vec3f(0.0)),radius)<radius;
+   reaches=fieldDistanceToObject(data,DfVec3(centre,vec3f(0.0)),radius)<radius;
   }
   if(reaches){
    let cell=(slice*msdf.grid.y+pixel.y)*msdf.grid.x+pixel.x;

@@ -4,7 +4,7 @@
  * under a sun that casts its shadow, a building beside its way shading half of it, a light low wall
  * behind the sunlit end of its way, which the car's red tints as it stands there, every pass of a
  * page's world left as a page leaves it: the shadow maps and their filter, the indirect light, the
- * short-range occlusion, the reflections, the temporal antialiasing (the contact shadow, which a
+ * near occlusion, the reflections, the temporal antialiasing (the contact shadow, which a
  * light casts only when asked, is not). Whatever darkens or smears the ground or the wall round a
  * car that moves shows here, on surfaces that hold nothing else; each pass has its switch in the
  * panel, so the one that leaves the smear is the one whose switch takes it away. The charts of one

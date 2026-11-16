@@ -1,6 +1,6 @@
 /**
  * WHETHER A LOADED MODEL A CHANGE SET BROUGHT DRAWS WHOLE (`../leaving.ts`), held hidden till then —
- * `WARMUP_FRAMES` frames at most once joined — while what it replaces draws, as a world partition
+ * `WARMUP_FRAMES` frames at most once joined — while what it replaces draws, as a world grid
  * warms an HLOD before it shows it, its missing pages asked meanwhile: each source
  * it draws from as itself — those its file made, its own row in each, and those its own cells
  * placed rows of drawn as themselves, not as an HLOD actor (`RowCell.proxy`), none of another

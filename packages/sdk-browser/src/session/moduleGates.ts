@@ -16,7 +16,7 @@ export interface WorldModuleGates {
   /** The path tracing module's word on the world's views (`SlotGate`), read live: absent,
    *  the session's own `pathTracing` setting decides (a measurement's session). */
   pathTracingGate?: SlotGate
-  /** The volumes module's word on the world's heterogeneous volumes (`SlotGate`), read live by
+  /** The volumes module's word on the world's density volumes (`SlotGate`), read live by
    *  the frame and by the code it asks: absent, they draw (a measurement's session). */
   volumesGate?: SlotGate
   /** The decals module's word on the scene's decals (`SlotGate`), read live by the frame and by
@@ -35,7 +35,7 @@ export interface WorldModuleGates {
   sampledLightsGate?: SlotGate
   /** The water module's word on the world's images (`SlotGate`), read live by the frame and by the
    *  code it asks: off, no water whatever the settings say; on or absent (a measurement's
-   *  session), the session's own `singleLayerWater` setting says. */
+   *  session), the session's own `thinWater` setting says. */
   waterGate?: SlotGate
   /** The ambient occlusion module's word on the world's images (`SlotGate`), read live by the
    *  frame and by the code it asks: off, no occlusion whatever the settings say; on or absent (a
@@ -46,17 +46,17 @@ export interface WorldModuleGates {
    *  session), the session's own `hairStrands` setting says. */
   hairGate?: SlotGate
   /** The fog module's word on the world's images (`SlotGate`), read live by the frame and by the
-   *  code it asks: off, no fog volume nor local fog volume whatever the settings say; on or absent
+   *  code it asks: off, no fog volume nor fog sphere whatever the settings say; on or absent
    *  (a measurement's session), the session's own settings and the scene's fog say. */
   fogGate?: SlotGate
-  /** The translucency volume module's word on the world's images (`SlotGate`), read live by the
-   *  frame and by the code it asks: off, no translucency lighting volume whatever the settings say;
-   *  on or absent (a measurement's session), the session's own `translucencyVolume` setting says. */
-  translucencyVolumeGate?: SlotGate
-  /** The reflection captures module's word on the world's images (`SlotGate`), read live by the
-   *  frame and by the code it asks: off, no reflection capture made whatever the settings say; on
-   *  or absent (a measurement's session), the session's own `reflectionCaptures` setting says. */
-  reflectionCapturesGate?: SlotGate
+  /** The translucent light volume module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no translucent light volume whatever the settings say;
+   *  on or absent (a measurement's session), the session's own `translucentLightVolume` setting says. */
+  translucentLightVolumeGate?: SlotGate
+  /** The cube captures module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no cube capture made whatever the settings say; on
+   *  or absent (a measurement's session), the session's own `cubeCaptures` setting says. */
+  cubeCapturesGate?: SlotGate
   /** The planar reflections module's word on the world's images (`SlotGate`), read live by the
    *  frame and by the code it asks: off, no mirrored view drawn nor laid; on or absent (a
    *  measurement's session), the scene's planar reflections are drawn. */
@@ -65,10 +65,10 @@ export interface WorldModuleGates {
    *  off, every lamp shines as one with no profile; on or absent (a measurement's session), the
    *  lamps wear the profiles they name. */
   lightProfilesGate?: SlotGate
-  /** The light functions module's word on the world's images (`SlotGate`), read live by the frame:
+  /** The light patterns module's word on the world's images (`SlotGate`), read live by the frame:
    *  off, every lamp shines as one that wears none; on or absent (a measurement's session), the
-   *  lamps wear the light functions they name. */
-  lightFunctionsGate?: SlotGate
+   *  lamps wear the light patterns they name. */
+  lightPatternsGate?: SlotGate
   /** The rect light pictures module's word on the world's images (`SlotGate`), read live by the
    *  frame: off, every rectangle light shines as one that names no picture; on or absent (a
    *  measurement's session), the rectangles wear the pictures the host registered. */
@@ -88,7 +88,7 @@ export interface WorldModuleGates {
   virtualTexturesGate?: SlotGate
   /** The baked light module's word on the world's images (`SlotGate`), read live by the frame and
    *  by the session's opening: off, the cache's lightmap is neither read nor made; on or absent (a
-   *  measurement's session), the session's own `volumetricLightmap` setting says. */
+   *  measurement's session), the session's own `bakedLightVolume` setting says. */
   bakedLightGate?: SlotGate
   /** The instruments module's word on the world's images (`SlotGate`), read live by the debug
    *  views' row and code and the read sides that work for them: off, no debug view is drawn over the
@@ -107,7 +107,7 @@ export interface WorldModuleGates {
   /** The bounce module's word on the world's images (`SlotGate`), read live by the session's word
    *  on the bounce, the frame and by the code it asks: off, the image is the one `bounce: false`
    *  draws and nothing of the bounce is held; on or absent (a measurement's session), the session's
-   *  own `bounce` switch and screen probes' settings say. */
+   *  own `bounce` switch and view probes' settings say. */
   bounceGate?: SlotGate
   /** The shadows module's word on the world's images (`SlotGate`), read live by the shadows' gate
    *  (`shadowsWanted`), the frame and by the code it asks: off, no light takes a shadow — the image
@@ -145,11 +145,11 @@ export const moduleGatesOf = (from: WorldModuleGates): EveryModuleGate => ({
   ambientOcclusionGate: from.ambientOcclusionGate,
   hairGate: from.hairGate,
   fogGate: from.fogGate,
-  translucencyVolumeGate: from.translucencyVolumeGate,
-  reflectionCapturesGate: from.reflectionCapturesGate,
+  translucentLightVolumeGate: from.translucentLightVolumeGate,
+  cubeCapturesGate: from.cubeCapturesGate,
   planarReflectionsGate: from.planarReflectionsGate,
   lightProfilesGate: from.lightProfilesGate,
-  lightFunctionsGate: from.lightFunctionsGate,
+  lightPatternsGate: from.lightPatternsGate,
   rectLightPicturesGate: from.rectLightPicturesGate,
   autoExposureGate: from.autoExposureGate,
   displacementGate: from.displacementGate,

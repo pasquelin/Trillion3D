@@ -57,7 +57,7 @@ A pattern (15-bit barycentric vertices plus joining triangles) exists per triple
 a class drawing a displaced pixel (`prismFrame.ts`) solves the displaced
 prism from the resolved depth (`prismWgsl.ts`); all attributes follow the displaced surface.
 
-**Shadows.** A virtual shadow map draws displaced surfaces the same way
+**Shadows.** A paged shadow map draws displaced surfaces the same way
 (`modules/displacement/shadows/`): a view pass cuts a displaced surface's records (caster row,
 window of map pages) into patches by the same seeding, six levels of splitting by the view of the
 window's map, and a vertex stage dices the visible patches and draws them into the window with the

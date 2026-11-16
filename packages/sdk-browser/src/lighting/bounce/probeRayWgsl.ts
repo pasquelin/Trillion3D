@@ -1,10 +1,10 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { surfaceHitWgsl, type SurfaceHitBindings } from '../surfaceCache/hitWgsl.ts'
+import { surfaceHitWgsl, type SurfaceHitBindings } from '../surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { BOUNCE_CM_WGSL } from './tracedHitWgsl.ts'
 
 /** What a world probe's ray answers (`ProbeRay`), the one text both ways of casting the ray share (the centimetres in a metre, the field's unit
- *  the ray's lengths are converted to and the cards are read in, are `BOUNCE_CM`, `tracedHitWgsl.ts`). The answer also says whether the
+ *  the ray's lengths are converted to and the imprints are read in, are `BOUNCE_CM`, `tracedHitWgsl.ts`). The answer also says whether the
  *  surface the ray met faces it (`front`) and whether it is `twoSided`; the field has no back faces, so a ray marched through it always meets
  *  the front of a surface. */
 export const PROBE_RAY_WGSL = wgslBlock(
@@ -14,9 +14,9 @@ export const PROBE_RAY_WGSL = wgslBlock(
 )
 
 /**
- * THE RAY OF A WORLD PROBE (`probeRay`): the light a ray brings back to the probe it leaves, marched through the global distance field
- * from `begin` to `reach` metres of the world point `origin` along `d`, the first surface it meets giving the light the surface cache
- * holds there (`scGlobalHit`, `../surfaceCache/hitWgsl.ts`: the final lighting, which holds the direct light, the sky and the bounce of the
+ * THE RAY OF A WORLD PROBE (`probeRay`): the light a ray brings back to the probe it leaves, marched through the world field
+ * from `begin` to `reach` metres of the world point `origin` along `d`, the first surface it meets giving the light the surface atlas
+ * holds there (`scGlobalHit`, `../surfaceAtlas/hitWgsl.ts`: the final lighting, which holds the direct light, the sky and the bounce of the
  * cache's own radiosity). The march is the field's (`gdfTrace`): its step the distance read, its surface expanded by the largest
  * distance read, the ray stopped on a sample no mesh covers by noise drawn at `coord` and the image's noise phase (`bounce.frame.x`); a ray that
  * starts inside a surface (its hit at or before `begin`) brings back no light. What a ray answers (`ProbeRay`): the light of the
@@ -31,7 +31,7 @@ export const probeRayWgsl = (
   filterableMip: boolean,
 ) =>
   wgslBlock(
-    `probeRayWgsl(${hit.group},${hit.field},${hit.cards},${light},${filterableMip})`,
+    `probeRayWgsl(${hit.group},${hit.field},${hit.imprints},${light},${filterableMip})`,
     [PROBE_RAY_WGSL, surfaceHitWgsl(hit, light, filterableMip)],
     `fn probeRay(origin:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,coord:vec2u)->ProbeRay{
  var out=ProbeRay(vec3f(0.0),1.0,reach,0u,true,false);

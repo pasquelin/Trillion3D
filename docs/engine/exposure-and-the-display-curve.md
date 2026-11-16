@@ -97,7 +97,7 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   (`blend/shader.ts`, `blend/transmission/transmitWgsl.ts`), particles
   (`modules/particles/gpu/particlesWgsl.ts`), clouds (`modules/sky/clouds/traceWgsl.ts`, `composeWgsl.ts`), fog (`lighting/fog/fogPass.ts`), sky (`lighting/atmosphere/skyWgsl.ts`).
 - Rescaled by pre-exposure ratio between images: temporal history (`historyRead`), fog volume cells,
-  clouds' history (`sampleHistoryLight`), last lit image of reflections and screen probes
+  clouds' history (`sampleHistoryLight`), last lit image of reflections and view probes
   (`ReflectionView.radiance.w`); previous kept (`PreExposure.previous`); temporal pass reads
   `pre.now / pre.previous`. Film and colour grading settings: `post/finish/settings.ts`.
 - Histogram measures image ÷ it; local exposure, bloom, depth of field, light shafts use image ×

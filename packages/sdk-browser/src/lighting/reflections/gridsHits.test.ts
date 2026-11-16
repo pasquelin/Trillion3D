@@ -1,4 +1,4 @@
-// The grid the hit lighting's buffers are sized on (`grids.ts`): the used grid, the hits' record, the binding limit.
+// The grid the hit shading's buffers are sized on (`grids.ts`): the used grid, the hits' record, the binding limit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -30,12 +30,12 @@ test('the used grid holds the finer of the two surfaces’ blocks along each axi
   assert.deepEqual(usedGrid([1920, 1080], [4, 4], [2, 4]), [960, 270])
 })
 
-test('a hit’s record is four words, five where the hit lighting keeps the key of its material', () => {
+test('a hit’s record is four words, five where the hit shading keeps the key of its material', () => {
   assert.equal(reflectionHitWords(false), 4)
   assert.equal(reflectionHitWords(true), 5)
 })
 
-test('the hit lighting fits where its radiance, the widest of its buffers, fits one storage binding', () => {
+test('the hit shading fits where its radiance, the widest of its buffers, fits one storage binding', () => {
   const MB = 1 << 20
   // 4K at one pixel a texel: 8.3 million traces of 32 bytes, past 128 MB; at 2 x 2 pixels a texel, 66 MB.
   assert.equal(litFits(device(128 * MB), usedGrid([3840, 2160], [1, 1], [1, 1])), false)
@@ -45,7 +45,7 @@ test('the hit lighting fits where its radiance, the widest of its buffers, fits 
   assert.equal(litFits(device(1024 * MB, 128 * MB), usedGrid([3840, 2160], [1, 1], [1, 1])), false)
 })
 
-test('each reflection bounce adds four vec4u to a trace of the hit lighting’s radiance, which must still fit one binding', () => {
+test('each reflection bounce adds four vec4u to a trace of the hit shading’s radiance, which must still fit one binding', () => {
   const MB = 1 << 20
   const grid = usedGrid([3840, 2160], [2, 2], [2, 2])
   const texels = 1920 * 1080
@@ -64,13 +64,13 @@ test('an axis of the used grid is the finer block’s, and usedGrid is made of i
   ])
 })
 
-test('the hit lighting’s state is made for the grid and vertices asked, kept while it serves and fits, and made again when it does not', () => {
+test('the hit shading’s state is made for the grid and vertices asked, kept while it serves and fits, and made again when it does not', () => {
   installGpuGlobals()
   const { device, buffers } = fakeDevice({
     limits: { maxStorageBufferBindingSize: 1 << 28, maxBufferSize: 1 << 28 },
   })
   const gpu = device as unknown as GPUDevice
-  const radiance = () => buffers.filter((made) => made.label?.includes('hit lighting radiance'))
+  const radiance = () => buffers.filter((made) => made.label?.includes('hit shading radiance'))
   const grids = createReflectionGrids(gpu, 'test', [64, 64])
   const first = grids.lit([16, 16], 2)
   assert.equal(radiance().at(-1)?.size, 16 * 16 * (8 + 4 * 4) * 4)
@@ -91,13 +91,13 @@ test('the hit lighting’s state is made for the grid and vertices asked, kept w
   assert.equal(litFits(tight as GPUDevice, [32, 8], 2), false)
 })
 
-test('the hit lighting’s state larger than the images ask is let go when a window of images has asked for less, and kept while one asks for it', () => {
+test('the hit shading’s state larger than the images ask is let go when a window of images has asked for less, and kept while one asks for it', () => {
   installGpuGlobals()
   const { device, buffers } = fakeDevice({
     limits: { maxStorageBufferBindingSize: 1 << 28, maxBufferSize: 1 << 28 },
   })
   const grids = createReflectionGrids(device as unknown as GPUDevice, 'keep', [64, 64])
-  const radiance = () => buffers.filter((made) => made.label?.includes('hit lighting radiance'))
+  const radiance = () => buffers.filter((made) => made.label?.includes('hit shading radiance'))
   const big = grids.lit([32, 32], 1)
   // A window in which a larger grid is asked keeps the state.
   grids.keepLit(1, { grid: [32, 32], vertices: 1 })

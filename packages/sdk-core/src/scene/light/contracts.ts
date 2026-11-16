@@ -8,9 +8,9 @@ import type { SceneLightProfile } from './lightProfileFields.ts'
 import type { SceneLightSourceTexture } from './lightSourceTexture.ts'
 import type { LightUnits } from './lightUnits.ts'
 import {
-  LIGHTING_CHANNEL_COUNT,
-  type LightingChannels,
-} from '../../contracts/lightingChannelsAbi.ts'
+  LIGHT_GROUP_COUNT,
+  type LightGroups,
+} from '../../contracts/lightGroupsAbi.ts'
 import type { SceneLightShadow } from './lightShadowFields.ts'
 /** The indices of the air's lights: two are held, a sun and a moon, or two suns. */
 export const ATMOSPHERE_SUN_INDICES = [0, 1] as const
@@ -106,10 +106,10 @@ export interface SceneLight
   right?: [number, number, number]
   /** Rect only: its width and height, in metres; a side under 1 cm lights and casts as 1 cm. */
   size?: [number, number]
-  /** The lighting channels the light is in (`{ channel0, channel1, channel2 }`): it lights a surface, and its
-   *  shadow holds a caster, only where the object is in one of them too (`Object3D.lightingChannels`,
-   *  `../../contracts/lightingChannelsAbi.ts`); absent, channel 0 alone. */
-  lightingChannels?: LightingChannels
+  /** The light groups the light is in (`{ channel0, channel1, channel2 }`): it lights a surface, and its
+   *  shadow holds a caster, only where the object is in one of them too (`Object3D.lightGroups`,
+   *  `../../contracts/lightGroupsAbi.ts`); absent, channel 0 alone. */
+  lightGroups?: LightGroups
   /** Whether it casts shadows. */ castsShadow: boolean
   /** How much of its light the volumetric fog (`SceneFog.volumetric`) and the clouds scatter:
    *  a factor on its colour there, `0` leaving it out of both; absent, `1`. It does not change
@@ -119,7 +119,7 @@ export interface SceneLight
    *  changes and casts no dynamic shadow), `stationary` (it does not move, its colour and intensity
    *  may change: its direct light on static surfaces is baked, its dynamic shadows are cast) or
    *  `movable` (fully dynamic); absent, `stationary`, the reference's default of every light kind.
-   *  The volumetric lightmap reads it (`mobilityOf`). */
+   *  The baked light volume reads it (`mobilityOf`). */
   mobility?: LightMobility
   /** Whether its shadow also shadows the volumetric fog, where it casts a shadow: absent, a
    *  directional light does and a point, spot or rect does not. */
@@ -164,21 +164,21 @@ export interface SceneLight
    *  surface point, not once at the ground under the eye: a sun low over a mountain range
    *  reddens its valley and not its summit; absent, off. */
   transmittancePerPixel?: boolean
-  /** The id of the light function material (`lightFunctionIdOf`, `world/material/lightFunctionMaterial.ts`) the light's colour is
+  /** The id of the light pattern material (`lightPatternIdOf`, `world/material/lightPatternMaterial.ts`) the light's colour is
    *  multiplied by, at each point it lights, by what the material gives there; absent, none. */
-  lightFunction?: string
-  /** Beside a `lightFunction`: its scale in metres a tile, `[up, right, along the light]`; absent,
-   *  10.24 on each (`LIGHT_FUNCTION_DEFAULTS`). */
-  lightFunctionScale?: [number, number, number]
-  /** Beside a `lightFunction`: the distance in metres from the eye past which the light function
+  lightPattern?: string
+  /** Beside a `lightPattern`: its scale in metres a tile, `[up, right, along the light]`; absent,
+   *  10.24 on each (`LIGHT_PATTERN_DEFAULTS`). */
+  lightPatternScale?: [number, number, number]
+  /** Beside a `lightPattern`: the distance in metres from the eye past which the light pattern
    *  has faded to the disabled brightness over a fifth of it; absent, 1000. */
-  lightFunctionFadeDistance?: number
-  /** Beside a `lightFunction`: the brightness of the light where its light function is faded out;
+  lightPatternFadeDistance?: number
+  /** Beside a `lightPattern`: the brightness of the light where its light pattern is faded out;
    *  absent, 0.5. */
-  lightFunctionDisabledBrightness?: number
-  /** Rect only, beside a `lightFunction`: the half-angle in degrees of the cone its light function
+  lightPatternDisabledBrightness?: number
+  /** Rect only, beside a `lightPattern`: the half-angle in degrees of the cone its light pattern
    *  is projected through, at most 89; absent or 0, the function is laid flat on the face's plane. */
-  lightFunctionConeAngle?: number
+  lightPatternConeAngle?: number
   /** Directional only: whether the light darkens the fog's and the air's inscattering where
    *  something near the eye hides its direction (the light shafts' occlusion); absent, off. */
   shaftOcclusion?: boolean
@@ -250,7 +250,7 @@ const SUN_AND_GRID_SETTINGS = /* @__PURE__ */ (() =>
 const SHADOW_PAGE_SETTINGS = /* @__PURE__ */ (() =>
   ({
     /**
-     * Side of a shadow page, in texels: the unit of the physical pool, of the virtual maps and of
+     * Side of a shadow page, in texels: the unit of the page pool, of the virtual maps and of
      * invalidation. A moving object only stales the pages its projected box covers.
      */
     shadowPage: SHADOW_PAGE,
@@ -344,17 +344,17 @@ export const LIGHT_FLAG = /* @__PURE__ */ (() =>
     transmission: 4 * LIGHT_KIND_SPAN,
   }) as const)()
 /** The values of a light's shadowed value (`shadowedBitsOf`): the reference's shadowed bits (`GetShadowedBits`).
- *  @property none - No shadow, no light function. @property static - It casts, or wears a light function without a slot.
+ *  @property none - No shadow, no light pattern. @property static - It casts, or wears a light pattern without a slot.
  *  @property dynamic - It casts a dynamic shadow and the view's dynamic shadows are on. */
 export const LIGHT_SHADOWED = { none: 0, static: 1, dynamic: 3 } as const
 /**
  * Where each part of a light's kind word, a whole number held in the buffer's word (`LIGHT_FIELD.kind`; the store writes it through a
- * `Uint32Array` view and the shaders read it with `bitcast<u32>`, `kindWord`), starts: the rank and the flags under `LIGHT_CHANNELS_SHIFT`; the lighting
- * channels stored (`storedLightingChannels`, `../../contracts/lightingChannelsAbi.ts`, so that a word that holds none says the default);
+ * `Uint32Array` view and the shaders read it with `bitcast<u32>`, `kindWord`), starts: the rank and the flags under `LIGHT_CHANNELS_SHIFT`; the light
+ * groups stored (`storedLightGroups`, `../../contracts/lightGroupsAbi.ts`, so that a word that holds none says the default);
  * the shadowed value (`LIGHT_SHADOWED`, `LIGHT_SHADOWED_BITS` bits, set by the store with the view's shadow settings); the light's profile, its atlas slice plus one,
  * 0 for none (`LIGHT_PROFILE_BITS` bits, `LIGHT_PROFILE_SLICES` profiles at most); one bit that is set where the view leaves the light
- * out (`LIGHT_UNDRAWN_SHIFT`, the decision of `lightDrawn`); and, above them all, the index of the light's light function, 0 for none
- * (`LIGHT_FUNCTION_BITS` bits, `LIGHT_FUNCTION_ENTRIES` entries of the table at most). The channels, the shadowed value, the profile and
+ * out (`LIGHT_UNDRAWN_SHIFT`, the decision of `lightDrawn`); and, above them all, the index of the light's light pattern, 0 for none
+ * (`LIGHT_PATTERN_BITS` bits, `LIGHT_PATTERN_ENTRIES` entries of the table at most). The channels, the shadowed value, the profile and
  * the function index are the store's to write, not the host's; the undrawn bit is the view's.
  *
  * THE BIT BUDGET. Every value below 2^23 in the lane is a subnormal float, which a backend that flushes subnormals reads as zero wherever
@@ -371,7 +371,7 @@ export const LIGHT_SHADOWED_BITS = 2
 /** The mask of a light's shadowed value in the kind word, once shifted down (`LIGHT_SHADOWED`). */
 export const LIGHT_SHADOWED_MASK = /* @__PURE__ */ (() => 2 ** LIGHT_SHADOWED_BITS - 1)()
 export const LIGHT_SHADOWED_SHIFT = /* @__PURE__ */ (() =>
-  LIGHT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)()
+  LIGHT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)()
 export const LIGHT_PROFILE_SHIFT = /* @__PURE__ */ (() =>
   LIGHT_SHADOWED_SHIFT + LIGHT_SHADOWED_BITS)()
 /** The bits of the kind word that hold a light's profile. */
@@ -381,15 +381,15 @@ export const LIGHT_PROFILE_SLICES = /* @__PURE__ */ (() => 2 ** (LIGHT_PROFILE_B
 /** The bit of the kind word that is set where the view leaves the light out (`lightDrawn`); a word written anew says drawn. */
 export const LIGHT_UNDRAWN_SHIFT = /* @__PURE__ */ (() =>
   LIGHT_PROFILE_SHIFT + LIGHT_PROFILE_BITS)()
-export const LIGHT_FUNCTION_SHIFT = /* @__PURE__ */ (() => LIGHT_UNDRAWN_SHIFT + 1)()
+export const LIGHT_PATTERN_SHIFT = /* @__PURE__ */ (() => LIGHT_UNDRAWN_SHIFT + 1)()
 /** @internal The bits of the kind word the parts fill: under the marker. Read by `storeKindWord.test.ts`. */
 export const LIGHT_PAYLOAD_BITS = 23
 /** The constant bit above the parts (`LIGHT_PAYLOAD_BITS`) that keeps the lane a normal float. */
 export const LIGHT_KIND_MARKER = /* @__PURE__ */ (() => 2 ** LIGHT_PAYLOAD_BITS)()
 /** What the readers keep of the kind word: everything but the marker. */
 export const LIGHT_PAYLOAD_MASK = /* @__PURE__ */ (() => LIGHT_KIND_MARKER - 1)()
-/** The bits of the kind word that hold the index of a light's light function. */
-export const LIGHT_FUNCTION_BITS = /* @__PURE__ */ (() =>
-  LIGHT_PAYLOAD_BITS - LIGHT_FUNCTION_SHIFT)()
-/** The entries of the light function table a light can name, entry 0 (none) included. */
-export const LIGHT_FUNCTION_ENTRIES = /* @__PURE__ */ (() => 2 ** LIGHT_FUNCTION_BITS)()
+/** The bits of the kind word that hold the index of a light's light pattern. */
+export const LIGHT_PATTERN_BITS = /* @__PURE__ */ (() =>
+  LIGHT_PAYLOAD_BITS - LIGHT_PATTERN_SHIFT)()
+/** The entries of the light pattern table a light can name, entry 0 (none) included. */
+export const LIGHT_PATTERN_ENTRIES = /* @__PURE__ */ (() => 2 ** LIGHT_PATTERN_BITS)()

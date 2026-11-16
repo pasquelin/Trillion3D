@@ -1,4 +1,4 @@
-import { readHeterogeneousVolumeSetting } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import { readDensityVolumeSetting } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { volumesWanted } from './wanted.ts'
 import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
@@ -12,7 +12,7 @@ import { viewPublished } from '../../frame/backend/state/viewPublished.ts'
 /** Whether the scene has volumes its module draws, a sparse volumes file to read them from (`volumesWanted`), and they cast shadows into the lights: the lit
  *  passes then hold the read of them (`ContractKey.volumeShadow`); a cache with no such file draws none, and its lit passes read none. */
 export const volumeShadowsOn = (rt: WebgpuPagesRuntime) =>
-  volumesWanted(rt) && !!readHeterogeneousVolumeSetting(rt, 'heterogeneousVolumesShadows')
+  volumesWanted(rt) && !!readDensityVolumeSetting(rt, 'densityVolumesShadows')
 
 const published = viewPublished<GPUBuffer>()
 

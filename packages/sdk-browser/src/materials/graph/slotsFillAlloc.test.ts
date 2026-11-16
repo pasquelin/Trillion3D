@@ -1,4 +1,4 @@
-// The values of a graph written at each image — a decal's (`decalFrame.ts`), a light function's —
+// The values of a graph written at each image — a decal's (`decalFrame.ts`), a light pattern's —
 // allocate nothing (`Slots.fill`, `Slots.current`): the word views of the buffer are kept, each
 // parameter's numbers copied by index and each texture read where its slot is written, where each
 // fill made two views, a closure, a list a scalar and a slice a vector, an iterator and a pair a

@@ -15,12 +15,12 @@ export const PT_CAPTURED_VIEW = {
   TriangleID: PT_CAPTURE.triangle,
   InstanceID: PT_CAPTURE.instance,
   ClusterID: PT_CAPTURE.cluster,
-  LightingChannelMask: PT_CAPTURE.channels,
+  LightGroupMask: PT_CAPTURE.channels,
 } as const
 
 /**
  * THE COLOURS THE VIEWS OF THE PAYLOAD DRAW WITH: the ramp from blue to red (`ptRamp`) and the colour of a count (`ptCountColour`, pink past the count the ramp ends at), the colour of a hash (the
- * position's cell and the light grid's list), the anisotropy (green for a positive value, blue for a negative one, in the gamma the raster's view of it uses), the lighting channels (a channel the object holds is full, the others a tenth),
+ * position's cell and the light grid's list), the anisotropy (green for a positive value, blue for a negative one, in the gamma the raster's view of it uses), the light groups (a channel the object holds is full, the others a tenth),
  * the three ten-bit fields of a hash (the instance, triangle and cluster views), the colour of the shading model a hit is (`ptModelColour`), the tangent the texture coordinates give a triangle (`ptWorldTangent`: the direction
  * of the growing first coordinate, none where the triangle has no coordinates), and the views that need a little shading to be read (`ptShowNeedsShading`).
  */
@@ -56,6 +56,6 @@ fn ptWorldTangent(h:PtHit)->vec3f{
  return select(vec3f(0.0),normalize(t),dot(t,t)>0.0);
 }
 fn ptShowNeedsShading(m:u32)->bool{
- return m==${visualizeMode('ShadingModel')}||m==${visualizeMode('LightingChannelMask')}||m==${visualizeMode('WorldPosition')}||m==${visualizeMode('LightGridCount')}||m==${visualizeMode('LightGridAxis')}||m==${visualizeMode('LightGridListHash')}||m==${visualizeMode('LightGridSingular')}||m==${visualizeMode('HitKind')}||m==${visualizeMode('BackfacingNormal')}||m==${visualizeMode('TriangleID')}||m==${visualizeMode('InstanceID')}||m==${visualizeMode('ClusterID')};
+ return m==${visualizeMode('ShadingModel')}||m==${visualizeMode('LightGroupMask')}||m==${visualizeMode('WorldPosition')}||m==${visualizeMode('LightGridCount')}||m==${visualizeMode('LightGridAxis')}||m==${visualizeMode('LightGridListHash')}||m==${visualizeMode('LightGridSingular')}||m==${visualizeMode('HitKind')}||m==${visualizeMode('BackfacingNormal')}||m==${visualizeMode('TriangleID')}||m==${visualizeMode('InstanceID')}||m==${visualizeMode('ClusterID')};
 }`,
 )

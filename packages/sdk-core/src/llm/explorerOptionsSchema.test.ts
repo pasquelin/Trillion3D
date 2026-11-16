@@ -21,14 +21,14 @@ import { DYNAMIC_RESOLUTION_RULES } from '../contracts/dynamicResolutionOptions.
 import { ANIMATION_RULES } from '../contracts/animationOptions.ts'
 import { TEMPORAL_RULES } from '../contracts/temporalOptions.ts'
 import { HIZ_RULES } from '../contracts/hizOptions.ts'
-import { LIGHT_FUNCTION_RULES } from '../contracts/lightFunctionOptions.ts'
+import { LIGHT_PATTERN_RULES } from '../contracts/lightPatternOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../contracts/lightProfileOptions.ts'
 import { ORDER_INDEPENDENT_TRANSLUCENCY_RULES } from '../contracts/orderIndependentTranslucencyOptions.ts'
 import { SEPARATE_TRANSLUCENCY_RULES } from '../contracts/separateTranslucencyOptions.ts'
 import { LIGHT_SHAPE_RULES } from '../contracts/lightShapeOptions.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../contracts/distanceFieldOcclusionOptions.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../contracts/globalDistanceFieldOptions.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../contracts/volumetricLightmapOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../contracts/fieldSkyOcclusionOptions.ts'
+import { WORLD_FIELD_RULES } from '../contracts/worldFieldOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../contracts/bakedLightVolumeOptions.ts'
 import { SHADOW_RULES } from '../contracts/shadowOptions.ts'
 import { MOTION_BLUR_RULES } from '../contracts/motionBlurOptions.ts'
 import { BLOOM_RULES } from '../contracts/bloomRules.ts'
@@ -36,31 +36,31 @@ import { GAUSSIAN_BLUR_RULES } from '../contracts/gaussianBlurRules.ts'
 import { FILM_RULES } from '../contracts/filmOptions.ts'
 import { COLOR_GRADING_RULES } from '../contracts/colorGradingOptions.ts'
 import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
-import { SINGLE_LAYER_WATER_RULES } from '../contracts/singleLayerWaterOptions.ts'
+import { THIN_WATER_RULES } from '../contracts/thinWaterOptions.ts'
 import { SUBSURFACE_SCATTERING_RULES } from '../contracts/subsurfaceScatteringOptions.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_GI_RULES } from '../contracts/translucencyGiOptions.ts'
-import { SCREEN_PROBE_RULES } from '../bounce/screenProbeOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVolumeOptions.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
+import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
-import { MESH_DISTANCE_FIELD_TRACE_RULES } from '../contracts/meshDistanceFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
 import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
-import { SURFACE_CACHE_RULES } from '../contracts/surfaceCacheOptions.ts'
+import { SURFACE_ATLAS_RULES } from '../contracts/surfaceAtlasOptions.ts'
 import { RASTER_RULES } from '../contracts/rasterOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
-import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
+import { CUBE_CAPTURE_RULES } from '../contracts/cubeCaptureOptions.ts'
 import { TESSELLATION_RULES } from '../contracts/tessellationOptions.ts'
 import { TEXTURE_FILTERING_RULES } from '../contracts/textureFilteringOptions.ts'
 import { DEPTH_OF_FIELD_RULES } from '../contracts/depthOfFieldRules.ts'
 import { EXPOSURE_RULES } from '../contracts/exposureOptions.ts'
 import { SKY_QUALITY_RULES } from '../modules/sky/engine.ts'
 import { HAIR_STRANDS_RULES } from '../contracts/hairStrandsOptions.ts'
-import { CUSTOM_DEPTH_RULES } from '../contracts/customDepthOptions.ts'
+import { MARKED_DEPTH_RULES } from '../contracts/markedDepthOptions.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../contracts/postProcessMaterialOptions.ts'
-import { HETEROGENEOUS_VOLUME_RULES } from '../contracts/heterogeneousVolumeOptions.ts'
+import { DENSITY_VOLUME_RULES } from '../contracts/densityVolumeOptions.ts'
 
 const validate = new Ajv({ allErrors: true }).compile(EXPLORER_OPTIONS_SCHEMA)
 const explorer = { manifestUrl: '/assets/model/manifest.json' }
@@ -146,16 +146,16 @@ test('a switch the host leaves out is set in the engine as the schema advertises
     ...ANIMATION_RULES,
     ...TEMPORAL_RULES,
     ...HIZ_RULES,
-    ...LIGHT_FUNCTION_RULES,
+    ...LIGHT_PATTERN_RULES,
     ...LIGHT_PROFILE_RULES,
     ...LIGHT_SHAPE_RULES,
     ...ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
     ...SEPARATE_TRANSLUCENCY_RULES,
     ...RECT_LIGHT_ATLAS_RULES,
     ...SIMPLE_LIGHT_RULES,
-    ...GLOBAL_DISTANCE_FIELD_RULES,
-    ...DISTANCE_FIELD_OCCLUSION_RULES,
-    ...VOLUMETRIC_LIGHTMAP_RULES,
+    ...WORLD_FIELD_RULES,
+    ...FIELD_SKY_OCCLUSION_RULES,
+    ...BAKED_LIGHT_VOLUME_RULES,
     ...SHADOW_RULES,
     ...MOTION_BLUR_RULES,
     ...BLOOM_RULES,
@@ -163,27 +163,27 @@ test('a switch the host leaves out is set in the engine as the schema advertises
     ...FILM_RULES,
     ...COLOR_GRADING_RULES,
     ...VOLUMETRIC_FOG_RULES,
-    ...TRANSLUCENCY_VOLUME_RULES,
-    ...TRANSLUCENCY_GI_RULES,
+    ...TRANSLUCENT_LIGHT_VOLUME_RULES,
+    ...TRANSLUCENT_BOUNCE_RULES,
     ...SUBSURFACE_SCATTERING_RULES,
-    ...SINGLE_LAYER_WATER_RULES,
+    ...THIN_WATER_RULES,
     ...HAIR_STRANDS_RULES,
-    ...CUSTOM_DEPTH_RULES,
+    ...MARKED_DEPTH_RULES,
     ...POST_PROCESS_MATERIAL_RULES,
-    ...HETEROGENEOUS_VOLUME_RULES,
+    ...DENSITY_VOLUME_RULES,
     ...SAMPLED_LIGHTS_RULES,
     ...PATH_TRACING_RULES,
-    ...SCREEN_PROBE_RULES,
+    ...VIEW_PROBE_RULES,
     ...REFLECTION_RULES,
     ...SCREEN_SPACE_TRACING_RULES,
-    ...MESH_DISTANCE_FIELD_TRACE_RULES,
+    ...MESH_FIELD_TRACE_RULES,
     ...LIGHTING_DATA_FORMAT_RULES,
     ...RAY_TRACING_RULES,
     ...CLOSURE_RULES,
-    ...SURFACE_CACHE_RULES,
+    ...SURFACE_ATLAS_RULES,
     ...AMBIENT_OCCLUSION_RULES,
     ...AMBIENT_CUBEMAP_RULES,
-    ...REFLECTION_CAPTURE_RULES,
+    ...CUBE_CAPTURE_RULES,
     ...TESSELLATION_RULES,
     ...TEXTURE_FILTERING_RULES,
     ...DEPTH_OF_FIELD_RULES,
@@ -209,7 +209,7 @@ test('the schema advertises no geometry pool ceiling', () => {
 
 test('a level setting takes its names, true for its default and false for off, as the anti-aliasing level does', () => {
   for (const key of [
-    'screenProbes',
+    'viewProbes',
     'motionBlurQuality',
     'volumetricFogQuality',
     'chromaticAberrationQuality',

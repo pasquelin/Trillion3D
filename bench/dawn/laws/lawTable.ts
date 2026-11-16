@@ -12,7 +12,7 @@ const COUNTERS = [
   'drawnTriangles',
   'clusters',
   'residentPages',
-  'shadowVsmPagesRequested',
+  'shadowPagedMapPagesRequested',
   'gpuAllocatedBytes',
 ] as const
 

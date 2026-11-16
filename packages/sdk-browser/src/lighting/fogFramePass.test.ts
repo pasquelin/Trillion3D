@@ -70,7 +70,7 @@ test('the fog pass keeps what lies in the image by the transmittance and adds th
   pass.release()
 })
 
-test('the frame lays the fog pass over the lit image only where the image shows a fog, an atmosphere or a local fog volume', () => {
+test('the frame lays the fog pass over the lit image only where the image shows a fog, an atmosphere or a fog sphere', () => {
   const laid: GPUTextureView[] = []
   const hdr = {} as GPUTextureView
   const runtime = ({
@@ -97,7 +97,7 @@ test('the frame lays the fog pass over the lit image only where the image shows 
   }
   assert.equal(lays(runtime()), false, 'no fog, no air, no volume: nothing to lay')
   assert.equal(lays(runtime({ fog: true })), true, 'the scene’s fog')
-  assert.equal(lays(runtime({ local: 2 })), true, 'a local fog volume')
+  assert.equal(lays(runtime({ local: 2 })), true, 'a fog sphere')
   assert.equal(lays(runtime(), true), true, 'the haze of an atmosphere')
   assert.equal(lays(runtime({ fog: true, unlit: true })), false, 'the unlit view shows no fog')
   assert.equal(lays(runtime({ fog: true, usesContract: false })), false, 'no lit program yet')
@@ -108,12 +108,12 @@ test('the frame lays the fog pass over the lit image only where the image shows 
   )
 })
 
-test('the frame builds the fog volume once the indirect light made the translucency volume it reads, and the light shafts’ mask after the fog’s view block', () => {
+test('the frame builds the fog volume once the indirect light made the translucent light volume it reads, and the light shafts’ mask after the fog’s view block', () => {
   const source = readFileSync(new URL('../frame/render/preLight.ts', import.meta.url), 'utf8')
-  // The translucency volume is made in the indirect light's step (`encodeIndirectLight`), defined below the frame's steps.
+  // The translucent light volume is made in the indirect light's step (`encodeIndirectLight`), defined below the frame's steps.
   const indirect = source.slice(source.indexOf('function encodeIndirectLight('))
   assert.ok(
-    indirect.includes('encodeTranslucencyGi(rt, device, encoder, cam)'),
+    indirect.includes('encodeTranslucentBounce(rt, device, encoder, cam)'),
     'the indirect light makes the volume',
   )
   const order = [

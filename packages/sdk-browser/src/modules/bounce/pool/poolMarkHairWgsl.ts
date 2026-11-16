@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { HAIR_TILE_ALL, HAIR_TILE_SIZE } from '../../hair/visibility/engine.ts'
+import { HAIR_TILE_ALL, HAIR_TILE_EDGE } from '../../hair/visibility/engine.ts'
 import { hairTilePixel } from '../../hair/view/engine.ts'
 import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { markPoint } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
@@ -29,7 +29,7 @@ export const MARK_HAIR_SHADER = wgslProgram(
 @group(0) @binding(${b.counts}) var<uniform> hairTileCounts:vec4u;
 @group(0) @binding(${b.tiles}) var<storage,read> hairTiles:array<u32>;
 var<workgroup> nearest:atomic<u32>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE})
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE})
 fn markHair(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_id) lane:vec3u){
  let rank=flatIndex(group,n,1u);
  // The whole group leaves together or none does: the barrier below is reached by every thread.
@@ -48,7 +48,7 @@ fn markHair(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) n:vec3u,
  if(!(z>0.0)){return;}
  let low=vec2f(hairTilePixel(tile,vec2u(0u)));
  let a=worldAt(low,z);
- let c=worldAt(low+vec2f(${HAIR_TILE_SIZE}.0),z);
+ let c=worldAt(low+vec2f(${HAIR_TILE_EDGE}.0),z);
  let lo=min(a,c);
  let hi=max(a,c);
  for(var corner=0u;corner<8u;corner++){

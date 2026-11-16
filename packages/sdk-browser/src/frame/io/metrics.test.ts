@@ -9,7 +9,7 @@ import { createWebgpuBounceState } from '../backend/state/bounce.ts'
 import { createWebgpuTimingState } from '../backend/state/timing.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createTileCounters } from '../../materials/virtual/counters.ts'
-import { VSM_STAGES } from '../../diagnostic/world/metricKeys.ts'
+import { PAGED_SHADOW_STAGES } from '../../diagnostic/world/metricKeys.ts'
 import { directLightTimings } from '../../diagnostic/time/stage/mapping.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -197,6 +197,6 @@ test('every light tile metric reaches the result', () => {
 
 test('every shadow stage and direct light time has its place in the result', () => {
   const keys = new Set(Object.keys(metricsOf(runtimeOver(createWebgpuRunState()))))
-  for (const key of [...VSM_STAGES, ...Object.keys(directLightTimings(null))])
+  for (const key of [...PAGED_SHADOW_STAGES, ...Object.keys(directLightTimings(null))])
     assert.ok(keys.has(key), key)
 })

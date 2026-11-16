@@ -1,6 +1,6 @@
 // What an animation graph is made of (`animation.graph`): its states, the ways between them and
-// the parameters they read — Unreal's animation state machine (`FAnimNode_StateMachine`) with its
-// sequence players and blend spaces, as plain data a file can hold.
+// the parameters they read — Unreal's animation state machine with its
+// sequence players and blend grids, as plain data a file can hold.
 import type { Clip } from '../clip.ts'
 import type { Mixer } from '../mixer.ts'
 
@@ -13,28 +13,28 @@ export interface GraphCondition {
   readonly value: number | boolean
 }
 
-/** A clip of a blend space, at its place along the space's parameters. */
+/** A clip of a blend grid, at its place along the space's parameters. */
 export interface GraphBlendSample {
   /** The clip. */ readonly clip: Clip
   /** Its place along the first parameter. */ readonly x: number
-  /** Its place along the second parameter, in a 2D blend space. */ readonly y?: number
+  /** Its place along the second parameter, in a 2D blend grid. */ readonly y?: number
   /** Its own speed, taking the state's: 1. */ readonly speed?: number
 }
 
-/** A blend space: clips laid along one parameter or two, each counting by how near the reading
- *  stands — Unreal's blend space 1D and 2D. Its clips play as one: its pace is theirs blended, and
+/** A blend grid: clips laid along one parameter or two, each counting by how near the reading
+ *  stands — Unreal's blend grid 1D and 2D. Its clips play as one: its pace is theirs blended, and
  *  each follows the one that counts most, on the sync markers they share (`Clip.markers`), else
  *  on the same fraction of its length. */
-export interface GraphBlendSpace {
+export interface GraphBlendGrid {
   /** The parameter along x. */ readonly x: string
-  /** The parameter along y: a 2D blend space; omitted, 1D. */ readonly y?: string
+  /** The parameter along y: a 2D blend grid; omitted, 1D. */ readonly y?: string
   /** Its clips. */ readonly samples: readonly GraphBlendSample[]
 }
 
-/** One thing the body can be doing: a clip, or a blend space. */
+/** One thing the body can be doing: a clip, or a blend grid. */
 export interface GraphState {
   /** The clip it plays — or `blend`. */ readonly clip?: Clip
-  /** The blend space it plays — or `clip`. */ readonly blend?: GraphBlendSpace
+  /** The blend grid it plays — or `clip`. */ readonly blend?: GraphBlendGrid
   /** Whether it plays again from its start at its end: `true`; `false` holds its last pose. */
   readonly loop?: boolean
   /** Its speed: 1. */ readonly speed?: number
@@ -94,7 +94,7 @@ export interface GraphDefinition {
   readonly bones?: readonly string[] | null
 }
 
-/** A state machine of clips and blend spaces playing on a mixer (`animation.graph`): what a page
+/** A state machine of clips and blend grids playing on a mixer (`animation.graph`): what a page
  *  reads and drives of it. */
 export interface AnimationGraph {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer

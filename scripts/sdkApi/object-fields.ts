@@ -1,9 +1,9 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
 // mesh, a physics body, the physics world, a page's streaming source, a sound and its settings, an
 // audio volume, the listener, a sound class's mix, the world's clock, a character's body, head and
-// spring arm, each effect pass —, read from their declarations as Unreal's header tool reads a
+// arm camera, each effect pass —, read from their declarations as Unreal's header tool reads a
 // class's properties: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
-// number, word, fixed list of numbers or set of switches (`lightingChannels`), each as `DrawnField`
+// number, word, fixed list of numbers or set of switches (`lightGroups`), each as `DrawnField`
 // holds it. The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and
 // a schema for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and
 // an effect pass take by name (`../build/shared-rules/fieldTables.ts`) are the same, a material's
@@ -46,7 +46,7 @@ export const OBJECT_DECLARATIONS = {
   CharacterSettings: 'packages/sdk-core/src/collision/characterSettings.ts',
   HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
   CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
-  SpringArmSettings: 'packages/sdk-core/src/collision/springArmSettings.ts',
+  ArmCameraSettings: 'packages/sdk-core/src/collision/armCameraSettings.ts',
   Bloom: 'packages/sdk-core/src/world/effect/bloom.ts',
   DepthOfField: 'packages/sdk-core/src/world/effect/depthOfField.ts',
   MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',
@@ -64,7 +64,7 @@ export const MATERIAL_PARAMETERS = {
 } as const
 
 /** What a drawn field holds: a colour, a switch, a number, a word, a fixed list of numbers (a
- *  camera arm's offset, `[right, up, back]`), a set of switches (`lightingChannels`) or a set of
+ *  camera arm's offset, `[right, up, back]`), a set of switches (`lightGroups`) or a set of
  *  named numbers (the physics' `budget`, as Unreal's details panel draws a struct's members). */
 type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches' | 'members'
 
@@ -82,7 +82,7 @@ export interface DrawnField {
   readonly members?: readonly DrawnMember[]
   readonly brand?: string
   /** Whether it takes a switch beside its value, as its rule reads one: `true` its default, `false`
-   *  none (a light's `distanceFieldShadowDistance`, Unreal's distance switch). */
+   *  none (a light's `fieldShadowDistance`, Unreal's distance switch). */
   readonly switchOr?: boolean
   readonly optional: boolean
   readonly readOnly: boolean

@@ -27,15 +27,15 @@ export const SKY_LIGHT_MEANINGS: Readonly<Record<keyof typeof SKY_LIGHT_RULES, s
     'Near plane, in centimetres, of the faces of a captured scene: what is nearer is not captured.',
   captureEmissiveOnly: 'Whether a captured scene keeps only the light its surfaces emit.',
   occlusionMaxDistance:
-    'Distance the distance-field occlusion of the sky light looks for occluders over.',
-  contrast: 'Contrast of the distance-field occlusion, from 0.',
+    'Distance the field-sky occlusion of the sky light looks for occluders over.',
+  contrast: 'Contrast of the field-sky occlusion, from 0.',
   occlusionExponent:
-    'Exponent on the distance-field occlusion: above 1 darkens the occluded parts more.',
+    'Exponent on the field-sky occlusion: above 1 darkens the occluded parts more.',
   minOcclusion:
-    'Least light the distance-field occlusion leaves, used from 0 to 1 (a value outside is clamped to it).',
+    'Least light the field-sky occlusion leaves, used from 0 to 1 (a value outside is clamped to it).',
   occlusionTint: 'Colour the occluded parts of the sky light take.',
   occlusionCombineMode:
-    "How the distance-field occlusion meets the material's own: 'minimum' keeps the darker, 'multiply' multiplies them.",
+    "How the field-sky occlusion meets the material's own: 'minimum' keeps the darker, 'multiply' multiplies them.",
   cloudAmbientOcclusion:
     "Whether the clouds occlude the sky within the air: a map, seen from above, that fades the multiple scattering of the air's first light out under the clouds. The capture, the cube and its harmonics do not read it.",
   cloudAmbientOcclusionStrength: 'How much light the clouds’ occlusion map blocks, at least 0.',
@@ -46,7 +46,7 @@ export const SKY_LIGHT_MEANINGS: Readonly<Record<keyof typeof SKY_LIGHT_RULES, s
   cloudAmbientOcclusionApertureScale:
     'Cone, from the vertical, the occlusion map’s hemisphere filter takes in, 0 to 1: 0 one direction, sharp; 1 the whole hemisphere, blurry.',
   affectsWorld: 'Whether the light lights the scene at all.',
-  castShadows: 'Whether the sky light is shadowed by the distance-field occlusion.',
+  castShadows: 'Whether the sky light is shadowed by the field-sky occlusion.',
   castVolumetricShadow: 'Whether the sky light is shadowed in the volumetric fog.',
   castRayTracedShadow:
     "Whether the light is lit by traced rays: 'useProjectSetting' as the project's rayTracedSkyLight says, else 'enabled' or 'disabled'.",

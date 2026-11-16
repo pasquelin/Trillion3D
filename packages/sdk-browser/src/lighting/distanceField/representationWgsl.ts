@@ -1,7 +1,7 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 
 /**
- * WHETHER A PIXEL'S SURFACE HAS A DISTANCE FIELD: the mark the screen probes read to know that a ray
+ * WHETHER A PIXEL'S SURFACE HAS A DISTANCE FIELD: the mark the view probes read to know that a ray
  * leaving the depth buffer behind a surface will find the surface in the distance field to resume
  * (`../../../../sdk-core/src/lighting/distanceFieldFile.ts`). A mesh has one when it casts a dynamic
  * shadow, affects the distance-field lighting and has a field in `distanceFields.bin`; its pixels
@@ -12,10 +12,10 @@ import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 export const DISTANCE_FIELD_REPRESENTATION_FLAG = 8
 
 /** Whether a surface of surface-buffer flags `flags` has a distance field. */
-export const hasDistanceFieldRepresentation = wgslFn(
-  'hasDistanceFieldRepresentation',
+export const hasFieldShape = wgslFn(
+  'hasFieldShape',
   [],
-  `fn hasDistanceFieldRepresentation(flags:u32)->bool{return (flags&${DISTANCE_FIELD_REPRESENTATION_FLAG}u)!=0u;}`,
+  `fn hasFieldShape(flags:u32)->bool{return (flags&${DISTANCE_FIELD_REPRESENTATION_FLAG}u)!=0u;}`,
 )
 
 /**
@@ -25,6 +25,6 @@ export const hasDistanceFieldRepresentation = wgslFn(
  */
 export const screenTraceDepthThresholdScale = wgslFn(
   'screenTraceDepthThresholdScale',
-  [hasDistanceFieldRepresentation],
-  `fn screenTraceDepthThresholdScale(flags:u32,noFallbackScale:f32)->f32{return select(noFallbackScale,1.0,hasDistanceFieldRepresentation(flags));}`,
+  [hasFieldShape],
+  `fn screenTraceDepthThresholdScale(flags:u32,noFallbackScale:f32)->f32{return select(noFallbackScale,1.0,hasFieldShape(flags));}`,
 )

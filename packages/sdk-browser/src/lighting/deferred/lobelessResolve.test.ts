@@ -120,7 +120,7 @@ fn skyFront(sky:vec3f)->vec3f{return environmentLightingFrom(vec3f(0.5,0.25,1.0)
   near(run.skyFront(sky), [1, 1, 8], 'the front', 1e-6)
 })
 
-test('a thin surface’s back takes the screen probes’ light where they left one, the world’s probes’ else', () => {
+test('a thin surface’s back takes the view probes’ light where they left one, the world’s probes’ else', () => {
   const text = wgslProgram(
     `fn probeBack(screen:vec4f,N:vec3f)->vec3f{
  thinSubsurface=vec3f(0.5);
@@ -160,5 +160,5 @@ test('a thin surface’s back takes the screen probes’ light where they left o
   const read = (bounce: boolean, lobeless: boolean) =>
     litPassShaders(bounce, { lobeless }).indirect.split('screenBackAt(coord)').length - 1
   assert.equal(read(true, true), 1, 'read once a pixel')
-  assert.equal(read(false, true), 0, 'a program with no bounce reads no screen probe')
+  assert.equal(read(false, true), 0, 'a program with no bounce reads no view probe')
 })

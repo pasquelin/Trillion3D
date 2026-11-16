@@ -95,8 +95,8 @@ async function lifeRows(rows: GridRow[], grid: Grid) {
   await changeRow(rows, grid, 'a page view on its own canvas added', own, SIDE)
 }
 
-/** The smallest pool the settings allow (`shadowMaxPhysicalPages` 1: one row of the pool's pages). */
-const SMALL_POOL = { shadowMaxPhysicalPages: 1 }
+/** The smallest pool the settings allow (`shadowMaxPoolPages` 1: one row of the pool's pages). */
+const SMALL_POOL = { shadowMaxPoolPages: 1 }
 
 /** Two views whose shadows together ask more than the smallest pool, under one sun: the main view
  *  opened alone fits it; a page view looking at the other half of the scene added, both rest, and

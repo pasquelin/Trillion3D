@@ -1,5 +1,5 @@
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { createAtlasGpu, type AtlasGpu } from './atlasGpu.ts'
 import { stepAtlas } from './atlasRequests.ts'
 import { createAtlasState } from './atlasState.ts'
@@ -89,10 +89,10 @@ function updateScene(
   scene: SceneParts,
   encoder: GPUCommandEncoder,
   frame: MeshFieldFrame,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
 ): MeshFieldState {
   const { atlas, tracker, objects, streaming } = scene
-  const maxRadius = settings.meshDistanceFieldMaxObjectRadius
+  const maxRadius = settings.meshFieldMaxObjectRadius
   // The cut's roots, and after them the stand-ins of the world DAG's HLOD cells.
   const roots = (scene.roots = scene.hlod.join(frame.roots, frame.world, frame.ranksEpoch))
   tracker.sync(
@@ -107,7 +107,7 @@ function updateScene(
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
   // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
-  if (step.refined.size && settings.globalDistanceFieldRecacheOnStreaming)
+  if (step.refined.size && settings.worldFieldRecacheOnStreaming)
     tracker.noteRefined(step.refined)
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
@@ -117,7 +117,7 @@ function updateScene(
   const written = objects.write(
     indices,
     tracker.sourceOf,
-    settings.meshDistanceFieldSurfaceBiasExpand,
+    settings.meshFieldSurfaceBiasExpand,
   )
   tracker.requeue(indices, written)
   // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
@@ -139,13 +139,13 @@ function updateScene(
 /** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, read by passes laid out by `sceneLayout`. */
 export function createMeshFieldScene(
   device: GPUDevice,
-  fields: readonly MeshDistanceField[],
+  fields: readonly MeshField[],
   sceneLayout: GPUBindGroupLayout,
   runtime?: RuntimeField,
 ) {
   const atlas = createAtlasState()
   // A mesh's tiles, in the file's order: a root places each of them.
-  const meshes = new Map<number, MeshDistanceField[]>()
+  const meshes = new Map<number, MeshField[]>()
   for (const field of fields)
     if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
   const objects = createObjectBuffers(device)
@@ -168,7 +168,7 @@ export function createMeshFieldScene(
       return tracker.objects.length
     },
     /** The roots the last frame placed — the cut's, and after them the stand-ins of the HLOD cells' actors
-     *  the cut draws —, none before the first: what the surface cache's placements follow too. */
+     *  the cut draws —, none before the first: what the surface atlas's placements follow too. */
     get roots() {
       return scene.roots
     },
@@ -191,7 +191,7 @@ export function createMeshFieldScene(
     update: (
       encoder: GPUCommandEncoder,
       frame: MeshFieldFrame,
-      settings: GlobalDistanceFieldSettings,
+      settings: WorldFieldSettings,
     ) => updateScene(device, scene, encoder, frame, settings),
     submitted: () => streaming.submitted(),
     dispose() {

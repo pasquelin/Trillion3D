@@ -8,13 +8,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_RULES,
-  type GlobalDistanceFieldSettings,
-} from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_RULES,
+  type WorldFieldSettings,
+} from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   clipmapExtent,
   numClipmaps,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
 import { createRegionState, endFrame, planRegions } from './updateRegions.ts'
@@ -22,7 +22,7 @@ import { createRegionState, endFrame, planRegions } from './updateRegions.ts'
 const EYE: Vec3 = [0, 170, 0]
 
 /** The plans of `frames` frames of a still camera, the settings of frame `f` `settingsAt(f)`. */
-function planned(frames: number, settingsAt: (f: number) => GlobalDistanceFieldSettings) {
+function planned(frames: number, settingsAt: (f: number) => WorldFieldSettings) {
   const state = createRegionState()
   return Array.from({ length: frames }, (_, f) => {
     const settings = settingsAt(f)
@@ -55,8 +55,8 @@ function resetsWhole(plans: ReturnType<typeof planned>) {
 }
 
 test('with partial updates off, a clipmap composited whole at its turn leaves the others their pages', () => {
-  const settings = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {
-    globalDistanceFieldPartialUpdates: false,
+  const settings = resolveSettings(WORLD_FIELD_RULES, {
+    worldFieldPartialUpdates: false,
   })
   const plans = planned(40, () => settings)
   assert.deepEqual(resetsWhole(plans), [0], 'the first frame alone begins the tables again')
@@ -68,9 +68,9 @@ test('with partial updates off, a clipmap composited whole at its turn leaves th
 })
 
 test('settings that change one clipmap and keep another composite them all whole as they begin the tables again', () => {
-  const before = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {})
-  const after = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {
-    globalDistanceFieldClipmapExponent: 4,
+  const before = resolveSettings(WORLD_FIELD_RULES, {})
+  const after = resolveSettings(WORLD_FIELD_RULES, {
+    worldFieldClipmapExponent: 4,
   })
   const kept = numClipmaps(before) - 1
   assert.equal(clipmapExtent(after, kept), clipmapExtent(before, kept), 'the last clipmap kept')

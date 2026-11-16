@@ -1,5 +1,5 @@
 /**
- * The compiler's bake of the volumetric lightmap (`volumetricLightmapFile.ts` reads what it
+ * The compiler's bake of the baked light volume (`bakedLightVolumeFile.ts` reads what it
  * writes), written once as rules (`settingRules.ts`) and read by the job's resolver, the options
  * schema and the compiler's Rust (`scripts/build/shared-rules/lightmapBake.ts`). The job field
  * `lightmapBake` is `true` (the defaults), `false` or none (no bake), or an object of the
@@ -26,7 +26,7 @@
  *   past it the finest bricks furthest from the geometry are dropped, and the coarser brick over
  *   them lights where they were. It holds where the volume is one piece (`loadingCellSize` 0);
  *   cut in cells (the default) the bricks stream, and the run-time setting
- *   `volumetricLightmapBrickMemory` bounds what stays resident.
+ *   `bakedLightVolumeBrickMemory` bounds what stays resident.
  * - `sphericalHarmonicSmoothing`: how much the spherical harmonics of a sample are smoothed where
  *   highly directional light rings them into black areas on the far side, 0 none to 1 strong
  *   (0.02); the smoothing is only applied where the ringing is.

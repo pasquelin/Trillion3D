@@ -27,7 +27,7 @@ import { SKY_QUALITY_RULES, type SkyQualityField } from '../modules/sky/engine.t
 import { SKY_TRANSLUCENT_MEANINGS, type SkyTranslucentField } from './skyTranslucentMeanings.ts'
 import { TEMPORAL_RULES, type TemporalField } from '../contracts/temporalOptions.ts'
 import { HIZ_RULES, type HizField } from '../contracts/hizOptions.ts'
-import { LIGHT_FUNCTION_RULES, type LightFunctionField } from '../contracts/lightFunctionOptions.ts'
+import { LIGHT_PATTERN_RULES, type LightPatternField } from '../contracts/lightPatternOptions.ts'
 import { LIGHT_PROFILE_RULES, type LightProfileField } from '../contracts/lightProfileOptions.ts'
 import {
   ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
@@ -39,21 +39,21 @@ import {
 } from '../contracts/separateTranslucencyOptions.ts'
 import { LIGHT_SHAPE_RULES, type LightShapeField } from '../contracts/lightShapeOptions.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_RULES,
-  type GlobalDistanceFieldField,
-} from '../contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_RULES,
+  type WorldFieldField,
+} from '../contracts/worldFieldOptions.ts'
 import {
-  VOLUMETRIC_LIGHTMAP_RULES,
-  type VolumetricLightmapField,
-} from '../contracts/volumetricLightmapOptions.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../contracts/distanceFieldOcclusionOptions.ts'
-import { DISTANCE_FIELD_OCCLUSION_MEANINGS } from './distanceFieldOcclusionMeanings.ts'
+  BAKED_LIGHT_VOLUME_RULES,
+  type BakedLightVolumeField,
+} from '../contracts/bakedLightVolumeOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../contracts/fieldSkyOcclusionOptions.ts'
+import { FIELD_SKY_OCCLUSION_MEANINGS } from './fieldSkyOcclusionMeanings.ts'
 import { HIZ_PRIME_MEANINGS, type HizPrimeField } from './hizPrimeMeanings.ts'
 import { HZB_OCCLUSION_MEANINGS, type HzbOcclusionField } from './hzbOcclusionMeanings.ts'
 import { SHADOW_RULES } from '../contracts/shadowOptions.ts'
 import { SHADOW_SUN_MEANINGS } from './shadowSunMeanings.ts'
 import { CONTACT_SHADOW_MEANINGS } from './contactShadowMeanings.ts'
-import { CAPSULE_SHADOW_MEANINGS } from './capsuleShadowMeanings.ts'
+import { BODY_SHADOW_MEANINGS } from './bodyShadowMeanings.ts'
 import { TRANSLUCENT_OBJECT_SHADOW_MEANINGS } from './translucentObjectShadowMeanings.ts'
 import { RAY_TRACED_SHADOW_MEANINGS } from './rayTracedShadowMeanings.ts'
 import { RAY_TRACED_SKY_LIGHT_MEANINGS } from './rayTracedSkyLightMeanings.ts'
@@ -78,16 +78,16 @@ import { SUBSURFACE_SCATTERING_RULES } from '../contracts/subsurfaceScatteringOp
 import { SUBSURFACE_SCATTERING_MEANINGS } from './subsurfaceScatteringMeanings.ts'
 import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
 import { VOLUMETRIC_FOG_MEANINGS } from './volumetricFogMeanings.ts'
-import { SINGLE_LAYER_WATER_RULES } from '../contracts/singleLayerWaterOptions.ts'
-import { SINGLE_LAYER_WATER_MEANINGS } from './singleLayerWaterMeanings.ts'
+import { THIN_WATER_RULES } from '../contracts/thinWaterOptions.ts'
+import { THIN_WATER_MEANINGS } from './thinWaterMeanings.ts'
 import { HAIR_STRANDS_RULES } from '../contracts/hairStrandsOptions.ts'
 import { HAIR_STRANDS_MEANINGS } from './hairStrandsMeanings.ts'
-import { CUSTOM_DEPTH_RULES } from '../contracts/customDepthOptions.ts'
-import { CUSTOM_DEPTH_MEANINGS } from './customDepthMeanings.ts'
+import { MARKED_DEPTH_RULES } from '../contracts/markedDepthOptions.ts'
+import { MARKED_DEPTH_MEANINGS } from './markedDepthMeanings.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../contracts/postProcessMaterialOptions.ts'
 import { POST_PROCESS_MATERIAL_MEANINGS } from './postProcessMaterialMeanings.ts'
-import { HETEROGENEOUS_VOLUME_RULES } from '../contracts/heterogeneousVolumeOptions.ts'
-import { HETEROGENEOUS_VOLUME_MEANINGS } from './heterogeneousVolumeMeanings.ts'
+import { DENSITY_VOLUME_RULES } from '../contracts/densityVolumeOptions.ts'
+import { DENSITY_VOLUME_MEANINGS } from './densityVolumeMeanings.ts'
 import { SAMPLED_LIGHTS_RULES } from '../contracts/sampledLightsOptions.ts'
 import { SAMPLED_LIGHTS_MEANINGS } from './sampledLightsMeanings.ts'
 import { RECT_LIGHT_ATLAS_MEANINGS } from './rectLightAtlasMeanings.ts'
@@ -96,12 +96,12 @@ import { SIMPLE_LIGHT_MEANINGS } from './simpleLightMeanings.ts'
 import { SIMPLE_LIGHT_RULES } from '../contracts/simpleLightOptions.ts'
 import { PATH_TRACING_RULES } from '../contracts/pathTracingOptions.ts'
 import { PATH_TRACING_MEANINGS } from './pathTracingMeanings.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_VOLUME_MEANINGS } from './translucencyVolumeMeanings.ts'
-import { TRANSLUCENCY_GI_RULES } from '../contracts/translucencyGiOptions.ts'
-import { TRANSLUCENCY_GI_MEANINGS } from './translucencyGiMeanings.ts'
-import { SCREEN_PROBE_RULES } from '../bounce/screenProbeOptions.ts'
-import { SCREEN_PROBE_MEANINGS } from './screenProbeMeanings.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVolumeOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_MEANINGS } from './translucentLightVolumeMeanings.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
+import { TRANSLUCENT_BOUNCE_MEANINGS } from './translucentBounceMeanings.ts'
+import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
+import { VIEW_PROBE_MEANINGS } from './viewProbeMeanings.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { REFLECTION_MEANINGS } from './reflectionMeanings.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
@@ -111,16 +111,16 @@ import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { CLOSURE_MEANINGS } from './closureMeanings.ts'
 import { RAY_TRACING_MEANINGS } from './rayTracingMeanings.ts'
 import { LIGHTING_DATA_FORMAT_MEANINGS } from './lightingDataFormatMeanings.ts'
-import { MESH_DISTANCE_FIELD_TRACE_RULES } from '../contracts/meshDistanceFieldTraceOptions.ts'
-import { MESH_DISTANCE_FIELD_TRACE_MEANINGS } from './meshDistanceFieldTraceMeanings.ts'
+import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_MEANINGS } from './meshFieldTraceMeanings.ts'
 import { SCREEN_SPACE_TRACING_MEANINGS } from './screenSpaceTracingMeanings.ts'
-import { SURFACE_CACHE_RULES } from '../contracts/surfaceCacheOptions.ts'
-import { SURFACE_CACHE_MEANINGS } from './surfaceCacheMeanings.ts'
+import { SURFACE_ATLAS_RULES } from '../contracts/surfaceAtlasOptions.ts'
+import { SURFACE_ATLAS_MEANINGS } from './surfaceAtlasMeanings.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_OCCLUSION_MEANINGS } from './ambientOcclusionMeanings.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
-import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
-import { REFLECTION_CAPTURE_MEANINGS } from './reflectionCaptureMeanings.ts'
+import { CUBE_CAPTURE_RULES } from '../contracts/cubeCaptureOptions.ts'
+import { CUBE_CAPTURE_MEANINGS } from './cubeCaptureMeanings.ts'
 import { AMBIENT_CUBEMAP_MEANINGS } from './ambientCubemapMeanings.ts'
 import { choiceSchema } from './schemaParts.ts'
 import { STREAMING_RULES } from '../contracts/streamingOptions.ts'
@@ -250,7 +250,7 @@ const SHADING_MEANINGS: Readonly<Record<ShadingField, string>> = /* @__PURE__ */
   normalCurvatureExponent:
     'Exponent on the change of the vertex normal across a pixel (the larger of the squared changes right and down) a material with normalCurvatureToRoughness takes its roughness from; any number, held to [0.05, 20] where it is read; 0.333 by default.',
   shadingRoughDiffuse:
-    "Whether the diffuse light of a lit surface is the energy-preserving rough diffuse (Oren-Nayar-like, its roughness weighed by 0.4): true (the default), a rough surface is brighter against the light and darker at grazing views than Lambert's, as a new project's; false, Lambert's diffuse whatever the roughness. A rectangle light and a light of a size past 20 cm are Lambert's whatever this says, as the indirect light and the surface cache are.",
+    "Whether the diffuse light of a lit surface is the energy-preserving rough diffuse (Oren-Nayar-like, its roughness weighed by 0.4): true (the default), a rough surface is brighter against the light and darker at grazing views than Lambert's, as a new project's; false, Lambert's diffuse whatever the roughness. A rectangle light and a light of a size past 20 cm are Lambert's whatever this says, as the indirect light and the surface atlas are.",
   shadingAccurate:
     "Whether the specular lobes of a lit surface use the exact joint Smith visibility of the GGX lobe: true (the default), a desktop project's, the visibility is the exact one on every isotropic lobe (a light's, a coat's, the water's); false, the cheaper approximation of it, a mobile project's. The anisotropic lobe keeps its exact lengths either way.",
   shadingFurnaceTest:
@@ -345,7 +345,7 @@ const HIZ_MEANINGS: Readonly<Record<Exclude<HizField, HizPrimeField | HzbOcclusi
     hizTransparentTest:
       "How a transparent cluster is tested against the opaque depth already drawn: 'finer' reads up to sixteen texels a side of a level fine enough to hold its rectangle (the half-resolution mip at the finest) and rejects the clusters wholly behind it; 'reference' reads four texels a side of the lowest level that holds it. Neither rejects a visible cluster; 'finer' rejects more.",
     hizFullResDepth:
-      "Whether the screen probes' 'reference' screen trace goes down to the full-resolution depth, which is more accurate and adds incoherency to the inner loop (true, the default), or stops at the half-resolution level of the pyramid, a texel there taking the closest depth of its 2 × 2 pixels, a little farther at the start of the ray. The reflections' trace always goes down to the full-resolution depth.",
+      "Whether the view probes' 'reference' screen trace goes down to the full-resolution depth, which is more accurate and adds incoherency to the inner loop (true, the default), or stops at the half-resolution level of the pyramid, a texel there taking the closest depth of its 2 × 2 pixels, a little farther at the start of the ray. The reflections' trace always goes down to the full-resolution depth.",
     lightGridHizCull:
       "Whether the light grid leaves empty the cells no pixel can read: those whose nearest face is behind the farthest depth of the opaque image in their 64-pixel column (read from the depth pyramid the image built, with the margin the fog volume reads the lists behind a surface with), and ends every light's run at the cell that holds that depth. true by default; false lists every cell the lights reach.",
     lightGridLinkedLists:
@@ -360,133 +360,133 @@ const HIZ_MEANINGS: Readonly<Record<Exclude<HizField, HizPrimeField | HzbOcclusi
       'The one depth slice of the light grid that its view (lightGridDebug) shows, a whole number from 0 to 1023, read no higher than the last slice; -1, the default, shows the slice of each pixel depth or the greatest count over the slices.',
   }
 
-/** What the volumetric lightmap's setting means (`../contracts/volumetricLightmapOptions.ts`). */
-const VOLUMETRIC_LIGHTMAP_MEANINGS: Readonly<Record<VolumetricLightmapField, string>> = {
-  volumetricLightmap:
-    "Whether the precomputed indirect light of the scene (its volumetric lightmap) is read, by the fog's static term and by the lighting of movable objects; true by default. False, every read of it answers black, as a scene without one does. It does nothing where the scene has no lightmap.",
-  volumetricLightmapLoadingRange:
+/** What the baked light volume's setting means (`../contracts/bakedLightVolumeOptions.ts`). */
+const BAKED_LIGHT_VOLUME_MEANINGS: Readonly<Record<BakedLightVolumeField, string>> = {
+  bakedLightVolume:
+    "Whether the precomputed indirect light of the scene (its baked light volume) is read, by the fog's static term and by the lighting of movable objects; true by default. False, every read of it answers black, as a scene without one does. It does nothing where the scene has no lightmap.",
+  bakedLightVolumeLoadingRange:
     "The distance, in metres, around the view within which the cells of the lightmap's finest bricks are loaded and kept; the others are let go (64 by default). It does nothing where the scene's lightmap holds no cells.",
-  volumetricLightmapBrickMemory:
+  bakedLightVolumeBrickMemory:
     "The memory, in megabytes, the loaded finest bricks of the lightmap may take (30 by default); the cells nearest the view win it, and a cell that does not fit is not loaded. It does nothing where the scene's lightmap holds no cells.",
-  volumetricLightmapVisualize:
-    "Whether a sphere is drawn over the image at every sample of the scene's volumetric lightmap (the samples of its finest bricks; a coarser brick's samples are as large as the brick), in the light the sample's harmonics give a surface facing outward from it, on a grey of 0.18; false by default. The spheres are tested against the scene depth. It does nothing where the scene has no lightmap or the lightmap is off.",
-  volumetricLightmapVisualizeRadiusScale:
-    'From 0; 0.01 by default. The radius of the spheres volumetricLightmapVisualize draws, as a fraction of the world size of the brick their sample belongs to (a coarse brick has larger ones).',
-  volumetricLightmapVisualizeMinScreenFraction:
-    "From 0; 0.001 by default. The least size of a sphere of volumetricLightmapVisualize on the screen, as a fraction of the screen, measured with the projection's horizontal scale (the width) (times the square root of the bricks' span), so that a far sphere does not shrink out of sight; the spheres too small to be told apart fade to their sample's ambient light.",
+  bakedLightVolumeVisualize:
+    "Whether a sphere is drawn over the image at every sample of the scene's baked light volume (the samples of its finest bricks; a coarser brick's samples are as large as the brick), in the light the sample's harmonics give a surface facing outward from it, on a grey of 0.18; false by default. The spheres are tested against the scene depth. It does nothing where the scene has no lightmap or the lightmap is off.",
+  bakedLightVolumeVisualizeRadiusScale:
+    'From 0; 0.01 by default. The radius of the spheres bakedLightVolumeVisualize draws, as a fraction of the world size of the brick their sample belongs to (a coarse brick has larger ones).',
+  bakedLightVolumeVisualizeMinScreenFraction:
+    "From 0; 0.001 by default. The least size of a sphere of bakedLightVolumeVisualize on the screen, as a fraction of the screen, measured with the projection's horizontal scale (the width) (times the square root of the bricks' span), so that a far sphere does not shrink out of sight; the spheres too small to be told apart fade to their sample's ambient light.",
 }
 
-const GDF = GLOBAL_DISTANCE_FIELD_RULES
+const GDF = WORLD_FIELD_RULES
 
 /** The field, its clipmaps and how they are updated. */
 const FIELD_UPDATE_MEANINGS = /* @__PURE__ */ (() =>
   ({
-    globalDistanceField:
-      "Whether the global distance field is made from the meshes' distance fields; true by default. It does nothing where no mesh built a field.",
-    globalDistanceFieldUpdate:
+    worldField:
+      "Whether the world field is made from the meshes' distance fields; true by default. It does nothing where no mesh built a field.",
+    worldFieldUpdate:
       'Whether the clipmaps are updated; false keeps what they hold. true by default.',
-    globalDistanceFieldClipmaps:
-      'How many clipmaps, 0 to 6; 4 by default. While the reflections march rays through the field (on by default) the field adds one or two to it where globalDistanceFieldTraceViewDistance reaches.',
-    globalDistanceFieldViewDistance:
-      'The view distance of the field in centimetres; the outermost clipmap is this over the exponent squared. 20000 by default. No effect while the reflections march rays through the field (on by default): globalDistanceFieldTraceClipmapExtent sizes the clipmaps then.',
-    globalDistanceFieldClipmapExponent:
+    worldFieldClipmaps:
+      'How many clipmaps, 0 to 6; 4 by default. While the reflections march rays through the field (on by default) the field adds one or two to it where worldFieldTraceViewDistance reaches.',
+    worldFieldViewDistance:
+      'The view distance of the field in centimetres; the outermost clipmap is this over the exponent squared. 20000 by default. No effect while the reflections march rays through the field (on by default): worldFieldTraceClipmapExtent sizes the clipmaps then.',
+    worldFieldClipmapExponent:
       "The factor between one clipmap's extent and the next, at least 1; 2 by default. No effect while the reflections march rays through the field (on by default): the factor is 2 then.",
-    globalDistanceFieldResolution:
-      'The voxels along a clipmap, rounded up to whole groups of 4 pages of 7; 128 by default. No effect while the reflections march rays through the field (on by default): globalDistanceFieldTraceResolution is the count then.',
-    globalDistanceFieldMipFactor: "The divider of a clipmap's coarse mip, 1 to 8; 4 by default.",
-    globalDistanceFieldOccupancyRatio:
+    worldFieldResolution:
+      'The voxels along a clipmap, rounded up to whole groups of 4 pages of 7; 128 by default. No effect while the reflections march rays through the field (on by default): worldFieldTraceResolution is the count then.',
+    worldFieldMipFactor: "The divider of a clipmap's coarse mip, 1 to 8; 4 by default.",
+    worldFieldOccupancyRatio:
       'The share of its pages the page atlas expects filled, 0.1 to 1; 0.3 by default.',
-    globalDistanceFieldCacheMostlyStaticSeparately:
+    worldFieldCacheMostlyStaticSeparately:
       'Whether the static meshes are composited into a clipmap of their own, so a moving mesh recomposites the movable ones alone; true by default.',
-    globalDistanceFieldPartialUpdates:
+    worldFieldPartialUpdates:
       'Whether a clipmap updates only the pages that moved or changed; true by default.',
-    globalDistanceFieldStaggeredUpdates:
+    worldFieldStaggeredUpdates:
       'Whether the larger clipmaps update less often; true by default.',
-    globalDistanceFieldUpdatesPerFrame:
+    worldFieldUpdatesPerFrame:
       'How many clipmaps update each frame, at least 1; 2 by default.',
-    globalDistanceFieldForceFullUpdate:
+    worldFieldForceFullUpdate:
       'Whether every clipmap is composited whole on every frame; false by default.',
-    globalDistanceFieldForceUpdateOnce:
+    worldFieldForceUpdateOnce:
       'One whole composition of every clipmap each time this turns on; false by default.',
-    globalDistanceFieldFastCameraMode:
+    worldFieldFastCameraMode:
       'Whether the field follows a fast camera at lower quality: clipmaps centred ahead of the camera, one more clipmap, one updated a frame, larger smallest meshes; false by default.',
-    globalDistanceFieldCameraVelocityDecay:
+    worldFieldCameraVelocityDecay:
       "The share of the camera's velocity offset kept after a second in the fast camera mode; 0.7 by default.",
-    globalDistanceFieldAverageCulledObjectsPerCell:
+    worldFieldAverageCulledObjectsPerCell:
       'The objects a cell of the culling grid is expected to hold, 1 to 8192, which sizes its list; 512 by default.',
-    globalDistanceFieldRecacheOnStreaming:
+    worldFieldRecacheOnStreaming:
       'Whether the regions of the placements that wanted a mip their mesh then took are composited again; true by default.',
-    globalDistanceFieldForceRecacheOnStreaming:
-      'Whether every update of the global distance field is whole; false by default.',
-    globalDistanceFieldDebugShowStats:
+    worldFieldForceRecacheOnStreaming:
+      'Whether every update of the world field is whole; false by default.',
+    worldFieldDebugShowStats:
       'Whether the image shows, over its upper right, the pages of the global field: the most the atlas holds, those allocated and free, those of the clipmaps combined, the ones among them with no surface in them and the ones composited this image; false by default.',
-    globalDistanceFieldStartDistance:
+    worldFieldStartDistance:
       "The distance along an occlusion cone from which the global field replaces the meshes' own, in centimetres; 100 by default.",
-    globalDistanceFieldMinMeshRadius:
+    worldFieldMinMeshRadius:
       'A mesh whose bounding sphere is smaller (centimetres) is left out of the field, unless the voxel rule below is larger; 20 by default.',
-  }) satisfies Partial<Record<GlobalDistanceFieldField, string>>)()
+  }) satisfies Partial<Record<WorldFieldField, string>>)()
 
-/** The field's rays and the mesh distance fields' atlas. */
+/** The field's rays and the mesh fields' atlas. */
 const FIELD_TRACE_AND_MESH_MEANINGS = /* @__PURE__ */ (() =>
   ({
-    globalDistanceFieldMinMeshRadiusInVoxels: 'The same in voxels of the clipmap; 0.5 by default.',
-    globalDistanceFieldTraceResolution: `The voxels along a clipmap while the reflections march rays through the field, rounded up to whole groups of 4 pages of 7 (${GDF.globalDistanceFieldTraceResolution.default} by default); the field takes it in place of globalDistanceFieldResolution then.`,
-    globalDistanceFieldTraceClipmapExtent: `The half-extent in centimetres of the first clipmap while rays are marched through the field (${GDF.globalDistanceFieldTraceClipmapExtent.default} by default); each next clipmap is twice the one before, the field taking it and that factor in place of globalDistanceFieldViewDistance and globalDistanceFieldClipmapExponent.`,
-    globalDistanceFieldTraceViewDistance: `The distance in centimetres the scene is kept to while rays are marched through the field (${GDF.globalDistanceFieldTraceViewDistance.default} by default). The field makes one clipmap more than globalDistanceFieldClipmaps when the extent of the next clipmap is within it, two more when the extent of the one after that is; with a first clipmap of 2500 and 4 clipmaps, 40000 gives a fifth and 80000 a sixth.`,
-    globalDistanceFieldCoveredExpandSurfaceScale: `The scale of the half voxel by which a marched ray expands the surface it meets, in the pages the meshes cover, to close surfaces thinner than the gap between two voxels (${GDF.globalDistanceFieldCoveredExpandSurfaceScale.default} by default).`,
-    globalDistanceFieldNotCoveredExpandSurfaceScale: `The same scale in the pages only two-sided meshes reach, foliage and thin cloth (${GDF.globalDistanceFieldNotCoveredExpandSurfaceScale.default} by default).`,
-    globalDistanceFieldSimpleCoverageBasedExpand: `Whether a page only two-sided meshes reach counts as wholly not covered by a marched ray (${GDF.globalDistanceFieldSimpleCoverageBasedExpand.default} by default). False reads the coverage atlas, the coverage of each voxel of the page, so that a wall beside foliage keeps its full expansion; true saves that read.`,
-    globalDistanceFieldNotCoveredMinStepScale: `The scale of the least step of a marched ray in the pages only two-sided meshes reach (${GDF.globalDistanceFieldNotCoveredMinStepScale.default} by default); a larger one costs less.`,
-    globalDistanceFieldDitheredTransparencyStepThreshold: `For a dithered ray: the noise, at each step, under which a surface of the pages only two-sided meshes reach stops it (${GDF.globalDistanceFieldDitheredTransparencyStepThreshold.default} by default).`,
-    globalDistanceFieldDitheredTransparencyTraceThreshold: `For a dithered ray: the noise, along the whole ray, under which such a surface stops it (${GDF.globalDistanceFieldDitheredTransparencyTraceThreshold.default} by default); under 1 it lets some rays through.`,
-    meshDistanceFieldMaxObjectRadius:
+    worldFieldMinMeshRadiusInVoxels: 'The same in voxels of the clipmap; 0.5 by default.',
+    worldFieldTraceResolution: `The voxels along a clipmap while the reflections march rays through the field, rounded up to whole groups of 4 pages of 7 (${GDF.worldFieldTraceResolution.default} by default); the field takes it in place of worldFieldResolution then.`,
+    worldFieldTraceClipmapExtent: `The half-extent in centimetres of the first clipmap while rays are marched through the field (${GDF.worldFieldTraceClipmapExtent.default} by default); each next clipmap is twice the one before, the field taking it and that factor in place of worldFieldViewDistance and worldFieldClipmapExponent.`,
+    worldFieldTraceViewDistance: `The distance in centimetres the scene is kept to while rays are marched through the field (${GDF.worldFieldTraceViewDistance.default} by default). The field makes one clipmap more than worldFieldClipmaps when the extent of the next clipmap is within it, two more when the extent of the one after that is; with a first clipmap of 2500 and 4 clipmaps, 40000 gives a fifth and 80000 a sixth.`,
+    worldFieldCoveredExpandSurfaceScale: `The scale of the half voxel by which a marched ray expands the surface it meets, in the pages the meshes cover, to close surfaces thinner than the gap between two voxels (${GDF.worldFieldCoveredExpandSurfaceScale.default} by default).`,
+    worldFieldNotCoveredExpandSurfaceScale: `The same scale in the pages only two-sided meshes reach, foliage and thin cloth (${GDF.worldFieldNotCoveredExpandSurfaceScale.default} by default).`,
+    worldFieldSimpleCoverageBasedExpand: `Whether a page only two-sided meshes reach counts as wholly not covered by a marched ray (${GDF.worldFieldSimpleCoverageBasedExpand.default} by default). False reads the coverage atlas, the coverage of each voxel of the page, so that a wall beside foliage keeps its full expansion; true saves that read.`,
+    worldFieldNotCoveredMinStepScale: `The scale of the least step of a marched ray in the pages only two-sided meshes reach (${GDF.worldFieldNotCoveredMinStepScale.default} by default); a larger one costs less.`,
+    worldFieldDitheredTransparencyStepThreshold: `For a dithered ray: the noise, at each step, under which a surface of the pages only two-sided meshes reach stops it (${GDF.worldFieldDitheredTransparencyStepThreshold.default} by default).`,
+    worldFieldDitheredTransparencyTraceThreshold: `For a dithered ray: the noise, along the whole ray, under which such a surface stops it (${GDF.worldFieldDitheredTransparencyTraceThreshold.default} by default); under 1 it lets some rays through.`,
+    meshFieldMaxObjectRadius:
       "A placement whose bounding sphere is larger (centimetres) is left out of the scene's fields; 100000 by default.",
-    meshDistanceFieldSurfaceBiasExpand:
+    meshFieldSurfaceBiasExpand:
       "The share of a voxel a mesh's surface is expanded by when a distance is taken; 0.25 by default.",
-    meshDistanceFieldBrickAtlasSize:
+    meshFieldBrickAtlasSize:
       'The bricks along the first two axes of the brick atlas, a power of two; 128 by default. Read when the atlas is made.',
-    meshDistanceFieldBrickAtlasDepth:
+    meshFieldBrickAtlasDepth:
       'The bricks the atlas grows to along its third axis before it drops the finer mips; 32 by default (256 MiB).',
-    meshDistanceFieldUploadKiB:
+    meshFieldUploadKiB:
       'The KiB of finer mips uploaded to the atlas each frame; 8192 by default.',
-    meshDistanceFieldBlockBricks:
+    meshFieldBlockBricks:
       'The bricks an allocation of the atlas holds; 16 by default. Read when the atlas is made.',
-    meshDistanceFieldForceMips:
+    meshFieldForceMips:
       '1 to 3 loads that many mips of every mesh whatever the view; 0, the default, follows the view.',
-    meshDistanceFieldReverseAllocation:
+    meshFieldReverseAllocation:
       "Whether the mips added in a frame take the atlas's space in the reverse order; false by default.",
-    runtimeMeshDistanceFields:
+    runtimeMeshFields:
       "Whether a mesh made at run time, which no compiler gave a distance field, gets one built on the page's GPU, by the compiler's own program, a few frames after it appears: the rays marched through the field then meet it. A mesh that deforms, or has no ray-tracing tree, gets none. false by default; it costs the build, once for each distinct mesh.",
-  }) satisfies Partial<Record<GlobalDistanceFieldField, string>>)()
+  }) satisfies Partial<Record<WorldFieldField, string>>)()
 
-/** What each setting of the global distance field means (`../contracts/globalDistanceFieldOptions.ts`). */
-const GLOBAL_DISTANCE_FIELD_MEANINGS: Readonly<Record<GlobalDistanceFieldField, string>> =
+/** What each setting of the world field means (`../contracts/worldFieldOptions.ts`). */
+const WORLD_FIELD_MEANINGS: Readonly<Record<WorldFieldField, string>> =
   /* @__PURE__ */ (() => ({
     ...FIELD_UPDATE_MEANINGS,
     ...FIELD_TRACE_AND_MESH_MEANINGS,
   }))()
 
-/** What each setting of the light functions means (`../contracts/lightFunctionOptions.ts`). */
-const LIGHT_FUNCTION_MEANINGS: Readonly<Record<LightFunctionField, string>> = {
-  lightFunctionAtlas:
-    'Whether the light functions are drawn: a light that wears a light function material multiplies its colour, point by point, by what the material gives there; the materials are drawn once each into one atlas that the lighting, the volumetric fog and the translucent layers read. true by default; false draws none and every light shines plain.',
-  lightFunctionSlotResolution:
+/** What each setting of the light patterns means (`../contracts/lightPatternOptions.ts`). */
+const LIGHT_PATTERN_MEANINGS: Readonly<Record<LightPatternField, string>> = {
+  lightPatternAtlas:
+    'Whether the light patterns are drawn: a light that wears a light pattern material multiplies its colour, point by point, by what the material gives there; the materials are drawn once each into one atlas that the lighting, the volumetric fog and the translucent layers read. true by default; false draws none and every light shines plain.',
+  lightPatternSlotResolution:
     "The texels a side of an atlas slot, one slot a material, at least 32; 128 by default. The slot is cut to fit where the atlas would pass the device's largest texture.",
-  lightFunctionAtlasSize:
+  lightPatternAtlasSize:
     'The slots a side of the atlas, from 2 to 16, so 4 gives 16 materials, the default, and 16 gives 256. A light whose material has no slot left shines plain.',
-  lightFunctionMaxLights:
+  lightPatternMaxLights:
     'The most lights that read the atlas, the nearest to the eye kept, a sun counting as at the eye; a light past it shines plain. -1, the default, no limit.',
-  lightFunctionFormat:
+  lightPatternFormat:
     "What an atlas texel holds: 'grey', the default, the mean of the colour, one channel; 'colour', the three channels.",
-  lightFunctionDeferred:
-    "Whether the lighting of the opaque image and the translucency volume's injection read the atlas (diffuse and specular alike); true by default.",
-  lightFunctionFog:
-    "Whether the volumetric fog's lights read the atlas; true by default. The fog's sun reads it where the atlas holds a slot of it; where it does not (this setting false, the atlas not made, a limit that left the light out) the sun's light function is drawn into a texture of the fog's own, sized by lightFunctionFogSupersample.",
-  lightFunctionFogSupersample:
-    "The side of the texture the fog's sun light function is drawn into, over the volume's cells along the axis the sun faces most; a number above 0, 2 by default. The side is cut to a multiple of 32 and to the device's largest texture.",
-  lightFunctionBounce:
-    "Whether the bounce's lights read the atlas, the probes' rays and the screen probes' scene traces: a surface they hit is lit through the light functions; true by default.",
-  lightFunctionTranslucent: 'Whether the translucent layers read the atlas; false by default.',
+  lightPatternDeferred:
+    "Whether the lighting of the opaque image and the translucent light volume's injection read the atlas (diffuse and specular alike); true by default.",
+  lightPatternFog:
+    "Whether the volumetric fog's lights read the atlas; true by default. The fog's sun reads it where the atlas holds a slot of it; where it does not (this setting false, the atlas not made, a limit that left the light out) the sun's light pattern is drawn into a texture of the fog's own, sized by lightPatternFogSupersample.",
+  lightPatternFogSupersample:
+    "The side of the texture the fog's sun light pattern is drawn into, over the volume's cells along the axis the sun faces most; a number above 0, 2 by default. The side is cut to a multiple of 32 and to the device's largest texture.",
+  lightPatternBounce:
+    "Whether the bounce's lights read the atlas, the probes' rays and the view probes' scene traces: a surface they hit is lit through the light patterns; true by default.",
+  lightPatternTranslucent: 'Whether the translucent layers read the atlas; false by default.',
 }
 
 /** What each setting of the resolution of the translucent layers means (`../contracts/separateTranslucencyOptions.ts`). */
@@ -794,21 +794,21 @@ export const settingRuleProperties = () => ({
     ...HIZ_PRIME_MEANINGS,
     ...HZB_OCCLUSION_MEANINGS,
   }),
-  ...ruleProperties(LIGHT_FUNCTION_RULES, LIGHT_FUNCTION_MEANINGS),
+  ...ruleProperties(LIGHT_PATTERN_RULES, LIGHT_PATTERN_MEANINGS),
   ...ruleProperties(LIGHT_PROFILE_RULES, LIGHT_PROFILE_MEANINGS),
   ...ruleProperties(LIGHT_SHAPE_RULES, LIGHT_SHAPE_MEANINGS),
   ...ruleProperties(ORDER_INDEPENDENT_TRANSLUCENCY_RULES, ORDER_INDEPENDENT_TRANSLUCENCY_MEANINGS),
   ...ruleProperties(SEPARATE_TRANSLUCENCY_RULES, SEPARATE_TRANSLUCENCY_MEANINGS),
   ...ruleProperties(RECT_LIGHT_ATLAS_RULES, RECT_LIGHT_ATLAS_MEANINGS),
   ...ruleProperties(SIMPLE_LIGHT_RULES, SIMPLE_LIGHT_MEANINGS),
-  ...ruleProperties(VOLUMETRIC_LIGHTMAP_RULES, VOLUMETRIC_LIGHTMAP_MEANINGS),
-  ...ruleProperties(GLOBAL_DISTANCE_FIELD_RULES, GLOBAL_DISTANCE_FIELD_MEANINGS),
-  ...ruleProperties(DISTANCE_FIELD_OCCLUSION_RULES, DISTANCE_FIELD_OCCLUSION_MEANINGS),
+  ...ruleProperties(BAKED_LIGHT_VOLUME_RULES, BAKED_LIGHT_VOLUME_MEANINGS),
+  ...ruleProperties(WORLD_FIELD_RULES, WORLD_FIELD_MEANINGS),
+  ...ruleProperties(FIELD_SKY_OCCLUSION_RULES, FIELD_SKY_OCCLUSION_MEANINGS),
   ...ruleProperties(SHADOW_RULES, {
     ...SHADOW_SUN_MEANINGS,
     ...SHADOW_VIEW_MEANINGS,
     ...CONTACT_SHADOW_MEANINGS,
-    ...CAPSULE_SHADOW_MEANINGS,
+    ...BODY_SHADOW_MEANINGS,
     ...TRANSLUCENT_OBJECT_SHADOW_MEANINGS,
     ...RAY_TRACED_SHADOW_MEANINGS,
     ...RAY_TRACED_SKY_LIGHT_MEANINGS,
@@ -822,26 +822,26 @@ export const settingRuleProperties = () => ({
   ...ruleProperties(FILM_RULES, FILM_MEANINGS),
   ...ruleProperties(COLOR_GRADING_RULES, COLOR_GRADING_MEANINGS),
   ...ruleProperties(VOLUMETRIC_FOG_RULES, VOLUMETRIC_FOG_MEANINGS),
-  ...ruleProperties(TRANSLUCENCY_VOLUME_RULES, TRANSLUCENCY_VOLUME_MEANINGS),
-  ...ruleProperties(TRANSLUCENCY_GI_RULES, TRANSLUCENCY_GI_MEANINGS),
+  ...ruleProperties(TRANSLUCENT_LIGHT_VOLUME_RULES, TRANSLUCENT_LIGHT_VOLUME_MEANINGS),
+  ...ruleProperties(TRANSLUCENT_BOUNCE_RULES, TRANSLUCENT_BOUNCE_MEANINGS),
   ...ruleProperties(SUBSURFACE_SCATTERING_RULES, SUBSURFACE_SCATTERING_MEANINGS),
-  ...ruleProperties(SINGLE_LAYER_WATER_RULES, SINGLE_LAYER_WATER_MEANINGS),
+  ...ruleProperties(THIN_WATER_RULES, THIN_WATER_MEANINGS),
   ...ruleProperties(HAIR_STRANDS_RULES, HAIR_STRANDS_MEANINGS),
-  ...ruleProperties(CUSTOM_DEPTH_RULES, CUSTOM_DEPTH_MEANINGS),
+  ...ruleProperties(MARKED_DEPTH_RULES, MARKED_DEPTH_MEANINGS),
   ...ruleProperties(POST_PROCESS_MATERIAL_RULES, POST_PROCESS_MATERIAL_MEANINGS),
-  ...ruleProperties(HETEROGENEOUS_VOLUME_RULES, HETEROGENEOUS_VOLUME_MEANINGS),
+  ...ruleProperties(DENSITY_VOLUME_RULES, DENSITY_VOLUME_MEANINGS),
   ...ruleProperties(SAMPLED_LIGHTS_RULES, SAMPLED_LIGHTS_MEANINGS),
   ...ruleProperties(PATH_TRACING_RULES, PATH_TRACING_MEANINGS),
-  ...ruleProperties(SCREEN_PROBE_RULES, SCREEN_PROBE_MEANINGS),
+  ...ruleProperties(VIEW_PROBE_RULES, VIEW_PROBE_MEANINGS),
   ...ruleProperties(REFLECTION_RULES, REFLECTION_MEANINGS),
   ...ruleProperties(SCREEN_SPACE_TRACING_RULES, SCREEN_SPACE_TRACING_MEANINGS),
   ...ruleProperties(LIGHTING_DATA_FORMAT_RULES, LIGHTING_DATA_FORMAT_MEANINGS),
   ...ruleProperties(RAY_TRACING_RULES, RAY_TRACING_MEANINGS),
   ...ruleProperties(CLOSURE_RULES, CLOSURE_MEANINGS),
-  ...ruleProperties(MESH_DISTANCE_FIELD_TRACE_RULES, MESH_DISTANCE_FIELD_TRACE_MEANINGS),
-  ...ruleProperties(SURFACE_CACHE_RULES, SURFACE_CACHE_MEANINGS),
+  ...ruleProperties(MESH_FIELD_TRACE_RULES, MESH_FIELD_TRACE_MEANINGS),
+  ...ruleProperties(SURFACE_ATLAS_RULES, SURFACE_ATLAS_MEANINGS),
   ...ruleProperties(AMBIENT_OCCLUSION_RULES, AMBIENT_OCCLUSION_MEANINGS),
   ...ruleProperties(AMBIENT_CUBEMAP_RULES, AMBIENT_CUBEMAP_MEANINGS),
-  ...ruleProperties(REFLECTION_CAPTURE_RULES, REFLECTION_CAPTURE_MEANINGS),
+  ...ruleProperties(CUBE_CAPTURE_RULES, CUBE_CAPTURE_MEANINGS),
   ...skyQualityProperties(),
 })

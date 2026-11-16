@@ -5,10 +5,10 @@ multiplies it into surface emission and the sky light's diffuse (by the smaller 
 occlusion and this one); never into a declared light.
 
 It draws **where no global illumination is on**: `bounce: false` (the `smooth` quality level writes
-it, plus `ambientOcclusionLevels: 0`). With the bounce on, at any screen-probe level, `'off'`
+it, plus `ambientOcclusionLevels: 0`). With the bounce on, at any view-probe level, `'off'`
 included, the view draws no occlusion, holds no texture and runs no pass. With
-`ambientOcclusionWithScreenProbes` (off) and `screenProbeShortRangeOcclusion` off (the probes' own), it occludes
-the probes' light alone, at `screenProbeOcclusionIntensity`.
+`ambientOcclusionWithViewProbes` (off) and `viewProbeNearOcclusion` off (the probes' own), it occludes
+the probes' light alone, at `viewProbeOcclusionIntensity`.
 
 It is a module, `ambientOcclusion`, on by default ([Modules](../modules.md)):
 `world.modules.set('ambientOcclusion', false)` draws it in no view — the ray-traced occlusion
@@ -57,9 +57,9 @@ pixel (a thin two-sided sheet and a silhouette keep the shading normal).
   `rayTracedAmbientOcclusion` is `'on'` (or `'auto'` with `rayTracedAmbientOcclusionEnabled` on) and
   `rayTracedAmbientOcclusionIntensity` is above 0.
 - Ray start offset: the larger of 1/10000 of the eye distance and `rayTracedShadowsNormalBias`
-  (reference `r.RayTracing.NormalBias`).
+  (reference).
 - The kernel also writes the nearest hit distance (100 m for none, below zero for no ray cast).
-  `rayTracedAmbientOcclusionDenoiser` (on; reference `r.AmbientOcclusion.Denoiser`, values 1 and 2
+  `rayTracedAmbientOcclusionDenoiser` (on; reference, values 1 and 2
   are one denoiser) runs the screen-space denoiser on the pair:
   1. ingestion into samples whose radius is that distance;
   2. reconstruction (descending rings, `…ReconstructionSamples` at most);
@@ -106,7 +106,7 @@ Defaults are the reference's; lengths in metres.
 | `ambientOcclusionMipBlend`, `ambientOcclusionMipScale`, `ambientOcclusionMipThreshold` | `0.6`, `1.7`, `0.01` | Coarser result's blend share; radius growth per coarser resolution; depth step under which neighbours are one surface. |
 | `ambientOcclusionMipLevelFactor` | `0.4` | Speed samples climb the depth pyramid; at 1 or less they stay on the finest. |
 | `ambientOcclusionRadiusScale` | `1` | Radius scale, 0.1 to 15. |
-| `ambientOcclusionWithScreenProbes` | `false` | Draw over the probes' light, while their short-range occlusion is off. |
+| `ambientOcclusionWithViewProbes` | `false` | Draw over the probes' light, while their near occlusion is off. |
 | `ambientOcclusionCompute` | `0` | 0 pixel passes; 1 to 3 single compute-style pass. 2 and 3 name an async queue a browser lacks: same pass. |
 | `ambientOcclusionComputeSmooth` | `true` | Compute pass smoothed (box of four taps two texels apart) where the image does not accumulate in time. |
 | `ambientOcclusionHorizonNormals` | `false` | Horizon reads the surfaces' normals, not the depth's. |

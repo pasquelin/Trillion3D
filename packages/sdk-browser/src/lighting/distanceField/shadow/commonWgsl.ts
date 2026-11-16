@@ -15,7 +15,7 @@ import { DFSH_BINDING, DFSH_FLAG, DFSH_PARAMS } from './layout.ts'
  * (`dfshTileRoom`).
  */
 /**
- * The declarations in the bind group `group` (0 for the lists' own passes; the cards' direct light reads them from another). With
+ * The declarations in the bind group `group` (0 for the lists' own passes; the imprints' direct light reads them from another). With
  * `suns` of 1 or more, the binding holds that many blocks, one a sun, and `dfsh` is a private copy the reader sets to the sun it traces for
  * (`dfshSuns[k]`), so that every function below reads the sun it was set to.
  */

@@ -1,5 +1,5 @@
 import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
-import { VSM_PAGE_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_PAGE_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { AtlasLimits } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
 import type { Written } from '../../../../frame/frameRecord.ts'
 
@@ -16,7 +16,7 @@ const atlasLayers = (cached: boolean) => (cached ? 2 : 1)
  * less than the atlas's side). A cascade the atlas could not hold is drawn at a coarser level of the clipmap, never left without its shadow.
  */
 export const cascadeResolutionIn = (requested: number, atlasSide: number) =>
-  clampLowWins(requested, VSM_PAGE_TEXELS, atlasSide - VSM_PAGE_TEXELS) | 0
+  clampLowWins(requested, PAGED_SHADOW_PAGE_TEXELS, atlasSide - PAGED_SHADOW_PAGE_TEXELS) | 0
 
 /** The atlas settings the cascades' resolution is held by. */
 export interface CascadeAtlasSettings {
@@ -52,7 +52,7 @@ export function atlasBudgetOf(
   const bytes = s.shadowWholeSceneCacheMb * 1048576
   const fits = cached ? Math.floor(Math.sqrt(bytes / (4 * layers))) : maxTextureSide
   const side =
-    (Math.max(Math.floor(Math.min(maxTextureSide, fits) / VSM_PAGE_TEXELS), 1) * VSM_PAGE_TEXELS) |
+    (Math.max(Math.floor(Math.min(maxTextureSide, fits) / PAGED_SHADOW_PAGE_TEXELS), 1) * PAGED_SHADOW_PAGE_TEXELS) |
     0
   into.side = side
   into.pages = cached ? Math.max(Math.floor(bytes / (side * side * 4 * layers)), 1) : Infinity

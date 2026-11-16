@@ -119,9 +119,9 @@ test('a light’s channels given to its maker are checked once, then held throug
     write(counted() as never)
     return reads
   }
-  const typed = count((value) => (light.point().lightingChannels = value))
-  const named = count((value) => byName.set(light.point(), 'lightingChannels', value))
-  const made = count((value) => light.point({ lightingChannels: value }))
+  const typed = count((value) => (light.point().lightGroups = value))
+  const named = count((value) => byName.set(light.point(), 'lightGroups', value))
+  const made = count((value) => light.point({ lightGroups: value }))
   assert.ok(typed > 0, 'a typed write is checked')
   assert.deepEqual({ named, made }, { named: typed, made: typed }, 'the maker checks it once')
 })
@@ -153,7 +153,7 @@ test('a group’s and a camera’s fields are refused as a mesh’s, named as an
       ['name', 5],
       ['renderOrder', Number.NaN],
       ['castContactShadow', 0],
-      ['lightingChannels', { channel0: 1 }],
+      ['lightGroups', { channel0: 1 }],
       ['maxDrawDistance', -1],
     ] as const) {
       const before = node[field]

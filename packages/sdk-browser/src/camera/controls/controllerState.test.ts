@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { createCharacterCameraControls } from '../../modules/pawn/kit.fixture.ts'
+import { createCharacterCameraControls } from '../../modules/avatar/kit.fixture.ts'
 import { createVehicleCameraControls } from './vehicleControls.ts'
 import { fixtureSurface } from './controls.fixture.ts'
 

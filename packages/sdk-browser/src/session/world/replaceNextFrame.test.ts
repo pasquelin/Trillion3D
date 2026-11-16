@@ -2,7 +2,7 @@
 // frame, as an editor rebuilds an object — is in every image, never beside its copy: the change
 // list that took it away and brought the copy is applied together (`leaving.ts`), the mesh drawn
 // until its copy draws, then let go in the write that draws the copy, as the GPU scene applies the
-// removals and the adds of one change set before the frame that draws them (`FScene::Update`). The
+// removals and the adds of one change set before the frame that draws them. The
 // copy draws from the image of the next frame (`joinNextFrame.test.ts`). Frames are led as a page
 // leads them, each read for the meshes it draws (`World.draws`): led faster than the copy's
 // resource is cut and joins — a task between two, as a loaded page's frames come while that work

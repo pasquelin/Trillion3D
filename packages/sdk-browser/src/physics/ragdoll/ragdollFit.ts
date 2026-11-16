@@ -1,6 +1,6 @@
 /**
  * A RAGDOLL FITTED AT RUN TIME, as the Physics Asset editor regenerates its bodies or adds one to a
- * bone (`FPhysicsAssetUtils::CreateFromSkeletalMesh`, `FPhysicsAssetEditorSharedData::MakeNewBody`):
+ * bone:
  * by the compiler itself, run in the page (`../../compiler/pageCompile.ts`, `--fit-ragdoll`), on
  * the model's sources with the job's `ragdoll` settings — the one fit a compile runs, never a second
  * rule here. The page only checks what comes back against the skeleton it is for — a compiled

@@ -20,21 +20,21 @@ import {
 } from '../screenSpaceTracing/rayCastWgsl.ts'
 import {
   COVERAGE_WGSL,
-  RADIANCE_CACHE_BINDINGS,
-  RADIANCE_CACHE_PROBES,
-} from './radianceCache/wgsl.ts'
+  PROBE_CACHE_BINDINGS,
+  PROBE_CACHE_PROBES,
+} from './probeCache/wgsl.ts'
 
 /** The steps of the march of the last lit image a translucent surface looks at, and the factor of its tolerance on the slope of the ray (a 4 in a perspective view). */
 const SCREEN_STEPS = 12
 const SLOPE_TOLERANCE = 4
 /** The roughness past which a translucent surface reads the environment through its lobe: the cache answers along one mirror direction, a sharp reading
- *  a rough lobe has no use for and the costliest of a blended fragment, by the thousand on a leaf. The opaque surfaces' bound (`reflectionRadianceCacheMaxRoughness`). */
+ *  a rough lobe has no use for and the costliest of a blended fragment, by the thousand on a leaf. The opaque surfaces' bound (`reflectionProbeCacheMaxRoughness`). */
 const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
 
 /**
  * WHAT A TRANSLUCENT SURFACE REFLECTS OF THE SCENE (`forwardScene`), in the fragment stage of the blends, the water and the transmissive stages, along the mirror
  * direction `R = 2 (V·N) N − V` of the fragment's point `P` (its roughness changes neither the direction nor the width of what is read of the cache). Its resources are the
- * reflection group's, widened (`reflectionForwardLayout`): the depth pyramid, the last lit image, and the radiance cache's (`RADIANCE_CACHE_BINDINGS`, the screen probes'
+ * reflection group's, widened (`reflectionForwardLayout`): the depth pyramid, the last lit image, and the probe cache's (`PROBE_CACHE_BINDINGS`, the view probes'
  * parameters `spBase` copied to the fragment's own `sp`).
  *
  * In order:
@@ -58,12 +58,12 @@ const TRANSLUCENT_CACHE_ROUGHEST = '0.35'
  * coverage of its level alone would answer; a point at the edge of the probes made falls back to the environment.
  */
 export const translucentReflectionWgsl = (group: number, light: LightAtlasFormat) => {
-  const C = RADIANCE_CACHE_BINDINGS.at
+  const C = PROBE_CACHE_BINDINGS.at
   return wgslBlock(
     `translucentReflectionWgsl(${group}, ${light})`,
     [
       spCommon([1, 1]),
-      bounceBindingsWgsl(group, C.bounceGrid, RADIANCE_CACHE_PROBES),
+      bounceBindingsWgsl(group, C.bounceGrid, PROBE_CACHE_PROBES),
       spCacheRead(C.cacheFinal, C.cacheRaw, C.cacheSky, 'private', light, group),
       COVERAGE_WGSL,
       castFunctionWgsl(false),
@@ -79,11 +79,11 @@ export const translucentReflectionWgsl = (group: number, light: LightAtlasFormat
       screenEdgeVignette,
       slabPerspective,
     ],
-    `@group(${group}) @binding(${C.params}) var<uniform> spBase:ScreenProbeParams;
-var<private> sp:ScreenProbeParams;
+    `@group(${group}) @binding(${C.params}) var<uniform> spBase:ViewProbeParams;
+var<private> sp:ViewProbeParams;
 /** The width of the cone the cache is read through, in texels of a probe's grid a side: that of a cone of half angle zero (1 / sqrt(1 - cos), the cosine's complement held at a millionth). */
 const TRANSLUCENT_CONE_SIZE:f32=1000.0;
-/** The number the cache's level is chosen with, a half (as the translucency volume's trace chooses it): the mean of the noise a pixel would draw, so that a level answers only while the point lies more than half the fade's width inside its edge. */
+/** The number the cache's level is chosen with, a half (as the translucent light volume's trace chooses it): the mean of the noise a pixel would draw, so that a level answers only while the point lies more than half the fade's width inside its edge. */
 const TRANSLUCENT_COVERAGE_RANDOM:f32=0.5;
 /** What a read answers, and whether it did. */
 struct TranslucentCached{radiance:vec3f,covered:bool,}

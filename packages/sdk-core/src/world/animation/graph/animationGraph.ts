@@ -1,4 +1,4 @@
-// AN ANIMATION GRAPH: a state machine of clips and blend spaces driving a mixer's actions — Unreal's
+// AN ANIMATION GRAPH: a state machine of clips and blend grids driving a mixer's actions — Unreal's
 // animation blueprint's state machine, whose pose the mixer blends. Each update, ahead of the
 // mixer's (`MixerDriver`), the graph reads its parameters, takes the ways whose rules hold, moves
 // its fades, then gives each state that counts its weight and moves its clips; the mixer then
@@ -14,7 +14,7 @@ import { StateRun, type Hearing } from './graphStates.ts'
 import { Machine, wayOf } from './graphMachine.ts'
 import type { AnimationGraph, GraphDefinition } from './graphTypes.ts'
 
-/** A state machine of clips and blend spaces playing on a mixer (`animation.graph`): the page's
+/** A state machine of clips and blend grids playing on a mixer (`animation.graph`): the page's
  *  `AnimationGraph`, kept off the API so the class stays in its family's chunk. */
 class Graph implements AnimationGraph, MixerDriver, Entering {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer

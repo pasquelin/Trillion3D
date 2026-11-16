@@ -65,17 +65,17 @@ const createSharedKernels = oncePerDevice(async (device: GPUDevice) => {
       generateTiles: tiles.pipelines[0],
       /** The move to the next slice of the tile list, between the passes of a full update's trace. */
       advanceSlice: tiles.pipelines[1],
-      /** The tiles of the list ordered by the direction they trace (`screenProbeRadianceCacheSortTraceTiles`). */
+      /** The tiles of the list ordered by the direction they trace (`viewProbeProbeCacheSortTraceTiles`). */
       sortTiles: tiles.pipelines[2],
-      /** The lobes the screen probes want light in set to nothing, before they add theirs. */
+      /** The lobes the view probes want light in set to nothing, before they add theirs. */
       clearLobes: tiles.pipelines[3],
-      /** The tiles cut by those lobes (`screenProbeRadianceCacheTraceTiles` automatic). */
+      /** The tiles cut by those lobes (`viewProbeProbeCacheTraceTiles` automatic). */
       generateLobeTiles: tiles.pipelines[4],
     },
   }
 })
 
-/** The pipelines of the kernels that write or read the light — the trace, which reads the surface cache's final light stored in the same format, the spread, the filter and the fixup —, and
+/** The pipelines of the kernels that write or read the light — the trace, which reads the surface atlas's final light stored in the same format, the spread, the filter and the fixup —, and
  *  their layouts, for maps stored in the format `light`. */
 async function createLightKernels(device: GPUDevice, light: LightAtlasFormat) {
   const filterableMip = hasFloat32Filterable(device.features)
@@ -128,7 +128,7 @@ export async function createCacheKernels(device: GPUDevice, light: LightAtlasFor
 
 /**
  * A trace that casts rays through the scene's triangles, compiled off the frame and not waited for: its `layouts` (a group each, in the order
- * of the groups), the `entry` of `code` it runs, and its pipeline, read once `ready`. `hitLit` says it marks its hits for the hit lighting in the second
+ * of the groups), the `entry` of `code` it runs, and its pipeline, read once `ready`. `hitShaded` says it marks its hits for the hit shading in the second
  * texture of the trace atlas (`TraceAtlas.marks`): the group it is bound with names that texture, and no other kernel's does.
  */
 export function startedTracedKernel(
@@ -137,7 +137,7 @@ export function startedTracedKernel(
   layouts: readonly GPUBindGroupLayout[],
   code: string,
   entry: string,
-  hitLit = false,
+  hitShaded = false,
 ) {
   const stages = startedComputeStages(
     device,
@@ -149,7 +149,7 @@ export function startedTracedKernel(
   )
   return {
     layouts,
-    hitLit,
+    hitShaded,
     get ready() {
       return stages.ready
     },
@@ -163,7 +163,7 @@ export function startedTracedKernel(
 
 /**
  * @internal The trace that casts the rays through the scene's triangles (`cacheTracedProgramOf`), made once for the device and the format `light` the maps are stored in (the surface
- * cache's final light is read in the same) when a scene has acceleration structures and the cache's rays are traced: compiled off the frame, not waited for by the cache's own
+ * atlas's final light is read in the same) when a scene has acceleration structures and the cache's rays are traced: compiled off the frame, not waited for by the cache's own
  * kernels — until it is `ready` the rays are marched through the field. Its layouts are the cache's own group with the cut's tables, and the scene trace's.
  */
 export const tracedCacheKernels = oncePerDeviceOverPrograms(

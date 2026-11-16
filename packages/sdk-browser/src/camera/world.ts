@@ -80,7 +80,7 @@ export type ViewCamera = Camera & {
    *  camera is perspective and takes the box of the page's camera it copies (`copyWorldCamera`). */
   orthographic?: OrthographicBox | null
   /** The page's camera this one copies (`copyWorldCamera`), none for a posed one: the body it has is
-   *  the one the view origin's cast passes through (`modules/shadows/vsm/viewOrigin.ts`). */
+   *  the one the view origin's cast passes through (`modules/shadows/pagedShadow/viewOrigin.ts`). */
   drawnFrom?: Object3D
 }
 

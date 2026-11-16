@@ -1,15 +1,15 @@
-// The resources of the hit lighting's lists (`listPasses.ts`) kept across images, and the stages of the list shared by every host.
+// The resources of the hit shading's lists (`listPasses.ts`) kept across images, and the stages of the list shared by every host.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { SHRINK_AFTER_UPDATES } from '../../../gpu/core/keptOrMade.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { litListStages } from '../../reflections/hitLighting/kernels.ts'
-import { hitLightingKernels } from '../../../modules/reflections/kit.fixture.ts'
+import { litListStages } from '../../reflections/hitShading/kernels.ts'
+import { hitShadingKernels } from '../../../modules/reflections/kit.fixture.ts'
 import { admitLitListResources } from './listPasses.ts'
 
-const LABEL = 'test hit lighting lists'
+const LABEL = 'test hit shading lists'
 
 test('the lists are kept while they hold the rays asked and made again, the held ones given back, past them', () => {
   const { device } = fakeDevice()
@@ -57,8 +57,8 @@ test('the list’s stages are compiled once a device, whatever the format of the
   const stages = litListStages(device)
   assert.equal(litListStages(device), stages)
   const before = pipelineLayouts.length
-  const first = hitLightingKernels(device, WORD_LIGHT_FORMAT)
-  const second = hitLightingKernels(device, 'rgba16float')
+  const first = hitShadingKernels(device, WORD_LIGHT_FORMAT)
+  const second = hitShadingKernels(device, 'rgba16float')
   assert.notEqual(first, second)
   assert.equal(first.opaque.list, second.opaque.list)
   assert.equal(first.opaque.list, stages)

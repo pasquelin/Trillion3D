@@ -2,7 +2,7 @@
 // the front layer's grids past a texel (`FrontLayer.releaseGrids`: made a texel again, retired, their
 // bytes taken off the view's count, made again by the next reflecting pass), each closure's grids
 // past the first (`ClosureSide.releaseGrids`), and the meshes' grid the trace's fields stage made of
-// its own (`ReflectionTrace.releaseMeshes`) — never one the screen probes' store lends it —, which the
+// its own (`ReflectionTrace.releaseMeshes`) — never one the view probes' store lends it —, which the
 // trace's disposal gives back too.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -84,7 +84,7 @@ test("a closure's stop leaves its layers of the target unwritten: the first clos
   assert.equal(side!.written, false)
 })
 
-test("the meshes' grid the trace made of its own is given back, never one the screen probes lend", () => {
+test("the meshes' grid the trace made of its own is given back, never one the view probes lend", () => {
   const { device } = fakeDevice()
   const traced = createReflectionTrace(device, 8, 4, {} as never)
   const disposed: string[] = []
@@ -99,7 +99,7 @@ test("the meshes' grid the trace made of its own is given back, never one the sc
   assert.equal(given.length, 1)
   assert.notEqual(traced.meshes, before, 'the stage made anew')
   assert.equal(traced.meshes.grid.view, undefined)
-  // A view whose screen probes keep a grid reads theirs (`reflectionMeshesOf`): theirs to give back.
+  // A view whose view probes keep a grid reads theirs (`reflectionMeshesOf`): theirs to give back.
   traced.meshes.grid = { view: view('lent'), why: undefined }
   assert.equal(
     traced.releaseMeshes((made) => given.push(made)),

@@ -28,9 +28,9 @@ import { HEAD_DEFAULTS } from '../../packages/sdk-browser/src/camera/controls/lo
 import { ARM_DEFAULTS } from '../../packages/sdk-browser/src/camera/controls/characterArm.ts'
 import { NAMED_TYPES, namedFields } from '../build/shared-rules/fieldTables.ts'
 import {
-  DEFAULT_LIGHTING_CHANNELS,
-  LIGHTING_CHANNEL_NAMES,
-} from '../../packages/sdk-core/src/contracts/lightingChannelsAbi.ts'
+  DEFAULT_LIGHT_GROUPS,
+  LIGHT_GROUP_NAMES,
+} from '../../packages/sdk-core/src/contracts/lightGroupsAbi.ts'
 import {
   declaredLiterals,
   objectFields,
@@ -164,21 +164,21 @@ test('a material, a light, a mesh and each effect pass take by name the fields t
   // A light's profile: its id, or the profile read, which its setter takes too, in its kind; a
   // shadow distance: its metres, or the switch its rule reads beside them.
   assert.deepEqual(FIELD_KINDS.Light.iesProfile, { brand: 'isLightProfile' })
-  assert.deepEqual(FIELD_KINDS.Light.distanceFieldShadowDistance, { switchOr: 'number' })
+  assert.deepEqual(FIELD_KINDS.Light.fieldShadowDistance, { switchOr: 'number' })
   assert.equal(OBJECT_DEFAULTS_SCHEMA.fields.Material.ior?.type, 'number', 'a kind’s own parameter')
   // A set of switches: the names its type declares, the engine's list of them, each published with
   // its meaning and its default, and no other taken.
-  const { lightingChannels } = OBJECT_DEFAULTS_SCHEMA.fields.Mesh
-  assert.deepEqual(FIELD_KINDS.Mesh.lightingChannels.switches, [...LIGHTING_CHANNEL_NAMES])
-  const switches = Object.entries(lightingChannels?.properties ?? {})
+  const { lightGroups } = OBJECT_DEFAULTS_SCHEMA.fields.Mesh
+  assert.deepEqual(FIELD_KINDS.Mesh.lightGroups.switches, [...LIGHT_GROUP_NAMES])
+  const switches = Object.entries(lightGroups?.properties ?? {})
   assert.deepEqual(
     Object.fromEntries(switches.map(([name, one]) => [name, one.default])),
-    DEFAULT_LIGHTING_CHANNELS,
+    DEFAULT_LIGHT_GROUPS,
   )
   assert.ok(
     switches.every(([name, one]) => one.description.includes(name.replace('channel', 'channel '))),
   )
-  assert.equal(lightingChannels?.additionalProperties, false)
+  assert.equal(lightGroups?.additionalProperties, false)
   assert.equal(
     OBJECT_DEFAULTS_SCHEMA.fields.Material.translucentShadowDensityScale?.minimum,
     0,
@@ -238,7 +238,7 @@ test('a body’s collision and shape name every value the engine takes, read fro
     declaredLiterals('PhysicsBodyOptions', 'PhysicsShape', 'type').sort(),
   )
   const responses = collision.properties?.responses?.properties ?? {}
-  assert.deepEqual(responses.pawn?.enum, ['ignore', 'overlap', 'block'])
+  assert.deepEqual(responses.avatar?.enum, ['ignore', 'overlap', 'block'])
 })
 
 test('the atmosphere publishes every default the engine resolves a scene naming none to', () => {

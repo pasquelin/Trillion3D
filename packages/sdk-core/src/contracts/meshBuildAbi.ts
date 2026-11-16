@@ -7,7 +7,7 @@
  * precisions' — stay in `page/format.ts`, the resolver and the schema reading them there.
  */
 import { DISTANCE_FIELD_RULES, DISTANCE_FIELD_SETTINGS } from './distanceFieldAbi.ts'
-import type { MeshDistanceFieldSettingsWire } from './distanceFieldAbi.ts'
+import type { MeshFieldSettingsWire } from './distanceFieldAbi.ts'
 import { DISPLACEMENT_BAKE_RULES, DISPLACEMENT_BAKE_SETTINGS } from './displacementBakeAbi.ts'
 import type { MeshDisplacementBakeSettingsWire } from './displacementBakeAbi.ts'
 import type { HlodWireMatch } from './hlodAbi.ts'
@@ -40,10 +40,10 @@ export const MESH_BUILD_OBJECTS = 'objects'
 export const MAX_ALWAYS_RESIDENT_KIB = 0xffffffff
 /** The most rays a voxel casts (`voxelRays`): a larger count casts this many. */
 export const MAX_VOXEL_RAYS = 1024
-/** The most cards a mesh may keep (`maxMeshCards`): 32, the one lookup mask of a card each direction
- *  the runtime reads a mesh's cards by holds (`MAX_CARDS_PER_MESH`, `lighting/surfaceCache`). The
+/** The most imprints a mesh may keep (`maxMeshCards`): 32, the one lookup mask of a imprint each direction
+ *  the runtime reads a mesh's imprints by holds (`MAX_IMPRINTS_PER_MESH`, `lighting/surfaceAtlas`). The
  *  reference's setting names no bound of its own, but its mask is the same width, so a count past
- *  it names cards nothing reads and would drop the last directions' (the walls and the roofs). */
+ *  it names imprints nothing reads and would drop the last directions' (the walls and the roofs). */
 export const MAX_MESH_CARDS = 32
 /** Rays are cast in packets of this many: a count past 1 is rounded up to a whole packet. */
 export const VOXEL_RAY_PACKET = 16
@@ -120,15 +120,15 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    no such record.
  *  - the distance field's settings (`distanceFieldAbi.ts`): `distanceField`, `distanceFieldScale`,
  *    `distanceFieldTwoSided`, `distanceFieldDensity`, `distanceFieldMaxResolution`.
- *  - `maxMeshCards`: the most cards the compiler keeps for a mesh, a whole number from 0 to
- *    `MAX_MESH_CARDS`, by default 12. A card is a box looking at the mesh along one of the six axis
- *    directions (`meshCardsAbi.ts`); more cards cover its surface better and cost more when it is
- *    drawn into the surface cache. 0 builds none for the mesh.
- *  - `meshCardMinDensity`: how much of its box's face the surfaces a card covers must fill for the
- *    card to be kept, a number from 0 to 1: 0.2. Changing it rebuilds every mesh's cards.
- *  - `meshCardNormalThreshold`: how squarely a surface must face a card's direction to be covered
+ *  - `maxMeshCards`: the most imprints the compiler keeps for a mesh, a whole number from 0 to
+ *    `MAX_MESH_CARDS`, by default 12. A imprint is a box looking at the mesh along one of the six axis
+ *    directions (`meshImprintsAbi.ts`); more imprints cover its surface better and cost more when it is
+ *    drawn into the surface atlas. 0 builds none for the mesh.
+ *  - `meshCardMinDensity`: how much of its box's face the surfaces a imprint covers must fill for the
+ *    imprint to be kept, a number from 0 to 1: 0.2. Changing it rebuilds every mesh's imprints.
+ *  - `meshCardNormalThreshold`: how squarely a surface must face a imprint's direction to be covered
  *    by it, the cosine of the angle between them, a number from 0 to 1: 0.25. Changing it rebuilds
- *    every mesh's cards.
+ *    every mesh's imprints.
  *  - the baked displacement's settings (`displacementBakeAbi.ts`): `displacementMaps`,
  *    `displacementUvChannel`, `displacementEdgeSplit`, which bake a height map into a mesh that
  *    names a `trimmedError` too.
@@ -223,16 +223,16 @@ export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
      *  false */
     allowAssemblies: flagSetting('allowAssemblies', false),
     ...DISTANCE_FIELD_RULES,
-    /** The most cards the compiler keeps for the mesh: boxes, each looking at the mesh along one of
-     *  the six axis directions, that cover its surface and that a surface cache captures the mesh
+    /** The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of
+     *  the six axis directions, that cover its surface and that a surface atlas captures the mesh
      *  into. Takes a whole number from 0 to 32. @defaultValue 12 */
     maxMeshCards: integerSetting('maxMeshCards', 12, [0, MAX_MESH_CARDS]),
-    /** How much of its box's face the surfaces a card covers must fill for the card to be kept,
-     *  from 0 to 1; changing it rebuilds every mesh's cards (default 0.2). Takes a number from 0 to
+    /** How much of its box's face the surfaces a imprint covers must fill for the imprint to be kept,
+     *  from 0 to 1; changing it rebuilds every mesh's imprints (default 0.2). Takes a number from 0 to
      *  1. @defaultValue 0.2 */
     meshCardMinDensity: numberSetting('meshCardMinDensity', 0.2, [0, 1]),
-    /** How squarely a surface must face a card's direction to be covered by it, the cosine of the
-     *  angle between them, from 0 to 1; changing it rebuilds every mesh's cards (default 0.25).
+    /** How squarely a surface must face a imprint's direction to be covered by it, the cosine of the
+     *  angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default 0.25).
      *  Takes a number from 0 to 1. @defaultValue 0.25 */
     meshCardNormalThreshold: numberSetting('meshCardNormalThreshold', 0.25, [0, 1]),
     ...DISPLACEMENT_BAKE_RULES,
@@ -333,22 +333,22 @@ export type MeshAssemblySettingsWire = {
   /** Whether the assembly named by the mesh's glTF `extras.assembly` is built; false by default. */
   allowAssemblies?: boolean
 }
-/** The mesh cards' settings as the compiler reads them, each left out when not named: never an
- *  HLOD layer's, whose cells' cards are built at the scene's. */
-export type MeshCardsSettingsWire = {
-  /** The most cards kept for a mesh, a whole number from 0 to `MAX_MESH_CARDS`; 12 by default. */
+/** The mesh imprints' settings as the compiler reads them, each left out when not named: never an
+ *  HLOD layer's, whose cells' imprints are built at the scene's. */
+export type MeshImprintsSettingsWire = {
+  /** The most imprints kept for a mesh, a whole number from 0 to `MAX_MESH_CARDS`; 12 by default. */
   maxMeshCards?: number
-  /** How much of a card's box face the mesh's surfaces must fill to keep it, from 0 to 1. */
+  /** How much of a imprint's box face the mesh's surfaces must fill to keep it, from 0 to 1. */
   meshCardMinDensity?: number
-  /** How squarely a surface must face a card's direction to be covered by it, from 0 to 1. */
+  /** How squarely a surface must face a imprint's direction to be covered by it, from 0 to 1. */
   meshCardNormalThreshold?: number
 }
 /** One source's mesh build settings as the compiler reads them, each left out when not named. */
 export type MeshBuildSettingsWire = MeshInputSettingsWire &
   MeshVoxelSettingsWire &
   MeshAssemblySettingsWire &
-  MeshDistanceFieldSettingsWire &
-  MeshCardsSettingsWire &
+  MeshFieldSettingsWire &
+  MeshImprintsSettingsWire &
   MeshDisplacementBakeSettingsWire & {
     /** Whether the mesh's pages store its build's tangents (`true`); false by default. */
     storedTangents?: boolean
@@ -435,7 +435,7 @@ export type HlodBuiltMeshWire = Omit<
   | keyof MeshInputSettingsWire
   | keyof MeshVoxelSettingsWire
   | keyof MeshAssemblySettingsWire
-  | keyof MeshCardsSettingsWire
+  | keyof MeshImprintsSettingsWire
   | keyof MeshDisplacementBakeSettingsWire
 > & {
   /** How the mesh keeps its shape as its DAG is built: `none`, or `area`; `none` by default. */

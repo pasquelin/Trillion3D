@@ -14,7 +14,7 @@
  * at all (`tiles.ts`).
  *
  * DISTANCE, by tiers, each coarser and cheaper than the one before: the screen first, the frame itself,
- * for every ray (`reflectionSeen`); then the scene, marched through the global distance field from where the
+ * for every ray (`reflectionSeen`); then the scene, marched through the world field from where the
  * screen stopped knowing the ray, for every pixel, near or far (`reflectionSceneTrace`, `sceneTrace.ts`); then the screen's
  * far trace, from where the ray leaves the field's outermost clipmap, and the environment.
  *

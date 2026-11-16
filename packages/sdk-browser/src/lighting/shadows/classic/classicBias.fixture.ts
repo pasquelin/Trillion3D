@@ -1,8 +1,8 @@
 /**
  * THE DEPTH BIASES OF A CLASSIC SHADOW, in the distance they come to (`classicTraceWgsl.ts` computes the closed forms; this file computes each both ways, so that a test says they are one).
  * The reference gives its biases in the depth range of each map — the cascade's, the spot's, the point light's cube — and the shadow's depth is normalised by it
- * (`ShadowRendering.cpp:1957-2056` the biases, `:2062-2100` the transition, `ShadowSetup.cpp:1071-1086` the depth ranges, `ShadowDepthVertexShader.usf:97-139` where they are applied,
- * `ShadowProjectionCommon.ush:190-233` for a point light). All lengths are centimetres.
+ * ( the biases, `:2062-2100` the transition the depth ranges where they are applied,
+ * for a point light). All lengths are centimetres.
  */
 
 /** What a bias reads of its light and its receiver. */
@@ -61,7 +61,7 @@ export function cascadeBiasInDistance(
 /** The depth range of a spot light of range `radius`: from the near plane to its range. */
 const spotDepthRange = (radius: number) => radius - LOCAL_NEAR
 
-/** A spot's biases through its normalised depth range (`resolution` its texels a side, `transitionScale` `r.Shadow.SpotLightTransitionScale`). */
+/** A spot's biases through its normalised depth range (`resolution` its texels a side, `transitionScale`). */
 export function spotBiasThroughRange(
   radius: number,
   resolution: number,

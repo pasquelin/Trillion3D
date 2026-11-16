@@ -51,7 +51,7 @@ function bare(expression: ts.Expression): ts.Expression {
 }
 
 /** The field a constant names, by its name: a string (`const VOXELIZE_EXTRA = 'shapePreservation'`)
- *  or a rule's (`const STENCIL_RULE = integerSetting('customDepthStencilValue', …)`), read in
+ *  or a rule's (`const STENCIL_RULE = integerSetting('markedDepthStencilValue', …)`), read in
  *  `sources` and in the modules they import: what a computed key or a builder's first argument
  *  stands for. */
 function constantFields(sources: readonly ts.SourceFile[]): Map<string, string> {

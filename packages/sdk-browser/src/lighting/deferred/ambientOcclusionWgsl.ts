@@ -31,9 +31,9 @@ fn screenOcclusionAt(coord:vec2i)->f32{
  *  - `emission`, on what the base pass left in the picture — a surface's emission: the material's occlusion and the
  *    image's, taken at the share `views.z` (the static fraction) between none and all of both;
  *  - `sky`, the occlusion the sky light's diffuse and the environment's go under, and, in a program that reads the
- *    screen probes, the sky light's diffuse they leave unread: the smaller of
+ *    view probes, the sky light's diffuse they leave unread: the smaller of
  *    the material's and the image's;
- *  - `bounce`, on the light the screen probes gathered: the image's occlusion taken at the share `views.z` (the
+ *  - `bounce`, on the light the view probes gathered: the image's occlusion taken at the share `views.z` (the
  *    probes' own occlusion's strength);
  *  - `both`, the material's occlusion and the image's together, which the environment's specular goes under
  *    (`AMBIENT_SPECULAR_OCCLUSION_WGSL`) in every mode that draws one: the image's alone is the material's.

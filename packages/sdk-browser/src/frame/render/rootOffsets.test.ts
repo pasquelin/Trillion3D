@@ -29,7 +29,7 @@ test('a row’s bits are the object’s switches in the placement’s own bits, 
   assert.equal(objectBits(switchesOfObject(node)), 0, 'the defaults are none')
   node.holdout = true
   node.ownerNoSee = true
-  node.lightingChannels = { channel0: false, channel1: true, channel2: false }
+  node.lightGroups = { channel0: false, channel1: true, channel2: false }
   const placement = PLACEMENT_HOLDOUT | (3 << PLACEMENT_CHANNELS_SHIFT)
   const bits = objectBits(switchesOfObject(node))
   assert.equal(bits & PLACEMENT_OBJECT_BITS, placement)
@@ -77,26 +77,26 @@ test('a session that holds fewer roots keeps no row of those it lost', () => {
   assert.equal(held.channelled(), 0)
 })
 
-test('the roots whose objects ask for the custom depth are listed, and the count moves only when the set does', () => {
+test('the roots whose objects ask for the marked depth are listed, and the count moves only when the set does', () => {
   const offsets = createRootOffsets()
-  const asks = { ...row(0), customDepth: 1 << 16 }
-  assert.equal(offsets.customDepthRevision(), 0)
+  const asks = { ...row(0), markedDepth: 1 << 16 }
+  assert.equal(offsets.markedDepthRevision(), 0)
   offsets.hold(2, asks)
   offsets.hold(3, row(0))
-  assert.deepEqual([...offsets.askingCustomDepth()], [2])
-  assert.equal(offsets.customDepthRevision(), 1)
+  assert.deepEqual([...offsets.askingMarkedDepth()], [2])
+  assert.equal(offsets.markedDepthRevision(), 1)
   // Another stencil value is the same request: the set did not move.
-  offsets.hold(2, { ...asks, customDepth: (1 << 16) | 5 })
-  assert.equal(offsets.customDepthRevision(), 1)
+  offsets.hold(2, { ...asks, markedDepth: (1 << 16) | 5 })
+  assert.equal(offsets.markedDepthRevision(), 1)
   offsets.hold(2, row(0))
-  assert.equal(offsets.askingCustomDepth().size, 0)
-  assert.equal(offsets.customDepthRevision(), 2)
+  assert.equal(offsets.askingMarkedDepth().size, 0)
+  assert.equal(offsets.markedDepthRevision(), 2)
   offsets.hold(4, asks)
   offsets.clear()
-  assert.equal(offsets.askingCustomDepth().size, 0)
+  assert.equal(offsets.askingMarkedDepth().size, 0)
 })
 
-test('the channels revision moves with the lighting channels of a row and a clear, and stands still otherwise', () => {
+test('the channels revision moves with the light groups of a row and a clear, and stands still otherwise', () => {
   const offsets = createRootOffsets()
   const channels = (mask: number) => mask << PLACEMENT_CHANNELS_SHIFT
   const at = offsets.channelsRevision()
@@ -120,19 +120,19 @@ test('the channels revision moves with the lighting channels of a row and a clea
 test('the rows follow a compaction of the ranks: each at its root’s new rank, those let go dropped', () => {
   const offsets = createRootOffsets()
   const channels = 3 << PLACEMENT_CHANNELS_SHIFT,
-    asks = { ...row(0), customDepth: 1 << 16 }
+    asks = { ...row(0), markedDepth: 1 << 16 }
   offsets.hold(0, row(channels, 'always'))
   offsets.hold(1, row(PLACEMENT_HOLDOUT))
   offsets.hold(2, asks)
   offsets.hold(3, row(channels, 'always'))
-  const revisions = [offsets.channelsRevision(), offsets.customDepthRevision()]
+  const revisions = [offsets.channelsRevision(), offsets.markedDepthRevision()]
   // The first root and the second let go: the third and the fourth take ranks 0 and 1.
   offsets.renumber(renumberingOf(4, (old) => old >= 2))
-  assert.equal(offsets.rowOf(0)?.customDepth, asks.customDepth, 'the third root’s row at its rank')
+  assert.equal(offsets.rowOf(0)?.markedDepth, asks.markedDepth, 'the third root’s row at its rank')
   assert.equal(offsets.rowOf(1)?.bits, channels, 'the fourth’s')
   assert.equal(offsets.rowOf(2), undefined, 'no row past the roots that stay')
   assert.deepEqual(offsets.always(), [1])
-  assert.deepEqual([...offsets.askingCustomDepth()], [0])
+  assert.deepEqual([...offsets.askingMarkedDepth()], [0])
   assert.equal(offsets.channelled(), 1, 'the channelled root let go counts no more')
   const [channelsAt, askedAt] = revisions
   assert.notEqual(
@@ -140,5 +140,5 @@ test('the rows follow a compaction of the ranks: each at its root’s new rank, 
     channelsAt,
     'what reads the channels by rank reads again',
   )
-  assert.notEqual(offsets.customDepthRevision(), askedAt, 'and the custom depth')
+  assert.notEqual(offsets.markedDepthRevision(), askedAt, 'and the marked depth')
 })

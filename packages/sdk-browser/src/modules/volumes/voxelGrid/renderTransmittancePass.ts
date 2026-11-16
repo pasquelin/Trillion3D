@@ -23,7 +23,7 @@ const read = (binding: number) => computeBufferEntry(binding, 'read-only-storage
  * the opaque depth and the image it writes.
  */
 const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) => {
-  const label = `Trillion3D heterogeneous volume grid transmittance ${mode}`
+  const label = `Trillion3D density volume grid transmittance ${mode}`
   const layout = device.createBindGroupLayout({
     label,
     entries: [
@@ -47,7 +47,7 @@ const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) =
       device,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       device.createShaderModule({ label, code: renderTransmittanceProgram(mode) }),
-      'renderTransmittanceWithVoxelGrid',
+      'renderTransmittanceThroughGrid',
       undefined,
       label,
     ),
@@ -102,7 +102,7 @@ export function encodeRenderTransmittance(c: {
     ],
   })
   const compute = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid transmittance',
+    label: 'Trillion3D density volume grid transmittance',
   })
   compute.setPipeline(pipeline)
   compute.setBindGroup(0, group)

@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_XY } from '../../gpu/shader/fullscreenTriangle.ts'
 import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_COVERAGE_WGSL } from './ribbonWgsl.ts'
-import { HAIR_TILE_SIZE, HAIR_TRANSMITTANCE_FORMAT } from './visibilityMath.ts'
+import { HAIR_TILE_EDGE, HAIR_TRANSMITTANCE_FORMAT } from './visibilityMath.ts'
 
 /** The vertices a segment is drawn with. */
 export const SEGMENT_VERTICES = 6
@@ -75,8 +75,8 @@ export const RESOLVE_WGSL = wgslProgram(
   `@group(0) @binding(1) var<storage,read> bits:array<u32>;
 @group(0) @binding(2) var transmittance:texture_storage_2d<${HAIR_TRANSMITTANCE_FORMAT},write>;
 const ONE_BITS=${ONE_BITS}u;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairTransmittanceResolve(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
- let pixel=(block.xy+image.origin)*${HAIR_TILE_SIZE}u+local.xy;
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairTransmittanceResolve(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
+ let pixel=(block.xy+image.origin)*${HAIR_TILE_EDGE}u+local.xy;
  if(!all(pixel<image.size)){return;}
  textureStore(transmittance,vec2i(pixel),vec4f(bitcast<f32>(bits[pixel.y*image.size.x+pixel.x]^ONE_BITS),0.0,0.0,0.0));
 }`,

@@ -30,8 +30,8 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   const deferred = rt.gpu.deferred
   assert.ok(deferred, 'the image is lit')
   const told: number[] = []
-  const set = deferred.setScreenProbes
-  deferred.setScreenProbes = (foliage, albedo, intensity, mode) => {
+  const set = deferred.setViewProbes
+  deferred.setViewProbes = (foliage, albedo, intensity, mode) => {
     told.push(mode)
     set(foliage, albedo, intensity, mode)
   }
@@ -43,7 +43,7 @@ test('an image of the bounce asked while its code is absent tells the lighting t
   assert.equal(told.length, 1, 'the lighting is told once an image')
   assert.ok(told[0] === 0 || told[0] === 1, `the sky light's words: mode ${told[0]}`)
   assert.equal(rt.bounce.probes, undefined, 'no probe rigged')
-  assert.equal(rt.gpu.screenProbes, undefined, 'no screen probe cast')
+  assert.equal(rt.gpu.viewProbes, undefined, 'no view probe cast')
   assert.equal(rt.bounce.screen?.metrics, undefined, 'no count of probes kept')
   assert.match(rt.bounce.reason ?? '', /code could not be loaded/, 'the refusal is the reason')
   assert.equal(failures.filter((code) => code === 'bounce-unavailable').length, 1, 'told once')

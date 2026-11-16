@@ -1,4 +1,4 @@
-// A view that draws no light (`drawsNoLight`: a face of the sky meshes' capture, the custom depth's) neither waits for
+// A view that draws no light (`drawsNoLight`: a face of the sky meshes' capture, the marked depth's) neither waits for
 // what lights the scene nor is drawn again for it. A face that did was handed in again and again, whose owing broke
 // the main view, whose histories began again: a dome and a real-time sky light never held.
 import test from 'node:test'
@@ -10,7 +10,7 @@ import { EVERY_IMAGE_TERMS } from '../../diagnostic/why/names.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 const FACE = { skyMeshCapture: { depthBuffer: true, empty() {} } },
-  CUSTOM_DEPTH = { customDepthCapture: {} }
+  MARKED_DEPTH = { markedDepthCapture: {} }
 
 /** The settled view of `settledRt`, its overrides `own` over the neutral ones. */
 function view(own: object) {
@@ -21,7 +21,7 @@ function view(own: object) {
 
 for (const [name, own] of [
   ['a face of the capture', FACE],
-  ['the custom depth', CUSTOM_DEPTH],
+  ['the marked depth', MARKED_DEPTH],
 ] as const)
   test(`${name} waits for no light of the scene, and for what it loads`, () => {
     const works = (rt: ReturnType<typeof view>) => {
@@ -39,15 +39,15 @@ for (const [name, own] of [
 test('a view that draws no light is drawn again by what it draws moving, never by the light’s work', () => {
   const lit = view({}),
     face = view(FACE),
-    depth = view(CUSTOM_DEPTH)
-  for (const rt of [lit, face, depth]) Object.assign(rt, { surfaceCache: { busy: true } })
-  assert.equal(EVERY_IMAGE_TERMS[drawsEveryImage(lit)], 'surfaceCache')
-  assert.deepEqual(everyImageTerms(lit), ['surfaceCache'])
+    depth = view(MARKED_DEPTH)
+  for (const rt of [lit, face, depth]) Object.assign(rt, { surfaceAtlas: { busy: true } })
+  assert.equal(EVERY_IMAGE_TERMS[drawsEveryImage(lit)], 'surfaceAtlas')
+  assert.deepEqual(everyImageTerms(lit), ['surfaceAtlas'])
   assert.equal(drawsEveryImage(face), -1)
   assert.deepEqual(everyImageTerms(face), [])
   assert.equal(drawsEveryImage(depth), -1)
   assert.deepEqual(everyImageTerms(depth), [])
-  // An opaque graph that reads the time moves the custom depth, not the sky.
+  // An opaque graph that reads the time moves the marked depth, not the sky.
   for (const rt of [face, depth]) Object.assign(rt.vis, { graphsAnimated: WORLD_TIME })
   assert.equal(drawsEveryImage(face), -1)
   assert.equal(EVERY_IMAGE_TERMS[drawsEveryImage(depth)], 'graphsAnimated')

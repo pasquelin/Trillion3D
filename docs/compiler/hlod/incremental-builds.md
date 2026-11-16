@@ -4,7 +4,7 @@ A world's compile is cached whole under its key ([Reusing a compiled
 folder](../reusing-a-compiled-folder.md#reusing-a-compiled-folder)): one object moved, the key
 changes and the job compiles again. Its HLOD does not rebuild whole: each cell's job — the actors a
 layer makes of the cell's objects — is kept in the compile cache under a key of its own, and a
-compile reads every job whose key still holds instead of building it, as Unreal's World Partition
+compile reads every job whose key still holds instead of building it, as Unreal's World Grid
 HLOD builder skips an HLOD actor whose hash did not change
 (`hlod/chain/builds/keys.rs`, `store.rs`).
 
@@ -14,7 +14,7 @@ HLOD builder skips an HLOD actor whose hash did not change
   products' (`WORLD_ROOTS_VERSION`) and the compiler's; the cells lie in the folder of the
   compiler's implementation fingerprint, so another build of the compiler reads none.
 - The job's settings every cell is built under: the block families its images are cooked in, the
-  distance field and cards settings an HLOD mesh is given, whether the bakes read the occlusion
+  distance field and imprints settings an HLOD mesh is given, whether the bakes read the occlusion
   and anisotropy maps, the automatic atlas's ceiling (`MAX_AUTO_HLOD_TEXTURE_SIZE`) and an atlas's
   most bytes.
 - Its layer's resolved options — its builder, accuracy, sizing, atlas side, maps, cluster DAG,
@@ -45,7 +45,7 @@ how much memory the cells are built, never what they are.
   below. No other cell rebuilds.
 - A layer's option changed: that layer's jobs alone; a change to its grid regroups its cells, so
   the cells above it, whose cells below changed, rebuild too.
-- A job setting every cell reads changed (the block families, the HLOD distance field or cards, a
+- A job setting every cell reads changed (the block families, the HLOD distance field or imprints, a
   layer starting to bake the occlusion or anisotropy maps), or another compiler: every cell.
 - A kept job whose cooked images' level files left the texture store is built again.
 - A job of a layer baking its materials that wears a graph its device left out
@@ -62,7 +62,7 @@ a cache moved to a machine of another GPU keeps the atlases baked on the first.
 Each job lies among the compile cache's derived results, under its key (`native/derived/<the
 implementation's fingerprint>/hlod-cell/<key>.bin`): its actors whole — their cluster DAG, the
 arrays it indexes, what they wear and their cooked images, a voxel actor's pages, the distance field
-and cards of the cell — or the reason none could be made, and what the making measured but its
+and imprints of the cell — or the reason none could be made, and what the making measured but its
 times. The manifest names every job's key its world read (`worldRoots.cellKeys`); the prune that
 ends a compile keeps the jobs a surviving manifest names and removes the others
 (`removedHlodCells` on the `prune` event).

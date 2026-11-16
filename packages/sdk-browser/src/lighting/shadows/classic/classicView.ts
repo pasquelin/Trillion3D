@@ -1,6 +1,6 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { VSM_CM_PER_UNIT, VSM_UNIT_PER_CM } from '../vsm/constants.ts'
+import { PAGED_SHADOW_CM_PER_UNIT, PAGED_SHADOW_UNIT_PER_CM } from '../pagedShadow/constants.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import {
   DEFAULT_SUN_CASCADES,
@@ -14,7 +14,7 @@ import {
 import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
- * THE CLASSIC SHADOWS' WORDS IN THE PROJECTION'S VIEW (`VsmProjectionView.classic`, read by `classicTraceWgsl.ts`): twenty vec4s a frame, written while the shadows are classic
+ * THE CLASSIC SHADOWS' WORDS IN THE PROJECTION'S VIEW (`PagedShadowProjectionView.classic`, read by `classicTraceWgsl.ts`): twenty vec4s a frame, written while the shadows are classic
  * (`shadowVirtualEnable` off) and left zero otherwise. Slot `i` of the eight suns takes two: its cascades' distance (in the shader's units), exponent, fade (a share of a cascade, the view's
  * transition scale in it) and count, then its first map id, a spare, and the depth its shadow starts to fade out at and that fade's inverse length (`shadowFadeoutOf`, 0 for none);
  * then the receiver-side biases — a sun's, a point light's, a spot's transition — and the view's near plane. The casters' own depth biases (a cascade's, a spot's) are taken where they are drawn (`atlas/drawBias.ts`).
@@ -34,7 +34,7 @@ const unorm = (x: number, most: number, bits: number) =>
 /** A light's two bias factors and the sharpening of its filter packed in a word, as the shader unpacks them (`classicUserBias`): the bias in the
  *  low `CLASSIC_BIAS_BITS` bits, the sharpening in the `CLASSIC_SHARPEN_BITS` above, the slope's factor in the top bits, each a share of its
  *  greatest (`BIAS_FACTOR_MAX`, 1). Read as a float, its bits may be a NaN's or a subnormal's (a slope of 4 or 2): it rides in a word lane
- *  (`VsmProjectionLight.sourceWord`), never a float one. */
+ *  (`PagedShadowProjectionLight.sourceWord`), never a float one. */
 export const classicBiasWord = (
   bias = DEFAULT_SHADOW_BIAS,
   slope = DEFAULT_SHADOW_BIAS,
@@ -70,10 +70,10 @@ export type ClassicSettings = Pick<
 
 /** The view's settings a sun's distance-field cascade reaches by. */
 type FieldReachSettings =
-  'distanceFieldShadowing' | 'distanceFieldShadowQuality' | 'distanceFieldDistanceScale'
+  'distanceFieldShadowing' | 'fieldShadowQuality' | 'distanceFieldDistanceScale'
 
 /** Where a sun's distance-field cascade ends under the view's settings, centimetres, into `into.reach`: its distance (`fieldDistance`) times
- *  the view's scale, 0 where the view draws no distance-field shadow (`distanceFieldShadowing`, `distanceFieldShadowQuality`). Written into
+ *  the view's scale, 0 where the view draws no field shadow (`distanceFieldShadowing`, `fieldShadowQuality`). Written into
  *  the caller's record: a reach handed back from a call the optimiser leaves in place would be boxed. */
 export function writeFieldReach(
   sun: SunCascadeSettings,
@@ -81,7 +81,7 @@ export function writeFieldReach(
   into: { reach: number },
 ) {
   into.reach =
-    shadows.distanceFieldShadowing && shadows.distanceFieldShadowQuality > 0
+    shadows.distanceFieldShadowing && shadows.fieldShadowQuality > 0
       ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
       : 0
 }
@@ -99,7 +99,7 @@ export function viewCascadesOf(
 }
 
 /** The view's near plane in the shadow settings' centimetres, from the engine's in the world's units. */
-export const nearInCentimetres = (near: number) => near * VSM_CM_PER_UNIT
+export const nearInCentimetres = (near: number) => near * PAGED_SHADOW_CM_PER_UNIT
 
 /** `viewCascadesOf` of a camera, its near plane read here and brought to centimetres (`nearInCentimetres`): a frame hands the camera,
  *  no near plane, which a call boxes where the optimiser leaves it in place. */
@@ -113,7 +113,7 @@ export function viewCascadesAt(
   return into
 }
 
-/** What the block is written from (`VsmProjectionFrame.classic`): the suns — the first `CLASSIC_SUN_SLOTS` are written —, the settings, the
+/** What the block is written from (`PagedShadowProjectionFrame.classic`): the suns — the first `CLASSIC_SUN_SLOTS` are written —, the settings, the
  *  view's near plane in centimetres and the resolution the cascades are drawn at (`atlas/atlasBudget.ts` `cascadeResolutionIn`). */
 export interface ClassicViewInputs {
   readonly suns: readonly ClassicSun[]
@@ -142,7 +142,7 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
     out[o + 4] = -1
     if (!sun) continue
     const settings = sun.cascades ?? DEFAULT_SUN_CASCADES
-    out[o] = !(view.maxCascades > 0) ? 0 : cascadesDistance(settings, view) * VSM_UNIT_PER_CM
+    out[o] = !(view.maxCascades > 0) ? 0 : cascadesDistance(settings, view) * PAGED_SHADOW_UNIT_PER_CM
     out[o + 1] = settings.exponent
     out[o + 2] = settings.transitionFraction * transitionScale
     out[o + 3] = cascadeCount(settings, view)
@@ -152,8 +152,8 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
     shadowFadeoutOf(settings, view, sunReach, fade)
     const near = fade[0],
       far = fade[1]
-    out[o + 6] = near * VSM_UNIT_PER_CM
-    out[o + 7] = far > near ? 1 / ((far - near) * VSM_UNIT_PER_CM) : 0
+    out[o + 6] = near * PAGED_SHADOW_UNIT_PER_CM
+    out[o + 7] = far > near ? 1 / ((far - near) * PAGED_SHADOW_UNIT_PER_CM) : 0
   }
   const bias = at + 4 * 16
   out[bias] = shadows.shadowCsmDepthBias
@@ -163,5 +163,5 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
   out[bias + 5] = shadows.shadowPointLightSlopeScaleDepthBias
   out[bias + 10] = shadows.shadowSpotLightTransitionScale
   out[bias + 11] = shadows.shadowSpotLightReceiverBias
-  out[bias + 12] = classic.nearCentimetres * VSM_UNIT_PER_CM
+  out[bias + 12] = classic.nearCentimetres * PAGED_SHADOW_UNIT_PER_CM
 }

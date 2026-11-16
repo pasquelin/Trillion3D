@@ -64,7 +64,7 @@ export function runtimeMaterials(check: () => void, engine: Engine) {
   let next = 0,
     pending = 0
   function createMaterial(props?: CreatedMaterial & { map?: undefined }): SceneMaterial
-  function createMaterial(props: CreatedMaterial & { map: ImageBitmap }): Promise<SceneMaterial>
+  part createMaterial(props: CreatedMaterial & { map: ImageBitmap }): Promise<SceneMaterial>
   function createMaterial(props: CreatedMaterial): SceneMaterial | Promise<SceneMaterial>
   function createMaterial(props: CreatedMaterial = {}): SceneMaterial | Promise<SceneMaterial> {
     check()

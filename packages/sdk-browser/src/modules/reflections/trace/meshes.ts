@@ -14,18 +14,18 @@ import {
   traceMeshListEntries,
   traceMeshParamsEntries,
 } from '../../../lighting/rays/meshTrace/stageLayout.ts'
-import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
-import { screenProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
+import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 import type { ReflectionTrace } from '../../../lighting/reflections/traceState.ts'
 
 /**
- * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface cache's final light stored in `light`: the first compaction and the trace, both from one module of the
+ * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface atlas's final light stored in `light`: the first compaction and the trace, both from one module of the
  * reflection's program (`reflectionTraceShader` with `meshes`) and over the opaque surface (the layer 0). Each is over the trace's group 0 of its own (`meshCompact`, `meshTrace`), the reflection
- * group, the meshes' fields and the grid's group 2 and the list of the rays traced in a group 3 — the shape the screen probes' stage has, so one `meshStageOf` makes the grid and the groups of both. Compiled off the
+ * group, the meshes' fields and the grid's group 2 and the list of the rays traced in a group 3 — the shape the view probes' stage has, so one `meshStageOf` makes the grid and the groups of both. Compiled off the
  * frame and not waited for: until they are `ready` the rays go to the scene stage as the screen left them.
  */
 export function reflectionMeshKernel(
@@ -99,10 +99,10 @@ export function reflectionMeshKernel(
 const kernels = new WeakMap<TraceLayouts, MeshStageKernel>()
 
 /**
- * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshDistanceFieldTrace`), the reflections' own
- * (`reflectionMeshDistanceFieldTrace`) and the scene traces. The mirror rays then go on through the triangles from the same list.
+ * Whether this image traces the meshes' fields for the reflections: the project's switch and the quality's allowance, the view's detail flag (`meshFieldTrace`), the reflections' own
+ * (`reflectionMeshFieldTrace`) and the scene traces. The mirror rays then go on through the triangles from the same list.
  */
-const wantsReflectionMeshes = (trace: MeshDistanceFieldTraceSettings, sceneTraces: boolean) =>
+const wantsReflectionMeshes = (trace: MeshFieldTraceSettings, sceneTraces: boolean) =>
   sceneTraces && trace.enabled && trace.reflections
 
 /**
@@ -121,8 +121,8 @@ export function reflectionMeshesOf(
 ): MeshStageRun | undefined {
   const trace = meshTraceSettingsOf(rt, device)
   if (!rays || !wantsReflectionMeshes(trace, settings.sceneTraces)) return undefined
-  // The view's one grid: the screen probes' (where they keep one), so the meshes are culled once for both.
-  const screen = screenProbeStoreHeld(rt)
+  // The view's one grid: the view probes' (where they keep one), so the meshes are culled once for both.
+  const screen = viewProbeStoreHeld(rt)
   if (screen) traced.borrowMeshes(screen.meshes.grid)
   let kernel = kernels.get(stages.layouts)
   if (!kernel)

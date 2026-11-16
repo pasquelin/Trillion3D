@@ -1,5 +1,5 @@
 // A mesh added to a running world is in the image of the frame that follows its add, as a
-// primitive a scene adds is in the GPU scene and drawn by the next frame (`FScene::AddPrimitive`,
+// primitive a scene adds is in the GPU scene and drawn by the next frame (
 // its root pages uploaded with its resource): whatever the world held — a mesh, or nothing —,
 // whether it joins a batch the session holds, brings a new geometry or a dynamic one, alone or with
 // others in one frame; and in every image after, its refinement included. Its resource lands

@@ -126,7 +126,7 @@ const HEIGHT_RANGES = {
 } as const satisfies Record<string, FogRange>
 
 /** The switches of a height fog: the views it shows in, and whether it holds its light out. */
-const VIEW_SWITCHES = ['inMainView', 'inSkyCapture', 'inReflectionCaptures', 'holdout'] as const
+const VIEW_SWITCHES = ['inMainView', 'inSkyCapture', 'inCubeCaptures', 'holdout'] as const
 
 /** The numbers of the sky light's scattering, each with the range it must lie in. */
 const SKY_LIGHT_RANGES = {
@@ -311,7 +311,7 @@ const viewNumbers = (h: ResolvedHeightFog | undefined): number[] =>
     ? [
         h.inMainView ? 1 : 0,
         h.inSkyCapture ? 1 : 0,
-        h.inReflectionCaptures ? 1 : 0,
+        h.inCubeCaptures ? 1 : 0,
         h.holdout ? 1 : 0,
         h.skyLightScattering.strength,
         h.skyLightScattering.roughness,

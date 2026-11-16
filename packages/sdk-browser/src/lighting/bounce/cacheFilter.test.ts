@@ -1,4 +1,4 @@
-// The radiance cache's filter: the neighbours and weights of a probe.
+// The probe cache's filter: the neighbours and weights of a probe.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

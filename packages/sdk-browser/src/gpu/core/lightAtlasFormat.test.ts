@@ -31,13 +31,13 @@ import {
   cacheBytes,
   cacheTempBytes,
   cacheTraceBytes,
-  radianceCacheFormats,
-  radianceCacheTempFormats,
+  probeCacheFormats,
+  probeCacheTempFormats,
 } from '../../lighting/bounce/cache/cacheLayout.ts'
 import {
   fieldGatherEntries,
   fieldGatherProgram,
-} from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
+} from '../../lighting/bounce/diffuseGrid/gatherWgsl.ts'
 import { traceMeshEntries } from '../../lighting/rays/meshTrace/stageLayout.ts'
 import { lightWordsOf } from './lightWords.ts'
 import {
@@ -71,8 +71,8 @@ test('the setting and the device choose the format: native 11-11-10 with the tie
 test('the word format writes the text the passes held before the setting existed (golden digests of the programs, layouts and sizes)', () => {
   const shape = { resolution: 16, mipmaps: 3, skyVisibility: true, light: WORD_LIGHT_FORMAT }
   const formats = [
-    radianceCacheFormats(WORD_LIGHT_FORMAT),
-    radianceCacheTempFormats(WORD_LIGHT_FORMAT),
+    probeCacheFormats(WORD_LIGHT_FORMAT),
+    probeCacheTempFormats(WORD_LIGHT_FORMAT),
   ]
   const got = {
     fixup: digest(cacheFixupProgram(WORD_LIGHT_FORMAT)),
@@ -116,34 +116,34 @@ test('the word format writes the text the passes held before the setting existed
       cacheTraceBytes(512, WORD_LIGHT_FORMAT),
     ]),
   }
-  // gather, rays, scene, sceneFog, mesh, stage and gi are re-pinned: they include shared libraries other agents changed since, none in the cache or the screen probes' light format: the sky cube's face tables (`FACE_PERM`/`FACE_SIGN`, modules/sky/skyLight/cubeWgsl.ts), the depth pyramid's `hizFoldOf`/`hizCellFurthest` (visibility/hiz) and the screen probe's tile word and moving flag (bounce/screen, modules/bounce/irradianceField/pixelsTile.ts).
-  // Re-pinned again, with trace and traced, after the cleanup of 28/10: the shared mesh distance-field read the surface cache's mesh sun pre-pass
+  // gather, rays, scene, sceneFog, mesh, stage and gi are re-pinned: they include shared libraries other agents changed since, none in the cache or the view probes' light format: the sky cube's face tables (`FACE_PERM`/`FACE_SIGN`, modules/sky/skyLight/cubeWgsl.ts), the depth pyramid's `hizFoldOf`/`hizCellFurthest` (visibility/hiz) and the view probe's tile word and moving flag (bounce/viewProbes, modules/bounce/diffuseGrid/pixelsTile.ts).
+  // Re-pinned again, with trace and traced, after the cleanup of 28/10: the shared mesh field read the surface atlas's mesh sun pre-pass
   // moved into (`meshShadowWgsl.ts`, `directWgsl.ts`), c9's deduplication (`sinFromCosUnclamped`, `workgroupSumLoop`, `PROBE_PIXEL_BINDINGS`) and
-  // the screen probes' pieces moved to leaf modules (`stageShader.ts`, `traceFeatureWgsl.ts`): the word format's own reads are unchanged.
+  // the view probes' pieces moved to leaf modules (`stageShader.ts`, `traceFeatureWgsl.ts`): the word format's own reads are unchanged.
   // Re-pinned after c9's deduplication of 29/10: the mesh trace's segment-box span, depth and table reads come from their one owner
   // (`segmentBoxSpan`, `viewDepthCmOfDevice`, `SURFACE_TABLE_WORDS_WGSL`): the same operations, the text laid out in another order.
   // And after the fourth sweep: the screen edge's vignette, the held layers' read and the sky's irradiance guard from their one owner.
   // Re-pinned, with splat and traced, for the range test of the cache trace: a thread whose texel lies past the level's rays traces none and writes none.
-  // Re-pinned after the morning's sweeps of 29/10, which changed these programs' shared text; and for the screen probes' rays, whose noise is drawn at their probe's tile (`spRayNoiseTexel`) and whose hits tell motion by one test (`spHitMoving`).
-  // Re-pinned for the eye's words the screen probes' parameters hold and the two pose tables the scene stage binds: a hit of the field's march takes the speed of the placement that lit it (`spMarchMoving`).
+  // Re-pinned after the morning's sweeps of 29/10, which changed these programs' shared text; and for the view probes' rays, whose noise is drawn at their probe's tile (`spRayNoiseTexel`) and whose hits tell motion by one test (`spHitMoving`).
+  // Re-pinned for the eye's words the view probes' parameters hold and the two pose tables the scene stage binds: a hit of the field's march takes the speed of the placement that lit it (`spMarchMoving`).
   // Re-pinned 29/10 (diff of the generated programs against HEAD): `traced` changed for the scene trace's geometry buffer and its any-hit test (`rays/sceneTrace/sceneMaskWgsl.ts`); trace, scene, sceneFog, mesh and gi for the hit read's `hiRes` argument of `scEvaluate`; gather for `fieldSlotShift`.
-  // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
-  // Re-pinned 05/11: `traced` changed for the scene trace's carded panes (`ST_MEET_CARDED`, `stLeavesOut`): a ray asked to meet them stops on a pane the cards hold.
+  // Re-pinned 30/10: no commit since the last pin touches the surface atlas or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
+  // Re-pinned 05/11: `traced` changed for the scene trace's carded panes (`ST_MEET_CARDED`, `stLeavesOut`): a ray asked to meet them stops on a pane the imprints hold.
   // Re-pinned 10/11: trace, traced, rays, scene, sceneFog, mesh and gi light their hits by the scene's lights, whose rect now reads its barn doors (`rectBarnDoorsWgsl.ts`) and whose classic filter its sharpen (`pcfWgsl.ts`): not the word format.
   // Re-pinned 12/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache trace's light codec unmoved since 10/11): ec34fe7008
   // turned the cache's dither on the noise's clock (`cacheDither` reads `bounce.frame.x` in `CACHE_WORDS_WGSL`), which every program here lists — the
   // cache's own (fixup, filter, whose map filter's noise turned too, trace, splat, traced, these two with the probes' ray `probeRayWgsl`), the field's
-  // maps and gather (`mapsWgsl.ts`, `gatherWgsl.ts`), and the screen probes' stages and the translucency GI's trace through `spCacheRead` (rays, scene,
+  // maps and gather (`mapsWgsl.ts`, `gatherWgsl.ts`), and the view probes' stages and the translucent bounce's trace through `spCacheRead` (rays, scene,
   // sceneFog, mesh — the scene stage's program with the meshes' blocks —, stage, gi); scene, sceneFog and mesh moved with a7a1029dca too (`spHitHistory`).
   // Re-pinned 14/11, none of it the word format (`lightAtlasFormat.ts`, `lightWords.ts` and the cache's layout unmoved since 12/11):
-  // the screen probes' rays read their probes' history at the pixel the point is seen at, the change of sub-pixel jitter taken out
-  // (`STILL_PAST_WGSL`, `bounce/screen/vectorsWgsl.ts`, 3950f3fd59): rays alone.
+  // the view probes' rays read their probes' history at the pixel the point is seen at, the change of sub-pixel jitter taken out
+  // (`STILL_PAST_WGSL`, `bounce/viewProbes/vectorsWgsl.ts`, 3950f3fd59): rays alone.
   // Re-pinned 14/11 at the head that merged develop (503f27ac39), none of it the word format (`lightAtlasFormat.ts`,
-  // `lightWords.ts` and the cache's layout unmoved on either side, the layouts' and sizes' digests standing): the screen
+  // `lightWords.ts` and the cache's layout unmoved on either side, the layouts' and sizes' digests standing): the view
   // probes' lots of 13/11 and 14/11 (#1598) in the blocks gather, rays, scene, sceneFog, mesh, stage and gi list — the
   // young history's filter (e0f24dc5ac), the cache's level drawn by the probe's number (01d9e35bb6), the jitter given
   // way where the fast update cuts the history (4d04d24b2c), the occlusion's history read where its occluders cast it
-  // (a54455223c) and the passes beside them in `lighting/bounce/screen/`.
+  // (a54455223c) and the passes beside them in `lighting/bounce/viewProbes/`.
   assert.deepEqual(got, {
     fixup: '5beca542a4087e1a',
     filter: '1e8cd66b5ae32a27',
@@ -243,14 +243,14 @@ test('the maps are stored in the format, the raw atlas holds the light in its wo
   assert.ok(bytes('rgba16float') > bytes('r32uint'))
   assert.ok(bytes('rgba32float') > bytes('rgba16float'))
   for (const light of ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float'] as const) {
-    assert.equal(radianceCacheFormats(light).final, light)
+    assert.equal(probeCacheFormats(light).final, light)
     // The raw atlas holds the light's words and the distance word: two words where the light is one, four else.
     assert.equal(
-      radianceCacheFormats(light).raw,
+      probeCacheFormats(light).raw,
       lightWordsOf(light) === 1 ? 'rg32uint' : 'rgba32uint',
     )
-    assert.equal(radianceCacheTempFormats(light).trace, radianceCacheFormats(light).raw)
-    assert.equal(radianceCacheTempFormats(light).filtered, light)
+    assert.equal(probeCacheTempFormats(light).trace, probeCacheFormats(light).raw)
+    assert.equal(probeCacheTempFormats(light).filtered, light)
   }
   assert.equal(withLightAtlasEntry([], 3, 'r32uint').length, 0)
 })

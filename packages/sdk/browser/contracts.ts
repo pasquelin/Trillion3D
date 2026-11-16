@@ -53,7 +53,7 @@ export type {
   HlodMeshBuildWire,
   MeshAssemblySettingsWire,
   MeshBuildSettingsWire,
-  MeshCardsSettingsWire,
+  MeshImprintsSettingsWire,
   MeshInputSettingsWire,
   MeshVoxelSettingsWire,
 } from '../../sdk-core/src/contracts/meshBuildAbi.ts'
@@ -96,7 +96,7 @@ export type {
   MeshBuildRule,
   MeshBuildSettings,
 } from '../../sdk-core/src/contracts/meshBuildOptions.ts'
-export type { MeshDistanceFieldSettingsWire } from '../../sdk-core/src/contracts/distanceFieldAbi.ts'
+export type { MeshFieldSettingsWire } from '../../sdk-core/src/contracts/distanceFieldAbi.ts'
 export type {
   MotionBlurOptions,
   ResolvedMotionBlur,

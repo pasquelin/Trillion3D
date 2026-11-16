@@ -2,7 +2,7 @@
 // is measured to —, by the camera's cut, the sun's casters and the scene trace's culling alike, in a
 // session that draws copies: a tree whose trunk and crown are two meshes loses both at once, never
 // before its fade took it whole, as the reference culls an instance at its bounds' centre
-// (`FInstanceCullingContext`). Any other placement of such a session is culled where it was.
+//. Any other placement of such a session is culled where it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
@@ -14,8 +14,8 @@ import { dagBindEntries, DAG_COPIES_BINDING } from './bindings.ts'
 import { dagSelectionShader } from './shader.ts'
 import { drawKernel, placement } from './drawDistance.fixture.ts'
 import {
-  VSM_RENDER_COPIES_BINDING,
-  vsmCandidatesEntries,
+  PAGED_SHADOW_RENDER_COPIES_BINDING,
+  pagedShadowCandidatesEntries,
 } from '../../../modules/shadows/kit.fixture.ts'
 import {
   carried,
@@ -163,9 +163,9 @@ test('the copies’ variants bind the placements’ records past every binding, 
     )
     assert.equal(new Set(bindings).size, bindings.length, `bindings ${bindings}`)
   }
-  assert.ok(!at(vsmCandidatesEntries()).includes(VSM_RENDER_COPIES_BINDING))
-  assert.deepEqual(at(vsmCandidatesEntries(true)), [
-    ...at(vsmCandidatesEntries()),
-    VSM_RENDER_COPIES_BINDING,
+  assert.ok(!at(pagedShadowCandidatesEntries()).includes(PAGED_SHADOW_RENDER_COPIES_BINDING))
+  assert.deepEqual(at(pagedShadowCandidatesEntries(true)), [
+    ...at(pagedShadowCandidatesEntries()),
+    PAGED_SHADOW_RENDER_COPIES_BINDING,
   ])
 })

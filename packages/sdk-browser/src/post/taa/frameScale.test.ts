@@ -36,7 +36,7 @@ test('a moving, a convergence, a quiet and a still image all draw at the control
   assert.deepEqual([scaleControl(rt).drawn, scaleControl(rt).steered], [moving, true], 'still')
   const ahead = [0, 0]
   aheadTaaImage(rt, ahead, new Float64Array(2))
-  assert.deepEqual(ahead, rt.gpu.targetSize, 'the custom depth sizes it as the image is drawn')
+  assert.deepEqual(ahead, rt.gpu.targetSize, 'the marked depth sizes it as the image is drawn')
   // A capture drawn aside whose view has the pass off (the last image of fewer than four, drawn
   // without temporal antialiasing): no accumulation, no scale.
   rt.capture.capturing = true

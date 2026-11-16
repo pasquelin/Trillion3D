@@ -398,7 +398,7 @@ export type RagdollGuides = Group & {
 /** How a ragdoll is made (`ragdoll.make(root, asset, options)`, `model.ragdoll(asset, options)`). */
 export interface RagdollOptions {
   /** What its parts are to the other bodies and the scene queries; the `Ragdoll` profile by
-   *  default: the physics body channel, the pawn and the visibility channel ignored, as Unreal's
+   *  default: the physics body channel, the avatar and the visibility channel ignored, as Unreal's
    *  Ragdoll profile. @defaultValue {"profile": "Ragdoll"} */
   collision?: CollisionOptions
 }

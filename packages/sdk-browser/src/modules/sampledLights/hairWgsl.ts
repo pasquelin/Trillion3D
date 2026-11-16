@@ -2,7 +2,7 @@
  * THE SAMPLED LIGHTING OF THE HAIR STRANDS (`sampledLightsHairStrands`): the lights of each compacted strand sample are drawn by samples, and the transmittance of the strands toward each is traced
  * through the hair voxels, in two passes over the samples of the strands (`modules/hair/lighting.ts` lights them after).
  *
- * - `hairSampleMain`: one thread a sample. The lights of its cell of the light grid that share a lighting channel with it are offered to a stratified sampler by the luminance of the light they give it
+ * - `hairSampleMain`: one thread a sample. The lights of its cell of the light grid that share a light group with it are offered to a stratified sampler by the luminance of the light they give it
  *   (the hair BSDF, a mask that holds no hair; an estimate of power, range and falloff drops the faint ones first), each of the sample's `count` draws keeps one by a weighted reservoir, and writes the light's rank and its weight (the sum of the weights over the weight kept).
  *   With `flags.x` bit 0 the sun joins the draw and the rest the components of the fibre's scattering; `flags.y` is the block of pixels (across, down << 4) that draw with the same random numbers.
  * - `hairMaskMain`: one thread a sample, for each of its draws: the ray from the sample toward the point of the light the draw picks (`lightSampleTrace`) is marched through its macro group's voxels

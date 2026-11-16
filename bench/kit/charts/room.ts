@@ -50,8 +50,7 @@ export const SKY = '#9fb4c8'
 /** The passes a chart keeps out of its world — by a ghost chart's isolation, so that only the pass
  *  under test can leave the trail it looks for, each chart's header saying which and why that hides
  *  no interaction it judges; by a pass's own switch on a chart of every pass (`car.ts`) —: the
- *  indirect light (its screen probes off), the reflections (their level off), the short-range
- *  occlusion (off), the temporal antialiasing (off); and the bloom (off), which keeps no history but
+ *  indirect light (its view probes off), the reflections (their level off), the near occlusion (off), the temporal antialiasing (off); and the bloom (off), which keeps no history but
  *  spreads a bright mover's hue round where it is now, past any box its proof reads that place by. */
 interface KeptOut {
   indirect?: boolean
@@ -69,7 +68,7 @@ function keepOut(
   world: ChartWorld,
   { indirect, reflections, occlusion, temporal, bloom }: KeptOut,
 ) {
-  if (indirect !== undefined) world.indirectLight = { screenProbes: indirect ? 'off' : null }
+  if (indirect !== undefined) world.indirectLight = { viewProbes: indirect ? 'off' : null }
   if (reflections !== undefined)
     world.reflections = { reflectionQuality: reflections ? 'off' : null }
   if (occlusion !== undefined)
@@ -105,12 +104,12 @@ export function switchPasses(
 }
 
 /** The switches by which a node takes part in the passes that light the room, by what a chart
- *  keeps it from (`keepFrom`): casting its shadow, its contact shadow, giving the surface cache its
- *  cards, standing in the distance fields, being seen by the reflections' captures and rays. */
+ *  keeps it from (`keepFrom`): casting its shadow, its contact shadow, giving the surface atlas its
+ *  imprints, standing in the distance fields, being seen by the reflections' captures and rays. */
 const SWITCHES = {
   shadow: ['castShadow'],
   contact: ['castContactShadow'],
-  cards: ['affectIndirectLighting'],
+  imprints: ['affectIndirectLighting'],
   fields: ['affectDistanceFieldLighting'],
   reflections: ['visibleInReflections', 'visibleInRayTracing'],
 } as const

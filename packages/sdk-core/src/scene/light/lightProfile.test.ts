@@ -3,8 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LIGHT_FIELD, baseOf, brightnessOf } from './fields.ts'
 import {
-  LIGHT_FUNCTION_ENTRIES,
-  LIGHT_FUNCTION_SHIFT,
+  LIGHT_PATTERN_ENTRIES,
+  LIGHT_PATTERN_SHIFT,
   LIGHT_PROFILE_SLICES,
   type SceneLight,
 } from './contracts.ts'
@@ -186,7 +186,7 @@ test('the lane holds the slice plus one', () => {
 const kindWord = (store: ReturnType<typeof createSceneLightStore>, slot: number) =>
   new Uint32Array(store.packed.buffer)[baseOf(slot) + LIGHT_FIELD.kind]!
 
-test("the store holds a light's slice in its kind word, beside the light function, and carries it where the light moves", () => {
+test("the store holds a light's slice in its kind word, beside the light pattern, and carries it where the light moves", () => {
   const store = createSceneLightStore()
   const named = { iesProfile: 'p', emitterAxis: forward }
   store.add(spot({ id: 'a', ...named }))
@@ -195,10 +195,10 @@ test("the store holds a light's slice in its kind word, beside the light functio
   assert.equal(store.lightProfileSliceOf(0), -1, 'no slice until the atlas gives one')
   store.assignLightProfile(0, 5)
   store.assignLightProfile(1, LIGHT_PROFILE_SLICES - 1)
-  store.assignLightFunction(0, 3)
+  store.assignLightPattern(0, 3)
   assert.equal(store.lightProfileSliceOf(0), 5)
-  assert.equal(store.lightFunctionOf(0), 3)
-  assert.equal((kindWord(store, 0) >>> LIGHT_FUNCTION_SHIFT) % LIGHT_FUNCTION_ENTRIES, 3)
+  assert.equal(store.lightPatternOf(0), 3)
+  assert.equal((kindWord(store, 0) >>> LIGHT_PATTERN_SHIFT) % LIGHT_PATTERN_ENTRIES, 3)
   // The first light goes: the last takes its slot and its slice.
   const epoch = store.profileEpoch
   store.remove('a')

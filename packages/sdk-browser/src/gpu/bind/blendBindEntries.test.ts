@@ -70,10 +70,10 @@ test('the clouds’ shade and the cloud image the translucent vertices read are 
       .sort()
   assert.deepEqual(kinds(CLOUD_SHADE), ['sampler', 'texture', 'uniform'])
   assert.deepEqual(kinds(CLOUD_FOG), ['sampler', 'texture', 'texture', 'uniform'])
-  // The shade's after the light functions' atlas, the cloud image's past the fog's lists of tiles;
+  // The shade's after the light patterns' atlas, the cloud image's past the fog's lists of tiles;
   // the fragment stage has no room for them: the binding numbers are past those it reads.
-  assert.ok(CLOUDS.every((n) => n > BLEND_BINDINGS.lightFunctionAtlas))
-  assert.ok(CLOUD_FOG.every((n) => n > BLEND_BINDINGS.lightFunctionAtlas + 3))
+  assert.ok(CLOUDS.every((n) => n > BLEND_BINDINGS.lightPatternAtlas))
+  assert.ok(CLOUD_FOG.every((n) => n > BLEND_BINDINGS.lightPatternAtlas + 3))
   // No layout without them: the entries bound are the layout's, program or none.
   const atlas = { views: [], pages: { buffer: {} } }
   const resources = { textures: { color: atlas, data: atlas }, uniformSize: 144 }

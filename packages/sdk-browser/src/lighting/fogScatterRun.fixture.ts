@@ -87,12 +87,12 @@ export function scatter(
     loads?: number[][]
     /** Where the camera of the image before stood, where it is not where this one does. */
     previousEye?: V3
-    /** The local fog volumes' block of the light buffer (`directLights.localFog`), zero where none. */
+    /** The fog spheres' block of the light buffer (`directLights.localFog`), zero where none. */
     localFog?: number[][]
-    /** The translucency volume the image made (its cells with a last word of 1, the slices' law): the cells then read
+    /** The translucent light volume the image made (its cells with a last word of 1, the slices' law): the cells then read
      *  `giTexels` — the ambient light in the first half of the slices, the three linear bands' weights in the second —
      *  at the places `giTaps` keeps. */
-    translucencyGi?: NonNullable<Parameters<typeof image>[3]>['translucencyGi']
+    translucentBounce?: NonNullable<Parameters<typeof image>[3]>['translucentBounce']
     giTexels?: [number[], number[]]
     giTaps?: number[][]
     /** The lights (a bit a rank, 32 ranks a word) whose ray traced shadow the volume holds, and the words of the cell as they read: a bit set where the ray reached the light (the volume holds the blocked ones). A number is the first word. */
@@ -114,7 +114,7 @@ export function scatter(
       sunRank: world.sunRank ?? -1,
       previous,
       resource: image(CAM).grid,
-      translucencyGi: world.translucencyGi,
+      translucentBounce: world.translucentBounce,
       tracedWords: heldWords.length,
     },
   )
@@ -158,8 +158,8 @@ export function scatter(
       world.shadowReads?.push(light.params[0]),
       world.shade ?? 1
     ),
-    // No light function in the cell: every light as it is (`lightFunctionReadWgsl` has its own proofs).
-    lightFunctionOf: () => [1, 1, 1],
+    // No light pattern in the cell: every light as it is (`lightPatternReadWgsl` has its own proofs).
+    lightPatternOf: () => [1, 1, 1],
     // The sky light: its diffuse light along any direction (`skyLightDiffuseSimple`), the scattering intensity it
     // lights the volume by (none where the scene has no sky light), whether one shines.
     skyLightApplied: () => !!world.sky && world.skyLight !== false,
@@ -167,7 +167,7 @@ export function scatter(
     skyLightDiffuseSimple: () => world.sky ?? [0, 0, 0],
     // No clouds' shade over the sun.
     cloudShadowOnSurface: () => 1,
-    lightFunctionFogLocalOf: () => [1, 1, 1],
+    lightPatternFogLocalOf: () => [1, 1, 1],
     // Nor does the sun (`sunFunction/readWgsl.ts` has its own proofs).
     fogSunFunctionOf: () => [1, 1, 1],
     textureSampleLevel: (texture: unknown, _s: unknown, uvw: number[]) =>

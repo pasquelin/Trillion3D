@@ -15,8 +15,8 @@ import { branchTags, gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { addressFlag } from '../../session/host/addressFlag.ts'
 import type { GpuTimingSample } from './gpu/types.ts'
-import { VSM_PROJECTION_PASS } from './stage/passLabels.ts'
-import { VSM_PROJECTION_GROUP_SIZE } from '../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_PROJECTION_PASS } from './stage/passLabels.ts'
+import { PAGED_SHADOW_PROJECTION_GROUP_SIZE } from '../../lighting/shadows/pagedShadow/constants.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { passTotals } from './stage/mapping.ts'
 
@@ -53,14 +53,14 @@ export function createGpuLog(device: GPUDevice) {
     next = sample.frame + EVERY_FRAMES
     // Each pass's own share, its instances summed; '-' where one went untimed.
     const own = passTotals(sample.passes, byName)
-    // The projection's groups over the size drawn now (`encodeVsmFrame`), the timed image's scale
+    // The projection's groups over the size drawn now (`encodePagedShadowFrame`), the timed image's scale
     // beside it: a sample describes an image a few frames past.
     const cpu = images ? ` cpu ${ms(cpuSum / images)} ms` : '',
       raf = rafImages ? ` raf ${ms(rafSum / rafImages)}/${ms(rafMax)} ms` : ''
     images = cpuSum = rafImages = rafSum = rafMax = 0
     const [width, height] = rt.gpu.targetSize,
       [displayWidth, displayHeight] = rt.gpu.displaySize,
-      side = VSM_PROJECTION_GROUP_SIZE,
+      side = PAGED_SHADOW_PROJECTION_GROUP_SIZE,
       x = ceilDiv(width, side),
       y = ceilDiv(height, side)
     console.log(
@@ -73,7 +73,7 @@ export function createGpuLog(device: GPUDevice) {
         (typeof sample.renderScale === 'number'
           ? ` timed at scale ${sample.renderScale.toFixed(3)}`
           : '') +
-        (own.has(VSM_PROJECTION_PASS)
+        (own.has(PAGED_SHADOW_PROJECTION_PASS)
           ? ` projection ${x}x${y} groups = ${x * side}x${y * side} = ${x * y * side * side} px`
           : ' no projection') +
         ' |' +

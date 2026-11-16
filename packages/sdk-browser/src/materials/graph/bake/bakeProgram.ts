@@ -205,7 +205,7 @@ function texturesOf(
     .filter((slot) => slot.source === undefined)
     .map((slot, rank) => {
       const node = nodeOfSlot(graph, slot)
-      if (node === undefined) throw graphError('a texture of a material function is not baked')
+      if (node === undefined) throw graphError('a texture of a material part is not baked')
       return textureOf(textures[rank], files?.[node], node)
     })
 }

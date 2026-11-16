@@ -1,6 +1,6 @@
 import { deviceMade, madeNow, validated } from '../../gpu/core/errorScope.ts'
 import { ledgerTentative } from '../../gpu/core/deviceLedger.ts'
-import { makeVsmMask } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
+import { makePagedShadowMask } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { drawnViewChanged, type WebgpuView } from '../backend/state/view.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
@@ -49,7 +49,7 @@ function targetsMade(
   allocation: ReturnType<typeof targetAllocationOf>,
 ) {
   const { diag } = rt
-  onView(rt, view, () => makeVsmMask(rt, device))
+  onView(rt, view, () => makePagedShadowMask(rt, device))
   diag.traceDiagnostic(
     'targets-transition',
     'GPU targets allocated after transition',

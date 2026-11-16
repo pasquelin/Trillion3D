@@ -20,7 +20,7 @@ export type {
   HlodMeshBuildWire,
   MeshAssemblySettingsWire,
   MeshBuildSettingsWire,
-  MeshCardsSettingsWire,
+  MeshImprintsSettingsWire,
   MeshInputSettingsWire,
   MeshVoxelSettingsWire,
 } from './meshBuildAbi.ts'
@@ -28,7 +28,7 @@ export type {
   DisplacementMapWire,
   MeshDisplacementBakeSettingsWire,
 } from './displacementBakeAbi.ts'
-export type { MeshDistanceFieldSettingsWire } from './distanceFieldAbi.ts'
+export type { MeshFieldSettingsWire } from './distanceFieldAbi.ts'
 export type {
   LightmapBakeOption,
   LightmapBakeSky,

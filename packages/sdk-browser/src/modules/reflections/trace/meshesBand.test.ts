@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import type { WorldFieldSettings } from '../../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { fieldBandOf } from '../../../lighting/reflections/frame.ts'
 import { lanesOf, reflections } from '../../../lighting/reflections/viewLanes.fixture.ts'
@@ -36,7 +36,7 @@ const near = (a: number, b: number, what: string) =>
 
 /** What the stage does with the ray the screen missed 2 cm on, its pixel 10 m from the eye, the meshes of its cell meeting it `meets`
  *  centimetres from its start: the reach it is traced to (centimetres), what it writes in the fresh grid, and its entry in the list of the
- *  rays missed after it. `carded`: whether a card lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
+ *  rays missed after it. `carded`: whether a imprint lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
 function traced(field: typeof BAND, meets: number, carded = true) {
   const reaches: number[] = []
   const stores: { radiance: number[]; distance: number }[] = []
@@ -94,11 +94,11 @@ test('a ray grazing a mirror meets the floor of the car over it past the trace d
   near(floatOf(before.entry[1]!), 1.8, 'from the trace distance')
 })
 
-test('a mesh hit no card lights takes the light such a surface is taken to give, never black (kills: the meshes’ fields stage answering a card-less hit black)', () => {
+test('a mesh hit no imprint lights takes the light such a surface is taken to give, never black (kills: the meshes’ fields stage answering a imprint-less hit black)', () => {
   const dark = traced(BAND, FLOOR, false)
   assert.equal(dark.stores.length, 1)
   assert.deepEqual(dark.stores[0]!.radiance, [0.7, 0.8, 0.9])
-  assert.deepEqual(traced(BAND, FLOOR).stores[0]!.radiance, [0.1, 0.2, 0.3], 'a card’s')
+  assert.deepEqual(traced(BAND, FLOOR).stores[0]!.radiance, [0.1, 0.2, 0.3], 'a imprint’s')
 })
 
 test('a ray the band holds no mesh for goes on to the field from the trace distance, never past it: what the meshes listed near its pixel do not hold, the field still meets', () => {
@@ -136,18 +136,18 @@ test('the band is four half voxels of the field over the surface’s plane, the 
 
 test('the band’s words are the finest clipmap’s half voxel and the half voxel per metre the clipmaps grow by, where the field is marched; none elsewhere', () => {
   const field = {
-    globalDistanceFieldClipmaps: 4,
-    globalDistanceFieldFastCameraMode: false,
-    globalDistanceFieldResolution: 128,
-    globalDistanceFieldViewDistance: 20000,
-    globalDistanceFieldClipmapExponent: 2,
-  } as unknown as GlobalDistanceFieldSettings
+    worldFieldClipmaps: 4,
+    worldFieldFastCameraMode: false,
+    worldFieldResolution: 128,
+    worldFieldViewDistance: 20000,
+    worldFieldClipmapExponent: 2,
+  } as unknown as WorldFieldSettings
   // 128 voxels rounded up to 140 (whole groups of four pages of seven), a half side of 20000 / 2³ cm.
   const [voxel, slope] = fieldBandOf(field, true, [9, 9])
   near(voxel, 2500 / 140 / 100, 'the finest half voxel, metres')
   near(slope, 2 / 140, 'the exponent over the voxels along a clipmap')
   assert.deepEqual(fieldBandOf(field, false, [9, 9]), [0, 0], 'the scene’s triangles answer')
-  assert.deepEqual(fieldBandOf({ ...field, globalDistanceFieldClipmaps: 0 }, true, [9, 9]), [0, 0])
+  assert.deepEqual(fieldBandOf({ ...field, worldFieldClipmaps: 0 }, true, [9, 9]), [0, 0])
   assert.deepEqual(fieldBandOf(undefined, true, [9, 9]), [0, 0], 'no field')
   const lanes = (extra: object) =>
     lanesOf({ settings: reflections({}), ...extra })

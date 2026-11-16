@@ -239,7 +239,7 @@ test('the atmosphere’s and the fog’s rules give the reference’s defaults: 
     horizontalLimit: 0,
     inMainView: true,
     inSkyCapture: true,
-    inReflectionCaptures: true,
+    inCubeCaptures: true,
     holdout: false,
     skyLightScattering: { strength: 0, roughness: 0.15 },
   })

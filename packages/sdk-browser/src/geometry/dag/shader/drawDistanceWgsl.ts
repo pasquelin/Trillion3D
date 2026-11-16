@@ -35,7 +35,7 @@ import { DAG_COPIES_BINDING } from './bindings.ts'
  * `testRoot`), by its mark word's bit (`DRAW_DISTANCE_MARK`) before it reads a distance word: a
  * placement that names none costs no load. A packing no placement of which names a distance says so
  * (`CULL_NO_DRAW_DISTANCES`, `../uniforms.ts`). The sun's casters are tested at the centre
- * (`vsmRenderOutsideDrawDistance`).
+ * (`pagedShadowRenderOutsideDrawDistance`).
  *
  * A group of the placement tree, up to `TREE_SPAN` placements, holds the nearest and the farthest
  * distance of its placements, fitted with its box (`../tree/treeRefitWgsl.ts`; `TREE_DRAW_NEAR`,

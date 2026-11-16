@@ -3,7 +3,7 @@
 // quiet window, the mesh draws it from a static resource — its coarser levels and its tree — cut once,
 // and no frame after cuts it again; the next stroke draws from a dynamic resource at its first
 // rewrite. As the reference draws an edited landscape its static way again once its edits stopped
-// for a lag (`ALandscapeProxy::UpdateNaniteRepresentation`).
+// for a lag.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'

@@ -124,7 +124,7 @@ export function encodeRasterTiles(
     ],
   })
   const pass = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid raster tiles',
+    label: 'Trillion3D density volume grid raster tiles',
   })
   run(pass, passes.tiles.pipeline, tilesGroup, groupsOf(c.resolution))
   run(pass, passes.args.pipeline, argsGroup, [1, 1, 1])
@@ -193,13 +193,13 @@ export function encodeRasterizeVolume(
     ],
   })
   const first = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid samples',
+    label: 'Trillion3D density volume grid samples',
   })
   runIndirect(first, passes.prepareSamples.pipeline, prepare, raster.args, [offset])
   first.end()
   c.source.sample(c.encoder, raster.samples, raster.args)
   const last = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid rasterize',
+    label: 'Trillion3D density volume grid rasterize',
   })
   runIndirect(last, passes.rasterize.pipeline, fold, raster.args, [offset])
   last.end()

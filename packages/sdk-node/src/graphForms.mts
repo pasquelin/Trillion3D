@@ -12,7 +12,7 @@ export type {
   FunctionInputOptions,
   FunctionInputType,
   FunctionOutput,
-  MaterialFunction,
+  MaterialPart,
 } from '../../sdk-core/src/world/material/graph/functions.ts'
 export type {
   GraphData,

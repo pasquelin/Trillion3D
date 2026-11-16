@@ -2,8 +2,8 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
-import { clipmapExtent } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { clipmapExtent } from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
@@ -11,7 +11,7 @@ import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
 import { STREAM_BLOCK, STREAM_ENTRIES, STREAMING_SHADER } from './streamingWgsl.ts'
 
-const PASS: GPUComputePassDescriptor = { label: 'Trillion3D mesh distance field streaming' }
+const PASS: GPUComputePassDescriptor = { label: 'Trillion3D mesh field streaming' }
 
 /**
  * THE GPU'S ASKS OF THE ATLAS, and their return: each frame, when no answer is waiting for more
@@ -28,7 +28,7 @@ const REQUEST_BYTES = (MAX_STREAMING_REQUESTS * 2 + 1) * 4
 export interface StreamingInputs {
   /** The camera, centimetres. */
   readonly origin: readonly [number, number, number]
-  readonly settings: GlobalDistanceFieldSettings
+  readonly settings: WorldFieldSettings
   readonly assets: number
   readonly objects: number
 }
@@ -47,10 +47,10 @@ function createStreamingStages(device: GPUDevice, sceneLayout: GPUBindGroupLayou
   ]
   const stages = startedComputeStages(
     device,
-    'Trillion3D mesh distance field streaming',
+    'Trillion3D mesh field streaming',
     device.createPipelineLayout({ bindGroupLayouts: layouts }),
     device.createShaderModule({
-      label: 'Trillion3D mesh distance field streaming',
+      label: 'Trillion3D mesh field streaming',
       code: STREAMING_SHADER,
     }),
     Object.values(STREAM_ENTRIES),
@@ -66,8 +66,8 @@ function fillBlock(
   capacity: number,
 ) {
   const at = STREAM_BLOCK.at
-  const clipmaps = settings.globalDistanceFieldClipmaps
-  ints[at.forceMips] = settings.meshDistanceFieldForceMips
+  const clipmaps = settings.worldFieldClipmaps
+  ints[at.forceMips] = settings.meshFieldForceMips
   ints[at.maxRequests] = MAX_STREAMING_REQUESTS
   ints[at.assets] = assets
   ints[at.capacity] = capacity
@@ -102,12 +102,12 @@ function dispatchStreaming(
 function createStreamingBuffers(device: GPUDevice) {
   return {
     params: device.createBuffer({
-      label: 'Trillion3D mesh distance field streaming block',
+      label: 'Trillion3D mesh field streaming block',
       size: STREAM_BLOCK.words * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
     requests: device.createBuffer({
-      label: 'Trillion3D mesh distance field requests',
+      label: 'Trillion3D mesh field requests',
       size: REQUEST_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     }),
@@ -117,7 +117,7 @@ function createStreamingBuffers(device: GPUDevice) {
 /** The wanted mips of `capacity` assets. */
 const createWanted = (device: GPUDevice, capacity: number) =>
   device.createBuffer({
-    label: 'Trillion3D mesh distance field wanted mips',
+    label: 'Trillion3D mesh field wanted mips',
     size: capacity * 4,
     usage: GPUBufferUsage.STORAGE,
   })
@@ -142,7 +142,7 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
   let answer: Uint32Array | undefined
   const ring = createReadbackRing(
     device,
-    { label: 'Trillion3D mesh distance field answers', bytes: REQUEST_BYTES, count: 4 },
+    { label: 'Trillion3D mesh field answers', bytes: REQUEST_BYTES, count: 4 },
     (mapped) => {
       answer = new Uint32Array(mapped.slice(0, REQUEST_BYTES))
     },

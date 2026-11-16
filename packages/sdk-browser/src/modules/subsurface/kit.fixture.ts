@@ -8,7 +8,7 @@ export { sssArgsProgram, sssComputeProgram, sssRasterProgram } from './programs.
 export type { SubsurfaceShape } from './shape.ts'
 
 /** The scattering's frame, for a test that reads which clock its noise turns on
- *  (`surfaceCache/lighting/phase.test.ts`). */
+ *  (`surfaceAtlas/lighting/phase.test.ts`). */
 export const SUBSURFACE_FRAME_SOURCE = new URL('./frame.ts', import.meta.url)
 
 /** The scattering's code, loaded as its family loads it (`session/host/families.ts`): for a test

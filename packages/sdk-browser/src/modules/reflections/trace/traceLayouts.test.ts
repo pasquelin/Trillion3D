@@ -1,5 +1,5 @@
 // The layouts of the reflection trace's kernels (`traceLayouts`) hold every binding of group 0 the kernel's code reaches
-// (a pipeline asks the layout for each one it uses), and the scene stage, which reads the surface cache, holds the layers a
+// (a pipeline asks the layout for each one it uses), and the scene stage, which reads the surface atlas, holds the layers a
 // hit reads and no more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -58,7 +58,7 @@ test('the scene stage reads the cache’s depth, direct, indirect and final laye
   ])
     assert.ok(names.includes(name), name)
   // The library's layers beside those a hit reads, the albedo, normal and emission, are in no kernel's reach nor its layout.
-  const reads = [B.cards, B.cards + 1, B.cards + 7, B.cards + 8]
+  const reads = [B.imprints, B.imprints + 1, B.imprints + 7, B.imprints + 8]
   const layers = [...program.matchAll(/@group\(0\)\s*@binding\((\d+)\)\s*var\s+(sc\w+Atlas)/g)]
   assert.deepEqual(
     layers.filter(([, binding]) => !reads.includes(Number(binding))).map(([, , name]) => name),
@@ -72,7 +72,7 @@ test('the scene stage reads the cache’s depth, direct, indirect and final laye
     reads.every((binding) => held.includes(binding)),
     'what a hit reads is bound',
   )
-  assert.ok(![B.cards + 2, B.cards + 3, B.cards + 4].some((binding) => held.includes(binding)))
+  assert.ok(![B.imprints + 2, B.imprints + 3, B.imprints + 4].some((binding) => held.includes(binding)))
 })
 
 test('the ray generation alone draws a ray’s direction, from the blue noise at the grid texel and the image’s turn, and no other kernel reads it', () => {

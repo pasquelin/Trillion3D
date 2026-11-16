@@ -2,13 +2,13 @@ import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 import { HV_INTERSECT_AABB } from './intersectAabbWgsl.ts'
 
 /**
- * THE LIVE SHADING OF A HETEROGENEOUS VOLUME: the pipeline the volumes take by default
- * (`r.HeterogeneousVolumes.Preshading` is 0, `HeterogeneousVolumes.cpp:186-191`, the branch at
+ * THE LIVE SHADING OF A DENSITY VOLUME: the pipeline the volumes take by default
+ * ( is 0, the branch at
  * `:1252-1297`). The volume's material is evaluated at each step of the march, never baked into a
  * grid first. A pass marches the ray of each pixel of the (downsampled) image through the volume's
  * bounds, from the camera to the opaque surface, adding the volume's emission and the light it
- * scatters toward the eye, and keeping the transmittance (`HeterogeneousVolumesLiveShadingPipeline.usf`,
- * `RenderSingleScatteringWithLiveShading`; the march `HeterogeneousVolumesRayMarchingUtils.ush`,
+ * scatters toward the eye, and keeping the transmittance (
+ * `RenderSingleScatteringWithLiveShading`; the march,
  * `RayMarchSingleScattering`). Before it, a pass fills the lighting cache: for each voxel of a 3D
  * texture over the bounds, the light the lights give the voxel's centre, shadowed by the scene and
  * by the volume itself (`RenderLightingCacheWithLiveShadingCS`, `ComputeInscattering`), so that the
@@ -19,7 +19,7 @@ import { HV_INTERSECT_AABB } from './intersectAabbWgsl.ts'
  * - `hv`, a uniform of `HvVolume`;
  * - `hvSampleExtinction`, `hvSampleAlbedo`, `hvSampleEmission(local, world)->vec3f`, the volume
  *   material's three outputs at a point (`subsurfaceColor`, `baseColor`, `emissive`;
- *   `HeterogeneousVolumesLiveShadingUtils.ush`, `SampleExtinctionCoefficients` held to
+ *`SampleExtinctionCoefficients` held to
  *   [0, 65000], the emission the same, the albedo to [0, 1]);
  * - `hvSampleLightingCache(uvw)->vec3f` (the cache, filtered), `hvFog(cameraRelative, rayT)->vec4f`
  *   (the height and volumetric fog at a point of the ray: radiance in rgb, transmittance in alpha;

@@ -9,7 +9,7 @@ import { defineModule } from '../descriptor.ts'
  * place: while it runs, the settings as every layer resolves them (a saved scene, the page, the
  * editor) decide, as before the module. Off, the image is the one `reflectionQuality: 'off'` draws —
  * no ray traced, the surfaces reading the probes' field, the reflection view still staged for the
- * screen probes and the translucency's light — and the see-through surfaces are drawn by the raster:
+ * view probes and the translucency's light — and the see-through surfaces are drawn by the raster:
  * nothing of its code is fetched and the trace holds nothing on the GPU. The settings stay as written
  * and trace again when it is switched back on. It has no parts.
  */

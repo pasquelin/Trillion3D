@@ -23,7 +23,7 @@ import { quadAsked } from './captureQuad.fixture.ts'
 
 const SIZE = { width: 16, height: 16 }
 
-/** A reflection capture's job, its views' every surface rough (the surfaces' rewrite drawn with),
+/** A cube capture's job, its views' every surface rough (the surfaces' rewrite drawn with),
  *  of no camera: what is read here is the slot. */
 const ROUGH: HdrViewsJob = {
   size: 8,
@@ -36,7 +36,7 @@ test('an engine capture takes the slot at its call: a second asked in that step 
   const { rt, due } = await quadAsked()
   // Its programs landed, as the captures' look waits for them.
   await surfaceRewritePipeline(rt.gpu.device!).prepare()
-  // All in one step, as one submit asks them: a reflection capture, another, the sky light's look.
+  // All in one step, as one submit asks them: a cube capture, another, the sky light's look.
   const first = captureHdrViews(rt, ROUGH)
   assert.equal(captureSlotTaken(rt.capture), true, 'taken at the call, in the step of its check')
   const second = captureHdrViews(rt, ROUGH)

@@ -1,13 +1,13 @@
 /**
  * How the reflections' scene rays ended, each ray of the scene stage counted once: no distance field to march
- * (`noField`); the march met a surface and the surface cache gave its light (`hit`); the march met nothing and the
+ * (`noField`); the march met a surface and the surface atlas gave its light (`hit`); the march met nothing and the
  * ray left the scene to the environment (`open`); the screen's far trace answered what left it (`distant`); the screen's
- * surface was closer than the march can tell, no march made (`bound`); a surface no card lights is a `hit`, black.
+ * surface was closer than the march can tell, no march made (`bound`); a surface no imprint lights is a `hit`, black.
  */
 export interface ReflectionSceneEnded {
   /** The rays with no distance field to march. */
   noField: number
-  /** The rays whose march met a surface that the surface cache lit. */
+  /** The rays whose march met a surface that the surface atlas lit. */
   hit: number
   /** The rays whose march met nothing and left the scene to the environment. */
   open: number
@@ -36,7 +36,7 @@ export interface ReflectionFrameMetrics {
   sceneRays: number | null
   /** How the scene-stage rays ended, the counts of `ReflectionSceneEnded`; `null` when not counted. */
   sceneEnded: ReflectionSceneEnded | null
-  /** The steps the marches through the global distance field took, each ray's once (those that marched: not
+  /** The steps the marches through the world field took, each ray's once (those that marched: not
    *  `noField`, not `bound`): under 8, 16, 32, 64, 128, 256, 512, 1 024, 2 048, 4 096, 8 192, more. */
   sceneWork: number[] | null
 }

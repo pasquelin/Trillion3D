@@ -47,7 +47,7 @@ const velocityPrograms = oncePerDeviceKey((device: GPUDevice, offsets: WpoSet['p
 )
 /** The stage's programs of `device` and `wpo` (`velocityPrograms`): the flat one, the one for images
  *  that draw displaced surfaces, which the image's tessellation waits for
- *  (`../../visibility/tessellation/ready.ts`), the single-layer water's patch and the strands'. */
+ *  (`../../visibility/tessellation/ready.ts`), the thin water's patch and the strands'. */
 export const velocityProgram = (device: GPUDevice, wpo: WpoSet) =>
   velocityPrograms(device, wpo.programs)
 
@@ -295,7 +295,7 @@ function dispatchSurfaces(
   compute.end()
 }
 
-/** The single-layer water's patch of the vectors (`encodeWater`): the group of its depth, kept for
+/** The thin water's patch of the vectors (`encodeWater`): the group of its depth, kept for
  *  the view it names — made again where the depth moved. None while its program compiles
  *  (`landedStage`): the water's texels keep the surfaces' own vectors meanwhile. */
 function waterPatch(device: GPUDevice, { water, waterLayout }: ReturnType<typeof velocityProgram>) {
@@ -363,7 +363,7 @@ function velocityPass(
       dispatchSurfaces(encoder, pipeline, group, render)
       return true
     },
-    /** The vectors of the texels the single-layer water covers (its depth `waterDepth` nearer than the
+    /** The vectors of the texels the thin water covers (its depth `waterDepth` nearer than the
      *  stage's own), rewritten as the camera's alone at the water's depth. None before the stage ran
      *  this image. */
     encodeWater(steps: ComputeRun, waterDepth: GPUTextureView) {
@@ -458,7 +458,7 @@ export function createVelocity(device: GPUDevice, wpo: WpoSet = NO_WPO) {
      *  (`TaaFrameState.tessellated`), or the one drawn with last while the flat one compiles
      *  (`velocityPass`); whether it was encoded: not where no program landed yet. */
     encode: pass.encode,
-    /** Rewrites the vectors of the texels the single-layer water covers (`velocityPass`). */
+    /** Rewrites the vectors of the texels the thin water covers (`velocityPass`). */
     encodeWater: pass.encodeWater,
     /** Rewrites the vectors of the texels the hair strands cover (`velocityPass`). */
     encodeHair: pass.encodeHair,

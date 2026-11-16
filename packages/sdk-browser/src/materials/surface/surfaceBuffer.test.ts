@@ -148,7 +148,7 @@ test('every flag the resolve writes fits the flags word unchanged, in eight bits
   }
 })
 
-test('a surface wears the marks of its object in its flags: first person, lets the contact shadow rays through, its lighting channels', () => {
+test('a surface wears the marks of its object in its flags: first person, lets the contact shadow rays through, its light groups', () => {
   const { withPageMarks } = shaderRun<{
     withPageMarks: (out: { flags: number }, marks: number) => { flags: number }
   }>(SHADE_SHADER, ['withPageMarks'], {})

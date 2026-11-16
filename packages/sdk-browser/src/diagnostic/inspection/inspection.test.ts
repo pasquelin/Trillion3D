@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOX_CORNER_VALUES } from '../../visibility/hiz/corners.ts'
-import { frame, VsmCacheManager } from '../../modules/shadows/kit.fixture.ts'
+import { frame, PagedShadowCacheManager } from '../../modules/shadows/kit.fixture.ts'
 import {
-  VSM_ENTRY_DRAWABLE_BIT,
-  VSM_ENTRY_MAPPED_BIT,
-} from '../../lighting/shadows/vsm/constants.ts'
+  PAGED_SHADOW_ENTRY_DRAWABLE_BIT,
+  PAGED_SHADOW_ENTRY_MAPPED_BIT,
+} from '../../lighting/shadows/pagedShadow/constants.ts'
 import { inspectedCamera } from './camera.ts'
 import { cameraAt } from './inspection.fixture.ts'
 import { inspectedClusters, type ClusterSnapshot } from './clusters.ts'
@@ -81,7 +81,7 @@ test('the inspected clusters: world boxes, levels, kept or missing, and the cutâ
 
 /** The sun's clipmap of the fixture, its entry given ids, as a plan leaves it. */
 function sunMaps(eye: number[]) {
-  const cache = new VsmCacheManager({ poolPages: 1024 })
+  const cache = new PagedShadowCacheManager({ poolPages: 1024 })
   const clipmap = frame(cache, eye)
   clipmap.cacheEntry.mapId = 0
   const maps = snapshotShadowMaps([clipmap.cacheEntry], () => 'directional')
@@ -97,10 +97,10 @@ test("a sun's shadow pages placed in the world, drawn or cached, its fallbacks l
   assert.equal(map.seen, true)
   assert.ok(shadowTableRows(maps) >= 129)
   const words = new Uint32Array(width * 192)
-  words[64 * width + 64] = (VSM_ENTRY_MAPPED_BIT | VSM_ENTRY_DRAWABLE_BIT) >>> 0
-  words[0] = VSM_ENTRY_MAPPED_BIT >>> 0
+  words[64 * width + 64] = (PAGED_SHADOW_ENTRY_MAPPED_BIT | PAGED_SHADOW_ENTRY_DRAWABLE_BIT) >>> 0
+  words[0] = PAGED_SHADOW_ENTRY_MAPPED_BIT >>> 0
   // Mapped through a coarser level: not a page of this one.
-  words[5 * width + 9] = (VSM_ENTRY_MAPPED_BIT | (2 << 20)) >>> 0
+  words[5 * width + 9] = (PAGED_SHADOW_ENTRY_MAPPED_BIT | (2 << 20)) >>> 0
   const shadow = decodeShadowMap(map, words, width)
   assert.equal(shadow.mappedCount, 2)
   assert.equal(shadow.renderedCount, 1)
@@ -120,7 +120,7 @@ test("a sun's shadow pages placed in the world, drawn or cached, its fallbacks l
 })
 
 test("a local light's maps count their pages and place none; another view's suns are left out", () => {
-  const cache = new VsmCacheManager({ poolPages: 1024 })
+  const cache = new PagedShadowCacheManager({ poolPages: 1024 })
   const local = cache.lightEntryFor('lamp', 1)
   local.mapId = 3
   local.mapCaches[0].projectionData.finestMip = 4
@@ -135,7 +135,7 @@ test("a local light's maps count their pages and place none; another view's suns
   assert.equal(maps.filter((map) => map.light === 'sun').length, other.mapCaches.length)
   assert.equal(spot.side, 8)
   const words = new Uint32Array(64 * 16)
-  words[11 * 64 + 2] = VSM_ENTRY_MAPPED_BIT >>> 0
+  words[11 * 64 + 2] = PAGED_SHADOW_ENTRY_MAPPED_BIT >>> 0
   const shadow = decodeShadowMap(spot, words, 64)
   assert.equal(shadow.mappedCount, 1)
   assert.equal(shadow.pages.length, 0)

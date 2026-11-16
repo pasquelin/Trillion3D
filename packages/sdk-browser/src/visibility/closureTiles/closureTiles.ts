@@ -117,7 +117,7 @@ function resourcesFor(
 
 /**
  * The drawn view's closure tiles of the last image that listed them, none while its record holds one closure: the readers that iterate the
- * closures of the pixels (the screen probes' integration of the overflow tiles) dispatch over `args` and read their closure's region of `list`
+ * closures of the pixels (the view probes' integration of the overflow tiles) dispatch over `args` and read their closure's region of `list`
  * (`closureRegionOf`). They exist from the first image of a record of several closures on, whether or not the kernels are compiled: their words are
  * zero, an empty dispatch, until the kernels write them.
  */

@@ -31,7 +31,7 @@ function slicesAfterImage(session: ReturnType<typeof litSession>) {
 
 test('the row wants every image of a lit view where a light takes a shadow, and no other', () => {
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3)), true)
-  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'virtual-shadow-map-virtual-page')), true)
+  assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'paged-shadow-map-virtual-page')), true)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(0)), false)
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'clusters')), false, 'a raw view')
   assert.equal(SHADOWS_SLOT.wanted(runtimeOf(3, 'beauty', false)), false, 'the page group refused')
@@ -60,9 +60,9 @@ test("the code is fetched as the preparation starts, and the maps' pipelines are
     const code = await import('./shadowsCode.ts')
     return {
       ...code,
-      prepareVsmPipelines: (rt: WebgpuPagesRuntime, device: GPUDevice) => {
+      preparePagedShadowPipelines: (rt: WebgpuPagesRuntime, device: GPUDevice) => {
         begunBefore ??= steps.slice()
-        return code.prepareVsmPipelines(rt, device)
+        return code.preparePagedShadowPipelines(rt, device)
       },
     }
   })

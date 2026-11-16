@@ -7,19 +7,19 @@ import { controlSettingAccessors, type ControlSettings } from './controlsAccesso
 import type { CharacterSettings } from '../characterAccessors.ts'
 import { controlTargets, noVehicle, type CharacterSource } from './controlTargets.ts'
 import type { Guides } from '../../../modules/guides/engine.ts'
-import { noPawn } from './armChecks.ts'
+import { noAvatar } from './armChecks.ts'
 import { families } from '../../host/families.ts'
-import { pawnKind, type PawnTarget } from '../../../modules/pawn/engine.ts'
+import { avatarKind, type AvatarTarget } from '../../../modules/avatar/engine.ts'
 import { controllerSlot, controlState, type ControlState, type HandsDeps } from './controlsSlot.ts'
 import { createControlsLoop, type ControlsLoop } from './controlsLoop.ts'
 import { possession, type Possession } from './possession.ts'
 import { freeLock } from '../../../camera/controls/look.ts'
-import { pawnSwitch, type PawnSwitch } from '../../../modules/pawn/life/engine.ts'
+import { avatarSwitch, type AvatarSwitch } from '../../../modules/avatar/life/engine.ts'
 
 /** `possess`, `unpossess` and a `kind` written over `state` (`possession.ts`): the one check of a
- *  kind asked with a pawn in hand (`refused`: `NO_VEHICLE`, `NO_PAWN`), a kind taken asking its
- *  first frame — one written not —, a pawn let go released by the pawn family's part, which alone
- *  made what holds it (`PawnHands.release`). */
+ *  kind asked with a avatar in hand (`refused`: `NO_VEHICLE`, `NO_AVATAR`), a kind taken asking its
+ *  first frame — one written not —, a avatar let go released by the avatar family's part, which alone
+ *  made what holds it (`AvatarHands.release`). */
 function handsOf(
   state: ControlState,
   rebuild: () => void,
@@ -33,13 +33,13 @@ function handsOf(
     // The camera goes to what was taken: its first frame is asked.
     if (!written && state.enabled) invalidate()
   }
-  const refused = (kind: WorldControls, pawn: unknown) =>
-    kind === 'vehicle' && !hasVehicle() ? noVehicle() : kind === 'pawn' && !pawn ? noPawn() : null
-  return possession(state, switchTo, refused, (pawn) => state.hands?.release(pawn), report)
+  const refused = (kind: WorldControls, avatar: unknown) =>
+    kind === 'vehicle' && !hasVehicle() ? noVehicle() : kind === 'avatar' && !avatar ? noAvatar() : null
+  return possession(state, switchTo, refused, (avatar) => state.hands?.release(avatar), report)
 }
 
 /** The handle's own members: the controller's kind, whether it listens, its target. The pointer
- *  lock on `surface` is the handle's, not its controller's: a kind or a pawn changed keeps it. */
+ *  lock on `surface` is the handle's, not its controller's: a kind or a avatar changed keeps it. */
 function steering(
   state: ControlState,
   standingTarget: Vector3,
@@ -49,7 +49,7 @@ function steering(
 ) {
   return {
     /** Which controller steers the camera; set another name to switch. Set, it lets go of what
-     *  `possess` took; `'pawn'` is `possess`'s alone, refused with `NO_PAWN` with no pawn in hand,
+     *  `possess` took; `'avatar'` is `possess`'s alone, refused with `NO_AVATAR` with no avatar in hand,
      *  `'vehicle'` with `NO_VEHICLE` with no vehicle (`possession.ts`). */
     get kind() {
       return state.kind
@@ -100,7 +100,7 @@ function lifetime(
     set autoUpdate(on: boolean) {
       loop.autoUpdate = on
     },
-    /** Integrates a steered controller over `delta` seconds — a pawn's camera placed after its
+    /** Integrates a steered controller over `delta` seconds — a avatar's camera placed after its
      *  body —; a pivot one re-reads its pose, and an orbit turns by `autoRotate`. A paused
      *  controller does nothing. */
     update(delta = 0) {
@@ -108,12 +108,12 @@ function lifetime(
       loop.place?.()
     },
     /** The world's camera changed: the controller follows it — the character, in hand or let go
-     *  while a pawn is, keeps its body and places the new camera; any other is made again on it. */
+     *  while a avatar is, keeps its body and places the new camera; any other is made again on it. */
     follow() {
       if (!state.hands?.follow(camera())) rebuild()
     },
     /** Stops the controller and removes its listeners from the canvas, the pointer lock let go,
-     *  the pawn in hand let go and told — what its callback throws reported, never stopping it; a
+     *  the avatar in hand let go and told — what its callback throws reported, never stopping it; a
      *  family on its way makes none once it comes, nothing is taken in hand or made after, and the
      *  loop holds nothing of it. */
     dispose() {
@@ -156,25 +156,25 @@ const characterReads = (state: ControlState) => {
   }
 }
 
-/** `world.controls.possess`, `unpossess` and `pawn` (`possession.ts`). */
+/** `world.controls.possess`, `unpossess` and `avatar` (`possession.ts`). */
 const possessing = (state: ControlState, hands: Possession) => ({
   possess: hands.possess,
   unpossess: hands.unpossess,
-  /** What is in hand: `'character'`, a pawn, or `null` for none. */
-  get pawn(): PawnTarget | null {
-    return state.kind === 'character' ? 'character' : state.pawn
+  /** What is in hand: `'character'`, a avatar, or `null` for none. */
+  get avatar(): AvatarTarget | null {
+    return state.kind === 'character' ? 'character' : state.avatar
   },
 })
 
-/** What the controller in place acts on (`controlTargets`); the pawn family's part — made with the
- *  first controller of the character or a pawn, so once the family has come, never fetching it —
+/** What the controller in place acts on (`controlTargets`); the avatar family's part — made with the
+ *  first controller of the character or a avatar, so once the family has come, never fetching it —
  *  hands them theirs. */
 const binding =
   (state: ControlState, targets: () => ReturnType<typeof controlTargets>, deps: HandsDeps) =>
   (live: Record<string, unknown> | null) => {
     targets().bind(live)
-    if (!live || !pawnKind(state.kind)) return
-    state.hands ??= families.pawn.get()!.createPawnHands(state, deps)
+    if (!live || !avatarKind(state.kind)) return
+    state.hands ??= families.avatar.get()!.createAvatarHands(state, deps)
     state.hands.bind(live)
   }
 
@@ -184,37 +184,37 @@ const loops = new WeakMap<object, ControlsLoop>()
 /** The world's loop's step of `controls` (`ControlsLoop`): looked up once, when the world is made. */
 export const controlsLoop = (controls: object) => loops.get(controls)!
 
-/** The pawn module's word on each handle (`pawnSwitch`), kept off its public members. */
-const pawnSwitches = new WeakMap<object, PawnSwitch>()
+/** The avatar module's word on each handle (`avatarSwitch`), kept off its public members. */
+const avatarSwitches = new WeakMap<object, AvatarSwitch>()
 
-/** The pawn module's word on `controls` (`PawnSwitch`), which the world's pawn life is bound to:
+/** The avatar module's word on `controls` (`AvatarSwitch`), which the world's avatar life is bound to:
  *  looked up once, when the world is made. */
-export const controlsPawnSwitch = (controls: object) => pawnSwitches.get(controls)!
+export const controlsAvatarSwitch = (controls: object) => avatarSwitches.get(controls)!
 
 /**
  * `world.controls`: the controller driving the world's camera from the canvas, live. Changing
  * `kind` releases the one in place and makes the next; `enabled` pauses it; a gesture redraws;
- * `possess` takes the character or a pawn in hand (`possession.ts`).
+ * `possess` takes the character or a avatar in hand (`possession.ts`).
  *
  * THE LIMITS AND SPEEDS BELONG TO THE HANDLE, not to the controller in place: a write is kept,
  * handed to the live controller when it has that setting, and handed again to every controller
  * `kind` makes later. A controller without that setting ignores it — the distances bound the
  * pivot controllers (orbit, trackball, pan-zoom), the angles and `autoRotate` the orbit alone;
- * `movementSpeed` drives flight and first person, `lookSpeed` those two, the character and a pawn,
- * `minPitch` and `maxPitch` first person, the character and a pawn, the turn speeds, the stick inputs,
+ * `movementSpeed` drives flight and first person, `lookSpeed` those two, the character and a avatar,
+ * `minPitch` and `maxPitch` first person, the character and a avatar, the turn speeds, the stick inputs,
  * `inputResponse`, `autoForward` and `pointerLook` flight, `rotateSpeed` and `zoomSpeed` the pivot controllers, the body,
- * speeds, jump and hooks the character, `input` the character and a pawn — so a page may set them before or after it picks its
- * controller. The spring arm (`arm…`) is the character's, or while a pawn is in hand that pawn's
- * own (`Pawn.arm`). The character's body is Jolt's, in the world's physics, and meets the
+ * speeds, jump and hooks the character, `input` the character and a avatar — so a page may set them before or after it picks its
+ * controller. The arm camera (`arm…`) is the character's, or while a avatar is in hand that avatar's
+ * own (`Avatar.arm`). The character's body is Jolt's, in the world's physics, and meets the
  * simulation's bodies (`physics` below); until the physics runs it stands where it was put. A cruising flight or a turning orbit moves on every frame, so the
  * handle asks for the first one, as for an `input` asking a move, and for a setting
- * that moves the camera of what the player drives (its body, head or spring arm); a paused controller,
- * or any other kind, leaves the scene still. The character and a pawn are the pawn family's
+ * that moves the camera of what the player drives (its body, head or arm camera); a paused controller,
+ * or any other kind, leaves the scene still. The character and a avatar are the avatar family's
  * (`../../host/families.ts`): made at the first frame once it has come, the world's frames drawn
  * meanwhile with the camera where it stands; a session opening loads it with its scene. While the
- * world's pawn module is off, none is made and its family is neither fetched nor waited for, the
+ * world's avatar module is off, none is made and its family is neither fetched nor waited for, the
  * camera standing where it stood: the kind, the possession and the settings are kept, and its start
- * makes the controller again (`../../../modules/pawn/life/life.ts`).
+ * makes the controller again (`../../../modules/avatar/life/life.ts`).
  */
 export function worldControlsHandle(
   initial: WorldControls,
@@ -223,10 +223,10 @@ export function worldControlsHandle(
   invalidate: () => void,
   physics: CharacterSource | null = null,
   guides: () => Guides | null = () => null,
-  /** Where a pawn's callback that throws is told: the world's `diagnostic.error`. */
+  /** Where a avatar's callback that throws is told: the world's `diagnostic.error`. */
   report: (error: unknown) => void = (error) => console.error('[trillion3d] world.controls', error),
 ) {
-  if (initial === 'pawn') throw noPawn()
+  if (initial === 'avatar') throw noAvatar()
   const state = controlState(initial)
   const standingTarget = new Vector3(),
     settings = { ...CONTROL_SETTINGS }
@@ -248,7 +248,7 @@ export function worldControlsHandle(
     invalidate()
   }
   const targets = controlTargets(physics, rebind, () => state.kind === 'vehicle', report)
-  // The world's physics started or stopped: the character's body and a pawn's probe follow it.
+  // The world's physics started or stopped: the character's body and a avatar's probe follow it.
   physics?.watch(rebind)
   const hasVehicle = () => !!targets.accessors.vehicle
   const hands = handsOf(state, rebuild, invalidate, hasVehicle, report)
@@ -267,6 +267,6 @@ export function worldControlsHandle(
     possessing(state, hands),
   ) as typeof handle & Kept & ReturnType<typeof characterReads> & ReturnType<typeof possessing>
   loops.set(controls, loop)
-  pawnSwitches.set(controls, pawnSwitch(state, rebuild, loop.fit, invalidate, deps.lost))
+  avatarSwitches.set(controls, avatarSwitch(state, rebuild, loop.fit, invalidate, deps.lost))
   return controls
 }

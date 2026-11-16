@@ -1,6 +1,6 @@
 // A view's cloud programs hold the frames only before the session's first image
 // (`askedWhileLoading`): made after it — clouds that appear, a quality or a sun's shadow that makes
-// another key, the composition behind the single-layer water — they are started, no frame held; the
+// another key, the composition behind the thin water — they are started, no frame held; the
 // image draws its clouds meanwhile with the programs the view last drew them with where they serve,
 // given the image's own maps, channel and lamps, or none, no still view is drawn for them, and their
 // landing is told once (`settled`), every view drawn again with them (`cloudDrawnWith`,
@@ -98,7 +98,7 @@ test('a still camera at the waterline is drawn again once the composition behind
   const { land, programs, wanted, last, told } = programsOn(true)
   cloudDrawnWith(last, wanted(), false)
   await land()
-  // Single-layer water shown since: the composition behind it made ahead, never waited for.
+  // Thin water shown since: the composition behind it made ahead, never waited for.
   const drawn = wanted()
   assert.equal(cloudDrawnWith(last, drawn, true), drawn, 'drawn with the programs it has')
   const behind = programs.compose(DIRECT, 'behindWater').pipeline

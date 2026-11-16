@@ -1,5 +1,5 @@
 // A copy of a model's instances gives its placement's record its random number
-// (`PLACEMENT_INFO.at.random`) and its object's fade group above the custom depth's bits
+// (`PLACEMENT_INFO.at.random`) and its object's fade group above the marked depth's bits
 // (`PLACEMENT_FADE_SHIFT`, the reference's `InstancingFadeOutParams` of a primitive), with the
 // centre of the whole copy its fade is measured to (`wpoCentre`), in the 48 bytes the record held:
 // a placement of no copy carries none. The decode of a session that draws copies copies the random,
@@ -38,19 +38,19 @@ test('a copy carries its random number and its fade group in the record’s 48 b
   assert.equal(PLACEMENT_INFO_BYTES, 48, 'no word more than before a copy carried any')
   const placed = copies()
   assert.deepEqual(floats(placementWords(NONE, 'random', placed)), [0, 0.25, 0.75])
-  assert.deepEqual(placementWords(NONE, 'customDepth', placed), [0, 3 << PLACEMENT_FADE_SHIFT, 0])
-  // An object's custom depth word keeps its 17 bits beside the group.
-  const depth = { customDepth: 0x1_0207, centre: [0, 0, 0] } as never
-  assert.deepEqual(placementWords([depth, depth], 'customDepth', placed.slice(0, 2)), [
+  assert.deepEqual(placementWords(NONE, 'markedDepth', placed), [0, 3 << PLACEMENT_FADE_SHIFT, 0])
+  // An object's marked depth word keeps its 17 bits beside the group.
+  const depth = { markedDepth: 0x1_0207, centre: [0, 0, 0] } as never
+  assert.deepEqual(placementWords([depth, depth], 'markedDepth', placed.slice(0, 2)), [
     0x1_0207,
     (0x1_0207 | (3 << PLACEMENT_FADE_SHIFT)) >>> 0,
   ])
-  // The largest custom depth word (its stencil, its write mask and its switch: 17 bits) beside the
+  // The largest marked depth word (its stencil, its write mask and its switch: 17 bits) beside the
   // last group: neither touches the other.
   const rows = createPlacementRows(2)
   seatInstanceData(rows, 1, 0.5, 0x7fff)
-  const full = { customDepth: 0x1_ffff, centre: [0, 0, 0] } as never
-  const [, word] = placementWords([full, full], 'customDepth', [undefined, { rows, index: 1 }])
+  const full = { markedDepth: 0x1_ffff, centre: [0, 0, 0] } as never
+  const [, word] = placementWords([full, full], 'markedDepth', [undefined, { rows, index: 1 }])
   assert.deepEqual([word! & 0x1_ffff, word! >>> 17], [0x1_ffff, 0x7fff])
 })
 
@@ -73,7 +73,7 @@ test('the copies’ decode reads a copy’s random, centre and group’s word fo
   const plain = decodeSource(),
     copies = decodeSource(true)
   const copy =
-    / let fade=p\.customDepth>>17u;\s*if\(p\.random!=0\.0\|\|fade!=0u\)\{\s*page\.random=p\.random;\s*page\.wpoCentre=p\.wpoCentre;\s*if\(fade!=0u&&fade<arrayLength\(&fades\)\)\{page\.fade=fades\[fade\];\}\s*\}\n/
+    / let fade=p\.markedDepth>>17u;\s*if\(p\.random!=0\.0\|\|fade!=0u\)\{\s*page\.random=p\.random;\s*page\.wpoCentre=p\.wpoCentre;\s*if\(fade!=0u&&fade<arrayLength\(&fades\)\)\{page\.fade=fades\[fade\];\}\s*\}\n/
   const binding = '@group(0) @binding(7) var<storage,read> fades:array<u32>;\n'
   assert.match(copies, copy)
   assert.ok(copies.includes(binding), 'the copies’ decode binds the fade groups')

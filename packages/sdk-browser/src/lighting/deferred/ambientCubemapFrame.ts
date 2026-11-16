@@ -203,7 +203,7 @@ export function ambientCubemapResources(rt: Rt, lit: boolean) {
   return (frame.ready = whole ? { view: held.build.view, colour } : undefined)
 }
 
-/** The cube and the colour the last image bound, none while it had no light from the cube: what the translucency lighting volume injects the cube's mean colour from. */
+/** The cube and the colour the last image bound, none while it had no light from the cube: what the translucent light volume injects the cube's mean colour from. */
 export const ambientCubemapReady = (rt: Rt) => rt.lights.ambientCubemap?.ready
 
 /** What a program that reads the cube binds where there is none: a black cube of one texel a face and a black colour. One for the device. */

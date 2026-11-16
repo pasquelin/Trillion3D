@@ -12,11 +12,11 @@ against the material's domain.
 
 Parts:
 
-- [Outputs and compile](material-graph/outputs-and-compile.md): outputs, the compile, values, textures, light functions
+- [Outputs and compile](material-graph/outputs-and-compile.md): outputs, the compile, values, textures, light patterns
 - [The surface and the rasters](material-graph/surface-and-rasters.md): the surface program, the graph frame, outputs the rasters evaluate
 - [Transparent pass, volume, mask and pixel programs](material-graph/transparent-volume-and-mask.md)
 - [Shading models](material-graph/shading-models.md): per pixel, without a graph, GGX energy table, skin, profile, hair, eye
 - [Toon shading](material-graph/toon-shading.md)
-- [Single-layer water](material-graph/single-layer-water.md)
+- [Thin water](material-graph/thin-water.md)
 - [World position offset](material-graph/world-position-offset.md)
 - [Functions, instances, collections and previews](material-graph/functions-and-instances.md): one compile a program, calls flattened, instances sharing their parent's program

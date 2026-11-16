@@ -6,16 +6,16 @@
  * (the screen's and its own moves'), its far shadow's edge, its own light's record, the lights added
  * and removed, the settings, the casters and the texture atlases' texels a masked caster's cutout
  * reads — the tiles served and every host picture copied in, a page's canvas or video included
- * (`VsmMapSettings.moves`); its direction and its own shadow settings are its cache key
- * (`VsmLightCache.updateClipmap`). A change of another light moves none of them. Each sun's entry
+ * (`PagedShadowMapSettings.moves`); its direction and its own shadow settings are its cache key
+ * (`PagedShadowLightCache.updateClipmap`). A change of another light moves none of them. Each sun's entry
  * holds the inputs it was last drawn whole under.
  */
 import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 import type {
-  VsmMapSettings,
-  VsmMovedLights,
-  VsmShadowMoves,
-} from '../../../lighting/shadows/vsm/mapSettings.ts'
+  PagedShadowMapSettings,
+  PagedShadowMovedLights,
+  PagedShadowMapMoves,
+} from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 
 /** Where the inputs are held: the view and the projection, 16 words each, the eye and the view's
  *  target, 3 each, then the camera's kind, the view's size, its floor width, the sun's resolution
@@ -28,7 +28,7 @@ const VIEW_AT = 0,
   WORDS_AT = 38,
   WORDS = 48
 
-/** The camera as the cascades read it (`VsmCameraInput`). */
+/** The camera as the cascades read it (`PagedShadowCameraInput`). */
 interface CascadeCamera {
   readonly view: ArrayLike<number>
   readonly projection: ArrayLike<number>
@@ -37,7 +37,7 @@ interface CascadeCamera {
   readonly viewTarget?: ArrayLike<number>
 }
 
-/** The view's size as the cascades read it (`VsmViewport`). */
+/** The view's size as the cascades read it (`PagedShadowViewport`). */
 interface CascadeViewport {
   readonly width: number
   readonly height: number
@@ -50,7 +50,7 @@ const now = new Float64Array(WORDS)
 const drawnUnder = new WeakMap<object, Float64Array>()
 
 /** The revision of the light `id` in the store `lights`: -1 where it holds none. */
-function revisionOf(lights: VsmMovedLights, id: string) {
+function revisionOf(lights: PagedShadowMovedLights, id: string) {
   const slot = lights.slotOf(id)
   return slot < 0 ? -1 : lights.revision[slot]
 }
@@ -62,7 +62,7 @@ function readInputs(
   viewport: CascadeViewport,
   edge: number,
   levelBias: number,
-  moves: VsmShadowMoves,
+  moves: PagedShadowMapMoves,
 ) {
   for (let k = 0; k < 16; k++) {
     now[VIEW_AT + k] = camera.view[k]
@@ -97,7 +97,7 @@ export function classicSunMoved(
   viewport: CascadeViewport,
   edge: number,
   levelBias: number,
-  maps: VsmMapSettings,
+  maps: PagedShadowMapSettings,
 ) {
   const { moves } = maps
   if (!moves) return true

@@ -2,9 +2,9 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
 import {
-  cardCaptureDropped,
-  cardCaptureSubmitted,
-} from '../../lighting/surfaceCache/capture/cardRequests.ts'
+  imprintCaptureDropped,
+  imprintCaptureSubmitted,
+} from '../../lighting/surfaceAtlas/capture/imprintRequests.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
@@ -208,7 +208,7 @@ function dropHeld(rt: WebgpuPagesCore, last: GPUCommandEncoder) {
 
 /** Drops the open command buffer — with the parts a cut held before it (`cutImage`) — and settles the
  *  selection whose readback would have ridden in it. The passes they held never ran: a shadow plan
- *  the image made and no frame end took is forgotten with its pages (`vsmImageDropped`); the display
+ *  the image made and no frame end took is forgotten with its pages (`pagedShadowImageDropped`); the display
  *  and the canvas keep the image last submitted, which a canvas texture the frame took is given
  *  (`keepCanvasImage`) — a task never ends on a canvas texture taken and left blank. */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
@@ -221,8 +221,8 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   rt.gpu.composingDisplay = rt.gpu.composingCanvas = undefined
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
-    () => cardCaptureDropped(rt.run),
-    () => shadowsCode()?.vsmImageDropped(rt),
+    () => imprintCaptureDropped(rt.run),
+    () => shadowsCode()?.pagedShadowImageDropped(rt),
     () => dropHeld(rt, dropped),
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
@@ -241,7 +241,7 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
 
 /** What the image copied for the CPU maps only once the image that copied it is submitted: the
  *  counts of a sampled image, the transparents' verdict counts (`verdictRead.ts`), the texture
- *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucency volume's own cache's too), the sky's
+ *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
  *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
@@ -257,10 +257,10 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.gpu.reflection?.census.submitted()
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
-  cardCaptureSubmitted(rt.run)
+  imprintCaptureSubmitted(rt.run)
   slotsSubmitted(rt)
   hzbOcclusionSubmitted(rt)
-  shadowsCode()?.vsmSubmitted(rt)
+  shadowsCode()?.pagedShadowSubmitted(rt)
   oitDebugSubmitted(rt)
   distanceFieldsSubmitted(rt)
 }

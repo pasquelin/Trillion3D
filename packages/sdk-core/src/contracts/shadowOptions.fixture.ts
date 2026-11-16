@@ -25,7 +25,7 @@ export const SHADOW_MAP_DEFAULTS = {
   ...{ shadowResolutionLodBiasDirectionalMoving: -1.5, shadowResolutionLodBiasLocal: -1 },
   ...{ shadowResolutionLodBiasLocalMoving: 1, shadowLightActiveFrameCount: 10 },
   ...{ shadowRayCountDirectional: 0, shadowSamplesPerRayDirectional: 4 },
-  ...{ shadowRayCountLocal: 0, shadowSamplesPerRayLocal: 4, shadowMaxPhysicalPages: 4096 },
+  ...{ shadowRayCountLocal: 0, shadowSamplesPerRayLocal: 4, shadowMaxPoolPages: 4096 },
   ...{ shadowDistantLightMode: 1, shadowMaxDistantUpdatePerFrame: 1 },
   ...{ shadowVirtualEnable: true },
   ...{ shadowCsmMaxCascades: 10 },
@@ -109,13 +109,13 @@ export const SHADOW_MAP_DEFAULTS = {
   ...{ shadowCacheMaxLightAgeSinceLastRequest: 10, shadowDynamicResolutionMaxResolutionLodBias: 2 },
   ...{ shadowDynamicResolutionMaxPagePoolLoadFactor: 0.85 },
   ...{ shadowDynamicResolutionTimeBudgetMs: 0, shadowDynamicResolutionLoadBudget: 0 },
-  shadowDynamicResolutionPerVsmBiasHistoryWeight: 0.9,
+  shadowDynamicResolutionPerPagedShadowBiasHistoryWeight: 0.9,
   ...{ shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional: 99999 },
   ...{ shadowDynamicResolutionMaxComputeResolutionLodBiasLocal: 99999 },
-  ...{ shadowSmrtMaxRayAngleFromLight: 0.03, shadowSmrtExtrapolateMaxSlopeLocal: 0.05 },
-  ...{ shadowSmrtExtrapolateMaxSlopeDirectional: 5, shadowSmrtTexelDitherScaleLocal: 2 },
-  ...{ shadowSmrtTexelDitherScaleDirectional: 2, shadowSmrtMaxSlopeBiasLocal: 50 },
-  shadowSmrtRayLengthScaleDirectional: 1.5,
+  ...{ shadowMarchMaxRayAngleFromLight: 0.03, shadowMarchExtrapolateMaxSlopeLocal: 0.05 },
+  ...{ shadowMarchExtrapolateMaxSlopeDirectional: 5, shadowMarchTexelDitherScaleLocal: 2 },
+  ...{ shadowMarchTexelDitherScaleDirectional: 2, shadowMarchMaxSlopeBiasLocal: 50 },
+  shadowMarchRayLengthScaleDirectional: 1.5,
   shadowDenoise: true,
   shadowDenoiseIterations: 2,
   shadowDenoiseIterationsDirectional: 1,
@@ -127,11 +127,11 @@ export const SHADOW_MAP_DEFAULTS = {
 /** The view's far-shadow settings at their defaults. */
 export const SUN_SHADOW_DEFAULTS = {
   ...{ distanceFieldDistanceScale: 1 },
-  ...{ distanceFieldShadowQuality: 3, distanceFieldShadowing: true },
-  ...{ distanceFieldShadowTileSize: 2, distanceFieldShadowTwoSidedBias: 1 },
-  ...{ distanceFieldShadowObjectsPerTile: 128, distanceFieldShadowCompactTiles: true },
-  distanceFieldShadowSnapResolution: 2048,
-  ...{ distanceFieldShadowFullResolution: false, distanceFieldFarTransitionScale: 1 },
+  ...{ fieldShadowQuality: 3, distanceFieldShadowing: true },
+  ...{ fieldShadowTileSize: 2, fieldShadowTwoSidedBias: 1 },
+  ...{ fieldShadowObjectsPerTile: 128, fieldShadowCompactTiles: true },
+  fieldShadowSnapResolution: 2048,
+  ...{ fieldShadowFullResolution: false, distanceFieldFarTransitionScale: 1 },
 }
 
 /** The view's contact shadow settings at their defaults: on, no override of the lights' own. */
@@ -148,11 +148,11 @@ export const CONTACT_SHADOW_DEFAULTS = {
   ...{ contactShadowIntensityFadeStart: 1600, contactShadowIntensityFadeLength: 800 },
 }
 
-/** The view's capsule shadow settings at their defaults. */
-export const CAPSULE_SHADOW_DEFAULTS = {
-  ...{ capsuleShadows: true, capsuleDirectShadows: true, capsuleIndirectShadows: true },
-  ...{ capsuleShadowsFullResolution: false, capsuleMaxDirectOcclusionDistance: 4 },
-  ...{ capsuleMaxIndirectOcclusionDistance: 2, capsuleShadowFadeAngleFromVertical: Math.PI / 3 },
+/** The view's body shadow settings at their defaults. */
+export const BODY_SHADOW_DEFAULTS = {
+  ...{ bodyShadows: true, capsuleDirectShadows: true, capsuleIndirectShadows: true },
+  ...{ bodyShadowsFullResolution: false, capsuleMaxDirectOcclusionDistance: 4 },
+  ...{ capsuleMaxIndirectOcclusionDistance: 2, bodyShadowFadeAngleFromVertical: Math.PI / 3 },
   ...{ capsuleIndirectConeAngle: Math.PI / 8, capsuleSkyAngleScale: 0.6, capsuleMinSkyAngle: 15 },
   capsuleIndirectSelfShadowingIntensity: 0.8,
   translucentObjectShadows: false,

@@ -31,7 +31,7 @@ export const vectorsReach = (held: HeldImage, image: number) =>
 /** Whether a ray of an image (`frame`: whether its depth pyramid holds its whole depth, whether its view was cut since the image `held`
  *  keeps, `ReflectionFrame`) may take its light from the lit image `held` where it meets the screen: across a cut the image held is
  *  another view's, whose light lies where nothing of this one stands, as the reference traces no screen on a cut. The reflections' trace
- *  and the screen probes' read it alike. */
+ *  and the view probes' read it alike. */
 export const screenTraceable = (
   frame: { readonly depthDrawn: boolean; readonly historyCut?: boolean },
   held: HeldImage,

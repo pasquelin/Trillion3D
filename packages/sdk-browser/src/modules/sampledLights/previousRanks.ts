@@ -1,6 +1,6 @@
 /**
  * THE RANK EACH LIGHT HAD IN A VIEW'S IMAGE BEFORE, by which the sampled lighting reads the history of the same light across the changes of order and of count of the lights. A view keeps its own: what it
- * drew last image is not what another view drew. A scene light is followed by its name, a simple light by its identity (`SimpleLightEntry.lightId`, none: no history); a light the view did not show last image,
+ * drew last image is not what another view drew. A scene light is followed by its name, a simple light by its identity (`BasicLightEntry.lightId`, none: no history); a light the view did not show last image,
  * or an image that does not follow the one before, has none. The words (the rank before plus one, 0 for none, a word a rank) are written to the GPU only when they differ from those it holds.
  */
 import { retire } from '../../gpu/core/frameRetire.ts'

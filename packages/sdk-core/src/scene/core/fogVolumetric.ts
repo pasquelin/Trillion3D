@@ -60,7 +60,7 @@ export interface SceneVolumetricFog {
    *  directional.color for the sun, so the volume matches the fog in the distance at the price of
    *  light the surfaces do not give. @defaultValue false */
   useFogColors?: boolean
-  /** Share of the baked indirect light (the volumetric lightmap, volumetricLightmap) the volume
+  /** Share of the baked indirect light (the baked light volume, bakedLightVolume) the volume
    *  scatters, at least 0: the indirect light of the stationary lights and the direct and indirect
    *  light of the static ones, which no dynamic light gives it. Takes a finite number of at least
    *  0. @defaultValue 1 */
@@ -149,7 +149,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  directional.color for the sun, so the volume matches the fog in the distance at the price of
      *  light the surfaces do not give. @defaultValue false */
     useFogColors: flagSetting('useFogColors', VOLUMETRIC_FOG_DEFAULTS.useFogColors),
-    /** Share of the baked indirect light (the volumetric lightmap, volumetricLightmap) the volume
+    /** Share of the baked indirect light (the baked light volume, bakedLightVolume) the volume
      *  scatters, at least 0: the indirect light of the stationary lights and the direct and
      *  indirect light of the static ones, which no dynamic light gives it. Takes a finite number of
      *  at least 0. @defaultValue 1 */

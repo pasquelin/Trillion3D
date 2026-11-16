@@ -6,7 +6,7 @@ import type { World } from '../session/world/world.ts'
 /**
  * The headless worlds, loaded (`headless()`): worlds a page ticks by hand, which draw, sound and
  * simulate nothing — what a test, a tool or a server makes where no GPU is, in Node or in a page.
- * They stand where Unreal's test world stands (`FTestWorldWrapper::CreateTestWorld`, made by
+ * They stand where Unreal's test world stands (made by
  * `UWorld::CreateWorld(Type, false)` and ticked by `TickTestWorld`), which keeps its scenes: a
  * render scene, drawn on the null RHI where there is no GPU, and a physics scene that does not
  * simulate (`ShouldSimulatePhysics(false)`). This engine's render scene is a session on a WebGPU

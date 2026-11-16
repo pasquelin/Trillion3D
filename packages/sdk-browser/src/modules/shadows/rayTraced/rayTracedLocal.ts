@@ -1,6 +1,6 @@
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import {
   encodeShadowDenoise,
@@ -33,7 +33,7 @@ export interface LocalRayTraced {
 
 const merger = localMaskMerge({
   label: 'Trillion3D ray traced shadow merge',
-  passLabel: 'vsm.rayTracedShadow.merge',
+  passLabel: 'pagedShadow.rayTracedShadow.merge',
   entry: RAY_TRACED_MERGE_ENTRY,
   module: (device) =>
     device.createShaderModule({

@@ -7,25 +7,25 @@ import {
   reflectionGroup,
   reflectionHitGroup,
 } from '../../lighting/rays/view/group.ts'
-import { readableCache } from '../../lighting/reflections/hitCards.ts'
+import { readableCache } from '../../lighting/reflections/hitImprints.ts'
 import { hardwareReflections } from './hardware.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from '../../lighting/rays/view/rayFog.ts'
 import { vectorsReach } from '../../lighting/reflections/litImage.ts'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
-import { demandSurfaceCache, surfaceHitOf } from '../../lighting/surfaceCache/frame.ts'
+import { demandSurfaceAtlas, surfaceHitOf } from '../../lighting/surfaceAtlas/frame.ts'
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
 import { reflectionMeshesOf } from './trace/meshes.ts'
-import { radianceCacheStage } from './radianceCache/stage.ts'
-import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
+import { probeCacheStage } from './probeCache/stage.ts'
+import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { layerMotionTarget, noLayerMotion } from '../../blend/layerMotionHeld.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { blueNoiseNow, noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
-import { hitLightingFits, hitLightingRun } from './hitLighting/stage.ts'
+import { hitShadingFits, hitShadingRun } from './hitShading/stage.ts'
 import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
-import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { lightPatternResources } from '../lightPatterns/engine.ts'
 import { lightProfileResources } from '../lightProfiles/engine.ts'
 import { lightProfileStandIn } from '../../lighting/lightProfile/profileStandIn.ts'
 import { usedAxis } from '../../lighting/reflections/grids.ts'
@@ -46,7 +46,7 @@ const closureInputs = frameRecord({
   tiles: undefined,
 } as unknown as ClosureInputs)
 
-/** Binds what the trace reads into the inputs of `reflection`'s trace (`ReflectionTrace.inputs`); the surface cache whose feedback the main
+/** Binds what the trace reads into the inputs of `reflection`'s trace (`ReflectionTrace.inputs`); the surface atlas whose feedback the main
  *  view's trace writes, none for another view. */
 function bindTraceInputs(
   rt: WebgpuPagesRuntime,
@@ -65,20 +65,20 @@ function bindTraceInputs(
   inputs.lights = lights.buffer!
   inputs.fog = rayFogReadOf(gpu, gpu.deferred!.placeholders)
   inputs.field = reflectionField(rt)!
-  // The rays marched through the field read the surface cache for their hits, and the main view's write what they
+  // The rays marched through the field read the surface atlas for their hits, and the main view's write what they
   // would have read finer (`feedbackBuffer.ts`).
   const cache = settings.marchesField ? readableCache(rt) : undefined
-  if (settings.marchesField) demandSurfaceCache(rt)
+  if (settings.marchesField) demandSurfaceAtlas(rt)
   const writes = rt.views.active === rt.views.main ? cache : undefined
-  writes?.feedback.begin(writes.cache, gpu.targetSize, rt.surfaceCache?.lighting?.begunFeedback)
+  writes?.feedback.begin(writes.cache, gpu.targetSize, rt.surfaceAtlas?.lighting?.begunFeedback)
   inputs.hit = surfaceHitOf(rt, reflection.device, light)
-  // The hit lighting reads the light functions and profiles as the bounce's lights do (`lightFunctionBounce`).
-  inputs.lightFunction =
-    lightFunctionResources(rt, 'lightFunctionBounce') ?? gpu.deferred!.placeholders.lightFunction
+  // The hit shading reads the light patterns and profiles as the bounce's lights do (`lightPatternBounce`).
+  inputs.lightPattern =
+    lightPatternResources(rt, 'lightPatternBounce') ?? gpu.deferred!.placeholders.lightPattern
   inputs.lightProfile = lightProfileResources(rt) ?? lightProfileStandIn(reflection.device)
   // The vectors are this image's motion since the image before: read only against that image's history.
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
-  inputs.vectors = (reach && screenProbeVectors(rt)) || reflection.noVectors
+  inputs.vectors = (reach && viewProbeVectors(rt)) || reflection.noVectors
   inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
   // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
   // the stand-in until its file lands.
@@ -95,32 +95,32 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
   return closureInputs
 }
 
-/** What `hitLightingOf` answers, written in place each image. */
-const hitLighting = frameRecord({
+/** What `hitShadingOf` answers, written in place each image. */
+const hitShading = frameRecord({
   lit: false,
   hardware: undefined,
   hitRun: undefined,
 } as {
   lit: boolean
   hardware: ReturnType<typeof hardwareReflections>
-  hitRun: ReturnType<typeof hitLightingRun>
+  hitRun: ReturnType<typeof hitShadingRun>
 })
 
-/** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
+/** This image's hit shading where it runs, over the grid `grid` it uses: the scene trace and the
  *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
- *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. One
+ *  marched through the field; `lit`, whether the hit shading is asked and fits the device. One
  *  record written in place, read within the image. */
-function hitLightingOf(
+function hitShadingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
   grid: readonly [number, number],
 ) {
   const { reflection, stages, depth, lightView, settings, sceneRays } = staged
   const { traced } = reflection
-  const lit = !!sceneRays && hitLightingFits(reflection.device, settings.hit, grid)
+  const lit = !!sceneRays && hitShadingFits(reflection.device, settings.hit, grid)
   const hardware = hardwareReflections(rt, traced, sceneRays, stages.light, lit)
   traced.inputs.rays = hardware?.rays
-  const hitRun = hitLightingRun(
+  const hitRun = hitShadingRun(
     traced,
     settings.hit,
     hardware?.rays,
@@ -132,18 +132,18 @@ function hitLightingOf(
     rt.lights.store,
     rt.run.frame,
   )
-  // The scene stage made with the hit lighting's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
+  // The scene stage made with the hit shading's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
   if (lit && hardware && !hitRun) {
     reflection.frame.hitUnlit = true
     reflection.writeView(reflection.frame, reflection.lit.held)
   }
-  hitLighting.lit = lit
-  hitLighting.hardware = hardware
-  hitLighting.hitRun = hitRun
-  return hitLighting
+  hitShading.lit = lit
+  hitShading.hardware = hardware
+  hitShading.hitRun = hitRun
+  return hitShading
 }
 
-/** What the image's trace asked of the hit lighting's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
+/** What the image's trace asked of the hit shading's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
 function recordLitAsk(
   ask: { set: boolean; grid: [number, number]; vertices: number },
   lit: boolean,
@@ -158,7 +158,7 @@ function recordLitAsk(
   ask.vertices = vertices
 }
 
-/** The image's reflections traced, over the view it staged (`stageReflections`) and the vectors the screen probes made of this image, into the trace's own state (`ReflectionTrace`). */
+/** The image's reflections traced, over the view it staged (`stageReflections`) and the vectors the view probes made of this image, into the trace's own state (`ReflectionTrace`). */
 export function traceReflections(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -172,7 +172,7 @@ export function traceReflections(
   const writes = bindTraceInputs(rt, reflection, settings, surfaces, stages.light)
   const group = reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt))
   // Where the scene has acceleration structures the scene stage's rays go through its triangles; else they are marched through the field.
-  // The grid this image uses, and whether its hit lighting fits the device (neither the scene stage's program nor its hits' records carry the hit lighting's word where it does not).
+  // The grid this image uses, and whether its hit shading fits the device (neither the scene stage's program nor its hits' records carry the hit shading's word where it does not).
   const size = rt.gpu.targetSize
   blocks[0] = settings.block
   blocks[1] = settings.blockY
@@ -181,7 +181,7 @@ export function traceReflections(
   grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
   reconstructs[0] = settings.reconstruction
   reconstructs[1] = settings.frontReconstruction
-  const { lit, hardware, hitRun } = hitLightingOf(rt, staged, grid)
+  const { lit, hardware, hitRun } = hitShadingOf(rt, staged, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
   // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
@@ -209,7 +209,7 @@ export function traceReflections(
     !!reflection.frame.front,
     hardware?.stage,
     meshes,
-    radianceCacheStage(rt, traced, traced.inputs, settings),
+    probeCacheStage(rt, traced, traced.inputs, settings),
     hitRun,
     closuresOf(rt, surfaces),
   )
@@ -219,7 +219,7 @@ export function traceReflections(
   recordLitAsk(traced.litAsk, lit, grid, settings.hit.vertices)
 }
 
-/** The grids' keeping windows, folded once at the end of every image the grids live — traced, screen-marched or staged for none —, with what the image's trace asked of the hit lighting's state (`litAsk`, none where it did not run): the state and the hits' buffer of each surface are let go once a window of images has asked for less than they hold. */
+/** The grids' keeping windows, folded once at the end of every image the grids live — traced, screen-marched or staged for none —, with what the image's trace asked of the hit shading's state (`litAsk`, none where it did not run): the state and the hits' buffer of each surface are let go once a window of images has asked for less than they hold. */
 export function keepReflectionGrids(rt: WebgpuPagesRuntime) {
   const reflection = rt.gpu.reflection
   if (!reflection) return

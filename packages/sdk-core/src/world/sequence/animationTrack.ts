@@ -1,4 +1,4 @@
-// A skeletal animation track on a model's mixer: Unreal's `UMovieSceneSkeletalAnimationSection` —
+// A skeletal animation track on a model's mixer: Unreal's —
 // each section's clip at the time its range maps the head to (`MapTimeToAnimation`: its start
 // and end offsets cut, its first lap's offset, its speed, looped or held, reversed), weighted by
 // its ease and its weight curve, on a layer over the model's own animation. The mixer's actions are

@@ -1,7 +1,7 @@
 import {
   translucentMarkSettings,
   type TranslucentMarkSettings,
-} from '../../../sdk-core/src/bounce/screenProbeOptions.ts'
+} from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { standInBuffer, standInTexture } from '../gpu/core/standIns.ts'
 import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { sizedImage } from '../post/filters/sizedImage.ts'
@@ -16,7 +16,7 @@ import type { HizDepth } from '../visibility/hiz/gpu/types.ts'
 import { RADIANCE_MARK_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { TranslucentMarker } from '../lighting/bounce/pool/marks.ts'
-import { screenProbeSettingsOf } from '../lighting/bounce/screen/settingsOf.ts'
+import { viewProbeSettingsOf } from '../lighting/bounce/screen/settingsOf.ts'
 import { MARK_FORMAT, TRANSLUCENCY_FRAME_BYTES } from '../lighting/translucency/layout.ts'
 import { drawBlendRuns } from './draw.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
@@ -28,7 +28,7 @@ import {
 } from './radianceMarkWgsl.ts'
 import { radianceMarkLayout, RADIANCE_MARK_TARGET_FORMAT } from './radianceMarkStage.ts'
 
-/** Where the surfaces of an image mark the cells of the translucency lighting volume (`TranslucencyVolumeGpu.prepare`): the volume's frame
+/** Where the surfaces of an image mark the cells of the translucent light volume (`TranslucentLightVolumeGpu.prepare`): the volume's frame
  *  uniform and the marks' texture. */
 export interface VolumeMarks {
   frame: GPUBuffer
@@ -147,7 +147,7 @@ export function markDrawable(rt: WebgpuPagesRuntime) {
 /**
  * THE TRANSLUCENT SURFACES' MARK (`TranslucentMarker.mark`): the image's transparent runs drawn once more, in a pass of their own the view's size
  * divided by the settings' `downsample`, through the radiance mark stage (`radianceMarkWgsl.ts`), setting the bits of the cells their fragments
- * read in `marks`, with the levels' uniform `grid`, and the cells of the translucency lighting volume they read in the marks the image prepared
+ * read in `marks`, with the levels' uniform `grid`, and the cells of the translucent light volume they read in the marks the image prepared
  * for it (`holdVolumeMarks`), if it did: the reference marks both in the one pass. The transparents are prepared this image (`radianceMarker`),
  * and the pass comes before the pool's kernels; it draws them on a group of its own, which names no light. None without runs, a depth pyramid or a
  * compiled stage (asked, the mark skipped meanwhile). Without an opaque depth drawn this image the pyramid is not tested. Returns the draws encoded.
@@ -185,7 +185,7 @@ function drawRadianceMark(
   return encoded
 }
 
-/** The translucency volume's marks the image prepared (`prepareTranslucencyVolumeMarks`), held for the mark pass that draws them: the pool's
+/** The translucent light volume's marks the image prepared (`prepareTranslucentLightVolumeMarks`), held for the mark pass that draws them: the pool's
  *  (`radianceMarker`), else `drawHeldVolumeMarks`. None (the image marks none) lets go of the last image's. */
 export function holdVolumeMarks(
   rt: WebgpuPagesRuntime,
@@ -200,10 +200,10 @@ export function holdVolumeMarks(
 }
 
 /**
- * The mark pass for the volume's marks alone, where the radiance cache marked none this image (no screen probes cast, no probes, the mark off):
- * the reference runs the same pass whether the radiance cache marks or the lighting volume is marked
- * (`MarkRadianceCache` off, a placeholder in the place of the cache's marks). The marks the image held and no pass drew are drawn now, the
- * radiance cache's resources replaced by the stand-ins (`bounceGrid` at zero marks nothing), the settings those of the translucent mark.
+ * The mark pass for the volume's marks alone, where the probe cache marked none this image (no view probes cast, no probes, the mark off):
+ * the reference runs the same pass whether the probe cache marks or the lighting volume is marked
+ * (`MarkProbeCache` off, a placeholder in the place of the cache's marks). The marks the image held and no pass drew are drawn now, the
+ * probe cache's resources replaced by the stand-ins (`bounceGrid` at zero marks nothing), the settings those of the translucent mark.
  * Returns the draws encoded.
  */
 export function drawHeldVolumeMarks(
@@ -214,8 +214,8 @@ export function drawHeldVolumeMarks(
   const state = kept.get(rt)
   const placeholders = rt.gpu.deferred?.placeholders
   if (!state?.volume || !placeholders) return 0
-  const { values, cache } = screenProbeSettingsOf(rt)
-  // The mark's own settings where the radiance cache marks, else the same factor and depth test (no fragment fades: the cache marks none).
+  const { values, cache } = viewProbeSettingsOf(rt)
+  // The mark's own settings where the probe cache marks, else the same factor and depth test (no fragment fades: the cache marks none).
   const settings = cache.translucentMark ?? translucentMarkSettings(values, 1)
   return drawRadianceMark(
     rt,
@@ -230,7 +230,7 @@ export function drawHeldVolumeMarks(
 /** The marks of the translucent surfaces a runtime's pool runs, and the device each was made for. */
 const markers = new WeakMap<WebgpuPagesRuntime, { device: GPUDevice; marker: TranslucentMarker }>()
 
-/** The translucent surfaces' mark of the radiance cache for the pool (`MarkSurface.translucent`): the image's transparents drawn through the
+/** The translucent surfaces' mark of the probe cache for the pool (`MarkSurface.translucent`): the image's transparents drawn through the
  *  mark stage, on a group of its own that names no light (`drawRadianceMark`). None unless `prepared`: the transparents were prepared this image
  *  (`prepareBlend`). */
 export function radianceMarker(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boolean) {

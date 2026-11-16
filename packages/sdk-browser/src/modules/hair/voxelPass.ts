@@ -14,13 +14,13 @@ import { storageBufferCap } from '../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairBoundsGpu } from './boundsPass.ts'
 import type { HairVoxelSettings } from './inputs.ts'
-import { HAIR_AABB_PRECISION_SCALE } from './boundsWgsl.ts'
+import { HAIR_BOUNDS_QUANTUM_SCALE } from './boundsWgsl.ts'
 import { MAX_MACRO_GROUPS, type MacroGroup } from './macroGroups.ts'
 import type { DrawnInstance } from './ribbonBinds.ts'
 import type { HairInstance } from './scene.ts'
 import {
-  HAIR_MAX_VOXEL_SIZE,
-  HAIR_MIN_VOXEL_SIZE,
+  HAIR_VOXEL_SIZE_MAX,
+  HAIR_VOXEL_SIZE_MIN,
   HAIR_VOXEL_ALLOCATE_THREADS,
   HAIR_VOXEL_ARGS_WORDS,
   HAIR_VOXEL_COUNTER_WORDS,
@@ -274,7 +274,7 @@ const pageIndexEstimate = (
 
 /** The width of the smallest voxel as the passes keep it: the setting, held to the range and rounded. */
 const cpuVoxelSize = (settings: HairVoxelSettings) =>
-  roundVoxelSize(clamp(settings.worldSize, HAIR_MIN_VOXEL_SIZE, HAIR_MAX_VOXEL_SIZE))
+  roundVoxelSize(clamp(settings.worldSize, HAIR_VOXEL_SIZE_MIN, HAIR_VOXEL_SIZE_MAX))
 
 /** Whether the voxel width follows the pages the view needs: the feedback is the GPU's, so the CPU's allocation
  *  keeps the width the settings name. */
@@ -394,8 +394,8 @@ function writeParams(set: HairVoxelSet, frame: HairVoxelFrame, indexEntries: num
   f[9] = clamp(settings.correctionThreshold, 0, 1)
   f[10] = clamp(settings.correctionSpeed, 0, 1)
   u[11] = set.pageCount
-  f[12] = HAIR_MIN_VOXEL_SIZE
-  f[13] = HAIR_MAX_VOXEL_SIZE
+  f[12] = HAIR_VOXEL_SIZE_MIN
+  f[13] = HAIR_VOXEL_SIZE_MAX
   u[14] = bounds.update.entryCount
   u[15] = bounds.update.registeredCount
   set.params.send()
@@ -406,7 +406,7 @@ function writeParams(set: HairVoxelSet, frame: HairVoxelFrame, indexEntries: num
 }
 
 /** A voxel's width on the eleven bits of the node (`packVoxelSize`). */
-const packVoxelSize = (size: number) => Math.floor(clamp(size / HAIR_MAX_VOXEL_SIZE, 0, 1) * 2047)
+const packVoxelSize = (size: number) => Math.floor(clamp(size / HAIR_VOXEL_SIZE_MAX, 0, 1) * 2047)
 
 const cpuAllocated = new Int32Array(MAX_MACRO_GROUPS * 6)
 const cpuResolution = new Uint32Array(MAX_MACRO_GROUPS * 4)
@@ -460,8 +460,8 @@ function allocateOnCpu(device: GPUDevice, set: HairVoxelSet, frame: HairVoxelFra
     if (!fits || count === 0) continue
     for (let axis = 0; axis < 3; axis++) {
       hi[axis] = pages[axis]! * pageWorld + lo[axis]!
-      cpuAllocated[rank * 6 + axis] = Math.trunc(lo[axis]! * HAIR_AABB_PRECISION_SCALE)
-      cpuAllocated[rank * 6 + 3 + axis] = Math.trunc(hi[axis]! * HAIR_AABB_PRECISION_SCALE)
+      cpuAllocated[rank * 6 + axis] = Math.trunc(lo[axis]! * HAIR_BOUNDS_QUANTUM_SCALE)
+      cpuAllocated[rank * 6 + 3 + axis] = Math.trunc(hi[axis]! * HAIR_BOUNDS_QUANTUM_SCALE)
       cpuResolution[rank * 4 + axis] = pages[axis]!
     }
     cpuResolution[rank * 4 + 3] = offset

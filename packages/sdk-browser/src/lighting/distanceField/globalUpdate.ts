@@ -3,10 +3,10 @@ import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import {
   clipmapMipResolution,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
-  GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_MAX_CLIPMAPS as MAX,
+  WORLD_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { dispatchCubes, dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES } from './allocateWgsl.ts'
@@ -24,16 +24,16 @@ import { CACHE_FULL, CACHE_STATIC } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
 import type { ClipmapPlan, RegionPlan } from './updateRegions.ts'
 
-const RESET_PASS: GPUComputePassDescriptor = { label: 'Trillion3D global distance field reset' }
+const RESET_PASS: GPUComputePassDescriptor = { label: 'Trillion3D world field reset' }
 const STATIC_PASS: GPUComputePassDescriptor = {
-  label: 'Trillion3D global distance field update, static',
+  label: 'Trillion3D world field update, static',
 }
 const MOVABLE_PASS: GPUComputePassDescriptor = {
-  label: 'Trillion3D global distance field update, movable',
+  label: 'Trillion3D world field update, movable',
 }
 
 /**
- * ONE FRAME OF THE GLOBAL DISTANCE FIELD'S UPDATE, encoded. Given the plan of the clipmaps
+ * ONE FRAME OF THE WORLD FIELD'S UPDATE, encoded. Given the plan of the clipmaps
  * (`updateRegions.ts`), it writes the blocks, regions and records the passes read, then for each
  * cache — the static meshes first, then the movable ones over them — one compute pass whose
  * dispatches follow the stages in the order of the reference: the placements culled to the clipmaps,
@@ -55,7 +55,7 @@ export interface UpdateContext {
   readonly pipelines: GlobalPipelines
   readonly groups: GlobalGroups
   readonly scene: GPUBindGroup
-  readonly settings: GlobalDistanceFieldSettings
+  readonly settings: WorldFieldSettings
   readonly plan: RegionPlan
   /** The camera, centimetres. */
   readonly origin: Vec3
@@ -90,7 +90,7 @@ const mipInts = wordsOf(mipWords)
 function writeInputs(ctx: UpdateContext, cache: number, active: readonly ClipmapPlan[]) {
   const { device, res, settings } = ctx
   packed.fill(0, active.length * 12)
-  const parent = settings.globalDistanceFieldCacheMostlyStaticSeparately && cache === CACHE_FULL
+  const parent = settings.worldFieldCacheMostlyStaticSeparately && cache === CACHE_FULL
   for (let rank = 0; rank < active.length; rank++) {
     const plan = active[rank]
     const boundsBase = (cache * MAX + rank) * UPDATE_BOUND_CAPACITY
@@ -117,7 +117,7 @@ function writeInputs(ctx: UpdateContext, cache: number, active: readonly Clipmap
 /** The block of the culling of the placements to a cache's clipmaps. */
 function writeCullBlock(ctx: UpdateContext, cache: number, clipmaps: number) {
   const at = CULL_BLOCK.at
-  const separately = ctx.settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = ctx.settings.worldFieldCacheMostlyStaticSeparately
   cullInts[at.acceptMobility] = !separately ? 2 : cache === CACHE_FULL ? 1 : 0
   cullInts[at.clipmaps] = clipmaps
   cullInts[at.objectStride] = ctx.res.objectStride
@@ -257,7 +257,7 @@ function encodeMips(
 ) {
   const { settings, res, groups } = ctx
   const size = clipmapMipResolution(settings)
-  const factor = settings.globalDistanceFieldMipFactor
+  const factor = settings.worldFieldMipFactor
   const rows = mipRows(active, size)
   if (rows.empty) return
   const at = MIP_BLOCK.at
@@ -313,7 +313,7 @@ function firstUpdated(plan: RegionPlan, caches: readonly number[]) {
  * Returns whether any pass was encoded.
  */
 export function encodeGlobalUpdate(encoder: GPUCommandEncoder, ctx: UpdateContext) {
-  const separately = ctx.settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = ctx.settings.worldFieldCacheMostlyStaticSeparately
   const caches = separately ? CACHES_APART : CACHES_TOGETHER
   // The pages the caches composite this image are added up in one word, from nothing, whether or not any cache has regions.
   encoder.clearBuffer(ctx.res.control, CONTROL.updated * 4, 4)

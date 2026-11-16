@@ -38,7 +38,7 @@ import { offsetsMoving } from '../../materials/graph/offsetClocks.ts'
  */
 
 /** Whether a pass other than the temporal pass reads this image's vectors: the motion blur or the
- *  bounce's lit image (`bounceLitImage`: the screen probes, the temporal filter's vectors). */
+ *  bounce's lit image (`bounceLitImage`: the view probes, the temporal filter's vectors). */
 const readsVelocity = (rt: WebgpuPagesRuntime) => motionWanted(rt) || bounceLitImage(rt)
 
 /** The view's velocity stage, made at the first ask. */
@@ -63,7 +63,7 @@ export const displacedVelocityProgram = (rt: WebgpuPagesRuntime, device: GPUDevi
  *  frame is held on them, never compiling them. An image that draws displaced surfaces
  *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one.
  *  Where the image may tessellate but draws flat while its displaced programs are swapped in
- *  (`tessellationDrawable`), the flat one and the single-layer water's patch are swapped in, no
+ *  (`tessellationDrawable`), the flat one and the thin water's patch are swapped in, no
  *  frame held: the image's word holds no frame, and the water's texels are patched either way. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!drawsVelocity(rt)) return

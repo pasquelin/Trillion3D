@@ -31,7 +31,7 @@ test('a census counts the rays of the screen stage and how the field’s march e
   assert.equal(counted.sceneWork?.[0], 5)
 })
 
-test('the one reader of the settings hands the last image’s back while none moved, and follows the reflections’ and the screen probes’', () => {
+test('the one reader of the settings hands the last image’s back while none moved, and follows the reflections’ and the view probes’', () => {
   const read = createReflectionSettingsReader()
   const context: Record<string, unknown> = {}
   const first = read(context)
@@ -41,11 +41,11 @@ test('the one reader of the settings hands the last image’s back while none mo
   assert.notEqual(steps, first)
   assert.equal(steps.screenSteps, 20)
   assert.equal(steps.marchesField, true, 'rays are marched through the field')
-  context.screenProbeSceneTraces = false
+  context.viewProbeSceneTraces = false
   const off = read(context)
-  assert.equal(off.sceneTraces, false, 'the switch the screen probes share')
+  assert.equal(off.sceneTraces, false, 'the switch the view probes share')
   assert.equal(off.marchesField, false, 'with the scene trace off, nothing is marched')
-  context.screenProbeSceneTraces = true
+  context.viewProbeSceneTraces = true
   context.reflectionQuality = 'off'
   assert.equal(read(context).marchesField, false, 'nor where the level traces no ray')
   assert.equal(
@@ -128,19 +128,19 @@ test('the rays through the scene’s triangles are off by default, as the refere
   const changed = read(context)
   assert.equal(changed.hardwareTraces, true, 'a project turns them on')
   assert.equal(changed.hardwarePullbackBias, 0.16)
-  // The hit lighting lights the triangles these rays meet: asking it asks them, the switch left off.
+  // The hit shading lights the triangles these rays meet: asking it asks them, the switch left off.
   for (const ask of [
-    { reflectionHardwareRayTracingHitLighting: true },
-    { hardwareRayTracingLightingMode: 'hitLightingForReflections' as const },
+    { reflectionHardwareRayTracingHitShading: true },
+    { hardwareRayTracingLightingMode: 'hitShadingForReflections' as const },
   ]) {
     const lit = createReflectionSettingsReader()({ ...ask })
     assert.equal(lit.hardwareTraces, true, JSON.stringify(ask))
   }
   const refused = createReflectionSettingsReader()({
-    reflectionHardwareRayTracingHitLighting: true,
-    hardwareRayTracingHitLightingAllowed: false,
+    reflectionHardwareRayTracingHitShading: true,
+    hardwareRayTracingHitShadingAllowed: false,
   })
-  assert.equal(refused.hardwareTraces, false, 'a hit lighting the scalability forbids asks nothing')
+  assert.equal(refused.hardwareTraces, false, 'a hit shading the scalability forbids asks nothing')
 })
 
 test('the roughness fade is held between a thousandth and one, as the width a roughness is divided by', () => {
@@ -175,7 +175,7 @@ test('the transparents’ front layer is traced for the opaque pass’s block: t
   assert.deepEqual(read(context).frontBlock, [4, 4], 'coarser, square: no checkerboard row')
 })
 
-test('the hardware biases of the reflections carry their unit, and the pullback is the screen probes’ shared one', () => {
+test('the hardware biases of the reflections carry their unit, and the pullback is the view probes’ shared one', () => {
   const rules = REFLECTION_RULES as unknown as Record<string, { takes?: string }>
   assert.match(rules.reflectionHardwareRayTracingBias.takes ?? '', /centimetres/)
   assert.match(rules.reflectionHardwareRayTracingNormalBias.takes ?? '', /centimetres/)
@@ -186,7 +186,7 @@ test('the hardware biases of the reflections carry their unit, and the pullback 
   assert.equal('reflectionHardwareRayTracingPullbackBias' in REFLECTION_RULES, false)
 })
 
-test('the roughness past which the screen probes read the rough specular of a foliage pixel no more is the reflections’ level’s row, a probes’ setting replacing it, the default row where the reflections are off', () => {
+test('the roughness past which the view probes read the rough specular of a foliage pixel no more is the reflections’ level’s row, a probes’ setting replacing it, the default row where the reflections are off', () => {
   const read = createReflectionSettingsReader()
   const context: Record<string, unknown> = {}
   const bar = () => read(context).maxRoughnessEvaluateFoliage
@@ -198,9 +198,9 @@ test('the roughness past which the screen probes read the rough specular of a fo
   context.reflectionQuality = 'off'
   assert.equal(bar(), 0.8, 'off: no row of the reference sets it, its default stands')
   context.reflectionQuality = 'high'
-  context.screenProbeMaxRoughnessToEvaluateRoughSpecularForFoliage = 0.6
+  context.viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage = 0.6
   assert.equal(bar(), 0.6, 'the setting over the row')
-  context.screenProbeMaxRoughnessToEvaluateRoughSpecularForFoliage = 0
+  context.viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage = 0
   assert.equal(bar(), 0, 'zero is a bar, not the level’s row')
 })
 

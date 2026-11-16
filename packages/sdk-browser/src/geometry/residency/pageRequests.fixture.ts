@@ -9,7 +9,7 @@
  * with no bytes; the first primitive's coarsest level the root cover. The views' readbacks come as
  * the engine lands them, a new object each: requests that come and go and wander in order,
  * priorities that drift — the GPU's zero and its largest among them —, a head alone now and then
- * (`truncated`), a shadow descent's and the cards' beside the view's, a capture's ahead of them,
+ * (`truncated`), a shadow descent's and the imprints' beside the view's, a capture's ahead of them,
  * prefetches, and frames that repeat the last words.
  *
  * `referenceRequests` is the request table as it was before it was kept: rebuilt from the whole cut
@@ -171,12 +171,12 @@ export type PrefetchAsk = { pages: number[]; updates: number; priority?: number 
 export type RequestFrame = { cuts: GpuCut[]; prefetch?: PrefetchAsk; repeated: boolean }
 
 /** `frames` frames of `world`'s views from `seed`: the main view's, a shadow descent's and the
- *  cards' requests, a capture's now and then. Every fifth frame repeats the last one's words. */
+ *  imprints' requests, a capture's now and then. Every fifth frame repeats the last one's words. */
 export function requestFrames(world: RequestWorld, frames: number, seed = 7): RequestFrame[] {
   const random = mulberry32(seed)
   let main: Ask[] = [],
     shadow: Ask[] = [],
-    cards: Ask[] = [],
+    imprints: Ask[] = [],
     capture: Ask[] = []
   const out: RequestFrame[] = []
   for (let f = 0; f < frames; f++) {
@@ -184,7 +184,7 @@ export function requestFrames(world: RequestWorld, frames: number, seed = 7): Re
     if (!repeated) {
       main = stepAsks(world, random, main, 60)
       shadow = stepAsks(world, random, shadow, 30)
-      cards = f % 3 ? stepAsks(world, random, cards, 10) : []
+      imprints = f % 3 ? stepAsks(world, random, imprints, 10) : []
       capture = f % 7 === 3 ? stepAsks(world, random, capture, 12) : []
     }
     const truncated = !repeated && f % 11 === 6
@@ -192,7 +192,7 @@ export function requestFrames(world: RequestWorld, frames: number, seed = 7): Re
       ...(capture.length ? [readbackOf(capture, true)] : []),
       readbackOf(truncated ? main.slice(0, main.length >> 1) : main, true, truncated),
       readbackOf(shadow, false),
-      ...(cards.length ? [readbackOf(cards, false)] : []),
+      ...(imprints.length ? [readbackOf(imprints, false)] : []),
     ]
     const prefetch =
       !repeated && f % 9 === 2

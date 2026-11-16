@@ -76,7 +76,7 @@ export function settledRt() {
     main = { scale, overrides: NO_OVERRIDES, role: VIEW_ROLE.main, index: 0 }
   const rt = {
     run,
-    // The project switch of the local fog volumes, on (the programs the session makes hold their
+    // The project switch of the fog spheres, on (the programs the session makes hold their
     // code); no record: the surfaces a graph rebuild reads are the census's (`followGraphRasters`).
     setup: { localFog: true, allPages: [] as PageRec[] },
     views: { main, active: main, persistent: [] },
@@ -89,7 +89,7 @@ export function settledRt() {
       rootIndex: { revision: 0 },
     },
     vis: {
-      cardClasses: createPresentClasses(),
+      imprintClasses: createPresentClasses(),
       displacedClasses: createPresentClasses(),
       // No class the path tracer shades.
       pathTracedClasses: [] as number[],
@@ -100,7 +100,7 @@ export function settledRt() {
       // No graph output the rasters hold, none joined late.
       rasters: NO_RASTERS,
       rasterRebuild: undefined,
-      // No root is in a lighting channel but the default's (`channelledFor`).
+      // No root is in a light group but the default's (`channelledFor`).
       rootOffsets: createRootOffsets(),
     },
     lights: {

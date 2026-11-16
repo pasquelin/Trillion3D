@@ -158,11 +158,11 @@ const BILATERAL_ENTRIES = [
   bilateralEntry('clearFront', 1, 'clear'),
 ].join('\n')
 
-/** Whether the hit lighting draws a share of its light from the image's noise (`bilateralHitNoisy`): where the module lights its hits
+/** Whether the hit shading draws a share of its light from the image's noise (`bilateralHitNoisy`): where the module lights its hits
  *  (`BILATERAL_HIT_NOISY_LIT`, the trace's lit modules), it runs and casts its shadow rays to points of the sources the noise draws (soft
  *  shadows, `rtSample`) or sends its paths on past a first bounce along normals the noise draws — a true mirror's one ray then carries
- *  per-image noise: its answer is not exact; in a module whose hits the cards light, never (the default, which the lit one replaces): the
- *  module holds no word of the hit lighting it does not run. */
+ *  per-image noise: its answer is not exact; in a module whose hits the imprints light, never (the default, which the lit one replaces): the
+ *  module holds no word of the hit shading it does not run. */
 const BILATERAL_HIT_NOISY = wgslFn(
   'bilateralHitNoisy',
   [],
@@ -185,7 +185,7 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  * the environment through its lobes (`bilateralField`), at every pixel: a rough lobe's reflection is
  * so blurred that a smooth one answers it, the same every image — no history, no filter.
  * The opaque surface leaves the environment (`reflectionEnvironment`, the sky light's cube) through its base lobe alone, the one rough light both of its lobes share, to the opaque resolve, which samples it where it blends
- * the rest of each lobe with the screen probes' (`resolvedIndirect`, `REFLECTION_PROBES_LEFT`);
+ * the rest of each lobe with the view probes' (`resolvedIndirect`, `REFLECTION_PROBES_LEFT`);
  * the front's, which the forward fragments read as it is, the environment through its base lobe for the rest of both lobes.
  *
  * A pixel no ray answers reflects as one with no history, whatever history it hands on at rest (`temporalHeld`).
@@ -218,10 +218,10 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  *
  * What the history holds is the ray of the lobe the pixel traces (`reflectingPixelAt`'s top): under a clear coat,
  * the coat's. A coated pixel's layers are answered apart (`bilateralShares`): its coat is the ray whole, whatever the coat's roughness, and the base lobe
- * under it the rough light alone, the environment, or for the opaque surface the screen probes, whatever the base lobe's roughness; a bare lobe answers the share its roughness gives it.
+ * under it the rough light alone, the environment, or for the opaque surface the view probes, whatever the base lobe's roughness; a bare lobe answers the share its roughness gives it.
  *
  * It writes the surface's answer: the opaque one the ray's answer and the environment, before any weight, into the
- * reflection target the resolve reads, which blends the rest of the base lobe with the screen probes' and weighs the whole on the pixel's own
+ * reflection target the resolve reads, which blends the rest of the base lobe with the view probes' and weighs the whole on the pixel's own
  * reflectance, normal, roughness and lobes (`reflectionShare`) — a surface's texture detail is the pixel's; the front one writes the blend where the forward fragments read it,
  * one load (`forwardTrace`). A pixel that does not reflect writes nothing, and nothing reads it.
  */
@@ -335,7 +335,7 @@ struct BilateralSeen{ray:vec3f,field:vec3f,share:vec2f,}
 /** Whether this pixel's opaque answer left its base lobe's rough light to the opaque resolve. */
 var<private> bilateralProbesLeft:bool=false;
 /** What the front surface's lobes reflect of the environment alone: the radiance around the scene through its base lobe, the rough light of both its lobes
- *  (the opaque surface's is sampled by the resolve, which lays it over the screen probes'). */
+ *  (the opaque surface's is sampled by the resolve, which lays it over the view probes'). */
 fn bilateralEnvironment(own:ReflectingPixel,layer:u32)->vec3f{
  if(layer==1u){return reflectionEnvironmentOf(own.N,own.V,own.rough).base;}
  return vec3f(0.0);
@@ -347,7 +347,7 @@ fn bilateralShares(own:ReflectingPixel)->vec2f{
  return vec2f(reflectionTraceShare(lobeAlpha(reflectionSmoothed(own.rough)),own.flags),0.0);
 }
 /** What the pixel \`own\` of the surface \`layer\` reflects of the environment alone, no ray answering it: its lobes' rough light is, for the opaque
- *  surface, the screen probes' the opaque resolve reads (\`REFLECTION_PROBES_LEFT\`); for the front one, which the forward fragments read as it is,
+ *  surface, the view probes' the opaque resolve reads (\`REFLECTION_PROBES_LEFT\`); for the front one, which the forward fragments read as it is,
  *  the environment. */
 fn bilateralField(own:ReflectingPixel,layer:u32)->BilateralSeen{
  if(layer==0u){bilateralProbesLeft=true;}

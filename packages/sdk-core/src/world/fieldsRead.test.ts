@@ -1,6 +1,6 @@
 // A field the engine publishes is one it reads: those nothing could honour are gone from the
 // objects and refused by the parts, and a sun's near levels are what its classic cascades read
-// (`modules/shadows/vsm/clipmapShadow.test.ts` proves that reading).
+// (`modules/shadows/pagedShadow/clipmapShadow.test.ts` proves that reading).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { light } from './light/light.ts'

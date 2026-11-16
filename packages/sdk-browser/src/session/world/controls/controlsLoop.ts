@@ -1,5 +1,5 @@
 import { families } from '../../host/families.ts'
-import { pawnKind } from '../../../modules/pawn/engine.ts'
+import { avatarKind } from '../../../modules/avatar/engine.ts'
 import type { ControlSetting } from './controlsSettings.ts'
 import type { ControlState, ControlsLoop } from './controlsSlot.ts'
 
@@ -7,8 +7,8 @@ export type { ControlsLoop } from './controlsSlot.ts'
 
 /**
  * The loop of the controls in `state` (`ControlsLoop`): any controller stepped whole, as a world
- * with no pawn steps it; a pawn's — the character's included — by the pawn family's halves
- * (`PawnHands.fit`, `modules/pawn/pawnSteps.ts`), advanced then placed. While the pawn family is
+ * with no avatar steps it; a avatar's — the character's included — by the avatar family's halves
+ * (`AvatarHands.fit`, `modules/avatar/avatarSteps.ts`), advanced then placed. While the avatar family is
  * on its way no frame waits for it: each draws on with no controller, the camera where it stands, and `rebuild`
  * makes the controller in the first frame once it has come — what it throws the frame's, never a
  * rejection. A frame never asks the family itself: a round that failed is told once, on the world's
@@ -20,14 +20,14 @@ export function createControlsLoop(
   rebuild: () => void,
   settings: Record<ControlSetting, unknown>,
 ) {
-  /** Any controller but a pawn's: stepped whole ahead of the frame. */
+  /** Any controller but a avatar's: stepped whole ahead of the frame. */
   const whole = (delta: number) => {
     if (state.enabled) state.current?.update?.(delta)
   }
-  /** None while the pawn family is on its way; made once it has come, then stepped. Read, never
+  /** None while the avatar family is on its way; made once it has come, then stepped. Read, never
    *  asked: a frame starts no round of it. */
   const waiting = (delta: number) => {
-    if (!families.pawn.arrived) return
+    if (!families.avatar.arrived) return
     rebuild()
     if (!state.waiting) loop.update(delta)
   }
@@ -52,7 +52,7 @@ export function createControlsLoop(
 }
 
 /** Whether controls of `kind` step by the real seconds (`world.controls.realTime`): as `realTime`
- *  says, or, `null`, a camera's controller does and a pawn's — the character, a vehicle, a possessed
- *  pawn — does not, as Unreal's debug camera alone ticks while its world is paused. */
+ *  says, or, `null`, a camera's controller does and a avatar's — the character, a vehicle, a possessed
+ *  avatar — does not, as Unreal's debug camera alone ticks while its world is paused. */
 const stepsRealTime = (realTime: boolean | null, kind: ControlState['kind']) =>
-  realTime ?? !(pawnKind(kind) || kind === 'vehicle')
+  realTime ?? !(avatarKind(kind) || kind === 'vehicle')

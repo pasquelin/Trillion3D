@@ -1,6 +1,6 @@
-// Page of the single-layer water proof (`single-layer.gpu.ts`): a world opened by `createWorld` on Dawn, over a black
+// Page of the thin water proof (`single-layer.gpu.ts`): a world opened by `createWorld` on Dawn, over a black
 // background, with nothing of the display chain that would change a flat colour (`flatWorld`), seen straight down: an
-// unlit floor and single-layer water over it — pure water that absorbs, polished, its reflection off — lit by a sun; then
+// unlit floor and thin water over it — pure water that absorbs, polished, its reflection off — lit by a sun; then
 // the same cut by an exclusion volume over its right side, under a blended pane with the volume in the world and the
 // front pass drawn, and beside a blended pane whose fog is laid per vertex (`singleLayerCases.ts`). Each case's held
 // image is read at three pixels of its middle row, and what the devices said while it was drawn is kept (`watchDevices`),
@@ -49,7 +49,7 @@ function waterMaterial() {
 
 /** What `kase` holds, added to `world`, and its settings. */
 function build(world: World, kase: WaterCase) {
-  world.singleLayerWater = { singleLayerWaterReflection: 'disabled' }
+  world.thinWater = { thinWaterReflection: 'disabled' }
   if (kase.fold) world.hiz = { hizFoldTransparents: true }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(80, FLOOR.height, material.meshBasic({ color: FLOOR.color })))

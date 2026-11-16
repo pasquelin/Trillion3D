@@ -136,7 +136,7 @@ ${key.holdout ? ' out.holdout=0.0;\n' : ''} let ndc=cloudNdc(p);
  r.tMax=max(r.tMin,r.tMax);
  let m=cloudMarch(r,${key.minMaxDepth ? 'depth.closestCm' : '-1.0'},p);
  let seenDepth=cloudMeanDepth(m.seen,r.tMax);
- // The view pixel the texel traces, which the local fog volumes' tile is found by.
+ // The view pixel the texel traces, which the fog spheres' tile is found by.
  let pixel=ndcToPixel(ndc,frame.size.xy);
  out.colour=cloudLight(cloudFinish(m.seen,seenDepth,r.dir,pixel));${
    key.holdout ? '\n out.holdout=cloudHoldout(m.seen,seenDepth,r.dir,pixel);' : ''

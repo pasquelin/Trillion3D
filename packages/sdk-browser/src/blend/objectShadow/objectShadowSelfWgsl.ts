@@ -18,7 +18,7 @@ import { programAsks } from '../../modules/water/engine.ts'
 import type { CloudVertexText, VertexReads } from '../cloudVertexText.ts'
 
 /**
- * THE TRANSLUCENT SURFACES' OWN SHADOW IN THE BLEND PROGRAMS (the self shadow of a surface lit from the translucency lighting volume): a fragment of an
+ * THE TRANSLUCENT SURFACES' OWN SHADOW IN THE BLEND PROGRAMS (the self shadow of a surface lit from the translucent light volume): a fragment of an
  * item whose object casts a translucent shadow from a sun reads that shadow's coefficients at its own place, rebuilds the density the object's
  * layers add between the sun and the point, and takes from the volume's light what the volume holds of the sun where that density shadows it,
  * adding the light that scatters back toward a viewer who looks at the sun through a subsurface surface. The volume's light is the sun's (the alpha

@@ -2,7 +2,7 @@
  * THE COST OF SAMPLING EACH PIXEL (`complexityCostMain`) and the heat map that shows it (`heatmapFs`), for the light complexity view of the surfaces and of the nearest translucent layer.
  * The cost is, per pixel, the sum over the lights its cell holds (the local lights that are drawn, the suns where they join the sampling) of what weighing that light for that pixel costs: one,
  * plus 0.25 for a surface of another shading model and 0.5 for one with a lobe of its own, plus 0.25 for a rectangle light, 0.5 more for one with a picture, 0.25 for a light with a source
- * of size, 0.5 for one with a light function and 0.5 for one with a profile; a light that shares no lighting channel with the pixel costs 0.1. The heat map paints each pixel with the cost, in a
+ * of size, 0.5 for one with a light pattern and 0.5 for one with a profile; a light that shares no light group with the pixel costs 0.1. The heat map paints each pixel with the cost, in a
  * hue from blue (low) to red (`sampledLightsVisualizeLightComplexityMaxCost` or more) times the grey of the image, white where no light is weighed.
  */
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
@@ -11,7 +11,7 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { SURFACE_WORDS } from '../../../../materials/surface/surfaceOutputs.ts'
 import { channelsOfFlags } from '../../../../materials/surface/surfaceChannels.ts'
 import { SCREEN_PASS_VERTEX } from '../../../../diagnostic/see/screenPass.ts'
-import { hasLightFunctionWgsl } from '../../../../lighting/lightFunction/readWgsl.ts'
+import { hasLightPatternWgsl } from '../../../../lighting/lightPattern/readWgsl.ts'
 import { LIGHT_PROFILE_LANE_WGSL } from '../../../../lighting/lightProfile/lightProfileWgsl.ts'
 import { LIGHTS_BINDING_WGSL } from '../../../../lighting/deferred/lightPassWgsl.ts'
 import { PIXEL_CLASS, PIXEL_TILE_CLASS_WGSL } from '../../../../lighting/deferred/tileClass.ts'
@@ -43,7 +43,7 @@ const COST_COSTS = {
   rect: 0.25,
   texturedRect: 0.5,
   area: 0.25,
-  lightFunction: 0.5,
+  lightPattern: 0.5,
   profile: 0.5,
 } as const
 const C = COST_COSTS
@@ -52,13 +52,13 @@ const C = COST_COSTS
 export const costWgsl = () =>
   wgslProgram(
     `@group(0) @binding(${B.complexityCost}) var cost:texture_storage_2d<r32float,write>;
-/** The cost of weighing light 'light' for a pixel of the lighting channels 'channels' whose surface adds 'add'. */
+/** The cost of weighing light 'light' for a pixel of the light groups 'channels' whose surface adds 'add'. */
 fn lightCost(add:f32,channels:u32,light:DirectLight)->f32{
  if((channels&lightChannelsOf(light))==0u){return ${C.channelMiss};}
  var total=${C.base}+add;
  if(isRect(light)){total+=${C.rect}+select(0.0,${C.texturedRect},rectSlotOf(light).z>0.0);}
  if(isAreaLight(light)){total+=${C.area};}
- if(hasLightFunction(light)){total+=${C.lightFunction};}
+ if(hasLightPattern(light)){total+=${C.lightPattern};}
  if(lightProfileLane(light)!=0u){total+=${C.profile};}
  return total;
 }
@@ -98,7 +98,7 @@ fn ${COST_ENTRY}(@builtin(global_invocation_id) id:vec3u){
       SAMPLED_PARAMS_WGSL,
       lightChannelsOf,
       channelsOfFlags,
-      hasLightFunctionWgsl,
+      hasLightPatternWgsl,
       LIGHT_PROFILE_LANE_WGSL,
       lightTraits,
       TOWARD_WGSL,

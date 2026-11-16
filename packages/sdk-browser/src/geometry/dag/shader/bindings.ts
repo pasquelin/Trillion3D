@@ -82,7 +82,7 @@ export function dagGroupEntries(
   return entries
 }
 
-/** Group 0 of the selection kernel as the descents of the view and of the cards bind it: the tables, the uniform, the flags, the readout and the work
+/** Group 0 of the selection kernel as the descents of the view and of the imprints bind it: the tables, the uniform, the flags, the readout and the work
  *  (the clusters, the visible lists, the information and the edges are bound by the one that has them). */
 export const dagDescentEntries = (
   d: { uniform: GPUBuffer; flags: GPUTextureView; out: GPUBuffer; work: GPUBuffer },

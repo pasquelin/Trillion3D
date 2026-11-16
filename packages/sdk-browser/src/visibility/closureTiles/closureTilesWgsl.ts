@@ -4,7 +4,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { closureCountOf, closuresHeldOf } from '../../materials/surface/surfaceOutputs.ts'
 import { MAX_CLOSURES } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 
-/** The side of a closure tile, in pixels: the reference's (`SUBSTRATE_TILE_SIZE`). */
+/** The side of a closure tile, in pixels: the reference's (`CLOSURE_TILE_SIZE`). */
 export const CLOSURE_TILE_SIZE = 8
 export const CLOSURE_TILES_ENTRY = 'closureTilesMain'
 export const CLOSURE_ARGS_ENTRY = 'closureArgsMain'

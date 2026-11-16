@@ -3,16 +3,16 @@
 ```js
 import { material, light, Texture } from 'trillion3d'
 
-const g = material.graph('lightFunction') // 'surface' | 'lightFunction' | 'volume'
+const g = material.graph('lightPattern') // 'surface' | 'lightPattern' | 'volume'
 const clouds = g.textureSample(new Texture(cloudImage), { uv: g.panner({ speed: [0.02, 0] }) })
 const tint = g.vectorParameter('tint', [1, 0.9, 0.7]) // a float3, named, given values with g.set
 g.output('emissive', g.multiply(g.channel(clouds, 'rgb'), tint))
 
-lamp.lightFunction = material.lightFunction({ graph: g }) // the light shines through moving clouds
+lamp.lightPattern = material.lightPattern({ graph: g }) // the light shines through moving clouds
 g.set('tint', [1, 0.5, 0.2]) // the next image: three numbers, as the parameter holds
 ```
 
-A material wears a graph of its own domain (`material.lightFunction({ graph })`,
+A material wears a graph of its own domain (`material.lightPattern({ graph })`,
 `material.volume({ graph })`, any other member for `'surface'`); another domain is refused
 (`INVALID_MATERIAL`). The graph is heard like a texture: a write to it, to a texture it reads, or to
 a parameter (`g.set(name, value)`) repaints what wears it. `material.clone()` clones the graph. A

@@ -1,7 +1,7 @@
 import {
   localFogRadius,
-  type ResolvedLocalFogVolume,
-} from '../../../../sdk-core/src/scene/localFog/contracts.ts'
+  type ResolvedFogSphere,
+} from '../../../../sdk-core/src/scene/fogSphere/contracts.ts'
 import { distanceVector3, length3 } from '../../../../math/src/vector/vector.ts'
 import {
   LOCAL_FOG_FLAG,
@@ -45,14 +45,14 @@ const PRIORITY_TURN = 127
 /** A volume the plan keeps: its distance to the eye as a 32-bit float, its place in the store, its
  *  radius. */
 interface Planned {
-  volume: ResolvedLocalFogVolume
+  volume: ResolvedFogSphere
   distance: number
   order: number
   radius: number
 }
 
 /** The volumes that can show at all: one with neither radial nor height extinction never does. */
-const shows = (volume: ResolvedLocalFogVolume) =>
+const shows = (volume: ResolvedFogSphere) =>
   volume.radialDensity > 0 || volume.heightDensity > 0
 
 /** The records the plan fills, kept from one call to the next, and the order it draws them in. */
@@ -70,7 +70,7 @@ const drawnAfter = (a: Planned, b: Planned) =>
  * priority — a lower one behind a higher —, then by distance of the centre to the eye — the farther
  * behind —, then by their place in the store, the later behind. Returns how many.
  */
-function sortLocalFog(volumes: readonly ResolvedLocalFogVolume[], eye: ArrayLike<number>) {
+function sortLocalFog(volumes: readonly ResolvedFogSphere[], eye: ArrayLike<number>) {
   let n = 0
   for (let i = 0; i < volumes.length; i++) {
     const volume = volumes[i]!
@@ -173,7 +173,7 @@ function putSun(out: Float32Array, slot: number, v: ArrayLike<number> | undefine
  */
 export function planLocalFog(
   out: Float32Array,
-  volumes: readonly ResolvedLocalFogVolume[],
+  volumes: readonly ResolvedFogSphere[],
   view: LocalFogView,
   sun: LocalFogSun | undefined,
   settings: LocalFogPlanSettings,

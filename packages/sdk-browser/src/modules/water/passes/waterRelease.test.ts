@@ -1,5 +1,5 @@
 // What the water module's stop gives back of a session (`releaseWater`), each holding alone: a
-// view's mask of the sun's distance-field shadow on the water, the shadow maps' projection's water
+// view's mask of the sun's field shadow on the water, the shadow maps' projection's water
 // mask — each retired with the image that may still name it, the release saying it held some —,
 // and nothing where the session holds none of them; the passes' own programs kept, which the device
 // keeps for its life whatever drops them. The masks are the shadows' code's, which only a session
@@ -32,7 +32,7 @@ function sessionOf(res?: object) {
     gpu: main.gpu,
     views: { main, active: main, persistent: [beside] },
     blendState: { waterTargets: undefined },
-    lights: { vsm: res ? { res } : undefined },
+    lights: { pagedShadow: res ? { res } : undefined },
   } as unknown as WebgpuPagesRuntime
   return { gpu, device, rt, beside }
 }

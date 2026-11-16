@@ -132,7 +132,7 @@ where a ray or a body meets nothing.
 
 Each loaded component is solid: a hidden static mesh under the terrain, at the component's corner,
 whose body is a height field of its `grain + 1` samples a side (`PhysicsHeightField`, Jolt's
-`HeightFieldShape`; the reference's `ULandscapeHeightfieldCollisionComponent`). Each quad is of the
+`HeightFieldShape`; the reference's). Each quad is of the
 friction and restitution of the layer dominating it, else of its component's, else of the
 terrain's physical material; one left out is the terrain material's matter. A hole is a quad of
 none: bodies fall through it, rays, vehicles' wheels and the character pass it (the reference's
@@ -177,7 +177,7 @@ in it.
 ## Grass
 
 `terrain.grass(world, land, options)` grows grass where a layer is painted, as the reference's
-landscape grass type (`ULandscapeGrassType`, fed by the layer's weight). Its code is a family of
+landscape grass type (fed by the layer's weight). Its code is a family of
 its own (`terrainGrass`), fetched by the first call; a world without grass steps nothing more.
 
 ```ts
@@ -193,7 +193,7 @@ world.foliage = { grassDensityScale: 0.5 } // grown anew at half the density
 meadow.dispose()
 ```
 
-Each variety (`FGrassVariety`) names a compiled model and the reference's fields, with its
+Each variety names a compiled model and the reference's fields, with its
 defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
 jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1), the
 `startCullDistance` its copies' fade begins at and the `endCullDistance` past which they are not
@@ -209,7 +209,7 @@ changes nothing. `enableDensityScaling` (`true`) makes the grass follow
 
 Grown as the reference's builder grows a grass component: each variety over each component, cut
 into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
-point jittered by two numbers of the piece's `FRandomStream` (its seed the grass's name, the
+point jittered by two numbers of the piece's (its seed the grass's name, the
 component's place, its subsection's and its variety's rank), kept where the layer's weight —
 bilinear between the four samples about it — lies in the range and is not below the next number
 drawn, never over a hole; set on the triangle of its quad as drawn, then scaled, turned about its

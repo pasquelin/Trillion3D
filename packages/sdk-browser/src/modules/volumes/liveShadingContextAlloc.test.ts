@@ -1,4 +1,4 @@
-// An image of the heterogeneous volumes begins allocating nothing once the view's records stand
+// An image of the density volumes begins allocating nothing once the view's records stand
 // (`beginFrame`), at the defaults — the shadows, the translucency and the preshading off — and in
 // both its phases: its context is the view's one record written again, the volumes drawn are listed
 // and sorted in place and placed into the records the view holds, their levels of detail written
@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { createSceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
@@ -33,7 +33,7 @@ function volumesSession() {
   const g = material.graph('volume')
   const sampled = g.channel(g.sparseVolumeTextureSample(0), 'rgb')
   g.output('emissive', g.multiply(sampled, g.scalarParameter('density', 2)))
-  const store = createSceneHeterogeneousVolumeStore()
+  const store = createSceneDensityVolumeStore()
   store.add({ id: 'far', source: 0, graph: g, matrix: [...identity.slice(0, 14), -50, 1] })
   store.add({ id: 'near', source: 0, graph: g, matrix: [...identity.slice(0, 14), -2, 1] })
   const entry = {
@@ -65,7 +65,7 @@ function volumesSession() {
     gpu,
     views: { main, active: main, persistent: [] },
     context: {
-      sceneHeterogeneousVolumes: store,
+      sceneDensityVolumes: store,
       sparseVolumesFile: Object.assign(async () => sparse, { forget() {} }),
     },
     lights: { store: { unlit: true }, buffer: {} },

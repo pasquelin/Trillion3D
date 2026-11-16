@@ -1,10 +1,10 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { segmentBoxSpan } from '../../../../math/src/wgsl/geometry.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
-import { globalDistanceFieldReadWgsl } from './globalReadWgsl.ts'
+import { worldFieldReadWgsl } from './globalReadWgsl.ts'
 
 /**
- * A RAY MARCHED THROUGH THE GLOBAL DISTANCE FIELD (`gdfTrace`), over the reads of `globalReadWgsl.ts`: the
+ * A RAY MARCHED THROUGH THE WORLD FIELD (`gdfTrace`), over the reads of `globalReadWgsl.ts`: the
  * distance to the nearest surface stepped along the ray, the field's clipmaps in turn from the finest that
  * holds the ray's start, until a surface is met. Lengths are the field's unit, the centimetre, the positions
  * TRANSLATED (`gdfTranslated`).
@@ -150,17 +150,17 @@ fn gdfClipRayOutside(origin:vec3f,dir:vec3f,span:f32,steps:u32)->GdfClipped{
 }`
 
 /** The march through the field and the helpers around it, over the reads at the bindings `first` on of the
- *  group `group` (`globalDistanceFieldReadWgsl`, which says what `filterableMip` is). */
-export function globalDistanceFieldTraceWgsl(
+ *  group `group` (`worldFieldReadWgsl`, which says what `filterableMip` is). */
+export function worldFieldTraceWgsl(
   group: number,
   first: number,
   filterableMip: boolean,
   near = false,
 ) {
   return wgslBlock(
-    `GLOBAL_DISTANCE_FIELD_TRACE_WGSL ${group}, ${first}, ${filterableMip}${near ? ', near' : ''}`,
+    `WORLD_FIELD_TRACE_WGSL ${group}, ${first}, ${filterableMip}${near ? ', near' : ''}`,
     [
-      globalDistanceFieldReadWgsl(group, first, filterableMip),
+      worldFieldReadWgsl(group, first, filterableMip),
       interleavedGradientNoise,
       segmentBoxSpan,
     ],

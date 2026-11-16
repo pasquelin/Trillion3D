@@ -80,10 +80,10 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     // `sdk-core/src/modules/shadows/engine.ts`): the world's gate on their images and its one
     // reading, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
     held: [
-      'sdk-browser/src/lighting/shadows/vsm/constants.js',
-      'sdk-browser/src/lighting/shadows/vsm/layout.js',
-      'sdk-browser/src/lighting/shadows/vsm/layoutBytes.js',
-      'sdk-browser/src/lighting/shadows/vsm/prefilteredConstants.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/constants.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/layout.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/layoutBytes.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/prefilteredConstants.js',
       'sdk-browser/src/modules/shadows/world/gate.js',
       'sdk-core/src/modules/shadows/descriptor.js',
     ],

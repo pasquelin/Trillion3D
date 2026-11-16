@@ -91,7 +91,7 @@ export interface SurfaceBuffer {
   readonly lobesView: GPUTextureView
   /** The closures a pixel holds: one, or the view's most where the record holds the closure slices (`SURFACE_CLOSURES`). */
   readonly closures: number
-  /** The normal and roughness of each closure past the first, one view each in the order of the closures (`closureNormalLayer`): none for a record of one closure. They are the pixel data the screen probes read of a closure, cleared with the slices (`closureClears`), so that a pixel that holds no such closure is no lit surface to them. */
+  /** The normal and roughness of each closure past the first, one view each in the order of the closures (`closureNormalLayer`): none for a record of one closure. They are the pixel data the view probes read of a closure, cleared with the slices (`closureClears`), so that a pixel that holds no such closure is no lit surface to them. */
   readonly closureNormals: readonly GPUTextureView[]
   /** Whether the emission-and-occlusion layer has its pixels; a 1×1 `(0, 0, 0, 1)` otherwise. */
   readonly hasEmissiveAo: boolean

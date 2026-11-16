@@ -11,7 +11,7 @@ import { createDynamicResolution, resetDynamicResolution } from './dynamicResolu
  * the render targets' upper bound under the memory cap; `dynamic` the dynamic resolution history
  * the scale follows (`dynamicResolution.ts`), which fits the cut's edge scale beside it: `edge`
  * its fraction, 1 while `edgeBudgetMs` is not above 0, `edgeMin` the lowest, and the shadow raster's:
- * `vsm` its fraction, 1 while `vsmBudgetMs` is not above 0; `rules` the settings
+ * `pagedShadow` its fraction, 1 while `pagedShadowBudgetMs` is not above 0; `rules` the settings
  * the heuristic reads, written in place by the frame (`../prepare/timing.ts`), `cpuMs` the CPU
  * time of the engine's last image; `at` the refresh the history was learnt on; the images drawn
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
@@ -26,8 +26,8 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     edge: 1,
     edgeBudgetMs: 0,
     edgeMin: DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT / 100,
-    vsm: 1,
-    vsmBudgetMs: 0,
+    pagedShadow: 1,
+    pagedShadowBudgetMs: 0,
     rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
     cpuMs: 0,
     at: Number.NaN,
@@ -46,7 +46,7 @@ export type ScaleWindow = ReturnType<typeof createScaleWindow>
  * `ask(budgetMs, percent)` the budget given and the fraction to work to: 1 for a budget of 0 or less,
  * what was learnt kept. A budget with a lowest fraction takes it in percent (`noted`).
  */
-const budgetOf = (w: ScaleWindow, name: 'edge' | 'vsm', noted?: (percent: number) => void) => {
+const budgetOf = (w: ScaleWindow, name: 'edge' | 'pagedShadow', noted?: (percent: number) => void) => {
   const budget = `${name}BudgetMs` as const
   return joined({
     get now() {
@@ -68,9 +68,9 @@ const budgetOf = (w: ScaleWindow, name: 'edge' | 'vsm', noted?: (percent: number
 export const edgeOf = (w: ScaleWindow) =>
   budgetOf(w, 'edge', (percent) => void (w.edgeMin = percent / 100))
 
-/** The shadow raster's budget as the shadows read it (`ScaleControl.vsm`): the fraction of its maps'
+/** The shadow raster's budget as the shadows read it (`ScaleControl.pagedShadow`): the fraction of its maps'
  *  compute they keep, fitted to `shadowDynamicResolutionTimeBudgetMs`. */
-export const vsmOf = (w: ScaleWindow) => budgetOf(w, 'vsm')
+export const pagedShadowOf = (w: ScaleWindow) => budgetOf(w, 'pagedShadow')
 
 /** The interactive loop held the display frame that began: it draws nothing. */
 export function holdFrame(w: ScaleWindow) {

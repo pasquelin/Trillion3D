@@ -4,12 +4,12 @@ import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
 import { VIEW_WGSL, WORLD_AT_WGSL } from '../../lighting/deferred/worldAtWgsl.ts'
 import { VOLUMETRIC_IRRADIANCE_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
-import { volumetricLightmapWgsl } from '../../lighting/volumetricLightmap/sampleWgsl.ts'
+import { bakedLightVolumeWgsl } from '../../lighting/bakedLightVolume/sampleWgsl.ts'
 import { hairScatteringWgsl } from '../../lighting/direct/hairBsdfWgsl.ts'
 import { HAIR_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { HAIR_NODE_COUNTER_STORED, HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
 
-/** The binding of the lightmap's first resource in group 0 (`volumetricLightmapWgsl`); its other resources follow it. */
+/** The binding of the lightmap's first resource in group 0 (`bakedLightVolumeWgsl`); its other resources follow it. */
 export const HAIR_STATIC_LIGHTMAP_FIRST = 0
 /** The bindings of the kernel's own group (group 1): the samples, the table of the fibre's scattering and its sampler, the parameters (the BSDF's components), the lighting's view and the grid written. */
 export const HAIR_STATIC_GROUP = {
@@ -39,9 +39,9 @@ const AO_MULTI_BOUNCE = wgslBlock(
 )
 
 /**
- * THE STATIC LIGHT OF THE STRANDS, from the volumetric lightmap where the world is lit by no probe: for each sample that does not scatter the scene's light, the lightmap's third-order
+ * THE STATIC LIGHT OF THE STRANDS, from the baked light volume where the world is lit by no probe: for each sample that does not scatter the scene's light, the lightmap's third-order
  * harmonics at its point, their irradiance along the direction the fibre is lit from (the view's direction less its part along the fibre), over `PI`, times the fibre's response to that
- * direction (`evaluateEnvHair`), the multi-bounce occlusion of its colour under no occlusion, the pre-exposure and the share of the pixel it covers. Written to the grid the strands' sky pass adds
+ * direction (`hairEnvironmentLight`), the multi-bounce occlusion of its colour under no occlusion, the pre-exposure and the share of the pixel it covers. Written to the grid the strands' sky pass adds
  * to the sky light.
  */
 export const hairStaticLightWgsl = wgslProgram(
@@ -65,7 +65,7 @@ struct HairStaticParams{components:u32,pad0:u32,pad1:u32,pad2:u32}
   let V=viewToEye(P);
   let T=strand.tangent;
   let L=normalize(V-T*dot(V,T));
-  let response=evaluateEnvHair(strand.colour,strand.roughness,strand.specular,strand.scatter,V,T,hairStatic.components);
+  let response=hairEnvironmentLight(strand.colour,strand.roughness,strand.specular,strand.scatter,V,T,hairStatic.components);
   let irradiance=volumetricIrradiance(vlmSh3(vlmBrickUvs(P)),L)/PI;
   light=irradiance*response*hairAoMultiBounce(strand.colour,1.0)*view.preExposure.x;
  }
@@ -78,7 +78,7 @@ struct HairStaticParams{components:u32,pad0:u32,pad1:u32,pad2:u32}
     FLAT_INDEX_WGSL,
     VIEW_WGSL,
     WORLD_AT_WGSL,
-    volumetricLightmapWgsl(0, HAIR_STATIC_LIGHTMAP_FIRST),
+    bakedLightVolumeWgsl(0, HAIR_STATIC_LIGHTMAP_FIRST),
     VOLUMETRIC_IRRADIANCE_WGSL,
     AO_MULTI_BOUNCE,
   ],

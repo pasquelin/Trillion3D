@@ -156,13 +156,13 @@ test("off, the code asks nothing of the ray-traced method's stage and tells the 
   const told = toldOf(run)
   // The scene trace the stage would cast through, read where the stage is asked (`sceneRaysOf`).
   let asked = 0
-  const surfaceCache = {
+  const surfaceAtlas = {
     get lighting() {
       asked++
       return undefined
     },
   }
-  Object.assign(run.rt, { surfaceCache })
+  Object.assign(run.rt, { surfaceAtlas })
   const draws = run.h.draws.length
   encodeAmbientOcclusion(run.rt, run.h.encoder, run.camera)
   assert.deepEqual([asked, run.h.draws.length - draws], [0, 0], 'no stage asked, nothing drawn')

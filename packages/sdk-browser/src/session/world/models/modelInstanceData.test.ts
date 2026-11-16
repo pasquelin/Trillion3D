@@ -1,5 +1,5 @@
 // What a copy of a model's instances carries to its surfaces' graphs (`PlacementRows.instanceData`):
-// the `i`-th number of the sequence its object's seed starts (the reference's `FRandomStream` of
+// the `i`-th number of the sequence its object's seed starts (the reference's of
 // `InstancingRandomSeed`, read by `PerInstanceRandom`), and the fade group of the distances its fade
 // runs between (`InstanceStartCullDistance`, `InstanceEndCullDistance`, read by
 // `PerInstanceFadeAmount`; none without an end). A write of the seed or of the distances writes every

@@ -71,7 +71,7 @@ async function assertScene(scene: SceneName, off: GPUFeatureName[]) {
   assert.equal(
     material.fixed,
     0,
-    'specular, backlit, flags and lighting channels are the settings’',
+    'specular, backlit, flags and light groups are the settings’',
   )
   assert.ok(gbuffer.pixels > 0, 'some pixels hold strands')
   // A strand's coverage is its radius over the least radius when it is thinner (the widening to the

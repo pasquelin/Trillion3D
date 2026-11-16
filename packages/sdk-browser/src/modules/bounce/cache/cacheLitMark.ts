@@ -2,12 +2,12 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { LIT_MATERIAL_WGSL } from '../../../lighting/rays/hit/pathWgsl.ts'
 
-/** The bit of a ray's mark word that says its hit is to be lit again where it stands (the radiance cache's hit lighting). */
+/** The bit of a ray's mark word that says its hit is to be lit again where it stands (the probe cache's hit shading). */
 export const CACHE_LIT_MARK = 0x80000000
 
 /** @internal The bits of a mark word after the key of the hit's material (the low fifteen bits, which the sort by material reads): whether the surface faces the ray, whether it is two-sided. */
 export const CACHE_LIT_FRONT = 0x8000
-/** @internal Read by cacheHitLit.test.ts. */
+/** @internal Read by cacheHitShaded.test.ts. */
 export const CACHE_LIT_TWO_SIDED = 0x10000
 
 /** The sides of a mark word (`cacheLitFront`, `cacheLitTwoSided`), which the pass that finishes a lit hit reads back. */
@@ -20,7 +20,7 @@ fn cacheLitTwoSided(mark:u32)->bool{return (mark&CACHE_LIT_TWO_SIDED)!=0u;}`,
 )
 
 /**
- * THE MARK OF A HIT OF THE RADIANCE CACHE'S RAYS to light again (`cacheLitMark`), in the stage that casts the rays: the mark bit, the key of the hit's material (`litMaterialKey`) and the sides of the surface, in one word; `probeMark` holds it beside the distance of the hit
+ * THE MARK OF A HIT OF THE PROBE CACHE'S RAYS to light again (`cacheLitMark`), in the stage that casts the rays: the mark bit, the key of the hit's material (`litMaterialKey`) and the sides of the surface, in one word; `probeMark` holds it beside the distance of the hit
  * (the mark texture's two words), zero for a ray that marked nothing.
  */
 export const CACHE_LIT_MARKING_WGSL = wgslBlock(

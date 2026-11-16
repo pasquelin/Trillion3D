@@ -1,6 +1,6 @@
 /** WHETHER THIS IMAGE'S REFLECTIONS AND TRACED TRANSLUCENCY CAST THEIR RAYS THROUGH THE SCENE'S
  *  TRIANGLES: the reflections' rules, which the lighting reads to keep the scene trace for the image
- *  (`surfaceCache/lighting/frame.ts`) and the blended surfaces' front pass reads, with no kernel. */
+ *  (`surfaceAtlas/lighting/frame.ts`) and the blended surfaces' front pass reads, with no kernel. */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'

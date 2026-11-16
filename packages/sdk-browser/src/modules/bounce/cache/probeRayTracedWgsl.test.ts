@@ -1,5 +1,5 @@
 // The ray of a world probe cast through the scene's triangles (`probeRay`, `probeRayTracedWgsl.ts`), the shipped WGSL run as JavaScript
-// (`shaderRun`) with the scene trace and the cards' read standing in as each test says: what the ray asks of the trace, and what it
+// (`shaderRun`) with the scene trace and the imprints' read standing in as each test says: what the ray asks of the trace, and what it
 // answers where it hits, where it leaves the scene and where the trace stopped short.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,9 +15,9 @@ import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
 
 /** `probeRay` from the world point [11, 2, 3] along +x over `[0.3, 20]` metres, the eye at [10, 0, 0], where the trace answers `hit`
- *  after `steps`, complete or not. What the trace and the cards' read were asked is returned beside the answer. */
+ *  after `steps`, complete or not. What the trace and the imprints' read were asked is returned beside the answer. */
 function ray(hit: Hit, complete = true, steps = 9, reach = 20) {
-  const asked: { ray?: Record<string, unknown>; cards?: unknown[] } = {}
+  const asked: { ray?: Record<string, unknown>; imprints?: unknown[] } = {}
   const { probeRay } = shaderRun<ProbeRayModule>(
     wgslModule(probeRayTracedWgsl(CACHE_TRACED_HIT, CACHE_TRACED_SCENE, WORD_LIGHT_FORMAT)),
     ['probeRay'],
@@ -27,8 +27,8 @@ function ray(hit: Hit, complete = true, steps = 9, reach = 20) {
       stSteps: steps,
       stComplete: complete,
       scHitPlacement: (placement: number) => placement + 100,
-      scPlacementMeshCards: (instance: number) => instance + 1000,
-      scEvaluateMeshCards: (...args: unknown[]) => ((asked.cards = args), { radiance: [1, 2, 3] }),
+      scPlacementMeshImprints: (instance: number) => instance + 1000,
+      scEvaluateMeshImprints: (...args: unknown[]) => ((asked.imprints = args), { radiance: [1, 2, 3] }),
     },
   )
   return { answer: probeRay([11, 2, 3], [1, 0, 0], 0.3, reach, 4, [5, 6]), asked }
@@ -44,7 +44,7 @@ test('the ray goes in the eye’s frame, from the least trace to the reach less 
   )
 })
 
-test('a hit answers the light of the cards of its placement at its point, over the cone of a ray of its side, with the sampling depth bias', () => {
+test('a hit answers the light of the imprints of its placement at its point, over the cone of a ray of its side, with the sampling depth bias', () => {
   const { answer, asked } = ray(HIT)
   assert.deepEqual(answer, {
     lighting: [1, 2, 3],
@@ -54,7 +54,7 @@ test('a hit answers the light of the cards of its placement at its point, over t
     front: true,
     twoSided: false,
   })
-  const [cards, at, normal, radius, bias, hiRes, coord] = asked.cards as [
+  const [imprints, at, normal, radius, bias, hiRes, coord] = asked.imprints as [
     number,
     Vec3,
     Vec3,
@@ -64,7 +64,7 @@ test('a hit answers the light of the cards of its placement at its point, over t
     number[],
   ]
   // The object named by the trace, the table of instances and the cache's placement in turn.
-  assert.equal(cards, 1107)
+  assert.equal(imprints, 1107)
   assert.deepEqual(
     [at, normal, bias, hiRes, coord],
     [[1350, 200, 300], [-1, 0, 0], 10, false, [5, 6]],
@@ -75,7 +75,7 @@ test('a hit answers the light of the cards of its placement at its point, over t
   )
 })
 
-test('a hit nearer than the least distance the cards are read from is a hit that brings no light', () => {
+test('a hit nearer than the least distance the imprints are read from is a hit that brings no light', () => {
   const near = ray({ ...HIT, distance: 0.05 }).answer
   assert.deepEqual([near.lighting, near.open, near.distance], [[0, 0, 0], 0, 0.05])
 })

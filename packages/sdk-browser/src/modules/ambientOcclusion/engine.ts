@@ -1,6 +1,6 @@
 // The ambient occlusion's door: what the renderer reads of it while its code may be absent — its
 // row of the pass slots (`AMBIENT_OCCLUSION_SLOT`), and whether an image casts its ray-traced
-// method's rays, for which the surface cache's lighting keeps the image's scene trace
+// method's rays, for which the surface atlas's lighting keeps the image's scene trace
 // (`rayTracedAoTraced`). Its code, the passes, their programs and the view's state, is the
 // `ambientOcclusion` family's (`./aoCode.ts`), fetched by the first image that wants it. What the
 // lighting reads of the occlusion whatever it draws — the texture's format, its stand-in, the read
