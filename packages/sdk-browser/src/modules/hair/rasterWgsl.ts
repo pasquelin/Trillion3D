@@ -307,7 +307,12 @@ fn hairRasterSegment(segment:u32){
  * that reach its rows alone; a thread walks the rows its triangle spans, and the pixels each row
  * spans, as the hardware rasterizer walks a triangle: its work follows the triangle's area.
  *
- * A ribbon the list has no room for is drawn by its own thread.
+ * THE WORK OF A THREAD IS BOUNDED: a segment spanning
+ * more than a tile of pixels (`HAIR_INLINE_PIXELS`) is not drawn by its thread but listed (`large`), and
+ * the group that follows (`hairRasterLarge`, one workgroup a listed ribbon, over the arguments
+ * `hairLargeArgs` wrote from the count, which it also empties) shares it: each thread takes every x-th
+ * pixel of every y-th row of its triangles, the strided walk of the threads of a segment
+ * (`HAIR_LARGE_LANES`). A ribbon the list has no room for is drawn by its own thread.
  *
  * A sample keeps the nearest strand written to it, and between strands at exactly that depth the
  * greatest identifier (a control point on the low 24 bits, the group's material on the high eight):

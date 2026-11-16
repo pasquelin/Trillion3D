@@ -115,7 +115,11 @@ ${mipmap ? `  stepScale=min(f32(${names.params}.pageResolution),stepScale*settin
 }`
 
 /**
- * The march stops where the visibility is nil or the count passes `countThreshold`. A step is moved by `random` (in [-1, 1], half the step wide) and the cone `tanConeAngle` widens it. Reads `nodes`, `pageIndex`,
+ * THE MARCH OF A SEGMENT THROUGH THE VOXELS, the linear traversal and its mipmapped form
+ * (`mipmap`): the part of the segment inside the macro group's box is walked a voxel a step, the page of
+ * each step found in the page index (a page with none is skipped), the density of the voxel read from the
+ * page's level the step's width asks for (the mipmapped form only, the step growing by `steppingScale`
+ * up to a page), summed as a hair count, the opaque marks multiplying a visibility. The march stops where the visibility is nil or the count passes `countThreshold`. A step is moved by `random` (in [-1, 1], half the step wide) and the cone `tanConeAngle` widens it. Reads `nodes`, `pageIndex`,
  * `voxels` (its host declares them), `params`, under `names` (`voxelNamesOf`) where the program has bindings of those names of its own. `forceable` adds the module variable `forcedMip`, the level of the pages every
  * step reads where it is 0 or more (the debug view of the voxels sets it).
  */
