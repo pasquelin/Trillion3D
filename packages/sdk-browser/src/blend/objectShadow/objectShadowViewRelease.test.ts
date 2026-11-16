@@ -49,7 +49,7 @@ const standing = (device: GPUDevice, made: readonly { destroyed: boolean }[]) =>
 test('a disposed view holds none of the table its blends read', async () => {
   const { gpu, device, made } = await publishedView()
   assert.ok(standing(device, made) > 0, 'the table stands while the view draws')
-  disposeViewPasses(gpu as never)
+  disposeViewPasses(gpu as never, device)
   assert.equal(standing(device, made), 0)
 })
 
