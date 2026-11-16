@@ -182,5 +182,7 @@ test('a session opened while the light profiles are off and held nothing is aske
   const said = told.said.length
   world.modules.set('lightProfiles', false)
   opened()
-  assert.deepEqual([told.said.slice(said), told.frames], [['lightProfiles'], 0])
+  // The modules off by default (the path tracing, the sampled lighting) are told as it opens too.
+  const followed = told.said.slice(said).filter((name) => name === 'lightProfiles')
+  assert.deepEqual([followed.length, told.frames], [1, 0])
 })
