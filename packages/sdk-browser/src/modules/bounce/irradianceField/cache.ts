@@ -17,7 +17,10 @@ import { createMarkSurface, type MarkSurface } from '../../../lighting/bounce/po
 import { encodeHeldProbes, idleExpired, startHeldProbes, type ProbeFrame } from '../probes/hold.ts'
 import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
 import { encodeFieldOcclusion } from '../screen/frame.ts'
-import { writeIndirectWords } from '../../../lighting/bounce/screen/indirectWords.ts'
+import {
+  writeIndirectWords,
+  type IndirectSource,
+} from '../../../lighting/bounce/screen/indirectWords.ts'
 import { createFieldMaps } from './maps.ts'
 import { createProbeOffsets } from './offsets.ts'
 import { NORMALS_VIEW, createFieldPixels } from './pixels.ts'
@@ -28,7 +31,6 @@ const newHold = (): IrradianceFieldHold => ({
   maps: undefined,
   offsets: undefined,
   pixels: undefined,
-  pixelsKey: undefined,
   key: undefined,
   idle: 0,
   followed: undefined,
@@ -187,28 +189,44 @@ export function encodeFieldPixels(
   if (!hold?.probes || !hold.maps || !hold.settings || indirectSourceOf(rt) !== 'field') return
   const field = hold.settings.irradianceField
   const { targetSize } = rt.gpu
-  const key = `${targetSize[0]}x${targetSize[1]}:${field.interpolateDownsample}`
-  if (hold.pixelsKey !== key) {
+  let pixels = hold.pixels
+  // Made again where the image's size or the reduction moved: compared as numbers, nothing built.
+  if (
+    !pixels ||
+    pixels.width !== targetSize[0] ||
+    pixels.height !== targetSize[1] ||
+    pixels.reduction !== field.interpolateDownsample
+  ) {
     retireFieldPixels(hold, device)
-    hold.pixels = createFieldPixels(device, targetSize, field.interpolateDownsample)
-    hold.pixelsKey = key
+    pixels = hold.pixels = createFieldPixels(device, targetSize, field.interpolateDownsample)
   }
-  const pixels = hold.pixels!
   if (!pixels.encode(rt, encoder, hold.probes, hold.maps, field, rt.run.frame)) return
   // The field's short-range occlusion (`irradianceFieldShortRangeAORadius`), which the lighting then applies to the light; none where the pass searches none.
   const occlusion = encodeFieldOcclusion(rt, encoder)
-  writeIndirectWords(rt, device, encoder, {
-    light: pixels.diffuse,
-    rough: pixels.specular,
-    open: occlusion?.view ?? pixels.diffuse,
-    reduction: pixels.reduction,
-    alphaAnswers: true,
-    openTexture: !!occlusion,
-    openReduction: occlusion?.reduction ?? 0,
-    openBent: occlusion?.bent ?? false,
-    exposure: 1,
-    appliesOcclusion: !!occlusion,
-  })
+  const words = FIELD_WORDS
+  words.light = pixels.diffuse
+  words.rough = pixels.specular
+  words.open = occlusion?.view ?? pixels.diffuse
+  words.reduction = pixels.reduction
+  words.openTexture = !!occlusion
+  words.openReduction = occlusion?.reduction ?? 0
+  words.openBent = occlusion?.bent ?? false
+  words.appliesOcclusion = !!occlusion
+  writeIndirectWords(rt, device, encoder, words)
+}
+
+/** What the gather hands the lighting's words (`writeIndirectWords`, which reads it at once), written over at each image. */
+const FIELD_WORDS: IndirectSource = {
+  light: undefined!,
+  rough: undefined!,
+  open: undefined!,
+  reduction: 1,
+  alphaAnswers: true,
+  openTexture: false,
+  openReduction: 0,
+  openBent: false,
+  exposure: 1,
+  appliesOcclusion: false,
 }
 
 /** The maps of the probes the field's cache queued this image traced, in a pass of their own, before the irradiance is made from them. */
