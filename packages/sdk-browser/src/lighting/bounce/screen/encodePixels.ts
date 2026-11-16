@@ -97,7 +97,7 @@ type PixelGroups = Pick<ScreenProbeGroups, 'occlusion' | 'temporal' | 'young' | 
 const youngTilesOf = (resources: ScreenProbeResources, closure: number) =>
   closure ? resources.closures!.sets[closure - 1]!.young : resources.young
 
-/** @internal The lists of the young tiles of every closure, each emptied by a copy of the head `listHead` holds, before the temporal passes append to them. */
+/** The lists of the young tiles of every closure, each emptied by a copy of the head `listHead` holds, before the temporal passes append to them. */
 export function resetYoungTiles(
   encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
   resources: Pick<ScreenProbeResources, 'listHead' | 'young' | 'closures'>,

@@ -7,6 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import type { Vec3 } from '../../../../../math/src/vector/vectorTuple.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { ATLAS_CALLS, oneLevel, simulatedAtlas } from '../atlas.fixture.ts'
@@ -145,7 +146,7 @@ test('a far ray holds from the kept words the gather its own made, bit for bit, 
 
 test('the words keep the slots whole up to the highest the table holds, the level held in the high byte of the last', () => {
   const { words, own } = gathers([0.3, 0.4, 0.2], [0, 0, 1], 0, 1e9)
-  assert.ok(Math.max(...own.corner) > 2 ** 24 - 300, `${own.corner}`)
+  assert.ok(maxOf(own.corner) > 2 ** 24 - 300, `${own.corner}`)
   const flat = words.flat()
   assert.deepEqual(
     flat.map((w, lane) => (lane === 7 ? w % 2 ** 24 : w)),

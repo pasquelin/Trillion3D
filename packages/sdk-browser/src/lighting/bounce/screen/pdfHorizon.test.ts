@@ -22,7 +22,7 @@ type Ball = {
   spPdfBallWords: (centre: Vec3, farthest: number, spherical: boolean) => number[]
 }
 type Wanted = { spPdfWanted: (index: number, d: Vec3) => boolean }
-type RayPdf = { spRayPdf: (...args: [number, number[], Vec3, boolean, number, boolean]) => number }
+type RayPdf = { spRayPdf: (...args: [number, number[], Vec3, boolean, number]) => number }
 
 const ball = shaderRun<Ball>(data, ['spPdfCentre', 'spHalfUp', 'spPdfBallWords'], {})
 const unit = (v: readonly number[]): Vec3 => {
@@ -94,22 +94,21 @@ test('across an edge or on a curve no direction a pixel asks is cut; on a gentle
   for (const d of SPHERE) assert.equal(sheet(d), true, `${d}: a sheet asks every direction`)
 })
 
-test('the rays give a texel whose ray no pixel asks no probability, whatever its lobes say, and a mover’s direction still comes first', () => {
-  const pdf = (wanted: boolean, mover: boolean) =>
+test('the rays give a texel whose ray no pixel asks no probability, whatever its lobes say', () => {
+  const pdf = (wanted: boolean) =>
     shaderRun<RayPdf>(rays, ['spRayPdf'], {
       sp: { weights: [0, 0, 0.005, 0] },
       spCosinePdf: () => 0.09,
       spPdfWanted: () => wanted,
-    }).spRayPdf(0, [3, 3], [0, 0, -1], true, 1 / 64, mover)
-  assert.equal(pdf(false, false), -1, 'under every other: the merges take it first')
-  assert.ok(pdf(true, false) >= 0.005, 'asked: as its lobes and light say')
-  assert.ok(pdf(false, true) > 1e30, 'a mover’s direction first')
+    }).spRayPdf(0, [3, 3], [0, 0, -1], true, 1 / 64)
+  assert.equal(pdf(false), -1, 'under every other: the merges take it first')
+  assert.ok(pdf(true) >= 0.005, 'asked: as its lobes and light say')
   // The ray the cut is told of is the one the texel casts this image, and the screen data writes the ball beside the coefficients.
   assert.match(
     rays,
     /if\(live\)\{ray=equalAreaDecode\(\(vec2f\(t\)\+blueNoiseVec2\(spProbeTile\(index,probePixels\[index\]\),sp\.mode\.w\)\)\/f32\(SP_TRACE\)\);\}/,
   )
-  assert.match(rays, /pdf=spRayPdf\(index,t,ray,lit,share,kept\.mover&&probe\.speed==0\.0\);/)
+  assert.match(rays, /pdf=spRayPdf\(index,t,ray,lit,share\);/)
   assert.match(data, /let ball=spPdfBallWords\(centre,partial\[0\]\[0\],totals\[14\]>0\.0\);/)
   assert.match(
     data,
