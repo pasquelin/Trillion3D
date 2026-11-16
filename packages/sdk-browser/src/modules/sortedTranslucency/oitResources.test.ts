@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { OIT_RETRY_FRAMES, oitPoolMinimum } from './oitLayout.ts'
+import { OIT_RETRY_FRAMES, oitPoolMinimum } from '../../blend/oit/oitLayout.ts'
 import { oitBuffersAwaited, type OitBuffers } from './oitResources.ts'
 import { PIXELS, SAMPLES, poolBytes, session, started } from './oitResources.fixture.ts'
 

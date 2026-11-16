@@ -21,7 +21,7 @@ import {
   oitHeld,
 } from './oitResources.ts'
 import { askOit, prepareOit } from './oitPass.ts'
-import { sortsFoldedDepth, startDepthFold } from '../objectShadow/objectShadowDepthFold.ts'
+import { sortsFoldedDepth, startDepthFold } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { PIXELS, session, settle, started } from './oitResources.fixture.ts'
 
 installGpuGlobals()

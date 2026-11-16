@@ -25,7 +25,7 @@ import {
   startOitCombine,
 } from './oitResources.ts'
 import { askOit, oitLanding, prepareOit } from './oitPass.ts'
-import { depthFoldReady } from '../objectShadow/objectShadowDepthFold.ts'
+import { depthFoldReady } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import { PIXELS, SAMPLES, session, settle, started } from './oitResources.fixture.ts'
 
 installGpuGlobals()

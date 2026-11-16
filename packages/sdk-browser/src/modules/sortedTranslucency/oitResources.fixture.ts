@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dropSubmitted, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { BUDGET_EXCEEDED } from '../../gpu/core/ledgerBooks.ts'
-import { oitPoolWords } from './oitLayout.ts'
+import { oitPoolWords } from '../../blend/oit/oitLayout.ts'
 import { disposeOit, oitBuffersOf } from './oitResources.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
