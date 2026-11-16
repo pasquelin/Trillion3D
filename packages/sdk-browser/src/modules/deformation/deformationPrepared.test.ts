@@ -1,8 +1,8 @@
 // A turn of the deformation module written while a session is prepared — after its geometry's
 // step read the word — is followed at the preparation's end, before the session's first image:
-// a stop gives back what the preparation made of the stage, and its first image never draws the
-// word the session was prepared under; a start is taken there — a scene that deforms is drawn at
-// rest until its code and compute stand, by design.
+// a stop gives back what the preparation made of the stage — a compute that lands after it never
+// taken —, and its first image never draws the word the session was prepared under; a start is
+// taken there — a scene that deforms is drawn at rest until its code and compute stand, by design.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -18,7 +18,8 @@ import { families } from '../../session/host/families.ts'
 
 /** The quad's session prepared under the word `drawn` — its node morphed where `morphs` —, turned
  *  once its step `at` comes (its textures' by default): whether it held the stage's code at that
- *  step, and its deformation, code, compute and the device's stage once it is prepared. */
+ *  step, whether it held a compute once the material steps were over (`taken`, at the direct
+ *  lights' step), and its deformation, code, compute and the device's stage once it is prepared. */
 async function preparedUnder(drawn: boolean, morphs = false, at = 'textures') {
   installGpuGlobals()
   const gpu = fakeDevice(BACKEND)
@@ -26,8 +27,10 @@ async function preparedUnder(drawn: boolean, morphs = false, at = 'textures') {
   const [mesh] = scene.associations.keys()
   if (morphs) Object.assign(mesh, { morphTargetInfluences: [0] })
   const gate = { drawn }
-  let codeAtTurn = false
+  let codeAtTurn = false,
+    taken = false
   const turn = (step: string) => {
+    if (step === 'direct lights') taken = !!rt.vis.deformationCompute
     if (step !== at) return
     codeAtTurn = !!rt.vis.deformationCode
     gate.drawn = !drawn
@@ -47,6 +50,7 @@ async function preparedUnder(drawn: boolean, morphs = false, at = 'textures') {
   const { vis } = rt
   const held = {
     codeAtTurn,
+    taken,
     still: (vis.deformation as { still: boolean }).still,
     code: vis.deformationCode,
     compute: vis.deformationCompute,
@@ -65,6 +69,8 @@ test('a stop written while the session is prepared holds it at rest before its f
 test('a stop written while a deforming session is prepared gives back its code, compute and stage', async () => {
   const held = await preparedUnder(true, true)
   assert.equal(held.codeAtTurn, true, 'its preparation loaded the code')
+  // Was: the compute that landed after the stop was taken, given back only at the preparation's end.
+  assert.equal(held.taken, false, 'the compute that landed after the stop never taken')
   const { still, code, compute, stage } = held
   assert.deepEqual([still, code, compute, stage], [true, undefined, undefined, undefined])
 })

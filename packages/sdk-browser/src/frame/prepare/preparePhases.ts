@@ -108,7 +108,8 @@ export async function prepareMaterials(
   // The deformation stage's compute, its pipelines asked at the prepare's start
   // (`deformationAhead`), is made beside the material steps and awaited after them. A refused
   // import is a geometry failure, told below: no compute without its code; a refused compile fails
-  // the prepare, though no material step failed.
+  // the prepare, though no material step failed. A stop written meanwhile takes none: it is given
+  // back as it lands, its stage with it.
   const deformation = prepareDeformationCompute(rt, gpuDevice).then(
     () => undefined,
     (error: unknown) => ({ error }),
