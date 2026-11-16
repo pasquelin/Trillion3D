@@ -4,6 +4,8 @@ import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuViews } from '../../frame/backend/state/view.ts'
 import { createWebgpuTimingState } from '../../frame/backend/state/timing.ts'
+import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import { createWebgpuBlendState } from '../../blend/state.ts'
 import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
 import { createScaleControl } from '../../frame/scale/scaleControl.ts'
@@ -47,7 +49,8 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       frame: 0,
       gate: { temporalRevision: 0, cam: { eye: [0, 0, 0] } },
     },
-    bounce: { wanted: true, probes: undefined },
+    // The session's own bounce state: the host's word (`asked`) a test writes is read through the image's (`wanted`).
+    bounce: createWebgpuBounceState(true, options as Pick<EngineContext, 'bounceGate'>),
     setup: { viewport: [64, 64] },
     // A cut with no root: the surface cache finds neither compiled nor run-time cards.
     layout: { selectionRoots: [] },

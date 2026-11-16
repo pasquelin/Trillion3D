@@ -12,7 +12,7 @@ import { drawsEveryImage } from './everyImage.ts'
 import { askBounce, setWebgpuBounce } from '../prepare/bounce.ts'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { drawFinalImage } from './hold.fixture.ts'
+import { drawFinalImage, sessionBounce } from './hold.fixture.ts'
 import { armed, preparedAhead } from './framePipelines.fixture.ts'
 
 test('a frame entry holds the image while a pipeline its frame binds compiles, and draws once it landed', async () => {
@@ -83,12 +83,9 @@ test('the bounce is asked only once its inputs exist, and a missing one records 
 
 test('a bounce switched off while its probes are made no longer keeps the image drawn', () => {
   const { rt } = armed()
-  Object.assign(rt.bounce, {
-    wanted: true,
-    probes: undefined,
-    reason: null,
-    pending: Promise.resolve(),
-  })
+  // The session's bounce state, the host's word on: its switch turns the image's word (`wanted`).
+  sessionBounce(rt, true)
+  rt.bounce.pending = Promise.resolve()
   assert.ok(
     unsettledReasons(unsettledMask(rt)).includes('bounceProbes'),
     'rigging: the image is drawn',
