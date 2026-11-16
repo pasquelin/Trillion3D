@@ -9,15 +9,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { warmHeldFiles } from './heldWarm.ts'
 import { PREFETCH_BUNDLES } from './hlodWarmBundles.ts'
-import { viewAhead } from './hlodWarmView.fixture.ts'
-
-const IDENTITY = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+import { prefetchLog, viewAhead } from './hlodWarmView.fixture.ts'
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
+import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 
 /** A placement of a primitive of `pages`, its pages packed from `packedBase`, a 2 m box whose far
  *  side lies at `z` along the view axis. */
 const placed = (pages: object[], packedBase: number, z: number) => ({
-  ...{ pages, packedBase, world: { elements: IDENTITY } },
-  ...{ localBox: Float64Array.of(-1, -1, z - 1, 1, 1, z), worldBox: new Float64Array(6) },
+  ...{ pages, packedBase, world: IDENTITY_WORLD },
+  ...{ localBox: Float64Array.of(-1, -1, z - 1, 1, 1, z), worldBox: new Float64Array(BOX_VALUES) },
 })
 
 test('held placements in view ask, nearest first, a primitive once, one actor’s bundles an image', () => {
@@ -49,16 +49,9 @@ test('held placements in view ask, nearest first, a primitive once, one actor’
     placed(behind, 400, 4),
     placed(wide, 200, -5),
   ]
-  const asked: [number[], number][] = [],
-    spent: { left: number }[] = []
+  const { asked, asks: spent, prefetch } = prefetchLog()
   let held = true
   const heldPlacements = (visit: (w: number) => void) => held && roots.forEach((_, w) => visit(w))
-  const prefetch = (at: number[], updates: number) => {
-    const ask = { left: updates }
-    asked.push([at, updates])
-    spent.push(ask)
-    return ask
-  }
   const { setup, selectionUniforms, gate } = viewAhead()
   const rt = {
     context: {},

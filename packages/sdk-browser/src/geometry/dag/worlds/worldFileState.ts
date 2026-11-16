@@ -19,9 +19,9 @@ export const FILE_HOLD = { shows: 0, watched: 1, held: 2 } as const
  *  wished and not shown (`worldUnshown.ts`), and the slots waiting to be switched again
  *  (`worldMarks.ts`). Then the slot of each file, its rows waiting for a root, the slots given
  *  back, those asked again at the next sync (`watched`: held back, or shown in a cell that waits);
- *  the first slot never taken, and how many times a slot was taken or given back; what `settle`
- *  does with each slot this sync (`holding`, `FILE_HOLD`), and whether a word moved meanwhile
- *  (`changed`); `visit` switches a slot marked. */
+ *  the first slot never taken, and how many times a slot was taken or given back; what a slot
+ *  wished does at a sync (`holding`, `FILE_HOLD`), and whether a word moved meanwhile (`changed`);
+ *  `visit` switches a slot marked. */
 export type Files = {
   words: Uint32Array
   instances: number
@@ -42,19 +42,20 @@ export type Files = {
   watched: number[]
   next: number
   slotRevision: number
-  holding: (g: number, shown: boolean) => number
+  readonly holding: (g: number, shown: boolean) => number
   changed: boolean
   visit: (g: number) => void
 }
 
 /** The files of `instances` instances, their words in `words`, one slot per placement slot, lying
- *  in `cellSlots` HLOD 0 cell slots, drawn while `drawn` says, a slot marked switched by
- *  `settleSlot`. */
+ *  in `cellSlots` HLOD 0 cell slots, drawn while `drawn` says, each wished as `holding` says at a
+ *  sync, a slot marked switched by `settleSlot`. */
 export function createFiles(
   words: Uint32Array,
   instances: number,
   cellSlots: number,
   drawn: () => boolean,
+  holding: Files['holding'],
   settleSlot: (f: Files, g: number) => void,
 ): Files {
   const slots = words.length
@@ -78,7 +79,7 @@ export function createFiles(
     watched: [],
     next: 0,
     slotRevision: 0,
-    holding: () => FILE_HOLD.shows,
+    holding,
     changed: false,
     visit: (g) => settleSlot(f, g),
   }

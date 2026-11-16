@@ -67,7 +67,7 @@ import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { NO_SOLO } from '../../hlod/hlodSolo.ts'
-import { heldBack, heldPlacements } from './worldHeld.ts'
+import { heldPlacements } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -201,8 +201,6 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
   const { files, placed, marks, unshown } = s
-  /** What a file, wished — shown, or loaded —, does this sync (`worldHeld.ts`). */
-  const held = (g: number, shown: boolean) => heldBack(s, g, shown)
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
@@ -232,7 +230,7 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
     /** Before every cut: the cells and files waiting switched — those whose switch waits on an
      *  actor warming asked again —, the links and words that moved go up; whether any did. */
     sync() {
-      const moved = settleAll(s, held)
+      const moved = settleAll(s)
       send(cold, placed.movedLinks, words.link)
       send(cold, s.movedStates, words.state)
       send(cold, files.moved, words.file)
