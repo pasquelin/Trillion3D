@@ -150,15 +150,19 @@ test('the world’s queries at once are refused while its foliage is off', (t) =
   assert.throws(() => methods.overlapNow(box), { code: 'MODULE_OFF' })
 })
 
-test('switched off while a read is on its way, its stop not knowing the model yet: refused, nothing held', async (t) => {
+test('switched off as a read lands, its stop not knowing the model yet: refused, nothing held', async (t) => {
   await families.modelSurface.load()
   served(t, { delay: 5 })
   const { loaded } = loadedModel(meshLinks(1))
   const scene = new Object3D()
   scene.add(loaded)
   const world = foliageWorld(t, scene)
+  // The same read, asked first: the module switched off once it landed, before the read
+  // `surface()` waits on goes on — the stop lets go of nothing, its models not read yet.
+  const landed = modelSurface(loaded).then(() => world.modules.page.set('foliage', false))
   const reading = loaded.surface()
-  world.modules.page.set('foliage', false)
+  await landed
+  assert.equal(world.modules.page.state('foliage').enabled, false)
   await assert.rejects(reading, { code: 'MODULE_OFF' })
   assert.equal(heldSurface(loaded), undefined, 'the surface read let go')
 })
