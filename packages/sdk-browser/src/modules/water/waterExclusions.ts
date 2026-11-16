@@ -22,6 +22,12 @@ interface Gathered {
   frame: number
   plan: number
   readonly volumes: Set<WaterExclusionVolume>
+  /** The volumes the last gather found, each listed once, by index (`count` of them), and the gather each was last listed by
+   *  (`seen`, by the count of gathers `gather`): the set is written again only when they differ from it. */
+  readonly found: WaterExclusionVolume[]
+  count: number
+  gather: number
+  readonly seen: WeakMap<WaterExclusionVolume, number>
   readonly ranks: Map<Object3D, number[]>
   /** The ranks of a body's water items, none where it carries none: the table's pack reads it (`waterSessionTable`), made once. */
   readonly rankOf: (body: Object3D) => readonly number[]
@@ -30,10 +36,32 @@ interface Gathered {
 const gathered = new WeakMap<WebgpuPagesRuntime, Gathered>()
 const none: readonly number[] = []
 
+/** Lists a volume once a gather in the record it is called on (`Set.forEach`'s `thisArg`): one function for every gather, where a loop
+ *  over a node's set made an iterator at each water item each image. */
+function listOnce(this: Gathered, volume: WaterExclusionVolume) {
+  if (this.seen.get(volume) === this.gather) return
+  this.seen.set(volume, this.gather)
+  this.found[this.count++] = volume
+}
+
+/** The set of the volumes written again from those the gather found, where they differ: a set emptied and filled again makes its
+ *  table anew, so one that holds the same volumes is left as it is. The list is cut where it shrank, holding no volume gone. */
+function settleVolumes(held: Gathered) {
+  const { volumes, found, count } = held
+  let same = count === volumes.size
+  for (let k = 0; same && k < count; k++) same = volumes.has(found[k])
+  if (!same) {
+    if (volumes.size) volumes.clear()
+    for (let k = 0; k < count; k++) volumes.add(found[k])
+  }
+  if (found.length !== count) found.length = count
+}
+
 /**
  * The exclusion volumes of the worlds the image's water belongs to, gathered once an image: the volumes again, the ranks of the water
  * items each node carries only at a new pass over the plan (`blendState.planPass`). Whether the water programs are the
- * variant that cuts the surface inside a volume (`waterWgsl`, `exclusion`) is whether the set is not empty.
+ * variant that cuts the surface inside a volume (`waterWgsl`, `exclusion`) is whether the set is not empty. A gather that finds what
+ * the last found makes nothing.
  */
 export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
   const { blendState, run } = rt
@@ -41,27 +69,41 @@ export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
   if (!held) {
     const ranks = new Map<Object3D, number[]>()
     const rankOf = (body: Object3D) => ranks.get(body) ?? none
-    gathered.set(rt, (held = { frame: -1, plan: -1, volumes: new Set(), ranks, rankOf }))
+    held = {
+      frame: -1,
+      plan: -1,
+      volumes: new Set(),
+      found: [],
+      count: 0,
+      gather: 0,
+      seen: new WeakMap(),
+      ranks,
+      rankOf,
+    }
+    gathered.set(rt, held)
   }
   if (held.frame === run.frame && held.plan === blendState.planPass) return held
   held.frame = run.frame
-  const { volumes, ranks } = held
+  const { ranks } = held
   const replanned = held.plan !== blendState.planPass
   if (replanned) {
     held.plan = blendState.planPass
     ranks.clear()
   }
-  volumes.clear()
+  held.gather++
+  held.count = 0
   const { waterItems, waterRanks } = blendState
   for (let k = 0; k < waterItems.length; k++) {
     const node = blendNodeOf(waterItems[k])
     if (!node) continue
-    for (const volume of waterExclusionVolumesOf(node) ?? []) volumes.add(volume)
+    // A node with no volume in its world lists none, making nothing.
+    waterExclusionVolumesOf(node)?.forEach(listOnce, held)
     if (!replanned) continue
     const list = ranks.get(node)
     if (list) list.push(waterRanks[k])
     else ranks.set(node, [waterRanks[k]])
   }
+  settleVolumes(held)
   return held
 }
 
@@ -104,7 +146,8 @@ const tableGroup = (device: GPUDevice, view: GPUTextureView) =>
 
 /**
  * The groups of the water for the variant with exclusion volumes: the session's table alone (`waterSessionTable`), which the depth pass
- * binds, and the shading's, made on `targets` and the table's view (again when either moves; the composite reads no table).
+ * binds, and the shading's, made on `targets` and the table's view (again when either moves; the composite reads no table). The record
+ * is the targets' own (`WaterTargets.exclusionShade`), written in place: made again only with the table's view.
  */
 export function waterExclusionsOf(
   rt: WebgpuPagesRuntime,
@@ -112,9 +155,15 @@ export function waterExclusionsOf(
   targets: WaterTargets,
 ) {
   const { view, group } = waterSessionTable(rt, device)
-  if (targets.exclusionShade?.view !== view)
-    targets.exclusionShade = { view, group: waterShadeGroup(device, targets, view) }
-  return { table: group, shade: targets.exclusionShade.group }
+  let held = targets.exclusionShade
+  if (held?.view !== view)
+    targets.exclusionShade = held = {
+      view,
+      table: group,
+      shade: waterShadeGroup(device, targets, view),
+    }
+  held.table = group
+  return held
 }
 
 /** The group of the table alone, for a pass before the water that cuts its surface (`waterTableLayout`): the session's table, packed and
