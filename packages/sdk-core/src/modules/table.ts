@@ -6,6 +6,7 @@ import { BENCHMARK_MODULE } from './benchmark/engine.ts'
 import { COMPILER_MODULE } from './compiler/engine.ts'
 import { DECALS_MODULE } from './decals/engine.ts'
 import { DEFORMATION_MODULE } from './deformation/engine.ts'
+import { DISPLACEMENT_MODULE } from './displacement/engine.ts'
 import { EFFECTS_MODULE } from './effects/engine.ts'
 import { FOG_MODULE } from './fog/engine.ts'
 import { GUIDES_MODULE } from './guides/engine.ts'
@@ -15,6 +16,7 @@ import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { PHYSICS_MODULE } from './physics/engine.ts'
+import { RECT_LIGHT_PICTURES_MODULE } from './rectLightPictures/engine.ts'
 import { SAMPLED_LIGHTS_MODULE } from './sampledLights/engine.ts'
 import { SKY_MODULE } from './sky/descriptor.ts'
 import { STATS_MODULE } from './stats/engine.ts'
@@ -55,6 +57,8 @@ export const ENGINE_MODULES = Object.freeze([
   LIGHT_PROFILES_MODULE,
   LIGHT_FUNCTIONS_MODULE,
   AUTO_EXPOSURE_MODULE,
+  RECT_LIGHT_PICTURES_MODULE,
+  DISPLACEMENT_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */
