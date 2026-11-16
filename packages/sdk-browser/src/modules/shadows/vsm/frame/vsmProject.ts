@@ -16,7 +16,11 @@ import {
   PER_LIGHT_MASK_LAYERS,
   onePassMaskFormat,
 } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
-import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import {
+  beginDenoiseFrame,
+  denoiseProjected,
+  maskDenoiseIterations,
+} from '../denoise/denoisePass.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
 import {
@@ -639,32 +643,25 @@ function chooseProjectionPass(frame: VsmFrame, variant: OnePassVariant, image: P
   image.forced = image.onePass && !shadowsOnePass(rt)
 }
 
-/** The filter passes of the shadow mask denoise (`shadowDenoise`) for a kind of light whose rays are counted by `rays`, `iterations`'
- *  count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
-const denoisePasses = (
-  shadows: ShadowValues,
-  on: boolean,
-  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
-  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-) => (on && shadows[rays] ? shadows[iterations] : 0)
-
 /** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`, a deliberate addition beyond the
- *  reference), written in place into its record of them — where each image made it —, its frame begun, its resources let go where
- *  neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
+ *  reference, `maskDenoiseIterations`), written in place into its record of them — where each image made it —, its frame begun,
+ *  its resources let go where neither kind has passes and the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
   { device, vsm }: { device: GPUDevice; vsm: { state: { maps: { shadows: ShadowValues } } } },
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
   const { shadows } = vsm.state.maps
-  const on = shadows.shadowDenoise
   const { iterations } = image
-  iterations.suns = denoisePasses(
+  iterations.suns = maskDenoiseIterations(
     shadows,
-    on,
     'shadowRayCountDirectional',
     'shadowDenoiseIterationsDirectional',
   )
-  iterations.locals = denoisePasses(shadows, on, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+  iterations.locals = maskDenoiseIterations(
+    shadows,
+    'shadowRayCountLocal',
+    'shadowDenoiseIterations',
+  )
   beginDenoiseFrame(device)
   if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device)
 }

@@ -29,12 +29,17 @@ export const MOVED = {
   shadowClipmapLastLevel: 18,
 }
 
-/** The lit quad's session at `LEVEL_3` in a world opened for `t`, prepared, its images settled and
- *  its asynchronous compiles held from `hold` until `land` (`compilesHeld`); the set it holds. */
-export async function levelThree(t: TestContext) {
-  const world = shadowedWorld(t, LEVEL_3)
+/** The lit quad's session at `LEVEL_3` and `settings` in a world opened for `t`, prepared, its images
+ *  settled and its asynchronous compiles held from `hold` until `land`, those `apart` names until
+ *  `landApart` (`compilesHeld`); the set it holds. */
+export async function levelThree(
+  t: TestContext,
+  settings: Record<string, unknown> = {},
+  apart?: (label: string) => boolean,
+) {
+  const world = shadowedWorld(t, { ...LEVEL_3, ...settings })
   const session = world.open()
-  const compiles = compilesHeld(session)
+  const compiles = compilesHeld(session, apart)
   world.served.open()
   await session.backend.prepare()
   await draw(session.backend, 2)
