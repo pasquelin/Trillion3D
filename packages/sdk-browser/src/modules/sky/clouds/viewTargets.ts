@@ -133,11 +133,8 @@ function imagesOf(
   }
 }
 
-const destroyImages = (images: CloudImages | undefined) =>
-  void [images?.colour, images?.secondary, images?.depth].forEach((t) => t?.destroy())
-
-/** The images `images` replaced, each texture retired with its bytes: the image being encoded may
- *  still name them. */
+/** The images `images` replaced or given back, each texture retired with its bytes: the image
+ *  being encoded may still name them. */
 function retireImages(device: GPUDevice, images: CloudImages) {
   retire(device, images.colour)
   if (images.secondary) retire(device, images.secondary)
@@ -170,7 +167,7 @@ function imageSlot(device: GPUDevice, label: string, usage: number, depth: Image
       return held?.bytes ?? 0
     },
     release() {
-      destroyImages(held)
+      if (held) retireImages(device, held)
       held = undefined
     },
   }
@@ -196,10 +193,7 @@ function rangeSlot(device: GPUDevice) {
       )
         return held
       // Retired, not destroyed: the image being encoded may still name the textures replaced.
-      if (held) {
-        retire(device, held.half)
-        if (held.quarter) retire(device, held.quarter)
-      }
+      retireRange()
       const sizes = depthRangeSizes(allocated, view)
       const half = make('half', sizes.half),
         second = quarter ? make('quarter', sizes.quarter) : undefined
@@ -218,10 +212,15 @@ function rangeSlot(device: GPUDevice) {
       return held?.bytes ?? 0
     },
     release() {
-      held?.half.destroy()
-      held?.quarter?.destroy()
+      retireRange()
       held = undefined
     },
+  }
+  /** The textures held retired with their bytes: the image being encoded may still name them. */
+  function retireRange() {
+    if (!held) return
+    retire(device, held.half)
+    if (held.quarter) retire(device, held.quarter)
   }
   return slot
 }
@@ -264,8 +263,9 @@ function passResources(device: GPUDevice) {
       return group
     },
     forgetGroups: () => groups.clear(),
-    destroyBlocks() {
-      for (const buffer of blocks.values()) buffer.destroy()
+    /** The blocks given back, each retired with its bytes: the image being encoded may name them. */
+    retireBlocks() {
+      for (const buffer of blocks.values()) retire(device, buffer)
       blocks.clear()
     },
   }
@@ -286,7 +286,8 @@ const emptyLast = () => ({
 /**
  * A view's cloud images, with the reconstruction's state (`createCloudViewState`) they belong to
  * and what the last image left (`last`). `bytes` is what they hold; `release` gives every texture
- * back, `dispose` the blocks as well.
+ * back, `dispose` the blocks as well, each retired with its bytes: the image being encoded may still
+ * name them.
  */
 export function createCloudViewGpu(device: GPUDevice) {
   const resources = passResources(device)
@@ -300,6 +301,10 @@ export function createCloudViewGpu(device: GPUDevice) {
   const holdout = imageSlot(device, 'holdout', STORAGE_BINDING | TEXTURE_BINDING, false)
   const table = emptySpaceTableSlot(device)
   const all = [range, traced, raw, ...rebuilt, fogged, holdout, table]
+  const release = () => {
+    for (const slot of all) slot.release()
+    resources.forgetGroups()
+  }
   return {
     state: createCloudViewState(),
     /** What the last image left for the translucent surfaces; none before an image that draws. */
@@ -339,16 +344,12 @@ export function createCloudViewGpu(device: GPUDevice) {
     get bytes() {
       return all.reduce((sum, slot) => sum + slot.bytes, 0)
     },
-    /** Every texture destroyed. */
-    release() {
-      for (const slot of all) slot.release()
-      resources.forgetGroups()
-    },
+    /** Every texture given back. */
+    release,
     /** Everything given back: the textures, the blocks. */
     dispose() {
-      for (const slot of all) slot.release()
-      resources.forgetGroups()
-      resources.destroyBlocks()
+      release()
+      resources.retireBlocks()
     },
   }
 }
