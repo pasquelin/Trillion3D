@@ -16,7 +16,6 @@ import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/h
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { draw, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
@@ -147,8 +146,7 @@ test('on: the strands drawn; off: all the session held given back, none drawn no
   assert.ok(alive(groom) > 0, 'their groups and views held')
   world.modules.page.set('hair', false)
   assert.deepEqual(world.released, [true], 'given back once, through the open session')
-  // Retired, and destroyed at once by the runner outside any frame (`releasePassSlot`).
-  destroyAllRetired(rt.gpu.device!)
+  // Retired, and destroyed at once by the stop itself outside any frame (`releasePassSlot`).
   assert.equal(alive(groom), 0, 'all given back')
   assert.equal(rt.hair, undefined, "the scene's state given back")
   const drawn = strandPasses(groom)
