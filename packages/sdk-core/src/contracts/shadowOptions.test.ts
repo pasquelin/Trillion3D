@@ -1,7 +1,3 @@
-// The shadow settings read by their rules: the sun's distance, its far-shadow edge and distance-field
-// cascade follow the light's own settings, the view's and the quality levels; the shadow maps' own
-// (`shadowMapOptions.ts`: clipmap levels, coarse pages, resolution biases, a trace's
-// rays and steps, the page pool) take the numbers of the reference's scalability rows.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 

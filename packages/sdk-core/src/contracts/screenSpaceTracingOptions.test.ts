@@ -15,7 +15,7 @@ const defaults = () =>
     Object.values(RULES).map((rule) => [rule.field, rule.default]),
   ) as unknown as ScreenSpaceTracingValues
 
-test('the defaults are the reference ones: the scene answers, the screen traces are off', () => {
+test('the defaults are: the scene answers, the screen traces are off', () => {
   const values = defaults()
   assert.equal(values.reflectionMethod, 'scene')
   assert.equal(values.globalIlluminationMethod, 'scene')

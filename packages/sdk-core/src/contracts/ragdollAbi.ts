@@ -1,23 +1,17 @@
 /**
- * The ragdoll the compiler fits to a skinned model (`RagdollAsset`,
- * `../physics/ragdoll/ragdollAsset.ts`), written once as rules and read by the job's resolver
- * (`ragdollOptions.ts`), the options schema and the compiler's Rust
- * (`scripts/build/shared-rules/ragdoll.ts` prints them into `compiler/tables/ragdoll/abi.rs`):
- * Unreal's "Create Physics Asset" run at
- * compile time. The job field `ragdoll` is `true` or none (the
+ * The job field `ragdoll` is `true` or none (the
  * defaults), `false` (no ragdoll), or an object of the settings below, each left out for its
- * default. Unreal's lengths are in centimetres; ours are metres.
+ * default.
  *
  * - `minBoneSize`: the size, in metres, under which a bone's vertices join its parent's instead of
  *   making a part — the half diagonal of the box around its vertices in its frame, its small
- *   children's added (Unreal's `MinBoneSize`, 20 cm on bones whose twist bones hold half their
- *   vertices; 0.07 here keeps the neck, the hands and the feet of an adult).
+ *   children's added.
  * - `minWeldSize`: the size, in metres, under which a bone is passed over, neither a part nor
- *   joined to its parent: a helper with no vertex (Unreal's `MinWeldSize`).
+ *   joined to its parent: a helper with no vertex.
  * - `minVertices`: the fewest vertices a part holds; a bone weighted to fewer joins its parent.
  * - `vertexWeight`: which bones a vertex counts for — `dominant`, the bone of its largest weight,
- *   or `any`, every bone weighting it (Unreal's `VertWeight`).
- * - `bodyForAll`: every bone with a vertex makes a part, none joined (Unreal's).
+ *   or `any`, every bone weighting it.
+ * - `bodyForAll`: every bone with a vertex makes a part, none joined.
  * - `radiusPercentile`: the share of a part's vertices its capsule's radius reaches around its
  *   axis, the axis through the middle of their section: a robust radius, never the farthest
  *   vertex's, the skin held but a stray vertex in a hundred (0.99), so a limb lying on the ground
@@ -71,8 +65,7 @@
  *   lowest joint lies under; `legDrop`, the share of its reach across a leg drops at least;
  *   `groundChains`, the most chains on the ground at a meeting for its two lowest to be a pair of
  *   legs; `bentAngle`, degrees a limb's joint turns at rest to be bent.
- * - `retryBoneSize`: the size, in metres, the merge is tried again at when no bone is large enough
- *   (Unreal's retry).
+ * - `retryBoneSize`: the size, in metres, the merge is tried again at when no bone is large enough.
  */
 import {
   choiceSetting,
@@ -106,22 +99,22 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The size, in metres, under which a bone's vertices join its parent's instead of making a
      *  part: the half diagonal of the box around its vertices in its frame, its small children's
-     *  added (Unreal's MinBoneSize; default 0.07, which keeps an adult's neck, hands and feet).
+     *  added.
      *  Takes a number from 0 to 10. @defaultValue 0.07 */
     minBoneSize: numberSetting('minBoneSize', 0.07, [0, 10]),
     /** The size, in metres, under which a bone is passed over, neither a part nor joined to its
-     *  parent: a helper bone with no vertex (Unreal's MinWeldSize; default 0.000001). Takes a
+     *  parent: a helper bone with no vertex. Takes a
      *  number from 0 to 10. @defaultValue 0.000001 */
     minWeldSize: numberSetting('minWeldSize', 0.000001, [0, 10]),
     /** The fewest vertices a part holds; a bone weighted to fewer joins its parent (default 8).
      *  Takes a whole number from 1 to 1000000. @defaultValue 8 */
     minVertices: integerSetting('minVertices', 8, [1, 1000000]),
     /** Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every
-     *  bone weighting it (Unreal's VertWeight; default 'dominant'). Takes one of 'dominant', 'any'.
+     *  bone weighting it. Takes one of 'dominant', 'any'.
      *  @defaultValue "dominant" */
     vertexWeight: choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
     /** Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes,
-     *  eyes and helper bones still give theirs away (Unreal's bBodyForAll; default false).
+     *  eyes and helper bones still give theirs away.
      *  @defaultValue false */
     bodyForAll: flagSetting('bodyForAll', false),
     /** The share of a part's vertices its capsule's radius reaches around its axis, through the
@@ -318,8 +311,8 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
     /** How far, in degrees, a creature's limb's joint turns at rest to be bent. Takes a number from
      *  0 to 45. @defaultValue 1 */
     bentAngle: numberSetting('bentAngle', 1, [0, 45]),
-    /** The size, in metres, the merge is tried again at when no bone is large enough (Unreal's
-     *  retry). Takes a number from 0 to 10. @defaultValue 0.01 */
+    /** The size, in metres, the merge is tried again at when no bone is large enough.
+     *  Takes a number from 0 to 10. @defaultValue 0.01 */
     retryBoneSize: numberSetting('retryBoneSize', 0.01, [0, 10]),
     /** The least sine of the angle between a part's twist axis and the way it bends for the two to
      *  name the axis it bends about; under it, the body's left across its twist axis. Takes a

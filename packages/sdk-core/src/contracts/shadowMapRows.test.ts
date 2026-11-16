@@ -11,16 +11,12 @@ import {
   SHADOW_RULES,
 } from './shadowOptions.ts'
 
-/** The reference's scalability rows of the shadow maps' settings: smooth, balanced, fine. */
 const ROWS = {
   shadowMarkCoarsePagesLocal: [2, 2, 2],
-  // Finer than the reference's 0 at the third level: a low sun's shadow of a ledge steps in texels (declared).
   shadowResolutionLodBiasDirectional: [0, 0, -1.5],
   shadowResolutionLodBiasDirectionalMoving: [0, 0, 0],
-  // Finer than the reference's 1 and 0 from the second level: its spot shadows step in texels (declared).
   shadowResolutionLodBiasLocal: [1, -1, -1],
   shadowResolutionLodBiasLocalMoving: [2, 2, 1],
-  // No ray at any level: the filtered read of the map (three.js's soft filter), where the reference's rows trace rays (declared).
   shadowRayCountDirectional: [0, 0, 0],
   shadowSamplesPerRayDirectional: [2, 2, 4],
   shadowRayCountLocal: [0, 0, 0],
@@ -95,7 +91,6 @@ test('the shadow maps’ settings refuse what they cannot take, in words', () =>
     'shadowDynamicResolutionMaxComputeResolutionLodBiasLocal',
   ] as const)
     refuses(field, -1, /at least 0/)
-  // The map bias's history weight is the reference's free number: beyond 0 to 1 is taken as given.
   for (const weight of [-0.5, 1.5])
     assert.equal(
       resolveSetting(SHADOW_RULES.shadowDynamicResolutionPerPagedShadowBiasHistoryWeight, weight),

@@ -93,7 +93,7 @@ export const PATH_TRACING_VISUALIZE_MODES = [
  *   culls the lights a point need not look at, its side, the most lights a cell keeps, and the axis it is projected along (-1 the best).
  *
  * The visualization (`pathTracingVisualize`, `none`): one of `PATH_TRACING_VISUALIZE_MODES`, a field of the first hit drawn in place of the lit image, one sample, no denoiser; `pathTracingVisualizeMaxCount` (16) the lights (or the cells' lights) the
- * views that turn a count into a colour take as the red end of their ramp (a cell past it is pink); `pathTracingVisualizeAmbientOcclusionMaxDistance` (2, metres: the reference's 200 centimetres) how far the occlusion ray of the views that need a little shading goes, a negative value
+ * views that turn a count into a colour take as the red end of their ramp (a cell past it is pink); `pathTracingVisualizeAmbientOcclusionMaxDistance` how far the occlusion ray of the views that need a little shading goes, a negative value
  * shading by the facing ratio instead; `pathTracingVisualizeIncludeTranslucent` (on) whether the views see the meshes that are translucent whole (off, the rays go through them and only the opaque surfaces show), and
  * `pathTracingVisualizeSamplesPerPixel` (1) the samples the `PrimaryRays` view gathers (the other views take one). The views see every layer a ray goes through, the colours of the layers added in proportion to
  * what they cover, and `PrimaryRays` is the path tracer itself with no air or cloud, no denoiser and no adaptive sampling.
@@ -110,8 +110,6 @@ export const PATH_TRACING_VISUALIZE_MODES = [
  * each of its texels; `pathTracingCloudAccelerationMapVisualize` (off) draws the map in place of the clouds; `pathTracingCloudMultipleScatterMode` (1) how the light scattered more than once in a cloud is made (0 none: the material's
  * approximation is ignored and the roughness cutoff applies, 1 the material's approximation, the cutoff applying, 2 by the paths alone, the cutoff lifted); `pathTracingCloudRoughnessCutoff` (0.05) the roughness of the path beyond which
  * the clouds are not marched.
- *
- * Each default is the reference's (the cvar, or the post process volume's value where the cvar defers to it).
  *
  * Current limits: a hit's material is read back from the lit image where the surface shows, else from the surface atlas's imprints (no per-hit
  * material evaluation yet); no glass, subsurface, cloth or hair lobes; no capsule lights, light profiles, light patterns or rectangle light textures;
@@ -325,7 +323,7 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 16 */
     pathTracingVisualizeMaxCount: count('pathTracingVisualizeMaxCount', 16, 1),
     /** How far, in metres, the occlusion ray goes that gives the views of the payload a little
-     *  shading (2 by default, the reference’s 200 centimetres); a negative value shades by the
+     *  shading; a negative value shades by the
      *  facing ratio instead. Takes a number from -1000000 to 1000000. @defaultValue 2 */
     pathTracingVisualizeAmbientOcclusionMaxDistance: number(
       'pathTracingVisualizeAmbientOcclusionMaxDistance',

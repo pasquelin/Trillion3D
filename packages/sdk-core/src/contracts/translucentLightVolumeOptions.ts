@@ -20,9 +20,7 @@ const TRANSLUCENCY_CASCADE_LAST = 1
  * image the lights are injected into the cells — the sun and every local light, each by its own
  * shadow map read at the cell —, the cells are blended with the image before where asked, then blurred, and
  * the surfaces read them by trilinear fetches; a surface past the outer cascade reads the sun's light unshadowed and no
- * local light's. Run-time settings, as `./settingRules.ts` says. The reference's switch for the
- * sun's legacy cascaded shadow in the injection has no setting: the engine has the paged shadow
- * maps alone, which the injection always reads.
+ * local light's. Run-time settings, as `./settingRules.ts` says.
  *
  * Each cascade is a cube of `translucentLightVolumeDim` cells a side that follows the camera: the inner one holds the
  * view out to `translucentLightVolumeInnerDistance` metres, the outer one the stretch from there to
@@ -39,7 +37,7 @@ const TRANSLUCENCY_CASCADE_LAST = 1
  * is the one `translucentLightVolume: false` draws —, and every setting stays as written; on, they decide.
  */
 
-/** The volume's run-time settings by field, each with the reference's default:
+/** The volume's run-time settings by field:
  *  `translucentLightVolume`, on — the volume is made at all; off, every surface that reads it reads black;
  *  `translucentLightVolumeDim`, 64 — the cells a side of a cascade, 4 to 2048, held to the device's 3D texture limit;
  *  `translucentLightVolumeInnerDistance`, 15 — the metres from the camera the inner cascade ends at;
@@ -136,8 +134,6 @@ export type TranslucentLightVolumeOptions = SettingOptions<typeof TRANSLUCENT_LI
 /** The volume's settings with every field set. */
 export type TranslucentLightVolumeValues = SettingValues<typeof TRANSLUCENT_LIGHT_VOLUME_RULES>
 
-/** What each quality preset below the top writes: the reference's effects levels 0 and 1 hold 24 and 32
- *  cells a side and no blur; the levels above, and `cinematic`, write nothing (`runtime/qualityLevels.ts`). */
 export const TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS = {
   smooth: { translucentLightVolumeDim: 24, translucentLightVolumeBlur: false },
   balanced: { translucentLightVolumeDim: 32, translucentLightVolumeBlur: false },

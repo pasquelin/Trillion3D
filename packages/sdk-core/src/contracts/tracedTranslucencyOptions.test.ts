@@ -13,7 +13,7 @@ import {
 
 const values = (options = {}) => resolveSettings(REFLECTION_RULES, options)
 
-test("the defaults are the reference's: raster translucency, 4 and 2 events", () => {
+test("the defaults are: raster translucency, 4 and 2 events", () => {
   const v = values()
   assert.equal(tracedTranslucencyOn(v), false)
   assert.equal(tracedRefractionOn(v), false)

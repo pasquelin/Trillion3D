@@ -16,16 +16,13 @@ import {
  * composite every mesh's distance field around the viewer (`../lighting/worldField.ts`),
  * read by the field-sky occlusion of the sky light and by the volumetric fog's sky visibility,
  * and the atlas the meshes' fields are streamed into (`packages/sdk-browser/src/lighting/distanceField/`).
- * Each is the reference's console variable of that name, with its default; lengths are in the
- * reference's unit, the centimetre, as the sky light's settings are.
  *
  * The clipmaps:
  * - `worldField` (true): whether the clipmaps are made at all;
  * - `worldFieldUpdate` (true): whether they are updated; false keeps what they hold;
  * - `worldFieldClipmaps` (4): how many clipmaps, at most 6;
  * - `worldFieldViewDistance` (20000): the world's view distance of the field, the
- *   outermost clipmap's extent being it over `worldFieldClipmapExponent` squared times
- *   (the world setting of the reference, `WorldFieldViewDistance`);
+ *   outermost clipmap's extent being it over `worldFieldClipmapExponent` squared times;
  * - `worldFieldClipmapExponent` (2): the factor between one clipmap's extent and the next;
  * - `worldFieldResolution` (128): the voxels along a clipmap, rounded up to a whole
  *   number of 4 pages of 7;
@@ -61,8 +58,8 @@ import {
  *   while a ray is marched through the field, the voxels along a clipmap and the half-extent of the
  *   first clipmap, each next twice the one before, take these in place of `worldFieldResolution`,
  *   `worldFieldViewDistance` and `worldFieldClipmapExponent`;
- * - `worldFieldTraceViewDistance` (80000; DEVIATION, declared: the reference's is 20000, its far field being a second hardware
- *   trace): the distance the scene is kept to while rays are marched through the field; the clipmaps are `worldFieldClipmaps` and
+ * - `worldFieldTraceViewDistance`:
+ *   the distance the scene is kept to while rays are marched through the field; the clipmaps are `worldFieldClipmaps` and
  *   one more where the extent of the clipmap after them reaches it, two more where the extent of the second after them does, so a reflected
  *   ray meets what stands far off when the screen does not show it: on long-district's panes a tower off the screen was in no reflection;
  * - `worldFieldCoveredExpandSurfaceScale` (1) and
@@ -95,10 +92,6 @@ import {
  *   (the atlas's space still limits them); 0 follows the view;
  * - `meshFieldReverseAllocation` (false): whether the mips added in a frame take the atlas's
  *   space in the reverse order;
- * - `runtimeMeshFields` (false): whether a mesh made at run time, which no compiler gave a
- *   field, gets one built where it is made, on the page's device, by the compiler's own program
- *   (`../lighting/distanceFieldGpu.ts`); the reference builds fields at import only and has no
- *   such mesh, so this is ours and off until a scene asks for it.
  */
 export const WORLD_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({

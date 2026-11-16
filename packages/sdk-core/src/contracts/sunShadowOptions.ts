@@ -10,8 +10,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * THE VIEW'S SETTINGS OF A SUN'S FAR SHADOWS (`shadowOptions.ts` lists them with the others): how
- * the distance-field cascade is laid and its meshes listed, each with the reference's default. No
+ * No
  * far level is drawn, so the view counts none. The quality levels write none of them; the row
  * that turns the cascade off on the two coarser levels is `shadowFarField`'s (`shadowOptions.ts`). A
  * light's own settings of the same shadows are `lightShadowOptions.ts`'.
@@ -24,7 +23,7 @@ import {
  * - `distanceFieldDistanceScale` (1, from 0.0001 to 10 000): the factor on every light's
  *   `fieldShadowDistance`;
  * - `distanceFieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature (
- *); off, no cascade is laid, whatever the quality and the light say;
+ * ); off, no cascade is laid, whatever the quality and the light say;
  * - `fieldShadowQuality` (3, from 0 to 3): the steps of a ray, 0 none (no cascade laid),
  *   1 twenty, 2 thirty-two, 3 sixty-four; `fieldShadowTileSize` (2 metres): the side, on
  *   the plane across the light, of the tiles the meshes are listed in;
@@ -38,8 +37,6 @@ import {
  *   space, less 4 on each side, whose grid the space's origin is snapped to (4 texels a step), so
  *   that the tile grid moves in steps with the camera.
  *
- * The cascade is traced on the view only while the shadows are classic (`shadowVirtualEnable` off): the pass is the reference's, a ray from each pixel
- * toward the sun through the meshes listed by tile, at half the image's size and upsampled with the depth as the weight, laid into the sun's mask by the minimum.
  * - `fieldShadowFullResolution` (off): whether the cascade is traced at the image's size, else at half of it;
  * - `distanceFieldFarTransitionScale` (1, from 0 to 1): the factor on the length of the cascade's far fade;
  * The distance a ray goes toward the sun and the share of a pixel's depth it starts off the surface by are the light's own (`lightShadowOptions.ts`).

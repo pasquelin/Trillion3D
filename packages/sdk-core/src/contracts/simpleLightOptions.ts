@@ -8,8 +8,7 @@ import {
 
 /**
  * The run-time settings of the simple lights (`../scene/light/simpleLights.ts`): the lights the host hands to
- * an image that the scene does not hold (a particle's, an effect's). Run-time settings, as `./settingRules.ts` says:
- * no compiler job names them; each is read again at each image, and each default is the reference's.
+ * an image that the scene does not hold (a particle's, an effect's).
  *
  * - `allowSimpleLights` (on): whether the simple lights are taken at all; off, an image lights nothing by them;
  * - `hairSimpleLights` (on): whether the hair strands are lit by the simple lights;
