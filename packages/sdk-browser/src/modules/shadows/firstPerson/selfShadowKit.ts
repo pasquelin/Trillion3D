@@ -19,6 +19,7 @@ import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { selfShadowLowWindow, type SelfShadowRect } from './selfShadowWindow.ts'
+import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import {
   SELF_SHADOW_BINDINGS as B,
   SELF_SHADOW_ENTRIES,
@@ -26,6 +27,9 @@ import {
   SELF_SHADOW_MAX_LIGHTS,
   selfShadowProgram,
 } from './selfShadowWgsl.ts'
+
+/** The place of the normals in the surfaces' views; the flags' is `FLAGS_VIEW`. */
+const NORMALS_VIEW = viewOf('normalRough')
 
 /** The kernels' entries, in the order the kit keeps their stages. */
 const ENTRIES = [
@@ -340,13 +344,13 @@ export function runSelfShadow(
     layerBase,
   )
   bound.params = params.buffer
-  bound.normals = views[1]!
-  bound.flags = views[3]!
+  bound.normals = views[NORMALS_VIEW]!
+  bound.flags = views[FLAGS_VIEW]!
   bound.grid = grid
   bound.output = output
   bound.lights = lightBuffer
   boundNames.length = 0
-  boundNames.push(params.buffer, views[1], views[3])
+  boundNames.push(params.buffer, views[NORMALS_VIEW], views[FLAGS_VIEW])
   for (let k = 0; k < grid.length; k++) boundNames.push(grid[k])
   boundNames.push(output, lightBuffer)
   const group = groupFor(
@@ -373,8 +377,8 @@ export function runSelfShadow(
     const down = held.down
     if (
       down.encoder !== encoder ||
-      down.normals !== views[1] ||
-      down.flags !== views[3] ||
+      down.normals !== views[NORMALS_VIEW] ||
+      down.flags !== views[FLAGS_VIEW] ||
       down.depth !== hiz ||
       down.width !== lowWidth ||
       down.height !== lowHeight ||
@@ -383,8 +387,8 @@ export function runSelfShadow(
     ) {
       dispatch(pass, downsample!, lowWidth, lowHeight, 1)
       down.encoder = encoder
-      down.normals = views[1]
-      down.flags = views[3]
+      down.normals = views[NORMALS_VIEW]
+      down.flags = views[FLAGS_VIEW]
       down.depth = hiz
       down.width = lowWidth
       down.height = lowHeight
