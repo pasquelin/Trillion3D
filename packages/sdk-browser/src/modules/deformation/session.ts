@@ -40,8 +40,8 @@ function recordOf(owner: ClusterRoot<PageRec>, capacities: Capacities) {
 /**
  * Whether `roots` give the deformation work: a bank's track to play (`createRootTracks`), a
  * record (`recordOf`) or a page's results (`rootHasOutputs`). The one rule that loads the stage's
- * code, at the open as at a growth (`loadDeformationCode`); its compute is made wherever the code
- * is.
+ * code, at the open as at a growth and a start (`families.deformation`); its compute is made
+ * wherever the code is.
  */
 export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
   const capacities: Capacities = new WeakMap()

@@ -52,7 +52,7 @@ export async function prepareDeformationGrowth(
   // every root joined meanwhile.
   const wanted =
     !vis.deformationCompute && !vis.deformation?.still && deformationOn(rt) && deformsAny(roots)
-  const code = wanted ? (vis.deformationCode ?? (await families.deformation.load())) : undefined
+  const code = wanted ? await families.deformation.load() : undefined
   if (stopped(rt)) return false
   const deforms = () => !stopped(rt) && deformationOn(rt) && !vis.deformation?.still
   await prepareDeformationCompute(rt, device, code, deforms)
