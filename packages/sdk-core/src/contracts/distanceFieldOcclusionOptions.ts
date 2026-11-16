@@ -162,27 +162,31 @@ export interface DistanceFieldOcclusionSettings {
   objectsPerCullTile: number
 }
 
-/** The occlusion's numbers from its resolved values (`DistanceFieldOcclusionValues`). */
+/** The occlusion's numbers from its resolved values (`DistanceFieldOcclusionValues`), written into
+ *  `into` — a record a reader holds and asks again at each image —, a new one by default. */
 export function resolveDistanceFieldOcclusion(
   values: DistanceFieldOcclusionValues,
+  into = {} as DistanceFieldOcclusionSettings,
 ): DistanceFieldOcclusionSettings {
   const quality = values.distanceFieldOcclusionQuality
-  return {
-    allowed: values.distanceFieldOcclusion && quality >= 1,
-    objects: values.distanceFieldOcclusionObjects && quality >= 2,
-    stabilityPass: values.distanceFieldOcclusionHistoryStabilityPass && quality >= 2,
-    stepExponentScale: values.distanceFieldOcclusionStepExponentScale,
-    maxViewDistance: Math.min(values.distanceFieldOcclusionMaxViewDistance, LARGEST_VIEW_DISTANCE),
-    viewFadeDistanceScale: values.distanceFieldOcclusionViewFadeDistanceScale,
-    relaxedSampleSet: values.distanceFieldOcclusionSampleSet !== 0,
-    jitterConeDirections: values.distanceFieldOcclusionJitterConeDirections,
-    useJitter: values.distanceFieldOcclusionUseJitter,
-    traverseMips: values.distanceFieldOcclusionTraverseMips,
-    useHistory: values.distanceFieldOcclusionUseHistory,
-    historyWeight: values.distanceFieldOcclusionHistoryWeight,
-    historyDistanceThreshold: values.distanceFieldOcclusionHistoryDistanceThreshold,
-    specularMode: values.distanceFieldOcclusionSpecularMode,
-    specularStrength: Math.max(values.skyLightSpecularOcclusionStrength, 0.1),
-    objectsPerCullTile: values.distanceFieldOcclusionObjectsPerCullTile,
-  }
+  into.allowed = values.distanceFieldOcclusion && quality >= 1
+  into.objects = values.distanceFieldOcclusionObjects && quality >= 2
+  into.stabilityPass = values.distanceFieldOcclusionHistoryStabilityPass && quality >= 2
+  into.stepExponentScale = values.distanceFieldOcclusionStepExponentScale
+  into.maxViewDistance = Math.min(
+    values.distanceFieldOcclusionMaxViewDistance,
+    LARGEST_VIEW_DISTANCE,
+  )
+  into.viewFadeDistanceScale = values.distanceFieldOcclusionViewFadeDistanceScale
+  into.relaxedSampleSet = values.distanceFieldOcclusionSampleSet !== 0
+  into.jitterConeDirections = values.distanceFieldOcclusionJitterConeDirections
+  into.useJitter = values.distanceFieldOcclusionUseJitter
+  into.traverseMips = values.distanceFieldOcclusionTraverseMips
+  into.useHistory = values.distanceFieldOcclusionUseHistory
+  into.historyWeight = values.distanceFieldOcclusionHistoryWeight
+  into.historyDistanceThreshold = values.distanceFieldOcclusionHistoryDistanceThreshold
+  into.specularMode = values.distanceFieldOcclusionSpecularMode
+  into.specularStrength = Math.max(values.skyLightSpecularOcclusionStrength, 0.1)
+  into.objectsPerCullTile = values.distanceFieldOcclusionObjectsPerCullTile
+  return into
 }
