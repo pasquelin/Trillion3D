@@ -233,7 +233,10 @@ export const rasterPixelWgsl = (masks: MaskSet = NO_MASKS, wide = false) => {
 const CUT_KEEP = 'if(bitcast<f32>(key)<-1e30){visWrite(offset,key,0u,ids);}'
 
 /** The pixel stage with the test `keep` of a masked row; with `moves`, the depth a row's
- *  `pixelDepthOffset` moves the pixel to, in place of the plane's. A cutout
+ *  `pixelDepthOffset` moves the pixel to, in place of the plane's. An opaque row's depth phase
+ *  writes its key without reading the pixel first (`cutout` false): the maximum keeps the nearer
+ *  key whatever the word holds, so the read could only spare a write that changes nothing, at the
+ *  price of a round trip the write then waits on. A cutout
  *  row reads first, to leave before its mask; the identifier phase always does, its test being the
  *  write's condition. */
 const rasterPixelText = (keep: string, moves: boolean) => `

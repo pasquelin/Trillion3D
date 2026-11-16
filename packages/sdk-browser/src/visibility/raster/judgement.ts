@@ -17,7 +17,8 @@ const BUCKETS = { minZ: 0, maxZ: 0 }
  * then neither rastered: the seeding of the patches takes them) and the span the depth buckets
  * spread over (`depthBucketsMinZ`, `depthBucketsMaxZ`), absent while the buckets are off.
  *
- * The
+ * The buckets follow the `depthBucketing` option alone, on every scene: the cutout clusters are
+ * ordered by depth wherever the record of a visible cluster holds the bucket. The
  * engine's tag of a visible cluster always holds the bucket (`visibleTag`), so nothing gates it.
  */
 export function writeRasterJudgement(

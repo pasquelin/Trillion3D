@@ -1,4 +1,5 @@
-// Defect this test catches: the order gated
+// The cut writes each cutout cluster's depth bucket wherever the `depthBucketing` option is on, on a
+// scene of plain triangles as on one with voxels. Defect this test catches: the order gated
 // on a voxel class among the resident clusters', a scene without one drawing its cutouts unordered.
 // The edge a cluster goes to the hardware raster at is `hardwareRasterEdgePixels` held to the widest box
 // the software raster's triangle setup keeps, 64 pixels (`softwareEdgePixels`, which the shadow views read
