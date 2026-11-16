@@ -23,7 +23,8 @@
 //   each frame, so a cost that rises is followed as its costs land and one that falls as the
 //   costlier leave the window;
 // - never past a pause apart (`slowest`): a few heavy images may ask any spacing, and frames drawn a
-//   pause apart (`PAUSE_MS`) would never be judged again, the pace never coming back.
+//   pause apart (`PAUSE_MS`) would never be judged again, the pace never coming back; nor past the
+//   cadence an automatic scale aims at while it can still go down (`FramePace.bound`).
 //
 // Before the window spans the sample time, a loop at every refresh whose work fits none takes the
 // schedule its first costs hold (`opening`).
@@ -75,7 +76,7 @@ export function repace(p: FramePace, now: number, period: number, gap: number) {
   if (!spansSample(frames)) return opening(p, now, period)
   // The frames late at the schedule in force: those of a schedule left were judged with it.
   const late = lateSince(frames, p.changedAt),
-    most = Math.max(p.spacing, slowest(period)),
+    most = Math.min(Math.max(p.spacing, slowest(period)), p.bound),
     vsync = vsyncOf(p, period)
   trendOf(costs, p.trend)
   // A step down holds at its new level: it stirs no wait for costs that hold (`turned`).
@@ -209,7 +210,7 @@ function opening(p: FramePace, now: number, period: number) {
 export function takeHeld(p: FramePace, period: number, now: number) {
   measure(p.costs, 0, p.reading)
   if (p.reading.work <= period) return
-  const most = slowest(period)
+  const most = Math.min(slowest(period), p.bound)
   choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, most, p.fit, vsyncOf(p, period))
   take(p, p.fit, most, period, now)
 }
