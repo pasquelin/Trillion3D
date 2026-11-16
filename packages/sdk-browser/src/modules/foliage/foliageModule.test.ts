@@ -41,7 +41,11 @@ function foliageWorld(t: TestContext, scene: object) {
     () => false,
     offBy,
   )
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, foliage: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { foliage: life },
+  })
   t.after(() => modules.dispose())
   const parts = { switches: { settings } } as unknown as WorldParts
   const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }

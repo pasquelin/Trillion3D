@@ -64,7 +64,11 @@ export function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {})
     () => modules.page.state('benchmark'),
     () => disposal.signal.aborted,
   )
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, benchmark: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { benchmark: life },
+  })
   t.after(() => modules.dispose())
   const drawing = made.device ?? {
     features: new Set(),

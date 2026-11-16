@@ -82,7 +82,7 @@ function occlusionWorld(t: TestContext, context: Partial<EngineContext> = {}) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    ambientOcclusion: life,
+    lives: { ambientOcclusion: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -122,7 +122,7 @@ test("the occlusion's word turns its world's gate and tells the world; a session
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    ambientOcclusion: life,
+    lives: { ambientOcclusion: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('ambientOcclusion')

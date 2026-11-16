@@ -27,7 +27,11 @@ function worldOf(t: TestContext) {
   const gate = createDecalsGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, decals: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { decals: life },
+  })
   t.after(() => modules.dispose())
   return { gate, modules, told }
 }

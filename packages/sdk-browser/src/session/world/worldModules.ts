@@ -631,9 +631,11 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, co
 }
 
 /** What a world hands its modules as they are made (`createWorldModules`): its canvas, what a
- *  drawn module's change tells (`changed`), and the lives its modules switch (`GivenLives`). */
-type ModulesHost = GivenLives & {
+ *  drawn module's change tells (`changed`), and the lives its modules switch (`lives`, none for a
+ *  world that gives none) — apart, so no other field of the host is ever told as a life. */
+type ModulesHost = {
   canvas: HTMLCanvasElement
+  lives?: GivenLives
   changed: () => void
   /** The backdrop's picture was written (`needsUpdate`, a video's frame): one more frame to draw. */
   pictured?: () => void
@@ -646,13 +648,10 @@ type ModulesHost = GivenLives & {
  *  no physics' life bound yet, the pawn's word bound to no controls yet (`createPawnLife`), the
  *  world's terrains, the stop of its ragdoll fits (`compiler`), and the lives and the animation
  *  `host` gives. */
-const contextOf = (
-  { canvas: _canvas, changed: _changed, pictured: _pictured, animation, ...given }: ModulesHost,
-  compiler: CompilerLife,
-): Context => ({
+const contextOf = ({ animation, lives }: ModulesHost, compiler: CompilerLife): Context => ({
   world: undefined,
   panel: undefined,
-  lives: { ...given, pawn: createPawnLife(), compiler },
+  lives: { ...lives, pawn: createPawnLife(), compiler },
   terrains: createWorldTerrains(),
   animation,
 })

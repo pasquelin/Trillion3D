@@ -58,7 +58,7 @@ function picturedWorld(t: TestContext) {
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    rectLightPictures: life,
+    lives: { rectLightPictures: life },
   })
   t.after(async () => {
     modules.dispose()
@@ -93,7 +93,7 @@ test("the pictures' word turns their world's gate and tells the world; a session
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    rectLightPictures: life,
+    lives: { rectLightPictures: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('rectLightPictures')

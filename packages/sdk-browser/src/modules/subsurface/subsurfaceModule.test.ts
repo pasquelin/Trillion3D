@@ -33,7 +33,11 @@ function worldOf(t: TestContext) {
   const gate = createSubsurfaceGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, subsurface: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { subsurface: life },
+  })
   t.after(() => modules.dispose())
   return { gate, modules, told }
 }

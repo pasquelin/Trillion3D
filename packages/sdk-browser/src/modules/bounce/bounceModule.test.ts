@@ -35,7 +35,11 @@ test("the bounce's word turns its world's gate and tells the world; a session op
   const gate = createBounceGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, bounce: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { bounce: life },
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('bounce')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

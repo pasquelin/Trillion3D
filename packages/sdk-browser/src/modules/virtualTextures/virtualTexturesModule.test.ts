@@ -49,7 +49,7 @@ test("the virtual textures' word turns their world's gate and tells the world; a
   const modules = createWorldModules({
     canvas: {} as never,
     changed: () => {},
-    virtualTextures: life,
+    lives: { virtualTextures: life },
   })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('virtualTextures')

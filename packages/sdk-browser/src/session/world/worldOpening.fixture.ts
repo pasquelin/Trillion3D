@@ -54,8 +54,9 @@ export const FRAMES = {
 }
 
 /** The lives a test hands a world's modules: the particles', the effects', the guides'. */
-type Lives = Partial<
-  Pick<Parameters<typeof createWorldModules>[0], 'particles' | 'effects' | 'guides'>
+type Lives = Pick<
+  NonNullable<Parameters<typeof createWorldModules>[0]['lives']>,
+  'particles' | 'effects' | 'guides'
 >
 
 /** The runtime of a world of nothing on `device`, the models it waits for given by `loading`, and
@@ -85,7 +86,7 @@ export function worldOn(
         ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
         ...{ decided: async () => {}, apply() {} },
       }
-  const modules = createWorldModules({ canvas, changed: () => {}, ...lives })
+  const modules = createWorldModules({ canvas, changed: () => {}, lives })
   const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
     ...{ canvas, device, scene: new Scene(), options: {}, invalidate() {}, step() {} },
     state: { camera: new Camera('perspective'), animating: false, disposed: false },

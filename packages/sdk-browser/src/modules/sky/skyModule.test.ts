@@ -173,7 +173,11 @@ test("the world's gate draws only for a sky with a part its code draws: a sky of
   const gate = createSkyGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, sky: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lives: { sky: life },
+  })
   t.after(() => modules.dispose())
   modules.page.set('sky', { skyLight: false, clouds: false, backdrop: false })
   assert.deepEqual([gate.drawn, told], [false, []], 'air and sun alone: nothing to fetch')
