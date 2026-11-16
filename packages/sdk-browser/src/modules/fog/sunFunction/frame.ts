@@ -27,7 +27,10 @@ import {
 } from '../../../lighting/lightFunction/entries.ts'
 import { lightFunctionsDrawn, wearing } from '../../lightFunctions/engine.ts'
 import { mapLayoutEntries } from '../../../lighting/lightFunction/maps.ts'
-import { readyMaterial } from '../../../lighting/surfaceCache/lighting/standaloneMask.ts'
+import {
+  readyMaterial,
+  type ReadyMaterial,
+} from '../../../lighting/surfaceCache/lighting/standaloneMask.ts'
 import {
   STANDALONE_MASK_GIVEN_BINDING,
   standaloneMaskBytes,
@@ -311,6 +314,8 @@ export function encodeSunFogFunction(
     device.limits.maxTextureDimension2D,
   )
   const ready = readyMaterial(rt, material, (p) => !!programOf(state, p).pipeline.get(), side)
+  // A graph waiting for the material graph's compiler draws none and leaves the image not waiting: its arrival draws the view again.
+  if (ready === 'waits') return
   if (!ready) {
     // An image whose function is not ready draws none (the volume reads the stand-in and a block that says so, as a sun with no function), never a projection of an older camera.
     state.waiting = true
@@ -345,7 +350,7 @@ export function encodeSunFogFunction(
 function drawSunFog(
   state: SunFog,
   encoder: GPUCommandEncoder,
-  ready: NonNullable<ReturnType<typeof readyMaterial>>,
+  ready: ReadyMaterial,
   view: GPUTextureView,
   again: boolean,
 ) {
