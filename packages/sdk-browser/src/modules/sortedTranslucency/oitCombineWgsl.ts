@@ -1,7 +1,6 @@
-// THE COMBINATION'S TEXT, the sorted translucency's own pass (`oitResources.ts`, `oitCombinePipelines`): the insertion of a pixel's fragments
-// as the reference's multi-layer blending inserts them, the walk that puts them in key order, and the full-screen programs that compose them
-// onto the translucency target. The blend programs' stage that collects them, and the packing and addresses both read, are the blend's
-// (`../../blend/oit/oitWgsl.ts`).
+// THE COMBINATION'S TEXT, the sorted translucency's own pass (`oitResources.ts`, `oitCombinePipelines`): the insertion of a pixel's
+// fragments, the walk that puts them in key order, and the full-screen programs that compose them onto the translucency target. The blend
+// programs' stage that collects them, and the packing and addresses both read, are the blend's (`../../blend/oit/oitWgsl.ts`).
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -28,10 +27,10 @@ import {
 } from '../../blend/oit/oitLayout.ts'
 
 /**
- * @internal The multi-layer insertion of one fragment into the array of the nearest `samples` (`oitKept`, `oitCount` of them), as the reference's
- * raster-ordered insertion does it: a fragment behind the last stored one whose merged transmittance is under the threshold in every channel is
- * dropped; else it is inserted by depth, and the one the array pushes out (the farthest, the fragment itself when it is behind them all) is
- * merged into the last by `oitMerge` when the array is full, stored at the end when it is not.
+ * @internal The multi-layer insertion of one fragment into the array of the nearest `samples` (`oitKept`, `oitCount` of them): a fragment behind
+ * the last stored one whose merged transmittance is under the threshold in every channel is dropped; else it is inserted by depth, and the one
+ * the array pushes out (the farthest, the fragment itself when it is behind them all) is merged into the last by `oitMerge` when the array is
+ * full, stored at the end when it is not.
  */
 export const OIT_INSERT_WGSL = wgslBlock(
   'OIT_INSERT_WGSL',
@@ -51,14 +50,13 @@ fn oitInsert(fragment:OitFrag,samples:u32,threshold:f32){
 
 /**
  * @internal THE PIXEL'S FRAGMENTS IN KEY ORDER, read from the buffers `oit` and `oitB` (words) and the parameters `oitParams` the program declares: a fragment is
- * ordered by the triple (the primitive's place in the paint order, its triangle's rank, its place in the pixel's storage), which no two fragments
- * share, so that the order is total and the result the same whatever the order the fragments reached the buffer in. A pixel keeps at most
- * `OIT_LIST_BOUND` fragments in its list (`OIT_RUN` times `OIT_RUNS`), so the walk is bounded whatever the count that reached the pixel: the
- * fragments are taken in runs of `OIT_RUN`: one walk of the pixel's list keeps, in a heap, the `OIT_RUN` smallest past the last run's, which are sorted in place
- * and inserted in order (`OIT_INSERT_WGSL`); a pixel of at most `OIT_RUN` fragments is walked once, and the cost is the walks (the list times the runs, at most
- * `OIT_RUNS`) plus a logarithm of the run for each fragment kept in a heap. Everything the walk reads is sorted. The spill (the fragments past the
- * bound or the pool's end, summed) is merged behind the last kept sample, as the reference merges every fragment past its samples into its last one: its
- * light seen through the last sample's transmittance, the transmittances multiplied.
+ * ordered by the triple (the primitive's place in the paint order, its triangle's rank, its place in the pixel's storage), which no two fragments share, so that
+ * the order is total and the result the same whatever the order the fragments reached the buffer in. A pixel keeps at most `OIT_LIST_BOUND` fragments in its list
+ * (`OIT_RUN` times `OIT_RUNS`), so the walk is bounded whatever the count that reached the pixel: the fragments are taken in runs of `OIT_RUN`: one walk of the
+ * pixel's list keeps, in a heap, the `OIT_RUN` smallest past the last run's, which are sorted in place and inserted in order (`OIT_INSERT_WGSL`); a pixel of at
+ * most `OIT_RUN` fragments is walked once, and the cost is the walks (the list times the runs, at most `OIT_RUNS`) plus a logarithm of the run for each fragment
+ * kept in a heap. Everything the walk reads is sorted. The spill (the fragments past the bound or the pool's end, summed) is merged behind the last kept sample:
+ * its light seen through the last sample's transmittance, the transmittances multiplied.
  */
 export const OIT_WALK_WGSL = wgslBlock(
   'OIT_WALK_WGSL',
@@ -68,7 +66,6 @@ export const OIT_WALK_WGSL = wgslBlock(
  if((frag&OIT_POOL_BIT)!=0u){return oitB[i];}
  return oit[i];
 }
-// The reference of a pixel's fragment by its rank: a slot below the samples, past them the pool's node of the rank minus the samples (from 0).
 fn oitRefAt(header:u32,slotOrNode:u32)->u32{
  if(slotOrNode<oitParams.samples){return oitSlotRef(oitPixOf(header),slotOrNode);}
  return oitNodeRef(slotOrNode-oitParams.samples+1u);
@@ -167,15 +164,13 @@ fn oitWalk(header:u32,arrived:u32,samples:u32){
 )
 
 /**
- * THE COMBINATION, one full-screen pass over the translucency target after the layers are collected (`oitPass.ts`): each pixel's fragments
- * put in the paint order of their primitives and inserted one after the other as the reference's multi-layer blending inserts them
- * (`OIT_WALK_WGSL`), whatever the method asked (which only names the debug text). The kept fragments are then composed front to back, the light of each weighed by what the nearer ones let
- * through. The target then holds the light plus what it held multiplied, per channel, by the transmittance, as the reference's combine writes it, its
- * alpha replaced by the mean of the channels of the transmittance. A pixel with no fragment is left as it is. The pixel's header is reset by the
- * pass that finishes the pixel, for the next image; the pixel the debug asks for gets its figures written there.
- * On a device with dual-source blending one draw does it all (`oitCombine`: the light the first source, the transmittance the second, the
- * destination multiplied by it); else two draws share one walk: `oitScale` walks, multiplies the target by the transmittance and leaves the pixel's
- * light and alpha in its first slot (which the walk is done with), and `oitLight`, after it, reads them, adds the light and resets the header — the same result.
+ * THE COMBINATION, one full-screen pass over the translucency target after the layers are collected (`oitPass.ts`): each pixel's fragments put in the paint order of their primitives and
+ * inserted one after the other, whatever the method asked (which only names the debug text). The kept fragments are then composed front to back, the light of each weighed by what the
+ * nearer ones let through. The target then holds the light plus what it held multiplied, per channel, by the transmittance, its alpha replaced by the mean of the channels of the
+ * transmittance. A pixel with no fragment is left as it is. The pixel's header is reset by the pass that finishes the pixel, for the next image; the pixel the debug asks for gets its
+ * figures written there. On a device with dual-source blending one draw does it all (`oitCombine`: the light the first source, the transmittance the second, the destination multiplied by
+ * it); else two draws share one walk: `oitScale` walks, multiplies the target by the transmittance and leaves the pixel's light and alpha in its first slot (which the walk is done with),
+ * and `oitLight`, after it, reads them, adds the light and resets the header — the same result.
  */
 const COMBINE_TEXT = `@group(0) @binding(0) var<storage,read_write> oit:array<u32>;
 @group(0) @binding(1) var<uniform> oitParams:OitParams;

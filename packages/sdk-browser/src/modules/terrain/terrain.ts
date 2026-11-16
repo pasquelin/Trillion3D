@@ -73,12 +73,12 @@ export function releaseTerrain(state: TerrainState) {
 }
 
 /**
- * A TERRAIN, the reference's landscape: a height field cut into components, each drawn as a mesh
- * of the level of detail its screen size asks (`lod.ts`), its sides stitched to its neighbours'
- * whatever their levels (`switching.ts`), loaded and let go by distance (`streaming.ts`). Every
- * component is a dynamic geometry of the world (`../../session/world/dynamic/dynamic.ts`): a write
- * of heights uploads the vertices it moved, in place, and nothing is cut again. Its components and
- * keepers hang under it: moved, turned or scaled, the terrain carries them.
+ * A TERRAIN: a height field cut into components, each drawn as a mesh of the level of detail its
+ * screen size asks (`lod.ts`), its sides stitched to its neighbours' whatever their levels
+ * (`switching.ts`), loaded and let go by distance (`streaming.ts`). Every component is a dynamic
+ * geometry of the world (`../../session/world/dynamic/dynamic.ts`): a write of heights uploads the
+ * vertices it moved, in place, and nothing is cut again. Its components and keepers hang under it:
+ * moved, turned or scaled, the terrain carries them.
  */
 export class Terrain extends Group {
   /** Always `true`: tells a terrain apart from any other node. */
@@ -121,8 +121,7 @@ export class Terrain extends Group {
   }
   /** Writes the weights (0 to 1, row by row along x) of layer `layer` over the samples of
    *  `region`, taken as painted: a page painting weight-blended layers keeps a sample's weights
-   *  summing to 1, as the reference's paint tool does. The components over them read them at the
-   *  next frame. */
+   *  summing to 1. The components over them read them at the next frame. */
   writeWeights(layer: number, region: TerrainRegion, weights: ArrayLike<number>) {
     writeWeights(stateOf(this), layer, region, weights)
   }
@@ -130,10 +129,9 @@ export class Terrain extends Group {
   readWeights(layer: number, region: TerrainRegion) {
     return readLayerWeights(stateOf(this).data, layer, region)
   }
-  /** Mixes `inputs`, one wire a layer, in material graph `g` by the weights this terrain paints,
-   *  as the reference's layer blend does (`blendLayers`); `heights` are the height-blended layers'
-   *  height inputs. A material whose graph mixes them, set as the terrain's `material`, is worn by
-   *  each component with its own weights. */
+  /** Mixes `inputs`, one wire a layer, in material graph `g` by the weights this terrain paints;
+   *  `heights` are the height-blended layers' height inputs. A material whose graph mixes them,
+   *  set as the terrain's `material`, is worn by each component with its own weights. */
   blendLayers(g: MaterialGraph, inputs: readonly Pin[], heights?: readonly (Pin | undefined)[]) {
     return blendLayers(g, this.layers, inputs, heights)
   }
@@ -204,9 +202,8 @@ export class Terrain extends Group {
     }
     return out
   }
-  /** Writes each sample's horizontal offset in metres over `region`, x then z a sample (the
-   *  reference's retopology): drawn where it moves the sample; its collision stays on the grid, as
-   *  the reference's height field collision does. */
+  /** Writes each sample's horizontal offset in metres over `region`, x then z a sample: drawn
+   *  where it moves the sample; its collision stays on the grid. */
   writeOffsets(region: TerrainRegion, offsets: ArrayLike<number>) {
     writeOffsets(stateOf(this), region, offsets)
   }

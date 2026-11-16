@@ -274,9 +274,9 @@ fn cloudSampleStep(rel:vec3f,t:f32,norm:f32,spot:CloudSample,lights:CloudLights,
 }
 `
 
-/** What a debug view of the tracing (\`CLOUD_DEBUG_VIEW\`) lights the cloud with, as the reference's debug march
- *  does: the first light of the air alone, its illuminance outside the air with the tint of the air
- *  taken at no sample. Each is the plain text and its replacement. */
+/** What a debug view of the tracing (\`CLOUD_DEBUG_VIEW\`) lights the cloud with: the first light of the air
+ *  alone, its illuminance outside the air with the tint of the air taken at no sample. Each is the plain text
+ *  and its replacement. */
 const DEBUG_LIGHT: readonly (readonly [string, string])[] = [
   ['l.count=suns.count;', 'l.count=min(suns.count,1u);'],
   ['outer,cloudTrace.sizes.y==1u);', 'outer,true);'],

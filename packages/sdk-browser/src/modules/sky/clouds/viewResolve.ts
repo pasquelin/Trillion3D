@@ -161,8 +161,7 @@ function imagesGroup(
   ])
 }
 
-/** A debug view of a direct trace shows in place of the lit image (no blend: the reference does not blend its colour), the others are
- *  laid over it. */
+/** A debug view of a direct trace shows in place of the lit image, the others are laid over it. */
 const composeKindOf = (setup: CloudViewFrame['setup'], key: CloudViewFrame['key']): ComposeKind =>
   setup.direct && key.debugView !== 0 ? 'replace' : 'over'
 

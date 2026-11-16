@@ -3,11 +3,9 @@ import { boxGroundDistance } from '../../../../math/src/geometry/boxDistance.ts'
 /**
  * WHICH COMPONENTS A TERRAIN HOLDS: those whose box, seen from above, lies within the reach of one
  * of its streaming sources — every view's eye, its `loadingRange`, and the shapes of the page's
- * sources, the range scaled or their own radius (`frame.ts`) —, as the
- * reference's world grid streams a landscape's proxies by a grid's loading range on the
- * ground (`../../geometry/partition/source.ts`, `hashSet`). A component held is let go only past
- * the range and `UNLOAD_MARGIN` of it more, so a source on the edge does not load and drop it at
- * every step. An infinite range holds every component.
+ * sources, the range scaled or their own radius (`frame.ts`) —. A component held is let go only
+ * past the range and `UNLOAD_MARGIN` of it more, so a source on the edge does not load and drop it
+ * at every step. An infinite range holds every component.
  */
 
 /** The share of the loading range a held component may stray past it before it is let go. */

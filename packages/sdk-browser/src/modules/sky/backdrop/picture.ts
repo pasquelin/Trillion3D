@@ -28,10 +28,10 @@ export interface BackdropPicture {
 }
 
 /** The format the picture of `map` is held in, by the rule of a material's colour map: half floats
- *  and floats as half floats, as Unreal holds an HDR picture (`PF_FloatRGBA`), linear light; bytes
- *  as a picture's colours, decoded from sRGB, whatever the texture's `colorSpace` — the colour
- *  atlas decodes every colour map's bytes so (`../../../materials/texture/blockFormats.ts`), and
- *  the same bytes read alike behind the surfaces and on a sky material's dome. */
+ *  and floats as half floats, linear light; bytes as a picture's colours, decoded from sRGB,
+ *  whatever the texture's `colorSpace` — the colour atlas decodes every colour map's bytes so
+ *  (`../../../materials/texture/blockFormats.ts`), and the same bytes read alike behind the
+ *  surfaces and on a sky material's dome. */
 const backdropFormat = (map: Texture): GPUTextureFormat =>
   holdsFloats(map) ? 'rgba16float' : 'rgba8unorm-srgb'
 
