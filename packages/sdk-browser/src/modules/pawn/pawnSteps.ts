@@ -1,5 +1,5 @@
-import type { Controller } from './controlsSettings.ts'
-import type { ControlState, ControlsLoop } from './controlsSlot.ts'
+import type { Controller } from '../../session/world/controls/controlsSettings.ts'
+import type { ControlState, ControlsLoop } from '../../session/world/controls/controlsSlot.ts'
 
 /** Whether the body of the pawn in hand left the world it was seen in (`ControlState.seen`): taken
  *  out of the scene, as Unreal's pawn destroyed. */
@@ -11,16 +11,16 @@ function leftWorld(state: ControlState) {
 }
 
 /**
- * The pawn family's halves of the world's loop (`controlsLoop.ts`), put in place by `fit` for a
- * controller that has them: a pawn's — the character's included — advanced ahead of the frame, the
- * character let go resting, and placed once the frame's animation and physics drew what its arm
- * hangs from. Only the controller that advanced in that frame is placed: one taken in hand during
- * the frame (a `possess` from a pawn's `drive`, from `onLand`, from a mixer's event) leaves the
- * camera where it stood until its first advance, at the next frame, has set it up — as Unreal's
- * possessed pawn ticks before its camera is used. Its eyes, by the same rule, are read only once it
- * has advanced: until then the streaming keeps the eyes of the pawn before, or the camera where
- * there was none — never a body not yet set up, standing at the origin. A pawn whose body left the
- * world is let go of (`lost`) before it steps.
+ * The pawn family's halves of the world's loop (`session/world/controls/controlsLoop.ts`), put in
+ * place by `fit` for a controller that has them: a pawn's — the character's included — advanced
+ * ahead of the frame, the character let go resting, and placed once the frame's animation and
+ * physics drew what its arm hangs from. Only the controller that advanced in that frame is placed:
+ * one taken in hand during the frame (a `possess` from a pawn's `drive`, from `onLand`, from a
+ * mixer's event) leaves the camera where it stood until its first advance, at the next frame, has
+ * set it up — as Unreal's possessed pawn ticks before its camera is used. Its eyes, by the same
+ * rule, are read only once it has advanced: until then the streaming keeps the eyes of the pawn
+ * before, or the camera where there was none — never a body not yet set up, standing at the origin.
+ * A pawn whose body left the world is let go of (`lost`) before it steps.
  */
 export function pawnSteps(
   state: ControlState,

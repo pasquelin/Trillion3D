@@ -1,13 +1,18 @@
-import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
-import type { ControlSetting, Controller } from './controlsSettings.ts'
-import { ARM_SETTINGS, type ControlState, type HandsDeps, type PawnHands } from './controlsSlot.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
-import { armOf } from './possession.ts'
+import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { pawnKind } from './pawnUse.ts'
+import type { ControlSetting, Controller } from '../../session/world/controls/controlsSettings.ts'
+import {
+  ARM_SETTINGS,
+  type ControlState,
+  type HandsDeps,
+  type PawnHands,
+} from '../../session/world/controls/controlsSlot.ts'
+import type { Pawn } from './pawn.ts'
+import { armOf } from '../../session/world/controls/possession.ts'
 import { pawnSteps } from './pawnSteps.ts'
 
 /** What a character holds that places nothing by itself: its hooks, and its input, judged by the
- *  moves it asks (`controlsSlot.ts`'s `wake`). */
+ *  moves it asks (`session/world/controls/controlsSlot.ts`'s `wake`). */
 const UNPLACED: ReadonlySet<string> = new Set<ControlSetting>(['input', 'onLand', 'onJump'])
 
 /**
@@ -19,8 +24,8 @@ const UNPLACED: ReadonlySet<string> = new Set<ControlSetting>(['input', 'onLand'
  * and by a pawn in hand (`follow`); the arm worked out again at a write, and whether the write moves
  * the camera of what the player drives (`heard`); what a pawn's controller and the character are
  * handed (`bind`); the halves of the world's loop a pawn steps (`pawnSteps.ts`).
- * The possession is the core's (`possession.ts`). A world that never plays the character nor a pawn
- * makes none, and steps none of it.
+ * The possession is the core's (`session/world/controls/possession.ts`). A world that never plays
+ * the character nor a pawn makes none, and steps none of it.
  */
 export function createPawnHands(state: ControlState, deps: HandsDeps): PawnHands {
   const { physics, guides, report } = deps

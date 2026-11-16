@@ -4,9 +4,9 @@ import {
   heldAny,
   STRAFE_ARROW_KEYS,
   trackKeys,
-} from '../controls/input.ts'
-import type { ControlBase } from '../controls/base.ts'
-import { finite, type CharacterControlInput } from '../controls/characterGiven.ts'
+} from '../../camera/controls/input.ts'
+import type { ControlBase } from '../../camera/controls/base.ts'
+import { finite, type CharacterControlInput } from '../../camera/controls/characterGiven.ts'
 import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/engine.ts'
 import type { Report } from './pageCalls.ts'
 import type { Pawn, PawnInput } from './pawn.ts'

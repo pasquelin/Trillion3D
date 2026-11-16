@@ -201,9 +201,9 @@ const WRITES = [
   // The coplanar detector's own words by rank — the flush that last looked at a placement, its flags —, no root's casting mark.
   'sdk-browser/src/placement/coplanar/coplanarLayers.ts ranks.mark',
   'sdk-browser/src/placement/coplanar/coplanarLayers.ts ranks.mark[at]',
-  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
-  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
-  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
+  'sdk-browser/src/modules/pawn/pawnHands.ts hold.parked',
+  'sdk-browser/src/modules/pawn/pawnHands.ts hold.parked',
+  'sdk-browser/src/modules/pawn/pawnHands.ts hold.parked',
   // The meshes a wait for the world's image saw moving to another row at its first look.
   'sdk-browser/src/session/world/readiness.ts wait.moving',
   'sdk-core/src/scene/light/shadow/changes.ts readBox.moving',

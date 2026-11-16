@@ -13,7 +13,7 @@ import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { ControlsLoop } from './controlsLoop.ts'
 import { armOf } from './possession.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/pawn.ts'
 
 /** The options a session draws its frames with, the controls' loop among them (`pawns`). */
 const sessionOf = (pawns: ControlsLoop): MeasuredWorldOptions => ({ manifestUrl: '', pawns })
