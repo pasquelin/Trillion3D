@@ -51,7 +51,7 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
   // No capture, the module or the setting off: the cubes are freed (nothing is made while it is off), and made again when a capture is added.
   if (!settings?.reflectionCaptures) {
     if (captures) {
-      captures.dispose()
+      captures.dispose((held) => retireOrDestroy(device, held))
       heldReflectionCaptures.delete(rt)
     }
     return false
