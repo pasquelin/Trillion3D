@@ -6,7 +6,7 @@ import type { NotInCore } from './not-in-core.ts'
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
  *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
  *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure —, each with its
+ *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the light profiles, the automatic exposure, the rect light pictures, the displacement —, each with its
  *  folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
@@ -338,6 +338,39 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     held: [
       'sdk-browser/src/modules/autoExposure/world/gate.js',
       'sdk-core/src/modules/autoExposure/descriptor.js',
+    ],
+  },
+  {
+    // The rect light pictures: their atlas, its slots' manager, packing and layout, the passes that
+    // draw, copy, filter and clear it and the frame's step over it, fetched with the renderer, whose
+    // lights' step draws the atlas.
+    name: 'the rect light pictures',
+    under: [
+      'sdk-browser/src/modules/rectLightPictures/',
+      'sdk-core/src/modules/rectLightPictures/',
+    ],
+    // The module's price, which the core reads through its light doors
+    // (`modules/rectLightPictures/world/engine.ts`,
+    // `sdk-core/src/modules/rectLightPictures/engine.ts`): the world's gate on its images, which its
+    // life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/rectLightPictures/world/gate.js',
+      'sdk-core/src/modules/rectLightPictures/descriptor.js',
+    ],
+  },
+  {
+    // The displaced relief: its row, the tessellation's instance, programs, kernels and patterns'
+    // table and the shadow maps' chain over it, fetched with the renderer and its family by the
+    // first image of a session whose scene holds a displaced surface while its module runs.
+    name: 'the displacement',
+    under: ['sdk-browser/src/modules/displacement/', 'sdk-core/src/modules/displacement/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/displacement/world/engine.ts`, `sdk-core/src/modules/displacement/engine.ts`): the
+    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
+    // descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/displacement/world/gate.js',
+      'sdk-core/src/modules/displacement/descriptor.js',
     ],
   },
 ]

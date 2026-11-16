@@ -285,8 +285,9 @@ const slotTurned =
   }
 
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
- *  functions', which draw no row of the pass slots — is told at each turn: the world's open session
- *  follows the word (`call`: `Engine.followLightProfiles`, `Engine.followLightFunctions`) — off,
+ *  functions', the rect light pictures', which draw no row of the pass slots — is told at each turn:
+ *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
+ *  `Engine.followLightFunctions`, `Engine.followRectLightPictures`) — off,
  *  what it holds of the module given back; on, its views drawn again — and is asked an image at
  *  every turn, but for a session told as it `opened` while the module is off, which read the gate
  *  as it was prepared: asked one only where it held some. A world being disposed releases nothing
@@ -295,7 +296,7 @@ const followTurned =
   (
     state: WorldState,
     runtime: () => WorldParts['runtime'],
-    call: 'followLightProfiles' | 'followLightFunctions',
+    call: 'followLightProfiles' | 'followLightFunctions' | 'followRectLightPictures',
   ) =>
   (_on: boolean, opened = false) => {
     if (state.disposed) return
@@ -305,13 +306,14 @@ const followTurned =
 
 /** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
  *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
- *  occlusion, of its hair strands, of its fog and of its automatic exposure (`createSlotLife`), each
- *  over its gate (`pathTracingGate`, `volumesGate`, `decalsGate`, `subsurfaceGate`,
- *  `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`, `hairGate`, `fogGate`,
- *  `autoExposureGate`), each turn told as a slot module's (`slotTurned`) — off
+ *  occlusion, of its hair strands, of its fog, of its automatic exposure and of its displaced relief
+ *  (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`, `decalsGate`,
+ *  `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`, `hairGate`,
+ *  `fogGate`, `autoExposureGate`, `displacementGate`), each turn told as a slot module's (`slotTurned`) — off
  *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
- *  profiles and of its light functions over theirs (`lightProfilesGate`, `lightFunctionsGate`),
- *  each turn followed by the open session (`followTurned`). */
+ *  profiles, of its light functions and of its rect light pictures over theirs
+ *  (`lightProfilesGate`, `lightFunctionsGate`, `rectLightPicturesGate`), each turn followed by the
+ *  open session (`followTurned`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -341,6 +343,10 @@ const worldSlotLivesOf = (
     switches.held.autoExposureGate,
     slotTurned(state, runtime, 'autoExposure'),
   ),
+  displacement: createSlotLife(
+    switches.held.displacementGate,
+    slotTurned(state, runtime, 'displacement'),
+  ),
   lightProfiles: createSlotLife(
     switches.held.lightProfilesGate,
     followTurned(state, runtime, 'followLightProfiles'),
@@ -348,6 +354,10 @@ const worldSlotLivesOf = (
   lightFunctions: createSlotLife(
     switches.held.lightFunctionsGate,
     followTurned(state, runtime, 'followLightFunctions'),
+  ),
+  rectLightPictures: createSlotLife(
+    switches.held.rectLightPicturesGate,
+    followTurned(state, runtime, 'followRectLightPictures'),
   ),
 })
 
@@ -378,7 +388,7 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
  *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
  *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's and its light profiles' (`worldSlotLivesOf`) among them —: a
+ *  occlusion's, its hair strands', its fog's, its light profiles' and its rect light pictures' (`worldSlotLivesOf`) among them —: a
  *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
  *  backdrop's picture written asks a frame (`pictured`). */
 function modulesWithLives(
@@ -415,6 +425,8 @@ function modulesWithLives(
     autoExposure: slots.autoExposure,
     lightProfiles: slots.lightProfiles,
     lightFunctions: slots.lightFunctions,
+    rectLightPictures: slots.rectLightPictures,
+    displacement: slots.displacement,
   })
   return { particles, listener, modules }
 }
