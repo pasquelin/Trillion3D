@@ -14,6 +14,7 @@ import { heldOnAnswer } from '../../frame/loop/deviceAnswer.fixture.ts'
 import {
   adopt,
   input,
+  castingScene,
   nextFrame,
   settle,
   setup,
@@ -240,31 +241,16 @@ test('a table grown ahead and refused is said, and the table the records then ne
   }
 })
 
-/** The fixture's runtime given a scene of one root whose blended surface asks its shadow, and casts where `casting` says
- *  (`objectShadowCastersOf`). */
-function scene(s: Setup, casting: boolean) {
-  const node = { castShadow: casting, castsShadowMaps: true }
-  Object.assign(s.rt as object, {
-    context: {},
-    blendState: {
-      blendGpu: [{ drawSource: { node }, surface: { transparentShadow: true, transparent: true } }],
-    },
-    layout: {
-      selectionRoots: [{ pages: [{ drawSource: { node } }], localBox: [0, 0, 0, 1, 1, 1] }],
-    },
-  })
-}
-
 // #1576: known ahead, made ahead: the first table is asked once the scene holds a caster, before any image has records.
 test('the first table is made ahead once the scene holds a caster: the first image with records waits for nothing', async () => {
   const s = setup('texture', 1)
   try {
     const tables = () =>
       (s.created as { label?: string }[]).filter(({ label }) => label?.endsWith('packed table'))
-    scene(s, false)
+    castingScene(s, false)
     assert.ok(objectShadowReadResources(s.rt, s.device), 'the stand-ins, no caster yet')
     assert.equal(tables().length, 0, 'no caster, no table')
-    scene(s, true)
+    castingScene(s, true)
     nextFrame(s)
     objectShadowReadResources(s.rt, s.device)
     assert.equal(tables().length, 1, 'asked ahead')

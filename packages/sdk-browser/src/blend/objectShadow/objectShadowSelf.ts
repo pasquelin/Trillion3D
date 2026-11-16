@@ -36,6 +36,7 @@ import {
 } from './objectShadowDepthFold.ts'
 import { copyBufferToTableRows, packedTableSize, writeTableRows } from './objectShadowTable.ts'
 import { objectShadowCastersOf } from '../../lighting/shadows/perObject/translucentCasters.ts'
+import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 
 /**
  * THE RESOURCES OF THE TRANSLUCENT SURFACES' OWN SHADOW (`objectShadowSelfWgsl.ts`), a view's: once the depth pass has drawn the subjects, each item whose object
@@ -300,11 +301,13 @@ export function objectShadowReadResources(
  * The view's first table made ahead (#1576), once the scene holds a caster of the translucent surfaces' own shadow and the view holds no
  * table nor asks one: the header, the item table of the image's items, the profiles' and the sorted depth's rows and a row of records, so
  * that a first image whose records fit a row waits for nothing. What the depth pass alone knows — more records, the rectangles the packed
- * read copies — grows it then, and only an image whose records it cannot hold waits.
+ * read copies — grows it then, and only an image whose records it cannot hold waits. None while no light takes a shadow
+ * (`shadowsOn`: the shadows module off, `shadowQuality` 0): no depth pass fills it then.
  */
 function askFirstTable(rt: WebgpuPagesRuntime, device: GPUDevice, read: ObjectShadowAtlasRead) {
   const held = kits.get(viewKey(rt.gpu))
-  if (held?.packed || held?.pending || objectShadowCastersOf(rt).length === 0) return
+  if (!shadowsOn(rt) || held?.packed || held?.pending || objectShadowCastersOf(rt).length === 0)
+    return
   const kit = kitOf(rt, device)
   const { profileRows, depthRows } = shapeOf(rt, device, kit, read)
   const head = foldsProfiles(read) ? OBJECT_SHADOW_HEADER_ROWS : 0
