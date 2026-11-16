@@ -14,7 +14,7 @@ import {
 const near = (a: ArrayLike<number>, b: ArrayLike<number>, tolerance = 1e-12) =>
   Array.from(a).every((value, k) => Math.abs(value - b[k]) <= tolerance)
 
-/** `previous` after one `QInterpTo` toward `desired` over `delta` at `speed`, no sub-step. */
+/** `previous` after one eased turn toward `desired` over `delta` at `speed`, no sub-step. */
 const once = (previous: number[], desired: number[], delta: number, speed: number) => {
   const turned = Float64Array.from(previous)
   lagRotation(turned, desired, delta, speed, false, 1 / 60)
@@ -36,7 +36,7 @@ test('a rotator is a yaw about +y, then a pitch looking up, then a roll; its qua
   assert.ok(Math.abs(Math.abs(again.reduce((sum, v, k) => sum + v * pole[k], 0)) - 1) < 1e-12)
 })
 
-test('`QInterpTo` takes the target at once with no speed or once within 1e-4, else slerps the shorter way', () => {
+test('the eased turn takes the target at once with no speed or once within 1e-4, else slerps the shorter way', () => {
   assert.deepEqual(Array.from(once([0, 0, 0], [0, 1, 0], 1 / 60, 0)), [0, 1, 0])
   const reached = once([0, 1, 0], [0, 1.0001, 0], 1 / 60, 1)
   assert.ok(near(reached, [0, 1.0001, 0], 1e-15), 'within 1e-4 of a quaternion: there')
@@ -48,7 +48,7 @@ test('`QInterpTo` takes the target at once with no speed or once within 1e-4, el
   assert.ok(Math.abs(across[1] - (3 + 0.25 * (2 * Math.PI - 6))) < 1e-12, `${across[1]}`)
 })
 
-test('`FQuat::Slerp` follows the chord past a cosine of 0.9999, normalised', () => {
+test('a spherical turn follows the chord past a cosine of 0.9999, normalised', () => {
   const turned = once([0, 0, 0], [0, 0.02, 0], 0.05, 5)
   // The chord a quarter of the way, normalised: not the arc's 0.005 rad, by a hair.
   const chord = 2 * Math.atan2(0.25 * Math.sin(0.01), 0.75 + 0.25 * Math.cos(0.01))

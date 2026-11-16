@@ -119,7 +119,7 @@ test('`armLagMaxDistance` holds the lagged origin that close', () => {
   const { out } = arm
   arm.place(mountAt([0, 0, 0]), 0)
   arm.place(mountAt([3, 4, 0]), 1 / 60)
-  // VInterpTo moved it a sixtieth of the way; the clamp then holds it 0.25 m from the origin.
+  // The eased move took it a sixtieth of the way; the clamp then holds it 0.25 m from the origin.
   assert.ok(Math.abs(Math.hypot(out.position[0] - 3, out.position[1] - 4) - 0.25) < 1e-12)
   assert.ok(Math.abs(out.position[0] / out.position[1] - 3 / 4) < 1e-12, 'along the gap')
 })

@@ -30,7 +30,7 @@ function zUpQuaternion([pitch, yaw, roll]: Rotator): Quat {
   ]
 }
 
-/**. */
+/** `current` turned toward `target` by the fraction `speed × delta` (all of it with no speed, or once within 1e-4), the shorter way. */
 export function rotatorOfZUp([x, y, z, w]: Quat): Rotator {
   const test = z * x - w * y
   const yawY = 2 * (w * z + x * y),
@@ -63,8 +63,8 @@ function zUpSlerp(a: Quat, b: Quat, t: number): Quat {
   return out.map((value) => value / size) as Quat
 }
 
-/**. */
-function zUpQInterpTo(current: Quat, target: Quat, delta: number, speed: number): Quat {
+/** `current` turned toward `target` by the fraction `speed × delta` (all of it with no speed, or once within 1e-4), the shorter way. */
+function zUpTurnToward(current: Quat, target: Quat, delta: number, speed: number): Quat {
   if (speed <= 0) return target
   const near = (sign: number) =>
     current.every((value, k) => Math.abs(value - sign * target[k]) <= 1e-4)
@@ -82,7 +82,7 @@ export function zUpRotationLag(
   maxStep: number,
 ): Rotator {
   const turn = (from: Rotator, to: Rotator, seconds: number) =>
-    rotatorOfZUp(zUpQInterpTo(zUpQuaternion(from), zUpQuaternion(to), seconds, speed))
+    rotatorOfZUp(zUpTurnToward(zUpQuaternion(from), zUpQuaternion(to), seconds, speed))
   if (!(substep && delta > maxStep && speed > 0)) return turn(previous, desired, delta)
   const step = desired.map((value, k) => normalizeAxis(value - previous[k]) * (1 / delta))
   const target = [...previous] as Rotator
