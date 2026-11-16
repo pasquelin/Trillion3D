@@ -36,11 +36,7 @@ export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
   if (!castsProbes(readScreenProbeSetting(rt, 'screenProbes'))) return 'probes'
   const method = readScreenProbeSetting(rt, 'finalGatherMethod')
   if (method === 'irradianceField') return 'field'
-  return method === 'reservoirs' &&
-    castsThroughTriangles({
-      screenProbeSceneTraces: readScreenProbeSetting(rt, 'screenProbeSceneTraces'),
-      screenProbeHardwareRayTracing: readScreenProbeSetting(rt, 'screenProbeHardwareRayTracing'),
-    })
+  return method === 'reservoirs' && contextCastsThroughTriangles(rt)
     ? 'reservoirs'
     : 'probes'
 }
@@ -103,6 +99,20 @@ export const castsThroughTriangles = (
   >,
 ) => values.screenProbeSceneTraces && values.screenProbeHardwareRayTracing
 
+/** The two settings `castsThroughTriangles` reads, as the context holds them: one record, rewritten
+ *  at each ask — every lit image asks it —, read before the next. */
+const triangleSettings = { screenProbeSceneTraces: false, screenProbeHardwareRayTracing: false }
+
+/** `castsThroughTriangles` of the settings of `rt`'s context, nothing made. */
+function contextCastsThroughTriangles(rt: WebgpuPagesRuntime) {
+  triangleSettings.screenProbeSceneTraces = readScreenProbeSetting(rt, 'screenProbeSceneTraces')
+  triangleSettings.screenProbeHardwareRayTracing = readScreenProbeSetting(
+    rt,
+    'screenProbeHardwareRayTracing',
+  )
+  return castsThroughTriangles(triangleSettings)
+}
+
 /**
  * Whether the screen probes of this image may cast the rays the screen left through the scene's triangles (`castsThroughTriangles`): the
  * image casts probes. The scene trace is the surface cache lighting's, which keeps it for them
@@ -111,10 +121,7 @@ export const castsThroughTriangles = (
 export const screenProbesTraced = (rt: WebgpuPagesRuntime) =>
   screenProbesCast(rt) &&
   castsProbes(readScreenProbeSetting(rt, 'screenProbes')) &&
-  castsThroughTriangles({
-    screenProbeSceneTraces: readScreenProbeSetting(rt, 'screenProbeSceneTraces'),
-    screenProbeHardwareRayTracing: readScreenProbeSetting(rt, 'screenProbeHardwareRayTracing'),
-  })
+  contextCastsThroughTriangles(rt)
 
 /**
  * Whether the short-range occlusion of this image's screen probes is cast through the scene's triangles (`screenProbeShortRangeAOHardwareRayTracing`): the image
