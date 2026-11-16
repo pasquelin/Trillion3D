@@ -7,7 +7,7 @@
 // `--view timing` reads a timing run instead (no capture): each cell's frame time and family costs.
 //   node bench/dawn/parity/digest.ts --paths <parity-paths.json> --engine ours|reference
 //     --view <final|notaa|lighting|indirect|reflections|shadows|timing>
-//     --run <our bench report .json | the reference's run folder> --out <root> [--delete]
+//     --run <our bench report .json | the compared run's folder> --out <root> [--delete]
 // Writes <root>/<engine>/<view>/<group>/digest.json and its pictures, or <root>/<engine>/timing/<group>.json.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -106,7 +106,6 @@ function main() {
     const file = engine === 'reference' && !run.endsWith('.json') ? join(run, 'cells.json') : run
     const json = engine === 'reference' ? JSON.parse(readFileSync(file, 'utf8')) : null
     const group = engine === 'ours' ? oursGroup(file) : (json.map as string)
-    // The reference is timed at each quality level (Epic and Cinematic), one file a level.
     const level = engine === 'ours' ? '' : timingLevel(json.scalability)
     const cells = engine === 'ours' ? oursTiming(file) : referenceTiming(file)
     const target = join(out, engine, 'timing', timingFile(group, level))

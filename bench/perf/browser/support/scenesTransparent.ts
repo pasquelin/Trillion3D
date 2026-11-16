@@ -39,7 +39,7 @@ const alea = xorshiftRandom(31)
  * Both sides of a transparent scene, and why the bench measures both.
  *
  * Both paths yield one entry for a single-sided material and two, back then front, for a
- * double-sided material that asks two passes (`twoSidedPasses`, off by default). The reference changes pipelines between faces; the current paged
+ * double-sided material that asks two passes (`twoSidedPasses`, off by default). The paged
  * path culls in the vertex stage so both faces can share a run. Keep both cases measured.
  */
 /** The face sides a bench scene draws. */

@@ -1,7 +1,7 @@
 // The scenarios `parity:<path>`, `parity:<path>,<path>…`, `parity:@<group>` and `parity:all`: the
 // camera paths of the parity file (`PARITY_PATHS`, one file read by both engines being compared),
 // frame for frame — one path, several in the order named, the paths of one of the file's run groups
-// (`groups`: a reference matrix's cells, played one after the other as the reference plays them), or
+// (`groups`: a parity matrix's cells, played one after the other), or
 // all. Each path is played as the file gives it — the eye and its target of every image in metres,
 // the clip's time of every image, the field of view and the planes once —, after its warm-up held on
 // the first pose, at the file's frame rate and size; the images the file asks to capture are written

@@ -30,7 +30,7 @@ function metrics(noise: number, trail: number, settle: number | null): CellMetri
   }
 }
 
-test('a view is judged measure by measure, ours against the reference; the moving window is shown, not judged', () => {
+test('a view is judged measure by measure, ours against the compared run; the moving window is shown, not judged', () => {
   const judged = judgeView(metrics(0.01, 3, 4), metrics(0.05, 3.2, 12))
   assert.equal(judged.stillNoise.verdict, 'better')
   assert.equal(judged.stillNoise16.verdict, 'better')
@@ -100,7 +100,7 @@ test('the tally counts every judged measure; the Markdown has one row a cell and
   assert.match(text, /taa 1\.00 \/ 1\.00/)
   assert.match(
     text,
-    /against the reference's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/,
+    /against the compared run's fastest level, sg3 \(its levels, ms mean: sg4 55\.00, sg3 40\.00\)/,
   )
   assert.match(text, /- ours ran at: not recorded/, 'the timing run recorded none')
   assert.match(
@@ -128,7 +128,7 @@ test('what our run drew at is said with each internal size’s share of the imag
   assert.equal(describeResolved(undefined), 'not recorded')
 })
 
-test('the frame time is judged against the reference’s faster level, its p95 that level’s; none timed, no verdict', () => {
+test('the frame time is judged against the compared run’s faster level, its p95 that level’s; none timed, no verdict', () => {
   const timing = (mean: number, p95: number) => ({
     gpuMs: { mean, median: mean, p95 },
     families: {},
