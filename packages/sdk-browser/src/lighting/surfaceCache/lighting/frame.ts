@@ -10,7 +10,7 @@ import { occlusionTraced, reservoirsTraced, screenProbesTraced } from '../../bou
 import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
 import { bounceCode } from '../../../modules/bounce/engine.ts'
 import { reflectionsTraced, tracedTranslucencyTraced } from '../../reflections/wanted.ts'
-import { sceneVisualizeTraced } from '../sceneDebug/hardware/wants.ts'
+import { sceneVisualizeTraced } from '../../../modules/instruments/engine.ts'
 import { hardwareRayTracing } from '../../rays/hardwareRayTracing.ts'
 import { castersTraced } from '../../../modules/sampledLights/engine.ts'
 import { rayTracedAoTraced } from '../../../modules/ambientOcclusion/engine.ts'

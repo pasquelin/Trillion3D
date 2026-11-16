@@ -224,7 +224,7 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // Their row and what decides it, which the renderer reads while the code is absent
     // (`modules/instruments/engine.ts`, `wanted.ts`), with the surface cache's and the probes'
     // choices of a view it reads (`views.ts`, `probeTables.ts`), which the cache's own upkeep and
-    // its scene trace read too (`hardware/wants.ts`); the eye's mark the lights draw
+    // its scene trace read too, through the row's door (`wanted.ts`); the eye's mark the lights draw
     // (`eyeMarker.ts`); and the lines' sink the translucency volume's spheres, drawn into the lit
     // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
     // (`modules/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
@@ -236,7 +236,6 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/instruments/wanted.js',
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/views.js',
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/probeTables.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/hardware/wants.js',
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/eyeMarker.js',
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/gpuLines.js',
     ],
