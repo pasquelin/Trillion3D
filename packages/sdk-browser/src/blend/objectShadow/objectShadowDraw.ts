@@ -60,9 +60,15 @@ export const objectShadowDrawStates = new WeakMap<object, ObjectShadowDrawState>
  * (the view still draws its blends, only without a shadow context).
  */
 export function releaseObjectShadowDraw(rt: { gpu: { viewKey?: object } }, keepProfiles = false) {
-  const key = viewKey(rt.gpu)
-  const state = objectShadowDrawStates.get(key)
   releaseObjectShadowRead(rt.gpu, keepProfiles)
+  releaseObjectShadowDepths(rt.gpu)
+}
+
+/** Lets go of the depth pass of the view of `gpu`: its draws', materials' and instances' buffers, retired — the image's commands may
+ *  still name them —, the table the blends read left as it stands: a view parked or disposed (`releaseShadowsView`). */
+export function releaseObjectShadowDepths(gpu: { viewKey?: object }) {
+  const key = viewKey(gpu)
+  const state = objectShadowDrawStates.get(key)
   if (!state) return
   if (state.draws) retire(state.device, state.draws)
   if (state.materials) retire(state.device, state.materials)
