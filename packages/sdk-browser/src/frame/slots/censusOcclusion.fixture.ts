@@ -105,7 +105,7 @@ export function combinationInto(
     screenProbeShortRangeOcclusion: has('shortRange'),
     ambientOcclusionWithScreenProbes: has('withProbes'),
   } as unknown as EngineContext
-  rt.bounce.wanted = has('bounce')
+  rt.bounce.asked = has('bounce')
   rt.run.diagnostic = has('lit') ? 'beauty' : 'clusters'
 }
 

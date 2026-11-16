@@ -10,7 +10,7 @@ import { encodeAmbientOcclusion } from './frame.ts'
  *  programs have compiled. */
 export async function occlusionRuntime(options: Record<string, unknown> = {}, bounce = false) {
   const made = await probesRuntime(options)
-  made.rt.bounce.wanted = bounce
+  made.rt.bounce.asked = bounce
   const projection = new Float64Array(16),
     world = new Float64Array(16),
     viewProjection = new Float64Array(16)
