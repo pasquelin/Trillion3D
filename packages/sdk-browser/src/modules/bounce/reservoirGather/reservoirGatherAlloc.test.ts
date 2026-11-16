@@ -58,6 +58,9 @@ test('an image of the reservoir gather, every pass on, creates nothing', () => {
     planSlots(state, values, i, true, false)
     state.ready.previousLight = resources.history[state.turn] as never
     state.ready.currentLight = resources.history[1 - state.turn] as never
+    // What the image's groups bind of them, as `bindGroups` writes it before the chain.
+    state.binds.previousLight = state.ready.previousLight
+    state.binds.currentLight = state.ready.currentLight
     dispatchChain(device, pass, state)
     state.turn = (1 - state.turn) as 0 | 1
   }
