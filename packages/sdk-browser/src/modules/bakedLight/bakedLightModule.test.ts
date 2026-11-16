@@ -26,6 +26,7 @@ import {
   type VolumetricLightmapReader,
 } from './fileLoad.ts'
 import { followBakedLight, volumetricLightmapOf } from './frame.ts'
+import { visualizeStateOf } from './visualizeState.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
@@ -299,4 +300,16 @@ test("the stop retires the lightmap whole, its bytes given back to the budget at
   assert.deepEqual([ledger.bytes, ledger.room, disposed.count], [100, 128, 0], 'live, given back')
   destroyRetired(device, image)
   assert.deepEqual([ledger.bytes, ledger.room, disposed.count], [0, 128, 1], 'destroyed once')
+})
+
+// Caught: the stop that returned early with no device, leaving the lightmap undisposed — its cells'
+// reads under way never aborted, its data kept for the session — and the spheres' block standing.
+test('a stop after the device was lost disposes the lightmap and the spheres at once', () => {
+  const { device, destroyed } = fakeDevice()
+  const disposed = { count: 0 }
+  const rt = stoppedHolding(undefined, disposed)
+  const { buffer } = visualizeStateOf(rt, device).block
+  assert.equal(followBakedLight(rt), true)
+  assert.equal(disposed.count, 1, 'the lightmap disposed')
+  assert.equal(destroyed.includes(buffer), true, "the spheres' block destroyed")
 })
