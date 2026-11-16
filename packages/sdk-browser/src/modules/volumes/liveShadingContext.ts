@@ -6,6 +6,7 @@ import {
   type HeterogeneousVolumeField,
 } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import { type ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { SceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
 import { type EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -24,7 +25,7 @@ import { beerFormatOf } from './beerShadowMapGpu.ts'
 import { calcLod, type LodBounds } from './volumeLod.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { gridDebugModeOf, usesVoxelGrids } from './voxelGridSettings.ts'
-import { storageBuffersOf } from './liveShadingResources.ts'
+import { dropGoneVolumes, storageBuffersOf } from './liveShadingResources.ts'
 import { shadowSetup, type ShadowSetup } from './liveShadingShadows.ts'
 import {
   type State,
@@ -254,6 +255,8 @@ interface HeldFrame extends Mutable<FrameContext> {
   readonly volumes: ResolvedHeterogeneousVolume[]
   readonly distances: number[]
   readonly cameraPair: [GPUTexture, GPUTexture]
+  /** The revision of the store the view last swept the volumes gone of (`dropGoneVolumes`). */
+  swept: number
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
@@ -300,6 +303,7 @@ function frameOf(held: State) {
     volumes: [],
     distances: [],
     cameraPair: [none, none],
+    swept: -1,
   }
   made.settings = (field) => readHeterogeneousVolumeSetting(made.rt, field) as number
   frames.set(held, (c = made))
@@ -476,7 +480,7 @@ function writeLods(c: HeldFrame) {
 
 /** The volumes one image of `c`'s phase encodes, placed, with the state, the settings and the clocks they are read with (`beginFrame`); none where
  *  the settings cast no shadow and build no voxel grid in the shadows' phase, or none is placed. */
-function frameVolumes(c: HeldFrame, values: readonly ResolvedHeterogeneousVolume[]) {
+function frameVolumes(c: HeldFrame, store: SceneHeterogeneousVolumeStore) {
   const { rt, held, shadowed, settings } = c
   if (shadowed) forgetShadows(rt, held)
   // The maps of the volumes' shadows are made where the setting asks them.
@@ -484,8 +488,13 @@ function frameVolumes(c: HeldFrame, values: readonly ResolvedHeterogeneousVolume
   if (shadowed && !settings('heterogeneousVolumesShadows') && !usesVoxelGrids(settings))
     return false
   releaseSwitchedOff(held, settings, rt)
+  // What the view holds of volumes the store holds no more, let go once it changed.
+  if (c.swept !== store.revision) {
+    dropGoneVolumes(held, store.values)
+    c.swept = store.revision
+  }
   c.clocks = rt.run.graphClocks
-  placedVolumes(c, values)
+  placedVolumes(c, store.values)
   return c.placed.length > 0
 }
 
@@ -521,7 +530,7 @@ export function beginFrame(
   c.cam = cam
   c.sparse = held.scene.sparse!
   c.shadowed = phase === 'shadows'
-  if (!frameVolumes(c, rt.context.sceneHeterogeneousVolumes!.values)) return undefined
+  if (!frameVolumes(c, rt.context.sceneHeterogeneousVolumes!)) return undefined
   const { settings } = c
   writeTargets(c)
   writeLods(c)

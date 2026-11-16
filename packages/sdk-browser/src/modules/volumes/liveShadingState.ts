@@ -345,6 +345,16 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
       }
 }
 
+/** Lets go of the frames uploaded whose owner (`uploadOf`'s `owner`) `drops` names, each texture retired with the image that may still name it, the
+ *  bytes the budget knows of it given back at once. */
+export function dropUploads(scene: SceneState, drops: (owner: string) => boolean) {
+  for (const [owner, upload] of scene.uploads)
+    if (drops(owner)) {
+      retireUpload(scene.device, upload.gpu, false)
+      scene.uploads.delete(owner)
+    }
+}
+
 /** A volume's graph compiled for the volumes' passes (`compiledOf`), refused where it reads no
  *  sparse volume or more than the passes bind. */
 function compileVolumeGraph(graph: MaterialGraph) {
