@@ -14,7 +14,7 @@ import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import {
   TRACED_MATERIAL_AT,
   TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 import { CULLING, ensureTrace, fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 const VIEW = {

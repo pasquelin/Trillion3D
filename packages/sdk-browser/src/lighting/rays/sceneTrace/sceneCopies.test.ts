@@ -29,7 +29,7 @@ import {
   TRACED_MASK_FLAGS,
   TRACED_MATERIAL_AT as A,
   TRACED_MATERIAL_WORDS,
-} from '../../reflections/translucency/materialWords.ts'
+} from './materialWords.ts'
 import { sceneMaskProgramsOf } from './sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from './sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from './sceneTraceWgsl.ts'
