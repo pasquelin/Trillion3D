@@ -34,10 +34,13 @@ const used: FamilyName[] = []
  * Read every frame: nothing is allocated.
  */
 export function frameFamilies(held: Held): readonly FamilyName[] {
-  used.length = 0
-  if (held.particles?.length) used.push('particles')
-  if (effectsDraw(held)) used.push('effects')
-  if (held.guides?.visibleInstances()) used.push('guides')
-  if (waitsForRich(held.animation)) used.push('animationGraph')
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each frame.
+  let n = 0
+  if (held.particles?.length) used[n++] = 'particles'
+  if (effectsDraw(held)) used[n++] = 'effects'
+  if (held.guides?.visibleInstances()) used[n++] = 'guides'
+  if (waitsForRich(held.animation)) used[n++] = 'animationGraph'
+  if (used.length !== n) used.length = n
   return used
 }
