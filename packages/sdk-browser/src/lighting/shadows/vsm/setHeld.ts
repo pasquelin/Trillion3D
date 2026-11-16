@@ -41,11 +41,17 @@ function vsmContextBytes(ctx: VsmRenderContext | undefined) {
   if (!ctx) return 0
   let bytes = madeTextureBytes(ctx.targetTexture) + ctx.noBias.size
   for (const buffer of Object.values(ctx.buffers)) bytes += buffer?.size ?? 0
-  const atlas = ctx.atlas
-  if (atlas?.texture) bytes += madeTextureBytes(atlas.texture.texture)
-  const sort = atlas?.sortBuffers
-  if (sort) bytes += sort.sorted.size + sort.counts.size + sort.draws.size
-  return bytes
+  return bytes + (ctx.atlas ? vsmAtlasBytes(ctx.atlas) : 0)
+}
+
+/** Bytes the classic maps' depth atlas holds — its texture and its second sort's buffers —: what
+ *  its `destroy` gives back. */
+export function vsmAtlasBytes(atlas: NonNullable<VsmRenderContext['atlas']>) {
+  const sort = atlas.sortBuffers
+  return (
+    (atlas.texture ? madeTextureBytes(atlas.texture.texture) : 0) +
+    (sort ? sort.sorted.size + sort.counts.size + sort.draws.size : 0)
+  )
 }
 
 /** Bytes the raster's context of `res` holds on the device (`vsmContextBytes`) and its descent's. */

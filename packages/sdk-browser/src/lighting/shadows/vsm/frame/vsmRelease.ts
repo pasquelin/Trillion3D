@@ -14,6 +14,8 @@ import {
 } from '../setHeld.ts'
 import type { EngineVsm } from '../../../../modules/shadows/engine.ts'
 import { destroyMask } from './vsmMask.ts'
+import { engineVsmBytes } from './vsmStats.ts'
+import { engineVsmSideBytes } from '../bytes/passStateBytes.ts'
 
 function destroyEngineVsm(vsm: EngineVsm) {
   vsm.marking.destroy()
@@ -35,9 +37,17 @@ function destroyEngineVsm(vsm: EngineVsm) {
 
 /** The set `vsm` — its pool, tables, mask and readbacks — retired on `device` (`retireOrDestroy`):
  *  an image encoded and not yet submitted may still bind it, so it is destroyed after that image's
- *  submit; with no device, at once. Whoever held it forgets it. */
+ *  submit; with no device, at once. Whoever held it forgets it. Its bytes — the set's
+ *  (`engineVsmBytes`) and its buffers beside it (`engineVsmSideBytes`) — are given back to the
+ *  budget's admissions at once (`GpuDeviceLedger.retiring`): a set made in its place this image is
+ *  admitted as the state its submit leaves. */
 export function retireEngineVsm(device: GPUDevice | undefined, vsm: EngineVsm) {
-  retireOrDestroy(device, { destroy: () => destroyEngineVsm(vsm) })
+  retireOrDestroy(device, {
+    get retiredBytes() {
+      return engineVsmBytes(vsm) + (device ? engineVsmSideBytes(device.limits) : 0)
+    },
+    destroy: () => destroyEngineVsm(vsm),
+  })
 }
 
 /** Lets go of the maps `rt`'s lights hold (`retireEngineVsm`) and forgets them: the next frame that

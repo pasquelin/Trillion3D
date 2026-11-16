@@ -34,6 +34,7 @@ import {
   type VsmResources,
 } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { vsmAtlasBytes } from '../../../../lighting/shadows/vsm/setHeld.ts'
 import { vsmRenderCullSpecs, vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { vsmRenderBinSpecs, vsmRenderBinWgsl } from './renderBinWgsl.ts'
 import { VSM_RENDER_VIEWS_SPECS, vsmRenderViewsWgsl } from './renderViewsWgsl.ts'
@@ -457,16 +458,12 @@ export function vsmRenderContext(
   const layout = res.layout
   // A context made again for the same device keeps its lists; its old target, zero bias and atlas
   // are retired: made again during an image's encode, whose commands may already bind them, they
-  // are destroyed after its submit.
+  // are destroyed after its submit, their bytes given back to the budget at once.
   if (existing?.device === device) {
     const { targetTexture, noBias, atlas } = existing
-    retire(device, {
-      destroy() {
-        targetTexture.destroy()
-        noBias.destroy()
-        atlas?.destroy()
-      },
-    })
+    retire(device, targetTexture)
+    retire(device, noBias)
+    if (atlas) retire(device, { retiredBytes: vsmAtlasBytes(atlas), destroy: () => atlas.destroy() })
   }
   const targetTexture = device.createTexture(renderTarget())
   const slots = vsmRenderParamSlots(device.limits)
