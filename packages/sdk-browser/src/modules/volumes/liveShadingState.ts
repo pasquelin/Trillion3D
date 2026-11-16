@@ -93,7 +93,7 @@ export interface SceneState {
   /** The image the last view let go in, for the keeping delay of the part that stays (`dropIdleScene`). */
   idleSince?: number
   /** The programs of each compiled graph, held weakly — kept while its graph is, an edit's going
-   *  with the graph it was compiled of —, each told by what else decides it (`Program.beer`,
+   *  with the graph it was compiled of —, each told by what else decides it (`Program.beerFormat`,
    *  `holdout`, `variant`). */
   programs: WeakMap<CompiledGraph, Program[]>
   sparse?: SparseVolumes
