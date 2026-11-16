@@ -17,7 +17,7 @@ const subjects = (count: number) =>
 test("a frame's slots are its subjects', one each, however many the frame before had", () => {
   installGpuGlobals()
   const { device } = fakeDevice()
-  const rt = { gpu: {} }
+  const rt = { gpu: {} } as never
   const three = objectShadowAtlasesOf(rt, device, subjects(3), 256)!
   assert.equal(three.slots.length, 3)
   assert.ok(three.slots.every((slot) => slot !== null), 'each subject fits')
