@@ -210,8 +210,14 @@ fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  let prevZ=abs(bitcast<f32>(closestWord));
  let animated=(closestWord&0x80000000u)!=0u;
  let zError=decodeDepthError(prevZ,mark.g);
+ // The neighbourhood's edge is read only where the velocity pass's own does not exceed 0.9: a
+ // \`select\` evaluates both its arms, so it read the nine neighbours' vectors and marks wherever the
+ // texel took a neighbour's surface, every such texel of a still image (its edge one) included.
  var edge=1.0;
- if(hasOffset){edge=select(neighbourEdge(seen),preliminary,preliminary>0.9);}
+ if(hasOffset){
+  edge=preliminary;
+  if(preliminary<=0.9){edge=neighbourEdge(seen);}
+ }
  let v=followed.vector;
  let screen=screenOfTexel(p);
  let prevScreen=screen-v;
@@ -298,7 +304,8 @@ ${scenePackText(colorFormat, lumaForm)}
  *   two atomics on bytes no other texel touches.
  * The shading analysis brings its own histories to this image (`analysisHistoriesWgsl.ts`).
  * A vector load, a marks load and a depth load where the texel took a neighbour's velocity, and 9
- * of each for its edge, a coverage history load (where the detection runs), 4 occluder words, the
+ * of each for its edge where the velocity pass's edge is 0.9 or less (never at a still image), a
+ * coverage history load (where the detection runs), 4 occluder words, the
  * texel's own last word (4 bytes) and the image's colour per render texel, the marks of the texel
  * whose surface it took where it took one and is no ridge; where it resurrects, a marks load and a
  * depth load more. In an image
