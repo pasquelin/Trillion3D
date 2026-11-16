@@ -189,9 +189,13 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    // At rest the window's centre swings, image after image, by as much as one pixel's own noise wherever its pixels share their rays,
    // past the window's extent: the box reaches the setting's deviations of the history's own noise round it, at the window's light —
    // as much where the light holds, less as it falls, none on a light gone out —, so a converged history is not clamped by the noise.
+   // A rough lobe's alone, none for a true mirror, between by the lobe's share of a mirror: a mirror's ray is its own pixel's, shared with
+   // no neighbour, so the 3 × 3 round it holds its answers' mean, and a widening by its own spread only ever kept what this image no
+   // longer shows — where a mover's reflection had stood, the light it left there, swelling the very spread that kept it (a thin outline
+   // along the old silhouette, the setting's images long).
    let centreLuminance=luminance(fromYcocg(window.centre));
    let atLight=saturate(centreLuminance/max(heldLuminance,REFLECTION_EPSILON));
-   let scatter=select(0.0,reflectionView.denoise.y*sqrt(heldSpread)*atLight,atRest);
+   let scatter=select(0.0,reflectionView.denoise.y*sqrt(heldSpread)*atLight*(1.0-mirrorShare),atRest);
    let spread=window.extent*select(1.0,2.0,reconstructed);
    let extent=max(spread,vec3f(scatter));
    // The box: the mean ± the extent for a rough lobe, the 3 × 3's least and most for a mirror, between by the roughness, at rest no
