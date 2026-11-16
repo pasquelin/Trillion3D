@@ -259,4 +259,14 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The virtual textures' streaming — the feedback an image leaves with, the requests read from it,
+  // the pump that serves them and the barrier's convergence —, ahead of its descriptor: no pass of
+  // the slots, its code riding with the renderer, which every textured scene's first image streams
+  // through. Its door the renderer's (`engine.ts`); tests and GPU proofs read the reduction's texts
+  // and stage and the barrier's rule through the kit. The read side stays in `materials/virtual/`.
+  {
+    name: 'virtualTextures',
+    folders: ['packages/sdk-browser/src/modules/virtualTextures/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

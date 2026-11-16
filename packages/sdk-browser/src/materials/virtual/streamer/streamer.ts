@@ -1,9 +1,11 @@
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuTileFeedback } from '../feedback.ts'
-import { createTilePublish } from '../../../modules/virtualTextures/publish.ts'
+import {
+  createTilePublish,
+  createTileRequests,
+  createTilePump,
+} from '../../../modules/virtualTextures/engine.ts'
 import { createTileCounters } from '../counters.ts'
-import { createTileRequests } from '../../../modules/virtualTextures/requests.ts'
-import { createTilePump } from '../../../modules/virtualTextures/pump.ts'
 import { sharedGpuDevice } from '../../../gpu/core/sessionHandle.ts'
 import type { TileTexture } from '../tileTexture.ts'
 import type { AtlasLanes } from '../../texture/blockFormats.ts'

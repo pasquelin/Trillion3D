@@ -4,7 +4,7 @@ import {
   createWebgpuTileFeedback,
   FEEDBACK_EVERY,
 } from '../../../packages/sdk-browser/src/materials/virtual/feedback.ts'
-import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/modules/virtualTextures/reduce.ts'
+import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/modules/virtualTextures/kit.fixture.ts'
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 

@@ -1,6 +1,6 @@
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { taaPhaseCount } from '../../post/taa/frame.ts'
-import { hearsEveryPixel, verifyImages } from './convergeRules.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { taaPhaseCount } from '../../../post/taa/frame.ts'
+import { hearsEveryPixel, verifyImages } from '../barrier/convergeRules.ts'
 
 /** A tile was served or left pending within a whole round of the jitter. */
 export const texturesVerifying = (rt: WebgpuPagesRuntime) =>

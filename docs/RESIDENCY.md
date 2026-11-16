@@ -296,7 +296,7 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 | Streamer                               | `virtual/streamer/streamer.ts`                                 |
 | Lanes and pools                        | `geometry/residency/memoryBudgets.ts`                          |
 | Pool growth                            | `frame/io/memory.ts` (`followTexturePressure`)                 |
-| `flush()` pose                         | `modules/virtualTextures/converge.ts`                                |
+| `flush()` pose                         | `modules/virtualTextures/barrier/converge.ts`                                |
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.

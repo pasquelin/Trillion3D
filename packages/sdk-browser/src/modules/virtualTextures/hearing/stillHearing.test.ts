@@ -3,10 +3,10 @@
 // found a pixel's next missing tile a round of the rows after its last, and the verification each find restarted never ended.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTileCounters } from '../../materials/virtual/counters.ts'
-import { hearsEveryPixel, verifyImages } from './convergeRules.ts'
-import { FEEDBACK_EVERY, createHeardLists, createWebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { createTileCounters } from '../../../materials/virtual/counters.ts'
+import { hearsEveryPixel, verifyImages } from '../barrier/convergeRules.ts'
+import { FEEDBACK_EVERY, createHeardLists, createWebgpuTileFeedback } from '../../../materials/virtual/feedback.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** The model view's squares of `FEEDBACK_EVERY` pixels, a row of them, its pixels, and the picks each misses: what the pool lacks at first. */
 const SQUARES = 16,

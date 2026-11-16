@@ -3,15 +3,15 @@ import {
   TEXTURES_PENDING,
   unsettledMask,
   unsettledReasons,
-} from '../../frame/loop/unsettled.ts'
-import { heldImage } from '../../frame/loop/hold.ts'
-import { taaPhaseCount } from '../../post/taa/frame.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { WebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
-import { followTexturePressure } from '../../frame/io/memory.ts'
-import { shadowsAwaited } from '../../frame/backend/state/lights.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
-import { rayTracingLanding } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
+} from '../../../frame/loop/unsettled.ts'
+import { heldImage } from '../../../frame/loop/hold.ts'
+import { taaPhaseCount } from '../../../post/taa/frame.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { WebgpuTileStreamer } from '../../../materials/virtual/streamer/streamer.ts'
+import { followTexturePressure } from '../../../frame/io/memory.ts'
+import { shadowsAwaited } from '../../../frame/backend/state/lights.ts'
+import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
+import { rayTracingLanding } from '../../../lighting/rays/sceneTrace/runtimeRays.ts'
 import {
   convergeBound,
   convergedBefore,
@@ -99,7 +99,7 @@ function convergedStill(
  * refuses, it does not spin on itself.
  *
  * Nothing is released here: a tile stays resident until the pool, full, yields the least looked-at
- * — the GPU queue's rule (`../../gpu/sort/slotOrder.ts`). A barrier that released what the last
+ * — the GPU queue's rule (`../../../gpu/sort/slotOrder.ts`). A barrier that released what the last
  * image had not named would let a
  * request that wavers from one image to the next — three tiles of a pane, named one image in seven
  * — entered and left on every capture, changed the resource revision and kept the image from
@@ -199,7 +199,7 @@ async function drainShadows(
  * A drained pose: textures converged AND shadows drained, alternating until calm, and the same
  * predicate as the held image (`unsettledMask`) to say whether it is acquired. Order alone is not
  * enough: what a foliage shadow asks of textures is read at the sun levels
- * (`../../visibility/shader/request.ts`), and a page redrawn by the drain moves that request. A turn
+ * (`../../../visibility/shader/request.ts`), and a page redrawn by the drain moves that request. A turn
  * whose drain redrew nothing has converged its textures on the final pages: that is the stop.
  *
  * These images are ordinary images of the pose (`textureConverging`), each drawn by `draw`, the

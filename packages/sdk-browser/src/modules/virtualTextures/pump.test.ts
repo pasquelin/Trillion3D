@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pumpOf } from './pump.fixture.ts'
-import { verifyImages } from './convergeRules.ts'
+import { verifyImages } from './barrier/convergeRules.ts'
 import { texturesPending } from '../../lighting/surfaceCache/capture/objectTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 
