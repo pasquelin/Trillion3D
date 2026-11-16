@@ -1,7 +1,7 @@
-import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
-import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
-import type { ShadowCapsuleBody } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
+import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
+import type { ShadowCapsuleBody } from '../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+import type { Skeleton } from '../../../../sdk-core/src/world/animation/engine.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   capsuleAxis,

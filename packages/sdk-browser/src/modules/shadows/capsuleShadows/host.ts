@@ -2,27 +2,17 @@ import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../../../math/src/constants.ts'
 import {
-  CAPSULE_SHADOW_RULES,
   capsuleIndirectOn,
   type CapsuleShadowSettings,
 } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
-import { resolveSettingsInto } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import type { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { objectHoldsSwitches, switchesOfObject } from '../../../geometry/rows/page/offsetRow.ts'
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { rootSource } from '../../../placement/hidden.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { describeImage } from '../../../frame/backend/helpers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { FLAGS_VIEW } from '../../../materials/surface/surfaceOutputs.ts'
-import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { volumetricLightmapOf } from '../../bakedLight/engine.ts'
 import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { shadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import {
   CAPSULE_BLENDS,
   beginCapsuleImage,
@@ -36,21 +26,30 @@ import {
   type CapsuleState,
 } from './frame.ts'
 import type { CapsuleLight } from './plan.ts'
-import { restBodiesOf, writeObjectShapes, type CapsuleObject } from './gather.ts'
+import {
+  writeObjectShapes,
+  type CapsuleObject,
+} from '../../../lighting/capsuleShadows/gather.ts'
 import { capsuleDirectOn } from '../../../../../sdk-core/src/contracts/capsuleShadowOptions.ts'
 import {
   CAPSULE_SHAPE_FLOATS,
   LIGHT_DIRECTION_WORDS,
   minVisibilityOf,
   writeLightDirection,
-} from './shapes.ts'
+} from '../../../lighting/capsuleShadows/shapes.ts'
 import { arrayView, eachLayerView } from '../../../gpu/core/textureViews.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { drawn } from '../../../lighting/capsuleShadows/indirectRead.ts'
+import {
+  capsuleIndirectPlanned,
+  capsuleObjectsOf,
+  capsuleSettingsOf,
+  capsuleSourcesOf,
+} from '../../../lighting/capsuleShadows/planned.ts'
 
 /**
  * THE CAPSULE SHADOWS OF A SESSION'S FRAME: the objects whose nodes cast them (`capsuleObjectsOf`, read from the cut's roots once for as long as
- * the roots and the nodes' switches stand), the settings, the image and the frame's sources, and the movable sky light's pass over the bent
+ * the roots and the nodes' switches stand, `lighting/capsuleShadows/planned.ts`), the settings, the image and the frame's sources, and the movable sky light's pass over the bent
  * normals the occlusion computed (`capsuleSkyShadows`). A scene with no such object costs a compare and holds nothing.
  */
 
@@ -58,24 +57,16 @@ interface Held {
   state: CapsuleState
   /** The frame the state's slots were last counted from the first of (`beginImage`). */
   frame: number
-  scanned: { roots: unknown; length: number; epoch: number; switches: number } | undefined
-  objects: CapsuleObject[]
   shapes: Float32Array
   records: Uint32Array
   casterIndices: Uint32Array
   recordFloats: Float32Array
-  /** The skeleton and body list the rest bodies were made for, by node. */
   /** The layers of the local lights' capsule shadow the one-pass projection reads (`capsuleLocalLayers`). */
   layers:
     { texture: GPUTexture; array: GPUTextureView; each: GPUTextureView[]; size: string } | undefined
-  bodies: WeakMap<
-    Object3D,
-    { list: unknown; skeleton: Skeleton | undefined; made: ReturnType<typeof restBodiesOf> }
-  >
 }
 
 const held = new WeakMap<object, Held>()
-const settings = {} as CapsuleShadowSettings
 const image: { -readonly [K in keyof CapsuleImage]: CapsuleImage[K] } = {
   view: [0, 0],
   extent: [0, 0],
@@ -102,90 +93,19 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
       (h = {
         state: createCapsuleState(),
         frame: -1,
-        scanned: undefined,
-        objects: [],
         shapes: new Float32Array(0),
         records: new Uint32Array(0),
         casterIndices: new Uint32Array(0),
         recordFloats: new Float32Array(0),
         layers: undefined,
-        bodies: new WeakMap(),
       }),
     )
   return h
 }
 
-/** The objects of the cut whose nodes cast a capsule shadow, read again when the roots — their list, their count, the roots
- *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves) — or any node's switches moved. */
-function capsuleObjectsOf(rt: WebgpuPagesRuntime): readonly CapsuleObject[] {
-  const h = heldOf(rt)
-  const roots = rt.layout.selectionRoots,
-    epoch = rt.layout.ranksEpoch
-  const switches = offsetSwitchEdits()
-  const last = h.scanned
-  if (
-    last &&
-    last.roots === roots &&
-    last.length === roots.length &&
-    last.epoch === epoch &&
-    last.switches === switches
-  )
-    return h.objects
-  h.scanned = { roots, length: roots.length, epoch, switches }
-  h.objects = []
-  for (const root of roots) {
-    const node = rootSource(root)
-    if (!node || !objectHoldsSwitches(node)) continue
-    const s = switchesOfObject(node)
-    // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
-    if (!(s.castCapsuleDirectShadow && s.shadowCapsules.length) && !s.castCapsuleIndirectShadow)
-      continue
-    const skeleton = (node as { skeleton?: Skeleton }).skeleton
-    let rest = h.bodies.get(node)
-    if (!rest || rest.list !== s.shadowCapsules || rest.skeleton !== skeleton)
-      h.bodies.set(
-        node,
-        (rest = {
-          list: s.shadowCapsules,
-          skeleton,
-          made: restBodiesOf(s.shadowCapsules, skeleton),
-        }),
-      )
-    h.objects.push({
-      bodies: rest.made,
-      skeleton,
-      world: node.matrixWorld.elements as Float64Array,
-      node,
-      direct: s.castCapsuleDirectShadow,
-      indirect: s.castCapsuleIndirectShadow,
-      minVisibility: s.capsuleIndirectShadowMinVisibility,
-    })
-  }
-  return h.objects
-}
-
-/** The view's capsule shadow settings, read for the image. */
-const capsuleSettingsOf = (rt: WebgpuPagesRuntime) =>
-  resolveSettingsInto(CAPSULE_SHADOW_RULES, rt.context, settings)
-
 function describe(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   describeImage(image, rt, cam)
   return image
-}
-
-/** The frame's sources of the capsule passes, or none while the frame lacks the depth or the flags. */
-function sourcesOf(rt: WebgpuPagesRuntime, planning = false): CapsuleSources | undefined {
-  const depth = rt.vis.gpuHiz?.depth()
-  const flags = rt.gpu.surfaces?.views()[FLAGS_VIEW]
-  if (!rt.gpu.device || !depth || !flags || (!planning && !rt.run.depthDrawn) || !shadowsOn(rt))
-    return undefined
-  // The lightmap is streamed by the image's own reads; planning only asks whether the frame can draw.
-  return {
-    depth,
-    flags,
-    sky: planning ? undefined : skyLightReadOf(rt),
-    lightmap: planning ? undefined : volumetricLightmapOf(rt, rt.gpu.device),
-  }
 }
 
 /** What the sky light is, for the light directions (`skyLightMode`): a movable one captures the scene as it is drawn, a stationary one has static shadowing. */
@@ -248,7 +168,7 @@ export function capsuleSkyShadows(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   const objects = capsuleObjectsOf(rt)
   if (!objects.length) return undefined
   const options = capsuleSettingsOf(rt)
-  const sources = sourcesOf(rt)
+  const sources = capsuleSourcesOf(rt)
   if (!capsuleIndirectOn(options) || !sources) return undefined
   const h = heldOf(rt)
   const data = indirectData(h, objects, skyKindOf(rt))
@@ -294,7 +214,7 @@ function directFrame(rt: WebgpuPagesRuntime, cam: EngineCamera): DirectFrame | u
   const objects = capsuleObjectsOf(rt).filter((o) => o.direct && o.bodies.length)
   if (!objects.length) return undefined
   const options = capsuleSettingsOf(rt)
-  const sources = sourcesOf(rt)
+  const sources = capsuleSourcesOf(rt)
   if (!capsuleDirectOn(options) || !sources) return undefined
   const h = heldOf(rt)
   beginImage(rt, h)
@@ -414,7 +334,7 @@ export function encodeCapsuleSunMasks(
 export const capsuleCastsDirect = (rt: WebgpuPagesRuntime) =>
   capsuleDirectOn(capsuleSettingsOf(rt)) &&
   capsuleObjectsOf(rt).some((o) => o.direct && o.bodies.length) &&
-  !!sourcesOf(rt, true)
+  !!capsuleSourcesOf(rt, true)
 
 const LAYER_FORMAT: GPUTextureFormat = 'r8unorm'
 const clearLayer: GPURenderPassColorAttachment = frameRecord({
@@ -565,15 +485,6 @@ function fieldCasters(rt: WebgpuPagesRuntime, objects: readonly CapsuleObject[])
 }
 
 /**
- * Whether this image will draw indirect capsule shadows: an object casts them, the settings allow it and the frame has what the pass reads. Asked at the
- * frame's entry to pick the lit program (`pickKeyOf`): the program holds the code that reads the factors only then.
- */
-export function capsuleIndirectPlanned(rt: WebgpuPagesRuntime) {
-  if (!capsuleObjectsOf(rt).some((o) => o.indirect)) return false
-  return capsuleIndirectOn(capsuleSettingsOf(rt)) && !!sourcesOf(rt, true)
-}
-
-/**
  * THE INDIRECT CAPSULE SHADOWS OF THE IMAGE, before the lighting reads them (`DirectLightResources.capsuleIndirect`): the shapes of the objects that cast them and the
  * meshes with a distance field among them, traced toward the direction of the place's light each carries, drawn at the image's resolution into a byte a pixel and
  * copied into the buffer the indirect pass reads. R multiplies the colour of the scene that holds the indirect light by this
@@ -589,7 +500,7 @@ export function encodeCapsuleIndirectFactors(
   if (!capsuleIndirectPlanned(rt)) return
   const objects = capsuleObjectsOf(rt)
   const options = capsuleSettingsOf(rt)
-  const sources = sourcesOf(rt)!
+  const sources = capsuleSourcesOf(rt)!
   const h = heldOf(rt)
   const device = rt.gpu.device!
   const fields = fieldCasters(rt, objects)
