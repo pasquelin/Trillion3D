@@ -1,0 +1,51 @@
+// The shadow maps' tessellation over a raster of the kit's device (`vsmShadowTessellation`), for its
+// proofs (`bindings.test.ts`): the raster holding an instance, the maps' resources and page layout,
+// a runtime of `context` whose image's word on the tessellation is written as an entry whose
+// programs landed writes it, and the landings its frame gate was told.
+import { rasterOf } from './rasterFrame.fixture.ts'
+import { vsmShadowTessellation } from '../../modules/displacement/kit.fixture.ts'
+import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
+import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { noteTessellating, tessellationDrawable } from '../tessellation/wanted.ts'
+
+/** The rig: `ask(context)` asks the frame's chain over the maps of `vsm`, `landings` the causes
+ *  the frame gate heard, `rtOf(context)` the runtime it is asked for. */
+export function shadowTessellationRig() {
+  const { device, raster } = rasterOf(true)
+  raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
+  const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
+  const pageLayout = shadowPageLayout(device)
+  const landings: number[] = []
+  const gate = { pixelError: 1, resourcesChanged: (cause: number) => void landings.push(cause) }
+  const rtOf = (context: object) => {
+    const rt = {
+      context,
+      vis: {
+        gpuRaster: raster,
+        materialTable: { displaced: { count: 1, ints: new Uint32Array(16), version: 1 }, view: {} },
+        graphFrame: { bufferOn: () => ({}) },
+        ...{
+          concatPos: {},
+          concatUv: {},
+          concatNrm: {},
+          pageTable: {},
+          textures: {},
+          mapsSampler: {},
+        },
+      },
+      gpu: { cache: { buffer: {} }, device },
+      // The decoded clusters of the casters the shadow raster draws (`frameGeometry`).
+      lights: { casters: { pages: {} } },
+      run: { selectionUniforms: { pixelError: 1 }, gate },
+      services: { residency: { qualityScale: 1 } },
+    } as unknown as WebgpuPagesRuntime
+    // The image's word on the tessellation, as an entry whose programs landed writes it
+    // (`followTessellationReady`): on where it may tessellate.
+    noteTessellating(rt, tessellationDrawable(rt))
+    return rt
+  }
+  const vsm = { res, renderedStamp: 7 }
+  const ask = (context: object) => vsmShadowTessellation(rtOf(context), device, vsm, pageLayout)
+  return { device, raster, vsm, ask, rtOf, landings }
+}
