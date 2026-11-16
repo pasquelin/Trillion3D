@@ -87,7 +87,7 @@ test('the keys drive a possessed vehicle’s pedals, the game’s input in their
 test('a page’s avatar hears the move of the keys at each step, its arm turning as the look', () => {
   const { camera, surface, controls, body, live } = world()
   const moves: [AvatarInput, number][] = []
-  // A quarter turn left: the look starts as the body is turned (`SetControlRotation`).
+  // A quarter turn left: the look starts as the body is turned.
   body.rotation.set(0, Math.PI / 2, 0)
   controls.possess({
     body,

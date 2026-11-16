@@ -1,6 +1,6 @@
 // What a change set brings while it takes a loaded model away is held hidden while it joins, then
 // warmed `WARMUP_FRAMES` frames at most, its missing pages asked meanwhile, as a world grid
-// warms an HLOD before it shows it (`leaving.ts`, `HLODRuntimeSubsystem::PrepareToWarmup`): a copy
+// warms an HLOD before it shows it (`leaving.ts`): a copy
 // whose finest pages never land is swapped in coarse, never held longer. A placement of a model
 // of cells the session draws already, brought in the frame that takes a model away, is held from
 // the take that brings it: its join's first write, and the cells its prime places, draw in no

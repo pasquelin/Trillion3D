@@ -33,8 +33,7 @@ export function namedAt(error: unknown, node: number) {
 
 /**
  * A CHECK OF A GRAPH, the compile run to its end however many nodes it refuses
- * (`CompileOptions.check`): each refusal is written here once — a node and its words, as the
- * reference writes each failing expression once (`FHLSLMaterialTranslator::Error`) —, a node the
+ * (`CompileOptions.check`): each refusal is written here once — a node and its words —, a node the
  * validation refused is not compiled (what reads it is refused by it, silently), and an output
  * that does not compile takes its fallback, so that the next is compiled too. A failure that is not
  * a refusal of the graph is the engine's, and thrown.
