@@ -20,8 +20,7 @@
 //   covered quad taken as bare), the still image (`view.layers.z==0.0`), the layers' motion drawn
 //   (`view.layers.x!=0.0`) or standing where the layer covers the quad (`layersStandOver(q)`) —: a quad's verdict flips;
 // - `layersStandOver`: one texel of the quad read (`k<1`), a texel of no known motion taken as moving (`continue` →
-//   `return false`), the slide not asked of a known one, a quad with none known taken as standing (`return known` →
-//   `return true`).
+//   `return false`), the slide not asked of a known one, a quad with none known taken as standing (`return known` → `return true`).
 // - the histories' branch not taken (`if(phased[r])` → `if(false)`), or the still quad's history
 //   the shading history's (`phaseColorAt(pixel[r])` → `guide[r].rgb`): the façade is rejected;
 // - the load not asking the verdict (`phased[r]=standsStill(…)` taken out).
