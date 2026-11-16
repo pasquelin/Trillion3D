@@ -1,4 +1,5 @@
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
+import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../contracts/distanceFieldAbi.ts'
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../contracts/lightingChannelsAbi.ts'
 import { buildMeshCards, isTracked, moveMeshCards } from './cardScene.ts'
@@ -155,11 +156,13 @@ const MOVED_CARDS: Card[] = []
 function moveCards(cache: SurfaceCache, placement: Placement) {
   if (placement.meshCards < 0) return
   const instance = cache.meshCards.at(placement.meshCards)
-  MOVED_CARDS.length = 0
-  for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
-    MOVED_CARDS.push(cache.cards.at(at))
+  // Written in place, cut to its count, and its cards let go after the move with its store kept:
+  // emptied by `length = 0`, it gave its store back and the next move made one, at each image.
+  const count = instance.numCards
+  for (let k = 0; k < count; k++) MOVED_CARDS[k] = cache.cards.at(instance.firstCard + k)
+  if (MOVED_CARDS.length !== count) MOVED_CARDS.length = count
   const moved = moveMeshCards(instance, MOVED_CARDS, placement.world)
-  MOVED_CARDS.length = 0
+  letGoAll(MOVED_CARDS)
   if (!moved) return
   lookAgain(cache, instance)
   cache.changes.meshCards.add(placement.meshCards)
