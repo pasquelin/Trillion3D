@@ -61,7 +61,7 @@ import { track } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/localFogGpu.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/frame.ts'
+import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { fillSlotResources } from '../slots/run.ts'
 

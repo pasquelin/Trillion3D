@@ -15,10 +15,7 @@ import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
 import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import { hairStrandsReader } from '../modules/hair/file/engine.ts'
-import {
-  readVolumetricLightmap,
-  type ReadLightmap,
-} from '../modules/bakedLight/fileLoad.ts'
+import { readVolumetricLightmap, type ReadLightmap } from '../modules/bakedLight/file/engine.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
