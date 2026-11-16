@@ -33,7 +33,7 @@ import { clockMoves } from '../../materials/graph/clocks.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { drawnDecals } from './wanted.ts'
 
 /**
@@ -184,10 +184,15 @@ function mapsOf(rt: WebgpuPagesRuntime): readonly DecalMap[] | undefined {
   const atlas = rt.vis.textures?.color,
     sampler = rt.vis.mapsSampler
   if (!atlas || !sampler) return undefined
-  const { maps } = image
-  maps.length = 0
-  appendAll(maps, atlas.views)
-  maps.push(atlas.pages.buffer, sampler)
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  const { maps } = image,
+    { views } = atlas
+  let n = 0
+  for (; n < views.length; n++) maps[n] = views[n]
+  maps[n++] = atlas.pages.buffer
+  maps[n++] = sampler
+  if (maps.length !== n) maps.length = n
   return maps
 }
 
@@ -377,7 +382,6 @@ export function encodeDecals(
   // None while the module is off: the view's record reset, nothing laid.
   const store = drawnDecals(rt)
   const { laid, lit, scene } = image
-  laid.length = lit.length = 0
   image.emitter = undefined
   // The view's record of its last image, reset: an image that draws no decal leaves nothing.
   const held = left.get(rt.gpu)
@@ -388,7 +392,12 @@ export function encodeDecals(
   const { surfaces, depthView } = rt.gpu
   // A scene that held decals and holds none lets their uniforms and programs go.
   if (store && !store.count) states.get(device)?.get(store)?.keep(NOTHING, NOTHING)
-  if (!store?.count || !surfaces || !depthView || !drawsLit(rt.run.diagnostic)) return 0
+  if (!store?.count || !surfaces || !depthView || !drawsLit(rt.run.diagnostic)) {
+    // Nothing laid: the lists cut once to nothing, as the decals went.
+    if (laid.length) laid.length = 0
+    if (lit.length) lit.length = 0
+    return 0
+  }
   const gpu = gpuOf(device, store)
   writeView(rt, gpu, cam)
   scene.depth = depthView
@@ -401,15 +410,21 @@ export function encodeDecals(
   const { decals, programs } = walk,
     maps = mapsOf(rt),
     last = leftOf(rt)
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each image.
+  let laying = 0,
+    lighting = 0
   for (let at = 0; at < decals.length; at++) {
     const decal = decals[at],
       draw = drawOf(rt, gpu, decal, programs[at], at, maps, last)
     if (!draw) continue
-    if (lays(draw.program)) laid.push(draw)
-    if (emits(draw.program, decal)) lit.push(draw)
+    if (lays(draw.program)) laid[laying++] = draw
+    if (emits(draw.program, decal)) lit[lighting++] = draw
   }
-  // The last graph's textures, held no longer than the image.
-  image.textures.length = 0
+  if (laid.length !== laying) laid.length = laying
+  if (lit.length !== lighting) lit.length = lighting
+  // The last graph's textures, held no longer than the image, their store kept.
+  letGoAll(image.textures)
   if (lit.length) image.emitter = rt
   if (!laid.length) return 0
   const layers = layersOf(surfaces.colours)
