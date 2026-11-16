@@ -36,7 +36,7 @@ import {
   resampleLightingProgramOf,
   resampleProgramOf,
 } from '../../lighting/surfaceCache/copyWgsl.ts'
-import { reservoirTraceProgram } from '../../lighting/bounce/reservoirGather/traceWgsl.ts'
+import { reservoirTraceProgram } from '../../modules/bounce/reservoirGather/traceWgsl.ts'
 import { radianceCacheProgram } from '../../lighting/reflections/radianceCache/wgsl.ts'
 import { sceneVisualizeWgsl } from '../../lighting/surfaceCache/sceneDebug/sceneVisualizeWgsl.ts'
 import {

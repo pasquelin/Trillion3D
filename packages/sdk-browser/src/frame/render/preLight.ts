@@ -9,7 +9,7 @@ import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
 import {
   encodeReservoirGather,
   idleReservoirGather,
-} from '../../lighting/bounce/reservoirGather/frame.ts'
+} from '../../modules/bounce/reservoirGather/frame.ts'
 import { writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import { placeScreenProbes, traceScreenProbes } from '../../lighting/bounce/screen/frame.ts'

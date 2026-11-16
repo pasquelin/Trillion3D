@@ -94,7 +94,7 @@ const HANDED_IN = new Set([
   'post/materials/postCopy.ts',
   'materials/graph/preview/previewRun.ts',
   'diagnostic/see/screenPass.ts',
-  'lighting/bounce/reservoirGather/kernels.ts',
+  'modules/bounce/reservoirGather/kernels.ts',
   'gpu/sort/sortKit.ts',
   'gpu/core/computeStages.ts',
   'modules/sky/clouds/generation.ts',

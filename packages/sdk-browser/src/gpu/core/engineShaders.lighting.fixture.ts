@@ -7,8 +7,8 @@ import {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { imageProgram } from '../../lighting/bounce/reservoirGather/imageWgsl.ts'
-import { resampleProgram } from '../../lighting/bounce/reservoirGather/resampleWgsl.ts'
+import { imageProgram } from '../../modules/bounce/reservoirGather/imageWgsl.ts'
+import { resampleProgram } from '../../modules/bounce/reservoirGather/resampleWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,

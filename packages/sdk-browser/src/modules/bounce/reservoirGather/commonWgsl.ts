@@ -8,8 +8,8 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
-import { SP_REFLECTION } from '../screen/commonWgsl.ts'
-import { SCREEN_PAST_WGSL } from '../screen/vectorsWgsl.ts'
+import { SP_REFLECTION } from '../../../lighting/bounce/screen/commonWgsl.ts'
+import { SCREEN_PAST_WGSL } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 import { RESERVOIR_PARAMS } from './params.ts'
 
 /** Where the kernels of the reservoir gather bind what they share, in group 0 (the reflection group, 1, holds the view and the depth pyramid). */
