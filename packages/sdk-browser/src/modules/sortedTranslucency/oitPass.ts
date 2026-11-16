@@ -43,7 +43,10 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 import { oitAsked } from './world/gate.ts'
 
 /**
- * A draw whose pipelines are not compiled yet, a device that cannot bind the buffer, a display-filtered image, or the setting off draws the layers blended,
+ * THE SORTED TRANSLUCENCY OF A DRAW OF THE LAYERS (`drawBlendPass`): the layers of the modes the pixels sort are not blended into the
+ * translucency target with the others but collected, each fragment with its light and transmittance, in the buffer of the image
+ * (`oitResources.ts`), by a pass of their own (`../../blend/oit/oitWgsl.ts`); a pass over the target then composes them front to back over what the
+ * blends drew (`oitCombine`). A draw whose pipelines are not compiled yet, a device that cannot bind the buffer, a display-filtered image, or the setting off draws the layers blended,
  * as the engine does without the sorting.
  */
 interface OitDraw {

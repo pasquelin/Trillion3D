@@ -42,6 +42,7 @@ import {
   oitSplit,
 } from '../../blend/oit/oitLayout.ts'
 
+/** The alpha the combination writes replaces the target's: the separate pass writes its mean transmittance in place of the alpha. */
 const ALPHA_REPLACED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'zero', operation: 'add' }
 /** The dual-source draw: the light plus the target multiplied, per channel, by the second source (the transmittance). */
 const LIGHT_AND_SCALE: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'src1', operation: 'add' }
@@ -405,6 +406,8 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
  * demand once the demand has stayed under a quarter of it for 60 frames. A refusal is absorbed: the pool is asked at half the bytes again down to the floor (`oitPoolDraws`, the rule of the other pools), the pool in
  * place is kept where no larger one is granted, the cap lowered to what was granted, and the samples are lowered (to the square below) only when not even the floor pool, with the head buffer and the slots a pixel
  * owns, is granted. A refusal lasts until the extent or the device changes, or 60 images later where the demand has grown (`oitRefusalHolds`): none is permanent. It is said once per device.
+ * The slots are split over the head and the pool buffer (`oitSplit`) so that the samples asked fit a device's binding limit when the two together do;
+ * where they do not, the pixels keep the most samples that fit (a square, as they are asked) with a warning once per device; none only where not even one sample fits.
  */
 export function oitBuffersOf(
   device: GPUDevice,
