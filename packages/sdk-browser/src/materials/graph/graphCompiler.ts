@@ -32,33 +32,52 @@ export function compileHeld(graph: MaterialGraph, options: CompileOptions): Comp
   return code.compileGraph(graph, options)
 }
 
-/** Whether a compile has been asked while the compiler was absent (`compilerAbsent`): what
- *  `askGraphCompiler` follows. */
-let asked = false
+/** The runtimes that asked the compiler while it was absent — their preparation's or a source's
+ *  join's wait (`graphsArriving`), a pass inside one of their frames (`compilerAbsent`) —: those whose
+ *  round `askGraphCompiler` follows and which are told of its arrival. A session that holds no graph
+ *  neither waits for it, nor fetches it, nor draws again for it, whatever another session asks. */
+const askedBy = new WeakSet<WebgpuPagesRuntime>()
 
-/**
- * Whether the compiler is absent: on its way, or its last round refused and the pause before the next
- * still running (`resting`). What asks draws without its graph meanwhile, never reaching a compile —
- * nothing kept nor named of the graph —, and its view is drawn again once it arrived
- * (`askGraphCompiler`). Starts its round where none is under way, but none within that pause: the
- * first ask after it starts the next, as a pass slot's code is asked again.
- */
-export function compilerAbsent() {
+/** The runtime whose frame is under way (`enterGraphFrame`): the one a pass's ask inside it is for. */
+let current: WebgpuPagesRuntime | undefined
+
+/** A frame of `rt` entered — an image's entry, the preparation's asks —: a pass that asks the
+ *  compiler inside it asks it for `rt` (`compilerAbsent`). */
+export function enterGraphFrame(rt: WebgpuPagesRuntime) {
+  current = rt
+}
+
+/** Whether the compiler is absent, asked for `rt` where given (`askedBy`): its round started where none
+ *  is under way, none within the pause a refused round keeps (`resting`). */
+function absentFor(rt: WebgpuPagesRuntime | undefined) {
   const family = families.materialGraph
   if (family.held()) return false
-  asked = true
+  if (rt) askedBy.add(rt)
   if (!family.resting()) family.get()
   return true
 }
 
+/**
+ * Whether the compiler is absent: on its way, or its last round refused and the pause before the next
+ * still running (`resting`). What asks draws without its graph meanwhile, never reaching a compile —
+ * nothing kept nor named of the graph —, and the view of the frame under way (`enterGraphFrame`) is
+ * drawn again once it arrived (`askGraphCompiler`). Starts its round where none is under way, but none
+ * within that pause: the first ask after it starts the next, as a pass slot's code is asked again.
+ */
+export const compilerAbsent = () => absentFor(current)
+
 /** What settles once the round of the compiler under way ended — arrived or refused, never
- *  rejected —, started now, where one of `graphs` is a graph and it is absent (`compilerAbsent`); none
- *  otherwise, nor within the pause a refused round keeps (`resting`): what reads a surface then reads
- *  it with no program, written again once it arrived. A scene that holds no graph asks nothing. */
-export function graphsArriving(graphs: Iterable<MaterialGraph | undefined>) {
+ *  rejected —, started now, where one of `graphs` is a graph and it is absent, asked for `rt` where
+ *  given (`askedBy`); none otherwise, nor within the pause a refused round keeps (`resting`): what
+ *  reads a surface then reads it with no program, written again once it arrived. A scene that holds
+ *  no graph asks nothing. */
+export function graphsArriving(
+  graphs: Iterable<MaterialGraph | undefined>,
+  rt?: WebgpuPagesRuntime,
+) {
   for (const graph of graphs)
     if (graph)
-      return compilerAbsent() && !families.materialGraph.resting()
+      return absentFor(rt) && !families.materialGraph.resting()
         ? families.materialGraph.settled()
         : undefined
   return undefined
@@ -75,18 +94,18 @@ export function* drawnGraphs(draws: readonly Pick<DrawSource, 'declaration'>[]) 
 /** The runtimes told of the compiler's arrival: one telling each, whatever asks it after. */
 const awaiting = new WeakSet<WebgpuPagesRuntime>()
 
-/** What tells a runtime the compiler arrived, where a pass asked it before (`asked`): its resources
+/** What tells a runtime the compiler arrived, where it asked it before (`askedBy`): its resources
  *  move, so a view at rest draws again, its graphs taken in. Captures nothing: the family holds the
  *  runtime weakly. */
 const tellLanded = (rt: WebgpuPagesRuntime) => {
-  if (asked) rt.run.gate.resourcesChanged(CAUSE.programLanded)
+  if (askedBy.has(rt)) rt.run.gate.resourcesChanged(CAUSE.programLanded)
 }
 
 /**
  * At each frame's entry, while the compiler has not arrived: the runtime told of its arrival, whichever
  * round brings it (`tellLanded`), from its first frame on — a pass asks it inside a frame, after this
- * entry, and a view at rest has no entry after it —; and its round, once a pass asked it
- * (`compilerAbsent`), followed as a pass slot's code is (`../../frame/slots/run.ts`, `askPassSlots`):
+ * entry, and a view at rest has no entry after it —; and its round, once it asked it (`askedBy`),
+ * followed as a pass slot's code is (`../../frame/slots/run.ts`, `askPassSlots`):
  * at the preparation, tracked as a compile the frames wait for, so the first image is drawn with
  * every graph; after it, as a program swapped in, which a page's read waits for. None within the
  * pause a refused round keeps (`resting`).
@@ -98,7 +117,7 @@ export function askGraphCompiler(rt: WebgpuPagesRuntime, device: GPUDevice, prep
     awaiting.add(rt)
     family.waitArrival(rt, tellLanded)
   }
-  if (!asked || family.resting()) return
+  if (!askedBy.has(rt) || family.resting()) return
   family.get()
   if (preparing) track(device, family.settled(), true, 'material graph compiler')
   else trackSwapped(device, family.settled(), 'material graph compiler')
