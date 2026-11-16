@@ -1,7 +1,6 @@
 //! A curtain wall seen through into a merged texel (`bake::seen`): a transmissive pane half a metre
-//! before the opaque core it wraps bakes into the one opaque surface that sends back what the two
-//! do — the pane's reflection whole and sharp, the core seen darkened through the pane —, as the
-//! engine draws them on the coastal city's towers; and the approximation's capture bakes it alike.
+//! before the opaque core it wraps bakes each channel at the share the pane covers, the core's at
+//! the rest; and the approximation's capture bakes it alike.
 use super::{baked, Behind, Read};
 use crate::hlod::flatten::bake::sources::{Library, Piece};
 use crate::hlod::flatten::bake::{Atlas, Maps};
@@ -45,16 +44,18 @@ fn piece(material: u64, (positions, carried): &(Vec<f32>, [Attribute; 2])) -> Pi
     }
 }
 
-/// The towers' curtain wall — base colour (0.35, 0.45, 0.55), metallic 0.3, roughness 0.06,
-/// transmission 0.4 — and their core — (0.08, 0.09, 0.10), roughness 0.6 —, glowing `glow`.
-fn curtain_wall(glow: [f64; 3]) -> Value {
+/// A tower's curtain wall — base colour (0.35, 0.45, 0.55), metallic 0.3, roughness 0.06,
+/// transmission 0.4, the specular input one half where none is declared — and its core —
+/// (0.08, 0.09, 0.10), roughness 0.6 —, glowing `glow`, of specular input `specular`.
+fn curtain_wall(glow: [f64; 3], specular: f64) -> Value {
     json!([
         {"pbrMetallicRoughness": {"baseColorFactor": [0.35, 0.45, 0.55, 1.0],
             "metallicFactor": 0.3, "roughnessFactor": 0.06},
          "extensions": {"KHR_materials_transmission": {"transmissionFactor": 0.4}}},
         {"pbrMetallicRoughness": {"baseColorFactor": [0.08, 0.09, 0.1, 1.0],
             "metallicFactor": 0.0, "roughnessFactor": 0.6},
-         "emissiveFactor": glow},
+         "emissiveFactor": glow,
+         "extensions": {"KHR_materials_specular": {"specularFactor": specular}}},
     ])
 }
 
@@ -79,22 +80,20 @@ fn linear(byte: u8) -> f32 {
     }
 }
 
-// Behaviour: the towers' curtain wall — base colour (0.35, 0.45, 0.55), metallic 0.3, roughness
-// 0.06, transmission 0.4 — half a metre before their core — (0.08, 0.09, 0.10), roughness 0.6 —
-// bakes to base colour (0.268, 0.345, 0.423), metallic 0.420 and roughness 0.076: the diffuse
-// albedo and the reflectance the pane and the core seen through it send back, the pane's diffuse
-// where its layer covers, 0.6, its reflection whole — the engine's thin layer adds its specular
-// whole (sdk-browser `thinAdd`) —, the core through the pane's tint. Its reflection counted at the
-// pane's cover baked (0.212, 0.274, 0.335), metallic 0.268: the glass's mirror cut by its
-// transmission, a dark pane a black metal; each channel mixed at the layers' shares baked (0.244,
-// 0.307, 0.374), metallic 0.18 and roughness 0.27: paler, the reflection blurred by the core.
-// Mutants: the lobe laid at the layer's cover (`laid_behind`), the core seen untinted (`passes`
-// one), the channels mixed as they were, or the roughness mixed at the shares, each moves a channel
-// past its tolerance, and this fails.
+// Behaviour: a tower's curtain wall — base colour (0.35, 0.45, 0.55), metallic 0.3, roughness
+// 0.06, transmission 0.4 — covers 0.6 of a texel, the larger of the share it does not transmit and
+// its metallic (`gpu/shade.wgsl`'s `covers`); half a metre before its core — (0.08, 0.09, 0.10),
+// roughness 0.6 — each channel bakes to 0.6 of the pane's over 0.4 of the core's: base colour
+// (0.244, 0.307, 0.374) within a hundredth, metallic 0.18 and roughness 0.27 within two
+// hundredths, as the bake wrote it before 2026-11-14. Mutants: the cover read off the
+// transmission itself, the core taken whole behind the pane, or the pane's own roughness and
+// metallic kept, each moves a channel past its tolerance, and this fails; so would solving the
+// layers' light into one surface instead (base colour 0.268/0.345/0.423, metallic 0.42,
+// roughness 0.076).
 #[test]
-fn a_curtain_wall_before_its_core_bakes_the_light_the_two_send_back() {
+fn a_curtain_wall_before_its_core_bakes_each_channel_at_the_share_its_pane_covers() {
     let dir = crate::tests::directories::scratch("bake-seen", "curtain-wall");
-    let library = crate::tests::graphs::library(&dir, (&[], curtain_wall([0.0; 3])), &[]);
+    let library = crate::tests::graphs::library(&dir, (&[], curtain_wall([0.0; 3], 0.5)), &[]);
     let maps = Maps {
         roughness: true,
         metallic: true,
@@ -108,11 +107,11 @@ fn a_curtain_wall_before_its_core_bakes_the_light_the_two_send_back() {
     let colour = [0, 1, 2].map(|k| linear(base[k]));
     let (rough, metal) = (metal_rough[1], metal_rough[2]);
     let (rough, metal) = (f32::from(rough) / 255.0, f32::from(metal) / 255.0);
-    for (k, want) in [0.268, 0.345, 0.423].into_iter().enumerate() {
+    for (k, want) in [0.244, 0.307, 0.374].into_iter().enumerate() {
         assert!((colour[k] - want).abs() < 0.01, "base colour {colour:?}");
     }
-    assert!((metal - 0.420).abs() < 0.02, "metallic {metal}");
-    assert!((rough - 0.076).abs() < 0.02, "roughness {rough}");
+    assert!((metal - 0.18).abs() < 0.02, "metallic {metal}");
+    assert!((rough - 0.27).abs() < 0.02, "roughness {rough}");
     fs::remove_dir_all(&dir).expect("cleanup");
 }
 
@@ -182,18 +181,19 @@ fn assert_same_surface(atlas: &Atlas, texel: usize, entry: super::Baked, at: usi
 }
 
 // Behaviour: the capture and the merge bake a translucent source by the one rule (`bake::seen`):
-// the curtain wall before a core that glows, read through the approximation's views onto a shell
-// above it (`gpu/capture.wgsl`) and baked into a merged texel (`gpu/tile.wgsl`), gives one base
-// colour, roughness, metallic and specular — the layers resolved at the pane's specular, which the
-// texel keeps — and one emission, the core's through the pane. The capture resolved at the
-// layers' summed specular, past the pane's own where a transmitting pane's lobe is whole, and the
-// merge kept the pane's own emission, none of the core's: the shell glowed where the merged mesh
-// was dark. Mutants: either bake's old rule moves the emission or a channel past its tolerance,
-// and this fails.
+// the curtain wall before a core that glows, of specular input one where the pane's is one half,
+// read through the approximation's views onto a shell above it (`gpu/capture.wgsl`) and baked into
+// a merged texel (`gpu/tile.wgsl`), gives one base colour, roughness, metallic and specular, and
+// one emission — each 0.6 of the pane's over 0.4 of the core's (`gpu/shade.wgsl`'s `Seen`). The
+// merge kept the pane's own emission and specular where the capture composed them: the shell
+// glowed where the merged mesh was dark. Mutants: the merge's texel keeping the pane's own
+// emission or specular, or the capture's pixel taking the last layer's emission whole, each moves
+// the emission or the specular past its tolerance, and this fails.
 #[test]
 fn the_capture_and_the_merge_bake_a_curtain_wall_alike() {
     let dir = crate::tests::directories::scratch("bake-seen", "both-bakes");
-    let library = crate::tests::graphs::library(&dir, (&[], curtain_wall([0.5, 0.25, 0.1])), &[]);
+    let materials = curtain_wall([0.5, 0.25, 0.1], 1.0);
+    let library = crate::tests::graphs::library(&dir, (&[], materials), &[]);
     let maps = Maps {
         roughness: true,
         metallic: true,
