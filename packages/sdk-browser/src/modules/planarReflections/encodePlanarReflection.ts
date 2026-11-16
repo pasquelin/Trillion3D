@@ -3,32 +3,32 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import type { ResolvedPlanarReflection } from '../../../../sdk-core/src/scene/planarReflection/contracts.ts'
 import { readCameraWorld, type ViewCamera } from '../../camera/world.ts'
 import { createEngineCamera, type EngineCamera } from '../../camera/engineCamera.ts'
-import { createViewScale } from '../view/viewScale.ts'
-import { createViewGpuTiming } from '../prepare/timing.ts'
-import { NO_OVERRIDES, type ViewOverrides } from '../backend/state/viewOverrides.ts'
+import { createViewScale } from '../../frame/view/viewScale.ts'
+import { createViewGpuTiming } from '../../frame/prepare/timing.ts'
+import { NO_OVERRIDES, type ViewOverrides } from '../../frame/backend/state/viewOverrides.ts'
 import {
   breakHeldFrame,
   breakMainHeld,
   createWebgpuView,
   viewGpu,
   type WebgpuView,
-} from '../backend/state/view.ts'
-import { viewRenderer } from '../backend/state/viewRenderer.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+} from '../../frame/backend/state/view.ts'
+import { viewRenderer } from '../../frame/backend/state/viewRenderer.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/denoise/shadowDenoiseFrame.ts'
 import { releaseFirstPersonSelfShadow } from '../../lighting/shadows/firstPerson/selfShadow.ts'
 import { releaseRayTracedLocal } from '../../lighting/shadows/rayTraced/rayTracedLocal.ts'
 import { releaseObjectShadows } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
 import { releaseFieldShadow } from '../../lighting/shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseSlotViews } from '../slots/run.ts'
+import { releaseSlotViews } from '../../frame/slots/run.ts'
 import {
   createPlanarGpu,
   destroyPlanarGpu,
   encodePlanarComposite,
   encodePlanarPrefilter,
   type PlanarGpu,
-} from '../../lighting/planarReflection/held.ts'
+} from './held.ts'
 import {
   mirroredCameraMatrix,
   planarBoxInFrustum,
@@ -37,11 +37,11 @@ import {
   planeDistance,
   widenedField,
   type PlanarPlane,
-} from '../../lighting/planarReflection/mirror.ts'
+} from './mirror.ts'
 import {
   createPlanarPipelines,
   type PlanarPipelines,
-} from '../../lighting/planarReflection/pipelines.ts'
+} from './pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 
@@ -301,7 +301,7 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
 
 /** The id of a planar reflection whose mirrored view the main view's last image drew — the viewer faces its plane and its
  *  box meets the frustum (`Held.active`) —, none while no mirror is in view: a reference is refused while one is
- *  (`REFERENCE_PLANAR_MIRROR`, `../reference/referenceStand.ts`). */
+ *  (`REFERENCE_PLANAR_MIRROR`, `../../frame/reference/referenceStand.ts`). */
 export function planarMirrorInView(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   if (state) for (const held of state.held.values()) if (held.active) return held.reflection.id

@@ -10,12 +10,12 @@ import {
   inputDeps,
   inputGroupEntries,
   type ScreenSpaceInputs,
-} from '../screenSpaceTracing/frame.ts'
-import { SCREEN_SPACE_BINDINGS } from '../screenSpaceTracing/rayCastWgsl.ts'
+} from '../../lighting/screenSpaceTracing/frame.ts'
+import { SCREEN_SPACE_BINDINGS } from '../../lighting/screenSpaceTracing/rayCastWgsl.ts'
 import { writeCompositeBlock, writePrefilterBlock, type PrefilterView } from './block.ts'
 import type { PlanarPlane } from './mirror.ts'
 import type { PlanarPipelines } from './pipelines.ts'
-import type { PreparedPipeline } from '../deferred/fullscreen.ts'
+import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_LAYOUT,

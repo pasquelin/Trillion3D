@@ -23,7 +23,7 @@ import { encodeTranslucencyGi } from '../../lighting/translucencyGi/frame.ts'
 import { writeSkyLightParams } from './encodeSkyLight.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
 import { encodeSkyOcclusion } from './encodeSkyOcclusion.ts'
-import { encodePlanarReflections } from './encodePlanarReflection.ts'
+import { encodePlanarReflections } from '../../modules/planarReflections/encodePlanarReflection.ts'
 import { encodeCapsuleIndirectFactors } from '../../lighting/capsuleShadows/host.ts'
 import { encodeLightShaftOcclusion } from '../../modules/sky/lightShafts/frame.ts'
 import {
