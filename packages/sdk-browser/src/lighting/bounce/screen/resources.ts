@@ -49,6 +49,8 @@ function probeTextures(a: ResourceAllocator, g: ScreenProbeGeometry, settings: P
   return {
     info: pair((side) => a.texture(`probes ${side}`, probes, F.info)),
     normal: a.texture('normals', probes, F.normal),
+    // The gather of the radiance cache each probe's rays share, written by the rays' pass and read by the far stage the same image (`SP_CACHE_RECORD`).
+    cacheRecord: a.texture('cache gathers', [g.tilesX * 2, g.rows], F.cacheRecord),
     ray: a.texture('rays', traced, F.ray),
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
