@@ -79,9 +79,10 @@ export function onView<T, A = undefined>(
 /** The passes every view makes its image with, released: the temporal pass, the velocity stage,
  *  the exposure, the finishing, the effects, the screen probes, the ambient occlusion, the
  *  subsurface scattering, the screen-space traces, the shadow denoiser, the traced lights, the
- *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person self shadow and the
- *  traced translucency, what the pass slots' code holds for it (the heterogeneous volumes', the hair strands'), and the view's fog,
- *  translucency, light shafts and clouds. */
+ *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
+ *  self shadow and the traced translucency, what the pass slots' code holds for it (the
+ *  heterogeneous volumes', the hair strands'), and the view's fog, translucency, light shafts and
+ *  clouds. */
 export function disposeViewPasses(gpu: WebgpuView['gpu']) {
   gpu.temporal?.dispose()
   gpu.velocity?.dispose()

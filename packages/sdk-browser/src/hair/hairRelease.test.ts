@@ -1,6 +1,6 @@
 // What the hair strands' code gives back (`hairCode.ts`, the pass slots' `release` and
-// `releaseView`): the module's stop, reached outside any frame (`Engine.releasePassSlot`), gives back
-// all the session holds of the strands — its scene's state and every view's share — and answers
+// `releaseView`): the module's stop, reached outside any frame (`Engine.releasePassSlot`), gives
+// back all the session holds of the strands — its scene's state and every view's share — and answers
 // whether it held any; a view parked or let go gives back its own share; the session's close gives
 // back the strands as one step of the pass slots' (`releaseSlotsHeld`); and a quiet view is drawn
 // again for a hair debug view only once the code arrived, by their row's term.
