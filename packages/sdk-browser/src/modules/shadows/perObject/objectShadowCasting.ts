@@ -1,12 +1,12 @@
-import { resized } from '../../../../math/src/sequence/resized.ts'
-import { itemNode } from '../items.ts'
-import { asksTransparentShadow } from '../../materials/surface/transparentShadow.ts'
-import type { TranslucentCaster } from '../../lighting/shadows/perObject/translucentCasters.ts'
-import type { BlendGpuItem } from '../state.ts'
-import type { TransparentTable } from '../transparent/table.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { resized } from '../../../../../math/src/sequence/resized.ts'
+import { itemNode } from '../../../blend/items.ts'
+import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
+import type { TranslucentCaster } from '../../../lighting/shadows/perObject/translucentCasters.ts'
+import type { BlendGpuItem } from '../../../blend/state.ts'
+import type { TransparentTable } from '../../../blend/transparent/table.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 
-/** What the casting walk of the translucent object shadows' depth pass fills (`objectShadowDraw.ts`,
+/** What the casting walk of the translucent object shadows' depth pass fills (`objectShadowDepths.ts`,
  *  `writeObjects`): each caster's node to its place in the list, each item's caster (its place plus
  *  one, 0 for none), and each caster's range of finest clusters and the cursor it is filled by. */
 export type CastingState = {
