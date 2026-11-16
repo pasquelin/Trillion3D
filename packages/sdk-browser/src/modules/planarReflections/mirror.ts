@@ -84,24 +84,33 @@ export function mirroredCameraMatrix(
   plane: Pick<PlanarPlane, 'origin' | 'normal'>,
 ) {
   const { origin: o, normal: n } = plane
-  // Each column is reflected from its three numbers read at once (a column of `world` is never written before it is read, `out` may be `world`);
-  // a point (the eye) is reflected about the plane's origin, a direction about nothing.
-  const put = (at: number, sign: number, about: readonly number[]) => {
-    const x = world[at],
-      y = world[at + 1],
-      z = world[at + 2]
-    const k = 2 * (n[0] * (x - about[0]) + n[1] * (y - about[1]) + n[2] * (z - about[2]))
-    out[at] = sign * (x - k * n[0])
-    out[at + 1] = sign * (y - k * n[1])
-    out[at + 2] = sign * (z - k * n[2])
-  }
-  put(0, -1, NOWHERE)
-  put(4, 1, NOWHERE)
-  put(8, 1, NOWHERE)
-  put(12, 1, o)
+  reflectColumn(out, world, n, 0, -1, NOWHERE)
+  reflectColumn(out, world, n, 4, 1, NOWHERE)
+  reflectColumn(out, world, n, 8, 1, NOWHERE)
+  reflectColumn(out, world, n, 12, 1, o)
   out[3] = out[7] = out[11] = 0
   out[15] = 1
   return out
+}
+
+/** Column `at` of `world` reflected across the plane of normal `n` into `out`, times `sign`, from its three numbers read at once (a
+ *  column of `world` is never written before it is read, `out` may be `world`): a point (the eye) reflected about the plane's origin,
+ *  a direction about nothing. */
+function reflectColumn(
+  out: Float64Array,
+  world: ArrayLike<number>,
+  n: readonly number[],
+  at: number,
+  sign: number,
+  about: readonly number[],
+) {
+  const x = world[at],
+    y = world[at + 1],
+    z = world[at + 2]
+  const k = 2 * (n[0] * (x - about[0]) + n[1] * (y - about[1]) + n[2] * (z - about[2]))
+  out[at] = sign * (x - k * n[0])
+  out[at + 1] = sign * (y - k * n[1])
+  out[at + 2] = sign * (z - k * n[2])
 }
 
 /** The point a direction is reflected about: none. */
@@ -119,11 +128,7 @@ export function widenedField(projection: ArrayLike<number>, aspect: number, extr
   return 2 * Math.atan(Math.tan(half) / aspect) * RAD2DEG
 }
 
-/** The size of the planar image for a main view drawn at `width × height` pixels and `percentage` (25 to 100): the share of each side, rounded up, at least 1. */
-export const planarImageSize = (width: number, height: number, percentage: number) => {
-  const share = clamp(percentage / 100, 0.25, 1)
-  return [
-    clamp(Math.ceil(width * share), 1, width),
-    clamp(Math.ceil(height * share), 1, height),
-  ] as const
-}
+/** A side of the planar image for a main view whose side is `side` pixels and `percentage` (25 to 100): its share, rounded up, at
+ *  least 1. */
+export const planarSide = (side: number, percentage: number) =>
+  clamp(Math.ceil(side * clamp(percentage / 100, 0.25, 1)), 1, side)
