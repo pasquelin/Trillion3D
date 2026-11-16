@@ -18,7 +18,7 @@ import {
   vsmBindingsWgsl,
   type VsmBindingSpec,
 } from '../resources.ts'
-import { clipmapVirtualSpaceAsked } from '../../../../modules/instruments/wanted.ts'
+import { clipmapVirtualSpaceAsked } from '../../../../modules/instruments/engine.ts'
 
 /** The pixels of black round the square the clipmap is drawn in. */
 const BORDER = 2

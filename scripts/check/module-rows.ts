@@ -296,4 +296,14 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/foliage/', 'packages/sdk-core/src/modules/foliage/'],
     held: true,
   },
+  // The instruments — the debug views drawn over the composed image —, behind the renderer's pass
+  // slots too, ahead of their descriptor: their code the `debugViews` family. Their door the
+  // renderer's (`engine.ts`: their row and each view's choice, which the views' encoders, standing
+  // with the owners of what they show, read). The rest of the instruments (`diagnostic/`) stays
+  // named in place.
+  {
+    name: 'instruments',
+    folders: ['packages/sdk-browser/src/modules/instruments/'],
+    held: true,
+  },
 ] as const satisfies readonly BorderedModule[]

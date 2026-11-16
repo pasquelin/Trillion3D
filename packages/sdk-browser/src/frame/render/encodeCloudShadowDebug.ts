@@ -12,7 +12,7 @@ import {
 } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
-import { cloudShadowMapAsked, cloudSkyMapAsked } from '../../modules/instruments/wanted.ts'
+import { cloudShadowMapAsked, cloudSkyMapAsked } from '../../modules/instruments/engine.ts'
 
 /**
  * THE CLOUD MAPS OVER THE IMAGE (`cloudShadowMapDebug`, `cloudSkyAODebug`): the first light's shadow map and the sky occlusion map each drawn as their frustum (orange, blue) and, for every
