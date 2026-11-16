@@ -1149,7 +1149,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * none) is distant: its map is the last mip alone, drawn once and kept, updated
  * `shadowMaxDistantUpdatePerFrame` lights a frame, the oldest first (-1 all of them, 0 none).
  *
- * `shadowQuality` is the one gate every light passes, the sun's included (`vsm/frame/vsmFarShadow.ts`,
+ * `shadowQuality` is the one gate every light passes, the sun's included (`vsm/frame/vsmMapSettings.ts`,
  * `shadowsOn`): at 0 no light takes a shadow — no map, no page, no trace, no pool made, the lit
  * programs without their shadow code —, at 1 to 5 every light takes the same one, these maps having
  * a single method. The first quality level writes 0, the second 3, the third and the fifth 5.
