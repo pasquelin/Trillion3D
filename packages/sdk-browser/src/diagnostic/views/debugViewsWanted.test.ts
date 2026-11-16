@@ -93,10 +93,25 @@ test('what the last image’s encode left of the settings is never read: a setti
 })
 
 test('the probes’ views are read from the store of their settings where it stands, never made by the row', () => {
-  const bare = session({ diagnostic: 'material-properties' })
-  assert.equal(debugViewsWanted(bare), false)
-  assert.equal(bare.bounce.screen, undefined, 'the store not made')
   assert.equal(debugViewsWanted(session({ diagnostic: 'material-properties', probes: {} })), true)
   assert.equal(debugViewsWanted(session({ probes: { screenProbeGatherDebug: true } })), true)
   assert.equal(debugViewsWanted(session({ probes: {} })), false)
+})
+
+test('where no store of the probes’ settings stands, their views are read from the mode and the context', () => {
+  for (const diagnostic of [
+    'material-properties',
+    'radiance-cache-stats',
+    'scene-visualization',
+    'screen-probe-gather-debug',
+    'reflection-traces',
+    'radiance-cache-probes',
+  ]) {
+    const bare = session({ diagnostic })
+    assert.equal(debugViewsWanted(bare), true, diagnostic)
+    assert.equal(bare.bounce.screen, undefined, 'the store not made')
+  }
+  assert.equal(debugViewsWanted(session({ context: { screenProbeGatherDebug: true } })), true)
+  assert.equal(debugViewsWanted(session({ context: { radianceCacheVisualize: 2 } })), true)
+  assert.equal(debugViewsWanted(session()), false)
 })

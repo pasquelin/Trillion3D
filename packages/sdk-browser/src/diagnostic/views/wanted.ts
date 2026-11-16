@@ -21,7 +21,12 @@ import {
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { showsClusterStats } from '../../lighting/shadows/vsm/throttle.ts'
-import { probeDebugAsked } from '../../lighting/surfaceCache/sceneDebug/probeTables.ts'
+import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import {
+  PROBE_DEBUG_FIELDS,
+  probeDebugAsked,
+  type ProbeDebugValues,
+} from '../../lighting/surfaceCache/sceneDebug/probeTables.ts'
 import {
   SCENE_DEBUG_FIELDS,
   sceneDebugAsked,
@@ -89,15 +94,30 @@ function sceneSettingsOf(rt: Pick<WebgpuPagesRuntime, 'context'>) {
   return sceneSettings as SceneDebugSettings
 }
 
+/** The probes' debug settings as the context holds them, read into one record at each ask where
+ *  the session holds no store of them: none of it leaves the ask. */
+const probeSettings = {} as Record<(typeof PROBE_DEBUG_FIELDS)[number], unknown>
+
+/** The probes' debug settings of `rt`: as the session's store of their settings resolves them
+ *  where it stands — made by the first image at the latest (`encodeOverImage`) —, else as the
+ *  context holds them (`probeSettings`), the store never made here, ahead of the image that makes
+ *  it. */
+function probeValuesOf(rt: WebgpuPagesRuntime): ProbeDebugValues {
+  const store = rt.bounce.screen
+  if (store) return store.read(rt.context).values
+  for (let at = 0; at < PROBE_DEBUG_FIELDS.length; at++) {
+    const field = PROBE_DEBUG_FIELDS[at]!
+    probeSettings[field] = readScreenProbeSetting(rt, field)
+  }
+  return probeSettings as ProbeDebugValues
+}
+
 /** The surface cache's tables and boxes, or the probes' views, by their settings or the mode
- *  (`lighting/surfaceCache/sceneDebug/frame.ts`): the probes' read from the session's store of
- *  their settings where it stands, made by the first image at the latest (`encodeOverImage`) —
- *  never made here, ahead of the image that makes it. */
+ *  (`lighting/surfaceCache/sceneDebug/frame.ts`). */
 function sceneViewsAsked(rt: WebgpuPagesRuntime) {
   const mode = rt.run.diagnostic
   if (sceneDebugAsked(sceneSettingsOf(rt), mode)) return true
-  const store = rt.bounce.screen
-  return !!store && probeDebugAsked(store.read(rt.context).values, mode)
+  return probeDebugAsked(probeValuesOf(rt), mode)
 }
 
 /**

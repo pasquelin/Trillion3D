@@ -13,32 +13,35 @@ import {
  * no GPU.
  */
 
+/** The settings a probe debug view reads, by name: what the debug views' row reads of the
+ *  context where the session holds no store of them (`../../../diagnostic/views/wanted.ts`). */
+export const PROBE_DEBUG_FIELDS = [
+  'screenProbeRadianceCacheStats',
+  'screenProbeGatherDebug',
+  'screenProbeTileDebugMode',
+  'screenProbeGatherDebugProbePlacement',
+  'screenProbeGatherVisualizeTraces',
+  'screenProbeGatherVisualizeTracesFreeze',
+  'visualizeUseShaderPrintForTraces',
+  'visualizeToneMap',
+  'visualizeMode',
+  'visualizeSurfaceCacheFeedback',
+  'reflectionVisualizeTraces',
+  'radianceCacheVisualize',
+  'radianceCacheVisualizeRadiusScale',
+  'radianceCacheVisualizeClipmapIndex',
+  'visualizeSceneTraceRadianceCache',
+  'visualizeHiResSurface',
+  'visualizeMinTraceDistance',
+  'visualizeMaxTraceDistance',
+  'visualizeHardwareRayTracing',
+  'visualizeCullingMode',
+  'debugCursorX',
+  'debugCursorY',
+] as const
+
 /** The settings a probe debug view reads. */
-export type ProbeDebugValues = Pick<
-  ScreenProbeValues,
-  | 'screenProbeRadianceCacheStats'
-  | 'screenProbeGatherDebug'
-  | 'screenProbeTileDebugMode'
-  | 'screenProbeGatherDebugProbePlacement'
-  | 'screenProbeGatherVisualizeTraces'
-  | 'screenProbeGatherVisualizeTracesFreeze'
-  | 'visualizeUseShaderPrintForTraces'
-  | 'visualizeToneMap'
-  | 'visualizeMode'
-  | 'visualizeSurfaceCacheFeedback'
-  | 'reflectionVisualizeTraces'
-  | 'radianceCacheVisualize'
-  | 'radianceCacheVisualizeRadiusScale'
-  | 'radianceCacheVisualizeClipmapIndex'
-  | 'visualizeSceneTraceRadianceCache'
-  | 'visualizeHiResSurface'
-  | 'visualizeMinTraceDistance'
-  | 'visualizeMaxTraceDistance'
-  | 'visualizeHardwareRayTracing'
-  | 'visualizeCullingMode'
-  | 'debugCursorX'
-  | 'debugCursorY'
->
+export type ProbeDebugValues = Pick<ScreenProbeValues, (typeof PROBE_DEBUG_FIELDS)[number]>
 
 /** What the image shows of the probes: the world's probes update statistics, the count of screen probes, the tiles of the integration by mode, where the screen probes stand (0 nowhere, 1 all, 2 the adaptive ones, 3 their points and normals). */
 export interface ProbeDebug {
