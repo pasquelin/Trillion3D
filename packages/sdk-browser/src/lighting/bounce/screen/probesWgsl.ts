@@ -6,7 +6,7 @@ import { SURFACE_MODEL_MASK, MODEL_FLAG } from '../../../materials/surface/surfa
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../cache/cacheWordsWgsl.ts'
 import { CACHE_DITHER_MOST } from '../gridWgsl.ts'
-import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.ts'
+import { PDF_BALL_WORD, PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from './screenProbeLayout.ts'
 
 /**
  * THE WAY FROM A PIXEL TO A PROBE ON SCREEN (#1598): whether a probe stands on the pixel's surface as the image shows it, which the
@@ -232,7 +232,11 @@ const spProbeSpeed = wgslFn(
 )
 
 /** The coefficients of the directions the pixels of a probe face, as a kernel reads them from the storage `brdfSh` at `binding`: the
- *  coefficient `k` of the probe `index` (`spPdfCoefficient`) is a half float of its group of words (`PDF_LOBE_WORDS`), two to a word. */
+ *  coefficient `k` of the probe `index` (`spPdfCoefficient`) is a half float of its group of words (`PDF_LOBE_WORDS`), two to a word.
+ *  `spPdfWanted`: whether a pixel the probe stands for asks light along `d` — `d` above the horizon of one of their normals, as the
+ *  ball round them tells (`PDF_BALL_WORD`): every normal lies within its radius of its centre, so `d` lies below the horizon of every
+ *  one where it lies that far below the centre's plane (`d·c + r ≤ 0`). On a flat face the ball is its normal and the horizon is
+ *  cut exactly, to the halves the record holds; across an edge or on a curve it keeps more, never less. */
 export const spPdfLobes = (binding: number) =>
   wgslBlock(
     `spPdfLobes(${binding})`,
@@ -241,6 +245,11 @@ export const spPdfLobes = (binding: number) =>
 fn spPdfCoefficient(index:u32,k:u32)->f32{
  let pair=unpack2x16float(brdfSh[index*${PDF_LOBE_WORDS}u+(k>>1u)]);
  return select(pair.x,pair.y,(k&1u)==1u);
+}
+fn spPdfWanted(index:u32,d:vec3f)->bool{
+ let centre=unpack2x16float(brdfSh[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD}u]);
+ let rest=unpack2x16float(brdfSh[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD + 1}u]);
+ return dot(d,vec3f(centre,rest.x))+rest.y>0.0;
 }`,
   )
 

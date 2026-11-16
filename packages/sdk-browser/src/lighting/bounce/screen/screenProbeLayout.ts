@@ -341,9 +341,12 @@ export const SCREEN_PROBE_PARAMS_BYTES = SCREEN_PROBE_PARAMS.words * 4
 /** The indirect arguments the placement writes for the kernels over the probes in use (`probeArgs`): the workgroups
  *  of a kernel a probe a group at word `probes`, of one over the trace texels in groups of 8 × 8 at word `texels`. */
 export const SCREEN_PROBE_ARGS = { probes: 0, texels: 3, words: 6 } as const
-/** Words a probe's nine coefficients of the directions its pixels face hold, each a half float, two to a word (`spPdfLobes`): the tenth
- *  half is empty, so that no word is shared by the groups of two probes. */
-export const PDF_LOBE_WORDS = 5
+/** Words a probe's record of the directions its pixels face holds (`spPdfLobes`): its nine coefficients, each a half float, two to a word,
+ *  the tenth half empty, from word 0; from word `PDF_BALL_WORD`, the ball round its pixels' normals, its centre and radius as four
+ *  halves (`spPdfBallWords`), which tells the directions below the horizon of every one of them. */
+export const PDF_LOBE_WORDS = 7
+/** The first word of a probe's ball of normals in its record (`PDF_LOBE_WORDS`). */
+export const PDF_BALL_WORD = 5
 /** Words an entry of the scene rays' list holds: the ray's texel (`x | y << 16`). */
 export const SCENE_RAY_WORDS = 1
 

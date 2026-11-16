@@ -63,13 +63,18 @@ test('a still direction’s images climb an image at a time to the longest, what
 })
 
 type RayPdf = {
-  spRayPdf: (index: number, t: number[], lit: boolean, share: number, mover: boolean) => number
+  spRayPdf: (...args: [number, number[], number[], boolean, number, boolean]) => number
 }
 
-/** The probability the rays sort direction `t` by, its cosine lobes' being `cosine` (under the minimum of 0.005, or far above). */
+/** The probability the rays sort direction `t` by, its cosine lobes' being `cosine` (under the minimum of 0.005, or far above), its
+ *  ray asked by a pixel the probe stands for. */
 const pdfOf = (cosine: number, t: number[], share: number, mover: boolean) => {
-  const scope = { sp: { weights: [0, 0, 0.005, 0] }, spCosinePdf: () => cosine }
-  return shaderRun<RayPdf>(rays, ['spRayPdf'], scope).spRayPdf(0, t, true, share, mover)
+  const scope = {
+    sp: { weights: [0, 0, 0.005, 0] },
+    spCosinePdf: () => cosine,
+    spPdfWanted: () => true,
+  }
+  return shaderRun<RayPdf>(rays, ['spRayPdf'], scope).spRayPdf(0, t, [0, 0, 1], true, share, mover)
 }
 
 test('a direction whose history holds a mover’s light is sorted above every other, even where the lobes would give its ray away', () => {
