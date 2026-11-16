@@ -215,7 +215,7 @@ function refresh(
 ) {
   let seen = p.seen.get(mat)
   const first = !seen
-  awaitCompiler(p, mat)
+  awaitCompiler(p, mat, entry)
   if (!seen) {
     seen = surfaceSeen(entry.rank)
     p.seen.set(mat, seen)
@@ -318,17 +318,20 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
  *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
  *  hold's end — the scene moved in place, the shadow pages over them cut again. */
 function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
-  for (const mat of p.compiling) {
-    const entry = p.entries.get(variantPlain(mat))
-    if (!entry) continue
-    refresh(p, mat, entry, layers)
-    if (!isHeld(p, entry)) p.released.add(mat)
-  }
+  for (const entry of p.compiling)
+    for (const worn of entry.wornBy) {
+      const mat = worn.deref()
+      if (!mat) continue
+      refresh(p, mat, entry, layers)
+      if (!isHeld(p, entry)) p.released.add(mat)
+    }
   p.compiling.clear()
 }
 
-/** The places of a surface the collector took, handed out again. */
+/** The places of a surface the collector took, handed out again; its record no longer waits for the
+ *  material graph's compiler (`compiling`). */
 function release(p: MaterialRecords, entry: MaterialEntry) {
+  p.compiling.delete(entry)
   p.freed.push(entry.rank)
   if (entry.lobes >= 0) p.lobesFreed.push(entry.lobes)
   freeGraphBlock(p, entry)
