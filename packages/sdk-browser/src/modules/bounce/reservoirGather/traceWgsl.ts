@@ -1,4 +1,7 @@
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
@@ -6,7 +9,10 @@ import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../../gpu/core/ligh
 import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
+import {
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 import { RESERVOIR_WGSL, reservoirPoolEntries } from './commonWgsl.ts'
 

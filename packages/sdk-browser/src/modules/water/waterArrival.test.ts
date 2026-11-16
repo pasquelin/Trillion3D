@@ -46,7 +46,11 @@ test('a world that comes to draw water draws on without its code, and a read wai
     assert.equal(served.tries(), 0, 'switched off: nothing fetched')
     session.switchWater(true)
     await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(session.waterCommands(), 0, 'drawn without the water while its code is on its way'),
+      assert.equal(
+        session.waterCommands(),
+        0,
+        'drawn without the water while its code is on its way',
+      ),
     )
     await session.draw(2)
     assert.ok(session.waterCommands() > 0, 'the water is drawn once its code arrived')

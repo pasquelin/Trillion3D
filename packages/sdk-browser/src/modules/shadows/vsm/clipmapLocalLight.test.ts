@@ -1,7 +1,11 @@
 // The local lights' moving bias, mobility and mip mode, as the clipmap's siblings build them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_MAP_COARSE, VSM_MAP_COARSE_KEEPS_DYNAMIC, vsmLocalMipLevel } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAP_COARSE,
+  VSM_MAP_COARSE_KEEPS_DYNAMIC,
+  vsmLocalMipLevel,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { VsmMapIds } from './mapIds.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData, type VsmLocalLightInput } from './localLight.ts'

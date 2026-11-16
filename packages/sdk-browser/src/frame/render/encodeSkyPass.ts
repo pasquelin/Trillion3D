@@ -59,6 +59,13 @@ export function encodeSkyPass(
   colour.view = gpu.hdrView!
   blendDepth.view = gpu.depthView!
   // The atmosphere skips the pixels of the dome only when every sky run of the view was drawn: a run waiting for its program is drawn at a later image.
-  const drawn = drawPass(rt, device, encoder, pipelines, view, inPass ? backdrop?.drawSkyBackdrop : undefined)
+  const drawn = drawPass(
+    rt,
+    device,
+    encoder,
+    pipelines,
+    view,
+    inPass ? backdrop?.drawSkyBackdrop : undefined,
+  )
   setSkyDrawn(rt, drawn.first || before || (drawn.encoded > 0 && drawn.waiting === 0))
 }

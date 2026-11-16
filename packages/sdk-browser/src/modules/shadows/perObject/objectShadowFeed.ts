@@ -14,7 +14,10 @@ import {
   type ObjectShadowSubject,
   type ObjectShadowTableInput,
 } from './objectShadowSubjects.ts'
-import { OBJECT_SHADOW_DEFAULTS, type ObjectShadowSettings } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
+import {
+  OBJECT_SHADOW_DEFAULTS,
+  type ObjectShadowSettings,
+} from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import { volumetricShadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import {
   objectShadowCastersOf,

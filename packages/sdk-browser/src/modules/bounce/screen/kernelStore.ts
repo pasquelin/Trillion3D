@@ -1,4 +1,7 @@
-import { madeForPrograms, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  madeForPrograms,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { hasSubgroups, hasSubgroupsOf, uniformSubgroupLanes } from '../../../gpu/core/subgroups.ts'
 import {
   MARCH_VIRTUAL_LANES,
@@ -10,10 +13,7 @@ import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { groupWidth } from '../../../gpu/dispatch/grid.ts'
 import { track } from '../../../lighting/deferred/compileLedger.ts'
 import type { MeshStageKernel } from '../../../lighting/bounce/screen/meshStage.ts'
-import type {
-  ScreenProbeHearers,
-  ScreenProbeStore,
-} from '../../../lighting/bounce/screen/store.ts'
+import type { ScreenProbeHearers, ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
 import { meshStageKernel } from './meshStageKernel.ts'
 import { startedScreenStage, type ScreenProbeStage, type StartedScreenStage } from './stage.ts'
 import {

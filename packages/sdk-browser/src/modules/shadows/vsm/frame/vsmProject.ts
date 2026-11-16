@@ -12,7 +12,10 @@ import {
 } from '../projection/projectionPass.ts'
 import { encodeVsmHairProjection, vsmHairMasks } from '../projection/hairProjectionPass.ts'
 import { releaseVsmHairProjection } from '../../../../lighting/shadows/vsm/setHeld.ts'
-import { PER_LIGHT_MASK_LAYERS, onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import {
+  PER_LIGHT_MASK_LAYERS,
+  onePassMaskFormat,
+} from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
 import { encodeVsmVisualize, vsmVisualizeRequest } from '../projection/visualizePass.ts'
@@ -34,7 +37,10 @@ import {
   idleRayTraced,
   type RayTracedPlan,
 } from './vsmRayTraced.ts'
-import { sunCount, VSM_PROJECTION_MAX_PASS_LIGHTS } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
+import {
+  sunCount,
+  VSM_PROJECTION_MAX_PASS_LIGHTS,
+} from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import {
   capsuleCastsDirect,
   capsuleLightMask,
@@ -58,7 +64,10 @@ import {
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../hair/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
-import { followVsmDescentPeak, noteVsmRequestSet } from '../../../../lighting/shadows/vsm/traversal/requests.ts'
+import {
+  followVsmDescentPeak,
+  noteVsmRequestSet,
+} from '../../../../lighting/shadows/vsm/traversal/requests.ts'
 import {
   shadowPageComputeGroup,
   shadowPageComputeLayout,
@@ -93,19 +102,32 @@ import {
   type ClassicSettings,
   type ClassicSun,
 } from '../../../../lighting/shadows/classic/classicView.ts'
-import type { SunCascadeSettings, Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
+import type {
+  SunCascadeSettings,
+  Written,
+} from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'
 import { encodeVsmRender } from '../render/renderPass.ts'
-import { vsmSortedExtraRecords, vsmViewsLaid } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  vsmSortedExtraRecords,
+  vsmViewsLaid,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { outOfMemoryContext } from '../../../../session/memory/outOfMemory.ts'
 import { vsmShadowTessellation } from '../../../displacement/shadows/engine.ts'
-import { bindCasterInputs, casterDecode, ensureCasterFeed } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import {
+  bindCasterInputs,
+  casterDecode,
+  ensureCasterFeed,
+} from '../../../../lighting/shadows/casters/casterFeed.ts'
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
-import { VSM_RENDER_RECORD_BYTES, vsmRecordCapacity } from '../../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_RENDER_RECORD_BYTES,
+  vsmRecordCapacity,
+} from '../../../../lighting/shadows/vsm/constants.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { projectionDenoise, projectionImage, type ProjectionImage } from './projectionImage.ts'
 

@@ -109,14 +109,15 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!code) return codeRefused(rt)
   if (!selection) return
   selection.placementBoxes()
-  const rigging = code.createGpuBounceProbes(
-    device,
-    selection.placementExtent(),
-    { boxes: () => runningBoxes(rt) },
-    () => lights.buffer!,
-    () => screenProbeSettingsOf(rt),
-    { phase: () => lightingPhase(rt) },
-  )
+  const rigging = code
+    .createGpuBounceProbes(
+      device,
+      selection.placementExtent(),
+      { boxes: () => runningBoxes(rt) },
+      () => lights.buffer!,
+      () => screenProbeSettingsOf(rt),
+      { phase: () => lightingPhase(rt) },
+    )
     .then((probes) => {
       // Made for a device that is gone, or for a bounce its module's stop gave back meanwhile (`releaseBounce`): kept by none.
       if (rt.gpu.device !== device || bounce.pending !== rigging) {

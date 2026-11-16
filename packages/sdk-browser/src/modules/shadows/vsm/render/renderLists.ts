@@ -5,7 +5,11 @@
  */
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
 import { VSM_RENDER_RECORD_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
-import { LIST_FLOOR, type VsmListName, type VsmListSizes } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  LIST_FLOOR,
+  type VsmListName,
+  type VsmListSizes,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import type { VsmRenderContext } from './renderPipes.ts'
 
 /** The records the held list of `ctx` holds: what a frame keeps when the room refuses its growth. */

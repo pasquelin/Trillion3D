@@ -14,7 +14,10 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { askSpheresPipeline, beginSpheresPass } from '../../lighting/debugSpheres.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
-import { DEBUG_CUBE_VERTICES, TV_DEBUG_VISUALIZE_WGSL } from '../../lighting/translucency/debugWgsl.ts'
+import {
+  DEBUG_CUBE_VERTICES,
+  TV_DEBUG_VISUALIZE_WGSL,
+} from '../../lighting/translucency/debugWgsl.ts'
 import type { PublishedVolume } from './gpu.ts'
 import { TRANSLUCENCY_CASCADES } from '../../lighting/translucency/layout.ts'
 

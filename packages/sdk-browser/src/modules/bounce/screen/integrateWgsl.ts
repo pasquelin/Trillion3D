@@ -28,7 +28,10 @@ import { LOBE_AXIS_WGSL } from '../../../lighting/lobeAxisWgsl.ts'
 import { BOUNCED_OCCLUSION } from '../../../lighting/bounce/screen/indirectWgsl.ts'
 import { spCoefficientAtTexture } from './probeTileWgsl.ts'
 import { spWay, spWeights } from './probesWgsl.ts'
-import { INTEGRATE_TILE_MODE, INTEGRATE_TILE_MODE_COUNT } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  INTEGRATE_TILE_MODE,
+  INTEGRATE_TILE_MODE_COUNT,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** Where the integration finds what it reads: the probes' pixels, each tile's adaptive probes (their count, their list), the
  *  probes' share of rays that move, their irradiance and their filtered radiance, the lobes of the pixels (the physical lobes target), the surfaces' base colour

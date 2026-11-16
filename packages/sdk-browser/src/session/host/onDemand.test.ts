@@ -104,13 +104,25 @@ test('a refused round’s pause ends on the engine’s clock: a timer that fires
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const before = stillClock(1000)
   try {
-    const code = onDemand('decals', () => Promise.reject(new Error('CHUNK_MISSING')), () => {})
+    const code = onDemand(
+      'decals',
+      () => Promise.reject(new Error('CHUNK_MISSING')),
+      () => {},
+    )
     const holder = { paused: 0 }
-    code.waitArrival(holder, () => {}, (held) => void held.paused++)
+    code.waitArrival(
+      holder,
+      () => {},
+      (held) => void held.paused++,
+    )
     code.get()
     await code.settled()
     t.mock.timers.tick(RETRY_AFTER_CAP_MS)
-    assert.deepEqual([holder.paused, code.resting()], [0, true], 'the clock within the pause: not told')
+    assert.deepEqual(
+      [holder.paused, code.resting()],
+      [0, true],
+      'the clock within the pause: not told',
+    )
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
       assert.equal(code.resting(), false)

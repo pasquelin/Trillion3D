@@ -83,5 +83,9 @@ test('the lit passes read the volumes’ shadows only where a volume its module 
   assert.equal(volumeShadowsOn(rt), false, 'the module off: the lit program holds no read of them')
   rt.context.volumesGate!.drawn = true
   Object.assign(rt.context, { sparseVolumesFile: undefined })
-  assert.equal(volumeShadowsOn(rt), false, 'no sparse volumes file: no volume drawn, no read of them')
+  assert.equal(
+    volumeShadowsOn(rt),
+    false,
+    'no sparse volumes file: no volume drawn, no read of them',
+  )
 })

@@ -33,7 +33,11 @@ test('the probes follow no sky light while the sky is not shown, its whole light
   landSky(rt)
   followGlobalLighting(rt, probes)
   assert.ok(rt.bounce.skyColour > 0, 'its light once shown')
-  assert.equal(discarded, rt.bounce.historyLost ? 1 : 0, 'a big change of the lighting, where the setting allows')
+  assert.equal(
+    discarded,
+    rt.bounce.historyLost ? 1 : 0,
+    'a big change of the lighting, where the setting allows',
+  )
 })
 
 test("the landing taken at the frame's entry raises the sky's epoch once", () => {

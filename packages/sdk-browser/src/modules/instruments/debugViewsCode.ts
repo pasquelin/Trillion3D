@@ -30,7 +30,10 @@ import {
   disposeCloudShadowDebug,
   encodeCloudShadowDebug,
 } from '../../frame/render/encodeCloudShadowDebug.ts'
-import { disposeLightGridDebug, encodeLightGridDebug } from '../../lighting/tiles/debug/gridDebug.ts'
+import {
+  disposeLightGridDebug,
+  encodeLightGridDebug,
+} from '../../lighting/tiles/debug/gridDebug.ts'
 import {
   disposeTranslucencyVolumeDebug,
   encodeTranslucencyVolumeDebug,

@@ -15,7 +15,10 @@ import {
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { vsmWriteDepthFromDeviceZ } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import { classicBiasWord, writeClassicView } from '../../../../lighting/shadows/classic/classicView.ts'
+import {
+  classicBiasWord,
+  writeClassicView,
+} from '../../../../lighting/shadows/classic/classicView.ts'
 import {
   VSM_PROJECTION_HEADER_WORDS,
   VSM_PROJECTION_LIGHT_WORD,

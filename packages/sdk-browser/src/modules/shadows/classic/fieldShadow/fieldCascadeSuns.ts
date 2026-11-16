@@ -9,8 +9,15 @@ import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layout.ts'
 import { createSunCascades, sunCascadesOf } from '../../vsm/frame/classicSunCascades.ts'
 import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
-import { viewCascadesAt, writeFieldReach } from '../../../../lighting/shadows/classic/classicView.ts'
-import { createViewCascades, shadowFadeoutOf, type Written } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
+import {
+  viewCascadesAt,
+  writeFieldReach,
+} from '../../../../lighting/shadows/classic/classicView.ts'
+import {
+  createViewCascades,
+  shadowFadeoutOf,
+  type Written,
+} from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import {
   createFieldCascade,
   fieldCascade,

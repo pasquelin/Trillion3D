@@ -200,6 +200,6 @@ test('a value forgotten is made again: by its key, or every key of the device, n
   assert.notEqual(byKey(one, 'a'), a, 'its key forgotten')
   assert.equal(byKey(one, 'b'), b, 'another key kept')
   byKey.forget(one)
-  assert.notEqual(byKey(one, 'b'), b, "every key of the device forgotten")
+  assert.notEqual(byKey(one, 'b'), b, 'every key of the device forgotten')
   assert.equal(byKey(two, 'a'), other, 'another device kept')
 })

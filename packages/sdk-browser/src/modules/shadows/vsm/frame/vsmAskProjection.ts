@@ -2,7 +2,11 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { pickKeyOf } from '../../../../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../../../../frame/prepare/lit.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
-import { compiledOrSwapped, firstImageShown, track } from '../../../../lighting/deferred/compileLedger.ts'
+import {
+  compiledOrSwapped,
+  firstImageShown,
+  track,
+} from '../../../../lighting/deferred/compileLedger.ts'
 import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
 import {
   localsPipeline,
@@ -12,7 +16,11 @@ import {
   type Pipelines,
 } from '../projection/projectionPipelines.ts'
 import type { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
-import { shadowsBatched, shadowsOn, shadowsOnePass } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import {
+  shadowsBatched,
+  shadowsOn,
+  shadowsOnePass,
+} from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 
 /**

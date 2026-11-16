@@ -6,7 +6,10 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createScreenReflection } from '../../lighting/reflections/gpu.ts'
 import { traceGroups, type TraceInputs } from './trace/traceGroups.ts'
-import { REFLECTION_TRACE_BINDINGS as B, traceLayouts } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_TRACE_BINDINGS as B,
+  traceLayouts,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 
 installGpuGlobals()
 

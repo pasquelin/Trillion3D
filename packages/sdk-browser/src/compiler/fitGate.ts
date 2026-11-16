@@ -78,7 +78,11 @@ export async function compilerForFit(root: Object3D) {
   const world = worldOf(root)
   const stop = world && worldPartsOf(world)?.modules.compiler.signal()
   return {
-    async fitRagdollInPage(source: BrowserSource, job: BrowserListOptions, forced: readonly number[]) {
+    async fitRagdollInPage(
+      source: BrowserSource,
+      job: BrowserListOptions,
+      forced: readonly number[],
+    ) {
       if (!stop) return fitRagdollInPage(source, job, forced)
       // A signal of the fit's own, following the page's and the world's: both let go as it ends,
       // so the world's long-lived stop holds nothing of a fit past it.

@@ -1,5 +1,9 @@
 import { VSM_POOL_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
-import { vsmLayout, type VsmLayout, type VsmResourceOptions } from '../../../lighting/shadows/vsm/layout.ts'
+import {
+  vsmLayout,
+  type VsmLayout,
+  type VsmResourceOptions,
+} from '../../../lighting/shadows/vsm/layout.ts'
 import { vsmResourceBytes } from '../../../lighting/shadows/vsm/layoutBytes.ts'
 import type { ShrunkPool } from '../../../session/memory/outOfMemory.ts'
 

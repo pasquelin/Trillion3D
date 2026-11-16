@@ -96,7 +96,11 @@ test("the stop keeps the meshes' grid a reflections' meshes' stage culls through
   Object.assign(rt.gpu, { reflection })
   releaseBounce(rt)
   assert.deepEqual([destroyed, screen.meshes.grid.view], [0, view], 'kept, the one grid')
-  assert.equal(reflection.traced.meshes.grid, screen.meshes.grid, 'the reflections cull through it still')
+  assert.equal(
+    reflection.traced.meshes.grid,
+    screen.meshes.grid,
+    'the reflections cull through it still',
+  )
   // Their stage made anew, none culls through it: the next stop gives it back.
   reflection.traced.meshes.grid = { view: undefined } as never
   releaseBounce(rt)

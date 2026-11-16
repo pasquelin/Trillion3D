@@ -136,7 +136,11 @@ test('the compiler refused: within its pause no compile is reached, no round ask
     assert.equal(await settledNow(served.demand.settled()), true, 'no round under way')
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
-      assert.equal(programOf(surface), undefined, 'the first ask after the pause starts the next round')
+      assert.equal(
+        programOf(surface),
+        undefined,
+        'the first ask after the pause starts the next round',
+      )
       assert.equal(served.asked(), HTTP_ATTEMPTS + 1)
       await served.demand.settled()
       assert.equal(served.demand.arrived, true)

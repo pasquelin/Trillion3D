@@ -305,7 +305,6 @@ export function beginDenoiseFrame(device: GPUDevice) {
   if (state) state.slot = 0
 }
 
-
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
 function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
   const held = state.tiles

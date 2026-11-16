@@ -30,7 +30,10 @@ import {
 } from './objectShadowProjectWgsl.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
 import { TRANSLUCENT_SHADOW_TARGETS } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
-import { writeShadowTile, type TranslucentShadowSlot } from '../../../lighting/shadows/perObject/transmissionAtlas.ts'
+import {
+  writeShadowTile,
+  type TranslucentShadowSlot,
+} from '../../../lighting/shadows/perObject/transmissionAtlas.ts'
 
 /**
  * THE PROJECTION PASSES OF THE TRANSLUCENT OBJECT SHADOWS (`objectShadowProjectWgsl.ts`): the subjects of a frame are grouped once by light and written into a storage

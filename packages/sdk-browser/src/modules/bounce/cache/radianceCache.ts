@@ -13,7 +13,11 @@ import {
   type FrameAtlases,
 } from './frameAtlases.ts'
 import { resetList } from '../../../gpu/dispatch/list.ts'
-import { encodeLitList, type LitListResources, type LitListRun } from '../../../lighting/rays/hit/listPasses.ts'
+import {
+  encodeLitList,
+  type LitListResources,
+  type LitListRun,
+} from '../../../lighting/rays/hit/listPasses.ts'
 import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { atlasLimitFailure } from '../../../lighting/bounce/limits.ts'
 import {

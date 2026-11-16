@@ -46,7 +46,9 @@ function shownNotes(seen: Seen, showing: readonly string[], k: number, arrived: 
       red = true
     } else if (view.drawn > k + arrived.length) red = true
     else if (view.drawn > k) {
-      notes.push(`${key} drew ${view.drawn - k} images past K for the code of [${arrived}] arriving`)
+      notes.push(
+        `${key} drew ${view.drawn - k} images past K for the code of [${arrived}] arriving`,
+      )
       listed = true
     } else if (view.first > 1) {
       notes.push(`${key} first drawn ${view.first - 1} ticks after the change`)

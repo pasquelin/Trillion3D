@@ -3,10 +3,7 @@ import { beginTaaFrame, encodeTaaPass, taaRenderMatrix } from './frame.ts'
 import { createTaaFrameState } from './frameState.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeVelocity } from './velocityFrame.ts'
-import {
-  noteTessellating,
-  tessellationDrawable,
-} from '../../visibility/tessellation/wanted.ts'
+import { noteTessellating, tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'

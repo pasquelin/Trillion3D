@@ -1,4 +1,7 @@
-import type { ClosureNode, Operand } from '../../../../sdk-core/src/world/material/graph/closures.ts'
+import type {
+  ClosureNode,
+  Operand,
+} from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'

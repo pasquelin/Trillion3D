@@ -1,4 +1,7 @@
-import type { ShadowField, ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import type {
+  ShadowField,
+  ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   tessellationAsked,

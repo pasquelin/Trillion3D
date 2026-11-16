@@ -4,10 +4,7 @@ import {
   GROUP_GRID_WGSL,
   WORKGROUP_THREADS_WGSL,
 } from '../../../gpu/dispatch/grid.ts'
-import {
-  TESS_DECLARATIONS as D,
-  TESS_BINDINGS,
-} from '../../../visibility/tessellation/bindings.ts'
+import { TESS_DECLARATIONS as D, TESS_BINDINGS } from '../../../visibility/tessellation/bindings.ts'
 import {
   ARG_END,
   ARG_START,
@@ -32,10 +29,7 @@ import {
 } from '../queueWgsl.ts'
 import { PATCH_SHAPE_WGSL } from '../shapeWgsl.ts'
 import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../../../visibility/shader/pageWgsl.ts'
-import {
-  PAGE_NORMAL_WGSL,
-  PAGE_POINTS_WGSL,
-} from '../../../visibility/shader/pageGeometryWgsl.ts'
+import { PAGE_NORMAL_WGSL, PAGE_POINTS_WGSL } from '../../../visibility/shader/pageGeometryWgsl.ts'
 import { visTriangle } from '../../../visibility/visWords.ts'
 import { vsmBindingsWgsl } from '../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'

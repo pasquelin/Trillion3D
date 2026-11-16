@@ -1,6 +1,9 @@
 // When the accumulation starts over, and how the blocks of an image's dispatches are written.
 import { pathTracingBytes } from './gpuState.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { skyTableMips, skyTableSize } from '../../lighting/skyTable/skyTableWgsl.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

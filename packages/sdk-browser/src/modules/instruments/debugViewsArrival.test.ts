@@ -189,9 +189,7 @@ test("the release retires the surface cache views' parts whole with the image th
   const { passSlot } = await loadCode()
   try {
     const retiredWhole = await materialParts(session)
-    await retiredWhole(() =>
-      assert.equal(passSlot.release!(session.rt), true, 'it held the view'),
-    )
+    await retiredWhole(() => assert.equal(passSlot.release!(session.rt), true, 'it held the view'))
   } finally {
     session.close()
     served.restore()

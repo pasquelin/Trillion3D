@@ -14,7 +14,10 @@ import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts
 import type { HairShadowSource } from '../../../hair/view/engine.ts'
 import { HAIR_ALL_TILES_DISPATCH } from '../../../hair/visibility/engine.ts'
 import { vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
-import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import {
+  onePassMaskFormat,
+  VSM_SUN_MASK_FORMAT,
+} from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import {
   localsPipeline,
   passesOf,

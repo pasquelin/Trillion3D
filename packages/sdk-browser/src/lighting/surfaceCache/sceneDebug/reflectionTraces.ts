@@ -123,7 +123,10 @@ function encodeReflectionTraces(
 }
 
 /** The text of the view from the words read back (`NO_TEXT` before the first): the grid texel, then, where it casts a ray, the distance and the radiance. */
-function reflectionTraceText(reader: ReflectionKept['reader'], words: Float32Array): readonly string[] {
+function reflectionTraceText(
+  reader: ReflectionKept['reader'],
+  words: Float32Array,
+): readonly string[] {
   if (!reader.ready || words[2] === 0) return NO_TEXT
   const lines = [`Pixel: ${words[0]} ${words[1]}`]
   if (words[2] === 2) {

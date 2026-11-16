@@ -2,7 +2,10 @@ import { DAG_BINDING, dagReadGroupEntries } from '../../../geometry/dag/shader/b
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
-import { surfaceHitCardsEntries, surfaceHitEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import {
+  surfaceHitCardsEntries,
+  surfaceHitEntries,
+} from '../../../lighting/surfaceCache/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import { COMPOSITE_BINDINGS, CONVERT_BINDINGS } from './gatherWgsl.ts'
 import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'

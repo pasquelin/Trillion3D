@@ -7,10 +7,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { spHistory } from './screen/historyWgsl.ts'
-import {
-  probeFilterShader,
-  traceScreenShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { probeFilterShader, traceScreenShader } from '../../modules/bounce/kit.fixture.ts'
 import { spVectors } from './screen/vectorsWgsl.ts'
 import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
 

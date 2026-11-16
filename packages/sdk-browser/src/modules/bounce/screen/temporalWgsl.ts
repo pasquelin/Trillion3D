@@ -13,7 +13,11 @@ import { SP_BENT_WGSL, spHistory } from '../../../lighting/bounce/screen/history
 import { spOcclusionCells } from './occlusionCellsWgsl.ts'
 import { spFresh } from './preBlurWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  PIXEL_TILE_SIDE,
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { spYoungTiles } from './youngWgsl.ts'
 
 /** What the temporal pass binds of the pixels: the image's normals and flags, this image's occlusion, the last image's history, shading,

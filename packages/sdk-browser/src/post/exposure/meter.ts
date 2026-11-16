@@ -5,10 +5,7 @@ import {
   EXPOSURE_MIDDLE_GREY,
   type ExposureValues,
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
-import {
-  exposureMeasureOf,
-  type MeterMeasured,
-} from '../../modules/autoExposure/meter/engine.ts'
+import { exposureMeasureOf, type MeterMeasured } from '../../modules/autoExposure/meter/engine.ts'
 import {
   meterNote,
   noteImage,

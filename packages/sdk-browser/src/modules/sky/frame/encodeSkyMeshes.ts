@@ -1,12 +1,20 @@
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { skyLightCubeWidth, skyLightSource } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
+import {
+  skyLightCubeWidth,
+  skyLightSource,
+} from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { createViewScale } from '../../../frame/view/viewScale.ts'
 import { createViewGpuTiming } from '../../../frame/prepare/timing.ts'
 import { NO_OVERRIDES } from '../../../frame/backend/state/viewOverrides.ts'
 import { createWebgpuView, type WebgpuView } from '../../../frame/backend/state/view.ts'
 import { viewRenderer } from '../../../frame/backend/state/viewRenderer.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { createSkyShown, skyMoved, skyTilesLanded, type SkyShown } from '../../../frame/render/skyShown.ts'
+import {
+  createSkyShown,
+  skyMoved,
+  skyTilesLanded,
+  type SkyShown,
+} from '../../../frame/render/skyShown.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import { CUBE_FACES } from '../skyLight/layout.ts'
 import { faceViewCamera } from '../skyLight/captureScene.ts'
@@ -220,12 +228,7 @@ export function renderSkyMeshes(rt: WebgpuPagesRuntime, main: ViewCamera) {
  * read alone, and says nothing of the frame's. A failure is said once, and the faces are not drawn
  * again until the plan's sky surfaces `items` are made again.
  */
-function drawFaces(
-  rt: WebgpuPagesRuntime,
-  at: Held,
-  count: number,
-  items: readonly unknown[],
-) {
+function drawFaces(rt: WebgpuPagesRuntime, at: Held, count: number, items: readonly unknown[]) {
   const { run } = rt
   const outer = run.frameHeld
   let owes = false

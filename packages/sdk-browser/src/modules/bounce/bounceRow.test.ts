@@ -29,7 +29,10 @@ test('the row wants every image the bounce is asked in, whatever gathers its pix
 
 test('without the bounce the row wants no image, whatever gathers its pixels: the reservoirs gather none', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false)), false)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherMethod: 'irradianceField' })), false)
+  assert.equal(
+    BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherMethod: 'irradianceField' })),
+    false,
+  )
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { ...RESERVOIRS })), false)
 })
 

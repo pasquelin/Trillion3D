@@ -39,7 +39,11 @@ import {
 } from '../../lighting/deferred/litSurfaceWgsl.ts'
 import type { TileClass } from '../../lighting/deferred/tileClass.ts'
 import { LOBES_TARGET_WGSL } from '../../lighting/direct/lobesWgsl.ts'
-import { lightingBase, pixelCellWgsl, type LightingBindings } from '../../lighting/direct/lightingWgsl.ts'
+import {
+  lightingBase,
+  pixelCellWgsl,
+  type LightingBindings,
+} from '../../lighting/direct/lightingWgsl.ts'
 import { lightTraits } from '../../lighting/direct/lightReachWgsl.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'

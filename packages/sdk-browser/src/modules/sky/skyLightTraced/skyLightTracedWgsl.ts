@@ -7,18 +7,17 @@ import {
   sampleSphereEven,
   uniformDiskConcentric,
 } from '../../../../../math/src/wgsl/sampling.ts'
-import {
-  voxelNamesOf,
-  voxelParamsWgsl,
-  voxelTraversalWgsl,
-} from '../../hair/view/engine.ts'
+import { voxelNamesOf, voxelParamsWgsl, voxelTraversalWgsl } from '../../hair/view/engine.ts'
 import { UNLIT_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { PT_RANDOM_WGSL } from '../../../lighting/randomWgsl.ts'
 import { PT_SKY_WGSL } from '../../../lighting/skyTable/skyTableWgsl.ts'
 import { RAY_ORIGIN_WGSL } from '../../../lighting/rays/rayOriginWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { SKY_ALBEDO_WGSL, SKY_MODEL_WGSL } from './skyLightTracedModelWgsl.ts'

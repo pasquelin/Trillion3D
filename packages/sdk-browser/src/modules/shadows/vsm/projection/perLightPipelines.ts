@@ -7,7 +7,10 @@ import {
   computeStorageTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { preparedComputePipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  preparedComputePipeline,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { VSM_PER_LIGHT_ENTRY, vsmPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'

@@ -3,7 +3,10 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { rootWorldBox } from '../../../../geometry/selection/rootWorld.ts'
 import { shadowRootAt, shadowRootCount } from '../../../../lighting/shadows/casters/shadowRoots.ts'
-import { MOBILITY_OFTEN_MOVING, MOBILITY_SHADOWLESS } from '../../../../lighting/shadows/mobilityBits.ts'
+import {
+  MOBILITY_OFTEN_MOVING,
+  MOBILITY_SHADOWLESS,
+} from '../../../../lighting/shadows/mobilityBits.ts'
 import {
   CascadeSphere,
   cascadeCount,

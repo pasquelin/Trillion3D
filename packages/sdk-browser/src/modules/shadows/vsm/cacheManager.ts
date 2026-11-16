@@ -19,7 +19,10 @@ import { VsmLightCache, vsmCacheKey, type VsmShadowType } from './lightCache.ts'
 import type { VsmMapIds } from './mapIds.ts'
 import { VsmWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { VSM_DEFAULT_SHADOWS, type VsmLightMove } from '../../../lighting/shadows/vsm/mapSettings.ts'
+import {
+  VSM_DEFAULT_SHADOWS,
+  type VsmLightMove,
+} from '../../../lighting/shadows/vsm/mapSettings.ts'
 import { noteFit, noteOverflow, vsmViewAsks, type VsmViewAsks } from './poolAsks.ts'
 
 interface VsmCacheManagerOptions {

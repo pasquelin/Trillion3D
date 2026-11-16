@@ -99,7 +99,11 @@ test('switched off while the host runs, the host is told to stop, let go, and th
   const [host] = HostWorker.started
   assert.ok(host, 'the host started')
   modules.set('compiler', false)
-  assert.deepEqual(host!.posted.at(-1), { type: 'input', line: COMPILER_CANCEL_LINE }, 'told to stop')
+  assert.deepEqual(
+    host!.posted.at(-1),
+    { type: 'input', line: COMPILER_CANCEL_LINE },
+    'told to stop',
+  )
   // The host stops as the cancel line asks: its end, no file kept.
   host!.onmessage?.({ data: { type: 'end', end: { exit: 1, files: new Map() } } })
   await assert.rejects(fit, { code: 'MODULE_OFF', message: /^A ragdoll's fit asks the compiler/ })
@@ -144,7 +148,8 @@ test("a fit ended lets go of the world's stop and of the page's signal", async (
   const { release } = standInFit(t)
   const { fitRagdollInPage } = await compilerForFit(root)
   const page = new AbortController()
-  const heard = () => [stop(), page.signal].map((signal) => getEventListeners(signal, 'abort').length)
+  const heard = () =>
+    [stop(), page.signal].map((signal) => getEventListeners(signal, 'abort').length)
   const before = heard()
   const fit = fitRagdollInPage(source, { signal: page.signal }, [])
   release()
@@ -160,11 +165,15 @@ test('switched off while the run goes on, the fit is refused at once, the run en
   void fitRagdollInPage(source, {}, []).catch((error: unknown) => (ended = error))
   modules.set('compiler', false)
   await new Promise(setImmediate)
-  assert.equal((ended as { code?: string } | null)?.code, 'MODULE_OFF', 'refused before its run ends')
+  assert.equal(
+    (ended as { code?: string } | null)?.code,
+    'MODULE_OFF',
+    'refused before its run ends',
+  )
   release()
 })
 
-test("a fit the page stopped first keeps its own end, the module switched off meanwhile", async (t) => {
+test('a fit the page stopped first keeps its own end, the module switched off meanwhile', async (t) => {
   const { modules, root } = fitWorld()
   const { release } = standInFit(t, true)
   const { fitRagdollInPage } = await compilerForFit(root)

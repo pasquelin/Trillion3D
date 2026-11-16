@@ -44,7 +44,7 @@ function session(context: Record<string, unknown>, stage: object) {
   return { rt, asked }
 }
 
-test("the front layer traced: the trace ready once the front stage of its reflecting surface landed, started at once", async (t) => {
+test('the front layer traced: the trace ready once the front stage of its reflecting surface landed, started at once', async (t) => {
   const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
   t.after(served.restore)
   served.open()
@@ -58,7 +58,7 @@ test("the front layer traced: the trace ready once the front stage of its reflec
   assert.equal(reflectionsTraceReady(rt), true, 'ready once it landed')
 })
 
-test('the front layer not traced: its stage is none of the trace\'s', async (t) => {
+test("the front layer not traced: its stage is none of the trace's", async (t) => {
   const served = servedFamily('reflections', () => import('./reflectionsCode.ts'))
   t.after(served.restore)
   served.open()

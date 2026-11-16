@@ -18,7 +18,10 @@ import {
 } from '../sky/skyLight/engine.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from '../sky/read/engine.ts'
 import { encodeCaptureDiffuse } from './captureDiffuse.ts'
-import { holdReflectionCaptureRead, reflectionCaptureStandInCube } from '../../lighting/reflectionCapture/captureRead.ts'
+import {
+  holdReflectionCaptureRead,
+  reflectionCaptureStandInCube,
+} from '../../lighting/reflectionCapture/captureRead.ts'
 import { retryable } from '../../frame/io/captureSlot.ts'
 import { tellRunEnd, type ReflectionCaptureHearers, type RunEnd } from './captureRun.ts'
 import { CAPTURE_COPY_LAYOUT } from './captureWgsl.ts'

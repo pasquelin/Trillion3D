@@ -4,10 +4,7 @@ import {
   askLightFunctionPrograms,
   lightFunctionResources,
 } from '../../modules/lightFunctions/engine.ts'
-import {
-  heterogeneousShadowBufferOf,
-  volumeShadowsOn,
-} from '../../modules/volumes/engine.ts'
+import { heterogeneousShadowBufferOf, volumeShadowsOn } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
 import { lightProfileResources, profiledLights } from '../../modules/lightProfiles/engine.ts'
 import { picturedRectLights } from '../../modules/rectLightPictures/engine.ts'

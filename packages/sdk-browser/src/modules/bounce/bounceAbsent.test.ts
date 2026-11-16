@@ -57,7 +57,11 @@ test("a code refused at the preparation: the programs of the module off's image 
   t.after(session.close)
   await session.backend.prepare()
   assert.equal(session.rt.bounce.waking, true, 'the session wakes for its code')
-  assert.equal(pipelinesCompiling(session.rt.gpu.device), false, 'the preparation waited for them all')
+  assert.equal(
+    pipelinesCompiling(session.rt.gpu.device),
+    false,
+    'the preparation waited for them all',
+  )
   session.backend.render(cameraAt(0, 5))
   assert.equal(session.backend.metrics().imagesHeldEmpty, 0, 'the first image is drawn, never held')
   await session.backend.flush()

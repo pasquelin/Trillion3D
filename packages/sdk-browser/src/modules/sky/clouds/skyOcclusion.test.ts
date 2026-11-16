@@ -156,7 +156,8 @@ test('the run builds the sky occlusion where the sky light asks: the trace, then
   // The filter's pipeline compiles with the run, as the maps' own do (`cloudShadowStages`), and is
   // counted before the sky shows (`CloudShadowRun.settled`): landed, the first image that wants the
   // map builds it.
-  for (let tick = 0; tick < 5 && !run.settled; tick++) await new Promise((done) => setImmediate(done))
+  for (let tick = 0; tick < 5 && !run.settled; tick++)
+    await new Promise((done) => setImmediate(done))
   assert.ok(run.settled, "the filter's compile ended with the run's")
   const before = kit.dispatches.length
   const set = run.encode(encoder, input(light()))

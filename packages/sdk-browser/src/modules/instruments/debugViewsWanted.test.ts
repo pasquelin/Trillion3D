@@ -92,7 +92,10 @@ test('what the last image’s encode left of the settings is never read: a setti
     surfaceCacheViewCards: true,
   }
   assert.equal(debugViewsWanted(session({ stale })), false, 'the settings now ask none')
-  const asked = { context: { surfaceCacheViewCards: true }, stale: { surfaceCacheViewCards: false } }
+  const asked = {
+    context: { surfaceCacheViewCards: true },
+    stale: { surfaceCacheViewCards: false },
+  }
   assert.equal(debugViewsWanted(session(asked)), true, 'the setting written since the last image')
 })
 

@@ -4,7 +4,11 @@
 // stop, or a view parked or let go, gives back — as the pass slots call them once the family arrived
 // (`frame/slots/run.ts`).
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
-import { encodeSubsurfaceScattering, subsurfaceDebugSubmitted, subsurfaceSwitches } from './frame.ts'
+import {
+  encodeSubsurfaceScattering,
+  subsurfaceDebugSubmitted,
+  subsurfaceSwitches,
+} from './frame.ts'
 import { releaseSubsurface, releaseSubsurfaceView } from './release.ts'
 import { encodeSubsurfaceDebug } from './visualize.ts'
 

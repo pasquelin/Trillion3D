@@ -75,7 +75,11 @@ test("a move whose settings take more of the sun's maps: the set held stays size
   assert.equal(held.sunMaps, sunMaps, "not grown for the new settings' maps")
   assert.equal(held.res.layout.fullMapCapacity, tables)
   await landed(session, land, causes)
-  assert.equal(rt.lights.vsmLights?.plan[0]?.sunLevels, 24, "the next set takes the sun's 24 levels")
+  assert.equal(
+    rt.lights.vsmLights?.plan[0]?.sunLevels,
+    24,
+    "the next set takes the sun's 24 levels",
+  )
   assert.equal(shadowed(session), true)
 })
 
@@ -89,7 +93,11 @@ test('a set granted during a move (its maps past the tables) is asked what the h
   const list = rt.lights.vsmLights!.plan
   const granted = grantEngineVsm(rt, rt.gpu.device!, list, 2 * held.res.layout.fullMapCapacity)
   assert.ok(granted && granted !== held, 'granted in its place')
-  assert.equal(granted.res.layout.occlusion, true, "the held set's flags, whose programs are compiled")
+  assert.equal(
+    granted.res.layout.occlusion,
+    true,
+    "the held set's flags, whose programs are compiled",
+  )
   assert.equal(granted.poolAsked, held.poolAsked, 'at the pool it asked')
   assert.equal(setMoveOf(rt.lights)?.from, granted, 'the move holds it')
   await heldImages(session, granted, 2)

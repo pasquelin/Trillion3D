@@ -77,7 +77,10 @@ import {
 } from '../../lighting/lightSampling/layout.ts'
 import { FRONT_LIGHT_BINDINGS, FRONT_LIGHT_ENTRY, frontLightWgsl } from './frontLightWgsl.ts'
 import { FRONT_MARK } from '../../lighting/lightSampling/frontMark.ts'
-import { SAMPLED_PARAMS_WORDS, writeSampledParams } from '../../lighting/lightSampling/paramsWgsl.ts'
+import {
+  SAMPLED_PARAMS_WORDS,
+  writeSampledParams,
+} from '../../lighting/lightSampling/paramsWgsl.ts'
 import {
   HAIR_SURFACE_OCCLUSION,
   HAIR_SURFACE_TRACE_ENTRY,
@@ -2061,11 +2064,7 @@ const stageMakerOf =
 
 /** The kit's stages made at their first ask (`Kit.spatialDebug`, `spatialClosures`, `complexity`),
  *  and `release`, which gives the light complexity's resources back, retired. */
-function createAskedStages(
-  device: GPUDevice,
-  layouts: Layouts,
-  failed: (error: unknown) => void,
-) {
+function createAskedStages(device: GPUDevice, layouts: Layouts, failed: (error: unknown) => void) {
   const spatialDebug = [false, true].map((closures) =>
     lazily(() =>
       askedComputeStage(

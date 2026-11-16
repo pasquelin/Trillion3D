@@ -15,7 +15,11 @@ import { uploadProjectionData } from './frameUploads.ts'
 import { createVsmFrameState } from './frameState.ts'
 import { VsmMapIds } from './mapIds.ts'
 import { VSM_PROJECTION_LEVEL_BIAS_WORD } from '../../../lighting/shadows/vsm/projection/projectionData.ts'
-import { createVsmResources, vsmFrameParity, vsmFrameSetHeld } from '../../../lighting/shadows/vsm/resources.ts'
+import {
+  createVsmResources,
+  vsmFrameParity,
+  vsmFrameSetHeld,
+} from '../../../lighting/shadows/vsm/resources.ts'
 import {
   encodeVsmThrottle,
   keepVsmThrottle,
@@ -68,7 +72,14 @@ function writtenBiases(shadows: ReturnType<typeof settings>, pool: number) {
   // A session no world opened: its instruments run (`instrumentsRuns`), the clusters counted only
   // where its shadows ask their table.
   const rt = { context: {} }
-  encodeVsmThrottle(pass, { rt, device: fake.device, vsm, plan, throttle: held, strength: -1 } as never)
+  encodeVsmThrottle(pass, {
+    rt,
+    device: fake.device,
+    vsm,
+    plan,
+    throttle: held,
+    strength: -1,
+  } as never)
   const image = new ArrayBuffer(bytes)
   replayWrites(
     image,

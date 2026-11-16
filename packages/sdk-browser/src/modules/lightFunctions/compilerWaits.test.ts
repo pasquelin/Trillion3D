@@ -75,14 +75,22 @@ function lampAtRest() {
 
 test('a lamp whose graph waits for a refused compiler leaves no image waiting: drawn again at the pause’s end and at the arrival alone', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const served = servedFamily('materialGraph', () => import('../../materials/graph/graphCode.ts'), HTTP_ATTEMPTS)
+  const served = servedFamily(
+    'materialGraph',
+    () => import('../../materials/graph/graphCode.ts'),
+    HTTP_ATTEMPTS,
+  )
   served.open()
   const before = stillClock(1000)
   try {
     const { rt, causes, atlas, image, atlasImage } = lampAtRest()
     const apart = image()
     assert.equal(served.asked() > 0, true, 'the frame asked the compiler')
-    assert.deepEqual([apart.ready.length, apart.pending], [0, false], 'the lamp apart left out, not pending')
+    assert.deepEqual(
+      [apart.ready.length, apart.pending],
+      [0, false],
+      'the lamp apart left out, not pending',
+    )
     assert.equal(atlas.waiting, false, 'its slot not drawn, the atlas not waiting')
     assert.equal(lightFunctionsWaiting(rt), false, 'the view at rest is not drawn again')
     const changes = atlas.changes

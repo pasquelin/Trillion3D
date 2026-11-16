@@ -63,12 +63,7 @@ function frontOutputsOf(rt: WebgpuPagesRuntime, items = drawnBlendItems(rt.blend
  *  sampled lighting where `lit`, whose front stage writes `stage` (`frontStageOf`), as the settings
  *  read now — with a water surface counted where layers about to join bring one (`water`); none
  *  where no feature reads it. */
-function frontOutputsFor(
-  rt: WebgpuPagesRuntime,
-  lit: boolean,
-  stage: FrontOutputs,
-  water = false,
-) {
+function frontOutputsFor(rt: WebgpuPagesRuntime, lit: boolean, stage: FrontOutputs, water = false) {
   const { frontLayer } = rt.gpu.reflection!.settings(rt.context, waterFrontOf(rt, water))
   const sampledFront = lightsFrontLayer(rt)
   if (

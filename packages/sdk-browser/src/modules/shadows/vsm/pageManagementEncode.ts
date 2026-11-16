@@ -38,7 +38,11 @@ import {
   VSM_PM_GROUP_PER_PAGE,
   VSM_PM_GROUP_RESOURCES,
 } from './physicalPagesWgsl.ts'
-import { type VsmResources, vsmBindGroupEntries, vsmFrameParity } from '../../../lighting/shadows/vsm/resources.ts'
+import {
+  type VsmResources,
+  vsmBindGroupEntries,
+  vsmFrameParity,
+} from '../../../lighting/shadows/vsm/resources.ts'
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'

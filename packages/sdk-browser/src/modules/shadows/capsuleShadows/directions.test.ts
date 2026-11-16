@@ -88,7 +88,10 @@ test("a pass's programs and the light directions' are asked in the same image", 
 test("before the first image, which waits for it, the lightmap's program alone is asked", () => {
   const { device, sources } = session({}, false)
   const { programs, sky, lightmap } = programsOf(true, false)
-  assert.equal(indirectProgramsReady(device, programs, KEY, undefined, { data: DERIVE, sources }), false)
+  assert.equal(
+    indirectProgramsReady(device, programs, KEY, undefined, { data: DERIVE, sources }),
+    false,
+  )
   assert.equal(lightmap.pipe.asked, 1, "the lightmap's asked, the first image waiting for it")
   assert.equal(sky.pipe.asked + sky.pipe.started, 0, "the sky light's not asked beside it")
 })

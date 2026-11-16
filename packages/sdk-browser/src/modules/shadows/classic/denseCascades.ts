@@ -1,4 +1,8 @@
-import { VSM_UNIT_PER_CM, VSM_LEVEL0_TEXELS, VSM_PAGE_TEXELS } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_UNIT_PER_CM,
+  VSM_LEVEL0_TEXELS,
+  VSM_PAGE_TEXELS,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import {
   CascadeSphere,
   cascadeCount,

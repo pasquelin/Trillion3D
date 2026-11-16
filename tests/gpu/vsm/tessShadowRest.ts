@@ -14,9 +14,7 @@ import type {
 } from '../../../packages/sdk-browser/src/diagnostic/why/types.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { preExposureOf } from '../../../packages/sdk-browser/src/post/exposure/pre.ts'
-import {
-  occlusions,
-} from '../../../packages/sdk-browser/src/modules/ambientOcclusion/kit.fixture.ts'
+import { occlusions } from '../../../packages/sdk-browser/src/modules/ambientOcclusion/kit.fixture.ts'
 import {
   lastProgramAsked,
   pipelinesCompiling,

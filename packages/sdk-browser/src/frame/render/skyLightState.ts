@@ -5,11 +5,7 @@ import {
   type SkyLightPart,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
-import type {
-  SceneCaptureHost,
-  SkyLightCapture,
-  SkyLightInputs,
-} from '../../modules/sky/engine.ts'
+import type { SceneCaptureHost, SkyLightCapture, SkyLightInputs } from '../../modules/sky/engine.ts'
 import {
   SKY_LIGHT_READ_WORDS,
   type SkyLightReadSet,

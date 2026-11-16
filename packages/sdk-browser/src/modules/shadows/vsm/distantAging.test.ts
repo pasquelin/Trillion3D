@@ -10,7 +10,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { vsmMapSettings } from '../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
-import { VSM_MAP_COARSE, VSM_MIPS, VSM_MAX_SINGLE_PAGE_MAPS } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAP_COARSE,
+  VSM_MIPS,
+  VSM_MAX_SINGLE_PAGE_MAPS,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { vsmCacheKey } from './lightCache.ts'
 import { VsmMapIds } from './mapIds.ts'

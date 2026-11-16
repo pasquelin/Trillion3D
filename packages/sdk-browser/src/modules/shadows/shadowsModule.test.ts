@@ -64,7 +64,11 @@ test("before the first image the word alone decides; after it, the maps' program
 test("the code's ask asks none where the view draws no shadow; before the first image, a session its preparation did not land, with none to make, is landed at once", () => {
   const raw = runtimeOf()
   ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
-  assert.deepEqual(prepareVsmPipelines(raw, raw.gpu.device!), [], "a raw view's preparation compiles none")
+  assert.deepEqual(
+    prepareVsmPipelines(raw, raw.gpu.device!),
+    [],
+    "a raw view's preparation compiles none",
+  )
   askShadowPrograms(raw, raw.gpu.device!)
   assert.equal(shadowsLanded(raw.lights), false, 'a raw view asks none')
   const off = runtimeOf(false)
@@ -78,7 +82,10 @@ test("the code's ask asks none where the view draws no shadow; before the first 
 })
 
 test("a preparation whose view may draw a shadow lands the maps' programs it made; one whose view draws none lands none", async () => {
-  const served = servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
+  const served = servedFamily('shadows', async () => ({
+    passSlot: {},
+    prepareVsmPipelines: () => [],
+  }))
   try {
     served.open()
     await served.demand.load()
@@ -94,7 +101,7 @@ test("a preparation whose view may draw a shadow lands the maps' programs it mad
   }
 })
 
-test("an ask after the first image whose programs cannot be listed lands all the same, at once, nothing told: the frames ask them where they are first used", async () => {
+test('an ask after the first image whose programs cannot be listed lands all the same, at once, nothing told: the frames ask them where they are first used', async () => {
   const rt = runtimeOf()
   const told: number[] = []
   Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => told.push(cause) } })
@@ -143,12 +150,19 @@ test("the code's ask waits for the page group's decision; a page group refused l
   const undecided = pageGroupOf(null)
   askShadowPrograms(undecided, undecided.gpu.device!)
   await new Promise((done) => setImmediate(done))
-  assert.equal(shadowsLanded(undecided.lights), false, 'nothing landed before the preparation decides')
+  assert.equal(
+    shadowsLanded(undecided.lights),
+    false,
+    'nothing landed before the preparation decides',
+  )
   const refused = pageGroupOf('shadow raster unavailable: refused')
   askShadowPrograms(refused, refused.gpu.device!)
   await new Promise((done) => setImmediate(done))
   assert.equal(shadowsLanded(refused.lights), true, 'the ask lands it with no map')
-  const served = servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
+  const served = servedFamily('shadows', async () => ({
+    passSlot: {},
+    prepareVsmPipelines: () => [],
+  }))
   try {
     served.open()
     await served.demand.load()

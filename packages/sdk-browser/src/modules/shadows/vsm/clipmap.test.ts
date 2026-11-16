@@ -4,7 +4,11 @@
 // depth range (a Z range scale of 1000 radii).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_MAP_COARSE, VSM_MAP_COARSE_KEEPS_DYNAMIC, VSM_SUN_DEPTH_KEEP } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAP_COARSE,
+  VSM_MAP_COARSE_KEEPS_DYNAMIC,
+  VSM_SUN_DEPTH_KEEP,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { createVsmClipmap, type VsmClipmap, type VsmViewport } from './clipmap.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'

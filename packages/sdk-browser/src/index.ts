@@ -277,11 +277,7 @@ export type * from './api/namedTypes.ts'
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
  *  and result with every type they name, and the node list of a source
  *  (`docs/compiler/in-a-browser.md`). */
-export {
-  BROWSER_RAM_BUDGET_MB,
-  listNodesInBrowser,
-  prepareInBrowser,
-} from './compiler/index.ts'
+export { BROWSER_RAM_BUDGET_MB, listNodesInBrowser, prepareInBrowser } from './compiler/index.ts'
 export type {
   BrowserCompilation,
   BrowserListOptions,

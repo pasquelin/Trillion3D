@@ -287,7 +287,8 @@ function gridHandles(parts: WorldParts, grids: Grids, model: LoadedModel) {
   const cells = modelPartitions(model)[0]
   return (cells?.grids ?? []).map((grid, rank) => {
     let handle = grids.handles.get(grid)
-    if (!handle) grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids.written)))
+    if (!handle)
+      grids.handles.set(grid, (handle = new GridHandle(parts, grid, rank, grids.written)))
     return handle
   })
 }
@@ -338,7 +339,12 @@ function anyPartitioned(models: ReadonlySet<LoadedModel>) {
  *  frames stream around the camera alone —, its cells' listeners and the feed's teller, and every
  *  grid whose range it moved given back its compiled loading range — a model's the scene holds no
  *  longer too, so one added again streams by it —; the next frame wishes again. */
-function letGo(parts: WorldParts, sources: SourceHandle[], heard: Heard, written: Set<PartitionGrid>) {
+function letGo(
+  parts: WorldParts,
+  sources: SourceHandle[],
+  heard: Heard,
+  written: Set<PartitionGrid>,
+) {
   const { partition: feed } = parts
   for (const source of sources) released.add(source)
   sources.length = 0

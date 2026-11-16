@@ -5,7 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTileCounters } from '../../../materials/virtual/counters.ts'
 import { hearsEveryPixel, verifyImages } from '../barrier/convergeRules.ts'
-import { FEEDBACK_EVERY, createHeardLists, createWebgpuTileFeedback } from '../../../materials/virtual/feedback.ts'
+import {
+  FEEDBACK_EVERY,
+  createHeardLists,
+  createWebgpuTileFeedback,
+} from '../../../materials/virtual/feedback.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** The model view's squares of `FEEDBACK_EVERY` pixels, a row of them, its pixels, and the picks each misses: what the pool lacks at first. */

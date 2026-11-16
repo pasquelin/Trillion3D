@@ -145,7 +145,12 @@ function heldGrids(device: GPUDevice, width: number, height: number) {
   let grids: ReflectionGrids | undefined
   return {
     get: () =>
-      (grids ??= createReflectionGrids(device, 'Trillion3D reflection grid', [width, height], true)),
+      (grids ??= createReflectionGrids(
+        device,
+        'Trillion3D reflection grid',
+        [width, height],
+        true,
+      )),
     /** The grids given back through `give`: whether there were any. */
     release(give: (made: ReflectionGrids) => void) {
       if (!grids) return false

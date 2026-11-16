@@ -20,7 +20,10 @@ import {
   reflectionTraceShader,
 } from '../../modules/reflections/kit.fixture.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
-import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../modules/sortedTranslucency/kit.fixture.ts'
+import {
+  OIT_COMBINE_DUAL_WGSL,
+  OIT_COMBINE_WGSL,
+} from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import {
@@ -34,7 +37,12 @@ import { measureSource } from '../../geometry/dag/info/measureWgsl.ts'
 import { depthExportShader, exportSource } from '../../visibility/raster/exportWgsl.ts'
 import { depthSeedSource } from '../../visibility/raster/depthSeedWgsl.ts'
 import { REWRITE_CODE } from '../../lighting/deferred/surfaceRewriteWgsl.ts'
-import { diceSource, planSource, seedSource, splitSource } from '../../modules/displacement/kit.fixture.ts'
+import {
+  diceSource,
+  planSource,
+  seedSource,
+  splitSource,
+} from '../../modules/displacement/kit.fixture.ts'
 import { POST_SHADERS } from './engineShaders.post.fixture.ts'
 import { COMPOSE_SHADERS } from './engineShaders.compose.fixture.ts'
 import { SURFACE_CACHE_SHADERS } from './engineShaders.surfaceCache.fixture.ts'

@@ -25,7 +25,10 @@ import { refuseModuleOff } from '../../../session/world/liveModuleState.ts'
  *  word the refusal — nothing for a world disposed, whose words are gone (`liveModuleState`). */
 export function refusePartitionOff(
   call: string,
-  { partition, modules }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
+  {
+    partition,
+    modules,
+  }: { partition: Pick<PartitionFeed, 'running'>; modules: Pick<WorldModules, 'page'> },
 ) {
   // Its own word first, before the words are reached: a poll at every frame creates nothing.
   if (partition.running !== false) return

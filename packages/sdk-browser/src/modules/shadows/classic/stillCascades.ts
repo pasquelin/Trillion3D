@@ -11,7 +11,11 @@
  * holds the inputs it was last drawn whole under.
  */
 import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
-import type { VsmMapSettings, VsmMovedLights, VsmShadowMoves } from '../../../lighting/shadows/vsm/mapSettings.ts'
+import type {
+  VsmMapSettings,
+  VsmMovedLights,
+  VsmShadowMoves,
+} from '../../../lighting/shadows/vsm/mapSettings.ts'
 
 /** Where the inputs are held: the view and the projection, 16 words each, the eye and the view's
  *  target, 3 each, then the camera's kind, the view's size, its floor width, the sun's resolution

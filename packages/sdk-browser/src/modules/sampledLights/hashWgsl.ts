@@ -1,6 +1,10 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
-import { HIDDEN_HASH_WORDS, SAMPLED_GROUP, VISIBLE_HASH_WORDS } from '../../lighting/lightSampling/layout.ts'
+import {
+  HIDDEN_HASH_WORDS,
+  SAMPLED_GROUP,
+  VISIBLE_HASH_WORDS,
+} from '../../lighting/lightSampling/layout.ts'
 import {
   hashLightIndex,
   lightSampleIndex,
@@ -9,7 +13,10 @@ import {
   NO_LIGHT_INDEX,
 } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
 import { SAMPLED_PARAMS_WGSL } from '../../lighting/lightSampling/paramsWgsl.ts'
-import { SAMPLED_TILE_SIZE, type SampledLightsSettings } from '../../lighting/lightSampling/parameters.ts'
+import {
+  SAMPLED_TILE_SIZE,
+  type SampledLightsSettings,
+} from '../../lighting/lightSampling/parameters.ts'
 
 const B = SAMPLED_BINDINGS
 

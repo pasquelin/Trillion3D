@@ -4,7 +4,10 @@ import { FLOAT32_MAX } from '../../../../../../math/src/wgsl/constants.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'
 import { floorLog2 } from '../../../../../../math/src/wgsl/integer.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
-import { VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_TABLE_ORIGIN_WGSL,
+} from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { squaredDistanceBetweenBoxes } from '../../../../lighting/distanceField/aabbWgsl.ts'
 import { prefilteredDeps } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 /** Whether a map allows an offset that `applies` (the offset's own conditions: a placement's may

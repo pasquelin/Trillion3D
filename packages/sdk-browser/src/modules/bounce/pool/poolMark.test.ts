@@ -6,8 +6,16 @@ import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascade
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { markedCells } from './pool.fixture.ts'
-import { MARK_IMAGE_BINDINGS, MARK_PROBES_BINDINGS, poolShapeOf } from '../../../lighting/bounce/pool/poolLayout.ts'
-import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER, markPoint } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
+import {
+  MARK_IMAGE_BINDINGS,
+  MARK_PROBES_BINDINGS,
+  poolShapeOf,
+} from '../../../lighting/bounce/pool/poolLayout.ts'
+import {
+  MARK_IMAGE_SHADER,
+  MARK_PROBES_SHADER,
+  markPoint,
+} from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 
 const MARK_AT = wgslProgram(
   `@group(0) @binding(1) var<uniform> bounce:BounceGrid;

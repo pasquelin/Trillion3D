@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES } from '../../../../lighting/shadows/mobilityBits.ts'
+import {
+  MOBILITY_OFFSET_ALWAYS,
+  MOBILITY_OFFSET_INVALIDATES,
+} from '../../../../lighting/shadows/mobilityBits.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
 import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'

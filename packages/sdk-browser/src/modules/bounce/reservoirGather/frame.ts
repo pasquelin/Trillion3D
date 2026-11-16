@@ -29,7 +29,10 @@ import { encodeReservoirOcclusion } from '../screen/frame.ts'
 import { screenProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { writeIndirectWords } from '../../../lighting/bounce/screen/indirectWords.ts'
 import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'
-import { TRACE_TRACED_HIT, TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
+import {
+  TRACE_TRACED_HIT,
+  TRACE_TRACED_SCENE,
+} from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { RESERVOIR_BINDINGS } from './commonWgsl.ts'
 import { IMAGE_ENTRIES } from './imageWgsl.ts'
 import { imageKernel, resampleKernel, traceKernel, traceMaker } from './kernels.ts'

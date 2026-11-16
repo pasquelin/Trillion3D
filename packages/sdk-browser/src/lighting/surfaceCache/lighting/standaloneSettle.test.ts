@@ -39,7 +39,11 @@ test('a lamp apart whose function became ready settles the cache’s light again
   state.settle = 0
   // The compiler on its way: the lamp is not ready, no light marked.
   let image = lightFunctionsUploaded(state, rt, device, SETTINGS, [])
-  assert.deepEqual([image.passes.length, state.settle], [0, 0], 'nothing moved: the light stays settled')
+  assert.deepEqual(
+    [image.passes.length, state.settle],
+    [0, 0],
+    'nothing moved: the light stays settled',
+  )
   // It arrived: the lamp's masks are made by its material, every page lit again.
   image = lightFunctionsUploaded(state, rt, device, SETTINGS, [lamp])
   assert.deepEqual(

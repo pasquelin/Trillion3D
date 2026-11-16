@@ -7,7 +7,10 @@ import { listWgsl } from '../../gpu/dispatch/list.ts'
 import { REFLECTION_PIXEL_TRACES_WGSL } from '../../lighting/reflections/reach.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_EMPTY_FORMAT } from '../../lighting/reflections/grids.ts'
-import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../../lighting/reflections/trace/traceBindings.ts'
+import {
+  REFLECTION_TILES_WGSL,
+  REFLECTION_TRACE_BINDINGS as B,
+} from '../../lighting/reflections/trace/traceBindings.ts'
 
 /** The tiles a block of workgroups of the classification spans across and down (its workgroups follow the Z-order curve inside the block). */
 const CLASSIFY_BLOCK = 8

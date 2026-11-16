@@ -10,7 +10,11 @@ import {
 } from '../invalidation/boxCullWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_HANDLE_WGSL,
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_PAGE_LOOKUP_WGSL,
+} from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { prefilteredDeps } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_PROJECTION_DATA_READ_WGSL,

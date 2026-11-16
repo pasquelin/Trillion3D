@@ -1,9 +1,7 @@
 // The probes the bounce tests drive: the engine's own, on the kit's device, over a scene of one
 // placement above the floor they keep.
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  createGpuBounceProbes,
-} from '../../modules/bounce/kit.fixture.ts'
+import { createGpuBounceProbes } from '../../modules/bounce/kit.fixture.ts'
 import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 

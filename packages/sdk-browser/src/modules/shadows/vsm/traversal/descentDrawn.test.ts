@@ -12,7 +12,10 @@ import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { MOBILITY_MOVING, MOBILITY_OFFSET_INVALIDATES } from '../../../../lighting/shadows/mobilityBits.ts'
+import {
+  MOBILITY_MOVING,
+  MOBILITY_OFFSET_INVALIDATES,
+} from '../../../../lighting/shadows/mobilityBits.ts'
 import { vsmDescentPipes } from './traversalPass.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'

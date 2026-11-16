@@ -7,7 +7,10 @@ import {
 } from '../../../../frame/backend/state/previousCamera.ts'
 import { frontStamp } from '../../../../lighting/reflections/frontLayer.ts'
 import { planMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
-import { marksSunPages, tracesTranslucent } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import {
+  marksSunPages,
+  tracesTranslucent,
+} from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type VsmMarkingFront } from '../markingPass.ts'
 import { waterDepthPrepassWanted } from '../../../water/engine.ts'

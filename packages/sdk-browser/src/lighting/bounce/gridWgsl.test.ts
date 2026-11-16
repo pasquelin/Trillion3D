@@ -4,9 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MARK_IMAGE_SHADER } from './pool/poolMarkWgsl.ts'
 import { poolShapeOf } from './pool/poolLayout.ts'
-import {
-  markedCells,
-} from '../../modules/bounce/kit.fixture.ts'
+import { markedCells } from '../../modules/bounce/kit.fixture.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { bounceApplyWgsl } from './applyWgsl.ts'

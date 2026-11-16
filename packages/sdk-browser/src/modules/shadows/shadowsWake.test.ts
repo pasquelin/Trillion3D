@@ -8,7 +8,13 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { compilesHeld, heard, shadowed, shadowedWorld, type Session } from './shadowedWorld.fixture.ts'
+import {
+  compilesHeld,
+  heard,
+  shadowed,
+  shadowedWorld,
+  type Session,
+} from './shadowedWorld.fixture.ts'
 
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
 const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
@@ -91,7 +97,7 @@ test("an ask under way when the preparation lands the maps' programs lands nothi
   assert.equal(shadowsLanded(session.rt.lights), true)
 })
 
-test("turned off and on again after the first image, every program compiled: its first image after is shadowed, nothing told", async (t) => {
+test('turned off and on again after the first image, every program compiled: its first image after is shadowed, nothing told', async (t) => {
   const world = shadowedWorld(t)
   const session = world.open()
   world.served.open()

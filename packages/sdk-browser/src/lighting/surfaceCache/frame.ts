@@ -640,8 +640,7 @@ export function encodeSurfaceCache(
   const state = stateOf(rt, device)
   if (!state) return
   resolveSurfaceCacheSettings(rt.context, screenProbeSettingsOf(rt).level, state.settings)
-  const shown =
-    atlasViewOf(rt.run.diagnostic) !== undefined || sceneViewsShown(rt, state.settings)
+  const shown = atlasViewOf(rt.run.diagnostic) !== undefined || sceneViewsShown(rt, state.settings)
   if (!state.demanded && !shown) {
     if (state.atlases) release(state)
     return

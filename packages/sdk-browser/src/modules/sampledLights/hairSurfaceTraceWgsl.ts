@@ -23,7 +23,11 @@ import {
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import { COMPACT_THREADS, TRACE_TEXEL_WGSL } from './compactWgsl.ts'
 import { LIGHT_TRACE_WGSL } from '../../lighting/lightSampling/lightTraceWgsl.ts'
-import { lightSampleIndex, lightSampleRayUv, lightSampleVisible } from '../../lighting/lightSampling/lightSamplerWgsl.ts'
+import {
+  lightSampleIndex,
+  lightSampleRayUv,
+  lightSampleVisible,
+} from '../../lighting/lightSampling/lightSamplerWgsl.ts'
 import { jitterWgsl } from '../../lighting/lightSampling/jitterWgsl.ts'
 import { SAMPLE_IO_WGSL } from './screenTraceWgsl.ts'
 

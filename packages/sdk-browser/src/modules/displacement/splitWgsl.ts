@@ -1,6 +1,10 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
-import { PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL, normalAtlasWgsl } from '../../visibility/shader/pageWgsl.ts'
+import {
+  PAGE_INFO_STRUCT_WGSL,
+  VIS_UNIFORMS_WGSL,
+  normalAtlasWgsl,
+} from '../../visibility/shader/pageWgsl.ts'
 import { PAGE_NORMAL_WGSL, PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { visPageIndex } from '../../visibility/visWords.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'

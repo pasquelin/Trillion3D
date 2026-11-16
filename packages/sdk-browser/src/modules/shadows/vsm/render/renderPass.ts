@@ -59,11 +59,12 @@ import {
   vsmViewsLaid,
 } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
+import { vsmRenderContext, type VsmRenderContext } from './renderPipes.ts'
 import {
-  vsmRenderContext,
-  type VsmRenderContext,
-} from './renderPipes.ts'
-import { vsmViewPasses, vsmViewsPerPass, type VsmViewPasses } from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
+  vsmViewPasses,
+  vsmViewsPerPass,
+  type VsmViewPasses,
+} from '../../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import {
   renderGroups,
   vsmEncodeRaster,

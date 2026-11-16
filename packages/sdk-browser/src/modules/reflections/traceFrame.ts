@@ -2,7 +2,11 @@ import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ScreenReflection } from '../../lighting/reflections/gpu.ts'
 import { reflectionSceneRays, type StagedReflections } from '../../lighting/reflections/frame.ts'
-import { reflectionField, reflectionGroup, reflectionHitGroup } from '../../lighting/rays/view/group.ts'
+import {
+  reflectionField,
+  reflectionGroup,
+  reflectionHitGroup,
+} from '../../lighting/rays/view/group.ts'
 import { readableCache } from '../../lighting/reflections/hitCards.ts'
 import { hardwareReflections } from './hardware.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
