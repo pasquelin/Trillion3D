@@ -47,7 +47,7 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
  * (`vsmFirstSetLayout`: their maps at the pool the view asks), described here and compiled off the
  * thread before the first frame (`prepareShadowPipelines` awaits the compiles returned): every
  * compute pipe of the passes (`vsmComputePipe`), the raster's render pipeline on the shadow page
- * group, the projection's opaque pipelines, the diff of the instances' boxes (`prepareCastDiff`) and the decode of the casters (`prepareCasterDecode`). That frame compiles
+ * group, the projection's opaque pipelines, the diff of the instances' boxes (`castDiffStages`) and the decode of the casters (`casterDecode`). That frame compiles
  * none of them unless the budget grants a smaller pool, or other lights a larger set. Nothing while
  * no light casts (`prepareReserveVsmPipelines`), nor for a view that draws no shadow
  * (`shadowsAsked`: a raw view plans no map).

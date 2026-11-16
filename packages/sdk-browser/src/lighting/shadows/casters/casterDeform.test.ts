@@ -15,7 +15,7 @@ import {
   bindCasterInputs,
   encodeCasterDecode,
   ensureCasterFeed,
-  prepareCasterDecode,
+  casterDecode,
 } from './casterFeed.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
@@ -25,7 +25,7 @@ type Group = { entries: Array<{ binding: number; resource: { buffer?: GPUBuffer 
 async function deformingSession() {
   const gpu = fakeDevice()
   const { device } = gpu
-  await prepareCasterDecode(device)
+  await casterDecode(device).prepare()
   const buffer = (usage = 0) =>
     device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | usage })
   // The normal atlas: a view of an unfilterable 2D array, as the stage's layout declares it.
