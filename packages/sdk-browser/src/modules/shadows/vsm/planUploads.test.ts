@@ -56,7 +56,7 @@
 // shader read, the cover size at word 12, two pad words before the mip offsets; `vsm.render.views`
 // no longer written by the CPU (`render/renderViewsWgsl.ts`), the render parameters carrying its bound.
 // Retaken when the raster's tiers became three families of four (one-sided, two-sided, voxel rows;
-// `VSM_RENDER_TIERS`, `bytes/renderBytes.ts`) and its software bin two, a layer each
+// `VSM_RENDER_TIERS`, `../../../lighting/shadows/vsm/bytes/renderBytes.ts`) and its software bin two, a layer each
 // (`VSM_RENDER_BINS`): a view pass's counters hold two words a bin (37 words) and its indirect
 // arguments four a tier and three a software dispatch (63 words): GPU-written buffers, none hashed
 // here; no hashed buffer moved.
