@@ -6,10 +6,7 @@ import { closureOffsetsOf } from '../../materials/surface/closureOffsets.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
 import { STOCHASTIC_CLOSURES_WORD, closureStatements } from './closurePickWgsl.ts'
-import {
-  SAMPLED_PARAMS_WORDS,
-  writeSampledParams,
-} from '../../lighting/lightSampling/paramsWgsl.ts'
+import { sampledParamsWords, writeSampledParams } from '../../lighting/lightSampling/paramsWgsl.ts'
 import { samplingWgsl } from './samplingWgsl.ts'
 import { shadingWgsl } from './shadingWgsl.ts'
 import { spatialWgsl } from './spatialWgsl.ts'
@@ -132,7 +129,7 @@ test('the setting is off by default, and the uniform carries it in the word the 
   const settings = resolveSettings(SAMPLED_LIGHTS_RULES, {})
   const g = sampledGeometry(1920, 1080, [2, 2], [2, 2])
   for (const on of [false, true]) {
-    const out = writeSampledParams(new ArrayBuffer(SAMPLED_PARAMS_WORDS * 4), g, settings, {
+    const out = writeSampledParams(sampledParamsWords(), g, settings, {
       frame: 3,
       history: false,
       historyTiles: g.tiles,
@@ -144,7 +141,7 @@ test('the setting is off by default, and the uniform carries it in the word the 
       lightCount: 4,
       stochasticClosures: on,
     })
-    assert.equal(new Uint32Array(out)[STOCHASTIC_CLOSURES_WORD], on ? 1 : 0)
+    assert.equal(out.words[STOCHASTIC_CLOSURES_WORD], on ? 1 : 0)
   }
 })
 

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   sampledGeometry,
-  guideAt,
+  guideHiddenAt,
+  guideRatiosAt,
   guideWords,
   ranksAt,
   samplesOfPixel,
@@ -29,8 +30,7 @@ test('odd sizes round up', () => {
 
 test('the guide buffer holds the visible sets, the hidden sets, then the ratios', () => {
   const g = sampledGeometry(64, 64, [1, 1], [1, 1])
-  const at = guideAt(g)
-  assert.deepEqual(at, { visible: 0, hidden: 64 * 4, ratios: 64 * 6 })
+  assert.deepEqual([guideHiddenAt(g), guideRatiosAt(g)], [64 * 4, 64 * 6])
   assert.equal(guideWords(g, 10), 64 * 6 + 20)
   assert.equal(ranksAt(g, 10), 64 * 6 + 10)
   assert.equal(tileListWords(g), 10 * 64)
