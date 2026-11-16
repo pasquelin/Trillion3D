@@ -92,6 +92,11 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/diagnostic/events/channel.js',
       'sdk-browser/src/diagnostic/events/engineDiagnostic.js',
       'sdk-browser/src/diagnostic/events/log.js',
+      // The engine's one way to say an error it goes on past, on that log and to the page's
+      // window (`reportUncaught`), which a world's frame, the interactive loop, the frame
+      // scheduler, the session handle and the physics' and terrain's page handlers run: no
+      // instrument, the log's own report.
+      'sdk-browser/src/diagnostic/events/thrown.js',
       // `presentationColorDiagnostic`, which every world runs.
       'sdk-browser/src/diagnostic/events/presentationDiagnostic.js',
       // `CLUSTER_STATE`, which the public API exports.
