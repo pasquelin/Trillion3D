@@ -167,7 +167,7 @@ export interface GlassWords {
 
 /** The groups a read dispatches over: the image's reflection resources and its reflection group. */
 type Reflection = NonNullable<WebgpuPagesRuntime['gpu']['reflection']>
-type Groups = NonNullable<Reflection['trace']['groups']>
+type Groups = NonNullable<Reflection['traced']['trace']['groups']>
 
 /** Encodes, for each surface of `surfaces`, the replay over its group of the image's `parity` and the read of the texel the image wrote
  *  over the other's, into `out`, the reflection group `group` beside them: the asks' buffers it made. */
@@ -221,7 +221,7 @@ export async function readGlass(
 ): Promise<GlassWords> {
   const { device } = io
   const reflection = rt.gpu.reflection
-  const groups = reflection?.trace.groups
+  const groups = reflection?.traced.trace.groups
   const group = engine.image.reflectionGroupOf(rt)
   if (!reflection || !groups || !group)
     return { words: null, missing: [], error: 'the image left no reflection groups' }
@@ -237,7 +237,7 @@ export async function readGlass(
   const staging = device.createBuffer({ size: bytes, usage: usage.COPY_DST | usage.MAP_READ })
   // The front surface where this image's trace answered it alone (`ReflectionFrame.front`).
   const surfaces = reflection.frame.front ? [0, 1] : [0]
-  const over = { groups, group, parity: reflection.trace.parity, surfaces }
+  const over = { groups, group, parity: reflection.traced.trace.parity, surfaces }
   let asks: GPUBuffer[] = []
   let scope!: Promise<GPUError | null>
   io.gpu.quiet(() => {

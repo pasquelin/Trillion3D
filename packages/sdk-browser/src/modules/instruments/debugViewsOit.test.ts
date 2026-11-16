@@ -19,6 +19,6 @@ test("the stop gives back the readback of the cursor's pixel the sorted pass cop
   const buffers = { pool, pixels: 1, nodes: 1, samples: 1, low: 1 }
   copyOitPixel(rt, device, device.createCommandEncoder(), buffers as never, 0)
   assert.ok(oitDebugFigures(rt), 'its readback made')
-  assert.equal(passSlot.release(rt), true, 'held, given back')
+  assert.equal(passSlot.release?.(rt), true, 'held, given back')
   assert.equal(oitDebugFigures(rt), undefined, 'none left')
 })
