@@ -251,6 +251,7 @@ export function foreseeWebgpuManifest(
   const { gpu, vis } = rt
   if (shut(rt) || !gpu.device || vis.deformationCompute) return
   deformationAhead(
+    rt,
     gpu.device,
     metadata.primitives.some((primitive) => !!primitive.deformation),
   )

@@ -70,17 +70,30 @@ type Held = {
   recordRanks: number[]
   /** Each root's rank by the world it reads: what a transparent item knows it by. */
   byWorld: Map<object, number>
+  /** Made at rest, its module off (`createSessionDeformation`): every root joins it at rest. */
+  still: boolean
+  /** A root joined it at rest — every one, where it is `still` —: it deforms less than its roots
+   *  ask while its module runs (`followDeformationGate`). */
+  rested: boolean
 }
 
-/** The placements `added` join the records, behind the tracks of the banks they name. */
-function appendRoots(held: Held, added: readonly ClusterRoot<PageRec>[]) {
+/** What a root at rest plays: no track. */
+const AT_REST: ReturnType<ReturnType<typeof createRootTracks>> = []
+
+/** The placements `added` join the records, behind the tracks of the banks they name; `atRest`,
+ *  each with no record and no track — its rows read none, its pages their own vertices —, held by
+ *  its rank and its world all the same. */
+function appendRoots(held: Held, added: readonly ClusterRoot<PageRec>[], atRest: boolean) {
   const { capacities, frame, tracks, rankEntry, recordRanks, byWorld } = held
-  const playable = createRootTracks(),
+  const playable = atRest ? () => AT_REST : createRootTracks(),
     rowsAnimate = createRowsAnimate()
+  if (atRest && added.length) held.rested = true
   const plays = added.map(playable)
   for (const named of plays) for (const track of named) tracks.join(track.banks)
   const own = (root: ClusterRoot<PageRec>, k: number) =>
-    plays[k].length && !rowsAnimate(root.placement?.rows) ? null : recordOf(root, capacities)
+    atRest || (plays[k].length && !rowsAnimate(root.placement?.rows))
+      ? null
+      : recordOf(root, capacities)
   const first = frame.append(added.map(own))
   added.forEach((root, k) => {
     const rank = rankEntry.length
@@ -101,12 +114,13 @@ function rebindWorlds(
   rekeyRebound(byWorld, rebound, (rank, world) => frame.rebind(rankEntry[rank], world))
 }
 
-/** A session's deformation holding no root yet: its frame of records, its banks' tracks. */
-function createHeld(): Held {
+/** A session's deformation holding no root yet: its frame of records, its banks' tracks; `still`,
+ *  made at rest. */
+function createHeld(still: boolean): Held {
   const frame = createDeformationFrame()
   return {
     ...{ capacities: new WeakMap(), frame, tracks: createBankTracks(frame) },
-    ...{ rankEntry: [], recordRanks: [], byWorld: new Map() },
+    ...{ rankEntry: [], recordRanks: [], byWorld: new Map(), still, rested: still },
   }
 }
 
@@ -175,36 +189,13 @@ function renumberSession(held: Held, roots: readonly ClusterRoot<PageRec>[], ran
   return blocks
 }
 
-/**
- * A session's GPU deformation: one record per deformed root of its cut (`frame.ts`) and one per
- * track of the animation banks its roots name (`bankTracks.ts`), the block of records placed in
- * the float pool the page passes bind (`place`), and the word a row carries to name the record it
- * reads (`PageInfo.deform`): its root's own, or, for a root playing a bank's track, the track's
- * while it animates and none while it rests. Roots joining the session later take records behind
- * the others' (`append`), at the rank the cut gives them, the tracks of the banks they name before
- * theirs: a root's rank names its own record through `entryOf`, the word its rows carry through
- * `rowWord`, a transparent item's world through `wordOfWorld`, and that item's root's rank through
- * `rankOfWorld`. A root playing a bank's tracks
- * alone — no source of its rows moving it (`createRowsAnimate`) — takes no record of its own.
- */
-export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] = []) {
-  let base = 0
-  const held = createHeld()
-  const { frame, tracks, rankEntry, byWorld } = held
-  const append = (added: readonly ClusterRoot<PageRec>[]) => appendRoots(held, added)
-  append(roots)
-  /** What the rows of root `rank` carry (`rowWord`). */
-  const wordOf = (rank: number) => wordOfRank(held, base, rank)
+/** What a session's deformation answers of the roots `held` holds by rank and does to them
+ *  (`createSessionDeformation`), none an accessor. */
+function rankCalls(held: Held) {
+  const { frame, rankEntry } = held
   return {
-    frame,
-    tracks,
-    append,
     /** The placements on worlds `rebound` maps, their records following (`rebindWorlds`). */
     rebind: (rebound: ReadonlyMap<MatrixElements, MatrixElements>) => rebindWorlds(held, rebound),
-    /** The roots the session holds records for: the rank the next one joins at. */
-    get ranks() {
-      return rankEntry.length
-    },
     /** The roots with a record of their own, increasing. */ recordRanks: held.recordRanks,
     /** The record of the root at `rank`, -1 for a rank the session holds none of. */
     entryOf: (rank: number) => rankEntry[rank] ?? -1,
@@ -221,9 +212,56 @@ export function createSessionDeformation(roots: readonly ClusterRoot<PageRec>[] 
     /** Frame `tick`'s records (`frame.update`): every one deforms. Returns whether a record
      *  moved. */
     update: (tick: number) => frame.update(tick),
+  }
+}
+
+/**
+ * A session's GPU deformation: one record per deformed root of its cut (`frame.ts`) and one per
+ * track of the animation banks its roots name (`bankTracks.ts`), the block of records placed in
+ * the float pool the page passes bind (`place`), and the word a row carries to name the record it
+ * reads (`PageInfo.deform`): its root's own, or, for a root playing a bank's track, the track's
+ * while it animates and none while it rests. Roots joining the session later take records behind
+ * the others' (`append`), at the rank the cut gives them, the tracks of the banks they name before
+ * theirs: a root's rank names its own record through `entryOf`, the word its rows carry through
+ * `rowWord`, a transparent item's world through `wordOfWorld`, and that item's root's rank through
+ * `rankOfWorld`. A root playing a bank's tracks
+ * alone — no source of its rows moving it (`createRowsAnimate`) — takes no record of its own. Made
+ * `still`, while the deformation module is off, it is the deformation of a session whose roots
+ * deform nothing: each root joins it at rest (`appendRoots`), held by its rank and its world for
+ * the transparent items that name it, and no frame walks a record.
+ */
+export function createSessionDeformation(
+  roots: readonly ClusterRoot<PageRec>[] = [],
+  still = false,
+) {
+  let base = 0
+  const held = createHeld(still)
+  const { frame, tracks, rankEntry, byWorld } = held
+  /** The roots `added` join, behind the others; `atRest`, each with no record and no track — every
+   *  one of a deformation made `still`. */
+  const append = (added: readonly ClusterRoot<PageRec>[], atRest = still) =>
+    appendRoots(held, added, atRest)
+  append(roots)
+  /** What the rows of root `rank` carry (`rowWord`). */
+  const wordOf = (rank: number) => wordOfRank(held, base, rank)
+  return {
+    frame,
+    tracks,
+    append,
+    /** The roots the session holds records for: the rank the next one joins at. */
+    get ranks() {
+      return rankEntry.length
+    },
+    ...rankCalls(held),
     /** Whether any root deforms. */
     get any() {
       return frame.deforming > 0
+    },
+    /** Made at rest, its module off: no root of it deforms. */
+    still,
+    /** Whether a root joined it at rest — every one, where it is `still` (`Held.rested`). */
+    get rested() {
+      return held.rested
     },
     /** Floats the float pool keeps after its vertices for the block: the room the records have. */
     get floats() {

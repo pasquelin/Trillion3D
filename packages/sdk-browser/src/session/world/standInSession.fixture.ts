@@ -14,10 +14,11 @@ import { worldPartsOf } from './session.ts'
  *  the guides and a pass slot's row answer whether it held some (`held`), each counted
  *  (`released`) and named (`said`, the effects' with the number of kinds given back, a row's by its
  *  family; a row whose code never arrived (`absent`) holds nothing), every start of a pass slot's
- *  module (`started`) and every image asked of it
- *  counted (`frames`); what else the world asks of it does nothing, and it is no promise. `open`
- *  false: no session is open — an opening under way — until `opened` puts the stand-in in and
- *  tells the world's modules, as a session the world opened does (`WorldModules.opened`).
+ *  module (`started`), every word of the deformation module it follows (`followed`, each answering
+ *  `held`) and every image asked of it counted (`frames`); what else the world asks of it does
+ *  nothing, and it is no promise. `open` false: no session is open — an opening under way — until
+ *  `opened` puts the stand-in in and tells the world's modules, as a session the world opened does
+ *  (`WorldModules.opened`).
  *  `options`: what else the world is made with. */
 export function standInWorld(
   t: TestContext,
@@ -39,6 +40,7 @@ export function standInWorld(
     released: 0,
     frames: 0,
     started: 0,
+    followed: 0,
     said: [] as string[],
     absent: new Set<string>(),
   }
@@ -53,6 +55,7 @@ export function standInWorld(
     releaseGuides: release('guides'),
     releasePassSlot: (family: string) => release(family)() && !told.absent.has(family),
     passSlotStarted: () => void told.started++,
+    followDeformation: () => (told.followed++, told.held),
   }
   const answers: Record<string | symbol, unknown> = {
     engine,

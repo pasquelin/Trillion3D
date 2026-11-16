@@ -1,4 +1,4 @@
-import { loadClusterManifest } from '../scene/manifestRead.ts'
+import { loadClusterManifest, manifestFamilies } from '../scene/manifestRead.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { AssetScope } from '../../../sdk-core/src/contracts/base.ts'
 import type { createDiagnosticChannel } from '../diagnostic/events/channel.ts'
@@ -17,6 +17,7 @@ export async function loadExplorerManifest(
   let loadedBase: string
   try {
     const loaded = await loadClusterManifest(manifestUrl, scope, signal)
+    manifestFamilies(loaded.metadata)
     ;({ metadata, metadataUrl } = loaded)
     loadedBase = loaded.base
     diagnose('manifest', 'Manifeste lu', {

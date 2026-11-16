@@ -172,6 +172,12 @@ export function assignDeformationOutputs(
   return blocks
 }
 
+/** The roots `roots` at rest: none of their pages has results of its own, each read as it lies
+ *  (`ClusterRoot.deformationOutputs`), while the deformation module is off. */
+export function restOutputs(roots: readonly ClusterRoot<PageRec>[]) {
+  for (const root of roots) root.deformationOutputs = undefined
+}
+
 /** The placement of `root` — rank `rank` — and its transparent spans pointed at what it reads now,
  *  its record word and its pages' results (`ClusterRoot.deformationOutputs`), as
  *  `followPooledBlocks` points every placement: a root whose bank track started or stopped
