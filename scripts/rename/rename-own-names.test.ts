@@ -1,0 +1,147 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { applyPlan, planRename } from './rename-own-names.ts'
+import { loadMap, type RenameMap } from './rename-map.ts'
+import { regionsOf, withoutCitations } from './rename-regions.ts'
+import { compileMatcher, renameText } from './rename-text.ts'
+
+const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
+const matcher = compileMatcher(MAP.identifiers, MAP.keep)
+
+/** `text`, the content of `file`, through the real map's names. */
+const renamed = (text: string, file = 'a.ts') =>
+  renameText(matcher, text, { file }, regionsOf(text, file).prose).text
+
+test('camel, Pascal and SCREAMING forms are renamed inside identifiers, prose as prose', () => {
+  const code = [
+    'const vsmPageTable = traceScreenProbes(isVSMPage, VSM_TB_ENTRY, SCREEN_PROBE_RULES)',
+    'class ScreenProbeViews extends SurfaceCacheBase {}',
+    "const mode = 'virtual-shadow-map-page'",
+    '// the VSMs and the screen probes',
+  ].join('\n')
+  assert.equal(
+    renamed(code),
+    [
+      'const pagedShadowPageMap = traceViewProbes(isPagedShadowPage, PAGED_SHADOW_THROTTLE_ENTRY, VIEW_PROBE_RULES)',
+      'class ViewProbeViews extends SurfaceAtlasBase {}',
+      "const mode = 'paged-shadow-map-page'",
+      '// the paged shadow maps and the view probes',
+    ].join('\n'),
+  )
+  assert.equal(renamed('fn card_representation() {}', 'a.rs'), 'fn panel_representation() {}')
+  assert.equal(renamed('pawns, Pawn, PAWN_SPEED', 'a.md'), 'avatars, Avatar, AVATAR_SPEED')
+})
+
+test('the universal words of 3D are left as they are', () => {
+  const universal = [
+    'clipmap shadowClipmapLevels hzb HZB_MIP hzbOcclusion froxel FROXEL_TILE_SIZE',
+    'finalGather final gather finalGatherMethod bentNormal skyLight hairStrands',
+    'lightShafts hlod radiosity reservoir ReSTIR distanceField virtualTexture shadowCascades',
+  ].join('\n')
+  assert.equal(renamed(universal), universal)
+  assert.equal(renamed(universal, 'a.md'), universal)
+})
+
+test('a term inside an unrelated word is no term', () => {
+  const words =
+    'spawn spawns respawned Spawner SPAWN_RATE vsMain hvsmooth obvsm discard Wildcard cardboard'
+  assert.equal(renamed(words), words)
+  assert.equal(renamed('ImpostorCard'), 'ImpostorCard')
+})
+
+test('a citation of another engine is deleted from a comment, a name of ours kept', () => {
+  const known = { basenames: new Set(['SpringPart.h']), declared: new Set(['FieldKit']) }
+  const cases = [
+    ['// Two levels, as it does (`ShadowSetup.cpp:3346`).', '// Two levels, as it does.'],
+    ['// `FQuat::Slerp` turns the shorter way', '// turns the shorter way'],
+    ['// as `SpringPart.h` and `FieldKit` say', '// as `SpringPart.h` and `FieldKit` say'],
+  ]
+  for (const [comment, expected] of cases)
+    assert.equal(withoutCitations(comment!, known).text, expected)
+})
+
+/** A repository holding `files`, each staged. */
+function fixture(files: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), 'own-names-'))
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    writeFileSync(join(root, file), text)
+  }
+  execFileSync('git', ['init', '-q'], { cwd: root })
+  execFileSync('git', ['add', '-A'], { cwd: root })
+  return root
+}
+
+const SMALL: RenameMap = {
+  contentRoots: ['src/', 'docs/'],
+  contentTypes: ['.ts', '.md'],
+  exclude: [],
+  folders: [['src/bounce/screen', 'src/bounce/viewProbes']],
+  files: [],
+  keep: [],
+  identifiers: [
+    {
+      term: 'screen probe',
+      forms: [
+        ['screenProbe', 'viewProbe'],
+        ['ScreenProbe', 'ViewProbe'],
+        ['SCREEN_PROBE', 'VIEW_PROBE'],
+        ['screen probe', 'view probe'],
+      ],
+    },
+  ],
+  public: [],
+}
+
+const TREE = {
+  'src/bounce/screen/gather.ts': 'export const gather = 1\n',
+  'src/bounce/screen/screenProbeRays.ts':
+    "import { gather } from './gather.ts'\nexport const screenProbeRays = gather\n",
+  'src/frame/use.ts':
+    "import { gather } from '../bounce/screen/gather.ts'\nimport { screenProbeRays } from '../bounce/screen/screenProbeRays.ts'\n",
+  'docs/guide.md': 'The [gather](../src/bounce/screen/gather.ts) lives in `src/bounce/screen/`.\n',
+}
+
+test('a folder move rewrites the imports, links and paths it broke', async (t) => {
+  const root = fixture(TREE)
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const plan = await planRename(root, SMALL)
+  assert.deepEqual(plan.repeat, [])
+  applyPlan(plan)
+  const read = (file: string) => readFileSync(join(root, file), 'utf8')
+  assert.equal(existsSync(join(root, 'src/bounce/screen')), false)
+  assert.equal(read('src/bounce/viewProbes/gather.ts'), TREE['src/bounce/screen/gather.ts'])
+  assert.equal(
+    read('src/bounce/viewProbes/viewProbeRays.ts'),
+    "import { gather } from './gather.ts'\nexport const viewProbeRays = gather\n",
+  )
+  assert.equal(
+    read('src/frame/use.ts'),
+    "import { gather } from '../bounce/viewProbes/gather.ts'\nimport { viewProbeRays } from '../bounce/viewProbes/viewProbeRays.ts'\n",
+  )
+  assert.equal(
+    read('docs/guide.md'),
+    'The [gather](../src/bounce/viewProbes/gather.ts) lives in `src/bounce/viewProbes/`.\n',
+  )
+})
+
+test('a second run changes nothing; a file merged in with old names is renamed alone', async (t) => {
+  const root = fixture(TREE)
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  applyPlan(await planRename(root, SMALL))
+  const again = await planRename(root, SMALL)
+  assert.deepEqual([again.moves, again.edits, again.blocked, again.repeat], [[], [], [], []])
+  const late = "import { screenProbeRays } from '../bounce/screen/screenProbeRays.ts'\n"
+  writeFileSync(join(root, 'src/frame/late.ts'), late)
+  execFileSync('git', ['add', '-A'], { cwd: root })
+  const merged = await planRename(root, SMALL)
+  assert.deepEqual(merged.moves, [])
+  assert.deepEqual(
+    merged.edits.map((edit) => [edit.from, edit.text]),
+    [['src/frame/late.ts', "import { viewProbeRays } from '../bounce/viewProbes/viewProbeRays.ts'\n"]],
+  )
+})

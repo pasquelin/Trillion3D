@@ -1,0 +1,649 @@
+{
+  "about": [
+    "The map `rename-own-names.ts` applies: every name coined by another engine, or copied from its sources, gets the engine's own word.",
+    "folders: [old path, new path], a prefix of every path below it; a folder the map does not list still has its name renamed by `identifiers`.",
+    "files: [old file name, new file name], wherever the name stands; every other file name goes through `identifiers`, a Markdown file's and a folder with dashes in kebab case, a Rust one in snake case.",
+    "identifiers: one group per term. A form is [from, to]: camel (`screenProbe`), Pascal (`ScreenProbe`), SCREAMING (`SCREEN_PROBE`), matched as whole words of an identifier, inside longer ones too (`traceScreenProbes`), a plural `s` carried; a prose form (one with a space on either side) is also matched capitalised, in title case, in capitals and with `-`, `_` or a line break between its words. An acronym in a camel identifier takes the Pascal form (`isVSMPage` -> `isPagedShadowPage`); alone in prose it takes the prose form. `only`: the path prefixes a group applies to.",
+    "The script sorts every form longest first; the order below is for reading.",
+    "keep: names never touched though a term stands in them.",
+    "public: the names the site and the editor call, written to `public-delta.md` with every public name the scan finds changed.",
+    "Universal words of 3D stay: clipmap, froxel, hierarchical Z / HZB, distance field, radiosity, reservoir, ReSTIR, final gather, bent normal, sky light, hair strands, light shafts, HLOD, virtual texturing, cascades."
+  ],
+  "contentRoots": ["packages/", "scripts/", "tests/", "bench/", "docs/", "README.md", "CONTRIBUTING.md"],
+  "contentTypes": [".ts", ".mts", ".cts", ".js", ".mjs", ".wgsl", ".rs", ".cpp", ".cc", ".hpp", ".h", ".md", ".json"],
+  "exclude": [
+    "scripts/rename/",
+    "packages/asset-compiler-rust/vendor/",
+    "packages/physics-jolt-wasm/JoltPhysics",
+    "graphify-out/"
+  ],
+  "folders": [
+    ["packages/asset-compiler-rust/src/card_representation", "packages/asset-compiler-rust/src/panel_representation"],
+    ["packages/asset-compiler-rust/src/volumetric_lightmap", "packages/asset-compiler-rust/src/baked_light_volume"],
+    ["packages/sdk-browser/src/lighting/bounce/irradianceField", "packages/sdk-browser/src/lighting/bounce/diffuseGrid"],
+    ["packages/sdk-browser/src/lighting/capsuleShadows", "packages/sdk-browser/src/lighting/bodyShadows"],
+    ["packages/sdk-browser/src/lighting/lightFunction", "packages/sdk-browser/src/lighting/lightPattern"],
+    ["packages/sdk-browser/src/lighting/reflectionCapture", "packages/sdk-browser/src/lighting/cubeCapture"],
+    ["packages/sdk-browser/src/lighting/reflections/hitLighting", "packages/sdk-browser/src/lighting/reflections/hitShading"],
+    ["packages/sdk-browser/src/lighting/reflections/radianceCache", "packages/sdk-browser/src/lighting/reflections/probeCache"],
+    ["packages/sdk-browser/src/lighting/shadows/vsm", "packages/sdk-browser/src/lighting/shadows/pagedShadow"],
+    ["packages/sdk-browser/src/lighting/surfaceCache", "packages/sdk-browser/src/lighting/surfaceAtlas"],
+    ["packages/sdk-browser/src/lighting/translucencyGi", "packages/sdk-browser/src/lighting/translucentBounce"],
+    ["packages/sdk-browser/src/lighting/volumetricLightmap", "packages/sdk-browser/src/lighting/bakedLightVolume"],
+    ["packages/sdk-browser/src/modules/bounce/irradianceField", "packages/sdk-browser/src/modules/bounce/diffuseGrid"],
+    ["packages/sdk-browser/src/modules/bounce/reservoirGather", "packages/sdk-browser/src/modules/bounce/resampledGather"],
+    ["packages/sdk-browser/src/modules/bounce/screen", "packages/sdk-browser/src/modules/bounce/viewProbes"],
+    ["packages/sdk-browser/src/modules/bounce/translucencyGi", "packages/sdk-browser/src/modules/bounce/translucentBounce"],
+    ["packages/sdk-browser/src/modules/lightFunctions", "packages/sdk-browser/src/modules/lightPatterns"],
+    ["packages/sdk-browser/src/modules/pawn", "packages/sdk-browser/src/modules/avatar"],
+    ["packages/sdk-browser/src/modules/reflectionCaptures", "packages/sdk-browser/src/modules/cubeCaptures"],
+    ["packages/sdk-browser/src/modules/reflections/hitLighting", "packages/sdk-browser/src/modules/reflections/hitShading"],
+    ["packages/sdk-browser/src/modules/reflections/radianceCache", "packages/sdk-browser/src/modules/reflections/probeCache"],
+    ["packages/sdk-browser/src/modules/shadows/capsuleShadows", "packages/sdk-browser/src/modules/shadows/bodyShadows"],
+    ["packages/sdk-browser/src/modules/shadows/vsm", "packages/sdk-browser/src/modules/shadows/pagedShadow"],
+    ["packages/sdk-browser/src/modules/translucencyVolume", "packages/sdk-browser/src/modules/translucentLightVolume"],
+    ["packages/sdk-browser/src/modules/worldPartition", "packages/sdk-browser/src/modules/worldGrid"],
+    ["packages/sdk-browser/src/visibility/customDepth", "packages/sdk-browser/src/visibility/markedDepth"],
+    ["packages/sdk-core/src/lighting/surfaceCache", "packages/sdk-core/src/lighting/surfaceAtlas"],
+    ["packages/sdk-core/src/modules/lightFunctions", "packages/sdk-core/src/modules/lightPatterns"],
+    ["packages/sdk-core/src/modules/pawn", "packages/sdk-core/src/modules/avatar"],
+    ["packages/sdk-core/src/modules/reflectionCaptures", "packages/sdk-core/src/modules/cubeCaptures"],
+    ["packages/sdk-core/src/modules/translucencyVolume", "packages/sdk-core/src/modules/translucentLightVolume"],
+    ["packages/sdk-core/src/modules/worldPartition", "packages/sdk-core/src/modules/worldGrid"],
+    ["packages/sdk-core/src/scene/heterogeneousVolume", "packages/sdk-core/src/scene/densityVolume"],
+    ["packages/sdk-core/src/scene/localFog", "packages/sdk-core/src/scene/fogSphere"],
+    ["packages/sdk-core/src/scene/reflectionCapture", "packages/sdk-core/src/scene/cubeCapture"],
+    ["packages/sdk-core/src/world/camera/cine", "packages/sdk-core/src/world/camera/film"],
+    ["tests/gpu/vsm", "tests/gpu/pagedShadow"]
+  ],
+  "files": [
+    ["unrealRotator.fixture.ts", "zUpRotator.fixture.ts"],
+    ["sequencer.md", "sequence-player.md"],
+    ["surface-cache.md", "surface-atlas.md"],
+    ["surface-cache-debug-views.md", "surface-atlas-debug-views.md"],
+    ["reservoir-gather-of-the-indirect-light.md", "resampled-gather-of-the-indirect-light.md"],
+    ["volumetric-lightmap.md", "baked-light-volume.md"],
+    ["light-functions.md", "light-patterns.md"],
+    ["the-custom-depth-and-stencil.md", "the-marked-depth-and-stencil.md"],
+    ["custom-depth-and-stencil.md", "marked-depth-and-stencil.md"],
+    ["hair-strands-custom-depth.md", "hair-strands-marked-depth.md"]
+  ],
+  "keep": ["ImpostorCard", "impostorCard", "impostor card"],
+  "identifiers": [
+    {
+      "term": "copied rotator arithmetic (tests and one engine helper)",
+      "forms": [
+        ["quatToUnreal", "quatToZUp"],
+        ["unrealRotator", "zUpRotator"],
+        ["ueRotationLag", "zUpRotationLag"],
+        ["unrealYawLag", "zUpYawLag"],
+        ["ueQuaternion", "zUpQuaternion"],
+        ["unrealSlerp", "shortArcSlerp"],
+        ["ueQInterpTo", "zUpQInterpTo"],
+        ["fromUnreal", "fromZUp"],
+        ["ueRotator", "zUpRotator"],
+        ["unrealLag", "zUpLag"],
+        ["toUnreal", "toZUp"],
+        ["ueSlerp", "zUpSlerp"]
+      ]
+    },
+    {
+      "term": "editor gesture scheme in a test",
+      "only": ["packages/sdk-browser/src/camera/controls/gestures.test.ts"],
+      "forms": [["UNREAL", "ALT_CHORD_SCHEME"]]
+    },
+    {
+      "term": "spring arm default in the LLM schema",
+      "only": ["packages/sdk-core/src/llm/springArmSchema.ts"],
+      "forms": [["unreal", "armDefault"]]
+    },
+    {
+      "term": "copied tolerance macros",
+      "forms": [
+        ["UE_DOUBLE_SMALL_NUMBER", "TINY_TOLERANCE"],
+        ["UE_KINDA_SMALL_NUMBER", "SMALL_TOLERANCE"],
+        ["KINDA_SMALL_NUMBER", "SMALL_TOLERANCE"],
+        ["KINDA_SMALL", "SMALL_TOLERANCE"],
+        ["SMALL_NUMBER", "TINY_TOLERANCE"]
+      ]
+    },
+    {
+      "term": "copied macros",
+      "forms": [
+        ["AVSM_INVALID_PIXEL_OFFSET", "ADAPTIVE_VOLUME_SHADOW_NO_OFFSET"],
+        ["HAIR_AABB_PRECISION_SCALE", "HAIR_BOUNDS_QUANTUM_SCALE"],
+        ["SUB_ALLOCATION_RES_LEVEL", "SHARED_PAGE_PANEL_LEVEL"],
+        ["SUBSTRATE_TILE_SIZE", "CLOSURE_TILE_SIZE"],
+        ["HAIR_MAX_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MAX"],
+        ["HAIR_MIN_VOXEL_SIZE", "HAIR_VOXEL_SIZE_MIN"],
+        ["HAIR_VOXEL_TRACES", "HAIR_VOXEL_RAY_COUNT"],
+        ["OIT_PASS_SEPARATE", "OIT_PASS_SPLIT"],
+        ["LUMEN_MAX_VIEWS", "SURFACE_ATLAS_MAX_VIEWS"],
+        ["OIT_PASS_REGULAR", "OIT_PASS_MAIN"],
+        ["VOXEL_HAIR_MASK", "HAIR_VOXEL_MASK"],
+        ["HAIR_TILE_SIZE", "HAIR_TILE_EDGE"],
+        ["AVSM_NULL_PTR", "ADAPTIVE_VOLUME_SHADOW_NULL"],
+        ["MAX_RES_LEVEL", "MAX_PANEL_LEVEL"],
+        ["MIN_RES_LEVEL", "MIN_PANEL_LEVEL"]
+      ]
+    },
+    {
+      "term": "copied functions",
+      "forms": [
+        ["convertVolumetricShadowMapToBeerLawShadowMap", "convertVolumeShadowMapToBeerLaw"],
+        ["markTopLevelGridVoxelsForFrustumGrid", "markHighGridCellsForViewGrid"],
+        ["setRasterizeBottomLevelGridIndirectArgs", "setRasterizeLowGridArgs"],
+        ["distanceToNearestSurfaceForObject", "fieldDistanceToObject"],
+        ["distanceToMeshSurfaceStandalone", "fieldDistanceToMesh"],
+        ["renderTransmittanceWithVoxelGrid", "renderTransmittanceThroughGrid"],
+        ["hasDistanceFieldRepresentation", "hasFieldShape"],
+        ["topLevelGridCalculateVoxelSize", "highGridCellSize"],
+        ["allocateSparseVoxelsToRefine", "allocateSparseCellsToRefine"],
+        ["compressVolumetricShadowMap", "compressVolumeShadowMap"],
+        ["distantIlluminationRescale", "distantLightRescale"],
+        ["irradianceBounce0Rescale", "diffuseBounce0Rescale"],
+        ["irradianceBounce1Rescale", "diffuseBounce1Rescale"],
+        ["rasterizeBottomLevelGrid", "rasterizeLowGrid"],
+        ["allocateBottomLevelGrid", "allocateLowGrid"],
+        ["buildMajorantVoxelGrid", "buildMaxDensityGrid"],
+        ["topLevelGridResolution", "highGridResolution"],
+        ["selectMaxUpdateBucket", "pickFullestUpdateBucket"],
+        ["forceEvictEntireCache", "evictWholeAtlas"],
+        ["hairColorToAbsorption", "absorptionOfHairColour"],
+        ["reallocVirtualSurface", "reallocAtlasSurface"],
+        ["createSparseVoxelBlas", "createSparseCellBlas"],
+        ["allocateSparseVoxels", "allocateSparseCells"],
+        ["forceEvictHiResPages", "evictFinePages"],
+        ["freeVirtualSurface", "freeAtlasSurface"],
+        ["refineSparseVoxels", "refineSparseCells"],
+        ["loadDfObjectBounds", "loadFieldObjectBounds"],
+        ["loadDfObjectData", "loadFieldObjectData"],
+        ["loadDfAssetData", "loadFieldAssetData"],
+        ["unpackHairSample", "unpackHairPoint"],
+        ["evaluateEnvHair", "hairEnvironmentLight"],
+        ["packHairSample", "packHairPoint"],
+        ["hairLutSampler", "hairTableSampler"],
+        ["sampleHairLut", "readHairTable"],
+        ["HairLut", "HairTable"],
+        ["ReferenceMode", "ExactMode"]
+      ]
+    },
+    {
+      "term": "sky bent normal (a copied name; bent normal itself stays)",
+      "forms": [
+        ["skyBentNormal", "skyOpenDirection"],
+        ["SkyBentNormal", "SkyOpenDirection"],
+        ["SKY_BENT_NORMAL", "SKY_OPEN_DIRECTION"]
+      ]
+    },
+    {
+      "term": "adaptive volumetric shadow map",
+      "forms": [
+        ["avsm", "adaptiveVolumeShadow"],
+        ["Avsm", "AdaptiveVolumeShadow"],
+        ["AVSM", "ADAPTIVE_VOLUME_SHADOW"],
+        ["AVSM", "adaptive volume shadow map"]
+      ]
+    },
+    {
+      "term": "virtual shadow map compounds",
+      "forms": [
+        ["vsmShadowed", "pagedMapShadowed"],
+        ["VsmShadowed", "PagedMapShadowed"],
+        ["vsmShadow", "pagedShadowMap"],
+        ["VsmShadow", "PagedShadowMap"],
+        ["VSM_SHADOW", "PAGED_SHADOW_MAP"],
+        ["shadowVsm", "shadowPagedMap"],
+        ["ShadowVsm", "ShadowPagedMap"],
+        ["SHADOW_VSM", "SHADOW_PAGED_MAP"],
+        ["VSM_TB", "PAGED_SHADOW_THROTTLE"]
+      ]
+    },
+    {
+      "term": "virtual shadow map",
+      "forms": [
+        ["virtualShadowMap", "pagedShadowMap"],
+        ["VirtualShadowMap", "PagedShadowMap"],
+        ["VIRTUAL_SHADOW_MAP", "PAGED_SHADOW_MAP"],
+        ["virtual shadow map", "paged shadow map"]
+      ]
+    },
+    {
+      "term": "VSM",
+      "forms": [
+        ["vsm", "pagedShadow"],
+        ["Vsm", "PagedShadow"],
+        ["VSM", "PAGED_SHADOW"],
+        ["VSM", "paged shadow map"]
+      ]
+    },
+    {
+      "term": "SMRT",
+      "forms": [
+        ["shadowSmrt", "shadowMarch"],
+        ["ShadowSmrt", "ShadowMarch"],
+        ["SHADOW_SMRT", "SHADOW_MARCH"],
+        ["smrt", "shadowMarch"],
+        ["Smrt", "ShadowMarch"],
+        ["SMRT", "SHADOW_MARCH"],
+        ["SMRT", "shadow march"]
+      ]
+    },
+    {
+      "term": "physical page",
+      "forms": [
+        ["physicalPage", "poolPage"],
+        ["PhysicalPage", "PoolPage"],
+        ["PHYSICAL_PAGE", "POOL_PAGE"],
+        ["physical page", "pool page"]
+      ]
+    },
+    {
+      "term": "physical pool",
+      "forms": [
+        ["physicalPool", "pagePool"],
+        ["PhysicalPool", "PagePool"],
+        ["PHYSICAL_POOL", "PAGE_POOL"],
+        ["physical pool", "page pool"]
+      ]
+    },
+    {
+      "term": "page table",
+      "forms": [
+        ["pageTable", "pageMap"],
+        ["PageTable", "PageMap"],
+        ["PAGE_TABLE", "PAGE_MAP"],
+        ["page table", "page map"]
+      ]
+    },
+    {
+      "term": "screen probe",
+      "forms": [
+        ["screenProbe", "viewProbe"],
+        ["ScreenProbe", "ViewProbe"],
+        ["SCREEN_PROBE", "VIEW_PROBE"],
+        ["screen probe", "view probe"]
+      ]
+    },
+    {
+      "term": "surface cache",
+      "forms": [
+        ["surfaceCache", "surfaceAtlas"],
+        ["SurfaceCache", "SurfaceAtlas"],
+        ["SURFACE_CACHE", "SURFACE_ATLAS"],
+        ["surface cache", "surface atlas"]
+      ]
+    },
+    {
+      "term": "mesh card",
+      "forms": [
+        ["meshCard", "meshPanel"],
+        ["MeshCard", "MeshPanel"],
+        ["MESH_CARD", "MESH_PANEL"],
+        ["meshcards", "meshpanels"],
+        ["mesh card", "mesh panel"]
+      ]
+    },
+    {
+      "term": "card atlas",
+      "forms": [
+        ["cardAtlas", "panelAtlas"],
+        ["CardAtlas", "PanelAtlas"],
+        ["CARD_ATLAS", "PANEL_ATLAS"],
+        ["card atlas", "panel atlas"]
+      ]
+    },
+    {
+      "term": "card",
+      "forms": [
+        ["card", "panel"],
+        ["Card", "Panel"],
+        ["CARD", "PANEL"]
+      ]
+    },
+    {
+      "term": "radiance cache",
+      "forms": [
+        ["radianceCache", "probeCache"],
+        ["RadianceCache", "ProbeCache"],
+        ["RADIANCE_CACHE", "PROBE_CACHE"],
+        ["radiance cache", "probe cache"]
+      ]
+    },
+    {
+      "term": "irradiance field",
+      "forms": [
+        ["irradianceField", "diffuseGrid"],
+        ["IrradianceField", "DiffuseGrid"],
+        ["IRRADIANCE_FIELD", "DIFFUSE_GRID"],
+        ["irradiance field", "diffuse grid"]
+      ]
+    },
+    {
+      "term": "reservoir gather",
+      "forms": [
+        ["reservoirGather", "resampledGather"],
+        ["ReservoirGather", "ResampledGather"],
+        ["RESERVOIR_GATHER", "RESAMPLED_GATHER"],
+        ["reservoir gather", "resampled gather"]
+      ]
+    },
+    {
+      "term": "short range occlusion",
+      "forms": [
+        ["shortRangeOcclusion", "nearOcclusion"],
+        ["ShortRangeOcclusion", "NearOcclusion"],
+        ["SHORT_RANGE_OCCLUSION", "NEAR_OCCLUSION"],
+        ["short range occlusion", "near occlusion"]
+      ]
+    },
+    {
+      "term": "short range AO",
+      "forms": [
+        ["shortRangeAO", "nearOcclusion"],
+        ["ShortRangeAO", "NearOcclusion"],
+        ["shortRangeAo", "nearOcclusion"],
+        ["ShortRangeAo", "NearOcclusion"],
+        ["SHORT_RANGE_AO", "NEAR_OCCLUSION"],
+        ["short range AO", "near occlusion"],
+        ["short range ao", "near occlusion"]
+      ]
+    },
+    {
+      "term": "short range GI",
+      "forms": [
+        ["shortRangeGI", "nearBounce"],
+        ["ShortRangeGI", "NearBounce"],
+        ["shortRangeGi", "nearBounce"],
+        ["ShortRangeGi", "NearBounce"],
+        ["SHORT_RANGE_GI", "NEAR_BOUNCE"],
+        ["short range GI", "near bounce"],
+        ["short range gi", "near bounce"]
+      ]
+    },
+    {
+      "term": "hit lighting",
+      "forms": [
+        ["hitLighting", "hitShading"],
+        ["HitLighting", "HitShading"],
+        ["HIT_LIGHTING", "HIT_SHADING"],
+        ["hit lighting", "hit shading"],
+        ["hitLit", "hitShaded"],
+        ["HitLit", "HitShaded"],
+        ["HIT_LIT", "HIT_SHADED"]
+      ]
+    },
+    {
+      "term": "mesh distance field",
+      "forms": [
+        ["meshDistanceField", "meshField"],
+        ["MeshDistanceField", "MeshField"],
+        ["MESH_DISTANCE_FIELD", "MESH_FIELD"],
+        ["mesh distance field", "mesh field"]
+      ]
+    },
+    {
+      "term": "global distance field",
+      "forms": [
+        ["globalDistanceField", "worldField"],
+        ["GlobalDistanceField", "WorldField"],
+        ["GLOBAL_DISTANCE_FIELD", "WORLD_FIELD"],
+        ["global distance field", "world field"]
+      ]
+    },
+    {
+      "term": "distance field occlusion",
+      "forms": [
+        ["distanceFieldOcclusion", "fieldOcclusion"],
+        ["DistanceFieldOcclusion", "FieldOcclusion"],
+        ["DISTANCE_FIELD_OCCLUSION", "FIELD_OCCLUSION"],
+        ["distance field occlusion", "field occlusion"]
+      ]
+    },
+    {
+      "term": "distance field shadow",
+      "forms": [
+        ["distanceFieldShadow", "fieldShadow"],
+        ["DistanceFieldShadow", "FieldShadow"],
+        ["DISTANCE_FIELD_SHADOW", "FIELD_SHADOW"],
+        ["distance field shadow", "field shadow"]
+      ]
+    },
+    {
+      "term": "capsule shadow",
+      "forms": [
+        ["capsuleShadow", "bodyShadow"],
+        ["CapsuleShadow", "BodyShadow"],
+        ["CAPSULE_SHADOW", "BODY_SHADOW"],
+        ["capsule shadow", "body shadow"]
+      ]
+    },
+    {
+      "term": "translucency lighting volume",
+      "forms": [
+        ["translucencyLightingVolume", "translucentLightVolume"],
+        ["TranslucencyLightingVolume", "TranslucentLightVolume"],
+        ["TRANSLUCENCY_LIGHTING_VOLUME", "TRANSLUCENT_LIGHT_VOLUME"],
+        ["translucency lighting volume", "translucent light volume"]
+      ]
+    },
+    {
+      "term": "translucency volume",
+      "forms": [
+        ["translucencyVolume", "translucentLightVolume"],
+        ["TranslucencyVolume", "TranslucentLightVolume"],
+        ["TRANSLUCENCY_VOLUME", "TRANSLUCENT_LIGHT_VOLUME"],
+        ["translucency volume", "translucent light volume"]
+      ]
+    },
+    {
+      "term": "translucency GI",
+      "forms": [
+        ["translucencyGi", "translucentBounce"],
+        ["TranslucencyGi", "TranslucentBounce"],
+        ["translucencyGI", "translucentBounce"],
+        ["TranslucencyGI", "TranslucentBounce"],
+        ["TRANSLUCENCY_GI", "TRANSLUCENT_BOUNCE"],
+        ["translucency GI", "translucent bounce"],
+        ["translucency gi", "translucent bounce"]
+      ]
+    },
+    {
+      "term": "light function",
+      "forms": [
+        ["lightFunction", "lightPattern"],
+        ["LightFunction", "LightPattern"],
+        ["LIGHT_FUNCTION", "LIGHT_PATTERN"],
+        ["light function", "light pattern"]
+      ]
+    },
+    {
+      "term": "volumetric lightmap",
+      "forms": [
+        ["volumetricLightmap", "bakedLightVolume"],
+        ["VolumetricLightmap", "BakedLightVolume"],
+        ["volumetricLightMap", "bakedLightVolume"],
+        ["VolumetricLightMap", "BakedLightVolume"],
+        ["VOLUMETRIC_LIGHTMAP", "BAKED_LIGHT_VOLUME"],
+        ["VOLUMETRIC_LIGHT_MAP", "BAKED_LIGHT_VOLUME"],
+        ["volumetric lightmap", "baked light volume"],
+        ["volumetric light map", "baked light volume"]
+      ]
+    },
+    {
+      "term": "lighting channel",
+      "forms": [
+        ["lightingChannel", "lightGroup"],
+        ["LightingChannel", "LightGroup"],
+        ["LIGHTING_CHANNEL", "LIGHT_GROUP"],
+        ["lighting channel", "light group"]
+      ]
+    },
+    {
+      "term": "single layer water",
+      "forms": [
+        ["singleLayerWater", "thinWater"],
+        ["SingleLayerWater", "ThinWater"],
+        ["SINGLE_LAYER_WATER", "THIN_WATER"],
+        ["single layer water", "thin water"]
+      ]
+    },
+    {
+      "term": "heterogeneous volume",
+      "forms": [
+        ["heterogeneousVolume", "densityVolume"],
+        ["HeterogeneousVolume", "DensityVolume"],
+        ["HETEROGENEOUS_VOLUME", "DENSITY_VOLUME"],
+        ["heterogeneous volume", "density volume"]
+      ]
+    },
+    {
+      "term": "local fog volume",
+      "forms": [
+        ["localFogVolume", "fogSphere"],
+        ["LocalFogVolume", "FogSphere"],
+        ["LOCAL_FOG_VOLUME", "FOG_SPHERE"],
+        ["local fog volume", "fog sphere"]
+      ]
+    },
+    {
+      "term": "HDRI backdrop",
+      "forms": [
+        ["hdriBackdrop", "skyPicture"],
+        ["HdriBackdrop", "SkyPicture"],
+        ["HDRIBackdrop", "SkyPicture"],
+        ["HDRI_BACKDROP", "SKY_PICTURE"],
+        ["HDRI backdrop", "sky picture"]
+      ]
+    },
+    {
+      "term": "world partition",
+      "forms": [
+        ["worldPartition", "worldGrid"],
+        ["WorldPartition", "WorldGrid"],
+        ["WORLD_PARTITION", "WORLD_GRID"],
+        ["world partition", "world grid"]
+      ]
+    },
+    {
+      "term": "spring arm",
+      "forms": [
+        ["springArm", "armCamera"],
+        ["SpringArm", "ArmCamera"],
+        ["SPRING_ARM", "ARM_CAMERA"],
+        ["springarm", "armcamera"],
+        ["spring arm", "arm camera"]
+      ]
+    },
+    {
+      "term": "pawn",
+      "forms": [
+        ["pawn", "avatar"],
+        ["Pawn", "Avatar"],
+        ["PAWN", "AVATAR"]
+      ]
+    },
+    {
+      "term": "custom depth",
+      "forms": [
+        ["customDepth", "markedDepth"],
+        ["CustomDepth", "MarkedDepth"],
+        ["CUSTOM_DEPTH", "MARKED_DEPTH"],
+        ["custom depth", "marked depth"]
+      ]
+    },
+    {
+      "term": "reflection capture",
+      "forms": [
+        ["reflectionCapture", "cubeCapture"],
+        ["ReflectionCapture", "CubeCapture"],
+        ["REFLECTION_CAPTURE", "CUBE_CAPTURE"],
+        ["reflection capture", "cube capture"]
+      ]
+    },
+    {
+      "term": "sequencer",
+      "forms": [
+        ["sequencer", "sequencePlayer"],
+        ["Sequencer", "SequencePlayer"],
+        ["SEQUENCER", "SEQUENCE_PLAYER"],
+        ["sequencer", "sequence player"]
+      ]
+    },
+    {
+      "term": "cine camera",
+      "forms": [
+        ["cineCamera", "filmCamera"],
+        ["CineCamera", "FilmCamera"],
+        ["CINE_CAMERA", "FILM_CAMERA"],
+        ["cine camera", "film camera"]
+      ]
+    },
+    {
+      "term": "anim graph",
+      "forms": [
+        ["animGraph", "animationGraph"],
+        ["AnimGraph", "AnimationGraph"],
+        ["ANIM_GRAPH", "ANIMATION_GRAPH"],
+        ["animgraph", "animationgraph"],
+        ["anim graph", "animation graph"]
+      ]
+    },
+    {
+      "term": "blend space",
+      "forms": [
+        ["blendSpace", "blendGrid"],
+        ["BlendSpace", "BlendGrid"],
+        ["BLEND_SPACE", "BLEND_GRID"],
+        ["blendspace", "blendgrid"],
+        ["blend space", "blend grid"]
+      ]
+    },
+    {
+      "term": "material function",
+      "forms": [
+        ["materialFunction", "materialPart"],
+        ["MaterialFunction", "MaterialPart"],
+        ["MATERIAL_FUNCTION", "MATERIAL_PART"],
+        ["material function", "material part"]
+      ]
+    },
+    {
+      "term": "simple light entry (a copied type)",
+      "forms": [["SimpleLightEntry", "BasicLightEntry"]]
+    }
+  ],
+  "public": [
+    { "kind": "module", "from": "pawn", "to": "avatar" },
+    { "kind": "module", "from": "worldPartition", "to": "worldGrid" },
+    { "kind": "module", "from": "translucencyVolume", "to": "translucentLightVolume" },
+    { "kind": "module", "from": "reflectionCaptures", "to": "cubeCaptures" },
+    { "kind": "module", "from": "lightFunctions", "to": "lightPatterns" },
+    { "kind": "setting family", "from": "surfaceCache", "to": "surfaceAtlas" },
+    { "kind": "setting family", "from": "globalDistanceField", "to": "worldField" },
+    { "kind": "setting family", "from": "distanceFieldOcclusion", "to": "fieldOcclusion" },
+    { "kind": "setting family", "from": "meshDistanceFieldTrace", "to": "meshFieldTrace" },
+    { "kind": "setting family", "from": "translucencyVolume", "to": "translucentLightVolume" },
+    { "kind": "setting family", "from": "translucencyGi", "to": "translucentBounce" },
+    { "kind": "setting family", "from": "heterogeneousVolumeRendering", "to": "densityVolumeRendering" },
+    { "kind": "setting family", "from": "customDepth", "to": "markedDepth" },
+    { "kind": "setting family", "from": "lightFunction", "to": "lightPattern" },
+    { "kind": "setting family", "from": "singleLayerWater", "to": "thinWater" },
+    { "kind": "setting family", "from": "volumetricLightmap", "to": "bakedLightVolume" },
+    { "kind": "setting family", "from": "reflectionCapture", "to": "cubeCapture" },
+    { "kind": "setting key", "from": "screenProbeReferenceMode", "to": "viewProbeExactMode" },
+    { "kind": "setting key", "from": "irradianceFieldShortRangeAORadius", "to": "diffuseGridNearOcclusionRadius" },
+    { "kind": "setting key", "from": "shadowMaxPhysicalPages", "to": "shadowMaxPoolPages" },
+    { "kind": "SDK export", "from": "ScreenProbeLevel", "to": "ViewProbeLevel" },
+    { "kind": "SDK export", "from": "ScreenProbeFrameMetrics", "to": "ViewProbeFrameMetrics" },
+    { "kind": "SDK export", "from": "SurfaceCacheFrameMetrics", "to": "SurfaceAtlasFrameMetrics" },
+    { "kind": "SDK export", "from": "VirtualShadowMapView", "to": "PagedShadowMapView" },
+    { "kind": "SDK export", "from": "MeshCardsSettingsWire", "to": "MeshPanelsSettingsWire" },
+    { "kind": "SDK export", "from": "MeshDistanceFieldSettingsWire", "to": "MeshFieldSettingsWire" },
+    { "kind": "SDK export", "from": "SimpleLightEntry", "to": "BasicLightEntry" },
+    { "kind": "SDK export", "from": "CineCamera", "to": "FilmCamera" },
+    { "kind": "SDK export", "from": "BlendSpace", "to": "BlendGrid" },
+    { "kind": "SDK export", "from": "MaterialFunction", "to": "MaterialPart" },
+    { "kind": "SDK export", "from": "SpringArmSettings", "to": "ArmCameraSettings" }
+  ]
+}

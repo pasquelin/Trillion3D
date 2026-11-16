@@ -1,0 +1,242 @@
+// The token-aware replace of `rename-own-names.ts`: the map's forms compiled into candidates,
+// tried at the start of every word as the own-names gate splits a text
+// (`scripts/check/check-own-names.ts`), the longest first, each matched whole — never inside a word
+// (`spawn` keeps its `pawn`), a plural `s` carried. A camel, Pascal or SCREAMING form fits the identifier it stands in; a prose form is
+// matched in every case and across `-`, `_`, spaces or a line's break.
+
+/** A rename: the old spelling and the new one. */
+export type Form = readonly [from: string, to: string]
+
+/** One term's forms; `only`: the path prefixes it applies to. */
+export type Group = { term: string; forms: readonly Form[]; only?: readonly string[] }
+
+/** A half-open range of a text. */
+export type Span = readonly [start: number, end: number]
+
+/** Where a text stands: its file, and the separator a path segment's words take (`-`, `_`). */
+export type Place = { file: string; style?: '-' | '_' }
+
+type Kind = 'camel' | 'pascal' | 'screaming' | 'prose' | 'keep'
+type Term = { term: string; only?: readonly string[]; prose?: Form; acronym: boolean }
+type Candidate = {
+  from: string
+  to: string
+  kind: Kind
+  term: Term
+  re: RegExp
+  /** A prose form's words, old and new. */
+  words: number
+  toWords: readonly string[]
+}
+
+/** The compiled map: the candidates by the first two letters of their spelling, longest first. */
+export type Matcher = { byKey: Map<string, Candidate[]>; terms: readonly Term[] }
+
+/** A word as the gate reads one: an acronym, or a lower-case run after at most one capital. */
+const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
+/** What may part two words of a prose form: a dash, an underscore, spaces, or a line's break and
+ *  the comment mark that opens the next line. */
+const JOIN = String.raw`([ \t]*[-_][ \t]*|[ \t]*\r?\n[ \t]*(?:\/\/[\/!]?|\*|#+|>)?[ \t]*|[ \t]+)`
+/** A run this long of base-64 characters is encoded data, whose letters spell nothing. */
+const BLOB = /[A-Za-z0-9+/=]/
+const BLOB_LENGTH = 100
+
+/** `text` matched literally inside a regular expression. */
+export const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+
+/** What may follow a spelling ending in `last`: a plural `s`, then no letter that would go on
+ *  with the same word. */
+function tail(last: string) {
+  if (/[a-z]/.test(last)) return '(?<pl>s)?(?![a-z])'
+  if (/[A-Z]/.test(last)) return '(?:(?<pl>[sS])(?![A-Za-z0-9])|(?![a-z]|[A-Z](?![a-z])))'
+  return '(?![A-Za-z0-9])'
+}
+
+const isProse = ([from, to]: Form) => from.includes(' ') || to.includes(' ')
+const kindOf = (from: string): Kind =>
+  !/[a-z]/.test(from) ? 'screaming' : /^[a-z]/.test(from) ? 'camel' : 'pascal'
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+/** A word in lower case is capitalised; an acronym or a camel word is kept. */
+const capitalLower = (word: string) => (word === word.toLowerCase() ? capital(word) : word)
+
+/** A prose form as written, capitalised, in title case and in capitals. */
+function proseVariants(from: string, to: string): Form[] {
+  const [f, t] = [from.split(' '), to.split(' ')]
+  const first = (words: string[]) => [capitalLower(words[0]!), ...words.slice(1)]
+  const all = (words: string[], shape: (word: string) => string) => words.map(shape)
+  return [
+    [f, t],
+    [first(f), first(t)],
+    [all(f, capitalLower), all(t, capitalLower)],
+    [all(f, (w) => w.toUpperCase()), all(t, (w) => w.toUpperCase())],
+  ].map(([a, b]) => [a!.join(' '), b!.join(' ')] as const)
+}
+
+function candidate(from: string, to: string, kind: Kind, term: Term): Candidate {
+  const words = from.split(' ')
+  const body = kind === 'prose' ? words.map(escape).join(JOIN) : escape(from)
+  const re = new RegExp(body + tail(from.at(-1)!), 'y')
+  return { from, to, kind, term, re, words: words.length, toWords: to.split(' ') }
+}
+
+/** The map's groups and kept names compiled; a spelling met twice keeps its first rename. */
+export function compileMatcher(groups: readonly Group[], keep: readonly string[] = []): Matcher {
+  const seen = new Set<string>()
+  const all: { candidate: Candidate; rank: number }[] = []
+  const add = (from: string, to: string, kind: Kind, term: Term, rank: number) => {
+    if (seen.has(from)) return
+    seen.add(from)
+    all.push({ candidate: candidate(from, to, kind, term), rank })
+  }
+  const kept: Term = { term: 'keep', acronym: false }
+  for (const name of keep) add(name, name, 'keep', kept, 0)
+  const terms: Term[] = []
+  for (const group of groups) {
+    const prose = group.forms.find(isProse)
+    const acronym = !!prose && !/[a-z ]/.test(prose[0])
+    const term: Term = { term: group.term, only: group.only, prose, acronym }
+    terms.push(term)
+    for (const form of group.forms) if (!isProse(form)) add(...form, kindOf(form[0]), term, 1)
+    for (const form of group.forms)
+      if (isProse(form)) for (const [f, t] of proseVariants(...form)) add(f, t, 'prose', term, 2)
+  }
+  all.sort((a, b) => b.candidate.from.length - a.candidate.from.length || a.rank - b.rank)
+  const byKey = new Map<string, Candidate[]>()
+  for (const { candidate } of all) {
+    const key = candidate.from.slice(0, 2).toLowerCase()
+    byKey.set(key, [...(byKey.get(key) ?? []), candidate])
+  }
+  return { byKey, terms }
+}
+
+/** `word` with the plural `mark` (`s` or `S`) a match carried. */
+export function plural(word: string, mark: string | undefined) {
+  if (!mark) return word
+  const upper = mark === 'S'
+  if (/(?:s|x|sh|ch)$/i.test(word)) return word + (upper ? 'ES' : 'es')
+  if (/[^aeiou]y$/i.test(word)) return word.slice(0, -1) + (upper ? 'IES' : 'ies')
+  return word + mark
+}
+
+const pascalOf = (screaming: string) =>
+  screaming
+    .split('_')
+    .map((word) => capital(word.toLowerCase()))
+    .join('')
+
+/** The rest of the identifier a match stands in: its characters before and after it. */
+function around(text: string, start: number, end: number) {
+  let from = start
+  let to = end
+  while (from > 0 && /[\w$]/.test(text[from - 1]!)) from--
+  while (to < text.length && /[\w$]/.test(text[to]!)) to++
+  return text.slice(from, start) + text.slice(end, to)
+}
+
+/** The separator a one-word camel match takes from a snake or kebab name around it, if any. */
+function separatorAround(text: string, start: number, end: number, style: Place['style']) {
+  const [before, after] = [text[start - 1], text[end]]
+  if ((after === '-' || after === '_') && /[a-z0-9]/.test(text[end + 1] ?? '')) return after
+  if ((before === '-' || before === '_') && /[a-z0-9]/.test(text[start - 2] ?? '')) return before
+  return style ?? ''
+}
+
+/** A prose match's new words, parted as the old ones were (one join for all when their counts
+ *  differ: a space if any join held one). */
+function joinProse(c: Candidate, hit: RegExpExecArray) {
+  const joins = hit.slice(1, c.words)
+  const one = joins.some((join) => /\s/.test(join!)) || !joins.length ? ' ' : joins[0]!
+  const parts = joins.length === c.toWords.length - 1 ? joins : c.toWords.map(() => one)
+  return c.toWords.map((word, i) => (i ? parts[i - 1] + word : word)).join('')
+}
+
+/** The new spelling of `hit`, a match of `c` ending at `end`, `inProse` in a comment or prose. */
+function render(
+  c: Candidate,
+  hit: RegExpExecArray,
+  text: string,
+  end: number,
+  place: Place,
+  inProse: boolean,
+) {
+  const start = hit.index
+  const mark = hit.groups?.pl
+  if (c.kind === 'keep') return hit[0]
+  if (c.kind === 'prose') return plural(joinProse(c, hit), mark)
+  const rest = around(text, start, end)
+  const prose = c.term.prose
+  if (c.kind === 'screaming') {
+    if (/[a-z]/.test(rest)) return plural(pascalOf(c.to), mark)
+    if (c.term.acronym && !rest && inProse) return plural(prose![1], mark && 's')
+    return plural(c.to, mark)
+  }
+  if (c.kind === 'camel' && /^[a-z]+$/.test(c.from)) {
+    const separator = separatorAround(text, start, end, place.style)
+    const words = c.to.match(WORD) ?? [c.to]
+    if (separator) return plural(words.map((word) => word.toLowerCase()).join(separator), mark)
+  }
+  if (inProse && !rest && prose && prose[0].toLowerCase() === c.from.toLowerCase())
+    return plural(c.kind === 'pascal' ? capital(prose[1]) : prose[1], mark)
+  return plural(c.to, mark)
+}
+
+/** Whether `start`..`end` lies in a long run of base-64 characters. */
+function inBlob(text: string, start: number, end: number) {
+  while (start > 0 && BLOB.test(text[start - 1]!)) start--
+  while (end < text.length && BLOB.test(text[end]!)) end++
+  return end - start >= BLOB_LENGTH
+}
+
+/** A walk over sorted spans as positions grow: whether a range meets one. */
+export function spanWalker(spans: readonly Span[]) {
+  let k = 0
+  return (start: number, end = start + 1) => {
+    while (k < spans.length && spans[k]![1] <= start) k++
+    return k < spans.length && spans[k]![0] < end
+  }
+}
+
+/** What a rename of a text did: its new text, its count, and the count per term. */
+export type Renamed = { text: string; count: number; terms: Map<string, number> }
+
+/** `text` with every name of the map renamed; `prose` the spans read as prose (comments,
+ *  Markdown, sentences in strings), `frozen` the spans left as they are. */
+export function renameText(
+  matcher: Matcher,
+  text: string,
+  place: Place,
+  prose: readonly Span[] = [],
+  frozen: readonly Span[] = [],
+): Renamed {
+  const isFrozen = spanWalker(frozen)
+  const isProse = spanWalker(prose)
+  const terms = new Map<string, number>()
+  const word = new RegExp(WORD.source, 'g')
+  let out = ''
+  let last = 0
+  let count = 0
+  for (let found = word.exec(text); found; found = word.exec(text)) {
+    const start = found.index
+    if (text[start - 1] === '\\') continue
+    const list = matcher.byKey.get(text.slice(start, start + 2).toLowerCase())
+    if (!list || isFrozen(start)) continue
+    for (const c of list) {
+      if (c.term.only && !c.term.only.some((prefix) => place.file.startsWith(prefix))) continue
+      c.re.lastIndex = start
+      const hit = c.re.exec(text)
+      if (!hit) continue
+      const end = start + hit[0].length
+      if (isFrozen(start, end) || inBlob(text, start, end)) break
+      const next = render(c, hit, text, end, place, isProse(start))
+      out += text.slice(last, start) + next
+      last = end
+      word.lastIndex = end
+      if (next !== hit[0]) {
+        count++
+        terms.set(c.term.term, (terms.get(c.term.term) ?? 0) + 1)
+      }
+      break
+    }
+  }
+  return { text: out + text.slice(last), count, terms }
+}
