@@ -7,8 +7,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { stageOver } from '../../../gpu/core/computeStages.ts'
-import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { programSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
 import { cloudMaterialLayoutEntries } from './materialWgsl.ts'
 import type { Size } from './reconstructLayout.ts'
@@ -83,14 +82,14 @@ export const cloudShadowDispatch = (size: Size) => ({
 /** The maker of the shadow maps' stages on `device` — theirs and their sky occlusion's filter's
  *  (`./skyOcclusion.ts`) —, each compiled now, off the frame: asked before the session's first
  *  image, which waits for it, started after it, no frame held, `gate` told once it lands
- *  (`compiledOrSwapped`) — a sky turned on later lands once they did (`followSkyLanding`). `failed`
+ *  (`programSwapped`) — a sky turned on later lands once they did (`followSkyLanding`). `failed`
  *  hears a failure to compile. */
 export const cloudShadowStages =
   (device: GPUDevice, failed: (error: unknown) => void, gate: LandingGate) =>
   (layouts: GPUBindGroupLayout[], code: string, entry: string, label: string) => {
     const made = stageOver(device, layouts, code, entry, label)
     made.prepare().catch(failed)
-    compiledOrSwapped(device, made, gate, CAUSE.programLanded)
+    programSwapped(device, made, gate)
     return made
   }
 
