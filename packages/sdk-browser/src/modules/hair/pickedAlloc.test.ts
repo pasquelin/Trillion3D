@@ -2,9 +2,9 @@
 // in place: the compute raster's plan written into the image's record and compared field by field
 // with the copy its programs keep (`hairRasterPlan`, `sameRasterPlan`), where each image made the
 // plan, its lists and a key of texts to compare; and the scattering table kept while the settings
-// it was made for stand (`ensureHairLut`, `hairLutFor`), where each image wrote two keys. Measured as the optimiser compiles it, escape
-// analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made an
-// image weighs sixteen bytes at least.
+// it was made for stand (`ensureHairLut`, `hairLutFor`), where each image wrote two keys. Measured
+// as the optimiser compiles it, escape analysis off, on a process of its own
+// (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
