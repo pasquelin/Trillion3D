@@ -18,21 +18,16 @@ const historyImage = (device: GPUDevice, size: Size, index: number) =>
     usage: historyUsage(),
   })
 
-/** The held image's texture in the scene's pixels: the shafts' texture size times the factor. */
-const sceneBuffer = ({ shaft, factor }: LightShaftSizes): Size => ({
-  width: shaft.texture.width * factor,
-  height: shaft.texture.height * factor,
-})
-
 /** What the history keeps of the last image's pixels: see `createLightShaftHistory`. */
 function historyState() {
   return {
     /** The image `held` describes something: a draw has been committed since the last allocation. */
     valid: false,
-    /** The scene view the held image was drawn for, in the pixels the scene is drawn in. */
-    viewport: { width: 0, height: 0 } as Size,
+    /** The scene view the held image was drawn for, in the pixels the scene is drawn in: its own,
+     *  written at each commit. */
+    viewport: { width: 0, height: 0 },
     /** The held image's texture, in the scene's pixels: the shafts' texture size times the factor. */
-    buffer: { width: 0, height: 0 } as Size,
+    buffer: { width: 0, height: 0 },
     /** The exposure scale the held image was stored at: the ratio of the next image's to it is what
      *  the held colour is multiplied by when it is read. */
     exposure: 1,
@@ -40,13 +35,6 @@ function historyState() {
     seen: NEVER_SEEN,
   }
 }
-
-/** Bytes the textures hold. */
-const texturesBytes = (textures: readonly GPUTexture[]) =>
-  textures.reduce(
-    (sum, t) => sum + (textureBytesOf({ size: [t.width, t.height], format: t.format }) ?? 0),
-    0,
-  )
 
 /**
  * THE HISTORY OF A LIGHT SHAFT CHAIN, a pair of images at the shafts' texture size the temporal
@@ -63,11 +51,12 @@ const texturesBytes = (textures: readonly GPUTexture[]) =>
 export function createLightShaftHistory(device: GPUDevice) {
   const textures: GPUTexture[] = []
   const views: GPUTextureView[] = []
-  let held = 0
+  let held = 0,
+    bytes = 0
   const history = {
-    /** Bytes the two images hold. */
+    /** Bytes the two images hold, counted as they are made: read with every image's count. */
     get bytes() {
-      return texturesBytes(textures)
+      return bytes
     },
     ...historyState(),
     /** The last image the filter drew. */
@@ -86,6 +75,7 @@ export function createLightShaftHistory(device: GPUDevice) {
         textures.push(image)
         views.push(image.createView())
       }
+      bytes = 2 * (textureBytesOf({ size: texture, format: LIGHT_SHAFT_FORMAT }) ?? 0)
     },
     /** Keeps the images when they have the size of `texture`, else makes them. */
     fit(texture: Size) {
@@ -100,19 +90,23 @@ export function createLightShaftHistory(device: GPUDevice) {
     /** After the draw: the image drawn becomes the held one, for the scene and the reduction
      *  `sizes` it was drawn at, stored at the exposure scale `exposure`, image number `image`. */
     commit(sizes: LightShaftSizes, exposure: number, image: number) {
+      const { scene, shaft, factor } = sizes
       held = 1 - held
       history.valid = true
       history.seen = image
       history.exposure = exposure
-      history.viewport = sizes.scene.view
-      history.buffer = sceneBuffer(sizes)
+      // Copied: the image's sizes are written over by the next (`lightShaftPassSizes`).
+      history.viewport.width = scene.view.width
+      history.viewport.height = scene.view.height
+      history.buffer.width = shaft.texture.width * factor
+      history.buffer.height = shaft.texture.height * factor
     },
     /** Drops the images (this image's commands may still name them: retired), and the history. */
     drop() {
       for (const texture of textures) retire(device, texture)
       textures.length = 0
       views.length = 0
-      held = 0
+      held = bytes = 0
       history.valid = false
       history.seen = NEVER_SEEN
     },

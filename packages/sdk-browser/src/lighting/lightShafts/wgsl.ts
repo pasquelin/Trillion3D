@@ -13,8 +13,8 @@ import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
  * - `origin`: the light's place in the image's coordinates, aspect-corrected, in `xy`, the bloom's
  *   largest brightness in `z`, the exposure in `w`;
  * - `radial`: the blur's samples in `x`, the first pass's distance in `y`, the pass's index in `z`;
- * - `uv`: the texture coordinates per pixel written, in `xy` (`lightShaftUvPerPixel`);
- * - `depthTerms`: the perspective's device depth terms (`lightShaftDepthTerms`);
+ * - `uv`: the texture coordinates per pixel written, in `xy` (`writeLightShaftUvPerPixel`);
+ * - `depthTerms`: the perspective's device depth terms (`depthTermsAhead`);
  * - `scene`: the scene's texture size in `xy`, its inverse in `zw`.
  */
 export const LIGHT_SHAFT_VIEW = fieldLayout('LightShaftView', [

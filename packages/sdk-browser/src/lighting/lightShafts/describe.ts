@@ -12,9 +12,10 @@ import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import {
   LIGHT_SHAFT_FORMAT,
   LIGHT_SHAFT_MASK_FORMAT,
-  lightShaftAspect,
-  lightShaftBounds,
-  lightShaftUvPerPixel,
+  lightShaftAspectX,
+  lightShaftAspectY,
+  writeLightShaftBounds,
+  writeLightShaftUvPerPixel,
   type LightShaftOrigin,
   type LightShaftSizes,
 } from './layout.ts'
@@ -100,16 +101,12 @@ const PASS = {
   apply: { binds: 'sampled', target: LIGHT_SHAFT_BLOOM_TARGET, reads: 'shaft', draws: 'scene' },
 } as const satisfies Record<LightShaftPass, object>
 
-/** What a pass reads and writes: the image it samples (its texture coordinates are over it) and
- *  the pixels it draws. */
-function passImages(pass: LightShaftPass, sizes: LightShaftSizes) {
-  const { reads, draws } = PASS[pass]
-  return { input: sizes[reads], written: sizes[draws].view }
-}
+/** The image pass `pass` samples: its texture coordinates are over it. */
+const lightShaftRead = (pass: LightShaftPass, sizes: LightShaftSizes) => sizes[PASS[pass].reads]
 
 /** The pixels pass `pass` draws: the shafts' image's view, or the lit image's for the bloom's apply. */
 export const lightShaftWritten = (pass: LightShaftPass, sizes: LightShaftSizes) =>
-  passImages(pass, sizes).written
+  sizes[PASS[pass].draws].view
 
 /** The entries of each pass's group, made on first use (the stage flags are the browser's). */
 const entriesOf: Partial<Record<LightShaftPass, GPUBindGroupLayoutEntry[]>> = {}
@@ -136,7 +133,8 @@ export const describeLightShaftPass = (pass: LightShaftPass, sizes: LightShaftSi
   fragmentEntry: LIGHT_SHAFT_ENTRY[pass],
   entries: passEntries(pass),
   target: PASS[pass].target as GPUColorTargetState,
-  ...passImages(pass, sizes),
+  input: lightShaftRead(pass, sizes),
+  written: lightShaftWritten(pass, sizes),
   uniformFloats: LIGHT_SHAFT_VIEW.words,
   sampler: LIGHT_SHAFT_SAMPLER,
 })
@@ -158,7 +156,7 @@ export interface LightShaftViewInput {
 }
 
 /** The uniform (`LIGHT_SHAFT_VIEW`) of `pass` into `out`, `LIGHT_SHAFT_VIEW.words` floats; `index`
- *  is the blur pass's rank, from 0. */
+ *  is the blur pass's rank, from 0. Allocation-free. */
 export function writeLightShaftView<T extends Float32Array>(
   out: T,
   input: LightShaftViewInput,
@@ -168,13 +166,13 @@ export function writeLightShaftView<T extends Float32Array>(
   const { light, quality, sizes, origin, exposure } = input
   const { shaft, scene } = sizes
   const at = LIGHT_SHAFT_VIEW.at
-  const aspect = lightShaftAspect(shaft)
-  const { input: read, written } = passImages(pass, sizes)
-  const [uvX, uvY] = lightShaftUvPerPixel(read, written)
-  const [red, green, blue] = light.shaftBloomTint
-  const [depthA, depthB, depthC, depthD] = depthTermsAhead(input.projection)
-  out.set(lightShaftBounds(shaft), at.bounds)
-  putVec4(out, at.aspect, aspect.x, aspect.y, aspect.inverseX, aspect.inverseY)
+  const aspectX = lightShaftAspectX(shaft),
+    aspectY = lightShaftAspectY(shaft),
+    inverseX = 1 / aspectX,
+    inverseY = 1 / aspectY
+  const tint = light.shaftBloomTint
+  writeLightShaftBounds(out, at.bounds, shaft)
+  putVec4(out, at.aspect, aspectX, aspectY, inverseX, inverseY)
   putVec4(
     out,
     at.light,
@@ -183,18 +181,23 @@ export function writeLightShaftView<T extends Float32Array>(
     1,
     light.shaftOcclusionDarkness,
   )
-  putVec4(out, at.tint, red, green, blue, light.shaftBloomThreshold)
+  putVec4(out, at.tint, tint[0], tint[1], tint[2], light.shaftBloomThreshold)
   putVec4(
     out,
     at.origin,
-    (origin.pixel[0] / scene.texture.width) * aspect.inverseX,
-    (origin.pixel[1] / scene.texture.height) * aspect.inverseY,
+    (origin.pixel[0] / scene.texture.width) * inverseX,
+    (origin.pixel[1] / scene.texture.height) * inverseY,
     light.shaftBloomMaxBrightness,
     exposure,
   )
   putVec4(out, at.radial, LIGHT_SHAFT_BLUR_SAMPLES, quality.lightShaftFirstPassDistance, index, 0)
-  putVec4(out, at.uv, uvX, uvY, 0, 0)
-  putVec4(out, at.depthTerms, depthA, depthB, depthC, depthD)
+  writeLightShaftUvPerPixel(
+    out,
+    at.uv,
+    lightShaftRead(pass, sizes),
+    lightShaftWritten(pass, sizes),
+  )
+  depthTermsAhead(input.projection, out, at.depthTerms)
   putVec4(
     out,
     at.scene,
