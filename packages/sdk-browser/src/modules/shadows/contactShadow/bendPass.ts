@@ -13,7 +13,9 @@ import { uniformStride } from '../../../session/memory/pools.ts'
 import { vsmWriteDepthFromDeviceZ } from '../../../lighting/shadows/vsm/constants.ts'
 import {
   BEND_MAX_DISPATCHES,
+  BEND_WAVE,
   bendDispatchList,
+  createBendDispatchList,
   type BendDispatchList,
 } from '../../../lighting/contactShadow/bendDispatches.ts'
 import { BEND_OUTPUT_FORMAT, type BendTarget } from '../../../lighting/contactShadow/bendTarget.ts'
@@ -70,11 +72,16 @@ interface OutputGroup {
 /** The group of each output view: it goes with the view (a session's target let go), never held by the device past it. */
 const outputGroups = new WeakMap<GPUTextureView, OutputGroup>()
 
-/** Where a device writes a light's parameters before they are sent: `BEND_MAX_DISPATCHES` slots of
- *  its uniform stride, written over by each light (the queue copies them at the write). */
+/** Where a device writes a light's dispatches and their parameters before they are sent:
+ *  `BEND_MAX_DISPATCHES` slots of its uniform stride, written over by each light (the queue copies
+ *  them at the write). */
 const scratchOf = oncePerDevice((device: GPUDevice) => {
   const data = new ArrayBuffer(uniformStride(device.limits) * BEND_MAX_DISPATCHES)
-  return { floats: new Float32Array(data), words: new Int32Array(data) }
+  return {
+    floats: new Float32Array(data),
+    words: new Int32Array(data),
+    list: createBendDispatchList(),
+  }
 })
 
 /** The group over `inputs`' textures and its target's parameters, for the output `output`: the held
@@ -163,8 +170,8 @@ function writeBendParams(
   const { settings } = inputs
   const fadeScale = 1 / settings.fadeLength
   const { dispatches } = list
-  for (let k = 0; k < dispatches.length; k++) {
-    const dispatch = dispatches[k]
+  for (let k = 0; k < list.count; k++) {
+    const dispatch = dispatches[k]!
     const base = (k * stride) / 4
     floats.set(list.light, base + at.light)
     const wave = base + at.wave
@@ -202,8 +209,15 @@ export function encodeBendContactShadow(
   const { target, layer } = inputs
   const { stride } = target
   const scratch = scratchOf(device)
-  const list = bendDispatchList(inputs.projection, inputs.size, inputs.min, inputs.max)
-  const used = list.dispatches.length
+  const list = bendDispatchList(
+    inputs.projection,
+    inputs.size,
+    inputs.min,
+    inputs.max,
+    BEND_WAVE,
+    scratch.list,
+  )
+  const used = list.count
   if (used === 0) return true
   writeBendParams(scratch, stride, list, inputs)
   const first = layer * BEND_MAX_DISPATCHES
