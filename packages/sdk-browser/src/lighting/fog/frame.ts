@@ -125,6 +125,9 @@ const putInteger = (out: Float32Array, at: number, value: number) => {
   out[at] = asFloat[0]!
 }
 
+/** The slice map of the image's grid (`sliceParams`), rewritten in place by each image. */
+const slices = { b: 0, o: 0, s: 0 }
+
 /** The grid's fields: its cells, the depth numbers, the read's texture coordinates. */
 function writeGrid(out: Float32Array, image: FogVolumeImage) {
   const at = FOG_VOLUME_FRAME_AT
@@ -136,6 +139,7 @@ function writeGrid(out: Float32Array, image: FogVolumeImage) {
     medium.farEnd,
     settings.volumetricFogSliceSpread,
     grid.z,
+    slices,
   )
   // The depth buffer's value `z` is `a + b / depth`: the clip depth of the projection.
   writeClipDepth(depthMap, camera.projection)

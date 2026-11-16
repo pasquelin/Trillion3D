@@ -1,7 +1,11 @@
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { cascadeSphere } from '../../../lighting/shadows/classic/cascadeSplits.ts'
+import { CascadeSphere, cascadeSphere } from '../../../lighting/shadows/classic/cascadeSplits.ts'
+
+/** The cascade's sphere a perspective slice's centre is read from (`frustumSliceSphere`), rewritten
+ *  in place at each call. */
+const slice = new CascadeSphere()
 
 /**
  * THE VIEW OF THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, the numbers of it (`frame.ts` draws it, `readWgsl.ts` reads it): the
@@ -71,7 +75,7 @@ export function frustumSliceSphere(
   if (!camera.perspective) return orthographicSliceSphere(camera, near, far, out)
   const tanX = 1 / camera.scaleX,
     tanY = 1 / camera.scaleY
-  const { depth } = cascadeSphere(near, far, tanX, tanY)
+  const { depth } = cascadeSphere(near, far, tanX, tanY, slice)
   const { centre } = out
   for (let i = 0; i < 3; i++) centre[i] = camera.eye[i]! + camera.forward[i]! * depth
   let squared = 0

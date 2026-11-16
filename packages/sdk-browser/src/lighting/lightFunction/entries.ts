@@ -8,7 +8,6 @@ import {
   lightFunctionScaleOf,
 } from '../../../../sdk-core/src/scene/light/lightFunction.ts'
 import { ATLAS_NUMBERS_AT, ENTRY_VEC4S } from './layout.ts'
-import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** Floats of an entry of the table. */
 const ENTRY_FLOATS = ENTRY_VEC4S * 4
@@ -17,28 +16,41 @@ const ENTRY_FLOATS = ENTRY_VEC4S * 4
  *  face's normal, its width axis and the third; any other light shines along its direction (down,
  *  where it names none), turned about it as a camera looking along it would be, the scene's up up.
  *  The projection's coordinates are `(up, right, along)` over the scale `(x, y, z)` the light names. */
-const forward = [0, 0, 0],
-  right = [0, 0, 0],
-  up = [0, 0, 0]
+const forward: [number, number, number] = [0, 0, 0],
+  right: [number, number, number] = [0, 0, 0],
+  up: [number, number, number] = [0, 0, 0]
+/** The axes in the order the matrix's columns take them (`writeMatrix`). */
+const AXES = [forward, right, up] as const
+/** The direction of a light that names none, the scene's up and the scene's back. */
+const DOWN = [0, -1, 0] as const,
+  SCENE_UP = [0, 1, 0] as const,
+  SCENE_BACK = [0, 0, -1] as const
+/** `from`'s three numbers into `to`. */
+function copy3(to: number[], from: ArrayLike<number>) {
+  to[0] = from[0]!
+  to[1] = from[1]!
+  to[2] = from[2]!
+}
 function axesOf(light: SceneLight) {
-  spliceAll(forward, 0, 3, light.direction ?? [0, -1, 0])
+  copy3(forward, light.direction ?? DOWN)
   if (light.right) {
-    spliceAll(right, 0, 3, light.right)
+    copy3(right, light.right)
   } else {
     // The scene's up, unless the light shines along it: then the scene's back.
     const tilted = Math.abs(forward[1]) > 0.9999
-    crossVector3(right, forward, tilted ? [0, 0, -1] : [0, 1, 0])
+    crossVector3(right, forward, tilted ? SCENE_BACK : SCENE_UP)
     normalizeVector3(right)
   }
   crossVector3(up, right, forward)
   normalizeVector3(up)
 }
 
-/** The unit axes of `light` as fresh vectors: the one it shines along, its right and its up (`axesOf`). */
+/** The unit axes of `light`: the one it shines along, its right and its up (`axesOf`), in one
+ *  record rewritten at each call, read before the next. */
+const axes = { forward, right, up } as const
 export function lightAxesOf(light: SceneLight) {
   axesOf(light)
-  const copy = (v: number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!]
-  return { forward: copy(forward), right: copy(right), up: copy(up) }
+  return axes
 }
 
 /** The tangent of the cone `light`'s function is projected through, negative for none: a spot's own
@@ -52,17 +64,20 @@ function coneTangentOf(light: SceneLight) {
  *  up / scale.x)` of `light`, as a row vector times the matrix, at `out[at..]`. */
 function writeMatrix(out: Float32Array, at: number, light: SceneLight) {
   axesOf(light)
-  const [sx, sy, sz] = lightFunctionScaleOf(light)
-  const place = light.position ?? [0, 0, 0]
-  const scales = [sz, sy, sx]
-  const axes = [forward, right, up]
-  for (let row = 0; row < 3; row++)
-    for (let column = 0; column < 3; column++)
-      out[at + row * 4 + column] = axes[column][row] / scales[column]
-  for (let column = 0; column < 3; column++)
-    out[at + 12 + column] = -dotVector3(axes[column], place) / scales[column]
+  const scale = lightFunctionScaleOf(light)
+  const place = light.position ?? ORIGIN
+  for (let column = 0; column < 3; column++) {
+    // The columns are along, right and up, over the scale's z, y and x.
+    const axis = AXES[column],
+      over = scale[2 - column]
+    for (let row = 0; row < 3; row++) out[at + row * 4 + column] = axis[row] / over
+    out[at + 12 + column] = -dotVector3(axis, place) / over
+  }
   out[at + 15] = 1
 }
+
+/** Where a light that names no position stands. */
+const ORIGIN = [0, 0, 0] as const
 
 /** Where a slot starts in the atlas, as the head packs it: u then v, 16 bits each, of the texel's
  *  centre over the atlas's side. */
