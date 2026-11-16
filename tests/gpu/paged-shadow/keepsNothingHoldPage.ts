@@ -146,7 +146,7 @@ async function holding(world: World, device: GPUDevice): Promise<HoldReading> {
     if (metrics && !metrics.frameHeld) {
       drawn++
       lastBecause = metrics.drawnBecause ?? null
-      maps = metrics.shadowPagedMapMaps ?? maps
+      maps = metrics.shadowPagedMapCount ?? maps
     }
     return metrics
   })
