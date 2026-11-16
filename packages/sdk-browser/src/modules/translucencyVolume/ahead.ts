@@ -10,19 +10,22 @@ import { translucencyVolumeOf } from '../../materials/surface/blendLightSource.t
 import { families } from '../../session/host/families.ts'
 import type { BlendedSurface } from '../../blend/pipelines.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { translucencyVolumeRuns } from './world/gate.ts'
 
 /**
  * The volume's stages compiled for the blended `layers` about to join, no frame waiting
  * (`prepareTranslucencyVolume`): its family fetched first where it has not arrived, and awaited —
  * a round refused leaves the stages to the image that makes the volume, which fetches the code
  * again through its row. Nothing fetched nor compiled where no layer is lit from the volume, the
- * session has no device or the settings turn the volume off.
+ * session has no device, the translucency volume module is off (`translucencyVolumeRuns`) or the
+ * settings turn the volume off.
  */
 export async function translucencyVolumeAhead(
   rt: WebgpuPagesRuntime,
   layers: readonly BlendedSurface[],
 ) {
   if (!rt.gpu.device || !translucencyVolumeOf(layers)) return undefined
+  if (!translucencyVolumeRuns(rt.context)) return undefined
   if (!readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolume')) return undefined
   const family = families.translucencyVolume
   if (!family.arrived) {

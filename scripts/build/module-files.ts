@@ -114,6 +114,10 @@ export const MODULE_FILES = {
   // A world whose fog is off asks it not, nor one whose scene's fog builds no volume and holds no
   // local fog volume: its row wants no image, the height fog's analytic law drawn by the renderer.
   fog: { families: ['fog'], workers: [], resources: [] },
+  // A world whose translucency volume is off asks it not, nor one whose scene holds no blended
+  // surface lit from it or whose `translucencyVolume` setting is off: its row wants no image and no
+  // joining layer fetches it, the surfaces lit from it reading black.
+  translucencyVolume: { families: ['translucencyVolume'], workers: [], resources: [] },
   // None: the frame fills their atlas inside the renderer, and the cache's profile files are no
   // build's; the IES reader (the `lightProfile` family) is fetched by the page's `loader.lightProfile`,
   // which names no world, whatever a world says.

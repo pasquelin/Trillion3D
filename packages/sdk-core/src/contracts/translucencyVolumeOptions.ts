@@ -33,6 +33,10 @@ const TRANSLUCENCY_CASCADE_LAST = 1
  *
  * The quality presets write the cells' count and the blur (`TRANSLUCENCY_VOLUME_PRESET_LEVELS`): the two
  * coarsest presets use fewer cells and no blur.
+ *
+ * The translucency volume module (`world.modules`, `translucencyVolume`, on by default) is a switch over
+ * `translucencyVolume`, never in its place: off, no volume is made whatever the settings say — the image
+ * is the one `translucencyVolume: false` draws —, and every setting stays as written; on, they decide.
  */
 
 /** The volume's run-time settings by field, each with the reference's default:

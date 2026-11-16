@@ -486,6 +486,10 @@ export interface EngineContext extends SettingOptions {
    *  volume and the local fog volumes, read live: off, none whatever the settings and the scene's
    *  fog say, the height fog's analytic law drawn all the same; on or absent, they say. */
   fogGate?: SlotGate
+  /** The translucency volume module's word on the images (`SlotGate`): whether they may make the
+   *  translucency lighting volume, read live: off, none whatever the settings say, the surfaces lit
+   *  from it reading black; on or absent, the session's own `translucencyVolume` setting says. */
+  translucencyVolumeGate?: SlotGate
   /** The light profiles module's word on the images (`SlotGate`): whether their lamps wear the
    *  profiles they name, read live: off, every lamp shines as one with none, no profile file asked
    *  nor atlas made; on or absent, they wear them. */

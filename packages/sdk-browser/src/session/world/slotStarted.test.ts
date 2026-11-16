@@ -21,6 +21,7 @@ const SLOT_MODULES = [
   ['ambientOcclusion', true],
   ['hair', true],
   ['fog', true],
+  ['translucencyVolume', true],
   ['autoExposure', true],
   ['displacement', true],
 ] as const

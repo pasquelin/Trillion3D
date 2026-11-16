@@ -126,6 +126,7 @@ const moduleGates = (options: ExplorerSession['options']) => ({
   ambientOcclusionGate: options.ambientOcclusionGate,
   hairGate: options.hairGate,
   fogGate: options.fogGate,
+  translucencyVolumeGate: options.translucencyVolumeGate,
   lightProfilesGate: options.lightProfilesGate,
   lightFunctionsGate: options.lightFunctionsGate,
   rectLightPicturesGate: options.rectLightPicturesGate,

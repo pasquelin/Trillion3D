@@ -26,6 +26,7 @@ import {
   type TranslucencyVolumeGpu,
 } from './gpu.ts'
 import { disposeTranslucencyVolume, type TranslucencyVolumeState } from '../../lighting/translucency/read.ts'
+import { translucencyVolumeRuns } from './world/gate.ts'
 
 const newState = (): TranslucencyVolumeState => ({
   get bytes() {
@@ -105,7 +106,10 @@ const sampleCells: NonNullable<TranslucencyInputs['sampleCells']> = (pass, casca
  *  frame's run count, so the first frame already asks the passes; it stops once no drawn item reads it, as `made` does: never asked
  *  again by a frame's entry for an image that lets it go. */
 const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
-  settings.translucencyVolume && litImageShown(rt) && !!rt.blendState.table?.volumeReaders
+  translucencyVolumeRuns(rt.context) &&
+  settings.translucencyVolume &&
+  litImageShown(rt) &&
+  !!rt.blendState.table?.volumeReaders
 
 /** Whether the volume is made this image: it is wanted and the blend draws runs. */
 const made = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>

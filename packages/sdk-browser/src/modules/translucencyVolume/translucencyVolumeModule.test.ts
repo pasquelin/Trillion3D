@@ -1,0 +1,175 @@
+// The translucency lighting volume is a module, on by default, a switch over its setting
+// `translucencyVolume`: a world that says nothing lights its glass from the volume as it always did,
+// and the setting, as every layer resolves it, still turns it off while the module runs. Off, no
+// volume is made — the row wants no image, so its code is never asked, and the sampled lighting
+// samples nothing for it —; the stop gives back what the session holds of the volume's code,
+// through the retire list, destroyed at once outside a frame, and the start makes it again. A turn
+// of the word is told to the world (`turned`, which a world binds to its open session's release and
+// image, `slotTurned`), and a session opened while the module is off is told so, as a stop is, and
+// makes none. Turned on after the session's first image, no frame waits for any compile, the volume
+// built once its programs landed.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { TRANSLUCENCY_VOLUME_MODULE } from '../../../../sdk-core/src/modules/translucencyVolume/descriptor.ts'
+import { createWorldModules } from '../../session/world/worldModules.ts'
+import { createSlotLife } from '../../session/world/slotLife.ts'
+import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { loadTranslucencyVolumeCode } from './kit.fixture.ts'
+import { volumeSession } from './volumeSession.fixture.ts'
+import { createTranslucencyVolumeGate } from './world/engine.ts'
+
+/** The pane scene opened with `settings` under a world's gate on its volume, its modules over the
+ *  volume's life (`createSlotLife`) told as a world tells its open session — `session`, once
+ *  opened: on, its views drawn again; off, what it holds given back —, the family served by the
+ *  test behind its gate. */
+function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}) {
+  const served = servedFamily('translucencyVolume', loadTranslucencyVolumeCode)
+  const gate = createTranslucencyVolumeGate()
+  const released: boolean[] = []
+  let session: ReturnType<typeof volumeSession> | undefined
+  const life = createSlotLife(gate, (on) => {
+    if (on) session?.backend.passSlotStarted()
+    else if (session) released.push(session.backend.releasePassSlot('translucencyVolume'))
+  })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    translucencyVolume: life,
+  })
+  t.after(async () => {
+    modules.dispose()
+    await session?.close()
+    served.restore()
+  })
+  /** The session the world opens now, told it opened (`WorldModules.opened`). */
+  const open = () => {
+    const opened = (session = volumeSession(settings, true, { translucencyVolumeGate: gate }))
+    modules.opened()
+    return opened
+  }
+  return { served, gate, released, modules, open }
+}
+
+/** Images of `session` drawn a millisecond apart, so what it asks lands, until `done` or fifty. */
+async function until(session: ReturnType<typeof volumeSession>, done: () => boolean) {
+  for (let image = 0; image < 50 && !done(); image++) {
+    await session.draw(1)
+    await new Promise((land) => setTimeout(land, 1))
+  }
+}
+
+test('the translucency volume module is on by default, with no part', () => {
+  const { name, enabledByDefault, requires, parts } = TRANSLUCENCY_VOLUME_MODULE
+  assert.deepEqual([name, enabledByDefault, requires, parts], ['translucencyVolume', true, [], []])
+})
+
+test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
+  const gate = createTranslucencyVolumeGate()
+  const told: boolean[] = []
+  const life = createSlotLife(gate, (drawn) => void told.push(drawn))
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    translucencyVolume: life,
+  })
+  t.after(() => modules.dispose())
+  const { enabled, by } = modules.page.state('translucencyVolume')
+  assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
+  modules.opened()
+  modules.page.set('translucencyVolume', false)
+  modules.opened()
+  assert.deepEqual([gate.drawn, told], [false, [false, false]])
+  modules.page.set('translucencyVolume', true)
+  assert.deepEqual([gate.drawn, told], [true, [false, false, true]])
+})
+
+test('on: the volume built; off: all it holds given back, none built; on again: built', async (t) => {
+  const world = volumeWorld(t)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  assert.ok(session.volumeCommands() > 0, 'the volume built')
+  assert.ok(session.alive() > 0, 'its textures held')
+  world.modules.page.set('translucencyVolume', false)
+  assert.deepEqual(world.released, [true], 'given back once, through the open session')
+  // Retired, and destroyed at once by the runner outside any frame (`releasePassSlot`).
+  assert.equal(session.alive(), 0, 'all given back')
+  const built = session.volumeCommands()
+  await session.draw(2)
+  assert.equal(session.volumeCommands(), built, 'off: none built')
+  assert.deepEqual([session.alive(), session.rt.gpu.translucencyVolume], [0, undefined])
+  world.modules.page.set('translucencyVolume', true)
+  await until(session, () => session.volumeCommands() > built)
+  assert.ok(session.volumeCommands() > built, 'back on: built again')
+})
+
+test('a session opened after the stop, its setting on, is told so, asks no code and makes no volume', async (t) => {
+  const world = volumeWorld(t)
+  world.modules.page.set('translucencyVolume', false)
+  const session = world.open()
+  assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
+})
+
+test("the module on, the volume's setting off — as a saved scene, the page or the explorer wrote it: no volume asked nor made, as before the module", async (t) => {
+  // The session's setting is what the world's registry resolved from every layer.
+  const world = volumeWorld(t, { translucencyVolume: false })
+  const session = world.open()
+  assert.equal(world.gate.drawn, true, 'the module runs')
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
+})
+
+test('opened with the module off, turned on after its first image: no frame held, the volume built once its programs landed', async (t) => {
+  const world = volumeWorld(t)
+  world.modules.page.set('translucencyVolume', false)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(2)
+  world.modules.page.set('translucencyVolume', true)
+  const held: (string | undefined)[] = []
+  for (let image = 0; image < 50 && session.volumeCommands() === 0; image++) {
+    await session.draw(1)
+    for (const label of session.waitedFor()) held.push(label)
+    await new Promise((land) => setTimeout(land, 1))
+  }
+  assert.deepEqual(held, [], 'no frame waited for any compile')
+  assert.ok(session.volumeCommands() > 0, 'built once they landed')
+})
+
+/** The sampled lighting on, the sun sampled too (with a sun alone and the directional lights left
+ *  out it would light nothing); the scene holds no height fog, so its volume is drawn for the
+ *  translucency volume alone, which shares its samples. */
+const SAMPLED = { sampledLights: true, sampledLightsDirectional: true }
+
+/** The sampled volume's passes `session`'s device recorded. */
+const sampledVolumes = (session: ReturnType<typeof volumeSession>) =>
+  session.gpu.commands.filter((command) => command === 'compute Trillion3D sampled volume').length
+
+test('on, the sampled lighting shares its samples with the volume', async (t) => {
+  const world = volumeWorld(t, SAMPLED)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => sampledVolumes(session) > 0)
+  assert.ok(sampledVolumes(session) > 0, 'its samples drawn for it')
+})
+
+test('off, the sampled lighting samples nothing for the volume, as with its setting off', async (t) => {
+  const world = volumeWorld(t, SAMPLED)
+  world.modules.page.set('translucencyVolume', false)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => sampledVolumes(session) > 0)
+  assert.equal(sampledVolumes(session), 0, 'no sample drawn for it')
+})

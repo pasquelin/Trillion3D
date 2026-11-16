@@ -165,12 +165,15 @@ export const MODULES = [
     held: true,
   },
   // The translucency lighting volume's own passes, behind the renderer's pass slots too: their
-  // code the `translucencyVolume` family; their door the slots' row with the marks the code lends
-  // the renderer's light step and the fetch of their code for the layers that join; tests read the
-  // rest through the kit.
+  // code the `translucencyVolume` family; their doors the slots' row with the marks the code lends
+  // the renderer's light step and the fetch of their code for the layers that join, and the world's
+  // word on their images (`world/`); tests read the rest through the kit.
   {
     name: 'translucencyVolume',
-    folders: ['packages/sdk-browser/src/modules/translucencyVolume/'],
+    folders: [
+      'packages/sdk-browser/src/modules/translucencyVolume/',
+      'packages/sdk-core/src/modules/translucencyVolume/',
+    ],
     held: true,
   },
   // The browser compiler, its folder named in place: the native build writes its WebAssembly there
