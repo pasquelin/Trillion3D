@@ -1,7 +1,7 @@
 // A sky turned on after the session's first image is shown whole or not at all (`skyShown`): while
 // its parts' programs compile, the images are those of no sky — no cloud, the sky light's stand-in,
-// no cloud shadow, no held sky light —, its sources set and its capture and programs warming; once
-// every part is ready the code lands it, told once, and every part shows in the
+// no cloud shadow, no held sky light —, its sources set and its capture and programs warming, no
+// frame held; once every part is ready the code lands it, told once, and every part shows in the
 // same image. Its stop takes it back, and a start again lands it again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,7 +19,7 @@ import {
   turn,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../shadows/shadowedWorld.fixture.ts'
-import { skyLightStandIn } from './read/engine.ts'
+import { skyLightStandIn } from './skyLight/standIn.ts'
 import { skyShown } from './shown.ts'
 import { createSkyGate } from './world/engine.ts'
 
@@ -93,8 +93,10 @@ test('turned on after the first image: no part of the sky while its programs com
     await turn()
     const causes = heard(session)
     for (let image = 0; image < 3; image++) {
+      const drawn = session.drawnImages()
       session.backend.render(cameraAt(0.12 + image * 0.02, 5))
       await turn()
+      assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the programs')
       assert.equal(skyShown(session.rt), false, 'not shown while its programs compile')
       assert.equal(session.rt.gpu.clouds, undefined, 'no cloud drawn, none of the view made')
       assert.deepEqual(shownParts(session), { clouds: false, light: false, held: false, shade: false })

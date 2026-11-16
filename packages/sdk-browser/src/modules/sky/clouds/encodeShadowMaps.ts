@@ -123,8 +123,10 @@ export function encodeCloudShadow(
   }
   const over = overWhat(rt, device, cam, source.part)
   if (!over) return
-  state.run ??= createCloudShadowRun(device, (error) =>
-    rt.diag.diagnosticFailure('cloud-shadow-program-failed', error),
+  state.run ??= createCloudShadowRun(
+    device,
+    (error) => rt.diag.diagnosticFailure('cloud-shadow-program-failed', error),
+    rt.run.gate,
   )
   if (!state.run.ready) return
   const { eye } = cam
