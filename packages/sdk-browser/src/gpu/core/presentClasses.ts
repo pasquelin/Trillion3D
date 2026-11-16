@@ -31,6 +31,9 @@ export function noteClass(into: PresentClasses, key: number, delta: 1 | -1) {
   if (before === 0 || after === 0) into.moved = true
 }
 
+/** The order of `presentClassKeys`: made once, not at each listing. */
+const ascending = (a: number, b: number) => a - b
+
 /**
  * Classes of the resident clusters, each key listed once, in increasing order. A class the pool has
  * no cluster of is not shaded; a class it has one of, but the image sees none, is shaded over an
@@ -38,13 +41,16 @@ export function noteClass(into: PresentClasses, key: number, delta: 1 | -1) {
  * class came or went (`noteClass`); an image over the same classes reuses them.
  */
 export function presentClassKeys(into: PresentClasses) {
-  if (!into.moved) return into.keys
+  const { keys } = into
+  if (!into.moved) return keys
   into.moved = false
   into.revision++
-  into.keys.length = 0
-  for (const key of into.counts.keys()) into.keys.push(key)
-  into.keys.sort((a, b) => a - b)
-  return into.keys
+  // Written by index, the length cut only where the count of classes changed.
+  let at = 0
+  for (const key of into.counts.keys()) keys[at++] = key
+  if (keys.length !== at) keys.length = at
+  keys.sort(ascending)
+  return keys
 }
 
 /** The keys of a tally of masks joined (`presentClassKeys`): every bit a present mask holds, 0 for
