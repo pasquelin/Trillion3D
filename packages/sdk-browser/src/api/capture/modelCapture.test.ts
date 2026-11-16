@@ -1,12 +1,3 @@
-// An image of a model alone, taken in its world without changing its view (`capture.model`, the
-// reference's thumbnail of a mesh): a camera of its own frames the sphere of the model's box as the
-// reference frames a thumbnail — a field of 30°, the sphere 1.15 times as wide whole in the narrower
-// side, by the one framing of a sphere (`framingFromBounds`), its planes about it at any size —,
-// from the reference's orbit or along a direction asked, of any length, showing the model alone —
-// each read through `capture.model`, the one way to its camera —; drawn by the session's capture of
-// a view aside, the world's own camera untouched; the image top row first; the camera framed at the
-// pose the model is drawn at, once the world drew what it will; a direction or a size it cannot take
-// refused by name at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -52,7 +43,7 @@ async function framed(model: Object3D, options: ModelCaptureOptions) {
 /** Along −z, three times a unit: a direction need not be unit. */
 const ALONG = { x: 0, y: 0, z: -3 }
 
-test('the camera frames the sphere of the box as the reference frames a thumbnail, the model alone', async () => {
+test('the camera frames the sphere of the box, the model alone', async () => {
   const model = boxed(10, 2)
   const camera = await framed(model, { width: 2, height: 2, direction: ALONG })
   // The sphere: centred 2 up, its radius the box's half diagonal at twice its size, √3 · 2; 1.15
@@ -84,7 +75,7 @@ test('the planes hold the whole sphere, whatever the model’s size', async () =
   }
 })
 
-test('by default it looks from the reference orbit: from above and from the side of the front', async () => {
+test('by default it looks from an orbit: from above and from the side of the front', async () => {
   const { looks } = poseOf(await framed(boxed(), { width: 2 }))
   const pitch = (11.25 * Math.PI) / 180,
     side = (22.5 * Math.PI) / 180

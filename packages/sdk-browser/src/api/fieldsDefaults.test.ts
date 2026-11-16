@@ -1,7 +1,3 @@
-// `Fields.defaultOf`: the default of a field for the kind of an object, as the maker of that kind
-// makes it of no option — Unreal's class default object —: for every field of every kind of every
-// type, what a fresh object of that kind reads by name, whatever the object asked holds; read once
-// a kind, then shared and frozen, the same value at every call; refused as `get` refuses.
 import assert from 'node:assert/strict'
 import { before, test } from 'node:test'
 import { light } from '../../../sdk-core/src/world/light/light.ts'
@@ -113,7 +109,7 @@ test('a default is refused as a read by name is, by name, and typed as it', () =
   assert.throws(() => byName.defaultOf(lamp, 'intensty'))
 })
 
-test('a material instance’s default is its parent’s value, as Unreal’s reset to default reads its archetype', () => {
+test('a material instance’s default is its parent’s value', () => {
   const parent = material.meshStandard({ roughness: 0.25 })
   const instance = material.instance(parent)
   assert.equal(byName.defaultOf(instance, 'roughness'), 0.25)
