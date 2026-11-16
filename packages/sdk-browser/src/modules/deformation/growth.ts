@@ -61,10 +61,11 @@ export async function prepareDeformationGrowth(
 
 /**
  * The records of the roots `added` join the session's, behind the others'; `firstRank` is the rank
- * of the first root in the cut. They join at rest where the session's deformation is (its module
- * off), and where the stage's code was not loaded for them — their source prepared while the module
- * was off, joining after it started —: the session's deformation is then made again once the code
- * arrived (`followDeformationGate`).
+ * of the first root in the cut. They join at rest where the session's deformation is — its module
+ * off, or on with its start under way or refused —, and where the stage's code was not loaded for
+ * them — their source prepared while the module was off, joining after it started —: while the
+ * module runs, the session's deformation is then made again once the code arrived
+ * (`followDeformationGate`).
  */
 export function joinDeformation(
   rt: WebgpuPagesRuntime,
@@ -83,7 +84,9 @@ export function joinDeformation(
     appendAll(rt.setup.deformationBlocks, blocks)
   }
   deformation.append(added, atRest)
-  if (atRest && !deformation.still) followDeformationGate(rt)
+  // At rest while the module runs — a refused start left it so, or its restart is under way, which
+  // the follow leaves as it stands —: the session is made again once the code arrived.
+  if (atRest && deformationOn(rt)) followDeformationGate(rt)
 }
 
 /**

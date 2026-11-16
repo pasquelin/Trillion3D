@@ -106,6 +106,21 @@ test('a growth under a session at rest, its start under way, makes no compute of
   ])
 })
 
+test('a deforming source that joins a session left at rest with its module on deforms', async () => {
+  const gpu = fakeDevice()
+  const gate = { drawn: false }
+  const session = sessionOf(gpu.device, gate, [still()])
+  await session.prepared()
+  // On, but at rest, no start under way: what a start whose code or compile was refused leaves.
+  gate.drawn = true
+  const joining = { pages: [morphed()], world: {} }
+  session.roots.push(joining)
+  joinDeformation(session.rt as never, [joining] as never, 1)
+  await swapsSettled(gpu.device)
+  assert.ok(joining.deformationOutputs?.[0], 'made again once its code arrived')
+  assert.equal(session.deformation().still, false)
+})
+
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
   const { device } = fakeDevice()
   const session = sessionOf(device, { drawn: true }, [morphed(), morphed()])
