@@ -101,7 +101,9 @@ fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  if(!past.valid){return none;}
  let weight=reflectionHitVignette(S.xy,past.pixel);
  if(!(weight>0.0)){return none;}
- let shown=reflectionPastShown(past,noise,reflectionView.light.y);
+ // The hit's surface at the texel taken level: its slope is the march's alone (no plane is read for a scene hit), a share of a hundredth
+ // holding a surface turned to within some three degrees of the ray its own across half a texel.
+ let shown=reflectionPastShown(past,noise,reflectionView.light.y,vec2f(0.0));
  if(!shown.shown){return none;}
  reflectionMover=reflectionMovesAt(S.xy);
  return vec4f(reflectionLitAt(shown.texel),weight);

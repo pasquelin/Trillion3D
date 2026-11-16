@@ -39,10 +39,10 @@ function past(
   tracedKept = 1,
   front = 0,
 ) {
-  return shaderRun<{
+  const run = shaderRun<{
     reflectionPast: (hit: number[], S: Vec2, z: number) => Past
     reflectionPastTexel: (past: Past) => Vec2
-    reflectionPastAgrees: (past: Past, noise: number, thickness: number) => boolean
+    reflectionPastAgrees: (past: Past, noise: number, thickness: number, slope: Vec2) => boolean
     reflectionKeptDepth: (p: Vec2) => number
   }>(
     wgslModule(reflectionPastWgsl(1)),
@@ -53,6 +53,8 @@ function past(
         radiance: [SIZE[0], SIZE[1], 0, 1],
         jitter,
         traced: [1, tracedKept, 0, 0],
+        // A perspective whose linear depth is the inverse of the device depth.
+        slab: [0, 0, 1, 1],
       },
       view: { viewport: [SIZE[0], SIZE[1], 0, 0] },
       temporalVectors: {},
@@ -69,6 +71,14 @@ function past(
             : texel,
     },
   )
+  return {
+    reflectionPast: run.reflectionPast,
+    reflectionPastTexel: run.reflectionPastTexel,
+    reflectionKeptDepth: run.reflectionKeptDepth,
+    // The hit's surface level where no slope is said: its depth its own under every texel's centre.
+    reflectionPastAgrees: (at: Past, noise: number, thickness: number, slope: Vec2 = [0, 0]) =>
+      run.reflectionPastAgrees(at, noise, thickness, slope),
+  }
 }
 const near = (a: readonly number[], b: readonly number[], what: string) =>
   a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 5e-3, `${what}: ${a} against ${b}`))
@@ -124,9 +134,9 @@ test('the texel of the last image is held within it, half a texel from its edge'
   assert.deepEqual(edge([10.7, 3.2]), [10, 3])
 })
 
-test('a hit stands where the depth the last image kept lies from the expected depth by less than the thickness dithered from half to twice by the vote', () => {
-  const place = (z: number): Past => ({ pixel: [10, 10], z, valid: true })
-  // The last image kept 0.25 there; the thickness 0.01.
+test('a hit stands where the depth the last image kept lies from the expected depth by less than the thickness, a share of the depth, dithered from half to twice by the vote', () => {
+  const place = (z: number): Past => ({ pixel: [10.5, 10.5], z, valid: true })
+  // The last image kept 0.25 there, 4 m off; the thickness a hundredth of the depth.
   const agrees = (z: number, noise: number, tracedKept = 1, current = 0.75) =>
     past([0, 0, 0, 0], [0, 0, 0, 0], 0.25, current, tracedKept).reflectionPastAgrees(
       place(z),
@@ -134,10 +144,10 @@ test('a hit stands where the depth the last image kept lies from the expected de
       0.01,
     )
   assert.equal(agrees(0.25, 0), true, 'the same depth')
-  assert.equal(agrees(0.254, 0), true, 'within half the thickness (0.005)')
-  assert.equal(agrees(0.256, 0), false, 'past half of it at the least vote')
-  assert.equal(agrees(0.256, 1), true, 'within twice it (0.02) at the greatest')
-  assert.equal(agrees(0.275, 1), false, 'past twice it')
+  assert.equal(agrees(0.251, 0), true, 'within half the share (1/0.251 m from 4 m)')
+  assert.equal(agrees(0.252, 0), false, 'past half of it at the least vote')
+  assert.equal(agrees(0.252, 1), true, 'within twice it at the greatest')
+  assert.equal(agrees(0.26, 1), false, 'past twice it')
   assert.equal(agrees(0.25, 0.5, 1, 0.9), true, 'the depth kept, not this image’s')
   // Where the depth held is not the last image’s, this image’s depth stands in for it (no transparent folded: its opaque one).
   assert.equal(agrees(0.9, 0.5, 0, 0.9), true, 'this image’s depth')
@@ -147,6 +157,23 @@ test('a hit stands where the depth the last image kept lies from the expected de
     false,
     'a place the last image did not hold',
   )
+})
+
+test('far off, a surface a third nearer than the hit is another, though their device depths lie a few thousandths apart (#1598)', () => {
+  // The last image kept a block 100 m off where the hit, on the wall behind it, is expected 150 m off: device depths 0.01 and 0.0067.
+  const block = past([0, 0, 0, 0], [0, 0, 0, 0], 1 / 100)
+  const wall: Past = { pixel: [10.5, 10.5], z: 1 / 150, valid: true }
+  assert.equal(block.reflectionPastAgrees(wall, 1, 0.01), false, 'the block is not the wall')
+  const near: Past = { pixel: [10.5, 10.5], z: 1 / 100.4, valid: true }
+  assert.equal(block.reflectionPastAgrees(near, 0, 0.01), true, 'four tenths of a percent')
+})
+
+test('a surface met at a grazing angle is its own under the texel’s centre, carried along its slope (#1598)', () => {
+  // The place lies at the texel's corner; the surface's depth falls by 0.004 a pixel across: 0.252 under the centre, half a pixel on.
+  const grazing = past([0, 0, 0, 0], [0, 0, 0, 0], 0.252)
+  const corner: Past = { pixel: [10, 10.5], z: 0.25, valid: true }
+  assert.equal(grazing.reflectionPastAgrees(corner, 0, 0.01, [0.004, 0]), true, 'along its slope')
+  assert.equal(grazing.reflectionPastAgrees(corner, 0, 0.01), false, 'taken level, another')
 })
 
 test('a hit on a pane the march met lands on what the image showed: the depth kept is the one the march walks, the pane folded over the opaque depth', () => {

@@ -40,7 +40,7 @@ fn reflectionSeenAnswer(P:vec3f,H:vec2f,along:f32,cell:vec2f,plane:vec3f,coord:v
  // A hit on what the last image did not show at that place nor a pixel beside it (hidden, or moved) is not the screen's, but for the far trace's.
  var texel=reflectionPastTexel(past);
  if(tested){
-  let shown=reflectionPastShown(past,noise,reflectionView.historyThickness);
+  let shown=reflectionPastShown(past,noise,reflectionView.historyThickness,plane.yz);
   if(!shown.shown){return seen;}
   texel=shown.texel;
  }

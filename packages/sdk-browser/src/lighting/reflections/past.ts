@@ -37,9 +37,14 @@ fn reflectionMovesAt(S:vec2f)->bool{return hasOwnMotion(temporalVectorsAt(vec2i(
  * move back into the pixel the ray came from.
  * `reflectionPastTexel`: the texel of the lit image the place lies in, held within it. `reflectionPastAgrees`: whether the depth the last image kept at that
  * texel (`reflectionDepthHistory`, written after each image's trace, `keepDepth`; this image's own where the one held is not
- * the last image's, `ReflectionView.traced.y`) lies from the depth the place is expected at, `z`, by less than `thickness` (the setting's,
- * `ReflectionView.historyThickness`) times a share from a half to twice by `noise`: the hit then lands on what the last image showed there
- * (`reflectionKeptAgrees`, the same test at any texel).
+ * the last image's, `ReflectionView.traced.y`) is the hit's surface there: the place's expected depth `z` carried along the surface's own
+ * slope `slope` (device depth a pixel, its plane's) to the texel's centre, the two linear depths apart by less than `thickness` (the
+ * setting's, `ReflectionView.historyThickness`, a share of the depth) of it, times a share from a half to twice by `noise`
+ * (`reflectionSameDepth`, `reflectionKeptAgrees`, the same test at any texel): the hit then lands on what the last image showed there.
+ * Compared as device depths, which close up as the inverse of the distance, the thickness held surfaces a third apart for one some
+ * eight metres off: a wall a hit met where a block had stood the image before took the block's light from the last image, at a
+ * coin's odds (a hatch trailing a moving block). The slope keeps a surface met at a grazing angle, whose depth moves across a texel
+ * by more than the share, its own under the jitter.
  * `reflectionPastShown`: the texel of the last image whose light the hit takes, and whether the last image showed the hit's surface there — the
  * texel the place lies in where it agrees, else, of its eight neighbours that agree, the one whose centre lies nearest the place; none where
  * none of the nine does (hidden, or moved). The images are drawn at the antialiasing's sub-pixel jitter, each at its own: a surface a pixel
@@ -77,18 +82,27 @@ fn reflectionPastTexel(past:ScreenPast)->vec2i{
 }
 /** The depth this image shows at pixel \`p\`, which a hit landing there is measured against: the one the march walks. */
 fn reflectionKeptDepth(p:vec2i)->f32{return hizFrontDepth(p);}
-fn reflectionKeptAgrees(at:vec2i,z:f32,noise:f32,thickness:f32)->bool{
- let kept=select(reflectionKeptDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
- return abs(kept-z)<thickness*mix(0.5,2.0,noise);
+/** Whether the device depth \`kept\` is the surface expected at the device depth \`expected\`: their linear depths lie apart by less than
+ *  \`share\` of the expected one — the thickness is a share of the depth —; under an orthographic view, whose depth is linear and whose
+ *  thickness the projection scaled already (\`screenRelativeThickness\`), by less than \`share\` itself. */
+fn reflectionSameDepth(kept:f32,expected:f32,share:f32)->bool{
+ let far=reflectionLinearOfDevice(expected);
+ return abs(reflectionLinearOfDevice(kept)-far)<share*select(1.0,far,slabPerspective(reflectionView.slab));
 }
-fn reflectionPastAgrees(past:ScreenPast,noise:f32,thickness:f32)->bool{
+fn reflectionKeptAgrees(at:vec2i,place:vec2f,z:f32,slope:vec2f,noise:f32,thickness:f32)->bool{
+ let kept=select(reflectionKeptDepth(at),textureLoad(reflectionDepthHistory,at${stored ? '' : ',0'}).r,reflectionView.traced.y!=0u);
+ // The depth the hit's surface stands at under the texel's centre: the hit's, carried along the surface's slope across the gap.
+ let under=z+dot(vec2f(at)+vec2f(0.5)-place,slope);
+ return reflectionSameDepth(kept,under,thickness*mix(0.5,2.0,noise));
+}
+fn reflectionPastAgrees(past:ScreenPast,noise:f32,thickness:f32,slope:vec2f)->bool{
  if(!past.valid){return false;}
- return reflectionKeptAgrees(reflectionPastTexel(past),past.z,noise,thickness);
+ return reflectionKeptAgrees(reflectionPastTexel(past),past.pixel,past.z,slope,noise,thickness);
 }
 struct ReflectionShown{texel:vec2i,shown:bool,}
-fn reflectionPastShown(past:ScreenPast,noise:f32,thickness:f32)->ReflectionShown{
+fn reflectionPastShown(past:ScreenPast,noise:f32,thickness:f32,slope:vec2f)->ReflectionShown{
  let at=reflectionPastTexel(past);
- var found=ReflectionShown(at,reflectionPastAgrees(past,noise,thickness));
+ var found=ReflectionShown(at,reflectionPastAgrees(past,noise,thickness,slope));
  if(found.shown||!past.valid){return found;}
  let last=vec2i(reflectionView.radiance.xy)-vec2i(1);
  var nearest=1e30;
@@ -97,7 +111,7 @@ fn reflectionPastShown(past:ScreenPast,noise:f32,thickness:f32)->ReflectionShown
   if(k==4||any(n<vec2i(0))||any(n>last)){continue;}
   let gap=vec2f(n)+vec2f(0.5)-past.pixel;
   let d=dot(gap,gap);
-  if(d<nearest&&reflectionKeptAgrees(n,past.z,noise,thickness)){
+  if(d<nearest&&reflectionKeptAgrees(n,past.pixel,past.z,slope,noise,thickness)){
    nearest=d;
    found=ReflectionShown(n,true);
   }

@@ -22,18 +22,23 @@ const BULB = 0.5,
   WALL = 0.1,
   THICKNESS = 0.01
 
-/** The shipped functions over the depths the last image kept, `kept(x, y)` a texel's (the depth it held is the last image's). */
+/** A level surface: the depth a place expects is its own under every texel's centre. */
+const LEVEL: Vec2 = [0, 0]
+
+/** The shipped functions over the depths the last image kept, `kept(x, y)` a texel's (the depth it held is the last image's), under a
+ *  perspective whose linear depth is the inverse of the device depth, the hit's surface level. */
 function shipped(kept: (x: number, y: number) => number) {
   const history = {}
-  return shaderRun<{
-    reflectionPastShown: (past: Past, noise: number, thickness: number) => Shown
-    reflectionPastAgrees: (past: Past, noise: number, thickness: number) => boolean
+  const run = shaderRun<{
+    reflectionPastShown: (past: Past, noise: number, thickness: number, slope: Vec2) => Shown
+    reflectionPastAgrees: (past: Past, noise: number, thickness: number, slope: Vec2) => boolean
   }>(wgslModule(reflectionPastWgsl(1)), ['reflectionPastShown', 'reflectionPastAgrees'], {
     reflectionView: {
       radianceViewProj: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0]),
       radiance: [SIZE[0], SIZE[1], 0, 1],
       jitter: [0, 0, 0, 0],
       traced: [1, 1, 0, 0],
+      slab: [0, 0, 1, 1],
     },
     view: { viewport: [SIZE[0], SIZE[1], 0, 0] },
     temporalVectors: {},
@@ -45,6 +50,12 @@ function shipped(kept: (x: number, y: number) => number) {
     textureLoad: (t: object, at: number[]) =>
       t === history ? [kept(at[0]!, at[1]!), 0, 0, 0] : [0, 0, 0, 0],
   })
+  return {
+    reflectionPastShown: (past: Past, noise: number, thickness: number) =>
+      run.reflectionPastShown(past, noise, thickness, LEVEL),
+    reflectionPastAgrees: (past: Past, noise: number, thickness: number) =>
+      run.reflectionPastAgrees(past, noise, thickness, LEVEL),
+  }
 }
 
 /** The texels holding the bulb, by their columns and rows. */
