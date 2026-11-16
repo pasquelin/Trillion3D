@@ -12,9 +12,9 @@ import { families } from '../../session/host/families.ts'
 import type { BenchmarkLife } from '../../session/world/worldModules.ts'
 
 /** What a run of the hardware benchmark asks: its work, a whole number from 1 to 1000 (10 by
- *  default: ten runs of each processor test, and graphics passes at ten times their base work, a
- *  few seconds of the device's work), and the factors the processor and graphics indices are
- *  multiplied by (1 by default). */
+ *  default: ten runs of each processor test, and graphics passes at ten times their base work), and
+ *  the factors the processor and graphics indices are multiplied by (1 by default). Whatever the
+ *  work, a run ends within `BENCHMARK_MILLISECONDS` (3 s), its tests cut to what fits. */
 export interface HardwareBenchmarkOptions {
   /** The work of the run, a whole number from 1 to 1000; 10 by default. */
   workScale?: number
@@ -26,7 +26,9 @@ export interface HardwareBenchmarkOptions {
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
  *  run, which keeps what it finds — or, asked with `found` (the run `'auto'` makes), takes what the
- *  measure of the adapter it waited for just found on another device, measuring nothing. */
+ *  measure of the adapter it waited for just found on another device, measuring nothing. A run
+ *  that cannot start (the module off, the world disposed) throws as it is asked: `'auto'` knows
+ *  then that none measures, before the world's first image. */
 export type QualityBenchmark = {
   saved(): Promise<HardwareBenchmarkResult | null>
   run(options?: HardwareBenchmarkOptions, found?: boolean): Promise<HardwareBenchmarkResult>
@@ -202,8 +204,8 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
 /**
  * The page's benchmark for a world drawing on `device` (`undefined` while none is granted), stopped
  * by `signal` when the world is disposed and by its module's stop (`life`). `saved` reads the result
- * kept for the device's adapter, the module on or off; `run`, refused while the module is off,
- * waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
+ * kept for the device's adapter, the module on or off; `run`, refused as it is asked while the
+ * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does.
  */
@@ -227,21 +229,23 @@ function pageBenchmark(
         return null
       }
     },
-    async run(options, found) {
+    run(options, found) {
       // A world disposed refuses with its own end, whatever its module then reads.
       signal.throwIfAborted()
       // Refused while the module is off, before the device is waited for; this world's wait
       // stopped by its stop or the world's disposal, whatever the measure waits for.
       const stopped = AbortSignal.any([signal, life.signal()])
-      const drawing = await waited(device(), stopped)
-      // One measure at a time for an adapter, whichever world asks: a second world on the same
-      // device waits on the first one's, the last to leave it stopping it; one on another device
-      // measures on its own after it — or takes what that one found, where its run takes it and
-      // the adapter is stated: a result is never another unknown adapter's.
-      const key = (drawing && gpuCapsOf(drawing).adapter) || ''
-      const needs = { drawing, store, load, found: !!found && key !== '' }
-      const measure = measureOf(key, needs, options)
-      return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
+      return (async () => {
+        const drawing = await waited(device(), stopped)
+        // One measure at a time for an adapter, whichever world asks: a second world on the same
+        // device waits on the first one's, the last to leave it stopping it; one on another device
+        // measures on its own after it — or takes what that one found, where its run takes it and
+        // the adapter is stated: a result is never another unknown adapter's.
+        const key = (drawing && gpuCapsOf(drawing).adapter) || ''
+        const needs = { drawing, store, load, found: !!found && key !== '' }
+        const measure = measureOf(key, needs, options)
+        return waitShared(measure, stopped, () => measure.stop.abort(ABANDONED))
+      })()
     },
   }
 }
