@@ -284,18 +284,18 @@ function drawCacheViews(
   view: SceneDebug,
 ) {
   const { gpu } = rt
-  const surface = rt.surfaceAtlas!
+  const atlas = rt.surfaceAtlas!
   const { lines } = state.text
   let next = 0
   if (view.lightingStats > 0) {
     sampleHeader(rt, encoder, state)
-    if (state.reader.ready && surface.lighting?.resources && surface.atlases) {
-      const table = lightingTable(rt, state, view.lightingStats, surface.atlases.side)
+    if (state.reader.ready && atlas.lighting?.resources && atlas.atlases) {
+      const table = lightingTable(rt, state, view.lightingStats, atlas.atlases.side)
       next = writeTable(state, gpu.displaySize, table, next)
     }
   }
-  if (view.sceneStats && surface.metrics) {
-    const counts = Object.assign(state.sceneCounts, surface.metrics, surface.cache.stats)
+  if (view.sceneStats && atlas.metrics) {
+    const counts = Object.assign(state.sceneCounts, atlas.metrics, atlas.cache.stats)
     const table = state.tables.scene
     const { next: key } = table
     // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
@@ -314,7 +314,7 @@ function drawCacheViews(
   }
   if (view.primitiveGroups) {
     boxed.lines = lines
-    surface.cache.placements.forEach(boxPlacement)
+    atlas.cache.placements.forEach(boxPlacement)
     boxed.lines = undefined
   }
   return next

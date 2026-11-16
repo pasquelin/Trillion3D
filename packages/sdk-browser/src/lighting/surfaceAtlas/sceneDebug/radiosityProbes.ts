@@ -267,22 +267,22 @@ function encodeRadiosityProbes(
   viewProjection: ArrayLike<number>,
   view: SceneDebug,
 ) {
-  const surface = rt.surfaceAtlas
-  const resources = surface?.lighting?.resources
-  const atlases = surface?.atlases
+  const atlas = rt.surfaceAtlas
+  const resources = atlas?.lighting?.resources
+  const atlases = atlas?.atlases
   const sceneDepth = rt.gpu.depthView
   const deferred = rt.gpu.deferred
   const tone = visualizeTonemapBindings(rt)
   // Nothing is drawn before the final lighting has been written once.
-  if (!surface?.settings.surfaceAtlasRadiosity || !resources || !atlases || !sceneDepth)
+  if (!atlas?.settings.surfaceAtlasRadiosity || !resources || !atlases || !sceneDepth)
     return false
-  if (!surface.lighting?.begun) return false
-  if (!deferred || !tone || !surface.tables.buffer || !surface.cache.pages.length) return false
+  if (!atlas.lighting?.begun) return false
+  if (!deferred || !tone || !atlas.tables.buffer || !atlas.cache.pages.length) return false
   const listing = listingOf(device)
   const draw = drawOf(device).draw.get()
   if (!listing.ready || !draw) return false
   const { spacing } = shapeOf(
-    surface.settings,
+    atlas.settings,
     atlases.side,
     atlases.compressed,
     atlases.light,
@@ -299,12 +299,12 @@ function encodeRadiosityProbes(
   writeSphereWords(rt, kept, viewProjection, size, view)
   const { listed, drawn } = kept
   listed.params = resources.params
-  listed.tables = surface.tables.buffer
+  listed.tables = atlas.tables.buffer
   listed.depth = atlases.physical.depth
   listed.normal = atlases.physical.normal
   listed.view = deferred.uniform
   listed.list = list
-  listProbes(device, encoder, kept, surface.cache.pages.length * perPage * perPage)
+  listProbes(device, encoder, kept, atlas.cache.pages.length * perPage * perPage)
   drawn.list = list
   drawn.harmonics = resources.harmonics
   drawn.sceneDepth = sceneDepth
