@@ -9,7 +9,7 @@ import {
   vsmFeedbackWords,
 } from '../render/renderParamsWgsl.ts'
 import { vsmFrameParity } from '../resources.ts'
-import { vsmCountsClusters } from '../throttle.ts'
+import { vsmCountsClusters } from '../throttleRules.ts'
 
 /** @internal The frames a map stays listed after it drew its last cluster. */
 export const CLUSTER_STATS_HOLD = 180
