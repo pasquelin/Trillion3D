@@ -22,7 +22,7 @@ import {
 } from '../../../lighting/shadows/casters/mobility.ts'
 import type { RootWordsSource } from '../../../lighting/shadows/casters/rootWords.ts'
 import type { CasterFeed } from '../../../lighting/shadows/casters/casterFeed.ts'
-import type { VsmFrameLight } from '../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmFrameLight } from '../../../modules/shadows/vsm/frameSetup.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,

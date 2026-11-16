@@ -50,7 +50,7 @@ a call's value would have the optimiser box the root at every length.
   the other carries the proof that no 8-bit pixel moves. A site moved from the plain root gains the
   true length outside the band. Moved sites, under `packages/sdk-browser/src/`:
   `scene/host/prepared/geometry.ts`, `geometry/selection/projection.fixture.ts`,
-  `session/world/lights.ts`, `vsmWorldToLightRotation` (`lighting/shadows/vsm/clipmap.ts`; within
+  `session/world/lights.ts`, `vsmWorldToLightRotation` (`modules/shadows/vsm/clipmap.ts`; within
   about 1e-146 of vertical it follows the direction instead of snapping to world Y,
   `lightRotation.test.ts`).
 

@@ -1,7 +1,7 @@
 // The shadow raster's time budget is one more budget of the render scale's heuristic
 // (`dynamicResolution.ts`, `shadowDynamicResolutionTimeBudgetMs`): its fraction, 1 to 0, is fitted to the
 // GPU time of the shadow raster's passes, `observe`'s fifth argument; the shadows throttle their maps by
-// what it gives up (`lighting/shadows/vsm/throttle.ts`).
+// what it gives up (`modules/shadows/vsm/throttle.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ120, refreshControl } from './scaleFit.fixture.ts'

@@ -103,7 +103,7 @@ export interface WebgpuPagesRuntime {
   /** The rows grown in place and the roots waiting to join the cut, until a cut holds them
    *  (`../../placement/growth/webgpuGrowth.ts`). */
   growth?: GrowthInFlight
-  /** The world's cast of the view origin into its physics (`../../lighting/shadows/vsm/viewOrigin.ts`),
+  /** The world's cast of the view origin into its physics (`../../modules/shadows/vsm/viewOrigin.ts`),
    *  set while its physics runs (`Engine.setViewOriginCast`). */
   viewOriginCast?: ViewOriginCast
   /** The rays cast at the engine, made at the first (`../../lighting/rays/rayQueue.ts`). */

@@ -89,7 +89,7 @@ const read = (binding: number) => computeBufferEntry(binding, 'read-only-storage
 
 /** The cull's four kernels of `layout` (`vsmComputePipe`): with no test, the occlusion's first, second
  *  and post culls, which mark the pages they emit drawn where the device allows it (`vsmCullMarks`). `throttled`, the family that also counts the clusters it draws in each map for the
- *  compute throttle (`../../../../lighting/shadows/vsm/throttle.ts`), made when a throttled frame asks it: the bindings are the same,
+ *  compute throttle (`../throttle.ts`), made when a throttled frame asks it: the bindings are the same,
  *  so the groups of one family bind to the other's pipes. */
 export function vsmRenderCullPipes(device: GPUDevice, layout: VsmLayout, throttled = false) {
   const marks = vsmCullMarks(device)

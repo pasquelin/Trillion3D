@@ -5,7 +5,7 @@ import { PER_LIGHT_MASK_LAYERS } from '../projection/maskFormat.ts'
 import { alignUp, nextPow2 } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_MAX_SINGLE_PAGE_MAPS } from '../constants.ts'
 import { vsmPoolPagesBound } from '../layoutBytes.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/vsm/frameSetup.ts'
 import { vsmShadowed } from '../seenLights.ts'
 import {
   POOL_PAGES_X,

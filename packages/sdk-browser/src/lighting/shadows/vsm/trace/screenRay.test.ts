@@ -14,7 +14,7 @@ import {
   depthLoads,
   HIZ_DEPTH_READERS,
 } from '../../../reflections/depthField.fixture.ts'
-import { CODE, constructors } from '../pageWorld.fixture.ts'
+import { CODE, constructors } from '../../../../modules/shadows/vsm/pageWorld.fixture.ts'
 import { HIZ_DEPTH_LAYERS } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

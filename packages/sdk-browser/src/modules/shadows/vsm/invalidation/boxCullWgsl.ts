@@ -1,4 +1,4 @@
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
 import { wgslBlock, wgslFn, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import { FLOAT32_MAX } from '../../../../../../math/src/wgsl/constants.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'
@@ -167,7 +167,7 @@ fn vsmCasterPastRange(center:vec3f,a0:vec3f,a1:vec3f,a2:vec3f,range:f32)->bool{
 )
 
 /**
- * The cull of a box and of its pages that the cache invalidation (`../../../../lighting/shadows/vsm/invalidationWgsl.ts`) and the
+ * The cull of a box and of its pages that the cache invalidation (`../invalidationWgsl.ts`) and the
  * render cull (`../render/renderCullWgsl.ts`) share: the frustum cull of a box given in clip space, its rect
  * in pixels, the mip level covering a rect, the flags of a page rect and their mask test, the
  * clip-space radius of a bounding sphere and the fine-caster threshold, and whether any valid page

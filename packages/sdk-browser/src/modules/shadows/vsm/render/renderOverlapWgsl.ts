@@ -1,4 +1,4 @@
-import { VSM_COVER_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
+import { VSM_COVER_GATHER_WGSL } from '../pageGatherWgsl.ts'
 import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
 import { lowBits } from '../../../../../../math/src/wgsl/integer.ts'
 import { vsmBoxCullBlock } from '../invalidation/boxCullWgsl.ts'

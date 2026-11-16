@@ -1,7 +1,7 @@
 import { lengthSqVector3, normalizeVector3OrZero } from '../../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../sdk-core/src/page/format.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { VsmLightAllocation } from '../../shadows/vsm/frameSetup.ts'
+import type { VsmLightAllocation } from '../../../modules/shadows/vsm/frameSetup.ts'
 import { boxBounds, type VolumeBounds } from '../../distanceField/shadow/bounds.ts'
 import { DFSH_MAX_LIGHTS } from '../../distanceField/shadow/layout.ts'
 

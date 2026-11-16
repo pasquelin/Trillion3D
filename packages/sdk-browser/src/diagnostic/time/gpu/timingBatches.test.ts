@@ -7,7 +7,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createVsmResources } from '../../../lighting/shadows/vsm/resources.ts'
 import { encodeVsmRender } from '../../../modules/shadows/vsm/render/renderPass.ts'
-import { recordingRaster } from '../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
+import { recordingRaster } from '../../../modules/shadows/vsm/recordingRaster.fixture.ts'
 import { VSM_MAX_VIEW_PASSES } from '../../../lighting/shadows/vsm/render/renderViewPasses.ts'
 import { keepOcclusionTables } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'

@@ -19,7 +19,7 @@ record (`farShadowEdge`, 0 for none; a local light's is 0).
 ## The cache
 
 A sun's eight `LIGHT_SHADOW_FIELDS` (distance, cascades, distance-field cascade's) are
-in its clipmap's cache key (`lighting/shadows/vsm/lightCache.ts`): changing one redraws the sun. The
+in its clipmap's cache key (`modules/shadows/vsm/lightCache.ts`): changing one redraws the sun. The
 edge is not in it; cached pages are kept when the view's `shadowDistanceScale` etc. change it.
 
 A cache entry is keyed by light id, view and shadow type (0 regular maps, 1 a sun's first-person

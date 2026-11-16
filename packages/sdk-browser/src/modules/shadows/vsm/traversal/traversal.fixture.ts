@@ -1,7 +1,7 @@
 // The shadow views' descent tests share a recording device and the resources of a set of suns.
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
-import { recordingRaster } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
+import { recordingRaster } from '../recordingRaster.fixture.ts'
 
 export const LIMITS = { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27 }
 

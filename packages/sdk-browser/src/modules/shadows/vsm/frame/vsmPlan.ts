@@ -13,8 +13,8 @@ import {
   commitVirtualShadowFrame,
   planVirtualShadowFrame,
   type VsmFramePlan,
-} from '../../../../lighting/shadows/vsm/frameSetup.ts'
-import type { VsmCameraInput } from '../../../../lighting/shadows/vsm/clipmap.ts'
+} from '../frameSetup.ts'
+import type { VsmCameraInput } from '../clipmap.ts'
 import { viewOriginTarget } from '../../../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
 import type { VsmProjectionLight } from '../projection/projectionPass.ts'
 import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
@@ -36,8 +36,8 @@ import { mapSlotsFor, vsmSunOccluders, wholeTableRows } from '../../../../lighti
 import { VSM_OVERFLOW_MAP_SLOTS } from '../../../../lighting/shadows/vsm/constants.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 import { vsmCastPipes } from '../invalidation/castStale.ts'
-import { vsmMarkingPipes } from '../../../../lighting/shadows/vsm/markingPass.ts'
-import { vsmPageManagementPipes } from '../../../../lighting/shadows/vsm/pageManagementPass.ts'
+import { vsmMarkingPipes } from '../markingPass.ts'
+import { vsmPageManagementPipes } from '../pageManagementPass.ts'
 import { vsmOcclusionPipes } from '../occlusion/occlusionPass.ts'
 import {
   vsmRasterPipe,
@@ -46,7 +46,7 @@ import {
   vsmSoftwarePipes,
 } from '../render/renderPipes.ts'
 import { vsmDescentPipes } from '../traversal/traversalPass.ts'
-import { vsmThrottleStages } from '../../../../lighting/shadows/vsm/throttle.ts'
+import { vsmThrottleStages } from '../throttle.ts'
 import { vsmCountsClusters, vsmThrottled } from '../../../../lighting/shadows/vsm/throttleRules.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { type CompiledTiers, vsmRenderTiersDrawn, vsmViewsLaid } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'

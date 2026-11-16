@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeVsmRender } from '../render/renderPass.ts'
-import { compiled } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
+import { compiled } from '../recordingRaster.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'

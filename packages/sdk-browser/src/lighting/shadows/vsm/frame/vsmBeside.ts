@@ -3,7 +3,7 @@
 // (`vsmGrant.ts`); the projection's reserve each frame makes before any other shadow bytes is the
 // plan's (`vsmPlanSteps.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { VsmFrameLight } from '../frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/vsm/frameSetup.ts'
 import {
   engineVsmSideBytes,
   VSM_CAST_PARAMS_BYTES,

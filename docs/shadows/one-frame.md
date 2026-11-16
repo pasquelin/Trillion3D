@@ -24,23 +24,23 @@ lighting pass (`modules/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in thi
    changed, a deforming geometry) are same-format records in their own buffer
    (`invalidation/castBoxes.ts`, `invalidation/castInvalidation.ts`, `invalidation/castStale.ts`).
 
-2. The plan: clipmaps, local lights, map ids, projection data (`vsm/frameSetup.ts`,
-   `vsm/clipmap.ts`, `vsm/localLight.ts`, `vsm/cacheManager.ts`). A local light takes maps only
+2. The plan: clipmaps, local lights, map ids, projection data (`modules/shadows/vsm/frameSetup.ts`,
+   `modules/shadows/vsm/clipmap.ts`, `modules/shadows/vsm/localLight.ts`, `modules/shadows/vsm/cacheManager.ts`). A local light takes maps only
    if it passes the gates of [Local lights' shadow gates](local-lights-shadow-gates-and-distant-lights.md#local-lights-shadow-gates-and-distant-lights).
    Map ids: one-page maps (a distant light's) from id 0, range of 8192; full maps from id 8192,
-   suns' clipmaps first; ids between hold no map (`vsm/mapIds.ts`).
+   suns' clipmaps first; ids between hold no map (`modules/shadows/vsm/mapIds.ts`).
 
    `shadowQuality` 0 stops at the plan: no map; the held set keeps with its cache dropped, or is
    freed with `shadowDynamicDeallocationMode` 1; change boxes dropped; every light gets "no
    shadow"; lit programs lose their shadow code.
 
 3. Page address update, carrying last frame's pages to this frame's ids
-   (`vsm/pageManagementPass.ts:encodeVsmPageCarry`).
-4. Page marking (`vsm/markingPass.ts`, `vsm/markingWgsl.ts`). With `shadowTranslucentQuality` 1
+   (`modules/shadows/vsm/pageManagementPass.ts:encodeVsmPageCarry`).
+4. Page marking (`modules/shadows/vsm/markingPass.ts`, `vsm/markingWgsl.ts`). With `shadowTranslucentQuality` 1
    and a front layer of translucent surfaces in the image before, it also marks, in every sun's
    clipmap, the page of the nearest translucent surface of that layer in front of each pixel
    (`modules/shadows/vsm/frame/vsmFrontLayer.ts`; page dilated as the pixel's own, no bias).
-5. Page allocation (`vsm/pageManagementPass.ts:encodeVsmPageMapping`, `vsm/physicalPagesWgsl.ts`).
+5. Page allocation (`modules/shadows/vsm/pageManagementPass.ts:encodeVsmPageMapping`, `modules/shadows/vsm/physicalPagesWgsl.ts`).
 6. The shadow raster: one cull over every caster and map view, each view selecting its own level
    of detail, then one raster (`render/renderPass.ts`).
    - Descent (`traversal/`, `geometry/dag/shader/descentShape.ts`, the camera's kernels): nodes
@@ -140,7 +140,7 @@ lighting pass (`modules/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in thi
    - Memory (`occlusionPyramidBytes`, `vsmTableBytes`): pyramid a third of a pool slice; kept
      tables two copies of page table, marks, stale rects.
 
-7. Post render (`vsm/pageManagementEncode.ts:encodeVsmAfterRaster`): the raster's marks folded into
+7. Post render (`modules/shadows/vsm/pageManagementEncode.ts:encodeVsmAfterRaster`): the raster's marks folded into
    the pages' words, the static layer of the pages that drew it merged into slice 0, then the edge
    bounds of every page of a sun's map the frame cleared, drew or merged built from slice 0 — its nearest and its
    farthest depth every 4×4 texels, two words a tile, an eighth of a slice (`vsm/edgeBoundsWgsl.ts`,

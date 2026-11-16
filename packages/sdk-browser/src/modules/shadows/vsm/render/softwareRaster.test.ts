@@ -1,6 +1,6 @@
 // The shadow maps' software raster (`renderSoftwareWgsl.ts`): which clusters each map's view hands
 // it, the records' windows it and the hardware raster draw, and its setup, the camera's own. Split
-// from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` by subject, as the bound on a test file's lines asks.
+// from `../rasterSkips.test.ts` by subject, as the bound on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import test from 'node:test'

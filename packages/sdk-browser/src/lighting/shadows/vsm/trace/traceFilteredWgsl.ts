@@ -30,7 +30,7 @@
  * them. A local light's window is the taps' at once, whatever the host: its
  * windows, receivers near their light and often lit at a grazing angle, are seldom decided, and the test read before each
  * one's taps cost the open world's eight lamps more than it saved (`vsm.projection` on its pebble bed, 10.8 → 12.5 ms); the
- * bounds are built for a sun's pages alone (`SELECT_EDGES`, `../physicalPagesWgsl.ts`).
+ * bounds are built for a sun's pages alone (`SELECT_EDGES`, `../../../../modules/shadows/vsm/physicalPagesWgsl.ts`).
  */
 import { type WgslDecl, wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { perspectiveDivide } from '../../../../../../math/src/wgsl/projection.ts'

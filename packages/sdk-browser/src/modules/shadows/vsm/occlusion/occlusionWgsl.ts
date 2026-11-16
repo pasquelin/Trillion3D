@@ -32,7 +32,7 @@ import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
-import { TILE_WGSL, VSM_FOLD_RASTER_MARKS_WGSL } from '../../../../lighting/shadows/vsm/physicalPagesWgsl.ts'
+import { TILE_WGSL, VSM_FOLD_RASTER_MARKS_WGSL } from '../physicalPagesWgsl.ts'
 import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 

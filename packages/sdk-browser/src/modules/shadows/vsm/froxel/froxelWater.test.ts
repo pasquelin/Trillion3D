@@ -9,7 +9,7 @@ import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice
 import { writtenBytes } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import { createVsmMarking, type VsmMarkingFrame } from '../../../../lighting/shadows/vsm/markingPass.ts'
+import { createVsmMarking, type VsmMarkingFrame } from '../markingPass.ts'
 import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import { FROXEL_ARGS_ENTRY, FROXEL_BUILD_ENTRY, FROXEL_SCENE_BINDING } from './froxelBuildWgsl.ts'
 import { FROXEL_MARK_ENTRY } from './froxelMarkWgsl.ts'

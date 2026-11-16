@@ -10,15 +10,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createShadowChanges } from '../../../../../../sdk-core/src/scene/light/shadow/changes.ts'
-import { SPOT, SUN, sunSet } from '../../../../lighting/shadows/vsm/sunSet.fixture.ts'
-import { vsmCacheKey } from '../../../../lighting/shadows/vsm/lightCache.ts'
+import { SPOT, SUN, sunSet } from '../sunSet.fixture.ts'
+import { vsmCacheKey } from '../lightCache.ts'
 import { VSM_DEFAULT_MAPS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
 import {
   commitVirtualShadowFrame,
   finishVirtualShadowFrame,
   markVirtualShadowRendered,
   planVirtualShadowFrame,
-} from '../../../../lighting/shadows/vsm/frameSetup.ts'
+} from '../frameSetup.ts'
 import { vsmCastBoxes } from '../invalidation/castBoxes.ts'
 import { vsmCastMaps } from '../invalidation/castInvalidation.ts'
 

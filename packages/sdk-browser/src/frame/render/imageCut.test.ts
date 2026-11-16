@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { VsmCacheManager } from '../../lighting/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../../modules/shadows/vsm/cacheManager.ts'
 import {
   abandonFrameEncoder,
   abandonPart,

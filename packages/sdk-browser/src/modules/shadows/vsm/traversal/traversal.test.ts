@@ -1,4 +1,4 @@
-// The shadow views' descent (`traversalWgsl.ts`). Split from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` and
+// The shadow views' descent (`traversalWgsl.ts`). Split from `../rasterSkips.test.ts` and
 // `../render/renderParams.test.ts` by subject, as the bound on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { encodeVsmRender } from '../render/renderPass.ts'
-import { compiled, encodeRows } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
+import { compiled, encodeRows } from '../recordingRaster.fixture.ts'
 import { DAG_ARGS } from '../../../../geometry/dag/shader/armWgsl.ts'
 import {
   countWord,

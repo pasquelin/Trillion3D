@@ -18,7 +18,7 @@ import {
 } from '../../../../materials/graph/surfaceProgram.ts'
 import { createPresentClasses, noteClass } from '../../../../gpu/core/presentClasses.ts'
 import type { CastDiffAsk } from '../../../../lighting/shadows/casters/castDiff.ts'
-import { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../cacheManager.ts'
 import { followDistantWorld } from './distantFollow.ts'
 
 /** A deformation as the read sees it: its records' revision, and whether the last play of its banks'

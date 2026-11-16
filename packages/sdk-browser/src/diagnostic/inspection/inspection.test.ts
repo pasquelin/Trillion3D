@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BOX_CORNER_VALUES } from '../../visibility/hiz/corners.ts'
-import { VsmCacheManager } from '../../lighting/shadows/vsm/cacheManager.ts'
-import { frame } from '../../lighting/shadows/vsm/clipmap.fixture.ts'
+import { VsmCacheManager } from '../../modules/shadows/vsm/cacheManager.ts'
+import { frame } from '../../modules/shadows/vsm/clipmap.fixture.ts'
 import {
   VSM_ENTRY_DRAWABLE_BIT,
   VSM_ENTRY_MAPPED_BIT,

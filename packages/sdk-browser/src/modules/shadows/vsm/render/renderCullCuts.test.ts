@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cutAt, cutsOf } from '../../../../../../../bench/dawn/passes/shaderCuts.ts'
-import { OFF, ON } from '../../../../lighting/shadows/vsm/prefiltered.fixture.ts'
+import { OFF, ON } from '../prefiltered.fixture.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
 import { assertCutsHold, cutFault } from '../../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
 

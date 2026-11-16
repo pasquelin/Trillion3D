@@ -9,7 +9,7 @@ import { hitFloat, ignoredWord, writeCast } from './raycast.ts'
 import type { PhysicsSession } from './session/session.ts'
 
 /**
- * The cast of the view origin into the physics (`lighting/shadows/vsm/viewOrigin.ts`), asked by
+ * The cast of the view origin into the physics (`modules/shadows/vsm/viewOrigin.ts`), asked by
  * `lighting/shadows/vsm/frame/vsmViewOrigin.ts`, which makes its `onHit` once and hands it to every
  * cast.
  */

@@ -1,8 +1,8 @@
 // The shadow maps' frame end: what this frame hands the next, and the counters read back late.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { VSM_COUNTERS } from '../../../../lighting/shadows/vsm/constants.ts'
-import { finishVirtualShadowFrame } from '../../../../lighting/shadows/vsm/frameSetup.ts'
-import { keepFilterableHistory, keepVsmFrame } from '../../../../lighting/shadows/vsm/pageManagementEncode.ts'
+import { finishVirtualShadowFrame } from '../frameSetup.ts'
+import { keepFilterableHistory, keepVsmFrame } from '../pageManagementEncode.ts'
 import { noteVsmFrame, stampVsmStats } from '../../../../frame/backend/state/vsmSettle.ts'
 import type { EngineVsm } from './engineVsm.ts'
 import { vsmDescentRequestsSubmitted } from '../../../../lighting/shadows/vsm/traversal/requests.ts'

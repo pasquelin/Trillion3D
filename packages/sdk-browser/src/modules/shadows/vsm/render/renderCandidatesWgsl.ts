@@ -57,7 +57,7 @@ import { ROOT_BOX_DOUBLES } from '../../../../placement/roots/rootWorldSends.ts'
 import { TESSELLATED_FLAGS_WGSL } from '../../../../visibility/tessellation/rowWgsl.ts'
 import { VSM_RENDER_PARAMS_WGSL } from './renderParamsWgsl.ts'
 import { LIGHTING_CHANNELS_WGSL } from '../../../../lighting/lightingChannelsWgsl.ts'
-import { VSM_OVERFLOW_WGSL } from '../../../../lighting/shadows/vsm/overflowWgsl.ts'
+import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
 
 /** THE SHADOW RASTER'S CASTER CANDIDATES (`renderCullWgsl.ts`): one thread a page the shadow
  *  views' descent listed (`../traversal/traversalWgsl.ts`) — an instance, a (placement, page)

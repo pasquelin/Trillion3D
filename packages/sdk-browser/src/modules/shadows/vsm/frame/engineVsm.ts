@@ -16,19 +16,19 @@
  * map; −1 for a light with no virtual shadow map this frame. The maps the lights take are `vsmLightMaps.ts`'s, the mask
  * `vsmMask.ts`'s.
  */
-import { createStatsAccumulator, type VsmStatsAccumulator } from '../../../../lighting/shadows/vsm/statsAccumulate.ts'
+import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumulate.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../../../../lighting/shadows/vsm/resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { forgetVsmPages, type VsmFrameEnd } from './vsmFrameEnd.ts'
-import { createVsmFrameState, type VsmFrameState } from '../../../../lighting/shadows/vsm/frameState.ts'
-import type { VsmFramePlan } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import { createVsmFrameState, type VsmFrameState } from '../frameState.ts'
+import type { VsmFramePlan } from '../frameSetup.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { VsmFeedbackReadback } from '../../../../lighting/shadows/vsm/feedbackReadback.ts'
-import { VsmOverflowLog } from '../../../../lighting/shadows/vsm/overflowLog.ts'
-import { createVsmMarking, type VsmMarking } from '../../../../lighting/shadows/vsm/markingPass.ts'
+import { VsmOverflowLog } from '../overflowLog.ts'
+import { createVsmMarking, type VsmMarking } from '../markingPass.ts'
 import { DIRECTIONAL_IDS_BYTES, LIGHT_SLOTS, STATS_READBACKS } from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import {
@@ -96,7 +96,7 @@ export interface EngineVsm {
   prevSlots: number
   /** Page counters of the stats permutation, read back a few frames late. */
   statsReadback: ReadbackRing
-  /** The stats accumulated over frames (`shadowAccumulateStats`, `../../../../lighting/shadows/vsm/statsAccumulate.ts`). */
+  /** The stats accumulated over frames (`shadowAccumulateStats`, `../statsAccumulate.ts`). */
   accumulate: VsmStatsAccumulator
   /** Whether the page management compiles the counters (needs 9 storage buffers a stage). */
   countersOn: boolean

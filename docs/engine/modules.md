@@ -1313,7 +1313,7 @@ font (`diagnostic/see/debugLines.ts`, `debugFont.ts`), the hair shading model's 
 program carries (`lighting/direct/hairBsdfWgsl.ts`), the bind groups kept while their pipeline and
 resources stay the same (`gpu/bind/boundGroups.ts`) and the Morton code the volumes' voxel grid
 orders its bricks by (`gpu/shader/mortonWgsl.ts`). The read sides of other owners stay theirs: the
-shadow maps' passes over the strands (`lighting/shadows/vsm/markingPass.ts`,
+shadow maps' passes over the strands (`modules/shadows/vsm/markingPass.ts`,
 `projection/hairProjectionPass.ts`), the bounce's marker (`modules/bounce/pool/hairMarker.ts`), the
 sky light's trace (`lighting/skyLightTraced/`), the sampled lighting's (`modules/sampledLights/hair*.ts`),
 the temporal pass's velocity of the strands (`post/taa/velocity.ts`, `surfaceVelocityWgsl.ts`) and

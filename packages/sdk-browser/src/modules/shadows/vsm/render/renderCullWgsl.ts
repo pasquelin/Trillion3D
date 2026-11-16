@@ -9,7 +9,7 @@ import {
   VSM_VIEW_LENS_WGSL,
 } from '../invalidation/boxCullWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
 import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_PAGE_LOOKUP_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { prefilteredDeps } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
@@ -604,7 +604,7 @@ fn vsmRenderCullCandidate(wid:vec3u,nwg:vec3u,lane:u32,kind:u32){
  *
  * `marks`: the cull marks the pages it emits drawn (`vsmCullMarks`).
  *
- * `throttled` (the compute throttle is on this frame, `../../../../lighting/shadows/vsm/throttle.ts`): the program also counts, in
+ * `throttled` (the compute throttle is on this frame, `../throttle.ts`): the program also counts, in
  * the counters past the frame's own, the clusters it draws in each map (`cullCountedText`); the
  * program without it is the one every frame ran before the throttle.
  *

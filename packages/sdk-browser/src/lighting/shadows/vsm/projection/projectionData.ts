@@ -54,13 +54,13 @@ const RECORD_OFFSET = {
 } as const
 
 /** The word of each field of a record, for a kernel that reads a record out of a word array (the
- *  prefiltered distant shadow's history, `../filterableWgsl.ts`). */
+ *  prefiltered distant shadow's history, `../../../../modules/shadows/vsm/filterableWgsl.ts`). */
 export const VSM_PROJECTION_RECORD_WORD = Object.fromEntries(
   Object.entries(RECORD_OFFSET).map(([field, offset]) => [field, offset / 4]),
 ) as { readonly [Field in keyof typeof RECORD_OFFSET]: number }
 
 /** The words of a record that hold the light's kind and the map's resolution bias, which the compute
- *  throttle's update reads and raises on the GPU (`../throttleWgsl.ts`). */
+ *  throttle's update reads and raises on the GPU (`../../../../modules/shadows/vsm/throttleWgsl.ts`). */
 export const VSM_PROJECTION_KIND_WORD = VSM_PROJECTION_RECORD_WORD.lightKind
 export const VSM_PROJECTION_LEVEL_BIAS_WORD = VSM_PROJECTION_RECORD_WORD.levelBias
 
@@ -91,7 +91,7 @@ export interface VsmProjectionDataValues {
   flags: number
   ditherTexels: number
   finestMip: number
-  /** Where the map's page table lies in the global one (x | y << 16, `../tableBlocks.ts`), the
+  /** Where the map's page table lies in the global one (x | y << 16, `../../../../modules/shadows/vsm/tableBlocks.ts`), the
    *  frame's. */
   tableOrigin: number
   /** The square of the distance, in metres, past which an object's offset is left out of this map: a

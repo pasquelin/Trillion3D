@@ -7,16 +7,16 @@
 // plan notes of a frame, a page's canvas copied in among it: `stillCascadesNotes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VsmCacheManager } from '../../../lighting/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../vsm/cacheManager.ts'
 import { VSM_MAP_UNCACHED, VSM_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
-import { createVsmClipmap } from '../../../lighting/shadows/vsm/clipmap.ts'
-import { mapsOf, PROJECTION, SUN, VIEW } from '../../../lighting/shadows/vsm/clipmap.fixture.ts'
+import { createVsmClipmap } from '../vsm/clipmap.ts'
+import { mapsOf, PROJECTION, SUN, VIEW } from '../vsm/clipmap.fixture.ts'
 import type { VsmShadowMoves } from '../../../lighting/shadows/vsm/mapSettings.ts'
 import {
   markVirtualShadowRendered,
   type VsmFramePlan,
   type VsmLightAllocation,
-} from '../../../lighting/shadows/vsm/frameSetup.ts'
+} from '../vsm/frameSetup.ts'
 import { followCacheContent } from '../vsm/frame/cacheContent.ts'
 import {
   createVsmViewSettles,

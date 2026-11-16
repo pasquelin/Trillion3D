@@ -18,7 +18,7 @@ import { collectUntil } from '../../../../../../sdk-core/src/runtime/collect.fix
 import { commitSubmitted, dropSubmitted } from '../../../../gpu/core/frameRetire.ts'
 import { abandonFrameEncoder, openFrameEncoder } from '../../../../frame/render/encoder.ts'
 import { makerDevice, submitting } from '../../../../frame/render/encoder.fixture.ts'
-import { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import { VsmCacheManager } from '../cacheManager.ts'
 import { createVsmViewSettles } from '../../../../frame/backend/state/vsmSettle.ts'
 import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { createVsmEngineStats } from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'

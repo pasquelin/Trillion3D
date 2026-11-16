@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { replayWrites } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { createVsmMarking, vsmForwardZViewToClip } from '../../../../lighting/shadows/vsm/markingPass.ts'
+import { createVsmMarking, vsmForwardZViewToClip } from '../markingPass.ts'
 import { createVsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
 import { cam, camera, now, sweptHeaders } from './vsmProject.fixture.ts'
 

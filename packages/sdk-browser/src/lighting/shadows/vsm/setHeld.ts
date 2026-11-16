@@ -9,7 +9,7 @@ import type { VsmPerLightState, VsmWaterProjectionState } from '../../../modules
 import { VSM_PROJECTION_VIEW_BYTES } from './projection/projectionView.ts'
 import type { VsmRenderContext } from '../../../modules/shadows/vsm/render/renderPipes.ts'
 import type { VsmResources } from './resources.ts'
-import type { VsmThrottleState } from './throttle.ts'
+import type { VsmThrottleState } from '../../../modules/shadows/vsm/throttle.ts'
 import type { VsmDescent } from '../../../modules/shadows/vsm/traversal/traversalPass.ts'
 import { releaseVsmDescentRequests } from './traversal/requests.ts'
 

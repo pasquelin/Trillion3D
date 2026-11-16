@@ -22,10 +22,10 @@ import {
 } from '../../classic/atlas/csmCache.ts'
 import { classicCascadeResolution } from '../../classic/atlas/atlasBudget.ts'
 import { VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
-import { vsmClipmapCascadeMap } from '../../../../lighting/shadows/vsm/clipmap.ts'
+import { vsmClipmapCascadeMap } from '../clipmap.ts'
 import { vsmClipmapConfig } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import type { VsmLightCache } from '../../../../lighting/shadows/vsm/lightCache.ts'
-import type { VsmFramePlan } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmLightCache } from '../lightCache.ts'
+import type { VsmFramePlan } from '../frameSetup.ts'
 import { createSunCascades, sunCascadesOf } from './classicSunCascades.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 

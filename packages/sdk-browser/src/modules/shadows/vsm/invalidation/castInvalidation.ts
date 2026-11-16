@@ -11,7 +11,7 @@
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { consumedCasts, type CastChanges } from '../../../../lighting/shadows/casters/castChanges.ts'
 import { resized } from '../../../../../../math/src/sequence/resized.ts'
-import type { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import type { VsmCacheManager } from '../cacheManager.ts'
 import type { VsmCastBoxes } from './castBoxes.ts'
 import { encodeCastStale } from './castStale.ts'
 import type { VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'

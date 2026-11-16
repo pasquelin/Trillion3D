@@ -10,7 +10,7 @@ import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.t
 import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
 import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 import { MORE_BUILTINS, inputs, withArrays } from '../../../../lighting/shadows/vsm/bitsDigest.fixture.ts'
-import { hash } from '../../../../lighting/shadows/vsm/pageWorld.fixture.ts'
+import { hash } from '../pageWorld.fixture.ts'
 import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { TAU } from '../../../../../../math/src/constants.ts'
 import { crossVector3 } from '../../../../../../math/src/vector/vector.ts'
