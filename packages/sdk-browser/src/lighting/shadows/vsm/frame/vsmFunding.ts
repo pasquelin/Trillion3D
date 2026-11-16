@@ -9,7 +9,7 @@ import { deviceWaiting, refusalNow } from '../../../../gpu/core/refusal.ts'
 import { vsmSetBytes } from './vsmBeside.ts'
 import { shadowHeldBytes } from './vsmStats.ts'
 import { shadowRowBytes } from '../../casters/rowBuffers.ts'
-import { castingLights, frameLights } from './vsmPlan.ts'
+import { castingLights, frameLights } from './vsmCastingLights.ts'
 
 /** Lights the frame shadows (`castingCount`), seen from the last image (`frameLights`): what its
  *  mask is funded and made for. None while the store is unlit. */

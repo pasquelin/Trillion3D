@@ -2,15 +2,7 @@ import {
   readCutSetting,
   viewDistanceFactor,
 } from '../../../../../../sdk-core/src/contracts/cutOptions.ts'
-import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import {
-  sunCascades,
-  type SunCascades,
-} from '../../../../../../sdk-core/src/contracts/sunCascades.ts'
-import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
-import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { hasDistanceFields } from '../../../distanceField/frame.ts'
 import { vsmNinthStorage } from '../resources.ts'
 
 /**
@@ -30,25 +22,6 @@ export function casterDrawDistance(
   into.instances = readCutSetting(rt, 'cutDrawDistanceCulling')
   return into
 }
-
-/** What a light that is no sun has of cascades: none. */
-const NO_CASCADES: SunCascades = Object.freeze({ edge: 0 })
-
-/**
- * The cascades of the sun `light` seen from a view whose near plane is `near`, under the view's
- * settings `shadows` (`sunCascades`): the edge of its near cascade — 0, none, when the culling is
- * off, the light has no near level or it is not a sun. The shadow maps take every cluster caster, whatever its distance: the
- * far-shadow test reaches the subjects gathered on the CPU alone, none of which is a cluster.
- */
-export const sunCascadesOf = (
-  rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'distanceFields'>,
-  light: SceneLight,
-  near: number,
-  shadows: ShadowValues,
-) =>
-  light.kind === 'directional'
-    ? sunCascades(shadowOfLight(light), near, shadows, hasDistanceFields(rt))
-    : NO_CASCADES
 
 /**
  * The placements' records the casters' candidates bind in a session that draws copies of models'

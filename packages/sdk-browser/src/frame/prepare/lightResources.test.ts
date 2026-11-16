@@ -7,7 +7,7 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { directLightResources, litPrograms, readsAsIs } from './contractLight.ts'
 import { wantsContractLighting } from './lit.ts'
-import { castingLights } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
+import { castingLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { setSkyLightSource, skyLightPending } from '../render/skyLightState.ts'
 import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
