@@ -3,10 +3,11 @@ import { CLOSURE_FLAGS_FORMAT, CLOSURE_LOBES_FORMAT } from './closureFlags.ts'
 import {
   REFLECTION_GRID_FORMAT,
   createKernelTexture,
-  createReflectionGrids,
   gridBytes,
+  heldGrids,
   resolvedBytes,
   tilesOf,
+  type ReflectionGrids,
 } from './grids.ts'
 import { createList } from '../../gpu/dispatch/list.ts'
 import { listBytes } from '../../gpu/dispatch/listBytes.ts'
@@ -39,10 +40,10 @@ export interface ClosureSide {
   readonly marks: GPUBuffer
   readonly marked: GPUBuffer
   /** The closure's grids, made when first read. */
-  readonly grids: ReturnType<typeof createReflectionGrids>
+  readonly grids: ReflectionGrids
   /** The closure's grids given back through `give` — the traced reflections module's stop —, made
    *  again by the next read: whether it held any. */
-  releaseGrids(give: (grids: ReturnType<typeof createReflectionGrids>) => void): boolean
+  releaseGrids(give: (grids: ReflectionGrids) => void): boolean
   dispose(): void
 }
 
@@ -107,7 +108,7 @@ function createClosureSide(
     height,
     closure,
   )
-  let grids: ReturnType<typeof createReflectionGrids> | undefined
+  const grids = heldGrids(device, `Trillion3D reflection closure ${closure} grid`, width, height)
   return {
     closure,
     written: false,
@@ -131,18 +132,12 @@ function createClosureSide(
       arrayLayerCount: layers,
     }),
     get grids() {
-      const label = `Trillion3D reflection closure ${closure} grid`
-      return (grids ??= createReflectionGrids(device, label, [width, height], true))
+      return grids.get()
     },
-    releaseGrids(give) {
-      if (!grids) return false
-      give(grids)
-      grids = undefined
-      return true
-    },
+    releaseGrids: grids.release,
     dispose() {
       for (const made of [flags, lobes, resolved, marks, marked]) made.destroy()
-      grids?.destroy()
+      grids.release((made) => made.destroy())
     },
   }
 }

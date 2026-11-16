@@ -349,7 +349,7 @@ const volumetricLightCalls = (statics: Statics) => ({
   volumetricLightProgram: () => statics.volumetricLight().pipeline,
   /** Gives back the target the lightmap's light is left in, retired with the image that may still
    *  name it, its pipeline kept: the baked light module stopped. */
-  releaseVolumetricLight: () => statics.releaseVolumetricLight(),
+  releaseVolumetricLight: statics.releaseVolumetricLight,
 })
 
 /** The lighting's calls over its parts (`LightingParts`). */

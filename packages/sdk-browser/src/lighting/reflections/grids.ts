@@ -404,3 +404,20 @@ export function createReflectionGrids(
   }
 }
 export type ReflectionGrids = ReturnType<typeof createReflectionGrids>
+
+/** A surface's grids at `width × height` (`createReflectionGrids`, made for the meshes' fields stage):
+ *  made when first read, by the first image that traces, and given back on asking, none made again
+ *  before the next read. */
+export function heldGrids(device: GPUDevice, label: string, width: number, height: number) {
+  let grids: ReflectionGrids | undefined
+  return {
+    get: () => (grids ??= createReflectionGrids(device, label, [width, height], true)),
+    /** The grids given back through `give`: whether there were any. */
+    release(give: (made: ReflectionGrids) => void) {
+      if (!grids) return false
+      give(grids)
+      grids = undefined
+      return true
+    },
+  }
+}

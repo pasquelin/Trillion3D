@@ -6,12 +6,7 @@ import type { MeshGridHeld } from '../rays/meshTrace/gridPasses.ts'
 import type { ReflectionCensus } from './census.ts'
 import type { ClosureSides } from './closureSides.ts'
 import type { FrontLayer } from './frontLayer.ts'
-import {
-  REFLECTION_GRID_FORMAT,
-  createKernelTexture,
-  createReflectionGrids,
-  type ReflectionGrids,
-} from './grids.ts'
+import { REFLECTION_GRID_FORMAT, createKernelTexture, heldGrids } from './grids.ts'
 import type {
   HardwareGroups,
   SurfaceGroups,
@@ -100,7 +95,7 @@ export function createReflectionTrace(
     [width, height],
     REFLECTION_GRID_FORMAT,
   )
-  const grids = heldGrids(device, width, height),
+  const grids = heldGrids(device, 'Trillion3D reflection grid', width, height),
     meshes = heldMeshes()
   return joined(viewReads(view), {
     device,
@@ -138,28 +133,6 @@ export function createReflectionTrace(
   })
 }
 export type ReflectionTrace = ReturnType<typeof createReflectionTrace>
-
-/** The opaque surface's grids of a view at `width × height` (`grids.ts`): made when first read, by
- *  the first image that traces, and given back on asking, none made again before the next read. */
-function heldGrids(device: GPUDevice, width: number, height: number) {
-  let grids: ReflectionGrids | undefined
-  return {
-    get: () =>
-      (grids ??= createReflectionGrids(
-        device,
-        'Trillion3D reflection grid',
-        [width, height],
-        true,
-      )),
-    /** The grids given back through `give`: whether there were any. */
-    release(give: (made: ReflectionGrids) => void) {
-      if (!grids) return false
-      give(grids)
-      grids = undefined
-      return true
-    },
-  }
-}
 
 /** What the meshes' fields stage keeps of a view between two images (`trace/meshes.ts`), and the
  *  grid it made of its own — a view whose screen probes keep a grid reads theirs, the store's to
