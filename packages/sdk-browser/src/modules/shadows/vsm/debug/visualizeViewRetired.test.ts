@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, litSession } from '../../../../frame/slots/passSlot.fixture.ts'
 import { destroyAllRetired, openEncoder } from '../../../../gpu/core/frameRetire.ts'
-import { disposeVsmVisualizeView } from './visualizeHeld.ts'
+import { disposeVsmVisualizeView } from '../../../../lighting/shadows/vsm/debug/visualizeHeld.ts'
 
 /** What the view's pass makes, by its label: its uniform and its copy of the image. */
 const PASS = 'Trillion3D shadow map view'
