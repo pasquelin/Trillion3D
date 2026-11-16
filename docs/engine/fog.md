@@ -222,8 +222,8 @@ is reference's:
   resources, lights, static and traced terms, voxelisation and the sun's light function drawn for
   it, the image's inputs) and the local fog volumes' plan, lists, sky term and preparation — are the
   `fog` family (`modules/fog/fogCode.ts`), drawn behind a row of the renderer's pass slots
-  (`FOG_PASS_SLOT`, `modules/fog/engine.ts`; [The frame in order](the-frame-in-order.md)), ahead of
-  their module: fetched by the first image of a session whose scene's height fog builds a volume
+  (`FOG_PASS_SLOT`, `modules/fog/engine.ts`; [The frame in order](the-frame-in-order.md)), the
+  fog module's (below): fetched while it runs by the first image of a session whose scene's height fog builds a volume
   under the run's settings (`sceneBuildsFogVolume`) or that holds a local fog volume while
   `localFogVolumeSupport` is on — the row's `wanted`, a superset of what the code draws —, so the
   renderer's chunk holds none of it (`scripts/build/not-in-renderer.ts`) but the row and the call
@@ -250,3 +250,16 @@ is reference's:
   sun's light function drawn for it and the local volumes' lists and plan, retired with the image
   that may still name them; a view let go gives its share back with the view's passes
   (`disposeViewPasses`), as before the code moved.
+- **Its module.** The fog module (`fog`, [Modules](modules.md)), on by default, is a switch over the
+  settings above and the scene's fog, never in their place: while it runs they decide as before.
+  Off (`world.modules.set('fog', false)`), no volume is built and no local fog volume is drawn
+  whatever they say — the scene's medium is none for every reader of the volume (`sceneMedium`,
+  through the module's one reading, `fogRuns`), the row wants no image, a code that arrived returns
+  at its head —, the stop gives back every view's volume, the sun's light function drawn for it and
+  the local volumes' lists, and empties the light buffer's block of local volumes. The height fog
+  is not the module's: its analytic law, its cubemap, the view block and the fog drawn into
+  textures of its own are drawn whatever it says, so the image off is the one
+  `volumetricFogQuality: 'off'` with `localFogVolumes` off draws. The volume objects of the volume
+  material domain then add to no volume, said on `volume-without-volumetric-fog`. The scene's fog
+  and its local fog volumes stay declared and are drawn again at its start. The family
+  `volumetricFog` stays no module's: its height fog rows act whatever the module says.

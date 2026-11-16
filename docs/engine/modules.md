@@ -4,7 +4,7 @@ A module is a whole feature a scene, a quality preset, the page or the editor sw
 the sky, the stats overlay, the physics, the terrain, the particles, the audio, the animation, the
 post effects, the hardware benchmark, the guides, the path tracing, the browser compiler, the
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
-single-layer water, the GPU deformation, the ambient occlusion, the hair strands. Each
+single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -15,7 +15,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -40,7 +40,7 @@ life of the world's hardware benchmark, `BenchmarkLife`, made with its device; t
 world's guides, `GuidesLife`, made with the world's parts over its guide set; the life of the
 world's path tracer, the life of its heterogeneous volumes, the life of its decals, the life of its
 subsurface scattering, the life of its sampled lighting, the life of its single-layer water, the
-life of its ambient occlusion and the life of its hair strands, each a `SlotLife`
+life of its ambient occlusion, the life of its hair strands and the life of its fog, each a `SlotLife`
 (`createSlotLife`, the one life of a module behind a row of the pass slots), made with the world's
 parts over its gate; the life of the world's deformation, `DeformationLife`
 (`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
@@ -48,7 +48,7 @@ ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -56,7 +56,7 @@ lives the hooks switch are held together in the context (`Lives`), and a session
 tells each that hears it (`ModuleLife.opened`, from `openedIn` in `worldRuntime.ts` through
 `WorldModules.opened`, which walks them): the particles', the effects', the guides', the volumes',
 the decals', the subsurface scattering's, the sampled lighting's, the water's, the ambient
-occlusion's and the hair strands' give back what that session holds of their module while it is
+occlusion's, the hair strands' and the fog's give back what that session holds of their module while it is
 off — every effect kind off —, through their own release, and do nothing while it runs. The
 deformation's is told only after
 a turn no session heard: a session reads its word as it is prepared, not at each frame, so the one
@@ -87,10 +87,12 @@ fetched (its passes' programs, once made, kept for a start),
 the deformation no record, no result, no pass and no code fetched, every deformed model
 drawn at its rest pose, the ambient occlusion no pass, no target, no history and no code fetched, the
 lighting applying none, the hair no strand drawn, shadowed nor laid, nothing in their place, their
-file unread, nothing of theirs on the GPU and no code fetched. What a page declared for it stays
+file unread, nothing of theirs on the GPU and no code fetched, the fog no volume built, no local
+fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
+the height fog's analytic law drawn all the same. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
-the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the skeletons, morph weights, waves and soft bodies the
+the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the skeletons, morph weights, waves and soft bodies the
 deformation moves) and is read again when it starts. The rule, the same for every module:
 
 - A synchronous declaration is accepted while it is off — a field on a node, a scene's data, a
@@ -568,16 +570,18 @@ draws none — its visibility gives back what a view may still hold and returns,
 find no drawn view, its ask asks nothing of the temporal pass's patch of their velocity. Nothing is
 drawn in their place: the compiler writes no card nor mesh beside the curves, so the image is the
 one `hairStrands: false` draws. The stop gives back at once, through the open session
-(`Engine.releasePassSlot`, the code's `releaseHairStrands`), the scene's groups, every view's
+(`Engine.releasePassSlot`, the code's `stopHairStrands`), the scene's groups, every view's
 strands — their targets, samples, nodes, sets, scattering table and the sky occlusion the ambient
 occlusion laid on them — and the debug views' passes, retired with the image that may still name
-them, the file's read under way left to land on nothing; a view parked or let go gives back its own
-share (`PassSlotCode.releaseView`); a session opened after the stop is told so as it opens
-(`SlotLife.opened`); a world being disposed leaves it to its session's close. What stays: the file
-the session's reader read, kept parsed as the cache's data, the strands' coverage table and the
-stand-in of their draws, made once on the device as the programs are. The start turns the gate on
-and has the open session draw its views again once (`Engine.passSlotStarted`): the next image makes
-the scene again from the file read. The strands follow no deformation: the compiler lays them in
+them, and lets go of the file the session's reader read (`HairStrandsReader.forget`, the parsed
+groups being views into the whole file), a download under way aborted and telling no failure; a
+view parked or let go gives back its own share (`PassSlotCode.releaseView`); a session opened after the stop is told so as it opens
+(`SlotLife.opened`); a world being disposed leaves it to its session's close. What stays: the
+strands' coverage table and the stand-in of their draws, made once on the device as the programs
+are. An image that may draw none while the module runs — the setting off — gives back the buffers
+alone, the file kept read for the setting's return. The start turns the gate on
+and has the open session draw its views again once (`Engine.passSlotStarted`): the next image reads
+and verifies the file again and makes the scene from it. The strands follow no deformation: the compiler lays them in
 the scene's space, each group placed by the identity, bound to no skeleton, so the deformation
 module off — the head they grow on drawn at rest — draws them where it draws them on. What other
 owners read of them whatever the module says stays where it is: the hair shading model's text every
@@ -627,14 +631,16 @@ lighting's `sampledLights`; the frame reads the module's word alone. The water m
 over its setting instead (`singleLayerWater`): a saved scene, the page and the explorer turned the
 water off by it before the module, and still do while the module runs; so is the ambient occlusion
 module over its settings (`ambientOcclusion…`), which a saved scene, a quality level and the page
-wrote before the module, and the hair module over the strands' `hairStrands`, which a saved scene,
-the page and the editor wrote before it.
+wrote before the module, the hair module over the strands' `hairStrands`, which a saved scene,
+the page and the editor wrote before it, and the fog module over the fog's settings
+(`volumetricFogQuality`, `localFogVolumes`, `fogEnabled`…) and the scene's fog, which a saved
+scene, a quality level and the page wrote before it.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
-water, the deformation, the ambient occlusion or the hair, is off only where a
+water, the deformation, the ambient occlusion, the hair or the fog, is off only where a
 word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
@@ -677,7 +683,10 @@ passes alone draw —, asked only by an image whose module runs and whose settin
 draw it (`occlusionWanted`); the hair: the `hair` family — the strands' scene, views, visibility,
 lighting, composition, shadow over the surfaces, debug views and their programs —, asked only by
 an image of a session whose cache carries strands while its module runs and its `hairStrands` is on
-(`hairWanted`), which alone reads the strands' file.
+(`hairWanted`), which alone reads the strands' file; the fog: the `fog` family — the volume, its
+lights, static and traced terms, voxelisation and sun light function, the local volumes' plan,
+lists and sky term, and their programs —, asked only by an image of a session whose scene's fog
+builds a volume or that holds a local fog volume while its module runs (`fogWanted`).
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -690,7 +699,8 @@ subsurface scattering's `subsurfaceArrival.test.ts`, the sampled lighting's
 `sampledLightsModule.test.ts` and `sampledLightsArrival.test.ts`, the water's `waterModule.test.ts`
 and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `deformationTurn.test.ts`, the ambient occlusion's `ambientOcclusionModule.test.ts` and
-`passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`);
+`passSlotArrival.test.ts`, the hair's `hairModule.test.ts` and `hairArrival.test.ts`, the fog's
+`fogModule.test.ts` and `fogArrival.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -709,9 +719,13 @@ build writes the result for its `dist/` (`trillion3d.module.js.modules.json`,
 module's in `sdk-core/modules/settingFamilies.ts` (`MODULE_SETTING_FAMILIES`), which no bundle
 holds: while the module is off nothing the family holds changes an image or a frame, and an
 editor may hide it. The sky's quality settings (`skyQuality`) are the sky's. The volumetric fog's
-are no module's, though the sky's descriptor calls the volumetric fog a setting of its height fog:
-a session reads `localFogVolumeSupport` at its opening and the local fog volumes, objects of the
-scene, read the family whatever the sky says. The motion blur's, the depth of field's and the
+(`volumetricFog`) are no module's, though most of its rows act through the fog module's passes
+alone — the volume's (`volumetricFog…`) and the local fog volumes' (`localFogVolume…`): a family is
+one module's whole or none, and its other rows act whatever the fog module says — the height fog's
+analytic law reads `fogEnabled`, `fogReadsAtmosphere`, `fogMatchesVolume`,
+`fogOrthoHeightAdjustment` and `fogReadsSkyLight`, the fog drawn into textures of its own
+`fogSeparateComposition` and `fogScreenSpaceScattering…`, and a session reads
+`localFogVolumeSupport` at its opening, which shapes the text of every program that lays the fog. The motion blur's, the depth of field's and the
 bloom's (`motionBlur`, `depthOfField`, `bloom`) are the effects': only the passes of their kind read
 them, and what reads them beside the image — the temporal pass's flattened motion, the shadows'
 bias and the translucency's split by the depth of field — reads them through the passes that draw.
@@ -799,7 +813,7 @@ browser, named in place, where the native build writes its WebAssembly —, the 
 `labels/engine.ts`, the soft bodies' source `soft/engine.ts` and the world's word on its sessions
 `world/engine.ts` ([GPU deformation](gpu-deformation.md)) —, the hair strands — `modules/hair/`,
 behind them too, and their file's reader `hair/` in the core, named in place (below) —, the fog —
-`modules/fog/`, behind them too, ahead of its descriptor (below) — and the
+`modules/fog/` in the browser and in the core, behind them too (below) — and the
 animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
@@ -849,21 +863,46 @@ them before they moved; a quiet view is drawn again while a debug view shows the
 nor laid, and nothing of them is read: the image is the one drawn while their file is still read.
 What the code holds is given back through the pass slots: a view parked or let go gives back its
 share (`releaseHairView`), and the stop (`Engine.releasePassSlot`) and a session's close give back
-every view's and the scene's (`releaseHairStrands`), retired with the image that may still name
+every view's and the scene's (`stopHairStrands`, the file let go with them), retired with the
+image that may still name
 them. The temporal pass's patch of the strands' velocity — its three programs, the layout of the
 strands' group and its rule (`post/taa/velocity.ts`) — is made only where the code asks it, at the
 frame's entry of an image that may draw strands (`PassSlotCode.ask`, `askStrandsVelocity`), or
 where an image patches them: a page that draws none compiles none of it, and one that draws them
 has it made for their first image, as before.
 
-**The fog's row, not a module yet.** The volumetric fog's and the local fog volumes' own passes
-stand behind a row of the pass slots (`FOG_PASS_SLOT`, `modules/fog/engine.ts`) ahead of their
-module, held to its doors (`check:module-borders`: the renderer's `engine.ts`, the tests' kit). Their
+**The fog.** The volumetric fog's and the local fog volumes' own passes are the fog module
+(`sdk-core/src/modules/fog/`, the world's `SlotGate` and its `createSlotLife`), on by default, and
+stand behind a row of the pass slots (`FOG_PASS_SLOT`, `modules/fog/engine.ts`), held to its doors
+(`check:module-borders`: the renderer's `engine.ts`, the core's `world/engine.ts`, the tests'
+kit). The module is a switch over the fog's settings and the scene's fog, not in their place: a
+world that says nothing draws exactly as before the module, and a saved scene, a quality level or
+the page that sets `volumetricFogQuality` to `off` or `localFogVolumes` off still draws no volume
+nor local volume while it runs. The gate is one record for the world's life, handed by reference
+to every session it opens (`EngineContext.fogGate`); its one reader (`fogRuns`, `world/gate.ts`)
+is read by the row's `wanted`, the code at its head and the scene's medium (`sceneMedium`, which
+every reader of the volume asks: the volume, the sun's light function, the light grid's lists
+behind the surfaces, the sampled lighting of the volume's lights, the translucency volume it reads,
+the notice of volume objects no fog shows) — off, no volume is built and no local volume drawn
+whatever the settings say; on, or in a session no world opened, they decide. No call is refused:
+the scene's fog and its local fog volumes are declarations (`setEnvironment`, the local fog store),
+kept as written while it is off and drawn again at its start. One switch stops one thing: the
+height fog is no part of it — its analytic law, its cubemap, the view block and the fog drawn into
+textures of its own are the scene's fog, the sky's `heightFog` part or a scene's environment, drawn
+by the renderer whatever the module says —, so the image off is the one `volumetricFogQuality:
+'off'` with `localFogVolumes` off draws. The stop gives back at once, through the open session
+(`Engine.releasePassSlot`, the code's `releaseFog`), every view's volume — its textures, buffers,
+voxelisation and history, what the programs read then naming the stand-in volume —, the sun's
+light function drawn for it and the local volumes' lists and plan, retired with the image that may
+still name them, and empties the light buffer's block of local volumes, which the programs that lay
+the fog walk; a code that arrived before draws nothing while it is off, returning at its head; a
+session opened after the stop is told so as it opens (`SlotLife.opened`); the start turns the gate
+on and has the open session draw its views again once (`Engine.passSlotStarted`). Their
 code is the `fog` family (`modules/fog/fogCode.ts`) — the volume, its lights, static and traced
 terms, voxelisation and the sun's light function drawn for it, the local volumes' plan, lists, sky
 term and preparation, and their programs —, fetched by the first image of a session whose scene's
 height fog builds a volume under the run's settings or that holds a local fog volume while
-`localFogVolumeSupport` is on (the row's `wanted`), so the renderer's chunk holds none of it
+`localFogVolumeSupport` is on and the module runs (the row's `wanted`), so the renderer's chunk holds none of it
 (`scripts/build/not-in-renderer.ts`) but the row and the call the code lends as it loads
 (`fogVolumePass`, the volume built inside the renderer's encode of the fog). Its local volumes' steps
 stand at `lightsPushed`, `depthPyramidBuilt` and `skyLightWritten`, the sun's light function at
