@@ -244,7 +244,7 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
     lit = at(0, 'lightSurfaceImprints(')
   const planRead = inPages(
       0,
-      'const filling = lit && shadowsFill(rt.lights.paged shadow map, rt.views.active.id)',
+      'const filling = lit && shadowsFill(rt.lights.pagedShadow, rt.views.active.id)',
     ),
     before = inPages(planRead, 'encoder = cutAtFill(rt, device, encoder, filling)'),
     shadows = inPages(0, 'encodePagedShadowFrame('),

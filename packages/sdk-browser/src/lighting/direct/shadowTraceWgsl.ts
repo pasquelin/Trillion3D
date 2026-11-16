@@ -162,7 +162,7 @@ var<private> pagedShadowMaskRead:bool=false;
 /** The pixel the masks are read at and the record of its cell. */
 fn pagedShadowMaskAt(coord:vec2i,base:u32){pagedShadowMaskPixel=coord;pagedShadowMaskBase=base;pagedShadowMaskListed=false;pagedShadowMaskRead=false;}
 /** The lane of the shadowed local light of slice slice: its place among the first lanes the mask
- *  keeps of the shadowed lights of the pixel's cell (pagedMapShadowedList), paged shadow map.onePassMaxLights
+ *  keeps of the shadowed lights of the pixel's cell (pagedMapShadowedList), pagedShadow.onePassMaxLights
  *  for a light past them. */
 fn pagedShadowMaskLaneOf(slice:i32)->u32{
  if(!pagedShadowMaskListed){pagedShadowMaskList=pagedMapShadowedList(pagedShadowMaskBase);pagedShadowMaskListed=true;}
@@ -173,7 +173,7 @@ fn pagedShadowMaskLaneOf(slice:i32)->u32{
  return pagedShadow.onePassMaxLights;
 }
 /** The share of the shadowed local light of slice slice at P: its four bits of the pixel's mask, or,
- *  past the lanes the mask keeps (paged shadow map.onePassMaxLights), one sample of its own map. */
+ *  past the lanes the mask keeps (pagedShadow.onePassMaxLights), one sample of its own map. */
 fn pagedShadowLocalFactor(slice:i32,P:vec3f)->f32{
  let lane=pagedShadowMaskLaneOf(slice);
  if(lane<pagedShadow.onePassMaxLights){
