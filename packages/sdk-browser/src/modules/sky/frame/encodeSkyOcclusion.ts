@@ -8,7 +8,7 @@ import { encodeDistanceFieldOcclusion } from '../../../lighting/distanceField/ao
 import type { DfaoImage } from '../../../lighting/distanceField/ao/params.ts'
 import { writeDfaoRead } from '../../../lighting/distanceField/ao/readWgsl.ts'
 import { releaseSkyOcclusion } from '../../../lighting/distanceField/ao/state.ts'
-import { NO_SKY_LIGHT_OCCLUSION } from '../read/engine.ts'
+import { NO_SKY_LIGHT_OCCLUSION } from '../skyLight/read.ts'
 import { shadowsCode } from '../../shadows/engine.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { describeImage } from '../../../frame/backend/helpers.ts'
