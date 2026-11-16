@@ -1,14 +1,12 @@
-// A mover leaves no flicker behind it (#1598): the flicker measure counts no flicker of a moving
-// texel — its change is its motion's — nor spreads one from it to the still texels around, and
-// keeps no gradient of it, so the surface it uncovers reads its change against none of the
-// mover's. A dark car over a light road, whose arrival flips the sign of the gradient the road
-// kept, marked the road beside it as flickering and left that mark behind it. Where every texel is
-// still, the measure is the one it was, bit for bit. The measure runs in JavaScript from the
-// shipped text, its lanes in lockstep over one tile.
-// Mutants, each red here: the swing ungated (`swing[r]=…` without `*still[r]`: the road beside the
-// car counts its flicker); the gradient kept (`newGradient` without `*still[r]`: the car's texels
-// keep the arrival's gradient); either gated by motion where none moves (by `1 − still`: the still
-// field's flicker drops).
+// A moving texel keeps the gradient its flicker history kept, as the reference keeps it: motion
+// drops only the total and the count it held, and its error. Its own swing counts and spreads by
+// the 3×3 maxima as a still texel's does, so where it held no totals, motion changes no word of the
+// history it writes. The measure runs in JavaScript from the shipped text, its lanes in lockstep
+// over one tile.
+// Mutants, each red here: the gradient gated by motion (`newGradient` times `still[r]`: the car keeps
+// none); the swing gated by motion (`swing[r]` times `still[r]`: the road beside the car counts none
+// of its flicker); the held totals kept where the texel moves (`prev[r].z`, `prev[r].w` without
+// `still[r]`); the error kept where it moves (`error` without `still[r]`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LANE_ROWS_GUARANTEED, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
@@ -18,13 +16,21 @@ import { inLockstep, TILE } from './rejectionNetwork.fixture.ts'
 const ROWS = LANE_ROWS_GUARANTEED
 
 /** A texel as the measure reads it: its grey level now and in the history (the measurement space,
- *  as `rejectionField.fixture.ts` lays a field), and the gradient its flicker history kept. */
-type Texel = { now: number; before: number; gradient: number }
+ *  as `rejectionField.fixture.ts` lays a field), and its flicker history: the gradient it kept, its
+ *  total, and its count of flickers. */
+type Texel = { now: number; before: number; gradient: number; total: number; count: number }
 
-/** The road, steady; the car, dark where the road was, over columns `CAR` — the gradient the road
- *  kept there, of a brightening, the opposite sign of the car's arrival. */
-const ROAD: Texel = { now: 0.6, before: 0.6, gradient: 0 }
-const CAR: Texel = { now: 0.2, before: 0.6, gradient: 0.3 }
+/** The flickers the count's word holds over its whole range. */
+const COUNT_RANGE = 20
+
+/** The road, steady, its flicker history empty. */
+const ROAD: Texel = { now: 0.6, before: 0.6, gradient: 0, total: 0, count: 0 }
+/** A dark car over columns `CAR`, steady, whose history kept a gradient and counted twelve flickers,
+ *  swings of a sixtieth. */
+const PARKED: Texel = { now: 0.2, before: 0.2, gradient: 0.3, total: 0.2, count: 12 }
+/** The car arriving where the road was — the gradient the road kept there, of a brightening, the
+ *  opposite sign of the car's arrival. */
+const ARRIVING: Texel = { now: 0.2, before: 0.6, gradient: 0.3, total: 0, count: 0 }
 const CAR_FROM = 14,
   CAR_TO = 17
 const onCar = (x: number) => x >= CAR_FROM && x <= CAR_TO
@@ -34,22 +40,11 @@ type Flickers = {
   flickerHeldMeasured: (...args: unknown[]) => Lane
 }
 
-/** The cure's two gates taken out of `program`: the measure as it was. */
-function ungated(program: string) {
-  const swing =
-    /(swing\[r\]=\w+\(min\(abs\(pg\),abs\(g\)\)\*flickered\[r\],flickered\[r\]\))\*still\[r\];/
-  const gradient = /var newGradient=\((prevGradient\[r\]\*[^;]*\+gradient\[r\])\)\*still\[r\];/
-  assert.match(program, swing)
-  assert.match(program, gradient)
-  return program.replace(swing, '$1;').replace(gradient, 'var newGradient=$1;')
-}
-
 const PROGRAM = measureProgramOf('rgba8unorm')
-const BEFORE = ungated(PROGRAM)
 
 /** The flicker history `program` writes over the tile whose texel at column `x` is `texelAt(x)`,
- *  the car's columns moving where `moving`, by texel (`x,y`), and the error it hands the
- *  rejection. */
+ *  the car's columns moving where `moving`, and the error it hands the rejection, both by texel
+ *  (`x,y`). */
 function measure(program: string, texelAt: (x: number) => Texel, moving: boolean) {
   const stored = new Map<string, number[]>()
   const held = (v: number) => Math.min(Math.max(v, 0), TILE - 1)
@@ -64,7 +59,7 @@ function measure(program: string, texelAt: (x: number) => Texel, moving: boolean
     quadMoving: (c: number[]) => (moving && onCar(held(c[0])) ? 255 : 0),
     flickerAt: (_uv: number[], c: number[]) => {
       const t = texelAt(held(c[0]))
-      return [t.before, ((1 + t.gradient) * 127) / 255, 0, 0]
+      return [t.before, ((1 + t.gradient) * 127) / 255, t.total, t.count / COUNT_RANGE]
     },
     flickerOut: {},
     textureStore: (_t: unknown, p: number[], value: number[]) =>
@@ -77,7 +72,7 @@ function measure(program: string, texelAt: (x: number) => Texel, moving: boolean
     const texels = pixel.map(([px]) => texelAt(px))
     const grey = (g: number) => [g, g, g]
     const none = Array<number>(ROWS).fill(0)
-    return run.flickerHeldMeasured(
+    const { error } = run.flickerHeldMeasured(
       pixel,
       none,
       texels.map((t) => grey((0.17 * t.now) / (1 - t.now))),
@@ -88,9 +83,12 @@ function measure(program: string, texelAt: (x: number) => Texel, moving: boolean
       texels.map((t) => grey(t.now * t.now)),
       texels.map((t) => grey(t.before * t.before)),
     )
+    return { x, row, error }
   }
-  const lanes = inLockstep<Flickers, Lane>(program, ['flickerHeldMeasured'], scope, lane)
-  return { stored, errors: lanes.map(({ error }) => error) }
+  const errors = new Map<string, number>()
+  for (const { x, row, error } of inLockstep(program, ['flickerHeldMeasured'], scope, lane))
+    error.forEach((e, r) => errors.set(`${x},${row + r}`, e))
+  return { stored, errors }
 }
 
 /** The texels of the tile's inside, which its workgroup writes, as `x,y`. */
@@ -98,31 +96,45 @@ const inside = Array.from({ length: TILE * TILE }, (_, at) => [at % TILE, Math.f
   .filter((p) => p.every((v) => v >= REJECT_SHADING_OVERSCAN && v < TILE - REJECT_SHADING_OVERSCAN))
   .map(([x, y]) => ({ x, key: `${x},${y}` }))
 
-const scene = (x: number) => (onCar(x) ? CAR : ROAD)
+/** The gradient a stored word keeps (`127 + 127·g` in 255ths). */
+const gradientOf = (word: number) => (word * 255) / 127 - 1
 
-test('a car moving over a still road leaves it no flicker, and keeps no gradient of its arrival', () => {
-  const was = measure(BEFORE, scene, true),
-    is = measure(PROGRAM, scene, true)
-  // The stored words: the gradient (signed, about 127/255) and the count.
-  const gradient = (key: string, of: Map<string, number[]>) => (of.get(key)![1] * 255) / 127 - 1
-  const count = (key: string, of: Map<string, number[]>) => of.get(key)![3]
-  const marked = inside.filter(({ x, key }) => !onCar(x) && count(key, was.stored) > 0)
-  assert.ok(marked.length > 0, 'the road beside the car was marked as flickering')
-  for (const { x, key } of inside)
-    if (onCar(x)) {
-      assert.ok(Math.abs(gradient(key, was.stored)) > 0.01, `${key}: the arrival's gradient`)
-      assert.ok(Math.abs(gradient(key, is.stored)) < 1e-6, `${key}: the car keeps no gradient`)
-    } else assert.equal(count(key, is.stored), 0, `${key}: the road counts no flicker`)
+test('a moving texel keeps the gradient its history kept, faded as a still one’s, and drops the total and count it held; its error is none', () => {
+  const scene = (x: number) => (onCar(x) ? PARKED : ROAD)
+  const still = measure(PROGRAM, scene, false),
+    moving = measure(PROGRAM, scene, true)
+  for (const { x, key } of inside) {
+    if (!onCar(x)) continue
+    const [, kept, total, count] = moving.stored.get(key)!
+    const [, keptStill, totalStill, countStill] = still.stored.get(key)!
+    assert.equal(kept, keptStill, `${key}: the gradient kept as a still texel keeps it`)
+    assert.ok(
+      Math.abs(gradientOf(kept) - 0.95 * PARKED.gradient) < 1e-4,
+      `${key}: faded by a twentieth (${gradientOf(kept)})`,
+    )
+    assert.equal(total, 0, `${key}: no total`)
+    assert.equal(count, 0, `${key}: no count`)
+    assert.ok(totalStill > 0 && countStill > 0, `${key}: a still texel keeps them, faded`)
+    assert.equal(moving.errors.get(key), 0, `${key}: no error where it moves`)
+    assert.ok(still.errors.get(key)! > 0, `${key}: a still texel's error`)
+  }
 })
 
-test('where every texel is still the measure is the one it was, bit for bit', () => {
-  const was = measure(BEFORE, scene, false),
-    is = measure(PROGRAM, scene, false)
-  assert.deepEqual([...is.stored], [...was.stored])
-  assert.deepEqual(is.errors, was.errors)
-  // A still surface whose gradient flips flickers as it did.
+test('a moving texel’s flicker counts and spreads as a still one’s: where it held no totals, motion changes no word of the history it writes', () => {
+  const scene = (x: number) => (onCar(x) ? ARRIVING : ROAD)
+  const still = measure(PROGRAM, scene, false),
+    moving = measure(PROGRAM, scene, true)
+  assert.deepEqual([...moving.stored], [...still.stored])
+  // The car's arrival flips the sign of the gradient the road kept there: a flicker, which the 3×3
+  // maxima spread over the road beside it.
   assert.ok(
-    inside.some(({ key }) => is.stored.get(key)![3] > 0),
-    'the flicker is still counted',
+    inside.some(({ x, key }) => !onCar(x) && moving.stored.get(key)![3] > 0),
+    'the road beside the car counts its flicker',
   )
+  for (const { x, key } of inside)
+    if (onCar(x)) {
+      const kept = gradientOf(moving.stored.get(key)![1])
+      assert.ok(Math.abs(kept) > 0.01, `${key}: the car keeps a gradient (${kept})`)
+      assert.equal(moving.errors.get(key), 0, `${key}: no error where it moves`)
+    }
 })

@@ -21,7 +21,8 @@ const OVERSCAN = REJECT_SHADING_OVERSCAN
  *  image's history as its entry makes it — the input and the history held to each other, then
  *  measured — a function of its own, the entry's text (`heldMeasured`); and the same after the flicker
  *  measure, whose error widens the clamp where the level rejects by it, with that error
- *  (`flickerHeldMeasured`). No texel of either is of a view settled still (`settled`). */
+ *  (`flickerHeldMeasured`). No texel of either is of a view settled still (`settled`), nor a quad
+ *  standing still to the flicker measure (`phased`): its replay of the rejection on its own luma. */
 export const measureProgramOf = (format: GPUTextureFormat, half = false, wave?: Wave) => {
   const program = wgslSource(rejectShadingShader(format, half, wave))
   const hold =
@@ -38,7 +39,8 @@ ${hold}
 }
 struct HeldFlicker{blend:${of(F)},error:${of(F)}}
 fn flickerHeldMeasured(pixel:${of('vec2i')},word:${of('u32')},opaque:${of('vec3f')},layers:${of('vec4f')},back:${of('vec2f')},writes:${of('bool')},relax:${of(F)},exposedInput:PxW3,exposedHistory:PxW3)->HeldFlicker{
- let flick=measureFlicker(pixel,pixel,writes,word,opaque,opaque,layers,back,relax,false,1.0);
+ var phased:${of('bool')};
+ let flick=measureFlicker(pixel,pixel,writes,word,opaque,opaque,layers,back,relax,false,1.0,phased);
  let cellError=flick.error;let relaxing=false;var settled:${of('bool')};
 ${hold}
  return HeldFlicker(measured.blend,cellError);

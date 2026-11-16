@@ -114,3 +114,98 @@ export function settledColumns(
     BAND_LANES,
   )
 }
+
+/** The entry's flicker read, from the flicker measure to the settling of the still quads whose
+ *  swings recur (`flickerReadText`, `rejectionWgsl.ts`) — the region found without it too, so a
+ *  mutant that takes the settling out runs. */
+const FLICKER_READ_REGION =
+  /var flick:Flicker;[\s\S]*?let cellError=flick\.error;(?:\n if\(flickerRejects\(\)\)\{[^\n]*)?/
+
+/** The shipped program, with its entry's text from the flicker measure to the measure a function of
+ *  its own (`flickerSettled`): every quad standing still (`phased`), settled where its witness says
+ *  so (`witnessed`) before the measure, nothing relaxed, every texel written; 16 bits where
+ *  `half`. */
+export function flickerSettledProgram(half: boolean) {
+  const program = wgslSource(rejectShadingShader('rgb10a2unorm', half))
+  const F = half ? 'f16' : 'f32'
+  const of = (T: string) => `array<${T},${ROWS}>`
+  return `${program}
+struct FlickerSettled{blend:${of(F)},clampBlend:${of(F)},settled:${of('bool')}}
+fn flickerSettled(pixel:${of('vec2i')},composed:${of('vec3f')},exposedInput:PxW3,exposedHistory:PxW3,witnessed:${of('bool')})->FlickerSettled{
+ let place=pixel;let opaque=composed;let scale=1.0;let relaxing=false;
+ var writes:${of('bool')};var word:${of('u32')};var layers:${of('vec4f')};var back:${of('vec2f')};var relax:${of(F)};
+ var phased:${of('bool')};var settled=witnessed;
+ for(var r=0;r<${ROWS};r++){writes[r]=true;layers[r]=vec4f(0.0,0.0,0.0,1.0);phased[r]=true;}
+${regionOf(program, FLICKER_READ_REGION)}
+${regionOf(program, HOLD_REGION)}
+ return FlickerSettled(measured.blend,measured.clampBlend,settled);
+}`
+}
+
+/** A column of a band through `flickerSettledProgram`: the image as composed, a linear grey, and in
+ *  the measurement space (`input`), the colour history where its texels sampled in the measurement
+ *  space (`history`), whether its witness settles it, and the flicker history the last image wrote
+ *  there (`flickerAt`'s four words). */
+export interface FlickerTexel {
+  readonly composed: number
+  readonly input: number
+  readonly history: number
+  readonly witnessed: boolean
+  readonly words: readonly number[]
+}
+
+/** A value as an eight-bit channel keeps it (`FLICKER_FORMAT`). */
+const eightBits = (v: number) => Math.round(Math.min(Math.max(v, 0), 1) * 255) / 255
+
+type FlickerRun = {
+  flickerSettled: (
+    pixel: number[][],
+    composed: number[][],
+    input: number[][],
+    history: number[][],
+    witnessed: boolean[],
+  ) => { blend: number[]; clampBlend: number[]; settled: boolean[] }
+}
+
+/** The rejection's blend, the clamp's lift, whether the quad settled and the flicker history it
+ *  wrote (as its eight bits keep it) at each column `x` of a band of the tile, alike down it, through
+ *  `program` (`flickerSettledProgram`, its types `scope`), the column `texels[x]`, under `view`. */
+export function flickerSettledColumns(
+  program: string,
+  scope: object,
+  view: object,
+  texels: readonly FlickerTexel[],
+) {
+  const each = <T>(v: T) => Array<T>(ROWS).fill(v)
+  const grey = (v: number) => [v, v, v]
+  const stored: number[][] = []
+  const reads = bandReads(
+    {
+      ...scope,
+      flickerAt: (_uv: number[], c: number[]) => [...texels[c[0]].words],
+      // The flicker luma a quad that does not stand still is measured on, in the gamma space.
+      quadMeasuredLuma: (c: number[]) => Math.sqrt(texels[c[0]].input),
+      quadMoving: () => 0,
+      flickerOut: {},
+      textureStore: (_t: unknown, p: number[], value: number[]) => {
+        stored[p[0]] = value.map(eightBits)
+      },
+    },
+    view,
+  )
+  const measure = (run: FlickerRun, x: number) => {
+    const t = texels[x]
+    const pixel = Array.from({ length: ROWS }, (_, r) => [x, r])
+    const found = run.flickerSettled(
+      pixel,
+      each(grey(t.composed)),
+      each(grey(t.input)),
+      each(grey(t.history)),
+      each(t.witnessed),
+    )
+    alikeDown(x, [found.blend, found.clampBlend])
+    return { blend: found.blend[0], lift: found.clampBlend[0], settled: found.settled[0] }
+  }
+  const columns = inLockstep(program, ['flickerSettled'], reads, measure, BAND_LANES)
+  return columns.map((column, x) => ({ ...column, words: stored[x] }))
+}
