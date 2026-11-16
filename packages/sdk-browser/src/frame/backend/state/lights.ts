@@ -14,7 +14,7 @@ import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDraw
 import type { LightFunctionFrame } from '../../../modules/lightFunctions/engine.ts'
 import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
-import type { RectLightAtlasFrame } from '../../../lighting/rectLightAtlas/frame.ts'
+import type { RectLightAtlasFrame } from '../../../modules/rectLightPictures/frame.ts'
 import type { AmbientCubemapFrame } from '../../../lighting/deferred/ambientCubemapFrame.ts'
 import {
   createShadowMobility,
@@ -51,7 +51,7 @@ export interface WebgpuLightState {
   /** The light shapes' visualization: when its switch last toggled, and the instances' buffer (`../../../lighting/lightShape/frame.ts`). */
   lightShape?: LightShapeFrame
   /** The rectangle lights' source-texture atlas and the slot each textured light holds, made when a rect names a picture
-   *  (`../../../lighting/rectLightAtlas/frame.ts`). */
+   *  (`../../../modules/rectLightPictures/frame.ts`). */
   rectAtlas?: RectLightAtlasFrame
   /** The ambient cubemap's cube and colour, made when the image sets a cube
    *  (`../../../lighting/deferred/ambientCubemapFrame.ts`). */

@@ -1,6 +1,6 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { preparedPipeline } from '../deferred/fullscreen.ts'
+import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { RECT_ATLAS_ADD_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
