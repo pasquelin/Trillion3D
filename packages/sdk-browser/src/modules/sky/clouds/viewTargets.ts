@@ -128,6 +128,14 @@ function imagesOf(
 const destroyImages = (images: CloudImages | undefined) =>
   void [images?.colour, images?.secondary, images?.depth].forEach((t) => t?.destroy())
 
+/** The images `images` replaced, each texture retired with its bytes: the image being encoded may
+ *  still name them. */
+function retireImages(device: GPUDevice, images: CloudImages) {
+  retire(device, images.colour)
+  if (images.secondary) retire(device, images.secondary)
+  if (images.depth) retire(device, images.depth)
+}
+
 /** A place for one kind of image, `usage` its textures' flags: the images of a size and a kind are
  *  made on the first ask and kept, those of another replace them. */
 function imageSlot(device: GPUDevice, label: string, usage: number, depth: ImageDepth) {
@@ -136,7 +144,7 @@ function imageSlot(device: GPUDevice, label: string, usage: number, depth: Image
     get(size: Size, secondary: boolean) {
       if (held?.key !== `${sizeKey(size)}|${secondary}|${depth}`) {
         const old = held
-        if (old) retire(device, { destroy: () => destroyImages(old) })
+        if (old) retireImages(device, old)
         held = imagesOf(device, label, size, usage, secondary, depth)
       }
       return held
