@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { letGoAll } from '../../../../../math/src/sequence/lists.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -349,10 +350,16 @@ export function runSelfShadow(
   bound.grid = grid
   bound.output = output
   bound.lights = lightBuffer
-  boundNames.length = 0
-  boundNames.push(params.buffer, views[NORMALS_VIEW], views[FLAGS_VIEW])
-  for (let k = 0; k < grid.length; k++) boundNames.push(grid[k])
-  boundNames.push(output, lightBuffer)
+  // Written in place, cut to its count, and let go after the ask with its store kept: emptied by
+  // `length = 0`, it gave its store back and the next write made one, at each image.
+  let n = 0
+  boundNames[n++] = params.buffer
+  boundNames[n++] = views[NORMALS_VIEW]
+  boundNames[n++] = views[FLAGS_VIEW]
+  for (let k = 0; k < grid.length; k++) boundNames[n++] = grid[k]
+  boundNames[n++] = output
+  boundNames[n++] = lightBuffer
+  if (boundNames.length !== n) boundNames.length = n
   const group = groupFor(
     device,
     cache,
@@ -362,7 +369,7 @@ export function runSelfShadow(
     boundEntries,
   )
   // Read: the module's records hold no view's resources past the ask, a closed session's none.
-  boundNames.length = 0
+  letGoAll(boundNames)
   bound.params = bound.normals = bound.flags = bound.output = bound.lights = undefined as never
   bound.grid = NO_VIEWS
   const reflection = reflectionGroup(rt.gpu.reflection, hiz, lightView, skyLightReadOf(rt))
