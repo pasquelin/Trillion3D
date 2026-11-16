@@ -116,7 +116,7 @@ test('the integration is classified by tile in three modes: the tiles of a mode 
     assertProgramAssembles(source.code, undefined, name)
 })
 
-test('a pixel needs the mode of the reference’s classification: the complete one for hair, the sampled one for a pixel that samples its BRDF or has a rough specular to sample, the simple one else; hair always samples its BRDF', () => {
+test('a pixel needs the mode of its class: the complete one for hair, the sampled one for a pixel that samples its BRDF or has a rough specular to sample, the simple one else; hair always samples its BRDF', () => {
   const method = (integral: number) =>
     shaderRun<{
       spTileBitOf: (hair: boolean, roughLerp: number) => number
@@ -165,7 +165,7 @@ test('a simple tile takes the diffuse light over pi for its rough specular and s
   )
 })
 
-test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF sampled over their coarsest radiance (not in a simple tile), or, over every pixel at once, the numerical integral, each put under the occlusion as the reference puts it', () => {
+test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF sampled over their coarsest radiance (not in a simple tile), or, over every pixel at once, the numerical integral, each put under the occlusion', () => {
   const { integrate } = ultra
   assert.ok(integrate)
   const code = integrate.code
@@ -237,9 +237,8 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   assertProgramAssembles(sampled.integrate!.code, undefined, 'integrate')
 })
 
-test('the light at the back of a thin sheet is the probes’ irradiance behind it whatever the diffuse method: the reference’s sampled branch leaves it zero', () => {
-  // The reference accumulates the back light in its preintegrated branch and its numerical one, never in the one that samples the BRDF: a sheet of foliage lit through
-  // its back would lose it there. Here it is taken after the method, for every method and every mode.
+test('the light at the back of a thin sheet is the probes’ irradiance behind it whatever the diffuse method: the sampled branch leaves it zero', () => {
+  // Here it is taken after the method, for every method and every mode.
   for (const viewProbeDiffuseIntegralMethod of [0, 1, 2]) {
     const sources = viewProbeSources(
       kernelShapeOf(

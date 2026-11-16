@@ -65,7 +65,7 @@ function aim(level: number, face: number, first: number, rows: number) {
   record.span = [source, rows, 0, 0]
 }
 
-test('the filter of a texel is the reference’s, whatever the mip and the face', () => {
+test('the filter of a texel is fixed, whatever the mip and the face', () => {
   for (const level of [0, 1, 2, 3]) {
     const side = mipSize(SIZE, level)
     for (const face of [0, 2, 5]) {

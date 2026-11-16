@@ -20,7 +20,7 @@ import {
 } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 
-test('the occlusion’s qualities, sample sets and noise directions are the reference’s', () => {
+test('the occlusion’s qualities, sample sets and noise directions are fixed', () => {
   assert.deepEqual(
     AO_QUALITY_SHAPES.map(({ sampleSet, steps, quadBlur }) => [sampleSet, steps, quadBlur]),
     [
@@ -75,7 +75,7 @@ test('the occlusion draws as many resolutions as its quality asks, each a half o
   assert.equal(bytes(1), 64 * 32 + AO_PARAMS_BYTES)
 })
 
-test('the occlusion’s uniform holds the reference’s numbers, the radius grown for each halving', () => {
+test('the occlusion’s uniform holds its numbers, the radius grown for each halving', () => {
   const words = (levels: number, pass: number) => uniformOf(levels, pass)
   const full = words(2, 2)
   // Radius 200 over the 400 units of the view, shared out by four; power 2, bias 3 a thousand, intensity 0.5, blend 0.6.

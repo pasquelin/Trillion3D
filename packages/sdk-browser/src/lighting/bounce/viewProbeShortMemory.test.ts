@@ -92,7 +92,7 @@ test('a still pixel’s draws of probes that disagree keep the fast update’s l
 })
 
 test('the fast update is the floor: a pixel whose probes see a mover is cut to an image whether its light changed or not', () => {
-  // Half its probes' rays on a mover: its count cut to one image, the light now at a half, as the reference's law cuts it. With the
+  // Half its probes' rays on a mover: its count cut to one image, the light now at a half. With the
   // detector alone, the darkness of a wheel's contact lay within the noise of one probe drawn and stayed behind the car.
   const [first] = run(settled(1), [0.6], 0.05, 0.5)
   assert.ok(first!.frames < 1, `one image: ${first!.frames}`)

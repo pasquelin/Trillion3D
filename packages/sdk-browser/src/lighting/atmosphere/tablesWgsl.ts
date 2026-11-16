@@ -5,8 +5,7 @@ import { airProgram } from './programs.ts'
 import { SPHERE_DIRECTIONS_WGSL } from './sphereSamples.ts'
 import type { AirShape } from './shape.ts'
 
-/** The directions the high-quality multiple scattering sums: the first of the buffer's, as many as a
- *  group of the reference's pass has threads. */
+/** The directions the high-quality multiple scattering sums: the first of the buffer's. */
 const MULTI_SCATTER_DIRECTIONS = 8
 
 /**

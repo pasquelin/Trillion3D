@@ -61,7 +61,7 @@ test('a car passing: the darkness its rays caught on the road goes as the fresh 
     Math.abs(shown[0]! - 0.75) < 0.02,
     `under the car, the fast update's own law: half the open road kept (${shown})`,
   )
-  // Held to the images the rays saw the motion (the reference's clamp), the history kept the car's 0.48 at a young share and showed
+  // Held to the images the rays saw the motion, the history kept the car's 0.48 at a young share and showed
   // 0.66 here; held after it and cut, it shows the fresh light, within a step of its word.
   assert.ok(Math.abs(shown[7]! - 1) < 0.02, `the car gone: the open road again (${shown})`)
   // The road at rest from then on: the hold counts down to none and the history regrows to the longest.

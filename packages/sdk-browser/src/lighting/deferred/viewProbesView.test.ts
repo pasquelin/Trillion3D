@@ -184,14 +184,13 @@ test('the view probes leave out the passes their settings leave out, and cast no
   encodeProbeImage(off.rt, off.h.encoder)
   assert.deepEqual(off.h.dispatches, [])
   assert.equal(off.rt.bounce.screen!.metrics, undefined)
-  // The bounce wanted with the probes off is the reference's: black diffuse and rough specular, the Lumen
-  // diffuse global illumination having taken the sky light's place. The mode is the probes' light, none of it left.
+  // The mode is the probes' light, none of it left.
   assert.deepEqual(
     viewProbeWords(off.h),
     [FOLIAGE_STRENGTH, 0.5, 1, 0],
-    'the level off under a bounce leaves the lighting no light: black, as the reference does',
+    'the level off under a bounce leaves the lighting no light: black',
   )
-  // With no bounce asked there is no global illumination to take the sky light's place: the lighting keeps the sky light's irradiance (mode bit 0), as with no global illumination in the reference.
+  // With no bounce asked there is no global illumination to take the sky light's place: the lighting keeps the sky light's irradiance (mode bit 0).
   const unlit = await probesRuntime({ viewProbes: 'off' })
   unlit.rt.bounce.asked = false
   encodeProbeImage(unlit.rt, unlit.h.encoder)
@@ -209,7 +208,7 @@ test('the view probes leave out the passes their settings leave out, and cast no
   assert.equal(held.rt.gpu.viewProbes, undefined, 'off gives them back')
 })
 
-test('a level that casts tells the lighting the probes’ light, and the level off under a bounce tells it they left none: black, as the reference’s view probe gather off', async () => {
+test('a level that casts tells the lighting the probes’ light, and the level off under a bounce tells it they left none: black', async () => {
   const ultra = await probesRuntime()
   await ultra.encode()
   assert.deepEqual(

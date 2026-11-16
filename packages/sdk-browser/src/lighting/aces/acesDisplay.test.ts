@@ -129,25 +129,22 @@ test('the grading gamut’s reach is continuous all round the hue circle: the we
     ['acesReachAt'],
     {},
   )
-  // The reference's weight, `(h − low) / (high − low)`, which at the wrap divides by −359.
   const referenced = (h: number) => {
     const low = Math.trunc(h),
       high = (low + 1) % 360
     return mix(reach[low], reach[high], (h - low) / (high - low))
   }
   const step = Math.abs(reach[0] - reach[359])
-  // (1) Across the wrap: at 359.999 and at 0 the value differs by the table's own rate over 0.001 degree
-  //     (the reference's jumps by the whole step: its value at 359.999 is still the 359° entry's).
+  // (1) Across the wrap: at 359.999 and at 0 the value differs by the table's own rate over 0.001 degree.
   const here = reachAt(359.999, reach)
   assert.ok(Math.abs(here - reachAt(0, reach)) <= 0.0011 * step, `${here}`)
   assert.ok(Math.abs(referenced(359.999) - reachAt(0, reach)) > 0.99 * step, 'the reference jumps')
   assert.equal(reachAt(360 - 1e-12, reach) > Math.min(reach[0], reach[359]) - 1e-9, true)
-  // (2) The band 359 to 360 is the only one that differs from the reference's: by up to the whole step.
+  // (2) The band 359 to 360 is the only one that differs: by up to the whole step.
   let widest = 0
   for (let k = 0; k < 1000; k++)
     widest = Math.max(widest, Math.abs(reachAt(359 + k / 1000, reach) - referenced(359 + k / 1000)))
   assert.ok(widest > 0.99 * step && widest < 1.01 * step, `${widest} against a step of ${step}`)
-  // (3) Everywhere else it is the reference's value to the bit; the shader's equals the processor's.
   for (let k = 0; k < 359000; k += 7)
     assert.equal(reachAt(k / 1000, reach), referenced(k / 1000), `${k / 1000}`)
   for (const h of [0, 12.34, 180, 358.999, 359, 359.5, 359.999, 720.25, -0.5])

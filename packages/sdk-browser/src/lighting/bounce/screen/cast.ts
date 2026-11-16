@@ -25,9 +25,8 @@ const tracing = resolveSettings(SCREEN_SPACE_TRACING_RULES, {})
 export type IndirectSource = 'probes' | 'field' | 'reservoirs' | 'screen'
 
 /**
- * The one reading of what gathers the opaque pixels' indirect light this image: the screen's own light where the global illumination method says so and its level is above 0 (it replaces
- * the probe cache's whole gather, as the reference's global illumination method does), else the diffuse grid where the final gather method says so and the level casts, else the reservoirs where it says so,
- * the level casts and the rays are cast through the scene's triangles (`castsThroughTriangles`: the reference's resampled gather exists only with hardware ray tracing, and falls back to the view probes without), else the view probes. The
+ * The one reading of what gathers the opaque pixels' indirect light this image: the screen's own light where the global illumination method says so and its level is above 0, else the diffuse grid where the final gather method says so and the level casts, else the reservoirs where it says so,
+ * the level casts and the rays are cast through the scene's triangles, else the view probes. The
  * rules of the other three read it, so that one source alone writes the lighting's words (`writeIndirectWords`).
  */
 export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
@@ -51,8 +50,7 @@ const litBy = (rt: WebgpuPagesRuntime, on: boolean) =>
 
 /**
  * Whether the bounce lights this image's pixels, by whatever gathers them (`indirectSourceOf`): the bounce asked, the world holding what it lights with (`bounceHasLight`), a view of the lit image (not a raw
- * diagnostic one), and a level that draws (`levelDraws`). The rule of what does not depend on the final gather: the vectors the velocity stage draws and the translucent light volume are made by it, as the reference's
- * are whichever method gathers the opaque surfaces' light.
+ * diagnostic one), and a level that draws (`levelDraws`). The rule of what does not depend on the final gather: the vectors the velocity stage draws and the translucent light volume are made by it.
  */
 export const bounceLitImage = (rt: WebgpuPagesRuntime) => litBy(rt, rt.bounce.wanted)
 

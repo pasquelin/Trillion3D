@@ -21,14 +21,12 @@ const TEXT_TOP = 100
 /** The figures' names, padded to one column. */
 const NAME_WIDTH = 18
 
-/** How the reference names the formats an atlas is made in, for the figures' `Atlas format` row. */
 const FORMAT_NAMES: Partial<Record<GPUTextureFormat, string>> = {
   r16float: 'PF_R16',
   rg11b10ufloat: 'PF_FloatR11G11B10',
   rgba16float: 'PF_FloatRGBA',
 }
 
-/** The reference's name for `format`: the format's own where it has none. */
 export const atlasFormatName = (format: GPUTextureFormat) => FORMAT_NAMES[format] ?? format
 
 /** One figure of a view: its name, its text and the colour it is written in. */

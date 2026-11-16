@@ -81,7 +81,7 @@ function finalMaps(
   return { stored, skyStored, hashed, loaded, side }
 }
 
-test('the final maps hold what the reference’s atlas holds: the map wrapped into a border of 2^(levels − 1) texels, and each level of detail the means of 2 × 2 texels of the one before, border included, for any side and number of levels', () => {
+test('the final maps hold: the map wrapped into a border of 2^(levels − 1) texels, and each level of detail the means of 2 × 2 texels of the one before, border included, for any side and number of levels', () => {
   const wrap = shaderRun<{
     octWrapBorder: (t: number[], side: number, border: number) => number[]
   }>(wgslModule(octWrapBorder), ['octWrapBorder'], {})
@@ -96,7 +96,6 @@ test('the final maps hold what the reference’s atlas holds: the map wrapped in
     [8, 1],
   ] as const) {
     const { stored, side } = finalMaps(resolution, mipmaps, first)
-    // The reference's: the border of the first level wrapped at its own width, then each level the 2x2 means of the one before.
     const border = 1 << (mipmaps - 1)
     assert.equal(side, resolution + 2 * border)
     let atlas = Array.from({ length: side }, (_, x) =>

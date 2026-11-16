@@ -23,7 +23,7 @@ export const POOL_SLOT = {
   rank: 10,
 } as const
 
-/** The adaptive probes a cell may take beside its own (the reference's `MAX_ADAPTIVE_PROBES`), the interpolation misses a cell must count in an image to take one, and the precision the misses'
+/** The adaptive probes a cell may take beside its own, the interpolation misses a cell must count in an image to take one, and the precision the misses'
  *  ideal offsets are summed at: a whole cell is `2 · precision / 2` units wide, centred on `precision / 2`. */
 export const POOL_ADAPTIVE = { probes: 2, misses: 4, precision: 128 } as const
 

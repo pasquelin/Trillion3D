@@ -91,7 +91,7 @@ export interface DenoiseSettings {
 
 const HISTORY_FORMAT = 'rgba16float'
 const SIDE = SCREEN_SPACE_GROUP_SIDE
-/** The spread of the first pre-convolution of the shadows, in pixels (the reference's default), and of their convolution of the history. */
+/** The spread of the first pre-convolution of the shadows, in pixels, and of their convolution of the history. */
 const SHADOW_KERNEL_SPREAD = 8
 const SHADOW_HISTORY_SPREAD = 1
 /** The key of the occlusion's history among the lights', and of the diffuse signal's. */
@@ -544,7 +544,7 @@ export const diffuseDenoiseReady = (rt: WebgpuPagesRuntime) => {
 }
 
 /**
- * THE SHADOW DENOISER of the ray-traced shadows of `jobs` (a light each, the reference's default denoiser run light by light): for each, the trace's visibility and nearest-blocker distance become samples
+ * THE SHADOW DENOISER of the ray-traced shadows of `jobs`: for each, the trace's visibility and nearest-blocker distance become samples
  * (injestion), the reconstruction takes them in the quad-shared stochastic sets, the pre-convolutions in a web, the accumulation in time blends them with the light's history (kept from image to image),
  * an optional convolution of the history runs, and the share that arrived goes back into the visibility's layer (a sun's, into its layer of the suns' mask by the minimum). The caller has asked
  * `shadowDenoiseReady` for the image (the inputs of the frame held, no pass compiling), so every job is encoded; the histories, and the image the next reprojects from, advance once the encoder is submitted (`commitOnSubmit`).

@@ -1,4 +1,4 @@
-// The clear coat (`clearCoatWgsl.ts`) against the reference's clear coat shading model, transcribed here
+// The clear coat (`clearCoatWgsl.ts`), transcribed here
 // in double precision step for step (ClearCoatBxDF, RefractClearCoatContext, SimpleClearCoatTransmittance,
 // RemapClearCoatDiffuseAndSpecularColor): a light of no size on the plain pixel, a bottom normal, a metal base
 // (which the coat's transmittance colours), an anisotropic base; the remap of the indirect light's colours.
@@ -262,7 +262,7 @@ test('a coat of weight zero is the plain lobes: the diffuse as the surface has i
   }
 })
 
-test('the indirect light sees the base through the coat: the reference’s remap of its colours', () => {
+test('the indirect light sees the base through the coat: the remap of its colours', () => {
   const r = lcgRandom(99)
   for (let round = 0; round < 60; round++) {
     const p = pixelOf(r, round)

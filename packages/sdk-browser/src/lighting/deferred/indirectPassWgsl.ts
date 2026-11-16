@@ -254,7 +254,7 @@ function indirectMainWgsl(
   diffuseView: boolean,
 ) {
   // The view of the indirect diffuse light alone: every diffuse term takes the grey in place of the surface's colour and metalness, and the reflection is
-  // not read (the traced reflections and the sky's are skipped, as the reference skips them under its view); the surface's own colour stays for the bounce
+  // not read; the surface's own colour stays for the bounce
   // term, whose multi-bounce occlusion reads it (`resolvedIndirect`).
   const diffuse = diffuseView ? `vec3f(${INDIRECT_DIFFUSE_VIEW_GREY}),0.0` : 'albedo,base.a'
   const terms = bounce

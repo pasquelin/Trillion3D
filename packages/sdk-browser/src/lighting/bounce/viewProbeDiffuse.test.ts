@@ -170,7 +170,7 @@ test('a ray the probe cache answers keeps the distance it reads, but the furthes
   assert.deepEqual(farOf(false, 655.03), { radiance: [7, 8, 9], distance: 200, stored: 200 })
 })
 
-test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, dithers the result as the reference does, and leaves the radiance alone without a history', () => {
+test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, dithers the result, and leaves the radiance alone without a history', () => {
   const all = viewProbeSources(
     kernelShapeOf(
       viewProbeSettings({ viewProbes: 'ultra', viewProbeTemporalFilterProbes: true }),

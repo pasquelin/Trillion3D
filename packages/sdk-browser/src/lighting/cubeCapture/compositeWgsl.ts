@@ -15,17 +15,15 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 
 /**
  * WHAT A PROGRAM READS OF THE CUBE CAPTURES: the cube array they were captured into, a sampler, and the block of their records
- * (`../../modules/cubeCaptures/records.ts`). `cubeCapturesAt(P, N, R, roughness, wantSpecular, wantDiffuse)` is the local light a surface at `P` of normal `N` reflecting along `R`
- * takes from the captures that reach it, under the operator the reference composites them with:
+ * (`../../modules/cubeCaptures/records.ts`).
  * - the captures in the block's order (the smallest first, `cubeCaptureSorted`), each read where `P` is inside its reach — a sphere
  *   by its radius, a box by the sphere that holds it — until what they let through is under a thousandth;
  * - the vector the cube is read along is the ray intersected with the capture's shape: a sphere (`sphereCaptureVector`, fading from 0.6
  *   of the radius to its edge) or a box (`boxCaptureVector`, fading over the box's transition inside its faces), taken from the capture's
- *   own point, offset included. The box's fade is by the Euclidean distance to the shrunken box; the reference sums the three axes'
- *   distances, which makes the fade follow the diagonal;
- * - the mip is the roughness's (`roughnessMip`, the sky light's law, which the reference's cube captures share), the colour is
+ *   own point, offset included. The box's fade is by the Euclidean distance to the shrunken box, which makes the fade follow the diagonal;
+ * - the mip is the roughness's, the colour is
  *   multiplied by the capture's brightness, its fade and its weight left; `rgb` is the sum, `a` what the captures let through, which
- *   the sky light takes (the reference's `ImageBasedReflections`, started at 1);
+ *   the sky light takes;
  * - with the block's diffuse flag, the same loop reads each cube along the normal, at the mip of 8 texels, adjusting the distance to
  *   the capture along the normal by half a metre (less light leaks through a thin wall) and the box lookup's reach to ten metres at
  *   least, and the loop stops on the diffuse weight left (`diffuse`, the same two-part answer).

@@ -238,7 +238,7 @@ fn modelTransmission(rgb:vec3f,rough:f32,N:vec3f,V:vec3f,L:vec3f,specular:vec3f,
  if(pixelModel==${subsurface}u){return subsurfaceTransmission(N,V,L,ao,terms.thickness);}
  if(pixelModel==${skin}u){return skinTransmission(N,L);}
  if(pixelModel==${profile}u){return select(vec3f(0.0),profileTransmission(N,V,L,terms.thickness),transmits);}
- // A mesh's hair lights with an opaque visibility of 1 (the reference's default transmittance data): the surface shadow
+ // A mesh's hair lights with an opaque visibility of 1: the surface shadow
  // weighs no part of it; the tint and the soft diffuse keep the transmission shadow.
  if(pixelModel==${hair}u){return hairLight(rgb,rough,N,V,L,terms.transmission,1.0,1.0,0.0);}
  if(pixelModel==${eye}u){return eyeTransmission(rgb,N,V,specular,cosine,sine,rect);}

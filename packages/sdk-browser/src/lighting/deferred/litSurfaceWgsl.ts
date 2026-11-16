@@ -192,7 +192,7 @@ export const CLOSURE_READ_WGSL = wgslBlock(
   ],
   `
 fn closuresHeld()->u32{return closuresHeldOf(textureNumLayers(words));}
-/** The closures the pixel itself has, by its offsets word (the first, and one for each step that is not zero), as the reference loops the BSDF count of the pixel: one where the record holds one. */
+/** The closures the pixel itself has, by its offsets word (the first, and one for each step that is not zero): one where the record holds one. */
 fn closureCountAt(coord:vec2i)->u32{
  let held=closuresHeld();
  if(held<2u){return 1u;}
@@ -213,7 +213,7 @@ fn closureCoverageAt(coord:vec2i,closure:u32)->f32{
  if(closure==0u&&word==0u){return 1.0;}
  return select(0.0,f32(word&${COVERAGE_MAX}u)/${COVERAGE_MAX}.0,(word&${COVERAGE_PRESENT}u)!=0u);
 }
-/** What a closure's light is weighed by: its coverage, and the luminance weight the tops above it leave it (one where none covers it): the reference's LuminanceWeight. */
+/** What a closure's light is weighed by: its coverage, and the luminance weight the tops above it leave it (one where none covers it). */
 fn closureWeightAt(coord:vec2i,closure:u32)->f32{
  let word=textureLoad(words,coord,${SURFACE_WORD_LAYERS}u+closure,0).r;
  return closureCoverageAt(coord,closure)*select(f32(word>>${LUMINANCE_SHIFT}u)/${LUMINANCE_MAX}.0,1.0,closure==0u&&word==0u);
@@ -223,8 +223,7 @@ fn closureWeightAt(coord:vec2i,closure:u32)->f32{
 /**
  * The tail of a pass's fragment, where it returns the light `light` (an expression in the pixel's `albedo`, `base`, `normal` and `N`): for
  * one closure, `single` — the pass's own return, its text unchanged —; for a view whose pixels hold several, the light of every closure
- * the record holds, summed by the closure's coverage, as the reference loops the closures of a pixel and weighs each one's light
- * (the reference's deferred lighting of the closures, its luminance weight). The first closure is the pixel's read as ever (its model, its
+ * the record holds, summed by the closure's coverage. The first closure is the pixel's read as ever (its model, its
  * lobes); a closure past it is read from its slice — base colour and metalness, normal and roughness — under the same view of the lit
  * image. Every closure is lit whatever its coverage, a zero one adding nothing, so the loop stays uniform for the texture reads of the light.
  */

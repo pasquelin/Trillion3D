@@ -157,7 +157,6 @@ test('a rectangle’s half width is its source radius for the projection, the ma
     near(Math.hypot(...shape), sourceRadiusOf(light), `${width} m: the buffer's`, 1e-7)
     near(projectionRecords([light])[0].sourceRadius, sourceRadiusOf(light), 'the record', 1e-7)
   }
-  // Where a side is under a centimetre the reference holds it to one: the radius is 0.5 cm.
   const sliver = panel(0.001)
   assert.equal(sourceRadiusOf(sliver), 0.005)
   assert.equal(sliver.size![0], 0.001, 'the light itself is as it was declared')

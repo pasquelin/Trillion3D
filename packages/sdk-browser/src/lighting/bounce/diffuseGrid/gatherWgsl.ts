@@ -282,7 +282,6 @@ fn fieldGather(@builtin(global_invocation_id) id:vec3u){
   if(adaptive&&feedback&&answered==0.0){fieldMiss(cover.level,S,spacing);}
  }else{
   // Past the field's levels the pixel takes the sky light's: its diffuse light along the normal, its reflection along the reflected view, the rough share mixed as above
-  // (the reference's diffuse grid interpolation, its sky light branch).
   let sky=skyLightApplied();
   diffuse=select(vec3f(0.0),skyLightDiffuse(N),sky);
   specular=mix(select(vec3f(0.0),skyLightReflection(reflection,rough),sky),diffuse,diffuseLerp);
