@@ -150,8 +150,9 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  * THE HIT is the first surface the march meets, opaque: the ray stops there whole. Its light is the cache's, read at
  * the point with the cone's footprint (the lobe's, and the pixel's at the eye) for the radius: where no card of
  * the placements near the hit gave any weight, the hit, at the march's distance, is lit all the same (`reflectionUncarded`,
- * `rayLightWgsl.ts`: the lit image where it holds the point, else the sky light's diffuse light at the field's face by the
- * average albedo), never the black that drew every mesh no card covers there as a hole.
+ * `rayLightWgsl.ts`: the lit image where it holds the point, else the light every surface takes at the field's face — the environment's
+ * irradiance over π and the sky light's diffuse light — by the average albedo), never the black that drew every mesh no card covers
+ * there as a hole.
  *
  * What a ray answers is its surface's radiance, whether it hit one, and the distance of the
  * first from `P`; nothing where it hits nothing, or where the scene has no field. `open`: whether the

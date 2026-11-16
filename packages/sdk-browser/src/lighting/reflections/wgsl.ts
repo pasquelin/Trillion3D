@@ -136,7 +136,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  *   screen stopped knowing it, then, where the march saw the ray leave the scene (`open`), what the screen shows past the field
  *   (`reflectionDistant`, where the setting is on, told how far the screen walked the ray, `begin`: none for a ray that reads the
  *   radiance cache, nor for one the screen walked as far) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
- *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights takes the lit image where it holds the point, else the sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
+ *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights takes the lit image where it holds the point, else the light every surface takes at its face (the environment's irradiance over π, the sky light's diffuse light) by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
  *
  * `stored`: the depth the last image kept is bound as a read-only storage texture (`reflectionPastWgsl`), as the scene stage through the scene's triangles reads it.
  *
