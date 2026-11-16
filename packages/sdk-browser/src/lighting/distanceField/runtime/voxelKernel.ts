@@ -17,10 +17,12 @@ import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
 /**
  * THE COMPILER'S DISTANCE-FIELD KERNEL ON THE PAGE'S DEVICE (`asset-compiler-rust/src/distance_field/gpu.rs`, whose batches this follows):
  * the program is the compiler's own text (`distanceFieldKernel.ts`), one voxel an invocation, its value written at its own rank. A job's
- * scene is uploaded once; its voxels go in chunks, one an image the page draws (`VoxelPace.turn`), each after that image's own work on the
- * device ended, the first small, each next sized to the share of an image it is given (`VoxelPace.shareMs`, `pacedChunk`) of each of the
- * two a chunk holds: the device, and the page's thread, which makes the chunk's points and takes its results (`job.fill`, `land`). The
- * page draws on both, and a build takes no more of an image than that share of either, spread over as many images as it needs.
+ * scene is uploaded once; its voxels go in chunks, one sent each image the page submits (`VoxelPace.turn`) — never waiting for the last
+ * one's results, which come back one to three images later: some fly, landed in order as they come, one an image (`FLIGHT`) —, the
+ * first small, each next sized to the share of an image it is given (`VoxelPace.shareMs`, `pacedChunk`) of each of the two a chunk
+ * holds: the device, and the page's thread, which makes the chunk's points and takes its results (`job.fill`, `land`). The page draws
+ * on both, and a build takes no more of an image than that share of either — one chunk sent and one landed an image at most —, spread
+ * over as many images as it needs. Where each chunk waited for the image's work done and then its results, it went one image in three.
  *
  * The thread's part is proportional to the voxels and read on the thread, no latency in it. The device's is not: a pass lasts at least as
  * long as its slowest invocation, and an invocation in the band casts its 98 rays one after the other (`field`), so a chunk pays some
@@ -209,10 +211,15 @@ function passMs(mapped: ArrayBuffer) {
   return begin > 0n && end >= begin ? Number(end - begin) / 1e6 : undefined
 }
 
-/** What a build makes for chunks of at most `most` voxels on `device`: the scene, the chunk's uniform, its points, its values and its
- *  read-back — whose head holds the two timestamps of its pass where the device times passes (`stamps`, resolved through
- *  `resolved`) —, the group that binds them to `program`, and on the CPU the points of a chunk and its values all ones; what it made on
- *  the device freed by `free`. */
+/** The chunks a build has in flight at most, sent and not landed, each with a read-back of its own: results came back within three
+ *  images on an Apple GPU at 40 images a second (#1598), so four keep a chunk going every image. */
+const FLIGHT = 4
+
+/** What a build makes for chunks of at most `most` voxels on `device`: the scene, the chunk's uniform, its points and its values, the
+ *  two timestamps of its pass where the device times passes (`stamps`, resolved through `resolved`), the group that binds them to
+ *  `program`, the read-backs a chunk's values and timestamps are copied into — one made at once, more as chunks fly (`take`), each
+ *  given back once its chunk landed (`idle`) —, and on the CPU the points of a chunk and its values all ones; what it made on the
+ *  device freed by `free`. */
 function chunkResources(
   device: GPUDevice,
   program: GPUComputePipeline,
@@ -226,13 +233,14 @@ function chunkResources(
   const params = buffer('chunk', PARAMS_BYTES, UNIFORM | COPY_DST)
   const points = buffer('points', most * ITEM_BYTES, STORAGE | COPY_DST)
   const values = buffer('values', most * VALUE_BYTES, STORAGE | COPY_SRC | COPY_DST)
-  const read = buffer('read-back', STAMP_BYTES + most * VALUE_BYTES, MAP_READ | COPY_DST)
+  const readBack = () => buffer('read-back', STAMP_BYTES + most * VALUE_BYTES, MAP_READ | COPY_DST)
   // Where the device times passes, a chunk's pass carries both its timestamps (`withTimestamps` says why never one alone).
   const stamps = gpuCapsOf(device).timestamp
     ? device.createQuerySet({ label: 'distance field chunk time', type: 'timestamp', count: 2 })
     : undefined
   const resolved = stamps && buffer('chunk time', STAMP_BYTES, QUERY_RESOLVE | COPY_SRC)
-  const made = [scene, params, points, values, read, stamps, resolved]
+  const idle = [readBack()]
+  const made = [scene, params, points, values, stamps, resolved, ...idle]
   const group = device.createBindGroup({
     layout: program.getBindGroupLayout(0),
     entries: [params, scene, points, values].map((resource, binding) => ({
@@ -240,6 +248,12 @@ function chunkResources(
       resource: { buffer: resource },
     })),
   })
+  const take = () => {
+    if (idle.length) return idle.pop()!
+    const read = readBack()
+    made.push(read)
+    return read
+  }
   return {
     device,
     program,
@@ -248,9 +262,10 @@ function chunkResources(
     params,
     points,
     values,
-    read,
     stamps,
     resolved,
+    idle,
+    take,
     items: new Float32Array(most * 4),
     unwritten: new Uint32Array(most * 2).fill(0xffffffff),
     free: () => made.forEach((one) => one?.destroy()),
@@ -258,11 +273,25 @@ function chunkResources(
 }
 
 type Chunks = ReturnType<typeof chunkResources>
+type Land = Parameters<VoxelKernel>[1]
+
+/** A chunk sent and not landed: its first voxel and count, its read-back, the milliseconds the thread spent sending it, its mapping,
+ *  which never rejects, and what came of it once it did — none, or the error it met. */
+interface Sent {
+  readonly first: number
+  readonly count: number
+  readonly read: GPUBuffer
+  readonly sendMs: number
+  mapped?: Promise<void>
+  came?: { error?: unknown }
+}
 
 /** The chunk of `count` voxels from `first` sent: its points made and written, its values all ones, its pass — both timestamps on it
- *  where the device times passes —, and its values copied into the read-back after the timestamps. The clock as it was submitted. */
+ *  where the device times passes —, its values copied into a read-back of its own after the timestamps, and that read-back mapped. */
 function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: number) {
-  const { device, items, points, params, values, unwritten, stamps, resolved, read } = chunks
+  const began = performance.now()
+  const { device, items, points, params, values, unwritten, stamps, resolved } = chunks
+  const read = chunks.take()
   job.fill(first, count, items)
   device.queue.writeBuffer(points, 0, items, 0, count * 4)
   device.queue.writeBuffer(params, 0, Uint32Array.of(0, count, 0, 0))
@@ -278,31 +307,70 @@ function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: number) 
     encoder.copyBufferToBuffer(resolved, 0, read, 0, STAMP_BYTES)
   }
   encoder.copyBufferToBuffer(values, 0, read, STAMP_BYTES, count * VALUE_BYTES)
-  const sent = performance.now()
   device.queue.submit([encoder.finish()])
+  const sent: Sent = { first, count, read, sendMs: performance.now() - began }
+  sent.mapped = mapped(sent)
   return sent
 }
 
-/** The results of the chunk of `count` voxels last sent, read back, the milliseconds its pass ran where the device timed it
- *  (`passMs`), and the clock as they came. */
-async function readChunk({ read, stamps }: Chunks, count: number, signal?: AbortSignal) {
+/** `sent`'s read-back mapped, what came of it told on it: never a rejection, so a mapping an abort cuts short is no one's error. */
+async function mapped(sent: Sent) {
   try {
-    await read.mapAsync(GPUMapMode.READ, 0, STAMP_BYTES + count * VALUE_BYTES)
+    await sent.read.mapAsync(GPUMapMode.READ, 0, STAMP_BYTES + sent.count * VALUE_BYTES)
+    sent.came = {}
   } catch (error) {
-    // The signal's abort destroys the buffer under the mapping: that is the abort, not a device failure.
-    signal?.throwIfAborted()
-    throw error
+    sent.came = { error }
   }
-  const came = performance.now()
-  const ran = stamps && passMs(read.getMappedRange(0, STAMP_BYTES))
-  const results = new Uint32Array(read.getMappedRange(STAMP_BYTES, count * VALUE_BYTES).slice(0))
-  read.unmap()
-  return { came, ran, results }
 }
 
-/** The kernel of `device`: measures a job's voxels and hands the results back in order, a chunk an image as `pace` lets it. A
+/** What sizes a build's next chunk: the device's times read (`ChunkTimes`), what a voxel cost the thread on the last chunk landed, and
+ *  the largest chunk landed, twice which a chunk is at most: readings that lag never let the chunks run ahead of them. */
+interface Sizing {
+  readonly times: ChunkTimes
+  threadVoxelMs: number
+  largest: number
+}
+
+/** The next chunk's size: the least a build advances while none landed, nothing read of what a voxel costs; then the least of what the
+ *  share holds of the thread and of the device. */
+function nextChunk({ times, threadVoxelMs, largest }: Sizing, shareMs: number, most: number) {
+  if (!largest) return Math.min(most, WORKGROUP * 16)
+  const byDevice = times.large ? pacedChunk(largest, marginalMs(times), shareMs, most) : most
+  return Math.min(pacedChunk(largest, threadVoxelMs, shareMs, most), byDevice)
+}
+
+/** The oldest chunk of `flight` landed: its timestamps read where the device timed it (`passMs`), its results handed to `land`, its
+ *  read-back given back, what it took read into `sizing` — the device's time where it timed the pass, never the time to the results.
+ *  A mapping that failed is the device's failure, or the abort's. */
+function landOldest(
+  chunks: Chunks,
+  flight: Sent[],
+  sizing: Sizing,
+  land: Land,
+  signal?: AbortSignal,
+) {
+  const { first, count, read, sendMs, came } = flight.shift()!
+  if (came?.error !== undefined) {
+    // The signal's abort destroys the buffer under the mapping: that is the abort, not a device failure.
+    signal?.throwIfAborted()
+    throw came.error
+  }
+  const began = performance.now()
+  const ran = chunks.stamps && passMs(read.getMappedRange(0, STAMP_BYTES))
+  const results = new Uint32Array(read.getMappedRange(STAMP_BYTES, count * VALUE_BYTES).slice(0))
+  read.unmap()
+  chunks.idle.push(read)
+  land(first, results)
+  if (ran !== undefined) readChunkTime(sizing.times, count, ran)
+  sizing.threadVoxelMs = (sendMs + performance.now() - began) / count
+  sizing.largest = Math.max(sizing.largest, count)
+}
+
+/** The kernel of `device`: measures a job's voxels and hands the results back in order as `pace` lets it — a chunk sent each image the
+ *  page submits while voxels remain and fewer than `FLIGHT` fly, the oldest landed once its results came, one an image, so a late
+ *  result delays only the sizes it reads into. A session on the world's clock flies one chunk at a time, landed in its image. A
  *  `VoxelKernelRefused` for a scene past one binding of the device; rejects when the device fails, or with the reason of `signal` once
- *  it is aborted. */
+ *  it is aborted: what it made is freed, its mappings in flight let go. */
 export function createVoxelKernel(
   device: GPUDevice,
   pace: VoxelPace,
@@ -323,26 +391,20 @@ export function createVoxelKernel(
     const chunks = chunkResources(device, program, sceneBytes, most)
     try {
       device.queue.writeBuffer(chunks.scene, 0, job.words)
-      const times = noChunkTimes()
-      let chunk = Math.min(most, WORKGROUP * 64)
-      for (let first = 0; first < job.count;) {
+      const sizing: Sizing = { times: noChunkTimes(), threadVoxelMs: 0, largest: 0 }
+      const flight: Sent[] = []
+      const depth = pace.shareMs() === Infinity ? 1 : FLIGHT
+      for (let first = 0; first < job.count || flight.length;) {
         await pace.turn(signal)
-        // The image's own work ends first: the chunk runs in what the image left free.
-        await device.queue.onSubmittedWorkDone()
-        signal?.throwIfAborted()
-        const count = Math.min(chunk, job.count - first)
-        const began = performance.now()
-        const sent = sendChunk(chunks, job, first, count)
-        const { came, ran, results } = await readChunk(chunks, count, signal)
-        land(first, results)
-        // The thread's part: the chunk's points made and sent, its results taken.
-        const threadMs = sent - began + performance.now() - came
-        // The device's part where it timed a chunk of this build, never its time to the results.
-        if (ran !== undefined) readChunkTime(times, count, ran)
-        const share = pace.shareMs()
-        const byDevice = times.large ? pacedChunk(count, marginalMs(times), share, most) : most
-        chunk = Math.min(pacedChunk(count, threadMs / count, share, most), byDevice)
+        if (flight[0]?.came) landOldest(chunks, flight, sizing, land, signal)
+        if (first === job.count || flight.length === depth) continue
+        const size = first ? nextChunk(sizing, pace.shareMs(), most) : WORKGROUP * 64
+        const count = Math.min(size, job.count - first)
+        flight.push(sendChunk(chunks, job, first, count))
         first += count
+        if (depth > 1) continue
+        await flight[0].mapped
+        landOldest(chunks, flight, sizing, land, signal)
       }
     } finally {
       chunks.free()
