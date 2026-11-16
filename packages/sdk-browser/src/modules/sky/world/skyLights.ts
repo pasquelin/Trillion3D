@@ -1,7 +1,7 @@
-import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { Light } from '../../../../sdk-core/src/world/light/light.ts'
-import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import type { SunPart } from '../../../../sdk-core/src/modules/sky/sunPart.ts'
+import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { Light } from '../../../../../sdk-core/src/world/light/light.ts'
+import type { ResolvedSky } from '../../../../../sdk-core/src/modules/sky/descriptor.ts'
+import type { SunPart } from '../../../../../sdk-core/src/modules/sky/sunPart.ts'
 
 /** The sun part as a directional light: placed one unit against its direction, aimed at the origin, its light shafts and cloud shadows as the part sets them,
  *  its disk half the part's apparent diameter. It stands in no scene. */
