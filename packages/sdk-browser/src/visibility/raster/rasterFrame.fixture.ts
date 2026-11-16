@@ -5,6 +5,11 @@ import type { GpuRasterInput } from './types.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from './contract.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
+import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
+
+// The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
+// which the image draws from then on (`tessellationArrived`).
+await loadDisplacementCode()
 
 /** The binning's steps, none encoded: what a test of the raster alone leaves to the decode and the
  *  bins (`../passes/binning.ts`). */

@@ -54,6 +54,7 @@ export const FAMILY_MODULES = {
   fog: ['sdk-browser/src/modules/fog/fogCode.js'],
   hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   autoExposure: ['sdk-browser/src/modules/autoExposure/autoExposureCode.js'],
+  displacement: ['sdk-browser/src/modules/displacement/displacementCode.js'],
   debugViews: ['sdk-browser/src/diagnostic/views/debugViewsCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],

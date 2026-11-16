@@ -5,16 +5,20 @@ import type { TessellationInput } from './input.ts'
 import { withGrowth } from './growth.ts'
 import { recordRoom, type TessellationCapacity } from './uniform.ts'
 import { warmDisplacements } from './warm.ts'
+import { displacementWanted, tessellationArrived } from '../../modules/displacement/engine.ts'
 import { cutPyramid, previousPyramid } from '../../frame/render/pyramidSources.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /**
  * Whether the image tessellates: the setting is on and the scene holds a surface that is displaced
- * (`materialTable.displaced`). Otherwise nothing of the tessellation is allocated, bound or drawn,
- * and the visibility uniform's `tessellation` word is zero (`../passes/uniforms.ts`).
+ * (`displacementWanted`, the rule of the displacement's row of the pass slots), and the
+ * displacement's code arrived (`tessellationArrived`), which a session that may tessellate fetches
+ * (`modules/displacement/`). Otherwise nothing of the tessellation is allocated, bound or drawn, and
+ * the visibility uniform's `tessellation` word is zero (`../passes/uniforms.ts`): the displaced
+ * surfaces are drawn flat, as while the code is on its way.
  */
 export const tessellationWanted = (rt: WebgpuPagesRuntime) =>
-  readTessellationSetting(rt, 'tessellation') && rt.vis.materialTable.displaced.count > 0
+  displacementWanted(rt) && tessellationArrived()
 
 /** The capacity the settings name and the room the displaced surfaces' records need, in a record held
  *  from one image to the next. */

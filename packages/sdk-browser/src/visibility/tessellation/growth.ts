@@ -1,5 +1,5 @@
 import type { TessellationLoss } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { TessellationResources } from '../../modules/displacement/resources.ts'
+import type { TessellationResources } from '../../modules/displacement/engine.ts'
 import type { TessellationCapacity } from './uniform.ts'
 
 /**

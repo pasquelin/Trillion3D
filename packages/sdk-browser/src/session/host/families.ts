@@ -213,6 +213,15 @@ export const families = {
     'automatic exposure',
     () => import('../../modules/autoExposure/autoExposureCode.ts'),
   ),
+  /** The tessellation of the displaced surfaces — the instance a raster holds, its programs,
+   *  kernels and patterns' table, the shadow maps' chain over it —
+   *  (`../../modules/displacement/displacementCode.ts`), behind its row of the renderer's pass
+   *  slots (`../../frame/slots/table.ts`), fetched by the first image of a session that may
+   *  tessellate: its setting on and its scene holding a displaced surface. */
+  displacement: family(
+    'displacement',
+    () => import('../../modules/displacement/displacementCode.ts'),
+  ),
   /** The debug views drawn over the composed image that belong to no module behind a row of its
    *  own (`../../diagnostic/views/debugViewsCode.ts`), behind their row of the renderer's pass
    *  slots (`../../frame/slots/table.ts`), fetched by the first image that asks one. */
