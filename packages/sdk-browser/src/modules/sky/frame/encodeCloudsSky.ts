@@ -69,6 +69,9 @@ interface SkyState {
    *  is shown (`requestSkyAir`): the variants of the air the air is asked for once it is, and the
    *  landing waits for before (`followSkyLanding`). */
   readonly air: SkyAirWanted
+  /** Every part of the sky not shown yet found ready by an image: the next frame's entry shows
+   *  them (`landDueSky`). */
+  landingDue?: boolean
 }
 
 /** What the sky's parts want of the air (`SkyState.air`): the haze apart, the haze around the sky
@@ -100,6 +103,7 @@ function dropMaterial(state: SkyState) {
  *  the lights of the air packed for the clouds. Nothing where it holds nothing. */
 function dropSky(rt: WebgpuPagesRuntime, state: SkyState) {
   unlandSky(rt)
+  state.landingDue = false
   applySkyModule(rt, undefined, { position: ORIGIN, time: state.clock })
   rt.lights.store.setAirlessSuns(false)
   dropMaterial(state)

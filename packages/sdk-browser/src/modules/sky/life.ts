@@ -7,6 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { skyGiven } from './given.ts'
+import { landDueSky } from './landing.ts'
 import { skyRuns } from './world/gate.ts'
 import { disposeCloudView } from './clouds/viewTargets.ts'
 import { applySkyToRuntime, disposeSkyModule, skyStateOf } from './frame/encodeCloudsSky.ts'
@@ -24,11 +25,13 @@ import {
  * after the session's first image, takes it at the first entry after its arrival, the session
  * drawing the image of the module off until then, and until every part of the sky is ready — its
  * capture and programs warming meanwhile —, then shows them all in one image (`skyShown`,
- * `followSkyLanding`).
+ * `followSkyLanding`): the landing an image found due is taken here, at the entry of the next
+ * (`landDueSky`).
  */
 export function followGivenSky(rt: WebgpuPagesRuntime) {
   const kept = skyGiven(rt)
   if (kept) applySkyToRuntime(rt, skyRuns(rt.context) ? kept.sky : undefined, kept.scene)
+  landDueSky(rt)
 }
 
 /** Whether the view whose share of the GPU group is `gpu` held clouds or a ray-traced sky light,
