@@ -105,9 +105,17 @@ const meterMaskOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
  *  module's word, which its row of the pass slots and its code's asks read through
  *  `exposureMeasureWanted`, and the frame's exposure directly. Allocation-free. */
 export const exposureMeasured = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
-  rt.context.autoExposureGate?.drawn !== false &&
+  rt.context.autoExposureGate?.drawn !== false && measureAsked(rt, exposureSettings(rt))
+
+/** Whether the scene asks its exposure measured — the automatic one, by a method that measures
+ *  the image (`settings`) —, the module's word aside. An exposure held where it does, the module
+ *  off or its code not lent (`heldExposureOf`), stands in for a measure that cannot exist: the
+ *  first measure after it jumps to its target as at a view cut (`encodeExposure`), never ramps
+ *  from the stand-in. A number or the manual method the scene names is none: a switch from it to a
+ *  measuring method adapts from it over a normal frame. Allocation-free. */
+const measureAsked = (rt: Pick<WebgpuPagesRuntime, 'lights'>, settings: ExposureValues) =>
   environmentExposure(rt.lights.store?.environment) === 'auto' &&
-  exposureSettings(rt).exposureMethod !== 'manual'
+  settings.exposureMethod !== 'manual'
 
 /** Whether the view may measure its exposure, or ask the measure's programs ahead: its exposure is
  *  measured (`exposureMeasured`), the view is not shown in raw values — whose image the renderer's
@@ -182,7 +190,10 @@ export function encodeExposure(
   meterInput.settings = settings
   meterInput.curve = exposureCurvesOf(rt)
   meterInput.curved = localCurvesSet(rt)
-  meterInput.cut = rt.run.gate.temporalRevision
+  // A stand-in held for a measure the scene asks (`measureAsked`) leaves no cut seen: the first
+  // measure after it jumps to its target, as a view cut's does.
+  meterInput.cut =
+    pre.held && measureAsked(rt, settings) ? Number.NaN : rt.run.gate.temporalRevision
   meterInput.preExposure = pre.now
   meterInput.clock = clockOf(rt)
   meterInput.mask = meterMaskOf(rt)
