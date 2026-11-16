@@ -9,12 +9,10 @@ import { readAtOpen, type SettingOptions } from '../../../../sdk-core/src/contra
  * p) + w` against the plane the stage's uniform holds — a view without a plane holds all zeros,
  * and a distance of zero is kept —, which the rasterizer cuts the primitive at.
  *
- * ONE PROJECT SWITCH decides it for every program, once (`clippingFor`): `cutClipPlane`, off by
- * default, is read when the session opens, as the reference's read-only switch is read when its
- * shaders are compiled; a later write is refused by name (`atOpen`), the value left. Off, no
- * program holds any of the code below. On, every program that draws the scene's geometry is made with it (`Clipping`), a view that
- * has no plane holding a zero plane, whose distance of zero is kept. There is no second set of
- * programs for the views that have a plane.
+ * ONE PROJECT SWITCH decides it for every program, once (`clippingFor`): `cutClipPlane`, off by default, is read when the session
+ * opens; a later write is refused by name (`atOpen`), the value left. Off, no program holds any of the code below. On, every
+ * program that draws the scene's geometry is made with it (`Clipping`), a view that has no plane holding a zero plane, whose
+ * distance of zero is kept. There is no second set of programs for the views that have a plane.
  *
  * Where the device grants `clip-distances` the stage writes the distance as the builtin of that
  * name, the hardware clipping the primitive exactly. WGSL gives that builtin to a vertex stage's
