@@ -21,6 +21,7 @@ import { pathTracingMaker } from './pipelines.ts'
 import { passSlot } from './pathTracingCode.ts'
 import { noteTraceRefusal } from './ownRays.ts'
 import { stateOn } from './frameState.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { floorWorld } from './floorWorld.fixture.ts'
 import { loadPathTracingCode } from './kit.fixture.ts'
 import { createPathTracingGate } from './world/worldPathTracing.ts'
@@ -183,7 +184,13 @@ test("a stop where the session held the tracer's own trace alone answers it held
 test('a view parked or let go gives back its tracer, made anew by its next image', () => {
   const { device, rt } = bareRuntime()
   const state = stateOn(rt, device)
+  let destroyed = 0
+  // The view's accumulation, targets and tables: a stand-in that counts its destroys.
+  state.gpu = { device, destroy: () => void destroyed++ } as unknown as typeof state.gpu
   passSlot.releaseView!(rt.gpu)
+  assert.equal(destroyed, 0, 'retired with the image that may still name it')
+  destroyRetired(device)
+  assert.equal(destroyed, 1, 'destroyed once no image may name it')
   assert.notEqual(stateOn(rt, device), state)
 })
 
