@@ -1,5 +1,5 @@
 /**
- * `skinned-figure`: an original figure of 1.82 m on the skeleton of Unreal's mannequin (`pelvis`,
+ * `skinned-figure`: an original figure of 1.82 m on a skeleton of bones (`pelvis`,
  * `spine_01`…`spine_03`, `upperarm_l`, `calf_r`, `ball_l`…), facing +Z, its left +X, standing on a
  * 4 m floor of its own file. Every bone stands unturned at rest, so its inverse bind matrix is the
  * move back from where it stands; each segment of the body is a tube of rings weighted whole to its

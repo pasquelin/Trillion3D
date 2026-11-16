@@ -21,7 +21,7 @@
     "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
     "lines": 387,
     "complexity": 1,
-    "reason": "A table, one rule a reflection setting, in the order of the reference's settings: no logic to split, only entries."
+    "reason": "A table, one rule a reflection setting, in the order of its settings: no logic to split, only entries."
   },
   {
     "function": "packages/sdk-core/src/llm/reflectionMeanings.ts::REFLECTION_MEANINGS",

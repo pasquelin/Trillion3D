@@ -53,7 +53,7 @@ test('the world clock’s and listener’s published bounds are the ones their m
   assert.deepEqual(
     bounded('WorldClock').map(([field]) => field),
     ['timeDilation'],
-    'Unreal’s dilations',
+    'the clock’s dilations',
   )
   assert.deepEqual(
     wrongProbes('WorldClock', (field) => switchTakes(() => new WorldClock(() => 0), field)),
@@ -82,7 +82,7 @@ test('the arm camera’s published bounds are the ones a possessed avatar’s ar
       'armRotationLagSpeed',
       'armLagMaxTimeStep',
     ],
-    'Unreal’s ClampMin, and the sub-step’s floor',
+    'the clamps, and the sub-step’s floor',
   )
   const body = new Object3D()
   const possessed = (field: string) => (value: number) =>
