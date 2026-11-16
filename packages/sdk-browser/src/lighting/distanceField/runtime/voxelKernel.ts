@@ -19,7 +19,7 @@ import { AT_ONCE, createVoxelLine, sharedWait, type KernelLine } from './voxelLi
  *
  * The thread's part is proportional to the voxels and read on the thread, no latency in it. The device's is not: a pass lasts at least as
  * long as its slowest invocation, and an invocation in the band casts its 98 rays one after the other (`field`), so a chunk pays some
- * milliseconds whatever its size — 1.5 ms on an Apple GPU from 512 voxels to 4096, 0.05 µs a voxel past that (#1598). That part, paid
+ * milliseconds whatever its size — 1.5 ms on the lead's laptop GPU from 512 voxels to 4096, 0.05 µs a voxel past that (#1598). That part, paid
  * once a chunk, shrinks no chunk: fewer and larger chunks pay it less often. A chunk is sized from what its voxels cost the device past
  * that part, the slopes of its time over its size up to the knee where they rise (`deviceVoxels`), read on the pass's own two
  * timestamps where the device times passes
