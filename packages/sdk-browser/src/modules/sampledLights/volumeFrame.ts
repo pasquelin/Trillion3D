@@ -229,7 +229,8 @@ export function sampleTranslucencyCells(
   return binding
 }
 
-/** Forgets the programs of a device (a session's dispose; the views' volumes are freed with their records, `releaseSampledViewsOf`). */
+/** Forgets the programs of a device (the module's stop, a session's close; the views' volumes are
+ *  freed with their records, `releaseSampledViewsOf`). Whether it held them. */
 export function disposeSampledVolumes(device: GPUDevice) {
   return devices.delete(device)
 }
