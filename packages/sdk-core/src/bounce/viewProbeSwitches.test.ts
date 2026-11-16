@@ -7,10 +7,12 @@ import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 test('a switch off, or an occlusion of no strength, leaves its pass out; a value a rule does not take is refused', () => {
   assert.equal(viewProbeSettings({ viewProbeSpatialFilter: false }).spatialFilterPasses, 0)
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterPasses: 5 }).spatialFilterPasses, 5)
+  // The filter runs where its kernel is above zero: the number of passes is not capped.
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterKernel: 0 }).spatialFilterPasses, 0)
   assert.equal(viewProbeSettings({ viewProbeSpatialFilterPasses: 12 }).spatialFilterPasses, 12)
   assert.equal(viewProbeSettings({ viewProbeNearOcclusion: false }).occlusion, false)
   assert.equal(viewProbeSettings({ viewProbeOcclusionIntensity: 0 }).occlusion, false)
+  // The setting takes any value there: no invented range.
   assert.equal(
     viewProbeSettings({ viewProbeAdaptiveFraction: 2 }).values.viewProbeAdaptiveFraction,
     2,

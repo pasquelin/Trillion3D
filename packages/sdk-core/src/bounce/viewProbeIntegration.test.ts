@@ -139,6 +139,7 @@ test('the translucent surfaces mark the probe cache by default, at a quarter of 
   const mip = (factor: number) =>
     viewProbeSettings({ viewProbeTranslucencyReflectionsMarkDownsampleFactor: factor }).cache
       .translucentMark?.hizMip
+  // A texel of the read level covers a downsampled pixel: the pyramid's level 0 is the full image, so each level is one further in than a half-size first level's.
   assert.deepEqual([1, 2, 4, 8, 16, 64].map(mip), [1, 1, 2, 3, 4, 6])
   const off = viewProbeSettings({
     viewProbeTranslucencyReflectionsProbeCache: false,
