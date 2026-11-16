@@ -21,12 +21,7 @@
  * session holds (`followDeformationGate`): its deformation made anew, at rest or deforming, and the
  * pool's tail drawn again for it.
  */
-import {
-  deformationOn,
-  loadDeformationCode,
-  prepareDeformationCompute,
-  remakeDeformation,
-} from './prepare.ts'
+import { deformationOn, prepareDeformationCompute, remakeDeformation } from './prepare.ts'
 import { families } from '../../session/host/families.ts'
 import { placeFloatPages } from '../../geometry/pages/pool/geometryPrepare.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
@@ -42,7 +37,9 @@ import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
  * The session can move what `roots` bring, the float geometries of the `pages` that read them
  * placed in the pool: the stage's code loaded for them by the open's rule (`deformsAny`) and its
  * compute made when the session was opened with none — none while the module is off
- * (`deformationOn`). False where the device or the pool refuses (no room).
+ * (`deformationOn`) —, the session taking both together as the compute lands, only while it still
+ * deforms (`prepareDeformationCompute`): a stop written meanwhile leaves it neither. False where
+ * the device or the pool refuses (no room).
  */
 export async function prepareDeformationGrowth(
   rt: WebgpuPagesRuntime,
@@ -50,10 +47,13 @@ export async function prepareDeformationGrowth(
   roots: readonly ClusterRoot<PageRec>[],
   pages: readonly PageRec[],
 ) {
-  await loadDeformationCode(rt.vis, deformationOn(rt) && deformsAny(roots))
+  const { vis } = rt
+  const wanted = !vis.deformationCompute && deformationOn(rt) && deformsAny(roots)
+  const code = wanted ? (vis.deformationCode ?? (await families.deformation.load())) : undefined
   if (stopped(rt)) return false
-  await prepareDeformationCompute(rt, device)
-  return !!rt.vis.vertexPool && placeFloatPages(rt.vis.vertexPool, pages)
+  const deforms = () => !stopped(rt) && deformationOn(rt) && !vis.deformation?.still
+  await prepareDeformationCompute(rt, device, code, deforms)
+  return !!vis.vertexPool && placeFloatPages(vis.vertexPool, pages)
 }
 
 /**
@@ -124,8 +124,9 @@ const restarting = new WeakMap<WebgpuPagesRuntime, SessionDeformation>()
  * while the code was on its way among them —, as its preparation makes it, and the pool's tail
  * drawn again for it (`placeDeformation`, whole): the frames meanwhile draw on at rest, and the one
  * after it deforms. Nothing is made where the session closed, the module stopped again or another
- * turn made its deformation anew before the code arrived; a stop that came while the compute was
- * made finds the session at rest, which then gives back what was made for it (`restDeformation`).
+ * turn made its deformation anew before the code arrived: a compute that lands then is retired at
+ * once, the session taking neither it nor its code (`prepareDeformationCompute`). It loops while
+ * the session holds no compute — which it only ever holds with its code.
  */
 async function restartDeformation(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
   const { vis, gpu } = rt
@@ -133,14 +134,11 @@ async function restartDeformation(rt: WebgpuPagesRuntime, asked: SessionDeformat
   while (stands() && !vis.deformationCompute && deformsAny(rt.layout.selectionRoots)) {
     const code = await families.deformation.load()
     if (!stands() || !gpu.device) break
-    vis.deformationCode ??= code
-    await prepareDeformationCompute(rt, gpu.device)
+    await prepareDeformationCompute(rt, gpu.device, code, stands)
   }
-  if (stands()) {
-    remakeDeformation(rt, false)
-    placeDeformation(rt, true)
-  } else if (!stopped(rt) && !deformationOn(rt) && vis.deformation?.still)
-    vis.deformationCode?.restDeformation(rt)
+  if (!stands()) return
+  remakeDeformation(rt, false)
+  placeDeformation(rt, true)
 }
 
 /** The start's restart of `rt` (`restartDeformation`), its refusal said and the session left at

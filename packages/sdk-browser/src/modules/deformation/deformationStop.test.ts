@@ -1,0 +1,54 @@
+// A stop of the deformation module that lands while the stage's compute is being made leaves the
+// session nothing: the compute retired as it lands, the session holding neither it nor its code,
+// so the next start makes both again and draws its models deformed.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { families } from '../../session/host/families.ts'
+import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
+import { follow, morphed, sessionOf, still } from './deformationSession.fixture.ts'
+
+/** Some turns of the event loop: what the awaits under way take. */
+const turns = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
+}
+
+/** `device`'s compute pipelines held until `land` is called: a compute made meanwhile waits. */
+function holdPipelines(device: GPUDevice) {
+  let land = () => {}
+  const held = new Promise<void>((resolve) => (land = resolve))
+  const make = device.createComputePipelineAsync.bind(device)
+  device.createComputePipelineAsync = async (descriptor) => (await held, make(descriptor))
+  return () => land()
+}
+
+test('a stop while a growth makes the compute leaves the session nothing; the start deforms again', async () => {
+  const gpu = fakeDevice()
+  await families.deformation.load()
+  const gate = { drawn: true }
+  const session = sessionOf(gpu.device, gate, [still()])
+  const { rt } = session
+  await session.prepared()
+  const land = holdPipelines(gpu.device)
+  const joining = { pages: [morphed()], world: {} }
+  const growing = prepareDeformationGrowth(rt as never, gpu.device, [joining] as never, [])
+  await turns()
+  gate.drawn = false
+  follow(rt)
+  land()
+  assert.equal(await growing, true)
+  assert.deepEqual([rt.vis.deformationCode, rt.vis.deformationCompute], [undefined, undefined])
+  const destroyed = gpu.destroyed.length
+  destroyRetired(gpu.device)
+  assert.ok(gpu.destroyed.length > destroyed, 'the compute that landed is given back')
+  session.roots.push(joining)
+  joinDeformation(rt as never, [joining] as never, 1)
+  gate.drawn = true
+  assert.equal(follow(rt), true)
+  await swapsSettled(gpu.device)
+  assert.equal(rt.vis.deformationCode, families.deformation.get(), 'its code loaded again')
+  assert.ok(rt.vis.deformationCompute && joining.deformationOutputs?.[0], 'drawn deformed again')
+  assert.deepEqual(session.failed, [])
+})

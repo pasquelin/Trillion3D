@@ -10,6 +10,7 @@ import { followBlendScene } from '../../blend/resources.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { holdDeformationRanks } from './deformationRanks.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 
 /**
  * A growth of the float pool (`prepareWebgpuGeometry`'s `grown`): its wider buffers and the
@@ -83,12 +84,27 @@ export function deformationAhead(
     .catch(() => undefined)
 }
 
-/** The stage's compute, made once for a session whose code is loaded: the code is loaded only for
- *  work to deform (`deformsAny`). */
-export async function prepareDeformationCompute(rt: WebgpuPagesRuntime, device: GPUDevice) {
+/**
+ * The stage's compute, made once on `device` from `code` — the session's own by default, the code
+ * being loaded only for work to deform (`deformsAny`) —, the session `rt` taking the code and the
+ * compute together as it lands, where `stands()` still says it wants them and none stands on it
+ * yet: a compute that lands for a session that no longer wants it — the module stopped, the
+ * session closed while it was made — or beside one made meanwhile is retired at once (`retire`),
+ * so the session never holds a compute without its code, and its next start makes both again.
+ */
+export async function prepareDeformationCompute(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  code = rt.vis.deformationCode,
+  stands: () => boolean = () => true,
+) {
   const { vis } = rt
-  if (vis.deformationCode)
-    vis.deformationCompute ??= await vis.deformationCode.createDeformationCompute(device)
+  if (!code || vis.deformationCompute) return
+  const compute = await code.createDeformationCompute(device)
+  if (vis.deformationCompute || !stands())
+    return retire(device, { destroy: () => compute.dispose() })
+  vis.deformationCode = code
+  vis.deformationCompute = compute
 }
 
 /**
