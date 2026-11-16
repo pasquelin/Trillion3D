@@ -465,12 +465,10 @@ function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: Hair
 /** Gives the strands' buffers of the view whose share of the GPU group is `gpu` back — a view
  *  parked or let go (`PassSlotCode.releaseView`), or every view at a stop —, each retired with the
  *  image that may still name it. Whether it held any. */
-export function releaseHairView(gpu: { viewKey?: object }) {
-  // The share the pass slots hand is the view's whole GPU group (`releaseSlotViews`).
-  const share = gpu as Pick<WebgpuPagesRuntime['gpu'], 'hair'>
-  const held = !!share.hair
-  share.hair?.dispose()
-  share.hair = undefined
+export function releaseHairView(gpu: { viewKey?: object; hair?: HairViewGpu }) {
+  const held = !!gpu.hair
+  gpu.hair?.dispose()
+  gpu.hair = undefined
   return held
 }
 
