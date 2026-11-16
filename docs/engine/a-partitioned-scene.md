@@ -47,9 +47,8 @@ while its cell is visible and the cell it stands for is not.
 - Cell file = a main grid cell's part of an HLOD 0 cell: rows draw while its main cell is visible
   (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
-- Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
-  approximated or simplified one) = level 0 alone, drawn whole, no error cut
-  (`geometry/hlod/worldHlod.ts`).
+- Actor whose layer asks no cluster DAG (`clusterDag`, off by default for merged, approximated or
+  simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
   `hlodInstance`, every object that moves) = its rows (`geometry/hlod/hlodRows.ts`): linked to its
   cell (`ACTOR_ROW`, `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor,

@@ -130,7 +130,7 @@ const LAYER_MAP_AND_FILTER_PROPERTIES = /* @__PURE__ */ (() =>
       `true ${DEFAULT_HLOD_EMPTY_TEXELS}, false ${HLOD_EMPTY_TEXELS[0]}.`,
     ),
     clusterDag: flag(
-      'Whether the mesh of each actor an approximate, merge or simplify layer builds gets a cluster DAG, its coarser levels drawn within the pixel error; false, one level drawn whole at every distance. True by default for a merge layer (every merged level holds the same triangles, so a mesh drawn whole would draw no fewer at a coarser level), false for an approximate or simplify layer.',
+      'Whether the mesh of each actor an approximate, merge or simplify layer builds gets a cluster DAG, its coarser levels drawn within the pixel error; false (the default), one level drawn whole at every distance.',
     ),
     allowDistanceField: flag(
       "Whether the mesh of each actor an approximate, merge or simplify layer builds gets a distance field, built from the actor's own triangles in the world's space and drawn by the sun's distance-field shadow where the actor is drawn: true by default for an approximate layer, false for a merge or simplify layer (an instanced layer's objects have their own meshes' fields; a voxel layer builds no triangles).",

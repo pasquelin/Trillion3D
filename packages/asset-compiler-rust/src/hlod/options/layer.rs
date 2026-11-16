@@ -48,15 +48,13 @@ fn lod_selection_of(map: &Map<String, Value>, what: &str) -> Result<HlodLodSelec
 
 /// Whether the layer's meshes get a cluster DAG. Two settings, as the reference has them: an
 /// instanced layer's objects keep their own cluster DAG unless the layer disallows it
-/// (`disallowClusterDag`, false by default); the mesh a layer builds gets one as the layer says
-/// (`clusterDag`). A merged mesh gets one unless the layer refuses it: every merged level merges
-/// every object under its cell, the same triangles at each, so a mesh drawn whole would draw no
-/// fewer at a coarser level, only in larger cells. An approximated or simplified mesh is a plain
-/// mesh unless the layer asks for one, as the reference builds it.
+/// (`disallowClusterDag`, false by default); the mesh a layer builds gets one only where the layer
+/// asks for it (`clusterDag`, false by default, a merged, approximated or simplified mesh being a
+/// plain mesh by default).
 fn cluster_dag_of(map: &Map<String, Value>, what: &str, builder: HlodBuilder) -> Result<bool> {
     Ok(match builder {
         HlodBuilder::Instanced => !switch(map, "disallowClusterDag", what)?.unwrap_or(false),
-        _ => switch(map, "clusterDag", what)?.unwrap_or(builder == HlodBuilder::Merge),
+        _ => switch(map, "clusterDag", what)?.unwrap_or(false),
     })
 }
 
