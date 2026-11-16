@@ -200,15 +200,20 @@ function updateViewGrid(
 function tileCalls(s: TilesState) {
   const { view, cull } = s
   const bind = (grid: Grid) => bindGrid(s, grid)
+  const pool = {
+    tileLightPoolReserved: null as number | null,
+    tileLightPoolCapacity: null as number | null,
+    tileLightPoolOverflowed: null as boolean | null,
+  }
   return {
-    /** The view pool's frame metrics: the last sample. */
+    /** The view pool's frame metrics: the last sample, written into one record the grid keeps,
+     *  the same at each read, so a read makes none. */
     poolMetrics() {
       const sample = view.pool.sample()
-      return {
-        tileLightPoolReserved: sample?.reserved ?? null,
-        tileLightPoolCapacity: sample?.capacity ?? null,
-        tileLightPoolOverflowed: sample?.overflowed ?? null,
-      }
+      pool.tileLightPoolReserved = sample?.reserved ?? null
+      pool.tileLightPoolCapacity = sample?.capacity ?? null
+      pool.tileLightPoolOverflowed = sample?.overflowed ?? null
+      return pool
     },
     /** Ensures the buffer, the grid's pool of `perCell` words a cell (the setting
      *  `lightGridMaxCulledLightsPerCell`), the lists made by chains of links or, `linked` false,
