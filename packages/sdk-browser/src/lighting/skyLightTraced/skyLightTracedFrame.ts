@@ -27,7 +27,7 @@ import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
-} from '../reflections/viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 import { isPending, isReady } from '../rays/sceneTrace/sceneMaskHold.ts'
 import { createSkyTable, type SkyTable } from '../skyTable/skyTable.ts'
 import { encodeSkyTable } from '../skyTable/skyTableEncode.ts'

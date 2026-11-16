@@ -26,7 +26,7 @@ import { type ContractKey, variantLabel } from '../lighting/deferred/contractCut
 import { SHADOW_RULES } from '../../../sdk-core/src/contracts/shadowOptions.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { type WgslDecl, wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../lighting/reflections/viewLayout.ts'
+import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../lighting/rays/view/viewLayout.ts'
 import { forwardIndirectWgsl } from '../lighting/reflections/forward.ts'
 import {
   translucencyVolumeReadWgsl,

@@ -25,7 +25,7 @@ import {
   litPathHostOf,
 } from '../../reflections/hitLighting/hostWgsl.ts'
 import { LIT_THREADS } from '../../reflections/hitLighting/litWgsl.ts'
-import { rayFogLayoutEntries } from '../../reflections/rayFog.ts'
+import { rayFogLayoutEntries } from '../../rays/view/rayFog.ts'
 import {
   NO_SCENE_MASKS,
   sceneMaskKey,

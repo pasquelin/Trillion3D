@@ -17,7 +17,7 @@ import { screenReflectionsWgsl, screenReflectionTilesWgsl } from './reflectionsW
 import { PREV_FRAME_BINDINGS, prevFrameFirstWgsl, prevFrameLowerWgsl } from './prevFrameWgsl.ts'
 import { COMPOSE_INPUT_BINDING, composeWgsl } from './composeWgsl.ts'
 import { skyLightReadLayoutEntries } from '../../modules/sky/skyLight/read.ts'
-import { REFLECTION_SKY_LIGHT } from '../reflections/viewLayout.ts'
+import { REFLECTION_SKY_LIGHT } from '../rays/view/viewLayout.ts'
 import { HALF_RES_BINDINGS, halfResWgsl } from './halfResWgsl.ts'
 import { diffuseWgsl } from './diffuseWgsl.ts'
 import { TEMPORAL_HISTORY_BINDING, temporalWgsl } from './temporalWgsl.ts'

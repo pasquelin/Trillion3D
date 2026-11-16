@@ -36,7 +36,7 @@ import {
   REFLECTION_LIGHT_VIEW_BINDING,
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
-} from './viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 
 /** The reflection group of `reflection` over the depth pyramid `depth` (`GpuHiz.depth`), the lit
  *  image it holds now, its front layer's depth and the lighting's view `lightView`, made

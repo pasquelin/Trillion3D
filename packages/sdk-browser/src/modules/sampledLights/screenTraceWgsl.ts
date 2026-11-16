@@ -26,7 +26,7 @@ import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../lighting/reflections/viewLayout.ts'
+} from '../../lighting/rays/view/viewLayout.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import { LIGHT_TRACE_WGSL } from '../../lighting/lightSampling/lightTraceWgsl.ts'
 import {

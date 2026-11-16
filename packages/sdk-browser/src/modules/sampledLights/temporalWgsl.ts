@@ -28,7 +28,7 @@ import {
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../lighting/reflections/viewLayout.ts'
+} from '../../lighting/rays/view/viewLayout.ts'
 import { SAMPLED_BINDINGS } from '../../lighting/lightSampling/bindings.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import { SAMPLED_PARAMS_WGSL } from '../../lighting/lightSampling/paramsWgsl.ts'

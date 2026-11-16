@@ -3,7 +3,7 @@ import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { litImageShown } from '../../../frame/prepare/contractLight.ts'
 import { bindForwardReflection } from '../../../lighting/reflections/group.ts'
-import { REFLECTION_GROUP } from '../../../lighting/reflections/viewLayout.ts'
+import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import {
   WATER_COPY_PASS,
   WATER_DEPTH_PASS,

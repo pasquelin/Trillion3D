@@ -20,7 +20,7 @@ import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../../lighting/reflections/viewLayout.ts'
+} from '../../../lighting/rays/view/viewLayout.ts'
 
 /** The side of a workgroup, in threads. */
 export const RAY_TRACED_AO_GROUP = 8

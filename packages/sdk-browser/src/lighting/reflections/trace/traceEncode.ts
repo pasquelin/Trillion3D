@@ -13,7 +13,7 @@ import {
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { REFLECTION_SIDE } from '../constants.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
-import { REFLECTION_GROUP } from '../viewLayout.ts'
+import { REFLECTION_GROUP } from '../../rays/view/viewLayout.ts'
 import { encodeClosureFlags } from '../closureFlags.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
 import type { ClosureSide } from '../closureSides.ts'

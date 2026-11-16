@@ -5,7 +5,11 @@ import { LOBES_DECODE_WGSL } from '../direct/lobesWgsl.ts'
 import { lobeRoughness } from '../lobeAxisWgsl.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
-import { REFLECTION_GROUP, reflectionBindingsWgsl, reflectionFrontWgsl } from './viewLayout.ts'
+import {
+  REFLECTION_GROUP,
+  reflectionBindingsWgsl,
+  reflectionFrontWgsl,
+} from '../rays/view/viewLayout.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_RAY_FORMAT } from './grids.ts'
 

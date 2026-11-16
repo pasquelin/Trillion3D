@@ -7,7 +7,7 @@ import {
   REFLECTION_LINEAR_DEPTH_WGSL,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from './viewLayout.ts'
+} from '../rays/view/viewLayout.ts'
 import { luminance } from '../../../../math/src/wgsl/color.ts'
 import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
 

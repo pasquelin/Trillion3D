@@ -18,7 +18,7 @@ import { PREV_FRAME_BINDINGS } from './prevFrameWgsl.ts'
 import { HALF_RES_BINDINGS } from './halfResWgsl.ts'
 import { COMPOSE_INPUT_BINDING } from './composeWgsl.ts'
 import { skyLightReadBindEntries, type SkyLightReadSet } from '../../modules/sky/skyLight/read.ts'
-import { REFLECTION_SKY_LIGHT } from '../reflections/viewLayout.ts'
+import { REFLECTION_SKY_LIGHT } from '../rays/view/viewLayout.ts'
 import { TEMPORAL_HISTORY_BINDING } from './temporalWgsl.ts'
 import { SCREEN_SPACE_VIEW_BYTES } from './screenSpaceView.ts'
 import {

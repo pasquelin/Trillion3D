@@ -7,7 +7,9 @@
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
-import { REFLECTION_VIEW_AT } from '../../../packages/sdk-browser/src/lighting/reflections/viewLayout.ts'
+import {
+  REFLECTION_VIEW_AT,
+} from '../../../packages/sdk-browser/src/lighting/rays/view/viewLayout.ts'
 
 /** The labels of what is kept: the front layer's textures (its grids are made with its label), the Hi-Z's, the view's uniform. */
 const FRONT = /^Trillion3D reflection front layer( @t3d:\d+)?$/

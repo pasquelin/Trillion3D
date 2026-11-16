@@ -4,7 +4,7 @@ import { tangentFallback } from '../../../../math/src/wgsl/basis.ts'
 import { vectorRejection } from '../../../../math/src/wgsl/geometry.ts'
 import { LOBE_AXIS_WGSL } from '../lobeAxisWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
-import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
+import { REFLECTION_GROUP, reflectionBindingsWgsl } from '../rays/view/viewLayout.ts'
 
 /** A sampled ray of a lobe (`reflectionLobeRay`), what the chain's stages trace (`wgsl.ts`): its
  *  direction `R`, the thin lobe it is read through — the lobe's long axis and the smoothest α
