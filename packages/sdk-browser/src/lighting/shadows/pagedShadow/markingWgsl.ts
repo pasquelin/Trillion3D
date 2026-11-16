@@ -846,7 +846,7 @@ const pixelMarkingLocal = (strands: boolean) => /* wgsl */ `
  if(!firstPersonPixel||marksFirstPerson){
   let hasMargin=pagedShadowMarking.pageDilation.y>0.0;
   let marginOffset=pagedShadowMarking.pageDilation.y*marginSide;
-  let localPosition=pixelPos-paged-shadowMarking.viewRectMin;
+  let localPosition=pixelPos-pagedShadowMarking.viewRectMin;
   // The pruned list of the cell (\`pagedShadowPruneLightGrid\`, read as the engine's): the shadowed lights, those with a map of one page last; a pixel without a grid walks every light.
   let slice=cellSlice(pixelCell(vec2f(localPosition)+0.5,deviceZ));
   for(var index=0u;index<slice.y;index++){

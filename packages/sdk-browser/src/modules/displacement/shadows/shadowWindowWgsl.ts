@@ -40,7 +40,7 @@ export const PAGED_SHADOW_WINDOW_STATE_WGSL = wgslBlock(
   [TESS_STATE_WGSL, TESS_WORD4_WGSL],
   `const PAGED_SHADOW_NO_WINDOW:u32=0xFFFFFFFFu;
 fn pagedShadowWindowBase()->u32{return select(0u,min(tw(tu.mainArgs+${ARG_WINDOWS}u),tu.maxWindows),tu.occlusion==${OCCLUSION_POST}u);}
-fn pagedShadowWindowCount()->u32{return min(tw(tu.args+${ARG_WINDOWS}u),tu.maxWindows-paged-shadowWindowBase());}
+fn pagedShadowWindowCount()->u32{return min(tw(tu.args+${ARG_WINDOWS}u),tu.maxWindows-pagedShadowWindowBase());}
 fn pagedShadowWindowAt(window:u32)->u32{return tu.windowsAt+window*${WINDOW_WORDS}u;}
 fn pagedShadowWindowRecord(window:u32)->vec4u{return tw4(pagedShadowWindowAt(window));}`,
 )

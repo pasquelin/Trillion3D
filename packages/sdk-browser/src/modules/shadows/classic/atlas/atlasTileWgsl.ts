@@ -105,6 +105,6 @@ fn pagedShadowAtlasBiasedClip(clip:vec4f,r:vec4u,raw:PagedShadowProjectionRecord
  if(bias.x<=0.0){return clip;}
  let normal=pagedShadowDrawNormal(page.world[0].xyz,page.world[1].xyz,page.world[2].xyz,pageNormal(page,h,vertex));
  let lift=pagedShadowDrawLift(bias,normal,raw.lightDirection);
- return vec4f(clip.xy,clip.z-paged-shadowDrawDepthPerDistance(raw.lightViewToClip)/(clip.w*clip.w)*lift*clip.w,clip.w);
+ return vec4f(clip.xy,clip.z-pagedShadowDrawDepthPerDistance(raw.lightViewToClip)/(clip.w*clip.w)*lift*clip.w,clip.w);
 }`,
 )

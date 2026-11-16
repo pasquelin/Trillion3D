@@ -65,7 +65,7 @@ struct PagedShadowUniforms{
  *  foreground's and the background's largest — in pixels, over eight of the strength, never above it. */
 fn pagedShadowDofResolutionBias(sceneDepth:f32)->f32{
  if(pagedShadow.dofStrength==0.0){return 0.0;}
- let radius=((sceneDepth-paged-shadow.dofFocus)/sceneDepth)*pagedShadow.dofInfinity;
+ let radius=((sceneDepth-pagedShadow.dofFocus)/sceneDepth)*pagedShadow.dofInfinity;
  let blur=(1.0-exp2(-sceneDepth*pagedShadow.dofBlurExponent))*pagedShadow.dofBlurRadius;
  let coc=clamp(max(abs(radius),blur)*sign(radius),pagedShadow.dofMinForeground,pagedShadow.dofMaxBackground);
  return min(pagedShadow.dofStrength,mix(0.0,pagedShadow.dofStrength,abs(coc)*pagedShadow.dofWidth/${DOF_BIAS_RAMP_PIXELS}.0));

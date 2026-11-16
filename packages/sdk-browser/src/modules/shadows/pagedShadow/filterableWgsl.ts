@@ -308,7 +308,7 @@ fn pagedShadowFilterableBlend(current:f32,info:PagedShadowPoolPageInfo,local:vec
  let here=pagedShadowBlendGroup.fromMap*(vec3f(texel/f32(PAGED_SHADOW_LEVEL0_TEXELS),pagedShadowBlendGroup.depth)-pagedShadowBlendGroup.uvOffset);
  let previous=pagedShadowFilterablePrevious(here);
  if(!previous.valid){return current;}
- var delta=(current-previous.value)*(1.0-paged-shadowHistoryBlend());
+ var delta=(current-previous.value)*(1.0-pagedShadowHistoryBlend());
  if(abs(delta)<1.0/255.0){delta=sign(delta)/255.0;}
  return saturate(previous.value+delta);
 }`,
