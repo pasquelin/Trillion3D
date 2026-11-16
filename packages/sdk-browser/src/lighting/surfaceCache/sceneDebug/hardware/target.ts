@@ -1,31 +1,16 @@
-import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
-import { FULLSCREEN_VERTEX } from '../../../../gpu/shader/fullscreenTriangle.ts'
 import { DISPLAY_FORMAT } from '../../../../scene/targetFormats.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../deferred/fullscreen.ts'
 import type { TileRect } from '../../visualizeModes.ts'
-import { sceneInside } from '../sceneVisualizeWgsl.ts'
 import { HARDWARE_RADIANCE_FORMAT } from './answerWgsl.ts'
 import { HARDWARE_PARAMS } from './layout.ts'
 import { HARDWARE_HIT_FORMAT } from './traceWgsl.ts'
+import { TARGET_BLIT_WGSL } from './targetBlitWgsl.ts'
 
 const LABEL = 'Trillion3D debug scene visualization draw'
-
-/** The draw that lays the radiance the kernels wrote over the display: the pixels of the draw's rect, the corners of a tile rounded. */
-export const TARGET_BLIT_WGSL = wgslProgram(
-  `${HARDWARE_PARAMS.wgsl}
-@group(0) @binding(0) var<uniform> scene:HardwareParams;
-@group(0) @binding(1) var shown:texture_2d<f32>;
-@fragment fn hardwareBlit(@builtin(position) at:vec4f)->@location(0) vec4f{
- let local=at.xy-scene.tile.xy;
- if(!sceneInside(local)){discard;}
- return textureLoad(shown,vec2i(min(local,vec2f(scene.size.xy)-vec2f(1.0))),0);
-}`,
-  [sceneInside, FULLSCREEN_VERTEX],
-)
 
 const blitOf = oncePerDevice((device: GPUDevice) => {
   const FRAGMENT = GPUShaderStage.FRAGMENT

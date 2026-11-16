@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  VSM_ACCUMULATE_MAX_FRAMES,
   VSM_STAT_NAMES,
   accumulateStep,
   vsmStatsCsv,
   type VsmAccumulation,
 } from './statsAccumulate.ts'
+import { VSM_ACCUMULATE_MAX_FRAMES } from './statsAccumulateWgsl.ts'
 import { VSM_STATS_WORDS } from './constants.ts'
 
 const run = (setting: number, frames: number) => {
