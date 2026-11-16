@@ -65,18 +65,7 @@ function minimumVoxelSizeOf(item: Placed) {
 export function gridSourcesOf(c: FrameContext): GridSource[] | undefined {
   const sources: GridSource[] = []
   for (const item of c.placed) {
-    const resources = volumeResourcesOf({
-      held: c.held,
-      rt: c.rt,
-      device: c.device,
-      sparse: c.sparse,
-      placed: item,
-      settings: c.settings,
-      beerFormat: c.beerFormat,
-      lod: NO_LOD,
-      holdout: false,
-      variant: 'plain',
-    })
+    const resources = volumeResourcesOf(c, item, NO_LOD, false, 'plain')
     if (!resources) return undefined
     // The pass that samples binds one more storage buffer than the others.
     if (

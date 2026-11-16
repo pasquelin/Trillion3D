@@ -50,9 +50,11 @@ const held = new WeakMap<MaterialGraph, Map<string, { shape: number; made: unkno
 
 /**
  * What `make` compiles of `graph` under the name `key` (what it is compiled for: the pass, the
- * blend), made at the first ask and again only when the graph's shape changes; the refusal `make`
- * threw, naming the node, where it does not compile — named with the others (`refuseGraph`) unless
- * `named` is false, the pass naming its own, and said of its material either way (`sayRefusal`).
+ * blend), made at the first ask and again only when the graph's shape changes — `make` is handed
+ * the graph, so a pass that asks at each image passes one function it holds, making no closure —;
+ * the refusal `make` threw, naming the node, where it does not compile — named with the others
+ * (`refuseGraph`) unless `named` is false, the pass naming its own, and said of its material either
+ * way (`sayRefusal`).
  * None while the material graph's compiler is absent (`compilerAbsent`: on its way, or its round
  * refused and the pause before the next running): nothing kept nor named, the owner drawn as one
  * with no graph until the round that lands compiles it — a family's refusal is never a graph's, and
@@ -61,7 +63,7 @@ const held = new WeakMap<MaterialGraph, Map<string, { shape: number; made: unkno
 export function compileKept<T>(
   graph: MaterialGraph,
   key: string,
-  make: () => T,
+  make: (graph: MaterialGraph) => T,
   named = true,
 ): T | GraphRefusal | undefined {
   let slots = held.get(graph)
@@ -71,7 +73,7 @@ export function compileKept<T>(
   if (compilerAbsent()) return undefined
   let made: T | GraphRefusal
   try {
-    made = make()
+    made = make(graph)
   } catch (error) {
     made = { error: errorText(error) }
     slots.set(key, { shape: graph.shape, made })
