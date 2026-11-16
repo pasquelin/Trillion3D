@@ -36,16 +36,15 @@ export function pacedChunk(count: number, held: number, shareMs: number, most: n
 /** The most sizes a build keeps the device's time of: its smallest and the largest others. */
 const KEPT_SIZES = 8
 
-/** @internal What a build read of the device's time for its chunks: the sizes read, ascending, `KEPT_SIZES` at most — the smallest kept,
- *  the one after it let go —, the least time read at each, ms, and the least a voxel any chunk took (`readChunkTime`). Read by name by
- *  `voxelKernelKnee.test.ts`. */
+/** What a kernel read of the device's time for its chunks (`Sizing.times`): the sizes read, ascending, `KEPT_SIZES` at most — the
+ *  smallest kept, the one after it let go —, the least time read at each, ms, and the least a voxel any chunk took (`readChunkTime`). */
 export interface ChunkTimes {
   readonly sizes: number[]
   readonly ms: number[]
   least: number
 }
 
-/** @internal No time read yet. */
+/** No time read yet: a kernel's start (`createVoxelKernel`). */
 export const noChunkTimes = (): ChunkTimes => ({ sizes: [], ms: [], least: Infinity })
 
 /** @internal A chunk of `voxels` read to take `ms` of the device, added to `times`: a size read again keeps its least reading, what the

@@ -543,10 +543,3 @@ export function treePositions({ triangles }: RayTracingTree) {
     for (let k = 0; k < 9; k++) bits[9 * t + k] = triangles[words * t + k]
   return positions
 }
-
-/** The triangles of `tree` as a soup (`treePositions`) and the indices naming each corner in turn, for the queries that take a mesh as
- *  `positions` and `indices` (`binaryTreeOf`). */
-export function treeTriangles(tree: RayTracingTree) {
-  const positions = treePositions(tree)
-  return { positions, indices: soupIndices(positions) }
-}
