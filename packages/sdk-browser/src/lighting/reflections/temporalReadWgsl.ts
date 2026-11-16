@@ -143,8 +143,8 @@ fn temporalHistory(screen:vec2f,seen:vec2f,expect:TemporalExpect)->TemporalHisto
  *  a tower's mullion beside the pane it showed the image before —, its place told by the opaque surface's point there, the front layer
  *  holding none: a pixel on a mullion's edge, on the pane one image in two, read its history back from none at every image it came back
  *  to the pane, never past a count of one or two, under a camera that stood. The last pass reads no history of a pixel with no surface's
- *  normal (\`bilateralTop\`). */
-fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
+ *  normal (\`bilateralTop\`). \`left\`: whether the rays round the pixel went through a place a mover left (\`temporalLeftAround\`). */
+fn temporalHeld(coord:vec2i,layer:u32,left:bool)->vec4u{
  let none=vec4u(0u);
  if(reflectionView.traced.x==0u||!reflectionDone(REFLECTION_TEMPORAL)){return none;}
  let reflects=surfaceReflects(surfaceFlagsAt(coord));
@@ -157,10 +157,7 @@ fn temporalHeld(coord:vec2i,layer:u32)->vec4u{
  if(any(abs(at-vec2f(coord))>=vec2f(REFLECTION_STILL_READ))){return none;}
  let held=textureLoad(historyIn,coord,0);
  // A marked history whose mover may have moved (\`temporalMoverMoved\`) is handed on by no light of this image that would keep it: none.
- if(historyMover(held)){
-  let top=surfaceTopAt(coord,surfaceFlagsAt(coord));
-  if(temporalMoverMoved(P,reflect(-viewToEye(P),top.xyz),top.w)){return none;}
- }
+ if(historyMover(held)&&temporalMoverMoved(left)){return none;}
  return held;
 }`,
 )

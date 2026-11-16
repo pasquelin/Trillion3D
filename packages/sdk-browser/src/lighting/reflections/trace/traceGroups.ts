@@ -270,6 +270,7 @@ function resolvingGroups(
         tiles: resolve,
         freshIn: grids.fresh,
         resolvedOut: resolved,
+        movers: scene.movers,
       }),
     ),
     temporal: parities((p) =>

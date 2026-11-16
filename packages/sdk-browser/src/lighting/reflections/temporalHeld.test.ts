@@ -32,7 +32,8 @@ function lastView(moved: boolean) {
 /** How the pixel (20, 10) runs: its view `moved` half a texel since the last image, its surface moving by itself (`own`), whether it
  *  reflects at all, whether the history is read (`traced`), on the surface `layer`, on an image where something moves by itself
  *  (`movers`, the default) or none does, where no see-through surface does (`layersStill`, the view's third bit), and where the layers'
- *  motion the last image drew is their own (`layersOwn`, its fourth), the motion drawn at the pixel (`drawn`, none). */
+ *  motion the last image drew is their own (`layersOwn`, its fourth), the motion drawn at the pixel (`drawn`, none); where the movers'
+ *  list is this image's (`listed`, its fifth), whether a ray round the pixel went through a place a mover left (`left`). */
 interface Run {
   moved?: boolean
   own?: boolean
@@ -44,6 +45,8 @@ interface Run {
   layersOwn?: boolean
   drawn?: number[]
   texel?: number[]
+  listed?: boolean
+  left?: boolean
 }
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
@@ -56,7 +59,8 @@ function written(run: Run = {}) {
     layer = 0,
     movers = true,
   } = run
-  const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0) | (run.layersOwn ? 8 : 0)
+  const word =
+    (movers ? 0 : 2) | (run.layersStill ? 4 : 0) | (run.layersOwn ? 8 : 0) | (run.listed ? 16 : 0)
   const HISTORY = {}
   const loads: number[][] = []
   const out = shaderRun<{
@@ -71,6 +75,7 @@ function written(run: Run = {}) {
     },
     reflectionDone: () => true,
     temporalShare: () => [0, 0, 0, 0],
+    temporalLeftAround: () => run.left === true,
     surfaceFlagsAt: () => 0,
     surfaceReflects: () => reflects,
     temporalVectorsAt: () => [own ? 1 : 0, 0, 0, 0],
@@ -111,6 +116,12 @@ test('a history told it reflected a mover is handed on where nothing moves, its 
   assert.deepEqual(written({ texel: MARKED, movers: false }).out, MARKED)
   assert.deepEqual(written({ texel: MARKED }).out, NONE)
   assert.deepEqual(written().out, TEXEL, 'one no mark tells, handed on as before')
+})
+
+test('where the movers’ list is this image’s, a marked history is handed on unless a ray round its pixel went through a place a mover left; one no mark tells whatever the rays (#1598)', () => {
+  assert.deepEqual(written({ texel: MARKED, listed: true }).out, MARKED, 'a mover elsewhere')
+  assert.deepEqual(written({ texel: MARKED, listed: true, left: true }).out, NONE)
+  assert.deepEqual(written({ listed: true, left: true }).out, TEXEL)
 })
 
 test('the transparents’ front surface, which has no vector to tell its motion, hands on its history only where nothing in the image moves by itself', () => {
