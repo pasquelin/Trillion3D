@@ -148,6 +148,9 @@ const SHADER_FILE = /[A-Za-z][\w-]*\.us[fh]\b(?::\d+(?:-\d+)?)?/g
  *  a parenthesis or a list item (`(:76, :81)`). `file.ts:12` has a name before its colon, so is no
  *  match. */
 const BARE_LINE = /`:\d+(?:-\d+)?`|[(,] ?:\d{2,5}(?:-\d+)?\b/g
+/** What comes before a lone number that is another line of our file: the file and its line, then
+ *  lone lines, each parted by a comma (`preparePages.ts:62`, `:67`). */
+const OUR_LINE_BEFORE = /\.\w+:\d+(?:-\d+)?`?(?:, ?`?:\d+(?:-\d+)?`?)*, ?`?$|\.\w+:\d+(?:-\d+)?`?,?$/
 
 /** The symbols of another engine the comments of `text`, the content of `file`, cite in backticks,
  *  `known` the tree's own names (`knownNames`), in order, each with its line. */
@@ -160,9 +163,12 @@ export function foreignSymbolHits(file: string, text: string, known: Known): Hit
   for (const [start, end] of regionsOf(text, file).prose)
     for (const match of text.slice(start, end).matchAll(SHADER_FILE))
       found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
-  for (const [start, end] of regionsOf(text, file).comments)
-    for (const match of text.slice(start, end).matchAll(BARE_LINE))
-      found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
+  for (const [start, end] of regionsOf(text, file).comments) {
+    const comment = text.slice(start, end)
+    for (const match of comment.matchAll(BARE_LINE))
+      if (!OUR_LINE_BEFORE.test(comment.slice(0, match.index + 1)))
+        found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
+  }
   return placed(file, text, found)
 }
 
