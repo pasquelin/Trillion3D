@@ -17,7 +17,6 @@
  * `vsmMask.ts`'s.
  */
 import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumulate.ts'
-import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createVsmResources, type VsmResources, vsmNinthStorage } from '../../../../lighting/shadows/vsm/resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
@@ -219,9 +218,4 @@ export function dropEngineVsmCache(vsm: EngineVsm, frame: number) {
   vsm.pendingCastMaps = null
   resetVsmEngineStats(vsm.stats)
   vsm.settles.idle(frame)
-}
-
-/** No light reads a shadow this frame. */
-export function unshadowLights(store: WebgpuPagesRuntime['lights']['store']) {
-  for (let slot = 0; slot < store.count; slot++) store.assignSlice(slot, -1)
 }
