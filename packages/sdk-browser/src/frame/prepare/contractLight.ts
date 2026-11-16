@@ -4,7 +4,7 @@ import {
   askLightPatternPrograms,
   lightPatternResources,
 } from '../../modules/lightPatterns/engine.ts'
-import { heterogeneousShadowBufferOf, volumeShadowsOn } from '../../modules/volumes/engine.ts'
+import { densityVolumeShadowBufferOf, volumeShadowsOn } from '../../modules/volumes/engine.ts'
 import { bendResourcesOf } from '../../lighting/contactShadow/bendTarget.ts'
 import { lightProfileResources, profiledLights } from '../../modules/lightProfiles/engine.ts'
 import { picturedRectLights } from '../../modules/rectLightPictures/engine.ts'
@@ -435,7 +435,7 @@ function litPassResources(rt: WebgpuPagesRuntime, lit: boolean) {
   // The screen-space contact shadows' array of the image (`../../lighting/contactShadow/bendTarget.ts`), none where it marched none.
   contractResources.contactBend = lit ? bendResourcesOf(rt) : undefined
   // The shadows the density volumes cast this image (`encodeDensityVolumes`, the `shadows` phase), none where it built none.
-  contractResources.volumeShadowMaps = lit ? heterogeneousShadowBufferOf(rt.gpu) : undefined
+  contractResources.volumeShadowMaps = lit ? densityVolumeShadowBufferOf(rt.gpu) : undefined
   // The toon profiles' rows, patterns and peak table (`../../lighting/toon/buffer.ts`), a header alone where no material is toon: the buffer is followed
   // first (grown and written where the profiles changed), so that the one named here is the one the lights read this image.
   contractResources.toonTables =

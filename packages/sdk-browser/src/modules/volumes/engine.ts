@@ -9,10 +9,10 @@ import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { volumesWanted } from './wanted.ts'
 
 export { drawsVolumes } from './wanted.ts'
-export { cameraStandIn, heterogeneousCameraOf } from './cameraMap.ts'
+export { cameraStandIn, densityVolumeCameraOf } from './cameraMap.ts'
 export { hvCameraReadWgsl } from './cameraReadWgsl.ts'
 export { beerShadowReadWgsl } from './beerShadowReadWgsl.ts'
-export { heterogeneousShadowBufferOf, volumeShadowsOn } from './volumeShadowRead.ts'
+export { densityVolumeShadowBufferOf, volumeShadowsOn } from './volumeShadowRead.ts'
 
 /** The volumes' row of the pass slots: their shadows drawn at the `preLight` point, the volumes laid
  *  over the lit image at `underTransparents` or `overTransparents` as their composition says, each
