@@ -41,6 +41,14 @@ export function leaveToSkyLight(rt: WebgpuPagesRuntime, settings: ScreenProbeSet
   if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, settings, screenProbesCut(rt) ? 0 : 1)
 }
 
+/** An image whose screen probes the bounce's code cannot place, the code absent: the lighting told the probes left it nothing
+ *  (`leaveToSkyLight`), and no count of an image before kept as this one's (`ScreenProbeStore.metrics`), as their pass does where
+ *  it casts none. */
+export function castNoProbes(rt: WebgpuPagesRuntime) {
+  leaveToSkyLight(rt, screenProbeSettingsOf(rt))
+  if (rt.bounce.screen) rt.bounce.screen.metrics = undefined
+}
+
 /** The mode these words tell the lighting (`screenProbes.w`): their light, not the sky light's over their occlusion (bit 0 clear); no back of a thin sheet gathered (bit 1); no occlusion for the lighting to apply (bit 2) —
  *  the openness is in the bent normal, which the specular occlusion reads — or, where the words hold an occlusion the lighting applies (`appliesOcclusion`), the same without bit 2. */
 const WORDS_MODE_OCCLUDING = 2
