@@ -143,6 +143,10 @@ function animationBankPass(
       pass.setBindGroup(0, held.group!)
       dispatchRows(pass, tracks.count)
     },
+    /** The bytes its buffers hold: the record, and the banks' floats and table once made. */
+    get bytes() {
+      return record.size + (buffers.banks?.size ?? 0) + (buffers.table?.size ?? 0)
+    },
     dispose() {
       buffers.banks?.destroy()
       buffers.table?.destroy()
@@ -299,6 +303,11 @@ export async function createDeformationCompute(device: GPUDevice) {
     /** The shadow casters a decode of theirs listed, deformed (`deformationDispatches`). */
     encodeCasters: dispatches.casters,
     encodeEntries,
+    /** The bytes its buffers hold — the image records and the bank pass's —, which its retire
+     *  declares (`retireDisposable`, `rest.ts`). */
+    get bytes() {
+      return dispatches.image.buffer.size + banks.bytes
+    },
     dispose() {
       dispatches.image.buffer.destroy()
       banks.dispose()
