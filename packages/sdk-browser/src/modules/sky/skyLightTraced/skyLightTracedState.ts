@@ -5,7 +5,11 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
 import { releaseDiffuseDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
-import type { SkyTable } from '../../../lighting/skyTable/skyTable.ts'
+import {
+  createSkyTable,
+  retireSkyTable,
+  type SkyTable,
+} from '../../../lighting/skyTable/skyTable.ts'
 import { SKY_RAY_FLOATS, SKY_RAYS_SIDE } from './skyLightTracedWgsl.ts'
 import { SKY_LIGHT_FORMAT, SKY_OPEN_FORMAT, SKY_PARAM_WORDS } from './skyLightTracedKit.ts'
 
@@ -117,6 +121,16 @@ export function skyLightDenoisedOf(
   return view.denoised.view
 }
 
+/** The view's sky table `side` texels across: the one it holds, or one made in its place, the old
+ *  one retired with its bytes (`retireSkyTable`) and the words it was built from forgotten, so the
+ *  new one is built from the cube. */
+export function skyTableAt(view: SkyLightTracedView, side: number) {
+  if (view.table?.size === side) return view.table
+  if (view.table) retireSkyTable(view.device, view.table)
+  view.tableWords = undefined
+  return (view.table = createSkyTable(view.device, side, 'Trillion3D sky light'))
+}
+
 /** The denoiser's output and history let go (the image draws the rays' light raw). */
 export function releaseSkyLightDenoise(gpu: { viewKey?: object }, view: SkyLightTracedView) {
   releaseDiffuseDenoise(gpu)
@@ -137,8 +151,7 @@ export function releaseSkyLightTraced(gpu: { viewKey?: object }, replaced = fals
   retire(device, held.light, replaced)
   retire(device, held.open, replaced)
   retire(device, held.rays, replaced)
-  if (table)
-    for (const made of [table.radiance, table.pdf, table.build]) retire(device, made, replaced)
+  if (table) retireSkyTable(device, table, replaced)
   views.delete(key)
   skyLightRuns.release(key, replaced)
 }

@@ -1,3 +1,4 @@
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { skyTableMips } from './skyTableWgsl.ts'
 
 /** The sky's table: the radiance in floats, the density a float. */
@@ -53,3 +54,12 @@ export function createSkyTable(device: GPUDevice, size: number, label: string) {
   }
 }
 export type SkyTable = ReturnType<typeof createSkyTable>
+
+/** `table` given back with the image that may still name it: its radiance, its density and its
+ *  parameters each retired with the bytes the ledger knows of it (`retire`), destroyed at once where
+ *  `device` was `replaced`. */
+export function retireSkyTable(device: GPUDevice, table: SkyTable, replaced = false) {
+  retire(device, table.radiance, replaced)
+  retire(device, table.pdf, replaced)
+  retire(device, table.build, replaced)
+}

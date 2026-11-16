@@ -11,7 +11,6 @@ import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
 import { skyLightReadOf, skyLightStateOf } from '../../../frame/render/skyLightState.ts'
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import { stagesReady } from '../../../lighting/deferred/fullscreen.ts'
 import { skyTableSize } from '../../../lighting/skyTable/skyTableWgsl.ts'
@@ -29,7 +28,7 @@ import {
   REFLECTION_VIEW_BINDING,
 } from '../../../lighting/rays/view/viewLayout.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { createSkyTable, type SkyTable } from '../../../lighting/skyTable/skyTable.ts'
+import type { SkyTable } from '../../../lighting/skyTable/skyTable.ts'
 import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
 import {
   sceneRaysOf,
@@ -54,6 +53,7 @@ import {
   skyLightRuns,
   skyLightTracedViewOf,
   skyLightViewOf,
+  skyTableAt,
   type SkyLightTracedView,
 } from './skyLightTracedState.ts'
 import {
@@ -161,26 +161,15 @@ function skyTableOf(
   const { uniform } = skyLightStateOf(rt)
   // The uniform's fifth word is the cube's last mip: its side is two to that power.
   const side = skyTableSize(2 ** uniform[5]!, device.limits.maxTextureDimension2D)
-  if (view.table?.size !== side) {
-    if (view.table) retire(device, view.table)
-    view.table = createSkyTable(device, side, 'Trillion3D sky light')
-    view.tableWords = undefined
-  }
-  if (view.tableWords && sameWords(view.tableWords, uniform)) return view.table
+  const table = skyTableAt(view, side)
+  if (view.tableWords && sameWords(view.tableWords, uniform)) return table
   // The reference builds it with the MIS compensation always on.
   if (
-    !encodeSkyTable(
-      device,
-      encoder,
-      view.table,
-      skyLightReadOf(rt),
-      true,
-      'Trillion3D sky light table',
-    )
+    !encodeSkyTable(device, encoder, table, skyLightReadOf(rt), true, 'Trillion3D sky light table')
   )
     return undefined
   ;(view.tableWords ??= new Float32Array(uniform.length)).set(uniform)
-  return view.table
+  return table
 }
 
 /** What the passes of one image's ray-traced sky light encode with and read, gathered once an image: the device and its encoder, the kit (layouts, stages, words), the view's pool of parameter
