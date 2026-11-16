@@ -42,7 +42,7 @@ import type { RasterPass } from '../../../../visibility/raster/contract.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import { vsmFrameParity, type VsmResources } from '../resources.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
-import type { VsmShadowTessellation } from '../tessellation/shadowChain.ts'
+import type { VsmShadowTessellation } from '../../../../modules/displacement/shadows/shadowChain.ts'
 import {
   vsmWriteLights,
   vsmWriteRenderParams,

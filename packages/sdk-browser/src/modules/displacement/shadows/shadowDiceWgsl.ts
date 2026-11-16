@@ -1,6 +1,6 @@
-import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
-import { VIS_BINDINGS } from '../../../../gpu/bind/bindLayout.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
+import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
+import { VIS_BINDINGS } from '../../../gpu/bind/bindLayout.ts'
 import {
   SHADOW_TILE_POOL_WGSL,
   dataSampleWgsl,
@@ -8,24 +8,24 @@ import {
   materialDeclarations,
   tileDeclarations,
   SHADOW_COLOR_SAMPLE_WGSL,
-} from '../../../../materials/virtual/wgsl.ts'
-import { NO_MASKS, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
-import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../../../materials/table/materialWgsl.ts'
-import { TRIANGLE_RASTERS_TEXT } from '../../../../visibility/raster/clusterWgsl.ts'
-import { RASTER_TRI_WGSL } from '../../../../visibility/raster/triWgsl.ts'
+} from '../../../materials/virtual/wgsl.ts'
+import { NO_MASKS, type MaskSet } from '../../../materials/graph/maskProgram.ts'
+import { NO_WPO, type WpoSet } from '../../../materials/graph/wpoProgram.ts'
+import { materialTableWgsl } from '../../../materials/table/materialWgsl.ts'
+import { TRIANGLE_RASTERS_TEXT } from '../../../visibility/raster/clusterWgsl.ts'
+import { RASTER_TRI_WGSL } from '../../../visibility/raster/triWgsl.ts'
 import {
   PAGE_GEOMETRY_WGSL,
   PAGE_NORMAL_WGSL,
-} from '../../../../visibility/shader/pageGeometryWgsl.ts'
-import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../../../../visibility/shader/pageUvSetWgsl.ts'
+} from '../../../visibility/shader/pageGeometryWgsl.ts'
+import { PAGE_UV_OR_FIRST_WGSL, maskUvWgsl } from '../../../visibility/shader/pageUvSetWgsl.ts'
 import {
   PAGE_BINDING,
   PAGE_INFO_WGSL,
   maskKeepWgsl,
-} from '../../../../visibility/shader/pageWgsl.ts'
-import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
-import { TESS_BINDINGS as B } from '../../../../visibility/tessellation/bindings.ts'
+} from '../../../visibility/shader/pageWgsl.ts'
+import { wpoGraphWgsl } from '../../../visibility/shader/wpoGraphWgsl.ts'
+import { TESS_BINDINGS as B } from '../../../visibility/tessellation/bindings.ts'
 import {
   DISPATCH_DICE,
   DISPATCH_DICE_STATIC,
@@ -37,31 +37,31 @@ import {
   WINDOW_POOL_AT,
   WINDOW_VIEW_AT,
   WINDOW_WORDS,
-} from '../../../../visibility/tessellation/contract.ts'
-import { diceKernelText, type DiceTarget } from '../../../../visibility/tessellation/diceWgsl.ts'
+} from '../../../visibility/tessellation/contract.ts'
+import { diceKernelText, type DiceTarget } from '../diceWgsl.ts'
 import {
   DICE_CUTOUT_WGSL,
   DICE_PATCH_WGSL,
-} from '../../../../visibility/tessellation/diceSetupWgsl.ts'
-import { pointDisplacement } from '../../../../visibility/tessellation/domainWgsl.ts'
-import { PATTERN_PLAIN_WGSL } from '../../../../visibility/tessellation/patchWgsl.ts'
+} from '../diceSetupWgsl.ts'
+import { pointDisplacement } from '../domainWgsl.ts'
+import { PATTERN_PLAIN_WGSL } from '../patchWgsl.ts'
 import {
   TESS_LISTS_WGSL,
   TESS_READ_PLAIN_WGSL,
-} from '../../../../visibility/tessellation/queueWgsl.ts'
-import { visTriangle } from '../../../../visibility/visWords.ts'
-import { DRAW_LIFT_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
-import { VSM_CONSTANTS_WGSL } from '../constants.ts'
-import type { VsmLayout } from '../layout.ts'
-import { VSM_CASTER_PROJECTION_WGSL } from '../render/renderCasterWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../render/renderParamsWgsl.ts'
-import { VSM_RENDER_DEPTH_WGSL, VSM_RENDER_NO_PAGE_WGSL } from '../render/renderRasterWgsl.ts'
+} from '../queueWgsl.ts'
+import { visTriangle } from '../../../visibility/visWords.ts'
+import { DRAW_LIFT_WGSL } from '../../../lighting/shadows/classic/atlas/atlasTileWgsl.ts'
+import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
+import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
+import { VSM_CASTER_PROJECTION_WGSL } from '../../../lighting/shadows/vsm/render/renderCasterWgsl.ts'
+import { VSM_RENDER_RECORD_WGSL, VSM_VIEW_WORDS_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_DEPTH_WGSL, VSM_RENDER_NO_PAGE_WGSL } from '../../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
 import {
   VSM_SOFTWARE_PLACE_WGSL,
   VSM_SOFTWARE_WINDOW_FRAME,
   vsmSoftwarePixelText,
-} from '../render/windowRasterWgsl.ts'
-import { vsmBindingsWgsl, type VsmBindingSpec } from '../resources.ts'
+} from '../../../lighting/shadows/vsm/render/windowRasterWgsl.ts'
+import { vsmBindingsWgsl, type VsmBindingSpec } from '../../../lighting/shadows/vsm/resources.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 
 /** Group 2 of the dicing's stages: the pool's slice the entry writes (atomic; the layer's, which the group names)
@@ -140,7 +140,7 @@ fn diceDraw(micro:Tri,mode:u32){rasterRect(micro,mode);}`,
 
 /**
  * THE SHADOW MAPS' SOFTWARE RASTER OF THE PATCHES, one compute kernel as the image's dicing is
- * (`../../../../visibility/tessellation/diceWgsl.ts`, whose group it shares: `diceKernelText`): a group takes
+ * (`../diceWgsl.ts`, whose group it shares: `diceKernelText`): a group takes
  * `patchesPerGroup` visible patches of the chain's list one after another (`vsmTessSplit` listed them), dices
  * each into the group's memory — a vertex a thread, its barycentric point of the source triangle (`diceVertex`),
  * pushed along its normal by the displacement (`pointDisplacement`) and placed on its record's window of pages
@@ -155,7 +155,7 @@ fn diceDraw(micro:Tri,mode:u32){rasterRect(micro,mode);}`,
  * and have an entry point each (`DICE_LAYERS`), each binding the one slice of the pool it writes, as the casters'
  * software raster does where the device has no storage buffer for both.
  *
- * Group 0 the shadow page group's compute twin (`../../casters/pageGroup.ts`: the page rows' five storage buffers),
+ * Group 0 the shadow page group's compute twin (`../../../lighting/shadows/casters/pageGroup.ts`: the page rows' five storage buffers),
  * 1 the tessellation's (`TESS_PROGRAMS.shadowDice`: its uniform, `tess` and the data atlas's page table), 2
  * the pool's slice and the maps' uniforms (`VSM_TESS_DICE_SPECS`): the eight storage buffers every device holds, the
  * records, the maps' projections and the page table being read from the windows (`WINDOW_WORDS`).

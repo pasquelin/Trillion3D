@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { PATTERN_FLIP } from './tessellation/contract.ts'
 import { patchRun } from './patchRun.fixture.ts'
 import { patternIndex } from './tessellation/patternIndex.fixture.ts'
-import { diceSource } from './tessellation/diceWgsl.ts'
-import { splitSource } from './tessellation/splitWgsl.ts'
+import { diceSource } from '../modules/displacement/diceWgsl.ts'
+import { splitSource } from '../modules/displacement/splitWgsl.ts'
 import { functionsOf } from '../materials/texture/shaderRule.fixture.ts'
 
 test('a patch’s corner survives its encoding to a word, and its three weights still sum to one', () => {

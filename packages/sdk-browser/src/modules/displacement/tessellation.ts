@@ -1,5 +1,5 @@
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
-import type { GpuRasterInput } from '../raster/types.ts'
+import type { GpuRasterInput } from '../../visibility/raster/types.ts'
 import {
   LIST_TESS_DISPATCH,
   MODE_DEPTH,
@@ -7,7 +7,7 @@ import {
   RASTER_PASS_MAIN,
   headerWord,
   type RasterPass,
-} from '../raster/contract.ts'
+} from '../../visibility/raster/contract.ts'
 import {
   DISPATCH_DICE,
   DISPATCH_RESUME,
@@ -19,13 +19,13 @@ import {
   OCCLUSION_POST,
   PASS_DISPATCH_WORDS,
   dispatchOffset,
-} from './contract.ts'
+} from '../../visibility/tessellation/contract.ts'
 import { createTessellationGroups, type PassPyramid } from './groups.ts'
 import { createTessellationPrograms } from './programs.ts'
-import { growCapacity } from './growth.ts'
+import { growCapacity } from '../../visibility/tessellation/growth.ts'
 import { createTessellationLosses } from './losses.ts'
 import { createTessellationResources } from './resources.ts'
-import type { TessellationOcclusion } from './input.ts'
+import type { TessellationOcclusion } from '../../visibility/tessellation/input.ts'
 import type { TessellationResources } from './resources.ts'
 import {
   TESS_CHAIN_SHADOW,
@@ -36,7 +36,7 @@ import {
   type TessellationSettings,
   type TessellationSight,
   type TessellationView,
-} from './uniform.ts'
+} from '../../visibility/tessellation/uniform.ts'
 import type { DisplacementRecords } from '../../materials/table/displacementRecord.ts'
 
 /** Dispatches a pass's levels encode: the seeding, then a plan and a split for each level, then the
@@ -190,7 +190,7 @@ function passSight(
 }
 
 /**
- * What the shadow maps' chain shares with the cut's (`../../lighting/shadows/vsm/tessellation/`): the
+ * What the shadow maps' chain shares with the cut's (`./shadows/`): the
  * buffers it runs in. Its two chains' uniforms — the main pass's and the post pass's, as the cut's two
  * passes — are written once an image, with the displaced surfaces' records (`prepare`: the image's threshold,
  * the settings and the shadow maps' level-of-detail scale), and again where the raster keeps a pyramid
@@ -252,7 +252,7 @@ function shadowSide(resources: TessellationResources, write: ReturnType<typeof u
  * - `encodeDice` (inside a raster mode's compute pass): the dicing of the pass's visible patches into
  *   the visibility buffer, in the mode's rule.
  * `asked` is the capacity the settings name; a held instance is made again when it moves
- * (`../raster/raster.ts`); `clipping` the project switch of the view's plane, which the splitting's
+ * (`../../visibility/raster/raster.ts`); `clipping` the project switch of the view's plane, which the splitting's
  * text follows as every program's does. Everything it holds is given back by `dispose`.
  */
 export function createTessellation(

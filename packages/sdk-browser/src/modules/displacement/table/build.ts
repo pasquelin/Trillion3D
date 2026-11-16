@@ -1,4 +1,4 @@
-import { TABLE_DATA_WORD, TABLE_SIZE } from '../contract.ts'
+import { TABLE_DATA_WORD, TABLE_SIZE } from '../../../visibility/tessellation/contract.ts'
 import { pattern } from './remesh.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 

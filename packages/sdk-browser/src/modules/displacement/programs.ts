@@ -1,13 +1,13 @@
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
-import { MODE_DEPTH, MODE_ID } from '../raster/contract.ts'
-import { tessLayoutEntries, type TessProgram } from './bindings.ts'
+import { MODE_DEPTH, MODE_ID } from '../../visibility/raster/contract.ts'
+import { tessLayoutEntries, type TessProgram } from '../../visibility/tessellation/bindings.ts'
 import { diceSource } from './diceWgsl.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { diceMasks } from './diceMasks.ts'
 import { NO_RASTERS, type GraphRasters } from '../../materials/graph/graphRasters.ts'
-import { diceWpo, tessellationWpo } from '../shader/wpoSets.ts'
+import { diceWpo, tessellationWpo } from '../../visibility/shader/wpoSets.ts'
 import { planSource } from './planWgsl.ts'
 import { seedSource } from './seedWgsl.ts'
 import { splitSource } from './splitWgsl.ts'
@@ -40,7 +40,7 @@ function tessellationModules(
 
 /**
  * The tessellation's pipelines, one for each kernel and none for a pass: what a pass differs by
- * travels in its uniform (`uniform.ts`). Each program has a bind group layout of its own
+ * travels in its uniform (`../../visibility/tessellation/uniform.ts`). Each program has a bind group layout of its own
  * (`TESS_PROGRAMS`) and its own module; every pipeline is prepared off the frame (`ask`), which the
  * frame is held on, and compiled on a device only when a displaced surface is drawn.
  *

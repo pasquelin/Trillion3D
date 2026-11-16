@@ -1,16 +1,16 @@
-import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graphRasters.ts'
-import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../../gpu/core/computeStages.ts'
-import { groupWidth, groupWidthConstants } from '../../../../gpu/dispatch/grid.ts'
+import { NO_RASTERS, type GraphRasters } from '../../../materials/graph/graphRasters.ts'
+import { COMPUTE, computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
+import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
 import {
   tessLayoutEntries,
   type TessProgram,
-} from '../../../../visibility/tessellation/bindings.ts'
-import { planSource } from '../../../../visibility/tessellation/planWgsl.ts'
-import { vsmBindGroupLayoutEntries } from '../resources.ts'
-import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
-import type { VsmLayout } from '../layout.ts'
-import { vsmRenderParamsEntry } from '../render/renderParams.ts'
+} from '../../../visibility/tessellation/bindings.ts'
+import { planSource } from '../planWgsl.ts'
+import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
+import { vsmOcclusionEntries } from '../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
+import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
+import { vsmRenderParamsEntry } from '../../../lighting/shadows/vsm/render/renderParams.ts'
 import { VSM_TESS_PROJECTION_SPECS, vsmTessArgsSource, vsmTessSource } from './shadowKernelsWgsl.ts'
 import { DICE_LAYERS, VSM_TESS_DICE_SPECS, vsmTessDiceWgsl } from './shadowDiceWgsl.ts'
 import {
@@ -18,9 +18,9 @@ import {
   VSM_WINDOW_SPECS,
   vsmWindowFillSource,
 } from './shadowWindowWgsl.ts'
-import { shadowPageComputeLayout } from '../../casters/pageGroup.ts'
-import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
-import { patchWpo, shadowSplitWpo } from '../../../../visibility/shader/wpoSets.ts'
+import { shadowPageComputeLayout } from '../../../lighting/shadows/casters/pageGroup.ts'
+import { shadowMasks } from '../../../visibility/shader/maskSets.ts'
+import { patchWpo, shadowSplitWpo } from '../../../visibility/shader/wpoSets.ts'
 
 /** The bind group layouts of the programs: the tessellation's group of each, by the name
  *  `TESS_PROGRAMS` gives it, the view pass's lists (parameters at a dynamic offset, counters and sorted records), the maps'

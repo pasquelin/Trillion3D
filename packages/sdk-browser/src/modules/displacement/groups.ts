@@ -2,13 +2,13 @@ import { atlasEntries } from '../../gpu/bind/bindEntries.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { VIS_UNIFORM_BYTES } from '../../gpu/bind/bindLayout.ts'
 import { bufferEntry, resourceEntry } from '../../gpu/bind/liveEntries.ts'
-import type { GpuRasterInput } from '../raster/types.ts'
+import type { GpuRasterInput } from '../../visibility/raster/types.ts'
 import {
   TESS_BINDINGS as B,
   TESS_PROGRAMS,
   type TessBinding,
   type TessProgram,
-} from './bindings.ts'
+} from '../../visibility/tessellation/bindings.ts'
 import type { TessellationResources } from './resources.ts'
 
 /** The pyramid a pass's occlusion test reads and its levels uniform: the pass's own, set as the pass
@@ -120,7 +120,7 @@ function bindingEntries(
  * The tessellation's bind groups, one for each program and pass of the cut, each made again only
  * when a resource it names moved (`createWebgpuBindIdentity`): the frame's geometry, page table,
  * atlas and visibility uniform — at the offset of the pass's entry, as the binning's group does
- * (`../raster/bindings.ts`) — and what the tessellation owns. The input is the frame's, read live.
+ * (`../../visibility/raster/bindings.ts`) — and what the tessellation owns. The input is the frame's, read live.
  */
 export function createTessellationGroups(
   device: GPUDevice,

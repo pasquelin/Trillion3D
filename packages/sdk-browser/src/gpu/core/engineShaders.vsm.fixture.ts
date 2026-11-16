@@ -48,9 +48,9 @@ import { vsmDescentWgsl } from '../../lighting/shadows/vsm/traversal/traversalWg
 import {
   vsmTessArgsSource,
   vsmTessSource,
-} from '../../lighting/shadows/vsm/tessellation/shadowKernelsWgsl.ts'
-import { vsmTessDiceWgsl } from '../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts'
-import { vsmWindowFillSource } from '../../lighting/shadows/vsm/tessellation/shadowWindowWgsl.ts'
+} from '../../modules/displacement/shadows/shadowKernelsWgsl.ts'
+import { vsmTessDiceWgsl } from '../../modules/displacement/shadows/shadowDiceWgsl.ts'
+import { vsmWindowFillSource } from '../../modules/displacement/shadows/shadowWindowWgsl.ts'
 import { vsmPerLightProjectionWgsl } from '../../lighting/shadows/vsm/projection/perLightProjectionWgsl.ts'
 import { vsmPruneLightGridWgsl } from '../../lighting/shadows/vsm/projection/lightGridWgsl.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'

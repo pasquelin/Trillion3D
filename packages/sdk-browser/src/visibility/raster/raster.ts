@@ -25,7 +25,7 @@ import { createDepthSeed } from './depthSeed.ts'
 import { listsBuffer, rasterRoom } from './room.ts'
 import type { GpuRasterInput } from './types.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import type { Tessellation } from '../tessellation/tessellation.ts'
+import type { Tessellation } from '../../modules/displacement/tessellation.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
@@ -185,7 +185,7 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
     ...rasterEncoders(r),
     ...rasterRoom(r, rasters, clipping),
     /** The tessellation held now: the shadow maps' chain runs in its buffers
-     *  (`../../lighting/shadows/vsm/tessellation/shadowChain.ts`). */
+     *  (`../../modules/displacement/shadows/shadowChain.ts`). */
     get tessellation() {
       return r.tessellation
     },

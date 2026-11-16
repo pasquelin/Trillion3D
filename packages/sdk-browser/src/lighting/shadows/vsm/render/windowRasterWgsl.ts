@@ -9,7 +9,7 @@ import { VSM_RENDER_RECORD_WGSL, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from './rend
 
 /**
  * THE WINDOW THE SOFTWARE RASTER DRAWS ON, shared by its two users: the casters' records
- * (`renderSoftwareWgsl.ts`) and the displaced surfaces' patches (`../tessellation/shadowDiceWgsl.ts`). It owns the group's
+ * (`renderSoftwareWgsl.ts`) and the displaced surfaces' patches (`../../../../modules/displacement/shadows/shadowDiceWgsl.ts`). It owns the group's
  * state — the record the group rasters (`swGroup`, read by its first lane), its map's view for each lane (`swRaw`) and the pool origin
  * of each page of the window (`swPool`, `SW_SIDE` pages a side; the page's physical address, x | y << 16, or `VSM_RENDER_NO_PAGE`
  * where it is not one to draw or past the record's rect: the group's page table cache) —, the frame the setup rasters on, a world

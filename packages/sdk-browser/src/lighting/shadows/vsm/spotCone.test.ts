@@ -11,8 +11,8 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { Mat, Mat3 } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { VSM_TESS_VIEW_WGSL } from './tessellation/shadowViewWgsl.ts'
-import { CORNER_FACTORS_WGSL } from '../../../visibility/tessellation/viewWgsl.ts'
+import { VSM_TESS_VIEW_WGSL } from '../../../modules/displacement/shadows/shadowViewWgsl.ts'
+import { CORNER_FACTORS_WGSL } from '../../../modules/displacement/viewWgsl.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { PROJECTION, VIEW } from './clipmap.fixture.ts'
 import { addVsmLocalLightShadow, vsmLocalViewData } from './localLight.ts'
@@ -117,7 +117,7 @@ test('a spot of no depth range (its range rounds to 0.001 m) takes a finite proj
 })
 
 // The patches of a displaced surface are cut and judged by the view of the window of shadow map pages
-// their record draws (`vsmTessView`, `vsmTessOnWindow`, `./tessellation/shadowViewWgsl.ts`), from the
+// their record draws (`vsmTessView`, `vsmTessOnWindow`, `../../../modules/displacement/shadows/shadowViewWgsl.ts`), from the
 // map's record. (A pair drew one page; a record draws a window of up to four pages a side.)
 const TESS_VIEW = wgslBlock('tessView', [VSM_TESS_VIEW_WGSL], '')
 const tessView = shaderRun<{

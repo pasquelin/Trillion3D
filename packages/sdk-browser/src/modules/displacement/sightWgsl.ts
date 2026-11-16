@@ -1,7 +1,7 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { boxBehindPlane } from '../../../../math/src/wgsl/geometry.ts'
 import { PYRAMID_BOX_WGSL } from '../../geometry/dag/shader/occlusionWgsl.ts'
-import { OCCLUSION_MAIN, OCCLUSION_POST } from './contract.ts'
+import { OCCLUSION_MAIN, OCCLUSION_POST } from '../../visibility/tessellation/contract.ts'
 import { BOX3 } from './patchWgsl.ts'
 
 /** What the view makes of a patch's box (`patchSight`): none of the image (`SIGHT_GONE`), seen (1), or

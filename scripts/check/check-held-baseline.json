@@ -173,7 +173,7 @@
   "packages/sdk-browser/src/session/world/sharedDevice.ts:current": "The engine's one device while a world draws on it: each world takes itself out at its dispose, and the last one lets the device go.",
   "packages/sdk-browser/src/visibility/passes/binning.ts:steps": "`deform` is a module function (`deformClusters`) or none; the steps' runtime lives in the frame record `running`.",
   "packages/sdk-browser/src/visibility/raster/pixelWgsl.ts:VIS_WRITES": "WGSL declarations keyed by their buffer and plane names, one per host kind.",
-  "packages/sdk-browser/src/visibility/tessellation/resources.ts:table": "The tessellation table, built once from constants: typed arrays of numbers.",
+  "packages/sdk-browser/src/modules/displacement/resources.ts:table": "The tessellation table, built once from constants: typed arrays of numbers.",
   "packages/sdk-browser/src/wasm/sdkWasm.ts:identity": "The digest of the engine's kernels module bytes, taken once for the page.",
   "packages/sdk-browser/src/wasm/sdkWasm.ts:instantiated": "The bytes the page's one kernels module was instantiated from, kept for its digest (`sdkWasmIdentity`).",
   "packages/sdk-browser/src/wasm/sdkWasm.ts:pending": "The page's one instantiation of the engine's kernels module, shared by every session.",

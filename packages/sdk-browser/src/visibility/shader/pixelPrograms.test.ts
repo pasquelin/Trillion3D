@@ -61,7 +61,7 @@ test('the offset depth pushes a pixel away along the camera vector and never bri
 })
 
 test('the dicing reads the height where a graph gives it: one `diceHeight`, the map’s unless the surface’s record names a graph', async () => {
-  const { diceSource } = await import('../tessellation/diceWgsl.ts')
+  const { diceSource } = await import('../../modules/displacement/diceWgsl.ts')
   const count = (text: string) => text.match(/fn diceHeight\(/g)?.length ?? 0
   const plain = diceSource()
   assert.equal(count(plain), 1)

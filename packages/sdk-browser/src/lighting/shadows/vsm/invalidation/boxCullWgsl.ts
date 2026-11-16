@@ -25,7 +25,7 @@ export const VSM_OFFSET_GROWS_WGSL = wgslFn(
 /** A map's lens at mip `mip`: the pixels a unit spans at depth one (an orthographic view's a
  *  unit), its near plane (none for an orthographic view) and whether it is a perspective view — the
  *  `lens` of `vsmRenderEdgeScales`. The cull's, the shadow views'
- *  descent's and the patches' (`../tessellation/shadowViewWgsl.ts`). */
+ *  descent's and the patches' (`../../../../modules/displacement/shadows/shadowViewWgsl.ts`). */
 export const VSM_VIEW_LENS_WGSL = wgslBlock(
   'VSM_VIEW_LENS_WGSL',
   [VSM_CONSTANTS_WGSL],
@@ -40,7 +40,7 @@ fn vsmViewLens(viewToClip:mat4x4f,mip:u32)->VsmViewLens{
 /**
  * The frustum cull of a box given in clip space, the pixels it covers and the mip level covering a
  * rect, which read no page table nor mark: the part of `VSM_BOX_CULL_WGSL` that the patches of a
- * displaced surface in a shadow map are judged by too (`../tessellation/shadowViewWgsl.ts`) and the
+ * displaced surface in a shadow map are judged by too (`../../../../modules/displacement/shadows/shadowViewWgsl.ts`) and the
  * occlusion's test (`../occlusion/occlusionTestWgsl.ts`).
  */
 export const VSM_BOX_VIEW_WGSL = wgslBlock(

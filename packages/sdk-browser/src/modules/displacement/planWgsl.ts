@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { ceilDivWgsl } from '../../../../math/src/wgsl/integer.ts'
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
-import { TESS_DECLARATIONS as D } from './bindings.ts'
+import { TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
 import {
   ARG_END,
   ARG_LEVEL,
@@ -14,7 +14,7 @@ import {
   DISPATCH_RESUME,
   DISPATCH_SPLIT,
   MAX_SPLIT_LEVELS,
-} from './contract.ts'
+} from '../../visibility/tessellation/contract.ts'
 import { TESS_STATE_WGSL } from './queueWgsl.ts'
 
 /**

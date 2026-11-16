@@ -1,7 +1,7 @@
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import type { TessellationLoss } from '../../../../sdk-core/src/contracts/metrics.ts'
-import { LOSS_OCCLUDED, LOSS_QUEUE, LOSS_VISIBLE, LOSS_WINDOWS, LOSS_WORDS } from './contract.ts'
-import { TESS_CHAINS } from './uniform.ts'
+import { LOSS_OCCLUDED, LOSS_QUEUE, LOSS_VISIBLE, LOSS_WINDOWS, LOSS_WORDS } from '../../visibility/tessellation/contract.ts'
+import { TESS_CHAINS } from '../../visibility/tessellation/uniform.ts'
 import type { TessellationResources } from './resources.ts'
 
 /**

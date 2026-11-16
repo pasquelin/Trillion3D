@@ -1,13 +1,13 @@
-import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
+import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import {
   FLAT_INDEX_WGSL,
   GROUP_GRID_WGSL,
   WORKGROUP_THREADS_WGSL,
-} from '../../../../gpu/dispatch/grid.ts'
+} from '../../../gpu/dispatch/grid.ts'
 import {
   TESS_DECLARATIONS as D,
   TESS_BINDINGS,
-} from '../../../../visibility/tessellation/bindings.ts'
+} from '../../../visibility/tessellation/bindings.ts'
 import {
   ARG_END,
   ARG_START,
@@ -20,36 +20,36 @@ import {
   OCCLUSION_POST,
   LOSS_WINDOWS,
   PATCH_WORDS,
-} from '../../../../visibility/tessellation/contract.ts'
-import { PATTERN_WGSL, seededWhole } from '../../../../visibility/tessellation/patchWgsl.ts'
-import { DICE_ARGS_WGSL, RESUME_ARGS_WGSL } from '../../../../visibility/tessellation/planWgsl.ts'
+} from '../../../visibility/tessellation/contract.ts'
+import { PATTERN_WGSL, seededWhole } from '../patchWgsl.ts'
+import { DICE_ARGS_WGSL, RESUME_ARGS_WGSL } from '../planWgsl.ts'
 import {
   QUEUE_WGSL,
   TESS_LISTS_WGSL,
   TESS_STATE_WGSL,
   occludePatchText,
   resumeKernelText,
-} from '../../../../visibility/tessellation/queueWgsl.ts'
-import { PATCH_SHAPE_WGSL } from '../../../../visibility/tessellation/shapeWgsl.ts'
-import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../../../../visibility/shader/pageWgsl.ts'
+} from '../queueWgsl.ts'
+import { PATCH_SHAPE_WGSL } from '../shapeWgsl.ts'
+import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../../../visibility/shader/pageWgsl.ts'
 import {
   PAGE_NORMAL_WGSL,
   PAGE_POINTS_WGSL,
-} from '../../../../visibility/shader/pageGeometryWgsl.ts'
-import { visTriangle } from '../../../../visibility/visWords.ts'
-import { vsmBindingsWgsl } from '../resources.ts'
-import type { VsmLayout } from '../layout.ts'
-import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../render/renderParamsWgsl.ts'
+} from '../../../visibility/shader/pageGeometryWgsl.ts'
+import { visTriangle } from '../../../visibility/visWords.ts'
+import { vsmBindingsWgsl } from '../../../lighting/shadows/vsm/resources.ts'
+import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
+import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
 import { vsmTessRecordWgsl } from './shadowViewWgsl.ts'
 import { vsmPatchSightWgsl } from './shadowSightWgsl.ts'
 import { VSM_WINDOW_STATE_WGSL } from './shadowWindowWgsl.ts'
-import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
-import { materialTableWgsl } from '../../../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
+import { NO_WPO, type WpoSet } from '../../../materials/graph/wpoProgram.ts'
+import { materialTableWgsl } from '../../../materials/table/materialWgsl.ts'
+import { wpoGraphWgsl } from '../../../visibility/shader/wpoGraphWgsl.ts'
 
 /**
  * THE SHADOW MAPS' CHAIN OF PATCHES, over the records of a view pass of the casters
- * (`../render/renderPass.ts`): a displaced surface's record, marked by the cull
+ * (`../../../lighting/shadows/vsm/render/renderPass.ts`): a displaced surface's record, marked by the cull
  * (`VSM_RENDER_CAND_TESSELLATED`, bit 23 of the record), is a window of map pages the surface casts
  * into. Its triangles are not drawn as they are: `vsmTessSeed` judges each as a patch by the map's view.
  * One that no edge asks to cut finer than `SEED_SPLIT_LIMIT` and that reaches the window is listed visible

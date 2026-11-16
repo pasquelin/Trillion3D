@@ -3,12 +3,12 @@
 // a CPU reference covers, through the pages of its window, at the depth of its plane.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { functionsOf, wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
-import { SUBPIXEL_SAMPLES } from '../../../../visibility/raster/contract.ts'
-import { FLAG_DOUBLE } from '../../../../visibility/types.ts'
-import { TESS_PROGRAMS, tessLayoutEntries } from '../../../../visibility/tessellation/bindings.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { functionsOf, wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { SUBPIXEL_SAMPLES } from '../../../visibility/raster/contract.ts'
+import { FLAG_DOUBLE } from '../../../visibility/types.ts'
+import { TESS_PROGRAMS, tessLayoutEntries } from '../../../visibility/tessellation/bindings.ts'
 import {
   ARG_VISIBLE,
   ARG_VISIBLE_STATIC,
@@ -22,16 +22,16 @@ import {
   WINDOW_VIEW_RECORDS,
   WINDOW_VIEW_WORDS,
   WINDOW_WORDS,
-} from '../../../../visibility/tessellation/contract.ts'
-import { wgslBindingNumbers } from '../../../../gpu/core/wgslBindings.fixture.ts'
-import { WORKGROUP_THREADS } from '../../../../gpu/dispatch/grid.ts'
-import { shadowPageComputeEntries } from '../../casters/pageGroup.ts'
-import { VSM_PAGE_TEXELS } from '../constants.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
-import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../render/renderParamsWgsl.ts'
-import { vsmRenderSoftwareWgsl } from '../render/renderSoftwareWgsl.ts'
-import { VSM_SOFTWARE_SLOTS } from '../render/windowRasterWgsl.ts'
-import { vsmBindGroupLayoutEntries } from '../resources.ts'
+} from '../../../visibility/tessellation/contract.ts'
+import { wgslBindingNumbers } from '../../../gpu/core/wgslBindings.fixture.ts'
+import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
+import { shadowPageComputeEntries } from '../../../lighting/shadows/casters/pageGroup.ts'
+import { VSM_PAGE_TEXELS } from '../../../lighting/shadows/vsm/constants.ts'
+import { SUNS_LAYOUT } from '../../../lighting/shadows/vsm/layout.fixture.ts'
+import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../lighting/shadows/vsm/render/renderParamsWgsl.ts'
+import { vsmRenderSoftwareWgsl } from '../../../lighting/shadows/vsm/render/renderSoftwareWgsl.ts'
+import { VSM_SOFTWARE_SLOTS } from '../../../lighting/shadows/vsm/render/windowRasterWgsl.ts'
+import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
 import {
   DICE_LAYERS,
   VSM_TESS_DICE_POOL_GROUP,

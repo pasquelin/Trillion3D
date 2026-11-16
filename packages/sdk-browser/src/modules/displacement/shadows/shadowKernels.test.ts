@@ -2,17 +2,17 @@
 // scales its factors by the shadows' level of detail, and the uniform carries that scale.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { functionsOf } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { TESS_UNIFORM } from '../../../../visibility/tessellation/uniform.ts'
-import { writtenUniform } from '../../../../visibility/tessellation/uniform.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { functionsOf } from '../../../materials/texture/shaderRule.fixture.ts'
+import { TESS_UNIFORM } from '../../../visibility/tessellation/uniform.ts'
+import { writtenUniform } from '../uniform.fixture.ts'
+import { SUNS_LAYOUT } from '../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmTessSource } from './shadowKernelsWgsl.ts'
-import { splitSource } from '../../../../visibility/tessellation/splitWgsl.ts'
-import { seedSource } from '../../../../visibility/tessellation/seedWgsl.ts'
+import { splitSource } from '../splitWgsl.ts'
+import { seedSource } from '../seedWgsl.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 import { vsmPatchSightWgsl } from './shadowSightWgsl.ts'
-import { shadowLodScale, shadowSelectionPixelError } from '../frame/shadowLodScale.ts'
-import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
+import { shadowLodScale, shadowSelectionPixelError } from '../../../lighting/shadows/vsm/frame/shadowLodScale.ts'
+import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 
 test('the seeding lists a triangle that asks for no more than the immediate limit at once, on the window and in sight, and queues any other whole', () => {
   const source = vsmTessSource(SUNS_LAYOUT)

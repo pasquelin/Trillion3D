@@ -1,22 +1,22 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
-import { PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL } from '../shader/pageWgsl.ts'
-import { PAGE_POINTS_WGSL } from '../shader/pageGeometryWgsl.ts'
-import { visTriangle } from '../visWords.ts'
+import { PAGE_INFO_STRUCT_WGSL, VIS_UNIFORMS_WGSL } from '../../visibility/shader/pageWgsl.ts'
+import { PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
+import { visTriangle } from '../../visibility/visWords.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
-import { wpoGraphWgsl } from '../shader/wpoGraphWgsl.ts'
-import { TESS_DECLARATIONS as D } from './bindings.ts'
-import { BARYCENTRIC_ONE, SEED_SPLIT_LIMIT } from './contract.ts'
+import { wpoGraphWgsl } from '../../visibility/shader/wpoGraphWgsl.ts'
+import { TESS_DECLARATIONS as D } from '../../visibility/tessellation/bindings.ts'
+import { BARYCENTRIC_ONE, SEED_SPLIT_LIMIT } from '../../visibility/tessellation/contract.ts'
 import { CHILDREN_WGSL, QUEUE_WGSL, resumeKernelText } from './queueWgsl.ts'
 import { coarseFactors, seededWhole } from './patchWgsl.ts'
 import { CORNER_FACTORS_WGSL, MAIN_VIEW_WGSL, WORLD_SCALE_WGSL } from './viewWgsl.ts'
-import { TESSELLATED_FLAGS_WGSL } from './rowWgsl.ts'
-import { LIST_TESS_AT, LIST_TESS_COUNT } from '../raster/contract.ts'
+import { TESSELLATED_FLAGS_WGSL } from '../../visibility/tessellation/rowWgsl.ts'
+import { LIST_TESS_AT, LIST_TESS_COUNT } from '../../visibility/raster/contract.ts'
 
 /**
  * THE SEEDING of the patches, one workgroup a cluster of the pass's list of tessellated clusters
- * (`LIST_TESS_COUNT`, `../raster/contract.ts`), in the compute pass of the pass's binning: the cut
+ * (`LIST_TESS_COUNT`, `../../visibility/raster/contract.ts`), in the compute pass of the pass's binning: the cut
  * left the clusters whose surface the frame tessellates to it (`VIS_TAG_TESSELLATED`,
  * `../../geometry/dag/shader/visibleWgsl.ts`), which the bins listed. Each triangle of a cluster is
  * measured — the factors of its three edges (`cornerFactors`), from the world

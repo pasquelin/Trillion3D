@@ -6,7 +6,7 @@ import {
   SEED_SPLIT_LIMIT,
   TABLE_STRIDE,
   TABLE_SIZE,
-} from './contract.ts'
+} from '../../visibility/tessellation/contract.ts'
 
 /**
  * A triangle's patches, as the shaders read them: a patch is a sub-triangle of a source triangle,
