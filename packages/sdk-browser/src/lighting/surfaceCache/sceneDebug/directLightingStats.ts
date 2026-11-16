@@ -20,6 +20,9 @@ import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
  * and the figures of the update the context's header holds. Pure counts and words, no GPU.
  */
 
+/** No light apart from the atlas. */
+const NO_LIGHTS: readonly { readonly slot: number }[] = Object.freeze([])
+
 /** The lights the direct update gathers, as the table counts them. */
 export interface DirectLightCounts {
   lights: number
@@ -30,25 +33,35 @@ export interface DirectLightCounts {
   ies: boolean
 }
 
-/** The lights of the scene sorted as the direct update gathers them. */
+/** Whether a light of `slot` is among `lights`. */
+function holdsSlot(lights: readonly { readonly slot: number }[], slot: number) {
+  for (let at = 0; at < lights.length; at++) if (lights[at]!.slot === slot) return true
+  return false
+}
+
+/** The lights of the scene sorted as the direct update gathers them, written into `counts` (the
+ *  table's, every image it shows: nothing made). */
 export function directLightCounts(
   rt: WebgpuPagesRuntime,
   settings: SurfaceCacheSettings,
-): DirectLightCounts {
-  const { store } = rt.lights
-  const functions = lightFunctionsDrawn(rt) && store.lightFunctionCount > 0
-  const unbatched = new Set<number>(
-    functions ? standaloneLightFunctions(rt).map((l) => l.slot) : [],
-  )
-  const perType = lightTilesPerType(settings.surfaceCacheDirectLightingBatchShadows)
-  const counts: DirectLightCounts = {
-    lights: store.count,
+  counts: DirectLightCounts = {
+    lights: 0,
     batched: 0,
     standalone: 0,
     rect: false,
-    lightFunctions: functions,
+    lightFunctions: false,
     ies: false,
-  }
+  },
+): DirectLightCounts {
+  const { store } = rt.lights
+  const functions = lightFunctionsDrawn(rt) && store.lightFunctionCount > 0
+  // The lights evaluated apart from the atlas are never batched.
+  const unbatched = functions ? standaloneLightFunctions(rt) : NO_LIGHTS
+  const perType = lightTilesPerType(settings.surfaceCacheDirectLightingBatchShadows)
+  counts.lights = store.count
+  counts.batched = counts.standalone = 0
+  counts.rect = counts.ies = false
+  counts.lightFunctions = functions
   for (let slot = 0; slot < store.count; slot++) {
     const light = store.light(store.ids[slot]!)
     if (!light) continue
@@ -62,7 +75,7 @@ export function directLightCounts(
     counts.rect ||= kind === LIGHT_KIND.rect
     counts.ies ||= light.iesProfile !== undefined
     if (!(light.castsShadow || clouds || wearing)) continue
-    if (perType && !sun && !clouds && !unbatched.has(slot)) counts.batched++
+    if (perType && !sun && !clouds && !holdsSlot(unbatched, slot)) counts.batched++
     else counts.standalone++
   }
   return counts

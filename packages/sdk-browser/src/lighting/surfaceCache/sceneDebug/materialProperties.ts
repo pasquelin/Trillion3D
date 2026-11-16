@@ -1,6 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
+import { heldTable, tableMoved } from './heldTable.ts'
 import { createGpuPeriodicReadback } from '../../../gpu/core/periodicReadback.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../../materials/surface/physicalLobes.ts'
@@ -135,6 +136,7 @@ export function createMaterialProperties(device: GPUDevice) {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   })
   const words = new Float32Array(MATERIAL_WORDS)
+  const table = heldTable()
   const reader = createGpuPeriodicReadback(
     device,
     { label: 'Trillion3D debug material properties readback', bytes: FOUND_BYTES, eager: true },
@@ -150,7 +152,13 @@ export function createMaterialProperties(device: GPUDevice) {
       size: readonly [number, number],
     ) => encodeMaterialProperties(device, kept, rt, encoder, cursorAt, size),
     /** The text of the view, from the result as last read back (none before the first). */
-    text: (): readonly string[] => (reader.ready ? materialPropertiesLines(words) : NO_TEXT),
+    /** The table of the material read back, written again only where what was read moved
+     *  (`tableMoved`). */
+    text(): readonly string[] {
+      if (!reader.ready) return NO_TEXT
+      if (tableMoved(table, words)) table.lines = materialPropertiesLines(words)
+      return table.lines
+    },
     /** After the image's submit: the readback's copy maps. */
     submitted: () => reader.submitted(),
     /** Gives the query and the found words back, each retired on `on` — the device the owner holds

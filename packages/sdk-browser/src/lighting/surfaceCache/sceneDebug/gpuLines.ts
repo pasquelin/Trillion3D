@@ -1,6 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { autoKernel, dispatchOn } from '../../../gpu/core/computeStages.ts'
+import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import {
   DEBUG_LINE_SPACE,
@@ -81,7 +82,55 @@ const finish = autoKernel(`${LABEL} finish`, FINISH_WGSL, 'gpuLinesFinish')
 /** A kernel of the views that append lines (`autoKernel`, made for a device). */
 export type LineStage = ReturnType<ReturnType<typeof autoKernel>>
 
-/** Runs the kernel `stage` of `device`, binding `resources` (from binding 0, in the kernel's own order, none for a binding it does not use) and, from group 1, the `more` groups the same way, over `x` × `y` workgroups, in a pass of its own. */
+/** A kernel's bind group, kept while the pipeline and the resources it names stand. */
+interface LineGroup {
+  readonly identity: WebgpuBindIdentity
+  group?: GPUBindGroup
+}
+
+/** The group of each list of resources a caller binds (`lineGroupOf`), held by the list: a caller
+ *  that keeps its list from image to image keeps its group, which goes with the list — never kept
+ *  by the device's kernels past the view that bound it. */
+const lineGroups = new WeakMap<readonly (GPUBindingResource | undefined)[], LineGroup>()
+
+/** The group `at` of `pipeline` over `bound` (by binding, none for a binding it does not use),
+ *  made again only where what it names moved: a buffer's binding by its buffer, offset and size. */
+function lineGroupOf(
+  device: GPUDevice,
+  pipeline: GPUComputePipeline,
+  at: number,
+  bound: readonly (GPUBindingResource | undefined)[],
+) {
+  let kept = lineGroups.get(bound)
+  if (!kept) lineGroups.set(bound, (kept = { identity: createWebgpuBindIdentity() }))
+  const { identity } = kept
+  const { next } = identity
+  next[0] = pipeline
+  next[1] = at
+  let n = 2
+  for (let binding = 0; binding < bound.length; binding++) {
+    const resource = bound[binding]
+    if (resource && 'buffer' in resource) {
+      next[n++] = resource.buffer
+      next[n++] = resource.offset ?? 0
+      next[n++] = resource.size ?? -1
+    } else next[n++] = resource
+  }
+  next.length = n
+  if (identity.moved() || !kept.group)
+    kept.group = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(at),
+      entries: bound.flatMap((resource, binding) => (resource ? [{ binding, resource }] : [])),
+    })
+  return kept.group
+}
+
+/** The kernels' pass: one descriptor, made once. */
+const LINE_PASS: GPUComputePassDescriptor = { label: LABEL }
+
+/** Runs the kernel `stage` of `device`, binding `resources` (from binding 0, in the kernel's own order, none for a binding it does not use) and, where given, the group
+ *  `more` at index 1 the same way, over `x` × `y` workgroups, in a pass of its own. Each group is kept while what it names stands (`lineGroupOf`): a run over the
+ *  same resources makes nothing. */
 export function runLineKernel(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -89,18 +138,13 @@ export function runLineKernel(
   resources: readonly (GPUBindingResource | undefined)[],
   x: number,
   y = 1,
-  ...more: readonly (GPUBindingResource | undefined)[][]
+  more?: readonly (GPUBindingResource | undefined)[],
 ) {
   const pipeline = stage.get()
   if (!pipeline) return
-  const groupOf = (group: number, bound: readonly (GPUBindingResource | undefined)[]) =>
-    device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(group),
-      entries: bound.flatMap((resource, binding) => (resource ? [{ binding, resource }] : [])),
-    })
-  const pass = encoder.beginComputePass({ label: LABEL })
-  more.forEach((bound, at) => pass.setBindGroup(at + 1, groupOf(at + 1, bound)))
-  dispatchOn(pass, stage, groupOf(0, resources), x, y)
+  const pass = encoder.beginComputePass(LINE_PASS)
+  if (more) pass.setBindGroup(1, lineGroupOf(device, pipeline, 1, more))
+  dispatchOn(pass, stage, lineGroupOf(device, pipeline, 0, resources), x, y)
   pass.end()
 }
 
@@ -117,8 +161,8 @@ export function createGpuLines(device: GPUDevice, capacity = GPU_LINE_CAPACITY) 
     resources: readonly (GPUBindingResource | undefined)[],
     x: number,
     y = 1,
-    ...more: readonly (GPUBindingResource | undefined)[][]
-  ) => runLineKernel(device, encoder, stage, resources, x, y, ...more)
+    more?: readonly (GPUBindingResource | undefined)[],
+  ) => runLineKernel(device, encoder, stage, resources, x, y, more)
   const uniforms = new Map<string, GPUBuffer>()
   return {
     lines,
