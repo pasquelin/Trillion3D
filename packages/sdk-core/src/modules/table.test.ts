@@ -96,6 +96,11 @@ test('a module holds the settings it is a switch over and its views frozen, none
     assert.ok(Object.isFrozen(switches) && Object.isFrozen(views), `${name}: frozen`)
 })
 
+test('the foliage module is a switch over the density of the copies that scale with it, at 0: none drawn, as while it is off', () => {
+  const foliage = ENGINE_MODULES.find(({ name }) => name === 'foliage')
+  assert.deepEqual(foliage?.switches, { foliageDensityScale: 0 })
+})
+
 test("a module's switches name settings of the world's registry, each at a value it takes", () => {
   const taken: ModuleSwitches = { shadowQuality: 0, bounce: false }
   // @ts-expect-error a name the registry holds none of
