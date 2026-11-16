@@ -19,7 +19,7 @@ import {
   askHairVelocityProgram,
   askVelocityProgram,
   createVelocity,
-  surfaceVelocityPrograms,
+  velocityProgram,
 } from './velocity.ts'
 import { executionOf } from './waveOps.ts'
 import { reducedResurrects } from './reducedReach.ts'
@@ -56,7 +56,7 @@ const drawsVelocity = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal || readsVelo
  *  one of the programs the image's tessellation waits for (`followTessellationReady`); none else. */
 export const displacedVelocityProgram = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   drawsVelocity(rt)
-    ? surfaceVelocityPrograms(device, velocityWpo(rt.vis.rasters.offsets)).displaced
+    ? velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).displaced
     : undefined
 
 /** Asks the stage's programs, off the frame, once the image draws the stage (`drawsVelocity`): the
@@ -73,7 +73,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
     askVelocityProgram(device, displaced, wpo)
     return
   }
-  const { flat, water } = surfaceVelocityPrograms(device, wpo)
+  const { flat, water } = velocityProgram(device, wpo)
   programSwapped(device, flat, rt.run.gate)
   programSwapped(device, water, rt.run.gate)
 }
