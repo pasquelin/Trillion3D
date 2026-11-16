@@ -807,9 +807,13 @@ moved. Those shadow maps' views (`lighting/shadows/vsm/debug/visualizeView.ts`, 
 renderer: a census shape draws one, and the frame's census stays the same. What the views copy for
 the CPU is mapped through the row (`PassSlotCode.submitted`), and a session's close gives back what
 they hold (`PassSlotCode.release`): their texts, lines and readbacks, their own buffers and textures
-retired with the image that may still name them; the programs made once a device stay. They hold
-nothing by view. There is no switch and no world's word: the row is wanted where a view is asked,
-and nothing else.
+retired with the image that may still name them, and the shadow casters' false colour its uniform
+and pipeline on the session's device, made again by the next image that draws it; the other
+programs made once a device stay. They hold nothing by view. The session's store of the screen
+probes' settings, which the surface cache's views made at every image before they moved, is made
+where it was, by the frame (`encodeOverImage`), whatever the row's code: the frame's metrics publish
+it. There is no switch and no world's word: the row is wanted where a view is asked, and nothing
+else.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
