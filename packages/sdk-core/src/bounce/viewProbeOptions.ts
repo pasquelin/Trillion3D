@@ -100,7 +100,7 @@ export interface DiffuseGridSettings {
   /** The bias off the surface, along its normal and toward the eye, the occlusion of a probe is read at, in metres. */
   occlusionBias: number
   /** The radius of the near occlusion the field gathers with, in pixels. */
-  shortRangeRadius: number
+  nearOcclusionRadius: number
   /** The reductions the pixels' interpolation runs at and the probes' marks are made at (on top of it). */
   interpolateDownsample: number
   markDownsample: number
@@ -1613,7 +1613,7 @@ function diffuseGridOf(values: ViewProbeValues): DiffuseGridSettings {
     mipmaps: values.diffuseGridNumMipmaps,
     atlasProbes: values.diffuseGridProbeAtlasResolutionInProbes,
     occlusionBias: values.diffuseGridProbeOcclusionBias,
-    shortRangeRadius: values.diffuseGridNearOcclusionRadius,
+    nearOcclusionRadius: values.diffuseGridNearOcclusionRadius,
     interpolateDownsample: values.diffuseGridInterpolateDownsampleFactor,
     markDownsample: values.diffuseGridMarkProbesDownsampleFactor,
     adaptivePlacement: values.diffuseGridAdaptivePlacement,

@@ -28,7 +28,7 @@ const readings = new WeakMap<WebgpuPagesRuntime, Reading>()
 /** What the mode is decided from (`ambientOcclusionMode`), refilled at each reading. */
 const modeInput = { enabled: false, withViewProbes: false, rayTraced: { wanted: false } }
 /** The image's indirect light as the row reads it; the code reads it into its state's own. */
-const rowIndirect: IndirectLightState = { bounce: false, shortRange: true }
+const rowIndirect: IndirectLightState = { bounce: false, nearOcclusion: true }
 
 /** The occlusion's settings as `rt` holds them now (`resolveAmbientOcclusion`). */
 function settingsOf(rt: WebgpuPagesRuntime) {
@@ -73,7 +73,7 @@ export function occlusionMode(
   modeInput.withViewProbes = settings.withViewProbes
   modeInput.rayTraced.wanted = traced
   indirect.bounce = rt.bounce.wanted
-  indirect.shortRange = readNearOcclusion(rt)
+  indirect.nearOcclusion = readNearOcclusion(rt)
   return ambientOcclusionMode(modeInput, indirect)
 }
 

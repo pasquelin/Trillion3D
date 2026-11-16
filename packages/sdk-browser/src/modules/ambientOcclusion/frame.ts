@@ -104,7 +104,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
     rayTraced: rayTracedMethod(settings.rayTraced),
     denoised: false,
     history,
-    indirect: { bounce: false, shortRange: true },
+    indirect: { bounce: false, nearOcclusion: true },
     needed: undefined,
     image: {
       view: [0, 0],

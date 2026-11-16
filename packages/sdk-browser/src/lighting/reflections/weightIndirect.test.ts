@@ -49,7 +49,7 @@ const indirect = (read: boolean, only: boolean, sky = false) =>
       clothDiffuse: (rgb: number[]) => [...rgb, 1],
       screenDiffuse: () => [0.1, 0.2, 0.3],
       bounceLighting: () => [1, 1, 1],
-      screenShortRange: () => [0.5, 0.5, 0.5],
+      screenNearOcclusion: () => [0.5, 0.5, 0.5],
       screenNearBounceAt: () => [0, 0, 0],
       lambertDiffuse: () => [0, 0, 0],
       screenRoughAt: () => [2, 2, 2],
