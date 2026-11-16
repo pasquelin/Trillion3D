@@ -6,14 +6,18 @@ export type RenderCommands = GPURenderCommandsMixin & GPUBindingCommandsMixin
 /** Records into `encoder` the stream `key` describes, reading what it names from it — directly,
  *  or through the few identities and revisions that decide it, walked here on a miss alone —;
  *  what it returns is held with the bundle, the `note` every replay gives back. `K` names the
- *  key's words past its layout, in the order the frame writes them (`BundleKey`). */
+ *  key's words past its layout, in the order the frame writes them (`BundleKey.word`). */
 export type RecordBundle<K extends readonly unknown[] = unknown[]> = (
   encoder: GPURenderBundleEncoder,
   key: readonly [GPURenderBundleEncoderDescriptor, ...K],
 ) => unknown
 
-/** A frame's key past its layout (`keyed`): its words `K`, pushed in order. */
-type BundleKey<K extends readonly unknown[] = unknown[]> = { push(...words: K): number }
+/** A frame's key past its layout (`keyed`): its words written in order, one a call, each in place
+ *  of the last frame's — a key emptied by `length = 0` gave its store back, and the next write made
+ *  one, at each frame. */
+export interface BundleKey {
+  word(value: unknown): BundleKey
+}
 
 /** A held bundle: the one-bundle list a pass executes, and what its recording noted. */
 type Held = { bundles: GPURenderBundle[]; note: unknown }
@@ -37,18 +41,26 @@ export class RenderBundles {
    *  keyed by an identity list (`createWebgpuBindIdentity`). */
   private readonly identity: WebgpuBindIdentity
   private readonly held: (Held | undefined)[] = []
+  /** The words the frame's key holds so far, its layout first: the key is cut there at `execute`. */
+  private count = 0
+  /** The frame's key as `keyed` hands it, made once: each word written after the last. */
+  private readonly key: BundleKey = {
+    word: (value) => {
+      this.identity.next[this.count++] = value
+      return this.key
+    },
+  }
 
   constructor(capacity: number) {
     this.identity = createWebgpuBindIdentity(capacity)
   }
 
-  /** The frame's key, emptied and opened with `layout`: the attachments the bundle executes in.
-   *  With `K`, its words in one push, typed as the `RecordBundle<K>` that reads them. */
-  keyed<K extends readonly unknown[] = unknown[]>(layout: GPURenderBundleEncoderDescriptor) {
-    const { next } = this.identity
-    next.length = 0
-    next.push(layout)
-    return next as unknown as BundleKey<K>
+  /** The frame's key, opened with `layout`: the attachments the bundle executes in. Its words
+   *  follow, one `word` each, in the order the `RecordBundle` that reads them names. */
+  keyed(layout: GPURenderBundleEncoderDescriptor) {
+    this.identity.next[0] = layout
+    this.count = 1
+    return this.key
   }
 
   /** Executes in `pass` the bundle of the key the frame wrote, recorded on `device` by `record`
@@ -58,6 +70,8 @@ export class RenderBundles {
     device: GPUDevice,
     record: RecordBundle<K>,
   ) {
+    const { next } = this.identity
+    if (next.length !== this.count) next.length = this.count
     const held = this.find(device, record)
     pass.executeBundles(held.bundles)
     return held.note
