@@ -11,7 +11,7 @@ import {
   type AtlasMap,
 } from './atlasPlan.ts'
 import { planAtlas } from './atlasPlan.fixture.ts'
-import { VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
+import { PAGED_SHADOW_PAGE_TEXELS } from '../../pagedShadow/constants.ts'
 
 const tile = (words: Uint32Array, id: number) => {
   const at = atlasTileAt(id)
@@ -115,8 +115,8 @@ test('every placed tile carries the size of the atlas', () => {
 
 test('cascades are drawn at a resolution their tile fits in the atlas, a page less than its side, never below a page', () => {
   assert.equal(cascadeResolutionIn(4096, 16384), 4096)
-  assert.equal(cascadeResolutionIn(4096, 2048), 2048 - VSM_PAGE_TEXELS)
-  assert.equal(cascadeResolutionIn(4096, 64), VSM_PAGE_TEXELS)
+  assert.equal(cascadeResolutionIn(4096, 2048), 2048 - PAGED_SHADOW_PAGE_TEXELS)
+  assert.equal(cascadeResolutionIn(4096, 64), PAGED_SHADOW_PAGE_TEXELS)
 })
 
 test('a plan asked again of the same tiles under the same limits is left as it stands; a tile that moved, or one no more asked, plans it again in its words', () => {

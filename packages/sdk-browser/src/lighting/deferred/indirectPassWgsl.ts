@@ -36,7 +36,7 @@ import {
   reflectionResolveWgsl,
   reflectionWeighWgsl,
 } from '../reflections/weight.ts'
-import { capturedLocalLightWgsl } from '../reflectionCapture/localLightWgsl.ts'
+import { capturedLocalLightWgsl } from '../cubeCapture/localLightWgsl.ts'
 import { STANDARD_LIGHTING_WGSL } from '../standardLighting.ts'
 import { TOON_TABLES_NONE_WGSL, toonTablesBinding } from '../toon/tablesWgsl.ts'
 import { ambientCubemapWgsl } from './ambientCubemapWgsl.ts'
@@ -67,7 +67,7 @@ const LIGHTS_BINDING_WGSL = wgslBlock(
 )
 
 /**
- * The light the volumetric lightmap gives the pixel (`volumetricLightWgsl.ts`, the pass that gathers
+ * The light the baked light volume gives the pixel (`volumetricLightWgsl.ts`, the pass that gathers
  * it): its irradiance along the pixel's normal lights the pixel's diffuse colour — a cloth's fuzz
  * joined to it, `clothDiffuse` — under the occlusion `ao`, as the environment's does; nothing where
  * the pass left none.
@@ -76,7 +76,7 @@ const VOLUMETRIC_LIGHT_READ_WGSL = wgslBlock(
   'VOLUMETRIC_LIGHT_READ_WGSL',
   [lambertDiffuse],
   `@group(0) @binding(${DEFERRED_BINDINGS.volumetricLight}) var volumetricLight:texture_2d<f32>;
-fn volumetricLightmapLighting(coord:vec2i,rgb:vec3f,metal:f32,ao:f32)->vec3f{
+fn bakedLightVolumeLighting(coord:vec2i,rgb:vec3f,metal:f32,ao:f32)->vec3f{
  let seen=textureLoad(volumetricLight,coord,0);
  if(seen.a==0.0){return vec3f(0.0);}
  let d=clothDiffuse(rgb,metal);
@@ -97,7 +97,7 @@ fn environmentSky(N:vec3f,ao:f32)->vec3f{return PI*skyLightDiffuseOccluded(skyLi
 )
 
 /**
- * THE SKY LIGHT UNDER THE DISTANCE-FIELD OCCLUSION, the variant of the pass that holds its code
+ * THE SKY LIGHT UNDER THE FIELD-SKY OCCLUSION, the variant of the pass that holds its code
  * (`skyShadowing`): the pixel's bent normal read once (`dfaoBentNormal`), the sky light's diffuse
  * light read along it and scaled by the visibility it gives (`skyLightVisibility`) beside the
  * scene's own environment, which keeps its occlusion, and the specular occlusion of the sky's
@@ -117,7 +117,7 @@ const skyShadowingWgsl = (occluded: WgslDecl) =>
 }`,
   )
 /**
- * THE INDIRECT CAPSULE SHADOWS, the variant of the pass that holds their code (`capsule`): the factor the capsules of the objects that cast them let the
+ * THE INDIRECT BODY SHADOWS, the variant of the pass that holds their code (`capsule`): the factor the capsules of the objects that cast them let the
  * indirect light through at a pixel, read once (`capsuleIndirectAt`) and multiplied into the bounce, the environment's light and the reflection — the indirect
  * light alone, not the direct lights'. The buffer's first word is a row's bytes, its pixels begin at byte 256; a row of no bytes is no shadow.
  */
@@ -163,8 +163,8 @@ const thinSkyBackStatement = (bounce: boolean, skyShadowing: boolean, cut: LitPi
     ? ''
     : `${sharesPlainVisibility(bounce, skyShadowing, cut) ? '\n let skyVis=skyLightVisibility(N,occlusion.sky,N);' : ''}\n thinSkyBack=skyLightBackOccluded(skyVis,N);`
 
-/** The back of a thin surface the screen probes read (`thinBack`), where they answered and the view's mode is their
- *  light: their irradiance at its back under the short-range occlusion the front takes (`screenOcclusion`), zero staying zero — a back they
+/** The back of a thin surface the view probes read (`thinBack`), where they answered and the view's mode is their
+ *  light: their irradiance at its back under the near occlusion the front takes (`screenOcclusion`), zero staying zero — a back they
  *  found black is black —; a level that gathers
  *  no light there (`screenBackGathered`) leaves the probes' front irradiance, the material's occlusion already in it,
  *  under the same occlusion, which the subsurface colour joins the front
@@ -238,7 +238,7 @@ export function indirectModules(
   ]
 }
 
-/** What the bounce pass runs on entering a closure of the loop: the closure the screen probes' reads (`screenWordsAt`, `screenShortRangeGiAt`) take their layer of the history from. */
+/** What the bounce pass runs on entering a closure of the loop: the closure the view probes' reads (`screenWordsAt`, `screenNearBounceAt`) take their layer of the history from. */
 const ENTERING_CLOSURE = '\n  screenClosure=closure;'
 /** What every indirect pass of several closures runs on entering one: the closure the traced reflection's reads (`resolvedReflectionTexel`) take their layers of the target from. */
 const ENTERING_REFLECTION = '\n  reflectionClosure=closure;'
@@ -270,7 +270,7 @@ function indirectMainWgsl(
       ? `environmentLightingWith(${diffuse},N,occlusion.sky,PI*skyLightDiffuseOccluded(skyVis))`
       : `environmentLighting(${diffuse},N,occlusion.sky)`
   const environment = captured ? `capturedAmbient(${sky},${diffuse},N,occlusion.both)` : sky
-  const lightmap = `volumetricLightmapLighting(coord,${diffuse},occlusion.sky)`
+  const lightmap = `bakedLightVolumeLighting(coord,${diffuse},occlusion.sky)`
   const reflection = diffuseView ? 'vec3f(0.0)' : cubed ? '(indirect[1]+cube[1])' : 'indirect[1]'
   // The statements after the pixel is read: one closure's, or, for a view whose pixels hold several, those of each closure the record holds, summed by coverage.
   const body = (done: (light: string) => string) => `${
@@ -325,8 +325,8 @@ function indirectMainWgsl(
  * its view of the irradiance alone, `lightView` 4, shows the bounce as the harness measures it);
  * with `skyShadowing`, the sky light under the distance fields' occlusion — the bounce program has
  * none, its probes carry the sky; with `cubed`, the ambient cubemap's diffuse and specular light
- * (`ambientCubemapWgsl.ts`), added to the environment's and to the reflection; with `captured`, the reflection captures laid over the sky in the rough light of the
- * reflection and, with their diffuse light on, in the environment's diffuse light (`reflectionCapture/localLightWgsl.ts`). A view of the lit image shows one term in its place: 1 the
+ * (`ambientCubemapWgsl.ts`), added to the environment's and to the reflection; with `captured`, the cube captures laid over the sky in the rough light of the
+ * reflection and, with their diffuse light on, in the environment's diffuse light (`cubeCapture/localLightWgsl.ts`). A view of the lit image shows one term in its place: 1 the
  * reflection alone. With `diffuseView`, the variant of the view of the indirect diffuse light alone (`indirectDiffuseView.ts`, the lit view 5), compiled only when that view is asked: the diffuse terms
  * on a grey of 0.18, no reflection.
  */
@@ -352,7 +352,7 @@ export function indirectPassWgsl({
   tileClass: TileClass
 }) {
   if (bounce && skyShadowing) throw new Error('the bounce program has no sky shadowing')
-  // No light's term tests a pixel's lighting channels here: it unpacks none.
+  // No light's term tests a pixel's light groups here: it unpacks none.
   const cut = { ...CLASS_CUTS[tileClass], channels: false, ...(closures ? { closures } : {}) }
   return wgslBlock(
     `indirectPassWgsl(${bounce}, ${skyShadowing}, ${tileClass}${cubed ? ', cube' : ''}${capsule ? ', capsule' : ''}${captured ? ', captures' : ''}${closures ? ', closures' : ''}${diffuseView ? ', diffuse view' : ''})`,

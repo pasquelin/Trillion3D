@@ -32,7 +32,7 @@ function followReach(rt: WebgpuPagesRuntime, rank: number, reach: number, moved:
  *  — a view votes for the roots it draws, and only for those (`votesFor`) —: the drawn view, through
  *  `cam` (a capture's too, for its own image), and the last of every view kept on screen, the main
  *  one and each persistent one that draws (not `parked`). Each vote holds the view's eye, its screen
- *  multiple squared, the roots its cut leaves out by its lists (`castersFilter`: the custom depth's
+ *  multiple squared, the roots its cut leaves out by its lists (`castersFilter`: the marked depth's
  *  view keeps the objects that ask for it, a face of the sky meshes' capture the sky's nodes where
  *  each sky surface has one), read where the view keeps its cut (`selectionUniforms`: the gate's
  *  while it is drawn), and whether its image is sky surfaces alone (`skyMeshCapture`, the one

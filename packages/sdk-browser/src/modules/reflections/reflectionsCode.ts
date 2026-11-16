@@ -1,8 +1,8 @@
 // THE TRACED REFLECTIONS' CODE, the `reflections` family (`session/host/families.ts`): the trace of
 // an image's reflections — the tiles' classification, the screen and scene stages and their hardware
-// twin, the meshes' fields stage, the hit lighting's own passes, the radiance cache's stage, the
+// twin, the meshes' fields stage, the hit shading's own passes, the probe cache's stage, the
 // accumulation and the last filter — and the see-through surfaces drawn by rays, their kernels and
-// their following of the surface cache's light format — called where the renderer called them before
+// their following of the surface atlas's light format — called where the renderer called them before
 // they moved, through the door's reading of the family (`./engine.ts`, `reflectionsCode`, none while
 // the module is off): the trace over the view the image staged (`traceReflections`), the grids'
 // keeping windows folded at the end of every image (`keepReflectionGrids`), the traced translucency

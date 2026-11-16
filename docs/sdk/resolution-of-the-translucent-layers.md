@@ -20,7 +20,7 @@ motion blur they compose by the nearest depth neighbour (distances along the vie
 on the render basis, or on the display basis with render size equal to display's, runs no
 smaller-layer pass. An image with display layers (`blending: 'multiply'` or
 `'subtractive'`) or an alpha channel (`propagateAlpha`) draws layers at its size whatever the share.
-Not ported: reference `r.Translucency.DynamicRes.*`.
+Not ported: reference.
 
 ```js
 const world = createWorld('viewer', { translucencyScreenPercentage: 50 }) // layers at half the image's size, nearest-depth upsample

@@ -2,12 +2,12 @@ import { wgslBlock, wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
- * THE BEER SHADOW MAP (`r.HeterogeneousVolumes.Shadows` with the shadow type 1, the default): for a light that
+ * THE BEER SHADOW MAP ( with the shadow type 1, the default): for a light that
  * casts a volumetric shadow, each texel of a map in the light's view holds where the volumes along its ray begin
- * and end and the transmittance at those two places (`FBeerShadowMapData`, `HeterogeneousVolumesBeerShadowMapUtils.ush`):
+ * and end and the transmittance at those two places:
  * the light-space distance of the first and of the last place with extinction (`T0`, `T1`) and the transmittance
  * at each (`Tau0`, `Tau1`), in the four channels. Between them the transmittance falls as an exponential fitted to the
- * two (`Interpolate`, `HeterogeneousVolumesAdaptiveVolumetricShadowMapSampling.ush:94-129`).
+ * two (`Interpolate`).
  *
  * A map is a strip of `faces` square images (one for a directional light and a spot, six for a point light: the faces
  * of a cube, in the order -x, +x, -y, +y, -z, +z of the light's space). A face is a basis: its `origin`, its `forward`,
@@ -92,7 +92,7 @@ fn beerInterpolate(d:vec4f,z:f32)->f32{
 
 /**
  * The building of a map by one volume (RenderVolumetricShadowMapForLightWithLiveShadingCS, the Beer type,
- * HeterogeneousVolumesLiveShadingShadows.usf:534-647): a thread a texel of a face, the ray of the light through it
+ * DensityVolumesLiveShadingShadows.usf:534-647): a thread a texel of a face, the ray of the light through it
  * marched through the volume with the volume's shadow step, and the texel combined with what the volumes before
  * this one left in hvBeerPrevious. The program declares hvShadow (a uniform of HvShadow), hvBeerPrevious
  * (a texture of the strip), hvBeerOut (a storage texture of the strip) and the volume's reads (liveShadingWgsl.ts).
@@ -165,7 +165,7 @@ fn hvBeerShadowMain(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE READ OF A MAP (BeerShadowMap_SampleTransmittance, HeterogeneousVolumesAdaptiveVolumetricShadowMapSampling.ush:767-888):
+ * THE READ OF A MAP (BeerShadowMap_SampleTransmittance, DensityVolumesAdaptiveVolumetricShadowMapSampling.ush:767-888):
  * the transmittance of the volumes between a point and its light. The face is the cube face of the largest axis of the point
  * from the light (a local light) or the one orthographic face (a directional light); the four texels around the point are
  * read and interpolated bilinearly, each at the point's distance. The program declares hvTexelTransmittance(s, face, coord, z) -> f32, the

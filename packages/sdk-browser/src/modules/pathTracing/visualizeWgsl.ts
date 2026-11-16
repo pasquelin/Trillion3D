@@ -30,7 +30,7 @@ export const visualizeWords = (view: string, maxCount: number, distance: number)
 /**
  * THE VIEWS OF THE PAYLOAD (`ptShowHit(path, bounce, index)`, `pathTracingVisualize`): in place of the lighting of the first bounce, the pixel takes the colour of a field of what its ray found (the surface that `ptHitSurface` gives, taken as its material gives it, and,
  * where a class shades it, the material the shade of the hits wrote), held to one sample. A ray that meets nothing leaves the pixel black; a field that is a vector is drawn as `0.5 + 0.5 · v` (normals, the tangent) or as it is (colours, the roughness, the index
- * of refraction); a count is the ramp from blue to red up to `visualizeMax` and pink past it; the position is a hue by the hash of its 10 cm cell; the shading model a colour by its kind; the instance, triangle and cluster a colour by their hash, and the lighting channels a
+ * of refraction); a count is the ramp from blue to red up to `visualizeMax` and pink past it; the position is a hue by the hash of its 10 cm cell; the shading model a colour by its kind; the instance, triangle and cluster a colour by their hash, and the light groups a
  * colour by their mask (these two kept by the trace, `PT_CAPTURED_VIEW`). Where the material has no such field (the anisotropy, the profile and the radius of a subsurface scattering), the view shows the value a material without it has.
  * The views that would otherwise be flat colours (`ptShowNeedsShading`) are shaded by the occlusion of a ray of `visualizeAo` metres in the cosine distribution about the normal (the facing ratio where it is negative).
  * The ray goes through every surface that does not cover it, in the rounds of the bounce, and the layers add their colours in proportion to what they cover (the opacity, the throughput what the layers before let through); the count of the translucent layers rides in `PtPath.segment.x`.
@@ -130,7 +130,7 @@ fn ptShowHit(path:ptr<function,PtPath>,bounce:u32,index:u32)->bool{
   case ${mode('Anisotropy')}:{colour=ptAnisotropyColour(0.0);}
   case ${mode('IOR')}:{colour=vec3f(s.ior);}
   case ${mode('ShadingModel')}:{colour=ptModelColour(select(0u,mat.model,shaded),shaded&&mat.transmission>0.0,shaded&&mat.thickness<=0.0,shaded&&(mat.flags&${PT_MATERIAL_FLAG.foliage}u)!=0u);}
-  case ${mode('LightingChannelMask')}:{colour=ptChannelColour(h.flags);}
+  case ${mode('LightGroupMask')}:{colour=ptChannelColour(h.flags);}
   case ${mode('TriangleID')},${mode('InstanceID')},${mode('ClusterID')}:{colour=ptFieldsColour(h.flags);}
   case ${mode('WorldPosition')}:{
    let cell=vec3i(round((h.position+ptView.eye.xyz)/0.1));

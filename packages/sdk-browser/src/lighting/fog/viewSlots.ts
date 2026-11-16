@@ -51,7 +51,7 @@ export const FOG_VIEW_SLOT = {
   /** The volume's particle colour, which the matched fog's light is multiplied by. */
   albedo: 17,
   /** The height fog in this view: 1 in `x` where the view does not show it (its `inMainView` or
-   *  `inReflectionCaptures` off), else 0; then the sky light's scattering — its strength (`y`, 0
+   *  `inCubeCaptures` off), else 0; then the sky light's scattering — its strength (`y`, 0
    *  where it does not apply this image), its roughness (`z`) and the count of mips of the cube
    *  (`w`), which the read takes the mip of the roughness from. */
   heightFog: 18,

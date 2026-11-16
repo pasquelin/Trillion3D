@@ -42,10 +42,10 @@ const TRACE_OBJECT = (shape: ConeObjectsShape) => `
 fn dfaoTraceObject(object:u32,cell:u32,position:vec3f,normal:vec3f,axes:DfaoAxes){
  let reach=${shape.global ? 'dfao.global.x' : 'dfao.distances.x'};
  let farthest=dfaoStepOffset(f32(CONE_STEPS));
- let bounds=loadDfObjectBounds(object);
+ let bounds=loadFieldObjectBounds(object);
  let toObject=bounds.center.hi+bounds.center.lo-position;
  if(bounds.sphereRadius*bounds.sphereRadius/dot(toObject,toObject)<=0.0625){return;}
- let data=loadDfObjectData(object);
+ let data=loadFieldObjectData(object);
  let volumePosition=dfWorldToVolume(data,DfVec3(position,vec3f(0.0)));
  if(dfaoBoxDistance(-data.extent,data.extent,volumePosition)*data.volumeScale>=dfao.distances.x){return;}
  let ownRadius=length(data.extent)*0.5*data.volumeScale;

@@ -13,19 +13,19 @@ export type Session = ReturnType<typeof litSession>
 const ROOM = { maxStorageBufferBindingSize: 1 << 30, maxBufferSize: 1 << 30 }
 
 /** What the bounce's code makes on the device, by the start of its label: the probes' pool, tables
- *  and queue, the radiance cache's maps, the screen probes' views and kernels' resources, the
- *  translucency volume, the reservoirs, the irradiance field and its occlusion, and the stand-ins the
- *  screen probes bind where what they read does not exist. */
+ *  and queue, the probe cache's maps, the view probes' views and kernels' resources, the
+ *  translucent light volume, the reservoirs, the diffuse grid and its occlusion, and the stand-ins the
+ *  view probes bind where what they read does not exist. */
 const LABELS = [
   'Trillion3D bounce',
-  'Trillion3D radiance cache',
-  'Trillion3D screen probe',
-  'Trillion3D translucency GI',
+  'Trillion3D probe cache',
+  'Trillion3D view probe',
+  'Trillion3D translucent bounce',
   'Trillion3D reservoir',
-  'Trillion3D irradiance field',
+  'Trillion3D diffuse grid',
   'Trillion3D empty surface vectors',
   'Trillion3D empty poses',
-  'Trillion3D empty radiance cache',
+  'Trillion3D empty probe cache',
 ]
 
 /** The lit quad's session opened with the bounce asked and `settings` over it, under a world's gate
@@ -65,7 +65,7 @@ export function bouncedWorld(t: TestContext, settings: Record<string, unknown> =
 }
 
 /** What `session` holds of the bounce: its buffers and textures the bounce's code made and not
- *  destroyed, whether its probes are rigged, its view's screen probes made, and its word on the
+ *  destroyed, whether its probes are rigged, its view's view probes made, and its word on the
  *  bounce as its images read it. */
 export function held({ rt, gpu }: Session) {
   const alive = (made: readonly { label?: string }[]) =>
@@ -77,13 +77,13 @@ export function held({ rt, gpu }: Session) {
   return {
     resources: alive(gpu.buffers) + alive(gpu.textures),
     rigged: !!rt.bounce.probes,
-    screen: !!rt.gpu.screenProbes,
+    screen: !!rt.gpu.viewProbes,
     wanted: rt.bounce.wanted,
   }
 }
 
 /** The compile of the kernel `entryPoint` of `session` held — the probes' pool's first (`clearWork`):
- *  the rig stays under way; the screen probes' placement (`placeUniform`): their kernels stay
+ *  the rig stays under way; the view probes' placement (`placeUniform`): their kernels stay
  *  compiling — until the returned call lands it. The kit's device compiles at the call (`BACKEND`, no
  *  asynchronous compile): it is given one, over its own compile, before the session's preparation
  *  makes its handle of the device. */

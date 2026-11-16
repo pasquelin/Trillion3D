@@ -1,9 +1,9 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
-  DEFAULT_LIGHTING_CHANNELS,
-  lightingChannelMask,
-} from '../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+  DEFAULT_LIGHT_GROUPS,
+  lightGroupMask,
+} from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { BoxSphere } from './boxSphere.ts'
 
@@ -126,7 +126,7 @@ export function strandLightOf(
   into.layerDistribution =
     light.hairDeepShadowLayerDistribution ?? HAIR_DEEP_SHADOW_LAYER_DISTRIBUTION
   into.range = directional ? 0 : (light.range ?? 0)
-  into.lightChannels = lightingChannelMask(light.lightingChannels ?? DEFAULT_LIGHTING_CHANNELS)
+  into.lightChannels = lightGroupMask(light.lightGroups ?? DEFAULT_LIGHT_GROUPS)
   return into
 }
 

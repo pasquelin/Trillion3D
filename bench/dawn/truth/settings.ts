@@ -40,10 +40,10 @@ const TRUTH_MAXIMA = {
     shadowResolutionLodBiasDirectional: -2,
     shadowResolutionLodBiasLocal: -2,
     shadowGeometryLodBias: 0,
-    // The page pool the finer maps fill: the most the device binds (`vsmPoolPagesBound`), so the
+    // The page pool the finer maps fill: the most the device binds (`pagedShadowPoolPagesBound`), so the
     // pool's pressure raises no resolution bias, which would refuse the truth
     // (`REFERENCE_SHADOWS_REDUCED`).
-    shadowMaxPhysicalPages: 16384,
+    shadowMaxPoolPages: 16384,
   },
   reflections: {
     // The history a pixel accumulates, the ray directions of the cache and the neighbours read.

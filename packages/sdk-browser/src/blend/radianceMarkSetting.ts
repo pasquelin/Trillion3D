@@ -1,7 +1,7 @@
 import { readSetting } from '../../../sdk-core/src/contracts/settingRules.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../sdk-core/src/contracts/translucentLightVolumeOptions.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 
-/** Whether the surfaces mark the cells of the translucency lighting volume they read (`translucencyVolumeMarkVoxels`, off as the reference has it). */
+/** Whether the surfaces mark the cells of the translucent light volume they read (`translucentLightVolumeMarkVoxels`, off as the reference has it). */
 export const marksVolumeVoxels = (rt: WebgpuPagesRuntime) =>
-  readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolumeMarkVoxels')
+  readSetting(TRANSLUCENT_LIGHT_VOLUME_RULES, rt.context, 'translucentLightVolumeMarkVoxels')

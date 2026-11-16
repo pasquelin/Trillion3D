@@ -10,7 +10,7 @@ import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
 import {
   HAIR_ID_BITS,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   type HairSampleCount,
 } from './visibilityMath.ts'
 
@@ -102,7 +102,7 @@ ${visWorkDeclaration(wide, 3, 0, 'samples')}
 @group(0) @binding(4) var<uniform> band:HairBand;
 @group(0) @binding(5) var msaaDepth:texture_depth_multisampled_2d;
 @group(0) @binding(6) var msaaVis:texture_multisampled_2d<u32>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairMsaaResolve(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairMsaaResolve(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
  let found=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  let pixel=found.pixel;
  if(!found.ok||pixel.y<band.first||pixel.y>=band.end){return;}

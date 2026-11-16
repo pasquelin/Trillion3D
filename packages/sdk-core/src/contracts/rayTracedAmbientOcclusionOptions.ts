@@ -25,7 +25,7 @@ import {
  * - `rayTracedAmbientOcclusionTwoSidedGeometry` (off): the geometry occludes from both faces; off, back faces are passed;
  * - `rayTracedAmbientOcclusionMaterials` (off): the masked surfaces are cut by their mask; off, every triangle is opaque;
  * - `rayTracedAmbientOcclusionDenoiser` (on): the rays' occlusion and the distance of the nearest blocker they found are denoised (reconstruction, pre-convolutions, rejection
- *   pre-convolution, accumulation in time, optional convolution of the history) by the shadow denoiser's kernels run on this signal (the reference's `r.AmbientOcclusion.Denoiser`,
+ * pre-convolution, accumulation in time, optional convolution of the history) by the shadow denoiser's kernels run on this signal (the reference's,
  *   its values 1 and 2 being one denoiser here); off keeps the raw rays;
  * - `rayTracedAmbientOcclusionDenoiserReconstructionSamples` (16, from 1 to 56): the most samples of the reconstruction;
  * - `rayTracedAmbientOcclusionDenoiserPreConvolution` (2, from 0 to 4): the pre-convolution passes after it;

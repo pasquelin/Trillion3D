@@ -7,7 +7,7 @@ import { hizDepthBindEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import type { GlobalFieldRead } from '../../lighting/distanceField/view.ts'
 import type { RectAtlasResources } from '../../lighting/rectLightAtlas/bindings.ts'
-import type { VolumetricLightmapGpu } from '../bakedLight/engine.ts'
+import type { BakedLightVolumeGpu } from '../bakedLight/engine.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 import type { FogGrid } from '../../lighting/fog/layout.ts'
 import type { FogVolumeResources, VolumeTextures } from './resources.ts'
@@ -24,14 +24,14 @@ import type { VoxelBuffers } from './voxelGpu.ts'
 import { encodeStatic, forgetStatic } from './staticPass.ts'
 import { encodeVoxels, type VoxelGraphPass } from './voxelPasses.ts'
 import type { SampledVolumeBinding } from '../sampledLights/engine.ts'
-import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { encodeFogTraced, type FogTracedKernel } from './tracedPass.ts'
 
 /** What one image gives the volume's passes: the scene's depth and, where this image built the depth
  *  pyramid's farthest layer of the finished opaque depth before the volume (after the raster's rest
  *  pass and the transparents' front pass: `opaquePyramidOf`), its resources (`GpuHiz.depth`) — the
  *  furthest depth is read from them; without, no cell is held hidden —, the light buffer and its
- *  light lists, the virtual shadow maps the sun's shadow reads (the very ones a blended surface
+ *  light lists, the paged shadow maps the sun's shadow reads (the very ones a blended surface
  *  binds), and the fog's cubemap, none where it has none. */
 export interface FogPassInputs {
   /** The sampled lighting's volume this image (`sampledLightsVolume`): its resources; none, the cells walk the lights of their list. */
@@ -40,10 +40,10 @@ export interface FogPassInputs {
   hiz?: HizDepth
   lights: GPUBuffer
   tiles: GPUBuffer
-  /** The lists of the local fog volumes over each tile of the view the cells walk, or the stand-in
+  /** The lists of the fog spheres over each tile of the view the cells walk, or the stand-in
    *  that leaves the cells every volume of the view (`localFogTiled`). */
   localTiles: GPUBuffer
-  vsm: {
+  pagedShadow: {
     pageTable: GPUBuffer
     projectionData: GPUBuffer
     uniforms: GPUBuffer
@@ -51,9 +51,9 @@ export interface FogPassInputs {
     view: GPUBuffer
   }
   cubemap?: GPUTextureView
-  /** The light functions' atlas and its table, or the stand-in that answers none. */
-  lightFunction: GPUTextureView
-  /** The sun's light function drawn for the fog alone and its view block, or the stand-in that says none is drawn (`sunFogResources`). */
+  /** The light patterns' atlas and its table, or the stand-in that answers none. */
+  lightPattern: GPUTextureView
+  /** The sun's light pattern drawn for the fog alone and its view block, or the stand-in that says none is drawn (`sunFogResources`). */
   sunFunction: { readonly view: GPUTextureView; readonly block: GPUBuffer }
   /** The rectangle lights' atlas and its sampler, or the stand-in that holds no picture. */
   rectAtlas: RectAtlasResources
@@ -61,24 +61,24 @@ export interface FogPassInputs {
   cloudShadow: CloudShadowSet
   /** The sky light's harmonics and uniform, or the stand-in that gives none. */
   sky: SkyLightReadSet
-  /** The translucency volume this image made, whose light the cells read in the place of the sky light's: its cells and the slices'
-   *  law as the surfaces read them (`published` of `modules/bounce/translucencyGi/gpu.ts`), and the light itself (`fogView`); none where no volume is
+  /** The translucent light volume this image made, whose light the cells read in the place of the sky light's: its cells and the slices'
+   *  law as the surfaces read them (`published` of `modules/bounce/translucentBounce/gpu.ts`), and the light itself (`fogView`); none where no volume is
    *  made, the stand-in volume then. */
-  translucencyGi?: {
+  translucentBounce?: {
     readonly grid: ArrayLike<number>
     readonly z: ArrayLike<number>
     readonly fogView: GPUTextureView
   }
-  /** The global distance field, where each sample of a cell finds the sky's visibility in it (`distanceFieldSkyOcclusion`
+  /** The world field, where each sample of a cell finds the sky's visibility in it (`distanceFieldSkyOcclusion`
    *  gives it under its gate); none, the sky is wholly visible. */
   field?: GlobalFieldRead
   /** The scene trace the image made, where the volume holds the ray traced shadows of lights (`FogVolumeFrame.traced`): the pass that traces them runs over it. */
   rays?: SceneRays
   /** The pass that traces them over `rays`, ready (asked of the scene trace's hold once for the image). */
   tracedKernel?: FogTracedKernel
-  /** The volumetric lightmap, where the image reads one (`volumetricLightmapOf`): the static term's pass
+  /** The baked light volume, where the image reads one (`bakedLightVolumeOf`): the static term's pass
    *  reads it. */
-  lightmap?: VolumetricLightmapGpu
+  lightmap?: BakedLightVolumeGpu
 }
 
 /** The bind groups of the three programs, made again only where a resource they name was replaced:
@@ -140,7 +140,7 @@ function furthestEntries(resources: FogVolumeResources, hiz: HizDepth, plane: GP
  *  shadow maps. */
 function scatterEntries(context: FogPassContext, input: FogPassInputs, textures: VolumeTextures) {
   const { resources, ping, whiteCubemap } = context
-  const { vsm } = input
+  const { pagedShadow } = input
   const planes = textures.furthest
   return namedEntries(FOG_BINDING, {
     lights: { buffer: input.lights },
@@ -156,12 +156,12 @@ function scatterEntries(context: FogPassContext, input: FogPassInputs, textures:
     cubemap: input.cubemap ?? whiteCubemap,
     voxelIn: voxelViews(context, textures)[0],
     voxelEmitIn: voxelViews(context, textures)[1],
-    pageTable: { buffer: vsm.pageTable },
-    projectionData: { buffer: vsm.projectionData },
-    shadowUniforms: { buffer: vsm.uniforms },
-    shadowPool: { buffer: vsm.pool },
-    shadowView: { buffer: vsm.view },
-    lightFunction: input.lightFunction,
+    pageTable: { buffer: pagedShadow.pageTable },
+    projectionData: { buffer: pagedShadow.projectionData },
+    shadowUniforms: { buffer: pagedShadow.uniforms },
+    shadowPool: { buffer: pagedShadow.pool },
+    shadowView: { buffer: pagedShadow.view },
+    lightPattern: input.lightPattern,
     sunFunction: input.sunFunction.view,
     sunFunctionView: { buffer: input.sunFunction.block },
     rectAtlas: input.rectAtlas.view,
@@ -171,7 +171,7 @@ function scatterEntries(context: FogPassContext, input: FogPassInputs, textures:
     cloudShadowMap1: input.cloudShadow.maps[1],
     skyHarmonics: { buffer: input.sky.harmonics },
     skyParams: { buffer: input.sky.params },
-    translucencyGi: input.translucencyGi?.fogView ?? context.emptyVolume,
+    translucentBounce: input.translucentBounce?.fogView ?? context.emptyVolume,
     staticIn: textures.baked ?? resources.bakedStandIn,
     tracedIn: context.traced ?? resources.tracedStandIn,
     tracedHeld: { buffer: resources.tracedHeld() },
@@ -250,7 +250,7 @@ function chosen(
 }
 
 /** @internal The scatter this image runs and the groups it keeps (`scatter`, rewritten in place): the one that finds
- *  the sky's visibility of each sample in the global distance field, where the field is given and the program is
+ *  the sky's visibility of each sample in the world field, where the field is given and the program is
  *  compiled (its compile is asked now), else the plain one. */
 export function scatterOf(context: FogPassContext, input: FogPassInputs) {
   const { resources, groups } = context
@@ -284,7 +284,7 @@ function encodeScatter(
   const pipeline = program.pipeline.get()
   if (!pipeline) return
   const { next } = groups.identity
-  const { vsm } = input
+  const { pagedShadow } = input
   next[0] = input.depth
   next[1] = input.lights
   next[2] = input.tiles
@@ -293,14 +293,14 @@ function encodeScatter(
   next[5] = textures.furthest[ping]
   next[6] = textures.furthest[1 - ping]
   next[7] = input.cubemap ?? whiteCubemap
-  next[8] = vsm.pageTable
-  next[9] = vsm.projectionData
-  next[10] = vsm.uniforms
-  next[11] = vsm.pool
-  next[12] = vsm.view
+  next[8] = pagedShadow.pageTable
+  next[9] = pagedShadow.projectionData
+  next[10] = pagedShadow.uniforms
+  next[11] = pagedShadow.pool
+  next[12] = pagedShadow.view
   next[13] = textures.voxel?.[0] ?? null
   next[14] = textures.voxel?.[1] ?? null
-  next[15] = input.lightFunction
+  next[15] = input.lightPattern
   next[16] = input.cloudShadow.block
   next[17] = input.cloudShadow.maps[0]
   next[18] = input.cloudShadow.maps[1]
@@ -309,7 +309,7 @@ function encodeScatter(
   next[21] = input.sky.params
   next[22] = textures.baked ?? null
   next[23] = input.localTiles
-  next[24] = input.translucencyGi?.fogView
+  next[24] = input.translucentBounce?.fogView
   next[25] = volume?.params
   next[26] = volume?.samplesRead
   next[27] = input.rectAtlas.view
@@ -369,7 +369,7 @@ function encodeIntegrate(
  * the image (where `skipHidden` holds cells hidden, from the pyramid `input.hiz` names), the objects
  * of the volume material domain voxelised into the volume (where there are any), the shadows of the lights traced through the scene's triangles (where the image holds some), the light
  * each cell scatters blended with the volume of the image before — each sample lit by the sky's visibility it sees in the
- * global distance field, where that is given —, and the sum along each column.
+ * world field, where that is given —, and the sum along each column.
  * This image's volume is the one `context.ping` names. Every program is compiled when this runs
  * (`FogVolumeGpu.ready`, asked at the frame's entry by `askFogVolume`): none of the passes is skipped
  * alone, so the history and the ping-pong advance only for a volume that was built.

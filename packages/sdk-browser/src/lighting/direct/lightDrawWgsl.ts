@@ -5,7 +5,7 @@ import { CONE_BASE_COSINE } from '../../../../sdk-core/src/scene/light/drawRange
 
 /**
  * THE SPHERE THAT HOLDS A CONE (`coneSphere`), the one rule of every reader of a spot's reach that bounds it on the GPU: the
- * surface cache's tiles. Under 45 degrees' cosine (`CONE_BASE_COSINE`) the sphere through the
+ * surface atlas's tiles. Under 45 degrees' cosine (`CONE_BASE_COSINE`) the sphere through the
  * cone's base circle, centred `range * cosine` along the axis, of radius `range * sine`; else the one through the apex and the base
  * rim, of radius `range / (2 * cosine)` and centred that far. `coneSphereAlong` and `coneSphereRadius`
  * (`sdk-core/src/scene/light/drawRange.ts`) are its CPU twin, which the draw range measures a spot by (`lightDrawn`). Its centre and

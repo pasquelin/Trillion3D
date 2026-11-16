@@ -1,5 +1,5 @@
 // A pool drawn as a mesh a particle (`ParticleBirth.mesh`), as Niagara's mesh renderer instances an
-// emitter's mesh at each particle (`NiagaraMeshVertexFactory.ush`): the mesh's corners, three a
+// emitter's mesh at each particle: the mesh's corners, three a
 // triangle, read by the vertex index from its rows of its arena's tables (`meshDraw.ts`), scaled by
 // the particle's size — its height by its aspect — and turned: tumbling about an axis drawn at its
 // birth by its rotation and spin, or its x axis along its velocity, turning about it.

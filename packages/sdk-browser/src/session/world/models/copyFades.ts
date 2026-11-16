@@ -9,7 +9,7 @@ import type { ModelInstances } from './modelInstances.ts'
  * to `maxDrawDistance` — is one group, shared by every object of that pair and counted; group 0 is
  * none — no end, no fade, as the reference's —, and so is every group past `PLACEMENT_FADE_GROUPS`.
  * A copy's row names its object's group (`PlacementRows.instanceData`), its placement's record
- * carries it (`PlacementInfo.customDepth`), and the decode reads the group's word in the table the
+ * carries it (`PlacementInfo.markedDepth`), and the decode reads the group's word in the table the
  * session sends (`fadeTable`): the start and the scale of its fade, at the view's distance scale.
  * The groups are the engine's, every world's: the first pair past the last is told once on the
  * console by name (`FADE_GROUPS_FULL`), its copies drawn without a fade.

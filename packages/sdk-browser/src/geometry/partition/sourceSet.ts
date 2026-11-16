@@ -1,8 +1,8 @@
 /**
  * EVERY STREAMING SOURCE OF A PARTITION AT ONCE: the camera (`source.ts`), on while the settings
  * say so (`worldStreamingCameraSource`, the reference's player controller's
- * `bEnableStreamingSource`), and the page's own (`world.partition()`, `addSource`: the reference's
- * `UWorldPartitionStreamingSourceComponent`), each of their shapes (`FStreamingSourceShape`) a
+ *), and the page's own (`world.partition()`, `addSource`: the reference's
+ *), each of their shapes a
  * source of `source.ts`'s own over the settings as they stand, its shape's written over them
  * (`settingsOf`): a page's source asks no velocity and blocks no load, as the reference's component
  * asks neither. The set answers as one source does (`StreamingSource`): a cell is wished while any
@@ -11,7 +11,7 @@
  * IsSourceAffectingGrid`); a grid a root compiled before grids were named names none of them —,
  * a grid reaches as far as the farthest of them, the shape turns while one turns, and a cell
  * several wish ranks as the reference's cell merges its sources
- * (`UWorldPartitionRuntimeCellData::AppendStreamingSourceInfo`, the spatial hash's
+ * (the spatial hash's
  * `MergeStreamingSourceInfo`): by the highest priority among those that meet it (`LoadingCell.source`),
  * then, on a loose grid, the least distance ratio, on a square one the least of the highest
  * priority's least modulated distance and the priority-weighted mean of them all. The distinct
@@ -206,7 +206,7 @@ function merge(
       distance = Math.min(distance, scratch.distance)
       continue
     }
-    // `UWorldPartitionRuntimeCellDataSpatialHash::MergeStreamingSourceInfo`.
+    //.
     const weight = 1 - priority / 255
     total += weight
     weighted += scratch.distance * weight

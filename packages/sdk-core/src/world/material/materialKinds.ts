@@ -17,7 +17,7 @@ const STARTS: Readonly<Record<string, Partial<MaterialParameters>>> = {
   lineDashed: { linewidth: 1, dashSize: 3, gapSize: 1, scale: 1 },
   sprite: { rotation: 0, sizeAttenuation: true, transparent: true },
   volume: { albedo: 0xffffff, extinction: 0, emissiveOnly: false },
-  lightFunction: { emissive: 0xffffff },
+  lightPattern: { emissive: 0xffffff },
   [POST_PROCESS_MATERIAL_KIND]: { ...POST_PROCESS_DEFAULTS },
   [DECAL_MATERIAL_KIND]: { transparent: true },
   shadow: { color: 0x000000, transparent: true, opacity: 0.5 },

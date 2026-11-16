@@ -37,17 +37,17 @@ function written(json: unknown) {
 }
 
 test('a pass is filed by its stage; the sky’s passes by their label whatever their stage; the rest is other', () => {
-  assert.equal(familyOf({ name: 'vsm raster 3', stage: 'shadows' }), 'shadows')
-  assert.equal(familyOf({ name: 'screen probes trace', stage: 'bounce' }), 'indirect')
-  assert.equal(familyOf({ name: 'surface cache light', stage: 'surfaceCache' }), 'indirect')
+  assert.equal(familyOf({ name: 'paged shadow map raster 3', stage: 'shadows' }), 'shadows')
+  assert.equal(familyOf({ name: 'view probes trace', stage: 'bounce' }), 'indirect')
+  assert.equal(familyOf({ name: 'surface atlas light', stage: 'surfaceAtlas' }), 'indirect')
   assert.equal(familyOf({ name: 'temporal resolve', stage: 'antialiasing' }), 'taa')
   assert.equal(familyOf({ name: 'cloud march', stage: 'effects' }), 'sky')
   assert.equal(familyOf({ name: 'height fog', stage: 'lighting' }), 'sky')
   assert.equal(familyOf({ name: 'page upload', stage: 'uploads' }), 'other')
   assert.deepEqual(
     familyCosts([
-      { name: 'vsm raster', stage: 'shadows', median: 1.5 },
-      { name: 'vsm project', stage: 'shadows', median: 0.5 },
+      { name: 'paged shadow map raster', stage: 'shadows', median: 1.5 },
+      { name: 'paged shadow map project', stage: 'shadows', median: 0.5 },
       { name: 'raster', stage: 'geometry', median: 3 },
     ]),
     { shadows: 2, geometry: 3 },

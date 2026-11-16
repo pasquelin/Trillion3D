@@ -51,7 +51,7 @@ fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
 }`,
 )
 
-/** The cells a Voronoi noise searches for the point nearest to `v` (`Random.ush`'s
+/** The cells a Voronoi noise searches for the point nearest to `v` ('s
  *  `VoronoiNoise3D_ALU`), in the reference's order — the x offset outermost, the z innermost —, so
  *  that of two points at one distance the later is kept as it keeps it: the 27 cells about the
  *  lattice half a cell over at quality 3, else the 8 corners of its cell — and the 8 of the half-cell

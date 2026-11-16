@@ -1,4 +1,4 @@
-// The water's tile list as subgroups (`singleLayerWaterWaveOps`) is started ahead where the scene
+// The water's tile list as subgroups (`thinWaterWaveOps`) is started ahead where the scene
 // holds water and the setting asks it (`startWaterWaved`), never by the water's held preparation, and
 // a frame that lists the tiles while it compiles lists them with the plain list, the same tiles: no
 // frame waits for it. The water's code asks its own programs for the image that binds them where the
@@ -31,7 +31,7 @@ const waterRt = (waveOps: boolean, items = 1, lit = { programs: [] }) =>
     // variant's the passes bind (`litBlendPipelines`), the base's unless the test gives its own.
     vis: { blendPipelines: { water: { programs: [] }, lit: () => ({ water: lit }) } },
     blendState: { waterItems: Array.from({ length: items }, () => ({})) },
-    context: { singleLayerWaterWaveOps: waveOps },
+    context: { thinWaterWaveOps: waveOps },
   }) as unknown as WebgpuPagesRuntime
 
 test('the subgroup tile list is started ahead where the scene holds water and its setting asks it, never by the held preparation', async () => {
@@ -74,7 +74,7 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   const frame = {
     encoder,
     stages,
-    settings: { singleLayerWaterWaveOps: true },
+    settings: { thinWaterWaveOps: true },
     listed: true,
     prepass: true,
     scene: { kernels: {} as GPUBindGroup },

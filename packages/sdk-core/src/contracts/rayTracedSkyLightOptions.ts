@@ -32,7 +32,7 @@ import {
  * - `rayTracedSkyLightDecoupleSampleGeneration` (on): the rays' directions are drawn once in a table of 256 by 256 pixels, repeated over the image, by a pass of
  *   their own; off, each pixel draws its own (the cosine lobe about its normal);
  * - `rayTracedSkyLightHairVoxel` (on): the hair strands' voxels take part in the occlusion of a surface by hair;
- * - `rayTracedSkyLightHairOcclusionThreshold` (1): the hair count the strands' voxels must hold along a ray before it counts as blocked (from 0; at 0 the march never stops early, so the strands never block a ray, as the reference's traversal does: its stop test is `CountThreshold != 0 && count > CountThreshold`, `HairStrandsVoxelPageTraversal.ush:103`);
+ * - `rayTracedSkyLightHairOcclusionThreshold` (1): the hair count the strands' voxels must hold along a ray before it counts as blocked (from 0; at 0 the march never stops early, so the strands never block a ray, as the reference's traversal does: its stop test is `CountThreshold != 0 && count > CountThreshold`);
  * - `rayTracedSkyLightScreenPercentage` (100): the share of the image's resolution the rays are cast at, held from 25 to 100 and made a whole division of the image (50 casts at half
  *   the resolution), only where the denoiser is on.
  */

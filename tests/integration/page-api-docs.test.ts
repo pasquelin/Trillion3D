@@ -12,13 +12,13 @@ const doc = (path: string) => readFile(join(REPOSITORY_ROOT, path), 'utf8')
 
 test('each placed node is documented beside the session store of its object', async () => {
   const reflections = await doc(
-    'docs/sdk/canvas-camera-and-teardown/ambient-cubemap-and-reflection-captures.md',
+    'docs/sdk/canvas-camera-and-teardown/ambient-cubemap-and-cube-captures.md',
   )
   const fog = await doc('docs/sdk/lights/height-fog-part.md')
   const families = await doc('docs/sdk/families.md')
-  for (const call of ['object.planarReflection(', 'object.reflectionCapture('])
+  for (const call of ['object.planarReflection(', 'object.cubeCapture('])
     assert.ok(reflections.includes(call) && families.includes(call), call)
-  assert.ok(fog.includes('object.localFogVolume(') && families.includes('object.localFogVolume('))
+  assert.ok(fog.includes('object.fogSphere(') && families.includes('object.fogSphere('))
 })
 
 test('a lamp is told to wear a profile a page reads, and no page says it cannot', async () => {

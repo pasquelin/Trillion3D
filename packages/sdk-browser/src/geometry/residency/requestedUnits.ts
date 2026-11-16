@@ -207,7 +207,7 @@ function keptState(o: KeptOptions) {
 
 /**
  * THE STREAMING PAGES REQUESTED, KEPT FROM ONE UPDATE TO THE NEXT (#1563). Every page the views'
- * readbacks ask for — the drawn capture's, the views', the shadow views', the cards' — and the
+ * readbacks ask for — the drawn capture's, the views', the shadow views', the imprints' — and the
  * prefetches', listed, sorted, and differenced with the last update's (`../cut/adoption/delta.ts`),
  * enter a counted closure of their own: what the cut rule needs of them, up to the roots
  * (`../cut/groupClosure.ts`, `apply`). Its keys are counted by holder, the root cover's apart

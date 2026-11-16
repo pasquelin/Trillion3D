@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { STRUCTURED_FIELDS_SCHEMA } from './structuredFieldsSchema.ts'
 import { ObjectPhysics } from '../physics/index.ts'
 import { Group } from '../world/object/object3d.ts'
-import { isCustomDepthStencilWriteMask } from '../contracts/customDepthAbi.ts'
+import { isMarkedDepthStencilWriteMask } from '../contracts/markedDepthAbi.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 const { body, object } = STRUCTURED_FIELDS_SCHEMA
@@ -32,15 +32,15 @@ test('the table states the defaults a body is made with', () => {
 test('the table states the defaults and values of an object’s own structured fields', () => {
   const node = new Group()
   assert.equal(
-    'lightingChannels' in object,
+    'lightGroups' in object,
     false,
     'a set of switches its declaration types: its fields’',
   )
-  assert.equal(object.customDepthStencilWriteMask.default, node.customDepthStencilWriteMask)
-  const masks = object.customDepthStencilWriteMask.anyOf!.flatMap((kind) => kind.enum ?? [])
-  assert.ok(masks.every(isCustomDepthStencilWriteMask), 'each mask listed is one the object takes')
+  assert.equal(object.markedDepthStencilWriteMask.default, node.markedDepthStencilWriteMask)
+  const masks = object.markedDepthStencilWriteMask.anyOf!.flatMap((kind) => kind.enum ?? [])
+  assert.ok(masks.every(isMarkedDepthStencilWriteMask), 'each mask listed is one the object takes')
   assert.equal(masks.length, 10, "'default', 255 and the eight bits")
-  assert.ok(!isCustomDepthStencilWriteMask(3))
+  assert.ok(!isMarkedDepthStencilWriteMask(3))
   assert.deepEqual(node.shadowCapsules, [])
   const shape = object.shadowCapsules.items!
   assert.deepEqual(shape.required, ['bone', 'kind', 'center', 'radius'])

@@ -49,7 +49,7 @@ test('the shadow caster label says whether the masks were evaluated', () => {
 
 test('the caster views paint the rays’ hits by instance and by the distance to the drawn surface', () => {
   assert.ok(VISUALIZE_WGSL.includes('casterHits'))
-  assert.ok(VISUALIZE_WGSL.includes('vsmIntToColor(hit.z+1u)'))
+  assert.ok(VISUALIZE_WGSL.includes('pagedShadowIntToColor(hit.z+1u)'))
   assert.ok(VISUALIZE_WGSL.includes('vec3f(1.0,0.64,0.0)'))
 })
 

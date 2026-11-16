@@ -16,7 +16,7 @@ import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
-import { card, emitter, flat, held, LAMP, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
+import { imprint, emitter, flat, held, LAMP, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
 
 type World = ReturnType<typeof createWorld>
 
@@ -42,7 +42,7 @@ function shadowBox(margin: number) {
 
 /** The emitter's world at a fixed exposure, no traced reflection nor screen indirect light, no ambient
  *  occlusion, no dither, the bounce as `bounce` says. Off, no random term is left, its light direct
- *  alone; on, the screen probes' gather is the one, its rays meeting the bright lamp a few at a time,
+ *  alone; on, the view probes' gather is the one, its rays meeting the bright lamp a few at a time,
  *  each image its own. */
 export const lampWorld = (bounce: boolean) => (world: World) => {
   emitter(world)
@@ -162,27 +162,27 @@ export const plainMean = (open: typeof openWorld) =>
     return { held: lit.held, frames: plain.length, noises: noises.size, apart, heldApart }
   })()
 
-/** The card whose left edge the edge point reads, and its light. */
+/** The imprint whose left edge the edge point reads, and its light. */
 const EDGE = { x: 0.37, width: 1.5, height: 1.2, light: 1 }
 /** The samples of a pixel the edge point's reference draws. */
 const FACTOR = 4
 
-/** (4b) A white card's straight left edge on black, under the tone curve at an exposure of one, no
+/** (4b) A white imprint's straight left edge on black, under the tone curve at an exposure of one, no
  *  bloom nor local exposure — a display that reads each pixel alone —, and beside it a patch of the
- *  light the edge's pixel holds on the mean, its samples' share of the card (`sampleOffsets`): the
+ *  light the edge's pixel holds on the mean, its samples' share of the imprint (`sampleOffsets`): the
  *  edge's pixel in the reference against that patch, the display of the mean light, and against the
- *  linear mean of the displayed card and black, what accumulating after the tone curve gives. */
+ *  linear mean of the displayed imprint and black, what accumulating after the tone curve gives. */
 export const edge = (open: typeof openWorld) =>
   (async () => {
-    // The card's front face, 5 mm before the plane: its edge's column and the samples it covers there.
+    // The imprint's front face, 5 mm before the plane: its edge's column and the samples it covers there.
     const edgeX = pixelOf(EDGE.x, 0, 0.005)[0]
     const column = Math.floor(edgeX)
     const seen =
       sampleOffsets(FACTOR).filter(({ x }) => column + 0.5 + x >= edgeX).length / FACTOR ** 2
     const [patchLeft, patchRight] = [-2.5, -1.5]
     const lit = await open({ factor: FACTOR }, (world: World) => {
-      card(EDGE.x, 0, EDGE.width, EDGE.height, EDGE.light)(world)
-      card(patchLeft, 0, patchRight - patchLeft, EDGE.height, EDGE.light * seen)(world)
+      imprint(EDGE.x, 0, EDGE.width, EDGE.height, EDGE.light)(world)
+      imprint(patchLeft, 0, patchRight - patchLeft, EDGE.height, EDGE.light * seen)(world)
       world.bounce = false
       // No dither: a row's edge pixel is the one display of its light, not one draw of the dither.
       world.film = { quantizationDitheringBits: 32 }
@@ -190,7 +190,7 @@ export const edge = (open: typeof openWorld) =>
     flat(lit.world, true)
     lit.held = await held(lit.world)
     const reference = await image(lit)
-    // Rows well inside the card's height; columns well inside each flat region.
+    // Rows well inside the imprint's height; columns well inside each flat region.
     const [top, bottom] = [EDGE.height / 2, -EDGE.height / 2].map((y) =>
       Math.floor(pixelOf(EDGE.x, y, 0.005)[1]),
     )
@@ -204,7 +204,7 @@ export const edge = (open: typeof openWorld) =>
     }
     const red = (x: number, y: number) => reference[(y * W + x) * 4]!
     const region = (xs: number[]) => mean(rows.flatMap((y) => xs.map((x) => red(x, y))))
-    const [cardLight, black, patch] = [
+    const [imprintLight, black, patch] = [
       region(columns(EDGE.x, EDGE.x + EDGE.width)),
       region([column - 4, column - 3]),
       region(columns(patchLeft, patchRight)),
@@ -215,12 +215,12 @@ export const edge = (open: typeof openWorld) =>
       held: lit.held,
       seen,
       coverage: column + 1 - edgeX,
-      card: cardLight,
+      imprint: imprintLight,
       black,
       patch,
       edge: mean(edges),
       worst: maxOf(edges.map((e) => Math.abs(e - patch))),
-      afterCurve: linearToSrgb8(seen * lin(cardLight) + (1 - seen) * lin(black)),
+      afterCurve: linearToSrgb8(seen * lin(imprintLight) + (1 - seen) * lin(black)),
     }
   })()
 

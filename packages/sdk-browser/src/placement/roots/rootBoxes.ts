@@ -43,7 +43,7 @@ function createRootBoxesGpu(rt: WebgpuPagesRuntime, device: GPUDevice) {
   ])
   /** How many times the pass wrote boxes: what the shadows' diff of the instances' boxes follows, so a
    *  box written after it ran in a frame is named by the next one (`castDiff.ts`); `boxed`, how many
-   *  roots' boxes it derived in all: the diagnostic `shadowVsmRootsBoxed`; `derived`, the roots whose
+   *  roots' boxes it derived in all: the diagnostic `shadowPagedMapRootsBoxed`; `derived`, the roots whose
    *  boxes it derived since the diff took them, the placements the diff walks
    *  (`../../lighting/shadows/casters/castDiffList.ts`): every root at first, and once a world moved
    *  that the pass could not follow. */

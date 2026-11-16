@@ -12,7 +12,7 @@ import {
 } from './bilateralWgsl.ts'
 import { HIT_LIGHT, hitLightWord } from '../../lighting/rays/hit/constants.ts'
 
-/** The hit lighting's mode, its shadow mode and bounces set by each test. */
+/** The hit shading's mode, its shadow mode and bounces set by each test. */
 const MODE = {
   shadowMode: 0,
   direct: true,
@@ -50,7 +50,7 @@ const radius = (
       frames: number,
     ) => number
   }>(wgslModule(REFLECTION_BILATERAL_WGSL, BILATERAL_HIT_NOISY_LIT), ['bilateralRadius'], {
-    // The hit lighting's switches and mode word (`translucent.zw`): none by default.
+    // The hit shading's switches and mode word (`translucent.zw`): none by default.
     reflectionView: { slab, spread: [8, 8, 0, 2], translucent: [0, 0, ...lit] },
     temporalIn: {},
     textureLoad: () => [0, 0],
@@ -90,7 +90,7 @@ test('a true mirror whose hit’s light draws on the image’s noise — soft sh
   near(radius(0, 20, true, PERSPECTIVE, 3, [on, soft]), 4, 'soft shadows: 8 / √4')
   near(radius(0, 20, true, PERSPECTIVE, 3, [on, paths]), 4, 'paths')
   near(radius(0, 20, true, PERSPECTIVE, 3, [on, hard]), 0, 'hard shadows, one bounce')
-  near(radius(0, 20, true, PERSPECTIVE, 3, [0, soft]), 0, 'the hit lighting off')
+  near(radius(0, 20, true, PERSPECTIVE, 3, [0, soft]), 0, 'the hit shading off')
   near(radius(0, 20, false, PERSPECTIVE, 3, [on, soft]), 0, 'settled')
 })
 

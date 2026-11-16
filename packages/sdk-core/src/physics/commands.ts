@@ -35,7 +35,7 @@ import type { HeightFieldRegion, HeightFieldWritten } from './heightFieldRegion.
 /** The floats of a command that has none. */
 const NO_FLOATS: readonly number[] = []
 /** What the character is to the others. */
-const PAWN = resolveCollision({ profile: 'Pawn' }, 'Pawn')
+const AVATAR = resolveCollision({ profile: 'Avatar' }, 'Avatar')
 
 /**
  * A growable command buffer: the page writes a frame's commands, then hands the words over in one
@@ -55,7 +55,7 @@ export class CommandWriter {
       filterKey(bodyCollision({ type: 'dynamic', decorative: true }), false),
       BUILT_IN_FILTER.decorative,
     ],
-    [filterKey(PAWN, false), BUILT_IN_FILTER.pawn],
+    [filterKey(AVATAR, false), BUILT_IN_FILTER.avatar],
   ])
   /** The record a filter is written in. */
   private readonly filterRecord = new Uint32Array(FILTER_WORDS)

@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { viewDepthCmOfDevice } from '../../../../../math/src/wgsl/projection.ts'
-import type { DistanceFieldOcclusionSettings } from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { AO_DOWNSAMPLE } from './cones.ts'
 import type { DfaoImage } from './params.ts'
 
@@ -16,7 +16,7 @@ export const DFAO_READ_WORDS = 12
 export function writeDfaoRead(
   out: Float32Array,
   image: Pick<DfaoImage, 'extent' | 'view' | 'near' | 'far' | 'perspective'>,
-  settings: DistanceFieldOcclusionSettings,
+  settings: FieldSkyOcclusionSettings,
 ) {
   const { extent, view } = image
   const grid = [Math.floor(extent[0] / AO_DOWNSAMPLE), Math.floor(extent[1] / AO_DOWNSAMPLE)]

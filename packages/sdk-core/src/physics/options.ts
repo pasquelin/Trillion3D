@@ -87,7 +87,7 @@ export interface PhysicsBodyOptions {
    * is `BlockAll`, a dynamic one `PhysicsActor`, a kinematic one `BlockAllDynamic`, a sensor
    * `OverlapAllDynamic`; debris meets the static world alone. Set when the body is made.
    * @example obj.physics = { type: 'static', collision: { profile: 'Trigger' }, sensor: true }
-   * @example crate.physics = { collision: { objectType: 'gameTrace1', responses: { pawn: 'overlap' } } }
+   * @example crate.physics = { collision: { objectType: 'gameTrace1', responses: { avatar: 'overlap' } } }
    */
   collision?: CollisionOptions
   /** Continuous collision, for fast small bodies that would pass through thin walls. @defaultValue false */

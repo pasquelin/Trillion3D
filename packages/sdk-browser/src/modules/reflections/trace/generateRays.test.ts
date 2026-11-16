@@ -70,7 +70,7 @@ test('a texel whose picked pixel traces keeps its ray, direction and cone angle 
   assert.equal(
     stores[3].value[0],
     0,
-    'the ray goes as far as the view’s longest ray until the radiance cache shortens it',
+    'the ray goes as far as the view’s longest ray until the probe cache shortens it',
   )
 })
 

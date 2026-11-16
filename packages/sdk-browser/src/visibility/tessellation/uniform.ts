@@ -17,7 +17,7 @@ import type { TessellationValues } from '../../../../sdk-core/src/contracts/tess
  * (`TessUni`): `edgesPerUnit`, the pixels a unit subtends at depth one per pixel an edge may span —
  * the cut's threshold —, `piecesPerEdge`, the pixels an edge may span over the dicing rate,
  * `edgesPerPixel`, the reciprocal of the threshold, `lodScale` the factor a shadow map's view
- * scales its factors by (`vsmTessView`), `patchesPerGroup` the patches a group of the
+ * scales its factors by (`pagedShadowTessView`), `patchesPerGroup` the patches a group of the
  * dicing pass takes, and the capacities of the splitting queue and of the visible list. Each pass
  * has a uniform of its own, which says where its regions lie: `args`, `queue` and `visible` are
  * word offsets in the `tess` buffer (`tessLayout`) — `windowsAt` where the shadow maps' chain opens

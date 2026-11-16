@@ -30,10 +30,10 @@ export const SURFACE_ACCESSES = { visibility: 1, page: 1, vertex: 12, maps: 3, t
 /** A shadow setup's texels: eight neighbour depths (`shadowSetup`). */
 export const SETUP_TEXELS = 8
 /** The texels a shadow read of the opaque resolve takes: the light's lane of the projection's mask
- *  (`vsmLocalFactor`, `vsmSunFactor`); the trace itself is the projection pass's. */
+ *  (`pagedShadowLocalFactor`, `pagedShadowSunFactor`); the trace itself is the projection pass's. */
 export const MASK_TEXELS = 1
 /** Page-table accesses the marking pass spends a light it marks: its home page and its neighbours
- *  across a page edge (`lighting/shadows/vsm/markingWgsl.ts`). */
+ *  across a page edge (`lighting/shadows/pagedShadow/markingWgsl.ts`). */
 export const DEMAND_MARKS = 4
 
 export const UNCOUNTED = [

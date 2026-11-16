@@ -49,7 +49,7 @@ test('a ray’s flags choose what it meets: the first hit, the front faces, the 
     SCENE_TRACE_PROBE,
     /fn stSkipsTranslucent\(flags:u32\)->bool\{\n return \(\(flags&ST_ALL_TRANSLUCENT\)!=0u&&\(stRay\.flags&ST_MEET_TRANSLUCENT\)==0u\)\|\|\(\(stRay\.flags&ST_SKIP_TRANSLUCENT\)!=0u&&stParams\.skipsTranslucentSections!=0u&&\(flags&ST_TRANSLUCENT\)!=0u\)\|\|\(\(flags&ST_SKY\)!=0u&&\(stParams\.excludesSky!=0u\|\|\(stRay\.flags&ST_PATH_RAY\)!=0u\)&&\(stRay\.flags&ST_MEET_SKY\)==0u\);/,
   )
-  // The translucent primitive left out, unless the ray meets the panes the cards hold (`stLeavesOut`; an HLOD actor's, `sceneTraceWgsl.test.ts`).
+  // The translucent primitive left out, unless the ray meets the panes the imprints hold (`stLeavesOut`; an HLOD actor's, `sceneTraceWgsl.test.ts`).
   assert.match(SCENE_TRACE_PROBE, /\n if\(stLeavesOut\(w,record,flags\)\)\{return best;\}/)
   assert.match(
     SCENE_TRACE_PROBE,
@@ -139,7 +139,7 @@ test('a ray’s flags also cull the back faces, skip the translucent primitives 
   assert.doesNotMatch(SCENE_TRACE_PROBE, /shadow&&\(flags&ST_TRANSLUCENT\)/)
 })
 
-test('a ray that asks it meets a translucent primitive whose surface the cards hold, and one that does not reads nothing of the table', () => {
+test('a ray that asks it meets a translucent primitive whose surface the imprints hold, and one that does not reads nothing of the table', () => {
   const constants = wgslConstants(SCENE_TRACE_PROBE)
   assert.equal(constants.ST_MEET_CARDED, 65536)
   assert.equal(constants.ST_MATERIAL_CARDED, TRACED_MATERIAL_FLAGS.carded)
@@ -163,7 +163,7 @@ test('a ray that asks it meets a translucent primitive whose surface the cards h
   const blended = TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent
   const mirror = constants.ST_SKIP_TRANSLUCENT! | constants.ST_MEET_CARDED!
   assert.equal(leavesOut(mirror, pane).out, false, 'a mirror ray meets the pane')
-  assert.equal(leavesOut(mirror, blended).out, true, 'a surface the cards do not draw is passed')
+  assert.equal(leavesOut(mirror, blended).out, true, 'a surface the imprints do not draw is passed')
   assert.equal(leavesOut(mirror, pane, NO_INDEX).out, true, 'an actor naming no material is passed')
   const shadow = leavesOut(constants.ST_SKIP_TRANSLUCENT!, pane)
   assert.equal(shadow.out, true, 'a ray that does not ask passes the pane, as a shadow ray must')

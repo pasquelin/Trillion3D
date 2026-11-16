@@ -1,4 +1,4 @@
-import { VSM_LEVEL0_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_LEVEL0_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { localMip } from '../denseLevels.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
@@ -72,8 +72,8 @@ function capChanging(
     const before = held.get(light.key)!
     const used = light.spot ? ++spots : ++points
     const limit = light.spot ? limitSpot : limitPoint
-    const size = VSM_LEVEL0_TEXELS >> before
-    const next = VSM_LEVEL0_TEXELS >> localMip(light.resolution)
+    const size = PAGED_SHADOW_LEVEL0_TEXELS >> before
+    const next = PAGED_SHADOW_LEVEL0_TEXELS >> localMip(light.resolution)
     const over = limit >= 0 && used > limit
     const drop = (size - light.resolution) / (size - next)
     const guarded = !over && next < size && drop > 0 && drop < SHRINK_GUARD

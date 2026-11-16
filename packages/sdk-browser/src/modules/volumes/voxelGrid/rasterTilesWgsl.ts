@@ -23,7 +23,7 @@ export const VG_RASTER_TILE_OF = wgslFn(
 )
 
 /**
- * THE BOTTOM LEVEL OF THE ORTHO GRID SIZED (`AllocateBottomLevelGrid`): each top-level cell that holds a voxel size (`topLevelGridCalculateVoxelSize`)
+ * THE BOTTOM LEVEL OF THE ORTHO GRID SIZED (`AllocateBottomLevelGrid`): each top-level cell that holds a voxel size (`highGridCellSize`)
  * gets the cells along a side that voxel makes of its width, rounded up to a power of two. Without the indirection grid that is the
  * cell's bottom level, from one to `maxVoxelResolution` a side, the same on the three axes (the greatest), its place left empty
  * until a volume fills it. With it the cell gets an indirection grid, `resolution / maxVoxelResolution` cells a side (from one to four, the greatest of the
@@ -56,7 +56,7 @@ fn nextPowerOfTwo(value:vec3i)->vec3i{
 }
 
 @compute @workgroup_size(4,4,4)
-fn allocateBottomLevelGrid(@builtin(global_invocation_id) id:vec3u){
+fn allocateLowGrid(@builtin(global_invocation_id) id:vec3u){
  if(any(vec3i(id)>=params.resolution)){return;}
  let index=vgLinearIndex(id,params.resolution);
  let word=topLevel[index];
@@ -139,7 +139,7 @@ export const VG_RASTER_ARGS_WGSL = wgslProgram(
 @group(0) @binding(2) var<storage,read_write> args:array<u32>;
 
 @compute @workgroup_size(1)
-fn setRasterizeBottomLevelGridIndirectArgs(){
+fn setRasterizeLowGridArgs(){
  let count=min(atomicLoad(&allocators[2]),params.poolSize);
  atomicStore(&allocators[2],count);
  var groups=vec3u(count,1u,1u);

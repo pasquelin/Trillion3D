@@ -8,7 +8,7 @@
  */
 export interface TextureFrameMetrics {
   /**
-   * The physical pools, made at their floors and grown where a lane runs out of places, within the
+   * The page pools, made at their floors and grown where a lane runs out of places, within the
    * budget: their bytes — COMPUTED from their dimensions and formats, WebGPU not publishing
    * occupied memory —, the block family the session samples (`bc7`, `astc`, `etc2`, or `rgba8`
    * when the device samples none of them or the host asked for none), the layers of every lane pool

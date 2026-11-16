@@ -14,18 +14,18 @@ import { QUEUED_PROBE_WGSL } from '../probes/probeQueueWgsl.ts'
 import { CACHE_FIXUP_BINDINGS as B } from './cacheBindings.ts'
 import {
   CACHE_TILE_SIDE,
-  RADIANCE_CACHE_FLAGS,
-  RADIANCE_CACHE_PARAMS,
-  radianceCacheFormats,
+  PROBE_CACHE_FLAGS,
+  PROBE_CACHE_PARAMS,
+  probeCacheFormats,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { rawDeps, rawLightOf, rawWordOf } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
 const fixupDeclarations = (format: LightAtlasFormat) => {
-  const F = radianceCacheFormats(format)
-  return `${RADIANCE_CACHE_PARAMS.wgsl}
+  const F = probeCacheFormats(format)
+  return `${PROBE_CACHE_PARAMS.wgsl}
 @group(0) @binding(${B.queue}) var<storage,read> probeQueue:array<u32>;
-@group(0) @binding(${B.params}) var<uniform> cache:RadianceCacheParams;
+@group(0) @binding(${B.params}) var<uniform> cache:ProbeCacheParams;
 @group(0) @binding(${B.raw}) var cacheRaw:texture_2d<u32>;
 @group(0) @binding(${B.filtered}) var filteredIn:texture_2d<${lightAtlasScalar(format)}>;
 @group(0) @binding(${B.filteredSky}) var filteredSkyIn:texture_2d<f32>;
@@ -35,8 +35,8 @@ const fixupDeclarations = (format: LightAtlasFormat) => {
 @group(0) @binding(${B.sky}) var skyOut:texture_storage_2d<${F.sky},write>;
 ${wgslConsts({
   CACHE_TILE_SIDE,
-  CACHE_FLAG_FILTER: RADIANCE_CACHE_FLAGS.filter,
-  CACHE_FLAG_SKY: RADIANCE_CACHE_FLAGS.sky,
+  CACHE_FLAG_FILTER: PROBE_CACHE_FLAGS.filter,
+  CACHE_FLAG_SKY: PROBE_CACHE_FLAGS.sky,
 })}
 var<workgroup> mipLight0:array<vec3f,${CACHE_TILE_SIDE * CACHE_TILE_SIDE}>;
 var<workgroup> mipLight1:array<vec3f,${(CACHE_TILE_SIDE / 2) * (CACHE_TILE_SIDE / 2)}>;`
@@ -135,7 +135,7 @@ fn fixupMaps(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index)
 /**
  * THE FINAL MAPS: the map of every probe the frame queued, copied to the final atlas with the border all round it and the levels of
  * detail, a workgroup a probe. The map is the filter's (`filterMaps`, at the probe's rank in the queue) where the filter runs
- * (`RADIANCE_CACHE_FLAGS.filter`), else the raw atlas's, at the probe's slot. A texel of the final map is the input at the texel it wraps
+ * (`PROBE_CACHE_FLAGS.filter`), else the raw atlas's, at the probe's slot. A texel of the final map is the input at the texel it wraps
  * to (`octWrapBorder`, over the map and a border of `cacheBorder` texels: the map's edge wrapped as an octahedron's), dithered by a hash of
  * the input's place in its atlas and the image's turn; the probe is walked in blocks of 8 × 8 texels. Each block makes the levels of detail
  * it covers from the light it read, not from what was stored: the mean of 2 × 2 texels of the level before, held in the workgroup's memory,

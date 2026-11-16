@@ -27,7 +27,7 @@ struct MsdfDerived{normal:vec3f,instance:u32}`
 /** The march of a ray through the field of one mesh. */
 const MESH_TRACE_MARCH_WGSL = `fn msdfTraceMesh(ray:MsdfRay,object:u32,current:MsdfHit)->MsdfHit{
  var hit=current;
- let data=loadDfObjectData(object);
+ let data=loadFieldObjectData(object);
  var maxTrace=ray.maxTrace;
  if(!ray.dithered||!data.mostlyTwoSided){maxTrace=min(maxTrace,hit.distance+data.surfaceBias);}
  let volumeStart=dfWorldToVolume(data,DfVec3(ray.start,vec3f(0.0)));
@@ -86,7 +86,7 @@ const MESH_TRACE_CELL_WGSL = `fn msdfTraceCell(ray:MsdfRay,cell:u32)->MsdfHit{
  return hit;
 }
 fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
- let data=loadDfObjectData(hit.object);
+ let data=loadFieldObjectData(hit.object);
  let volume=clamp(dfWorldToVolume(data,DfVec3(ray.start+ray.dir*hit.distance,vec3f(0.0))),-data.extent,data.extent);
  let asset=dfAssetMip(data.asset,dfAssetMip(data.asset,0u).numMips-1u);
  let voxel=0.5/(${UNIQUE_BRICK}.0*asset.toIndirectionScale);
@@ -116,7 +116,7 @@ fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
  *
  * `msdfTraceDerived`: from the hit, the normal of the mesh there (the gradient of the field at the finest mip, six reads half a
  * voxel either side, through the transpose of the world-to-volume rows, so that a non-uniform scale is handled) and the
- * mesh's instance, which the caller finds the surface cache's cards and the motion by.
+ * mesh's instance, which the caller finds the surface atlas's imprints and the motion by.
  *
  * A cell's list holds the entries `limits.x` bounds (the lists' room), no more are read. The caller finds the cell (`msdfCellIndex`) of the pixel's position and depth, and the bindings of the fields, the
  * uniform and the lists are `MESH_TRACE_BINDING` from the offset `first` of the group.

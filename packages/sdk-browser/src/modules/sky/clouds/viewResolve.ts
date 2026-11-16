@@ -236,7 +236,7 @@ function encodeComposeBehindWater(
 /** Whether every program an image of `setup` needs is compiled, each made where it is not — asked
  *  before the session's first image, started after it (`cloudViewProgramsOf`) —; `hazed` says that
  *  the haze is laid by a pass of its own, and `corners` that the empty-space table (the key's) reads
- *  the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
+ *  the corners of its cells. With `water` (the image is shaded over by thin water), the composition behind the
  *  water is made ahead too, and not read here: asked before the session's first image, which waits for it, started after it, no
  *  image waiting on it — compiled by the time a camera needs it, its landing drawing every view again, a still camera at the
  *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). With `refusedToo`, a program refused
@@ -281,7 +281,7 @@ const made = (
  * One image of the clouds of a view, encoded on `f.encoder` over its lit image: the scene's depth
  * range, the trace, the haze per pixel where it is asked, the reconstruction and the composition.
  * The image's view-projection without jitter is the next one's history. With `deferred` (an image
- * the single-layer water is shaded over), the composition is not encoded: it is returned, to be called
+ * the thin water is shaded over), the composition is not encoded: it is returned, to be called
  * once the water is shaded, with the texture whose alpha says where the water lies (none where it was
  * not drawn), so that the clouds in front of the water lie over it and the pixels it covers take the
  * clouds that are before its surface; with it comes the composition into the scene copy behind the water

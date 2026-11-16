@@ -5,7 +5,7 @@
  * what the module's stop, or a view parked or let go, gives back, as the pass slots call them once
  * the family arrived (`frame/slots/run.ts`); and, lent
  * to the owners that call it inside their own passes as it loads (`lendSampledLights`), the
- * translucency volume's own cells and the hair strands' draws.
+ * translucent light volume's own cells and the hair strands' draws.
  */
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'

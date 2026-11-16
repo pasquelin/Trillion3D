@@ -1,4 +1,4 @@
-// The distance-field occlusion's culling of the meshes to the view and its history's reprojection, run on the shipped text.
+// The field-sky occlusion's culling of the meshes to the view and its history's reprojection, run on the shipped text.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

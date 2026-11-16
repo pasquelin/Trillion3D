@@ -2,7 +2,7 @@
 // picture went live (`LoadedModel.setImage`), when its slot is told no longer to fit and takes a new
 // one. A model's image, given again — over a chain or not: a preview not whole, a copy for another
 // coordinate set —, is copied in place, its places counted refreshed and on its texture, which the
-// cards follow — those that wear it —, and no tile served; the sessions drawing it are told. Given back over a chain, its slot is told no longer
+// imprints follow — those that wear it —, and no tile served; the sessions drawing it are told. Given back over a chain, its slot is told no longer
 // to fit; over none, copied in place and followed alike. A page's picture is neither; every picture's places copied
 // are counted `copied`, which a still classic sun follows.
 import test from 'node:test'
@@ -40,11 +40,11 @@ test('a live picture over a chain is copied in place, its places counted refresh
   map.image = picture()
   assert.equal(sources.refresh(atlas, 1), true)
   assert.equal(counters.refreshed, 2, 'its tail and its tile, copied again')
-  assert.equal(atlas.textures[1].landed, 2, 'on its texture: the cards that wear it follow them')
+  assert.equal(atlas.textures[1].landed, 2, 'on its texture: the imprints that wear it follow them')
   assert.deepEqual(
     [counters.served, counters.landed(), counters.texelsWritten()],
     [0, 2, 2],
-    'none served: the cards follow them, and a still classic sun',
+    'none served: the imprints follow them, and a still classic sun',
   )
   assert.deepEqual(moved, [[map, 'color']], 'its sessions told')
   assert.ok(sources.liveBytes > 0, 'it keeps its working texture, live')
@@ -86,7 +86,7 @@ for (const [over, held] of [
     sources.destroy()
   })
 
-test("a page's picture, copied in place, counts nothing the cards follow and tells nothing; its texels written are counted", () => {
+test("a page's picture, copied in place, counts nothing the imprints follow and tells nothing; its texels written are counted", () => {
   const map = new Texture(picture())
   const { atlas, sources, counters, moved } = sourcesOver(map, null)
   assert.deepEqual(atlas.textures[1].source, { kind: 'host', map })

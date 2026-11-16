@@ -1,7 +1,7 @@
 /**
  * WHERE ON A LIGHT A SAMPLE'S RAY GOES (`lightSampleTrace`): from a point `P` toward the point of the light the sample's place `uv` (two numbers of
  * the blue noise, six bits each in the ray word) picks, its direction (`xyz`, unit) and its distance (`w`). Every pass that traces a sample's ray —
- * the screen's, the virtual shadow maps', the scene's — reads this one segment, so that they agree on where the light is.
+ * the screen's, the paged shadow maps', the scene's — reads this one segment, so that they agree on where the light is.
  * - a point light is its centre;
  * - a sphere is sampled by solid angle: the cone it fills from the point, by a concentric map of the disk, the ray ending at the sphere's near face
  *   (by area, over its whole surface, where the point is inside it);

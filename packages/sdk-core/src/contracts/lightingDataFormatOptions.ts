@@ -7,10 +7,10 @@ const LIGHTING_DATA_FORMATS = ['r11g11b10', 'rgba16', 'rgba32'] as const
 export type LightingDataFormat = (typeof LIGHTING_DATA_FORMATS)[number]
 
 /**
- * THE FORMAT THE LIGHT IS KEPT AT BETWEEN PASSES, one setting every family that stores light reads (the screen probes' filtered radiance, the radiance cache's
- * maps, the translucency volume): `lightingDataFormat`, `r11g11b10` — the reference's default, 11-11-10 floats, four bytes a texel —, `rgba16` half floats
+ * THE FORMAT THE LIGHT IS KEPT AT BETWEEN PASSES, one setting every family that stores light reads (the view probes' filtered radiance, the probe cache's
+ * maps, the translucent light volume): `lightingDataFormat`, `r11g11b10` — the reference's default, 11-11-10 floats, four bytes a texel —, `rgba16` half floats
  * (more precision, the light is not rounded to the 11-11-10 floats' mantissas) or `rgba32` single floats. A family with a setting of its own for it
- * (`translucencyGiLightingDataFormat`) follows this one when its own is `global`. Storage as 11-11-10 floats needs the device feature
+ * (`translucentBounceLightingDataFormat`) follows this one when its own is `global`. Storage as 11-11-10 floats needs the device feature
  * `texture-formats-tier1`; a device without it stores half floats, rounded to the 11-11-10 floats' precision where the format asks it.
  */
 export const LIGHTING_DATA_FORMAT_RULES = /* @__PURE__ */ (() =>

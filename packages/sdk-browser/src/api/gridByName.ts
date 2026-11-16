@@ -24,7 +24,7 @@ export type PartitionGridFieldInput<N extends string> = N extends PartitionGridF
 export interface PartitionGridByName {
   /**
    * The field `field` of `grid`.
-   * @throws TypeError for anything but a grid `WorldPartition.grids` gave, or naming a field a
+   * @throws TypeError for anything but a grid `WorldGrid.grids` gave, or naming a field a
    *   grid has none of.
    * @example byName.partitionGrid.get(grid, 'loadingRange')
    */
@@ -35,7 +35,7 @@ export interface PartitionGridByName {
   /**
    * Writes the field `field` of `grid` at once, through its member; `null` gives it back its
    * compiled value.
-   * @throws TypeError for anything but a grid `WorldPartition.grids` gave, naming a field a grid has
+   * @throws TypeError for anything but a grid `WorldGrid.grids` gave, naming a field a grid has
    *   none of, or a value its member refuses (a loading range of no metres above 0).
    * @example byName.partitionGrid.set(grid, 'loadingRange', 400)
    */

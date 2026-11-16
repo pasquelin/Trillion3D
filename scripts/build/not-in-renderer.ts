@@ -23,9 +23,9 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
-    // The heterogeneous volumes, fetched with their family (`modules/volumes/volumesCode.ts`) by the
+    // The density volumes, fetched with their family (`modules/volumes/volumesCode.ts`) by the
     // first image whose session holds a volume its module draws.
-    name: 'the heterogeneous volumes',
+    name: 'the density volumes',
     under: ['sdk-browser/src/modules/volumes/'],
     // Their row of the pass slots and what decides it (`engine.ts`, `wanted.ts`), and the read side
     // the renderer's own programs bind: the camera's beer map and its stand-in, the lit passes' read
@@ -42,8 +42,8 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/volumes/liveShadingWgsl.js',
       'sdk-browser/src/modules/volumes/intersectAabbWgsl.js',
       'sdk-browser/src/modules/volumes/volumeShadowRead.js',
-      'sdk-browser/src/modules/volumes/volumetricShadow/avsmReadWgsl.js',
-      'sdk-browser/src/modules/volumes/volumetricShadow/avsmWgsl.js',
+      'sdk-browser/src/modules/volumes/volumetricShadow/adaptiveVolumeShadowReadWgsl.js',
+      'sdk-browser/src/modules/volumes/volumetricShadow/adaptiveVolumeShadowWgsl.js',
     ],
   },
   {
@@ -113,15 +113,15 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     ],
   },
   {
-    // The single-layer water's passes and their own programs, fetched with its family
+    // The thin water's passes and their own programs, fetched with its family
     // (`modules/water/passes/waterCode.ts`) by the first image that may draw water, and the shadows'
     // runs over the water's tiles, which its passes alone call: the sun projected onto the water and
     // the classic distance-field cascade traced on its depth.
-    name: 'the single-layer water',
+    name: 'the thin water',
     under: [
       'sdk-browser/src/modules/water/passes/',
-      'sdk-browser/src/modules/shadows/vsm/frame/vsmWaterSun.js',
-      'sdk-browser/src/modules/shadows/vsm/projection/waterSunProjection.js',
+      'sdk-browser/src/modules/shadows/pagedShadow/frame/pagedShadowWaterSun.js',
+      'sdk-browser/src/modules/shadows/pagedShadow/projection/waterSunProjection.js',
       'sdk-browser/src/modules/shadows/classic/fieldShadow/fieldShadowWater.js',
     ],
     // Its read side stands at the folder's root, outside `passes/` — its row and predicates, the
@@ -198,16 +198,16 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // own, fetched with their family (`modules/instruments/debugViewsCode.ts`) by the first image that
     // asks one: the shadow casters' boxes and colours, the clipmap in virtual space and its
     // statistics, the clusters' table, the sorted translucency's figures, the clouds' maps, the
-    // light grid, the translucency volume's table, the global field's page statistics, the two
-    // atlases and the overlay they share, the surface cache's and the probes' views.
+    // light grid, the translucent light volume's table, the global field's page statistics, the two
+    // atlases and the overlay they share, the surface atlas's and the probes' views.
     name: 'the debug views over the image',
     under: [
       'sdk-browser/src/modules/instruments/',
-      'sdk-browser/src/lighting/shadows/vsm/debug/casterBounds.js',
-      'sdk-browser/src/lighting/shadows/vsm/debug/casterColor.js',
-      'sdk-browser/src/lighting/shadows/vsm/debug/clipmapStats.js',
-      'sdk-browser/src/lighting/shadows/vsm/debug/clipmapVirtual.js',
-      'sdk-browser/src/lighting/shadows/vsm/debug/clusterStats.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/debug/casterBounds.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/debug/casterColor.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/debug/clipmapStats.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/debug/clipmapVirtual.js',
+      'sdk-browser/src/lighting/shadows/pagedShadow/debug/clusterStats.js',
       'sdk-browser/src/blend/oit/oitDebugView.js',
       'sdk-browser/src/frame/render/encodeCloudShadowDebug.js',
       'sdk-browser/src/modules/sky/clouds/shadowDebugWgsl.js',
@@ -219,25 +219,25 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/lighting/lightProfile/debug.js',
       'sdk-browser/src/lighting/lightProfile/debugWgsl.js',
       'sdk-browser/src/lighting/debugOverlay.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/',
+      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/',
     ],
     // Their row and what decides it, which the renderer reads while the code is absent
-    // (`modules/instruments/engine.ts`, `wanted.ts`), with the surface cache's and the probes'
+    // (`modules/instruments/engine.ts`, `wanted.ts`), with the surface atlas's and the probes'
     // choices of a view it reads (`views.ts`, `probeTables.ts`), which the cache's own upkeep and
     // its scene trace read too, through the row's door (`wanted.ts`); the eye's mark the lights draw
-    // (`eyeMarker.ts`); and the lines' sink the translucency volume's spheres, drawn into the lit
+    // (`eyeMarker.ts`); and the lines' sink the translucent light volume's spheres, drawn into the lit
     // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
-    // (`modules/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
+    // (`modules/shadows/pagedShadow/debug/visualizeView.ts`) are no part of the group: a census shape
     // draws one. And the world's gate on their images, which the core holds and the row and the
     // read sides that work for the views read (`world/gate.ts`).
     held: [
       'sdk-browser/src/modules/instruments/world/gate.js',
       'sdk-browser/src/modules/instruments/engine.js',
       'sdk-browser/src/modules/instruments/wanted.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/views.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/probeTables.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/eyeMarker.js',
-      'sdk-browser/src/lighting/surfaceCache/sceneDebug/gpuLines.js',
+      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/views.js',
+      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/probeTables.js',
+      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/eyeMarker.js',
+      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/gpuLines.js',
     ],
   },
   {

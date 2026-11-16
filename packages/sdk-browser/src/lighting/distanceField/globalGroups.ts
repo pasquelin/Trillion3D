@@ -6,7 +6,7 @@ import type { GlobalPipelines } from './globalPipelines.ts'
 import type { GlobalResources } from './globalResources.ts'
 
 /**
- * THE BIND GROUPS OF THE GLOBAL DISTANCE FIELD'S PASSES over a set of resources, made when the
+ * THE BIND GROUPS OF THE WORLD FIELD'S PASSES over a set of resources, made when the
  * resources are made again or the list of culled objects grows. The two caches differ in the
  * tables a pass names: the static one's own table; the movable one's own, the combined one the
  * programs read, and the static one under it. Where the cache has no table under it, a table of one
@@ -41,7 +41,7 @@ function composeGroups(binds: CacheBinds) {
   const { tables } = res
   return {
     allocate: device.createBindGroup({
-      label: `Trillion3D global distance field allocation, ${cache}`,
+      label: `Trillion3D world field allocation, ${cache}`,
       layout: layouts.allocate,
       entries: [
         ...clipTilesEntries(binds),
@@ -54,7 +54,7 @@ function composeGroups(binds: CacheBinds) {
       ],
     }),
     compose: device.createBindGroup({
-      label: `Trillion3D global distance field composition, ${cache}`,
+      label: `Trillion3D world field composition, ${cache}`,
       layout: layouts.compose,
       entries: [
         ...clipTilesEntries(binds),
@@ -72,7 +72,7 @@ function coverageGroups(binds: CacheBinds) {
   const { device, layouts, res, cache, own, below, combined, atlas } = binds
   return {
     coverage: device.createBindGroup({
-      label: `Trillion3D global distance field coverage, ${cache}`,
+      label: `Trillion3D world field coverage, ${cache}`,
       layout: layouts.coverage,
       entries: [
         ...clipTilesEntries(binds),
@@ -84,7 +84,7 @@ function coverageGroups(binds: CacheBinds) {
       ],
     }),
     objectGrid: device.createBindGroup({
-      label: `Trillion3D global distance field object grid, ${cache}`,
+      label: `Trillion3D world field object grid, ${cache}`,
       layout: layouts.objectGrid,
       entries: [
         ...clipTilesEntries(binds),
@@ -137,9 +137,9 @@ function listGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalRe
       ],
     })
   return {
-    updates: make(res.args, 'Trillion3D global distance field page lists, updates'),
-    returned: make(res.returnArgs, 'Trillion3D global distance field page lists, return'),
-    idle: make(res.idle, 'Trillion3D global distance field page lists, dispatch'),
+    updates: make(res.args, 'Trillion3D world field page lists, updates'),
+    returned: make(res.returnArgs, 'Trillion3D world field page lists, return'),
+    idle: make(res.idle, 'Trillion3D world field page lists, dispatch'),
   }
 }
 
@@ -160,11 +160,11 @@ function mipGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalRes
       ],
     })
   return {
-    intoMip: make(res.mipTemp, res.mip, 'Trillion3D global distance field mip into the mip'),
+    intoMip: make(res.mipTemp, res.mip, 'Trillion3D world field mip into the mip'),
     intoTemp: make(
       res.mip,
       res.mipTemp,
-      'Trillion3D global distance field mip into the volume beside it',
+      'Trillion3D world field mip into the volume beside it',
     ),
   }
 }
@@ -180,7 +180,7 @@ export function createGlobalGroups(
   const objects = res.objects!
   return {
     cull: device.createBindGroup({
-      label: 'Trillion3D global distance field culling to clipmaps',
+      label: 'Trillion3D world field culling to clipmaps',
       layout: layouts.cull,
       entries: [
         { binding: 0, resource: { buffer: res.cullBlocks, size: CULL_BLOCK.words * 4 } },
@@ -190,7 +190,7 @@ export function createGlobalGroups(
       ],
     }),
     tiles: device.createBindGroup({
-      label: 'Trillion3D global distance field tiles',
+      label: 'Trillion3D world field tiles',
       layout: layouts.tiles,
       entries: [
         { binding: 0, resource: clip },
@@ -200,7 +200,7 @@ export function createGlobalGroups(
       ],
     }),
     grid: device.createBindGroup({
-      label: 'Trillion3D global distance field culling grid',
+      label: 'Trillion3D world field culling grid',
       layout: layouts.grid,
       entries: [
         { binding: 0, resource: clip },

@@ -1,5 +1,5 @@
 // The one rule by which a ray takes its light from the view's last lit image where it meets the screen — the reflections' trace and
-// the screen probes' (`screenTraceable`): the depth drawn, an image held, and no cut of the view since.
+// the view probes' (`screenTraceable`): the depth drawn, an image held, and no cut of the view since.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'

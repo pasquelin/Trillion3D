@@ -20,21 +20,21 @@ import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.ts'
 import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import { AUTO_EXPOSURE_SLOT } from '../../modules/autoExposure/engine.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
+import { bakedLightVolumeOf } from '../../modules/bakedLight/engine.ts'
 import { BOUNCE_SLOT } from '../../modules/bounce/engine.ts'
 import { DISPLACEMENT_SLOT } from '../../modules/displacement/engine.ts'
 import { FOG_PASS_SLOT } from '../../modules/fog/engine.ts'
 import { HAIR_SLOT } from '../../modules/hair/engine.ts'
 import { PATH_TRACING_SLOT } from '../../modules/pathTracing/engine.ts'
-import { REFLECTION_CAPTURES_SLOT } from '../../modules/reflectionCaptures/engine.ts'
+import { CUBE_CAPTURES_SLOT } from '../../modules/cubeCaptures/engine.ts'
 import { REFLECTIONS_SLOT } from '../../modules/reflections/engine.ts'
 import { SAMPLED_LIGHTS_SLOT } from '../../modules/sampledLights/engine.ts'
 import { SHADOWS_SLOT } from '../../modules/shadows/engine.ts'
 import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
-import { TRANSLUCENCY_VOLUME_SLOT } from '../../modules/translucencyVolume/engine.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_SLOT } from '../../modules/translucentLightVolume/engine.ts'
 import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
 import { WATER_SLOT } from '../../modules/water/engine.ts'
-import { partitionStreaming } from '../../modules/worldPartition/world/engine.ts'
+import { partitionStreaming } from '../../modules/worldGrid/world/engine.ts'
 
 /** The kit's device, binding what the sorting's stage asks (`grantsOit`), as the blend programs'
  *  own proof grants it (`frame/prepare/worldVariant.test.ts`). */
@@ -53,16 +53,16 @@ const { device } = fakeDevice(GRANTS)
 const VOLUMETRIC = validateSceneFog({ baseDensity: 0.01, volumetric: true } as SceneFog)
 
 /** A session's settings and scene facts as a row reads them: `said` over a scene that holds a
- *  local fog volume, a reflection capture, a heterogeneous volume, a sparse volumes file, strands
+ *  fog sphere, a cube capture, a density volume, a sparse volumes file, strands
  *  and a lightmap to read; its bounce asked where `said` turns the setting `bounce` on. */
 function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
   const context: Record<string, unknown> = {
     sceneLocalFog: { count: 1 },
-    sceneReflectionCapture: { count: 1 },
-    sceneHeterogeneousVolumes: { count: 1 },
+    sceneCubeCapture: { count: 1 },
+    sceneDensityVolumes: { count: 1 },
     sparseVolumesFile: {},
     hairStrandsFile: {},
-    volumetricLightmapFile: async () => undefined,
+    bakedLightVolumeFile: async () => undefined,
     ...said,
   }
   return {
@@ -78,7 +78,7 @@ function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
     views: { active: { overrides: { lighting: true } } },
     setup: { localFog: true },
     gpu: { device, reflection: {}, surfaces: { hasSubsurface: true } },
-    vis: { materialTable: { displaced: { count: 1 } }, blendPipelines: { translucencyVolume: {} } },
+    vis: { materialTable: { displaced: { count: 1 } }, blendPipelines: { translucentLightVolume: {} } },
     blendState: { planPass: 1, blendGpu: [], waterItems: [{}], waterRanks: [0] },
   } as unknown as WebgpuPagesRuntime
 }
@@ -95,7 +95,7 @@ const row = (slot: PassSlot, on?: Probe['on']): Probe => ({ on, draws: (rt) => s
 
 /** The module's word on the HLOD actors, as its life writes it to the streaming: its gate's. */
 const hlodWord = (context: object) =>
-  (context as { worldPartitionGate?: { drawn: boolean } }).worldPartitionGate?.drawn
+  (context as { worldGridGate?: { drawn: boolean } }).worldGridGate?.drawn
 
 /** Each module that names switches, by its name. */
 const PROBES: Readonly<Record<string, Probe>> = {
@@ -107,8 +107,8 @@ const PROBES: Readonly<Record<string, Probe>> = {
   ambientOcclusion: row(AMBIENT_OCCLUSION_SLOT),
   hair: row(HAIR_SLOT, { hairStrands: true }),
   fog: row(FOG_PASS_SLOT),
-  translucencyVolume: row(TRANSLUCENCY_VOLUME_SLOT),
-  reflectionCaptures: row(REFLECTION_CAPTURES_SLOT),
+  translucentLightVolume: row(TRANSLUCENT_LIGHT_VOLUME_SLOT),
+  cubeCaptures: row(CUBE_CAPTURES_SLOT),
   autoExposure: row(AUTO_EXPOSURE_SLOT),
   displacement: row(DISPLACEMENT_SLOT),
   reflections: row(REFLECTIONS_SLOT),
@@ -123,12 +123,12 @@ const PROBES: Readonly<Record<string, Probe>> = {
   // The lightmap asked of the cache's file by the frame: none is read while none is asked.
   bakedLight: {
     draws(rt) {
-      volumetricLightmapOf(rt, device)
-      return !!rt.context.volumetricLightmapRead
+      bakedLightVolumeOf(rt, device)
+      return !!rt.context.bakedLightVolumeRead
     },
   },
   // The HLOD actors, its part `hlod`'s drawing, as the streaming reads them.
-  worldPartition: {
+  worldGrid: {
     draws: ({ context }) => partitionStreaming(context, { hlod: hlodWord(context) }).hlod,
   },
 }

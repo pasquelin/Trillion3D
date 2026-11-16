@@ -30,7 +30,7 @@ interface CloudDrawnLast {
 
 /**
  * What the view's image draws its clouds with: `wanted`, once every program it needs is compiled
- * (`cloudProgramsReady`, `water` making the composition behind the single-layer water ahead); while
+ * (`cloudProgramsReady`, `water` making the composition behind the thin water ahead); while
  * one made after the session's first image compiles — clouds that appear, a quality or a sun's
  * shadow that makes another key —, what the view last drew them with, where it still serves — the
  * same air's programs, the same kind of trace (`direct`), and its lamps' grid still given

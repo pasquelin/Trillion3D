@@ -16,12 +16,12 @@ const ATLAS: ReadonlySet<number> = new Set([
 ])
 
 /** What the shading's fragment never reads of the group: the water is laid unfogged (the fog is laid over the image after it,
- *  `encodeAfterWater`), lit by the declared lights and the translucency's global illumination, not from the translucency lighting volume,
- *  and the heterogeneous volumes lie over it afterwards. The fog's cubemap stays seen by the vertex stage, which lays a vertex's fog for the
+ *  `encodeAfterWater`), lit by the declared lights and the translucency's global illumination, not from the translucent light volume,
+ *  and the density volumes lie over it afterwards. The fog's cubemap stays seen by the vertex stage, which lays a vertex's fog for the
  *  other surfaces of the program. */
 const UNREAD_BY_SHADE: ReadonlySet<number> = new Set([
   BLEND_BINDINGS.fogVolume,
-  BLEND_BINDINGS.translucencyVolume,
+  BLEND_BINDINGS.translucentLightVolume,
   BLEND_BINDINGS.volumeCamera,
 ])
 

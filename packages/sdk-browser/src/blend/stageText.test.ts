@@ -30,7 +30,7 @@ function translucent() {
   return program
 }
 
-/** The program of a single-layer water's graph: a colour and the scattering of its volume. */
+/** The program of a thin water's graph: a colour and the scattering of its volume. */
 function water() {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.1, 0.3, 0.5))

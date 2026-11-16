@@ -6,7 +6,7 @@ import {
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import { HEIGHT, SAMPLES, WIDTH } from './visibilityScenes.ts'
 
@@ -54,7 +54,7 @@ export const sampleAt = (read: Readbacks, index: number) =>
 /** Whether the pixel (`x`, `y`) lies in a tile of `listed` (`tileSets`): the pixels whose descriptor and
  *  coverage the compaction writes, which every reader goes through. */
 export const inTiles = (listed: Set<string>, x: number, y: number) =>
-  listed.has(`${Math.floor(x / HAIR_TILE_SIZE)},${Math.floor(y / HAIR_TILE_SIZE)}`)
+  listed.has(`${Math.floor(x / HAIR_TILE_EDGE)},${Math.floor(y / HAIR_TILE_EDGE)}`)
 
 /** The tiles of each list, as sets of `x,y`. */
 export function tileSets(read: Readbacks) {

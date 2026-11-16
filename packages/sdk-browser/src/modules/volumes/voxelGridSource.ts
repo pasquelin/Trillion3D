@@ -14,7 +14,7 @@ import type { GridSource } from './voxelGrid/gridRasterize.ts'
 /** The layout of the second group of the pass that samples a volume's material at the voxels of a grid: the buffer of samples. */
 export const gridSampleLayoutOf = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
-    label: 'Trillion3D heterogeneous volume grid samples',
+    label: 'Trillion3D density volume grid samples',
     entries: [computeBufferEntry(HV_GRID_SAMPLE_BINDING.binding, 'storage')],
   }),
 )
@@ -36,7 +36,7 @@ function minimumVoxelSizeOf(item: Placement) {
 const sampleGroups = new WeakMap<GPUBuffer, GPUBindGroup>()
 
 /** The pass that samples a volume's material at the voxels of a grid. */
-const SAMPLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D heterogeneous volume grid sample' }
+const SAMPLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D density volume grid sample' }
 
 /** A volume as the voxel grids take it (`GridSource`), a record the view holds and each image writes again: its bounds in the world, its box, and the
  *  program and group its material is sampled with (`sampleSource`). */

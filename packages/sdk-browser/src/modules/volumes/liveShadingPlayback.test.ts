@@ -1,4 +1,4 @@
-// A playing heterogeneous volume advances by the world's time, as Unreal's component ticks by the
+// A playing density volume advances by the world's time, as Unreal's component ticks by the
 // world's delta: none at the first image, none while the world is paused, a dilated second's worth
 // under a dilation, never back; the real time, which runs on, read never. A volume plays on while
 // its frame would move with the world's time — looping, or short of its end —: what the hold draws
@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placeVolumes, placementOf, playbackSeconds, type State } from './liveShadingState.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
-import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 test('a playing volume advances by the world’s seconds since the last image that placed one', () => {
@@ -38,7 +38,7 @@ const entry = { resolution: [4, 4, 4], frames: [0, 1, 2, 3].map(() => ({ matrix:
 const sparse = { volumeOfNode: () => entry } as unknown as SparseVolumes
 
 /** A volume playing at 10 frames a second from `frame`, its four frames to the end, then `more`. */
-const smoke = (frame: number, more: Partial<ResolvedHeterogeneousVolume> = {}) =>
+const smoke = (frame: number, more: Partial<ResolvedDensityVolume> = {}) =>
   ({
     id: 'smoke',
     source: 1,
@@ -51,14 +51,14 @@ const smoke = (frame: number, more: Partial<ResolvedHeterogeneousVolume> = {}) =
     looping: false,
     pivotAtCentroid: false,
     ...more,
-  }) as ResolvedHeterogeneousVolume
+  }) as ResolvedDensityVolume
 
 /** A view's state whose volumes show no frame yet. */
 const heldNone = () => ({ scene: { frames: new Map() }, animated: 0, placed: [] }) as unknown as State
 
 test('a volume plays on while its frame moves with the world’s time: looping, or short of its end', () => {
   /** Whether a volume that starts where `frame` is, none shown yet, plays on. */
-  const fresh = (frame: number, more?: Partial<ResolvedHeterogeneousVolume>) =>
+  const fresh = (frame: number, more?: Partial<ResolvedDensityVolume>) =>
     placementOf(heldNone(), sparse, smoke(frame, more), 0).moving
   assert.equal(fresh(1), true, 'playing, short of its end')
   assert.equal(fresh(3), false, 'at its end: it stands')

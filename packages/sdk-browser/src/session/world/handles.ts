@@ -109,12 +109,12 @@ const refusedHandle = (notices: WorldNotices) => ({
 const sayGraphsOn = (notices: WorldNotices) =>
   hearGraphs(notices, (said) => noticeGraph(notices, said))
 
-/** What a page's callback threw that the world went on through — a pawn's `onPossessed` or
+/** What a page's callback threw that the world went on through — a avatar's `onPossessed` or
  *  `onUnpossessed`, `world.controls`' dispose included —: named on the handle, an engine error as it
  *  is (a refusal it met, `NO_VEHICLE`), anything else `INTERNAL`, and said on the console. */
 const reportOf = (state: DiagnosticState) => (cause: unknown) => {
-  state.error = engineErrorOf(cause, 'INTERNAL', "A pawn's callback threw")
-  console.error("[trillion3d] A pawn's callback threw", cause)
+  state.error = engineErrorOf(cause, 'INTERNAL', "A avatar's callback threw")
+  console.error("[trillion3d] A avatar's callback threw", cause)
 }
 
 /** Puts the mode, the freeze and the HLOD cell shown on a session just opened; the world's own,

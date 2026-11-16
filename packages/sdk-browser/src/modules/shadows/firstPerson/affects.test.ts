@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { lightAffectsSphere } from './affects.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { PagedShadowProjectionLight } from '../pagedShadow/projection/projectionPass.ts'
 
-const point = (z: number, radius: number): VsmProjectionLight => ({
+const point = (z: number, radius: number): PagedShadowProjectionLight => ({
   type: 'point',
   mapId: 0,
   direction: [0, 0, -1],
   position: [0, 0, z],
   radius,
 })
-const spot = (angle: number): VsmProjectionLight => ({
+const spot = (angle: number): PagedShadowProjectionLight => ({
   type: 'spot',
   mapId: 0,
   direction: [0, 0, -1],

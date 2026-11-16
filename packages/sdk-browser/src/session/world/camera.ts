@@ -18,8 +18,8 @@ import { families } from '../host/families.ts'
 /**
  * The ways a page can steer the camera with the mouse and keyboard, or `'none'`. `'firstPerson'`
  * moves a camera; `'character'` moves a body — mass, gravity, jumps, collisions with the
- * world's physics — and looks through its eyes; `'pawn'` is a pawn `world.controls.possess` took,
- * its camera on its spring arm. `'fly'` and `'firstPerson'` move at
+ * world's physics — and looks through its eyes; `'avatar'` is a avatar `world.controls.possess` took,
+ * its camera on its arm camera. `'fly'` and `'firstPerson'` move at
  * `world.controls.movementSpeed` and turn at `world.controls.lookSpeed`.
  */
 export type WorldControls =
@@ -27,7 +27,7 @@ export type WorldControls =
   | 'fly'
   | 'firstPerson'
   | 'character'
-  | 'pawn'
+  | 'avatar'
   | 'vehicle'
   | 'trackball'
   | 'panZoom'
@@ -83,7 +83,7 @@ export const followPageCamera =
   }
 
 /** The controller a world drives its camera with, `none` for a page that poses it itself; `null`
- *  too for the character and a pawn while their family is on its way (`pawnUse.ts`). */
+ *  too for the character and a avatar while their family is on its way (`avatarUse.ts`). */
 export function worldControls(kind: WorldControls, camera: ControlCamera, surface: HTMLElement) {
   switch (kind) {
     case 'orbit':
@@ -93,8 +93,8 @@ export function worldControls(kind: WorldControls, camera: ControlCamera, surfac
     case 'firstPerson':
       return createFirstPersonCameraControls(camera, surface)
     case 'character':
-    case 'pawn':
-      return families.pawn.get()?.pawnCameraControls(kind, camera, surface) ?? null
+    case 'avatar':
+      return families.avatar.get()?.avatarCameraControls(kind, camera, surface) ?? null
     case 'vehicle':
       return createVehicleCameraControls(camera, surface)
     case 'trackball':

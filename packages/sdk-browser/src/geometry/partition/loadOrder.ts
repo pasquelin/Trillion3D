@@ -44,7 +44,7 @@ export type LoadingCell = {
 
 /** The order of `a` and `b` by `always` alone — one always loaded after one a view reaches, 0 when
  *  both or neither are —, then by their sources' priority, the higher first, as the reference's
- *  cells sort (`UWorldPartitionRuntimeCellData::SortCompare`): a cell ranked by no set of sources
+ * cells sort: a cell ranked by no set of sources
  *  (`sourceSet.ts`) names none, and ties. */
 function alwaysLast(a: LoadingCell, b: LoadingCell) {
   const last = Number(!!a.always) - Number(!!b.always)

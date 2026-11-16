@@ -1,9 +1,9 @@
 // The regions a placement names to the caches as it moves, stops, parks or leaves: the boxes the
-// cards and the fields must draw again, each placement its own (`objectTracker.ts`).
+// imprints and the fields must draw again, each placement its own (`objectTracker.ts`).
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { measure } from './objectTable.ts'
 import { CACHE_FULL, CACHE_STATIC, createObjectTracker } from './objectTracker.ts'
@@ -148,7 +148,7 @@ test('a placement whose rank changes names its box, where the object grid named 
 })
 
 test('a mesh that took a mip names the regions of its shown placements, and none of another mesh', () => {
-  const other = { ...field, mesh: 1 } as MeshDistanceField
+  const other = { ...field, mesh: 1 } as MeshField
   const assets = new Map([
     [field, 0],
     [other, 1],
@@ -159,7 +159,7 @@ test('a mesh that took a mip names the regions of its shown placements, and none
       [1, [other]],
     ]),
     {
-      reference: (f: MeshDistanceField) => assets.get(f)!,
+      reference: (f: MeshField) => assets.get(f)!,
       release: () => undefined,
     } as unknown as AtlasState,
   )

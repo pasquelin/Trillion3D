@@ -25,7 +25,7 @@ import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
 import { CLASS_CUTS } from '../../lighting/deferred/litSurfaceWgsl.ts'
 import { TILE_CLASS, TILE_CLASSES, type TileClass } from '../../lighting/deferred/tileClass.ts'
-import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
+import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
 import {
   lightProfileLayoutEntries,
   type LightProfileResources,
@@ -51,7 +51,7 @@ import {
   softwareTraceWgsl,
 } from './softwareTraceWgsl.ts'
 import { globalReadLayoutEntries, type GlobalFieldRead } from '../../lighting/distanceField/view.ts'
-import { VSM_TRACE_BINDING, VSM_TRACE_ENTRY, vsmTraceSamplesWgsl } from './vsmTraceWgsl.ts'
+import { PAGED_SHADOW_TRACE_BINDING, PAGED_SHADOW_TRACE_ENTRY, pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
 import { SPATIAL_ENTRY, spatialWgsl } from './spatialWgsl.ts'
 import { TEMPORAL_ENTRY, temporalWgsl } from './temporalWgsl.ts'
 import { SHADING_ENTRY, shadingWgsl } from './shadingWgsl.ts'
@@ -146,20 +146,20 @@ export interface SampledLightsInputs {
   depth: GPUTextureView
   /** The view's uniform (`VIEW_WGSL`). */
   view: GPUBuffer
-  /** The declared lights, the lists of the light grid, the ranks of the directional lights in the light buffer, the light functions' atlas and
+  /** The declared lights, the lists of the light grid, the ranks of the directional lights in the light buffer, the light patterns' atlas and
    *  the light profiles (none where the key says the scene has none). */
   lights: GPUBuffer
   tiles: GPUBuffer
   sunRanks: GPUBuffer
   /** The toon buffer (`toonTablesBinding`), the profiles the toon pixels' lights are shaped by. */
   toonTables: GPUBuffer
-  lightFunction: GPUTextureView
+  lightPattern: GPUTextureView
   lightProfile?: LightProfileResources
   /** Whether the rectangle lights' pictures are read (`sampledLightsTexturedRectLights`); else a rectangle is plain. */
   texturedRects: boolean
   /** The blue noise (`gpu/noise/blueNoiseTextures.ts`). */
   noise: GPUTextureView
-  /** The surfaces' motion vectors of the image (`screenProbeVectors`), none where the stage measured none: the surfaces are taken as still. */
+  /** The surfaces' motion vectors of the image (`viewProbeVectors`), none where the stage measured none: the surfaces are taken as still. */
   vectors?: GPUTextureView
   /** The tiles the nearest translucent layer lights (the front pass's marks and their list): only these are classified; none, every tile of the view is. */
   frontTiles?: FrontTiles
@@ -167,7 +167,7 @@ export interface SampledLightsInputs {
   previousViewProjection: ArrayLike<number>
   /** The reflection group (`reflectionGroup`): the depth pyramid the screen trace marches and the view it reads; none, no screen trace. */
   reflection?: GPUBindGroup
-  /** The global distance field's reads (`surfaceHitReads`): the software trace marches it; none, no software trace. */
+  /** The world field's reads (`surfaceHitReads`): the software trace marches it; none, no software trace. */
   field?: GlobalFieldRead
   /** The texture the spatial filter writes the debug views' values into (`spatialDebugWgsl.ts`), 2 texels a pixel each way; none, the filter is the plain one. */
   debugPixels?: GPUTextureView
@@ -181,8 +181,8 @@ export interface SampledLightsInputs {
   image: number
   /** The shadows are classic shadow maps (`shadowVirtualEnable` off). */
   classicShadows: boolean
-  /** The shadow maps' data this image (`DirectLightResources.vsm`): the maps' trace of the samples reads it; none, no map trace. */
-  vsm?: {
+  /** The shadow maps' data this image (`DirectLightResources.pagedShadow`): the maps' trace of the samples reads it; none, no map trace. */
+  pagedShadow?: {
     pageTable: GPUBuffer
     projectionData: GPUBuffer
     uniforms: GPUBuffer
@@ -529,17 +529,17 @@ function traceLayouts(
       computeBufferEntry(HAIR_SURFACE_TRACE_SETTINGS, 'uniform'),
       ...traceTailLayoutEntries(),
     ]),
-    vsm: layout([
+    pagedShadow: layout([
       computeTextureEntry(D.colours, 'unfilterable-float', '2d-array'),
       // The closures' coverages, read by the pick of a pixel's closure where the view's pixels hold several.
       computeTextureEntry(D.words, 'uint', '2d-array'),
       computeBufferEntry(D.lights, 'read-only-storage'),
-      computeBufferEntry(VSM_TRACE_BINDING.uniforms, 'uniform'),
-      computeBufferEntry(VSM_TRACE_BINDING.pageTable, 'read-only-storage'),
-      computeBufferEntry(VSM_TRACE_BINDING.projectionData, 'read-only-storage'),
-      computeBufferEntry(VSM_TRACE_BINDING.pool, 'read-only-storage'),
-      computeBufferEntry(VSM_TRACE_BINDING.view, 'uniform'),
-      computeTextureEntry(VSM_TRACE_BINDING.noise, 'unfilterable-float'),
+      computeBufferEntry(PAGED_SHADOW_TRACE_BINDING.uniforms, 'uniform'),
+      computeBufferEntry(PAGED_SHADOW_TRACE_BINDING.pageTable, 'read-only-storage'),
+      computeBufferEntry(PAGED_SHADOW_TRACE_BINDING.projectionData, 'read-only-storage'),
+      computeBufferEntry(PAGED_SHADOW_TRACE_BINDING.pool, 'read-only-storage'),
+      computeBufferEntry(PAGED_SHADOW_TRACE_BINDING.view, 'uniform'),
+      computeTextureEntry(PAGED_SHADOW_TRACE_BINDING.noise, 'unfilterable-float'),
       computeBufferEntry(B.params, 'uniform'),
       ...traceTailLayoutEntries(),
     ]),
@@ -550,7 +550,7 @@ function traceLayouts(
 function denoiseLayouts(layout: (entries: GPUBindGroupLayoutEntry[]) => GPUBindGroupLayout) {
   const spatial = [
     ...shadedLayoutEntries(),
-    lightFunctionLayoutEntry(D.lightFunctionAtlas),
+    lightPatternLayoutEntry(D.lightPatternAtlas),
     computeBufferEntry(B.params, 'uniform'),
     computeTextureEntry(B.resolvedDiffuse, 'unfilterable-float'),
     computeTextureEntry(B.filteredDiffuse, 'unfilterable-float'),
@@ -600,7 +600,7 @@ function makeLayouts(device: GPUDevice) {
   }
 }
 
-/** The layout entries every kernel that weighs the lights of a pixel starts with: the pixel's layers, the lights, the light grid, the suns' ranks, the light functions, the light profiles where
+/** The layout entries every kernel that weighs the lights of a pixel starts with: the pixel's layers, the lights, the light grid, the suns' ranks, the light patterns, the light profiles where
  *  the scene has some, and the uniform. */
 function weighingLayoutEntries(key: ContractKey): GPUBindGroupLayoutEntry[] {
   return [
@@ -608,7 +608,7 @@ function weighingLayoutEntries(key: ContractKey): GPUBindGroupLayoutEntry[] {
     computeBufferEntry(D.tiles, 'read-only-storage'),
     computeBufferEntry(D.sunRanks, 'read-only-storage'),
     computeBufferEntry(D.toonTables, 'read-only-storage'),
-    lightFunctionLayoutEntry(D.lightFunctionAtlas),
+    lightPatternLayoutEntry(D.lightPatternAtlas),
     ...(key.profileless
       ? []
       : lightProfileLayoutEntries({
@@ -824,12 +824,12 @@ function createTraceStages(
     failed,
   )
   // The trace through the maps reads them as the virtual maps, or, with the classic shadow maps, by the classic filter.
-  const vsmStages = [false, true].map((classic) =>
+  const pagedShadowStages = [false, true].map((classic) =>
     askedComputeStage(
       device,
-      [layouts.vsm, reflectionLayout(device)],
-      vsmTraceSamplesWgsl(classic),
-      VSM_TRACE_ENTRY,
+      [layouts.pagedShadow, reflectionLayout(device)],
+      pagedShadowTraceSamplesWgsl(classic),
+      PAGED_SHADOW_TRACE_ENTRY,
       'Trillion3D sampled map trace',
       failed,
     ),
@@ -845,13 +845,13 @@ function createTraceStages(
       failed,
     ),
   )
-  const vsmClosures = [false, true].map((classic) =>
+  const pagedShadowClosures = [false, true].map((classic) =>
     lazily(() =>
       askedComputeStage(
         device,
-        [layouts.vsm, reflectionLayout(device)],
-        vsmTraceSamplesWgsl(classic, true),
-        VSM_TRACE_ENTRY,
+        [layouts.pagedShadow, reflectionLayout(device)],
+        pagedShadowTraceSamplesWgsl(classic, true),
+        PAGED_SHADOW_TRACE_ENTRY,
         'Trillion3D sampled map trace, several closures',
         failed,
       ),
@@ -885,8 +885,8 @@ function createTraceStages(
   return {
     traceStage,
     traceClosures,
-    vsmStages,
-    vsmClosures,
+    pagedShadowStages,
+    pagedShadowClosures,
     softwareStage,
     hairTrace,
     hairTraceSettings,
@@ -1001,7 +1001,7 @@ function createGroups(device: GPUDevice, layouts: Layouts) {
     compactArgs: [0, 1, 2].map(() => createPassGroup(device, layouts.compactArgs)),
     software: createPassGroup(device, layouts.software),
     hairTrace: createPassGroup(device, layouts.hairTrace),
-    vsm: createPassGroup(device, layouts.vsm),
+    pagedShadow: createPassGroup(device, layouts.pagedShadow),
     temporal: createPassGroup(device, layouts.temporal),
     spatial: createPassGroup(device, layouts.spatial),
     spatialDebug: createPassGroup(device, layouts.spatialDebug),
@@ -1276,7 +1276,7 @@ type BoundName =
   | 'clear'
   | 'compact'
   | 'compactArgs'
-  | 'vsm'
+  | 'pagedShadow'
   | 'trace'
   | 'software'
   | 'hairTrace'
@@ -1318,13 +1318,13 @@ const pixelEntries = (c: EncodeContext): GPUBindGroupEntry[] => {
   ]
 }
 
-/** The light grid, the suns' ranks, the light functions and, where the key has them, the light profiles: what the sampling and the shading read, written into `n` from `at`; the place past them. */
+/** The light grid, the suns' ranks, the light patterns and, where the key has them, the light profiles: what the sampling and the shading read, written into `n` from `at`; the place past them. */
 function putLightGridKeys(n: unknown[], at: number, c: EncodeContext) {
   const { inputs } = c
   n[at] = inputs.tiles
   n[at + 1] = inputs.sunRanks
   n[at + 2] = inputs.toonTables
-  n[at + 3] = inputs.lightFunction
+  n[at + 3] = inputs.lightPattern
   n[at + 4] = inputs.lightProfile?.view
   n[at + 5] = inputs.lightProfile?.rectView
   return at + 6
@@ -1335,7 +1335,7 @@ const lightGridEntries = (c: EncodeContext): GPUBindGroupEntry[] => {
     { binding: D.tiles, resource: { buffer: inputs.tiles } },
     { binding: D.sunRanks, resource: { buffer: inputs.sunRanks } },
     { binding: D.toonTables, resource: { buffer: inputs.toonTables } },
-    { binding: D.lightFunctionAtlas, resource: inputs.lightFunction },
+    { binding: D.lightPatternAtlas, resource: inputs.lightPattern },
     ...(!key.profileless && inputs.lightProfile
       ? [
           { binding: D.lightProfileAtlas, resource: inputs.lightProfile.view },
@@ -1512,18 +1512,18 @@ function bindsOf(c: EncodeContext): Binds {
       { binding: B.compactCount, resource: { buffer: c.r.compactCount } },
       { binding: B.compactArgs, resource: { buffer: c.r.compactArgs } },
     ]),
-    vsm: bound(14, () => {
-      const m = c.inputs.vsm!
+    pagedShadow: bound(14, () => {
+      const m = c.inputs.pagedShadow!
       return [
         { binding: D.colours, resource: c.colours },
         { binding: D.words, resource: c.words },
         { binding: D.lights, resource: { buffer: c.inputs.lights } },
-        { binding: VSM_TRACE_BINDING.uniforms, resource: { buffer: m.uniforms } },
-        { binding: VSM_TRACE_BINDING.pageTable, resource: { buffer: m.pageTable } },
-        { binding: VSM_TRACE_BINDING.projectionData, resource: { buffer: m.projectionData } },
-        { binding: VSM_TRACE_BINDING.pool, resource: { buffer: m.pool } },
-        { binding: VSM_TRACE_BINDING.view, resource: { buffer: m.view } },
-        { binding: VSM_TRACE_BINDING.noise, resource: c.inputs.noise },
+        { binding: PAGED_SHADOW_TRACE_BINDING.uniforms, resource: { buffer: m.uniforms } },
+        { binding: PAGED_SHADOW_TRACE_BINDING.pageTable, resource: { buffer: m.pageTable } },
+        { binding: PAGED_SHADOW_TRACE_BINDING.projectionData, resource: { buffer: m.projectionData } },
+        { binding: PAGED_SHADOW_TRACE_BINDING.pool, resource: { buffer: m.pool } },
+        { binding: PAGED_SHADOW_TRACE_BINDING.view, resource: { buffer: m.view } },
+        { binding: PAGED_SHADOW_TRACE_BINDING.noise, resource: c.inputs.noise },
         ...rayEntries(c.r),
       ]
     }),
@@ -1597,7 +1597,7 @@ function bindsOf(c: EncodeContext): Binds {
       const debugPixels = inputs.debugPixels
       return [
         ...pixelEntries(c),
-        { binding: D.lightFunctionAtlas, resource: inputs.lightFunction },
+        { binding: D.lightPatternAtlas, resource: inputs.lightPattern },
         { binding: B.params, resource: { buffer: r.params } },
         { binding: B.resolvedDiffuse, resource: r.resolvedDiffuseView },
         ...filteredEntries(written.views),
@@ -1811,12 +1811,12 @@ function compactionOf(c: EncodeContext) {
 /** The lights the maps shadow, traced through them before the screen's trace takes the rays that remain. */
 function traceMaps(c: EncodeContext) {
   const { pass, run, inputs, g, r, colours, words, groups, b } = c
-  const { vsmStages, vsmClosures, compacts } = c.stages
+  const { pagedShadowStages, pagedShadowClosures, compacts } = c.stages
   // The lights the maps shadow are traced through them, before the screen's trace takes the rays that remain.
-  const m = inputs.vsm!
+  const m = inputs.pagedShadow!
   run(compacts[2]!.list, c.compactGroup, c.lists, ceilDiv(g.sampleView[1], SAMPLED_GROUP))
   run(compacts[2]!.args, c.argsOver[2]!, 1)
-  const n = b.vsm.named
+  const n = b.pagedShadow.named
   n[0] = colours
   n[1] = words
   n[2] = inputs.lights
@@ -1827,9 +1827,9 @@ function traceMaps(c: EncodeContext) {
   n[7] = m.view
   n[8] = inputs.noise
   putRayKeys(n, 9, r)
-  const mapGroup = groups.vsm.get(n, b.vsm.entries)
+  const mapGroup = groups.pagedShadow.get(n, b.pagedShadow.entries)
   const classic = inputs.classicShadows ? 1 : 0
-  pass.setPipeline((inputs.key.closures ? vsmClosures[classic]!() : vsmStages[classic]!).get()!)
+  pass.setPipeline((inputs.key.closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!).get()!)
   pass.setBindGroup(0, mapGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroupsIndirect(r.compactArgs, compactArgsAt(2))
@@ -1993,7 +1993,7 @@ function encodeSpatial(c: EncodeContext) {
   const debugPixels = inputs.debugPixels
   const n = b.spatial.named
   const at = putPixelKeys(n, 0, c)
-  n[at] = inputs.lightFunction
+  n[at] = inputs.lightPattern
   n[at + 1] = r.params
   n[at + 2] = r.resolvedDiffuseView
   n[at + 3] = written.views.diffuse
@@ -2203,7 +2203,7 @@ function imageReady(
     wanting += missing(family.stages.get(mode)) + missing(family.shading.get(mode))
   }
   if (tracing) {
-    const { traceStage, traceClosures, softwareStage, hairTrace, vsmStages, vsmClosures } =
+    const { traceStage, traceClosures, softwareStage, hairTrace, pagedShadowStages, pagedShadowClosures } =
       k.stages
     const closures = !!inputs.key.closures
     wanting += missing(closures ? traceClosures() : traceStage)
@@ -2215,7 +2215,7 @@ function imageReady(
     if (mapTrace) {
       const classic = inputs.classicShadows ? 1 : 0
       wanting += missing(compacts[2]!.list) + missing(compacts[2]!.args)
-      wanting += missing(closures ? vsmClosures[classic]!() : vsmStages[classic]!)
+      wanting += missing(closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!)
     }
     wanting += missing(k.stages.temporalStage) + missing(k.stages.spatialStage)
     if (closures) wanting += missing(k.spatialClosures())
@@ -2292,7 +2292,7 @@ function encodeImage(
   // The screen trace gates itself on its setting (the uniform); the software trace needs the field.
   const tracing = !!inputs.reflection
   const mapTrace =
-    tracing && !!inputs.vsm && settings.sampledLightsShadowMethod === 'virtualShadowMap'
+    tracing && !!inputs.pagedShadow && settings.sampledLightsShadowMethod === 'pagedShadowMap'
   if (!imageReady(k, inputs, family, tracing, mapTrace)) return undefined
   if (phase === 'traces' && state.held?.frame !== inputs.frame) return undefined
   if (phase !== 'traces') prepareImage(k, state, encoder, inputs, settings, g)

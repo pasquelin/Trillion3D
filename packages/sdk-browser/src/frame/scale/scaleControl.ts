@@ -15,7 +15,7 @@ import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './
 import { createScaleMemory } from './scaleMemory.ts'
 import { createScaleFollow } from './scaleFollow.ts'
 import { observeFrame, tickScale, type ScaleParts } from './scaleTick.ts'
-import { createScaleWindow, edgeOf, holdFrame, vsmOf } from './scaleWindow.ts'
+import { createScaleWindow, edgeOf, holdFrame, pagedShadowOf } from './scaleWindow.ts'
 import { NO_TIMING } from './dynamicResolution.ts'
 
 /** `observe` over the controller's `parts`: the GPU time of an image, the times of its visibility
@@ -28,10 +28,10 @@ const observerOf =
     scale: number,
     steered = true,
     edgeMs = NO_TIMING,
-    vsmMs = NO_TIMING,
+    pagedShadowMs = NO_TIMING,
     drawnPaced?: boolean,
   ) =>
-    observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs, drawnPaced)
+    observeFrame(parts, gpuMs, scale, steered, edgeMs, pagedShadowMs, drawnPaced)
 
 /** Whether the loop leaves out the display frame that began at `now` (`skipsDisplayFrame`), the
  *  pace told whether its images go on the canvas at their slot and whether the main view's image
@@ -124,7 +124,7 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  *   (`observe`) while the host gives it a budget. It is forgotten, and back at 1, where the render
  *   scale's history is.
  *
- * - The shadow raster's compute budget, a third of the same heuristic: a fraction (`vsm`), fitted to the
+ * - The shadow raster's compute budget, a third of the same heuristic: a fraction (`pagedShadow`), fitted to the
  *   GPU time of the shadow raster's passes (`observe`) while the shadows give it a budget
  *   (`shadowDynamicResolutionTimeBudgetMs`); the shadows throttle their maps by what it gives up. It is
  *   forgotten, and back at 1, where the render scale's history is.
@@ -143,11 +143,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * (`scaleMemory.ts`); `drew(scale, steered)`, an image was drawn; `tick(now, timed, withheld)`, a
  * frame of the display began at `now`, ms, its rAF timestamp, `timed`: the device has a GPU timer,
  * `withheld`: its image is not shown while the view loads, and paces nothing
- * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, vsmMs, drawnPaced)`, the GPU busy time
+ * (`tickScale`); `observe(gpuMs, scale, steered, edgeMs, pagedShadowMs, drawnPaced)`, the GPU busy time
  * of an image drawn at `scale`, a few frames late, null where the timer read none, the time of
  * its visibility passes and the time of its shadow raster's (`NO_TIMING` where there is none to
  * fit), and whether it was drawn as one of the pace's paced frames, `paced` as it was drawn;
- * `edge`, the cut's edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
+ * `edge`, the cut's edge scale (`edgeOf`); `pagedShadow`, the shadow raster's (`pagedShadowOf`);
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples; `paced`, whether the image drawn
@@ -189,7 +189,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     },
     wanted: () => (w.bounds.auto ? Math.min(w.s, w.max) : w.bounds.max),
     edge: edgeOf(w),
-    vsm: vsmOf(w),
+    pagedShadow: pagedShadowOf(w),
     rules: w.rules,
     noteCpu: (ms: number) => void (w.cpuMs = ms),
     ...memoryOf(memory),

@@ -207,7 +207,7 @@ type ContractVariantOptions = {
 /** The lit programs: when `precompile`, the one a first frame asks for (`key`) compiles from the
  *  start beside the unlit one (#1362), without bounce always, with it too when `bounce`;
  *  `onFailure` hears any contract compile that fails, precompiled or asked later. `localFog`, the
- *  project switch `localFogVolumeSupport`: whether the fog pass holds the local fog volumes' code
+ *  project switch `fogSphereSupport`: whether the fog pass holds the fog spheres' code
  *  (it does unless false, `../fog/fogPass.ts`). */
 export type LitPrograms = ContractVariantOptions & {
   precompile: boolean
@@ -217,7 +217,7 @@ export type LitPrograms = ContractVariantOptions & {
   toon?: boolean
   localFog?: boolean
 }
-/** One table of lit programs, over whether its programs hold the sky light's occlusion and the indirect capsule shadows. */
+/** One table of lit programs, over whether its programs hold the sky light's occlusion and the indirect body shadows. */
 function litTable(
   device: GPUDevice,
   bindings: DeferredBindings,
@@ -254,11 +254,11 @@ type LitTable<P> = ReturnType<typeof createLitVariants<P>>
 
 /**
  * @internal THE ONE RESOLVER of the lit program a frame asks for: `pick`, `awaited` and the asks of the per-light and bounce programs all read it, so that the frame is held for exactly
- * the program it will be lent. With `toon`, the toon table's program (that of the sky light's occlusion and the capsule shadows where one is ready, else the plain toon table's),
+ * the program it will be lent. With `toon`, the toon table's program (that of the sky light's occlusion and the body shadows where one is ready, else the plain toon table's),
  * lent only once its toon diffuse pipelines are compiled (`toonReady`): none before, the frame held on those pipelines (`asking`: the program whose pipelines `pick` and `awaited` ask held,
  * `askToon`, the one the frame would be lent; a resolve that only warms a program holds nothing), never a program without the toon data that would show the per-light ramp and then switch. A toon table that can never light, or not yet — its compile failed, or the device refused a
  * toon pipeline, for good or to be tried again (`toonRefused`) — gives way to the non-toon tables', with no toon data: declared by the refusal, never unlit nor black; the toon program
- * takes over when it lands. Without toon, the table with the sky light's occlusion and the indirect capsule shadows asked where one is ready, else the plain one's; never a program that lacks
+ * takes over when it lands. Without toon, the table with the sky light's occlusion and the indirect body shadows asked where one is ready, else the plain one's; never a program that lacks
  * them while another has them. `exact` is the program of this set itself in the first table `pick` reads: what the image will bind once compiled, never the one lent while it compiles. `peek` is the same rule as a pure read, for a question of whether a program is lent.
  */
 export function litResolver<
@@ -336,7 +336,7 @@ export function litResolver<
 /**
  * The lighting passes' lit programs (`createLitVariants`): the sun's, the local lights' and the
  * indirect light's passes (`createLitProgram`) at each key. The program without bounce has a
- * second table, made at the first image that applies the sky light's distance-field occlusion (`pick`'s `skyShadowing`): the
+ * second table, made at the first image that applies the sky light's field-sky occlusion (`pick`'s `skyShadowing`): the
  * programs there hold the code that reads it (`indirectPassWgsl`), and no program of the first table does. While one
  * of them compiles, the image is lit by the first table's, without the occlusion. `ready`, when
  * given, is awaited by every compile: what a lit image needs besides the passes, as its composition.
@@ -351,7 +351,7 @@ export function createContractVariants(
   const tableOf = (skyShadowing: boolean, capsule: boolean, toon: boolean) =>
     litTable(device, bindings, { skyShadowing, capsule, toon }, { onReady, onFailure }, ready)
   const plain = tableOf(false, false, false)
-  // The tables that hold the code of the sky light's occlusion, of the indirect capsule shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
+  // The tables that hold the code of the sky light's occlusion, of the indirect body shadows and of the toon data, by which of the three they hold, each made at the first image that asks.
   const others = new Map<string, ReturnType<typeof tableOf>>()
   const tableFor = (skyShadowing: boolean, capsule: boolean, toon: boolean) => {
     if (!skyShadowing && !capsule && !toon) return plain

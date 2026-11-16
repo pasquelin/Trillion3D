@@ -10,7 +10,7 @@ import {
 /**
  * A COMPACTED SAMPLE OF THE STRANDS, read from the arrays the host declares (`hairCoord`, the pixel of each sample, and `hairData`, its
  * words): the pixel, the depth, the fibre's direction, the colour and the roughness the material gave it, its specular, whether it
- * scatters the scene's light, its share of the pixel, the lighting channels it belongs to and the macro group it lies in. The one reading of the words the
+ * scatters the scene's light, its share of the pixel, the light groups it belongs to and the macro group it lies in. The one reading of the words the
  * material pass wrote, for every pass that lights a sample.
  */
 export const HAIR_SAMPLE_WGSL = wgslBlock(

@@ -4,15 +4,15 @@ import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { temperatureColour } from './temperatureColour.ts'
 import {
-  DEFAULT_LIGHTING_CHANNELS_MASK,
-  lightingChannelMask,
-  storedLightingChannels,
-} from '../../contracts/lightingChannelsAbi.ts'
+  DEFAULT_LIGHT_GROUPS_MASK,
+  lightGroupMask,
+  storedLightGroups,
+} from '../../contracts/lightGroupsAbi.ts'
 import {
   DEFAULT_LIGHT_MOBILITY,
   LIGHT_CHANNELS_SHIFT,
   LIGHT_FLAG,
-  LIGHT_FUNCTION_SHIFT,
+  LIGHT_PATTERN_SHIFT,
   LIGHT_KIND,
   LIGHT_KIND_MARKER,
   LIGHT_PROFILE_SHIFT,
@@ -55,10 +55,10 @@ export const LIGHT_FIELD = {
   direction: 8,
   /** Cosine of its cone. */
   cosCone: 11,
-  /** Its kind word, a whole number held in the float's bits: its kind's rank plus its flags, its lighting channels stored, its shadowed value,
-   *  its profile's atlas slice plus one, whether the view leaves it out and its light function's index, under a constant marker bit
+  /** Its kind word, a whole number held in the float's bits: its kind's rank plus its flags, its light groups stored, its shadowed value,
+   *  its profile's atlas slice plus one, whether the view leaves it out and its light pattern's index, under a constant marker bit
    *  (`LIGHT_KIND`, `LIGHT_FLAG`, `LIGHT_CHANNELS_SHIFT`, `LIGHT_SHADOWED_SHIFT`, `LIGHT_PROFILE_SHIFT`, `LIGHT_UNDRAWN_SHIFT`,
-   *  `LIGHT_FUNCTION_SHIFT`, `LIGHT_KIND_MARKER`). */
+   *  `LIGHT_PATTERN_SHIFT`, `LIGHT_KIND_MARKER`). */
   kind: 12,
   /** Its shadow slot. */
   shadowSlice: 13,
@@ -120,7 +120,7 @@ export const LIGHT_FIELD = {
 
 /** The bits of a simple light's word (`LIGHT_FIELD.simpleWord`). @property classic - The classic pass lights it, not the sampled lighting (a view that
  *  lights with it). @property sampledShadow - The sampled lighting traces a shadow ray for it, with no shadow slot. @property translucency - It is injected
- *  into the translucency lighting volume. The word stays under 2^23, a float that is no NaN. */
+ *  into the translucent light volume. The word stays under 2^23, a float that is no NaN. */
 export const SIMPLE_WORD = {
   classic: 1,
   sampledShadow: 2,
@@ -369,16 +369,16 @@ export const mobilityOf = (light: SceneLight): LightMobility =>
 /** The factor on the resolution a light's shadow is given: 1 when it names none. */
 export const shadowResolutionScaleOf = (light: SceneLight) => light.shadowResolutionScale ?? 1
 
-/** The mask of the lighting channels a light is in: channel 0 alone when it names none. */
-export const lightingChannelMaskOf = (light: SceneLight) =>
-  light.lightingChannels
-    ? lightingChannelMask(light.lightingChannels)
-    : DEFAULT_LIGHTING_CHANNELS_MASK
+/** The mask of the light groups a light is in: channel 0 alone when it names none. */
+export const lightGroupMaskOf = (light: SceneLight) =>
+  light.lightGroups
+    ? lightGroupMask(light.lightGroups)
+    : DEFAULT_LIGHT_GROUPS_MASK
 
-/** The kind word of a light: its rank, plus the flag of each thing it does (`LIGHT_FLAG`), its lighting channels stored, its shadowed value under
- *  `shadows` (`shadowedBitsOf`, which a light function of `index` without a slot, 0, moves), its `profile` lane (the atlas slice plus one, 0 for
- *  none), the bit that says the view leaves it out (left clear: drawn) and the `index` of its light function (0 for none, a slot of the atlas
- *  otherwise, under `LIGHT_FUNCTION_ENTRIES`), each above the one before (`LIGHT_CHANNELS_SHIFT`), and the marker (`LIGHT_KIND_MARKER`) that
+/** The kind word of a light: its rank, plus the flag of each thing it does (`LIGHT_FLAG`), its light groups stored, its shadowed value under
+ *  `shadows` (`shadowedBitsOf`, which a light pattern of `index` without a slot, 0, moves), its `profile` lane (the atlas slice plus one, 0 for
+ *  none), the bit that says the view leaves it out (left clear: drawn) and the `index` of its light pattern (0 for none, a slot of the atlas
+ *  otherwise, under `LIGHT_PATTERN_ENTRIES`), each above the one before (`LIGHT_CHANNELS_SHIFT`), and the marker (`LIGHT_KIND_MARKER`) that
  *  keeps the lane a normal float. The one writer of the word. */
 export const kindWordOf = (
   light: SceneLight,
@@ -390,10 +390,10 @@ export const kindWordOf = (
     (light.castsShadow ? LIGHT_FLAG.castsShadow : 0) +
     (shadowsFogOf(light) ? LIGHT_FLAG.shadowsFog : 0) +
     (transmitsOf(light) ? LIGHT_FLAG.transmission : 0) +
-    (storedLightingChannels(lightingChannelMaskOf(light)) << LIGHT_CHANNELS_SHIFT) +
+    (storedLightGroups(lightGroupMaskOf(light)) << LIGHT_CHANNELS_SHIFT) +
     (shadowedBitsOf(light, index > 0, shadows.dynamicShadows) << LIGHT_SHADOWED_SHIFT) +
     (profile << LIGHT_PROFILE_SHIFT) +
-    index * 2 ** LIGHT_FUNCTION_SHIFT +
+    index * 2 ** LIGHT_PATTERN_SHIFT +
     LIGHT_KIND_MARKER) >>>
   0
 
@@ -468,7 +468,7 @@ export function writeDrawRange(
     at = slot * DRAW_LANES
   draw[at + DRAW_SHARE] = sun ? 0 : drawShareOf(drawRadiusOf(light), view)
   draw[at + DRAW_FARTHEST] = sun ? 0 : maxDrawDistanceFor(maxDrawDistanceOf(light), view)
-  // Scaled as the draw distance it ends at (`LightRendering.cpp`, `GetLightFadeFactor`).
+  // Scaled as the draw distance it ends at (`GetLightFadeFactor`).
   draw[at + DRAW_FADE_RANGE] = sun
     ? 0
     : maxDistanceFadeRangeOf(light) * view.lightMaxDrawDistanceScale
@@ -477,7 +477,7 @@ export function writeDrawRange(
 
 /**
  * Writes the fields a host declares for one light at `base`, its kind word with the `functionIndex` of its light
- * function and the `profile` lane of its profile (`kindWordOf`; the atlases give them, not the host), and, for a rect, its `atlas` slot. The shadow slice is not one: the
+ * pattern and the `profile` lane of its profile (`kindWordOf`; the atlases give them, not the host), and, for a rect, its `atlas` slot. The shadow slice is not one: the
  * scheduler sets it. A directional has neither position nor range: its two fields stay zero,
  * and the shader never reads them — it branches on the kind first.
  */

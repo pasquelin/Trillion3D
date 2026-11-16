@@ -15,7 +15,7 @@ export const MIN_FILTER = 20
 export const FLAT_Q = 20 * Math.log10(Math.SQRT1_2)
 /** The time constant an edge — a source let go or started inside its buffer, a world let go — is
  *  eased over, and the seconds after which what was eased out is stopped: the reference's stop fade
- *  of 512 frames (`FMixerSource::Stop`), so nothing steps the wave. */
+ * of 512 frames, so nothing steps the wave. */
 export const EDGE = 0.003
 export const EDGE_END = 0.012
 

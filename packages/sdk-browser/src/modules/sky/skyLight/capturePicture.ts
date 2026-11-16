@@ -24,7 +24,7 @@ function drawerOf(h: CubemapHolds) {
 
 /**
  * THE CUBE OF THE SKY MODULE'S BACKDROP, a specified cubemap given no cube taking its picture in its
- * place, as Unreal's HDRI Backdrop gives its sky light its cubemap (`copyPanoramaFaceMain`): made on
+ * place, as Unreal's Sky Picture gives its sky light its cubemap (`copyPanoramaFaceMain`): made on
  * the real-time capture's steps (`encodeRealTime`, `schedule.ts`: one state machine), the faces
  * copied where it draws its sky, at 1, the intensity carried by the light's colour
  * (`skyLightColorScale`). Another picture, turn, side or lower hemisphere (`cubemapKey`) is made whole

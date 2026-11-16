@@ -1,7 +1,7 @@
 /**
  * THE CLASSIC SHADOW MAPS' DEPTH PASSES (`shadowVirtualEnable` off), in the order of the reference's depth atlas: the atlas cleared (`ClearShadowDepth`), the cached depths copied into
  * the tiles (`CopyCachedShadowMap`: a triangle over each tile, `atlasCopyWgsl.ts`), the casters drawn over them with a depth test (`atlasRasterWgsl.ts`), then the tiles joined to the
- * pool the readers sample (`vsmAtlasCopyOut`). The atlas has a layer for the dynamic casters and, where the pages are cached, one for the static casters; each layer is its own render
+ * pool the readers sample (`pagedShadowAtlasCopyOut`). The atlas has a layer for the dynamic casters and, where the pages are cached, one for the static casters; each layer is its own render
  * pass over the records of its own, sorted by page and layer after the cull's bin (`atlasBinWgsl.ts`). The voxel rows keep the pool raster (`renderEncode.ts`); the software raster is off in a classic frame (`rasterSettings`), every cluster being drawn here with the map's depth bias:
  * the copy out joins by maximum, so what the voxel rows wrote to the pool stays.
  */
@@ -19,28 +19,28 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
-import { vsmComputePipe, type VsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
+import { pagedShadowComputePipe, type PagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
-  VSM_RENDER_RASTER_SHARED_SPECS,
-  VSM_RENDER_RASTER_VERTEX_SPECS,
-} from '../../vsm/render/renderRasterWgsl.ts'
+  PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS,
+  PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
+} from '../../pagedShadow/render/renderRasterWgsl.ts'
 import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { TIERS, madeLater } from '../../vsm/render/renderPipes.ts'
+import { TIERS, madeLater } from '../../pagedShadow/render/renderPipes.ts'
 import {
-  VSM_RENDER_ARGS_BIN,
-  VSM_RENDER_FAMILY,
-  vsmRenderTierCorners,
-  vsmRenderTierFamily,
-} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
-import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+  PAGED_SHADOW_RENDER_ARGS_BIN,
+  PAGED_SHADOW_RENDER_FAMILY,
+  pagedShadowRenderTierCorners,
+  pagedShadowRenderTierFamily,
+} from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
+import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import {
-  vsmBindGroupEntries,
-  vsmBindGroupLayoutEntries,
-  vsmFrameSetHeld,
-  vsmSpecGroup,
-  type VsmPerFrameSet,
-  type VsmResources,
-} from '../../../../lighting/shadows/vsm/resources.ts'
+  pagedShadowBindGroupEntries,
+  pagedShadowBindGroupLayoutEntries,
+  pagedShadowFrameSetHeld,
+  pagedShadowSpecGroup,
+  type PagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   atlasTileAt,
   type AtlasPlan,
@@ -49,10 +49,10 @@ import {
   ATLAS_COPY_ATLAS_BINDING,
   ATLAS_COPY_GROUPS_ACROSS,
   atlasCopySpecs,
-  vsmAtlasCopyInWgsl,
-  vsmAtlasCopyOutWgsl,
+  pagedShadowAtlasCopyInWgsl,
+  pagedShadowAtlasCopyOutWgsl,
 } from './atlasCopyWgsl.ts'
-import { ATLAS_DEPTH_FORMAT, vsmAtlasRasterWgsl } from './atlasRasterWgsl.ts'
+import { ATLAS_DEPTH_FORMAT, pagedShadowAtlasRasterWgsl } from './atlasRasterWgsl.ts'
 import { ATLAS_RASTER_BINDING } from './atlasTileWgsl.ts'
 import {
   ATLAS_BIN_ATLAS_BINDING,
@@ -62,7 +62,7 @@ import {
   ATLAS_BIN_TIERS,
   atlasBinCountWords,
   atlasBinDrawOffset,
-  vsmAtlasBinWgsl,
+  pagedShadowAtlasBinWgsl,
 } from './atlasBinWgsl.ts'
 import { arrayView, eachLayerView } from '../../../../gpu/core/textureViews.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
@@ -87,12 +87,12 @@ const OUT_PASSES: Record<AtlasCall, GPUComputePassDescriptor> = {
 const vertexFragment = () => GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
 
 /** The tiers a list of tiers drawn holds for the atlas and for the pool raster, made once a list: the
- *  lists a frame draws are held ones (`vsmRenderTiersDrawn`), never written again. */
+ *  lists a frame draws are held ones (`pagedShadowRenderTiersDrawn`), never written again. */
 const tiersSplit = new WeakMap<readonly number[], { atlas: number[]; pool: number[] }>()
 const splitOf = (drawn: readonly number[]) => {
   let split = tiersSplit.get(drawn)
   if (!split) {
-    const voxel = (t: number) => vsmRenderTierFamily(t) === VSM_RENDER_FAMILY.voxel
+    const voxel = (t: number) => pagedShadowRenderTierFamily(t) === PAGED_SHADOW_RENDER_FAMILY.voxel
     split = { atlas: drawn.filter((t) => !voxel(t)), pool: drawn.filter(voxel) }
     tiersSplit.set(drawn, split)
   }
@@ -117,13 +117,13 @@ interface AtlasTexture {
 /** The atlas's pipelines and texture of a raster context: the casters' draw a layer and tier, the copy in a layer, the layouts, and the depth texture held. */
 export interface AtlasRaster {
   device: GPUDevice
-  layout: VsmLayout
+  layout: PagedShadowLayout
   raster1: GPUBindGroupLayout
   copyGroup: GPUBindGroupLayout
   /** The casters' pipelines, a tier each (undefined for a voxel tier), made when first asked. */
   tiers: (PreparedPipeline<GPURenderPipeline> | undefined)[]
   /** The second sort's pipes by the texture layers they sort into, and its buffers (the second list, the counts, the draw arguments), grown as the frame needs. */
-  sort: Map<number, VsmComputePipe[]>
+  sort: Map<number, PagedShadowComputePipe[]>
   sortBuffers?: {
     sorted: GPUBuffer
     counts: GPUBuffer
@@ -133,21 +133,21 @@ export interface AtlasRaster {
   }
   copyIn: PreparedPipeline<GPURenderPipeline>[]
   /** The copy out's pipe by the layers it joins (its text is assembled once). */
-  copyOut: Map<number, VsmComputePipe>
+  copyOut: Map<number, PagedShadowComputePipe>
   texture?: AtlasTexture
   /** What a frame of the atlas works with, one object written again at each frame (`beginAtlas`). */
   passes?: AtlasPasses
   /** The groups a frame binds, made again only when what they bind moved, the two frame sets in turn each held
    *  (`atlasGroups`). */
-  groups: VsmPerFrameSet<AtlasGroups>
+  groups: PagedShadowPerFrameSet<AtlasGroups>
   /** The render passes' descriptors by layer — the clear's and each raster call's (`CALLS`) —, made the first time a
    *  layer is drawn, the layer's view set at each frame. */
   descriptors: Record<'clear' | AtlasCall, GPURenderPassDescriptor[]>
   /** Its texture and second sort's buffers retired, each with its own bytes: a context made again
-   *  during an image whose commands may still bind them (`vsmRenderContext`). */
+   *  during an image whose commands may still bind them (`pagedShadowRenderContext`). */
   retire(): void
   /** Its texture and second sort's buffers destroyed at once: the set they belong to was retired
-   *  whole, its bytes declared there (`retireEngineVsm`), and is let go after the image. */
+   *  whole, its bytes declared there (`retireEnginePagedShadow`), and is let go after the image. */
   destroy(): void
 }
 
@@ -164,22 +164,22 @@ interface AtlasGroups {
 /** The casters' pipelines: a tier a pipeline, the one-sided rows' culling the back faces, the two-sided rows' none. */
 function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipelineLayout) {
   return TIERS.map((t) => {
-    const family = vsmRenderTierFamily(t)
-    if (family === VSM_RENDER_FAMILY.voxel) return undefined
+    const family = pagedShadowRenderTierFamily(t)
+    if (family === PAGED_SHADOW_RENDER_FAMILY.voxel) return undefined
     const make = () =>
       preparedPipeline(device, {
         label: `${LABEL}.raster.${t}`,
         layout,
         vertex: {
           module,
-          entryPoint: 'vsmRenderVs',
-          constants: { VSM_RENDER_CORNERS: vsmRenderTierCorners(t) },
+          entryPoint: 'pagedShadowRenderVs',
+          constants: { PAGED_SHADOW_RENDER_CORNERS: pagedShadowRenderTierCorners(t) },
         },
-        fragment: { module, entryPoint: 'vsmRenderFs', targets: [] },
+        fragment: { module, entryPoint: 'pagedShadowRenderFs', targets: [] },
         primitive: {
           topology: 'triangle-list',
           frontFace: 'ccw',
-          cullMode: family === VSM_RENDER_FAMILY.twoSided ? 'none' : 'back',
+          cullMode: family === PAGED_SHADOW_RENDER_FAMILY.twoSided ? 'none' : 'back',
         },
         depthStencil: {
           format: ATLAS_DEPTH_FORMAT,
@@ -193,27 +193,27 @@ function casterTiers(device: GPUDevice, module: GPUShaderModule, layout: GPUPipe
 }
 
 /** The copy in's group layout and its pipelines for `layout`, a layer each (`ATLAS_STATIC`): the cached depths copied into the tiles. */
-function copyInPipes(device: GPUDevice, layout: VsmLayout) {
+function copyInPipes(device: GPUDevice, layout: PagedShadowLayout) {
   const copyGroup = device.createBindGroupLayout({
     label: `${LABEL}.copy`,
     entries: [
       computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage', GPUShaderStage.FRAGMENT),
-      ...vsmBindGroupLayoutEntries(atlasCopySpecs('read'), GPUShaderStage.FRAGMENT),
+      ...pagedShadowBindGroupLayoutEntries(atlasCopySpecs('read'), GPUShaderStage.FRAGMENT),
     ],
   })
   const copyModule = device.createShaderModule({
     label: `${LABEL}.copyIn`,
-    code: vsmAtlasCopyInWgsl(layout),
+    code: pagedShadowAtlasCopyInWgsl(layout),
   })
   const copyLayout = device.createPipelineLayout({ bindGroupLayouts: [copyGroup] })
   const copyIn = [0, 1].map((layer) =>
     preparedPipeline(device, {
       label: `${LABEL}.copyIn${layer}`,
       layout: copyLayout,
-      vertex: { module: copyModule, entryPoint: 'vsmAtlasCopyVs' },
+      vertex: { module: copyModule, entryPoint: 'pagedShadowAtlasCopyVs' },
       fragment: {
         module: copyModule,
-        entryPoint: 'vsmAtlasCopyFs',
+        entryPoint: 'pagedShadowAtlasCopyFs',
         targets: [],
         constants: { ATLAS_STATIC: layer },
       },
@@ -228,7 +228,7 @@ function copyInPipes(device: GPUDevice, layout: VsmLayout) {
  *  and the session's graphs (`held`, the casters' cutouts and offsets), which the casters' text and the copy in's are made of. */
 interface AtlasSource {
   pageLayout: GPUBindGroupLayout
-  layout: VsmLayout
+  layout: PagedShadowLayout
   held: GraphRasters
 }
 
@@ -244,14 +244,14 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
         label: `${LABEL}.raster1`,
         entries: [
           computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-          ...vsmBindGroupLayoutEntries(VSM_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
+          ...pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
+          ...pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
           computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
         ],
       })
       const rasterModule = device.createShaderModule({
         label: `${LABEL}.raster`,
-        code: vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+        code: pagedShadowAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
       })
       const rasterLayout = device.createPipelineLayout({ bindGroupLayouts: [pageLayout, raster1] })
       const tiers = casterTiers(device, rasterModule, rasterLayout)
@@ -260,8 +260,8 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
     // Keyed by the two modules' texts, side by side: a key, never one shader.
     ({ layout, held }) =>
       [
-        vsmAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
-        vsmAtlasCopyInWgsl(layout),
+        pagedShadowAtlasRasterWgsl(layout, shadowMasks(held), shadowWpo(held)),
+        pagedShadowAtlasCopyInWgsl(layout),
       ].join('\n'),
   ),
 )
@@ -270,7 +270,7 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
  *  (`held`): the device's ones (`atlasPipes`). */
 const atlasPipesOf = (
   device: GPUDevice,
-  layout: VsmLayout,
+  layout: PagedShadowLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters,
 ) => atlasPipes(device).of({ pageLayout, layout, held })
@@ -279,11 +279,11 @@ const atlasPipesOf = (
  * The pipelines a classic frame's atlas binds over `layout` (`atlasCompiled`) — the copy in of each of its `layers`, the copy out,
  * the second sort's three over `buckets` texture layers, the casters' of each of `tiers` —, the ones every atlas of that layout and
  * of the session's graphs (`held`) binds: what the plan of a set asks of the device with the rest of its frame's pipelines, all at
- * once, before a frame binds them (`../../vsm/frame/vsmPipelines.ts`).
+ * once, before a frame binds them (`../../pagedShadow/frame/pagedShadowPipelines.ts`).
  */
 export function atlasStages(
   device: GPUDevice,
-  layout: VsmLayout,
+  layout: PagedShadowLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters,
   { layers, buckets, tiers }: { layers: number; buckets: number; tiers: readonly number[] },
@@ -301,7 +301,7 @@ export function atlasStages(
  *  pipelines for them (`atlasPipesOf`), and the atlas's own sort, copy out and texture. */
 export function createAtlasRaster(
   device: GPUDevice,
-  layout: VsmLayout,
+  layout: PagedShadowLayout,
   pageLayout: GPUBindGroupLayout,
   held: GraphRasters = NO_RASTERS,
 ): AtlasRaster {
@@ -315,7 +315,7 @@ export function createAtlasRaster(
     sort: new Map(),
     copyIn,
     copyOut: new Map(),
-    groups: vsmFrameSetHeld<AtlasGroups>(),
+    groups: pagedShadowFrameSetHeld<AtlasGroups>(),
     descriptors: { clear: [], first: [], second: [] },
     retire() {
       if (atlas.texture) retire(device, atlas.texture.texture)
@@ -336,17 +336,17 @@ export function createAtlasRaster(
 }
 
 /** The copy out's pipe of `device` for `layout` and `layers` layers: the device's one for that text and those layers
- *  (`vsmComputePipe`). */
-const copyOutPipeOf = (device: GPUDevice, layout: VsmLayout, layers: number) =>
-  vsmComputePipe(
+ *  (`pagedShadowComputePipe`). */
+const copyOutPipeOf = (device: GPUDevice, layout: PagedShadowLayout, layers: number) =>
+  pagedShadowComputePipe(
     device,
     `${LABEL}.copyOut`,
-    vsmAtlasCopyOutWgsl(layout),
-    'vsmAtlasCopyOut',
+    pagedShadowAtlasCopyOutWgsl(layout),
+    'pagedShadowAtlasCopyOut',
     [
       [
         computeBufferEntry(ATLAS_COPY_ATLAS_BINDING, 'read-only-storage'),
-        ...vsmBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
+        ...pagedShadowBindGroupLayoutEntries(atlasCopySpecs('atomic'), COMPUTE),
       ],
       [computeTextureEntry(0, 'depth', '2d-array')],
     ],
@@ -361,9 +361,9 @@ function copyOutPipe(atlas: AtlasRaster, layers: number) {
 }
 
 /** The second sort's three pipes (count, offsets, scatter) of `device` for `buckets` texture layers of `layers` a page: the
- *  device's ones for those counts (`vsmComputePipe`). */
+ *  device's ones for those counts (`pagedShadowComputePipe`). */
 function sortPipesOf(device: GPUDevice, buckets: number, layers: number) {
-  const code = vsmAtlasBinWgsl()
+  const code = pagedShadowAtlasBinWgsl()
   const groups = [
     [
       computeBufferEntry(ATLAS_BIN_ATLAS_BINDING, 'read-only-storage'),
@@ -375,7 +375,7 @@ function sortPipesOf(device: GPUDevice, buckets: number, layers: number) {
     ],
   ]
   return [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY].map((entry) =>
-    vsmComputePipe(device, `${LABEL}.${entry}`, code, entry, groups, {
+    pagedShadowComputePipe(device, `${LABEL}.${entry}`, code, entry, groups, {
       ATLAS_BUCKETS: buckets,
       ATLAS_LAYERS: layers,
     }),
@@ -465,7 +465,7 @@ type MarkedFrame = AtlasFrame & { buffer: GPUBuffer }
 const marked = (frame: AtlasFrame): frame is MarkedFrame => frame.buffer !== undefined
 
 /** What a frame of the atlas works with between the clear and copy in and the draws, held by the atlas (`passes`) and
- *  written again at each frame (`beginAtlas`), as the raster's own work is (`VsmRasterWork`). */
+ *  written again at each frame (`beginAtlas`), as the raster's own work is (`PagedShadowRasterWork`). */
 export interface AtlasPasses {
   atlas: AtlasRaster
   frame: MarkedFrame
@@ -557,7 +557,7 @@ function atlasCompiled(
 export function beginAtlas(
   encoder: GPUCommandEncoder,
   atlas: AtlasRaster,
-  res: VsmResources,
+  res: PagedShadowResources,
   frame: AtlasFrame,
   buffers: Partial<Record<'sorted' | 'args', GPUBuffer>>,
   tiers: readonly number[],
@@ -588,8 +588,8 @@ export function beginAtlas(
 
 /** The groups `passes` bind this frame, held by its atlas: made again only when what they bind moved — the frame set's
  *  tables and the pool, the atlas buffer, the cull's list and the arguments, the second sort's buffers, the texture, the
- *  layers —, the two frame sets in turn each held (`vsmFrameSetHeld`, the engine's bind cache). */
-function atlasGroups(passes: AtlasPasses, res: VsmResources) {
+ *  layers —, the two frame sets in turn each held (`pagedShadowFrameSetHeld`, the engine's bind cache). */
+function atlasGroups(passes: AtlasPasses, res: PagedShadowResources) {
   const { identity, slots } = passes.atlas.groups
   const next = identity.next
   next[0] = res.current
@@ -605,7 +605,7 @@ function atlasGroups(passes: AtlasPasses, res: VsmResources) {
 }
 
 /** The groups of `passes` over the tables of `res.current` (`atlasGroups`). */
-function makeGroups(passes: AtlasPasses, res: VsmResources): AtlasGroups {
+function makeGroups(passes: AtlasPasses, res: PagedShadowResources): AtlasGroups {
   const { atlas, frame, sort, sorted, args, texture, layers } = passes
   const { device } = atlas
   const atlasEntry = { binding: ATLAS_COPY_ATLAS_BINDING, resource: { buffer: frame.buffer } }
@@ -613,18 +613,18 @@ function makeGroups(passes: AtlasPasses, res: VsmResources): AtlasGroups {
   const read = atlasCopySpecs('read'),
     atomic = atlasCopySpecs('atomic')
   return {
-    copyIn: vsmSpecGroup(device, atlas.copyGroup, res, read, `${LABEL}.copyIn`, [atlasEntry]),
+    copyIn: pagedShadowSpecGroup(device, atlas.copyGroup, res, read, `${LABEL}.copyIn`, [atlasEntry]),
     raster1: device.createBindGroup({
       label: `${LABEL}.raster1`,
       layout: atlas.raster1,
       entries: [
         ...sequentialEntries([{ buffer: sort.sorted }]),
-        ...vsmBindGroupEntries(res, VSM_RENDER_RASTER_VERTEX_SPECS),
-        ...vsmBindGroupEntries(res, VSM_RENDER_RASTER_SHARED_SPECS),
+        ...pagedShadowBindGroupEntries(res, PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS),
+        ...pagedShadowBindGroupEntries(res, PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS),
         { binding: ATLAS_RASTER_BINDING, resource: { buffer: frame.buffer } },
       ],
     }),
-    out0: vsmSpecGroup(device, outPipe.groups[0]!, res, atomic, `${LABEL}.out0`, [atlasEntry]),
+    out0: pagedShadowSpecGroup(device, outPipe.groups[0]!, res, atomic, `${LABEL}.out0`, [atlasEntry]),
     out1: device.createBindGroup({
       label: `${LABEL}.out1`,
       layout: outPipe.groups[1]!,
@@ -686,11 +686,11 @@ function sortRecords(
   const pass = encoder.beginComputePass(SORT_PASSES[call])
   pass.setBindGroup(0, groups.sort)
   pass.setPipeline(pipes[0]!.pipeline!)
-  pass.dispatchWorkgroupsIndirect(args, VSM_RENDER_ARGS_BIN * 4)
+  pass.dispatchWorkgroupsIndirect(args, PAGED_SHADOW_RENDER_ARGS_BIN * 4)
   pass.setPipeline(pipes[1]!.pipeline!)
   pass.dispatchWorkgroups(1)
   pass.setPipeline(pipes[2]!.pipeline!)
-  pass.dispatchWorkgroupsIndirect(args, VSM_RENDER_ARGS_BIN * 4)
+  pass.dispatchWorkgroupsIndirect(args, PAGED_SHADOW_RENDER_ARGS_BIN * 4)
   pass.end()
 }
 

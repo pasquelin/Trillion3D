@@ -15,7 +15,7 @@ export const LAMP_SEEN = (zeroTerm: string, bias: string) => `
  if(lamp.falloff<=0.0){return ${zeroTerm};}`
 
 /**
- * A light's irradiance, one rule for every kind: what it adds at the point, times the clouds' shade (a punctual light's), the light function
+ * A light's irradiance, one rule for every kind: what it adds at the point, times the clouds' shade (a punctual light's), the light pattern
  * and the light profile, and not its shadow. \`given\` false leaves the shade, the function and the profile out, for a program that keeps them,
  * with the shadow, in a mask of its own; \`profiled\` false leaves the profile out of the \`given\` term (the key's \`profileless\`).
  */
@@ -33,7 +33,7 @@ export const irradianceTerm = (rectless = false, given = true, profiled = true) 
  }`
  }
  if(all(lit==vec3f(0.0))){return lit;}
- return ${given ? `lit*lightFunctionOf(light,P)${profiled ? '*lightProfileOf(light,P)' : ''}` : 'lit'};`
+ return ${given ? `lit*lightPatternOf(light,P)${profiled ? '*lightProfileOf(light,P)' : ''}` : 'lit'};`
 
 /** A lamp's irradiance: its falloff and cosine (\`lampSeen\`), the inverse square
  *  taken at the distance itself, with no centimetre added, as a cache of lit surfaces is (nothing at

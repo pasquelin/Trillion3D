@@ -107,7 +107,7 @@ export const waterGroupLayout = (device: GPUDevice, pass: WaterBlendPass, exclus
     : (exclusion ? excludingShadeLayout : shadeLayout)(device)
 
 /**
- * What a blend program draws its single-layer water with: its three culls each of the water's
+ * What a blend program draws its thin water with: its three culls each of the water's
  * depth (`depth`, `fsWaterDepth`: no colour, the depth written), of its shading (`shade`, `fsWater`: the
  * scene's colour, the virtual textures' request, the water's surface and, in a program that keeps the sun
  * apart, the separated sun; the depth written or only tested — after the depth pass has written it —) and

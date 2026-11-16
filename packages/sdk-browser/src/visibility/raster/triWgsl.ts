@@ -55,10 +55,10 @@ fn fillNudge(e:vec2f)->f32{return saturate(e.y+saturate(1.0-e.x));}
  *
  * The frame is the raster's (`rasterViewport`): the camera's viewport by default, the window of a
  * shadow map's page where the shadow raster sets its triangles up
- * (`../../modules/shadows/vsm/render/renderSoftwareWgsl.ts`), its own declaration in place of the
+ * (`../../modules/shadows/pagedShadow/render/renderSoftwareWgsl.ts`), its own declaration in place of the
  * default. So is the widest box a triangle keeps (`rasterSpan`, `MAX_SPAN` by default): the raster of
- * the surface cache's cards draws a whole page, up to 128 pixels, in software
- * (`../../lighting/surfaceCache/capture/cardRasterWgsl.ts`).
+ * the surface atlas's imprints draws a whole page, up to 128 pixels, in software
+ * (`../../lighting/surfaceAtlas/capture/imprintRasterWgsl.ts`).
  */
 export const RASTER_TRI_WGSL = wgslBlock(
   'RASTER_TRI_WGSL',

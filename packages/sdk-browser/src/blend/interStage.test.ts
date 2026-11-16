@@ -3,7 +3,7 @@
 // them: a vertex stage's user outputs and its clip distances' slots (`ceil(n / 4)`); a fragment
 // stage's user inputs, and one for each of the front-face flag, the sample index and mask. The
 // programs are each variant of what lays a lane past the thirteen every program holds — the fog per
-// vertex and the clouds (`reads`), the object's own shadow (`translucencyVolume` with `objectShadow`),
+// vertex and the clouds (`reads`), the object's own shadow (`translucentLightVolume` with `objectShadow`),
 // the water body's lane (`waterExcludes`) — with or without the sorted translucency (`oit`) and
 // each way of cutting at the view's plane (`clipping`): the heaviest, two extras with the front
 // face, holds sixteen; the layers' motion pass, whose interpolants keep none of the extras, adds none
@@ -60,7 +60,7 @@ test("every blend program's entry points hand over no more than the inter-stage 
                 {
                   stage: transmitWgsl({}, false, undefined, reads, false, undefined, oit),
                   reads,
-                  translucencyVolume: shadow,
+                  translucentLightVolume: shadow,
                   objectShadow: shadow ? 'packed' : undefined,
                   waterExcludes: water,
                   oit,

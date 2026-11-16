@@ -164,8 +164,8 @@ function fogGroup(
 /**
  * The fog pass of a device (`HEIGHT_FOG_ENTRY`): its pipeline asked now, off the frame, and the
  * frames waiting for it (`preparedPipeline`); its group made again when a resource it names is
- * replaced. `localFog`, the project switch `localFogVolumeSupport`: whether the program holds the
- * local fog volumes' code. `view` is the lighting's view uniform.
+ * replaced. `localFog`, the project switch `fogSphereSupport`: whether the program holds the
+ * fog spheres' code. `view` is the lighting's view uniform.
  */
 export function createHeightFogPass(
   device: GPUDevice,

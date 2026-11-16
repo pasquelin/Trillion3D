@@ -30,22 +30,22 @@ const DISTANT = { ...LAMP_SHADOWS, shadowDistantLightMode: 2 }
 const MOVING_TICKS = 20
 
 /** What a probe holds from before a move: the shadow set's cache then — a pool regrown or a new list
- *  of lights makes another set, its plan stamps from 0 again (`vsmRegrow.ts`, `vsmGrant.ts`) —, the
- *  plan stamp it last set up (`VsmCacheManager.frameStamp`, the set's, no entry's), -1 with no
+ *  of lights makes another set, its plan stamps from 0 again (`pagedShadowRegrow.ts`, `pagedShadowGrant.ts`) —, the
+ *  plan stamp it last set up (`PagedShadowCacheManager.frameStamp`, the set's, no entry's), -1 with no
  *  maps, and whether lamp `id` held a map in it (an entry): a row on a lamp with none tests nothing. */
 function beforeMove(grid: Grid, id: string) {
-  const cache = grid.rt.lights.vsm?.state.cache
+  const cache = grid.rt.lights.pagedShadow?.state.cache
   const had = [...(cache?.entries.values() ?? [])].some((entry) => entry.lightId === id)
   return { cache, stamp: cache?.frameStamp ?? -1, had }
 }
 
-/** Whether lamp `id`'s shadow was drawn after the move (`VsmLightCache.renderedFrame`): by the set of
+/** Whether lamp `id`'s shadow was drawn after the move (`PagedShadowLightCache.renderedFrame`): by the set of
  *  before, at a plan after its stamp, or by a set made since — made after the move, its every draw
  *  is after it. With what the probe read, for a red row: whether the lamp held a map before the
  *  move, the set kept or remade, the world watch's `changedAt`, and each entry of the lamp's drawn
  *  plan, whether it is fully cached and owes a turn. */
 function drawnAfter(grid: Grid, id: string, before: ReturnType<typeof beforeMove>) {
-  const cache = grid.rt.lights.vsm?.state.cache
+  const cache = grid.rt.lights.pagedShadow?.state.cache
   const kept = cache === before.cache,
     after = kept ? before.stamp : -1
   const entries = [...(cache?.entries.values() ?? [])].filter((entry) => entry.lightId === id)

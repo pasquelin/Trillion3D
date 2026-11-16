@@ -117,16 +117,16 @@ test('a change of a light’s channels is a change of light, counted while it is
   const slot = store.add({ ...LIGHT })
   assert.equal(store.channelled, 0)
   const revision = store.revision[slot]
-  store.set('l0', { lightingChannels: { channel0: true, channel1: false, channel2: false } })
+  store.set('l0', { lightGroups: { channel0: true, channel1: false, channel2: false } })
   assert.equal(store.revision[slot], revision, 'the default written is no change')
-  store.set('l0', { lightingChannels: { channel0: false, channel1: false, channel2: true } })
+  store.set('l0', { lightGroups: { channel0: false, channel1: false, channel2: true } })
   assert.equal(store.revision[slot], revision + 1)
   assert.equal(store.channelled, 1)
-  store.set('l0', { lightingChannels: { channel0: true, channel1: false, channel2: false } })
+  store.set('l0', { lightGroups: { channel0: true, channel1: false, channel2: false } })
   assert.equal(store.channelled, 0)
   assert.throws(
-    () => store.add({ ...LIGHT, id: 'bad', lightingChannels: { channel0: true } as never }),
-    /lightingChannels is \{ channel0/,
+    () => store.add({ ...LIGHT, id: 'bad', lightGroups: { channel0: true } as never }),
+    /lightGroups is \{ channel0/,
   )
 })
 

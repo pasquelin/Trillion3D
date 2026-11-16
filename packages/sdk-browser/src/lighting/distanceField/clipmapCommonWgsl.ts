@@ -1,18 +1,18 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS,
-  GLOBAL_DISTANCE_FIELD_PAGE_GROUP_NUM,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_CULL_GRID_FACTOR,
+  WORLD_FIELD_MAX_CLIPMAPS,
+  WORLD_FIELD_PAGE_GROUP_NUM,
+  WORLD_FIELD_PAGE_RESOLUTION,
+  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { unorm8 } from '../../../../math/src/wgsl/color.ts'
 import { ATLAS_OFFSET_WGSL } from './atlasFetchWgsl.ts'
 import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts'
 
 /**
- * WHAT THE PASSES OF THE GLOBAL DISTANCE FIELD SHARE: the blocks of the clipmaps a pass updates, the
+ * WHAT THE PASSES OF THE WORLD FIELD SHARE: the blocks of the clipmaps a pass updates, the
  * words of a page table and of a page tile, the way a page of the grid finds its place in the page
  * table and its cell of the culling grid its header, and the walk of the placements of that cell
  * (`objectTileWalk`).
@@ -32,9 +32,9 @@ import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts
  */
 
 const COMMON = {
-  GDF_PAGE: GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION,
-  GDF_PAGE_IN_ATLAS: GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS,
-  GDF_PAGE_GROUPS: GLOBAL_DISTANCE_FIELD_PAGE_GROUP_NUM,
+  GDF_PAGE: WORLD_FIELD_PAGE_RESOLUTION,
+  GDF_PAGE_IN_ATLAS: WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS,
+  GDF_PAGE_GROUPS: WORLD_FIELD_PAGE_GROUP_NUM,
   GDF_FREE_ALLOCATOR: CONTROL.freeAllocator,
   GDF_RETURN_ALLOCATOR: CONTROL.returnAllocator,
   GDF_PAGE_TILES: CONTROL.pageTiles,
@@ -43,7 +43,7 @@ const COMMON = {
   GDF_LISTED_PAGES: LISTED.pages,
   GDF_LISTED_CELLS: LISTED.cells,
   GDF_LISTED_COMPOSED: LISTED.composed,
-  CULL_FACTOR: GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR,
+  CULL_FACTOR: WORLD_FIELD_CULL_GRID_FACTOR,
   FLAG_PARENT: CLIP_FLAG_PARENT,
 }
 
@@ -70,7 +70,7 @@ ${wgslConsts(COMMON)}
 const GDF_INVALID_PAGE=0xFFFFFFFFu;
 const GDF_COVERAGE_BIT=0x80000000u;
 const GDF_PAGE_BORDER=0.5;
-@group(${group}) @binding(${binding}) var<uniform> clips:array<DfClip,${GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS}>;
+@group(${group}) @binding(${binding}) var<uniform> clips:array<DfClip,${WORLD_FIELD_MAX_CLIPMAPS}>;
 var<private> clip:DfClip;
 struct GdfPage{index:u32,valid:bool,coverage:bool}
 fn packGdfPage(p:GdfPage)->u32{
@@ -162,7 +162,7 @@ export function objectTileWalk(walk: { leader?: string; keep: string; each: stri
   workgroupBarrier();
   for(var k=first+thread;k<last;k+=64u){
    let object=cullGrid[clip.cullArray+start+k];
-   let bounds=loadDfObjectBounds(object);
+   let bounds=loadFieldObjectBounds(object);
    if(${walk.keep}){tileObjects[atomicAdd(&tileCount,1u)]=object;}
   }
   workgroupBarrier();

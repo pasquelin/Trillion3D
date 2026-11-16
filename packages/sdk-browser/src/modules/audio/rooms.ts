@@ -23,7 +23,7 @@ type Room = {
 const FADED = 5
 
 /** What the walls between a sound and the listener do to it: its level and cutoff, and the seconds
- *  each eases over (`FActiveSound::HandleInteriorVolumes`). */
+ * each eases over. */
 export type Walls = { level: number; levelTime: number; cutoff: number; cutoffTime: number }
 
 /** The seconds a volume's reverb eases in or out over: a third of its `fadeTime`, as a time constant. */

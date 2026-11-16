@@ -7,23 +7,23 @@
 // plan notes of a frame, a page's canvas copied in among it: `stillCascadesNotes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VsmCacheManager } from '../vsm/cacheManager.ts'
-import { VSM_MAP_UNCACHED, VSM_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
-import { createVsmClipmap } from '../vsm/clipmap.ts'
-import { mapsOf, PROJECTION, SUN, VIEW } from '../vsm/clipmap.fixture.ts'
-import type { VsmShadowMoves } from '../../../lighting/shadows/vsm/mapSettings.ts'
+import { PagedShadowCacheManager } from '../pagedShadow/cacheManager.ts'
+import { PAGED_SHADOW_MAP_UNCACHED, PAGED_SHADOW_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import { createPagedShadowClipmap } from '../pagedShadow/clipmap.ts'
+import { mapsOf, PROJECTION, SUN, VIEW } from '../pagedShadow/clipmap.fixture.ts'
+import type { PagedShadowMapMoves } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
   markVirtualShadowRendered,
-  type VsmFramePlan,
-  type VsmLightAllocation,
-} from '../vsm/frameSetup.ts'
-import { followCacheContent } from '../vsm/frame/cacheContent.ts'
+  type PagedShadowFramePlan,
+  type PagedShadowLightAllocation,
+} from '../pagedShadow/frameSetup.ts'
+import { followCacheContent } from '../pagedShadow/frame/cacheContent.ts'
 import {
-  createVsmViewSettles,
-  noteVsmFrame,
-  stampVsmStats,
-  vsmUnsettled,
-} from '../../../frame/backend/state/vsmSettle.ts'
+  createPagedShadowViewSettles,
+  notePagedShadowFrame,
+  stampPagedShadowStats,
+  pagedShadowUnsettled,
+} from '../../../frame/backend/state/pagedShadowSettle.ts'
 import { orthographicProjection } from '../../../../../math/src/projection/camera.ts'
 
 /** A light store of a still world, the sun in slot 0 and a lamp in slot 1. */
@@ -59,7 +59,7 @@ type Inputs = {
   movable: boolean
   firstPerson?: boolean
   shadows: Shadows
-  moves: (Omit<VsmShadowMoves, 'lights'> & { lights: Store }) | undefined
+  moves: (Omit<PagedShadowMapMoves, 'lights'> & { lights: Store }) | undefined
 }
 
 const CLASSIC: Shadows = { shadowVirtualEnable: false }
@@ -72,11 +72,11 @@ const still = (shadows: Shadows = CLASSIC): Inputs => ({
 /** A sun set up frame after frame in one cache, each frame's lights marked rendered as the raster does: whether the
  *  frame drew it whole for a change, a cause of the maps' settle (`plan.uncachedDrawn`), its first level's flags,
  *  next-map flags and depths, and the plan. */
-function sun(cache = new VsmCacheManager()) {
+function sun(cache = new PagedShadowCacheManager()) {
   let n = 0
   return (i: Inputs) => {
     cache.frameStamp = n
-    const clipmap = createVsmClipmap(
+    const clipmap = createPagedShadowClipmap(
       cache,
       {
         ...{ ...SUN, direction: i.direction, movable: i.movable },
@@ -91,7 +91,7 @@ function sun(cache = new VsmCacheManager()) {
     )
     const entry = clipmap.cacheEntry
     const plan = { frameStamp: n++, uncachedDrawn: false, overflow: false, projectionCount: 1 }
-    markVirtualShadowRendered(plan as VsmFramePlan, [{ entry } as VsmLightAllocation])
+    markVirtualShadowRendered(plan as PagedShadowFramePlan, [{ entry } as PagedShadowLightAllocation])
     const level = entry.mapCaches[0]
     const { flags, lightViewToClip } = level.projectionData
     return {
@@ -116,10 +116,10 @@ test('a still classic sun is drawn whole, then once more as it turns cached, the
     drawn.map((f) => f.whole),
     [true, true, false, false, false, false],
   )
-  assert.ok(drawn[0]!.flags & VSM_MAP_UNCACHED, 'the first frame draws it uncached')
+  assert.ok(drawn[0]!.flags & PAGED_SHADOW_MAP_UNCACHED, 'the first frame draws it uncached')
   for (const f of drawn.slice(2)) {
-    assert.equal(f.flags & VSM_MAP_UNCACHED, 0, 'no record uncached')
-    assert.equal(f.keeps, VSM_NEXT_KEEPS_PAGES, 'its pages carried to the next frame')
+    assert.equal(f.flags & PAGED_SHADOW_MAP_UNCACHED, 0, 'no record uncached')
+    assert.equal(f.keeps, PAGED_SHADOW_NEXT_KEEPS_PAGES, 'its pages carried to the next frame')
     assert.deepEqual(f.toClip, drawn[0]!.toClip, 'the depths of the frame that drew it uncached')
   }
 })
@@ -158,7 +158,7 @@ for (const [name, move, from = (i: Inputs) => i] of MOVES)
     const moved = from(still())
     move(moved)
     const changed = frame(moved)
-    assert.ok(changed.whole && changed.flags & VSM_MAP_UNCACHED, 'drawn whole and uncached at once')
+    assert.ok(changed.whole && changed.flags & PAGED_SHADOW_MAP_UNCACHED, 'drawn whole and uncached at once')
     const after = () => ({ ...moved, moves: { ...moved.moves!, casters: false } })
     assert.deepEqual([frame(after()).whole, frame(after()).whole], [true, false])
   })
@@ -175,13 +175,13 @@ test('a still classic sun is kept on the frames another light changes, a lamp fl
 })
 
 test('a still classic sun is drawn whole again, then kept, once the host’s pixel error moves the casters’ cut', () => {
-  const cache = new VsmCacheManager()
+  const cache = new PagedShadowCacheManager()
   const frame = sun(cache)
   const rt = {
     ...{ context: {}, gpu: {}, services: { residency: { qualityScale: 1 } } },
     vis: { materialTable: { displaced: { count: 0, ints: new Uint32Array(0) } } },
     run: { frame: 0, gate: { pixelError: 1 } },
-    lights: { vsm: { state: { cache } } },
+    lights: { pagedShadow: { state: { cache } } },
   }
   const drawn = () => {
     rt.run.frame++
@@ -222,7 +222,7 @@ test('a sun with no plan saying what moved is drawn whole every frame; one that 
   for (const [name, inputs] of keepNothing) {
     const frame = sun()
     const drawn = Array.from({ length: 4 }, () => frame(inputs()))
-    const uncached = drawn.map((f) => (f.flags & VSM_MAP_UNCACHED) !== 0)
+    const uncached = drawn.map((f) => (f.flags & PAGED_SHADOW_MAP_UNCACHED) !== 0)
     assert.deepEqual(uncached, EVERY, `${name}: drawn uncached`)
     assert.deepEqual(
       drawn.map((f) => f.whole),
@@ -243,25 +243,25 @@ test('a sun with no plan saying what moved is drawn whole every frame; one that 
 })
 
 test('a still classic sun lets its shadows settle once a count read back late says nothing was drawn', () => {
-  // The main view's settle as the engine makes it, whose counts its settles land (`createVsmViewSettles`).
+  // The main view's settle as the engine makes it, whose counts its settles land (`createPagedShadowViewSettles`).
   const frame = sun(),
-    settles = createVsmViewSettles(() => ''),
+    settles = createPagedShadowViewSettles(() => ''),
     settle = settles.current
   const LATE = 3
   const inFlight: { staging: GPUBuffer; pages: number; uncached: boolean }[] = []
   const unsettled: boolean[] = []
   for (let n = 0; n < 10; n++) {
     const { plan, whole, flags } = frame(still())
-    noteVsmFrame(settle, n, plan as VsmFramePlan, 0, 0, true)
+    notePagedShadowFrame(settle, n, plan as PagedShadowFramePlan, 0, 0, true)
     const staging = {} as GPUBuffer
-    stampVsmStats(settle, staging, n)
-    // A map drawn uncached counts its pages apart, the version's alone (`VSM_COUNT_CLEARED_UNCACHED`).
-    inFlight.push({ staging, pages: whole ? 64 : 0, uncached: (flags & VSM_MAP_UNCACHED) !== 0 })
+    stampPagedShadowStats(settle, staging, n)
+    // A map drawn uncached counts its pages apart, the version's alone (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`).
+    inFlight.push({ staging, pages: whole ? 64 : 0, uncached: (flags & PAGED_SHADOW_MAP_UNCACHED) !== 0 })
     if (inFlight.length > LATE) {
       const { staging: landing, pages, uncached } = inFlight.shift()!
       settles.land(landing, uncached ? 0 : pages, uncached ? pages : 0)
     }
-    unsettled.push(vsmUnsettled(settle, true))
+    unsettled.push(pagedShadowUnsettled(settle, true))
   }
   assert.deepEqual(unsettled, [true, true, true, true, true, false, false, false, false, false])
 })

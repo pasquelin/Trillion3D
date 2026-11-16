@@ -123,7 +123,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - What a frame pays for its requests (`requestedUnits.ts`, `requestReach.ts`, `pageRequests.ts`):
   which streaming pages are requested is kept from one update to the next, never rebuilt from the
   whole cut. The pages every readback names (the drawn capture's, every view's, the shadow views',
-  the cards') and the prefetches' are listed, sorted and differenced with the last update's
+  the imprints') and the prefetches' are listed, sorted and differenced with the last update's
   (`cut/adoption/delta.ts`); what changed enters a counted group closure of the requests' own
   (`cut/groupClosure.ts`, `apply`); its keys are counted by holder, the root cover apart
   (`cut/adoption/keyUnion.ts`), and a streaming page holding one is requested with the pages it
@@ -209,7 +209,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   the page budget the wanted records' packed pages (`residency/sets.ts`). A moved frame copies no
   list, reads no record and makes nothing; the engine's difference names what entered and left from
   the marked list. A held cut walks nothing. A readback's request lists, and a
-  shadow or card descent's, are lists read by a count, grown to the longest read and never cut
+  shadow or imprint descent's, are lists read by a count, grown to the longest read and never cut
   (`dag/uniforms.ts`, `residency/descentRequests.ts`); the readbacks the streaming reads are
   written into lists it holds (`residency/queueState.ts`, `freshCuts`).
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
@@ -217,7 +217,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 
 ### Partitioned scenes
 
-A partitioned scene ([FORMAT.md](format/prepared-scene-tables.md#world-partition)) is read as the
+A partitioned scene ([FORMAT.md](format/prepared-scene-tables.md#world-grid)) is read as the
 camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 
 | Mechanism                       | Where                                                             |

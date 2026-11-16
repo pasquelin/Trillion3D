@@ -80,7 +80,7 @@ fn transmittanceInFrustum(ray:HvPixelRay,sceneDepth:f32,span:ptr<function,vec2f>
 }
 
 @compute @workgroup_size(8,8,1)
-fn renderTransmittanceWithVoxelGrid(@builtin(global_invocation_id) id:vec3u){
+fn renderTransmittanceThroughGrid(@builtin(global_invocation_id) id:vec3u){
  let downsample=hvView.flags.y;
  let scaled=(hvView.rect.zw+vec2u(downsample)-vec2u(1u))/vec2u(downsample);
  if(any(id.xy>=scaled)){return;}

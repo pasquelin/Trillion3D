@@ -82,7 +82,7 @@ export function settleSlot(
   // every root it composes, composed again on the GPU (`ComposeState.composed`); a link, the roots
   // it linked alone, their versions moved and each composed again where it was linked
   // (`linkRanks`): the others stand where they stood, as the reference's instance update writes
-  // the dirty instances alone (`FInstanceUpdateChangeSet`).
+  // the dirty instances alone.
   if (moved || relinked || p === undefined) state.slotVersions[slot] = ++state.version
   const ranks = moved ? slotRanks(state, slot) : anew
   if (moved) {

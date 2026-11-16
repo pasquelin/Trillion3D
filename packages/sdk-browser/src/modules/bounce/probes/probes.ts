@@ -1,8 +1,8 @@
 import {
-  SCREEN_PROBE_RULES,
-  resolveScreenProbes,
-  type ScreenProbeSettings,
-} from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+  VIEW_PROBE_RULES,
+  resolveViewProbes,
+  type ViewProbeSettings,
+} from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { BOUNCE_SETTINGS, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
@@ -14,30 +14,30 @@ import { POOL_SLOT, poolShapeOf, poolWorkWords } from '../../../lighting/bounce/
 import { PROBE_QUEUE_WORDS } from './probeQueueWgsl.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { createCacheKernels } from '../cache/cacheKernels.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
-import { createRadianceCache, type AfterUpdate } from '../cache/radianceCache.ts'
+import type { CacheHitShading } from '../cache/cacheHitShaded.ts'
+import { createProbeCache, type AfterUpdate } from '../cache/probeCache.ts'
 import { createProbeStorage } from './probeStorage.ts'
 import { createPlacementFollow } from './probeSync.ts'
 import { createProbeEncoder, type ProbeParts, type ProbeScene } from './probeEncode.ts'
 
 export type GpuBounceProbes = Awaited<ReturnType<typeof createGpuBounceProbes>>
 
-/** The screen probes' settings at their defaults: what the probes follow where no view names its own. */
-const defaultScreenProbeSettings = (() => {
-  let made: ScreenProbeSettings | undefined
-  return () => (made ??= resolveScreenProbes(resolveSettings(SCREEN_PROBE_RULES, {})))
+/** The view probes' settings at their defaults: what the probes follow where no view names its own. */
+const defaultViewProbeSettings = (() => {
+  let made: ViewProbeSettings | undefined
+  return () => (made ??= resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {})))
 })()
 
 /** What a cache of probes is made to: the shape of its levels and pool, and whether the image's surfaces mark its cells (the world's probes) or
- *  only the engine's other passes do (a cache of its own, like the translucency volume's). */
+ *  only the engine's other passes do (a cache of its own, like the translucent light volume's). */
 export interface ProbeOptions {
   shape?: BounceShape
   surfaceMarks?: boolean
-  /** A pass that follows each update of the radiance cache's maps (`AfterUpdate`): the irradiance field's maps. */
+  /** A pass that follows each update of the probe cache's maps (`AfterUpdate`): the diffuse grid's maps. */
   afterUpdate?: AfterUpdate
-  /** A pass that runs before the probes queued are traced (`createRadianceCache`'s `before`): the irradiance field's move of its probes. */
+  /** A pass that runs before the probes queued are traced (`createProbeCache`'s `before`): the diffuse grid's move of its probes. */
   beforeUpdate?: AfterUpdate
-  /** Whether the cells take adaptive probes where the pixels miss the interpolation (`irradianceFieldAdaptivePlacement`): the irradiance field's cache alone. */
+  /** Whether the cells take adaptive probes where the pixels miss the interpolation (`diffuseGridAdaptivePlacement`): the diffuse grid's cache alone. */
   adaptive?: boolean
   /** The image's noise phase, read at each encode (`lightingPhase`): the rays, the marks and the cache's dither turn on it, so that a
    *  view at rest holds the noise of its canonical phase whatever image the probes were rigged at; the pool's own image count, which
@@ -46,7 +46,7 @@ export interface ProbeOptions {
 }
 
 /**
- * What the probes are made of: the levels around the eye, the cell table and the levels' uniform, the pool and the radiance cache's
+ * What the probes are made of: the levels around the eye, the cell table and the levels' uniform, the pool and the probe cache's
  * kernels — the storage released whole when one of them fails to build.
  */
 async function createProbeRig(
@@ -96,18 +96,18 @@ async function createProbeRig(
 /** What the probes answer to the frame: their cascades, their encode, their statistics and their cell table. */
 function probeApi(
   rig: Awaited<ReturnType<typeof createProbeRig>>,
-  cache: ReturnType<typeof createRadianceCache>,
+  cache: ReturnType<typeof createProbeCache>,
   encoder: ReturnType<typeof createProbeEncoder>,
   follow: ReturnType<typeof createPlacementFollow>,
-  settings: () => ScreenProbeSettings,
+  settings: () => ViewProbeSettings,
 ) {
   const { cascades, pool, uniform } = rig
   const stats: PoolStats = pool.stats
   return {
     cascades,
     /** The image's viewpoint and the pre-exposure its light is cached under, taken before anything reads the levels or the cache this
-     *  image: the maps made or given back — a closed series finds work when they are made — and the levels re-centred on it. `hit` is the image's hit lighting for the cache (`null` where the settings do not light the hits: the cache gives its hit lighting back; `undefined` where the image has no information: the cache keeps it). */
-    track(viewpoint: ArrayLike<number>, preExposure: number, hit?: CacheHitLighting | null) {
+     *  image: the maps made or given back — a closed series finds work when they are made — and the levels re-centred on it. `hit` is the image's hit shading for the cache (`null` where the settings do not light the hits: the cache gives its hit shading back; `undefined` where the image has no information: the cache keeps it). */
+    track(viewpoint: ArrayLike<number>, preExposure: number, hit?: CacheHitShading | null) {
       cache.follow(settings(), preExposure, hit)
       encoder.follow(viewpoint)
     },
@@ -131,7 +131,7 @@ function probeApi(
     /** The buffers an adaptive pool's pixels read and write (`BouncePool.adaptive`): the slots, the adaptive probes of each entry and the interpolation misses. */
     adaptive: pool.adaptive,
     uniform: uniform.buffer,
-    /** The radiance cache: the maps of the light by direction in every probe, which the screen probes read. */
+    /** The probe cache: the maps of the light by direction in every probe, which the view probes read. */
     cache,
     /** The cell table, which the passes that look for the probe of a cell read (`../../../lighting/bounce/atlas.ts`). */
     table: rig.view,
@@ -146,7 +146,7 @@ function probeApi(
 }
 
 /** The levels of probes around the eye, a pool of probes for the cells the image reads, a bounded count traced each image: the
- *  radiance cache's maps, traced through the scene's global distance field, the light of their hits the surface cache's. */
+ *  probe cache's maps, traced through the scene's world field, the light of their hits the surface atlas's. */
 export async function createGpuBounceProbes(
   device: GPUDevice,
   /** The extent of the scene's placements: three lower bounds then three upper. */
@@ -154,15 +154,15 @@ export async function createGpuBounceProbes(
   scene: ProbeScene,
   /** The declared-light buffer, read at each encode: it is replaced when the scene outgrows it. */
   lights: () => GPUBuffer,
-  /** The settings the radiance cache follows (the screen probes', or a cache of its own), read at each image. */
-  settings: () => ScreenProbeSettings = defaultScreenProbeSettings,
+  /** The settings the probe cache follows (the view probes', or a cache of its own), read at each image. */
+  settings: () => ViewProbeSettings = defaultViewProbeSettings,
   options: ProbeOptions = {},
 ) {
   const light = lightAtlasFormat(settings().cache.light, device.features)
   const rig = await createProbeRig(device, bounds, light, options)
   const { cascades, uniform } = rig
   const restartCache = { remade: () => undefined as void }
-  const cache = createRadianceCache(
+  const cache = createProbeCache(
     device,
     { light, kernels: rig.cacheKernels },
     {

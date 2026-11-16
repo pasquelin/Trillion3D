@@ -16,7 +16,7 @@ import { gpuCapsOf, gpuCapsOfFeatures } from './gpuCaps.ts'
  *   an `enable` — which takes enable-extensions only (§ 4.1.1) — and a program that uses it
  *   documents it with `requires` (§ 4.1.2), `TEXTURE_FORMATS_TIER1_WGSL`, the one block of it.
  *
- * The global distance field's page atlas is an `r8unorm` storage texture where the device grants
+ * The world field's page atlas is an `r8unorm` storage texture where the device grants
  * the second feature: composited in place, read with the hardware's trilinear filter; a device
  * without it keeps the atlas as a buffer of bytes (`../../lighting/distanceField/atlasFetchWgsl.ts`).
  * The temporal history keeps its colour in `rg11b10ufloat` where the first is granted

@@ -118,7 +118,7 @@ export interface MaterialState {
 interface PostImages {
   readonly lit: GPUTextureView
   readonly depth: GPUTextureView
-  readonly customDepth: GPUTextureView | undefined
+  readonly markedDepth: GPUTextureView | undefined
   readonly customStencil: GPUTextureView | undefined
 }
 
@@ -137,7 +137,7 @@ function groupOf(
   next[2] = current
   next[3] = call.lit
   next[4] = call.depth
-  next[5] = call.customDepth
+  next[5] = call.markedDepth
   next[6] = call.customStencil
   // The uniforms and the six images the group names.
   next.length = 7
@@ -151,7 +151,7 @@ function groupOf(
         current,
         call.lit,
         call.depth,
-        call.customDepth ?? kit.noDepth,
+        call.markedDepth ?? kit.noDepth,
         call.customStencil ?? kit.noStencil,
         kit.sampler,
       ]),

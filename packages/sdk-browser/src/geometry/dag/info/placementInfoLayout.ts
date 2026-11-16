@@ -1,10 +1,10 @@
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { wgslFn, wgslStruct } from '../../../../../math/src/wgsl/decl.ts'
 import {
-  ALL_LIGHTING_CHANNELS_MASK,
-  LIGHTING_CHANNEL_COUNT,
-  storedLightingChannels,
-} from '../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+  ALL_LIGHT_GROUPS_MASK,
+  LIGHT_GROUP_COUNT,
+  storedLightGroups,
+} from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
 
 /**
@@ -19,7 +19,7 @@ import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
  *
  * `deform` is the float-pool record of the placement's deformation plus one (`PageInfo.deform`);
  * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
- * lighting channels), from `PLACEMENT_LAYER_SHIFT` the placement's coplanar layer among the placed
+ * light groups), from `PLACEMENT_LAYER_SHIFT` the placement's coplanar layer among the placed
  * objects it shares a plane with (`../../../placement/coplanar/`), which the decode adds to its
  * clusters' own (`placementLayer`), and, from
  * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
@@ -30,8 +30,8 @@ import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
  * `outputs` the first of the placement's deformed results in the outputs' buffer (two words a page
  * of the placement, `NO_OUTPUTS` for a placement that deforms none of its pages); `infoShift` what
  * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
- * first page (`DagCutLinks.pageBase`); `customDepth` the object's custom depth word (`customDepthWord`,
- * `../../../../../sdk-core/src/contracts/customDepthAbi.ts`): its request, stencil value and write mask, which the custom depth's emission reads
+ * first page (`DagCutLinks.pageBase`); `markedDepth` the object's marked depth word (`markedDepthWord`,
+ * `../../../../../sdk-core/src/contracts/markedDepthAbi.ts`): its request, stencil value and write mask, which the marked depth's emission reads
  * through the `placement` of a drawn cluster, and above them, from `PLACEMENT_FADE_SHIFT`, a copy's
  * fade group (`perInstanceFadeAmount`): its object's fade parameters, the reference's
  * `InstancingFadeOutParams` of a primitive, in the table the decode reads (`fades`,
@@ -48,7 +48,7 @@ const PLACEMENT_FIELDS = [
   ['outputs', 'u32'],
   ['infoShift', 'u32'],
   ['pageBase', 'u32'],
-  ['customDepth', 'u32'],
+  ['markedDepth', 'u32'],
 ] as const
 
 /** The record, a copy's random number named, as a program that reads it declares it. */
@@ -63,7 +63,7 @@ export const PLACEMENT_INFO_PLAIN = fieldLayout('PlacementInfo', PLACEMENT_FIELD
 /** That record as a dependency of a program's fragments: declared once whichever lists it. */
 export const PLACEMENT_INFO_STRUCT_WGSL = wgslStruct('PlacementInfo', [], PLACEMENT_INFO_PLAIN.wgsl)
 
-/** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17
+/** Where a copy's fade group lies in its record's `markedDepth`, above the marked depth's own 17
  *  bits: 15 bits, 32 767 groups. */
 export const PLACEMENT_FADE_SHIFT = 17,
   PLACEMENT_FADE_GROUPS = 1 << (32 - PLACEMENT_FADE_SHIFT)
@@ -82,17 +82,17 @@ export const PLACEMENT_EVALUATE = 1,
   PLACEMENT_HOLDOUT = 8,
   /** The object lets the contact shadow rays through its pixels: its pages carry the bit in `PageInfo.marks`. */
   PLACEMENT_NO_CONTACT_SHADOW = 16
-/** The object's lighting channels, three bits above the contact shadow's, stored (`storedChannelsOf`: zero is
+/** The object's light groups, three bits above the contact shadow's, stored (`storedChannelsOf`: zero is
  *  the default): its pages carry them in `PageInfo.marks`, the lights' per-pixel test reads them. */
 export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) + 1
-/** The object casts an indirect capsule shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
+/** The object casts an indirect body shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
 export const PLACEMENT_CAPSULE_INDIRECT_CASTER =
-  1 << (PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
+  1 << (PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)
 /** The bits the deepest coplanar layer takes (`MAX_DEPTH_LAYER`): four. */
 const PLACEMENT_LAYER_BITS = 32 - Math.clz32(MAX_DEPTH_LAYER)
 /** The placement's coplanar layer, from the bit above the capsule caster's, in bits no other switch
  *  holds — the record does not grow —, and the mask of its value. */
-export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 1,
+export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT + 1,
   PLACEMENT_LAYER_MASK = (1 << PLACEMENT_LAYER_BITS) - 1
 /** The HLOD index the placement draws as, from the bit above the coplanar layer's: the last field of
  *  the word, read by a shift alone. */
@@ -104,14 +104,14 @@ export const PLACEMENT_LAYER_WGSL = wgslFn(
   [],
   `fn placementLayer(switches:u32)->u32{return (switches>>${PLACEMENT_LAYER_SHIFT}u)&${PLACEMENT_LAYER_MASK}u;}`,
 )
-/** The bits of the placement's switches the lighting channels take. */
-export const PLACEMENT_CHANNELS_MASK = ALL_LIGHTING_CHANNELS_MASK << PLACEMENT_CHANNELS_SHIFT
-/** The lighting channels an object's bits hold, stored (`PLACEMENT_CHANNELS_MASK`; zero is the default). */
+/** The bits of the placement's switches the light groups take. */
+export const PLACEMENT_CHANNELS_MASK = ALL_LIGHT_GROUPS_MASK << PLACEMENT_CHANNELS_SHIFT
+/** The light groups an object's bits hold, stored (`PLACEMENT_CHANNELS_MASK`; zero is the default). */
 export const placementStoredChannelsOf = (objectBits: number) =>
   (objectBits & PLACEMENT_CHANNELS_MASK) >>> PLACEMENT_CHANNELS_SHIFT
-/** The mask of the lighting channels an object's bits hold. */
+/** The mask of the light groups an object's bits hold. */
 export const placementChannelsOf = (objectBits: number) =>
-  storedLightingChannels(placementStoredChannelsOf(objectBits))
+  storedLightGroups(placementStoredChannelsOf(objectBits))
 /** The switches a placement's pages carry in `PageInfo.marks`, copied as they are. */
 export const PLACEMENT_PAGE_MARKS =
   PLACEMENT_FIRST_PERSON |

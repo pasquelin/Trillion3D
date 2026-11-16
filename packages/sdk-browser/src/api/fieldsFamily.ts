@@ -69,13 +69,13 @@ export interface Fields {
    * (`world.effects`: a bloom, a depth of field, a motion blur, an outline; one of its `passes`,
    * whose class is read at run time, takes any pass's names, its own checked there) — by its name,
    * one the LLM kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) and does not mark only read; `null`
-   * unsets a field the object may leave unset. A set of switches (`lightingChannels`) is written
+   * unsets a field the object may leave unset. A set of switches (`lightGroups`) is written
    * whole.
    * @throws TypeError for any other target, naming a field its type takes none of, or a value of
    *   another kind, past its field's bounds, or `null` for a field never unset, with what it takes.
    * @example byName.set(material, 'roughness', 0.4)
    * byName.set(bloom, 'intensity', 1.2)
-   * byName.set(mesh, 'lightingChannels', { channel0: false, channel1: true, channel2: false })
+   * byName.set(mesh, 'lightGroups', { channel0: false, channel1: true, channel2: false })
    */
   set<T extends FieldTarget, N extends string>(
     target: T,

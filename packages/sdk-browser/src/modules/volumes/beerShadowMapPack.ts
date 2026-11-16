@@ -27,7 +27,7 @@ export function packResourcesOf(device: GPUDevice): PackResources {
       computeUniformEntry(2),
     ],
   })
-  const label = 'Trillion3D heterogeneous volume shadow maps pack'
+  const label = 'Trillion3D density volume shadow maps pack'
   const pipeline = preparedComputePipeline(device, {
     label,
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -75,7 +75,7 @@ export function encodePack(c: {
       new Uint32Array([block + HV_SHADOW_BYTES / 4, map.resolution, map.faces, precision]),
     )
     const pass = encoder.beginComputePass({
-      label: 'Trillion3D heterogeneous volume shadow map pack',
+      label: 'Trillion3D density volume shadow map pack',
     })
     pass.setPipeline(pipeline)
     pass.setBindGroup(

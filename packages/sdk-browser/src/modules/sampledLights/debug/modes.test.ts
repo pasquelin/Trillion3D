@@ -75,7 +75,7 @@ test('the light complexity view is the mode’s input, else the setting’s, non
     ['sampled-lights-complexity-hair-strands', COMPLEXITY.hairStrands],
     ['sampled-lights-complexity-front-layer', COMPLEXITY.frontLayer],
     ['sampled-lights-complexity-volume', COMPLEXITY.volume],
-    ['sampled-lights-complexity-translucency-volume', COMPLEXITY.translucencyVolume],
+    ['sampled-lights-complexity-translucent-light-volume', COMPLEXITY.translucentLightVolume],
   ] as const
   for (const [mode, target] of modes) assert.equal(complexityTargetOf(on(), mode), target, mode)
   assert.equal(complexityTargetOf(on(), 'beauty'), 0)

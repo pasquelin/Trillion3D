@@ -1,6 +1,6 @@
 // One piece of a terrain's grass grown as the reference's grass builder grows it
-// (`FAsyncGrassBuilder`): its cells counted from the density (copies per 100 m², subsections past
-// 65 536 copies), each cell's point jittered by two numbers of the piece's `FRandomStream`, kept
+//: its cells counted from the density (copies per 100 m², subsections past
+// 65 536 copies), each cell's point jittered by two numbers of the piece's, kept
 // where the layer's bilinear weight is not below the third, then each kept copy scaled, turned and
 // given its random in that order; the height on the triangle of its quad, the up along its normal,
 // none over a hole, the points of a Halton sequence when the grid is off.

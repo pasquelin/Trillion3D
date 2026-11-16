@@ -34,7 +34,7 @@ await prepareInBrowser(
   read from the last, `true` by default as the engine's loaders read a picture), `repeat`, `offset`,
   `rotation` and `repeatFirst` (its placement, `Texture.transform`); a setting the engine does not
   read — a flag that is no boolean, a placement that is no finite number — refuses the graph, naming
-  the node. A texture of a material function the graph calls is not baked yet: the graph is refused.
+  the node. A texture of a material part the graph calls is not baked yet: the graph is refused.
   `opacityMaskClipValue`: the material's own (`Material.opacityMaskClipValue`), which its HLOD cuts
   a mask at as its objects are cut.
 - **One evaluator.** The job's host — `prepare` and `prepareMany` on a machine, `prepareInBrowser`
@@ -80,13 +80,13 @@ await prepareInBrowser(
   own clip value —, whatever its glTF says; a blended or transmitting surface is never cut. That cut
   is the bake's alone: the CPU's walks and a voxel layer read the glTF material's. A merged atlas
   bakes a graph reading its place, a normal, a vertex colour or a second set on its mesh, as Unreal
-  does with `bUseVertexDataForBakingMaterial`, any other on its tile; a binned atlas weighs a
+  does with, any other on its tile; a binned atlas weighs a
   graph's entry by the images the graph reads (`binByTextureSize`). A simplified layer bakes every
   material a graph draws on its objects' meshes, as it bakes a textured one: its look may change
   across them.
 - **Frozen.** What depends on the view or the time is read at a fixed value, as Unreal's material
-  baking reads it: the time at zero, the camera at the world's origin (`MaterialRenderItem.cpp`'s
-  `ViewOrigin`) and the view direction the vertex normal (`FExportMaterialCompiler::CameraVector`:
+  baking reads it: the time at zero, the camera at the world's origin ('s
+  `ViewOrigin`) and the view direction the vertex normal (:
   a fresnel, a reflection read along the normal), the pixel normal the vertex normal (the export
   proxy's `PixelNormalWS`), the object's position the world's origin. Each frozen node of the
   compile a surface is read through — through every slab and every mix of a graph of closures —

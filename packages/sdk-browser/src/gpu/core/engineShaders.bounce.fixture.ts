@@ -1,6 +1,6 @@
 // The bounced light's programs of the engine's inventory (`engineShaders.fixture.ts`): the probes'
-// pool and its marks, the radiance cache's tiles, trace, splat, filter and fixup on the light
-// atlas's word format, the irradiance field's maps and gather, and the screen probes' indirect
+// pool and its marks, the probe cache's tiles, trace, splat, filter and fixup on the light
+// atlas's word format, the diffuse grid's maps and gather, and the view probes' indirect
 // words, plain and bent.
 import {
   CACHE_TILES_PROGRAM,
@@ -14,7 +14,7 @@ import {
   POOL_SHADER,
 } from '../../modules/bounce/kit.fixture.ts'
 import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'
-import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
+import { fieldGatherProgram } from '../../lighting/bounce/diffuseGrid/gatherWgsl.ts'
 import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER } from '../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 

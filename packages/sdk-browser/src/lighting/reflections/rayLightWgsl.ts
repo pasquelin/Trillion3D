@@ -33,7 +33,7 @@ const REFLECTION_RAY_FOG_WGSL = `fn reflectionFogged(rgb:vec3f,start:vec3f,along
 
 /**
  * THE HEIGHT FOG LAID OVER A RADIANCE (`heightFogOver`): the fog module's text and the read of the fog's own cubemap at `cubemap` and its `sampler` of group 0, over the height fog
- * alone — no local fog volumes' code — lit by the sky light the program binds (`skyLightReadWgsl`). The program that lists it names the lights (`directLights`).
+ * alone — no fog spheres' code — lit by the sky light the program binds (`skyLightReadWgsl`). The program that lists it names the lights (`directLights`).
  */
 export const heightFogOverWgsl = (cubemap: number, sampler: number) =>
   wgslBlock(
@@ -47,7 +47,7 @@ export const heightFogOverWgsl = (cubemap: number, sampler: number) =>
 
 /**
  * THE HEIGHT FOG A RAY'S RADIANCE IS SEEN THROUGH (`reflectionFogged`): the fog module's text and the read of the fog's own cubemap at `cubemap`
- * and its `sampler` of group 0, over the height fog alone — no local fog volumes' code — lit by the sky light that the reflection group binds (`skyLightReadWgsl`).
+ * and its `sampler` of group 0, over the height fog alone — no fog spheres' code — lit by the sky light that the reflection group binds (`skyLightReadWgsl`).
  * The program that lists it names the lights (`directLights`) and the reflection group.
  */
 export const reflectionFogWgsl = (cubemap: number, sampler: number) =>
@@ -123,14 +123,14 @@ fn reflectionSeenAt(radiance:vec3f,at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  let held=reflectionHeld(at,N,noise);
  return reflectionSeenFrom(radiance,held,reflectionHeldWins(held,noise),at,N);
 }
-/** The light a surface no card lights is taken to give, its face N: the sky light's diffuse light there, reflected by a surface of the average albedo
+/** The light a surface no imprint lights is taken to give, its face N: the sky light's diffuse light there, reflected by a surface of the average albedo
  *  (ReflectionView.leak.w, the one the leaking sky light is reflected by); none without a sky light. */
 fn reflectionUncardedLight(N:vec3f)->vec3f{
  if(!skyLit()){return vec3f(0.0);}
  return skyLightDiffuse(N)*reflectionView.leak.w;
 }
-/** What a surface no card lights shows, at at, its face N, for the pixel coord: the lit image where it holds the point and wins the noise, the screen traced,
- *  whatever the setting of a hit's lit image; else its light taken (reflectionUncardedLight), seen as a card's is (reflectionSeenFrom). Never black where a sky shines. */
+/** What a surface no imprint lights shows, at at, its face N, for the pixel coord: the lit image where it holds the point and wins the noise, the screen traced,
+ *  whatever the setting of a hit's lit image; else its light taken (reflectionUncardedLight), seen as a imprint's is (reflectionSeenFrom). Never black where a sky shines. */
 fn reflectionUncarded(at:vec3f,N:vec3f,coord:vec2u)->vec3f{
  let noise=reflectionEdgeNoise(coord);
  var held=vec4f(0.0);
@@ -156,14 +156,14 @@ fn reflectionHitSpread(cone:f32)->f32{
  * weight, the vignette (`screenEdgeVignette`) of the hit in this image and in the last, the smaller of the two (`reflectionHitVignette`): the chance the hit takes it; zero
  * elsewhere. `reflectionEdgeNoise`: the interleaved gradient noise of the pixel `coord` at the frame index modulo eight, which a hit's vignette must reach. `reflectionSkylightLeak`: the sky light's diffuse light at the normal `N` of what a ray reaches — the zero vector for a ray
  * that reaches the sky, whose zero normal gives the cube's constant term — that leaks onto it whatever hides it (`ReflectionView.leak`, none by default). `reflectionSeenAt` (`reflectionSeenFrom` where the caller holds the lit image already, as the scene stage does to mark the hits to light again): what a surface
- * the march met shows — the light the surface cache's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
+ * the march met shows — the light the surface atlas's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
  * ray from the surface it left (`reflectionOrigin`) — or the lit image where it agrees (`reflectionHeld`) when its weight beats the noise
  * of the pixel the ray is cast from (the weight is the chance it replaces the cache's light), which the screen already fogged and is
- * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. `reflectionUncarded`: what a surface no card lights
+ * not fogged again; the leaking is added to either, and the sum held to the ceiling of a ray. `reflectionUncarded`: what a surface no imprint lights
  * shows, never black where a sky shines — the lit image where it holds the point, whatever the setting of a hit's lit image, else the sky light's
- * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as a card's light is: the
- * cheapest light the trace already binds that follows the surface's face, where the card-less hit was black, a hole in the reflection of every
- * mesh no card covers there. The lit image is read where the surface the hit lands
+ * diffuse light at its face reflected by the average albedo (`reflectionUncardedLight`, the leaking's albedo), seen as a imprint's light is: the
+ * cheapest light the trace already binds that follows the surface's face, where the imprint-less hit was black, a hole in the reflection of every
+ * mesh no imprint covers there. The lit image is read where the surface the hit lands
  * on stood in the last image (`reflectionPast`, `past.ts`), and only where the depth the last image kept there is the depth that surface is
  * expected at, within `light.y` of it — there, or at the nearest pixel beside it that does (`reflectionPastShown`). `reflectionHitSpread`: the tangent of the half angle of the cone a hit is read with, the
  * pixel's angle at the eye (none under an orthographic projection) and the ray's cone angle `cone`, in radians. `stored`: how the depth the last image kept is

@@ -130,7 +130,7 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
    *  by `explorer.setMemoryBudgets`. */
   texturePoolBytes?: number
   /** Block compression of the WebGPU texture pools. `'auto'`, the default, takes the format
-   *  the device samples among those the cache bakes — BC7 on desktop cards, ASTC 4×4 or ETC2
+   *  the device samples among those the cache bakes — BC7 on desktop imprints, ASTC 4×4 or ETC2
    *  on mobile ones —, one byte per texel in the pool instead of four, the same budget holding
    *  four times the tiles; `'bc7'`, `'astc'` or `'etc2'` insist on one, `'none'` keeps RGBA8, the
    *  lossless "before" of a comparison. Only a texture whose chain the cache baked and kept in
@@ -168,10 +168,10 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** What the world's animation module lets its frames do, read live (`world.modules`): off, no
    *  frame waits for the mixers' rich update (`frameFamilies.ts`). None: they wait, as ever. */
   animation?: import('../modules/animation/engine.ts').AnimationRuns
-  /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
-   *  character or a pawn asked before it came —, a session opening loads it with its scene; once
+  /** The world's controls (`world.controls`), read live: while they wait for the avatar family — the
+   *  character or a avatar asked before it came —, a session opening loads it with its scene; once
    *  open, no frame waits for it (`familyUse.ts`). */
-  pawns?: { readonly waiting: boolean }
+  avatars?: { readonly waiting: boolean }
   /** Bounced light. On by default; `false` turns it off for the whole session. */
   bounce?: boolean
   /** Test setting: the noise's image index and the temporal antialiasing's sample no longer advance, so every image is drawn on the same phase of the sequences and two views of one pose

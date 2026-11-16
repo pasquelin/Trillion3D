@@ -2,23 +2,23 @@ import { ANIMATION_RULES } from '../contracts/animationOptions.ts'
 import { FOLIAGE_RULES } from '../contracts/foliageOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../contracts/ambientCubemapOptions.ts'
-import { REFLECTION_CAPTURE_RULES } from '../contracts/reflectionCaptureOptions.ts'
+import { CUBE_CAPTURE_RULES } from '../contracts/cubeCaptureOptions.ts'
 import { BLOOM_RULES } from '../contracts/bloomRules.ts'
 import { COLOR_GRADING_RULES } from '../contracts/colorGradingOptions.ts'
 import { CUT_RULES } from '../contracts/cutOptions.ts'
 import { DEPTH_OF_FIELD_RULES } from '../contracts/depthOfFieldRules.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../contracts/distanceFieldOcclusionOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../contracts/fieldSkyOcclusionOptions.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../contracts/dynamicResolutionOptions.ts'
 import { EXPOSURE_RULES } from '../contracts/exposureOptions.ts'
 import { FILM_RULES } from '../contracts/filmOptions.ts'
 import { GAUSSIAN_BLUR_RULES } from '../contracts/gaussianBlurRules.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../contracts/worldFieldOptions.ts'
 import { HAIR_STRANDS_RULES } from '../contracts/hairStrandsOptions.ts'
-import { CUSTOM_DEPTH_RULES } from '../contracts/customDepthOptions.ts'
+import { MARKED_DEPTH_RULES } from '../contracts/markedDepthOptions.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../contracts/postProcessMaterialOptions.ts'
-import { HETEROGENEOUS_VOLUME_RULES } from '../contracts/heterogeneousVolumeOptions.ts'
+import { DENSITY_VOLUME_RULES } from '../contracts/densityVolumeOptions.ts'
 import { HIZ_RULES } from '../contracts/hizOptions.ts'
-import { LIGHT_FUNCTION_RULES } from '../contracts/lightFunctionOptions.ts'
+import { LIGHT_PATTERN_RULES } from '../contracts/lightPatternOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../contracts/lightProfileOptions.ts'
 import { LIGHT_SHAPE_RULES } from '../contracts/lightShapeOptions.ts'
 import { RECT_LIGHT_ATLAS_RULES } from '../contracts/rectLightAtlasOptions.ts'
@@ -29,9 +29,9 @@ import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
-import { MESH_DISTANCE_FIELD_TRACE_RULES } from '../contracts/meshDistanceFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
-import { SINGLE_LAYER_WATER_RULES } from '../contracts/singleLayerWaterOptions.ts'
+import { THIN_WATER_RULES } from '../contracts/thinWaterOptions.ts'
 import { SHADING_RULES } from '../contracts/shadingOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../contracts/pathTracingOptions.ts'
@@ -40,17 +40,17 @@ import { SHADOW_RULES } from '../contracts/shadowOptions.ts'
 import type { SettingRule, SettingValues } from '../contracts/settingRules.ts'
 import { SUBSURFACE_SCATTERING_RULES } from '../contracts/subsurfaceScatteringOptions.ts'
 import { STREAMING_RULES } from '../contracts/streamingOptions.ts'
-import { SURFACE_CACHE_RULES } from '../contracts/surfaceCacheOptions.ts'
+import { SURFACE_ATLAS_RULES } from '../contracts/surfaceAtlasOptions.ts'
 import { TEMPORAL_RULES } from '../contracts/temporalOptions.ts'
 import { TEXTURE_FILTERING_RULES } from '../contracts/textureFilteringOptions.ts'
 import { TESSELLATION_RULES } from '../contracts/tessellationOptions.ts'
 import { ORDER_INDEPENDENT_TRANSLUCENCY_RULES } from '../contracts/orderIndependentTranslucencyOptions.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_GI_RULES } from '../contracts/translucencyGiOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVolumeOptions.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
 import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../contracts/volumetricLightmapOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../contracts/bakedLightVolumeOptions.ts'
 import { WORLD_STREAMING_RULES } from '../contracts/worldStreamingOptions.ts'
-import { SCREEN_PROBE_RULES } from '../bounce/screenProbeOptions.ts'
+import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from '../modules/sky/engine.ts'
 import type { UnionToIntersection } from './joined.ts'
 import type { QualityGroup } from './renderSettings.ts'
@@ -110,53 +110,53 @@ export const SETTING_FAMILIES = {
   },
   temporal: { rules: TEMPORAL_RULES, group: 'edgeSmoothing', world: 'image' },
   hiz: { rules: HIZ_RULES, group: 'viewDistance', world: 'image' },
-  lightFunction: { rules: LIGHT_FUNCTION_RULES, group: 'viewDistance', world: 'image' },
+  lightPattern: { rules: LIGHT_PATTERN_RULES, group: 'viewDistance', world: 'image' },
   lightProfile: { rules: LIGHT_PROFILE_RULES, group: 'shadows', world: 'image' },
   lightShape: { rules: LIGHT_SHAPE_RULES, group: 'shadows', world: 'image' },
   rectLightAtlas: { rules: RECT_LIGHT_ATLAS_RULES, group: 'shadows', world: 'image' },
   simpleLight: { rules: SIMPLE_LIGHT_RULES, group: 'shadows', world: 'image' },
-  volumetricLightmap: { rules: VOLUMETRIC_LIGHTMAP_RULES, group: 'viewDistance', world: 'image' },
-  globalDistanceField: {
-    rules: GLOBAL_DISTANCE_FIELD_RULES,
+  bakedLightVolume: { rules: BAKED_LIGHT_VOLUME_RULES, group: 'viewDistance', world: 'image' },
+  worldField: {
+    rules: WORLD_FIELD_RULES,
     group: 'viewDistance',
     world: 'image',
   },
-  distanceFieldOcclusion: {
-    rules: DISTANCE_FIELD_OCCLUSION_RULES,
+  fieldSkyOcclusion: {
+    rules: FIELD_SKY_OCCLUSION_RULES,
     group: 'viewDistance',
     world: 'image',
   },
   shadows: { rules: SHADOW_RULES, group: 'shadows', world: 'image' },
   sampledLights: { rules: SAMPLED_LIGHTS_RULES, group: 'shadows', world: 'image' },
   pathTracing: { rules: PATH_TRACING_RULES, group: 'indirectLight', world: 'image' },
-  indirectLight: { rules: SCREEN_PROBE_RULES, group: 'indirectLight', world: 'image' },
+  indirectLight: { rules: VIEW_PROBE_RULES, group: 'indirectLight', world: 'image' },
   reflections: { rules: REFLECTION_RULES, group: 'indirectLight', world: 'image' },
   screenSpaceTracing: { rules: SCREEN_SPACE_TRACING_RULES, group: 'indirectLight', world: 'image' },
   lightingDataFormat: { rules: LIGHTING_DATA_FORMAT_RULES, group: 'indirectLight', world: 'image' },
   rayTracing: { rules: RAY_TRACING_RULES, group: 'indirectLight', world: 'image' },
   closures: { rules: CLOSURE_RULES, group: 'effects', world: 'image' },
-  meshDistanceFieldTrace: {
-    rules: MESH_DISTANCE_FIELD_TRACE_RULES,
+  meshFieldTrace: {
+    rules: MESH_FIELD_TRACE_RULES,
     group: 'indirectLight',
     world: 'image',
   },
-  surfaceCache: { rules: SURFACE_CACHE_RULES, group: 'indirectLight', world: 'image' },
+  surfaceAtlas: { rules: SURFACE_ATLAS_RULES, group: 'indirectLight', world: 'image' },
   volumetricFog: { rules: VOLUMETRIC_FOG_RULES, group: 'shadows', world: 'image' },
   subsurfaceScattering: { rules: SUBSURFACE_SCATTERING_RULES, group: 'effects', world: 'image' },
-  translucencyVolume: { rules: TRANSLUCENCY_VOLUME_RULES, group: 'effects', world: 'image' },
+  translucentLightVolume: { rules: TRANSLUCENT_LIGHT_VOLUME_RULES, group: 'effects', world: 'image' },
   orderIndependentTranslucency: {
     rules: ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
     group: 'effects',
     world: 'image',
   },
   separateTranslucency: { rules: SEPARATE_TRANSLUCENCY_RULES, group: 'effects', world: 'image' },
-  translucencyGi: { rules: TRANSLUCENCY_GI_RULES, group: 'indirectLight', world: 'image' },
-  singleLayerWater: { rules: SINGLE_LAYER_WATER_RULES, group: 'effects', world: 'image' },
+  translucentBounce: { rules: TRANSLUCENT_BOUNCE_RULES, group: 'indirectLight', world: 'image' },
+  thinWater: { rules: THIN_WATER_RULES, group: 'effects', world: 'image' },
   hairStrands: { rules: HAIR_STRANDS_RULES, group: 'effects', world: 'image' },
-  customDepth: { rules: CUSTOM_DEPTH_RULES, group: 'effects', world: 'image' },
+  markedDepth: { rules: MARKED_DEPTH_RULES, group: 'effects', world: 'image' },
   postProcessMaterial: { rules: POST_PROCESS_MATERIAL_RULES, group: 'effects', world: 'image' },
-  heterogeneousVolumeRendering: {
-    rules: HETEROGENEOUS_VOLUME_RULES,
+  densityVolumeRendering: {
+    rules: DENSITY_VOLUME_RULES,
     group: 'effects',
     world: 'image',
   },
@@ -170,7 +170,7 @@ export const SETTING_FAMILIES = {
   colorGrading: { rules: COLOR_GRADING_RULES, group: 'imageEffects', world: 'image' },
   ambientOcclusion: { rules: AMBIENT_OCCLUSION_RULES, group: 'imageEffects', world: 'image' },
   ambientCubemap: { rules: AMBIENT_CUBEMAP_RULES, group: 'indirectLight', world: 'image' },
-  reflectionCapture: { rules: REFLECTION_CAPTURE_RULES, group: 'indirectLight', world: 'image' },
+  cubeCapture: { rules: CUBE_CAPTURE_RULES, group: 'indirectLight', world: 'image' },
   skyQuality: {
     rules: SKY_QUALITY_RULES,
     group: null,

@@ -52,7 +52,7 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   - Material table 6 names the level in `responsive` (4 and 5: `responsive: true` and a
     `temporalAntialiasing` number). Tables 8 / node table 6 dropped `lights` and each node's `light`.
   - Node table 7: an animated node that streams carries `"streamed": true` (its mesh is drawn only by a
-    row of its cell, [World partition](#world-partition)). An instanced skinned node loaded with the
+    row of its cell, [World grid](#world-grid)). An instanced skinned node loaded with the
     scene carries `"bank": <item>` (the item of
     [`animation-banks.bin`](animation-banksbin.md#animation-banksbin) its mesh plays), hung under its
     skin's frame at no pose.
@@ -63,7 +63,7 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   `core/scene/core/tableContracts.ts:assertSceneTables`,
   `browser/scene/host/prepared/build.ts:buildPreparedScene`.
 
-## World partition
+## World grid
 
 Nodes that place a mesh move into spatial cells (`scene-cell-<n>.json`) under paged slots
 (`scene-page-<sha256>.json`) and the fixed-size root `partition`. Cells are those of the job's scheme

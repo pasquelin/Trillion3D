@@ -86,13 +86,13 @@ export const turned = (key: string | undefined, ...names: string[]) =>
   key === undefined || names.includes(key)
 
 /** The histories a ghost chart's world may keep, of which its isolation leaves one on: the temporal
- *  resolve's, the screen probes', the reflections', the shadow maps' cache of pages (`room.ts`,
+ *  resolve's, the view probes', the reflections', the shadow maps' cache of pages (`room.ts`,
  *  `isolation`). */
 export type History = 'temporal' | 'bounce' | 'reflections' | 'shadowMaps'
 
 /** What carries the mover's signature, which its mark switches: its own colour — seen, bounced or
  *  reflected —, its shadow in the maps, its contact shadow; or its presence in every pass that
- *  lights the room — its shadows, its cards and fields, its reflections —, the carrier of a chart
+ *  lights the room — its shadows, its imprints and fields, its reflections —, the carrier of a chart
  *  of every pass at once. */
 export type Carrier = 'colour' | 'shadow' | 'contactShadow' | 'presence'
 

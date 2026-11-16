@@ -31,7 +31,7 @@ import {
   HAIR_NODE_COUNTER_STORED,
   HAIR_NODE_DATA_WORDS,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import { createSurfaceBuffer } from '../../../packages/sdk-browser/src/materials/surface/surfaceAllocation.ts'
 import { SURFACE_COLOUR_LAYERS } from '../../../packages/sdk-browser/src/materials/surface/surfaceOutputs.ts'
@@ -59,10 +59,10 @@ function insideTiles(transmittance: Float32Array, tiles: readonly number[]) {
   for (let y = 0; y < HEIGHT; y++)
     for (let x = 0; x < WIDTH; x++)
       if (
-        x < tiles[0]! * HAIR_TILE_SIZE ||
-        x >= tiles[2]! * HAIR_TILE_SIZE ||
-        y < tiles[1]! * HAIR_TILE_SIZE ||
-        y >= tiles[3]! * HAIR_TILE_SIZE
+        x < tiles[0]! * HAIR_TILE_EDGE ||
+        x >= tiles[2]! * HAIR_TILE_EDGE ||
+        y < tiles[1]! * HAIR_TILE_EDGE ||
+        y >= tiles[3]! * HAIR_TILE_EDGE
       )
         transmittance[y * WIDTH + x] = 1
   return transmittance

@@ -12,7 +12,7 @@ import type { BoolTrack, ColorTrack, EnumTrack, NumberTrack } from './sequenceTy
 import { checkKeys, storeOf, type Store } from '../fields/fieldCheck.ts'
 
 /** What writes `owner`'s field `field` at each frame: its unchecked store (`storeOf`), the track's
- *  keys checked once, when it is bound, as a write of the field checks them — Unreal's sequencer
+ *  keys checked once, when it is bound, as a write of the field checks them — Unreal's sequence player
  *  sets a property without its editor's metadata —; a plain write where it holds none. */
 function writerOf(
   owner: Record<string, unknown>,

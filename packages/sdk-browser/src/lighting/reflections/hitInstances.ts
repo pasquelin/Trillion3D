@@ -1,9 +1,9 @@
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
 
 /**
- * THE TABLE FROM AN OBJECT OF THE GLOBAL FIELD'S OBJECT GRID TO ITS PLACEMENT IN THE SURFACE CACHE, as
- * the words a hit reads (`../surfaceCache/hitWgsl.ts`, `scHitPlacement`): the first word the instances it holds, then the
- * placement's number — the cache's own, which names its mesh cards to the tables (`scPlacementMeshCards`) — of
+ * THE TABLE FROM AN OBJECT OF THE GLOBAL FIELD'S OBJECT GRID TO ITS PLACEMENT IN THE SURFACE ATLAS, as
+ * the words a hit reads (`../surfaceAtlas/hitWgsl.ts`, `scHitPlacement`): the first word the instances it holds, then the
+ * placement's number — the cache's own, which names its mesh imprints to the tables (`scPlacementMeshImprints`) — of
  * each instance, `NO_PLACEMENT` for an instance with none.
  *
  * An object of the grid is named by the instance of its record (`ObjectSource.instance`): the rank of its root
@@ -11,8 +11,8 @@ import type { TrackedRoot } from '../distanceField/objectTable.ts'
  * root of the world DAG it stands for. The cache follows those very roots (`placements.ts`), so a placement's
  * instance is read off its roots: every root that stands as it does, one for each primitive of a mesh, is told
  * its placement, so that a hit of the scene's triangles, which names the root of the primitive it met
- * (`../rays/sceneTrace/`: its rank among the cut's roots, which lead the list the cache follows, in order), finds the cards as a hit of the field does. The several stand-ins of one world DAG's root share its instance: an
- * instance that several placements answer to is told no placement — the hit finds no cards there and the field
+ * (`../rays/sceneTrace/`: its rank among the cut's roots, which lead the list the cache follows, in order), finds the imprints as a hit of the field does. The several stand-ins of one world DAG's root share its instance: an
+ * instance that several placements answer to is told no placement — the hit finds no imprints there and the field
  * answers it — until the grid's objects are named apart. A hit of the scene's triangles on an HLOD actor names
  * its object apart: the rank, in the list, of the stand-in of its cell (`StHit.object`), told its placement as the
  * instance of its own.

@@ -32,7 +32,7 @@ const withinDrift = (asked: number, shown: number) =>
   asked <= shown * DRIFT && shown <= asked * DRIFT
 
 /** A view drawn in the canvas's pixels, or at the shape of the main view's image while it draws —
- *  the custom depth, a mirror, any view but those known not to be —: none is drawn right on targets
+ *  the marked depth, a mirror, any view but those known not to be —: none is drawn right on targets
  *  kept at another size. A view on a canvas of its own or a face of the sky is not moved by it, nor
  *  one parked. */
 const followsTheCanvas = ({ rect, role, parked }: WebgpuView) =>

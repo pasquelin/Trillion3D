@@ -1,4 +1,4 @@
-import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
@@ -6,11 +6,11 @@ import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import {
-  surfaceHitCardsEntries,
+  surfaceHitImprintsEntries,
   surfaceHitEntries,
   type SurfaceHitReads,
-} from '../../../lighting/surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { skyLightReadBindEntries, type SkyLightReadSet } from '../../sky/read/engine.ts'
 import {
   CACHE_FILTER_BINDINGS,
@@ -24,12 +24,12 @@ import {
   CACHE_TRACE_HIT,
   CACHE_TRACE_SKY_LIGHT,
 } from './cacheBindings.ts'
-import type { CacheHitLighting } from './cacheHitLit.ts'
+import type { CacheHitShading } from './cacheHitShaded.ts'
 import type { CacheKernels, TracedCacheKernels } from './cacheKernels.ts'
 import {
-  RADIANCE_CACHE_FLAGS,
-  RADIANCE_CACHE_PARAMS,
-  RADIANCE_CACHE_TILE_LEVELS,
+  PROBE_CACHE_FLAGS,
+  PROBE_CACHE_PARAMS,
+  PROBE_CACHE_TILE_LEVELS,
   type CacheTemp,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import type { CacheStorage, CacheTempStorage, TraceAtlas } from './cacheStorage.ts'
@@ -45,7 +45,7 @@ export interface CacheWiring {
 }
 
 /** What an image queued for the cache: the arguments of the dispatches over the probes (the pool wrote them), what the trace reads — the
- *  lights, the sky light, the global field and the surface cache —, the image's eye, and the scene trace the rays may be cast through
+ *  lights, the sky light, the global field and the surface atlas —, the image's eye, and the scene trace the rays may be cast through
  *  instead of the field, where the image made one. */
 export interface Queued {
   args: GPUBuffer
@@ -54,8 +54,8 @@ export interface Queued {
   reads: SurfaceHitReads
   eye: ArrayLike<number>
   rays?: SceneRays
-  /** What the hit lighting of the rays needs where the settings light the probes' hits where they stand; `null` where the settings do not (decided), `undefined` where the image could not decide (no information: the cache keeps its state). */
-  hit?: CacheHitLighting | null
+  /** What the hit shading of the rays needs where the settings light the probes' hits where they stand; `null` where the settings do not (decided), `undefined` where the image could not decide (no information: the cache keeps its state). */
+  hit?: CacheHitShading | null
   /** The pre-exposure the maps' light is kept under: a change of it makes the maps again. */
   preExposure: number
   /** The block of probes the image's queue is laid in (`probeQueueShapeOf`), which the atlases of the frame follow, and whether the image is
@@ -234,10 +234,10 @@ export function cacheTraceBinder(device: GPUDevice, wiring: CacheWiring) {
   )
 }
 
-/** @internal The entries of the own group of the trace through the scene's triangles: the texture the hits are marked in is named by the kernels that write it alone (`TracedCacheKernels.hitLit`), whatever atlas they are given. */
+/** @internal The entries of the own group of the trace through the scene's triangles: the texture the hits are marked in is named by the kernels that write it alone (`TracedCacheKernels.hitShaded`), whatever atlas they are given. */
 export function cacheTracedEntries(
   wiring: CacheWiring,
-  kernels: Pick<TracedCacheKernels, 'hitLit'>,
+  kernels: Pick<TracedCacheKernels, 'hitShaded'>,
   s: CacheStorage,
   q: Queued,
   rays: SceneRays,
@@ -246,8 +246,8 @@ export function cacheTracedEntries(
   return [
     ...traceEntries(wiring, s, q, atlas.view),
     ...dagReadGroupEntries(rays.views),
-    ...surfaceHitCardsEntries(CACHE_TRACED_HIT, q.reads.hit),
-    ...(kernels.hitLit ? [{ binding: CACHE_LIT_BINDINGS.marks, resource: atlas.marks! }] : []),
+    ...surfaceHitImprintsEntries(CACHE_TRACED_HIT, q.reads.hit),
+    ...(kernels.hitShaded ? [{ binding: CACHE_LIT_BINDINGS.marks, resource: atlas.marks! }] : []),
   ]
 }
 
@@ -305,36 +305,36 @@ export interface FrameShape {
   queue: CacheTemp
   traceTiles: number
   traced: boolean
-  /** The mode word the rays' hits are lit with where the hit lighting runs (`cacheHitLightWord`), else zero. */
+  /** The mode word the rays' hits are lit with where the hit shading runs (`cacheHitLightWord`), else zero. */
   lit: number
-  /** The exposure the hit lighting's lights are strengthened under (`CacheHitLighting.exposure`), 1 where none runs. */
+  /** The exposure the hit shading's lights are strengthened under (`CacheHitShading.exposure`), 1 where none runs. */
   litExposure: number
 }
 
-/** The words of the cache's parameters (`RADIANCE_CACHE_PARAMS`) for an image of `settings`, the eye at `eye`, the frame as `frame` says, and
+/** The words of the cache's parameters (`PROBE_CACHE_PARAMS`) for an image of `settings`, the eye at `eye`, the frame as `frame` says, and
  *  with what the rays cast through the scene's triangles (`rays`) are made with, set in `image`; nothing is allocated by a call. */
 export function writeCacheParams(
-  settings: ScreenProbeSettings,
+  settings: ViewProbeSettings,
   eye: ArrayLike<number>,
   image: ArrayBuffer,
   frame: FrameShape,
   rays?: SceneRays,
 ) {
-  const P = RADIANCE_CACHE_PARAMS.at,
+  const P = PROBE_CACHE_PARAMS.at,
     { cache } = settings
   const { u: words, f: floats } = wordViews(image)
   words[P.resolution] = cache.resolution
   words[P.flags] =
-    (cache.filter ? RADIANCE_CACHE_FLAGS.filter : 0) |
-    (cache.skyVisibility ? RADIANCE_CACHE_FLAGS.sky : 0) |
-    (frame.traced ? RADIANCE_CACHE_FLAGS.traced : 0) |
-    (cache.calculatesIrradiance ? RADIANCE_CACHE_FLAGS.leak : 0)
+    (cache.filter ? PROBE_CACHE_FLAGS.filter : 0) |
+    (cache.skyVisibility ? PROBE_CACHE_FLAGS.sky : 0) |
+    (frame.traced ? PROBE_CACHE_FLAGS.traced : 0) |
+    (cache.calculatesIrradiance ? PROBE_CACHE_FLAGS.leak : 0)
   words[P.mipmaps] = cache.mipmaps
   words[P.tempRow] = frame.queue.row
   words[P.traceTiles] = frame.traceTiles
   words[P.lit] = frame.lit
   floats[P.litExposure] = frame.litExposure
-  words[P.level] = RADIANCE_CACHE_TILE_LEVELS[cache.tiles]
+  words[P.level] = PROBE_CACHE_TILE_LEVELS[cache.tiles]
   floats[P.downsampleSq] = cache.downsampleSq
   floats[P.supersampleSq] = cache.supersampleSq
   floats[P.tileThreshold] = cache.tileThreshold

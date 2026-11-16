@@ -24,7 +24,7 @@ import { OBJECT_GRID_ENTRY, OBJECT_GRID_SHADER } from './objectGridWgsl.ts'
 import { sceneLayoutEntries } from './sceneBindings.ts'
 
 /**
- * THE LAYOUTS AND PIPELINES OF THE GLOBAL DISTANCE FIELD'S PASSES, made once, each pipeline compiled
+ * THE LAYOUTS AND PIPELINES OF THE WORLD FIELD'S PASSES, made once, each pipeline compiled
  * off the frame and started at once; a frame updates the field only when every one is ready. A pass
  * that reads the meshes' fields has the scene's group first and its own after; the blocks of a
  * cache's clipmaps, and those of a mip step's, are read as one array at a dynamic offset, the
@@ -171,9 +171,9 @@ const stagesOf = (
 ) =>
   startedComputeStages(
     device,
-    `Trillion3D global distance field ${label}`,
+    `Trillion3D world field ${label}`,
     device.createPipelineLayout({ bindGroupLayouts: groups }),
-    device.createShaderModule({ label: `Trillion3D global distance field ${label}`, code }),
+    device.createShaderModule({ label: `Trillion3D world field ${label}`, code }),
     entries,
     constants,
   )

@@ -15,7 +15,7 @@ import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
  * - `csWaterList` (one workgroup of 8 by 8 threads covers 64 tiles, in Z-order so that the list keeps the
  *   screen's locality): each thread whose tile's bit is set appends the tile's coordinates (x in the low
  *   half, y in the high half of a word) to `tileList` and counts it in the instance count of the indirect
- *   draw (`args[1]`). The subgroup variant (`singleLayerWaterWaveOps`, where the device grants subgroups) takes one
+ *   draw (`args[1]`). The subgroup variant (`thinWaterWaveOps`, where the device grants subgroups) takes one
  *   atomic a subgroup, its lanes writing at the prefix of the used tiles among them; the plain one takes one a tile.
  * - `csWaterDispatch` (one thread) turns the count into the arguments of an indirect dispatch of one workgroup a
  *   listed tile (`tileDispatch`, cut in rows past the device's width), for the passes that run over the list.

@@ -56,7 +56,7 @@ fn vgDistanceToCamera(v:vec3f)->f32{
 }
 
 @compute @workgroup_size(4,4,4)
-fn topLevelGridCalculateVoxelSize(@builtin(global_invocation_id) id:vec3u){
+fn highGridCellSize(@builtin(global_invocation_id) id:vec3u){
  if(any(vec3i(id)>=params.resolution)){return;}
  let bounds=vgBoundsOfCell(vec3f(id));
  let centre=(bounds[0]+bounds[1])*0.5;

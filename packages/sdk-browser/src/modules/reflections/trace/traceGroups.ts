@@ -5,11 +5,11 @@ import type { ReflectionCensus } from '../../../lighting/reflections/census.ts'
 import type { ReflectionGrids } from '../../../lighting/reflections/grids.ts'
 import type { ClosureSides } from '../../../lighting/reflections/closureSides.ts'
 import {
-  surfaceHitCardsEntries,
+  surfaceHitImprintsEntries,
   surfaceHitEntries,
   type SurfaceHitResources,
-} from '../../../lighting/surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { LightProfileResources } from '../../../lighting/lightProfile/profileBindings.ts'
 import type { TraceGroups } from '../../../lighting/reflections/traceState.ts'
 import { rayFogBindEntries, type RayFogRead } from '../../../lighting/rays/view/rayFog.ts'
@@ -20,8 +20,7 @@ import {
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 
-/** What the trace reads of the frame: its surface targets, the lights, the global
- *  distance field its scene stage marches and the surface cache its hits are read in. */
+/** What the trace reads of the frame: its surface targets, the lights, the world field its scene stage marches and the surface atlas its hits are read in. */
 export type TraceInputs = {
   flags: GPUTextureView
   normals: GPUTextureView
@@ -32,12 +31,12 @@ export type TraceInputs = {
   /** The fog's own cubemap and the sampler it is read through, which tint the height fog the scene stage lays over a ray (`reflectionFogged`):
    *  the stand-in white cube while the fog has none. */
   fog: RayFogRead
-  /** The global distance field the scene stage's rays are marched through (`reflectionField`). */
+  /** The world field the scene stage's rays are marched through (`reflectionField`). */
   field: GlobalFieldRead
-  /** The surface cache and the object grid the scene stage's hits are read in (`createHitCards().resources`). */
+  /** The surface atlas and the object grid the scene stage's hits are read in (`createHitImprints().resources`). */
   hit: SurfaceHitResources
   /** The surfaces' vectors of the image, which the accumulation reprojects a moving surface's history by
-   *  (`../../../lighting/bounce/screen/vectorSource.ts`); the view's stand-in of none where the velocity stage drew none. */
+   *  (`../../../lighting/bounce/viewProbes/vectorSource.ts`); the view's stand-in of none where the velocity stage drew none. */
   vectors: GPUTextureView
   /** The layers' motion target of the view's set (`layerMotionTarget`), which the accumulation reads where the view says the last image
    *  drew it as the layers' own motion (`frontStillAt`); the reflection's stand-in where the set holds none. */
@@ -45,8 +44,8 @@ export type TraceInputs = {
   /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
    *  once asked, a neutral texel before). */
   blue: GPUTextureView
-  /** The atlas of the light functions and the one of the light profiles the hit lighting's first pass reads (`litDirect`): the stand-ins while the scene has none. */
-  lightFunction: GPUTextureView
+  /** The atlas of the light patterns and the one of the light profiles the hit shading's first pass reads (`litDirect`): the stand-ins while the scene has none. */
+  lightPattern: GPUTextureView
   lightProfile: LightProfileResources
   /** The scene trace the image's lighting made for rays through the scene's triangles (`sceneRaysOf`), where the scene stage casts them: none otherwise. */
   rays?: SceneRays
@@ -392,7 +391,7 @@ export function traceGroups(
     scene,
     sceneEntries: {
       all: [...surfaceHitEntries(REFLECTION_HIT_BINDINGS, inputs.field, inputs.hit), ...fog],
-      meshes: [...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, inputs.hit), ...fog],
+      meshes: [...surfaceHitImprintsEntries(REFLECTION_HIT_BINDINGS, inputs.hit), ...fog],
     },
     vectors: inputs.vectors,
     layerMotion: inputs.layerMotion,

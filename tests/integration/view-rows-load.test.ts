@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { aerialScene } from '../../bench/runner/scenes/aerial.ts'
-import { compiler, runCompiler } from './world-partition.fixture.ts'
+import { compiler, runCompiler } from './world-grid.fixture.ts'
 import { assertOpensUnderCap } from './view-rows-load.fixture.ts'
 
 /** The renderer's memory cap, in MB: under the per-placement rows' peak. */

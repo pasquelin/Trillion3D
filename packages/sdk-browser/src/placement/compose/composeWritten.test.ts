@@ -2,7 +2,7 @@
 // under a still object — costs those roots alone: their world versions, the writes the readers of
 // the roots are told of, their entries; the thousands the parent composes besides stand untouched,
 // as the reference's instance update writes its dirty instances alone, and the distance fields poll
-// those alone (`DistanceFieldObjectManagement.cpp`, the primitives marked dirty). A parent's move
+// those alone (the primitives marked dirty). A parent's move
 // still moves them all.
 import test from 'node:test'
 import assert from 'node:assert/strict'

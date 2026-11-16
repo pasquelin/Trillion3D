@@ -71,7 +71,7 @@ grid: content distance from eye less half side over grid loading range; loose gr
 streamed bounds over view radius) is at most 0 or under `worldStreamingBlockOnSlowStreamingRatio`; a
 view radius under 10⁻¹⁰ m blocks nothing. While one blocks, no image is presented; every wished cell
 loads at once, no HLOD cell turns visible, no other file shows, no switch waits on a warm-up. HLOD
-grids never block. With `hlodEnabled` off — or the world partition module's part `hlod` off, a switch
+grids never block. With `hlodEnabled` off — or the world grid module's part `hlod` off, a switch
 over it ([Streaming sources](#streaming-sources)) —: no HLOD cell held or told, none draws its actor
 or HLOD 0 actor, every cell file streams on its own main grid alone.
 
@@ -81,7 +81,7 @@ cell and no HLOD cell — a small model compiled with the defaults — is that c
 file, once a model (`session/world/models/modelCellRead.ts`), with code fetched then
 (`modelCopiesCode.ts`) — a read that failed refuses the copies that waited on it by name, and the
 next copies read it again, as the reference's next request queues a failed load again
-(`FStreamableManager::StreamInternal`); they place its every node at each copy, whatever the view,
+they place its every node at each copy, whatever the view,
 on rows of its meshes beside the cells' (`geometry/partition/cellCopies.ts`), the rows they hold
 counted with every placement's view when the rows are sized (`PartitionShare.copies`). Its own
 placements stream it as above.
@@ -258,13 +258,13 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 
 ## Streaming sources
 
-`await world.partition()` (`modules/worldPartition/partitionCode.ts`, a family of its own fetched by the first call;
-the same handle at every call) is the reference's world partition subsystem for a page: sources
+`await world.partition()` (`modules/worldGrid/partitionCode.ts`, a family of its own fetched by the first call;
+the same handle at every call) is the reference's world grid subsystem for a page: sources
 beside the camera, each grid's loading range at run time, each cell's state changes, and whether the
 streaming is complete.
 
-**The world partition module.** This control is the page's, and the world partition module's
-(`world.modules`, `'worldPartition'`, on by default, [Modules](modules.md)); the streaming itself
+**The world grid module.** This control is the page's, and the world grid module's
+(`world.modules`, `'worldGrid'`, on by default, [Modules](modules.md)); the streaming itself
 is the engine's, the camera streaming the cells by the compiled ranges whatever it says. Off,
 `world.partition()` is refused (`MODULE_OFF`) before its family is fetched, and again where it
 arrives after the stop; a partition kept from before refuses what would stream — `addSource`,
@@ -280,19 +280,19 @@ saved scene, a quality level or the page that turns it off still does. A session
 is off streams so from its first frame.
 
 ```ts
-world.modules.set('worldPartition', { hlod: false }) // the main grids alone, whatever hlodEnabled says
-world.modules.set('worldPartition', false) // the page's sources and listeners let go
-world.modules.set('worldPartition', true)
+world.modules.set('worldGrid', { hlod: false }) // the main grids alone, whatever hlodEnabled says
+world.modules.set('worldGrid', false) // the page's sources and listeners let go
+world.modules.set('worldGrid', true)
 const partition = await world.partition() // the same handle, empty: the page asks again
-partition.addSource({ object: pawn })
+partition.addSource({ object: avatar })
 ```
 
 **Sources.** `addSource(options)` registers one, as the reference's streaming source component
-(`UWorldPartitionStreamingSourceComponent`) registers with the subsystem; `removeSource(source)`,
+ registers with the subsystem; `removeSource(source)`,
 `sources`. A source stands at a node, read at each frame the world draws: its world position is the
 source's location, its forward (`-z`) the axis its sectors open along and its cells rank by. A
 shape is placed by the node's rotation and position, never its scale; where the first grid lies flat
-it is projected in 2D as the reference's (`bProjectIn2D`, `geometry/partition/sourcePose.ts`): the
+it is projected in 2D as the reference's (`geometry/partition/sourcePose.ts`): the
 node turned by its yaw alone, the shape's axis by its yaw alone, its location's up part dropped — it
 stands at the node's height.
 Each
@@ -306,10 +306,10 @@ member, `null` giving a member back its default:
 | `name`           | A page's own label                                                                          | node's name |
 | `enabled`        | Whether it streams                                                                          | `true`      |
 | `priority`       | 0 (highest) to 255 (lowest): a cell ranks by the highest priority of the sources meeting it | `128`       |
-| `targetState`    | `activated` or `loaded` (`EStreamingSourceTargetState`)                                     | `activated` |
+| `targetState` | `activated` or `loaded` | `activated` |
 | `targetGrids`    | Names of the grids it streams (`StreamingGrid.name`), any case, read by `targetBehavior`    | `[]`        |
 | `targetBehavior` | `include`: the grids named, every grid when none; `exclude`: every grid but those           | `include`   |
-| `shapes`         | `FStreamingSourceShape` each; none: one sphere of each grid's range at the node             | `[]`        |
+| `shapes` | each; none: one sphere of each grid's range at the node | `[]` |
 
 A shape: `useGridRange` (`true`: each grid's range times `rangeScale`, default 1; `false`: `radius`
 metres, default 100), `sector` and `sectorAngle` (degrees, default 360), `location` (its centre in
@@ -334,7 +334,7 @@ every frame.
 
 ```ts
 const partition = await world.partition()
-const pawnSource = partition.addSource({ object: pawn, priority: 64 })
+const avatarSource = partition.addSource({ object: avatar, priority: 64 })
 // Ahead of a fast vehicle: a long sector, its cells first.
 partition.addSource({
   object: car,
@@ -348,7 +348,7 @@ const landing = partition.addSource({
   targetGrids: ['MainPartition'],
 })
 world.worldStreaming = { worldStreamingCameraSource: false } // a cinematic camera streams nothing
-pawnSource.enabled = false
+avatarSource.enabled = false
 partition.removeSource(landing)
 ```
 

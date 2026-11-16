@@ -1,6 +1,6 @@
-// A pawn whose body leaves the world while in hand is let go of, as Unreal's
+// A avatar whose body leaves the world while in hand is let go of, as Unreal's
 // `DetachFromControllerPendingDestroy`, however the controller is made again meanwhile; the world's
-// camera changed, the character — in hand or let go — keeps its body and a pawn its input, its look
+// camera changed, the character — in hand or let go — keeps its body and a avatar its input, its look
 // and its arm, each placing the new camera; no controller writes the camera before it has advanced;
 // the controls disposed, the loop holds nothing of them.
 import test from 'node:test'
@@ -8,37 +8,37 @@ import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
-import type { ArmControls, Pawn } from '../../../modules/pawn/engine.ts'
+import type { ArmControls, Avatar } from '../../../modules/avatar/engine.ts'
 import {
   createCharacterCameraControls,
-  createPawnCameraControls,
-} from '../../../modules/pawn/kit.fixture.ts'
+  createAvatarCameraControls,
+} from '../../../modules/avatar/kit.fixture.ts'
 import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
 
 type HandWorld = ReturnType<typeof handWorld>
 
-/** A pawn whose body stands in a linked scene, possessed and driven for one frame; `heard` lists
+/** A avatar whose body stands in a linked scene, possessed and driven for one frame; `heard` lists
  *  what it was told and driven. */
 function possessedInScene(controls: HandWorld['controls'], frame: () => void) {
   const heard: string[] = []
   const scene = linked()
-  const pawn: Pawn = { ...told(heard, 'P'), drive: () => void heard.push('drive') }
-  scene.add(pawn.body)
-  controls.possess(pawn)
+  const avatar: Avatar = { ...told(heard, 'P'), drive: () => void heard.push('drive') }
+  scene.add(avatar.body)
+  controls.possess(avatar)
   frame()
-  return { heard, scene, pawn }
+  return { heard, scene, avatar }
 }
 
-test('a pawn whose body leaves the world is let go of: told, no more driven, the controls given back', () => {
+test('a avatar whose body leaves the world is let go of: told, no more driven, the controls given back', () => {
   const { controls, frame } = handWorld()
-  const { heard, scene, pawn } = possessedInScene(controls, frame)
-  scene.remove(pawn.body)
+  const { heard, scene, avatar } = possessedInScene(controls, frame)
+  scene.remove(avatar.body)
   frame()
   frame()
   assert.deepEqual(heard, ['P+', 'drive', 'P-'])
-  assert.deepEqual([controls.kind, controls.pawn], ['orbit', null])
-  // A pawn never in a world is no body that left it: driven on.
-  const page: Pawn = { body: new Object3D(), drive: () => void heard.push('page') }
+  assert.deepEqual([controls.kind, controls.avatar], ['orbit', null])
+  // A avatar never in a world is no body that left it: driven on.
+  const page: Avatar = { body: new Object3D(), drive: () => void heard.push('page') }
   controls.possess(page)
   frame()
   frame()
@@ -46,41 +46,41 @@ test('a pawn whose body leaves the world is let go of: told, no more driven, the
   controls.dispose()
 })
 
-test('a pawn whose body left the world is let go of though a new camera made its controller again', () => {
+test('a avatar whose body left the world is let go of though a new camera made its controller again', () => {
   const { view, controls, frame } = handWorld()
-  const { heard, scene, pawn } = possessedInScene(controls, frame)
-  // Its body taken out, then a death camera before the next frame: the pawn's controller is new.
-  scene.remove(pawn.body)
+  const { heard, scene, avatar } = possessedInScene(controls, frame)
+  // Its body taken out, then a death camera before the next frame: the avatar's controller is new.
+  scene.remove(avatar.body)
   view.camera = new Camera('perspective')
   controls.follow()
   frame()
   frame()
   assert.deepEqual(heard, ['P+', 'drive', 'P-'])
-  assert.deepEqual([controls.kind, controls.pawn], ['orbit', null])
+  assert.deepEqual([controls.kind, controls.avatar], ['orbit', null])
   controls.dispose()
 })
 
-test('a pawn whose body leaves the world, the vehicle before it gone too, leaves the controls to none', () => {
+test('a avatar whose body leaves the world, the vehicle before it gone too, leaves the controls to none', () => {
   const { controls, frame } = handWorld()
   controls.vehicle = { drive() {} }
   controls.kind = 'vehicle'
   const scene = linked(),
-    pawn = { body: new Object3D() }
-  scene.add(pawn.body)
-  controls.possess(pawn)
+    avatar = { body: new Object3D() }
+  scene.add(avatar.body)
+  controls.possess(avatar)
   frame()
   controls.vehicle = null
   assert.throws(() => controls.unpossess(), { code: 'NO_VEHICLE' }, 'the vehicle cannot come back')
-  scene.remove(pawn.body)
+  scene.remove(avatar.body)
   frame()
-  assert.deepEqual([controls.kind, controls.pawn], ['none', null])
+  assert.deepEqual([controls.kind, controls.avatar], ['none', null])
   // Given back, the kind before is forgotten: with nothing in hand, `unpossess` does nothing.
   controls.unpossess()
   assert.equal(controls.kind, 'none')
   controls.dispose()
 })
 
-test('the character let go while a pawn is in hand is disposed once the controls are neither', () => {
+test('the character let go while a avatar is in hand is disposed once the controls are neither', () => {
   const orbit = handWorld()
   const { controls, frame, surface } = handWorld('character')
   frame()
@@ -93,7 +93,7 @@ test('the character let go while a pawn is in hand is disposed once the controls
   orbit.controls.dispose()
 })
 
-test('the world’s camera changed with a pawn in hand: the character let go keeps its body, placing the new camera', () => {
+test('the world’s camera changed with a avatar in hand: the character let go keeps its body, placing the new camera', () => {
   const { view, controls, frame, made } = handWorld('character')
   for (let i = 0; i < 30; i++) frame()
   const feet = controls.feet.toArray(),
@@ -103,9 +103,9 @@ test('the world’s camera changed with a pawn in hand: the character let go kee
   view.camera = new Camera('perspective')
   view.camera.position.set(40, 7, -3)
   controls.follow()
-  // The pawn in hand places it where it placed the last, on its arm 3 m behind its body; the
+  // The avatar in hand places it where it placed the last, on its arm 3 m behind its body; the
   // character let go places nothing.
-  assert.deepEqual(view.camera.position.toArray(), [0, 0, 3], 'the pawn in hand places it')
+  assert.deepEqual(view.camera.position.toArray(), [0, 0, 3], 'the avatar in hand places it')
   const kept = first.position.toArray()
   controls.possess('character')
   frame()
@@ -142,24 +142,24 @@ test('the character let go follows a new camera: its `object` is the camera it p
   ;(character as unknown as ArmControls).follow?.(second, false)
   assert.equal(character.object, second)
   character.dispose()
-  const pawn = createPawnCameraControls(first, fixtureSurface(400).element)
-  pawn.follow?.(second, false)
-  assert.equal(pawn.object, second, 'a pawn’s too')
-  pawn.dispose()
+  const avatar = createAvatarCameraControls(first, fixtureSurface(400).element)
+  avatar.follow?.(second, false)
+  assert.equal(avatar.object, second, 'a avatar’s too')
+  avatar.dispose()
 })
 
-test('the controls disposed with a pawn in hand: the loop streams around nothing of it, and holds nothing', () => {
+test('the controls disposed with a avatar in hand: the loop streams around nothing of it, and holds nothing', () => {
   const { controls, loop, frame } = handWorld()
-  const pawn = { body: new Object3D() }
-  pawn.body.position.set(500, 0, 0)
-  controls.possess(pawn)
+  const avatar = { body: new Object3D() }
+  avatar.body.position.set(500, 0, 0)
+  controls.possess(avatar)
   frame()
   frame()
   const eyes = new Float64Array(3)
   assert.equal(loop.eyes?.(eyes), true)
   assert.deepEqual(Array.from(eyes), [500, 0, 0])
   controls.dispose()
-  assert.equal(loop.eyes, undefined, 'the camera, not the pawn let go')
+  assert.equal(loop.eyes, undefined, 'the camera, not the avatar let go')
   assert.equal(loop.place, undefined)
   frame()
 })
@@ -195,12 +195,12 @@ test('the character taken back in a frame writes no camera before its first adva
   assert.notDeepEqual(poseOf(view.camera), driving, 'the next: the character’s own')
   controls.dispose()
   // A death in a character world, respawned from `onUnpossessed`: the character given back and
-  // taken again in the death's frame writes nothing; the respawned pawn steps from the next.
+  // taken again in the death's frame writes nothing; the respawned avatar steps from the next.
   const death = handWorld('character')
   death.frame()
   const heard: string[] = [],
     scene = linked()
-  const { spawn, made } = respawning(scene, (pawn) => death.controls.possess(pawn), heard)
+  const { spawn, made } = respawning(scene, (avatar) => death.controls.possess(avatar), heard)
   const first = spawn()
   first.body.rotation.set(0, Math.PI / 2, 0)
   death.controls.possess(first)
@@ -214,11 +214,11 @@ test('the character taken back in a frame writes no camera before its first adva
     stood,
     'the death’s frame: where the dead one placed it',
   )
-  assert.deepEqual([death.controls.pawn, heard], [made[1], ['P1+', 'P1-', 'P2+']])
+  assert.deepEqual([death.controls.avatar, heard], [made[1], ['P1+', 'P1-', 'P2+']])
   death.controls.dispose()
 })
 
-test('a new world camera while a vehicle is driven, W held: the pawn keeps its pedals, its look and its arm', () => {
+test('a new world camera while a vehicle is driven, W held: the avatar keeps its pedals, its look and its arm', () => {
   const { view, controls, frame, surface } = handWorld()
   const driven: number[] = []
   controls.possess({
@@ -233,7 +233,7 @@ test('a new world camera while a vehicle is driven, W held: the pawn keeps its p
   next.position.set(40, 7, -3)
   view.camera = next
   controls.follow()
-  assert.deepEqual(poseOf(next), placed, 'the new camera where the pawn placed the last')
+  assert.deepEqual(poseOf(next), placed, 'the new camera where the avatar placed the last')
   frame()
   frame()
   assert.deepEqual(driven, [1], 'the throttle held: never released, never sent again')
@@ -252,9 +252,9 @@ test('a new world camera before the controller in hand has placed one: nothing w
     controls.follow()
     return next.position.toArray()
   }
-  // A pawn taken, not placed yet; the character let go.
+  // A avatar taken, not placed yet; the character let go.
   controls.possess({ body: new Object3D() })
-  assert.deepEqual(fresh(), [40, 7, -3], 'a pawn taken')
+  assert.deepEqual(fresh(), [40, 7, -3], 'a avatar taken')
   frame()
   // The character taken back, not advanced yet.
   controls.possess('character')
@@ -276,19 +276,19 @@ test('the character taken back takes the camera once: a host’s move after it i
   controls.dispose()
 })
 
-test('a pawn lost whose `onUnpossessed` takes the vehicle before it away: reported, the controls none', () => {
+test('a avatar lost whose `onUnpossessed` takes the vehicle before it away: reported, the controls none', () => {
   const { controls, frame, reported } = handWorld()
   controls.vehicle = { drive() {} }
   controls.kind = 'vehicle'
   const scene = linked(),
-    pawn = told([], 'P', () => (controls.vehicle = null))
-  scene.add(pawn.body)
-  controls.possess(pawn)
+    avatar = told([], 'P', () => (controls.vehicle = null))
+  scene.add(avatar.body)
+  controls.possess(avatar)
   frame()
-  scene.remove(pawn.body)
+  scene.remove(avatar.body)
   frame()
   const codes = reported.map((error) => (error as { code: string }).code)
-  assert.deepEqual([controls.kind, controls.pawn, codes], ['none', null, ['NO_VEHICLE']])
+  assert.deepEqual([controls.kind, controls.avatar, codes], ['none', null, ['NO_VEHICLE']])
   controls.vehicle = null
   controls.dispose()
 })

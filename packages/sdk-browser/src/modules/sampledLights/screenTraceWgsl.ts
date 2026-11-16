@@ -99,7 +99,7 @@ fn ${SCREEN_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
   return;
  }
  let toward=reflectionView.viewProj*vec4f(dir,0.0);
- // A ray toward the eye ends where its depth is a hundredth of its origin's view depth (as the screen probes' does, under either projection).
+ // A ray toward the eye ends where its depth is a hundredth of its origin's view depth (as the view probes' does, under either projection).
  let ends=select(select(1e30,0.99*(reflectionView.slab.y-A.z)/toward.z,toward.z>0.0),select(1e30,-0.99*A.w/toward.w,toward.w<0.0),slabPerspective(reflectionView.slab));
  let span=min(reach,ends);
  let S0=clipToFramebuffer(A,size);
@@ -114,7 +114,7 @@ fn ${SCREEN_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  if(hit){
 `
 const SCREEN_PART_2 = `  let H=S0+delta*marched.t;
-  // What the ray met must be a surface that shares a lighting channel with the light.
+  // What the ray met must be a surface that shares a light group with the light.
   let hitFlags=textureLoad(words,vec2i(floor(H.xy)),${SURFACE_WORDS.flags},0).r;
   if((channelsOfFlags(hitFlags)&lightChannelsOf(light))==0u){hit=false;}
   rayT=distance(worldAt(H.xy,H.z),P);

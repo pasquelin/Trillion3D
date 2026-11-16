@@ -13,7 +13,7 @@ import { compilesHeld, shadowed, shadowedWorld, type Session } from './shadowedW
  *  to 20. */
 export const LEVEL_3 = {
   shadowQuality: 3,
-  shadowMaxPhysicalPages: 512,
+  shadowMaxPoolPages: 512,
   shadowOcclusionCulling: true,
   shadowResolutionLodBiasDirectional: 0,
   shadowClipmapLastLevel: 20,
@@ -23,7 +23,7 @@ export const LEVEL_3 = {
  *  programs —, the sun's clipmap at levels 3 to 18: what a page holds and the sun's levels moved. */
 export const MOVED = {
   shadowQuality: 5,
-  shadowMaxPhysicalPages: 1024,
+  shadowMaxPoolPages: 1024,
   shadowOcclusionCulling: false,
   shadowResolutionLodBiasDirectional: -1.5,
   shadowClipmapLastLevel: 18,
@@ -44,7 +44,7 @@ export async function levelThree(
   await session.backend.prepare()
   await draw(session.backend, 2)
   await settleImages(session)
-  const held = session.rt.lights.vsm
+  const held = session.rt.lights.pagedShadow
   assert.ok(held && shadowed(session), 'quality 3: the sun casts')
   return { world, session, held, ...compiles }
 }
@@ -58,10 +58,10 @@ export async function heldImages(session: Session, held: object, count: number) 
     session.backend.render(cameraAt(0.12 + image * 0.02, 5))
     await turn()
     assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the programs')
-    assert.equal(rt.lights.vsm, held, 'the set held stays')
+    assert.equal(rt.lights.pagedShadow, held, 'the set held stays')
     assert.equal(shadowed(session), true, 'every image shadowed')
-    assert.equal(rt.lights.vsm?.state.maps.shadows.shadowQuality, 3, 'planned as its last plan')
-    assert.equal(rt.lights.vsmLights?.plan[0]?.sunLevels, 18, "the sun's levels as it was planned")
+    assert.equal(rt.lights.pagedShadow?.state.maps.shadows.shadowQuality, 3, 'planned as its last plan')
+    assert.equal(rt.lights.pagedShadowLights?.plan[0]?.sunLevels, 18, "the sun's levels as it was planned")
   }
   assert.equal(session.waitedFor().includes('shadows set programs'), false, 'no frame waits')
 }

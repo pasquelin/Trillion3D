@@ -32,7 +32,7 @@
  * Where it is drawn. Three switches, each on by default, say in which views the fog shows:
  * `inMainView`, the views the page draws (the camera's and the extra views of the page);
  * `inSkyCapture`, the distant fog laid over the sky of the sky light's real-time capture;
- * `inReflectionCaptures`, the scene the sky light captures from its own place (`capturedScene`).
+ * `inCubeCaptures`, the scene the sky light captures from its own place (`capturedScene`).
  * The sky light's capture can also light the fog (`skyLightScattering`, strength 0 by default):
  * the fog's in-scattering colour is then the filtered cube read along the ray, at the mip of the
  * `roughness`, times the light's colour, mixed in by the `strength`, and the sun's lobe fades by it;
@@ -137,7 +137,7 @@ export interface SceneHeightFog {
   inSkyCapture?: boolean
   /** Whether the scene the sky light captures from its own place (the source capturedScene) shows
    *  the fog. @defaultValue true */
-  inReflectionCaptures?: boolean
+  inCubeCaptures?: boolean
   /** Whether the fog holds its light out: drawn black, a hole punched in the image's alpha by its
    *  coverage, where the alpha holdout is in effect (primitiveAlphaHoldout, propagateAlpha).
    *  @defaultValue false */
@@ -181,7 +181,7 @@ export interface ResolvedHeightFog {
   screenSpaceScattering?: ResolvedFogScreenSpaceScattering
   inMainView: boolean
   inSkyCapture: boolean
-  inReflectionCaptures: boolean
+  inCubeCaptures: boolean
   holdout: boolean
   skyLightScattering: Required<SceneSkyLightScattering>
 }
@@ -232,7 +232,7 @@ export const HEIGHT_FOG_RULES = /* @__PURE__ */ (() =>
     inSkyCapture: flagSetting('inSkyCapture', true),
     /** Whether the scene the sky light captures from its own place (the source capturedScene) shows
      *  the fog. @defaultValue true */
-    inReflectionCaptures: flagSetting('inReflectionCaptures', true),
+    inCubeCaptures: flagSetting('inCubeCaptures', true),
     /** Whether the fog holds its light out: drawn black, a hole punched in the image's alpha by its
      *  coverage, where the alpha holdout is in effect (primitiveAlphaHoldout, propagateAlpha).
      *  @defaultValue false */
@@ -350,7 +350,7 @@ export function heightFogOf(fog: SceneExponentialFog | SceneHeightFog): Resolved
     screenSpaceScattering: resolveFogScreenSpaceScattering(fog.screenSpaceScattering),
     inMainView: fog.inMainView ?? d.inMainView,
     inSkyCapture: fog.inSkyCapture ?? d.inSkyCapture,
-    inReflectionCaptures: fog.inReflectionCaptures ?? d.inReflectionCaptures,
+    inCubeCaptures: fog.inCubeCaptures ?? d.inCubeCaptures,
     holdout: fog.holdout ?? d.holdout,
     skyLightScattering: skyLightScatteringOf(fog.skyLightScattering),
   }

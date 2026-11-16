@@ -5,7 +5,7 @@
 // key, so the events after it are told too; one past the clip's end moved onto it by the compiler
 // and told there as the page's own clip tells it, the two clamps on one value; a clip of events
 // alone kept as long, its length held by no track, so a walk played beside it keeps its whole
-// travel. Skips where the native compiler is not built (`world-partition.fixture.ts`).
+// travel. Skips where the native compiler is not built (`world-grid.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -13,7 +13,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compiled, compiler } from './world-partition.fixture.ts'
+import { compiled, compiler } from './world-grid.fixture.ts'
 import { Scene } from '../../packages/sdk-browser/src/session/world/scene.ts'
 import { preparedGraph } from '../../packages/sdk-browser/src/scene/host/prepared/graph.ts'
 import { standardSurface } from '../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'

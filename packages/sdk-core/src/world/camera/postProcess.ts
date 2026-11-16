@@ -1,7 +1,7 @@
-// A camera's post-process settings: Unreal's `UCameraComponent::PostProcessSettings` and
-// `PostProcessBlendWeight`, the fields of `FPostProcessSettings` the engine has, each a setting of
+// A camera's post-process settings: Unreal's and
+// `PostProcessBlendWeight`, the fields of the engine has, each a setting of
 // the world's (`../../runtime/settingFamilies.ts`) a camera's view sets over the world's
-// (`FSceneView::OverridePostProcessSettings`). The renderer blends them for the view it draws
+//. The renderer blends them for the view it draws
 // (`packages/sdk-browser/src/frame/render/cameraPost.ts`).
 import { SETTING_FAMILIES } from '../../runtime/settingFamilies.ts'
 import { GRADE_FIELDS, type GradeField } from '../../contracts/colorGradingOptions.ts'
@@ -21,7 +21,7 @@ import { DEFAULT_VIGNETTE } from '../../scene/core/environment.ts'
 
 /**
  * The fields of the world's settings a camera's post-process may set, by family: those of Unreal's
- * `FPostProcessSettings` the engine has — the automatic and local exposure and the manual camera,
+ * the engine has — the automatic and local exposure and the manual camera,
  * the film grain, colour fringe, vignette's shape and scene tint, the film curve, white balance and
  * colour grade, the screen-space ambient occlusion and its ray-traced one, the screen-space
  * reflections' intensity, quality and roughness —, never a setting Unreal keeps in a console

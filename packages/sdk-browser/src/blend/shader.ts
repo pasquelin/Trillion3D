@@ -6,17 +6,17 @@ import {
   translucentShadowLabel,
   type TranslucentShadow,
 } from '../lighting/direct/shadowWgsl.ts'
-import { translucentGiWgsl } from '../lighting/translucencyGi/readWgsl.ts'
+import { translucentGiWgsl } from '../lighting/translucentBounce/readWgsl.ts'
 import { STANDARD_LIGHTING_WGSL } from '../lighting/standardLighting.ts'
 import {
   BLEND_BINDINGS,
   BLEND_CLOUD_SHADE_BINDINGS,
   BLEND_FOG_BINDINGS,
-  BLEND_LIGHT_FUNCTION_BINDINGS,
+  BLEND_LIGHT_PATTERN_BINDINGS,
   BLEND_LIGHT_PROFILE_BINDINGS,
   BLEND_LIGHT_PROFILE_RECT_BINDINGS,
   BLEND_TRACE_BINDINGS,
-  BLEND_VSM_BINDINGS,
+  BLEND_PAGED_SHADOW_BINDINGS,
 } from '../gpu/bind/bindLayout.ts'
 import { blendSurfaceWgsl } from './shaderSurface.ts'
 import { blendVertexWgsl, cutBlendByPixel } from './vertexWgsl.ts'
@@ -29,8 +29,8 @@ import { type WgslDecl, wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../lighting/rays/view/viewLayout.ts'
 import { forwardIndirectWgsl } from '../lighting/reflections/forward.ts'
 import {
-  translucencyVolumeReadWgsl,
-  translucencyVolumeSelfReadWgsl,
+  translucentLightVolumeReadWgsl,
+  translucentLightVolumeSelfReadWgsl,
 } from '../lighting/translucency/readWgsl.ts'
 import {
   foldsDepth,
@@ -113,7 +113,7 @@ function blendStageOptions(key: Partial<ContractKey>, variant: BlendVariant) {
   // A program that reads its object's shadow takes the record's lane in its vertex stage's extras and the shadowed volume read.
   const self =
     volume && objectShadow
-      ? selfShadowText(plain.shade, reads, objectShadow, 'translucencyGiSampler')
+      ? selfShadowText(plain.shade, reads, objectShadow, 'translucentBounceSampler')
       : undefined
   const withSelf = self ? { ...plain, shade: self.shade } : plain
   // The variant for a world that holds a water exclusion volume: the vertex stage hands the fragment the item's rank in a lane of its extras.
@@ -128,10 +128,10 @@ function blendStageOptions(key: Partial<ContractKey>, variant: BlendVariant) {
 /** The bindings a blend module's light loop reads (`declaredLightingWgsl`). */
 function blendBindings({ reads, localFog, rectPictures, objectShadow }: BlendVariant) {
   return {
-    vsm: BLEND_VSM_BINDINGS,
+    pagedShadow: BLEND_PAGED_SHADOW_BINDINGS,
     trace: BLEND_TRACE_BINDINGS,
     fog: { ...BLEND_FOG_BINDINGS, localFog },
-    lightFunction: BLEND_LIGHT_FUNCTION_BINDINGS,
+    lightPattern: BLEND_LIGHT_PATTERN_BINDINGS,
     // Where the layout holds no profile atlas (the folded read) the profiles are read from the packed table.
     lightProfile: {
       ...(rectPictures ? BLEND_LIGHT_PROFILE_RECT_BINDINGS : BLEND_LIGHT_PROFILE_BINDINGS),
@@ -148,7 +148,7 @@ function blendVariantLabels(variant: BlendVariant, self: boolean) {
   const { volume, sampledFront, rectPictures, reflectScene, oit, objectShadow } = variant
   return (
     [
-      [volume, ', translucency volume'],
+      [volume, ', translucent light volume'],
       [sampledFront, ', sampled front light'],
       [rectPictures, ', rectangle pictures'],
       [!!reflectScene, `, scene reflection ${reflectScene}`],
@@ -164,16 +164,16 @@ function blendVariantLabels(variant: BlendVariant, self: boolean) {
     .join('')
 }
 
-/** The translucency lighting volume's read, through the object's shadow where the module reads it
+/** The translucent light volume's read, through the object's shadow where the module reads it
  *  (`self`). */
 const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined) =>
   self
-    ? translucencyVolumeSelfReadWgsl(
-        BLEND_BINDINGS.translucencyVolume,
-        'translucencyGiSampler',
+    ? translucentLightVolumeSelfReadWgsl(
+        BLEND_BINDINGS.translucentLightVolume,
+        'translucentBounceSampler',
         self.fragment,
       )
-    : translucencyVolumeReadWgsl(BLEND_BINDINGS.translucencyVolume, 'translucencyGiSampler')
+    : translucentLightVolumeReadWgsl(BLEND_BINDINGS.translucentLightVolume, 'translucentBounceSampler')
 
 /** The blend module; its light loop without the shadow or the rectangle code `key` leaves out
  *  (`declaredLightingWgsl`), the program of a scene that holds none (`pipelines.ts`). Without
@@ -181,18 +181,18 @@ const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined
  *  them (`physicalWgsl.ts`), its lights, environment, bounce and reflection go through them, a
  *  fragment
  *  without them summing the very same terms (`../lighting/direct/lobesWgsl.ts`). With `volume`, the
- *  module of a scene that holds a surface lit from the translucency lighting volume
+ *  module of a scene that holds a surface lit from the translucent light volume
  *  (`translucencyLighting`): its fragments read the volume where their material says, the plain
  *  module holding none of that code. */
 const blendProgram = (key: Partial<ContractKey>, variant: BlendVariant) => {
   const { clipping, programs, localFog, offsets, translucentShadow, volume, oit } = variant
   const { options, self } = blendStageOptions(key, variant)
-  const gi = translucentGiWgsl(BLEND_BINDINGS.translucencyGi, BLEND_BINDINGS.translucencyGiSampler)
+  const gi = translucentGiWgsl(BLEND_BINDINGS.translucentBounce, BLEND_BINDINGS.translucentBounceSampler)
   const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
   const bindings = blendBindings(variant)
   const variantLabels = blendVariantLabels(variant, !!self)
   return wgslBlock(
-    `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no local fog volumes'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
+    `blendProgram(${variantLabel(key)}${clipping ? `, ${clipping}` : ''}${graphs ? `, ${graphs.key}` : ''}${options.shade.key}${localFog ? '' : ', no fog spheres'}${translucentShadowLabel(translucentShadow)}${variantLabels})`,
     [
       // The layers' motion pass's vertex stage too, in a program that does not sort its layers per pixel.
       blendVertexWgsl(stageLobes(options), clipping, options.shade, offsets, !!graphs, !oit),
@@ -247,17 +247,17 @@ interface BlendShaderOptions {
   translucentShadow?: TranslucentShadow
   /** What its scene decides of its lights (`TranslucentScene`, `translucentLitKey`). */
   scene?: TranslucentScene
-  /** Whether it reads the translucency lighting volume (`translucencyVolumeOf`). */
-  translucencyVolume?: boolean
+  /** Whether it reads the translucent light volume (`translucentLightVolumeOf`). */
+  translucentLightVolume?: boolean
   /** Whether it reads the rectangle lights' pictures (`grantsRectPictures`); else a rectangle is plain. */
   rectPictures?: boolean
-  /** The format the radiance cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
+  /** The format the probe cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
   reflectScene?: LightAtlasFormat
   /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
   oit?: boolean
   /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
   objectShadow?: ObjectShadowAtlasRead
-  /** The single-layer water's stage (`../modules/water/waterStageWgsl.ts`), of a scene that holds some. */
+  /** The thin water's stage (`../modules/water/waterStageWgsl.ts`), of a scene that holds some. */
   water?: WgslDecl
   /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
   waterExcludes?: boolean
@@ -273,16 +273,16 @@ interface BlendShaderOptions {
  *  project switch `cloudShadowOnTranslucent`, or a scene that holds a surface whose material has
  *  `cloudFog`: `cloudVertex.ts`, `cloudVertexText.ts`), the plain module holding none of that code
  *  either: its `stage` is built with the same flag (`transmitWgsl`); with `localFog` false, the module of a session whose project
- *  switch `localFogVolumeSupport` is off, holding none of the local fog volumes' code; with
+ *  switch `fogSphereSupport` is off, holding none of the fog spheres' code; with
  *  `translucentShadow`, the module of a session whose project switches `shadowTranslucentQuality`
  *  and `shadowTranslucentLocalLights` are set (`TranslucentShadow`), its fragments reading each
  *  light's shadow as they say, the defaults otherwise; with `scene` (`TranslucentScene`), the lights of the scene: with
  *  `rectLights` false, the module of a session whose project switch `translucentRectLights` is off (the default): a rectangle light is
  *  lit as a point light, the module holding none of the rectangle shading; with `contact`, the module
  *  of a scene that holds a surface whose material asks for contact shadows (`contactShadowsOf`); with
- *  `translucencyVolume`, the module of a scene that holds a surface lit from the translucency
- *  lighting volume (`translucencyVolumeOf`), reading it for the surfaces whose material says so; with
- *  `water`, the single-layer water's fragment stages of a scene that holds some. */
+ *  `translucentLightVolume`, the module of a scene that holds a surface lit from the translucent
+ *  light volume (`translucentLightVolumeOf`), reading it for the surfaces whose material says so; with
+ *  `water`, the thin water's fragment stages of a scene that holds some. */
 export const blendShader = (
   key: Partial<ContractKey> = {},
   {
@@ -296,7 +296,7 @@ export const blendShader = (
     offsets = NO_WPO,
     translucentShadow = TRANSLUCENT_SHADOW_DEFAULT,
     scene = DEFAULT_TRANSLUCENT_SCENE,
-    translucencyVolume = false,
+    translucentLightVolume = false,
     rectPictures = false,
     reflectScene,
     oit = false,
@@ -313,7 +313,7 @@ export const blendShader = (
       localFog,
       offsets,
       translucentShadow,
-      volume: translucencyVolume,
+      volume: translucentLightVolume,
       sampledFront: !!scene.sampledFront,
       rectPictures,
       reflectScene,

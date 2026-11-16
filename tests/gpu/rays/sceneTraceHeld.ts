@@ -19,8 +19,8 @@ import {
 } from '../../../packages/sdk-browser/src/geometry/dag/shader/bindings.ts'
 import { computeBufferEntry } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
-import { cacheRootsOf } from '../../../packages/sdk-browser/src/lighting/surfaceCache/placements.ts'
-import { SURFACE_CACHE_RULES } from '../../../packages/sdk-core/src/contracts/surfaceCacheOptions.ts'
+import { cacheRootsOf } from '../../../packages/sdk-browser/src/lighting/surfaceAtlas/placements.ts'
+import { SURFACE_ATLAS_RULES } from '../../../packages/sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import type { GpuSelection } from '../../../packages/sdk-browser/src/gpu/core/selection.ts'
 import { placeTriangles } from './sceneTraceOracle.ts'
 import { ANSWER_WORDS, type Casts, KERNEL, RAYS, RAYS_BINDING } from './sceneTraceRays.ts'
@@ -124,9 +124,9 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
         viewDistanceScale: 1,
         instanceDrawDistance: false,
       },
-      maxIterations: SURFACE_CACHE_RULES.surfaceCacheHardwareRayTracingMaxIterations.default,
+      maxIterations: SURFACE_ATLAS_RULES.surfaceAtlasHardwareRayTracingMaxIterations.default,
       skipsTranslucentSections:
-        SURFACE_CACHE_RULES.surfaceCacheHardwareRayTracingMeshSectionVisibilityTest.default,
+        SURFACE_ATLAS_RULES.surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest.default,
       // Every primitive is met: the oracle's triangles leave no sky material out.
       excludesSky: false,
     }
@@ -184,7 +184,7 @@ export async function measure<T>(scene: 'plain' | 'hlod', batches: (held: Held) 
     }
 
     // Where the cut packs a world DAG, the actors of the cells it draws are the oracle's too, taken from their own records,
-    // their objects from the stand-ins the surface cache follows.
+    // their objects from the stand-ins the surface atlas follows.
     const placed = placeTriangles(file, roots, selection.world, cacheRootsOf(rt))
     return await batches({ cast, placed, eye, view, trace })
   } finally {

@@ -1,4 +1,4 @@
-// The local fog volumes of the view in the light buffer and the lists of their tiles (`./localFogView.ts`,
+// The fog spheres of the view in the light buffer and the lists of their tiles (`./localFogView.ts`,
 // `./encodeLocalFog.ts`), on the kit's device: what an image writes — nothing for a scene with none, the
 // volumes of the camera, a write only where the block changed, the volumes taken away —, the directional
 // light they are lit by, the buffer of the lists made for the tile grid and held while a volume is drawn,
@@ -10,7 +10,7 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { dispatchedEntries } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
-import { fakeHizDepth } from '../../lighting/shadows/vsm/hizDepth.fixture.ts'
+import { fakeHizDepth } from '../../lighting/shadows/pagedShadow/hizDepth.fixture.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
 import { fogReadOf } from '../../frame/render/localFogGpu.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
@@ -127,11 +127,11 @@ test('the lists of the tiles: a buffer made for the tile grid while a volume is 
   image([0, 2, 0])
   assert.deepEqual(dispatchedEntries(gpu.dispatches), ['localCullVolumesMain', 'localCullMain'])
   // The setting off: the frustum alone again.
-  Object.assign(rt.context, { localFogVolumeUsesDepthPyramid: false })
+  Object.assign(rt.context, { fogSphereUsesDepthPyramid: false })
   image([0, 2, 0])
   assert.deepEqual(dispatchedEntries(gpu.dispatches), ['localCullMain'])
   // The view resized: a buffer for the new grid, the old one let go.
-  Object.assign(rt.context, { localFogVolumeTileSize: 32 })
+  Object.assign(rt.context, { fogSphereTileSize: 32 })
   image([0, 2, 0])
   const finer = rt.gpu.localFog!.tiles!
   assert.equal(finer.size, (5 * 3 * 9 + 32) * 4)

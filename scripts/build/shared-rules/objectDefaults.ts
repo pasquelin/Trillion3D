@@ -4,7 +4,7 @@
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
 // volume, a listener, a world's clock, a body of `{}`, the physics world's state of `{}` and a fresh world's running
 // physics (its fields by name, `PhysicsFields`), the sound settings as the audio reads `{}`, a
-// character's body, head and arm as its controller is made, a pawn's spring arm at Unreal's
+// character's body, head and arm as its controller is made, a avatar's arm camera at Unreal's
 // defaults, each effect pass of no option —, and
 // each field the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
 // table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its
@@ -190,8 +190,8 @@ import { MATERIAL_READS } from './materialReads.ts'
  * physics' fields by name (\`PhysicsFields\`, \`Fields.physics\`: the options read once are not),
  * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
  * (\`world.clock\`), a character's body,
- * head and spring arm (\`world.controls\` of kind \`character\`), a possessed pawn's spring arm
- * (\`Pawn.arm\`), each effect pass
+ * head and arm camera (\`world.controls\` of kind \`character\`), a possessed avatar's arm camera
+ * (\`Avatar.arm\`), each effect pass
  * (\`world.effects\`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
  * objects hold it, read off the objects the engine's own factories make (\`material[kind]()\`,
  * \`light[kind]()\`, a mesh of each primitive, \`effect[pass]()\`). A row without

@@ -1,4 +1,4 @@
-// Scene queries asked every frame, as a spring arm asks its sweep: they read the last step and
+// Scene queries asked every frame, as a arm camera asks its sweep: they read the last step and
 // leave every step to the frame that owes it (`physicsWorker.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'

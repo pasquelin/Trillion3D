@@ -1,7 +1,7 @@
 import { intensityOf, lightColour } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { contactShadowOfLight } from '../../../../sdk-core/src/scene/light/lightContactShadow.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import { readSurfaceAtlasSetting } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { effectiveSkyLightColor, skyLightStateOf } from '../render/skyLightState.ts'
 import { skyShown } from '../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -36,9 +36,9 @@ const changedGreatly = (before: number, now: number) => {
  * `UpdateGlobalLightingState` reads `GetEffectiveLightColor`), none while the sky is not shown
  * (`skyShown`: the image is of no sky, its light comes whole at the landing): a change of either by more than four
  * times, up or down, is a big change of the lighting, and the probes it left are of a lighting that
- * was. Where the setting allows (`surfaceCachePropagateGlobalLightingChange`), the cache the probes
+ * was. Where the setting allows (`surfaceAtlasPropagateGlobalLightingChange`), the cache the probes
  * hold is discarded and the image traces every probe it reads at no budget (`probes.discard`), and
- * the screen probes read no history in it (`bounce.historyLost`). The colours are kept either way.
+ * the view probes read no history in it (`bounce.historyLost`). The colours are kept either way.
  */
 export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard(): void }) {
   const { bounce, lights } = rt
@@ -49,6 +49,6 @@ export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard()
   bounce.sunColour = sun
   bounce.skyColour = sky
   bounce.historyLost =
-    changed && readSurfaceCacheSetting(rt, 'surfaceCachePropagateGlobalLightingChange')
+    changed && readSurfaceAtlasSetting(rt, 'surfaceAtlasPropagateGlobalLightingChange')
   if (bounce.historyLost) probes.discard()
 }

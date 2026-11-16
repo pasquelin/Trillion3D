@@ -8,7 +8,7 @@ import { renderWebgpuPages } from '../render/render.ts'
 import { flushWebgpuPages } from '../render/flush.ts'
 import { captureColorView } from '../io/colorCapture.ts'
 import { captureAside } from '../io/captureAside.ts'
-import { VsmCacheManager } from '../../modules/shadows/kit.fixture.ts'
+import { PagedShadowCacheManager } from '../../modules/shadows/kit.fixture.ts'
 import { VIEW_GPU_KEYS, VIEW_RUN_KEYS, VIEW_VIS_KEYS, createWebgpuView } from './state/view.ts'
 import { releaseWebgpuView, useWebgpuView } from './state/viewSwitch.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
@@ -185,8 +185,8 @@ test('a capture leaves the main view’s targets, TAA and Hi-Z history intact', 
 
 test('a capture draws under an identity of its own: its shadow cache entries are not the main view’s, and leave with it', async () => {
   const { rt } = await drawnQuad()
-  const cache = new VsmCacheManager()
-  rt.lights.vsm = { state: { cache }, settles: { drop() {} } } as never
+  const cache = new PagedShadowCacheManager()
+  rt.lights.pagedShadow = { state: { cache }, settles: { drop() {} } } as never
   // The main view's clipmap entry of a sun, under the identity '' it is drawn with.
   const mainEntry = cache.lightEntryFor('sun', 4, rt.views.main.id)
   let during: string | undefined

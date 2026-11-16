@@ -1,6 +1,6 @@
 import type { DagRoot } from '../types.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
-import { castsIntoMaps, drawsIntoCards } from '../../../materials/surface/transparentShadow.ts'
+import { castsIntoMaps, drawsIntoImprints } from '../../../materials/surface/transparentShadow.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import {
   CLUSTER_WORDS,
@@ -59,7 +59,7 @@ function writeRecords(
     hotInts[dst + HOT_FLAGS] = packClusterFlags(owner[i] === NO_INDEX, rec.level ?? 0, {
       transparent: !!rec.transparent,
       mapless: !castsIntoMaps(rec),
-      cardless: !drawsIntoCards(rec),
+      cardless: !drawsIntoImprints(rec),
     })
     const base = i * COLD_WORDS,
       hasBox = rec.min && rec.max ? 1 : 0

@@ -215,14 +215,14 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
     /** The shadow settings (`Light.shadow*`, `Light.farShadow*`, `Light.distanceField*`) that differ
      *  from their defaults; absent, none. */
     shadows?: LightShadowParameters
-    /** The light function the light wears (`Light.lightFunction`): its material's rank in
+    /** The light pattern the light wears (`Light.lightPattern`): its material's rank in
      *  `materials`, and the settings that differ from their defaults; absent, none. */
-    lightFunction?: {
+    lightPattern?: {
       material: number
-      lightFunctionScale?: [number, number, number]
-      lightFunctionFadeDistance?: number
-      lightFunctionDisabledBrightness?: number
-      lightFunctionConeAngle?: number
+      lightPatternScale?: [number, number, number]
+      lightPatternFadeDistance?: number
+      lightPatternDisabledBrightness?: number
+      lightPatternConeAngle?: number
     }
   }
   /** A compiled model, by the manifest address it was loaded from: never inlined; `collision`

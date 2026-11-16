@@ -103,7 +103,7 @@ test('a group binds each entry with a resource of its kind, usage, format and al
 })
 
 test('a group names each binding of its layout once and no other, refused in the device’s words', () => {
-  // A group naming a binding its layout lacks lost the device at a card capture's first image
+  // A group naming a binding its layout lacks lost the device at a imprint capture's first image
   // ("In entries[16], binding index 17 not present in the bind group layout").
   const { device } = fakeDevice()
   const visibility = GPUShaderStage.COMPUTE

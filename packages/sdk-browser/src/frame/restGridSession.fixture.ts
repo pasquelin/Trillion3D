@@ -7,7 +7,7 @@ import type { Engine, EngineContext } from '../session/engine/types.ts'
 import type { MeasuredWorldOptions } from '../session/options.ts'
 import { createExplorerLightApi } from '../api/lightApi.ts'
 import { createExplorerMaterialApi } from '../api/materialApi.ts'
-import { createExplorerReflectionCaptureApi } from '../api/reflectionCaptureApi.ts'
+import { createExplorerCubeCaptureApi } from '../api/cubeCaptureApi.ts'
 import { createExplorerRuleApi } from '../api/ruleApi.ts'
 import { createExplorerViewportApi } from '../api/viewportApi.ts'
 import { engineReads } from './schedule/sessionReads.ts'
@@ -15,7 +15,7 @@ import { setterOf } from '../../../sdk-core/src/runtime/settingFamilies.ts'
 
 /** The session's writers over `engine` and `context`, its main camera `camera` drawn over `canvas`
  *  at one canvas pixel a CSS pixel: its reads of images, its lights and its moves by name, its
- *  materials, its reflection captures, its canvas's size, its settings. */
+ *  materials, its cube captures, its canvas's size, its settings. */
 export function sessionApis(
   engine: Engine,
   context: EngineContext,
@@ -27,8 +27,8 @@ export function sessionApis(
     reads: engineReads(engine, check, camera),
     lights: createExplorerLightApi({ check, store: context.sceneLights, imported: [], engine }),
     materials: createExplorerMaterialApi({ check, draws: context.draws, engine }),
-    captures: createExplorerReflectionCaptureApi({
-      ...{ check, store: context.sceneReflectionCapture, engine },
+    captures: createExplorerCubeCaptureApi({
+      ...{ check, store: context.sceneCubeCapture, engine },
     }),
     viewport: createExplorerViewportApi({
       ...{ check, engine, camera, canvas, viewport: context.viewport! },

@@ -33,7 +33,7 @@ const STAGE_FAMILY: Partial<Record<string, Family>> = {
   lights: 'lighting',
   lightLists: 'lighting',
   lighting: 'lighting',
-  surfaceCache: 'indirect',
+  surfaceAtlas: 'indirect',
   bounce: 'indirect',
   reflections: 'reflections',
   transparents: 'translucency',

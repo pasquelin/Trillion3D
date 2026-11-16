@@ -41,24 +41,24 @@ export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<VolumetricFogField, string
     "Where above 0, the edge of a spot's cone and of a rectangle's plane fade over this many cells of the fog's volume, so that they flicker less; 1 is a good start. 0, the default, fades nothing.",
   volumetricFogReadJitter:
     "A random offset, in cells (of 4 to 16 pixels), of the point a surface reads the fog's volume at, so that the cells' pixelisation does not show; 0, the default, none.",
-  localFogVolumeSupport:
-    "The project switch of the local fog volumes, decided when the world opens (a write after it is refused by name, the value left as it was): on by default. false, no program holds any of the local fog volumes' code and no pass, buffer or block is made for them: they can still be declared (addLocalFogVolume) but are never drawn.",
-  localFogVolumes:
-    "Whether the local fog volumes of the scene (addLocalFogVolume) are drawn: spheres of fog whose density thins out radially and with height, lit by the sun and the sky light, over the scene's fog; on by default.",
-  localFogVolumeInVolume:
-    "Whether the local fog volumes are voxelised into the fog's volume where the scene's fog has one, the analytic law then drawing only what lies past the volume's far end; on by default. Off, the analytic law draws them whole, over the finished fog, the volume's light too.",
-  localFogVolumeMaxVolumeDensity:
-    "The most extinction, per metre, a local fog volume gives a cell of the fog's volume: the density at the bottom of its height law can grow so large that the volume's history leaks; 1 by default, 0 or more.",
-  localFogVolumeStartDistance:
-    'The distance from the eye, in metres, before which no local fog volume shows, whatever its own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).',
-  localFogVolumeMaxCount:
-    'The most local fog volumes a view draws, the farthest and the lowest in priority dropped; 32 by default, held to 1 to 256.',
-  localFogVolumeTileSize:
-    'The side, in pixels, of the tiles of the screen the local fog volumes are culled by: each tile keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list of its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid the view cuts, and only while a view draws a volume.',
-  localFogVolumeUsesDepthPyramid:
-    "Whether a tile's list drops a local fog volume that lies wholly behind the surfaces the depth pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot show; on by default. Off, or where the image has no pyramid, the tile's frustum alone culls.",
-  localFogVolumeOnTranslucent:
-    "Whether the translucent surfaces are fogged by the local fog volumes too; off by default, they are fogged by the scene's fog alone.",
+  fogSphereSupport:
+    "The project switch of the fog spheres, decided when the world opens (a write after it is refused by name, the value left as it was): on by default. false, no program holds any of the fog spheres' code and no pass, buffer or block is made for them: they can still be declared (addFogSphere) but are never drawn.",
+  fogSpheres:
+    "Whether the fog spheres of the scene (addFogSphere) are drawn: spheres of fog whose density thins out radially and with height, lit by the sun and the sky light, over the scene's fog; on by default.",
+  fogSphereInVolume:
+    "Whether the fog spheres are voxelised into the fog's volume where the scene's fog has one, the analytic law then drawing only what lies past the volume's far end; on by default. Off, the analytic law draws them whole, over the finished fog, the volume's light too.",
+  fogSphereMaxVolumeDensity:
+    "The most extinction, per metre, a fog sphere gives a cell of the fog's volume: the density at the bottom of its height law can grow so large that the volume's history leaks; 1 by default, 0 or more.",
+  fogSphereStartDistance:
+    'The distance from the eye, in metres, before which no fog sphere shows, whatever its own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).',
+  fogSphereMaxCount:
+    'The most fog spheres a view draws, the farthest and the lowest in priority dropped; 32 by default, held to 1 to 256.',
+  fogSphereTileSize:
+    'The side, in pixels, of the tiles of the screen the fog spheres are culled by: each tile keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list of its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid the view cuts, and only while a view draws a volume.',
+  fogSphereUsesDepthPyramid:
+    "Whether a tile's list drops a fog sphere that lies wholly behind the surfaces the depth pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot show; on by default. Off, or where the image has no pyramid, the tile's frustum alone culls.",
+  fogSphereOnTranslucent:
+    "Whether the translucent surfaces are fogged by the fog spheres too; off by default, they are fogged by the scene's fog alone.",
   fogEnabled:
     "Whether any fog is drawn: the height fog, its volume and the atmosphere's haze over the surfaces. false draws the scene as if it had none.",
   fogReadsAtmosphere:

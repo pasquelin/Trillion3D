@@ -1,4 +1,4 @@
-// The screen probes' history begins with its inputs ready: the shadows landed, the textures whole, the cache's lighting begun — not established:
+// The view probes' history begins with its inputs ready: the shadows landed, the textures whole, the cache's lighting begun — not established:
 // a moving camera never settles it — so that two worlds of one scene, whose inputs came at other instants, end on the same history.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ const world = (over: { pending?: number; begun?: boolean; converging?: boolean }
   ({
     lights: {
       store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      vsm: undefined,
+      pagedShadow: undefined,
     },
     vis: {
       textures: { counters: { pending: over.pending ?? 0, pendingCoarse: over.pending ?? 0 } },
@@ -18,7 +18,7 @@ const world = (over: { pending?: number; begun?: boolean; converging?: boolean }
     context: {},
     gpu: {},
     // A cache still busy or settling is no input: only its lighting's latch is (`begun`).
-    surfaceCache: { busy: true, lighting: { begun: over.begun ?? true, settle: 40 } },
+    surfaceAtlas: { busy: true, lighting: { begun: over.begun ?? true, settle: 40 } },
   }) as unknown as WebgpuPagesRuntime
 
 test("the inputs are ready when no texture is pending and the cache's lighting has begun, though the cache is busy and its light settling", () => {
@@ -31,9 +31,9 @@ test('a pending texture, or a cache whose lighting has not begun, is an input no
   assert.equal(probeInputsReady(world({ begun: false })), false)
 })
 
-test('a session with no surface cache or no texture streamer waits for neither', () => {
-  const rt = world() as unknown as { surfaceCache?: unknown; vis: { textures?: unknown } }
-  rt.surfaceCache = undefined
+test('a session with no surface atlas or no texture streamer waits for neither', () => {
+  const rt = world() as unknown as { surfaceAtlas?: unknown; vis: { textures?: unknown } }
+  rt.surfaceAtlas = undefined
   rt.vis.textures = undefined
   assert.equal(probeInputsReady(rt as unknown as WebgpuPagesRuntime), true)
 })

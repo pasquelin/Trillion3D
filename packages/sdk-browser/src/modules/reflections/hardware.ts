@@ -62,7 +62,7 @@ function noteMirrorProgram(
 ) {
   if (stage?.pending) {
     reflection.mirrorProgramWaited = true
-    if (rt.surfaceCache) rt.surfaceCache.busy = true
+    if (rt.surfaceAtlas) rt.surfaceAtlas.busy = true
   } else if (stage?.ready && reflection.mirrorProgramWaited) {
     reflection.mirrorProgramWaited = false
     rt.run.gate.resourcesChanged(CAUSE.rayTracing)

@@ -1,20 +1,20 @@
 import type { ResolvedVolumetricFog } from '../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 
 /**
  * WHAT THE VOLUME TAKES OF THE BAKED LIGHT this image (the frame's `staticLight`, the static term's pass,
  * `staticWgsl.ts`):
  * - `intensity`: the fog's share of the lightmap's light (`staticLightingScatteringIntensity`), 0 unless
  *   the image's lighting is on — the only switch of the indirect light a view has — and the lightmap is
- *   read: present, and its setting (`volumetricLightmap`) on;
+ *   read: present, and its setting (`bakedLightVolume`) on;
  * - `skyDiffuse`: whether the sky light lights the volume by its own harmonics: there is a sky light, it
  *   is not static (a static one is baked into the lightmap), and the view's sky lighting is on;
  * - `skyShadowing`: whether the sky light's term is multiplied by the visibility the lightmap stores
- *   (the bent normal's length) in place of the sky's visibility the global distance field gives: the
+ *   (the bent normal's length) in place of the sky's visibility the world field gives: the
  *   light lights the volume, is stationary and casts shadows — and the lightmap holds a bent normal, which
- *   a bake without a sky light does not — and the image made no translucency volume, whose light takes the
- *   sky light's whole place in the cells (`translucencyGiWgsl.ts`).
+ *   a bake without a sky light does not — and the image made no translucent light volume, whose light takes the
+ *   sky light's whole place in the cells (`translucentBounceWgsl.ts`).
  */
 export interface FogStaticLight {
   intensity: number
@@ -41,23 +41,23 @@ export interface FogStaticLightSources {
   /** The view's sky lighting is on. */
   skyLighting: boolean
   /** The lightmap the view reads: none where the scene has none or the setting is off. */
-  lightmap: VolumetricLightmapData | undefined
+  lightmap: BakedLightVolumeData | undefined
   /** The sky light the frame holds, if any. */
   sky: SkyLightPart | undefined
-  /** The image made a translucency volume, which the cells take in the place of the sky light's term. */
-  translucencyGi: boolean
+  /** The image made a translucent light volume, which the cells take in the place of the sky light's term. */
+  translucentBounce: boolean
 }
 
 /** `into` set to what the image takes of the baked light (`FogStaticLight`). Nothing is allocated. */
 export function setFogStaticLight(into: FogStaticLight, from: FogStaticLightSources) {
-  const { medium, lit, skyLighting, lightmap, sky, translucencyGi } = from
+  const { medium, lit, skyLighting, lightmap, sky, translucentBounce } = from
   into.intensity = lit && lightmap ? medium.staticLightingScatteringIntensity : 0
   into.skyDiffuse = !!sky && sky.light.mobility !== 'static' && skyLighting
   into.skyShadowing =
     into.skyDiffuse &&
-    !translucencyGi &&
+    !translucentBounce &&
     sky!.light.mobility === 'stationary' &&
     sky!.light.castShadows &&
-    lightmap?.skyBentNormal !== undefined
+    lightmap?.skyOpenDirection !== undefined
   return into
 }

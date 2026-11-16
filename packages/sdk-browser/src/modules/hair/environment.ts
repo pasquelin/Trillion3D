@@ -11,13 +11,13 @@ import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litProbes } from '../../frame/prepare/lit.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import type { ScreenProbeStage } from '../bounce/engine.ts'
+import type { ViewProbeStage } from '../bounce/engine.ts'
 import { reflectionGroup } from '../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { REFLECTION_GROUP } from '../../lighting/rays/view/viewLayout.ts'
-import { volumetricLightmapOf } from '../../modules/bakedLight/engine.ts'
-import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { bakedLightVolumeOf } from '../../modules/bakedLight/engine.ts'
+import { bakedLightVolumeLayoutEntries } from '../../lighting/bakedLightVolume/textures.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   HAIR_ENV_ENTRY,
@@ -27,7 +27,7 @@ import {
   hairEnvSkyProgram,
   type HairEnvironmentMode,
 } from './envWgsl.ts'
-import { HAIR_LIGHT_FORMAT, hairLightSide, hairLutSampler } from './hairLightPass.ts'
+import { HAIR_LIGHT_FORMAT, hairLightSide, hairTableSampler } from './hairLightPass.ts'
 import {
   HAIR_STATIC_ENTRY,
   HAIR_STATIC_GROUP,
@@ -51,7 +51,7 @@ function allocateEnvironment(allocator: ResourceAllocator, side: number) {
 }
 
 /** What the environment keeps with its resources: the words of its parameters, the kernel's group 2 over the samples, the table and (for the integrations that trace the voxels) the volume it was made for,
- *  the integration of the image, whether a kernel ran in the image, and the stage of each integration the screen probes' pass is given. */
+ *  the integration of the image, whether a kernel ran in the image, and the stage of each integration the view probes' pass is given. */
 interface EnvironmentExtra {
   readonly side: number
   readonly words: ReturnType<typeof wordViews>
@@ -67,9 +67,9 @@ interface EnvironmentExtra {
   mode: HairEnvironmentMode
   /** Whether a kernel ran in this image: the sky pass of the strands reads the grid then, else computes the sky light's. */
   ran: boolean
-  /** Whether the grid holds the static light of the volumetric lightmap (`encodeHairStaticLight`): the sky pass adds it to the sky light's. */
+  /** Whether the grid holds the static light of the baked light volume (`encodeHairStaticLight`): the sky pass adds it to the sky light's. */
   staticLit: boolean
-  readonly stages: Partial<Record<HairEnvironmentMode, ScreenProbeStage>>
+  readonly stages: Partial<Record<HairEnvironmentMode, ViewProbeStage>>
   /** The static light's groups (`staticLightBinds`). */
   readonly staticBinds: ReturnType<typeof staticLightBinds>
 }
@@ -118,9 +118,9 @@ const envLayout = (device: GPUDevice, mode: HairEnvironmentMode) => {
 }
 
 /**
- * THE STRANDS' ENVIRONMENT LIGHT, armed before the screen probes are cast: while the image holds lit strands and the table of the fibre, a kernel of the integration the settings
+ * THE STRANDS' ENVIRONMENT LIGHT, armed before the view probes are cast: while the image holds lit strands and the table of the fibre, a kernel of the integration the settings
  * name (`hairEnvironmentIntegration`) gathers the light along its directions into a grid the strands' sky pass reads (`environment.ran`). Where the world is lit by probes the kernel is a
- * stage of the screen probes' pass, reading the radiance cache (`WebgpuBounceState.stage`); else `encodeHairEnvironment` runs it where the sky light is the source. The `adhoc` and `uniform`
+ * stage of the view probes' pass, reading the probe cache (`WebgpuBounceState.stage`); else `encodeHairEnvironment` runs it where the sky light is the source. The `adhoc` and `uniform`
  * integrations trace the strands' voxels: without them the default (`sh`) is taken. The grid exists whenever the strands do.
  */
 export function armHairEnvironment(rt: WebgpuPagesRuntime, device: GPUDevice, view: HairViewGpu) {
@@ -192,13 +192,13 @@ function makeEnvironment(
   ).resources)
 }
 
-/** The screen probes' stage of the integration `env.mode`, made once an integration (`EnvironmentExtra.stages`). A function of
+/** The view probes' stage of the integration `env.mode`, made once an integration (`EnvironmentExtra.stages`). A function of
  *  its own: its closures read the arguments, which would put them — the device and the view — in a context every image made. */
 function environmentStage(
   device: GPUDevice,
   view: HairViewGpu,
   env: HairEnvironment,
-): ScreenProbeStage {
+): ViewProbeStage {
   return {
     key: `hair-environment-${env.mode}`,
     entry: HAIR_ENV_ENTRY,
@@ -233,7 +233,7 @@ function groupOf(device: GPUDevice, view: HairViewGpu, env: HairEnvironment) {
         { buffer: nodes.nodeData },
         { buffer: nodes.nodeCounter },
         lut,
-        hairLutSampler(device),
+        hairTableSampler(device),
         { buffer: env.params },
         env.grid,
       ]),
@@ -356,7 +356,7 @@ const staticLayout = (device: GPUDevice) => {
 function startedStaticKernel(device: GPUDevice) {
   const label = `${HAIR_STRANDS_PASS_PREFIX}static light`
   const lightmap = device.createBindGroupLayout({
-    entries: volumetricLightmapLayoutEntries(HAIR_STATIC_LIGHTMAP_FIRST, GPUShaderStage.COMPUTE),
+    entries: bakedLightVolumeLayoutEntries(HAIR_STATIC_LIGHTMAP_FIRST, GPUShaderStage.COMPUTE),
   })
   const own = staticLayout(device)
   const stages = startedComputeStages(
@@ -378,7 +378,7 @@ function startedStaticKernel(device: GPUDevice) {
 }
 
 /**
- * The static light of the strands where the world is lit by no probe and the integration is the default: the volumetric lightmap's light along the direction each sample is lit from, written to the
+ * The static light of the strands where the world is lit by no probe and the integration is the default: the baked light volume's light along the direction each sample is lit from, written to the
  * grid the sky pass adds to the sky light (`environment.staticLit`). Nothing where the scene has no lightmap, a probe cast the light (`environment.ran`) or the kernel compiles.
  */
 export function encodeHairStaticLight(
@@ -388,7 +388,7 @@ export function encodeHairStaticLight(
   view: HairViewGpu,
 ) {
   const env = view.environment
-  const lightmap = volumetricLightmapOf(rt, device)
+  const lightmap = bakedLightVolumeOf(rt, device)
   const uniform = rt.gpu.deferred?.uniform
   if (!env) return
   if (env.ran || env.mode !== 'sh' || !lightmap || !uniform || !view.record || !view.lut) {
@@ -438,7 +438,7 @@ export const staticLightBinds = () => ({
           { buffer: nodes.nodeData },
           { buffer: nodes.nodeCounter },
           lut,
-          hairLutSampler(device),
+          hairTableSampler(device),
           { buffer: env.params },
         ]),
         { binding: HAIR_STATIC_GROUP.view, resource: { buffer: uniform } },

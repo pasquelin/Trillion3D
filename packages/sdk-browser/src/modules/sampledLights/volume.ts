@@ -1,7 +1,7 @@
 /**
- * THE SAMPLED LIGHTING'S VOLUMES, their resources (`volumeWgsl.ts` draws into them, the fog's scatter and the translucency volume's injection read them). Two domains: the fog's froxel grid (the
- * pixels of a voxel, the depth slices and their law are `sampledLightsVolumeGridPixelSize`, `…GridSizeZ`, `…DepthDistributionScale`), which the translucency volume shares where
- * `sampledLightsVolumeUnified` holds; and, where it does not, the translucency volume's own cells (its two cascades stacked, `sampledLightsTranslucencyVolume*`). Each holds the samples of its
+ * THE SAMPLED LIGHTING'S VOLUMES, their resources (`volumeWgsl.ts` draws into them, the fog's scatter and the translucent light volume's injection read them). Two domains: the fog's froxel grid (the
+ * pixels of a voxel, the depth slices and their law are `sampledLightsVolumeGridPixelSize`, `…GridSizeZ`, `…DepthDistributionScale`), which the translucent light volume shares where
+ * `sampledLightsVolumeUnified` holds; and, where it does not, the translucent light volume's own cells (its two cascades stacked, `sampledLightsTranslucentLightVolume*`). Each holds the samples of its
  * downsampled voxels, the sets of the lights each tile of voxels drew in this image and in the one before (the guide of the next draw) and its uniform. A grid is remade when the view or the settings
  * change, and its history is dropped with it, with a camera cut or a skipped image.
  */
@@ -79,7 +79,7 @@ export interface SampledVolumeImage {
   lightCells: readonly [number, number]
 }
 
-/** The translucency volume's own cells (the domain where it does not share the fog's samples): `dim` cells a side, its two cascades' boxes. */
+/** The translucent light volume's own cells (the domain where it does not share the fog's samples): `dim` cells a side, its two cascades' boxes. */
 export interface SampledTranslucencyImage extends Omit<
   SampledVolumeImage,
   'width' | 'height' | 'near' | 'far' | 'anisotropy' | 'lampSoftening'
@@ -227,7 +227,7 @@ function writeWords(
   u[21] = tiles[1]!
   u[22] = tiles[2]!
   u[23] = 0
-  u[24] = settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucencyVolume ? 1 : 0
+  u[24] = settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucentLightVolume ? 1 : 0
   u[25] = domain
   u[26] = input.lightCells[0]
   u[27] = input.lightCells[1]
@@ -443,13 +443,13 @@ function translucencyShape(input: SampledTranslucencyImage, shape: DomainShape) 
   shape.grid[1] = input.dim
   shape.grid[2] = 2 * input.dim
   shape.pixel = 0
-  shape.shift = settings.sampledLightsTranslucencyVolumeDownsample === 2 ? 1 : 0
-  shape.per = sampledSamplesPerVoxel3d(settings.sampledLightsTranslucencyVolumeSamplesPerVoxel)
+  shape.shift = settings.sampledLightsTranslucentLightVolumeDownsample === 2 ? 1 : 0
+  shape.per = sampledSamplesPerVoxel3d(settings.sampledLightsTranslucentLightVolumeSamplesPerVoxel)
   shape.law.b = 0
   shape.law.o = 1
   shape.law.s = 1
-  shape.minWeight = settings.sampledLightsTranslucencyVolumeMinSampleWeight
-  shape.guide = settings.sampledLightsTranslucencyVolumeGuideByHistory
+  shape.minWeight = settings.sampledLightsTranslucentLightVolumeMinSampleWeight
+  shape.guide = settings.sampledLightsTranslucentLightVolumeGuideByHistory
   shape.worldTraces = settings.sampledLightsVolumeWorldSpaceTraces
   shape.culled = false
   shape.jitter[0] = shape.jitter[1] = shape.jitter[2] = 0.5
@@ -472,12 +472,12 @@ export function createSampledVolume(device: GPUDevice) {
       fogShape(input, fog.shape)
       return fog.prepare(input, undefined)
     },
-    /** The translucency volume's own volume of this image (where it does not share the fog's), its cells' centres the samples' places. */
+    /** The translucent light volume's own volume of this image (where it does not share the fog's), its cells' centres the samples' places. */
     prepareTranslucency(input: SampledTranslucencyImage): SampledVolumeBinding | undefined {
       const { settings } = input
       if (
         !settings.sampledLights ||
-        !settings.sampledLightsTranslucencyVolume ||
+        !settings.sampledLightsTranslucentLightVolume ||
         settings.sampledLightsVolumeUnified
       ) {
         translucency.release()
@@ -488,7 +488,7 @@ export function createSampledVolume(device: GPUDevice) {
     },
     /** The fog's volume released: the settings leave the lights to the walk of their lists. */
     releaseFog: fog.release,
-    /** The translucency volume's own volume released, retired: no cell of its own is sampled this
+    /** The translucent light volume's own volume released, retired: no cell of its own is sampled this
      *  image — no volume made, or one sharing the fog's samples (`encodeSampledVolume`). */
     releaseTranslucency: translucency.release,
     dispose() {

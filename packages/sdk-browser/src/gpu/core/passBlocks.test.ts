@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { gpuPassBlockTotals, passBlockMs } from './passBlocks.ts'
 import { gpuPassBlockOf } from '../../diagnostic/time/stage/mapping.ts'
-import { SURFACE_COLOUR_PASS, VSM_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { SURFACE_COLOUR_PASS, PAGED_SHADOW_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 
 const sample = (
   passes: Array<[string, number | null]>,
@@ -22,7 +22,7 @@ test('each pass falls in the block its label names, and an unknown one stays out
   assert.equal(gpuPassBlockOf('Trillion3D material surfaces v1'), 'materials')
   assert.equal(gpuPassBlockOf('Trillion3D empty surfaces'), 'materials')
   assert.equal(gpuPassBlockOf(SURFACE_COLOUR_PASS), 'other')
-  assert.equal(gpuPassBlockOf(`${VSM_PASS_PREFIX}pass`), 'other')
+  assert.equal(gpuPassBlockOf(`${PAGED_SHADOW_PASS_PREFIX}pass`), 'other')
   assert.equal(gpuPassBlockOf('Trillion3D pass invented tomorrow'), undefined)
 })
 

@@ -25,8 +25,8 @@ export const sceneShownFog = (rt: Pick<WebgpuPagesRuntime, 'lights'>) =>
 /** The medium of the volume the scene's fog `fog` builds in a view that shows it: its own, unless the
  *  fog module is off (`fogRuns`), the run holds the quality `off`, draws no fog or the volume
  *  reaches nowhere; none where the scene has no volume, whose run's settings are not read. Every
- *  reader of the volume asks it — the volume, the sun's light function drawn for it, the light
- *  grid's lists behind the surfaces, the sampled lighting of its lights, the translucency volume
+ *  reader of the volume asks it — the volume, the sun's light pattern drawn for it, the light
+ *  grid's lists behind the surfaces, the sampled lighting of its lights, the translucent light volume
  *  it reads, the fog's row of the pass slots —, so the module off, none of them builds for it. */
 export function sceneMedium(rt: WebgpuPagesRuntime, fog: ResolvedHeightFog) {
   const medium = fog.volumetric

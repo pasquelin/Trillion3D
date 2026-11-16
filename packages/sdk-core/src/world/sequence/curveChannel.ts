@@ -1,5 +1,5 @@
 // A channel of numbers compiled for evaluation, and its value at a time: Unreal's
-// `TMovieSceneCurveChannelImpl::GetInterpolationForTime` (`MovieSceneCurveChannelImpl.cpp`) — the
+// — the
 // extrapolation outside the keys, the laps of a cycle, then the segment's interpolation: held,
 // a line, a cubic Bezier from the tangents, or a weighted cubic (`weightedCubic.ts`). Times in
 // seconds and tangents in units per second where Unreal counts ticks; the curve is the same. The
@@ -87,7 +87,7 @@ function segmentValue(c: CurveChannel, i: number, mirror: boolean) {
     v1 = c.values[i],
     v2 = c.values[j]
   let mode = c.interp[i]
-  // `Sequencer.LinearCubicInterpolation` 1: a linear key before a cubic one is a cubic segment.
+  // `SequenceEditor.LinearCubicInterpolation` 1: a linear key before a cubic one is a cubic segment.
   if (mode === LINEAR && c.interp[j] === CUBIC) mode = CUBIC
   const t1 = c.leave[i],
     t2 = c.arrive[j]

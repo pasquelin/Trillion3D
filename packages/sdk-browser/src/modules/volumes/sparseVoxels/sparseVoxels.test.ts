@@ -1,11 +1,11 @@
 // The sparse voxels: the plan of their generation, the parameters the passes read and the kernels' texts.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './allocateSparseVoxelsWgsl.ts'
+import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './allocateSparseCellsWgsl.ts'
 import { SV_ALLOCATE_TO_REFINE_WGSL } from './allocateToRefineWgsl.ts'
 import { SV_CLEAR_ALLOCATOR_WGSL } from './clearAllocatorWgsl.ts'
 import { SV_GROUP_ARGS_WGSL } from './groupArgsWgsl.ts'
-import { SV_FLUSH_REFINED_WGSL, SV_REFINE_SPARSE_VOXELS_WGSL } from './refineSparseVoxelsWgsl.ts'
+import { SV_FLUSH_REFINED_WGSL, SV_REFINE_SPARSE_VOXELS_WGSL } from './refineSparseCellsWgsl.ts'
 import { SV_BLAS_WGSL } from './sparseVoxelBlasWgsl.ts'
 import { packSparseVoxelParams, sparseVoxelParameterSlots } from './sparseVoxelEncode.ts'
 import {
@@ -64,12 +64,12 @@ test('each kernel text declares its entry point over the bindings its layout lis
     [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
   const cases: [string, string, number[]][] = [
     [SV_CLEAR_ALLOCATOR_WGSL, 'clearAllocator', [0]],
-    [SV_ALLOCATE_SPARSE_VOXELS_WGSL, 'allocateSparseVoxels', [0, 1, 2, 3]],
-    [SV_ALLOCATE_TO_REFINE_WGSL, 'allocateSparseVoxelsToRefine', [0, 1, 2, 3, 4, 5]],
-    [SV_REFINE_SPARSE_VOXELS_WGSL, 'refineSparseVoxels', [0, 1, 2, 3, 4, 5, 6, 7]],
+    [SV_ALLOCATE_SPARSE_VOXELS_WGSL, 'allocateSparseCells', [0, 1, 2, 3]],
+    [SV_ALLOCATE_TO_REFINE_WGSL, 'allocateSparseCellsToRefine', [0, 1, 2, 3, 4, 5]],
+    [SV_REFINE_SPARSE_VOXELS_WGSL, 'refineSparseCells', [0, 1, 2, 3, 4, 5, 6, 7]],
     [SV_FLUSH_REFINED_WGSL, 'flushRefinedVoxels', [0, 1, 2, 3, 4]],
     [SV_GROUP_ARGS_WGSL, 'groupArgs', [0, 1]],
-    [SV_BLAS_WGSL, 'createSparseVoxelBlas', [0, 1, 2, 3]],
+    [SV_BLAS_WGSL, 'createSparseCellBlas', [0, 1, 2, 3]],
   ]
   for (const [text, name, ids] of cases) {
     assert.deepEqual(entry(text), [name])

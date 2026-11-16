@@ -3,9 +3,9 @@ import { worldControls, type WorldControls } from '../camera.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { CONTROL_SETTINGS, ControlSetting, Controller } from './controlsSettings.ts'
 import { givenMoves, type CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
-import { pawnKind, pawnRound, type Pawn } from '../../../modules/pawn/engine.ts'
+import { avatarKind, avatarRound, type Avatar } from '../../../modules/avatar/engine.ts'
 import { families } from '../../host/families.ts'
-import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
+import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/armCameraSettings.ts'
 import { armOf } from './possession.ts'
 import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
 import type { CharacterSource } from './controlTargets.ts'
@@ -15,7 +15,7 @@ import type { Guides } from '../../../modules/guides/engine.ts'
  * The two halves of a step of `world.controls` as the world's loop runs them
  * (`frames/frames.ts`): `update` ahead of the frame — the input, a body, any other controller
  * whole — and `place` once the frame's animation and physics drew what an arm hangs from; `place`
- * is none for a controller with no arm, so a world with no pawn steps only `update`. Plain fields,
+ * is none for a controller with no arm, so a world with no avatar steps only `update`. Plain fields,
  * chosen again each time the controller in place changes (`fit`).
  */
 export interface ControlsLoop {
@@ -26,19 +26,19 @@ export interface ControlsLoop {
   readonly realTime: boolean
   update(delta: number): void
   place: (() => void) | undefined
-  /** The eyes of the pawn in hand — the character's included —, which the physics streams around
+  /** The eyes of the avatar in hand — the character's included —, which the physics streams around
    *  (`ViewTargetEyes`); none for any other controller, the camera being the view target. */
   eyes: ViewTargetEyes | undefined
   /** The controller in place changed — or none is, the controls disposed —: the halves that fit
    *  it, nothing advanced yet, nothing held of the one before. */
   fit(): void
-  /** Whether the controls wait for the pawn family (`ControlState.waiting`): a session opening
+  /** Whether the controls wait for the avatar family (`ControlState.waiting`): a session opening
    *  meanwhile loads it with its scene (`familyUse.ts`); no frame waits for it. */
   readonly waiting: boolean
 }
 
-/** What the pawn family's part of the controls asks of the handle (`createPawnHands`): a pawn
- *  whose body left the world let go of (`lost`), the physics a pawn's arm sweeps in, the guides
+/** What the avatar family's part of the controls asks of the handle (`createAvatarHands`): a avatar
+ *  whose body left the world let go of (`lost`), the physics a avatar's arm sweeps in, the guides
  *  an arm draws its markers with, where what a page's callback throws is told (`report`, the
  *  world's `diagnostic.error`). */
 export interface HandsDeps {
@@ -49,21 +49,21 @@ export interface HandsDeps {
 }
 
 /**
- * THE PAWN FAMILY'S PART OF `world.controls` (`modules/pawn/pawnHands.ts`), made once a controller
- * of the character or a pawn is: what a world that plays neither never fetches nor steps — the character
- * let go while a pawn is in hand (`park`, `resume`, `parked`, `end`), a pawn let go released
+ * THE AVATAR FAMILY'S PART OF `world.controls` (`modules/avatar/avatarHands.ts`), made once a controller
+ * of the character or a avatar is: what a world that plays neither never fetches nor steps — the character
+ * let go while a avatar is in hand (`park`, `resume`, `parked`, `end`), a avatar let go released
  * (`release`), the arm of the controller in place worked out again at a write and whether that
- * write moves the camera of what the player drives (`heard`), what a pawn's controller and the
- * character are handed — the pawn, its arm and probe, the world's guides, where a page's callback
- * that throws is told — (`bind`), a new camera followed (`follow`), the halves of the loop a pawn
+ * write moves the camera of what the player drives (`heard`), what a avatar's controller and the
+ * character are handed — the avatar, its arm and probe, the world's guides, where a page's callback
+ * that throws is told — (`bind`), a new camera followed (`follow`), the halves of the loop a avatar
  * steps (`fit`).
  */
-export interface PawnHands {
+export interface AvatarHands {
   readonly parked: Controller | null
   end(): void
   park(leaving: Controller | null): boolean
   resume(): Controller | null
-  release(pawn: Pawn): void
+  release(avatar: Avatar): void
   heard(name: string): boolean
   bind(live: Record<string, unknown>): void
   follow(camera: Camera): boolean
@@ -72,12 +72,12 @@ export interface PawnHands {
 
 /** The controller in place and how it is steered: which kind, whether it listens, whether it waits
  *  for its family and the family's round it hears (`round`, `hear`), whether the controls were
- *  disposed, the pawn family's part of them once it has come; and what `possess` holds
- *  (`possession.ts`): the pawn in hand while `kind` is `'pawn'`, the kind it took the controls
+ *  disposed, the avatar family's part of them once it has come; and what `possess` holds
+ *  (`possession.ts`): the avatar in hand while `kind` is `'avatar'`, the kind it took the controls
  *  from — which `unpossess` gives back —, and whether the body in hand was seen in a world — once
- *  it leaves it the pawn is let go, a controller made again meanwhile (a new camera) forgetting
- *  nothing. While the world's pawn module is off (`pawnsOff`, `modules/pawn/life/life.ts`), the
- *  character and a pawn are held as declared: none made, none waited for, nothing fetched. */
+ *  it leaves it the avatar is let go, a controller made again meanwhile (a new camera) forgetting
+ *  nothing. While the world's avatar module is off (`avatarsOff`, `modules/avatar/life/life.ts`), the
+ *  character and a avatar are held as declared: none made, none waited for, nothing fetched. */
 export type ControlState = {
   kind: WorldControls
   enabled: boolean
@@ -85,27 +85,27 @@ export type ControlState = {
   waiting: boolean
   round: Promise<void> | null
   disposed: boolean
-  hands: PawnHands | null
-  pawn: Pawn | null
+  hands: AvatarHands | null
+  avatar: Avatar | null
   before: WorldControls | null
   seen: boolean
-  pawnsOff: boolean
+  avatarsOff: boolean
 }
 
-/** The state of controls of `kind`, listening, nothing made yet, nothing in hand, the pawn module
+/** The state of controls of `kind`, listening, nothing made yet, nothing in hand, the avatar module
  *  running. */
 export const controlState = (kind: WorldControls): ControlState => ({
   ...{ kind, enabled: true, current: null, waiting: false, round: null, disposed: false },
-  ...{ hands: null, pawn: null, before: null, seen: false, pawnsOff: false },
+  ...{ hands: null, avatar: null, before: null, seen: false, avatarsOff: false },
 })
 
-/** The settings of the spring arm: a possessed pawn's own while one is in hand, and what the
- *  controller in place works its arm out of again at a write (`PawnHands.heard`). */
+/** The settings of the arm camera: a possessed avatar's own while one is in hand, and what the
+ *  controller in place works its arm out of again at a write (`AvatarHands.heard`). */
 export const ARM_SETTINGS: ReadonlySet<string> = new Set(Object.keys(CHARACTER_ARM_DEFAULTS))
 
 /** Whether the controller in place moves on its own — cruising, a stick input held, a turn, a
  *  character's input asking a walk, a jump or a crouch — or a setting changed moves the camera of
- *  what the player drives (`placed`, `PawnHands.heard`), and so is sent its first frame; the ones
+ *  what the player drives (`placed`, `AvatarHands.heard`), and so is sent its first frame; the ones
  *  after follow from its own `change`. */
 const wake = (
   state: ControlState,
@@ -118,41 +118,41 @@ const wake = (
   if (state.enabled && (moving || asked || live.autoRotate || placed)) invalidate()
 }
 
-/** Lets go of the controller in place: disposed, unless the pawn family keeps it — the character
- *  let go while a pawn is taken (`PawnHands.park`). */
+/** Lets go of the controller in place: disposed, unless the avatar family keeps it — the character
+ *  let go while a avatar is taken (`AvatarHands.park`). */
 function leave(state: ControlState) {
   const leaving = state.current
   state.current = null
   if (!state.hands?.park(leaving)) leaving?.dispose()
 }
 
-/** The controller of `state.kind`: the character kept standing, taken again (`PawnHands.resume`);
- *  or one made; or none while the pawn family it needs is on its way, its round heard (`hear`).
- *  No frame waits for it meanwhile. The pawn module off, the character and a pawn are made none and
+/** The controller of `state.kind`: the character kept standing, taken again (`AvatarHands.resume`);
+ *  or one made; or none while the avatar family it needs is on its way, its round heard (`hear`).
+ *  No frame waits for it meanwhile. The avatar module off, the character and a avatar are made none and
  *  waited for by no round: their family is never asked. */
 function take(state: ControlState, make: () => Controller | null, invalidate: () => void) {
   const resumed = state.hands?.resume() ?? null
-  const held = state.pawnsOff && pawnKind(state.kind)
+  const held = state.avatarsOff && avatarKind(state.kind)
   state.current = resumed ?? (held ? null : make())
-  state.waiting = !state.current && !held && pawnKind(state.kind)
+  state.waiting = !state.current && !held && avatarKind(state.kind)
   if (state.waiting) hear(state, invalidate)
   return resumed
 }
 
-/** The pawn family's round the controls wait on (`pawnRound`), started unless one is under way and
+/** The avatar family's round the controls wait on (`avatarRound`), started unless one is under way and
  *  heard once: come, it asks a frame (`invalidate`) while they still wait, which makes their
  *  controller (`controlsLoop.ts`); refused, nothing — the family told it once. The controls wait on:
  *  a rebuild then — a kind or a possession set, a new camera — starts the next round, heard in
  *  turn, the one asker of the family on the controls' side. */
 function hear(state: ControlState, invalidate: () => void) {
-  const round = pawnRound()
+  const round = avatarRound()
   if (round === state.round) return
   state.round = round
-  void round.then(() => state.waiting && families.pawn.arrived && invalidate())
+  void round.then(() => state.waiting && families.avatar.arrived && invalidate())
 }
 
 /** The settings kept, handed on to the controller in place and to each one `kind` makes, and the
- *  controller made again — the character let go while a pawn is in hand kept standing, taken again
+ *  controller made again — the character let go while a avatar is in hand kept standing, taken again
  *  —, `made` told each time. */
 export function controllerSlot(
   state: ControlState,
@@ -164,10 +164,10 @@ export function controllerSlot(
   settings: Record<ControlSetting, unknown>,
   made: () => void,
 ) {
-  /** The arm a write of `name` reaches: the pawn's in hand, from the call that took it — its
+  /** The arm a write of `name` reaches: the avatar's in hand, from the call that took it — its
    *  controller made or not —, else the kept settings. */
   const holder = (name: string): Record<string, unknown> =>
-    state.pawn && ARM_SETTINGS.has(name) ? (armOf(state.pawn) as never) : settings
+    state.avatar && ARM_SETTINGS.has(name) ? (armOf(state.avatar) as never) : settings
   /** Hands every kept setting to the controller in place, where it has them; an arm works its
    *  plan out of them. */
   const bound = (live: Controller) => {

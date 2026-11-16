@@ -19,9 +19,9 @@ import {
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 import { viewState } from '../../frame/backend/state/viewState.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { encodeHairSkyAo, releaseHairSkyAo } from '../hair/skyAo/engine.ts'
 import { occlusionMode, occlusionRuns } from './wanted.ts'
 import { discMethod } from './discFrame.ts'
@@ -214,7 +214,7 @@ function neededOf(rt: WebgpuPagesRuntime, state: AmbientOcclusion) {
 }
 
 /** What the lighting does with the occlusion this image (`DeferredLighting.setAmbientOcclusion`) in a mode that draws it:
- *  the mode's code — 1 for the scene's emission and sky light, 2 for the screen probes' light — and the share it
+ *  the mode's code — 1 for the scene's emission and sky light, 2 for the view probes' light — and the share it
  *  applies at, written on the state. */
 function applyOf(
   rt: WebgpuPagesRuntime,
@@ -225,7 +225,7 @@ function applyOf(
   state.amount =
     mode === 'scene'
       ? state.settings.staticFraction
-      : readScreenProbeSetting(rt, 'screenProbeOcclusionIntensity')
+      : readViewProbeSetting(rt, 'viewProbeOcclusionIntensity')
 }
 
 /** The module off (`occlusionRuns`): what the view still holds of the occlusion given back

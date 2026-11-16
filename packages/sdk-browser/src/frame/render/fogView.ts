@@ -19,10 +19,10 @@ const look = frameRecord({ perspective: true, eyeHeight: 0 } as FogViewLook)
 const published = new WeakMap<GPUBuffer, Float32Array>()
 
 /** Whether the view drawn now does not show the height fog `fog`: a view of the page by its
- *  `inMainView`, a capture of the scene that lights it (`ViewOverrides.reflectionCapture`) by its
- *  `inReflectionCaptures`. */
+ *  `inMainView`, a capture of the scene that lights it (`ViewOverrides.cubeCapture`) by its
+ *  `inCubeCaptures`. */
 export const fogHiddenIn = (rt: Pick<WebgpuPagesRuntime, 'views'>, fog: ResolvedHeightFog) =>
-  !(rt.views.active.overrides.reflectionCapture ? fog.inReflectionCaptures : fog.inMainView)
+  !(rt.views.active.overrides.cubeCapture ? fog.inCubeCaptures : fog.inMainView)
 
 /** The view block written into the light buffer (`LIGHT_BUFFER_AT.fogView`), where the programs
  *  that read the fog find the image's cells — from the frame the volume was built with, or zero

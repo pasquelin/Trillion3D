@@ -100,7 +100,7 @@ world.shadows = { rayTracedShadowsDenoiser: false }
 
 **Ray-traced sky light** (off by default): [its own page](../ray-traced-sky-light.md).
 
-Rays honour lighting channels and a tube's capsule, and let back faces of surfaces light goes
+Rays honour light groups and a tube's capsule, and let back faces of surfaces light goes
 through (eye, thin two-sided sheet, subsurface pixel) be lit; a subsurface or hair pixel's shadow
 takes the light getting through its thickness.
 
@@ -111,7 +111,7 @@ takes the light getting through its thickness.
   see-through surface lit with `translucencyLighting: 'forward'` (opaque gets the lights' own rays), or
   transmissive: a ray of a fifth of screen half height toward every light through opaque depth,
   whatever light length, `castShadow` or view `contactShadows` say, with the light's intensities.
-  Single-layer water casts none; a surface lit from the translucency lighting volume has no light
+  Thin water casts none; a surface lit from the translucent light volume has no light
   to cast toward.
 
 ```js

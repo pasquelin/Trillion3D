@@ -13,11 +13,11 @@ import { encodeVoxelGridPhase } from './voxelGridFrame.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 
 /**
- * THE HETEROGENEOUS VOLUMES IN THE FRAME (`HeterogeneousVolumes.cpp:403-410`). The `shadows` phase builds the maps of the volumes' cast
+ * THE DENSITY VOLUMES IN THE FRAME. The `shadows` phase builds the maps of the volumes' cast
  * shadows before the lights are applied; the `image` phase renders each volume, nearest first, into the volumes' image (the
  * lighting cache over its bounds, then the march of each pixel's ray), brings it back to the view's size and lays it over the lit
  * image (`liveShadingCompose.ts`). A scene with no volume, or whose settings turn them off, encodes no pass and holds no resource.
- * The defaults follow the reference's highest scalability (`LiveShadingPipeline.cpp:77`).
+ * The defaults follow the reference's highest scalability.
  */
 
 /** The maps the `shadows` phase built, packed in the buffer the lit passes read (`volumeShadowRead.ts`). */
@@ -39,7 +39,7 @@ function finishShadows(c: FrameContext) {
     held,
     c.device,
     c.encoder,
-    settings('heterogeneousVolumesShadowsPrecision'),
+    settings('densityVolumesShadowsPrecision'),
     shadow.jobOf,
   )
   publishHeterogeneousShadowBuffer(c.rt.gpu, held.packedMaps)
@@ -52,7 +52,7 @@ function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
     // The image being encoded may still name it.
     if (held.camera) retire(device, held.camera.texture)
     const texture = device.createTexture({
-      label: 'Trillion3D heterogeneous volume camera map',
+      label: 'Trillion3D density volume camera map',
       size: [scaled[0], scaled[1], 2],
       format: HV_FORMAT,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
@@ -70,11 +70,11 @@ function publishCameraMap(c: FrameContext, maps: [GPUTexture, GPUTexture]) {
 }
 
 /**
- * Encodes the heterogeneous volumes of the scene, none where there is none. The `shadows` phase, before the lights are
+ * Encodes the density volumes of the scene, none where there is none. The `shadows` phase, before the lights are
  * applied, builds the maps of the volumes' shadows (`Shadows`, published by `volumeShadowRead.ts`); the `image` phase
  * lays the volumes over the lit image.
  */
-export function encodeHeterogeneousVolumes(
+export function encodeDensityVolumes(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,

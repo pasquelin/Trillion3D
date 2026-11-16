@@ -181,7 +181,7 @@ const countedAhead = new WeakMap<WebgpuPagesRuntime, number>()
 /**
  * Counts the main view's image about to be drawn: its scale controller reads the display's cadence at the frame's start, and the image is
  * numbered among the main view's. The image's entry does it (`ahead` false); a pass that must know the size of the image before then
- * (the custom depth) does it first (`ahead`), and the entry of the same frame leaves it as done. An image withheld while the view loads
+ * (the marked depth) does it first (`ahead`), and the entry of the same frame leaves it as done. An image withheld while the view loads
  * (`../../loop/firstImage.ts`, read as the last image left it) paces nothing.
  */
 export function countMainImage(rt: WebgpuPagesRuntime, ahead = false) {

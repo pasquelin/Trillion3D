@@ -1,6 +1,6 @@
 // A page whose source let it go for good (`PageRec.left`) is resident no more and its cluster
 // record let go, though its slot stays — another source of its primitive reads the same address
-// (`clusterResidency.ts`): the classes it wore leave the image's and the cards' counts, which the
+// (`clusterResidency.ts`): the classes it wore leave the image's and the imprints' counts, which the
 // classes of the graphs are let go by (`../../frame/loop/framePipelines.ts`). Where only a slot
 // given back let a record go: a mesh given another material kept its old record, and its class,
 // for the session's life.
@@ -23,7 +23,7 @@ const CLASS = new Map([
 
 test('a page let go for good leaves the counts and its record, its slot kept', () => {
   const classes = createPresentClasses(),
-    cardClasses = createPresentClasses()
+    imprintClasses = createPresentClasses()
   const clusters = createClusterState(PAGES, undefined, () => 0)
   const residency = createClusterResidency({
     clusters,
@@ -45,7 +45,7 @@ test('a page let go for good leaves the counts and its record, its slot kept', (
     }),
     classes,
     drawnClasses: createPresentClasses(),
-    cardClasses,
+    imprintClasses,
     displacedClasses: createPresentClasses(),
     casterClocks: createPresentClasses(),
     onResidenceChange() {},
@@ -53,13 +53,13 @@ test('a page let go for good leaves the counts and its record, its slot kept', (
   PAGES.forEach((_, i) => clusters.touchPage(i))
   residency.sync()
   assert.deepEqual([...classes.counts.keys()].sort(), [3, 5])
-  assert.deepEqual([...cardClasses.counts.keys()].sort(), [3, 5])
+  assert.deepEqual([...imprintClasses.counts.keys()].sort(), [3, 5])
   // Let go for good, named by its source; the slot still holds the address.
   PAGES[1].left = true
   clusters.touchPage(1)
   assert.equal(residency.sync(), true)
   assert.deepEqual([...classes.counts.keys()], [3], 'the image shades the kept one alone')
-  assert.deepEqual([...cardClasses.counts.keys()], [3], 'and so does a capture')
+  assert.deepEqual([...imprintClasses.counts.keys()], [3], 'and so does a capture')
   assert.deepEqual([clusters.residentFlag(0), clusters.residentFlag(1)], [1, 0])
   assert.equal(clusters.candidateCount, 1)
   assert.equal(shadowCasterCount(clusters), 1)

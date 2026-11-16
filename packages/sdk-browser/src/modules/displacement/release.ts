@@ -17,6 +17,6 @@ export function releaseDisplacement(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (!device) return false
   const held = releaseEveryView(rt, (vis) => !!vis.gpuRaster?.releaseTessellation(device), 'vis')
-  forgetShadowTessellation(rt.lights.vsm?.res)
+  forgetShadowTessellation(rt.lights.pagedShadow?.res)
   return held
 }

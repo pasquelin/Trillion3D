@@ -1,7 +1,7 @@
 # Ragdoll
 
 A skinned model gets the ragdoll fitted to its skin at compile time: Unreal's Create Physics Asset
-(`FPhysicsAssetUtils::CreateFromSkeletalMesh`) run by the compiler. It is written into
+ run by the compiler. It is written into
 [`scene-tables.json`](../format/prepared-scene-tables.md#prepared-scene-tables) as `ragdoll` and read
 as `model.skeleton.ragdoll` (`RagdollAsset`, `core/physics/ragdoll/ragdollAsset.ts`): a capsule for
 each bone that counts, the swing-twist joint to its parent part, its mass and its role in the body.
@@ -219,7 +219,7 @@ below), its default the law's own value.
 | `minWeldSize` | 0 to 10: the size, metres, under which a bone is passed over (`MinWeldSize`) | `0.000001` |
 | `minVertices` | Whole 1 to 1000000: the fewest vertices a part holds | `8` |
 | `vertexWeight` | `dominant` or `any`: the bones a vertex counts for (`VertWeight`) | `dominant` |
-| `bodyForAll` | Every bone with a vertex makes a part (`bBodyForAll`) | `false` |
+| `bodyForAll` | Every bone with a vertex makes a part | `false` |
 | `radiusPercentile` | 0.5 to 1: the share of a part's vertices its radius reaches | `0.99` |
 | `mass` | 0.001 to 100000: the kilograms of a body `referenceHeight` tall | `75` |
 | `boneSnap` | 0 to 90: degrees the vertices' principal axis may lie off the bone for a capsule to follow it | `30` |
@@ -261,6 +261,6 @@ this very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invoc
 `ragdoll`, compiling nothing else; `--fit-ragdoll=[ranks]` makes the bones of those node ranks parts
 too (`forced`: never folded by their name, never joined to their parent, kept whatever their size
 while they hold a vertex — their own or the bones' that join them —, as Unreal's `MakeNewBody` with
-`bIncludeChildBones`), the merge's retry asking about the other bones alone, in the compiler's
+), the merge's retry asking about the other bones alone, in the compiler's
 module in a page too ([In a browser](in-a-browser.md#in-a-browser)); the page binds and refits
 it: [Ragdolls](../PHYSICS.md#ragdolls).

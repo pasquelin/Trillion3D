@@ -38,7 +38,7 @@ export function createSessionHost(
     },
     force(body, force, point) {
       // A zero force through the centre of mass is no push and wakes nothing, as Unreal's AddForce
-      // (`FChaosStateOps::AddForce`); through a point, as a torque, it wakes the body as there.
+      //through a point, as a torque, it wakes the body as there.
       if (!point && force.x === 0 && force.y === 0 && force.z === 0) return
       pushes.force(body, force, point)
       invalidate()

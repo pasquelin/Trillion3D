@@ -10,13 +10,13 @@
 // A second scene, the same one far from the eye and compiled with two HLOD levels, has HLOD actors, a directory of them and
 // cells whose words say which the cut draws: 4096 rays aimed at the drawn actors' triangles are cast, and each hit's distance,
 // triangle and object are compared with the oracle's, which takes the actors' triangles from their records one by one and the
-// object from the roots the surface cache follows, never through the directory nor the cells' words the trace reads.
+// object from the roots the surface atlas follows, never through the directory nor the cells' words the trace reads.
 //
 // A ray that passes within a hair of a triangle's edge is grazing — the oracle's answer then differs
 // when the triangles are grown or shrunk by 1e-4 in barycentric coordinates — and is counted, not
 // compared: at most 0.5 % of the rays. The rays and the kernel are in `sceneTraceRays.ts`, the
-// comparisons in `sceneTraceCompare.ts` and the held view in `sceneTraceHeld.ts`; the card shadows'
-// chain is the proof `card-shadow-chain.gpu.ts`.
+// comparisons in `sceneTraceCompare.ts` and the held view in `sceneTraceHeld.ts`; the imprint shadows'
+// chain is the proof `imprint-shadow-chain.gpu.ts`.
 //
 //   node bench/dawn/proofs.ts tests/gpu/rays/scene-trace.gpu.ts
 import test from 'node:test'

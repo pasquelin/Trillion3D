@@ -17,12 +17,12 @@ import {
   addLight,
   assignDrawn,
   assignFade,
-  assignLightFunction,
+  assignLightPattern,
   assignLightProfile,
   assignRectAtlasSlot,
   assignSlice,
   createLightTable,
-  lightFunctionOf,
+  lightPatternOf,
   lightProfileSliceOf,
   rectAtlasSlotOf,
   removeLight,
@@ -73,8 +73,8 @@ function layoutReaders(table: LightTable) {
     },
     /** The shadow atlas slice of the light in `slot`, read from the packed buffer. */
     sliceOf: (slot: number) => sliceOf(table, slot),
-    /** The index of the light function the light in `slot` reads, 0 for none. */
-    lightFunctionOf: (slot: number) => lightFunctionOf(table, slot),
+    /** The index of the light pattern the light in `slot` reads, 0 for none. */
+    lightPatternOf: (slot: number) => lightPatternOf(table, slot),
     /** The atlas slice of a light's profile, held in its kind word; −1 for none. */
     lightProfileSliceOf: (slot: number) => lightProfileSliceOf(table, slot),
     /** Bumped when a light that names a profile is added or removed, or a light's profile changes: the profile atlas follows it. */
@@ -87,8 +87,8 @@ function layoutReaders(table: LightTable) {
     get rectAtlasEpoch() {
       return table.rectAtlasEpoch
     },
-    /** Lights that wear a light function material. */
-    get lightFunctionCount() {
+    /** Lights that wear a light pattern material. */
+    get lightPatternCount() {
       return table.wearing
     },
     /** A light's kind (`LIGHT_KIND`), read from the buffer as its slice is. */
@@ -232,8 +232,8 @@ function writers(table: LightTable, simple: SimpleLights) {
     /** Records the share of its strength the view leaves a light (`lightFade`) in its strength lane, without a change of the lights: whether
      *  the lane changed (`assignFade`). */
     assignFade: (slot: number, share: number) => assignFade(table, slot, share),
-    /** Records the light function the light in `slot` reads, 0 for none, changing nothing else. */
-    assignLightFunction: (slot: number, index: number) => assignLightFunction(table, slot, index),
+    /** Records the light pattern the light in `slot` reads, 0 for none, changing nothing else. */
+    assignLightPattern: (slot: number, index: number) => assignLightPattern(table, slot, index),
     /** Records the atlas slice of the profile the light in `slot` names (-1 for none). */
     assignLightProfile: (slot: number, slice: number) => assignLightProfile(table, slot, slice),
     /** Records the slot of the picture the rect in `slot` names in the atlas. */
@@ -260,7 +260,7 @@ export function createSceneLightStore() {
     {
       /** The simple lights of the image, handed to the GPU after the store's own (`simpleLights.ts`). */
       simple,
-      /** Replaces the image's simple lights (`SimpleLightEntry`). */
+      /** Replaces the image's simple lights (`BasicLightEntry`). */
       setSimpleLights: simple.set,
     },
     writers(table, simple),

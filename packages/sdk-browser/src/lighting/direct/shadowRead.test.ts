@@ -99,7 +99,7 @@ test('a rectangle’s shadow is read at its slot where the surface faces it, and
   assert.equal(facing.reads.length, 1, 'the shadow was read')
   assert.equal(facing.reads[0][0], 7, 'at the light’s slot')
   assert.deepEqual([facing.reads[0][3], facing.reads[0][4]], [[0, 1, 0], true], 'facing it')
-  // Turned away, as the projection culls it (`vsmFacesAwayFromLocal`): the read asks for no share.
+  // Turned away, as the projection culls it (`pagedShadowFacesAwayFromLocal`): the read asks for no share.
   const away = rectLit({ share: 0.5, normal: [0, -1, 0] })
   assert.deepEqual([away.reads[0][3], away.reads[0][4]], [[0, -1, 0], false], 'turned away')
   assert.deepEqual(away.lit, [0, 0, 0], 'a surface turned away is not lit')
@@ -111,7 +111,7 @@ test('a rectangle’s shadow is read at its slot where the surface faces it, and
     'lit from behind',
   )
   // The source radius is half the width: a normal a little past edge-on faces a wide rectangle
-  // (its disk spans the horizon, `vsmFacesAwayFromLocal`) and turns away from a narrow one.
+  // (its disk spans the horizon, `pagedShadowFacesAwayFromLocal`) and turns away from a narrow one.
   const slant: V = [0.9539392, -0.3, 0]
   assert.equal(rectLit({ share: 1, normal: slant }).reads[0][4], true, 'a rectangle 2 m wide')
   assert.equal(rectLit({ share: 1, normal: slant, halfWidth: 0.1 }).reads[0][4], false, '0.2 m')
@@ -164,9 +164,9 @@ function translucentRead(
       ...K,
       translucentShadowBits: bits,
       shadowSkipSun: skipSun,
-      vsmView: { lights: [{ kind: K.LIGHT_KIND_DIRECTIONAL }, { kind: K.LIGHT_KIND_SPOT }] },
-      vsmTraceFactor: () => 0.25,
-      vsmSampleFactor: () => 0.75,
+      pagedShadowView: { lights: [{ kind: K.LIGHT_KIND_DIRECTIONAL }, { kind: K.LIGHT_KIND_SPOT }] },
+      pagedShadowTraceFactor: () => 0.25,
+      pagedShadowSampleFactor: () => 0.75,
     },
   )
   // Record 0 is the sun's, record 1 the spot's: the slice carries the record and the sun's flag.
@@ -181,8 +181,8 @@ test('with classic shadow maps a translucent surface reads every light by the cl
   }
   // The program holds the classic trace and no one-sample read.
   const text = wgslModule(directShadowWgsl({ pass: 'blend', classic: true }))
-  assert.ok(text.includes('vsmTraceFactor'))
-  assert.ok(!text.includes('fn vsmSampleFactor('))
+  assert.ok(text.includes('pagedShadowTraceFactor'))
+  assert.ok(!text.includes('fn pagedShadowSampleFactor('))
 })
 
 const asking = (own: Partial<TranslucentMaterialShadow>) => ({
@@ -230,13 +230,13 @@ test('the program holds the marks and the code of what its surfaces ask, and non
     wgslModule(directShadowWgsl(options))
   const plain = text({})
   assert.equal(text(asking({})), plain, 'a scene that asks nothing holds the same text')
-  assert.doesNotMatch(plain, /translucentShadowBits|vsmTraceFactor/)
+  assert.doesNotMatch(plain, /translucentShadowBits|pagedShadowTraceFactor/)
   const both = text(asking({ directionalTrace: true }))
   assert.match(both, /var<private> translucentShadowBits:u32=0u;/)
-  assert.match(both, /fn vsmTraceFactor\(/)
-  assert.match(both, /fn vsmSampleFactor\(/)
-  assert.equal(both.match(/\bfn vsmTraceAt\(/g)?.length, 1, 'one pixel setter beside the trace')
+  assert.match(both, /fn pagedShadowTraceFactor\(/)
+  assert.match(both, /fn pagedShadowSampleFactor\(/)
+  assert.equal(both.match(/\bfn pagedShadowTraceAt\(/g)?.length, 1, 'one pixel setter beside the trace')
   const own = text(asking({ local: true }))
-  assert.doesNotMatch(own, /fn vsmTraceFactor\(/)
+  assert.doesNotMatch(own, /fn pagedShadowTraceFactor\(/)
   assert.match(own, /LIGHT_KIND_DIRECTIONAL/)
 })

@@ -57,7 +57,7 @@ test('a transmissive surface is translucent, bends its rays and lets its attenua
   ])
   assert.equal(words[A.ior], 1.5)
   assert.deepEqual([...words.subarray(A.through, A.through + 3)], [0.5, 1, 1])
-  // Not blended, it stands in the cards as well (`showsInCards`).
+  // Not blended, it stands in the imprints as well (`showsInImprints`).
   assert.equal(
     flagsOf(words, 0),
     TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent | TRACED_MATERIAL_FLAGS.carded,
@@ -85,7 +85,7 @@ test('a blended surface is translucent with its opacity as coverage and lets not
   assert.ok((flagsOf(words, 0)! & TRACED_MATERIAL_FLAGS.translucent) !== 0)
 })
 
-test('a transmissive pane stands in the cards, a blended surface, water and an opaque one do not', () => {
+test('a transmissive pane stands in the imprints, a blended surface, water and an opaque one do not', () => {
   const surface = {
     baseColor: [1, 1, 1],
     metalness: 0,

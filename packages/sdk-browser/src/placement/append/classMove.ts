@@ -8,7 +8,7 @@
  * those its records already fill in the pool: none is read again, and the new records are resident
  * exactly where the old ones are. The old generation draws meanwhile; the two change hands in the
  * one step a join lands in, between two images (`classMoveSettle.ts`) — as the GPU scene adds and
- * removes primitives together before the frame that draws them (`FScene::UpdateAllPrimitiveSceneInfos`)
+ * removes primitives together before the frame that draws them
  * —: no image without the source, none with it twice.
  *
  * The last write wins: a move in flight reads the class its source asks when it ends — a later

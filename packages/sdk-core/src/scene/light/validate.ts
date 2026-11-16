@@ -2,16 +2,16 @@ import { EngineError } from '../../contracts/cache.ts'
 import { LIGHT_KIND, type SceneLight } from './contracts.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import {
-  internLightingChannels,
-  lightingChannelsRefusal,
-} from '../../contracts/lightingChannelsAbi.ts'
+  internLightGroups,
+  lightGroupsRefusal,
+} from '../../contracts/lightGroupsAbi.ts'
 import { normalized, requiredDirection, unused, vector, direction } from './validateBasics.ts'
 import { LAMP_ONLY, validateLampFields } from './validateLamp.ts'
 import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
 import { settingFits, settingTakes } from '../../contracts/settingRules.ts'
 import { ruledValue, validateRuledNumber } from './ruledFields.ts'
 import { validateFogFields, validateMobility } from './validateFog.ts'
-import { validateLightFunction } from './lightFunction.ts'
+import { validateLightPattern } from './lightPattern.ts'
 import { validateLightSettings } from './validateSettings.ts'
 import { validateLightShadow } from './lightShadow.ts'
 import { refuseLightProfile, validateLightProfile } from './lightProfile.ts'
@@ -85,14 +85,14 @@ function validateCascadeFields(light: SceneLight, validated: SceneLight) {
   validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowSlopeBias)
   validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowSharpen)
 }
-/** `lightingChannels`, copied onto `validated` when given: a set of the three channels. */
-function validateLightingChannels(light: SceneLight, validated: SceneLight) {
-  const { id, lightingChannels } = light
-  if (lightingChannels === undefined) return
-  const problem = lightingChannelsRefusal('lightingChannels', lightingChannels)
+/** `lightGroups`, copied onto `validated` when given: a set of the three channels. */
+function validateLightGroups(light: SceneLight, validated: SceneLight) {
+  const { id, lightGroups } = light
+  if (lightGroups === undefined) return
+  const problem = lightGroupsRefusal('lightGroups', lightGroups)
   if (problem)
-    throw new EngineError('INVALID_SCENE_LIGHT', `${id}: ${problem}`, { lightingChannels })
-  validated.lightingChannels = internLightingChannels(lightingChannels)
+    throw new EngineError('INVALID_SCENE_LIGHT', `${id}: ${problem}`, { lightGroups })
+  validated.lightGroups = internLightGroups(lightGroups)
 }
 /** The temperature of a light: whether its colour follows it, and the kelvin (a finite number,
  *  read between 1000 and 15000 where the colour is made). */
@@ -185,10 +185,10 @@ export function validateSceneLight(light: SceneLight): SceneLight {
   validateSwitch(light, validated, 'castTranslucentShadows')
   validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.hairDeepShadowLayerDistribution)
   validateCascadeFields(light, validated)
-  validateLightingChannels(light, validated)
+  validateLightGroups(light, validated)
   validateFogFields(light, validated)
   validateMobility(light, validated)
-  validateLightFunction(light, validated)
+  validateLightPattern(light, validated)
   validateLightSettings(light, validated)
   validateLightShadow(light, validated)
   if (light.kind !== 'rect')

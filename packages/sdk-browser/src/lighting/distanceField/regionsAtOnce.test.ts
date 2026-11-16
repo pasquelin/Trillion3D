@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   clipmapMipResolution,
   clipmapResolution,
@@ -16,15 +16,15 @@ import {
   pageTableClipmapResolution,
   sizeForTraces,
   updatesThisFrame,
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  WORLD_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { CACHE_FULL, CACHE_STATIC } from './objectTracker.ts'
 import { pageSizeOf, reaches, type UpdateBound, type Vec3 } from './regionBounds.ts'
 import { createRegionState, endFrame, planRegions, type ClipmapPlan } from './updateRegions.ts'
 
 // The field's sizes while rays are marched through it, as the probes' traces ask: six clipmaps.
-const settings = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {})
+const settings = resolveSettings(WORLD_FIELD_RULES, {})
 sizeForTraces(settings)
 const clipmaps = numClipmaps(settings)
 const EYE: Vec3 = [0, 170, 0]

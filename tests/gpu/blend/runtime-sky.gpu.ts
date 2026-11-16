@@ -59,7 +59,7 @@ test('a sky material the page made is drawn as a sky, live', async () => {
   assert.ok(gg! > gr!, `under the green dome, the box leans to it: ${gr} red, ${gg} green`)
 })
 
-// The faces of the capture drew again for the scene's own light (the surface cache's work, the histories), each
+// The faces of the capture drew again for the scene's own light (the surface atlas's work, the histories), each
 // breaking the main view, whose histories began again: a dome and a real-time sky light never held, and the light
 // never reached the floor. A sun taken away left the probes it had made unworked and read: a real-time sky light that
 // came after left the floor black, and a sky light taken away left it lit. Probes of the surface's side alone

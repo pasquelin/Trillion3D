@@ -18,7 +18,7 @@ import type { SkyLightTargets } from './targets.ts'
  * buffer at a slot of its own, `slot` counting them in a frame (`beginFrame`).
  */
 /** What the mips and the filter read of a capture's targets: the cube's side and mips, the block of the filter and the bind groups of the
- *  passes — the downsample of each mip, the convolve of each filtered cube (`w`) and mip — which the sky light's targets and a reflection
+ *  passes — the downsample of each mip, the convolve of each filtered cube (`w`) and mip — which the sky light's targets and a cube
  *  capture's array both make. */
 export type FilterTargets = Pick<SkyLightTargets, 'width' | 'mips'> & {
   readonly blocks: Pick<SkyLightTargets['blocks'], 'filter'>

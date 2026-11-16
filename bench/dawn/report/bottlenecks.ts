@@ -92,7 +92,7 @@ export function floorsOf(pass: Pick<BenchPass, 'encoded' | 'kind'>, machine: Mac
   const { encoded } = pass
   const launch = encoded.invocations / machine.threadsPerMs
   const stores = encoded.attachBytes / machine.attachmentGBs / 1e6
-  // A pass of many batches (`vsm.raster *`) pays each batch's fixed cost.
+  // A pass of many batches (`pagedShadow.raster *`) pays each batch's fixed cost.
   const fixed =
     machine.passMs * Math.max(1, encoded.batches) +
     (pass.kind === 'compute' ? encoded.calls * machine.dispatchMs : 0)

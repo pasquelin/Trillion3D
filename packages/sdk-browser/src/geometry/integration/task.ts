@@ -15,18 +15,18 @@ import type {
 } from '../../../../sdk-core/src/page/integrationContracts.ts'
 import type { PageIntegrationPlan } from '../../../../sdk-core/src/page/integrationPlan.ts'
 
-/** The cards a runner keeps, the latest asked: a page made at run time has an address of its own,
+/** The imprints a runner keeps, the latest asked: a page made at run time has an address of its own,
  *  never given twice (`../streaming/served.ts`), and a page that cuts again and again would keep
- *  every card it ever made. */
+ *  every imprint it ever made. */
 export const PAGE_SPECS_KEPT = 4096
 
 /**
  * Integration-contract task, once for both transports: the worker runs it on its thread, the
  * fallback runs it on the main thread, and both return the same answer.
  *
- * The runner keeps the card of each address: it depends only on the catalogue, so the second
- * arrival of the same request has only an integer left to send. It keeps the cards of the
- * `PAGE_SPECS_KEPT` addresses asked last. An arrival whose card is missing — never sent, or let
+ * The runner keeps the imprint of each address: it depends only on the catalogue, so the second
+ * arrival of the same request has only an integer left to send. It keeps the imprints of the
+ * `PAGE_SPECS_KEPT` addresses asked last. An arrival whose imprint is missing — never sent, or let
  * go — is refused rather than guessed: the caller then falls back in-line, with its own.
  */
 export function createPageIntegrationRunner() {
@@ -73,9 +73,9 @@ export function createPageIntegrationRunner() {
   return {
     run,
     transferOf,
-    /** Whether the card of `url` is kept: an arrival of it needs none. */
+    /** Whether the imprint of `url` is kept: an arrival of it needs none. */
     knows: (url: string) => specsByUrl.has(url),
-    /** Lets go of every card: the page's last session closed. */
+    /** Lets go of every imprint: the page's last session closed. */
     forget: () => specsByUrl.clear(),
   }
 }

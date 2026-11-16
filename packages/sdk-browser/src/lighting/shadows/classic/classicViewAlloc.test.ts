@@ -8,15 +8,15 @@
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../pagedShadow/mapSettings.ts'
 import { DEFAULT_SUN_CASCADES, shadowFadeoutOf } from './cascadeSplits.ts'
 import { CLASSIC_VEC4S, writeClassicView, writeFieldReach } from './classicView.ts'
 
 test('a classic view’s block is written at each frame with nothing allocated, its words as before', () => {
   const settings = {
-    ...VSM_DEFAULT_SHADOWS,
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
     distanceFieldShadowing: true,
-    distanceFieldShadowQuality: 1,
+    fieldShadowQuality: 1,
   }
   // A sun whose distance-field cascade reaches past its cascades, and one at its defaults.
   const classic = {

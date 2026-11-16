@@ -5,7 +5,7 @@ import { blendWpo } from '../visibility/shader/wpoSets.ts'
 import { TRANSLUCENT_RECT_LIGHTS_DEFAULT, blendShader, type TranslucentScene } from './shader.ts'
 import type { VertexReads } from './cloudVertexText.ts'
 import type { BlendGpuItem } from './state.ts'
-import { contactShadowsOf, translucencyVolumeOf } from '../materials/surface/blendLightSource.ts'
+import { contactShadowsOf, translucentLightVolumeOf } from '../materials/surface/blendLightSource.ts'
 import {
   declaredBlendVariants,
   dualSource,
@@ -106,7 +106,7 @@ type BlendProgramSetup = {
   programs: () => ForwardVariants<BlendProgram>
   /** The front stages every program draws its front pass with (`createFrontStages`). */
   front: ReturnType<typeof createFrontStages>
-  /** The stage that marks the radiance cache's cells the transparents read (`createRadianceMarkStage`). */
+  /** The stage that marks the probe cache's cells the transparents read (`createRadianceMarkStage`). */
   radianceMark: ReturnType<typeof createRadianceMarkStage>
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
@@ -121,17 +121,17 @@ type BlendProgramSetup = {
   /** How the programs' modules cut at a view's plane (`../gpu/core/clipDistances.ts`): none, they
    *  hold none of that code. */
   clipping?: Clipping
-  /** Whether the programs hold the local fog volumes' code (the project switch
-   *  `localFogVolumeSupport`): none, they hold none of it. */
+  /** Whether the programs hold the fog spheres' code (the project switch
+   *  `fogSphereSupport`): none, they hold none of it. */
   localFog: boolean
   /** What the programs' vertex stage reads (`VertexReads`): the clouds' shade and the cloud image
    *  (`cloudVertex.ts`) when the project switch `cloudShadowOnTranslucent` is on or the scene holds a
    *  surface whose material has `cloudFog` (`cloudFogOf`), and the fog of the surfaces whose fog is per vertex
    *  (`fogVertexOf`); of either not read, the programs hold none of that code, and the fragment works every fog out. */
   reads: VertexReads
-  /** Whether the programs read the translucency lighting volume (`translucencyVolumeOf`): the scene
+  /** Whether the programs read the translucent light volume (`translucentLightVolumeOf`): the scene
    *  holds a surface lit from it; none, they hold none of that code. */
-  translucencyVolume: boolean
+  translucentLightVolume: boolean
   /** How the programs' fragments read a light's shadow, the project switches
    *  `shadowTranslucentQuality` and `shadowTranslucentLocalLights` (`TranslucentShadow`), and what
    *  some surface of the scene asks of its own (`translucentShadowOf`), the water's included. */
@@ -140,11 +140,11 @@ type BlendProgramSetup = {
    *  project switch `translucentRectLights`, and whether they hold the contact shadows' code, for the surfaces whose material asks
    *  (`contactShadowsOf`). */
   scene: TranslucentScene
-  /** Whether the scene holds a single-layer water: the programs hold its stage (`waterWgsl`). */
+  /** Whether the scene holds a thin water: the programs hold its stage (`waterWgsl`). */
   water: boolean
   /** Whether the water pipelines write the separated sun (`BlendPipelineOptions.waterSeparate`). */
   waterSeparate: boolean
-  /** The format the programs read the radiance cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
+  /** The format the programs read the probe cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
   reflectScene: LightAtlasFormat | undefined
   /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `oitSortedPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
   oit: boolean
@@ -161,7 +161,7 @@ export const cloudFogOf = (items: readonly BlendedSurface[]) =>
   items.some((item) => item.surface.cloudFog === true)
 
 /** Whether a surface of `items` takes its fog per vertex: its material takes any fog and works it out for the
- *  vertex (not `computeFogPerPixel`, not single-layer water, not opted out). The programs then lay the fog in the
+ *  vertex (not `computeFogPerPixel`, not thin water, not opted out). The programs then lay the fog in the
  *  vertex stage; without such a surface they compile without its lanes (`cloudVertexText`). */
 export const fogVertexOf = (items: readonly BlendedSurface[]) =>
   items.some(
@@ -250,8 +250,8 @@ export interface BlendPipelineOptions {
   translucentRectLights?: boolean
   /** Whether the nearest translucent layer is lit by the sampled lighting (`lightsFrontLayer`): the programs read the light it left. */
   sampledFront?: boolean
-  /** Whether the programs hold the local fog volumes' code (the project switch
-   *  `localFogVolumeSupport`, on unless false). */
+  /** Whether the programs hold the fog spheres' code (the project switch
+   *  `fogSphereSupport`, on unless false). */
   localFog?: boolean
   /** The graph outputs the session holds (`WebgpuVisState.rasters`): the offsets its vertex stages
    *  move vertices by. */
@@ -260,17 +260,17 @@ export interface BlendPipelineOptions {
    *  that writes the reflecting surface, else the covering depth's alone. */
   frontLayer?: boolean
   /** Whether the water's settings trace the scene (`waterTraces`): the front stage is then compiled
-   *  for the reflecting surface wherever the items hold a single-layer water. */
+   *  for the reflecting surface wherever the items hold a thin water. */
   waterReflects?: boolean
   /** Whether the programs hold the full trace of the sun's shadow for the water, which
-   *  `singleLayerWaterVsmFiltering` marks it with (`singleLayerWaterShadersSupportVsmFiltering`, read when the
+   *  `thinWaterPagedShadowFiltering` marks it with (`thinWaterShadersSupportPagedShadowFiltering`, read when the
    *  session opens, a later write refused by name). */
   waterSunTrace?: boolean
   /** Whether the programs keep the water's sun apart from the rest of its light (the separated sun,
-   *  `singleLayerWaterShadersSupportDistanceFieldShadow` or `…VsmFiltering`, read when the session opens, a later
+   *  `thinWaterShadersSupportFieldShadow` or `…PagedShadowFiltering`, read when the session opens, a later
    *  write refused by name). */
   waterSeparate?: boolean
-  /** Whether the settings mark the radiance cache from the translucent surfaces (`screenProbeTranslucencyReflectionsRadianceCache`): the mark stage
+  /** Whether the settings mark the probe cache from the translucent surfaces (`viewProbeTranslucencyReflectionsProbeCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */
   radianceMark?: boolean
   /** Whether the temporal pass runs (`taaWanted`): each program then starts its layers' motion pass
@@ -403,7 +403,7 @@ function blendProgramSetup(
     reflectScene: grantsTranslucentReflection(base.device)
       ? translucentReflectionLight(base.device)
       : undefined,
-    translucencyVolume: translucencyVolumeOf(items),
+    translucentLightVolume: translucentLightVolumeOf(items),
     translucentShadow: {
       ...projectShadow,
       materials: translucentShadowOf(items, waterSunTrace),
@@ -438,7 +438,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
     reads: setup.reads,
     localFog: setup.localFog,
     translucentShadow: setup.translucentShadow,
-    translucencyVolume: setup.translucencyVolume,
+    translucentLightVolume: setup.translucentLightVolume,
     rectPictures: pictures,
     reflectScene: setup.reflectScene,
     scene,
@@ -675,7 +675,7 @@ function catchUpReach(
   }
 }
 
-/** The single-layer water's pipelines of `module`, in a scene that holds some (`setup.water`). */
+/** The thin water's pipelines of `module`, in a scene that holds some (`setup.water`). */
 function waterOf(setup: BlendProgramSetup, module: GPUShaderModule) {
   const { device, layout, feedback } = setup
   return setup.water
@@ -726,7 +726,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     shadowClocks: objectShadowClocks(setup.graphs),
     reads: setup.reads,
     scene: setup.scene,
-    translucencyVolume: setup.translucencyVolume,
+    translucentLightVolume: setup.translucentLightVolume,
     translucentShadow: setup.translucentShadow.materials,
     transmission,
     dualPasses,

@@ -5,9 +5,9 @@ import { LIGHT_FIELD, SIMPLE_WORD } from './fields.ts'
 import { LIGHT_KIND, LIGHT_KIND_SPAN, SCENE_LIGHT_FLOATS } from './contracts.ts'
 import { LIGHT } from './store.fixture.ts'
 import { NO_CONTACT_SHADOW_VIEW } from './contactShadowView.ts'
-import { createSimpleLights, type SimpleLightEntry } from './simpleLights.ts'
+import { createSimpleLights, type BasicLightEntry } from './simpleLights.ts'
 
-const ENTRY: SimpleLightEntry = { position: [1, 2, 3], radius: 5, color: [1, 0.5, 0.25] }
+const ENTRY: BasicLightEntry = { position: [1, 2, 3], radius: 5, color: [1, 0.5, 0.25] }
 
 test('simple lights are point lights after the store, and move none of its epochs', () => {
   const store = createSceneLightStore()
@@ -113,7 +113,7 @@ test('the word holds which pass lights the light, its sampled shadow and its tra
 
 test('a light is followed by its identity, which the store gives back for each slot', () => {
   const store = createSceneLightStore()
-  const light = (local: number): SimpleLightEntry => ({
+  const light = (local: number): BasicLightEntry => ({
     ...ENTRY,
     lightId: { localId: local, sourcePrimitiveId: 7 },
   })
@@ -131,7 +131,7 @@ test('a list equal to the held one changes nothing; the empty list too', () => {
   assert.equal(store.setSimpleLights([]), false)
   assert.equal(store.setSimpleLights([ENTRY]), true)
   const { epoch } = store.simple
-  const again: SimpleLightEntry = { ...ENTRY, position: [1, 2, 3], color: [1, 0.5, 0.25] }
+  const again: BasicLightEntry = { ...ENTRY, position: [1, 2, 3], color: [1, 0.5, 0.25] }
   assert.equal(store.setSimpleLights([again]), false)
   assert.equal(store.simple.epoch, epoch)
   // A light that lights nothing is no change either.

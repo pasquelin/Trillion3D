@@ -2,7 +2,7 @@
 // them all (`objectTrackerWrittenOrder.test.ts`: both leave the same).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { rootsRevision, rootWritten, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { markCasting, NO_DISTANCE_FIELD_ROOT } from '../../visibility/shader/castingMark.ts'
@@ -13,7 +13,7 @@ import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 
 /** `count` roots far apart, a tracker that placed them over the real log of writes, how many
  *  placements each sync asked about. */
-function placed(count: number, fields: readonly MeshDistanceField[] = [field]) {
+function placed(count: number, fields: readonly MeshField[] = [field]) {
   const roots = Array.from({ length: count }, (_, k) => rootAt(k * 100))
   const tracker = createObjectTracker(new Map([[0, fields]]), atlas)
   const mobility = createShadowMobility()
@@ -44,7 +44,7 @@ test('a root of several tiles asks of each', () => {
   const tiles = [
     { ...field, tile: 0 },
     { ...field, tile: 1 },
-  ] as unknown as MeshDistanceField[]
+  ] as unknown as MeshField[]
   const { roots, tracker, sync } = placed(8, tiles)
   assert.equal(tracker.objects.length, 16)
   worldMoved(roots[3], 3)
@@ -184,7 +184,7 @@ test('a walk that throws is not taken for one that ended: the next asks of them 
 })
 
 test('a stand-in reads its root: a write on the root reaches it, one on another does not', () => {
-  const cell = { ...field, mesh: 7, hlodCell: true } as unknown as MeshDistanceField
+  const cell = { ...field, mesh: 7, hlodCell: true } as unknown as MeshField
   const roots = Array.from({ length: 16 }, (_, k) => rootAt(k * 100))
   roots[6].hlod = {}
   delete roots[6].mesh

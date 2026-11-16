@@ -48,7 +48,7 @@ test('a final image drawn before the light began is not the final one: the estab
   const lighting: { begunAt?: number } = {}
   const world = session()
   Object.assign(world.rt, {
-    surfaceCache: { lighting },
+    surfaceAtlas: { lighting },
     lights: { buffer: {}, store: { unlit: false } },
   })
   // A cycle of images over, established, but the light that can begin has not: no final image yet, the clock waits at zero.
@@ -165,7 +165,7 @@ test('the light beginning drops the temporal history, accumulated on a noise fro
   const lighting: { begunAt?: number } = {}
   const world = session()
   Object.assign(world.rt, {
-    surfaceCache: { lighting },
+    surfaceAtlas: { lighting },
     lights: { buffer: {}, store: { unlit: false } },
   })
   const taa = world.rt.gpu.temporal!.frame

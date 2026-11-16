@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { cutModule } from './dissect.ts'
 import { benchOptions } from '../runs/options.ts'
 
-/** Three kernels of the screen probes, the one set most first, as the listing play sees them. */
+/** Three kernels of the view probes, the one set most first, as the listing play sees them. */
 const MODULES = [
   { hash: 'trace', cuts: ['slice', 'march'], count: 30 },
   { hash: 'shade', cuts: ['surface'], count: 20 },
@@ -14,13 +14,13 @@ const MODULES = [
 ]
 
 test('a dissect cuts the module set most, or the one set most whose cuts hold the cut named', () => {
-  assert.equal(cutModule(MODULES, 'screen probes').hash, 'trace')
-  assert.equal(cutModule(MODULES, 'screen probes', 'surface').hash, 'shade')
-  assert.equal(cutModule(MODULES, 'screen probes', 'picked').hash, 'pick')
-  assert.equal(cutModule(MODULES, 'screen probes', 'slice').hash, 'trace', 'the one set most')
-  assert.throws(() => cutModule(MODULES, 'screen probes', 'sky'), {
+  assert.equal(cutModule(MODULES, 'view probes').hash, 'trace')
+  assert.equal(cutModule(MODULES, 'view probes', 'surface').hash, 'shade')
+  assert.equal(cutModule(MODULES, 'view probes', 'picked').hash, 'pick')
+  assert.equal(cutModule(MODULES, 'view probes', 'slice').hash, 'trace', 'the one set most')
+  assert.throws(() => cutModule(MODULES, 'view probes', 'sky'), {
     message:
-      'BENCH_DISSECT_CUT: no shader of "screen probes" holds a cut "sky" (its modules\' cuts: trace slice march; shade surface; pick picked slice)',
+      'BENCH_DISSECT_CUT: no shader of "view probes" holds a cut "sky" (its modules\' cuts: trace slice march; shade surface; pick picked slice)',
   })
 })
 

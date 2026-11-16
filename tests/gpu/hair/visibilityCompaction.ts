@@ -20,7 +20,7 @@ import {
   HAIR_FLAG,
   hairUnitByte,
   unpackHairDepth,
-  unpackHairSample,
+  unpackHairPoint,
 } from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 import { UNLIT_FLAG } from '../../../packages/sdk-browser/src/materials/surface/surfaceModelWord.ts'
 import {
@@ -104,8 +104,8 @@ export function checkCompaction(read: Readbacks) {
  * The materials of the compacted samples against the strands: each sample of a ribbon has its control
  * point and macro group, its coverage from the visibility, its depth, a tangent along the ribbon, the
  * default strand material's colour (in the byte of its square root) and roughness, within three steps,
- * the specular and backlit share of a material that connects none, and the flags and the lighting
- * channel of a groom of the proof's settings.
+ * the specular and backlit share of a material that connects none, and the flags and the light
+ * group of a groom of the proof's settings.
  */
 export function checkMaterial(read: Readbacks, ribbons: readonly Ribbon[], flags: number) {
   const listed = tileSets(read)[HAIR_TILE_ALL]!
@@ -127,7 +127,7 @@ export function checkMaterial(read: Readbacks, ribbons: readonly Ribbon[], flags
       for (let n = 0; n < desc.count; n++) {
         const at = desc.offset + n
         const ribbon = ribbons.find(({ id }) => id === (read.nodeVis[at * 2 + 1]! & 0xffffff))
-        const sample = unpackHairSample(
+        const sample = unpackHairPoint(
           read.nodeData.subarray(at * HAIR_NODE_DATA_WORDS, (at + 1) * HAIR_NODE_DATA_WORDS),
         )
         found.compared++
@@ -193,7 +193,7 @@ export function checkGbuffer(read: Readbacks, patched: boolean) {
         cast = false
       for (let n = 0; n < desc.count; n++) {
         const at = (desc.offset + n) * HAIR_NODE_DATA_WORDS
-        const sample = unpackHairSample(read.nodeData.subarray(at, at + HAIR_NODE_DATA_WORDS))
+        const sample = unpackHairPoint(read.nodeData.subarray(at, at + HAIR_NODE_DATA_WORDS))
         nearest = Math.max(nearest, sample.depth)
         scatter ||= (sample.flags & HAIR_FLAG.scatterSceneLight) !== 0
         cast ||= (sample.flags & HAIR_FLAG.castContactShadow) !== 0

@@ -6,7 +6,7 @@
  */
 import { HLOD_INCLUDE_MARK, HLOD_INSTANCE_MARK, type HlodWireMatch } from './hlodAbi.ts'
 import { nonNegativeSetting, rulesOf } from './settingRules.ts'
-import { CUSTOM_DEPTH_STENCIL_VALUE_RULE } from './customDepthAbi.ts'
+import { MARKED_DEPTH_STENCIL_VALUE_RULE } from './markedDepthAbi.ts'
 
 /** The job field setting each object's settings (`resolveObjectSettings`): the settings of
  *  `OBJECT_SETTINGS` for every object of the scene, and under `OBJECT_SETTINGS_OBJECTS` the rules
@@ -179,17 +179,17 @@ export type ObjectSettingsJobWire = ObjectSettingsWire & {
  *  component's `ClampMin` beside its property: a world position offset's disable distance and a
  *  draw distance of at least 0 metres, a custom stencil value a whole number from 0 to 255. Read by
  *  the switches' own checks (`offsetSwitches.ts`) and by the check of a node's fields
- *  (`FIELD_RANGES`, `fieldCheck.ts`), which reads them without the node; the capsule shadow's own
- *  are its options' (`OBJECT_CAPSULE_SHADOW_RULES`). */
+ *  (`FIELD_RANGES`, `fieldCheck.ts`), which reads them without the node; the body shadow's own
+ *  are its options' (`OBJECT_BODY_SHADOW_RULES`). */
 export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Metres from the camera to the centre of the object's bounds past which its offset stops;
      *  `0`, never. Takes a finite number of at least 0. @defaultValue 0 */
     worldPositionOffsetDisableDistance: nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
     /** The value, from 0 to 255, the object's pixels write into the custom stencil (the
-     *  `customDepth` mode that writes it, 3); 0 by default. Takes a whole number from 0 to 255.
+     *  `markedDepth` mode that writes it, 3); 0 by default. Takes a whole number from 0 to 255.
      *  @defaultValue 0 */
-    customDepthStencilValue: CUSTOM_DEPTH_STENCIL_VALUE_RULE,
+    markedDepthStencilValue: MARKED_DEPTH_STENCIL_VALUE_RULE,
     /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced,
      *  scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default,
      *  none. Takes a finite number of at least 0. @defaultValue 0 */

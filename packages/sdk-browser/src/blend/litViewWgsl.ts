@@ -6,7 +6,7 @@ import { SURFACE_F0_WGSL } from '../materials/surface/surfaceSpecular.ts'
 /**
  * THE SURFACE A TRANSLUCENT LAYER IS LIT AS UNDER A VIEW OF THE LIT IMAGE (`BlendView.lightView`, `LIT_VIEW`): the rules the opaque surfaces
  * are lit by (`LIT_VIEW_WGSL`), applied to the layer's surface before any light, bounce or reflection of it is read — the blend layers'
- * (`blendViewLight`), the transmissive ones' (`thinViewOut`) and the single-layer water's (`waterFragment`) — by `blendViewSurface`:
+ * (`blendViewLight`), the transmissive ones' (`thinViewOut`) and the thin water's (`waterFragment`) — by `blendViewSurface`:
  * - under the lighting view, the grey of no metal (`litViewSurface`) and no specular (`litViewSpecular`) at every source the stages take it
  *   from: the default a surface keeps (`surfaceSpecular`), its graph's (`BlendSurface.specular`), its lobes' declared one (`blendLobeValues`);
  * - under the view of the indirect diffuse light, the grey of that view with no metal (`INDIRECT_DIFFUSE_VIEW_GREY`), the colour the opaque

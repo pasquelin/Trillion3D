@@ -142,11 +142,11 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
   // radiance, read by load alone, are storage textures, not sampled ones.
   // Before the fog's resources were bound there, and the volume with them: 16 of 16 sampled textures,
   // 8 of 8 storage buffers, 1 of 4 storage textures, 8 of 12 uniform buffers, 2 of 16 samplers.
-  // The light functions' atlas and its table, one texture of words read by load, is the third
+  // The light patterns' atlas and its table, one texture of words read by load, is the third
   // storage texture: the sampled textures and the storage buffers stay as they were.
   // The shadow pool's first slice is one of the eight, one binding at every level of pages
-  // (`../../lighting/shadows/vsm/poolLayout.test.ts`): a second window would be the ninth.
-  // The lists of the local fog volumes over each tile of the view are the eighth and last storage buffer: a
+  // (`../../lighting/shadows/pagedShadow/poolLayout.test.ts`): a second window would be the ninth.
+  // The lists of the fog spheres over each tile of the view are the eighth and last storage buffer: a
   // texture, as a list of a tile is kept elsewhere, would pass the sixteen sampled textures this
   // stage holds with the storage textures it keeps (16 of 16); a buffer fits the eight.
   // The sky light's cubes (the reflection group's, one cube array and its sampler) are the sixteenth sampled
@@ -155,7 +155,7 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
   // vertex stage's alone (the test below), for their maps would pass the sixteen. The graph frame
   // (the clocks and the camera an offset moves a vertex by) is the tenth uniform buffer of twelve.
   // The reflection group binds no sampler for the lit image any more (it is read by load, a level): three samplers a stage, not four.
-  // The translucency lighting volume, the ambient and directional light of both cascades stacked in one half-float texture, is sampled
+  // The translucent light volume, the ambient and directional light of both cascades stacked in one half-float texture, is sampled
   // through the translucency global illumination volume's trilinear sampler, two samples a pixel (four where the light has a direction),
   // not loaded: it was the fourth storage texture, it is a sampled one. The forward programs' reflection group
   // (`reflectionForwardLayout`) binds of the reflection group only what a forward fragment reads: level 0 of the depth and its levels
@@ -165,11 +165,11 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
   // The translucency global illumination volume (the see-through surfaces' indirect light, two filtered fetches) is read through two sampled 3D
   // textures, the ambient light and the directional light, and a trilinear sampler, which take the sampled texture and the uniform buffer the
   // world's probes' atlas and levels held and one more: a surface no longer gathers the probes. The volume's ambient and directional light are
-  // stacked in one texture (as the translucency lighting volume's cascades are), which frees a sampled texture for the light profiles' atlas,
+  // stacked in one texture (as the translucent light volume's cascades are), which frees a sampled texture for the light profiles' atlas,
   // read by the lit programs of a translucent surface, and its sampler is the fifth: 16 of 16 sampled textures, 5 of 16 samplers,
   // 9 of 12 uniform buffers.
   // The front's depth rides in the third word of its traced radiance (`FRONT_TRACED_FORMAT`), which frees the reflection group's depth texture of it for the
-  // heterogeneous volumes' camera map (`BLEND_BINDINGS.volumeCamera`, a sampled 2D array): the count is the same.
+  // density volumes' camera map (`BLEND_BINDINGS.volumeCamera`, a sampled 2D array): the count is the same.
   assert.deepEqual(fragmentCounts(layouts), {
     maxSampledTexturesPerShaderStage: 16,
     maxStorageBuffersPerShaderStage: 8,
@@ -179,12 +179,12 @@ test("the blends and the transmissive stages fit WebGPU's default limits", async
     maxSamplersPerShaderStage: 6,
   })
   // The vertex stage holds the eight storage buffers too: the geometry's three, the items, the lights, the
-  // instances, the spans with the clusters' identity words after them, and the lists of the local fog volumes it
+  // instances, the spans with the clusters' identity words after them, and the lists of the fog spheres it
   // lays over the fog of a vertex.
   assert.equal(stageCounts(layouts, 'Vertex').maxStorageBuffersPerShaderStage, 8)
 })
 
-/** A single-layer water's graph program (`waterOf`): its volume's scattering wired. */
+/** A thin water's graph program (`waterOf`): its volume's scattering wired. */
 function waterGraph() {
   const g = material.graph('surface')
   g.output('scatteringCoefficients', g.constant(0.2, 0.1, 0.05))

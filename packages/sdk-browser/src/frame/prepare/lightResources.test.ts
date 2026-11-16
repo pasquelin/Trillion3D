@@ -7,7 +7,7 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { directLightResources, litPrograms, readsAsIs } from './contractLight.ts'
 import { wantsContractLighting } from './lit.ts'
-import { castingLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
+import { castingLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { setSkyLightSource, skyLightPending } from '../render/skyLightState.ts'
 import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
@@ -34,7 +34,7 @@ function harness() {
     store,
     rt: {
       lights: { store },
-      // No selected object: none casts a capsule shadow (`capsuleIndirectPlanned`).
+      // No selected object: none casts a body shadow (`capsuleIndirectPlanned`).
       layout: { selectionRoots: [] },
       // No root and no transparent item in a channel but the default's (`channelledFor`).
       vis: { rootOffsets: createRootOffsets() },

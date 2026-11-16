@@ -1,4 +1,4 @@
-// The heterogeneous volumes' code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its
+// The density volumes' code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its
 // family served by the test behind a gate: a session whose store holds a volume from its opening ends
 // its preparation once the code arrived, its first image calling it at each of its points; a volume
 // declared later is drawn without, no frame held, a page's read waiting for the code and reading it

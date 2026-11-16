@@ -23,7 +23,7 @@ export function rayTracedSamples(settings: ShadowValues, light: SceneLight) {
  * probes' rays: the explicit setting is enough, no hardware is asked.
  */
 export function rayTracedShadowsTraced(rt: WebgpuPagesRuntime) {
-  const settings = rt.lights?.vsm?.state.maps.shadows
+  const settings = rt.lights?.pagedShadow?.state.maps.shadows
   const store = rt.lights?.store
   if (!settings || !store) return false
   for (const id of store.ids) {

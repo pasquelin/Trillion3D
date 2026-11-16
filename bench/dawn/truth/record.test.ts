@@ -137,7 +137,7 @@ test('a truth run draws the reference mode at the preset and the maxima, over th
   assert.equal(env.BENCH_QUALITY, 'cinematic')
   const groups = JSON.parse(env.BENCH_WORLD!)
   assert.equal(groups.shadows.shadowRayCountDirectional, 16, 'the maxima win')
-  assert.ok(groups.shadows.shadowMaxPhysicalPages > 8192, 'a pool past the presets’ largest')
+  assert.ok(groups.shadows.shadowMaxPoolPages > 8192, 'a pool past the presets’ largest')
   assert.equal(groups.shadows.shadowDistanceScale, 2, 'the rest is the run’s')
   assert.deepEqual(groups.sky, { a: 1 })
   assert.ok(groups.reflections.reflectionMaxFramesAccumulated > 12)
@@ -163,7 +163,7 @@ test('a truth play’s timeout covers each camera’s hold and samples past the 
 })
 
 test('a ghost’s reference is drawn at the play’s own quality and settings, 64 samples, and held to them', () => {
-  const world = '{"shadows":{"shadowMaxPhysicalPages":16384}}'
+  const world = '{"shadows":{"shadowMaxPoolPages":16384}}'
   const env: NodeJS.ProcessEnv = { BENCH_QUALITY: 'fine', BENCH_WORLD: world }
   referenceEnvironment(env, GHOST_SETTINGS)
   assert.equal(JSON.parse(env.BENCH_REFERENCE!).factor, 8, '64 samples a pixel')

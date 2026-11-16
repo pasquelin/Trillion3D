@@ -1,6 +1,6 @@
 // A world whose shadows module a test turns, the lit quad's session it opens under the sun with the
 // shadows' code served behind the test's gate, what the session holds of the shadows, whether its
-// image is shadowed, what its frame gate is told, and its objects made to cast capsule shadows: read
+// image is shadowed, what its frame gate is told, and its objects made to cast body shadows: read
 // by the module's stop and wake tests and the set's move's (`shadowsStop.test.ts`,
 // `shadowsWake.test.ts`, `shadowsSetMove.test.ts`).
 import type { TestContext } from 'node:test'
@@ -14,12 +14,12 @@ export type Session = ReturnType<typeof litSession>
 
 /** What the shadows' code makes on a session's handle of the device, by the start of its label: the
  *  maps' pool, tables, masks, readbacks and denoise — the denoise's also apart —; the casters' words,
- *  changes and feed; the contact shadows' march; the capsule shadows' view and layers, and their
+ *  changes and feed; the contact shadows' march; the body shadows' view and layers, and their
  *  indirect factors. The stand-ins a device keeps for every session of it (`Trillion3D shadow
  *  casters no filter`, `Trillion3D shadow occlusion blank`) are the device's, no session's. */
 const SHADOW_LABELS = {
-  maps: ['vsm.'],
-  denoise: ['vsm.denoise'],
+  maps: ['pagedShadow.'],
+  denoise: ['pagedShadow.denoise'],
   casters: [
     'Trillion3D shadow cast changes',
     'Trillion3D shadow cast state',
@@ -28,8 +28,8 @@ const SHADOW_LABELS = {
     'Trillion3D shadow placement words',
   ],
   contact: ['Trillion3D contact shadow march'],
-  capsule: ['Trillion3D capsule shadows'],
-  factors: ['Trillion3D indirect capsule shadows'],
+  capsule: ['Trillion3D body shadows'],
+  factors: ['Trillion3D indirect body shadows'],
 }
 
 /** The lit quad's session opened with `settings` under a world's gate on its shadows, its modules
@@ -82,8 +82,8 @@ export function shadowsHeld({ gpu }: Session) {
   }
 }
 
-/** Every object `session` draws made to cast an indirect capsule shadow by one sphere over it — the
- *  nodes the capsule shadows read through the cut's roots (`capsuleObjectsOf`). */
+/** Every object `session` draws made to cast an indirect body shadow by one sphere over it — the
+ *  nodes the body shadows read through the cut's roots (`capsuleObjectsOf`). */
 export function castCapsules({ rt }: Session) {
   for (const root of rt.layout.selectionRoots) {
     const node = rootSource(root)

@@ -11,7 +11,7 @@ import {
   type CurveSpec,
 } from './keys.ts'
 
-/** A curve made from its keys (`animation.curve`): Unreal's `FMovieSceneDoubleChannel` evaluated. */
+/** A curve made from its keys (`animation.curve`): Unreal's evaluated. */
 export interface SequenceCurve {
   /** Its keys in time order, every field set, the tangents of its auto keys as computed. */
   readonly keys: readonly Readonly<Required<CurveKey>>[]

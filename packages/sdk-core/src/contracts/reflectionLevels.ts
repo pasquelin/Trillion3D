@@ -4,7 +4,7 @@
  * the lowest allows none; the second, `medium`, the screen's reflections alone (the reference's medium row allows no
  * traced reflection and keeps its screen-space ones): the rays march the screen and go no further, with the sampling
  * of the next row; then `high`, which traces one ray in a block of two pixels a side, reads three of the rays
- * around a pixel, filters at least a little, stops the rays of foliage pixels at a roughness of 0.2 (and the screen probes' rough specular
+ * around a pixel, filters at least a little, stops the rays of foliage pixels at a roughness of 0.2 (and the view probes' rough specular
  * of them at 0.4) and traces no ray for the transparents' front layer; `ultra`, the default, which traces a
  * ray a pixel, reads five and filters only where a ray found nothing and allows that front layer to be traced where the
  * project asks for it (`reflectionFrontLayer`); and the cinematic row, which holds the ultra values and traces that layer itself.
@@ -27,17 +27,17 @@ export type ReflectionKnobs = {
   reconstructionMinWeight: number
   /** The roughness past which a pixel of the subsurface or two-sided foliage models casts no ray. */
   maxRoughnessFoliage: number
-  /** The roughness past which the screen probes read the rough specular of those pixels no more
-   *  (`screenProbeMaxRoughnessToEvaluateRoughSpecularForFoliage`): the reflections' level sets it with their bar. */
+  /** The roughness past which the view probes read the rough specular of those pixels no more
+   *  (`viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage`): the reflections' level sets it with their bar. */
   maxRoughnessEvaluateFoliage: number
   /** Whether the level allows the transparents' front layer to be traced at all, and whether it traces it whatever the
    *  project says: the layer is traced where it is allowed and either the level or the project's setting
    *  (`reflectionFrontLayer`) asks for it. */
   frontLayerAllowed: boolean
   frontLayerTraced: boolean
-  /** Whether the level's rays go on past the screen: the scene march (the global distance field), the far screen trace
-   *  and the radiance cache. False, the screen's reflections stand alone, and a ray the screen does not answer falls to
-   *  what a ray no stage settled is given (the environment through its lobe, the screen probes' rough light). */
+  /** Whether the level's rays go on past the screen: the scene march (the world field), the far screen trace
+   *  and the probe cache. False, the screen's reflections stand alone, and a ray the screen does not answer falls to
+   *  what a ray no stage settled is given (the environment through its lobe, the view probes' rough light). */
   sceneTraces: boolean
 }
 

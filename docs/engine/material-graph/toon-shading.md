@@ -23,8 +23,8 @@ fewer than the resolution) once decoded; until then the profile is lit plainly.
 
 _Per pixel_: the record's profile byte holds the profile's row; the thin transmission's target holds
 the row and the fraction of ten times the first texture coordinates (pattern coordinates). Shadow
-extinction per centimetre of each row is in `VsmProjectionView.toonExtinction`; virtual shadow maps
-pass light through a toon receiver (`vsmSubsurfaceShadow`: `exp(-distance · extinction)`, squared
+extinction per centimetre of each row is in `PagedShadowProjectionView.toonExtinction`; paged shadow maps
+pass light through a toon receiver (`pagedShadowSubsurfaceShadow`: `exp(-distance · extinction)`, squared
 like a subsurface receiver's).
 
 _Per light_:

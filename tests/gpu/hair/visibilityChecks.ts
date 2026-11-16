@@ -14,7 +14,7 @@ import {
 } from '../../../packages/sdk-browser/src/modules/hair/kit.fixture.ts'
 import {
   HAIR_TILE_ALL,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from '../../../packages/sdk-browser/src/modules/hair/visibility/engine.ts'
 import { sampleAt, tileSets, type Readbacks } from './visibilityReadbacks.ts'
 import {
@@ -91,10 +91,10 @@ export function checkTransmittance(
 function listOfTile(read: Readbacks, tx: number, ty: number) {
   let full = true,
     partial = false
-  for (let j = 0; j < HAIR_TILE_SIZE; j++)
-    for (let i = 0; i < HAIR_TILE_SIZE; i++) {
-      const x = tx * HAIR_TILE_SIZE + i,
-        y = ty * HAIR_TILE_SIZE + j
+  for (let j = 0; j < HAIR_TILE_EDGE; j++)
+    for (let i = 0; i < HAIR_TILE_EDGE; i++) {
+      const x = tx * HAIR_TILE_EDGE + i,
+        y = ty * HAIR_TILE_EDGE + j
       const t = x < WIDTH && y < HEIGHT ? read.transmittance[y * WIDTH + x]! : 2
       full &&= t <= 1 - FULL_COVERAGE
       partial ||= t < 1

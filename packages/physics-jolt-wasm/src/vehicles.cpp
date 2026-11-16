@@ -111,7 +111,7 @@ void applyInput(Vehicle &v, float dt) {
   if (forward > 0 || brake > 0) v.parked = false;
   else if (std::abs(speed) < STOPPED) v.parked = true;
   // An engine of no torque (`maxTorque` 0) drives nothing, as Unreal's gives its wheels none
-  // (`FSimpleEngineSim`): Jolt holds an engine at its idle whatever its torque
+  //: Jolt holds an engine at its idle whatever its torque
   // (`VehicleEngine::ClampRPM`), which in gear would creep the vehicle. It stays in neutral.
   VehicleEngine &engine = engineOf(v);
   bool drives = engine.mMaxTorque > 0;

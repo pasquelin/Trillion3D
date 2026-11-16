@@ -228,7 +228,7 @@ Final visibility replaces lit image alpha (`applyHoldout`) before depth of field
 (`'beforeDepthOfField'`, default) or, only where a layer left something, after (`'afterDepthOfField'`,
 `applyPendingHoldout`); layer composition leaves alpha as is (`MODULATION_KEEPS_ALPHA`). Sky holds out
 by drawing black, alpha = coverage of its air (`SceneAtmosphere.holdout`); height fog by adding none
-(`SceneHeightFog.holdout`); clouds by `alphaHole` (cloud view-mode 3 only). Single-layer water =
+(`SceneHeightFog.holdout`); clouds by `alphaHole` (cloud view-mode 3 only). Thin water =
 opaque surface for alpha. Object `holdout` switch (`FLAG_HOLDOUT`, `PLACEMENT_HOLDOUT`): pixels
 black, alpha 1, no surface record. Support off: `'alphaHoldout'` surface raises alpha as standard
 blend does; support on: particles add nothing to the accumulation.

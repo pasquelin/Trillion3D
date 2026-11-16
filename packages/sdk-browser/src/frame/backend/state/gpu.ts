@@ -20,7 +20,7 @@ import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import type { TranslucencyTargets } from '../../../blend/translucency.ts'
 import type { TemporalAntialiasing } from '../../../post/taa/temporalAntialiasing.ts'
 import type { Velocity } from '../../../post/taa/velocity.ts'
-import type { ScreenProbeView } from '../../../modules/bounce/engine.ts'
+import type { ViewProbeView } from '../../../modules/bounce/engine.ts'
 import type { SubsurfaceReading } from '../../../lighting/subsurfaceProfile/viewProfiles.ts'
 import type { ExposureMeter } from '../../../post/exposure/meter.ts'
 import type { Finish } from '../../../post/finish/finish.ts'
@@ -36,8 +36,8 @@ import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'
 import type { FogVolumeState } from '../../render/encodeFogVolume.ts'
 import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
-import type { TranslucencyVolumeState } from '../../../lighting/translucency/read.ts'
-import type { TranslucencyGiState } from '../../../modules/bounce/engine.ts'
+import type { TranslucentLightVolumeState } from '../../../lighting/translucency/read.ts'
+import type { TranslucentBounceState } from '../../../modules/bounce/engine.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../lighting/lightShafts/frame.ts'
@@ -171,9 +171,9 @@ export interface WebgpuGpuState {
    *  the indirect light, the temporal pass, the motion blur; made at the first image that asks
    *  (`../../../post/taa/velocityFrame.ts`). */
   velocity: Velocity | undefined
-  /** The view's screen probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
-   *  that casts them and given back with a level `'off'` (`../../../modules/bounce/screen/view.ts`). */
-  screenProbes: ScreenProbeView | undefined
+  /** The view's view probes — the pixels' indirect light, at the size its targets are made at —, made at the first image
+   *  that casts them and given back with a level `'off'` (`../../../modules/bounce/viewProbes/view.ts`). */
+  viewProbes: ViewProbeView | undefined
   /** The view's reading of the subsurface scattering — its settings and the profiles its materials name —, which the lighting
    *  reads whatever the subsurface module says (`../../../lighting/subsurfaceProfile/viewProfiles.ts`); the passes' own state is
    *  kept by their code under the view's key (`viewState`). */
@@ -219,13 +219,13 @@ export interface WebgpuGpuState {
   fogVolume?: FogVolumeState
   /** The fog drawn into textures of its own, made once a scene asks for it (`../../render/encodeFogSeparate.ts`). */
   fogSeparate?: FogSeparateState
-  /** The translucency lighting volume, made once a scene's surfaces are lit from it
-   *  (`../../../modules/translucencyVolume/frame.ts`). */
-  translucencyVolume?: TranslucencyVolumeState
+  /** The translucent light volume, made once a scene's surfaces are lit from it
+   *  (`../../../modules/translucentLightVolume/frame.ts`). */
+  translucentLightVolume?: TranslucentLightVolumeState
   /** The translucency global illumination volume, made once a scene's see-through surfaces could read it
-   *  (`../../../modules/bounce/translucencyGi/frame.ts`; read through `../../../lighting/translucencyGi/frame.ts`). */
-  translucencyGi?: TranslucencyGiState
-  /** The lists of the local fog volumes over each tile of the view, in a buffer made for its tile grid
+   *  (`../../../modules/bounce/translucentBounce/frame.ts`; read through `../../../lighting/translucentBounce/frame.ts`). */
+  translucentBounce?: TranslucentBounceState
+  /** The lists of the fog spheres over each tile of the view, in a buffer made for its tile grid
    *  while a view draws a volume (`../../render/localFogGpu.ts`). */
   localFog?: LocalFogGpu
   /** The view's light shafts: their images and histories, and the occlusion mask the fog reads,
@@ -303,7 +303,7 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     deferred: undefined,
     temporal: undefined,
     velocity: undefined,
-    screenProbes: undefined,
+    viewProbes: undefined,
     subsurface: undefined,
     temporalLevel: DEFAULT_TEMPORAL_AA_LEVEL,
     exposure: undefined,
@@ -350,12 +350,12 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
     | 'postMaterials'
     | 'finish'
     | 'velocity'
-    | 'screenProbes'
+    | 'viewProbes'
     | 'viewKey'
     | 'fogVolume'
     | 'fogSeparate'
-    | 'translucencyVolume'
-    | 'translucencyGi'
+    | 'translucentLightVolume'
+    | 'translucentBounce'
     | 'localFog'
     | 'lightShafts'
     | 'clouds'
@@ -363,9 +363,9 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
   >
 
 /** Bytes of the passes a view holds in targets: its effect chain's, its finishing's, its velocity
- *  stage's, its screen probes', the states its stages keep by view (`viewStateBytes`: its ambient
+ *  stage's, its view probes', the states its stages keep by view (`viewStateBytes`: its ambient
  *  occlusion's, its subsurface scattering's), its fog's, its
- *  translucency volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
+ *  translucent light volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
  *  where `deferred` is given, its tone table's. The table is the session's, not the view's
  *  (`VIEW_GPU_KEYS` holds no `deferred`): the state of the view drawn has it, the share a view
  *  keeps aside while another is drawn has none. */
@@ -374,12 +374,12 @@ export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.postMaterials?.bytes ?? 0) +
   (gpu.finish?.bytes ?? 0) +
   (gpu.velocity?.bytes ?? 0) +
-  (gpu.screenProbes?.bytes ?? 0) +
+  (gpu.viewProbes?.bytes ?? 0) +
   viewStateBytes(gpu) +
   (gpu.fogVolume?.bytes ?? 0) +
   (gpu.fogSeparate?.bytes ?? 0) +
-  (gpu.translucencyVolume?.bytes ?? 0) +
-  (gpu.translucencyGi?.bytes ?? 0) +
+  (gpu.translucentLightVolume?.bytes ?? 0) +
+  (gpu.translucentBounce?.bytes ?? 0) +
   localFogBytes(gpu) +
   (gpu.lightShafts?.bytes ?? 0) +
   (gpu.clouds?.bytes ?? 0) +

@@ -30,11 +30,11 @@ test('a post-process material on a mesh is said once, and drawn as the default m
   table.entryOf(tint)
   table.entryOf(material.postProcess({ emissive: 0x00ff00 }))
   assert.deepEqual(said, [['postProcess', DOMAIN_NOT_DRAWN.postProcess]], 'once a domain')
-  table.entryOf(material.lightFunction())
+  table.entryOf(material.lightPattern())
   table.entryOf(material.meshStandard())
   assert.deepEqual(
     said.map(([domain]) => domain),
-    ['postProcess', 'lightFunction'],
+    ['postProcess', 'lightPattern'],
     'a surface says nothing',
   )
   // The surface the mesh draws is the default material's, white and unlit, not the material's red

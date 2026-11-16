@@ -37,7 +37,7 @@ export function spread(values: readonly number[]) {
 }
 export type Spread = NonNullable<ReturnType<typeof spread>>
 
-/** A pass's label without the numbers that tell its batches apart: `vsm.raster 12` → `vsm.raster *`.
+/** A pass's label without the numbers that tell its batches apart: `pagedShadow.raster 12` → `pagedShadow.raster *`.
  *  The shading of a material class (`gpuTimingDetail`) ends with the class's key, which tells the
  *  classes apart, not batches: it stays, one row a class. */
 export const passKey = (name: string) =>

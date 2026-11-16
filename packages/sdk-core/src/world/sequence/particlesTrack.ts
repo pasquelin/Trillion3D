@@ -1,5 +1,5 @@
 // A particle effect's life on a sequence's clock: Unreal's Niagara System track and its spawn section
-// (`MovieSceneNiagaraSystemTrackTemplate.cpp`) — before the section the effect is cleared and spawns
+// — before the section the effect is cleared and spawns
 // nothing; at its start it starts again from its beginning (`Activate`); inside it, it spawns
 // (`ActivateIfInactive`); past its end it spawns no more and its particles live out
 // (`SetSystemInactive`), or are cleared (`Deactivate`), or it runs on. Its age follows the world's

@@ -14,7 +14,7 @@ const written = (field: AmbientOcclusionField) =>
 export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, string>> =
   /* @__PURE__ */ (() => ({
     ambientOcclusion:
-      "The master switch of the screen-space ambient occlusion: the contact shadow a crease, a corner or the foot of a wall casts on the light that comes from all round, found in the depth the image drew. It darkens a surface's emission and the sky light's diffuse, never a declared light, and only where the bounce (the global illumination) is off: with it on, the screen probes carry their own short-range occlusion. false draws none.",
+      "The master switch of the screen-space ambient occlusion: the contact shadow a crease, a corner or the foot of a wall casts on the light that comes from all round, found in the depth the image drew. It darkens a surface's emission and the sky light's diffuse, never a declared light, and only where the bounce (the global illumination) is off: with it on, the view probes carry their own near occlusion. false draws none.",
     ambientOcclusionIntensity:
       'How much of the occlusion shows, from 0 (none: off) to 1 (all of it).',
     ambientOcclusionStaticFraction:
@@ -42,8 +42,8 @@ export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, 
     ambientOcclusionMaxQuality: `A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the quality its absolute value names. The quality levels write ${written('ambientOcclusionMaxQuality')}.`,
     ambientOcclusionMipLevelFactor: `How fast the samples of the search climb the depth pyramid's coarser levels along the search; 0 reads the finest level only, and 1 or less never leaves it. The quality levels write ${written('ambientOcclusionMipLevelFactor')}.`,
     ambientOcclusionRadiusScale: `A scale on the radius, from 0.1 to 15. The quality levels write ${written('ambientOcclusionRadiusScale')}.`,
-    ambientOcclusionWithScreenProbes:
-      "Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes and the screen probes), occluding their light: it applies only when the screen probes' own short-range occlusion (screenProbeShortRangeOcclusion) is off; false by default, the probes' occlusion alone is used.",
+    ambientOcclusionWithViewProbes:
+      "Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes and the view probes), occluding their light: it applies only when the view probes' own near occlusion (viewProbeNearOcclusion) is off; false by default, the probes' occlusion alone is used.",
     ambientOcclusionCompute:
       "How the disc search is made, from 0 to 3: 0 the pixel passes of the quality's resolutions (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the normals the depth gives rather than the surfaces' own and blurs nothing among a quad of pixels. 2 and 3 name an asynchronous queue that a browser device does not have: all three make the same pass. The horizon method reads none of it.",
     ambientOcclusionComputeSmooth:

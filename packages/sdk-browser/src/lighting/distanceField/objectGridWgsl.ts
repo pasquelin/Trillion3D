@@ -2,17 +2,17 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CARD_INTERPOLATION_RANGE_IN_VOXELS,
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE,
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_PAGE_RESOLUTION,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_OBJECT_GRID_IMPRINT_INTERPOLATION_RANGE_IN_VOXELS,
+  WORLD_FIELD_OBJECT_GRID_CELL_SIZE,
+  WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { squaredDistanceBetweenBoxes } from './aabbWgsl.ts'
 import { clipmapCommonWgsl, objectTileWalk, OBJECT_TILE_DECLS_WGSL } from './clipmapCommonWgsl.ts'
-import { globalDistanceFieldReadWgsl } from './globalReadWgsl.ts'
+import { worldFieldReadWgsl } from './globalReadWgsl.ts'
 import { meshFieldWgsl } from './meshFieldWgsl.ts'
 
 /**
- * THE OBJECT GRID OF THE GLOBAL DISTANCE FIELD: beside the pages' distances, for each page, 4 × 4 × 4
+ * THE OBJECT GRID OF THE WORLD FIELD: beside the pages' distances, for each page, 4 × 4 × 4
  * cells of 2 voxels along each axis, each holding the four objects nearest to it — the cell's word
  * of four: the object's row among the scene's placements (`DfObjectData.instance`) in the low 24 bits
  * and in the top 8 its distance to the cell's centre, 0 to 255 over from a quarter of the cell's
@@ -23,7 +23,7 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
  *
  * THE COMPOSITION. A group of 4 × 4 × 4 threads takes a page, a thread a cell. The page's cell of the
  * culling grid lists its placements; those whose box lies within 1.44 of the page's extent plus
- * the range its cards reach (3 voxel extents, `GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CARD_INTERPOLATION_RANGE_IN_VOXELS`)
+ * the range its imprints reach (3 voxel extents, `WORLD_FIELD_OBJECT_GRID_IMPRINT_INTERPOLATION_RANGE_IN_VOXELS`)
  * of the page are kept, 511 at a time; a thread takes of them those whose box is within that range
  * of its cell, asks the distance of each to the cell's centre, no farther than 1.44 of the cell's
  * extent plus the range, and keeps the four nearest (`gdfGridAdd`: a nearer object replaces the
@@ -33,8 +33,8 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
  */
 
 const GRID_CONSTANTS = wgslConsts({
-  GDF_GRID_RESOLUTION: GLOBAL_DISTANCE_FIELD_OBJECT_GRID_PAGE_RESOLUTION,
-  GDF_GRID_STRIDE: GLOBAL_DISTANCE_FIELD_OBJECT_GRID_PAGE_RESOLUTION ** 3,
+  GDF_GRID_RESOLUTION: WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION,
+  GDF_GRID_STRIDE: WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION ** 3,
   GDF_GRID_INVALID: 0xffffffff,
 })
 
@@ -57,7 +57,7 @@ fn gdfGridAdd(cell:vec4u,instance:u32,distance:f32,cellExtent:f32,maxQuery:f32)-
  let largest=max(max(cell.x,cell.y),max(cell.z,cell.w));
  var out=cell;
  if(packed<largest){
-  for(var k=0u;k<${GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE}u;k++){
+  for(var k=0u;k<${WORLD_FIELD_OBJECT_GRID_CELL_SIZE}u;k++){
    if(out[k]==largest){out[k]=packed;break;}
   }
  }
@@ -65,8 +65,8 @@ fn gdfGridAdd(cell:vec4u,instance:u32,distance:f32,cellExtent:f32,maxQuery:f32)-
 }
 fn gdfGridSort(cell:vec4u)->vec4u{
  var out=cell;
- for(var sweep=0u;sweep<${GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE - 1}u;sweep++){
-  for(var k=0u;k<${GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE - 1}u-sweep;k++){
+ for(var sweep=0u;sweep<${WORLD_FIELD_OBJECT_GRID_CELL_SIZE - 1}u;sweep++){
+  for(var k=0u;k<${WORLD_FIELD_OBJECT_GRID_CELL_SIZE - 1}u-sweep;k++){
    let low=min(out[k],out[k+1u]);
    let high=max(out[k],out[k+1u]);
    out[k]=low;
@@ -89,7 +89,7 @@ export const OBJECT_GRID_ENTRY = 'compositeObjectsIntoObjectGridPages'
  *  a page, the composed pages listed in `tiles`, `ownTable` the cache's own page table and `parentTable`
  *  the static cache's. */
 export const OBJECT_GRID_SHADER = wgslProgram(
-  `const GRID_RANGE:f32=${GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CARD_INTERPOLATION_RANGE_IN_VOXELS}.0;
+  `const GRID_RANGE:f32=${WORLD_FIELD_OBJECT_GRID_IMPRINT_INTERPOLATION_RANGE_IN_VOXELS}.0;
 @group(1) @binding(1) var<storage,read> tiles:array<u32>;
 @group(1) @binding(2) var<storage,read> cullGrid:array<u32>;
 @group(1) @binding(3) var<storage,read_write> objectGrid:array<vec4u>;
@@ -123,11 +123,11 @@ var<workgroup> listedPages:u32;
  }
 ${objectTileWalk({
   keep: 'squaredDistanceBetweenBoxes(tileCentre,vec3f(tileExtent),dfToTranslated(bounds.center,translation),bounds.boxExtent)<tileQuery*tileQuery',
-  each: `   let bounds=loadDfObjectBounds(object);
+  each: `   let bounds=loadFieldObjectBounds(object);
    let apart=squaredDistanceBetweenBoxes(cellCentre,vec3f(cellExtent),dfToTranslated(bounds.center,translation),bounds.boxExtent);
    if(apart<=range*range){
-    let data=loadDfObjectData(object);
-    cell=gdfGridAdd(cell,data.instance,distanceToNearestSurfaceForObject(data,cellWorld,maxQuery),cellExtent,maxQuery);
+    let data=loadFieldObjectData(object);
+    cell=gdfGridAdd(cell,data.instance,fieldDistanceToObject(data,cellWorld,maxQuery),cellExtent,maxQuery);
    }`,
 })}
  let at=GDF_GRID_STRIDE*page.index+place;
@@ -158,7 +158,7 @@ export function globalObjectGridReadWgsl(
 ) {
   return wgslBlock(
     `GLOBAL_OBJECT_GRID_READ_WGSL ${group}, ${first}, ${binding}, ${filterableMip}`,
-    [globalDistanceFieldReadWgsl(group, first, filterableMip), OBJECT_GRID_WGSL],
+    [worldFieldReadWgsl(group, first, filterableMip), OBJECT_GRID_WGSL],
     `
 @group(${group}) @binding(${binding}) var<storage,read> gdfObjectGrid:array<vec4u>;
 fn gdfObjectGridCellAt(p:vec3f,clipmap:u32,cells:u32)->vec4u{

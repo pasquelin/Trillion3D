@@ -15,7 +15,7 @@ import {
 } from '../backend/testScenes.fixture.ts'
 
 /** The passes of no light: by the name their pipelines are labelled with. */
-const GLOBAL = /exposure|tone|blue ?noise|height ?fog|^vsm\./i
+const GLOBAL = /exposure|tone|blue ?noise|height ?fog|^pagedShadow\./i
 
 test('a lamp added after the opening finds the global passes compiled: the frame that draws it creates none', async () => {
   installGpuGlobals()
@@ -34,7 +34,7 @@ test('a lamp added after the opening finds the global passes compiled: the frame
   try {
     await backend.prepare()
     assert.ok(
-      made.some((name) => /^vsm\./.test(name)),
+      made.some((name) => /^pagedShadow\./.test(name)),
       'the shadow maps are compiled by the preparation, with no light in the scene',
     )
     made.length = 0

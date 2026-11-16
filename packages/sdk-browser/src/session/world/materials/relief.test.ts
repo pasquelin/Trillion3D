@@ -102,7 +102,7 @@ test('a height map displaces a page surface by the material’s numbers, a graph
   assert.deepEqual([wired.displacementMap, wired.displacement?.magnitude], [undefined, 4])
 })
 
-test('a physical page material carries its volume’s attenuation and draws its anisotropy', () => {
+test('a pool page material carries its volume’s attenuation and draws its anisotropy', () => {
   const glass = hostSurface(
     material.meshPhysical({ transmission: 1, attenuationDistance: 2, attenuationColor: 0xff0000 }),
   )

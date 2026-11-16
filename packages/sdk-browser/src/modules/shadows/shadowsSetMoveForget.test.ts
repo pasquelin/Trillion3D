@@ -8,8 +8,8 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { turn } from '../../frame/slots/passSlot.fixture.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { setMoveOf } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
-import { grantEngineVsm } from './vsm/frame/vsmGrant.ts'
+import { setMoveOf } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
+import { grantEnginePagedShadow } from './pagedShadow/frame/pagedShadowGrant.ts'
 import { heard, shadowed, type Session } from './shadowedWorld.fixture.ts'
 import { heldImages, landed, landings, levelThree, MOVED } from './shadowsSetMove.fixture.ts'
 
@@ -29,7 +29,7 @@ test("the module stopped during a move: the next set's programs land nothing aft
   Object.assign(session.rt.context, MOVED)
   await heldImages(session, held, 2)
   world.modules.page.set('shadows', false)
-  assert.equal(session.rt.lights.vsm, undefined, 'the set given back')
+  assert.equal(session.rt.lights.pagedShadow, undefined, 'the set given back')
   const causes = heard(session)
   assert.equal(await landing(land, causes), 0, 'the forgotten move tells nothing')
 })
@@ -57,7 +57,7 @@ test('a light added during a move: the set held, short of its maps, is grown in 
   sceneLightsOf(session).add({ ...SUN, id: 'sun2', direction: [0.3, -1, 0] })
   session.backend.render(cameraAt(0.2, 5))
   await turn()
-  assert.equal(session.rt.lights.vsm, held, 'the set held stays')
+  assert.equal(session.rt.lights.pagedShadow, held, 'the set held stays')
   assert.ok(held.sunMaps > sunMaps, "grown to the second sun's maps")
   assert.equal(shadowed(session), true, 'and drawn')
 })
@@ -76,7 +76,7 @@ test("a move whose settings take more of the sun's maps: the set held stays size
   assert.equal(held.res.layout.fullMapCapacity, tables)
   await landed(session, land, causes)
   assert.equal(
-    rt.lights.vsmLights?.plan[0]?.sunLevels,
+    rt.lights.pagedShadowLights?.plan[0]?.sunLevels,
     24,
     "the next set takes the sun's 24 levels",
   )
@@ -90,8 +90,8 @@ test('a set granted during a move (its maps past the tables) is asked what the h
   Object.assign(rt.context, MOVED)
   await heldImages(session, held, 1)
   // As an overflow of the frame's maps grants it (`handleMapOverflow`).
-  const list = rt.lights.vsmLights!.plan
-  const granted = grantEngineVsm(rt, rt.gpu.device!, list, 2 * held.res.layout.fullMapCapacity)
+  const list = rt.lights.pagedShadowLights!.plan
+  const granted = grantEnginePagedShadow(rt, rt.gpu.device!, list, 2 * held.res.layout.fullMapCapacity)
   assert.ok(granted && granted !== held, 'granted in its place')
   assert.equal(
     granted.res.layout.occlusion,

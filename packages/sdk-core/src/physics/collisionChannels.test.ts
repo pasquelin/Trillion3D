@@ -28,9 +28,9 @@ test('a profile blocks every channel it does not name', () => {
   assert.equal(blockAll.overlap, 0n)
   assert.equal(blockAll.objectType, 0)
   assert.deepEqual([blockAll.query, blockAll.physics], [true, true])
-  const pawn = resolveCollision({ profile: 'Pawn' }, 'BlockAll')
-  assert.equal(pawn.objectType, channelIndex('pawn'))
-  assert.equal(pawn.block & (1n << BigInt(channelIndex('visibility'))), 0n)
+  const avatar = resolveCollision({ profile: 'Avatar' }, 'BlockAll')
+  assert.equal(avatar.objectType, channelIndex('avatar'))
+  assert.equal(avatar.block & (1n << BigInt(channelIndex('visibility'))), 0n)
 })
 
 test('overlapAll overlaps the eight engine channels and blocks the rest, on queries alone', () => {
@@ -49,7 +49,7 @@ test('responses, object type and enabled override the profile, by name or by num
     {
       profile: 'PhysicsActor',
       objectType: 'gameTrace3',
-      responses: { pawn: 'ignore', 30: 'overlap' },
+      responses: { avatar: 'ignore', 30: 'overlap' },
       enabled: 'physicsOnly',
     },
     'BlockAll',
@@ -59,7 +59,7 @@ test('responses, object type and enabled override the profile, by name or by num
   assert.equal(body.overlap, 1n << 30n)
   assert.deepEqual([body.query, body.physics], [false, true])
   assert.throws(
-    () => resolveCollision({ responses: { pawn: 'stop' as never } }, 'BlockAll'),
+    () => resolveCollision({ responses: { avatar: 'stop' as never } }, 'BlockAll'),
     /does not exist/,
   )
   assert.throws(() => resolveCollision({ profile: 'Nope' as never }, 'BlockAll'), /Nope/)

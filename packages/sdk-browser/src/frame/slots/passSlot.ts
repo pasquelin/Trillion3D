@@ -20,7 +20,7 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  front pass (`prepareLighting`); `underTransparents`: over the lit image, the sky, the fog and a
  *  see-through view's background on it, before the transparents (`drawOverLit`);
  *  `overTransparents`: over the lit image once the transparents are on it; `beforeSky`: over the
- *  lit image once the hair is lit, the translucency volume built first by the table's order,
+ *  lit image once the hair is lit, the translucent light volume built first by the table's order,
  *  before the sky, the fog and the transparents (`encodeSurfaceLighting`); `overImage`: over the composed image, among the
  *  debug views (`encodeOverImage`); `lightingHead`: at the head of the lighting, before the
  *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
@@ -33,7 +33,7 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  after the layers drawn under the water and before those drawn over it (`encodeBlend`);
  *  `afterToneTable`: the tone table baked, before the transparents are selected
  *  (`../render/surfaceLighting.ts`, `encodeToneAndHair`); `afterSkyTraced`: the sky lit by rays added
- *  to the lit image, before the translucency volume is built (`encodeSurfaceLighting`);
+ *  to the lit image, before the translucent light volume is built (`encodeSurfaceLighting`);
  *  `beforeLayers`: what the image held back for the water laid, before the distortion and the
  *  translucent layers (`drawLayers`); `afterLayers`: the translucent layers composed, before the
  *  cloud tracing's debug view (`encodeBlend`); `overImageLate`: over the composed image once the
@@ -75,7 +75,7 @@ export interface PassFrame {
   device: GPUDevice
   encoder: GPUCommandEncoder
   cam: EngineCamera
-  /** The surface the single-layer water's passes shaded at the point — its reflectance and flag
+  /** The surface the thin water's passes shaded at the point — its reflectance and flag
    *  (`WaterTargets.views.specular`), which what the image held back for it is composed against
    *  (`encodeAfterWater`) —; none where they drew none, their code absent, or at any other point. */
   water: GPUTextureView | undefined

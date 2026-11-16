@@ -6,7 +6,7 @@
 // (`encodeClouds`, `cloudsMoved`), the backdrop in the sky pass
 // (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`), the captured scene
 // due between two frames (`skySceneDue`), the sky meshes' capture drawn aside
-// (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`), the sky light's distance-field
+// (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`), the sky light's field-sky
 // occlusion (`encodeSkyOcclusion`) and its light traced by rays (`encodeSkyLightTraced`,
 // `skyLightDiffuseTraced`, `skyLightTracedSettling`), which draw only where the code set a light —
 // called where the renderer called

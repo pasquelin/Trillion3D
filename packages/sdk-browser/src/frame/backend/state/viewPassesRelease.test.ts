@@ -1,7 +1,7 @@
 // A view let go gives back its passes — the anti-aliaser, the velocity, the exposure, the finishing,
-// the effects, the post materials, the screen probes —, its fog volume, its cubemap, its fog
-// textures and its translucency volume retired whole on the session's device (`disposeViewPasses`,
-// `disposeFogVolume`, `disposeFogSeparate`, `disposeTranslucencyVolume`): an image still encoded may name them, so they
+// the effects, the post materials, the view probes —, its fog volume, its cubemap, its fog
+// textures and its translucent light volume retired whole on the session's device (`disposeViewPasses`,
+// `disposeFogVolume`, `disposeFogSeparate`, `disposeTranslucentLightVolume`): an image still encoded may name them, so they
 // stand until it settles, none destroyed under it, while their bytes go back to the budget at once;
 // with no device, none can name them, and they go at once.
 import test from 'node:test'
@@ -17,7 +17,7 @@ import { EXPOSURE_BYTES } from '../../../post/exposure/meterLayout.ts'
 installGpuGlobals()
 
 /** A view's share of the GPU group holding the fog's volume and cubemap, its fog textures and its
- *  translucency volume, each part a buffer of its own on `device` whose dispose names it on
+ *  translucent light volume, each part a buffer of its own on `device` whose dispose names it on
  *  `disposed`; the cubemap a texture. */
 function viewHolding(device: GPUDevice, disposed: string[]) {
   const part = (name: string, size: number) => {
@@ -32,14 +32,14 @@ function viewHolding(device: GPUDevice, disposed: string[]) {
   return {
     fogVolume: { gpu: part('fog volume', 100), cube: { made: { texture } } },
     fogSeparate: { gpu: part('fog textures', 200) },
-    translucencyVolume: { gpu: part('translucency volume', 300) },
+    translucentLightVolume: { gpu: part('translucent light volume', 300) },
     texture,
   }
 }
 
-const PARTS = ['fog textures', 'fog volume', 'translucency volume']
+const PARTS = ['fog textures', 'fog volume', 'translucent light volume']
 
-test("a view let go retires its fogs' and its translucency volume's GPU work, given back to the budget at once and destroyed once the image that may name it settled", () => {
+test("a view let go retires its fogs' and its translucent light volume's GPU work, given back to the budget at once and destroyed once the image that may name it settled", () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
   const disposed: string[] = []
@@ -49,7 +49,7 @@ test("a view let go retires its fogs' and its translucency volume's GPU work, gi
   const image = openEncoder(device, () => device.createCommandEncoder())
   disposeViewPasses(gpu as never, device)
   assert.deepEqual(
-    [gpu.fogVolume, gpu.fogSeparate, gpu.translucencyVolume],
+    [gpu.fogVolume, gpu.fogSeparate, gpu.translucentLightVolume],
     [undefined, undefined, undefined],
     'the view holds none',
   )
@@ -60,7 +60,7 @@ test("a view let go retires its fogs' and its translucency volume's GPU work, gi
   assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
 })
 
-test("with no device, a view let go destroys its fogs' and its translucency volume's GPU work at once", () => {
+test("with no device, a view let go destroys its fogs' and its translucent light volume's GPU work at once", () => {
   const { device } = fakeDevice()
   const disposed: string[] = []
   const gpu = viewHolding(device, disposed)
@@ -70,7 +70,7 @@ test("with no device, a view let go destroys its fogs' and its translucency volu
   assert.deepEqual([[...disposed].sort(), cubeDestroyed], [PARTS, true])
 })
 
-test("a view let go retires its anti-aliaser, velocity, finishing, effects, post materials and screen probes whole, given back to the budget at once", () => {
+test("a view let go retires its anti-aliaser, velocity, finishing, effects, post materials and view probes whole, given back to the budget at once", () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
   const disposed: string[] = []
@@ -79,19 +79,19 @@ test("a view let go retires its anti-aliaser, velocity, finishing, effects, post
     return { bytes: size, dispose: () => (disposed.push(name), buffer.destroy()) }
   }
   const history = part('temporal', 100)
-  // The screen probes retire their own parts (`ScreenProbeView.dispose`). Caught: the view retiring
+  // The view probes retire their own parts (`ViewProbeView.dispose`). Caught: the view retiring
   // them whole too, which runs their dispose only once the image settled: retired a second time
   // then, they would still stand.
   const probes = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })
   const destroyProbes = probes.destroy.bind(probes)
-  probes.destroy = () => (disposed.push('screen probes'), destroyProbes())
+  probes.destroy = () => (disposed.push('view probes'), destroyProbes())
   const gpu = {
     temporal: { historyBytes: history.bytes, dispose: history.dispose },
     velocity: part('velocity', 100),
     finish: part('finish', 100),
     effects: part('effects', 100),
     postMaterials: part('post materials', 100),
-    screenProbes: { bytes: 100, dispose: () => retire(device, probes) },
+    viewProbes: { bytes: 100, dispose: () => retire(device, probes) },
   }
   const image = openEncoder(device, () => device.createCommandEncoder())
   disposeViewPasses(gpu as never, device)

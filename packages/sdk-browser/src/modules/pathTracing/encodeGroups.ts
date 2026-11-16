@@ -6,7 +6,7 @@ import {
   sceneTraceGroupEntries,
   sceneTraceResourcesAt,
 } from '../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
-import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { PT_AIR_BINDINGS } from './airMediumWgsl.ts'
 import { cloudResources, shifted, type PathTracingClouds } from './cloudFrame.ts'
 import { PT_CLOUD_BINDINGS } from './cloudMediumWgsl.ts'

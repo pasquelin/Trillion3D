@@ -10,7 +10,7 @@ import { historySampleLaws } from '../../post/taa/historyWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { noiseFrame } from '../render/noiseFrame.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import { armHold, drawFinalImage, temporalRt } from './hold.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 

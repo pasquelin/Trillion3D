@@ -20,7 +20,7 @@ import {
   FLAG_DYNAMIC,
 } from '../../../packages/sdk-browser/src/visibility/types.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../../packages/sdk-browser/src/visibility/shader/pageWgsl.ts'
-import { wgslStructLayout } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/wgslStructLayout.fixture.ts'
+import { wgslStructLayout } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/wgslStructLayout.fixture.ts'
 import { spliceAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A buffer of the stage, by its shader name. */

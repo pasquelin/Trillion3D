@@ -7,7 +7,7 @@ import { defineModule } from '../descriptor.ts'
  * switches it off, so a page that says nothing draws as it always did. A switch over
  * `shadowQuality`, never in its place: while it runs, the settings as every layer resolves them (a
  * saved scene, the page, the editor) decide, as before the module. Off, the image is the one
- * `shadowQuality: 0` draws — no light takes a shadow, no contact nor capsule shadow —: nothing of its
+ * `shadowQuality: 0` draws — no light takes a shadow, no contact nor body shadow —: nothing of its
  * code is fetched and the shadows hold nothing on the GPU, the maps' pool and tables given back
  * whatever `shadowDynamicDeallocationMode` says. The settings stay as written and cast again when it
  * is switched back on. It has no parts.

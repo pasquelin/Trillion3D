@@ -57,7 +57,7 @@ const RECT_SOURCE_DEFAULT = wgslFn(
  *
  * BARN DOORS (\`SceneLight.barnDoorAngle\`, \`barnDoorLength\`): four flaps hinged on its edges, opened at an angle from its normal. A point
  * sees, along each of the face's axes, the part of the face no door stands between it and; the rectangle it is lit by is that part
- * (\`rectBarnDoors\`), its picture's share with it, and every reader of the view — the surfaces, the fog and the translucency volume (\`volumeLamp\`),
+ * (\`rectBarnDoors\`), its picture's share with it, and every reader of the view — the surfaces, the fog and the translucent light volume (\`volumeLamp\`),
  * the cache, the shadow catcher — reads it; the sampled lights, the traced shadows and the path tracer aim at the same part (\`rectShownSpan\`).
  * A rectangle whose doors shade nothing (their lanes 0) takes the branch it always took.
  */

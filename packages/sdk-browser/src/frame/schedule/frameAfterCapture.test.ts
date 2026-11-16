@@ -1,5 +1,5 @@
 // A world its page leads, asked a frame, a wait for pages or a read of its image while a capture
-// draws aside — a reflection capture, a captured-scene sky light, a page's own capture, all one slot
+// draws aside — a cube capture, a captured-scene sky light, a page's own capture, all one slot
 // (`captureAside`) —, is never refused: the frame steps nothing and is drawn once the capture lets
 // the engine go (`frameWaits`, `Engine.captureDrawing`), the wait and the read end on the image
 // drawn after it. On the engine's own session over the mock device (`engineWorld`).

@@ -22,9 +22,9 @@ import { cloudShadowStandIn } from '../../../lighting/atmosphere/cloudShadowStan
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { fogHoldout, holdoutOn } from '../../../frame/prepare/alphaHoldout.ts'
 import {
-  vsmConsumerResources,
-  vsmOrStandIns,
-} from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+  pagedShadowConsumerResources,
+  pagedShadowOrStandIns,
+} from '../../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { litImageShown } from '../../../frame/prepare/lit.ts'
@@ -251,7 +251,7 @@ function wantedOf(
   into.key = key
   into.hazed = cloudHazeInSecondPass(part.quality, !airless)
   into.corners = part.quality.cloudEmptySpaceSkippingCorners
-  into.maps = vsmOrStandIns(vsmConsumerResources(rt), deferred.placeholders)
+  into.maps = pagedShadowOrStandIns(pagedShadowConsumerResources(rt), deferred.placeholders)
   into.channel = channel
   into.tileLights = tiles?.buffer
   return into
@@ -411,7 +411,7 @@ function frameOf(
  * sky landed once every part of it is ready (`followSkyLanding`). The image waits (no cloud, the history untouched) for the material's textures to be
  * generated, and for the programs it needs to be compiled — drawn meanwhile with those the view
  * last drew with where they serve, never a frame held after the first image (`cloudDrawnWith`).
- * `water`: the single-layer water is shaded over the image and the camera is not under it — the
+ * `water`: the thin water is shaded over the image and the camera is not under it — the
  * clouds are composed after it (`composeDeferredClouds`).
  */
 export function encodeClouds(
@@ -437,7 +437,7 @@ export function encodeClouds(
   if (rt.gpu.clouds) rt.gpu.clouds.shown = rt.gpu.clouds.deferred = undefined
   const frame = frameOf(rt, device, encoder, cam, part, stands)
   const debug = !!frame && frame.key.debugView !== 0
-  // Where the single-layer water is shaded over the image and the camera is not under it, the clouds are composed after it (`composeDeferredClouds`);
+  // Where the thin water is shaded over the image and the camera is not under it, the clouds are composed after it (`composeDeferredClouds`);
   // a debug view of the tracing, after the translucent surfaces (`encodeCloudDebugView`).
   const composition = frame ? encodeCloudView(frame, debug || water) : undefined
   const view = rt.gpu.clouds

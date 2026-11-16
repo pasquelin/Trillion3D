@@ -205,7 +205,7 @@ test('a switch written on a placement, which tells no link, moves it to the grou
   assemblies.seated(placed, stone)
   assemblies.step(sourceResident)
   assert.equal(calls.shown, 1)
-  assignOffsetSwitches(placed as never, { renderCustomDepth: true })
+  assignOffsetSwitches(placed as never, { renderMarkedDepth: true })
   assemblies.step(sourceResident)
   assert.equal(calls.shown, 2, 'it left and joined again')
   assemblies.step(sourceResident)

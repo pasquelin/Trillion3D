@@ -61,28 +61,28 @@ test('the GPU reads a placement’s posed box, an empty one past the count, and 
     rootWords[(ROOT_SECTION.posedLoX + k) * room + ROOTS] = bits(value)
   })
   const C = wgslConstants(ROOT_WORDS_WGSL)
-  const { vsmRootPosedBox, vsmPosedBounds } = shaderRun<{
-    vsmRootPosedBox(w: number): number[][]
-    vsmPosedBounds(box: number[][]): boolean
-  }>(ROOT_WORDS_WGSL, ['vsmRootPosedBox', 'vsmPosedBounds'], {
+  const { pagedShadowRootPosedBox, pagedShadowPosedBounds } = shaderRun<{
+    pagedShadowRootPosedBox(w: number): number[][]
+    pagedShadowPosedBounds(box: number[][]): boolean
+  }>(ROOT_WORDS_WGSL, ['pagedShadowRootPosedBox', 'pagedShadowPosedBounds'], {
     ...C,
     rootWords,
     arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
   })
-  const held = vsmRootPosedBox(1)
+  const held = pagedShadowRootPosedBox(1)
   assert.deepEqual(held, [box.slice(0, 3), box.slice(3)])
-  assert.equal(vsmPosedBounds(held), true)
+  assert.equal(pagedShadowPosedBounds(held), true)
   assert.deepEqual(
-    vsmRootPosedBox(ROOTS),
+    pagedShadowRootPosedBox(ROOTS),
     [
       [0, 0, 0],
       [0, 0, 0],
     ],
     'past the count: none',
   )
-  assert.equal(vsmPosedBounds(vsmRootPosedBox(0)), false, 'zeros, none written')
+  assert.equal(pagedShadowPosedBounds(pagedShadowRootPosedBox(0)), false, 'zeros, none written')
   assert.equal(
-    vsmPosedBounds([
+    pagedShadowPosedBounds([
       [0, 0, 0],
       [1, 0, 1],
     ]),
@@ -90,7 +90,7 @@ test('the GPU reads a placement’s posed box, an empty one past the count, and 
     'flat on an axis, still a box',
   )
   assert.equal(
-    vsmPosedBounds([
+    pagedShadowPosedBounds([
       [0, 2, 0],
       [1, 1, 1],
     ]),

@@ -16,9 +16,9 @@ import { createExplorerLightApi } from './lightApi.ts'
 import { createExplorerPlacedObjectApi } from './placedObjectApi.ts'
 import { createExplorerFogVolumeApi } from './fogVolumeApi.ts'
 import { createExplorerDecalApi } from './decalApi.ts'
-import { createExplorerHeterogeneousVolumeApi } from './heterogeneousVolumeApi.ts'
+import { createExplorerDensityVolumeApi } from './densityVolumeApi.ts'
 import { createExplorerLocalFogApi } from './localFogApi.ts'
-import { createExplorerReflectionCaptureApi } from './reflectionCaptureApi.ts'
+import { createExplorerCubeCaptureApi } from './cubeCaptureApi.ts'
 import { createExplorerPlanarReflectionApi } from './planarReflectionApi.ts'
 import { createExplorerMaterialApi } from './materialApi.ts'
 
@@ -57,15 +57,15 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
     ...createExplorerPlacedObjectApi({ check, engine, context }),
     ...createExplorerFogVolumeApi({ check, engine, store: context.sceneVolumes }),
     ...createExplorerDecalApi({ check, engine, store: context.sceneDecals }),
-    ...createExplorerHeterogeneousVolumeApi({
+    ...createExplorerDensityVolumeApi({
       ...{ check, engine },
-      store: context.sceneHeterogeneousVolumes,
+      store: context.sceneDensityVolumes,
     }),
     ...createExplorerLocalFogApi({ check, engine, store: context.sceneLocalFog }),
-    ...createExplorerReflectionCaptureApi({
+    ...createExplorerCubeCaptureApi({
       check,
       engine,
-      store: context.sceneReflectionCapture,
+      store: context.sceneCubeCapture,
     }),
     ...createExplorerPlanarReflectionApi({
       check,

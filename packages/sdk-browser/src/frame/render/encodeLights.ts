@@ -28,39 +28,39 @@ import {
   type PoolMarker,
 } from '../../lighting/bounce/pool/marks.ts'
 import {
-  releaseIrradianceField,
-  restartIrradianceField,
-} from '../../lighting/bounce/irradianceFieldHold.ts'
-import { bounceLitOwed, screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
+  releaseDiffuseGrid,
+  restartDiffuseGrid,
+} from '../../lighting/bounce/diffuseGridHold.ts'
+import { bounceLitOwed, viewProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
-import { releaseTranslucencyCache } from '../../lighting/translucencyGi/cacheHold.ts'
+import { releaseTranslucencyCache } from '../../lighting/translucentBounce/cacheHold.ts'
 import { holdVolumeMarks, markDrawable, radianceMarker } from '../../blend/radianceMark.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { translucencyVolumeMarks } from '../../modules/translucencyVolume/engine.ts'
-import { eyeMarker } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
+import { translucentLightVolumeMarks } from '../../modules/translucentLightVolume/engine.ts'
+import { eyeMarker } from '../../lighting/surfaceAtlas/sceneDebug/eyeMarker.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
-import { shadowlessLights } from '../../lighting/shadows/vsm/frame/vsmUnshadowed.ts'
+import { shadowlessLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowUnshadowed.ts'
 import { lightGridCull } from '../../lighting/tiles/cullView.ts'
 import { drawLights, lightDrawViewOf } from '../../lighting/lightDrawRange.ts'
-import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { pagedShadowMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import {
-  encodeLightFunctions,
-  lightFunctionResources,
-  lightFunctionRevision,
-} from '../../modules/lightFunctions/engine.ts'
+  encodeLightPatterns,
+  lightPatternResources,
+  lightPatternRevision,
+} from '../../modules/lightPatterns/engine.ts'
 import { encodeLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { encodeRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { encodeDistanceFields } from '../../lighting/distanceField/frame.ts'
 import {
-  demandSurfaceCache,
-  encodeSurfaceCache,
+  demandSurfaceAtlas,
+  encodeSurfaceAtlas,
   surfaceHitReads,
-} from '../../lighting/surfaceCache/frame.ts'
-import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
-import { lightSurfaceCache } from '../../lighting/surfaceCache/lighting/frame.ts'
-import { sceneRaysOf } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import { bounceHitLightingFollowOf } from './bounceHitLighting.ts'
+} from '../../lighting/surfaceAtlas/frame.ts'
+import { surfaceAtlasLightOf } from '../../lighting/surfaceAtlas/light.ts'
+import { lightSurfaceAtlas } from '../../lighting/surfaceAtlas/lighting/frame.ts'
+import { sceneRaysOf } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
+import { bounceHitShadingFollowOf } from './bounceHitShading.ts'
 import { heldSkyLight } from './skyLightHeld.ts'
 import { skyLightPending, skyLightReadOf } from './skyLightState.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
@@ -109,7 +109,7 @@ const markings = new WeakMap<WebgpuPagesRuntime, Marking>()
  *  was rigged, and the module runs while the image works them (`WebgpuBounceState.wanted`). */
 const probesCode = (rt: WebgpuPagesRuntime) => bounceCode(rt)!
 
-/** The marks of the cells the image's lit passes read: the translucency volume's (while it marks), the strands' and the eye's (while the scene view reads the probes). */
+/** The marks of the cells the image's lit passes read: the translucent light volume's (while it marks), the strands' and the eye's (while the scene view reads the probes). */
 function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   let held = markings.get(rt)
   if (!held)
@@ -117,7 +117,7 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
   const { list } = held
-  const volumes = probesCode(rt).translucencyGiMarkers(rt, 'shared')
+  const volumes = probesCode(rt).translucentBounceMarkers(rt, 'shared')
   let n = 0
   for (; n < volumes.length; n++) list[n] = volumes[n]
   list[n++] = held.hair
@@ -126,7 +126,7 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   return list
 }
 
-/** The surfaces the image drew — depth, the view's uniform and its size — and the screen probes it cast, for the marks of the cells it
+/** The surfaces the image drew — depth, the view's uniform and its size — and the view probes it cast, for the marks of the cells it
  *  reads (`modules/bounce/pool/pool.ts`); with no opaque surface drawn nothing of those, only the translucent surfaces' mark where the image
  *  prepared transparents, which needs no opaque depth; none where there is nothing to mark. */
 function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boolean) {
@@ -138,7 +138,7 @@ function drawnSurface(rt: WebgpuPagesRuntime, device: GPUDevice, prepared: boole
   drawn.view = opaque ? gpu.deferred!.uniform : undefined
   drawn.size[0] = gpu.targetSize[0]
   drawn.size[1] = gpu.targetSize[1]
-  drawn.probes = opaque ? probesCode(rt).lastCastProbes(gpu.screenProbes) : undefined
+  drawn.probes = opaque ? probesCode(rt).lastCastProbes(gpu.viewProbes) : undefined
   drawn.markers = opaque ? markersOf(rt) : NO_MARKERS
   return drawn
 }
@@ -163,7 +163,7 @@ export function fillDirectParams(
   )
 }
 
-/** The air of this image, between the light buffer and the surface cards: the sky's requests, the clouds'
+/** The air of this image, between the light buffer and the surface imprints: the sky's requests, the clouds'
  *  shadow maps, the atmosphere's tables and haze volume, then the sky light's capture over them — the
  *  sky's code's, none while it is absent: no source is set, the air asked nothing of it and the sky
  *  light read as its stand-in. Returns whether the atmosphere was encoded. */
@@ -204,13 +204,13 @@ function followUnlitLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (lights.buffer) followLitTables(rt, device, lights.buffer)
 }
 
-/** The compute passes that empty the translucency volume's marks. */
+/** The compute passes that empty the translucent light volume's marks. */
 const volumeMarkRun = new ComputeRun()
 
 /**
- * The cells of the translucency lighting volume the see-through surfaces will read, prepared to be marked (`translucencyVolumeMarkVoxels`,
- * `translucencyVolumeMarks`, lent by the volume's code: none while it is absent): the cascades placed and the marks emptied, before the pass that draws the surfaces marks them with the
- * radiance cache's (`drawRadianceMark`), else alone (`drawHeldVolumeMarks`, in the pre-light step). Only where that pass can be drawn this
+ * The cells of the translucent light volume the see-through surfaces will read, prepared to be marked (`translucentLightVolumeMarkVoxels`,
+ * `translucentLightVolumeMarks`, lent by the volume's code: none while it is absent): the cascades placed and the marks emptied, before the pass that draws the surfaces marks them with the
+ * probe cache's (`drawRadianceMark`), else alone (`drawHeldVolumeMarks`, in the pre-light step). Only where that pass can be drawn this
  * image, else the volume is made whole. After the lights are uploaded, with the transparents prepared (`prepared`).
  */
 function prepareVolumeMarks(
@@ -222,7 +222,7 @@ function prepareVolumeMarks(
 ) {
   if (!marksVolumeVoxels(rt) || !prepared || !markDrawable(rt))
     return holdVolumeMarks(rt, device, undefined)
-  const marks = translucencyVolumeMarks(rt, device, volumeMarkRun.begin(encoder), cam)
+  const marks = translucentLightVolumeMarks(rt, device, volumeMarkRun.begin(encoder), cam)
   volumeMarkRun.end()
   holdVolumeMarks(rt, device, marks)
 }
@@ -243,8 +243,8 @@ function ensureLightGrid(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The lights' side of an image up to its per-tile light lists, lit views only: the light functions' indices are in the kind words
- * before the buffer goes up, the light profiles' slices likewise, the places of the rectangle lights' pictures in their atlas likewise, the virtual shadow maps' CPU plan (`../../modules/shadows/vsm/frame/`)
+ * The lights' side of an image up to its per-tile light lists, lit views only: the light patterns' indices are in the kind words
+ * before the buffer goes up, the light profiles' slices likewise, the places of the rectangle lights' pictures in their atlas likewise, the paged shadow maps' CPU plan (`../../modules/shadows/pagedShadow/frame/`)
  * gives every shadowed light its projection record before the light buffer goes up, the buffer goes to the GPU before the per-tile lists
  * (the blend pass reads it directly, without tiles, and must stay lit even on a device that could not fit the lists), the lights
  * this view draws are written once into their kind words (the light lists and the walks of every light read the bit), then the
@@ -259,12 +259,12 @@ function encodeLightLists(
 ) {
   const { lights } = rt,
     { store } = lights
-  encodeLightFunctions(rt, device, encoder, cam)
+  encodeLightPatterns(rt, device, encoder, cam)
   encodeLightProfiles(rt, device)
   encodeRectLightAtlas(rt, device, encoder)
   // The shadows' plan, none while their code is absent: no light then reads a shadow.
   const shadows = shadowsCode()
-  if (shadows) shadows.planVsmFrame(rt, device, cam)
+  if (shadows) shadows.planPagedShadowFrame(rt, device, cam)
   else shadowlessLights(lights)
   uploadSceneLights(device, lights)
   drawLights(
@@ -272,7 +272,7 @@ function encodeLightLists(
     lights.buffer,
     store,
     lights.drawn,
-    lightDrawViewOf(cam, store, vsmMapSettings(rt).shadows),
+    lightDrawViewOf(cam, store, pagedShadowMapSettings(rt).shadows),
   )
   if (lights.buffer) followLitTables(rt, device, lights.buffer)
   ensureLightGrid(rt)
@@ -293,26 +293,26 @@ function encodeShadowPages(
   cam: EngineCamera,
   lit: boolean,
 ): GPUCommandEncoder {
-  const filling = lit && shadowsFill(rt.lights.vsm, rt.views.active.id)
+  const filling = lit && shadowsFill(rt.lights.pagedShadow, rt.views.active.id)
   encoder = cutAtFill(rt, device, encoder, filling)
   if (lit) {
     directLightResources(rt)
     encodePoint(rt, 'beforeMarking', device, encoder, cam)
-    shadowsCode()?.encodeVsmFrame(rt, device, encoder, cam)
+    shadowsCode()?.encodePagedShadowFrame(rt, device, encoder, cam)
   }
   return cutAtFill(rt, device, encoder, filling)
 }
 
 /**
- * Direct lighting of an image, in order: the virtual shadow maps' CPU plan, the light buffer, the per-tile
+ * Direct lighting of an image, in order: the paged shadow maps' CPU plan, the light buffer, the per-tile
  * light lists (cut by the depth pyramid this image built), the air (the sky's requests, the clouds' shadow maps,
  * the atmosphere's tables, which read the shadow pages of the image before, and the sky light's capture over them),
- * the surface cache's capture of the cards (the light grid and the air before the cache's update, as the reference
- * orders them), the virtual shadow maps' GPU work (`../../modules/shadows/vsm/frame/vsmEncode.ts`), the surface
- * cache's lighting, which reads the air, bounce, then
+ * the surface atlas's capture of the imprints (the light grid and the air before the cache's update, as the reference
+ * orders them), the paged shadow maps' GPU work (`../../modules/shadows/pagedShadow/frame/pagedShadowEncode.ts`), the surface
+ * atlas's lighting, which reads the air, bounce, then
  * the parameters deferred resolve will reread. A scene with no declared light launches neither
  * shadows nor lists: it pays nothing but the probes rigged (`bounceHasLight`), and the unlit view outputs its raw albedo. Returns whether the
- * atmosphere was encoded. `prepared`: the transparents were prepared this image (`prepareBlend`), which the radiance cache's mark draws.
+ * atmosphere was encoded. `prepared`: the transparents were prepared this image (`prepareBlend`), which the probe cache's mark draws.
  * An image that fills is cut at its fills — after a global field composited whole, before and after shadow maps drawn from nothing
  * (`imageCut.ts`) —: the image goes on in the frame's last part (`imagePart`).
  */
@@ -340,18 +340,18 @@ export function encodeDirectLights(
   // A view that is not lit (`ViewOverrides.lighting`) lists none either.
   const lightable = litView(rt)
   const lit = litByLamps(rt)
-  // The per-tile light lists come before the surface cache's update, as the reference builds its light grid before the scene's update.
+  // The per-tile light lists come before the surface atlas's update, as the reference builds its light grid before the scene's update.
   const listed = lit && encodeLightLists(rt, device, encoder, cam, viewProjection)
   if (!lit) followUnlitLights(rt, device)
-  // The air before the cards and the cache's capture of them, as the reference makes its sky tables before its scene update:
-  // the cards' rays read the sky's light and the clouds' shade of this image, not the last. Its tables read the shadow pages of the image before.
+  // The air before the imprints and the cache's capture of them, as the reference makes its sky tables before its scene update:
+  // the imprints' rays read the sky's light and the clouds' shade of this image, not the last. Its tables read the shadow pages of the image before.
   const air = encodeAir(rt, device, encoder, cam, viewProjection, inverseViewProjection)
-  // The cards of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceCache/frame.ts`).
-  encodeSurfaceCache(rt, device, encoder, cam)
+  // The imprints of the meshes captured into their atlas, for the rays that read it (`lighting/surfaceAtlas/frame.ts`).
+  encodeSurfaceAtlas(rt, device, encoder, cam)
   // Shadow pages of this image, which the lighting below reads, in a part of their own where they fill.
   encoder = encodeShadowPages(rt, device, encoder, cam, lit)
-  // The light of the cards' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
-  lightSurfaceCards(rt, device, encoder, cam, viewProjection)
+  // The light of the imprints' texels, which the rays of the bounce and of the reflections read, brought up to date by the lights just pushed.
+  lightSurfaceImprints(rt, device, encoder, cam, viewProjection)
   // The probes follow what lights the world now, the sky light's cube and the emissive surfaces, as the reference's do.
   if (!lit && !(lightable && bounceHasLight(rt))) {
     // No marks of an image before outlive it.
@@ -377,27 +377,27 @@ function postListSizes(rt: WebgpuPagesRuntime, active: number) {
 }
 
 /**
- * The surface cache's lighting for this image (`lighting/surfaceCache/lighting/frame.ts`): its direct light from the lights in their
- * buffer, its radiosity from the sky, the clouds' shade and the global distance field, its final light for every ray after.
+ * The surface atlas's lighting for this image (`lighting/surfaceAtlas/lighting/frame.ts`): its direct light from the lights in their
+ * buffer, its radiosity from the sky, the clouds' shade and the world field, its final light for every ray after.
  * The image's pre-exposure is the number the lights' rays are held relative to.
  */
-function lightSurfaceCards(
+function lightSurfaceImprints(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   viewProjection: ArrayLike<number>,
 ) {
-  const lightFunction =
-    lightFunctionResources(rt, 'lightFunctionBounce') ?? rt.gpu.deferred?.placeholders.lightFunction
-  if (!lightFunction) return
-  lightSurfaceCache(rt, device, encoder, {
+  const lightPattern =
+    lightPatternResources(rt, 'lightPatternBounce') ?? rt.gpu.deferred?.placeholders.lightPattern
+  if (!lightPattern) return
+  lightSurfaceAtlas(rt, device, encoder, {
     cam,
     viewProjection,
     viewPreExposure: directParams[DIRECT_AT.preExposure],
     sky: skyLightReadOf(rt),
     cloudShadow: cloudShadowOf(rt) ?? cloudShadowStandIn(device),
-    lightFunction,
+    lightPattern,
   })
 }
 
@@ -420,7 +420,7 @@ function encodeTileLists(
   return tiles.encode(encoder, rt.run.frame)
 }
 
-/** The probes traced again where a light, or the light functions the bounce reads, changed. */
+/** The probes traced again where a light, or the light patterns the bounce reads, changed. */
 function restartOnLightChange(
   rt: WebgpuPagesRuntime,
   probes: NonNullable<WebgpuPagesRuntime['bounce']['probes']>,
@@ -428,20 +428,20 @@ function restartOnLightChange(
   const { bounce, lights } = rt
   // The epoch rises as soon as a light is added, set or removed, or the sky light gives another light: that is the signal the
   // grid needs to restart, and it costs no read. A change of fog alone is not one.
-  // The light functions the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
-  // stopped reading it (`lightFunctionBounce`), and the probes are traced again.
-  const functions = lightFunctionRevision(rt, 'lightFunctionBounce'),
+  // The light patterns the bounce's lights wear are light transport too: the atlas changed, or the bounce began or
+  // stopped reading it (`lightPatternBounce`), and the probes are traced again.
+  const functions = lightPatternRevision(rt, 'lightPatternBounce'),
     epoch = lights.store.transportEpoch + bounce.skyEpoch
-  if (bounce.lightEpoch !== epoch || bounce.lightFunctions !== functions) {
+  if (bounce.lightEpoch !== epoch || bounce.lightPatterns !== functions) {
     bounce.lightEpoch = epoch
-    bounce.lightFunctions = functions
+    bounce.lightPatterns = functions
     probes.restart()
     probesCode(rt).restartTranslucencyCache(bounce)
-    restartIrradianceField(bounce)
+    restartDiffuseGrid(bounce)
   }
 }
 
-/** What the probe pass reads this image: the surface cache's hits, the scene's rays and the surface drawn. */
+/** What the probe pass reads this image: the surface atlas's hits, the scene's rays and the surface drawn. */
 function queuedBounce(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -453,9 +453,9 @@ function queuedBounce(
       rt,
       device,
       undefined,
-      probes.cache.views?.light ?? surfaceCacheLightOf(rt, device),
+      probes.cache.views?.light ?? surfaceAtlasLightOf(rt, device),
     ),
-    rays: sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame),
+    rays: sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame),
     surface: drawnSurface(rt, device, prepared),
   }
 }
@@ -486,11 +486,11 @@ function encodeBounce(
     releaseTranslucencyCache(bounce, device)
     // A session waking for the bounce's code keeps the field's cache its code makes ahead of the image that wakes it, by the rule it is
     // made by (`askGatherAhead`): a session that wakes in a view that will not bounce — a raw one, the host's word off — keeps none.
-    if (!(bounce.waking && bounceLitOwed(rt))) releaseIrradianceField(bounce, device)
+    if (!(bounce.waking && bounceLitOwed(rt))) releaseDiffuseGrid(bounce, device)
     return
   }
   syncBouncePlacements(rt)
-  // The sky light their rays reach is captured this image, before the cards (`encodeSkyCapture`): the probes wait only while no cube of it is ready.
+  // The sky light their rays reach is captured this image, before the imprints (`encodeSkyCapture`): the probes wait only while no cube of it is ready.
   if (skyLightPending(rt)) return
   restartOnLightChange(rt, probes)
   followGlobalLighting(rt, probes)
@@ -500,14 +500,14 @@ function encodeBounce(
   viewpoint.set(cam.eye)
   orthographic = cam.viewPoint[3] === 0
   for (let axis = 0; axis < 3; axis++) viewForward[axis] = -cam.viewPoint[axis]
-  // The cache and the levels follow it now, before the screen probes and the reflections read them, whenever the pass is encoded.
-  probes.track(viewpoint, cachedLightingPreExposureOf(rt), bounceHitLightingFollowOf(rt))
-  // The rays marched through the field read the surface cache at their hits: it is made for the images to come.
-  demandSurfaceCache(rt)
+  // The cache and the levels follow it now, before the view probes and the reflections read them, whenever the pass is encoded.
+  probes.track(viewpoint, cachedLightingPreExposureOf(rt), bounceHitShadingFollowOf(rt))
+  // The rays marched through the field read the surface atlas at their hits: it is made for the images to come.
+  demandSurfaceAtlas(rt)
   const queued = queuedBounce(rt, device, probes, prepared)
-  // An image that casts screen probes marks the cells its own probes stand in: the pass waits for their placement, and the radiance
+  // An image that casts view probes marks the cells its own probes stand in: the pass waits for their placement, and the probe
   // cache's update that follows it fills every cell they read before they read it (`encodeQueuedBounce`, in the pre-light step).
-  if (screenProbesCast(rt)) bounce.queued = queued
+  if (viewProbesCast(rt)) bounce.queued = queued
   else encodeBouncePass(rt, encoder, queued)
 }
 
@@ -522,7 +522,7 @@ function encodeBouncePass(
   const { bounce } = rt,
     probes = bounce.probes!
   if (surface && placed) surface.probes = placed
-  // The sky the pass's rays reach is the one the image holds when it is encoded, the one its screen probes read.
+  // The sky the pass's rays reach is the one the image holds when it is encoded, the one its view probes read.
   probes.encode(
     encoder,
     viewpoint,
@@ -532,7 +532,7 @@ function encodeBouncePass(
     surface,
     rays,
     orthographic ? viewForward : undefined,
-    bounceHitLightingFollowOf(rt),
+    bounceHitShadingFollowOf(rt),
   )
   bounce.probesUpdated = probes.lastProbes
   // The volume's own cache is worked beside the world's, its cells marked against this image's depth as theirs are.
@@ -542,8 +542,8 @@ function encodeBouncePass(
     viewpoint,
     forward: orthographic ? viewForward : undefined,
   })
-  // The irradiance field's cache, where it gathers the pixels' light: its cells marked from this image's pixels, as the world's are.
-  probesCode(rt).encodeIrradianceField(rt, encoder, {
+  // The diffuse grid's cache, where it gathers the pixels' light: its cells marked from this image's pixels, as the world's are.
+  probesCode(rt).encodeDiffuseGrid(rt, encoder, {
     reads,
     rays,
     viewpoint,
@@ -552,7 +552,7 @@ function encodeBouncePass(
   })
 }
 
-/** The probe pass the image waited with (`encodeBounce`), encoded now that its screen probes are placed: from the cells of the probes
+/** The probe pass the image waited with (`encodeBounce`), encoded now that its view probes are placed: from the cells of the probes
  *  `placed`, or, where they placed none, of the last image's. Nothing where the image waited with none. */
 export function encodeQueuedBounce(
   rt: WebgpuPagesRuntime,

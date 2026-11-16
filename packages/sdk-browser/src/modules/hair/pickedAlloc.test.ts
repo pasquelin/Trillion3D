@@ -2,7 +2,7 @@
 // in place: the compute raster's plan written into the image's record and compared field by field
 // with the copy its programs keep (`hairRasterPlan`, `sameRasterPlan`), where each image made the
 // plan, its lists and a key of texts to compare; and the scattering table kept while the settings
-// it was made for stand (`ensureHairLut`, `hairLutFor`), where each image wrote two keys. Measured
+// it was made for stand (`ensureHairTable`, `hairLutFor`), where each image wrote two keys. Measured
 // as the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
@@ -15,7 +15,7 @@ import {
   hairRasterPlan,
   sameRasterPlan,
 } from './rasterModes.ts'
-import { ensureHairLut } from './frame.ts'
+import { ensureHairTable } from './frame.ts'
 import { hairLutFor } from './hairLutPass.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 
@@ -39,7 +39,7 @@ test("the strands' scattering table found for the image's settings is kept, allo
   // Neither is read: a table found makes nothing.
   const device = {} as GPUDevice,
     encoder = {} as GPUCommandEncoder
-  const bytes = grown(() => ensureHairLut(device, encoder, view), [ensureHairLut, hairLutFor])
+  const bytes = grown(() => ensureHairTable(device, encoder, view), [ensureHairTable, hairLutFor])
   assert.equal(view.lut, lut, 'the table kept')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })

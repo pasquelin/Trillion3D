@@ -1,4 +1,4 @@
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { flagsOf } from './objectCasting.ts'
 import {
@@ -45,15 +45,15 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
  */
 
 /** The field a root cut at run time has, none while it is being built or where it gets none (`runtime/runtimeFields.ts`). */
-export type RuntimeField = (root: TrackedRoot) => MeshDistanceField | undefined
+export type RuntimeField = (root: TrackedRoot) => MeshField | undefined
 
 /** What the tracker places a root as: the fields of its mesh, its tiles in the file's order, or the one it stands in for; for a root cut at run
  *  time, the one built for it; none where it has none. */
 const wantedOf = (
-  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
+  fields: ReadonlyMap<number, readonly MeshField[]>,
   runtime: RuntimeField | undefined,
   root: TrackedRoot,
-): readonly MeshDistanceField[] => {
+): readonly MeshField[] => {
   if (root.field) return [root.field]
   if (root.runtime) {
     const built = runtime?.(root)
@@ -65,12 +65,12 @@ const wantedOf = (
 /** Reads the roots again as a whole: the placements gone removed, the new ones added. */
 function resync(
   table: ObjectTable,
-  wantedOfRoot: (root: TrackedRoot) => readonly MeshDistanceField[],
+  wantedOfRoot: (root: TrackedRoot) => readonly MeshField[],
   roots: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
   maxRadius: number,
 ) {
-  const wanted = new Map<string, { rank: number; root: TrackedRoot; field: MeshDistanceField }>()
+  const wanted = new Map<string, { rank: number; root: TrackedRoot; field: MeshField }>()
   roots.forEach((root, rank) => {
     // A generation a class move replaced stands at its live one's key: the live one places it.
     if (root.retired) return
@@ -150,7 +150,7 @@ function pollListed(
 /** A source written over for each record. */
 type Source = { -readonly [K in keyof ObjectSource]: ObjectSource[K] }
 
-const NO_FIELD = undefined as unknown as MeshDistanceField,
+const NO_FIELD = undefined as unknown as MeshField,
   NO_WORLD: readonly number[] = []
 
 const emptySource = (): Source => ({
@@ -237,7 +237,7 @@ function frameTakes(table: ObjectTable) {
 
 /** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
 export function createObjectTracker(
-  fields: ReadonlyMap<number, readonly MeshDistanceField[]>,
+  fields: ReadonlyMap<number, readonly MeshField[]>,
   atlas: AtlasState,
   runtime?: RuntimeField,
 ) {

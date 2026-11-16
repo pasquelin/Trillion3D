@@ -116,11 +116,11 @@ test('each kernel text declares its entry points over the bindings its layout li
   const entries = (text: string) =>
     [...text.matchAll(/@compute @workgroup_size\([^)]*\)\s*fn (\w+)/g)].map((m) => m[1])
   assert.deepEqual(entries(VG_CLEAR_TOP_LEVEL_WGSL), ['clearTopLevel'])
-  assert.deepEqual(entries(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), ['topLevelGridCalculateVoxelSize'])
-  assert.deepEqual(entries(VG_MARK_FRUSTUM_GRID_WGSL), ['markTopLevelGridVoxelsForFrustumGrid'])
+  assert.deepEqual(entries(VG_TOP_LEVEL_VOXEL_SIZE_WGSL), ['highGridCellSize'])
+  assert.deepEqual(entries(VG_MARK_FRUSTUM_GRID_WGSL), ['markHighGridCellsForViewGrid'])
   assert.deepEqual(entries(VG_TOP_LEVEL_BITMASK_WGSL), ['topLevelCreateBitmask'])
   assert.deepEqual(entries(VG_MAJORANT_WGSL), [
-    'buildMajorantVoxelGrid',
+    'buildMaxDensityGrid',
     'downsampleMajorantVoxelGrid',
     'copyMaximumIntoMajorantVoxelGrid',
   ])

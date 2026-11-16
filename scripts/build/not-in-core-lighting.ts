@@ -4,9 +4,9 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image — the sampled lighting, the ambient occlusion,
- *  the fog, the translucency lighting volume, the reflection captures, the planar reflections, the
+ *  the fog, the translucent light volume, the cube captures, the planar reflections, the
  *  traced reflections, the light that bounces, the light profiles, the
- *  light functions, the automatic exposure, the rect light pictures, the baked light —, each with
+ *  light patterns, the automatic exposure, the rect light pictures, the baked light —, each with
  *  its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
   {
@@ -39,9 +39,9 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
-    // The volumetric fog and the local fog volumes: their row, their passes, their programs and the
+    // The volumetric fog and the fog spheres: their row, their passes, their programs and the
     // views' volumes, fetched with the renderer and their family by the first image of a session
-    // whose fog builds a volume or that holds a local fog volume while their module runs.
+    // whose fog builds a volume or that holds a fog sphere while their module runs.
     name: 'the fog',
     under: ['sdk-browser/src/modules/fog/', 'sdk-core/src/modules/fog/'],
     // The module's price, which the core reads through its light doors
@@ -51,39 +51,39 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     held: ['sdk-browser/src/modules/fog/world/gate.js', 'sdk-core/src/modules/fog/descriptor.js'],
   },
   {
-    // The translucency lighting volume: its row, its passes, its programs and the views' volumes,
+    // The translucent light volume: its row, its passes, its programs and the views' volumes,
     // fetched with the renderer and their family by the first image of a session whose blended
     // surfaces are lit from it, or by such layers as they join, while their module runs.
-    name: 'the translucency lighting volume',
+    name: 'the translucent light volume',
     under: [
-      'sdk-browser/src/modules/translucencyVolume/',
-      'sdk-core/src/modules/translucencyVolume/',
+      'sdk-browser/src/modules/translucentLightVolume/',
+      'sdk-core/src/modules/translucentLightVolume/',
     ],
     // The module's price, which the core reads through its light doors
-    // (`modules/translucencyVolume/world/engine.ts`, `sdk-core/src/modules/translucencyVolume/engine.ts`):
+    // (`modules/translucentLightVolume/world/engine.ts`, `sdk-core/src/modules/translucentLightVolume/engine.ts`):
     // the world's gate on its images and its one reading, which its life
     // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
     held: [
-      'sdk-browser/src/modules/translucencyVolume/world/gate.js',
-      'sdk-core/src/modules/translucencyVolume/descriptor.js',
+      'sdk-browser/src/modules/translucentLightVolume/world/gate.js',
+      'sdk-core/src/modules/translucentLightVolume/descriptor.js',
     ],
   },
   {
-    // The reflection captures: their row, their passes, their programs and the captures a runtime
+    // The cube captures: their row, their passes, their programs and the captures a runtime
     // holds, fetched with the renderer and their family by the first image of a session whose scene
     // holds a capture, while their module runs.
-    name: 'the reflection captures',
+    name: 'the cube captures',
     under: [
-      'sdk-browser/src/modules/reflectionCaptures/',
-      'sdk-core/src/modules/reflectionCaptures/',
+      'sdk-browser/src/modules/cubeCaptures/',
+      'sdk-core/src/modules/cubeCaptures/',
     ],
     // The module's price, which the core reads through its light doors
-    // (`modules/reflectionCaptures/world/engine.ts`, `sdk-core/src/modules/reflectionCaptures/engine.ts`):
+    // (`modules/cubeCaptures/world/engine.ts`, `sdk-core/src/modules/cubeCaptures/engine.ts`):
     // the world's gate on its images and its one reading, which its life
     // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
     held: [
-      'sdk-browser/src/modules/reflectionCaptures/world/gate.js',
-      'sdk-core/src/modules/reflectionCaptures/descriptor.js',
+      'sdk-browser/src/modules/cubeCaptures/world/gate.js',
+      'sdk-core/src/modules/cubeCaptures/descriptor.js',
     ],
   },
   {
@@ -120,9 +120,8 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
-    // The light that bounces: its row, the probes and their pool, the radiance cache, the screen
-    // probes' kernels and passes, the irradiance field, the reservoir gather and the translucency
-    // volume's making, fetched with the renderer and their family as a session that bounces is
+    // The light that bounces: its row, the probes and their pool, the probe cache, the view
+    // probes' kernels and passes, the diffuse grid, the resampled gather and the translucent light volume's making, fetched with the renderer and their family as a session that bounces is
     // prepared, while their module runs.
     name: 'the light that bounces',
     under: ['sdk-browser/src/modules/bounce/', 'sdk-core/src/modules/bounce/'],
@@ -151,17 +150,17 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
-    // The light functions: their atlas, its texture, its slot programs, the plan and the frame's
+    // The light patterns: their atlas, its texture, its slot programs, the plan and the frame's
     // step over them, fetched with the renderer, whose frame draws the atlas.
-    name: 'the light functions',
-    under: ['sdk-browser/src/modules/lightFunctions/', 'sdk-core/src/modules/lightFunctions/'],
+    name: 'the light patterns',
+    under: ['sdk-browser/src/modules/lightPatterns/', 'sdk-core/src/modules/lightPatterns/'],
     // The module's price, which the core reads through its light doors
-    // (`modules/lightFunctions/world/engine.ts`, `sdk-core/src/modules/lightFunctions/engine.ts`):
+    // (`modules/lightPatterns/world/engine.ts`, `sdk-core/src/modules/lightPatterns/engine.ts`):
     // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
     // descriptor the table lists.
     held: [
-      'sdk-browser/src/modules/lightFunctions/world/gate.js',
-      'sdk-core/src/modules/lightFunctions/descriptor.js',
+      'sdk-browser/src/modules/lightPatterns/world/gate.js',
+      'sdk-core/src/modules/lightPatterns/descriptor.js',
     ],
   },
   {

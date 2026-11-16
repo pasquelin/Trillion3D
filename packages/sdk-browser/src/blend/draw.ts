@@ -98,7 +98,7 @@ export function litBlendPipelines(
 }
 
 /** @internal The bind group every item shares in the image (group 0), made once per identity: the one the runs are
- *  drawn with where their pass names no group of its own (`drawBlendRuns`, `group`). Read by vsmConsumers.test.ts. */
+ *  drawn with where their pass names no group of its own (`drawBlendRuns`, `group`). Read by pagedShadowConsumers.test.ts. */
 export function sharedBlendGroup(rt: WebgpuPagesRuntime, device: GPUDevice, filtered = false) {
   const { identity, sharedGroups, filteredGroups } = blendGroupsOf(rt)
   // The filtered layout is another where it holds no pictures (`blendGroupLayouts`).
@@ -151,7 +151,7 @@ export function drawBlendRuns(
   for (let k = 0; k < to; k++) {
     const slot = nearFirst ? to - 1 - k : k
     const pipelineRank = ranks[slot]
-    // A single-layer water rank is drawn by the water pass alone (`water: 'only'`) and by the front
+    // A thin water rank is drawn by the water pass alone (`water: 'only'`) and by the front
     // pass besides (`'with'`): every other pass leaves it out.
     if (water !== 'with' && waterRank(pipelineRank) !== (water === 'only')) continue
     if (pipelines.skips?.(pipelineRank)) continue
@@ -183,7 +183,7 @@ export type BlendRuns = {
   filter?: DisplayFilter
   reflected?: boolean
   nearFirst?: boolean
-  /** The single-layer water's ranks (`waterRank`): drawn alone by the water pass (`'only'`), with the
+  /** The thin water's ranks (`waterRank`): drawn alone by the water pass (`'only'`), with the
    *  others by the front pass (`'with'`), by no other pass (unset). */
   water?: 'only' | 'with'
   /** The expansion's view the slots are drawn from (`expand/expansionViews.ts`): 0, the default, every layer. */

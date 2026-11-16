@@ -33,12 +33,12 @@ type PumpParts = {
  *  millisecond budgets being the host's ceilings above it. */
 const MAX_TILES_PER_PASS = 32
 
-/** Whether the tile `key` is at the coarsest tile level of its texture, the last below its tail: the level a card reads before the finer tiles come. */
+/** Whether the tile `key` is at the coarsest tile level of its texture, the last below its tail: the level a imprint reads before the finer tiles come. */
 const atCoarsestLevel = (atlas: TileRequest['atlas'], key: TileRequest['key']) =>
   key.level >= atlas.textures[key.slot].layout.tail - 1
 
 /** What the source says of a request; a source that fails serves nothing and is no longer waited for: the coarse level holds, and the view is not kept from being still
- *  (nor an object from its cards, `texturesPending`) by a tile that will not come. */
+ *  (nor an object from its imprints, `texturesPending`) by a tile that will not come. */
 function serveOrRefuse(
   p: PumpParts,
   request: TileRequest,

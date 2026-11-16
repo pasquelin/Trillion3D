@@ -10,7 +10,7 @@ import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import {
   edgeProofText,
   type EdgeProof,
-} from '../../../packages/sdk-browser/src/lighting/shadows/vsm/trace/edgeProof.fixture.ts'
+} from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/trace/edgeProof.fixture.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -176,7 +176,7 @@ async function masksOf(mode: EdgeProof) {
       })
       if (!held) throw new Error(`${scene} (${mode}): the view did not hold`)
       await world.awaitPages()
-      const mask = runtime()?.lights.vsm?.mask
+      const mask = runtime()?.lights.pagedShadow?.mask
       if (!mask) throw new Error(`${scene} (${mode}): no shadow mask`)
       const channels = mask.locals ? MASK_CHANNELS[mask.localFormat] : 0
       masks[scene] = {

@@ -16,7 +16,7 @@ import {
   DEFERRED_BINDINGS,
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_CONTACT_BEND_BINDINGS,
-  DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  DEFERRED_LIGHT_PATTERN_BINDINGS,
   DEFERRED_LIGHT_PROFILE_BINDINGS,
   DEFERRED_TOON_TABLES,
 } from './bindings.ts'
@@ -46,7 +46,7 @@ import { lightingBase, pixelCellWgsl, type LightingBindings } from '../direct/li
 import { CONTRACT_SHADOW_BINDINGS } from '../direct/shadowBindings.ts'
 import { SIMPLE_HEADER } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { LOCAL_SHADOWED_WGSL } from '../direct/shadowSlice.ts'
-import { PER_LIGHT_RECORD_WGSL } from '../shadows/vsm/projection/perLightRecord.ts'
+import { PER_LIGHT_RECORD_WGSL } from '../shadows/pagedShadow/projection/perLightRecord.ts'
 
 /** The light buffer. */
 export const LIGHTS_BINDING_WGSL = wgslBlock(
@@ -76,24 +76,23 @@ const SUN_RANKS_BINDING_WGSL = wgslBlock(
 )
 
 /** What the sun's pass binds for its light terms: the suns' mask, the
- *  light functions and the clouds' shade. */
+ *  light patterns and the clouds' shade. */
 const SUN_BINDINGS: LightingBindings = {
-  vsmSunMask: CONTRACT_SHADOW_BINDINGS.vsmSunMask,
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  pagedShadowSunMask: CONTRACT_SHADOW_BINDINGS.pagedShadowSunMask,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   cloudShadow: DEFERRED_CLOUD_SHADOW_BINDINGS,
   toon: DEFERRED_TOON_TABLES,
 }
 /** The local lights' pass: no clouds' shade — the air's lights are directional. */
 const LOCAL_BINDINGS: LightingBindings = {
-  vsmSunMask: CONTRACT_SHADOW_BINDINGS.vsmSunMask,
-  vsmMask: CONTRACT_SHADOW_BINDINGS.vsmMask,
+  pagedShadowSunMask: CONTRACT_SHADOW_BINDINGS.pagedShadowSunMask,
+  pagedShadowMask: CONTRACT_SHADOW_BINDINGS.pagedShadowMask,
   maskFallback: CONTRACT_SHADOW_BINDINGS.fallback,
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   lightProfile: DEFERRED_LIGHT_PROFILE_BINDINGS,
   toon: DEFERRED_TOON_TABLES,
 }
-/** The view of the shadows sums the suns of the cell too, so its program reads the sun's distance-field
- *  shadow as the sun's pass does. */
+/** The view of the shadows sums the suns of the cell too, so its program reads the sun's field shadow as the sun's pass does. */
 const VISIBILITY_BINDINGS: LightingBindings = {
   ...LOCAL_BINDINGS,
 }
@@ -108,8 +107,7 @@ export const withContactBend = (bindings: LightingBindings, key: ContractKey): L
 export const withVolumeShadow = (bindings: LightingBindings, key: ContractKey): LightingBindings =>
   key.volumeShadow ? { ...bindings, volumeShadow: DEFERRED_BINDINGS.volumeShadow } : bindings
 
-/** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' bindings with the sun's distance-field
- *  shadow and the clouds' shade the suns of the cell are lit with, so that a strand reads what a surface reads; the masks
+/** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' bindings with the sun's field shadow and the clouds' shade the suns of the cell are lit with, so that a strand reads what a surface reads; the masks
  *  bound at the shadows' ranks are the strands' own. */
 export const HAIR_LIGHT_BINDINGS: LightingBindings = {
   ...VISIBILITY_BINDINGS,
@@ -181,7 +179,7 @@ fn localLighting(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,ao:f32,sl
 const PIXEL_CELL = `
  let record=pixelCell(pixel.xy,z);
  let cell=cellSlice(record);
- vsmMaskAt(coord,record);`
+ pagedShadowMaskAt(coord,record);`
 
 /**
  * THE TOON DATA a pass of lights writes beside the light, where the program holds it (`ContractKey.toonData`): the diffuse light of the pixel's toon
@@ -226,7 +224,7 @@ export const keyOfClass = (key: ContractKey, tileClass: TileClass, rect: boolean
 /**
  * What the passes that light a pixel by a light's term list beside their light loop (the sun's, the local lights' and the per-light draw), for
  * the class `tileClass` under the key `lights`: the `cut` of the class, the `head` before the loop's own bindings (the pixel, its occlusion,
- * its lighting channels and the contact scene where the program holds them) and the `tail` after the loop (the thin transmission's and
+ * its light groups and the contact scene where the program holds them) and the `tail` after the loop (the thin transmission's and
  * the lobes' targets where the class holds them).
  */
 export function litPassImports(lights: ContractKey, tileClass: TileClass) {
@@ -279,7 +277,7 @@ export function sunPassWgsl(key: ContractKey, tileClass: TileClass, furnace = fa
       ? furnaceEntries(cut)
       : `
 @fragment fn sunMain(@builtin(position) pixel:vec4f)->${resultOf(data)}{${litPixelStatements(cut)}
- vsmMaskAt(coord);${closureTail(
+ pagedShadowMaskAt(coord);${closureTail(
    cut,
    'lightOut(sunLighting(albedo,base.a,normal.a,N,V,P,screenOcclusionAt(coord)))',
    (light) => `\n return ${resultFrom(data, light)};`,

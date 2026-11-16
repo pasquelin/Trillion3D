@@ -22,7 +22,7 @@ fn svFilled(cell:vec3u)->bool{
 }
 
 @compute @workgroup_size(4,4,4)
-fn allocateSparseVoxelsToRefine(@builtin(global_invocation_id) id:vec3u){
+fn allocateSparseCellsToRefine(@builtin(global_invocation_id) id:vec3u){
  if(any(id>=params.resolution)||any((id%vec3u(2u))!=vec3u(0u))){return;}
  var filled=0u;
  for(var i=0u;i<8u;i++){

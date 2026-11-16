@@ -124,7 +124,7 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
  * WHICH PLACEMENTS MOVE, as the shadow pages see them: the reference's per-primitive cache state
  * (cached as dynamic or as static, the frame of its last invalidation), kept for each placement — a
  * root of the cut. A placement becomes moving the first time it moves: from then on the static slice
- * of the virtual shadow maps leaves it out, and its later moves redraw only the dynamic slice of
+ * of the paged shadow maps leaves it out, and its later moves redraw only the dynamic slice of
  * the pages they cross. The first move is the one that changes the static slice, so it stales those
  * pages whole.
  *

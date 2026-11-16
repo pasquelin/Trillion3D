@@ -1,11 +1,11 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { vsmBufferGroup } from '../../../lighting/shadows/vsm/passKit.ts'
+import { pagedShadowBufferGroup } from '../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
-  vsmBindGroupEntries,
-  vsmFrameSetHeld,
-  vsmPerFrameSet,
-  type VsmResources,
-} from '../../../lighting/shadows/vsm/resources.ts'
+  pagedShadowBindGroupEntries,
+  pagedShadowFrameSetHeld,
+  pagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { createTessellationGroups, type TessInput } from '../groups.ts'
 import {
   DISPATCH_RESUME,
@@ -24,27 +24,27 @@ import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/t
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   shadowLodScale,
-  VSM_RENDER_TESSELLATE_DIRECTIONAL,
-  VSM_RENDER_TESSELLATE_LOCAL,
-  vsmRenderContext,
-  type VsmRenderContext,
-} from '../../shadows/vsm/engine.ts'
+  PAGED_SHADOW_RENDER_TESSELLATE_DIRECTIONAL,
+  PAGED_SHADOW_RENDER_TESSELLATE_LOCAL,
+  pagedShadowRenderContext,
+  type PagedShadowRenderContext,
+} from '../../shadows/pagedShadow/engine.ts'
 import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import type { Tessellation } from '../tessellation.ts'
 import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
-import { VSM_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
-import { DICE_LAYERS, VSM_TESS_DICE_POOL_BINDING, VSM_TESS_DICE_SPECS } from './shadowDiceWgsl.ts'
-import { VSM_WINDOW_BIAS_BINDING, VSM_WINDOW_SPECS } from './shadowWindowWgsl.ts'
+import { PAGED_SHADOW_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
+import { DICE_LAYERS, PAGED_SHADOW_TESS_DICE_POOL_BINDING, PAGED_SHADOW_TESS_DICE_SPECS } from './shadowDiceWgsl.ts'
+import { PAGED_SHADOW_WINDOW_BIAS_BINDING, PAGED_SHADOW_WINDOW_SPECS } from './shadowWindowWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**
- * THE SHADOW MAPS' TESSELLATION OF A FRAME (`VsmShadowTessellation`), as the view passes of the
- * raster (`../../shadows/vsm/render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
+ * THE SHADOW MAPS' TESSELLATION OF A FRAME (`PagedShadowMapTessellation`), as the view passes of the
+ * raster (`../../shadows/pagedShadow/render/renderEncode.ts`) drive it: a displaced surface's records are cut into patches, which
  * are diced and rastered in software, in place of its triangles. It exists while the image tessellates
  * (`tessellationWanted`), a kind of light asks it (`tessellationShadowsDirectional`,
  * `tessellationShadowsLocal`) and every pipeline is compiled; otherwise the surface casts as the flat
  * triangles it is made of, the first frames on included.
- * - `kinds`: the kinds of light whose maps take it (`VSM_RENDER_TESSELLATE_*`);
+ * - `kinds`: the kinds of light whose maps take it (`PAGED_SHADOW_RENDER_TESSELLATE_*`);
  * - `bias`, once a frame's view passes begin: the buffer the windows' draw bias is read from, the classic atlas's or zeros;
  * - `sight`, once a frame that keeps the previous frame's pyramid begins its view passes: the chains test the patches against it;
  * - `begin`, before a view pass's compute pass, or before the post pass of a view pass the pyramid is built over (`post`):
@@ -56,7 +56,7 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
  *   chain listed visible, diced and rastered into the pool, a dispatch for the dynamic layer's and, where the maps keep a
  *   static layer, one for the static layer's.
  */
-export interface VsmShadowTessellation {
+export interface PagedShadowMapTessellation {
   readonly kinds: number
   sight(): void
   bias(buffer: GPUBuffer): void
@@ -120,9 +120,9 @@ function frameGeometry(rt: WebgpuPagesRuntime) {
 function kindsOf(rt: WebgpuPagesRuntime) {
   return (
     (readTessellationSetting(rt, 'tessellationShadowsDirectional')
-      ? VSM_RENDER_TESSELLATE_DIRECTIONAL
+      ? PAGED_SHADOW_RENDER_TESSELLATE_DIRECTIONAL
       : 0) |
-    (readTessellationSetting(rt, 'tessellationShadowsLocal') ? VSM_RENDER_TESSELLATE_LOCAL : 0)
+    (readTessellationSetting(rt, 'tessellationShadowsLocal') ? PAGED_SHADOW_RENDER_TESSELLATE_LOCAL : 0)
   )
 }
 
@@ -138,7 +138,7 @@ function listsGroups(device: GPUDevice, programs: ShadowPrograms) {
       held.sorted !== sorted
     ) {
       Object.assign(held, { params: params.buffer, counts, sorted })
-      held.group = vsmBufferGroup(device, programs.layouts.lists, [params, counts, sorted])
+      held.group = pagedShadowBufferGroup(device, programs.layouts.lists, [params, counts, sorted])
     }
     return held.group
   }
@@ -154,7 +154,7 @@ function biasGroupsOf(device: GPUDevice, programs: ShadowPrograms) {
         buffer,
         (group = device.createBindGroup({
           layout: programs.layouts.bias,
-          entries: [{ binding: VSM_WINDOW_BIAS_BINDING, resource: { buffer } }],
+          entries: [{ binding: PAGED_SHADOW_WINDOW_BIAS_BINDING, resource: { buffer } }],
         })),
       )
     return group
@@ -164,28 +164,28 @@ function biasGroupsOf(device: GPUDevice, programs: ShadowPrograms) {
 /** The groups over the frame set the chain binds: the maps' projections and uniforms (the seeding, the resume
  *  and the splitting), the projections, page table and uniforms (the fill of the windows) and, for each layer
  *  of the pool, its slice and the uniforms (the dicing). Made for each of the two sets that take turns, again only when one moved
- *  (`vsmPerFrameSet`). */
+ *  (`pagedShadowPerFrameSet`). */
 function frameGroups(device: GPUDevice, programs: ShadowPrograms) {
   const { layouts } = programs
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
-  const held = vsmFrameSetHeld<{
+  const held = pagedShadowFrameSetHeld<{
     projections: GPUBindGroup
     windows: GPUBindGroup
     pools: GPUBindGroup[]
   }>()
-  const make = (res: VsmResources) => ({
-    projections: group(layouts.projections, vsmBindGroupEntries(res, VSM_TESS_PROJECTION_SPECS)),
-    windows: group(layouts.windows, vsmBindGroupEntries(res, VSM_WINDOW_SPECS)),
+  const make = (res: PagedShadowResources) => ({
+    projections: group(layouts.projections, pagedShadowBindGroupEntries(res, PAGED_SHADOW_TESS_PROJECTION_SPECS)),
+    windows: group(layouts.windows, pagedShadowBindGroupEntries(res, PAGED_SHADOW_WINDOW_SPECS)),
     // The static layer's slice is bound where the maps keep their pages from frame to frame.
     pools: DICE_LAYERS.slice(0, res.layout.cacheEnabled ? DICE_LAYERS.length : 1).map((_, layer) =>
       group(layouts.pool, [
-        { binding: VSM_TESS_DICE_POOL_BINDING, resource: { buffer: res.pagePool[layer]! } },
-        ...vsmBindGroupEntries(res, VSM_TESS_DICE_SPECS.slice(1)),
+        { binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING, resource: { buffer: res.pagePool[layer]! } },
+        ...pagedShadowBindGroupEntries(res, PAGED_SHADOW_TESS_DICE_SPECS.slice(1)),
       ]),
     ),
   })
-  return (res: VsmResources) => vsmPerFrameSet(held, res, make, undefined, res.pagePool)
+  return (res: PagedShadowResources) => pagedShadowPerFrameSet(held, res, make, undefined, res.pagePool)
 }
 
 /** What a frame sets of the chain: the instance whose buffers it runs in, the groups over them, the
@@ -289,7 +289,7 @@ function shadowGroups(device: GPUDevice, programs: ShadowPrograms, shadow: Tesse
 /** The chain of a raster context: its pipelines, made the first time a frame asks, the groups it
  *  binds, kept while what they name stands, and what the frame set (`bind`) — one record rewritten
  *  in place, which `forget` empties. */
-function createShadowChain(ctx: VsmRenderContext) {
+function createShadowChain(ctx: PagedShadowRenderContext) {
   const programs = createShadowPrograms(ctx.device, ctx.layout, ctx.held)
   const listsGroup = listsGroups(ctx.device, programs),
     frameOf = frameGroups(ctx.device, programs)
@@ -297,9 +297,9 @@ function createShadowChain(ctx: VsmRenderContext) {
   /** What the last frame bound: its fields read only between a `bind` and the next `forget`, none
    *  before the first `bind` — no kind of light. */
   const current: ChainFrame = Object.assign({} as ChainFrame, FORGOTTEN)
-  const chain: VsmShadowTessellation & {
+  const chain: PagedShadowMapTessellation & {
     programs: ShadowPrograms
-    bind(shadow: Tessellation['shadow'], input: TessInput, res: VsmResources, kinds: number): void
+    bind(shadow: Tessellation['shadow'], input: TessInput, res: PagedShadowResources, kinds: number): void
     forget(): void
   } = {
     get kinds() {
@@ -355,17 +355,17 @@ function createShadowChain(ctx: VsmRenderContext) {
 }
 
 /** The chain of each raster context. */
-const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain>>()
+const chains = new WeakMap<PagedShadowRenderContext, ReturnType<typeof createShadowChain>>()
 
 /** The chain of the raster context `ctx`, made the first time it is asked. */
-function chainFor(ctx: VsmRenderContext) {
+function chainFor(ctx: PagedShadowRenderContext) {
   let chain = chains.get(ctx)
   if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
   return chain
 }
 
 /** The settings the chain's uniforms take, rewritten in place by each frame
- *  (`vsmShadowTessellation`). */
+ *  (`pagedShadowMapTessellation`). */
 const settings = frameRecord<TessellationSettings>({
   tessellationDicingRate: 0,
   tessellationMaxPatchesPerGroup: 0,
@@ -374,21 +374,21 @@ const settings = frameRecord<TessellationSettings>({
 /** The chain of the maps' raster context of `rt` on `device` made and asked ahead at a frame's
  *  entry where the image may cast tessellated shadows — a kind of light asks them (`kindsOf`) —, by
  *  its own set (`ShadowPrograms.ready`): before the session's first image that image waits for it,
- *  after it the set is swapped in, the casters drawn flat meanwhile (`vsmShadowTessellation`), and
+ *  after it the set is swapped in, the casters drawn flat meanwhile (`pagedShadowMapTessellation`), and
  *  the image's word on the tessellation (`../../../visibility/tessellation/ready.ts`) never waits
  *  for it, nor follows its pipelines. Nothing where the maps hold no raster context for the
  *  session's graph outputs yet: the frame that makes one asks its chain itself. */
 export function askShadowChain(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const ctx = rt.lights.vsm?.res.render
+  const ctx = rt.lights.pagedShadow?.res.render
   if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters) return
   chainFor(ctx).programs.ready(rt.run.gate)
 }
 
 /** The chain over the maps `res` lets go of the instance it was last bound to — the displacement
  *  module's stop gave it back (`releaseDisplacement`), a frame tessellates no shadow
- *  (`vsmShadowTessellation`) —, its programs kept. Nothing where the maps have no raster context or
+ *  (`pagedShadowMapTessellation`) —, its programs kept. Nothing where the maps have no raster context or
  *  it never tessellated. */
-export function forgetShadowTessellation(res: VsmResources | undefined) {
+export function forgetShadowTessellation(res: PagedShadowResources | undefined) {
   const ctx = res?.render
   if (ctx) chains.get(ctx)?.forget()
 }
@@ -397,7 +397,7 @@ export function forgetShadowTessellation(res: VsmResources | undefined) {
  *  the cache is concerned, and the settings they are planned with (`planMapSettings`, the frame
  *  state's `maps`), whose bias the patches' level of detail reads (`shadowLodScale`). */
 type TessellatedMaps = {
-  readonly res: VsmResources
+  readonly res: PagedShadowResources
   renderedStamp: number
   readonly state: {
     readonly maps: { readonly shadows: Pick<ShadowValues, 'shadowGeometryLodBias'> }
@@ -405,27 +405,27 @@ type TessellatedMaps = {
 }
 
 /**
- * The shadow maps' tessellation of this frame over the maps of `vsm` (see `VsmShadowTessellation`),
+ * The shadow maps' tessellation of this frame over the maps of `pagedShadow` (see `PagedShadowMapTessellation`),
  * none where nothing asks it. While its pipelines compile the casters draw the flat triangles they
- * are made of, and the frame is not drawn as far as the cache is concerned (`vsm.renderedStamp`
+ * are made of, and the frame is not drawn as far as the cache is concerned (`pagedShadow.renderedStamp`
  * cleared): its pages are not kept as cached, the next image draws them again.
  */
-export function vsmShadowTessellation(
+export function pagedShadowMapTessellation(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  vsm: TessellatedMaps,
+  pagedShadow: TessellatedMaps,
   pageLayout: GPUBindGroupLayout,
-): VsmShadowTessellation | undefined {
+): PagedShadowMapTessellation | undefined {
   const kinds = tessellationWanted(rt) ? kindsOf(rt) : 0
   const tessellation = rt.vis.gpuRaster?.tessellation
   const input = kinds && tessellation ? frameGeometry(rt) : undefined
   // A frame that tessellates no shadow — the tessellation stopped, its instance given back, no kind
   // of light asking it — lets the chain go of what the last one bound: the instance, its groups and
   // the frame's geometry, which it would keep reached.
-  if (!kinds || !tessellation || !input) return void forgetShadowTessellation(vsm.res)
-  const chain = chainFor(vsmRenderContext(vsm.res, device, pageLayout, rt.vis.rasters))
+  if (!kinds || !tessellation || !input) return void forgetShadowTessellation(pagedShadow.res)
+  const chain = chainFor(pagedShadowRenderContext(pagedShadow.res, device, pageLayout, rt.vis.rasters))
   if (!chain.programs.ready(rt.run.gate)) {
-    vsm.renderedStamp = 0
+    pagedShadow.renderedStamp = 0
     chain.forget()
     return undefined
   }
@@ -439,8 +439,8 @@ export function vsmShadowTessellation(
     rt.vis.materialTable.displaced,
     settings,
     rt.run.selectionUniforms.pixelError,
-    shadowLodScale(rt, vsm.state.maps.shadows),
+    shadowLodScale(rt, pagedShadow.state.maps.shadows),
   )
-  chain.bind(shadow, input, vsm.res, kinds)
+  chain.bind(shadow, input, pagedShadow.res, kinds)
   return chain
 }

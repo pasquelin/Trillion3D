@@ -7,9 +7,9 @@
 // groups and the pool raster's held until what they bind moves, its passes' descriptors made once a layer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sunSet } from '../../vsm/traversal/traversal.fixture.ts'
-import { encodeVsmRender } from '../../vsm/render/renderPass.ts'
-import { vsmRenderTiersDrawn } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import { sunSet } from '../../pagedShadow/traversal/traversal.fixture.ts'
+import { encodePagedShadowRender } from '../../pagedShadow/render/renderPass.ts'
+import { pagedShadowRenderTiersDrawn } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { planAtlas } from '../../../../lighting/shadows/classic/atlas/atlasPlan.fixture.ts'
 import {
@@ -18,13 +18,13 @@ import {
   ATLAS_BIN_SCATTER_ENTRY,
 } from './atlasBinWgsl.ts'
 import { atlasStages, atlasTiers, createAtlasRaster, type AtlasFrame } from './atlasRaster.ts'
-import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { shadowPageLayout } from '../../../../lighting/shadows/casters/pageGroup.ts'
 import { NO_RASTERS } from '../../../../materials/graph/graphRasters.ts'
 
-/** The casters' pipelines of the pool raster (`vsm.render.raster<t>`) and of the atlas (`vsm.render.atlas.raster.<t>`). */
-const TIER_LABEL = /^vsm\.render\.(raster|atlas\.raster\.)\d+$/
-const ATLAS = 'vsm.render.atlas.'
+/** The casters' pipelines of the pool raster (`pagedShadow.render.raster<t>`) and of the atlas (`pagedShadow.render.atlas.raster.<t>`). */
+const TIER_LABEL = /^pagedShadow\.render\.(raster|atlas\.raster\.)\d+$/
+const ATLAS = 'pagedShadow.render.atlas.'
 /** The second sort's kernels, which every frame drawing into the atlas runs before its draws. */
 const SORT = [ATLAS_BIN_COUNT_ENTRY, ATLAS_BIN_OFFSETS_ENTRY, ATLAS_BIN_SCATTER_ENTRY]
 
@@ -44,7 +44,7 @@ function classicSet() {
     fake.draws.splice(0)
     fake.dispatches.splice(0)
     const scene = { ...raster.scene, tiers: { twoSided, voxels: false } }
-    encodeVsmRender(
+    encodePagedShadowRender(
       raster.encoder,
       res,
       { device: fake.device, lights, lightCount: lights.length, atlas },
@@ -72,10 +72,10 @@ function classicSet() {
 
 test('a classic frame whose atlas compiles draws every row by the pool raster', async () => {
   const { fake, res, frame, settle } = classicSet()
-  const pool = (tiers: readonly number[]) => tiers.map((t) => `vsm.render.raster${t}`)
+  const pool = (tiers: readonly number[]) => tiers.map((t) => `pagedShadow.render.raster${t}`)
   const inAtlas = (tiers: readonly number[]) => tiers.map((t) => `${ATLAS}raster.${t}`)
-  const oneSided = vsmRenderTiersDrawn({ twoSided: false, voxels: false })
-  const both = vsmRenderTiersDrawn({ twoSided: true, voxels: false })
+  const oneSided = pagedShadowRenderTiersDrawn({ twoSided: false, voxels: false })
+  const both = pagedShadowRenderTiersDrawn({ twoSided: true, voxels: false })
   await settle(false)
   assert.deepEqual(frame(false).tiers, inAtlas(oneSided), 'all compiled: the atlas draws')
   // The pool raster's two-sided tiers are compiled ahead, as the frame compiles them (`framePipelinesCompiled`).
@@ -94,7 +94,7 @@ test('a classic frame whose atlas compiles draws every row by the pool raster', 
 
 test('a classic frame planned while its dense marking compiles asks the atlas’s pipelines: the first marked frame draws into the atlas', async () => {
   const { fake, frame, small } = classicSet()
-  const oneSided = vsmRenderTiersDrawn({ twoSided: false, voxels: false })
+  const oneSided = pagedShadowRenderTiersDrawn({ twoSided: false, voxels: false })
   const unmarked = { ...small, buffer: undefined }
   // Its frames drawn till what they ask has landed, as the dense marking's compile lands meanwhile.
   for (;;) {
@@ -144,16 +144,16 @@ test('a classic frame makes no group, no pass descriptor and no passes’ object
 // A set made again for a written setting — the classic maps turned on, the pages kept or not — has its plan swap in every
 // pipeline its first frame binds, the atlas's among them, at once (`atlasStages`, `framePipelinesCompiled`): the rest grid's row
 // `shadows.shadowVirtualEnable = false` (`restGridSettings4.test.ts`), whose views drawn after the main one were held a frame
-// on each pipeline its frames asked, one group an image (`vsm.render.atlas.raster.3` the last), the main one's 9 images past 7.
+// on each pipeline its frames asked, one group an image (`pagedShadow.render.atlas.raster.3` the last), the main one's 9 images past 7.
 // That holds only where the atlas the frame makes binds the pipelines the plan asked: the device's, never an atlas's own.
 test('every atlas of a layout binds the pipelines its plan swaps in ahead of its first frame', () => {
   const { fake } = sunSet()
-  const layout = vsmLayout({
+  const layout = pagedShadowLayout({
     ...{ coverMode: 'suns' as const, fullMapCapacity: 63, poolPages: 256 },
     ...{ classic: true, cacheEnabled: true },
   })
   const pageLayout = shadowPageLayout(fake.device)
-  const tiers = atlasTiers(vsmRenderTiersDrawn({ twoSided: true, voxels: false }))
+  const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels: false }))
   const asked = { layers: 2, buckets: 2, tiers }
   const stages = atlasStages(fake.device, layout, pageLayout, NO_RASTERS, asked)
   const [first, again] = [0, 1].map(() => createAtlasRaster(fake.device, layout, pageLayout))

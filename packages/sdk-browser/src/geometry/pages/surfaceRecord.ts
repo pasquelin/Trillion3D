@@ -306,7 +306,7 @@ const graphOf = (d: SurfaceDeclaration) => ({
   graph: GRAPH_FAMILIES.has(d.family) ? d.graph : undefined,
 })
 
-/** Whether it is single-layer water: a lit surface whose graph wires a water output. */
+/** Whether it is thin water: a lit surface whose graph wires a water output. */
 const waterOf = (d: SurfaceDeclaration, { lit }: Reading) => ({
   water: lit && GRAPH_FAMILIES.has(d.family) && isWaterGraph(d.graph?.outputs),
 })

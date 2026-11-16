@@ -155,7 +155,7 @@ never cut. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.st
 the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
 (`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
 for it: until it lands the images read a white noise of the same size, and the light's histories
-(surface cache, screen probes, temporal antialiasing) begin once it is in. Unreadable, the white
+(surface atlas, view probes, temporal antialiasing) begin once it is in. Unreadable, the white
 noise stays.
 
 Optional families ([README](../../README.md#public-sdk)), the world stream and each renderer are
@@ -198,7 +198,7 @@ control right (a select, a switch, icons), its hint on the row, a thin line betw
 every row always laid out: one that does not apply here greyed, its control disabled and a dash in
 its place. First the panel's own: `View`, every mode of `world.diagnostic.modes` (the render,
 `beauty`, first on its own, then the others in groups, each under the words `viewGroup.<group>`:
-geometry, materials, lighting, temporal antialiasing, shadow maps, surface cache, probes, sampled
+geometry, materials, lighting, temporal antialiasing, shadow maps, surface atlas, probes, sampled
 lights, hair, volumes, and `other` for a mode none holds; each mode named by the words
 `view.<mode>`, its hint what it shows, the choice's title while on), written as a page writes it
 (`world.diagnostic.mode = …`), a mode the engine does not offer here greyed (`not drawn here`, in
@@ -273,7 +273,7 @@ open the frames record nothing and a cause costs one test. `why.read()` returns 
 last read (`WhyWindow`, `null` once closed): `frames` spans them all, `{ from, to }` by the record's
 own numbers, which run on across the sessions the world opens (`to - from + 1` images); `images`
 details the last 512 — its session's image number `frame` (a session the world reopens numbers its
-images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`, `customDepth`,
+images from 0 again), the view's `role` (`main`, `pageView`, `planarReflection`, `markedDepth`,
 `skyFace`, `aside`) and its index `view`, `verdict` and `because` as `metrics.frameVerdict` and
 `drawnBecause` (an image a measurement forces is `forced`, its verdict the hold's rule), the
 unsettled `reasons`, the `term` that drew a quiet view (its `because` then), the `answer` a held

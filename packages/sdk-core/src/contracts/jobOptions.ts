@@ -1,7 +1,7 @@
 /**
  * The compile options besides the HLOD that a job names — the scene's temporal anti-aliasing, the
  * responsive objects, the settings by material name, the voxelized objects, the partition's scheme
- * and main grid or grids, the mesh build settings, the object settings, the volumetric lightmap's bake, the hair strands' ending point and groups and the ragdoll —, each read
+ * and main grid or grids, the mesh build settings, the object settings, the baked light volume's bake, the hair strands' ending point and groups and the ragdoll —, each read
  * by its own contract (`./materialOptions.ts`, `./voxelizeOptions.ts`, `./partitionOptions.ts`,
  * `./meshBuildOptions.ts`, `./objectOptions.ts`, `./lightmapBakeOptions.ts`, `./hairEndingPointOptions.ts`, `./hairGroupsOptions.ts`, `./ragdollOptions.ts`) and written in the compiler's form: as job fields
  * (`jobOptionFields`) or as command-line flags (`jobOptionFlags`), each left out when the job names

@@ -1,4 +1,4 @@
-// The table from an object of the field's object grid to its placement in the surface cache (`hitInstances.ts`).
+// The table from an object of the field's object grid to its placement in the surface atlas (`hitInstances.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
@@ -45,7 +45,7 @@ test('a placement is told by the rank of its root, an instance with none by no p
   assert.deepEqual(listed, [3, 7, NO_PLACEMENT, 4])
 })
 
-test('every root that stands as a placement is told it: a hit of any primitive of its mesh finds its cards', () => {
+test('every root that stands as a placement is told it: a hit of any primitive of its mesh finds its imprints', () => {
   const [a, b, c] = [root(), root(), root()]
   const ranks = new Map([
     [a, 0],

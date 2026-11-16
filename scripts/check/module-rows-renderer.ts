@@ -19,7 +19,7 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The single-layer water, a drawing module behind the renderer's pass slots too: its code the
+  // The thin water, a drawing module behind the renderer's pass slots too: its code the
   // `water` family (`passes/`), its doors what the renderer reads of it and the world's word on its
   // images (`world/`).
   {
@@ -37,7 +37,7 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The heterogeneous volumes, behind the renderer's pass slots too: their code the `volumes`
+  // The density volumes, behind the renderer's pass slots too: their code the `volumes`
   // family; their doors the slots' row with the read side the renderer binds, the world's word on
   // them (`world/`) and a session's reader of their file (`file/`).
   {
@@ -76,7 +76,7 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The volumetric fog and the local fog volumes, behind the renderer's pass slots too: their code
+  // The volumetric fog and the fog spheres, behind the renderer's pass slots too: their code
   // the `fog` family; their doors the slots' row with the volume the code lends the renderer's
   // encode of the fog, and the world's word on their images (`world/`); tests read the rest
   // through the kit.
@@ -85,27 +85,27 @@ export const RENDERER_MODULES = [
     folders: ['packages/sdk-browser/src/modules/fog/', 'packages/sdk-core/src/modules/fog/'],
     held: true,
   },
-  // The translucency lighting volume's own passes, behind the renderer's pass slots too: their
-  // code the `translucencyVolume` family; their doors the slots' row with the marks the code lends
+  // The translucent light volume's own passes, behind the renderer's pass slots too: their
+  // code the `translucentLightVolume` family; their doors the slots' row with the marks the code lends
   // the renderer's light step and the fetch of their code for the layers that join, and the world's
   // word on their images (`world/`); tests read the rest through the kit.
   {
-    name: 'translucencyVolume',
+    name: 'translucentLightVolume',
     folders: [
-      'packages/sdk-browser/src/modules/translucencyVolume/',
-      'packages/sdk-core/src/modules/translucencyVolume/',
+      'packages/sdk-browser/src/modules/translucentLightVolume/',
+      'packages/sdk-core/src/modules/translucentLightVolume/',
     ],
     held: true,
   },
-  // The reflection captures' passes, behind the renderer's pass slots too: their code the
-  // `reflectionCaptures` family; their doors the slots' row with the look and the start their code
+  // The cube captures' passes, behind the renderer's pass slots too: their code the
+  // `cubeCaptures` family; their doors the slots' row with the look and the start their code
   // lends the sky light step and the page's ask to capture again, and the world's word on their
   // images (`world/`); tests read the rest through the kit.
   {
-    name: 'reflectionCaptures',
+    name: 'cubeCaptures',
     folders: [
-      'packages/sdk-browser/src/modules/reflectionCaptures/',
-      'packages/sdk-core/src/modules/reflectionCaptures/',
+      'packages/sdk-browser/src/modules/cubeCaptures/',
+      'packages/sdk-core/src/modules/cubeCaptures/',
     ],
     held: true,
   },
@@ -185,13 +185,13 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The light that bounces — the probes and their pool, the radiance cache, the screen probes, the
-  // irradiance field, the reservoir gather and the translucency volume —, behind the renderer's pass
+  // The light that bounces — the probes and their pool, the probe cache, the view probes, the
+  // diffuse grid, the resampled gather and the translucent light volume —, behind the renderer's pass
   // slots too: its code the `bounce` family. Its doors the renderer's (`engine.ts`: its row, the
   // fetch of its code and the reading of it the renderer calls where it called it before, and the
   // types of what the lighting and the frame hold for it) and the world's word on its images
   // (`world/`); tests, proofs and the bench read the rest through the kit. The read side stays in `lighting/bounce/` and
-  // `lighting/translucencyGi/`.
+  // `lighting/translucentBounce/`.
   {
     name: 'bounce',
     folders: ['packages/sdk-browser/src/modules/bounce/', 'packages/sdk-core/src/modules/bounce/'],
@@ -204,9 +204,9 @@ export const RENDERER_MODULES = [
   // renderer calls where it called it before, and the types of what the lighting, the frame, the
   // blends and the other modules hold for them; the water's and the strands' code read their share
   // of the suns' shadows through the reading of the code) and the displaced relief's chain's
-  // (`vsm/engine.ts`: the maps' texts, groups' entries and raster context it composes and binds);
-  // tests read the rest through the kits (`kit.fixture.ts`, `vsm/kit.fixture.ts`). The read side
-  // stays in `lighting/shadows/`, `lighting/capsuleShadows/` and `lighting/contactShadow/`. Their
+  // (`pagedShadow/engine.ts`: the maps' texts, groups' entries and raster context it composes and binds);
+  // tests read the rest through the kits (`kit.fixture.ts`, `pagedShadow/kit.fixture.ts`). The read side
+  // stays in `lighting/shadows/`, `lighting/bodyShadows/` and `lighting/contactShadow/`. Their
   // descriptor is the core's.
   {
     name: 'shadows',
@@ -238,7 +238,7 @@ export const RENDERER_MODULES = [
   // descriptor's parts, the quality settings and the light fields), the world's word on its images
   // (`world/`), and the parts' the other families' code composes and no frame of the renderer reads:
   // the clouds' material and maps' debug text, which the path tracer and the instruments compose
-  // (`clouds/engine.ts`), and the sky light's capture, which the reflection captures compose
+  // (`clouds/engine.ts`), and the sky light's capture, which the cube captures compose
   // (`skyLight/engine.ts`). Tests read the rest through the kits
   // (`kit.fixture.ts`, `clouds/kit.fixture.ts`).
   {

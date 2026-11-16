@@ -39,8 +39,8 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
   // A face of the sky meshes' capture draws its sky surfaces alone, by the blend pass (`ViewOverrides.skyMeshCapture`).
   // Only the sky's code makes such a face, so its code is there.
   if (rt.views.active.overrides.skyMeshCapture) return skyCode()?.encodeSkyMeshFace(rt, device, cam)
-  // The view of the custom depth draws the visibility of the objects that ask for it alone (`ViewOverrides.customDepthCapture`).
-  if (rt.views.active.overrides.customDepthCapture) return encodeCustomDepthView(rt, device, cam)
+  // The view of the marked depth draws the visibility of the objects that ask for it alone (`ViewOverrides.markedDepthCapture`).
+  if (rt.views.active.overrides.markedDepthCapture) return encodeMarkedDepthView(rt, device, cam)
   followTargets(rt) // The lobes, the closure slices and the translucency targets follow what they name.
   // A scene with no opaque page draws the surfaces' clear alone.
   if (!run.gpuSelection || layout.packedPages.length === layout.blendedPageCount)
@@ -71,7 +71,7 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
     vis.voxelSteps?.encodeCopy(encoder, run.frame)
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
     // The translucent object shadows' packed table the records need is asked at the publication, once the shadow maps know their rows: the image that found it too small drew its
-    // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown, the shadow maps' cache forgets the frame it planned: `finishVsmFrame`) and the
+    // layers with stand-ins, so it is dropped unsubmitted (the previous image stays shown, the shadow maps' cache forgets the frame it planned: `finishPagedShadowFrame`) and the
     // next frames are held on the device's answer (`deviceAnswer`).
     if (objectShadowTableAwaited(rt)) return abandonFrameEncoder(rt)
     // An image cut at its fills is submitted from its last part, the parts it was cut into ahead of it (`imageCut.ts`);
@@ -83,13 +83,13 @@ export function encodeVis(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
 }
 
 /**
- * The image of the custom depth view (`ViewOverrides.customDepthCapture`): the visibility of the objects its cut kept, rastered as the main view's
- * is, then emitted into the custom depth targets in the place of the surfaces' shading. A scene with no opaque page draws nothing: the targets are
+ * The image of the marked depth view (`ViewOverrides.markedDepthCapture`): the visibility of the objects its cut kept, rastered as the main view's
+ * is, then emitted into the marked depth targets in the place of the surfaces' shading. A scene with no opaque page draws nothing: the targets are
  * cleared.
  */
-function encodeCustomDepthView(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
+function encodeMarkedDepthView(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const { gpu, vis, run, layout } = rt
-  const capture = rt.views.active.overrides.customDepthCapture!
+  const capture = rt.views.active.overrides.markedDepthCapture!
   const [width, height] = gpu.targetSize
   // A scene with an opaque page draws its visibility: what the image needs, `encodeVis` checked
   // before the call.

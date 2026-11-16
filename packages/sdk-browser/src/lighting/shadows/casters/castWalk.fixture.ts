@@ -4,7 +4,7 @@
 // encoded. Two kernels play them: one walks every
 // placement, as the diff did before it walked a list; the other walks the list the CPU takes as the engine takes it, its
 // writers noting what they wrote (the roots pass its boxes, the upload its words). The unit test runs the shipped text in
-// JavaScript (`castDiffKernel.fixture.ts`); the GPU proof runs it on a device (`tests/gpu/vsm/cast-walk.gpu.ts`).
+// JavaScript (`castDiffKernel.fixture.ts`); the GPU proof runs it on a device (`tests/gpu/pagedShadow/cast-walk.gpu.ts`).
 import { noteMoved, noteMovedRank, movedList } from '../../../placement/roots/rootMoves.ts'
 import {
   MOBILITY_CACHE_STATIC,

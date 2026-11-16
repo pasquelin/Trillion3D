@@ -1,7 +1,7 @@
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import {
-  OIT_PASS_SEPARATE,
+  OIT_PASS_SPLIT,
   readOrderIndependentTranslucencySetting as read,
 } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import { layersSize } from '../reducedView.ts'
@@ -72,7 +72,7 @@ export function oitDebugCursor(rt: WebgpuPagesRuntime): [number, number] | undef
  *  copies them, by their view over the image (`oitDebugView.ts`) and by the debug views' row, which fetches that view's code
  *  (`../../modules/instruments/wanted.ts`); none while the instruments module is off (`debugViewsDrawn`), the copy then let go. */
 export const oitDebugAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  debugViewsDrawn(rt) && read(rt, 'oitDebug') === OIT_PASS_SEPARATE
+  debugViewsDrawn(rt) && read(rt, 'oitDebug') === OIT_PASS_SPLIT
 
 /** The word of the pixel whose figures the combination writes (the pixel index in the size the layers are drawn at, the cursor's place scaled to it
  *  where the layers are smaller than the image), `OIT_NO_CURSOR` where the debug is off or the cursor is out of the view. */

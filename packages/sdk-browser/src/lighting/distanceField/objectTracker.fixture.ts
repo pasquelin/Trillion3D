@@ -1,5 +1,5 @@
 // What the tests of the tracker make it of: one field, an atlas that holds nothing, a root.
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 
@@ -8,7 +8,7 @@ export const field = {
   min: [-1, -1, -1],
   max: [1, 1, 1],
   mostlyTwoSided: false,
-} as unknown as MeshDistanceField
+} as unknown as MeshField
 export const atlas = { reference: () => 0, release: () => undefined } as unknown as AtlasState
 
 export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

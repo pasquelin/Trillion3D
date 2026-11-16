@@ -6,8 +6,8 @@ import { FOG_SKY_LIGHT_WGSL } from './skyLightWgsl.ts'
 /**
  * THE BAKED LIGHT EACH CELL OF THE VOLUME SCATTERS (the static term), one thread a cell, written for the
  * scatter to add to the light of the cell's samples (`fogStaticTerm`, `scatterWgsl.ts`). It is a pass of
- * its own because the scatter binds the most sampled textures a stage may, and the volumetric lightmap
- * (`../../lighting/volumetricLightmap/sampleWgsl.ts`) is nine more. The program declares the frame (`frame`), the
+ * its own because the scatter binds the most sampled textures a stage may, and the baked light volume
+ * (`../../lighting/bakedLightVolume/sampleWgsl.ts`) is nine more. The program declares the frame (`frame`), the
  * light buffer (`directLights`), the scene's depth (`fogDepth`), the furthest depths the plan reads and
  * the volume written (`fogStaticOut`), and lists the lightmap's sampling, the sky light's read, the fog's
  * text (`fogInscattering`) and the plan.
@@ -40,7 +40,7 @@ fn fogStaticAt(cell:vec3u,offset:vec3f)->vec3f{
  let brickUvs=vlmBrickUvs(P);
  var light=vec3f(0.0);
  if(frame.staticLight.y>0.0){
-  light+=fogSky(toEye,span)*length(vlmSkyBentNormal(brickUvs));
+  light+=fogSky(toEye,span)*length(vlmSkyOpenDirection(brickUvs));
  }
  if(frame.staticLight.x>0.0){
   let cameraVector=-toEye;

@@ -38,7 +38,7 @@ import {
 } from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
-import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
+import { sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
@@ -60,8 +60,8 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
  * the view again (`programLanded`) —, which replaces the set at the first frame entry that finds
  * them all compiled. A class let go — by this session's census or another world's — leaves its
  * sets at the first frame entry after (`pruneLetGo`). Nothing is read or allocated while nothing
- * moved. The twins the surface cache's capture shades with (`cards`) are its own to swap in, none
- * asked here (`../../lighting/surfaceCache/capture/cardClasses.ts`).
+ * moved. The twins the surface atlas's capture shades with (`imprints`) are its own to swap in, none
+ * asked here (`../../lighting/surfaceAtlas/capture/imprintClasses.ts`).
  */
 function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt,
@@ -73,7 +73,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // session's are its own, by its visibility state, whatever another world's census says.
   if (retaken) {
     releaseGraphClasses(
-      [...census.keys, ...vis.pathTracedClasses, ...presentClassKeys(vis.cardClasses)],
+      [...census.keys, ...vis.pathTracedClasses, ...presentClassKeys(vis.imprintClasses)],
       vis,
     )
     // A graph that joined the session joins the set its modules hold before its classes are asked.
@@ -119,29 +119,29 @@ function layeredReady(rt: WebgpuPagesRuntime, device: GPUDevice, layered: ShadeC
   return ready
 }
 
-/** The capture's class set and the census revision whose classes it last started (`startCardClasses`). */
-const cardsStarted = new WeakMap<ShadeCensus, { cards: ShadeClasses; revision: number }>()
+/** The capture's class set and the census revision whose classes it last started (`startImprintClasses`). */
+const imprintsStarted = new WeakMap<ShadeCensus, { imprints: ShadeClasses; revision: number }>()
 
-/** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for
- *  every class of the census before the cache stands, where the scene carries cards
- *  (`sceneHoldsCards`) and the options demand the cache — the bounce's probes read it at their hits
- *  (`demandSurfaceCache`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
- *  capture finds them made, or swaps in what is not (`cardClassesCompiled`). Once a census and a
+/** The resolve classes the surface atlas's capture shades with (`ShadeClasses.imprints`), started for
+ *  every class of the census before the cache stands, where the scene carries imprints
+ *  (`sceneHoldsImprints`) and the options demand the cache — the bounce's probes read it at their hits
+ *  (`demandSurfaceAtlas`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
+ *  capture finds them made, or swaps in what is not (`imprintClassesCompiled`). Once a census and a
  *  set: an entry that moved neither walks no class, as `startDisplacedClasses`. */
-function startCardClasses(rt: WebgpuPagesRuntime) {
+function startImprintClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
-  if (rt.surfaceCache || !rt.bounce.wanted || !census || !classes || !sceneHoldsCards(rt)) return
-  const cards = (layerOwed(rt) ? classes.withEmissiveAo() : classes).cards()
-  const at = cardsStarted.get(census)
-  if (at?.cards === cards && at.revision === census.revision) return
-  cardsStarted.set(census, { cards, revision: census.revision })
-  for (const key of census.keys) cards.of(key).start()
+  if (rt.surfaceAtlas || !rt.bounce.wanted || !census || !classes || !sceneHoldsImprints(rt)) return
+  const imprints = (layerOwed(rt) ? classes.withEmissiveAo() : classes).imprints()
+  const at = imprintsStarted.get(census)
+  if (at?.imprints === imprints && at.revision === census.revision) return
+  imprintsStarted.set(census, { imprints, revision: census.revision })
+  for (const key of census.keys) imprints.of(key).start()
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
- *  (the shadow projection, the screen probes) or a surface dithers its cutout (`askDeviceNoise`):
+ *  (the shadow projection, the view probes) or a surface dithers its cutout (`askDeviceNoise`):
  *  no frame waits for its file, the light does. */
 function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (wantsContractLighting(rt) || rt.vis.materialTable.dithers) askDeviceNoise(rt, device)
@@ -158,7 +158,7 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * lobe code of a lobed surface (`askLobedPrograms`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the scene's volume objects its fog shows nowhere named
- * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucency lighting volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the screen probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
+ * (`noticeVolumesUnseen`; the fog's volume is its code's, asked with the pass slots', and so is the translucent light volume's; and the bounce's probes once a lamp, a sky light or a surface that gives light rigs them, with the view probes' kernels once the level casts them, the bounce's code's ask), the blue noise the shadows and the probes read (`askBlueNoise`; the automatic exposure's measure is its code's, asked with the pass slots'), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
@@ -194,7 +194,7 @@ export function askFramePipelines(rt: WebgpuPagesRuntime, preparing = false) {
 }
 
 /** What the last ask saw: the image and cut it was asked at, the three revisions, and what the asks
- *  read besides — the targets' views (a resize, a format or sample-count change makes them anew), the adopted cut's selection, the census's class set, the surface cache, the
+ *  read besides — the targets' views (a resize, a format or sample-count change makes them anew), the adopted cut's selection, the census's class set, the surface atlas, the
  *  dithering flag. A new class, a variant of the settings or a lighting program moves one of them
  *  or a revision; a frame that moved none asks nothing the entry did not. */
 type Asked = {
@@ -228,7 +228,7 @@ function stampAsked(rt: WebgpuPagesRuntime) {
   at.depth = gpu.depthView
   at.selection = run.gpuSelection
   at.classes = vis.shadeClasses
-  at.cache = rt.surfaceCache
+  at.cache = rt.surfaceAtlas
   at.dithers = vis.materialTable.dithers
 }
 
@@ -250,7 +250,7 @@ export function askFramePipelinesMoved(rt: WebgpuPagesRuntime) {
     at.depth === gpu.depthView &&
     at.selection === run.gpuSelection &&
     at.classes === vis.shadeClasses &&
-    at.cache === rt.surfaceCache &&
+    at.cache === rt.surfaceAtlas &&
     at.dithers === vis.materialTable.dithers
   )
     return
@@ -298,8 +298,8 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
   askTraceFrontStage(rt)
   askAtmosphere(rt, device)
   noticeVolumesUnseen(rt)
-  // The translucency volume's kernels, the bounce's code's: none asked while it is absent.
-  bounceCode(rt)?.askTranslucencyGi(rt, device)
+  // The translucent light volume's kernels, the bounce's code's: none asked while it is absent.
+  bounceCode(rt)?.askTranslucentBounce(rt, device)
   askBlueNoise(rt, device)
   askFinish(rt, device, preparing)
   askEffectPrograms(rt, device, preparing)
@@ -320,7 +320,7 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
 
 /**
  * The programs no frame waits for that the options and the scene's content reach — the classes the
- * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
+ * surface atlas's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
@@ -338,7 +338,7 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   // The composition's: the first parent that moves — at load, or brought after the first image —
   // finds them made (`takesLinks`).
   startComposeKernels(device)
-  startCardClasses(rt)
+  startImprintClasses(rt)
   startDisplacedClasses(rt)
   startLobedProgram(rt)
   startFrontStages(rt)

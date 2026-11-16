@@ -10,8 +10,8 @@
  *   pin step drops it;
  * - the lists are made again over the records that stay, by the open's own rule
  *   (`indexPagesByUrl`), and what was made of them is made again: the arrival specs, which name the
- *   page ranks the compaction renumbered (`requestsRevision`), and the cards the integration's
- *   runners keep of them (`forgetPageIntegrationCards`);
+ *   page ranks the compaction renumbered (`requestsRevision`), and the imprints the integration's
+ *   runners keep of them (`forgetPageIntegrationImprints`);
  * - the cover's list names an address by a record that stays where one does;
  * - the float pool gives back the blocks of the geometries no record that stays reads, nor a
  *   transparent copy the session holds (`VertexPool.release`): their room is the next source's.
@@ -22,7 +22,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPagesByUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
-import { forgetPageIntegrationCards } from '../../geometry/integration/host.ts'
+import { forgetPageIntegrationImprints } from '../../geometry/integration/host.ts'
 import { partitionBy } from '../../../../math/src/select.ts'
 
 /** The catalogue `rt` holds leaves the records let go for good (see the module's note). */
@@ -47,7 +47,7 @@ export function compactCatalogue(rt: WebgpuPagesCore) {
   for (let k = 0; k < bootstrap.length; k++)
     if (bootstrap[k].left) bootstrap[k] = byAddress.get(pageAddress(bootstrap[k])) ?? bootstrap[k]
   setup.requestsRevision++
-  forgetPageIntegrationCards()
+  forgetPageIntegrationImprints()
   releaseUnread(rt, stay)
 }
 

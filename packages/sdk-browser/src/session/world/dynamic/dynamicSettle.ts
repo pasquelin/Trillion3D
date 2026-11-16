@@ -14,9 +14,9 @@
  * one draws with every page resident (`../contents.ts`, `handOver`) — the same triangles, no image
  * without them —; one no mesh draws any more simply leaves it. Its next rewrite turns it dynamic
  * again at once, said again: its stroke goes on. As the reference draws an edited landscape its
- * static way again once its edits stopped for a lag (`ALandscapeProxy::UpdateNaniteRepresentation`,
+ * static way again once its edits stopped for a lag (
  * `landscape.Nanite.LiveRebuildOnModification`) and caches a primitive as static again once it
- * stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). A geometry declared dynamic
+ * stopped invalidating. A geometry declared dynamic
  * (`usage: 'dynamic'`) is never turned, and stays so — one declared while turned too (`step`). The
  * turn is this world's: `usage` keeps what the page declared.
  *

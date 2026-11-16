@@ -3,17 +3,17 @@ import { PLACEMENT_FADE_SHIFT, PLACEMENT_INFO } from '../info/placementInfoLayou
 
 /**
  * THE POINT A COPY IS CULLED AT: a copy of a model's instances that fades (`perInstanceFadeAmount`,
- * its fade group in its placement's record, `PlacementInfo.customDepth` from `PLACEMENT_FADE_SHIFT`)
+ * its fade group in its placement's record, `PlacementInfo.markedDepth` from `PLACEMENT_FADE_SHIFT`)
  * is drawn within its draw distance measured to the centre of the whole copy — every mesh of it, a
  * tree's trunk and crown, at one point (`PlacementInfo.wpoCentre`, `PlacementRows.instanceData`) —,
  * the point its fade is measured to: the reference culls an instance as a whole, at its bounds'
- * centre (`FInstanceCullingContext`, the instance's `LocalBoundsCenter` against its draw distance).
+ * centre (the instance's `LocalBoundsCenter` against its draw distance).
  * Fade and cull share one point and one band (`instanceStartCullDistance` to `maxDrawDistance`, both
  * at the view distance's scale), so no mesh of a copy goes before another, nor before it faded.
  *
  * Listed by the programs of a session that draws copies that fade alone (`WebgpuVisState.fadesCopies`):
  * the camera's cut (`drawDistanceWgsl.ts`), the sun's casters
- * (`../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts`) and the placement tree's leaves
+ * (`../../../modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts`) and the placement tree's leaves
  * (`../../../placement/tree/treeLeavesWgsl.ts`), which bind the placements' records at `group`,
  * `binding`; a session that draws none runs their texts as they were. The leaves hold the point in
  * the leaf's box, so a group of the tree holds every point its placements are culled at, as the
@@ -30,7 +30,7 @@ export const copyRecordsWgsl = (group: number, binding: number) =>
  *  of its whole copy in its primitive's space, and a fourth component of 1; all zero for any other
  *  placement or one past the records, which is culled where it was. Its centre read only then. */
 fn copyCullPoint(w:u32)->vec4f{
- if(w>=arrayLength(&copyRecords)||(copyRecords[w].customDepth>>${PLACEMENT_FADE_SHIFT}u)==0u){return vec4f(0.0);}
+ if(w>=arrayLength(&copyRecords)||(copyRecords[w].markedDepth>>${PLACEMENT_FADE_SHIFT}u)==0u){return vec4f(0.0);}
  return vec4f(copyRecords[w].wpoCentre,1.0);
 }
 /** Where placement \`w\`, at the pose \`pose\` from the eye, is culled by its draw distance: its whole

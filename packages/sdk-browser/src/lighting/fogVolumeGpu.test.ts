@@ -17,16 +17,16 @@ import {
 } from '../modules/fog/kit.fixture.ts'
 import { createFogStandIns } from './fog/read.ts'
 import { CAM, image } from './fogVolumeRun.fixture.ts'
-import { fakeHizDepth } from './shadows/vsm/hizDepth.fixture.ts'
-import { createLightFunctionStandIns } from './lightFunction/standIns.ts'
+import { fakeHizDepth } from './shadows/pagedShadow/hizDepth.fixture.ts'
+import { createLightPatternStandIns } from './lightPattern/standIns.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { createDeferredPlaceholders } from './deferred/setup.ts'
-import { vsmOrStandIns } from './shadows/vsm/frame/vsmConsumers.ts'
-import { projectedMaps } from './shadows/vsm/frame/vsmConsumers.fixture.ts'
+import { pagedShadowOrStandIns } from './shadows/pagedShadow/frame/pagedShadowConsumers.ts'
+import { projectedMaps } from './shadows/pagedShadow/frame/pagedShadowConsumers.fixture.ts'
 
 /** What an image gives the volume's passes on the kit's device: the image of the test camera at
  *  the settings `settings` names, a depth texture, the pyramid where `hiz`, the light buffer, its
- *  lists, the shadow maps and the empty light function atlas. */
+ *  lists, the shadow maps and the empty light pattern atlas. */
 function volumeInput(
   gpu: ReturnType<typeof fakeDevice>,
   settings: Parameters<typeof image>[2] = {},
@@ -34,12 +34,12 @@ function volumeInput(
 ): FogVolumeInputs {
   const buffer = () =>
     gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM })
-  const { previous, grid, resource, rebuildSamples, skipHidden, translucencyGi, ...rest } = image(
+  const { previous, grid, resource, rebuildSamples, skipHidden, translucentBounce, ...rest } = image(
     CAM,
     true,
     settings,
   )
-  void [previous, grid, resource, rebuildSamples, skipHidden, translucencyGi]
+  void [previous, grid, resource, rebuildSamples, skipHidden, translucentBounce]
   return {
     ...rest,
     tracedLights: new Uint32Array(0),
@@ -58,10 +58,10 @@ function volumeInput(
     localTiles: buffer(),
     cloudShadow: cloudShadowStandIn(gpu.device),
     sky: skyLightStandIn(gpu.device),
-    lightFunction: createLightFunctionStandIns(gpu.device).read,
+    lightPattern: createLightPatternStandIns(gpu.device).read,
     sunFunction: sunFogResources({ gpu: {}, run: { frame: 0 } } as WebgpuPagesRuntime, gpu.device),
     rectAtlas: rectAtlasStandIn(gpu.device),
-    vsm: {
+    pagedShadow: {
       pageTable: buffer(),
       projectionData: buffer(),
       uniforms: buffer(),
@@ -155,12 +155,12 @@ test('the volume is handed the maps without the pool’s edge bounds and binds n
     const placeholders = createDeferredPlaceholders(gpu.device)
     const maps = projectedMaps(gpu.device, placeholders)
     // What the frame hands the fog (`../modules/fog/fogInputs.ts`); its programs, compiled on the kit's device, declare no bound.
-    const vsm = vsmOrStandIns(maps, placeholders)
-    assert.equal('edges' in vsm, false, `${storage}: the bounds handed`)
+    const pagedShadow = pagedShadowOrStandIns(maps, placeholders)
+    assert.equal('edges' in pagedShadow, false, `${storage}: the bounds handed`)
     const before = gpu.bindGroups.length
     volume.encode(new ComputeRun().begin(gpu.device.createCommandEncoder()), {
       ...volumeInput(gpu),
-      vsm,
+      pagedShadow,
     })
     const made = gpu.bindGroups.slice(before)
     assert.equal(made.length, 3, 'one group a program')

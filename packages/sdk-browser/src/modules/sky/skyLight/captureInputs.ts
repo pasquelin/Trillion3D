@@ -59,7 +59,7 @@ export interface SkyLightInputs {
     /** The buffer of the haze's volumes, whose third region is the haze all around the capture's
      *  place (`AtmosphereGpu.volumes`): the clouds' tracing reads it. */
     readonly volumes: GPUBuffer
-    /** The virtual shadow maps the air's lights shade the air with, or their stand-ins: read by the
+    /** The paged shadow maps the air's lights shade the air with, or their stand-ins: read by the
      *  sky of the faces where `skyLightShadowFromOpaque` asks for it. */
     readonly maps: AirShadowMaps
   }

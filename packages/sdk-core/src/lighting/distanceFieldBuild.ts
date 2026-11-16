@@ -10,7 +10,7 @@ import {
   type Touched,
   type VoxelKernel,
 } from './distanceFieldGpu.ts'
-import type { MeshDistanceField } from './distanceFieldFile.ts'
+import type { MeshField } from './distanceFieldFile.ts'
 import { assemble, planOf, type BuildOptions, type Plan } from './distanceFieldPlan.ts'
 
 /**
@@ -81,7 +81,7 @@ export function finishDistanceField(
   indices: ArrayLike<number>,
   { voxels, doubtful }: Measured,
   options: BuildOptions = {},
-): MeshDistanceField | undefined {
+): MeshField | undefined {
   const plan = planOf(positions, indices, options)
   if (!plan) return undefined
   const { scene, grid, directions } = plan

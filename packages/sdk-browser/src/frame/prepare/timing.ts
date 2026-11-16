@@ -9,7 +9,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createGpuLog, gpuLogAsked } from '../../diagnostic/time/gpuLog.ts'
 import type { GpuTimingSample } from '../../diagnostic/time/gpu/types.ts'
 import { viewGroup, type WebgpuView } from '../backend/state/view.ts'
-import { vsmRenderMs } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
+import { pagedShadowRenderMs } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { debugCadence, profileAsked } from '../../session/host/debugMode.ts'
 import { cpuProfiled } from '../render/cpuSteps.ts'
 import { OUTSIDE_VIEW } from '../../diagnostic/time/record.ts'
@@ -97,9 +97,9 @@ function besideMs(rt: WebgpuPagesRuntime) {
 const edgeMsOf = (sample: GpuTimingSample) => passBlockMs(sample, 'visibility') ?? NO_TIMING
 
 /** The GPU time of the shadow raster in the sample, from the beginning of its first pass to the end of
- *  its last (`vsmRenderMs`), which the shadows' compute budget is fitted to (`vsm.budgetMs`,
+ *  its last (`pagedShadowRenderMs`), which the shadows' compute budget is fitted to (`pagedShadow.budgetMs`,
  *  `shadowDynamicResolutionTimeBudgetMs`). `NO_TIMING` where the sample holds no usable time. */
-const vsmMsOf = (sample: GpuTimingSample) => vsmRenderMs(sample) ?? NO_TIMING
+const pagedShadowMsOf = (sample: GpuTimingSample) => pagedShadowRenderMs(sample) ?? NO_TIMING
 
 /** What a sample hands the dynamic resolution: the settings now, the frame's GPU busy time — never
  *  the CPU's: the time the submissions cover, the host gaps between them left out (a gap is the
@@ -118,7 +118,7 @@ function feedScale(rt: WebgpuPagesRuntime, sample: GpuTimingSample) {
     sample.renderScale as number,
     sample.scaleSteered !== false,
     edgeMsOf(sample),
-    vsmMsOf(sample),
+    pagedShadowMsOf(sample),
     sample.scalePaced !== false,
   )
 }
@@ -314,7 +314,7 @@ export function disposeTiming(rt: WebgpuPagesRuntime) {
 }
 
 /** The world's frame begins, before any view of it is drawn (the mirrors, the sky meshes and the
- *  custom depth drawn aside first, then the main view, then the page's views): the main image's
+ *  marked depth drawn aside first, then the main view, then the page's views): the main image's
  *  number and time on the world's clock (`ImageClock`), which every image of the frame is stamped
  *  with; a capture drawn aside later keeps them. */
 export function stampMainImage({ timing }: WebgpuPagesRuntime) {

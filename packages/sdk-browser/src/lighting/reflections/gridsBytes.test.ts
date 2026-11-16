@@ -1,5 +1,5 @@
 // A surface's reflection grids and the closures' sides declare the bytes the device made for them —
-// the textures, lists and empty marks, the kept hits and hit lighting —, so a retire of them whole
+// the textures, lists and empty marks, the kept hits and hit shading —, so a retire of them whole
 // (`retire` of the grids, `retireDisposable` of the sides, at a release or a resize) gives the
 // ledger back exactly what it counts, where a wrapper of no bytes gave it none back.
 import test from 'node:test'
@@ -12,7 +12,7 @@ import { createClosureSides, layersOf } from './closureSides.ts'
 import { createReflectionGrids } from './grids.ts'
 import { REFLECTION_TARGET_LAYERS } from './weight.ts'
 
-test("a surface's grids declare the bytes made for them, their kept hits and hit lighting too", () => {
+test("a surface's grids declare the bytes made for them, their kept hits and hit shading too", () => {
   installGpuGlobals()
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device)

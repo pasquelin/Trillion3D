@@ -2,7 +2,7 @@
 // shipped `rectView` and `rectBarnDoors`, against a brute force that walks the face's points and drops each whose segment to the point
 // crosses a door; the picture's share follows the face's; a face the doors hide whole gives no light; the doors folded flat leave the face
 // as it was, bit for bit. The sampled rays (`lightSampleTrace`) aim at the shown part alone, and the media — the fog's cells, the
-// translucency volume's — take the light of the shown part (`volumeLamp`).
+// translucent light volume's — take the light of the shown part (`volumeLamp`).
 import { testLight } from './testLight.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,7 +15,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { LIGHT_KIND, LIGHT_KIND_MARKER } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FOG_PROGRAMS } from '../../modules/fog/kit.fixture.ts'
-import { INJECT_PROGRAM } from '../../modules/translucencyVolume/kit.fixture.ts'
+import { INJECT_PROGRAM } from '../../modules/translucentLightVolume/kit.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type V = number[]
@@ -180,7 +180,7 @@ test('a traced shadow ray aims at the part of the face the doors leave the point
   assert.equal(traced.rtRect(light, [2, 0.1, 0], [0.5, 0.5]).valid, false)
 })
 
-test('the fog’s cells and the translucency volume take a rect’s light through its doors, none where they hide the face', () => {
+test('the fog’s cells and the translucent light volume take a rect’s light through its doors, none where they hide the face', () => {
   for (const program of [FOG_PROGRAMS.scatter, INJECT_PROGRAM]) {
     const medium = shaderRun<{ volumeLamp: (light: object, P: V, bias: number) => V }>(
       program,

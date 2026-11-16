@@ -1,11 +1,11 @@
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { probeQueueShapeOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
-import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { BOUNCE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { CacheHitLighting } from '../cache/cacheHitLit.ts'
-import type { RadianceCache } from '../cache/radianceCache.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
+import type { CacheHitShading } from '../cache/cacheHitShaded.ts'
+import type { ProbeCache } from '../cache/probeCache.ts'
 import type { BouncePool, PoolWork } from '../pool/pool.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import type { createBounceUniform } from '../../../lighting/bounce/uniform.ts'
@@ -13,19 +13,19 @@ import type { PlacementBoxes } from '../../../geometry/dag/placement/placementBo
 import type { SkyLightReadSet } from '../../sky/read/engine.ts'
 
 /** What the probes read of the scene's placements (`geometry/dag/placement/placementBoxes.ts`, through the selection): their extent, the
- *  levels first centred on it, and the moves that restart the series. The rays march the global distance field, or are cast through the
+ *  levels first centred on it, and the moves that restart the series. The rays march the world field, or are cast through the
  *  scene's triangles where the image has the scene trace. */
 export type ProbeScene = {
   boxes(): PlacementBoxes
 }
 
-/** What the encoding of an image works with: the levels, the pool, the levels' uniform and the radiance cache. */
+/** What the encoding of an image works with: the levels, the pool, the levels' uniform and the probe cache. */
 export type ProbeParts = {
   cascades: BounceCascades
   pool: BouncePool
   uniform: ReturnType<typeof createBounceUniform>
-  /** The radiance cache: the maps of the probes queued, made after the pass (`../cache/radianceCache.ts`). */
-  cache: RadianceCache
+  /** The probe cache: the maps of the probes queued, made after the pass (`../cache/probeCache.ts`). */
+  cache: ProbeCache
 }
 
 /** The bounce pass of an image: the pool's work — the cells it reads marked, the probes given and taken back, the ones to trace chosen
@@ -65,8 +65,8 @@ function newWork(): PoolWork {
   }
 }
 
-/** The pool's work of an image, from the radiance cache's settings. */
-function fillWork(work: PoolWork, cache: ScreenProbeSettings['cache']) {
+/** The pool's work of an image, from the probe cache's settings. */
+function fillWork(work: PoolWork, cache: ViewProbeSettings['cache']) {
   work.probesPerFrame = cache.budget
   work.keepFrames = cache.framesToKeepProbes
   work.markDownsample = cache.markDownsample
@@ -82,7 +82,7 @@ function fillWork(work: PoolWork, cache: ScreenProbeSettings['cache']) {
 function writeImageParams(
   parts: ProbeParts,
   work: PoolWork,
-  now: ScreenProbeSettings,
+  now: ViewProbeSettings,
   frame: number,
   phase: (() => number) | undefined,
   viewpoint: ArrayLike<number>,
@@ -94,38 +94,38 @@ function writeImageParams(
     frame,
     phase ? phase() : frame,
     viewpoint,
-    now.values.screenProbeMaxTraceDistance,
+    now.values.viewProbeMaxTraceDistance,
     now.cache.minTraceScale,
     preExposure,
     forward,
   )
 }
 
-/** What the radiance cache reads of the image besides the probes' queue: the lights, the sky light, the surface cache's reads, the eye, the scene's rays and the pre-exposure. */
+/** What the probe cache reads of the image besides the probes' queue: the lights, the sky light, the surface atlas's reads, the eye, the scene's rays and the pre-exposure. */
 interface QueuedInputs {
   lights: GPUBuffer
   sky: SkyLightReadSet
   reads: SurfaceHitReads
   eye: ArrayLike<number>
   rays: SceneRays | undefined
-  hit: CacheHitLighting | null | undefined
+  hit: CacheHitShading | null | undefined
   preExposure: number
 }
 
-/** Encodes the pass of an image of probes and hands its queue to the radiance cache; nothing while the cache is frozen or the image cannot decide the hit lighting (it keeps its probes and its maps as they are).
+/** Encodes the pass of an image of probes and hands its queue to the probe cache; nothing while the cache is frozen or the image cannot decide the hit shading (it keeps its probes and its maps as they are).
  *  Asked for in full, every image gives every probe back. */
 function queueImage(
   parts: ProbeParts,
-  now: ScreenProbeSettings,
+  now: ViewProbeSettings,
   work: ReturnType<typeof newWork>,
   encoder: GPUCommandEncoder,
   surface: MarkSurface | undefined,
   inputs: QueuedInputs,
 ) {
-  if (!now.values.screenProbeRadianceCacheUpdate) return
-  // No information on the hit lighting while the last decided image wanted it: the cache is left as it is, like a frozen one (no pool stamps, no clear, no discard), the update waits for the next image.
+  if (!now.values.viewProbeProbeCacheUpdate) return
+  // No information on the hit shading while the last decided image wanted it: the cache is left as it is, like a frozen one (no pool stamps, no clear, no discard), the update waits for the next image.
   if (parts.cache.undecided(now, inputs.hit)) return
-  if (now.values.screenProbeRadianceCacheForceFullUpdate) {
+  if (now.values.viewProbeProbeCacheForceFullUpdate) {
     // The maps are sized for `now` before they are cleared (`queued` follows again, with nothing left to change).
     parts.cache.follow(now, inputs.preExposure, inputs.hit)
     parts.cache.clear(encoder)
@@ -136,14 +136,14 @@ function queueImage(
 }
 
 /**
- * The encoding of an image of probes: its marks and a probe batch, whose maps the radiance cache makes after, and what the series says
+ * The encoding of an image of probes: its marks and a probe batch, whose maps the probe cache makes after, and what the series says
  * of itself. `frame` counts the images that encoded something, the clock of the pool.
  */
 export function createProbeEncoder(
   parts: ProbeParts,
   lights: () => GPUBuffer,
-  /** The screen probes' settings, which the radiance cache follows: read at each image. */
-  settings: () => ScreenProbeSettings,
+  /** The view probes' settings, which the probe cache follows: read at each image. */
+  settings: () => ViewProbeSettings,
   /** The image's noise phase, which the rays, the marks and the cache's dither turn on (`ProbeOptions.phase`): the pool's own image
    *  count where none is named. */
   phase?: () => number,
@@ -153,10 +153,10 @@ export function createProbeEncoder(
   /** The work of the image in hand, refilled each image. */
   const work = newWork()
   return {
-    /** The lights changed, or the placements, or the maps of the radiance cache were made again: the series is open till every probe is
+    /** The lights changed, or the placements, or the maps of the probe cache were made again: the series is open till every probe is
      *  traced since. */
     restart: pool.restart,
-    /** The maps of the radiance cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
+    /** The maps of the probe cache were made again, or the lighting changed by a great deal: the next pass is a full update (`pool.discard`). */
     discard: pool.discard,
     /** The series is open: a probe holding nothing or not traced since the last change, or statistics still to come back. */
     get working() {
@@ -166,12 +166,11 @@ export function createProbeEncoder(
     follow(viewpoint: ArrayLike<number>) {
       cascades.follow(viewpoint)
     },
-    /** Encodes an image's marks (`surface`: what it drew) and a probe batch, whose maps the radiance cache traces through the global
-     *  distance field — or, where the image made the scene trace (`rays`), through the scene's triangles —, its hits reading the
-     *  surface cache (`reads`), those that leave the scene reaching the sky light (`sky`), the light kept under the pre-exposure
+    /** Encodes an image's marks (`surface`: what it drew) and a probe batch, whose maps the probe cache traces through the world field — or, where the image made the scene trace (`rays`), through the scene's triangles —, its hits reading the
+     *  surface atlas (`reads`), those that leave the scene reaching the sky light (`sky`), the light kept under the pre-exposure
      *  `preExposure` (`cachedLightingPreExposureOf`). Under an orthographic view, `forward` is the
      *  direction it looks along, which a probe's distance to the camera is measured along (`cameraDistanceSq`). `hit` is what lighting the hits of the rays where they stand needs of the image
-     *  (`bounceHitLightingFollowOf`): `null` where the settings do not ask it, `undefined` where the image could not decide. */
+     *  (`bounceHitShadingFollowOf`): `null` where the settings do not ask it, `undefined` where the image could not decide. */
     encode(
       encoder: GPUCommandEncoder,
       viewpoint: ArrayLike<number>,
@@ -181,7 +180,7 @@ export function createProbeEncoder(
       surface?: MarkSurface,
       rays?: SceneRays,
       forward?: ArrayLike<number>,
-      hit?: CacheHitLighting | null,
+      hit?: CacheHitShading | null,
     ) {
       const now = settings()
       frame++

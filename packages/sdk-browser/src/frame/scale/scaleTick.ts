@@ -71,7 +71,7 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
 
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
- * time of its visibility passes, `edgeMs`, and of its shadow raster's, `vsmMs` (`NO_TIMING` where
+ * time of its visibility passes, `edgeMs`, and of its shadow raster's, `pagedShadowMs` (`NO_TIMING` where
  * none): a cost of the pace's, whatever the scale, its paced frames' or the loop's on time as the
  * image was drawn (`drawnPaced`, `paceCost`), and one frame of the history, then
  * the fractions refreshed (`dynamicResolution.ts`). An image not drawn at the controller's scale
@@ -85,7 +85,7 @@ export function observeFrame(
   scale: number,
   steered: boolean,
   edgeMs: number,
-  vsmMs: number,
+  pagedShadowMs: number,
   drawnPaced?: boolean,
 ) {
   const { w, refresh, cap } = p
@@ -96,7 +96,7 @@ export function observeFrame(
   if (!(w.bounds.auto && scale > w.bounds.min))
     paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs, drawnPaced)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
-  recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
+  recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, pagedShadowMs)
   const {
     dynamicResolutionFrameTimeBudgetMs: named,
     dynamicResolutionOverBudgetHeadroomPercent: late,

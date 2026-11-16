@@ -2,18 +2,18 @@ import type { LightGridHolder } from '../lightGrid/lightGridFrame.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { keptOrMade } from '../../../gpu/core/keptOrMade.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'
-import type { HitLightingSettings } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
+import type { HitShadingSettings } from '../../../../../sdk-core/src/contracts/hitShadingOptions.ts'
 import { hitLightWord, LIT_SINGLE_VECS } from './constants.ts'
 
-/** The mode word the hits of a host whose paths bounce once are lit with (`hitLightWord`): the settings' lights and shadows, the one bounce, no refraction event and no reflection capture of the host's rays. */
-export const singleBounceLightWord = (hit: HitLightingSettings) =>
+/** The mode word the hits of a host whose paths bounce once are lit with (`hitLightWord`): the settings' lights and shadows, the one bounce, no refraction event and no cube capture of the host's rays. */
+export const singleBounceLightWord = (hit: HitShadingSettings) =>
   hitLightWord({ ...hit, bounces: 1, refractions: 0, captures: false })
 
 /** The byte offset of the passes' dispatch arguments in `args` (the sort's are the first three words). */
 const PASS_ARGS = 12
 
 /**
- * WHAT THE HIT LIGHTING OF A HOST WHOSE PATHS BOUNCE ONCE KEEPS (the screen probes', the radiance cache's): the list of the hits to light (its count first) and its sorted copy, the arguments of the passes over it, and the first pass's radiance, each sized for
+ * WHAT THE HIT SHADING OF A HOST WHOSE PATHS BOUNCE ONCE KEEPS (the view probes', the probe cache's): the list of the hits to light (its count first) and its sorted copy, the arguments of the passes over it, and the first pass's radiance, each sized for
  * `capacity` rays.
  */
 export interface LitListResources {
@@ -57,7 +57,7 @@ function createLitListResources(device: GPUDevice, label: string, rays: number):
 
 /**
  * The resources for `rays` rays where the device's budget leaves room (`ledgerAdmitted`, the held ones' bytes credited): the `held` ones where they are made for as many and the images in a row that asked at most a quarter of them have not reached the shrinking
- * count (`keptOrMade`, as the radiance cache keeps its trace atlas), else new ones and the held retired; none where the budget refuses them, the host then lights its hits from the cards. The held ones are given back whichever answers.
+ * count (`keptOrMade`, as the probe cache keeps its trace atlas), else new ones and the held retired; none where the budget refuses them, the host then lights its hits from the imprints. The held ones are given back whichever answers.
  */
 export function admitLitListResources(
   device: GPUDevice,
@@ -78,7 +78,7 @@ export function admitLitListResources(
     },
     {
       asked: (2 + 2 * rays + 2 * rays + 6) * 4 + litRadianceBytesOf(rays),
-      what: 'the hit lighting’s lists',
+      what: 'the hit shading’s lists',
       make: () => createLitListResources(device, label, rays),
     },
   )
@@ -86,7 +86,7 @@ export function admitLitListResources(
   return atlas
 }
 
-/** The bind groups of one image's hit lighting: the compaction, the list's passes, the first pass with the scene trace's group, the second. */
+/** The bind groups of one image's hit shading: the compaction, the list's passes, the first pass with the scene trace's group, the second. */
 export interface LitListGroups {
   compact: GPUBindGroup
   dispatch: GPUBindGroup
@@ -118,7 +118,7 @@ export interface LitListKernels {
 /** What the passes over a list read of the resources that hold it: the arguments of their dispatches. */
 export type LitListArgs = Pick<LitListResources, 'args'>
 
-/** The hit lighting of an image: its kernels, its resources and its groups, the group the scene trace takes in the first pass, and whether the hits are sorted by material. */
+/** The hit shading of an image: its kernels, its resources and its groups, the group the scene trace takes in the first pass, and whether the hits are sorted by material. */
 export interface LitListRun<
   K extends LitListKernels = LitListKernels,
   R extends LitListArgs = LitListResources,
@@ -150,7 +150,7 @@ export function litRunBinder<K extends LitListKernels, R extends LitListArgs = L
 }
 
 /**
- * THE HIT LIGHTING OF A LIST in the open compute pass `pass`, after the stage that cast the rays marked their hits: the marks are collected into a list (`rays` the buffer the compaction is dispatched over indirectly, from its first word) emptied first where the host's
+ * THE HIT SHADING OF A LIST in the open compute pass `pass`, after the stage that cast the rays marked their hits: the marks are collected into a list (`rays` the buffer the compaction is dispatched over indirectly, from its first word) emptied first where the host's
  * kernels empty it themselves (`reset`), sorted by the material of their hit (the reflections' sort) or handed on as they are, lit where they stand (the first pass: the material, the lights and their shadow rays) and finished (the second: the cache's indirect light,
  * the leaking sky light, the fog, the host's radiance). The groups the passes share with the pass (the host's own) are set by the caller, those of `run.view` and the second pass's scene group apart.
  */

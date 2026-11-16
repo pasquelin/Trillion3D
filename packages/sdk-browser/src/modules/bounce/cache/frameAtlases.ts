@@ -16,7 +16,7 @@ import {
   type TraceAtlas,
 } from './cacheStorage.ts'
 
-/** What the radiance cache keeps of the atlases of a frame between two images. */
+/** What the probe cache keeps of the atlases of a frame between two images. */
 export interface FrameAtlases {
   readonly device: GPUDevice
   /** The atlases of the frame, laid out for the queue's block of probes (`cacheTempExtent`), and the trace atlas of the rays cast through
@@ -36,7 +36,7 @@ export function dropTraceAtlas(state: FrameAtlases) {
   state.smallTrace = 0
 }
 
-/** The marked trace atlas given back where the hit lighting that asked it is off: a plain trace then makes its own, and the marks texture is not held for nothing. */
+/** The marked trace atlas given back where the hit shading that asked it is off: a plain trace then makes its own, and the marks texture is not held for nothing. */
 export function dropMarks(state: FrameAtlases) {
   if (state.traceAtlas?.marks) dropTraceAtlas(state)
 }
@@ -72,7 +72,7 @@ export function tempFor(state: FrameAtlases, storage: CacheStorage, queue: Cache
     },
     {
       asked: cacheTempBytes(storage.shape, queue),
-      what: 'the radiance cache’s atlases of a frame',
+      what: 'the probe cache’s atlases of a frame',
       make: () => createCacheTemp(state.device, storage.shape, queue),
     },
   )
@@ -81,8 +81,8 @@ export function tempFor(state: FrameAtlases, storage: CacheStorage, queue: Cache
 }
 
 /** The trace atlas for `tiles` tiles, its rays' light stored in `light` (the atlases of a frame are given back whenever the cache's maps are made again, so the held one is of that format), the held one where it holds as many and has not stayed a quarter of them for `SHRINK_AFTER_UPDATES`
- *  updates; else made, where the device's budget leaves room — none where it does not, and the rays are marched. `marked` asks the texture the hits are marked in beside it (the hit lighting): a held atlas that has it serves a plain trace too (the marks unused, no atlas made again when the
- *  trace goes from lit to cards and back); a plain one held is replaced by a marked one only where the marked one is admitted, and kept where it is refused. */
+ *  updates; else made, where the device's budget leaves room — none where it does not, and the rays are marched. `marked` asks the texture the hits are marked in beside it (the hit shading): a held atlas that has it serves a plain trace too (the marks unused, no atlas made again when the
+ *  trace goes from lit to imprints and back); a plain one held is replaced by a marked one only where the marked one is admitted, and kept where it is refused. */
 export function traceAtlasFor(
   state: FrameAtlases,
   tiles: number,
@@ -108,7 +108,7 @@ export function traceAtlasFor(
     },
     {
       asked: cacheTraceBytes(tiles, light, marked),
-      what: 'the radiance cache’s trace atlas',
+      what: 'the probe cache’s trace atlas',
       make: () => createTraceAtlas(state.device, tiles, light, marked),
     },
   )

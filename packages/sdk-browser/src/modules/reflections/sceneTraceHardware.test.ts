@@ -1,5 +1,5 @@
 // The scene stage through the scene's triangles (`reflectionSceneTrace`, `sceneTraceHardware.ts`), the shipped WGSL run as JavaScript
-// (`shaderRun`) with the scene trace and the cards' read standing in as each test says: what the ray asks of the trace, and what it
+// (`shaderRun`) with the scene trace and the imprints' read standing in as each test says: what the ray asks of the trace, and what it
 // answers where it hits, where it leaves the scene, where the trace stopped short and where the screen's surface leaves it nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,11 +22,11 @@ const HIT: Hit = { ...MISS, hit: true, distance: 2.5, placement: 7, object: 9, n
 /** The biases of the view (`ReflectionView.hardware`): 1 mm along the ray, 1 mm off the surface, 8 cm of pullback, 10 cm of depth bias. */
 const HARDWARE = [0.001, 0.001, 0.08, 10]
 
-/** The light a surface no card lights is taken to give, where the stage asks for it (`reflectionUncardedLight`, its own proof `sceneStage.test.ts`'s). */
+/** The light a surface no imprint lights is taken to give, where the stage asks for it (`reflectionUncardedLight`, its own proof `sceneStage.test.ts`'s). */
 const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
 
-/** What the stage asks and answers: `trace` the scene trace's answer, `complete` whether it was whole, `light` what the cards give the hit
- *  (none: no card gives any). */
+/** What the stage asks and answers: `trace` the scene trace's answer, `complete` whether it was whole, `light` what the imprints give the hit
+ *  (none: no imprint gives any). */
 function stage(
   options: {
     trace?: Hit
@@ -45,7 +45,7 @@ function stage(
     longest = 200,
     hardware = HARDWARE,
   } = options
-  const asked: { ray?: Record<string, unknown>; cards?: unknown[]; seen?: unknown[] } = {}
+  const asked: { ray?: Record<string, unknown>; imprints?: unknown[]; seen?: unknown[] } = {}
   const flags = traces ? REFLECTION_COUNTS.REFLECTION_SCENE_TRACES : 0
   const run = shaderRun<{
     reflectionSceneTrace: (
@@ -102,9 +102,9 @@ fn testWork()->u32{return reflectionWork;}`,
       stSteps: 9,
       stComplete: complete,
       scHitPlacement: (object: number) => object + 100,
-      scPlacementMeshCards: (instance: number) => instance + 1000,
-      scEvaluateMeshCards: (...args: unknown[]) => (
-        (asked.cards = args),
+      scPlacementMeshImprints: (instance: number) => instance + 1000,
+      scEvaluateMeshImprints: (...args: unknown[]) => (
+        (asked.imprints = args),
         { radiance: light ?? [0, 0, 0], valid: light !== null }
       ),
       reflectionUncardedLight: () => UNCARDED,
@@ -126,7 +126,7 @@ fn testWork()->u32{return reflectionWork;}`,
   return Object.assign(walk, { asked, run })
 }
 
-test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent but the panes the cards hold, culling the back faces, meeting the first-person stand-ins and what the image’s culling left out', () => {
+test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent but the panes the imprints hold, culling the back faces, meeting the first-person stand-ins and what the image’s culling left out', () => {
   const walk = stage({ trace: HIT })
   walk()
   const traced = walk.asked.ray as Record<string, unknown>
@@ -146,7 +146,7 @@ test('a ray meets the stand-ins of first-person objects unless it is cast from a
   const MEET_WORLD_SPACE = 64
   const other = stage({ trace: HIT })
   other()
-  // The translucent passed (16) but the panes the cards hold (65536), the back faces culled (8), the stand-ins met (64), the culled placements met (16384), the walk short (32768).
+  // The translucent passed (16) but the panes the imprints hold (65536), the back faces culled (8), the stand-ins met (64), the culled placements met (16384), the walk short (32768).
   assert.equal(other.asked.ray!.flags, 16 | 8 | MEET_WORLD_SPACE | 16384 | 32768 | 65536)
   const first = stage({ trace: HIT })
   first(0, 0.05, [0, 1, 0], true)
@@ -174,14 +174,14 @@ test('the ray goes from where the screen stopped knowing it less the pullback, n
   assert.equal(longest.asked.ray!.tMax, 200)
 })
 
-test('a hit answers the light of the cards of its object at its point, over the ray’s cone at its distance, with the sampling depth bias', () => {
+test('a hit answers the light of the imprints of its object at its point, over the ray’s cone at its distance, with the sampling depth bias', () => {
   const walk = stage({ trace: HIT })
   const found = walk(0, 0.02)
   assert.equal(found.fate, 'hit')
   assert.deepEqual([found.answer.hit, found.open, found.work], [true, false, 9])
   assert.deepEqual(found.answer.color, [1, 2, 3])
   assert.ok(Math.abs(found.answer.distance - 2.5) < 1e-5, `${found.answer.distance}`)
-  const [cards, at, normal, radius, bias, hiRes, coord] = walk.asked.cards as [
+  const [imprints, at, normal, radius, bias, hiRes, coord] = walk.asked.imprints as [
     number,
     Vec3,
     Vec3,
@@ -191,7 +191,7 @@ test('a hit answers the light of the cards of its object at its point, over the 
     number[],
   ]
   // The object the trace named, the table of instances and the cache's placement in turn.
-  assert.equal(cards, 1109)
+  assert.equal(imprints, 1109)
   // Centimetres: the point 2.5 m along the ray from [11, 2, 3] (the normal bias along y being nothing for this ray), the cone 0.02 of it.
   assert.deepEqual(at, [1350, 200, 300])
   assert.deepEqual(normal, [0, 1, 0])
@@ -199,13 +199,13 @@ test('a hit answers the light of the cards of its object at its point, over the 
   assert.deepEqual([bias, hiRes, coord], [10, true, [5, 6]])
 })
 
-test('the record the trace keeps of a hit is four words, five where the hit lighting runs (the last the key of its material), and its normal comes back from two 16-bit octahedral coordinates, a slanted one as well', () => {
+test('the record the trace keeps of a hit is four words, five where the hit shading runs (the last the key of its material), and its normal comes back from two 16-bit octahedral coordinates, a slanted one as well', () => {
   assert.equal(reflectionHitWords(false), 4)
   assert.equal(reflectionHitWords(true), 5)
   const slant: Vec3 = [0.6, 0.64, -0.48]
   const walk = stage({ trace: { ...HIT, normal: slant } })
   walk(0, 0.02)
-  const [, , normal] = walk.asked.cards as [number, Vec3, Vec3]
+  const [, , normal] = walk.asked.imprints as [number, Vec3, Vec3]
   slant.forEach((c, k) => assert.ok(Math.abs(normal[k]! - c) < 1e-3, `${k}: ${normal[k]}`))
 })
 
@@ -223,14 +223,14 @@ test('the lit image a hit may take is read once, for the mark of the hits to lig
   assert.match(hit, /reflectionSeenFrom\(given,held,screen,at,hit\.normal\)/)
 })
 
-test('a hit no card lights is lit all the same, never black, a hit; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the cards’ light (kills: reflectionHardwareHit answering the cards’ black)', () => {
+test('a hit no imprint lights is lit all the same, never black, a hit; a trace that stopped holding no hit leaves the field’s answer, one that held a hit gives the imprints’ light (kills: reflectionHardwareHit answering the imprints’ black)', () => {
   const dark = stage({ trace: HIT, light: null })(0)
   assert.deepEqual([dark.fate, dark.answer.hit, dark.answer.color], ['hit', true, UNCARDED])
   const stopped = stage({ trace: HIT, complete: false })(0)
   assert.deepEqual(
     [stopped.fate, stopped.answer.hit, stopped.answer.color, stopped.open],
     ['hit', true, [1, 2, 3], false],
-    'a stopped trace that held a hit brings the cards’ light',
+    'a stopped trace that held a hit brings the imprints’ light',
   )
   assert.ok(Math.abs(stopped.answer.distance - 2.5) < 1e-5, `${stopped.answer.distance}`)
   const nothing = stage({ trace: MISS, complete: false })(0)

@@ -2,11 +2,11 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import {
-  readHeterogeneousVolumeSetting,
-  type HeterogeneousVolumeField,
-} from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import { type ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
-import type { SceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+  readDensityVolumeSetting,
+  type DensityVolumeField,
+} from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
+import { type ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
+import type { SceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import { type EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import { type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -18,7 +18,7 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { TAA_VIEW_BYTES } from '../../post/taa/bindingsWgsl.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'
 import { clearVolumeHoldout, volumeHoldoutOf } from '../../post/volumeHoldout.ts'
-import { vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { pagedShadowOrStandIns } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { createVolumeImage, downsampledSize } from './liveShadingGpu.ts'
 import { beerFormatOf } from './beerShadowMapGpu.ts'
@@ -48,8 +48,8 @@ import { volumesDrawn, volumesUnderTransparents } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
-/** A setting of the heterogeneous volumes, as a number. */
-type Settings = (field: HeterogeneousVolumeField) => number
+/** A setting of the density volumes, as a number. */
+type Settings = (field: DensityVolumeField) => number
 
 /** The numbers of the camera the passes of an image share, rebuilt in place by each: the inverse of the matrix the depth was drawn with (the temporal jitter
  *  in it: the ray through a pixel centre is the jittered one), the camera's forward and the depth's law. */
@@ -82,13 +82,13 @@ export interface FrameContext {
   readonly factor: number
   readonly clocks: { time: number; realTime: number }
   readonly pre: ReturnType<typeof preExposureOf>
-  readonly gi: NonNullable<WebgpuPagesRuntime['gpu']['translucencyGi']>['published'] | undefined
+  readonly gi: NonNullable<WebgpuPagesRuntime['gpu']['translucentBounce']>['published'] | undefined
   readonly giView: GPUTextureView | undefined
   readonly scalability: number
   readonly fogMode: number
   readonly indirectMode: number
   readonly fogRead: NonNullable<ReturnType<typeof fogReadOf>>
-  readonly vsm: ReturnType<typeof vsmOrStandIns>
+  readonly pagedShadow: ReturnType<typeof pagedShadowOrStandIns>
   readonly velocity: ReturnType<typeof velocityTargetOf>
   readonly taaStand: GPUBuffer
   readonly shadow: ShadowSetup
@@ -103,7 +103,7 @@ export interface FrameContext {
 
 /** The store of the volumes this image draws, where the module and the settings let it draw them (`volumesDrawn`); none otherwise. */
 const drawnVolumes = (rt: WebgpuPagesRuntime) =>
-  volumesDrawn(rt) ? rt.context.sceneHeterogeneousVolumes : undefined
+  volumesDrawn(rt) ? rt.context.sceneDensityVolumes : undefined
 
 /** The state of the runtime for this image, none (and everything let go) where the scene has no volume, its module is off or the settings turn them off, or while the sparse
  *  volumes' file is read: its scene's part holds the volumes read then (`SceneState.sparse`). */
@@ -170,7 +170,7 @@ function forgetShadows(rt: WebgpuPagesRuntime, held: State) {
  *  maps' patterns are made once, where each test made its two. */
 const BEER_STEP = /^beer \d/
 const BEER_MAP = /^beer map (\d|pack)/
-const listKey = (key: string) => key.startsWith('avsm ')
+const listKey = (key: string) => key.startsWith('adaptive volume shadow map ')
 const beerMapKey = (key: string) =>
   BEER_STEP.test(key) || BEER_MAP.test(key) || key === 'beer maps packed'
 const preshadingKey = (key: string) =>
@@ -212,12 +212,12 @@ const offMask = () =>
  */
 function releaseSwitchedOff(held: State, settings: Settings, rt: WebgpuPagesRuntime) {
   off.grids = !usesVoxelGrids(settings) && gridDebugModeOf(rt.run.diagnostic, settings) === 0
-  off.shadows = !settings('heterogeneousVolumesShadows')
+  off.shadows = !settings('densityVolumesShadows')
   // The lists are the adaptive map's: off with the shadows, or with another type of map.
-  off.lists = off.shadows || settings('heterogeneousVolumesShadowsType') !== 0
+  off.lists = off.shadows || settings('densityVolumesShadowsType') !== 0
   off.camera = !volumesUnderTransparents(rt)
-  off.preshading = !settings('heterogeneousVolumesPreshading')
-  off.masks = !settings('heterogeneousVolumesUseExistenceMask')
+  off.preshading = !settings('densityVolumesPreshading')
+  off.masks = !settings('densityVolumesUseExistenceMask')
   if (off.grids) held.voxelGrids = undefined
   const mask = offMask()
   if (mask & ~held.released) dropHeld(held, switchedOff)
@@ -241,8 +241,8 @@ function ensureTargets(
       size: scaled,
       factor,
       images: [
-        createVolumeImage(device, scaled, 'Trillion3D heterogeneous volumes A'),
-        createVolumeImage(device, scaled, 'Trillion3D heterogeneous volumes B'),
+        createVolumeImage(device, scaled, 'Trillion3D density volumes A'),
+        createVolumeImage(device, scaled, 'Trillion3D density volumes B'),
       ],
     }
   }
@@ -252,7 +252,7 @@ function ensureTargets(
 /** The context of a view's images (`FrameContext`), written again at each: the volumes the store holds that are placed this image, by index, and
  *  their distances to the eye where the setting sorts them; the two images of the camera's beer map. */
 interface HeldFrame extends Mutable<FrameContext> {
-  readonly volumes: ResolvedHeterogeneousVolume[]
+  readonly volumes: ResolvedDensityVolume[]
   readonly distances: number[]
   readonly cameraPair: [GPUTexture, GPUTexture]
   /** The revision of the store the view last swept the volumes gone of (`dropGoneVolumes`). */
@@ -289,7 +289,7 @@ function frameOf(held: State) {
     fogMode: 0,
     indirectMode: 0,
     fogRead: none,
-    vsm: none,
+    pagedShadow: none,
     velocity: undefined,
     taaStand: none,
     shadow: none,
@@ -305,13 +305,13 @@ function frameOf(held: State) {
     cameraPair: [none, none],
     swept: -1,
   }
-  made.settings = (field) => readHeterogeneousVolumeSetting(made.rt, field) as number
+  made.settings = (field) => readDensityVolumeSetting(made.rt, field) as number
   frames.set(held, (c = made))
   return c
 }
 
 /** The world's distance of a volume's origin from `eye`. */
-function distanceOf(volume: ResolvedHeterogeneousVolume, eye: ArrayLike<number>) {
+function distanceOf(volume: ResolvedDensityVolume, eye: ArrayLike<number>) {
   const m = volume.matrix
   return length3(m[12] - eye[0], m[13] - eye[1], m[14] - eye[2])
 }
@@ -334,9 +334,9 @@ function sortByDistance(c: HeldFrame, count: number) {
 
 /** The volumes of `values` drawn, nearest first where the setting sorts them, placed for this image into the view's records (`placeVolumes`): the list
  *  written by index and cut to their count only where it changed. */
-function placedVolumes(c: HeldFrame, values: readonly ResolvedHeterogeneousVolume[]) {
+function placedVolumes(c: HeldFrame, values: readonly ResolvedDensityVolume[]) {
   const { volumes, distances, sparse, cam } = c
-  const sorts = !!c.settings('heterogeneousVolumesDepthSort')
+  const sorts = !!c.settings('densityVolumesDepthSort')
   let count = 0
   for (let k = 0; k < values.length; k++) {
     const volume = values[k]
@@ -369,7 +369,7 @@ function holdoutOf(c: HeldFrame) {
 const CAMERA_BEER = ['camera beer 0', 'camera beer 1'] as const
 
 /** Composited with the translucency, the march also writes the beer map of the camera (two images that alternate like the volumes' own), which the
- *  composition reads the transmittance at the scene's depth from (`HeterogeneousVolumesComposite.usf:26-35`, `:209`): the pair the view holds,
+ * composition reads the transmittance at the scene's depth from (`:209`): the pair the view holds,
  *  written in place. */
 function cameraMapsOf(c: HeldFrame) {
   if (c.shadowed || !volumesUnderTransparents(c.rt) || c.beerFormat !== 'rgba16float')
@@ -383,25 +383,25 @@ function cameraMapsOf(c: HeldFrame) {
 /** The modes the scalability decides: below the highest the fog's in-scattering is the linear approximation and the indirect light the cache's (level 2) or none. */
 function writeScalabilityModes(c: HeldFrame) {
   const { settings, scalability } = c
-  c.fogMode = scalability < 3 ? 2 : settings('heterogeneousVolumesFogInscattering')
+  c.fogMode = scalability < 3 ? 2 : settings('densityVolumesFogInscattering')
   c.indirectMode = !c.giView
     ? 0
     : scalability === 3
-      ? settings('heterogeneousVolumesIndirectLightingMode')
+      ? settings('densityVolumesIndirectLightingMode')
       : scalability === 2
         ? 1
         : 0
 }
 
 /** What the passes read of the scene besides the volumes: the fog, the lights' shadow maps, the velocity vectors where the image writes them (the highest
- *  scalability alone, `LiveShadingPipeline.usf:396`) and the stand-in of the velocity's view. */
+ * scalability alone) and the stand-in of the velocity's view. */
 function writeSceneInputs(c: HeldFrame) {
   const { rt, settings } = c
   const placeholders = rt.gpu.deferred!.placeholders
   c.fogRead = fogReadOf(rt) ?? placeholders.fog
-  c.vsm = vsmOrStandIns(directLightResources(rt).vsm, placeholders)
+  c.pagedShadow = pagedShadowOrStandIns(directLightResources(rt).pagedShadow, placeholders)
   c.velocity =
-    c.scalability === 3 && !c.shadowed && settings('heterogeneousVolumesVelocity')
+    c.scalability === 3 && !c.shadowed && settings('densityVolumesVelocity')
       ? velocityTargetOf(rt)
       : undefined
   c.taaStand = bufferOf(
@@ -419,16 +419,16 @@ function writeSceneInputs(c: HeldFrame) {
  * engine's diagnostics say so.
  */
 function adaptiveFits(c: HeldFrame) {
-  if (c.settings('heterogeneousVolumesShadowsType') !== 0) return true
+  if (c.settings('densityVolumesShadowsType') !== 0) return true
   const most = c.device.limits.maxStorageBuffersPerShaderStage
   let fits = true
   for (let k = 0; fits && k < c.placed.length; k++) {
     const compiled = compiledOf(c.placed[k].volume)
-    fits = !compiled || storageBuffersOf(compiled.uses.textures, 'avsm') <= most
+    fits = !compiled || storageBuffersOf(compiled.uses.textures, 'adaptiveVolumeShadow') <= most
   }
   if (!fits)
     c.rt.diag.diagnosticFailure(
-      'heterogeneous-volume-adaptive-shadows-unavailable',
+      'density-volume-adaptive-shadows-unavailable',
       new Error(
         'the device binds too few storage buffers a stage for the adaptive shadow map of a textured volume: the Beer map is used',
       ),
@@ -466,8 +466,8 @@ function writeLods(c: HeldFrame) {
   view.viewWidth = c.rt.gpu.targetSize[0]
   view.downsample = c.factor
   view.near = cam.near
-  lodAsk.bias = c.settings('heterogeneousVolumesCLODBias')
-  lodAsk.enabled = !!c.settings('heterogeneousVolumesCLOD')
+  lodAsk.bias = c.settings('densityVolumesCLODBias')
+  lodAsk.enabled = !!c.settings('densityVolumesCLOD')
   for (let k = 0; k < placed.length; k++) {
     const item = placed[k]
     const resolution = item.entry.resolution
@@ -480,12 +480,12 @@ function writeLods(c: HeldFrame) {
 
 /** The volumes one image of `c`'s phase encodes, placed, with the state, the settings and the clocks they are read with (`beginFrame`); none where
  *  the settings cast no shadow and build no voxel grid in the shadows' phase, or none is placed. */
-function frameVolumes(c: HeldFrame, store: SceneHeterogeneousVolumeStore) {
+function frameVolumes(c: HeldFrame, store: SceneDensityVolumeStore) {
   const { rt, held, shadowed, settings } = c
   if (shadowed) forgetShadows(rt, held)
   // The maps of the volumes' shadows are made where the setting asks them.
   // (The voxel grids are built whatever the volumes cast: a diagnostic view of their transmittance reads them.)
-  if (shadowed && !settings('heterogeneousVolumesShadows') && !usesVoxelGrids(settings))
+  if (shadowed && !settings('densityVolumesShadows') && !usesVoxelGrids(settings))
     return false
   releaseSwitchedOff(held, settings, rt)
   // What the view holds of volumes the store holds no more, let go once it changed.
@@ -501,10 +501,10 @@ function frameVolumes(c: HeldFrame, store: SceneHeterogeneousVolumeStore) {
 /** The targets of one image of the volumes at the downsample factor the settings ask, and the stand-ins of the beer maps' format (`beginFrame`). */
 function writeTargets(c: HeldFrame) {
   const { held, device, settings } = c
-  c.factor = settings('heterogeneousVolumesDownsampleFactor')
+  c.factor = settings('densityVolumesDownsampleFactor')
   c.target = ensureTargets(held, device, c.rt.gpu.targetSize, c.factor)
   c.scaled = c.target.size
-  c.beerFormat = beerFormatOf(settings('heterogeneousVolumesShadowsPrecision'))
+  c.beerFormat = beerFormatOf(settings('densityVolumesShadowsPrecision'))
   ensureStandIns(held, device, c.beerFormat)
 }
 
@@ -530,14 +530,14 @@ export function beginFrame(
   c.cam = cam
   c.sparse = held.scene.sparse!
   c.shadowed = phase === 'shadows'
-  if (!frameVolumes(c, rt.context.sceneHeterogeneousVolumes!)) return undefined
+  if (!frameVolumes(c, rt.context.sceneDensityVolumes!)) return undefined
   const { settings } = c
   writeTargets(c)
   writeLods(c)
-  // The translucency volume of this image, where one is made (a view without lighting makes none): the indirect light is read from it.
-  c.gi = rt.views.active.overrides.lighting ? rt.gpu.translucencyGi?.published : undefined
+  // The translucent light volume of this image, where one is made (a view without lighting makes none): the indirect light is read from it.
+  c.gi = rt.views.active.overrides.lighting ? rt.gpu.translucentBounce?.published : undefined
   c.giView = c.gi?.fogView
-  c.scalability = settings('heterogeneousVolumesScalability')
+  c.scalability = settings('densityVolumesScalability')
   writeFrameView(cam)
   c.holdoutTarget = holdoutOf(c)
   c.cameraMaps = cameraMapsOf(c)
@@ -546,7 +546,7 @@ export function beginFrame(
   writeSceneInputs(c)
   const shadowed = c.shadowed ? c.placed : undefined
   c.shadow = shadowSetup(held, device, rt, shadowed, settings, c.beerFormat, adaptiveFits(c))
-  c.useExistence = !!settings('heterogeneousVolumesUseExistenceMask')
+  c.useExistence = !!settings('densityVolumesUseExistenceMask')
   c.first = true
   c.ping = 0
   return c

@@ -2,7 +2,7 @@
  * WHAT THE SAMPLED LIGHTING LEAVES OTHER OWNERS, always loaded: its code writes each record here as
  * it encodes, the owners read it, and a runtime whose code is absent reads none — the lit contract's
  * cut off (`litLast`), no samples for the shadow maps' marking, no volume for the fog's scatter and
- * the translucency volume's injection, no draw for the hair strands. Its code, fetched with the
+ * the translucent light volume's injection, no draw for the hair strands. Its code, fetched with the
  * `sampledLights` family (`./sampledLightsCode.ts`), lends what those owners call in their own passes
  * (`lendSampledLights`) as it loads. Every record is the runtime's, held weakly by it, and forgotten
  * at the module's stop (`forgetSampled`).
@@ -12,8 +12,8 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
-import type { VsmMarkingFrontSamples, VsmMarkingSamples } from '../shadows/engine.ts'
-import type { Cascade } from '../translucencyVolume/engine.ts'
+import type { PagedShadowMarkingFrontSamples, PagedShadowMarkingSamples } from '../shadows/engine.ts'
+import type { Cascade } from '../translucentLightVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'
 import type { SampledVolumeBinding } from './volume.ts'
@@ -38,7 +38,7 @@ type Early = {
   frame: number
   samples: Pick<SampledSamples, 'geometry' | 'samples' | 'params'>
   /** What the marking reads of them, written in place at each ask (`markingOf`). */
-  readonly marking: VsmMarkingFrontSamples & { workgroups: [number, number] }
+  readonly marking: PagedShadowMarkingFrontSamples & { workgroups: [number, number] }
 }
 
 /** The image whose samples phase was encoded before the shadow maps, per runtime, with what that
@@ -83,7 +83,7 @@ function markingOf(held: Early) {
 
 /** The samples the shadow maps' marking marks pages from this image, none when the samples phase was
  *  not encoded before them. */
-export function sampledMarkingSamples(rt: WebgpuPagesRuntime): VsmMarkingSamples | undefined {
+export function sampledMarkingSamples(rt: WebgpuPagesRuntime): PagedShadowMarkingSamples | undefined {
   const held = early.surface.get(rt)
   if (!held || held.frame !== noiseFrame(rt)) return undefined
   return markingOf(held)
@@ -93,7 +93,7 @@ export function sampledMarkingSamples(rt: WebgpuPagesRuntime): VsmMarkingSamples
  *  depth they stand on; none when its samples phase was not encoded before the marking. */
 export function sampledMarkingFrontSamples(
   rt: WebgpuPagesRuntime,
-): VsmMarkingFrontSamples | undefined {
+): PagedShadowMarkingFrontSamples | undefined {
   const held = early.front.get(rt)
   const front = rt.gpu.reflection?.front
   if (!held || !front || held.frame !== noiseFrame(rt)) return undefined
@@ -132,7 +132,7 @@ export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBind
 }
 
 /** The fog's volume of this image if its samples were drawn: what the fog's scatter and the
- *  translucency volume's injection read. */
+ *  translucent light volume's injection read. */
 export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
   const binding = fogVolumes.get(rt)
   return binding && binding.drawn === binding.image && binding.image === rt.run.frame
@@ -149,7 +149,7 @@ export interface SampledHair {
 }
 
 /** What the code lends the owners that call it inside their own passes, once it arrived: the
- *  translucency volume's own cells sampled into its injection's pass, and the hair strands' draws. */
+ *  translucent light volume's own cells sampled into its injection's pass, and the hair strands' draws. */
 export interface SampledLent {
   translucencyCells(
     rt: WebgpuPagesRuntime,
@@ -181,7 +181,7 @@ let lent: SampledLent | undefined
 /** Lends the code's calls (`SampledLent`): told once, by the code as its family loads it. */
 export const lendSampledLights = (code: SampledLent) => void (lent = code)
 
-/** The translucency volume's own cells sampled into `pass` (`SampledLent.translucencyCells`): none
+/** The translucent light volume's own cells sampled into `pass` (`SampledLent.translucencyCells`): none
  *  while the code is absent, the injection then lighting the cells by the walk of their lists. */
 export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (
   rt,

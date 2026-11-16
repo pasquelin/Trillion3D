@@ -1,23 +1,23 @@
 import type { BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
-import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { NO_PLACEMENT_BOXES } from '../../../geometry/dag/placement/placementBoxes.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { bounceHitLightingFollowOf } from '../../../frame/render/bounceHitLighting.ts'
+import { bounceHitShadingFollowOf } from '../../../frame/render/bounceHitShading.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
-import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import { createGpuBounceProbes, type GpuBounceProbes, type ProbeOptions } from './probes.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 
 /** The images a cache of probes, or a volume, that is no longer wanted keeps what it made before it gives it back (a camera that is
  *  not a perspective for a moment, a setting turned off and on). */
 const KEEP_IMAGES = 8
 
 /**
- * A radiance cache of its own beside the world's (the irradiance field's, the translucency volume's), kept between two images: its
+ * A probe cache of its own beside the world's (the diffuse grid's, the translucent light volume's), kept between two images: its
  * probes, made off the frame for the shape `key` names, given back after `KEEP_IMAGES` images it was not wanted.
  */
 export interface ProbeHold {
@@ -31,7 +31,7 @@ export interface ProbeHold {
   idle: number
   shape: BounceShape | undefined
   shapeKey: string | undefined
-  settings: ScreenProbeSettings | undefined
+  settings: ViewProbeSettings | undefined
   /** What the pool is marked from. */
   readonly surface: MarkSurface
 }
@@ -89,7 +89,7 @@ export function settleMaking<P extends { dispose(): void }>(
     (error: unknown) => {
       ends.given()
       if (hold.making !== token) return
-      // Forgotten: the cache asks no making any more, which what waits for one reads (`askIrradianceField`).
+      // Forgotten: the cache asks no making any more, which what waits for one reads (`askDiffuseGrid`).
       hold.making = undefined
       ends.failed(error)
     },
@@ -139,7 +139,7 @@ export function encodeHeldProbes(
 ) {
   if (rt.bounce.historyLost) probes.discard()
   const exposure = cachedLightingPreExposureOf(rt)
-  const followed = bounceHitLightingFollowOf(rt)
+  const followed = bounceHitShadingFollowOf(rt)
   probes.track(frame.viewpoint, exposure, followed)
   probes.encode(
     encoder,

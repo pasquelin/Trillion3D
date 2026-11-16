@@ -19,7 +19,7 @@ import {
 } from '../contracts/distanceFieldAbi.ts'
 
 /**
- * The mesh distance fields' file, as the compiler writes it
+ * The mesh fields' file, as the compiler writes it
  * (`packages/asset-compiler-rust/src/distance_field/encode.rs`, `distanceFields.bin`): for each
  * compiled mesh that built one — and each HLOD cell whose actors' layer allowed one —, its box in
  * metres and its three mips, the finest first. A long mesh's field may be written as several
@@ -31,7 +31,7 @@ import {
  * bytes each, a voxel the distance to the surface quantised to a byte over `[-band, band]`.
  * A mip's `scaleBias` maps that byte to a distance in the mesh's volume space (the box scaled to
  * half-extents of at most 1), `volumeToVirtualUv` a volume position to the mip's virtual texture
- * coordinate: the reference's own (`FSparseDistanceFieldMip`).
+ * coordinate: the reference's own.
  */
 
 /** What a cell of an indirection table holds when its brick is not stored. */
@@ -62,7 +62,7 @@ export interface DistanceFieldMip {
 }
 
 /** One mesh's field. */
-export interface MeshDistanceField {
+export interface MeshField {
   /** The compiled mesh it belongs to; for an HLOD cell's field (`hlodCell`), the cell, a rank of
    *  the world's chain of HLOD cells. */
   readonly mesh: number
@@ -177,7 +177,7 @@ function readMip(
 export function parseDistanceFields(
   bytes: Uint8Array,
   parts?: DistanceFieldParts,
-): MeshDistanceField[] {
+): MeshField[] {
   const version = checkSidecarHead(bytes, {
     magic: DISTANCE_FIELD_MAGIC,
     version: DISTANCE_FIELD_VERSIONS,

@@ -25,7 +25,7 @@ export interface HairSample {
 export const hairUnitByte = (x: number) => Math.floor(Math.fround(saturate(x) * 255))
 
 /** The five words of `sample`. */
-export function packHairSample(sample: HairSample, out = new Uint32Array(HAIR_NODE_DATA_WORDS)) {
+export function packHairPoint(sample: HairSample, out = new Uint32Array(HAIR_NODE_DATA_WORDS)) {
   const view = new DataView(out.buffer, out.byteOffset, HAIR_NODE_DATA_WORDS * 4)
   view.setFloat32(0, sample.depth, true)
   out[1] =
@@ -56,7 +56,7 @@ export function packHairSample(sample: HairSample, out = new Uint32Array(HAIR_NO
 }
 
 /** The sample five words hold. */
-export function unpackHairSample(words: ArrayLike<number>): HairSample {
+export function unpackHairPoint(words: ArrayLike<number>): HairSample {
   const bytes = (word: number, at: number) => ((word >>> (8 * at)) & 0xff) / 255
   const depth = new DataView(Uint32Array.of(words[0]!).buffer).getFloat32(0, true)
   const colour = (at: number) => bytes(words[3]!, at) * bytes(words[3]!, at)

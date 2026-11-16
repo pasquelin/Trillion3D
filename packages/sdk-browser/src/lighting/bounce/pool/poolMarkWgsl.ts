@@ -46,7 +46,7 @@ fn markPoint(P:vec3f){markPointBiased(P,0.0,0u);}`,
   )
 
 /**
- * THE MARK PASS OVER THE IMAGE, where the last image cast no screen probe: a thread takes a pixel of the image downsampled by
+ * THE MARK PASS OVER THE IMAGE, where the last image cast no view probe: a thread takes a pixel of the image downsampled by
  * `markDownsample` over `interpolateDownsample` — in each a pixel of a four-rooks pattern that turns with the frame (`downsampledJitter`) —,
  * reads the surface it shows (its depth, nothing drawn marks nothing) and marks the point (`markPoint`), the level picked with the
  * interleaved gradient noise of the pixel and the frame modulo eight, so that the cells where two levels share the answer are marked by
@@ -91,9 +91,9 @@ export const markImageGroups = (size: readonly number[], mark: number, interpola
   ] as const
 
 /**
- * THE MARK PASS OVER THE SCREEN PROBES the last image cast: a thread a probe of the atlas of their records (`source.z` along a row, `source.w`
+ * THE MARK PASS OVER THE VIEW PROBES the last image cast: a thread a probe of the atlas of their records (`source.z` along a row, `source.w`
  * rows), those that stand on a lit surface — the uniform ones, the first `source.x`, and the adaptive ones placed, at most `source.y` of
- * the count the placement kept — marking the point they stand on (`markPoint`), as the screen probes mark the cells of the radiance
+ * the count the placement kept — marking the point they stand on (`markPoint`), as the view probes mark the cells of the probe
  * cache they read: in the finest level that holds it and, where that level's edge fades, in the one past it too (drawn at
  * `CACHE_DITHER_MOST`), which the probes' rays read by the share their number (`spCacheDither`) gives it.
  */

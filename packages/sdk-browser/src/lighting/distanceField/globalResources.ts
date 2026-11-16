@@ -5,12 +5,12 @@ import {
   numClipmaps,
   pageAtlasSizeInPages,
   pageTableClipmapResolution,
-  GLOBAL_DISTANCE_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS as COVERAGE_IN_ATLAS,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_PAGE_BYTES as GRID_PAGE_BYTES,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS as COVERAGE_IN_ATLAS,
+  WORLD_FIELD_MAX_CLIPMAPS as MAX,
+  WORLD_FIELD_OBJECT_GRID_PAGE_BYTES as GRID_PAGE_BYTES,
+  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeBytesOf } from '../../gpu/core/textureBytes.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
@@ -20,7 +20,7 @@ import { OBJECT_COUNTS } from './cullWgsl.ts'
 import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
 
 /**
- * THE GLOBAL DISTANCE FIELD'S RESOURCES: the page tables of the static meshes and of all, the table
+ * THE WORLD FIELD'S RESOURCES: the page tables of the static meshes and of all, the table
  * the programs read, the page atlas, the coarse mip and the volume beside it, the lists the
  * update keeps, and the blocks it is given. They are sized by the settings (the clipmaps, the
  * resolution, the occupancy ratio, the mip factor, the culling grid's room) and made again when
@@ -32,7 +32,7 @@ import { MIP_BLOCK_BYTES } from './mipWgsl.ts'
  * keep is a stand-in of one texel or word, bound beside it for what reads either. While rays are
  * marched through the field (`traced`) it keeps the coverage atlas, 4 × 4 × 4 bytes a page, in the
  * buffer `atlas` past the pages' bytes (`coverageBase`); and, while a pass reads the object grid (`grid`:
- * the surface cache is asked for), the object grid, 4 × 4 × 4 cells of 16 bytes a page, held to what the
+ * the surface atlas is asked for), the object grid, 4 × 4 × 4 cells of 16 bytes a page, held to what the
  * device binds. The pages the atlas buffer holds are held to what the device binds too: a field whose
  * settings ask for more has the room the device gives, the allocator's.
  */
@@ -46,7 +46,7 @@ const BOUND_BYTES = 32
  *  (`traced`: its pages keep a coverage atlas) and whether a pass reads the object grid (`grid`), a field
  *  composited without them being made again to hold them. */
 export function resourceShape(
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   traced: boolean,
   grid: boolean,
 ) {
@@ -57,8 +57,8 @@ export function resourceShape(
     pageTableClipmapResolution(settings),
     layers,
     clipmapMipResolution(settings),
-    settings.globalDistanceFieldAverageCulledObjectsPerCell,
-    settings.globalDistanceFieldCacheMostlyStaticSeparately,
+    settings.worldFieldAverageCulledObjectsPerCell,
+    settings.worldFieldCacheMostlyStaticSeparately,
     traced,
     grid,
   ].join(' ')
@@ -96,16 +96,16 @@ function pageTablesOf(
   separately: boolean,
 ) {
   return {
-    static: keep(volume(device, 'Trillion3D global distance field static pages', table, 'r32uint')),
-    full: keep(volume(device, 'Trillion3D global distance field pages', table, 'r32uint')),
+    static: keep(volume(device, 'Trillion3D world field static pages', table, 'r32uint')),
+    full: keep(volume(device, 'Trillion3D world field pages', table, 'r32uint')),
     combined: separately
-      ? keep(volume(device, 'Trillion3D global distance field combined pages', table, 'r32uint'))
+      ? keep(volume(device, 'Trillion3D world field combined pages', table, 'r32uint'))
       : undefined,
     unusedWrite: keep(
-      volume(device, 'Trillion3D global distance field unused table', [1, 1, 1], 'r32uint'),
+      volume(device, 'Trillion3D world field unused table', [1, 1, 1], 'r32uint'),
     ),
     unusedRead: keep(
-      volume(device, 'Trillion3D global distance field unused table, read', [1, 1, 1], 'r32uint'),
+      volume(device, 'Trillion3D world field unused table, read', [1, 1, 1], 'r32uint'),
     ),
   }
 }
@@ -121,13 +121,13 @@ function pageAtlasOf(
   return {
     /** The buffer: the page atlas's bytes where it is not a texture, the coverage atlas past them. */
     atlas: keep(
-      storage(device, 'Trillion3D global distance field page atlas', maxPages * pageBytes),
+      storage(device, 'Trillion3D world field page atlas', maxPages * pageBytes),
     ),
     /** The word of the buffer the coverage atlas begins at. */
     coverageBase: textured ? 0 : (maxPages * IN_ATLAS ** 3) / 4,
     atlasTexture: keep(
       device.createTexture({
-        label: 'Trillion3D global distance field page atlas, texture',
+        label: 'Trillion3D world field page atlas, texture',
         dimension: '3d',
         size: textured
           ? {
@@ -141,7 +141,7 @@ function pageAtlasOf(
       }),
     ),
     atlasSampler: device.createSampler({
-      label: 'Trillion3D global distance field page atlas, sampler',
+      label: 'Trillion3D world field page atlas, sampler',
       magFilter: 'linear',
       minFilter: 'linear',
       addressModeU: 'repeat',
@@ -159,13 +159,13 @@ function updateListsOf(
   sizes: ReturnType<typeof clipmapSizes>,
 ) {
   return {
-    lists: keep(storage(device, 'Trillion3D global distance field page lists', 2 * maxPages * 4)),
-    control: keep(storage(device, 'Trillion3D global distance field control', CONTROL.words * 4)),
+    lists: keep(storage(device, 'Trillion3D world field page lists', 2 * maxPages * 4)),
+    control: keep(storage(device, 'Trillion3D world field control', CONTROL.words * 4)),
     // One set of a pass's arguments: each stage is one dispatch for every clipmap of the pass.
     args: keep(
       storage(
         device,
-        'Trillion3D global distance field arguments',
+        'Trillion3D world field arguments',
         ARGS_WORDS * 4,
         GPUBufferUsage.INDIRECT,
       ),
@@ -175,7 +175,7 @@ function updateListsOf(
     returnArgs: keep(
       storage(
         device,
-        'Trillion3D global distance field return arguments',
+        'Trillion3D world field return arguments',
         ARGS_WORDS * 4,
         GPUBufferUsage.INDIRECT,
       ),
@@ -184,21 +184,21 @@ function updateListsOf(
     tiles: keep(
       storage(
         device,
-        'Trillion3D global distance field tiles',
+        'Trillion3D world field tiles',
         (LISTED.words + MAX * sizes.tiles) * 4,
       ),
     ),
     cull: keep(
-      storage(device, 'Trillion3D global distance field culling grids', MAX * sizes.cull * 4),
+      storage(device, 'Trillion3D world field culling grids', MAX * sizes.cull * 4),
     ),
     bounds: keep(
       storage(
         device,
-        'Trillion3D global distance field regions',
+        'Trillion3D world field regions',
         2 * MAX * UPDATE_BOUND_CAPACITY * BOUND_BYTES,
       ),
     ),
-    packed: keep(storage(device, 'Trillion3D global distance field clipmaps', 2 * MAX * 3 * 16)),
+    packed: keep(storage(device, 'Trillion3D world field clipmaps', 2 * MAX * 3 * 16)),
   }
 }
 
@@ -213,14 +213,14 @@ function blocksOf(device: GPUDevice, keep: Keep) {
       }),
     )
   return {
-    blocks: block('Trillion3D global distance field blocks', 2 * MAX * CLIP_BLOCK_BYTES),
-    cullBlocks: block('Trillion3D global distance field culling blocks', 2 * CLIP_BLOCK_BYTES),
-    mipBlocks: block('Trillion3D global distance field mip blocks', 2 * MAX * MIP_BLOCK_BYTES),
+    blocks: block('Trillion3D world field blocks', 2 * MAX * CLIP_BLOCK_BYTES),
+    cullBlocks: block('Trillion3D world field culling blocks', 2 * CLIP_BLOCK_BYTES),
+    mipBlocks: block('Trillion3D world field mip blocks', 2 * MAX * MIP_BLOCK_BYTES),
   }
 }
 
 /** The sizes of the resources of the settings, on `device`: the tables and the mip, the atlas and the pages it holds. */
-function sizingOf(device: GPUDevice, settings: GlobalDistanceFieldSettings, traced: boolean) {
+function sizingOf(device: GPUDevice, settings: WorldFieldSettings, traced: boolean) {
   const clipmaps = numClipmaps(settings)
   const pages = pageTableClipmapResolution(settings)
   const table = [pages, pages, pages * Math.max(1, clipmaps)] as const
@@ -256,19 +256,19 @@ function sizingOf(device: GPUDevice, settings: GlobalDistanceFieldSettings, trac
 /** The resources of one shape. */
 export function createGlobalResources(
   device: GPUDevice,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   traced: boolean,
   grid: boolean,
 ) {
   const sizing = sizingOf(device, settings, traced)
   const { clipmaps, pages, table, textured, maxPages, gridBytes, mipSize, sizes } = sizing
-  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = settings.worldFieldCacheMostlyStaticSeparately
   const made: (GPUTexture | GPUBuffer)[] = []
   const keep: Keep = (resource) => (made.push(resource), resource)
   const tables = pageTablesOf(device, keep, table, separately)
   const atlas = pageAtlasOf(device, keep, sizing)
   const blocks = blocksOf(device, keep)
-  const idle = keep(storage(device, 'Trillion3D global distance field unused buffer', 16))
+  const idle = keep(storage(device, 'Trillion3D world field unused buffer', 16))
   return {
     shape: resourceShape(settings, traced, grid),
     clipmaps,
@@ -283,11 +283,11 @@ export function createGlobalResources(
     ...atlas,
     /** The object grid. */
     objectGrid: grid
-      ? keep(storage(device, 'Trillion3D global distance field object grid', gridBytes))
+      ? keep(storage(device, 'Trillion3D world field object grid', gridBytes))
       : idle,
-    mip: keep(volume(device, 'Trillion3D global distance field mips', mipSize, 'r32float')),
+    mip: keep(volume(device, 'Trillion3D world field mips', mipSize, 'r32float')),
     mipTemp: keep(
-      volume(device, 'Trillion3D global distance field mip steps', mipSize, 'r32float'),
+      volume(device, 'Trillion3D world field mip steps', mipSize, 'r32float'),
     ),
     ...updateListsOf(device, keep, maxPages, sizes),
     idle,
@@ -303,7 +303,7 @@ export function createGlobalResources(
       this.objectStride = stride
       this.objects = storage(
         device,
-        'Trillion3D global distance field culled objects',
+        'Trillion3D world field culled objects',
         (OBJECT_COUNTS + MAX * stride) * 4,
       )
     },

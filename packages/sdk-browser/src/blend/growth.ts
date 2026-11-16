@@ -41,8 +41,8 @@ import {
   coversTranslucentShadow,
   translucentShadowOf,
 } from './pipelines.ts'
-import { contactShadowsOf, translucencyVolumeOf } from '../materials/surface/blendLightSource.ts'
-import { readSingleLayerWaterSetting } from '../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { contactShadowsOf, translucentLightVolumeOf } from '../materials/surface/blendLightSource.ts'
+import { readThinWaterSetting } from '../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
 import { prepareJoiningStages, prepareLayerStages } from './frontPass.ts'
@@ -220,7 +220,7 @@ async function grantTransmission(
 
 /** Whether the blend programs in place draw `items` as they are built for them (`grantGraphs`): they
  *  hold the programs of the graphs the items wear, and read what the items ask of the clouds, the
- *  fog, the contact shadows, the translucency volume, the water and the shadows. */
+ *  fog, the contact shadows, the translucent light volume, the water and the shadows. */
 function programsCover(rt: WebgpuPagesRuntime, items: ReturnType<typeof itemsOf>) {
   const programs = rt.vis.blendPipelines,
     held = new Set(programs?.graphs)
@@ -230,14 +230,14 @@ function programsCover(rt: WebgpuPagesRuntime, items: ReturnType<typeof itemsOf>
     (!!reads?.clouds || !cloudFogOf(items)) &&
     (!!reads?.fog || !fogVertexOf(items)) &&
     (!!programs?.scene?.contact || !contactShadowsOf(items)) &&
-    (!!programs?.translucencyVolume || !translucencyVolumeOf(items)) &&
+    (!!programs?.translucentLightVolume || !translucentLightVolumeOf(items)) &&
     (!!programs?.water || !items.some((item) => item.surface.water)) &&
     followsExclusion(rt) &&
     coversTranslucentShadow(
       programs?.translucentShadow,
       translucentShadowOf(
         items,
-        readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportVsmFiltering'),
+        readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering'),
       ),
     )
   )
@@ -251,8 +251,8 @@ function programsCover(rt: WebgpuPagesRuntime, items: ReturnType<typeof itemsOf>
  * material that receives the clouds in its fog (`cloudFogOf`); those that do not lay the fog per vertex, when a
  * copy wears a surface whose fog is (`fogVertexOf`); those that do not hold the contact shadows' code, when a copy wears a
  * material that has the lights cast them on it (`contactShadowsOf`); those that do not read the
- * translucency lighting volume, when a copy wears a material lit from it (`translucencyVolumeOf`); those
- * without the single-layer water's stage, when a copy wears a water material; and those
+ * translucent light volume, when a copy wears a material lit from it (`translucentLightVolumeOf`); those
+ * without the thin water's stage, when a copy wears a water material; and those
  * whose code of the shadows a surface reads lacks what a copy asks (`coversTranslucentShadow`).
  * False when the device refuses the programs.
  */

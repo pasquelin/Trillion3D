@@ -243,7 +243,7 @@ test('the default height fog: the declared defaults, converted, against the inte
     horizontalLimit: 0,
     inMainView: true,
     inSkyCapture: true,
-    ...{ inReflectionCaptures: true, holdout: false },
+    ...{ inCubeCaptures: true, holdout: false },
     skyLightScattering: { strength: 0, roughness: 0.15 },
   }
   const eye: V3 = [0, 2, 0]

@@ -1,9 +1,8 @@
-// THE FOG'S CODE, the `fog` family (`session/host/families.ts`): the volumetric fog's and the local
-// fog volumes' own passes, encoded at the pass slots' points where the renderer called them before
+// THE FOG'S CODE, the `fog` family (`session/host/families.ts`): the volumetric fog's and the fog spheres' own passes, encoded at the pass slots' points where the renderer called them before
 // they moved — the local volumes of the view published in the light buffer and their lists' buffer
 // made once the lights are pushed (`lightsPushed`), their lists over each tile culled once the depth
 // pyramid is built (`depthPyramidBuilt`), the sky light's term in them once its read uniform is
-// written (`skyLightWritten`), the sun's light function for the volume before the volume is built
+// written (`skyLightWritten`), the sun's light pattern for the volume before the volume is built
 // (`beforeFog`, after the sampled lighting's) —, the volume's pipelines asked at the frame's entry of
 // an image that builds it, a quiet view drawn again while the sun's function waits, and what the
 // module's stop and a session's close give back, as the pass slots call them once the family

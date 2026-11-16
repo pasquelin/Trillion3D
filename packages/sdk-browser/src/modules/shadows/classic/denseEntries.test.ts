@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_DEFAULT_SHADOWS } from '../../../lighting/shadows/vsm/mapSettings.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { cascadeSphere } from '../../../lighting/shadows/classic/cascadeSplits.ts'
 import { DENSE_ENTRY_WORDS, createDenseTiles, writeDenseEntries } from './denseEntries.ts'
 import { localMip, sunLevelIndexOf } from './denseLevels.ts'
@@ -41,7 +41,7 @@ test('the entries hold each cascade of a sun and each face of a local light, in 
     [{ key: 0, spot: false, firstId: 3, mapCount: 6, resolution: 2048 }],
     camera,
     view,
-    VSM_DEFAULT_SHADOWS,
+    PAGED_SHADOW_DEFAULT_SHADOWS,
   )
   assert.equal(count, 4 + 6)
   // Each cascade is a map of its own, past the clipmap's 30 levels.
@@ -58,7 +58,7 @@ test('the entries hold each cascade of a sun and each face of a local light, in 
       [],
       { ...camera, perspective: false },
       view,
-      VSM_DEFAULT_SHADOWS,
+      PAGED_SHADOW_DEFAULT_SHADOWS,
     ),
     0,
   )
@@ -79,7 +79,7 @@ function writeTiles(
     locals,
     camera,
     view,
-    VSM_DEFAULT_SHADOWS,
+    PAGED_SHADOW_DEFAULT_SHADOWS,
     tiles,
   )
   // Each map's tile by its id, read as the tests read them.

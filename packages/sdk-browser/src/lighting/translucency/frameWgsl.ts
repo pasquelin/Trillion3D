@@ -6,7 +6,7 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { TRANSLUCENCY_FRAME, TRANSLUCENCY_KINDS } from './layout.ts'
 
 /**
- * THE TWO-BAND HARMONICS THE VOLUME HOLDS ITS LIGHT IN, written once for the injection, the filter, the surface cache's radiosity and the
+ * THE TWO-BAND HARMONICS THE VOLUME HOLDS ITS LIGHT IN, written once for the injection, the filter, the surface atlas's radiosity and the
  * surfaces that read it. A light of colour `C` from the unit direction `L` projects to `C · basis(L)` (`tvBasis`): the constant `TV_Y0` and
  * the three linear terms `(-TV_Y1·y, TV_Y1·z, -TV_Y1·x)` of the direction. A surface of normal `N` reads the sum of the coefficients times the
  * same basis of `N`, each band scaled by what the cosine lobe keeps of it (`TV_L0`, π, the constant band; `TV_L1`, 2π/3, the linear one): the
@@ -65,7 +65,7 @@ fn tvSlab(cascade:u32,kind:u32)->u32{return cascade*${TRANSLUCENCY_KINDS}u+kind;
 /**
  * A SLAB OF A STACKED 3D TEXTURE SAMPLED (`stackedSample`): the texture holds `slabs` volumes of `depth` slices one after the other along its depth;
  * the point `uvw` (0 to 1 along each axis of one volume) is read in slab `slab` with the sampler `smp` — a hardware filter, the edge held —, the
- * depth held half a slice inside the slab so that the filter never mixes two. The translucency lighting volume and the translucency global
+ * depth held half a slice inside the slab so that the filter never mixes two. The translucent light volume and the translucency global
  * illumination volume both read their light so.
  */
 export const STACKED_SAMPLE_WGSL = wgslBlock(

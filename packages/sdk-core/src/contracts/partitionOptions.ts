@@ -1,5 +1,5 @@
 /**
- * A compile job's world partition as a host names it — its scheme and its main grid —, and the
+ * A compile job's world grid as a host names it — its scheme and its main grid —, and the
  * functions that turn it into the form the compiler reads (`compiler/args/partition.rs`,
  * `PartitionGrid::read`).
  *
@@ -52,7 +52,7 @@ import {
 export * from './partitionGridOptions.ts'
 export { PARTITION_SCHEMES, type PartitionScheme } from './partitionAbi.ts'
 
-/** The job field naming the world partition's scheme (`resolvePartitionScheme`). A job leaving it
+/** The job field naming the world grid's scheme (`resolvePartitionScheme`). A job leaving it
  *  out keeps its cache key. */
 export const PARTITION_SCHEME_FIELD = 'partitionScheme'
 /** The command line's flag naming the scheme, a bare name after the `=`. */

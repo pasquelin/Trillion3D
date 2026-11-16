@@ -1,22 +1,22 @@
-// The stand-ins the screen probes' kernels bind (`createStandIns`): no radiance cache is the engine's
-// one stand-in of it (`noRadianceCache`), which the reflections' forward programs bind too, beside
+// The stand-ins the view probes' kernels bind (`createStandIns`): no probe cache is the engine's
+// one stand-in of it (`noProbeCache`), which the reflections' forward programs bind too, beside
 // lobes of the store's own; a stand-in made again for another format retires the one before — an
 // image still encoded may bind it —, where it was destroyed at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
-import { createStandIns, noRadianceCache } from './standIns.ts'
+import { createStandIns, noProbeCache } from './standIns.ts'
 
-const LOBES = 'Trillion3D empty radiance cache lobes'
+const LOBES = 'Trillion3D empty probe cache lobes'
 
-test('no radiance cache is one stand-in for every store and the reflections, the lobes each store’s own', () => {
+test('no probe cache is one stand-in for every store and the reflections, the lobes each store’s own', () => {
   const { device, destroyed } = fakeDevice()
   const first = createStandIns(),
     second = createStandIns()
   const a = first.cache(device, 'r32uint'),
     b = second.cache(device, 'r32uint')
-  const shared = noRadianceCache(device, 'r32uint')
+  const shared = noProbeCache(device, 'r32uint')
   assert.deepEqual(
     [a.final, a.raw, a.sky, b.final, b.raw, b.sky],
     [shared.final, shared.raw, shared.sky, shared.final, shared.raw, shared.sky],

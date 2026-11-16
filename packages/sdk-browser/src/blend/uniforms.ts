@@ -21,8 +21,8 @@ import {
   switchOn,
   writeNormalCurvature,
 } from '../materials/surface/pixelModel.ts'
-import { writeTranslucencyVolumeView } from '../lighting/translucency/read.ts'
-import { writeTranslucencyGiView } from '../lighting/translucencyGi/frame.ts'
+import { writeTranslucentLightVolumeView } from '../lighting/translucency/read.ts'
+import { writeTranslucentBounceView } from '../lighting/translucentBounce/frame.ts'
 import { heterogeneousCameraOf } from '../modules/volumes/engine.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 
@@ -157,11 +157,11 @@ function writeViewFrame(rt: WebgpuPagesRuntime, tiles: ReturnType<typeof directT
   ints[VIEW.shadingAccurate] = switchOn(run.shading[SHADING.switches], 'accurate')
   // The view's clip plane: every vertex stage cuts its primitives by it (`../gpu/core/clipDistances.ts`).
   writeViewClipPlane(rt, run.gate.cam, packed, VIEW.clipPlane)
-  // The translucency lighting volume this image built, where the surfaces lit from it read it.
-  writeTranslucencyVolumeView(rt, packed, VIEW.volumeCorner, VIEW.volumeScale, VIEW.volumeRead)
+  // The translucent light volume this image built, where the surfaces lit from it read it.
+  writeTranslucentLightVolumeView(rt, packed, VIEW.volumeCorner, VIEW.volumeScale, VIEW.volumeRead)
   // The translucency global illumination volume this image built, where the surfaces read their indirect light.
-  writeTranslucencyGiView(rt, packed, VIEW.giGrid, VIEW.giZ)
-  // The heterogeneous volumes' camera map, where this image made one: whether it is read and the camera's pixels a texel covers.
+  writeTranslucentBounceView(rt, packed, VIEW.giGrid, VIEW.giZ)
+  // The density volumes' camera map, where this image made one: whether it is read and the camera's pixels a texel covers.
   const camera = heterogeneousCameraOf(rt.gpu)
   ints[VIEW.volumeCamera] = camera ? 1 : 0
   packed[VIEW.volumeCameraFactor] = camera?.factor ?? 1

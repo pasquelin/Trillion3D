@@ -8,7 +8,7 @@ export const CLUSTER_NEVER = 2,
   /** The blended cluster casts nothing into the shadow maps (`castsIntoMaps`,
    *  `../../materials/surface/transparentShadow.ts`): every one but a frosted one. */
   CLUSTER_MAPLESS = 16,
-  /** The blended cluster is drawn into no card (`drawsIntoCards`): every one but those of a surface that transmits. */
+  /** The blended cluster is drawn into no imprint (`drawsIntoImprints`): every one but those of a surface that transmits. */
   CLUSTER_CARDLESS = 32
 /** Detail level travels in the flags' high bits: a single pass reads it, at emit. */
 export const CLUSTER_LEVEL_SHIFT = 8

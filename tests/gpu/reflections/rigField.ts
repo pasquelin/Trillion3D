@@ -1,4 +1,4 @@
-// What the reflection rig binds as the global distance field (`rig.ts`): the field of the rig's faces
+// What the reflection rig binds as the world field (`rig.ts`): the field of the rig's faces
 // (`rigRuntime.ts`), the distance to the nearest of their triangles — a thin surface, zero on it — built as the
 // passes build one (`syntheticField.fixture.ts`) in a single clipmap that holds the faces, in the field's unit, the
 // centimetre; or, without faces, the engine's stand-in of a scene with none (`DeferredPlaceholders.distanceField`):
@@ -86,7 +86,7 @@ function isClosed(mesh: readonly Vec3[][]) {
 }
 
 /** The distance `t` ≥ 0 along the ray `o + t·d` to the triangle at `v[at..at + 9]`, either side, Infinity when it misses: Möller–Trumbore, the
- *  triangle's edges taken `slack` wide in barycentric units (the ray of a card's texel may run along a diagonal of a face). */
+ *  triangle's edges taken `slack` wide in barycentric units (the ray of a imprint's texel may run along a diagonal of a face). */
 export function rayCrossing(
   o: ArrayLike<number>,
   d: ArrayLike<number>,

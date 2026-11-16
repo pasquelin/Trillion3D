@@ -1,4 +1,4 @@
-// The single-layer water's code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its
+// The thin water's code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its
 // family served by the test behind a gate: a session whose scene holds water ends its preparation
 // once the code arrived, its first images drawn with it; a world that comes to draw water later —
 // its switch written on — draws on without it, no frame held, and a page's read waits for the code
@@ -39,7 +39,7 @@ test("a session whose scene holds water ends its preparation once the water's co
 test('a world that comes to draw water draws on without its code, and a read waits for the code and reads the water drawn', async () => {
   const served = servedFamily('water', loadWaterCode)
   // The water switched off: the preparation ends with no code asked.
-  const session = waterSession({ singleLayerWater: false })
+  const session = waterSession({ thinWater: false })
   try {
     await session.backend.prepare()
     await session.draw(2)
@@ -65,7 +65,7 @@ test('a code refused keeps the world drawing without the water, the refusal told
   // pause (`RETRY_AFTER_CAP_MS`): the frames below ask no new round, and nothing waits for one.
   const served = servedFamily('water', () => new Promise(() => {}), HTTP_ATTEMPTS)
   served.open()
-  const session = waterSession({ singleLayerWater: false })
+  const session = waterSession({ thinWater: false })
   const before = stillClock(1000)
   try {
     const drawn = await refusedRound(session, served, () => session.switchWater(true))

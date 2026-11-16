@@ -8,12 +8,12 @@ import type { WgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
 import { createProjectionLight, writeProjectionLight } from '../../modules/shadows/kit.fixture.ts'
 import { PROJECTION_CODE, PROJECTION_SCOPE } from '../../modules/shadows/programs/kit.fixture.ts'
-import { projectionKit } from '../../modules/shadows/vsm/kit.fixture.ts'
+import { projectionKit } from '../../modules/shadows/pagedShadow/kit.fixture.ts'
 import {
-  VSM_PROJECTION_HEADER_WORDS,
-  VSM_PROJECTION_LIGHT_WORD,
-  VSM_PROJECTION_LIGHT_WORDS,
-} from '../shadows/vsm/projection/projectionView.ts'
+  PAGED_SHADOW_PROJECTION_HEADER_WORDS,
+  PAGED_SHADOW_PROJECTION_LIGHT_WORD,
+  PAGED_SHADOW_PROJECTION_LIGHT_WORDS,
+} from '../shadows/pagedShadow/projection/projectionView.ts'
 import type { LightRecord, V3 } from './lightReach.fixture.ts'
 
 type Reaches = (offset: V3, range: number, cosEdge: number, forward: V3, rect: boolean) => boolean
@@ -61,9 +61,9 @@ export function projectionRecords(lights: readonly SceneLight[]) {
   const words = upload.size! / 4
   const f = new Float32Array(upload.data.buffer, upload.data.byteOffset, words),
     u = new Uint32Array(upload.data.buffer, upload.data.byteOffset, words),
-    W = VSM_PROJECTION_LIGHT_WORD
+    W = PAGED_SHADOW_PROJECTION_LIGHT_WORD
   return lights.map((_, k) => {
-    const o = VSM_PROJECTION_HEADER_WORDS + k * VSM_PROJECTION_LIGHT_WORDS
+    const o = PAGED_SHADOW_PROJECTION_HEADER_WORDS + k * PAGED_SHADOW_PROJECTION_LIGHT_WORDS
     const v3 = (at: number) => [...f.subarray(o + at, o + at + 3)]
     return {
       shiftedPosition: v3(W.shiftedPosition),
@@ -79,25 +79,25 @@ export function projectionRecords(lights: readonly SceneLight[]) {
   })
 }
 
-/** The projection's region test (`vsmLightParticipates`) over the records its host writes for
+/** The projection's region test (`pagedShadowLightParticipates`) over the records its host writes for
  *  `lights` (`projectionRecords`), the eye at the origin, on a surface that culls no back face —
  *  a thin one — or, given its normal, on a solid one that does. */
 export function projectionOf(lights: readonly SceneLight[], normal?: V3) {
   const records = projectionRecords(lights)
-  const { vsmLightParticipates } = shaderRun<{
-    vsmLightParticipates: (k: number, info: object, P: V3) => boolean
+  const { pagedShadowLightParticipates } = shaderRun<{
+    pagedShadowLightParticipates: (k: number, info: object, P: V3) => boolean
   }>(
     PROJECTION_CODE,
     [
-      'vsmLightParticipates',
-      'vsmLightIsDirectional',
+      'pagedShadowLightParticipates',
+      'pagedShadowLightIsDirectional',
       'localLightReaches',
-      'vsmFacesAwayFromSun',
-      'vsmFacesAwayFromLocal',
+      'pagedShadowFacesAwayFromSun',
+      'pagedShadowFacesAwayFromLocal',
     ],
-    { ...PROJECTION_SCOPE, ...F32_SCOPE, vsm: { cullBackfacing: 1 }, vsmView: { lights: records } },
+    { ...PROJECTION_SCOPE, ...F32_SCOPE, pagedShadow: { cullBackfacing: 1 }, pagedShadowView: { lights: records } },
   )
   const worldNormal = normal ?? [0, 0, 1]
   const surface = { valid: true, subsurface: !normal, worldNormal }
-  return (k: number, P: V3) => vsmLightParticipates(k, surface, P)
+  return (k: number, P: V3) => pagedShadowLightParticipates(k, surface, P)
 }

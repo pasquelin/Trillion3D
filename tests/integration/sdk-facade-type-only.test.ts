@@ -18,7 +18,7 @@ test('a class an entry exports as a type alone is no value of the facade', () =>
 test('a class the browser exports and the Node entry names as a type alone is no value of the Node facade', async () => {
   const node: Record<string, unknown> = await import('../../packages/sdk/node.mts')
   const nodeEntry: Record<string, unknown> = await import('../../packages/sdk-node/src/index.mts')
-  for (const name of ['MaterialGraph', 'MaterialFunction', 'ParameterCollection']) {
+  for (const name of ['MaterialGraph', 'MaterialPart', 'ParameterCollection']) {
     assert.equal(typeof (browser as Record<string, unknown>)[name], 'function', `${name}: a value`)
     assert.equal(name in nodeEntry, false, `${name}: the Node entry exports it as a type`)
     assert.equal(node[name], undefined, `${name}: nor the Node facade`)

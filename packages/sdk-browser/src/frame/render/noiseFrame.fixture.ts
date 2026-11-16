@@ -22,7 +22,7 @@ export const session = (
     run,
     gpu,
     context: {},
-    surfaceCache: undefined,
+    surfaceAtlas: undefined,
     lights: undefined,
   } as unknown as WebgpuPagesRuntime
   return {

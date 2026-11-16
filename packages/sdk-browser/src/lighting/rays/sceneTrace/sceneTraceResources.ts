@@ -226,7 +226,7 @@ const geometryBases = (file: RayTracing) => {
 /** The words of `table` from `at`, a word for each HLOD cell of each instance of the world DAG, `shape.cells` words an
  *  instance: `SCENE_TRACE_CELL_DRAWN` where the cut draws the cell's actor this frame (`WorldCells.draws`), and under it
  *  the object a hit on the actor is told by, plus one (`SCENE_TRACE_CELL_OBJECT_MASK`) — the rank, among the roots the
- *  surface cache follows, of the stand-in that places the cell's cards (`hlodObjects.ts`; they come after the cut's
+ *  surface atlas follows, of the stand-in that places the cell's imprints (`hlodObjects.ts`; they come after the cut's
  *  `roots`, and stand only while the actor is drawn), nothing for an actor with none. The call reads them off the cut
  *  only when what they are made of moved — the cut's draw words (`WorldCells.drawRevision`), its cells and instances, the
  *  roots and the stand-ins' list — and writes them when they differ from the words last written. */

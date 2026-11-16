@@ -14,11 +14,11 @@ class TileCountsHeld {
   uploadedBytes = 0
   served = 0
   /** The places a model's image, live or given back, was copied into where they lie
-   *  (`../texture/liveImages.ts`, `writtenImages`): no tile served, but what the surface cache's
-   *  cards follow as they follow tiles landing (`landed`). */
+   *  (`../texture/liveImages.ts`, `writtenImages`): no tile served, but what the surface atlas's
+   *  imprints follow as they follow tiles landing (`landed`). */
   refreshed = 0
-  /** What the surface cache's cards follow of the pages, as it lands
-   *  (`../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
+  /** What the surface atlas's imprints follow of the pages, as it lands
+   *  (`../../lighting/surfaceAtlas/landingFollow.ts`): the tiles served, and the places a
    *  model's image was copied into (`refreshed`). */
   landed() {
     return this.served + this.refreshed
@@ -28,13 +28,13 @@ class TileCountsHeld {
   copied = 0
   /** Every write of the atlases' texels a material reads: the tiles served and the places a host
    *  picture was copied into. What a still classic sun's cascades follow, a masked caster's cutout
-   *  reading them (`noteShadowMoves`); the cards follow `landed`. */
+   *  reading them (`noteShadowMoves`); the imprints follow `landed`. */
   texelsWritten() {
     return this.served + this.copied
   }
   /** The tiles the last pass left pending, waiting for their bytes or deferred to the next pass (`leave`). */
   pending = 0
-  /** Those of `pending` at the coarsest tile level of their texture: what the cache's cards read (`coarseMissing`), and what its light waits for. */
+  /** Those of `pending` at the coarsest tile level of their texture: what the cache's imprints read (`coarseMissing`), and what its light waits for. */
   pendingCoarse = 0
   deferred = 0
   requested = 0
@@ -68,7 +68,7 @@ class TileCountsHeld {
     heldCoarse[slot]++
     this.pendingCoarse++
   }
-  /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what a card captured from a surface that wears it would read short. */
+  /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what a imprint captured from a surface that wears it would read short. */
   coarseMissing(kind: 'color' | 'data', slot: number) {
     return this.missingCoarse[kind][slot] > 0
   }

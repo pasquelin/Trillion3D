@@ -211,7 +211,7 @@ test('a placement of the world DAG enters the world’s directory, which enters 
     actor,
     /\(flags&ST_TWO_SIDED\)!=0u,\(cell&ST_OBJECT_MASK\)-1u,NO_INDEX,stMasked\(dir\.placement,record,flags\)\);/,
   )
-  // An actor's translucent primitive is left out as a placement's is, but for a pane the cards hold (`stLeavesOut`).
+  // An actor's translucent primitive is left out as a placement's is, but for a pane the imprints hold (`stLeavesOut`).
   assert.match(actor, /nodes==0u\|\|stLeavesOut\(dir\.placement,record,flags\)/)
   // An ordinary placement's hit is told by the placement.
   assert.match(

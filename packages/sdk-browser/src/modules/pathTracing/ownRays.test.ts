@@ -1,5 +1,5 @@
-// The path tracer traces the scene whatever the surface cache does, through a scene trace of its own that no lighting lends it
-// (`ownRays.ts`): a world whose surface cache holds no card is path traced, and one whose surface cache lights is path
+// The path tracer traces the scene whatever the surface atlas does, through a scene trace of its own that no lighting lends it
+// (`ownRays.ts`): a world whose surface atlas holds no imprint is path traced, and one whose surface atlas lights is path
 // traced at every image through one trace, the tracer's own, the lighting making none for it — cut by the graph masks the world's
 // materials hold, on a device that binds no more than WebGPU's four storage textures a stage.
 import '../../materials/graph/compilerHeld.fixture.ts'
@@ -46,19 +46,19 @@ async function frames({ world, passes }: LitFloor, done: () => boolean) {
   return assert.fail('the frames end')
 }
 
-test('a world whose surface cache holds no card is path traced', async (t) => {
+test('a world whose surface atlas holds no imprint is path traced', async (t) => {
   const { world, passes, traced } = await litFloor(t)
   const session = world.runtime.explorer!
-  session.setSurfaceCache('runtimeMeshCards', false)
+  session.setSurfaceAtlas('runtimeMeshImprints', false)
   await running(world, () => true)
   const from = world.gpu.computePasses.length
   session.setPathTracing('pathTracing', true)
   await running(world, () => traced(from))
-  assert.ok(!passes(from).includes('Trillion3D surface cache lighting'), 'no cache lit')
+  assert.ok(!passes(from).includes('Trillion3D surface atlas lighting'), 'no cache lit')
   assert.deepEqual(world.said.failed, [])
 })
 
-test('a world whose surface cache lights is path traced at every image through the same trace, the lighting making none for it', async (t) => {
+test('a world whose surface atlas lights is path traced at every image through the same trace, the lighting making none for it', async (t) => {
   const lit = await litFloor(t)
   const { world, passes, traced } = lit
   const before = traces(lit)
@@ -67,7 +67,7 @@ test('a world whose surface cache lights is path traced at every image through t
   const from = world.gpu.computePasses.length
   // Up to an image the cache's lighting runs in: until then it has no rays to lend the tracer. Each of
   // them drawn, none held, and path traced once — however many images the lighting takes to be ready.
-  const led = await frames(lit, () => passes(from).includes('Trillion3D surface cache lighting'))
+  const led = await frames(lit, () => passes(from).includes('Trillion3D surface atlas lighting'))
   assert.deepEqual(
     led.map(({ verdict }) => verdict),
     led.map(() => 'drawn'),
@@ -87,8 +87,8 @@ test('a world whose surface cache lights is path traced at every image through t
 test("the tracer's own trace follows the session's ray tracing settings, as the lighting's does", async (t) => {
   const { world, traced } = await litFloor(t)
   const session = world.runtime.explorer!
-  session.setSurfaceCache('runtimeMeshCards', false)
-  session.setSurfaceCache('surfaceCacheHardwareRayTracingMaxIterations', 7)
+  session.setSurfaceAtlas('runtimeMeshImprints', false)
+  session.setSurfaceAtlas('surfaceAtlasHardwareRayTracingMaxIterations', 7)
   session.setPathTracing('pathTracing', true)
   await running(world, () => traced())
   const { data } = world.gpu.writes
@@ -102,7 +102,7 @@ test("a view no more path traced gives the tracer's own trace back", async (t) =
   const lit = await litFloor(t)
   const { world, traced } = lit
   const session = world.runtime.explorer!
-  session.setSurfaceCache('runtimeMeshCards', false)
+  session.setSurfaceAtlas('runtimeMeshImprints', false)
   session.setPathTracing('pathTracing', true)
   await running(world, () => traced())
   const made = traceBuffers(lit)

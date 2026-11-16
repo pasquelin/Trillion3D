@@ -1,8 +1,8 @@
-// A runtime of the lit view the occlusion draws in — the screen probes' reduced runtime (`../../lighting/deferred/screenProbesRuntime.fixture.ts`), a camera, and
+// A runtime of the lit view the occlusion draws in — the view probes' reduced runtime (`../../lighting/deferred/viewProbesRuntime.fixture.ts`), a camera, and
 // the readings of what the occlusion left: the lighting's mode and share, the programs drawn — for the occlusion's tests.
 import { VIEW_LAYOUT } from '../../lighting/deferred/worldAtWgsl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { probesRuntime } from '../../lighting/deferred/screenProbesRuntime.fixture.ts'
+import { probesRuntime } from '../../lighting/deferred/viewProbesRuntime.fixture.ts'
 import { beginCamera } from '../../frame/backend/state/previousCamera.ts'
 import { encodeAmbientOcclusion } from './frame.ts'
 

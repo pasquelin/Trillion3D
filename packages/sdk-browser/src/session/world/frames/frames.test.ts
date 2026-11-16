@@ -202,7 +202,7 @@ test('a camera on an arm is placed after the frame’s clips and physics drew wh
     place: () => void order.push('place'),
     eyes: () => true,
   }
-  // The physics streams around the pawn in hand: the controls' eyes are handed to it.
+  // The physics streams around the avatar in hand: the controls' eyes are handed to it.
   const physics = {
     time() {},
     frame: (eyes?: unknown) => (order.push(eyes === controls.eyes ? 'physics' : 'blind'), false),
@@ -272,6 +272,6 @@ test('before the first frame every metric key is there: the totals zero, every m
   assert.ok(Object.isFrozen(NOT_DRAWN))
   for (const [key, value] of Object.entries(NOT_DRAWN))
     assert.equal(value, zero.has(key) ? 0 : null, key)
-  for (const key of ['displayRefreshMs', 'gpuPassMs', 'shadowVsmLights', 'textureResidentBytes'])
+  for (const key of ['displayRefreshMs', 'gpuPassMs', 'shadowPagedMapLights', 'textureResidentBytes'])
     assert.ok(Object.hasOwn(NOT_DRAWN, key), `${key} held before any frame`)
 })

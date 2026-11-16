@@ -12,7 +12,7 @@ const word = (label: string, hint: string) => ({ label, hint })
  *  `memory.screen`, `scene.drawCalls`), a summary figure's (`summary.…`), a tab's (`tab.<id>`) or a GPU
  *  pass's (`pass.<short name>`: the label without its `Trillion3D ` prefix and trailing ` v<digits>`,
  *  `.`, `_` and `-` read as spaces, so `Trillion3D temporal update history` is `temporal update history`
- *  and `vsm.projection` is `vsm projection`). */
+ *  and `pagedShadow.projection` is `pagedShadow projection`). */
 const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'tab.page': word(
     'All worlds',
@@ -182,7 +182,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'why.caused': word('causes', 'An image that names what moved since the view kept one.'),
   'why.roles': word(
     'Images by view',
-    "The images read since the window was reset, by the view's role: the main view, the page's views, the engine's own (a mirror, the custom depth, a sky face), a capture.",
+    "The images read since the window was reset, by the view's role: the main view, the page's views, the engine's own (a mirror, the marked depth, a sky face), a capture.",
   ),
   'why.frames': word(
     'Frames read',
@@ -269,7 +269,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'planar reflection',
     "A planar mirror's view, drawn beside the main one.",
   ),
-  'role.customDepth': word('custom depth', 'The custom depth view, drawn beside the main one.'),
+  'role.markedDepth': word('marked depth', 'The marked depth view, drawn beside the main one.'),
   'role.skyFace': word('sky face', "A face of the sky meshes' cube, drawn beside the main one."),
   'role.aside': word('capture', 'A view drawn aside: a capture.'),
   'image.frame': word(
@@ -522,25 +522,25 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'TAA history by material',
     "Each material's share of history as grey — white: 1, the full smoothing; black: 0, the current image alone.",
   ),
-  'view.surface-cache-albedo': word(
-    'surface cache: albedo',
-    'The atlas of the surface cards: the colour they captured.',
+  'view.surface-atlas-albedo': word(
+    'surface atlas: albedo',
+    'The atlas of the surface imprints: the colour they captured.',
   ),
-  'view.surface-cache-normal': word(
-    'surface cache: normals',
-    'The atlas: the normals the cards captured.',
+  'view.surface-atlas-normal': word(
+    'surface atlas: normals',
+    'The atlas: the normals the imprints captured.',
   ),
-  'view.surface-cache-depth': word(
-    'surface cache: depth',
-    "The atlas: each texel's depth in its card, as grey.",
+  'view.surface-atlas-depth': word(
+    'surface atlas: depth',
+    "The atlas: each texel's depth in its imprint, as grey.",
   ),
-  'view.surface-cache-cards': word('surface cache: cards', 'The atlas: one colour per card.'),
-  'view.surface-cache-fill': word(
-    'surface cache: fill',
+  'view.surface-atlas-imprints': word('surface atlas: imprints', 'The atlas: one colour per imprint.'),
+  'view.surface-atlas-fill': word(
+    'surface atlas: fill',
     'The atlas: green the coarsest level always kept, blue finer pages, black free.',
   ),
-  'view.surface-cache-age': word(
-    'surface cache: age',
+  'view.surface-atlas-age': word(
+    'surface atlas: age',
     'The atlas: images since each page was captured, white new, blue old.',
   ),
   'view.hair-light-bounds': word(
@@ -559,41 +559,41 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair: voxel density',
     "How many strands each pixel's ray crosses, green to red.",
   ),
-  'view.heterogeneous-volumes-dda-marching': word(
+  'view.density-volumes-dda-marching': word(
     'volumes: DDA marching',
-    "The light through the volume's voxel grid, found by DDA marching; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by DDA marching; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-sample-marching': word(
+  'view.density-volumes-sample-marching': word(
     'volumes: sample marching',
-    "The light through the volume's voxel grid, found by sample marching; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by sample marching; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-sample-majorant': word(
+  'view.density-volumes-sample-majorant': word(
     'volumes: majorant samples',
-    "The light through the volume's voxel grid, found by majorant samples; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by majorant samples; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-sample-max-majorant': word(
+  'view.density-volumes-sample-max-majorant': word(
     'volumes: max majorant samples',
-    "The light through the volume's voxel grid, found by max majorant samples; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by max majorant samples; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-sample-majorant-dda': word(
+  'view.density-volumes-sample-majorant-dda': word(
     'volumes: majorant DDA samples',
-    "The light through the volume's voxel grid, found by majorant DDA samples; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by majorant DDA samples; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-delta-tracking': word(
+  'view.density-volumes-delta-tracking': word(
     'volumes: delta tracking',
-    "The light through the volume's voxel grid, found by delta tracking; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by delta tracking; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-ratio-tracking': word(
+  'view.density-volumes-ratio-tracking': word(
     'volumes: ratio tracking',
-    "The light through the volume's voxel grid, found by ratio tracking; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by ratio tracking; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-spectral-ratio-tracking': word(
+  'view.density-volumes-spectral-ratio-tracking': word(
     'volumes: spectral ratio tracking',
-    "The light through the volume's voxel grid, found by spectral ratio tracking; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by spectral ratio tracking; needs a density volume.",
   ),
-  'view.heterogeneous-volumes-tracking-majorant-dda': word(
+  'view.density-volumes-tracking-majorant-dda': word(
     'volumes: majorant DDA tracking',
-    "The light through the volume's voxel grid, found by majorant DDA tracking; needs a heterogeneous volume.",
+    "The light through the volume's voxel grid, found by majorant DDA tracking; needs a density volume.",
   ),
   'view.sampled-lights-overview': word(
     'many lights: overview',
@@ -623,59 +623,59 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'many lights: cost in fog',
     "The lights' sampling cost in the fog volume.",
   ),
-  'view.sampled-lights-complexity-translucency-volume': word(
+  'view.sampled-lights-complexity-translucent-light-volume': word(
     'many lights: cost in translucency',
-    "The lights' sampling cost in the translucency lighting volume.",
+    "The lights' sampling cost in the translucent light volume.",
   ),
   'view.subsurface-profiles': word(
     'subsurface profiles',
     "Each pixel's subsurface profile, one colour per profile.",
   ),
-  'view.virtual-shadow-map-shadow-casters': word(
+  'view.paged-shadow-map-shadow-casters': word(
     'shadow maps: casters',
     'The box of every object whose movement redraws shadow pages.',
   ),
-  'view.virtual-shadow-map-clipmap-virtual-space': word(
+  'view.paged-shadow-map-clipmap-virtual-space': word(
     'shadow maps: sun clipmap',
     "The sun's shadow clipmap in its virtual space.",
   ),
-  'view.virtual-shadow-map-shadow-factor': word(
+  'view.paged-shadow-map-shadow-factor': word(
     'shadow maps: light reaching',
     'Yellow: lit; dark blue: in shadow.',
   ),
-  'view.virtual-shadow-map-clipmap-or-mip': word(
+  'view.paged-shadow-map-clipmap-or-mip': word(
     'shadow maps: level read',
     'The shadow level each pixel reads, one colour per level.',
   ),
-  'view.virtual-shadow-map-virtual-page': word(
+  'view.paged-shadow-map-virtual-page': word(
     'shadow maps: page read',
     'The shadow page each pixel reads, one colour per page.',
   ),
-  'view.virtual-shadow-map-cached-page': word(
+  'view.paged-shadow-map-cached-page': word(
     'shadow maps: cached pages',
     'Whether the shadow page each pixel reads was kept or redrawn.',
   ),
-  'view.virtual-shadow-map-ray-count': word(
+  'view.paged-shadow-map-ray-count': word(
     'shadow maps: ray count',
     'The shadow rays traced per pixel, green to red.',
   ),
-  'view.virtual-shadow-map-general-debug': word(
+  'view.paged-shadow-map-general-debug': word(
     'shadow maps: occluder distance',
     "The distance to each pixel's shadow occluder, as grey.",
   ),
-  'view.virtual-shadow-map-dirty-page': word(
+  'view.paged-shadow-map-dirty-page': word(
     'shadow maps: pages drawn',
     'The shadow pages drawn this image.',
   ),
-  'view.virtual-shadow-map-gpu-invalidated-page': word(
+  'view.paged-shadow-map-gpu-invalidated-page': word(
     'shadow maps: pages invalidated',
     'The shadow pages moving objects invalidated.',
   ),
-  'view.virtual-shadow-map-merged-page': word(
+  'view.paged-shadow-map-merged-page': word(
     'shadow maps: pages merged',
     'The shadow pages whose static layer was merged.',
   ),
-  'view.virtual-shadow-map-overdraw': word(
+  'view.paged-shadow-map-overdraw': word(
     'shadow maps: overdraw',
     'How many times the shadow raster drew each texel.',
   ),
@@ -684,65 +684,65 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "The atlas of the rectangle lights' pictures.",
   ),
   'view.light-profile-atlas': word('light profile atlas', "The atlas of the lights' IES profiles."),
-  'view.surface-cache-direct-stats': word(
-    'surface cache: direct update',
-    "Figures of the surface cache's direct light update.",
+  'view.surface-atlas-direct-stats': word(
+    'surface atlas: direct update',
+    "Figures of the surface atlas's direct light update.",
   ),
-  'view.surface-cache-indirect-stats': word(
-    'surface cache: indirect update',
-    "Figures of the surface cache's indirect light update.",
+  'view.surface-atlas-indirect-stats': word(
+    'surface atlas: indirect update',
+    "Figures of the surface atlas's indirect light update.",
   ),
-  'view.surface-cache-direct-lighting-stats': word(
-    'surface cache: lights gathered',
-    "The lights the surface cache's direct update gathers, and its sizes.",
+  'view.surface-atlas-direct-lighting-stats': word(
+    'surface atlas: lights gathered',
+    "The lights the surface atlas's direct update gathers, and its sizes.",
   ),
-  'view.surface-cache-scene-stats': word(
-    'surface cache: counts',
-    'Counts of the objects and cards in the surface cache.',
+  'view.surface-atlas-scene-stats': word(
+    'surface atlas: counts',
+    'Counts of the objects and imprints in the surface atlas.',
   ),
-  'view.surface-cache-primitive-groups': word(
-    'surface cache: object boxes',
-    'The box of every object that has surface cards.',
+  'view.surface-atlas-primitive-groups': word(
+    'surface atlas: object boxes',
+    'The box of every object that has surface imprints.',
   ),
-  'view.radiance-cache-stats': word(
-    'radiance cache: figures',
+  'view.probe-cache-stats': word(
+    'probe cache: figures',
     "Update figures of the world's light probes.",
   ),
-  'view.screen-probe-gather-debug': word(
-    'screen probes: count',
-    'How many screen probes, uniform and adaptive.',
+  'view.view-probe-gather-debug': word(
+    'view probes: count',
+    'How many view probes, uniform and adaptive.',
   ),
-  'view.screen-probe-placement': word(
-    'screen probes: placement',
-    'Where the screen probes stand, one quad each.',
+  'view.view-probe-placement': word(
+    'view probes: placement',
+    'Where the view probes stand, one quad each.',
   ),
-  'view.screen-probe-traces': word(
-    'screen probes: rays',
+  'view.view-probe-traces': word(
+    'view probes: rays',
     'The rays of the probe nearest the cursor, coloured by their light.',
   ),
-  'view.screen-probe-history-frames': word(
-    'screen probes: history',
+  'view.view-probe-history-frames': word(
+    'view probes: history',
     'How many images of bounced light each pixel has gathered — red: its light, green: its contact shadow; full: settled, dark: just started. Blue: the pixel is smoothed with its neighbours meanwhile.',
   ),
   'view.reflection-traces': word(
     'reflection ray',
     'The reflection ray of the pixel under the cursor, with its distance and light.',
   ),
-  'view.radiance-cache-probes': word(
-    'radiance cache: probes',
+  'view.probe-cache-probes': word(
+    'probe cache: probes',
     'A sphere at each light probe, coloured by the light it holds.',
   ),
   'view.scene-visualization': word(
     'traced scene',
-    'The scene traced from the camera, lit by the surface cache.',
+    'The scene traced from the camera, lit by the surface atlas.',
   ),
   'view.material-properties': word(
     'material under the cursor',
     'The material of the pixel under the cursor, as a table.',
   ),
-  'view.screen-probe-tile-stats': word(
-    'screen probes: tiles',
-    'The tiles of each integration mode of the screen probes.',
+  'view.view-probe-tile-stats': word(
+    'view probes: tiles',
+    'The tiles of each integration mode of the view probes.',
   ),
   'viewGroup.geometry': word(
     'Geometry',
@@ -762,15 +762,15 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'viewGroup.shadowMaps': word(
     'Shadow maps',
-    'The virtual shadow maps: the levels and pages each pixel reads, their cache, their casters and their cost.',
+    'The paged shadow maps: the levels and pages each pixel reads, their cache, their casters and their cost.',
   ),
-  'viewGroup.surfaceCache': word(
-    'Surface cache',
-    "The atlas of the meshes' cards, its light updates, and the scene seen through its light.",
+  'viewGroup.surfaceAtlas': word(
+    'Surface atlas',
+    "The atlas of the meshes' imprints, its light updates, and the scene seen through its light.",
   ),
   'viewGroup.probes': word(
     'Probes',
-    "The screen probes, the world's probes and the reflection rays: where they stand, what they trace, what they hold.",
+    "The view probes, the world's probes and the reflection rays: where they stand, what they trace, what they hold.",
   ),
   'viewGroup.sampledLights': word(
     'Sampled lights',
@@ -782,7 +782,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'viewGroup.volumes': word(
     'Volumes',
-    "The heterogeneous volumes' voxel grids, by each way of finding the transmittance through them.",
+    "The density volumes' voxel grids, by each way of finding the transmittance through them.",
   ),
   'viewGroup.other': word('Other', 'Views no group of the panel names yet.'),
   'control.state': word(
@@ -866,9 +866,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Coplanar',
     'Resolving surfaces that lie on the same plane; rises with overlapping decals.',
   ),
-  'gpu.surfaceCache': word(
-    'Surface cache',
-    'Capturing the cards of the meshes into the atlas the rays read; rises with the pages captured in an image.',
+  'gpu.surfaceAtlas': word(
+    'Surface atlas',
+    'Capturing the imprints of the meshes into the atlas the rays read; rises with the pages captured in an image.',
   ),
   'gpu.shadows': word(
     'Shadows',
@@ -910,7 +910,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'gpu.views': word(
     'Views beside the main one',
-    'Each view drawn beside the main image (a page view, a mirror, the custom depth, a sky face): its mean GPU time over its own images, summed; not part of the frame above.',
+    'Each view drawn beside the main image (a page view, a mirror, the marked depth, a sky face): its mean GPU time over its own images, summed; not part of the frame above.',
   ),
   'gpu.untimed': word(
     'Outside timed passes',
@@ -989,9 +989,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'shadows.lights': word(
     'Shadowed lights',
-    'Lights that cast virtual shadow maps this frame; the scene count in Scene is all active lights.',
+    'Lights that cast paged shadow maps this frame; the scene count in Scene is all active lights.',
   ),
-  'shadows.maps': word('Maps', 'Virtual shadow maps this frame; rises with the lights that cast.'),
+  'shadows.maps': word('Maps', 'Paged shadow maps this frame; rises with the lights that cast.'),
   'shadows.pagesRequested': word(
     'Shadow pages requested',
     'Shadow pages the frame asked for; rises with the shadowed area on screen.',
@@ -1311,7 +1311,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.height fog': word(
     'height fog',
-    'Lays the fog, the local fog volumes and the haze of the air over the lit image; rises with the render size.',
+    'Lays the fog, the fog spheres and the haze of the air over the lit image; rises with the render size.',
   ),
   'pass.as is share seed': word(
     'as is share seed',
@@ -1418,149 +1418,149 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'animation banks',
     'Plays the animation banks of the crowds; rises with the animated instances.',
   ),
-  'pass.vsm': word(
-    'vsm',
-    'Any pass of the virtual shadow maps: render, clear, projection and merge of the shadow pages; rises with the shadowed lights and the pages they need.',
+  'pass.pagedShadow': word(
+    'pagedShadow',
+    'Any pass of the paged shadow maps: render, clear, projection and merge of the shadow pages; rises with the shadowed lights and the pages they need.',
   ),
   // The members of the families of passes (`passLabels.ts`), each its own words.
-  'pass.vsm castDiff': word(
-    'VSM caster changes',
+  'pass.paged shadow map castDiff': word(
+    'paged shadow map caster changes',
     'Finds the shadow casters that moved, appeared or left since the last image, so only their pages are drawn again; rises with the casters.',
   ),
-  'pass.vsm marking': word(
-    'VSM page marking',
+  'pass.paged shadow map marking': word(
+    'paged shadow map page marking',
     'Marks the shadow pages the visible pixels need, light by light; rises with the render size and the shadowed lights.',
   ),
-  'pass.vsm pageMapping': word(
-    'VSM page mapping',
+  'pass.paged shadow map pageMapping': word(
+    'paged shadow map page mapping',
     'Gives each marked shadow page a place in the page pool, keeping the cached ones; rises with the pages marked.',
   ),
-  'pass.vsm afterRaster': word(
-    'VSM after raster',
+  'pass.paged shadow map afterRaster': word(
+    'paged shadow map after raster',
     'Updates the page tables once the pages are drawn: what is cached, what is drawn; rises with the pages.',
   ),
-  'pass.vsm filterable': word(
-    'VSM filterable pages',
+  'pass.paged shadow map filterable': word(
+    'paged shadow map filterable pages',
     'Prepares the drawn pages for filtered reads by the soft shadows; rises with the pages drawn.',
   ),
-  'pass.vsm invalidateCastPages': word(
-    'VSM page invalidation',
+  'pass.paged shadow map invalidateCastPages': word(
+    'paged shadow map page invalidation',
     'Marks the cached pages that the moved casters touch as stale, so they are drawn again; rises with the moving casters.',
   ),
-  'pass.vsm occlusion build': word(
-    'VSM occlusion pyramid',
+  'pass.paged shadow map occlusion build': word(
+    'paged shadow map occlusion pyramid',
     'Builds the depth pyramid of the drawn pages that the second cull tests the casters against; rises with the pages.',
   ),
-  'pass.vsm projection': word(
-    'VSM projection',
+  'pass.paged shadow map projection': word(
+    'paged shadow map projection',
     'Projects the shadow pages onto the image: the shadow mask of each light; rises with the render size and the shadowed lights.',
   ),
-  'pass.vsm projection hair': word(
-    'VSM hair projection',
+  'pass.paged shadow map projection hair': word(
+    'paged shadow map hair projection',
     'Projects the shadow pages onto the hair strands; rises with the strands on screen.',
   ),
-  'pass.vsm projection perLight clear': word(
-    'VSM per-light mask clear',
+  'pass.paged shadow map projection perLight clear': word(
+    'paged shadow map per-light mask clear',
     'Clears the per-light shadow masks before they are projected; rises with the render size and the lights.',
   ),
-  'pass.vsm projection perLight project': word(
-    'VSM per-light projection',
+  'pass.paged shadow map projection perLight project': word(
+    'paged shadow map per-light projection',
     "Projects each light's shadow pages into its own mask; rises with the render size and the shadowed lights.",
   ),
-  'pass.vsm accumulateStats': word(
-    'VSM page statistics',
+  'pass.paged shadow map accumulateStats': word(
+    'paged shadow map page statistics',
     'Adds up the shadow pages requested, allocated and cached for the instruments; a small fixed cost.',
   ),
-  'pass.vsm visualize': word(
-    'VSM page view',
-    "Draws the virtual shadow maps' debug view of the pages; only while that view is shown.",
+  'pass.paged shadow map visualize': word(
+    'paged shadow map page view',
+    "Draws the paged shadow maps' debug view of the pages; only while that view is shown.",
   ),
-  'pass.vsm render cull': word(
-    'VSM cull',
+  'pass.paged shadow map render cull': word(
+    'paged shadow map cull',
     'Culls the casters against the marked pages before they are drawn into them; rises with the casters and the pages.',
   ),
-  'pass.vsm render raster': word(
-    'VSM raster',
+  'pass.paged shadow map render raster': word(
+    'paged shadow map raster',
     'Draws the casters into the marked shadow pages with the hardware raster; rises with the triangles drawn.',
   ),
-  'pass.vsm render software': word(
-    'VSM software raster',
+  'pass.paged shadow map render software': word(
+    'paged shadow map software raster',
     'Draws the small triangles of the casters into the pages with the compute raster; rises with the small triangles.',
   ),
-  'pass.vsm render cullSecond': word(
-    'VSM second cull',
+  'pass.paged shadow map render cullSecond': word(
+    'paged shadow map second cull',
     'Culls again the casters the first pass left out, tested against the occlusion pyramid; rises with the casters.',
   ),
-  'pass.vsm render rasterSecond': word(
-    'VSM second raster',
+  'pass.paged shadow map render rasterSecond': word(
+    'paged shadow map second raster',
     'Draws the casters the second cull kept, with the hardware raster; rises with their triangles.',
   ),
-  'pass.vsm render softwareSecond': word(
-    'VSM second software raster',
+  'pass.paged shadow map render softwareSecond': word(
+    'paged shadow map second software raster',
     'Draws the small triangles the second cull kept, with the compute raster; rises with them.',
   ),
-  'pass.vsm render atlas clear': word(
+  'pass.paged shadow map render atlas clear': word(
     'shadow atlas clear',
     "Clears the classic shadow atlas's layers before the casters are drawn into them; rises with the atlas size.",
   ),
-  'pass.vsm render atlas raster': word(
+  'pass.paged shadow map render atlas raster': word(
     'shadow atlas raster',
     'Draws the casters into the classic shadow atlas, a layer at a time; rises with the triangles drawn.',
   ),
-  'pass.vsm render atlas raster sort': word(
+  'pass.paged shadow map render atlas raster sort': word(
     'shadow atlas sort',
     "Sorts the casters' draws by atlas tile before the atlas is drawn; rises with the draws.",
   ),
-  'pass.vsm render atlas raster out': word(
+  'pass.paged shadow map render atlas raster out': word(
     'shadow atlas copy',
     "Copies the classic shadow atlas's tiles into the page pool, after the raster or once after the last; rises with the tiles.",
   ),
-  'pass.vsm render atlas rasterSecond': word(
+  'pass.paged shadow map render atlas rasterSecond': word(
     'shadow atlas second raster',
     "Draws into the classic shadow atlas the casters the occlusion's second cull kept; rises with their triangles.",
   ),
-  'pass.vsm render atlas rasterSecond sort': word(
+  'pass.paged shadow map render atlas rasterSecond sort': word(
     'shadow atlas second sort',
     "Sorts the second cull's draws by atlas tile before they are drawn; rises with the draws.",
   ),
-  'pass.vsm render atlas rasterSecond out': word(
+  'pass.paged shadow map render atlas rasterSecond out': word(
     'shadow atlas second copy',
     "Copies the classic shadow atlas's tiles into the page pool after the second raster; rises with the tiles.",
   ),
-  'pass.vsm denoise': word(
-    'VSM denoise',
+  'pass.paged shadow map denoise': word(
+    'paged shadow map denoise',
     "Filters the shadow masks' noise, guided by the depth and the normals; rises with the render size and the soft shadows.",
   ),
-  'pass.vsm denoise tiles': word(
-    'VSM denoise tiles',
+  'pass.paged shadow map denoise tiles': word(
+    'paged shadow map denoise tiles',
     'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters; rises with the penumbras on screen.',
   ),
-  'pass.vsm firstPersonSelfShadow': word(
+  'pass.paged shadow map firstPersonSelfShadow': word(
     'first-person self shadow',
     "Traces the first-person body's shadow on itself; only with a first-person view.",
   ),
-  'pass.vsm firstPersonSelfShadow merge': word(
+  'pass.paged shadow map firstPersonSelfShadow merge': word(
     'first-person shadow merge',
     "Merges the first-person self shadow into the local lights' masks; only with a first-person view.",
   ),
-  'pass.vsm rayTracedShadow': word(
+  'pass.paged shadow map rayTracedShadow': word(
     'ray-traced shadows',
     'Traces the shadows of the lights asked to be ray traced against the distance fields; rises with the render size and those lights.',
   ),
-  'pass.vsm rayTracedShadow merge': word(
+  'pass.paged shadow map rayTracedShadow merge': word(
     'ray-traced shadow merge',
     "Merges the ray-traced shadows into the local lights' masks; rises with the render size.",
   ),
-  'pass.vsm descent flags growth': word(
-    'VSM descent flags growth',
+  'pass.paged shadow map descent flags growth': word(
+    'paged shadow map descent flags growth',
     "Copies the shadow descent's flag table into a larger one when the casters outgrow it; once a growth.",
   ),
-  'pass.vsm growTables': word(
-    'VSM tables growth',
+  'pass.paged shadow map growTables': word(
+    'paged shadow map tables growth',
     "Copies the previous frame's shadow tables into larger ones when the lights or the pages outgrow them; once a growth.",
   ),
-  'pass.vsm throttle carry': word(
-    'VSM throttle carry',
+  'pass.paged shadow map throttle carry': word(
+    'paged shadow map throttle carry',
     "Copies the shadow throttle's feedback and history into its grown buffers, so the pages keep their history; once a growth.",
   ),
   'pass.hair strands bounds and tangents': word(
@@ -1687,9 +1687,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair composition',
     'Lays the lit strands onto the image with their coverage; rises with the render size.',
   ),
-  'pass.hair strands custom depth': word(
-    'hair custom depth',
-    'Writes the strands into the custom depth the outline and the post materials read; only where asked.',
+  'pass.hair strands marked depth': word(
+    'hair marked depth',
+    'Writes the strands into the marked depth the outline and the post materials read; only where asked.',
   ),
   'pass.hair strands debug lines': word(
     'hair debug lines',
@@ -1715,75 +1715,75 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair debug voxels',
     "Draws the hair's debug panel of the voxel volume; only while it is shown.",
   ),
-  'pass.sun distance field shadow cull': word(
+  'pass.sun field shadow cull': word(
     'sun field shadow cull',
     "Culls the meshes' distance fields against the sun's shadow tiles; rises with the meshes.",
   ),
-  'pass.sun distance field shadow offsets': word(
+  'pass.sun field shadow offsets': word(
     'sun field shadow offsets',
     "Lays out each tile's list of the meshes that shadow it; rises with the tiles.",
   ),
-  'pass.sun distance field shadow count tiles': word(
+  'pass.sun field shadow count tiles': word(
     'sun field shadow tile count',
     'Counts the meshes each shadow tile holds; rises with the meshes.',
   ),
-  'pass.sun distance field shadow write tiles': word(
+  'pass.sun field shadow write tiles': word(
     'sun field shadow tile write',
     "Writes the meshes into each shadow tile's list; rises with the meshes.",
   ),
-  'pass.distance field occlusion grid': word(
+  'pass.field sky occlusion grid': word(
     'field occlusion grid',
-    'Builds the grid of the meshes the distance-field occlusion traces; rises with the meshes.',
+    'Builds the grid of the meshes the field-sky occlusion traces; rises with the meshes.',
   ),
-  'pass.distance field occlusion cull': word(
+  'pass.field sky occlusion cull': word(
     'field occlusion cull',
     "Culls the meshes' distance fields against the screen tiles; rises with the meshes.",
   ),
-  'pass.distance field occlusion offsets': word(
+  'pass.field sky occlusion offsets': word(
     'field occlusion offsets',
     "Lays out each screen tile's list of meshes; rises with the tiles.",
   ),
-  'pass.distance field occlusion count tiles': word(
+  'pass.field sky occlusion count tiles': word(
     'field occlusion tile count',
     'Counts the meshes each screen tile holds; rises with the meshes.',
   ),
-  'pass.distance field occlusion write tiles': word(
+  'pass.field sky occlusion write tiles': word(
     'field occlusion tile write',
     "Writes the meshes into each screen tile's list; rises with the meshes.",
   ),
-  'pass.distance field occlusion cones': word(
+  'pass.field sky occlusion cones': word(
     'field occlusion cones',
     'Traces the occlusion cones through the distance fields; rises with the render size.',
   ),
-  'pass.distance field occlusion history': word(
+  'pass.field sky occlusion history': word(
     'field occlusion history',
     "Blends the occlusion with the last images'; rises with the render size.",
   ),
-  'pass.distance field occlusion pack': word(
+  'pass.field sky occlusion pack': word(
     'field occlusion pack',
     'Packs the occlusion for the lighting to read; rises with the render size.',
   ),
-  'pass.global distance field reset': word(
+  'pass.world field reset': word(
     'global field reset',
-    "Clears the global distance field's pages before it is rebuilt; when the field is reset.",
+    "Clears the world field's pages before it is rebuilt; when the field is reset.",
   ),
-  'pass.global distance field update, static': word(
+  'pass.world field update, static': word(
     'global field update (static)',
-    "Rebuilds the global distance field's pages the still meshes changed; rises with the pages updated.",
+    "Rebuilds the world field's pages the still meshes changed; rises with the pages updated.",
   ),
-  'pass.global distance field update, movable': word(
+  'pass.world field update, movable': word(
     'global field update (movable)',
-    "Rebuilds the global distance field's pages the moving meshes touch; rises with them.",
+    "Rebuilds the world field's pages the moving meshes touch; rises with them.",
   ),
-  'pass.global distance field page statistics': word(
+  'pass.world field page statistics': word(
     'global field statistics',
-    "Counts the global distance field's pages for its debug view; only while it is shown.",
+    "Counts the world field's pages for its debug view; only while it is shown.",
   ),
-  'pass.mesh distance field streaming': word(
+  'pass.mesh field streaming': word(
     'mesh field streaming',
     "Brings the meshes' distance fields in and out of the atlas; rises with the fields streamed.",
   ),
-  'pass.mesh distance field atlas growth': word(
+  'pass.mesh field atlas growth': word(
     'mesh field atlas growth',
     "Copies the meshes' distance field bricks into a larger atlas when they outgrow it; once a growth.",
   ),
@@ -1901,11 +1901,11 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.fog local volumes cull': word(
     'fog volumes cull',
-    'Culls the local fog volumes against the froxel tiles; rises with the volumes.',
+    'Culls the fog spheres against the froxel tiles; rises with the volumes.',
   ),
   'pass.fog local volumes sky': word(
     'fog volumes sky',
-    'Lights the local fog volumes with the sky; rises with the volumes.',
+    'Lights the fog spheres with the sky; rises with the volumes.',
   ),
   'pass.path tracer light grid': word(
     'path tracer light grid',
@@ -1951,73 +1951,73 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'path tracer display',
     'Shows the path-traced image on the screen; rises with the render size.',
   ),
-  'pass.card capture clear': word(
-    'card capture clear',
-    'Clears the surface cache cards about to be captured; rises with the cards captured.',
+  'pass.imprint capture clear': word(
+    'imprint capture clear',
+    'Clears the surface atlas imprints about to be captured; rises with the imprints captured.',
   ),
-  'pass.card capture cull': word(
-    'card capture cull',
-    'Culls the meshes against the cards about to be captured; rises with the cards and the meshes.',
+  'pass.imprint capture cull': word(
+    'imprint capture cull',
+    'Culls the meshes against the imprints about to be captured; rises with the imprints and the meshes.',
   ),
-  'pass.card capture raster': word(
-    'card capture raster',
-    "Draws the meshes into the cards' captures; rises with the triangles captured.",
+  'pass.imprint capture raster': word(
+    'imprint capture raster',
+    "Draws the meshes into the imprints' captures; rises with the triangles captured.",
   ),
-  'pass.card capture export': word(
-    'card capture export',
-    "Writes the captured cards into the surface cache's atlas; rises with the cards captured.",
+  'pass.imprint capture export': word(
+    'imprint capture export',
+    "Writes the captured imprints into the surface atlas's atlas; rises with the imprints captured.",
   ),
-  'pass.card capture flags growth': word(
-    'card capture flags growth',
-    "Copies the card captures' flag table into a larger one when the captures outgrow it; once a growth.",
+  'pass.imprint capture flags growth': word(
+    'imprint capture flags growth',
+    "Copies the imprint captures' flag table into a larger one when the captures outgrow it; once a growth.",
   ),
-  'pass.surface cache atlas clear depth': word(
-    'surface cache clear depth',
-    "Clears the surface cache atlas's depth layer to a texel with no surface; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear depth': word(
+    'surface atlas clear depth',
+    "Clears the surface atlas atlas's depth layer to a texel with no surface; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear albedo': word(
-    'surface cache clear albedo',
-    "Clears the surface cache atlas's albedo layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear albedo': word(
+    'surface atlas clear albedo',
+    "Clears the surface atlas atlas's albedo layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear normal': word(
-    'surface cache clear normal',
-    "Clears the surface cache atlas's normal layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear normal': word(
+    'surface atlas clear normal',
+    "Clears the surface atlas atlas's normal layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear emissive': word(
-    'surface cache clear emission',
-    "Clears the surface cache atlas's emission layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear emissive': word(
+    'surface atlas clear emission',
+    "Clears the surface atlas atlas's emission layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear direct': word(
-    'surface cache clear direct light',
-    "Clears the surface cache atlas's direct lighting layer; when the atlas is made or reset, or its direct light goes stale.",
+  'pass.surface atlas atlas clear direct': word(
+    'surface atlas clear direct light',
+    "Clears the surface atlas atlas's direct lighting layer; when the atlas is made or reset, or its direct light goes stale.",
   ),
-  'pass.surface cache atlas clear indirect': word(
-    'surface cache clear indirect light',
-    "Clears the surface cache atlas's indirect lighting layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear indirect': word(
+    'surface atlas clear indirect light',
+    "Clears the surface atlas atlas's indirect lighting layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear final': word(
-    'surface cache clear final light',
-    "Clears the surface cache atlas's final lighting layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear final': word(
+    'surface atlas clear final light',
+    "Clears the surface atlas atlas's final lighting layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache atlas clear frames': word(
-    'surface cache clear radiosity frames',
-    "Clears the surface cache atlas's radiosity frames layer; when the atlas is made or reset.",
+  'pass.surface atlas atlas clear frames': word(
+    'surface atlas clear radiosity frames',
+    "Clears the surface atlas atlas's radiosity frames layer; when the atlas is made or reset.",
   ),
-  'pass.surface cache feedback table arguments': word(
-    'surface cache feedback arguments',
-    "Prepares the dispatch of the surface cache's feedback table; a small fixed cost.",
+  'pass.surface atlas feedback table arguments': word(
+    'surface atlas feedback arguments',
+    "Prepares the dispatch of the surface atlas's feedback table; a small fixed cost.",
   ),
-  'pass.surface cache feedback table': word(
-    'surface cache feedback table',
-    'Builds the table of the cards the image asked for; rises with the cards seen.',
+  'pass.surface atlas feedback table': word(
+    'surface atlas feedback table',
+    'Builds the table of the imprints the image asked for; rises with the imprints seen.',
   ),
-  'pass.surface cache feedback compaction': word(
-    'surface cache feedback compaction',
-    'Compacts the cards the image asked for into a list; rises with the cards seen.',
+  'pass.surface atlas feedback compaction': word(
+    'surface atlas feedback compaction',
+    'Compacts the imprints the image asked for into a list; rises with the imprints seen.',
   ),
-  'pass.surface cache atlas view': word(
-    'surface cache atlas view',
-    "Draws the surface cache's atlas debug view; only while it is shown.",
+  'pass.surface atlas atlas view': word(
+    'surface atlas atlas view',
+    "Draws the surface atlas's atlas debug view; only while it is shown.",
   ),
   'pass.inspection reflections': word(
     'inspection reflections',
@@ -2107,7 +2107,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'stageGroup.light': word(
     'Light',
-    'Lighting the surfaces: the surface cache, the shadows, the light lists, the bounce, the reflections and the lighting.',
+    'Lighting the surfaces: the surface atlas, the shadows, the light lists, the bounce, the reflections and the lighting.',
   ),
   'stageGroup.image': word('Image', 'Finishing the image: antialiasing, effects and the present.'),
   'stageGroup.apart': word(
@@ -2211,7 +2211,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.translucent radiance mark': word(
     'translucent radiance mark',
-    'Marks the radiance cache cells the translucent surfaces read; rises with the translucent pixels.',
+    'Marks the probe cache cells the translucent surfaces read; rises with the translucent pixels.',
   ),
   'pass.sorted translucency collect': word(
     'sorted translucency collect',
@@ -2223,7 +2223,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.water': word(
     'water',
-    'Shades the single-layer water; rises with the water pixels on screen.',
+    'Shades the thin water; rises with the water pixels on screen.',
   ),
   'pass.water scene copy': word(
     'water scene copy',
@@ -2266,24 +2266,24 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hardware occlusion verdicts',
     "Turns the queries' counts into visible or hidden verdicts; rises with the boxes tested.",
   ),
-  'pass.surface cache': word(
-    'surface cache',
-    'Updates the surface cache: its cards captured, cleared, fed back and shown; rises with the cards to update.',
+  'pass.surface atlas': word(
+    'surface atlas',
+    'Updates the surface atlas: its imprints captured, cleared, fed back and shown; rises with the imprints to update.',
   ),
-  'pass.surface cache lighting': word(
-    'surface cache lighting',
-    "Lights the surface cache's cards the bounce reads; rises with the cards and the lights.",
+  'pass.surface atlas lighting': word(
+    'surface atlas lighting',
+    "Lights the surface atlas's imprints the bounce reads; rises with the imprints and the lights.",
   ),
-  'pass.card capture': word(
-    'card capture',
-    'Captures the cards of the surface cache from the meshes; rises with the cards captured this image.',
+  'pass.imprint capture': word(
+    'imprint capture',
+    'Captures the imprints of the surface atlas from the meshes; rises with the imprints captured this image.',
   ),
-  'pass.screen probes': word(
-    'screen probes',
+  'pass.view probes': word(
+    'view probes',
     'Places probes on the image, traces, filters and blends them for the bounced light; rises with the render size and the rays.',
   ),
-  'pass.reflection hit lighting': word(
-    'reflection hit lighting',
+  'pass.reflection hit shading': word(
+    'reflection hit shading',
     "Lights again the reflection rays' hits, sorted by material; rises with the rays that hit.",
   ),
   'pass.sky surfaces': word(
@@ -2309,15 +2309,15 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.fog local volumes': word(
     'fog local volumes',
-    'Draws the local fog volumes; rises with the volumes on screen.',
+    'Draws the fog spheres; rises with the volumes on screen.',
   ),
-  'pass.fog sun light function': word(
-    'fog sun light function',
-    "Draws the sun's light function for the volumetric fog; rises with its size.",
+  'pass.fog sun light pattern': word(
+    'fog sun light pattern',
+    "Draws the sun's light pattern for the volumetric fog; rises with its size.",
   ),
-  'pass.light function atlas': word(
-    'light function atlas',
-    "Draws the lights' light functions into their atlas; rises with the lights that have one.",
+  'pass.light pattern atlas': word(
+    'light pattern atlas',
+    "Draws the lights' light patterns into their atlas; rises with the lights that have one.",
   ),
   'pass.toon profile bake': word(
     'toon profile bake',
@@ -2359,21 +2359,21 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'light shapes',
     "Draws the lights' shapes as wireframes over the lit image; only while they are shown.",
   ),
-  'pass.volumetric lightmap light': word(
-    'volumetric lightmap light',
-    "Gathers the volumetric lightmap's light on the pixels before the indirect light reads it; rises with the render size.",
+  'pass.baked light volume light': word(
+    'baked light volume light',
+    "Gathers the baked light volume's light on the pixels before the indirect light reads it; rises with the render size.",
   ),
-  'pass.volumetric lightmap visualize': word(
-    'volumetric lightmap visualize',
-    'Draws a sphere for each sample of the volumetric lightmap; only while that view is shown.',
+  'pass.baked light volume visualize': word(
+    'baked light volume visualize',
+    'Draws a sphere for each sample of the baked light volume; only while that view is shown.',
   ),
-  'pass.translucency volume': word(
-    'translucency volume',
+  'pass.translucent light volume': word(
+    'translucent light volume',
     'Injects every light into the cells around the camera that the see-through surfaces are lit from; rises with the lights.',
   ),
-  'pass.translucency volume spheres': word(
-    'translucency volume spheres',
-    'Draws a sphere for each cell of the translucency volume; only while that view is shown.',
+  'pass.translucent light volume spheres': word(
+    'translucent light volume spheres',
+    'Draws a sphere for each cell of the translucent light volume; only while that view is shown.',
   ),
   'pass.translucency global illumination': word(
     'translucency global illumination',
@@ -2435,9 +2435,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'post process material',
     "Runs a post-process material over the whole image; rises with the render size and the material's work.",
   ),
-  'pass.custom depth': word(
-    'custom depth',
-    'Writes the custom depth and stencil of the objects that ask for them; rises with those objects.',
+  'pass.marked depth': word(
+    'marked depth',
+    'Writes the marked depth and stencil of the objects that ask for them; rises with those objects.',
   ),
   'pass.page install': word(
     'page install',
@@ -2451,20 +2451,20 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
   ),
-  'pass.sun distance field shadow': word(
-    'sun distance field shadow',
+  'pass.sun field shadow': word(
+    'sun field shadow',
     "Traces the sun's far shadows through the distance fields; rises with the render size.",
   ),
-  'pass.distance field occlusion': word(
-    'distance field occlusion',
+  'pass.field sky occlusion': word(
+    'field sky occlusion',
     'Traces the ambient occlusion through the distance fields; rises with the render size.',
   ),
-  'pass.global distance field': word(
-    'global distance field',
-    'Builds the global distance field the traces read; rises with the meshes that move.',
+  'pass.world field': word(
+    'world field',
+    'Builds the world field the traces read; rises with the meshes that move.',
   ),
-  'pass.mesh distance field': word(
-    'mesh distance field',
+  'pass.mesh field': word(
+    'mesh field',
     "Builds a mesh's own distance field; runs when a mesh needs one.",
   ),
   'pass.path tracer': word(
@@ -2557,15 +2557,15 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'The exposure’s or the finish’s settings, or the finish’s program, are not yet shown.',
   ),
   'reason.fogVolume': word('fog volume', "The fog's volume is still converging."),
-  'reason.translucencyVolume': word(
-    'translucency volume',
-    'The translucency lighting volume is still converging.',
+  'reason.translucentLightVolume': word(
+    'translucent light volume',
+    'The translucent light volume is still converging.',
   ),
-  'reason.translucencyGi': word(
-    'translucency GI',
+  'reason.translucentBounce': word(
+    'translucent bounce',
     "The see-through surfaces' indirect light is still converging.",
   ),
-  'reason.screenProbes': word('screen probes', 'The screen probes are still converging.'),
+  'reason.viewProbes': word('view probes', 'The view probes are still converging.'),
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',
@@ -2584,7 +2584,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'frame difference',
     'The frame difference view draws every image to compare it with the one before.',
   ),
-  'term.surfaceCache': word('surface cache', 'The surface cache is updating its cards.'),
+  'term.surfaceAtlas': word('surface atlas', 'The surface atlas is updating its imprints.'),
   'term.pathTracing': word('path tracing', 'The path tracer adds samples every image.'),
   'term.guides': word('guides', 'Animated guides are drawn over the image.'),
   'term.hairDebug': word('hair debug', 'A hair debug view is shown.'),
@@ -2594,10 +2594,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'A post-process material animates.',
   ),
   'term.particles': word('particles', 'Particles are alive.'),
-  'term.lightFunctions': word('light functions', 'A light function animates.'),
-  'term.fogSunLightFunction': word(
-    "fog's sun light function",
-    "The sun's light function in the fog animates.",
+  'term.lightPatterns': word('light patterns', 'A light pattern animates.'),
+  'term.fogSunLightPattern': word(
+    "fog's sun light pattern",
+    "The sun's light pattern in the fog animates.",
   ),
   'term.lightProfiles': word('light profiles', 'A light profile changes.'),
   'term.ambientCubemap': word('ambient cubemap', 'The ambient cubemap blends.'),
@@ -2608,7 +2608,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "A transparent material's graph animates.",
   ),
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
-  'term.heterogeneousVolumesPlaying': word('playing volumes', 'A heterogeneous volume plays.'),
+  'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
@@ -2690,7 +2690,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'cause.reflectionDrawn': word('mirror drawn', 'A planar reflection was drawn.'),
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
-  'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),
+  'cause.markedDepthMoved': word('marked depth jitter', "The marked depth's jitter moved."),
   'cause.referenceReleased': word('reference over', 'A reference capture gave the view back.'),
   'cause.shadowOrigin': word('shadow origin', "The shadows' origin moved."),
   'cause.captureAccumulation': word('capture accumulation', 'A capture accumulates its images.'),
@@ -2698,7 +2698,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.cameraPost': word('camera post-process', "The camera's post-process settings changed."),
   'cause.reflectionRecapture': word(
     'reflections recaptured',
-    'The page asked the reflection captures again: the view drawn once to start them.',
+    'The page asked the cube captures again: the view drawn once to start them.',
   ),
   'cause.taaLevel': word('TAA level', "The temporal antialiasing's level changed."),
   'cause.taaRigged': word('TAA rigged', 'The temporal antialiasing was set up again.'),
@@ -2707,9 +2707,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.litProgram': word('lit program', "The lit image's program changed."),
   'cause.reflectionPrograms': word(
     'reflection programs',
-    'The programs of a planar reflection or a reflection capture landed.',
+    'The programs of a planar reflection or a cube capture landed.',
   ),
-  'cause.reflectionCaptured': word('reflection captured', 'A reflection capture made its cube.'),
+  'cause.reflectionCaptured': word('reflection captured', 'A cube capture made its cube.'),
   'cause.captureDue': word(
     'capture due',
     'An engine capture can start: the slot it waited for is free, or the one before was refused.',
@@ -2724,7 +2724,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.tilesServed': word('tiles served', 'Texture tiles arrived.'),
   'cause.layersGrown': word('layers grown', 'The texture layers grew.'),
   'cause.bounceSwitched': word('bounce switched', 'The bounced light was switched.'),
-  'cause.screenProbes': word('screen probes', 'The screen probes changed.'),
+  'cause.viewProbes': word('view probes', 'The view probes changed.'),
   'cause.bounceProbes': word('bounce probes', "The bounce's probes changed."),
   'cause.memoryBudget': word('memory budget', 'The memory budget changed.'),
   'cause.texturePoolGrown': word('texture pool grown', 'The texture pool grew.'),
@@ -2761,9 +2761,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'ray tracing',
     "The scene's acceleration structures were read, or their read failed.",
   ),
-  'cause.volumetricLightmap': word(
-    'volumetric lightmap',
-    "The scene's volumetric lightmap was read again once its module started.",
+  'cause.bakedLightVolume': word(
+    'baked light volume',
+    "The scene's baked light volume was read again once its module started.",
   ),
   'cause.programLanded': word(
     'program landed',
@@ -2793,8 +2793,8 @@ const withoutAffixes = (label: string) =>
   label.replace(/^Trillion3D\s+/i, '').replace(/\s+v\d+$/i, '')
 
 /** The hint of `pass.<name>`, else of each shorter run of its first words, the longest first: a
- *  pass of a family (`vsm render cull`, `material shading 12`, `page install copy`) with no words
- *  of its own takes its family's (`vsm`, `material shading`, `page install`). */
+ *  pass of a family (`pagedShadow render cull`, `material shading 12`, `page install copy`) with no words
+ *  of its own takes its family's (`pagedShadow`, `material shading`, `page install`). */
 function passHint(short: string, words?: StatsWords) {
   for (let name = short; name; name = name.slice(0, Math.max(0, name.lastIndexOf(' ')))) {
     const said = words?.[`pass.${name}`]?.hint ?? STATS_WORDS[`pass.${name}`]?.hint

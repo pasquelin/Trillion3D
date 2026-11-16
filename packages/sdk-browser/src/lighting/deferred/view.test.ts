@@ -65,35 +65,35 @@ test('where no global illumination is on, the occlusion draws its passes in orde
   )
 })
 
-test('with the bounce on, at any level of the screen probes, the occlusion draws nothing and holds nothing; asked, and their own off, it draws over their light', async () => {
-  // The bounce on is the global illumination on: the probes' own short-range occlusion is the one there, at the level `off` of the
-  // screen probes too.
-  for (const screenProbes of ['high', 'off']) {
-    const probes = await occlusionRuntime({ screenProbes }, true),
+test('with the bounce on, at any level of the view probes, the occlusion draws nothing and holds nothing; asked, and their own off, it draws over their light', async () => {
+  // The bounce on is the global illumination on: the probes' own near occlusion is the one there, at the level `off` of the
+  // view probes too.
+  for (const viewProbes of ['high', 'off']) {
+    const probes = await occlusionRuntime({ viewProbes }, true),
       textures = probes.h.textures.length
     encodeAmbientOcclusion(probes.rt, probes.h.encoder, probes.camera)
     assert.deepEqual(
       [probes.h.draws.length, probes.h.textures.length - textures],
       [0, 0],
-      screenProbes,
+      viewProbes,
     )
   }
   // Asked, with their occlusion still on: still none. Asked, and theirs off: over their light, at their strength.
-  const both = await occlusionRuntime({ ambientOcclusionWithScreenProbes: true }, true)
+  const both = await occlusionRuntime({ ambientOcclusionWithViewProbes: true }, true)
   encodeAmbientOcclusion(both.rt, both.h.encoder, both.camera)
   assert.equal(both.h.draws.length, 0)
   const over = await occlusionRuntime(
     {
-      ambientOcclusionWithScreenProbes: true,
-      screenProbeShortRangeOcclusion: false,
-      screenProbeOcclusionIntensity: 0.6,
+      ambientOcclusionWithViewProbes: true,
+      viewProbeNearOcclusion: false,
+      viewProbeOcclusionIntensity: 0.6,
     },
     true,
   )
   await over.encode()
   assert.deepEqual(over.applied(), [2, Math.fround(0.6)])
-  // With the bounce off the occlusion draws for the scene, whatever level the screen probes are set at.
-  const scene = await occlusionRuntime({ screenProbes: 'high' })
+  // With the bounce off the occlusion draws for the scene, whatever level the view probes are set at.
+  const scene = await occlusionRuntime({ viewProbes: 'high' })
   await scene.encode()
   assert.deepEqual(scene.applied(), [1, 1])
 })

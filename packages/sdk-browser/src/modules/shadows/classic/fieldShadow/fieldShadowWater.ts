@@ -33,7 +33,7 @@ export interface FieldWaterSource {
 }
 
 /**
- * THE CLASSIC DISTANCE-FIELD SUN SHADOW ON THE SINGLE-LAYER WATER: the cascade the opaque surfaces got this image (`encodeFieldShadowSuns`: the same
+ * THE CLASSIC DISTANCE-FIELD SUN SHADOW ON THE THIN WATER: the cascade the opaque surfaces got this image (`encodeFieldShadowSuns`: the same
  * lists, the same cascade, the same options) traced again from the water's depth over the tiles that hold water, then upsampled over the tiles that hold water alone (the trace and the upsample dispatched indirectly
  * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`modules/water/passes/waterSunShadow.ts`).
  *
@@ -44,9 +44,9 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const kit = kitOf(device),
     mine = peekFieldView(rt.gpu, device),
     prepared = mine?.prepared,
-    vsm = rt.lights.vsm
-  if (!mine || !prepared || prepared.frame !== rt.run.frame || !vsm?.plan) return undefined
-  const entry = forwardEntry(rt, prepared, vsm.plan)
+    pagedShadow = rt.lights.pagedShadow
+  if (!mine || !prepared || prepared.frame !== rt.run.frame || !pagedShadow?.plan) return undefined
+  const entry = forwardEntry(rt, prepared, pagedShadow.plan)
   if (!entry) return undefined
   if (!kit.traceWater || !kit.upsampleWater) askWaterStages(kit, device, rt)
   const trace = kit.traceWater!.get(),
@@ -88,7 +88,7 @@ function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime
 function forwardEntry(
   rt: WebgpuPagesRuntime,
   prepared: PreparedField,
-  plan: NonNullable<NonNullable<WebgpuPagesRuntime['lights']['vsm']>['plan']>,
+  plan: NonNullable<NonNullable<WebgpuPagesRuntime['lights']['pagedShadow']>['plan']>,
 ) {
   const { store } = rt.lights
   const slot = store.forwardDirectionalSlot

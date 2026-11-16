@@ -1,6 +1,6 @@
 // A list spread into the arguments of a call that takes any number of them: every item becomes one
 // argument on the stack, and past about 100,000 V8 throws "Maximum call stack size exceeded" — the
-// global distance field stopped the forest of 96,000 trees so (#1286). Each is one AST selector of
+// world field stopped the forest of 96,000 trees so (#1286). Each is one AST selector of
 // `no-restricted-syntax` (`eslint.config.ts`), refused in every file, its message naming the walk to
 // call instead (`packages/math/src/sequence/lists.ts`). A spread into a call that takes a fixed
 // count is left alone: TypeScript accepts only a tuple there, its length written in its type.

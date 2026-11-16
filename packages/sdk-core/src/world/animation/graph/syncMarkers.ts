@@ -1,5 +1,5 @@
 // MARKER SYNC: where a follower clip stands when its leader stands at a time, by the sync markers
-// they share — Unreal's marker-based sync (`FMarkerSyncAnimPosition`): the leader's position is
+// they share — Unreal's marker-based sync: the leader's position is
 // the marker it last passed, the one it heads to and how far between them it is; the follower takes
 // the same fraction between its own markers of those two names, the pair nearest where it stood.
 // Clips that loop only: a marker passed at the end of a lap is the one before the next lap's

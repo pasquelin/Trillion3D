@@ -3,7 +3,7 @@
 // marking and projection, which read the predicate, give the same verdict. On generated lights of
 // every kind (`lightReach.fixture.ts`), points just inside and just outside each edge — the range,
 // a spot's cone, a rectangle's plane — get the same verdict from the predicate's one home, from the
-// deferred lighting's and the surface cache's direct light's lamp (one shared text), from the marking's
+// deferred lighting's and the surface atlas's direct light's lamp (one shared text), from the marking's
 // call and from the projection's whole region test on the records its host writes. How much a lamp
 // gives there is one law too: the inverse square of its distance a square centimetre longer,
 // windowed by its range, or the light's own fall-off where it asks for another, a lamp of size's
@@ -13,9 +13,9 @@ import assert from 'node:assert/strict'
 import { functionsOf } from '../../materials/texture/shaderRule.fixture.ts'
 import { localLightReaches } from './lightReachWgsl.ts'
 import { directLightingWgsl } from './lightLoop.fixture.ts'
-import { directProgramOf } from '../surfaceCache/lighting/directWgsl.ts'
-import { vsmPixelPageMarkingWgsl } from '../shadows/vsm/markingWgsl.ts'
-import { vsmLayout } from '../shadows/vsm/layout.ts'
+import { directProgramOf } from '../surfaceAtlas/lighting/directWgsl.ts'
+import { pagedShadowPixelPageMarkingWgsl } from '../shadows/pagedShadow/markingWgsl.ts'
+import { pagedShadowLayout } from '../shadows/pagedShadow/layout.ts'
 import { PROJECTION_CODE } from '../../modules/shadows/programs/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { LIGHT_KIND, type SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
@@ -31,8 +31,8 @@ import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 const DIRECT_WGSL = directProgramOf('grey', WORD_LIGHT_FORMAT)
 
 const LIGHTING = wgslModule(directLightingWgsl({ lobeless: true }))
-const MARKING = vsmPixelPageMarkingWgsl(
-  vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 }),
+const MARKING = pagedShadowPixelPageMarkingWgsl(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 }),
 )
 const CACHE = DIRECT_WGSL
 
@@ -43,7 +43,7 @@ test('the predicate has one home: the marking and the projection hold its one te
     assert.equal(functionsOf(code, ['localLightReaches']), home)
   }
   // The marking's call, on the vector from the point to the light and the light buffer's record.
-  assert.ok(MARKING.includes('let lightShiftedPosition=vsmLightShiftedPosition(light);'))
+  assert.ok(MARKING.includes('let lightShiftedPosition=pagedShadowLightShiftedPosition(light);'))
   assert.ok(MARKING.includes('let d=lightShiftedPosition-shiftedPosition;'))
   assert.ok(MARKING.includes('let rect=isRect(light);'))
   assert.ok(
@@ -134,7 +134,7 @@ test('a point exactly in a rectangle’s plane is in front of it, for every read
 
 test('a rectangle’s half width is its source radius for the projection, the marking and the lighting', () => {
   // A rectangle 1.5 m wide, a point 3 m before its face; a normal a little past edge-on faces the
-  // wide disk (`vsmFacesAwayFromLocal`: the sine of its half angle, 0.25) and turns from a narrow one.
+  // wide disk (`pagedShadowFacesAwayFromLocal`: the sine of its half angle, 0.25) and turns from a narrow one.
   const panel = (width: number): SceneLight => ({
     ...{ id: 'panel', kind: 'rect', position: [0, 3, 0], range: 10, direction: [0, -1, 0] },
     ...{ right: [1, 0, 0], size: [width, 1], color: [1, 1, 1], intensity: 1, castsShadow: true },

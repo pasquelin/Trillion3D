@@ -181,14 +181,14 @@ function putRange(words: Float32Array, at: number, begin: number, end: number, o
 function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean) {
   const { paramWords: words, paramInts: ints } = targets
   const fade = (value: number) => Math.max(value, LEAST_FADE)
-  const culling = v.singleLayerWaterRefractionCulling
-  const distance = v.singleLayerWaterRefractionDistanceCulling,
-    fresnel = v.singleLayerWaterRefractionFresnelCulling,
-    depth = v.singleLayerWaterRefractionDepthCulling
+  const culling = v.thinWaterRefractionCulling
+  const distance = v.thinWaterRefractionDistanceCulling,
+    fresnel = v.thinWaterRefractionFresnelCulling,
+    depth = v.thinWaterRefractionDepthCulling
   putRange(
     words,
     WATER_AT.distanceRange,
-    distance - fade(v.singleLayerWaterRefractionDistanceCullingFadeRange),
+    distance - fade(v.thinWaterRefractionDistanceCullingFadeRange),
     distance,
     culling && distance > 0,
   )
@@ -196,39 +196,39 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
     words,
     WATER_AT.fresnelRange,
     fresnel,
-    fresnel + fade(v.singleLayerWaterRefractionFresnelCullingFadeRange),
+    fresnel + fade(v.thinWaterRefractionFresnelCullingFadeRange),
     culling && fresnel > 0,
   )
   putRange(
     words,
     WATER_AT.depthRange,
-    depth - fade(v.singleLayerWaterRefractionDepthCullingFadeRange),
+    depth - fade(v.thinWaterRefractionDepthCullingFadeRange),
     depth,
     culling && depth > 0,
   )
   const masked = culling && (distance > 0 || fresnel > 0 || depth > 0)
-  ints[WATER_AT.modes] = WATER_REFLECTION_CODE[v.singleLayerWaterReflection]
+  ints[WATER_AT.modes] = WATER_REFLECTION_CODE[v.thinWaterReflection]
   ints[WATER_AT.modes + 1] = masked ? 1 : 0
-  ints[WATER_AT.modes + 2] = v.singleLayerWaterCloudShadow ? 1 : 0
+  ints[WATER_AT.modes + 2] = v.thinWaterCloudShadow ? 1 : 0
   ints[WATER_AT.modes + 3] = targets.factor
   ints[WATER_AT.filters + 1] = separate ? 1 : 0
   return masked
 }
 
-/** Whether the sun's shadow on the water is the projection's (`singleLayerWaterVsmFiltering`, with the programs that
+/** Whether the sun's shadow on the water is the projection's (`thinWaterPagedShadowFiltering`, with the programs that
  *  support it): the sun is kept apart and its tiles known from the water's depth pass. */
 export const waterFiltersSun = (v: WaterSettings) =>
-  v.singleLayerWaterShadersSupportVsmFiltering && v.singleLayerWaterVsmFiltering
+  v.thinWaterShadersSupportPagedShadowFiltering && v.thinWaterPagedShadowFiltering
 
-/** Whether the sun's shadow on the water is the classic distance-field cascade's (`singleLayerWaterDistanceFieldShadow`, with the programs that
+/** Whether the sun's shadow on the water is the classic distance-field cascade's (`thinWaterFieldShadow`, with the programs that
  *  support it and a scene whose meshes have fields). */
 export const waterFiltersField = (v: WaterSettings, distanceFields: boolean) =>
-  v.singleLayerWaterShadersSupportDistanceFieldShadow &&
-  v.singleLayerWaterDistanceFieldShadow &&
+  v.thinWaterShadersSupportFieldShadow &&
+  v.thinWaterFieldShadow &&
   distanceFields
 
 /** Whether the water keeps its sun apart this image (the separated sun): the programs hold the term and the
- *  distance-field shadow (support, switch, and a scene whose meshes have fields) or the filtering is on. */
+ *  field shadow (support, switch, and a scene whose meshes have fields) or the filtering is on. */
 export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
   waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 

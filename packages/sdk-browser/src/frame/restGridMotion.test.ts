@@ -3,7 +3,7 @@
 // drawn view's camera moving at each tick, every tick has an image of every view drawn before the
 // change, through it and after (`motionRow`). Each change is the session's call a page makes. A
 // created material given to a member then moved to masked, a lamp added, a page
-// view added, a reflection capture added, the sorted translucency switched off and on, the shadows'
+// view added, a cube capture added, the sorted translucency switched off and on, the shadows'
 // quality written (the lit programs made without their shadow code), on opaque members and a sorted
 // pane under a sun, two views of two sizes. At a still view the same changes are the other families'
 // rows, their delay listed.
@@ -26,7 +26,7 @@ function setting(grid: Grid, field: string, value: unknown) {
 }
 
 /** The changes made in motion, each made through the session's call a page makes: a material the
- *  page created given to the caster, then moved to masked; a lamp; a page view; a reflection
+ *  page created given to the caster, then moved to masked; a lamp; a page view; a cube
  *  capture; two settings. */
 function changes(grid: Grid): [string, () => unknown][] {
   const { materials, lights, captures } = grid.session
@@ -41,8 +41,8 @@ function changes(grid: Grid): [string, () => unknown][] {
     ['a lamp added', () => lights.addLight(FRONT_LAMP)],
     ['a page view added', () => addSide(grid)],
     [
-      'a reflection capture added',
-      () => captures.addReflectionCapture({ id: 'hall', influenceRadius: 5 }),
+      'a cube capture added',
+      () => captures.addCubeCapture({ id: 'hall', influenceRadius: 5 }),
     ],
     ['the sorted translucency switched off', setting(grid, 'oitSortedPixelsEnable', false)],
     ['the sorted translucency switched on', setting(grid, 'oitSortedPixelsEnable', true)],

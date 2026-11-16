@@ -5,9 +5,9 @@ import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
 import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { reflectionGroup, reflectionLightView } from '../../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
-import { encodeMeshShadow } from '../../../../lighting/surfaceCache/lighting/meshShadow.ts'
+import { encodeMeshShadow } from '../../../../lighting/surfaceAtlas/lighting/meshShadow.ts'
 import { waterWantsField } from './fieldShadowWaterNeed.ts'
-import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import type { PagedShadowFrame } from '../../pagedShadow/frame/pagedShadowProject.ts'
 import type { FieldWaterSource } from './fieldShadowWater.ts'
 import { writeParams, type CascadeSun } from './fieldCascadeSuns.ts'
 import { cascadeRun, listRun, preparedAsRun, prepareRun } from './fieldRun.ts'
@@ -70,17 +70,17 @@ function askStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
 
 /**
  * THE SUNS' DISTANCE-FIELD CASCADE ON THE VIEW, while the shadows are classic (`shadowVirtualEnable` off): for each sun of the frame (the first four) that has one
- * (`fieldCascade`), the meshes are culled to the slice of the view's frustum the cascade spans and listed by tile across the sun (the passes of the cards' lists,
- * `encodeMeshShadow`), a ray from each pixel (at `1 / factor` of the image's size, `distanceFieldShadowFullResolution`) is walked through its tile's meshes
+ * (`fieldCascade`), the meshes are culled to the slice of the view's frustum the cascade spans and listed by tile across the sun (the passes of the imprints' lists,
+ * `encodeMeshShadow`), a ray from each pixel (at `1 / factor` of the image's size, `fieldShadowFullResolution`) is walked through its tile's meshes
  * (`fieldShadowTrace`), and the traced image is upsampled and laid into the sun's layer of `sunMask` by the minimum (`fieldShadowUpsample`). Nothing where the
  * switches are off, the scene has no mesh with a field, the view is orthographic or a stage is still compiling. What a run works with is written in place,
  * the view's or this module's: the image's run is one record (`PreparedField`), its groups and passes held.
  *
- * `maskHeld`: the image holds the projection's mask (`vsmProject.ts`), so the mask is not written again; the lists and the run the water's kernels trace are made
+ * `maskHeld`: the image holds the projection's mask (`pagedShadowProject.ts`), so the mask is not written again; the lists and the run the water's kernels trace are made
  * again for the image, while the water asks for them.
  */
 export function encodeFieldShadowSuns(
-  frame: VsmFrame,
+  frame: PagedShadowFrame,
   encoder: GPUCommandEncoder,
   shadows: ShadowValues,
   suns: number,
@@ -125,12 +125,12 @@ export function encodeFieldShadowSuns(
 
 /** How many of the frame's first `suns` suns the cascade runs for (`cascadeRun`): none where the shadows are virtual, the field's
  *  shadowing is off, the view is orthographic or the scene has no mesh with a field. */
-function wantedCascadeSuns(frame: VsmFrame, shadows: ShadowValues, suns: number) {
+function wantedCascadeSuns(frame: PagedShadowFrame, shadows: ShadowValues, suns: number) {
   const objects = frame.rt.distanceFields?.scene?.meshes
   const wanted =
     !shadows.shadowVirtualEnable &&
     shadows.distanceFieldShadowing &&
-    shadows.distanceFieldShadowQuality > 0 &&
+    shadows.fieldShadowQuality > 0 &&
     frame.cam.perspective !== 0 &&
     !!objects &&
     objects.generation > 0 &&

@@ -5,21 +5,21 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  DISTANCE_FIELD_OCCLUSION_RULES,
-  resolveDistanceFieldOcclusion,
-} from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+  FIELD_SKY_OCCLUSION_RULES,
+  resolveFieldSkyOcclusion,
+} from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { createNoFieldRead } from '../view.ts'
 import { sceneBindEntries } from '../sceneBindings.ts'
 import {
   createDfaoState,
-  encodeDistanceFieldOcclusion,
+  encodeFieldSkyOcclusion,
   type DfaoInputs,
 } from './frame.ts'
 import type { DfaoImage } from './params.ts'
 
-// An image of the distance-field occlusion — the global field's cones and the meshes' own, their
+// An image of the field-sky occlusion — the global field's cones and the meshes' own, their
 // tiles listed, the history and the pack — is encoded allocating nothing once its view and groups
 // stand: its uniform worked out into held records (the eye's frame, the cones' directions, the grid,
 // the tiles, the jitter, the frustum's planes walked by index), its programs asked by name with no
@@ -80,7 +80,7 @@ function inputsOf(device: GPUDevice): DfaoInputs {
     vectors: undefined,
     field: createNoFieldRead(device),
     objects,
-    settings: resolveDistanceFieldOcclusion(resolveSettings(DISTANCE_FIELD_OCCLUSION_RULES, {})),
+    settings: resolveFieldSkyOcclusion(resolveSettings(FIELD_SKY_OCCLUSION_RULES, {})),
     image,
     distances: { object: 100, global: 1000 },
     historyCut: false,
@@ -108,7 +108,7 @@ function idleEncoder() {
   } as unknown as GPUCommandEncoder
 }
 
-test('an image of the distance-field occlusion is encoded allocating nothing once its view and groups stand', async () => {
+test('an image of the field-sky occlusion is encoded allocating nothing once its view and groups stand', async () => {
   const { device } = fakeDevice()
   const state = createDfaoState()
   const inputs = inputsOf(device)
@@ -117,7 +117,7 @@ test('an image of the distance-field occlusion is encoded allocating nothing onc
   const draw = (frame: number) => {
     image.frame = frame
     image.temporalIndex = frame & 3
-    return encodeDistanceFieldOcclusion(state, device, encoder, inputs)
+    return encodeFieldSkyOcclusion(state, device, encoder, inputs)
   }
   assert.equal(inputs.settings.objects, true, 'the meshes traced at the default quality')
   draw(0) // asks the programs
@@ -128,7 +128,7 @@ test('an image of the distance-field occlusion is encoded allocating nothing onc
   let other = 0
   const bytes = grown((i) => {
     if (!draw(i)) other++
-  }, [encodeDistanceFieldOcclusion])
+  }, [encodeFieldSkyOcclusion])
   assert.equal(other, 0, 'drawn at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })

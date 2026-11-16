@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   compilesHeld,
   heard,

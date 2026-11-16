@@ -12,9 +12,9 @@ import { REFLECTION_SIDE } from './constants.ts'
  * ended: a hit, which answers them whole (`screen`: the march met a surface it trusts), or a miss left to the scene
  * stage (`left`), which add up to the rays cast.
  *
- * The scene stage counts each ray it takes once, by how its march through the global distance field ended
+ * The scene stage counts each ray it takes once, by how its march through the world field ended
  * (`fates`, `REFLECTION_FATES`, `sceneTrace.ts`): no field to march (`noField`), a surface hit (the cache gave its
- * light; black where no card lights the surface), the ray leaving the scene to the environment, the screen's far trace answering it (`distant`, `wgsl.ts`), or no march
+ * light; black where no imprint lights the surface), the ray leaving the scene to the environment, the screen's far trace answering it (`distant`, `wgsl.ts`), or no march
  * at all because the screen followed the ray to the longest ray; and, for the rays that marched, the steps the march took (`work`: under 8, 16, 32, 64, 128, 256,
  * 512, 1 024, 2 048, 4 096, 8 192, more), their sum (`workSum`) and the longest march (`workMax`, a workgroup's maximum poured by one atomic max).
  *

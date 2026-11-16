@@ -15,17 +15,17 @@ import {
   shadowsOn,
   shadowsWanted,
   unlandShadows,
-} from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { SHADOWS_SLOT, prepareReserveShadowPipelines } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
-import { prepareVsmPipelines } from './vsm/frame/vsmPipelines.ts'
+import { preparePagedShadowPipelines } from './pagedShadow/frame/pagedShadowPipelines.ts'
 import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { prepareShadowPipelines } from '../../frame/prepare/lights.ts'
 
 /** The shadows' code served with no map's program to make. */
 const servedMapsless = () =>
-  servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
+  servedFamily('shadows', async () => ({ passSlot: {}, preparePagedShadowPipelines: () => [] }))
 
 /** A session as the gate reads it: its world's word, its shadow quality, its view's mode, its
  *  lights' state and its own handle of the device. */
@@ -69,7 +69,7 @@ test("the code's ask asks none where the view draws no shadow; before the first 
   const raw = runtimeOf()
   ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
   assert.deepEqual(
-    prepareVsmPipelines(raw, raw.gpu.device!),
+    preparePagedShadowPipelines(raw, raw.gpu.device!),
     [],
     "a raw view's preparation compiles none",
   )
@@ -118,8 +118,8 @@ test("a session closed while its preparation waited for the shadows' code compil
   const asked: string[] = []
   const served = servedFamily('shadows', async () => ({
     passSlot: {},
-    prepareVsmPipelines: () => (asked.push('maps'), []),
-    prepareReserveVsmPipelines: () => (asked.push('reserve'), []),
+    preparePagedShadowPipelines: () => (asked.push('maps'), []),
+    prepareReservePagedShadowPipelines: () => (asked.push('reserve'), []),
   }))
   try {
     const rt = runtimeOf()

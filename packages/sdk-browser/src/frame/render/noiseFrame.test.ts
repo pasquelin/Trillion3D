@@ -1,4 +1,4 @@
-// The noise's clock counts the images drawn since the surface cache's light began, zero before, so that a world which drew one image more
+// The noise's clock counts the images drawn since the surface atlas's light began, zero before, so that a world which drew one image more
 // before the start meets the same noise at its hold as one that did not.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ const world = (frame: number, lighting?: { begunAt?: number } | null, lit = true
   ({
     run: { frame },
     context: {},
-    surfaceCache: lighting === null ? undefined : { lighting },
+    surfaceAtlas: lighting === null ? undefined : { lighting },
     lights: { buffer: lit ? {} : undefined, store: { unlit: false } },
     gpu: {},
   }) as unknown as WebgpuPagesRuntime
@@ -28,7 +28,7 @@ test('two worlds, one drawing an image more before the start, share the clock at
   assert.equal(noiseFrame(cold), noiseFrame(warm))
 })
 
-test('a session with no surface cache follows the image number', () => {
+test('a session with no surface atlas follows the image number', () => {
   assert.equal(noiseFrame(world(41, null)), 41)
 })
 
@@ -47,7 +47,7 @@ test('a session that freezes its temporal sequences reads the noise at zero what
     return rt
   }
   assert.equal(noiseFrame(frozen(278, { begunAt: 11 })), 0)
-  assert.equal(noiseFrame(frozen(41, null)), 0, 'a session with no surface cache')
+  assert.equal(noiseFrame(frozen(41, null)), 0, 'a session with no surface atlas')
   assert.equal(noiseFrame(world(278, { begunAt: 11 })), 267, 'unfrozen: unchanged')
 })
 

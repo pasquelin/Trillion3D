@@ -11,9 +11,9 @@ import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
-import { frameLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
+import { frameLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { shadowsCode } from '../shadows/engine.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
 import {
@@ -36,7 +36,7 @@ import {
   encodeHairLight,
   hairLightGroup,
   hairLightLayout,
-  hairLutSampler,
+  hairTableSampler,
   hairLightPipeline,
   hairLightSide,
   hairSkyPipeline,
@@ -531,8 +531,8 @@ function batchFrameOf(
 ): BatchFrame | undefined {
   const { view, program } = ready
   const { inputs } = view
-  const vsmMasks = rt.lights.vsm && shadowsCode()?.vsmHairMasks(rt.lights.vsm.res)
-  const lightGroup = program.hairGroup(vsmMasks ?? NO_MASKS)
+  const pagedShadowMasks = rt.lights.pagedShadow && shadowsCode()?.pagedShadowHairMasks(rt.lights.pagedShadow.res)
+  const lightGroup = program.hairGroup(pagedShadowMasks ?? NO_MASKS)
   if (!lightGroup) return undefined
   const frame = batchRecord
   frame.rt = rt
@@ -580,7 +580,7 @@ function encodeSampledDraws(
     sampledVolume.settings = inputs.voxel!
   }
   sampledTable.lut = lutView
-  sampledTable.sampler = hairLutSampler(device)
+  sampledTable.sampler = hairTableSampler(device)
   sampledTable.components = inputs.components ?? 0
   return encodeHairSamples(
     rt,

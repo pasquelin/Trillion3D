@@ -4,9 +4,9 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 /**
  * THE ITEMS OF A READER THAT A RUN OF ROOT WRITES CAN HAVE CHANGED, for a poll that walks them
  * alone: the distance fields' placements (`../../lighting/distanceField/objectTracker.ts`) and the
- * surface cache's (`../../lighting/surfaceCache/placements.ts`), as the reference's scenes update
+ * surface atlas's (`../../lighting/surfaceAtlas/placements.ts`), as the reference's scenes update
  * the primitives an update marked alone (`PendingUpdateOperations`,
- * `DistanceFieldObjectManagement.cpp`, `LumenScene.cpp`).
+ *).
  * The writes name ranks of the cut's roots (`rootWritten`, `rootsRevision.ts`); a reader names,
  * for each of its items, the ranks whose writes can change it (`eachOwner`) — a stand-in for a
  * world root the rank it stands for (`standsFor`), an item read from several roots each of theirs.

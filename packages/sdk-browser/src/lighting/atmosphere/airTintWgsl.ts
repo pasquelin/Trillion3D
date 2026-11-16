@@ -16,9 +16,9 @@ import type { AirShape } from './shape.ts'
  * table by (`transmittanceAddress`), blended as a sampler would, and squared, the table holding
  * its square root.
  *
- * The surface cache's cards take the light another way (`airGroundTintOf`): one tint a light, the air's transmittance toward it
- * from 500 m over the ground (the block's `sunTransmittance`, `secondTransmittance`), the same for every texel of every card,
- * so that the cards' light is not a colour a texel.
+ * The surface atlas's imprints take the light another way (`airGroundTintOf`): one tint a light, the air's transmittance toward it
+ * from 500 m over the ground (the block's `sunTransmittance`, `secondTransmittance`), the same for every texel of every imprint,
+ * so that the imprints' light is not a colour a texel.
  *
  * The block names the light buffer (`directLights`) and the light structure (`DirectLight`) as the
  * lighting programs declare them.
@@ -50,7 +50,7 @@ fn airPerPixelLight(rank:u32)->u32{
  if(f32(rank)==slots.x){k=0u;}else if(f32(rank)==slots.y){k=1u;}
  return select(k,2u,k==2u||flags[2u+k]==0.0);
 }
-/** The tint of light \`rank\` for the surface cache's cards: the air's transmittance toward it from 500 m over the ground, one for a
+/** The tint of light \`rank\` for the surface atlas's imprints: the air's transmittance toward it from 500 m over the ground, one for a
  *  light that does not ask for its transmittance per point (its colour is already tinted by it). */
 fn airGroundTintOf(rank:u32)->vec3f{
  let k=airPerPixelLight(rank);

@@ -1,4 +1,4 @@
-// What the frame keeps for the local fog volumes between images (`./encodeLocalFog.ts`, `../../frame/render/localFogGpu.ts`),
+// What the frame keeps for the fog spheres between images (`./encodeLocalFog.ts`, `../../frame/render/localFogGpu.ts`),
 // on the kit's device: the lists' buffer kept while it holds the grid, let go with the last volume even in the
 // image the light buffer is remade, the passes' refusals to compile said to the diagnostics last given.
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
@@ -26,13 +26,13 @@ test('the lists’ buffer is kept while it holds the grid and is not more than t
   const coarse = tilesOf()
   assert.equal(coarse.size, (2 * 9 + 32) * 4)
   // Tiles of 64: three across, two down.
-  Object.assign(rt.context, { localFogVolumeTileSize: 64 })
+  Object.assign(rt.context, { fogSphereTileSize: 64 })
   image([0, 2, 0])
   const fine = tilesOf()
   assert.equal(fine.size, (3 * 2 * 9 + 32) * 4, 'the grid needs more: made again')
   assert.notEqual(fine, coarse)
   // Back to tiles of 128: the buffer holds the grid, and is less than twice what it needs.
-  Object.assign(rt.context, { localFogVolumeTileSize: 128 })
+  Object.assign(rt.context, { fogSphereTileSize: 128 })
   const named = fogReadOf(rt)
   const destroyed = gpu.destroyed.length
   image([0, 2, 0])
@@ -45,7 +45,7 @@ test('the lists’ buffer is kept while it holds the grid and is not more than t
     'and the lists are written',
   )
   // Tiles of 512, one for the view: the buffer is more than twice what it needs, and is made smaller.
-  Object.assign(rt.context, { localFogVolumeTileSize: 512 })
+  Object.assign(rt.context, { fogSphereTileSize: 512 })
   image([0, 2, 0])
   assert.equal(tilesOf().size, (9 + 32) * 4)
   assert.notEqual(tilesOf(), fine)

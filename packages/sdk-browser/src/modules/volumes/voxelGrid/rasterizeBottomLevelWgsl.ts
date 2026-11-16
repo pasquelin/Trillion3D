@@ -49,7 +49,7 @@ var<workgroup> groupFlat:u32;
 var<workgroup> groupBefore:u32;
 
 @compute @workgroup_size(4,4,4)
-fn rasterizeBottomLevelGrid(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
+fn rasterizeLowGrid(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
  let tile=rasterTileOf(block);
  let slot=mortonEncode3(local);
  let running=tile<atomicLoad(&allocators[2]);

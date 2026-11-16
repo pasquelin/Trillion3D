@@ -168,7 +168,7 @@ export const upsamplePipelinesOf = (device: GPUDevice, late: boolean) => [
 export const composePipelinesOf = (device: GPUDevice, scaled: boolean) =>
   scaled ? [...composePipelines(device), ...upsamplePipelines(device)] : composePipelines(device)
 
-/** The farthest distance the nearest depth neighbour compares, in world units (the reference's 2,000,000 cm at `VSM_CM_PER_UNIT` a unit):
+/** The farthest distance the nearest depth neighbour compares, in world units (the reference's 2,000,000 cm at `PAGED_SHADOW_CM_PER_UNIT` a unit):
  *  past it the sky pixels would be taken for point samples by the relative test. */
 const MAX_OPERATION_DISTANCE = 20000
 /** The words of the upsample uniform (`Upsample`, `translucencyComposeWgsl.ts`): four vectors, the last two the depth terms. */

@@ -50,7 +50,7 @@ export const HELD_WITHIN = 400
  *  by default), for a view that draws every image and never holds. Returns the image before the
  *  last, the settled one, the count rendered before it, and whether the engine held it (`held`): a
  *  proof that compares images to the bit asks for a `limit` past the longest history to forget
- *  (the screen probes' and the occlusion's take about sixty images after the last change) and
+ *  (the view probes' and the occlusion's take about sixty images after the last change) and
  *  fails when `held` is false, since an image cut off at the limit depends on when the view's
  *  last change fell. `onFrame` sees every image, the settled one included. */
 export async function untilHeld(

@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pumpOf } from './pump.fixture.ts'
 import { verifyImages } from './barrier/convergeRules.ts'
-import { texturesPending } from '../../lighting/surfaceCache/capture/objectTextures.ts'
+import { texturesPending } from '../../lighting/surfaceAtlas/capture/objectTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 
 test('a pass lands 32 tiles at most, the rest waiting for the next', () => {
@@ -43,7 +43,7 @@ test('a pass that landed colour tiles says so once, however many, and one that l
   assert.equal(said.colour, 2, 'nothing left to land: no signal')
 })
 
-test('a texture counts its tiles that landed: what a view that draws it alone follows, and the cards that wear it', () => {
+test('a texture counts its tiles that landed: what a view that draws it alone follows, and the imprints that wear it', () => {
   const { pump, atlas } = pumpOf(40)
   const entry = atlas.textures[1] as { landed?: number }
   assert.equal(entry.landed, undefined)
@@ -171,7 +171,7 @@ test('the tiles of a finer level than the coarsest are pending for the view but 
   assert.equal(
     texturesPending(counters, slots, { map }),
     false,
-    'the cards read the coarse level: the object is captured',
+    'the imprints read the coarse level: the object is captured',
   )
   const coarse = pumpOf(40, undefined, 2)
   coarse.pump(1)

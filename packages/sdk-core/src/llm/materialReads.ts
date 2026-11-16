@@ -8,7 +8,7 @@
 //   packages/sdk-core/src/physics/matter.ts
 //   packages/sdk-core/src/world/material/postProcessMaterial.ts
 //   packages/sdk-browser/src/session/world/decals.ts
-//   packages/sdk-browser/src/lighting/lightFunction/graphSlot.ts
+//   packages/sdk-browser/src/lighting/lightPattern/graphSlot.ts
 //   packages/sdk-core/src/world/material/graph/outputs.ts
 //   packages/sdk-core/src/world/material/graph/fieldOutputs.ts
 //   packages/sdk-core/src/llm/materialBlend.ts
@@ -26,7 +26,7 @@ import type { MaterialReads } from './types.ts'
 // jscpd:ignore-start
 /**
  * What each kind of material reads, as Unreal's material editor greys out the inputs its domain,
- * blend and shading model leave unused (`IsPropertyActive`, `UMaterial::CanEditChange`): each kind
+ * blend and shading model leave unused (`IsPropertyActive`): each kind
  * (`material.kind`) with its row — the fields by name (`fields()`) and the maps that change what the
  * engine draws or simulates of what wears it in some state of the kind (`MaterialKindReads`) —, what
  * each shading model, each blend, both and a worn graph leave unread of that row, the fields that
@@ -174,7 +174,7 @@ export const MATERIAL_READS: MaterialReads = {
         hair: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         cloth: ['irisMask', 'irisDistance'],
         eye: ['metalness', 'subsurfaceOpacity', 'metalnessMap'],
-        singleLayerWater: ['irisMask', 'irisDistance'],
+        thinWater: ['irisMask', 'irisDistance'],
         thinTranslucent: ['irisMask', 'irisDistance'],
         toon: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         fromMaterialExpression: ['irisMask', 'irisDistance'],
@@ -1392,7 +1392,7 @@ export const MATERIAL_READS: MaterialReads = {
         hair: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         cloth: ['irisMask', 'irisDistance'],
         eye: ['metalness', 'subsurfaceOpacity', 'metalnessMap'],
-        singleLayerWater: ['irisMask', 'irisDistance'],
+        thinWater: ['irisMask', 'irisDistance'],
         thinTranslucent: ['irisMask', 'irisDistance'],
         toon: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         fromMaterialExpression: ['irisMask', 'irisDistance'],
@@ -3470,7 +3470,7 @@ export const MATERIAL_READS: MaterialReads = {
         hair: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         cloth: ['irisMask', 'irisDistance'],
         eye: ['metalness', 'subsurfaceOpacity', 'metalnessMap'],
-        singleLayerWater: ['irisMask', 'irisDistance'],
+        thinWater: ['irisMask', 'irisDistance'],
         thinTranslucent: ['irisMask', 'irisDistance'],
         toon: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         fromMaterialExpression: ['irisMask', 'irisDistance'],
@@ -4155,7 +4155,7 @@ export const MATERIAL_READS: MaterialReads = {
             'displacementMap',
           ],
         },
-        singleLayerWater: {
+        thinWater: {
           additive: [
             'subsurfaceColor',
             'transparent',
@@ -5950,7 +5950,7 @@ export const MATERIAL_READS: MaterialReads = {
       ],
       maps: [],
     },
-    lightFunction: {
+    lightPattern: {
       parameters: [
         'emissive',
         'emissiveIntensity',
@@ -6457,7 +6457,7 @@ export const MATERIAL_READS: MaterialReads = {
         hair: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         cloth: ['irisMask', 'irisDistance'],
         eye: ['metalness', 'subsurfaceOpacity', 'metalnessMap'],
-        singleLayerWater: ['irisMask', 'irisDistance'],
+        thinWater: ['irisMask', 'irisDistance'],
         thinTranslucent: ['irisMask', 'irisDistance'],
         toon: ['subsurfaceOpacity', 'irisMask', 'irisDistance'],
         fromMaterialExpression: ['irisMask', 'irisDistance'],

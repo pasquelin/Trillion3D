@@ -1,7 +1,7 @@
 import { BOUNCE_MAX_LEVELS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import type { BounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
-import { MAX_TRACE_DISTANCE_METRES } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/viewProbeLevels.ts'
+import { MAX_TRACE_DISTANCE_METRES } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { arrayOf, fieldLayout } from '../../gpu/core/fieldLayout.ts'
 
 /** A level of probes, one vector: its lowest cell (`base`) and its cell's side (`spacing`). */
@@ -13,13 +13,13 @@ export const BOUNCE_LEVEL = fieldLayout('BounceLevel', [
 /**
  * `BounceGrid`, one table the writer's words and the shaders' struct are both drawn from
  * (`fieldLayout`): the range (`reach.x`) and the scale of the nearest a probe's ray starts at over its cell's diagonal (`reach.y`), the
- * pre-exposure the radiance cache's light is kept under (`reach.z`, which the trace multiplies the light by) and its inverse (`reach.w`,
+ * pre-exposure the probe cache's light is kept under (`reach.z`, which the trace multiplies the light by) and its inverse (`reach.w`,
  * which a read of the cache multiplies by), the sizes
  * of the levels (`counts`: cells along a side, levels, cells a level, probes in the pool), the frame state
  * (`frame`: the image's noise phase, which the rays, the marks and the cache's dither turn on — the lighting's (`lightingPhase`), so that
  * a view at rest holds the canonical one whatever image the probes were rigged at —, the probes dispatched — written by the GPU: the pool's
  * last pass puts the count of the probes it queued there (`../../modules/bounce/pool/poolWgsl.ts`) —, the pool's own image count, which its stamps keep
- * ages by), the eye (`eye`, the light functions' fade is measured
+ * ages by), the eye (`eye`, the light patterns' fade is measured
  * from), the direction the view looks along (`forward`: its xyz; its w is one under an orthographic view, where a distance to the camera is
  * measured along it, zero under a perspective one), then every level the declared count holds.
  */
@@ -75,7 +75,7 @@ export function createBounceUniform(device: GPUDevice, cascades: BounceCascades)
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
   floats[G.reach] = MAX_TRACE_DISTANCE_METRES
-  floats[G.reach + 1] = SCREEN_PROBE_CONSTANTS.radianceProbeMinTraceScale
+  floats[G.reach + 1] = VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale
   floats[G.reach + 2] = floats[G.reach + 3] = 1
   integers.set([cascades.size, cascades.levels.length, cascades.cells, cascades.probes], G.counts)
   const upload = () => device.queue.writeBuffer(buffer, 0, packed)
@@ -84,7 +84,7 @@ export function createBounceUniform(device: GPUDevice, cascades: BounceCascades)
   upload()
   return {
     buffer,
-    /** Encoded-frame state: the range of the rays (`screenProbeMaxTraceDistance`), the scale of the nearest they start at (`minTraceScale`), the
+    /** Encoded-frame state: the range of the rays (`viewProbeMaxTraceDistance`), the scale of the nearest they start at (`minTraceScale`), the
      *  pre-exposure the cache's light is kept under (`preExposure`), the pool's image count (`frame`) and the image's noise phase (`phase`), the eye, the direction an orthographic view looks along (`forward`, none under a perspective one), then the levels; the
      *  count of the probes queued is the GPU's to write. */
     write(

@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FLOOR_SKY, FLOOR_EYE, FLOOR_READS, floorProbes } from './floorProbes.fixture.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { createMarkSurface } from './pool/marks.ts'
 import { POOL_WORK } from './pool/poolLayout.ts'
 
@@ -117,7 +117,7 @@ test("the probes the pass queued are the GPU's to count: every dispatch over the
     gpu.dispatches.some((dispatch) => dispatch.entryPoint === 'finishQueue'),
     'the pool writes them last',
   )
-  // The radiance cache makes their maps in a pass of its own, each dispatch over them taking its group count from a buffer.
+  // The probe cache makes their maps in a pass of its own, each dispatch over them taking its group count from a buffer.
   probes.cache.flush(encoder)
   const maps = gpu.dispatches.filter((dispatch) =>
     ['generateTiles', 'filterMaps'].includes(dispatch.entryPoint ?? ''),
@@ -219,7 +219,7 @@ test('every image marks the cells it reads in a pass of its own, their probes co
   )
 })
 
-test('an image that cast screen probes marks the cells from their points, not from the pixels it drew', async () => {
+test('an image that cast view probes marks the cells from their points, not from the pixels it drew', async () => {
   const floor = await floorProbes(false)
   const { gpu, probes, encoder } = floor
   const view = (format: GPUTextureFormat) =>
@@ -244,9 +244,9 @@ test('an image that cast screen probes marks the cells from their points, not fr
   assert.ok(!entries.includes('markImage'))
 })
 
-test('a closed series finds work again when a level that casts is chosen: the radiance cache is made, every probe is traced anew; given back where no screen probe reads it', async () => {
+test('a closed series finds work again when a level that casts is chosen: the probe cache is made, every probe is traced anew; given back where no view probe reads it', async () => {
   let level: 'off' | 'ultra' = 'off'
-  const floor = await floorProbes(true, () => screenProbeSettings({ screenProbes: level }))
+  const floor = await floorProbes(true, () => viewProbeSettings({ viewProbes: level }))
   const { probes, encoder } = floor
   probes.restart()
   await closeSeries(floor, { live: 3 })
@@ -265,7 +265,7 @@ test('a closed series finds work again when a level that casts is chosen: the ra
 })
 
 test('a change of the pre-exposure the light is cached under is taken before the image’s pass: the maps are made again and the series opens at once, so that the pass is the full update and the table never names a map the update leaves empty', async () => {
-  const floor = await floorProbes(true, () => screenProbeSettings({ screenProbes: 'ultra' }))
+  const floor = await floorProbes(true, () => viewProbeSettings({ viewProbes: 'ultra' }))
   const { probes, encoder } = floor
   probes.restart()
   await closeSeries(floor, { live: 3 })

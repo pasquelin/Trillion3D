@@ -14,7 +14,7 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import { controlsLoop, controlsPawnSwitch, worldControlsHandle } from './controls/controlsHandle.ts'
+import { controlsLoop, controlsAvatarSwitch, worldControlsHandle } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
@@ -38,7 +38,7 @@ import { createEffectsLife } from '../../modules/effects/world/engine.ts'
 import { createGuidesLife } from '../../modules/guides/engine.ts'
 import { createDeformationLife } from '../../modules/deformation/world/engine.ts'
 import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
-import { createPartitionLife } from '../../modules/worldPartition/life/engine.ts'
+import { createPartitionLife } from '../../modules/worldGrid/life/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
@@ -151,7 +151,7 @@ function worldLoaderOf(
 }
 
 /** The world's `world.controls` (`worldControlsHandle`) over its camera, its physics' character and
- *  its guides: a pawn's callback that throws is its `diagnostic.error`, never the end of a change. */
+ *  its guides: a avatar's callback that throws is its `diagnostic.error`, never the end of a change. */
 const worldControlsOf = (
   options: WorldOptions,
   state: WorldState,
@@ -294,7 +294,7 @@ const slotTurned =
   }
 
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
- *  functions', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
+ *  patterns', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
  *  the world's open session follows the word of the module `name` (`Engine.followModule`) — off,
  *  what it holds of the module given back; on, its views drawn again where the module has
  *  something to draw — and is asked an image where the follow says it may change: a stop that held
@@ -317,7 +317,7 @@ const followTurned =
  *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
  *  (`slotTurned`, the instruments' row being the debug views') — off also as a session opens after
  *  the stop (`SlotLife.opened`) —, and those the renderer's own frame fills for — the light
- *  profiles, the light functions, the rect light pictures, the virtual textures' streaming and the
+ *  profiles, the light patterns, the rect light pictures, the virtual textures' streaming and the
  *  baked light —, each turn followed by the open session (`followTurned`). One for every module of
  *  the table, in its order. */
 const worldSlotLivesOf = (
@@ -402,7 +402,7 @@ function modulesWithLives(
         () => modules.page.state('foliage').by,
       ),
       // The page's partition let go at its stop, the HLOD actors turned through the world's feed.
-      worldPartition: createPartitionLife(
+      worldGrid: createPartitionLife(
         partition,
         () => runtime().invalidate(),
         () => parts.state.disposed,
@@ -481,7 +481,7 @@ function builtParts(
     loading: loader.loading,
     flying: loader.flying,
     step: () => ahead(controls),
-    pawns: () => loop,
+    avatars: () => loop,
     headless,
   })
   taken.push(runtime)
@@ -492,7 +492,7 @@ function builtParts(
   worldMixerView(scene, canvas, () => state.camera)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
   const loop = controlsLoop(controls)
-  modules.bindPawn(controlsPawnSwitch(controls))
+  modules.bindAvatar(controlsAvatarSwitch(controls))
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics, modules.animation))
   const live = liveOf(state, runtime)

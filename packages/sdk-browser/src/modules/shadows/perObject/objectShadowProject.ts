@@ -19,8 +19,8 @@ import {
   hizLevelZeroEntries,
 } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
-import { capsuleDepthTerms } from '../capsuleShadows/plan.ts'
-import { VSM_SUN_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { capsuleDepthTerms } from '../bodyShadows/plan.ts'
+import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import {
   OBJECT_SHADOW_PARAM_FLOATS,
   OBJECT_SHADOW_PROJECT_BINDINGS as B,
@@ -57,7 +57,7 @@ const programs = oncePerDevice((device) => {
     computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
     ...hizLevelZeroEntries(B.depth, stage),
     ...(sun
-      ? [computeStorageTextureEntry(B.sunMask, VSM_SUN_MASK_FORMAT, 'read-write', '2d-array')]
+      ? [computeStorageTextureEntry(B.sunMask, PAGED_SHADOW_SUN_MASK_FORMAT, 'read-write', '2d-array')]
       : []),
   ]
   const localLayout = device.createBindGroupLayout({
@@ -118,7 +118,7 @@ export interface ProjectionImage {
 
 /** The range of a light's subjects in the subjects buffer, and the slot of the uniform buffer its draw reads. */
 interface ProjectionRange {
-  /** The id of the light the range belongs to (`VsmProjectionLight.mapId`). */
+  /** The id of the light the range belongs to (`PagedShadowProjectionLight.mapId`). */
   light: number
   first: number
   count: number

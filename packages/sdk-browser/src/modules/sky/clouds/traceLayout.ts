@@ -177,7 +177,7 @@ export interface CloudTraceImage {
    *  lamps light the cloud (`quality.cloudLocalLights`). */
   viewProjection?: ArrayLike<number>
   lightGridCells?: readonly [number, number]
-  /** The sun's channel in the shadow maps' view (`VsmProjectionView.lights`), given when the sun
+  /** The sun's channel in the shadow maps' view (`PagedShadowProjectionView.lights`), given when the sun
    *  casts shadows on the clouds and the quality reads the sun's shadow map. */
   sunShadowChannel?: number
   /** The pre-exposure the image's light is written multiplied by (`PreExposure.now`): the traced

@@ -9,7 +9,7 @@
  * this engine has.
  */
 import { SKY_PRESET_LEVELS } from '../modules/sky/engine.ts'
-import { SCREEN_PROBE_PRESET_LEVELS } from '../bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_PRESET_LEVELS } from '../bounce/viewProbeLevels.ts'
 import { AMBIENT_OCCLUSION_PRESET_LEVELS } from '../contracts/ambientOcclusionOptions.ts'
 import { BLOOM_PRESET_LEVELS } from '../contracts/bloomRules.ts'
 import { GAUSSIAN_BLUR_PRESET_LEVELS } from '../contracts/gaussianBlurRules.ts'
@@ -22,8 +22,8 @@ import { REFLECTION_PRESET_LEVELS } from '../contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../contracts/shadowOptions.ts'
 import { TEXTURE_FILTERING_PRESET_LEVELS } from '../contracts/textureFilteringOptions.ts'
 import { SUBSURFACE_SCATTERING_PRESET_LEVELS } from '../contracts/subsurfaceScatteringOptions.ts'
-import { TRANSLUCENCY_GI_PRESET_LEVELS } from '../contracts/translucencyGiOptions.ts'
-import { TRANSLUCENCY_VOLUME_PRESET_LEVELS } from '../contracts/translucencyVolumeOptions.ts'
+import { TRANSLUCENT_BOUNCE_PRESET_LEVELS } from '../contracts/translucentBounceOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS } from '../contracts/translucentLightVolumeOptions.ts'
 import { VOLUMETRIC_FOG_PRESET_LEVELS } from '../contracts/volumetricFogOptions.ts'
 import { FOLIAGE_PRESET_LEVELS } from '../contracts/foliageOptions.ts'
 import { QUALITY_GROUPS, type QualityGroup, type RenderSettingValue } from './renderSettings.ts'
@@ -78,28 +78,28 @@ export const QUALITY_LEVELS: QualityLevels = {
   },
   // The sky's effects levels write the atmosphere's eleven settings (`SKY_PRESET_LEVELS`): the
   // reference's levels 0, 1 and 2, and the fifth; the clouds' and the sky light's other settings stay
-  // at their defaults at every level. They write the translucency lighting volume's cells a side and
-  // its blur too (`TRANSLUCENCY_VOLUME_PRESET_LEVELS`): the first two levels' alone.
+  // at their defaults at every level. They write the translucent light volume's cells a side and
+  // its blur too (`TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS`): the first two levels' alone.
   effects: {
     smooth: {
       ...SKY_PRESET_LEVELS.effects.smooth,
-      ...TRANSLUCENCY_VOLUME_PRESET_LEVELS.smooth,
+      ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.smooth,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.smooth,
     },
     balanced: {
       ...SKY_PRESET_LEVELS.effects.balanced,
-      ...TRANSLUCENCY_VOLUME_PRESET_LEVELS.balanced,
+      ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.balanced,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.balanced,
     },
     fine: {
       ...SKY_PRESET_LEVELS.effects.fine,
-      ...TRANSLUCENCY_VOLUME_PRESET_LEVELS.fine,
+      ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.fine,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.fine,
     },
     max: {},
     cinematic: {
       ...SKY_PRESET_LEVELS.effects.cinematic,
-      ...TRANSLUCENCY_VOLUME_PRESET_LEVELS.cinematic,
+      ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.cinematic,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.cinematic,
     },
   },
@@ -175,37 +175,37 @@ export const QUALITY_LEVELS: QualityLevels = {
     max: {},
     cinematic: { ...SHADOW_PRESET_LEVELS.cinematic, ...VOLUMETRIC_FOG_PRESET_LEVELS.cinematic },
   },
-  // The indirect light's levels write the screen probes' level (`SCREEN_PROBE_LEVELS`) and the sky light's intensity factor (`SKY_PRESET_LEVELS`): the two coarser
+  // The indirect light's levels write the view probes' level (`VIEW_PROBE_LEVELS`) and the sky light's intensity factor (`SKY_PRESET_LEVELS`): the two coarser
   // presets read the world's probes alone (`off`), the one below the top the `high` level, the top the
   // default one; and the reflections' level (`REFLECTION_LEVELS`): the coarsest preset traces none (`off`),
   // the next two the `high` level (every source, in blocks of two pixels), the top the default one; the cinematic preset writes the level of
   // its own name for both; the other settings of both stay at their defaults at every level. They write the translucency global
-  // illumination volume's cells a side, march and filter too (`TRANSLUCENCY_GI_PRESET_LEVELS`).
+  // illumination volume's cells a side, march and filter too (`TRANSLUCENT_BOUNCE_PRESET_LEVELS`).
   indirectLight: {
     smooth: {
-      ...SCREEN_PROBE_PRESET_LEVELS.smooth,
+      ...VIEW_PROBE_PRESET_LEVELS.smooth,
       ...SKY_PRESET_LEVELS.indirectLight.smooth,
       ...REFLECTION_PRESET_LEVELS.smooth,
-      ...TRANSLUCENCY_GI_PRESET_LEVELS.smooth,
+      ...TRANSLUCENT_BOUNCE_PRESET_LEVELS.smooth,
     },
     balanced: {
-      ...SCREEN_PROBE_PRESET_LEVELS.balanced,
+      ...VIEW_PROBE_PRESET_LEVELS.balanced,
       ...SKY_PRESET_LEVELS.indirectLight.balanced,
       ...REFLECTION_PRESET_LEVELS.balanced,
-      ...TRANSLUCENCY_GI_PRESET_LEVELS.balanced,
+      ...TRANSLUCENT_BOUNCE_PRESET_LEVELS.balanced,
     },
     fine: {
-      ...SCREEN_PROBE_PRESET_LEVELS.fine,
+      ...VIEW_PROBE_PRESET_LEVELS.fine,
       ...SKY_PRESET_LEVELS.indirectLight.fine,
       ...REFLECTION_PRESET_LEVELS.fine,
-      ...TRANSLUCENCY_GI_PRESET_LEVELS.fine,
+      ...TRANSLUCENT_BOUNCE_PRESET_LEVELS.fine,
     },
     max: {},
     cinematic: {
-      ...SCREEN_PROBE_PRESET_LEVELS.cinematic,
+      ...VIEW_PROBE_PRESET_LEVELS.cinematic,
       ...SKY_PRESET_LEVELS.indirectLight.cinematic,
       ...REFLECTION_PRESET_LEVELS.cinematic,
-      ...TRANSLUCENCY_GI_PRESET_LEVELS.cinematic,
+      ...TRANSLUCENT_BOUNCE_PRESET_LEVELS.cinematic,
     },
   },
   // The foliage's levels write the share of the copies that scale with the density drawn and the

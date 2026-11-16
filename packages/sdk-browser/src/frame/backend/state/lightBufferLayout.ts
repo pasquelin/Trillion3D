@@ -16,7 +16,7 @@ import { SKIN_TABLE_TEXELS } from '../../../../../sdk-core/src/lighting/skinTabl
 import { SHEEN_LTC_SIZE } from '../../../../../sdk-core/src/lighting/sheenLtc.ts'
 
 /** Bytes before the light slots (`DirectLights`): the header, the environment's irradiance and fog,
- *  the atmosphere's regions and the local fog volumes' block (`../../../lighting/atmosphere/layout.ts`), then
+ *  the atmosphere's regions and the fog spheres' block (`../../../lighting/atmosphere/layout.ts`), then
  *  the fitted lobe of the rectangles, two `vec4f` per cell. */
 export const HEAD_BYTES = SCENE_LIGHT_HEADER_FLOATS * 4
 const ATMOSPHERE_BYTES_AT = HEAD_BYTES + SCENE_ENVIRONMENT_FLOATS * 4,
@@ -34,7 +34,7 @@ export const LIGHT_BUFFER_AT = {
   atmosphere: ATMOSPHERE_BYTES_AT,
   /** The fog volume's view block, which the CPU writes each image its volume is built. */
   fogView: ATMOSPHERE_BYTES_AT + FOG_VIEW_REGION_AT,
-  /** The local fog volumes' block, which the CPU writes each image the view draws one (`../../../modules/fog/localFogView.ts`). */
+  /** The fog spheres' block, which the CPU writes each image the view draws one (`../../../modules/fog/localFogView.ts`). */
   localFog: ATMOSPHERE_BYTES_AT + LOCAL_FOG_REGION_AT,
   ltc: LTC_BYTES,
   /** The preintegrated skin table, a word a texel. */

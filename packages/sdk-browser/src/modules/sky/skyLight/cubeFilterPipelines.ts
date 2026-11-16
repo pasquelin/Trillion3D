@@ -12,7 +12,7 @@ import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 import type { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 
 /**
- * THE CUBE'S MIPS, ROUGHNESS FILTER AND HARMONICS' SUMS, the passes every capture of a cube shares — the sky light's and a reflection
+ * THE CUBE'S MIPS, ROUGHNESS FILTER AND HARMONICS' SUMS, the passes every capture of a cube shares — the sky light's and a cube
  * capture's: the layouts, and the four compute stages (`downsample`, `convolve`, and the harmonics summed from the filtered cube,
  * `irradiance`, or from the captured cube's mips, `capturedIrradiance`).
  */

@@ -18,7 +18,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gatedDevice } from './gatedDevice.fixture.ts'
 import { computeDescriptor, fakeClock, refusingDevice, triangle } from './fullscreen.fixture.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
-import { createKernel } from '../surfaceCache/kernel.ts'
+import { createKernel } from '../surfaceAtlas/kernel.ts'
 import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 test('an asked pipeline compiles off the thread once, the frames waiting until it landed', async () => {
@@ -215,7 +215,7 @@ test('no new module makes a pipeline synchronously', () => {
   )
 })
 
-test('a prepared pipeline, compute stages and a surface cache kernel keep fast properties, compiled', async () => {
+test('a prepared pipeline, compute stages and a surface atlas kernel keep fast properties, compiled', async () => {
   const { device } = fakeDevice()
   for (let made = 0; made < 2; made++) {
     const render = preparedPipeline(device, triangle(`fast ${made}`)),

@@ -19,7 +19,7 @@ export const SELECTION_SHOWN_ABOVE = 0.75
 /**
  * THE SELECTION'S MASK (`selectionMask.ts`), which the outline lines
  * (`../../modules/effects/outline/outlineWgsl.ts`), as Unreal's editor draws its selection again
- * (`PostProcessSelectionOutline.cpp`, `Nanite::DrawEditorSelection`): the rows of the chosen roots
+ * (`Nanite::DrawEditorSelection`): the rows of the chosen roots
  * the GPU cut submitted this image, listed apart (`selectionRowsWgsl.ts`: `selectionRows` holds the
  * command, then one entry an instance, `row · perRow + batch`, of `corners` corners), drawn again with
  * the camera's matrix, the image's jitter taken off, into a mask the size of the selection's

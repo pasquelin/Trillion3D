@@ -41,7 +41,7 @@ import { FOG_LOCAL_MEDIUM_WGSL } from './localWgsl.ts'
  * times the extinction scale; the particles scatter the particle colour's share of what they
  * extinguish; the glow is the medium's own light, which follows the medium's density where the fog is
  * made to match the volume (`FOG_VOLUME_FLAG.matches`): the glow in the fog's unit times the density
- * in that unit, per centimetre. The local fog volumes add theirs (`fogLocalMedium`). The objects of the volume material
+ * in that unit, per centimetre. The fog spheres add theirs (`fogLocalMedium`). The objects of the volume material
  * domain add to it what the voxelisation held for the cell (`../../modules/fog/voxelWgsl.ts`): their scattering to
  * the particles', their extinction to the extinction, their emissive light to the glow.
  */
@@ -125,7 +125,7 @@ fn fogSampleOffset(cell:vec3u,s:u32)->vec3f{
 }`,
 )
 
-/** What the cells read of the local fog volumes (`localFogMedium`): read at the cell's sample, the
+/** What the cells read of the fog spheres (`localFogMedium`): read at the cell's sample, the
  *  distances of its front and back from the eye telling what the volumes' start distances cut; nothing
  *  where the run keeps them out of the volume. */
 const LOCAL_MEDIUM_TEXT = `fn fogLocalMedium(cell:vec3u,offset:vec3f)->LocalFogMedium{
@@ -138,7 +138,7 @@ const LOCAL_MEDIUM_TEXT = `fn fogLocalMedium(cell:vec3u,offset:vec3f)->LocalFogM
 }
 `
 
-/** The cell's medium with what the local fog volumes add to it. */
+/** The cell's medium with what the fog spheres add to it. */
 const LOCAL_MEDIUM_ADDED = `
  let added=fogLocalMedium(cell,offset);
  scattering+=vec4f(added.scattering,added.extinction);
@@ -146,8 +146,8 @@ const LOCAL_MEDIUM_ADDED = `
 
 const grids = new Map<boolean, ReturnType<typeof wgslBlock>>()
 
-/** What the cells read of the scene: the depth buffer, the medium, the local fog volumes' unless `local` is
- *  false (the project switch `localFogVolumeSupport`): the grid then holds none of their code. */
+/** What the cells read of the scene: the depth buffer, the medium, the fog spheres' unless `local` is
+ *  false (the project switch `fogSphereSupport`): the grid then holds none of their code. */
 export function fogGridWgsl(local: boolean) {
   let grid = grids.get(local)
   if (!grid) grids.set(local, (grid = gridBlock(local)))

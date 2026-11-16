@@ -82,7 +82,7 @@ function flushState(adopts?: () => boolean, armed = true) {
     },
     // The unlit view: the frame entry asks no program of the device (`askGlobalPasses`).
     lights: { store: { unlit: true, unlitAsked: true, count: 0 } },
-    // No bounce asked: the frame entry asks no screen probes' program (`screenProbesCast`).
+    // No bounce asked: the frame entry asks no view probes' program (`viewProbesCast`).
     bounce: { wanted: false },
     // One view, the main one: the primed pyramid is off by default (`askPrimeHiz`).
     views: { active: main, main },

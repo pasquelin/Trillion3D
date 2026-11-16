@@ -137,7 +137,7 @@ test("a source's shapes: a radius of its own, a point off its node, a sector alo
   frame(set, { revision: 11, sources: [ahead] })
   assert.equal(set.meets(box(0, -200), 0, grids[0]), true, '200 m ahead')
   assert.equal(set.meets(box(0, -141), 0, grids[0]), false, 'not where the pitch would put it')
-  // Projected in 2D as the reference's `bProjectIn2D`: a shape's own height dropped — it stands at
+  // Projected in 2D as the reference's: a shape's own height dropped — it stands at
   // its node's —, its axis turned by its yaw alone — one straight down heads the node's forward.
   const lifted = sourceAt(0, 7, 0, { shapes: [shape({ location: [0, 300, 0] })] })
   frame(set, { revision: 12, sources: [lifted] })

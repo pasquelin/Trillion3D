@@ -1,15 +1,15 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS,
+  WORLD_FIELD_MAX_CLIPMAPS,
+  WORLD_FIELD_PAGE_RESOLUTION,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
 import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL, COVERAGE_FETCH_WGSL } from './atlasFetchWgsl.ts'
 
 /**
- * THE GLOBAL DISTANCE FIELD'S READS: the distance to the nearest surface around a position, from
+ * THE WORLD FIELD'S READS: the distance to the nearest surface around a position, from
  * the clipmaps the field is composited into (`globalUpdate.ts`), and the cone trace of the sky's
  * occlusion that reads it.
  *
@@ -38,16 +38,16 @@ import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL, COVERAGE_FETCH_WGSL } from './at
  * whose `clipmaps` is 0 answers as a scene with no distance field does: nothing occludes.
  */
 
-const MAX = GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS
-const PAGE = GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION
-const INFLUENCE = GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS
+const MAX = WORLD_FIELD_MAX_CLIPMAPS
+const PAGE = WORLD_FIELD_PAGE_RESOLUTION
+const INFLUENCE = WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS
 
 /** The view block: per clipmap its translated centre and half-extent, its position-to-volume
  *  coordinate (add in `xyz`, multiply in `w`), its position-to-mip coordinate (scale then bias, the
  *  mip's first and last usable layer in their `w`); then the clipmaps held, the pages along a
  *  clipmap, the texel of the volume (one over its voxels), the farthest a cone is traced, the mip
  *  divider and the distance at which the pages take over from the mip, the sky light's occlusion
- *  distance for the global field, the most steps of a ray in a clipmap (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`)
+ *  distance for the global field, the most steps of a ray in a clipmap (`WORLD_FIELD_TRACE_MAX_STEPS`)
  *  and the options of a ray marched through it (`globalTraceWgsl.ts`: the expand scales of the pages the
  *  meshes cover and of those only two-sided meshes reach, the scale of the least step in the latter, the
  *  two thresholds of the dithered transparency), the word of the page atlas's buffer the coverage atlas begins at, the translation
@@ -225,9 +225,9 @@ fn gdfSkyVisibility(p:vec3f,up:vec3f)->f32{
 /** The reads, over the bindings `first` on from the group `group`. `filterableMip` is whether the mip is read through
  *  the hardware's filter, on a device with `float32-filterable` (`hasFloat32Filterable`): one fetch of the sampler at
  *  `first + 5`; else by hand, eight loads. The layout of the same program says the same (`globalReadLayoutEntries`). */
-export function globalDistanceFieldReadWgsl(group: number, first: number, filterableMip: boolean) {
+export function worldFieldReadWgsl(group: number, first: number, filterableMip: boolean) {
   return wgslBlock(
-    `GLOBAL_DISTANCE_FIELD_READ_WGSL ${group}, ${first}, ${filterableMip}`,
+    `WORLD_FIELD_READ_WGSL ${group}, ${first}, ${filterableMip}`,
     [
       GDF_VIEW_STRUCT_WGSL,
       GDF_CONE_WGSL,

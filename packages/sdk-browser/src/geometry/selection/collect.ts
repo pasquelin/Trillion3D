@@ -62,7 +62,7 @@ function rootsOf(drawn: Drawn, placed: readonly Placed[], roots: ClusterRoot<Pag
       boxes: true,
       parked,
       placement,
-      // The surface its placement wears (`worn`), which the surface cache's cards are captured with.
+      // The surface its placement wears (`worn`), which the surface atlas's imprints are captured with.
       worn: { surface },
       // How far its GPU deformation can move a vertex, measured by the compiler (#357).
       ...(primitive.deformation ? { deformation: primitive.deformation } : {}),
@@ -111,7 +111,7 @@ export function createCollector(
     /** The compiled meshes that have a distance field (`distanceFieldMeshes`): their pages carry
      *  `PageRec.distanceField` where their source casts a shadow. */
     distanceFieldMeshes?: ReadonlySet<number>
-    /** Whether a mesh cut at run time that has a tree gets a field built for it (`runtimeMeshDistanceFields`): its pages carry the flag too. */
+    /** Whether a mesh cut at run time that has a tree gets a field built for it (`runtimeMeshFields`): its pages carry the flag too. */
     runtimeDistanceFields?: boolean
   } = {},
 ) {

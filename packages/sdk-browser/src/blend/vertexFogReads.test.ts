@@ -1,9 +1,9 @@
 // What a scene's surfaces make the programs hold: the fog laid per vertex only where some surface takes it so
-// (`fogVertexOf`), and the translucency lighting volume only where it lights a layer (`translucencyVolumeOf`).
+// (`fogVertexOf`), and the translucent light volume only where it lights a layer (`translucentLightVolumeOf`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fogVertexOf, type BlendedSurface } from './pipelines.ts'
-import { translucencyVolumeOf } from '../materials/surface/blendLightSource.ts'
+import { translucentLightVolumeOf } from '../materials/surface/blendLightSource.ts'
 import { cloudVertexText } from './cloudVertexText.ts'
 import { locationsOf } from './vertexLocations.fixture.ts'
 import { blendShader } from './shader.ts'
@@ -24,8 +24,8 @@ test('the fog is laid per vertex only where a surface takes it so', () => {
 })
 
 test('the volume is read only by a lit translucent or additive layer its mode and shading model light', () => {
-  assert.equal(translucencyVolumeOf([item({})]), true)
-  assert.equal(translucencyVolumeOf([item({ blending: 'additive' })]), true)
+  assert.equal(translucentLightVolumeOf([item({})]), true)
+  assert.equal(translucentLightVolumeOf([item({ blending: 'additive' })]), true)
   for (const other of [
     { blending: 'alphaComposite' },
     { blending: 'alphaHoldout' },
@@ -37,9 +37,9 @@ test('the volume is read only by a lit translucent or additive layer its mode an
     { translucencyLighting: 'forward' },
     { shadingModel: 4 },
   ])
-    assert.equal(translucencyVolumeOf([item(other)]), false, JSON.stringify(other))
+    assert.equal(translucentLightVolumeOf([item(other)]), false, JSON.stringify(other))
   assert.equal(
-    translucencyVolumeOf([item({}, true)]),
+    translucentLightVolumeOf([item({}, true)]),
     false,
     'a transmissive layer keeps its lighting',
   )
@@ -56,7 +56,7 @@ test('a program without the vertex fog holds none of its lanes, with it one extr
 test('a layer is lit by its material’s mode alone, whatever its blending mode: forward by the declared lights, a volume mode by none, and by the volume only in a normal or additive layer of a model it lights', () => {
   const lightsOf = (code: string) => /fn blendLightsOf[\s\S]*?\n}\n/.exec(code)![0]
   const plain = lightsOf(blendShader({}))
-  const volume = lightsOf(blendShader({}, { translucencyVolume: true }))
+  const volume = lightsOf(blendShader({}, { translucentLightVolume: true }))
   for (const text of [plain, volume]) {
     assert.match(
       text,
@@ -66,15 +66,15 @@ test('a layer is lit by its material’s mode alone, whatever its blending mode:
     assert.match(text, /return vec3f\(0\.0\);\n\}/)
   }
   assert.ok(
-    !plain.includes('translucencyVolumeLight'),
+    !plain.includes('translucentLightVolumeLight'),
     'no volume code: no volume light, not forward',
   )
   assert.match(
     volume,
-    /if\(BLEND_LIGHTING==L_VOLUME&&\(BLEND_MODE==\d+u\|\|BLEND_MODE==\d+u\)&&!lightlessLane\(flags\)\)\{\n\s+return translucencyVolumeLight\(/,
+    /if\(BLEND_LIGHTING==L_VOLUME&&\(BLEND_MODE==\d+u\|\|BLEND_MODE==\d+u\)&&!lightlessLane\(flags\)\)\{\n\s+return translucentLightVolumeLight\(/,
   )
   // One module, the lighting program a pipeline constant: the declared lights only where it is forward, the lit path closed where unlit.
-  const module = blendShader({}, { translucencyVolume: true })
+  const module = blendShader({}, { translucentLightVolume: true })
   assert.match(module, /override BLEND_LIGHTING:u32=0u;/)
   assert.match(
     module,

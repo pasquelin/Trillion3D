@@ -17,9 +17,9 @@ import {
   pipelinesSettled,
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
-import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
+import { createPagedShadowResources } from '../../lighting/shadows/pagedShadow/resources.ts'
 import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
-import { vsmRenderContext } from '../../modules/shadows/vsm/engine.ts'
+import { pagedShadowRenderContext } from '../../modules/shadows/pagedShadow/engine.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import { createPresentClasses, noteClass } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -98,11 +98,11 @@ test('a kind of light that starts casting tessellated shadows after the first im
   const landings: number[] = []
   const context = { tessellationShadowsDirectional: false, tessellationShadowsLocal: false }
   // The maps hold a raster context for the session's graph outputs.
-  const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
-  vsmRenderContext(res, device, shadowPageLayout(device), NO_RASTERS)
+  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
+  pagedShadowRenderContext(res, device, shadowPageLayout(device), NO_RASTERS)
   const rt = displacedRuntime({
     context,
-    lights: { vsm: { res } },
+    lights: { pagedShadow: { res } },
     resourcesChanged: (cause) => void landings.push(cause),
   })
   // The session's preparation, no kind of light casting tessellated shadows: its programs landed,

@@ -51,7 +51,7 @@ export function writeHairViewBlock(
  * scale), the position offset and the radius, the material of the instance, its point count and
  * whether its group was built for strips; then what the material pass reads: the default strand
  * material's colour and roughness, its specular and backlit share, the flags of the strands (`flags`,
- * `HAIR_FLAG`, the project's with the group's own settings over them, `hairGroupFlags`), a word no pass reads, its object's lighting channels and the macro group it lies in.
+ * `HAIR_FLAG`, the project's with the group's own settings over them, `hairGroupFlags`), a word no pass reads, its object's light groups and the macro group it lies in.
  */
 export function writeHairInstanceBlock(
   words: Words,
@@ -101,14 +101,14 @@ export function writeHairInstanceBlock(
 }
 
 /** The flags every strand of an image carries (`HAIR_FLAG`), from the settings: whether the strands
- *  light the scene behind them, are drawn stable, cast contact shadows and render custom depth. */
+ *  light the scene behind them, are drawn stable, cast contact shadows and render marked depth. */
 export const hairFlagsOf = (
   scatterSceneLight: boolean,
   stableRaster: boolean,
   castContactShadow: boolean,
-  renderCustomDepth: boolean,
+  renderMarkedDepth: boolean,
 ) =>
   (scatterSceneLight ? HAIR_FLAG.scatterSceneLight : 0) |
   (stableRaster ? HAIR_FLAG.stableRaster : 0) |
   (castContactShadow ? HAIR_FLAG.castContactShadow : 0) |
-  (renderCustomDepth ? HAIR_FLAG.renderCustomDepth : 0)
+  (renderMarkedDepth ? HAIR_FLAG.renderMarkedDepth : 0)

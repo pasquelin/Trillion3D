@@ -3,7 +3,7 @@ import { createSpanAllocator } from '../../../../math/src/sequence/spanAllocator
 import type {
   DistanceFieldMip,
   DistanceFieldMipData,
-  MeshDistanceField,
+  MeshField,
 } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createBlockAllocator } from './allocators.ts'
 import { BRICK_VOXELS } from './layout.ts'
@@ -24,7 +24,7 @@ import { BRICK_VOXELS } from './layout.ts'
  *  (`ERR_INSUFFICIENT_RESOURCES`). The others stay asked for, and start as these end. */
 const MOST_MIPS_READING = 32
 
-/** What the streaming is allowed (the `meshDistanceField` settings). */
+/** What the streaming is allowed (the `meshField` settings). */
 export interface AtlasBudget {
   /** Bricks along the first two axes of the atlas. */
   readonly sizeXY: number
@@ -48,7 +48,7 @@ export interface MipState {
 
 /** A mesh with a field the scene holds. */
 export interface AssetState {
-  readonly field: MeshDistanceField
+  readonly field: MeshField
   refCount: number
   /** The mips the GPU last asked for. */
   wanted: number
@@ -60,7 +60,7 @@ export interface AssetState {
 export interface ReadRequest {
   readonly asset: number
   readonly reversed: number
-  readonly field: MeshDistanceField
+  readonly field: MeshField
 }
 
 /** One mip of one asset: a record of the asset buffer, or the data of a mip to upload. */
@@ -70,7 +70,7 @@ export interface AssetMip {
 }
 
 /** The reversed mip of a mesh: the file holds the finest first. */
-export const mipOf = (field: MeshDistanceField, reversed: number): DistanceFieldMip =>
+export const mipOf = (field: MeshField, reversed: number): DistanceFieldMip =>
   field.mips[field.mips.length - 1 - reversed]
 
 /** The bytes of the bricks of a mip. */
@@ -84,7 +84,7 @@ const tableCells = (mip: DistanceFieldMip) =>
 export function createAtlasState() {
   const assets: (AssetState | undefined)[] = []
   const free: number[] = []
-  const byField = new Map<MeshDistanceField, number>()
+  const byField = new Map<MeshField, number>()
   // The tables and bricks of the mips read by parts (`DistanceFieldMip.read`), from their reading
   // to their upload: the atlas holds a mip's bytes only that long.
   const data = new Map<DistanceFieldMip, DistanceFieldMipData>()
@@ -133,7 +133,7 @@ export function createAtlasState() {
     removed: new Set<number>(),
     /** The asset of `field` — a compiled mesh's or an HLOD cell's actors' —, made at its first
      *  placement; one placement more uses it. */
-    reference(field: MeshDistanceField) {
+    reference(field: MeshField) {
       let id = byField.get(field)
       if (id === undefined) {
         id = free.pop() ?? assets.length

@@ -34,12 +34,12 @@ centimetres: density or falloff ÷ 10, distance ÷ 100.
 | `skyContribution`       | `[1, 1, 1]`                                             | Factor of the atmosphere's sky radiance the fog takes, per channel, ≥ 0.                                                        |
 | `inMainView`            | `true`                                                  | Views the page draws show the fog.                                                                                              |
 | `inSkyCapture`          | `true`                                                  | Distant fog laid over the sky light's real-time capture.                                                                        |
-| `inReflectionCaptures`  | `true`                                                  | Scene captured by the sky light (`capturedScene`) shows the fog.                                                                |
+| `inCubeCaptures`  | `true`                                                  | Scene captured by the sky light (`capturedScene`) shows the fog.                                                                |
 | `holdout`               | `false`                                                 | Fog draws black, punches a hole in alpha by its coverage; needs `primitiveAlphaHoldout`, `propagateAlpha`.                      |
 | `skyLightScattering`    | `{ strength: 0, roughness: 0.15 }`                      | Sky light capture lights the fog's in-scattering: `strength` ≥ 0, `roughness` [0, 1]. Read only where `fogReadsSkyLight` is on. |
 | `screenSpaceScattering` | `false`                                                 | Fog blurred in screen plane (below): `true` for defaults, or an object.                                                         |
 
-A view without the fog draws none of it; atmosphere haze and local fog volumes stay.
+A view without the fog draws none of it; atmosphere haze and fog spheres stay.
 
 ```js
 world.scene.sky = { heightFog: { inMainView: false } } // the fog lights the scene through the sky light's capture, but is not seen
@@ -50,7 +50,7 @@ world.scene.sky = { heightFog: { holdout: true } } // with the alpha holdout on:
 `skyLightScattering`: in-scattering mixes, by `strength`, toward the filtered cube read along the ray
 at mip `roughness`, times light colour; the sun lobe fades by the same share. Only in a view with sky
 lighting and a ready cube, never in the capture, and only with project switch `fogReadsSkyLight`
-(off; volumetric fog setting). Local fog volumes and the fog's volume are not lit this way.
+(off; volumetric fog setting). Fog spheres and the fog's volume are not lit this way.
 
 ```js
 world.fogReadsSkyLight = true // the project switch, off by default
@@ -155,14 +155,14 @@ world.volumetricFogVoxelizationShowOnlyPass = 1 // only the second pass of each 
 world.volumetricFogVoxelizationShowOnlyPass = -1 // back to all of them
 ```
 
-## Local fog volumes
+## Fog spheres
 
 A sphere of fog placed like a light, drawn over the scene's fog and, where that has a volume,
 voxelised into it too. Thins radially and with height along its up; ray coverage is the two laws'
 coverages multiplied (either extinction 0 shows nothing). Lit by the sun and sky light.
 
 ```js
-session.addLocalFogVolume({
+session.addFogSphere({
   id: 'valley',
   // Its place: sixteen numbers, column-major, metres. The origin is the sphere's centre, the second
   // column its up, the largest column's length its scale (a radius of 5 m times it).
@@ -175,19 +175,19 @@ session.addLocalFogVolume({
   startDistance: 20,
   sortPriority: 1,
 })
-session.setLocalFogVolume('valley', { radialDensity: 0.9 }) // the fields named replace the volume's own
-session.localFogVolumes() // detached copies, in the order they were added
-session.removeLocalFogVolume('valley')
+session.setFogSphere('valley', { radialDensity: 0.9 }) // the fields named replace the volume's own
+session.fogSpheres() // detached copies, in the order they were added
+session.removeFogSphere('valley')
 ```
 
-A page places one in its scene as a node, as Unreal places a Local Fog Volume actor:
-`object.localFogVolume(settings)` takes the fields below but `id` and `matrix`, its node giving its
+A page places one in its scene as a node, as Unreal places a Fog Sphere actor:
+`object.fogSphere(settings)` takes the fields below but `id` and `matrix`, its node giving its
 place (five metres times its largest scale in radius, its up the node's). Shown, it is the session's
 volume; moved, or its `settings` written, it is written again from the next image; hidden or removed,
 it goes.
 
 ```js
-const mist = object.localFogVolume({ radialDensity: 0.6, albedo: [0.9, 0.95, 1] })
+const mist = object.fogSphere({ radialDensity: 0.6, albedo: [0.9, 0.95, 1] })
 mist.position.set(40, 1, -25)
 mist.scale.setScalar(3) // a radius of 15 m
 world.scene.add(mist)
@@ -204,12 +204,12 @@ world.scene.add(mist)
 | `scatteringDistribution` | `0.2`    | Phase `g`, [0, 0.999] (held): 0 isotropic, near 1 forward.                                                                                                                   |
 | `albedo`                 | white    | Share scattered per channel, [0, 1] (held).                                                                                                                                  |
 | `emissive`               | black    | Luminance given off, ≥ 0 per channel (held); follows coverage.                                                                                                               |
-| `startDistance`          | `0`      | Metres from the eye before which it does not show, ≥ 0 (held); `localFogVolumeStartDistance` floors it.                                                                      |
+| `startDistance`          | `0`      | Metres from the eye before which it does not show, ≥ 0 (held); `fogSphereStartDistance` floors it.                                                                      |
 | `sortPriority`           | `0`      | Integer [-127, 127] (held): lower drawn behind higher; equal go farthest first.                                                                                              |
 
 Units: metres and per metre (reference: centimetres). Refused: held name
-`DUPLICATE_SCENE_LOCAL_FOG_VOLUME`; unknown `UNKNOWN_SCENE_LOCAL_FOG_VOLUME`; `null` or non-finite
-field, a colour not of three, a matrix not of sixteen with columns of length: `INVALID_SCENE_LOCAL_FOG_VOLUME`.
+`DUPLICATE_SCENE_FOG_SPHERE`; unknown `UNKNOWN_SCENE_FOG_SPHERE`; `null` or non-finite
+field, a colour not of three, a matrix not of sixteen with columns of length: `INVALID_SCENE_FOG_SPHERE`.
 Declared at run time, not saved with a world; declarable whatever the settings say (project switch off:
 never drawn).
 
@@ -217,36 +217,36 @@ Nine volumetric fog settings (`world.volumetricFog…`, `setVolumetricFog`):
 
 | Setting                          | Default | Meaning                                                                                                                                                                                        |
 | -------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `localFogVolumeSupport`          | `true`  | Project switch, decided when the world opens (a later write is refused by name, the value left). Off: no program holds their code (sky light capture's either), no pass, buffer or block; declarable, never drawn.                                   |
-| `localFogVolumes`                | `true`  | Whether drawn.                                                                                                                                                                                 |
-| `localFogVolumeInVolume`         | `true`  | Voxelised into the fog's volume where it has one: analytic law then draws only past the volume's far end, under the volume's light. Off: analytic law draws them whole, over the finished fog. |
-| `localFogVolumeMaxVolumeDensity` | `1`     | Most extinction per metre a volume gives a fog-volume cell, ≥ 0 (held).                                                                                                                        |
-| `localFogVolumeStartDistance`    | `10`    | Metres before which none shows, whatever its own start; ≥ 0.1.                                                                                                                                 |
-| `localFogVolumeMaxCount`         | `32`    | Most volumes a view draws (farthest, lowest priority dropped); 1…256.                                                                                                                          |
-| `localFogVolumeTileSize`         | `128`   | Pixel side of the screen tiles volumes are culled by (per-tile lists); 8…512.                                                                                                                  |
-| `localFogVolumeUsesDepthPyramid` | `true`  | A tile's list drops a volume wholly behind the depth pyramid's surfaces. Off, or no pyramid: frustum culls alone.                                                                              |
-| `localFogVolumeOnTranslucent`    | `false` | Translucent surfaces fogged by them too; off, scene fog alone.                                                                                                                                 |
+| `fogSphereSupport`          | `true`  | Project switch, decided when the world opens (a later write is refused by name, the value left). Off: no program holds their code (sky light capture's either), no pass, buffer or block; declarable, never drawn.                                   |
+| `fogSpheres`                | `true`  | Whether drawn.                                                                                                                                                                                 |
+| `fogSphereInVolume`         | `true`  | Voxelised into the fog's volume where it has one: analytic law then draws only past the volume's far end, under the volume's light. Off: analytic law draws them whole, over the finished fog. |
+| `fogSphereMaxVolumeDensity` | `1`     | Most extinction per metre a volume gives a fog-volume cell, ≥ 0 (held).                                                                                                                        |
+| `fogSphereStartDistance`    | `10`    | Metres before which none shows, whatever its own start; ≥ 0.1.                                                                                                                                 |
+| `fogSphereMaxCount`         | `32`    | Most volumes a view draws (farthest, lowest priority dropped); 1…256.                                                                                                                          |
+| `fogSphereTileSize`         | `128`   | Pixel side of the screen tiles volumes are culled by (per-tile lists); 8…512.                                                                                                                  |
+| `fogSphereUsesDepthPyramid` | `true`  | A tile's list drops a volume wholly behind the depth pyramid's surfaces. Off, or no pyramid: frustum culls alone.                                                                              |
+| `fogSphereOnTranslucent`    | `false` | Translucent surfaces fogged by them too; off, scene fog alone.                                                                                                                                 |
 
 ```js
-world.localFogVolumes = false // draw none of them, whatever the scene declares
-world.localFogVolumeInVolume = false // keep them out of the fog's volume: drawn whole, over its light
-world.localFogVolumeMaxVolumeDensity = 0.5 // no cell of the fog's volume takes more than 0.5 per metre of them
-world.localFogVolumeStartDistance = 5 // the volumes show from five metres
-world.localFogVolumeMaxCount = 64 // a view draws up to 64, the nearest and the highest in priority
-world.localFogVolumeOnTranslucent = true // glass in the valley's fog is fogged by it too
-world.localFogVolumeTileSize = 64 // smaller tiles: shorter lists, more tiles to cull (never fewer than 8 pixels)
-world.localFogVolumeUsesDepthPyramid = false // cull by the tile's frustum alone
+world.fogSpheres = false // draw none of them, whatever the scene declares
+world.fogSphereInVolume = false // keep them out of the fog's volume: drawn whole, over its light
+world.fogSphereMaxVolumeDensity = 0.5 // no cell of the fog's volume takes more than 0.5 per metre of them
+world.fogSphereStartDistance = 5 // the volumes show from five metres
+world.fogSphereMaxCount = 64 // a view draws up to 64, the nearest and the highest in priority
+world.fogSphereOnTranslucent = true // glass in the valley's fog is fogged by it too
+world.fogSphereTileSize = 64 // smaller tiles: shorter lists, more tiles to cull (never fewer than 8 pixels)
+world.fogSphereUsesDepthPyramid = false // cull by the tile's frustum alone
 ```
 
-`createWorld('viewer', { localFogVolumeSupport: false })` sets the project switch at opening.
+`createWorld('viewer', { fogSphereSupport: false })` sets the project switch at opening.
 
 One pass before the fog writes per tile the volumes that can show (sphere not wholly outside the
-tile's frustum; with `localFogVolumeUsesDepthPyramid` not wholly behind the pyramid). Lists live in a
+tile's frustum; with `fogSphereUsesDepthPyramid` not wholly behind the pyramid). Lists live in a
 tile-grid buffer while a view draws a volume, counted in `metrics.views` bytes. Diagnostics (none
 stops drawing):
 
 | Diagnostic                  | Meaning and what to do                                                                                                                         |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fog-local-tiles-too-large` | Lists would not fit a device storage buffer: view untiled, every pixel walks every volume. Raise `localFogVolumeTileSize`; said once per size. |
+| `fog-local-tiles-too-large` | Lists would not fit a device storage buffer: view untiled, every pixel walks every volume. Raise `fogSphereTileSize`; said once per size. |
 | `fog-local-cull-failed`     | Culling pass did not compile: untiled until it does.                                                                                           |
 | `fog-local-sky-failed`      | Sky light term pass did not compile: term black, sun and own light drawn.                                                                      |

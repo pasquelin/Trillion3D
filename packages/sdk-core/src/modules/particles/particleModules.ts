@@ -184,7 +184,7 @@ export interface ParticleBirth {
    *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
    *  (`'viewDistance'`) — smoke that covers itself as it should. @defaultValue "none" */
   sort?: 'none' | 'viewDepth' | 'viewDistance'
-  /** Overrides the pools' order by distance, as a local fog volume's (Unreal's translucency sort
+  /** Overrides the pools' order by distance, as a fog sphere's (Unreal's translucency sort
    *  priority): a pool of a lower priority is drawn behind one of a higher, whatever their places —
    *  smoke of 0 under fire of 1, wherever each stands. @defaultValue 0 */
   sortPriority?: number

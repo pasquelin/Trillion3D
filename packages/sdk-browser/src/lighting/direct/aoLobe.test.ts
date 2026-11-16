@@ -1,5 +1,5 @@
 // The surface shadow of a light starts at the material's occlusion and its shadow replaces it where the
-// light has shadow bits — the value its record holds, 3 for a dynamic shadow, 1 for a static one or a light function
+// light has shadow bits — the value its record holds, 3 for a dynamic shadow, 1 for a static one or a light pattern
 // that holds no slot of the atlas, even at shadow quality 0 —, whether or not it holds a slot or the program holds the shadow
 // code (then its shadow is 1); the transmission shadow stays 1. The shipped loop runs in f32 (`shaderRun`), in the program with the shadow code
 // and in the one without, on lamps around a point: a lamp that casts no shadow is multiplied by `ao` on its
@@ -170,7 +170,7 @@ test('at shadow quality 0 a lamp that casts a shadow keeps the static bit: its s
   }
 })
 
-test('a lamp whose light function holds no slot has the shadow bit: its shadow, 1, replaces the occlusion', () => {
+test('a lamp whose light pattern holds no slot has the shadow bit: its shadow, 1, replaces the occlusion', () => {
   const whole = sumOf(UNSHADOWED, { bits: LIGHT_SHADOWED.static, ao: 1 })
   assert.ok(whole.some((v) => v > 0))
   for (const ao of [0.5, 0]) {

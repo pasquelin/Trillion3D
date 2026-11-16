@@ -18,7 +18,7 @@ export type Bounded =
   | 'PhysicsFields'
   | 'WorldClock'
   | 'WorldListener'
-  | 'SpringArmSettings'
+  | 'ArmCameraSettings'
   | keyof typeof PASSES
 
 /** What a value is tried as, and whether the check should take it. */

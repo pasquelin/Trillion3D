@@ -43,7 +43,7 @@ test('a surface reads the copy’s random number and the share its fade leaves f
 })
 
 test('a domain no copy draws reads the absent values: no random number, all of it left', () => {
-  for (const domain of ['deferredDecal', 'postProcess', 'volume', 'lightFunction'] as const) {
+  for (const domain of ['deferredDecal', 'postProcess', 'volume', 'lightPattern'] as const) {
     const g = material.graph(domain)
     g.output('emissive', g.appendVector(g.perInstanceRandom(), g.perInstanceFadeAmount()))
     const compiled = compileGraph(g, OPTIONS)

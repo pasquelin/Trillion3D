@@ -26,6 +26,6 @@ export function cloneSceneLight(light: SceneLight): SceneLight {
   if (light.shaftBloomTint) copy.shaftBloomTint = [...light.shaftBloomTint]
   if (light.cloudScatteredLuminanceScale)
     copy.cloudScatteredLuminanceScale = [...light.cloudScatteredLuminanceScale]
-  if (light.lightFunctionScale) copy.lightFunctionScale = [...light.lightFunctionScale]
+  if (light.lightPatternScale) copy.lightPatternScale = [...light.lightPatternScale]
   return copy
 }

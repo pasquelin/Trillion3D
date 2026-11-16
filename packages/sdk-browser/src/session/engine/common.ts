@@ -58,7 +58,7 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *  grants the portable defaults otherwise.
  *  - `Infinity`, all the adapter offers: a virtual shadow page pool slice is one buffer, bound whole
  *    (`maxStorageBufferBindingSize`, `maxBufferSize`: 256 MiB at 4096 pages, 512 MiB at 8192;
- *    `vsmPoolPagesBound`, `../../lighting/shadows/vsm/layoutBytes.ts`), and the transparents' front stage draws its
+ *    `pagedShadowPoolPagesBound`, `../../lighting/shadows/pagedShadow/layoutBytes.ts`), and the transparents' front stage draws its
  *    targets in one pass where the adapter grants their colour bytes per sample past the default 32, in two
  *    otherwise (`../../blend/frontStage.ts`; the water's shading holds in 32); a pool a binding cannot hold is
  *    the largest one that fits.
@@ -78,7 +78,7 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // (`../../blend/oit/oitDevice.ts`, `grantsOit`).
   maxStorageBuffersInFragmentStage: Infinity,
   maxColorAttachmentBytesPerSample: Infinity,
-  // The virtual shadow maps (`../../lighting/shadows/vsm/`): workgroup votes and page lists, mask storage textures.
+  // The paged shadow maps (`../../lighting/shadows/pagedShadow/`): workgroup votes and page lists, mask storage textures.
   maxComputeWorkgroupStorageSize: Infinity,
   maxComputeInvocationsPerWorkgroup: Infinity,
   // The shading rejection's 512 invocations along x, two texels a lane (`../../post/taa/rejectionNetworkWgsl.ts`, `laneRowsOf`): the default 256 along x refuses `@workgroup_size(512)`.

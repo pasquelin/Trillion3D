@@ -1,7 +1,7 @@
 # `volumetric-lightmap.bin`
 
 Precomputed indirect light of a baked scene: a sparse grid of bricks of third-order spherical
-harmonics (`rust/volumetric_lightmap`, read by `sdk-core/src/lighting/volumetricLightmapFile.ts`).
+harmonics (`rust/volumetric_lightmap`, read by `sdk-core/src/lighting/bakedLightVolumeFile.ts`).
 Little-endian `u32` words.
 
 - Head, 35 words: magic `T3VL`, version (2; 1 still read), brick size (4), world box (lower then upper
@@ -35,7 +35,7 @@ samples plus one row of padding on the three upper faces. A brick of a coarser l
 indirection texels. A file of another version is refused whole.
 
 Written by the compiler when the job names `lightmapBake`
-([COMPILER.md](../compiler/volumetric-lightmap.md#volumetric-lightmap)):
+([COMPILER.md](../compiler/baked-light-volume.md#baked-light-volume)):
 `rust/volumetric_lightmap/bake.rs` fills the layers, `writer.rs` lays them out. The manifest's
 `volumetricLightmap` section: `{ version, file, bytes, bounds, bricks, levels, indirection, passes,
 sky }`: file version, name, size, world box (lower then upper corner, metres), bricks and levels,

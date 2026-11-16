@@ -4,12 +4,12 @@
 // layer it lights, the transparents' front pass drawn before the shadow maps' marking, the lit
 // contract's cuts, the shadow caster views' rays), read through the module's word (`./sampledRead.ts`), and what its code leaves
 // the other owners (the samples the shadow maps' marking reads, the fog's volume the fog's scatter and
-// the translucency volume's injection read) and lends them as it arrives (the translucency volume's
+// the translucent light volume's injection read) and lends them as it arrives (the translucent light volume's
 // own cells, the hair strands' draws), none while it is absent (`./sampledOutputs.ts`). Its code —
 // the passes, their programs, the views' histories and the debug views — is the `sampledLights`
 // family's (`./sampledLightsCode.ts`), fetched by the first image that wants it. What
 // the lighting compiles of the sampled lighting whatever the module says — the samples' bindings,
-// layout and words, the texts the shadows', the fog's, the translucency volume's and the blend's
+// layout and words, the texts the shadows', the fog's, the translucent light volume's and the blend's
 // programs read — is no part of it (`lighting/lightSampling/`).
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
 import { sampledLightsWanted } from './wanted.ts'

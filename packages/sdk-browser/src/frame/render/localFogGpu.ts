@@ -5,7 +5,7 @@ import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
- * What a view holds for the lists of the local fog volumes (`../../modules/fog/localCullWgsl.ts`): the
+ * What a view holds for the lists of the fog spheres (`../../modules/fog/localCullWgsl.ts`): the
  * buffer they are written into, made for the tile grid of the image and only while a view draws a
  * volume, and the fog's resources the programs bind, composed with it.
  */
@@ -91,7 +91,7 @@ export function disposeLocalFog(gpu: Pick<WebgpuGpuState, 'localFog'>, device?: 
 /**
  * What the programs that read the fog are bound to this image: the fog's resources (the cubemap and
  * the volume the image built, else the stand-ins; the sky light's cube in the place of the cubemap
- * while the sky light lights the fog) with the lists of the local fog volumes — the
+ * while the sky light lights the fog) with the lists of the fog spheres — the
  * buffer made for this image's tiles, else the stand-in's one word, which a program finds too small
  * for the view's tiling and walks every volume. One object while neither changed. None before the
  * stand-ins exist.

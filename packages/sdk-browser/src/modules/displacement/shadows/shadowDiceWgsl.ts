@@ -42,40 +42,40 @@ import { TESS_LISTS_WGSL, TESS_READ_PLAIN_WGSL } from '../queueWgsl.ts'
 import { visTriangle } from '../../../visibility/visWords.ts'
 import {
   DRAW_LIFT_WGSL,
-  VSM_CASTER_PROJECTION_WGSL,
-  VSM_RENDER_DEPTH_WGSL,
-  VSM_RENDER_NO_PAGE_WGSL,
-  VSM_RENDER_RECORD_WGSL,
-  VSM_SOFTWARE_PLACE_WGSL,
-  VSM_SOFTWARE_WINDOW_FRAME,
-  VSM_VIEW_WORDS_WGSL,
-  vsmSoftwarePixelText,
-} from '../../shadows/vsm/engine.ts'
-import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
-import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { vsmBindingsWgsl, type VsmBindingSpec } from '../../../lighting/shadows/vsm/resources.ts'
-import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
+  PAGED_SHADOW_CASTER_PROJECTION_WGSL,
+  PAGED_SHADOW_RENDER_DEPTH_WGSL,
+  PAGED_SHADOW_RENDER_NO_PAGE_WGSL,
+  PAGED_SHADOW_RENDER_RECORD_WGSL,
+  PAGED_SHADOW_SOFTWARE_PLACE_WGSL,
+  PAGED_SHADOW_SOFTWARE_WINDOW_FRAME,
+  PAGED_SHADOW_VIEW_WORDS_WGSL,
+  pagedShadowSoftwarePixelText,
+} from '../../shadows/pagedShadow/engine.ts'
+import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
+import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import { PAGED_SHADOW_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 
 /** Group 2 of the dicing's stages: the pool's slice the entry writes (atomic; the layer's, which the group names)
  *  and the maps' uniforms. */
-export const VSM_TESS_DICE_POOL_BINDING = 0
-export const VSM_TESS_DICE_SPECS: readonly VsmBindingSpec[] = [
-  { resource: 'pagePool', binding: VSM_TESS_DICE_POOL_BINDING, slices: 1, access: 'atomic' },
+export const PAGED_SHADOW_TESS_DICE_POOL_BINDING = 0
+export const PAGED_SHADOW_TESS_DICE_SPECS: readonly PagedShadowBindingSpec[] = [
+  { resource: 'pagePool', binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING, slices: 1, access: 'atomic' },
   { resource: 'uniforms', binding: 1 },
 ]
 /** @internal The group the dicing binds the `tess` buffer and the data atlas in, and the one it binds the pool in. */
-export const VSM_TESS_DICE_TESS_GROUP = 1
+export const PAGED_SHADOW_TESS_DICE_TESS_GROUP = 1
 /** @internal Read by shadowDice.test.ts. */
-export const VSM_TESS_DICE_POOL_GROUP = 2
+export const PAGED_SHADOW_TESS_DICE_POOL_GROUP = 2
 
 /** The dicing's layers, in the order of the pool's slices and of the lists of visible patches (`VISIBLE_LISTS`): the entry point that dices the layer's
  *  patches and the word of the chain's dispatches that launches it. */
 export const DICE_LAYERS = [
-  { entry: 'vsmTessDice0', dispatchWord: DISPATCH_DICE },
-  { entry: 'vsmTessDice1', dispatchWord: DISPATCH_DICE_STATIC },
+  { entry: 'pagedShadowTessDice0', dispatchWord: DISPATCH_DICE },
+  { entry: 'pagedShadowTessDice1', dispatchWord: DISPATCH_DICE_STATIC },
 ] as const
 
-/** The vectors of a window's view, as `vsmUnpackView` takes them. */
+/** The vectors of a window's view, as `pagedShadowUnpackView` takes them. */
 const windowView = Array.from(
   { length: 6 },
   (_, k) => `tw4(windowAt+${WINDOW_VIEW_AT + 4 * k}u)`,
@@ -85,7 +85,7 @@ const windowView = Array.from(
  *  layer's from the start of the visible list, the static layer's from its end: `listVisible`). A patch names its record's window in the
  *  `tess` buffer, from which the group takes the record, the map's view and the pool origin of each page, once for as long as
  *  the patches it takes name the same window; a vertex is placed on the record's window as a caster's corner is
- *  (`vsmSoftwarePlaceLifted`, by the map's draw bias that its window holds), a micro-triangle rastered by the casters' box walk (`rasterRect`) into the pool by their pixel
+ *  (`pagedShadowSoftwarePlaceLifted`, by the map's draw bias that its window holds), a micro-triangle rastered by the casters' box walk (`rasterRect`) into the pool by their pixel
  *  write (`writePixel`). The winding of a face is the record's swapped bit; a map with no near clip keeps what lies before its near plane. */
 const shadowTarget = (wpo: boolean): DiceTarget => ({
   functions: `var<private> diceSeen:u32=0xFFFFFFFFu;
@@ -103,24 +103,24 @@ fn diceOpen(piece:vec4u,lane:u32,mode:u32)->DiceItem{
   diceRecord=tw4(windowAt);
   if(lane==0u){swGroup=diceRecord;}
   for(var slot=lane;slot<SW_SLOTS;slot+=WORKGROUP_THREADS){
-   var origin=VSM_RENDER_NO_PAGE;
-   if(vsmRenderWindowHas(diceRecord,slot)){origin=tw(windowAt+${WINDOW_POOL_AT}u+slot);}
+   var origin=PAGED_SHADOW_RENDER_NO_PAGE;
+   if(pagedShadowRenderWindowHas(diceRecord,slot)){origin=tw(windowAt+${WINDOW_POOL_AT}u+slot);}
    swPool[slot]=origin;
   }
-  swRaw=vsmUnpackView(array<vec4u,VSM_RENDER_SOFTWARE_VIEW_RECORDS>(${windowView}));${
+  swRaw=pagedShadowUnpackView(array<vec4u,PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS>(${windowView}));${
     wpo ? '\n  wpoThreshold=swRaw.wpoThreshold;' : ''
   }
   diceBias=bitcast<vec4f>(tw4(windowAt+${WINDOW_BIAS_AT}u));
   diceAxis=bitcast<vec4f>(tw4(windowAt+${WINDOW_BIAS_AT + 4}u)).xyz;
   let lens=tw4(windowAt+${WINDOW_LENS_AT}u);
-  diceView=vsmTessViewWith(swRaw,VsmViewLens(bitcast<f32>(lens.x),bitcast<f32>(lens.y),lens.z!=0u));
+  diceView=pagedShadowTessViewWith(swRaw,PagedShadowViewLens(bitcast<f32>(lens.x),bitcast<f32>(lens.y),lens.z!=0u));
  }
- return DiceItem(diceRecord.x,diceView,select(1.0,-1.0,vsmRecordSwapped(diceRecord)),select(${NEAR_CUT}u,${NEAR_KEEP}u,vsmRecordNoNearClip(diceRecord)));
+ return DiceItem(diceRecord.x,diceView,select(1.0,-1.0,pagedShadowRecordSwapped(diceRecord)),select(${NEAR_CUT}u,${NEAR_KEEP}u,pagedShadowRecordNoNearClip(diceRecord)));
 }
-fn diceSides(page:PageInfo)->PageInfo{return vsmSoftwareSides(page);}
+fn diceSides(page:PageInfo)->PageInfo{return pagedShadowSoftwareSides(page);}
 fn diceClip(item:DiceItem,at:DiceVertex,d:DicePatch,rec:DisplacementRecord)->vec4f{
- let lift=vsmDrawLift(diceBias.xyz,normalize(at.point.normal),diceAxis);
- return vsmSoftwarePlaceLifted(at.point.world+at.point.normal*pointDisplacement(at.point,at.height,rec.scale,d.fade,true),diceBias.w*lift);
+ let lift=pagedShadowDrawLift(diceBias.xyz,normalize(at.point.normal),diceAxis);
+ return pagedShadowSoftwarePlaceLifted(at.point.world+at.point.normal*pointDisplacement(at.point,at.height,rec.scale,d.fade,true),diceBias.w*lift);
 }
 fn diceDraw(micro:Tri,mode:u32){rasterRect(micro,mode);}`,
   cuts: true,
@@ -133,10 +133,10 @@ fn diceDraw(micro:Tri,mode:u32){rasterRect(micro,mode);}`,
 /**
  * THE SHADOW MAPS' SOFTWARE RASTER OF THE PATCHES, one compute kernel as the image's dicing is
  * (`../diceWgsl.ts`, whose group it shares: `diceKernelText`): a group takes
- * `patchesPerGroup` visible patches of the chain's list one after another (`vsmTessSplit` listed them), dices
+ * `patchesPerGroup` visible patches of the chain's list one after another (`pagedShadowTessSplit` listed them), dices
  * each into the group's memory — a vertex a thread, its barycentric point of the source triangle (`diceVertex`),
  * pushed along its normal by the displacement (`pointDisplacement`) and placed on its record's window of pages
- * (`vsmSoftwarePlace`, the casters' own) — then rasters its micro-triangles a thread each: the setup of
+ * (`pagedShadowSoftwarePlace`, the casters' own) — then rasters its micro-triangles a thread each: the setup of
  * the camera's raster (`setupSubpixel`, its subpixel grid and fill rule), the casters' box walk and pixel write
  * (`rasterRect`, `writePixel`: the pixel's page through the group's table of origins, its depth joined to the
  * pool's slice by `atomicMax`). No displaced surface is given the hardware path.
@@ -149,11 +149,11 @@ fn diceDraw(micro:Tri,mode:u32){rasterRect(micro,mode);}`,
  *
  * Group 0 the shadow page group's compute twin (`../../../lighting/shadows/casters/pageGroup.ts`: the page rows' five storage buffers),
  * 1 the tessellation's (`TESS_PROGRAMS.shadowDice`: its uniform, `tess` and the data atlas's page table), 2
- * the pool's slice and the maps' uniforms (`VSM_TESS_DICE_SPECS`): the eight storage buffers every device holds, the
+ * the pool's slice and the maps' uniforms (`PAGED_SHADOW_TESS_DICE_SPECS`): the eight storage buffers every device holds, the
  * records, the maps' projections and the page table being read from the windows (`WINDOW_WORDS`).
  */
-export const vsmTessDiceWgsl = (
-  layout: VsmLayout,
+export const pagedShadowTessDiceWgsl = (
+  layout: PagedShadowLayout,
   masks: MaskSet = NO_MASKS,
   wpo: WpoSet = NO_WPO,
 ) =>
@@ -162,36 +162,36 @@ export const vsmTessDiceWgsl = (
 ${PAGE_BINDING.positions}
 ${PAGE_BINDING.pages}
 ${materialDeclarations()}
-@group(${VSM_TESS_DICE_TESS_GROUP}) @binding(${B.tessUniform}) var<uniform> tu:TessUni;
-@group(${VSM_TESS_DICE_TESS_GROUP}) @binding(${B.tess}) var<storage,read> tess:array<u32>;
-${tileDeclarations(B.data, 'data', VSM_TESS_DICE_TESS_GROUP)}
+@group(${PAGED_SHADOW_TESS_DICE_TESS_GROUP}) @binding(${B.tessUniform}) var<uniform> tu:TessUni;
+@group(${PAGED_SHADOW_TESS_DICE_TESS_GROUP}) @binding(${B.tess}) var<storage,read> tess:array<u32>;
+${tileDeclarations(B.data, 'data', PAGED_SHADOW_TESS_DICE_TESS_GROUP)}
 ${TRIANGLE_RASTERS_TEXT}
-${vsmSoftwarePixelText(false)}
+${pagedShadowSoftwarePixelText(false)}
 fn pixelKeeps(t:Tri,pixel:vec2i,c:vec3f,texel:vec2u,slice:u32,depth:u32)->bool{return true;}
 ${diceKernelText(shadowTarget(wpo.programs.length > 0))}
 `,
     [
-      VSM_SOFTWARE_WINDOW_FRAME,
+      PAGED_SHADOW_SOFTWARE_WINDOW_FRAME,
       RASTER_TRI_WGSL,
       PAGE_INFO_WGSL,
       PAGE_GEOMETRY_WGSL,
       PAGE_NORMAL_WGSL,
       maskUvWgsl(VIS_BINDINGS.normals),
       PAGE_UV_OR_FIRST_WGSL,
-      VSM_CASTER_PROJECTION_WGSL,
-      VSM_SOFTWARE_PLACE_WGSL,
+      PAGED_SHADOW_CASTER_PROJECTION_WGSL,
+      PAGED_SHADOW_SOFTWARE_PLACE_WGSL,
       DRAW_LIFT_WGSL,
-      VSM_RENDER_DEPTH_WGSL,
-      VSM_RENDER_NO_PAGE_WGSL,
-      VSM_RENDER_RECORD_WGSL,
-      VSM_VIEW_WORDS_WGSL,
-      VSM_TESS_VIEW_WGSL,
-      VSM_CONSTANTS_WGSL,
+      PAGED_SHADOW_RENDER_DEPTH_WGSL,
+      PAGED_SHADOW_RENDER_NO_PAGE_WGSL,
+      PAGED_SHADOW_RENDER_RECORD_WGSL,
+      PAGED_SHADOW_VIEW_WORDS_WGSL,
+      PAGED_SHADOW_TESS_VIEW_WGSL,
+      PAGED_SHADOW_CONSTANTS_WGSL,
       SHADOW_TILE_POOL_WGSL,
       dataSampleWgsl(SHADOW_TILE_POOL_WGSL),
       SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks, true),
-      vsmBindingsWgsl(VSM_TESS_DICE_POOL_GROUP, VSM_TESS_DICE_SPECS, layout),
+      pagedShadowBindingsWgsl(PAGED_SHADOW_TESS_DICE_POOL_GROUP, PAGED_SHADOW_TESS_DICE_SPECS, layout),
       TESS_READ_PLAIN_WGSL,
       TESS_LISTS_WGSL,
       PATTERN_PLAIN_WGSL,

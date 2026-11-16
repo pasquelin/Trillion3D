@@ -82,7 +82,7 @@ ${atlas.shared}
 ${objectTileWalk({
   keep: 'squaredDistanceBetweenBoxes(tileCentre,clip.composeTileExtent,dfToTranslated(bounds.center,translation),bounds.boxExtent)<clip.influenceRadiusSq',
   each: `   let reach=min(clip.influenceRadius,max(nearest,0.0));
-   nearest=min(nearest,distanceToNearestSurfaceForObject(loadDfObjectData(object),voxelWorld,reach));`,
+   nearest=min(nearest,fieldDistanceToObject(loadFieldObjectData(object),voxelWorld,reach));`,
 })}
  if((clip.flags&FLAG_PARENT)!=0u){
   let parent=unpackGdfPage(textureLoad(parentTable,tableCoord,0).x);

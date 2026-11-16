@@ -12,7 +12,7 @@ import {
 import { VG_PARAMS_STRIDE } from './gridPasses.ts'
 import {
   globalBoundsAndMinimumVoxelSize,
-  topLevelGridResolution,
+  highGridResolution,
   type GridBounds,
   type GridBuildOptions,
   type GridSettings,
@@ -60,8 +60,8 @@ export interface OrthoGrid {
 
 /**
  * THE ORTHO GRID BUILT (`BuildOrthoVoxelGrid`): the bounds of the volumes the view's frustum meets and the smallest voxel they ask give the top
- * level's resolution; each top-level cell a volume's box meets takes the size of voxel its distance asks (`topLevelGridCalculateVoxelSize`); the
- * bottom level is sized (`allocateBottomLevelGrid`), cut into raster tiles, every volume rasterized in turn, and the majorants (and, where the
+ * level's resolution; each top-level cell a volume's box meets takes the size of voxel its distance asks (`highGridCellSize`); the
+ * bottom level is sized (`allocateLowGrid`), cut into raster tiles, every volume rasterized in turn, and the majorants (and, where the
  * settings ask, the bitmask of the occupied cells) taken. Nothing where no volume meets the view's frustum.
  */
 export function encodeOrthoGrid(
@@ -84,7 +84,7 @@ export function encodeOrthoGrid(
     settings,
   )
   if (!bounds || !c.sources.length) return undefined
-  const resolution = topLevelGridResolution(bounds, minimumVoxelSize, settings)
+  const resolution = highGridResolution(bounds, minimumVoxelSize, settings)
   const cells = cellsOf(resolution)
   const indirection = settings.indirectionGrid
   const pools = gridPools({
@@ -132,7 +132,7 @@ export function encodeOrthoGrid(
       }),
     ),
     resolution,
-    label: 'Trillion3D heterogeneous volume grid voxel size',
+    label: 'Trillion3D density volume grid voxel size',
   })
 
   // The bottom level sized: from the voxel size, the cells along a side, or the indirection cells.
@@ -158,7 +158,7 @@ export function encodeOrthoGrid(
     ],
   })
   const sizing = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid bottom level',
+    label: 'Trillion3D density volume grid bottom level',
   })
   run(sizing, passes.allocate.pipeline, allocateGroup, groupsOf(resolution))
   sizing.end()

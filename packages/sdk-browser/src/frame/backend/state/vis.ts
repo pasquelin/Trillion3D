@@ -75,18 +75,18 @@ export interface WebgpuVisState {
   /** The classes of the resident clusters a view draws: those of the present ones one placement of
    *  which is neither parked nor hidden (`../../../geometry/clusters/shownPrimitives.ts`). */
   drawnClasses: PresentClasses
-  /** The classes a capture of the cards shades: the present ones and those of the blended clusters the cards draw (`drawsIntoCards`). */
-  cardClasses: PresentClasses
+  /** The classes a capture of the imprints shades: the present ones and those of the blended clusters the imprints draw (`drawsIntoImprints`). */
+  imprintClasses: PresentClasses
   displacedClasses: PresentClasses
   /** The clocks the raster outputs of the resident casters' graphs read, as a tally of the masks
    *  (`timeReadOf`) their clusters wear (`../../../geometry/clusters/clusterResidency.ts`,
    *  `rasterClocksOf`), those one placement of which the maps draw — not parked
    *  (`../../../geometry/clusters/shownPrimitives.ts`): what the shadow maps draw of them moves with,
-   *  read by the distant lights' watch (`../../../modules/shadows/vsm/frame/distantFollow.ts`). */
+   *  read by the distant lights' watch (`../../../modules/shadows/pagedShadow/frame/distantFollow.ts`). */
   casterClocks: PresentClasses
   /** The clocks the last image's drawn clusters move with (`timeReadOf`), 0 for none: those the graphs of the classes the views draw
    *  read (`drawnClasses`, `readsTime`) and those the casters' raster outputs read (`casterClocks`) — a caster hidden while it casts
-   *  moves its shadow alone. The image is drawn again where one moved (`clockMoves`), and the cards with it. */
+   *  moves its shadow alone. The image is drawn again where one moved (`clockMoves`), and the imprints with it. */
   graphsAnimated: number
   /** The graph masks and offsets the session's modules are made with (`maskSets.ts`, `wpoSets.ts`):
    *  the programs its surfaces wear, held at its open (`../../prepare/visibility.ts`), none until it
@@ -224,7 +224,7 @@ export interface WebgpuVisState {
 const classState = () => ({
   presentClasses: createPresentClasses(),
   drawnClasses: createPresentClasses(),
-  cardClasses: createPresentClasses(),
+  imprintClasses: createPresentClasses(),
   displacedClasses: createPresentClasses(),
   casterClocks: createPresentClasses(),
   graphsAnimated: 0,

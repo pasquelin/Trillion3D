@@ -9,8 +9,8 @@ import {
   type LightShadowView,
 } from '../../../../sdk-core/src/scene/light/shadowedBits.ts'
 import { wantsPixelModels } from '../../materials/surface/subsurface.ts'
-import { shadowsOn } from '../shadows/vsm/frame/vsmGates.ts'
-import { vsmMapSettings } from '../shadows/vsm/frame/vsmMapSettings.ts'
+import { shadowsOn } from '../shadows/pagedShadow/frame/pagedShadowGates.ts'
+import { pagedShadowMapSettings } from '../shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -30,7 +30,7 @@ export function followContactShadows(rt: WebgpuPagesRuntime) {
   shadows.dynamicShadows = shadowsOn(rt)
   rt.lights.store.setShadowView(shadows)
   rt.lights.store.setContactShadowView(view)
-  rt.lights.store.setRangeView(vsmMapSettings(rt).shadows)
+  rt.lights.store.setRangeView(pagedShadowMapSettings(rt).shadows)
 }
 
 /**

@@ -12,7 +12,7 @@ import type { FogResourceBindings } from './readWgsl.ts'
 export const FOG_VOLUME_FORMAT: GPUTextureFormat = 'rgba16float'
 
 /** What a program that reads the fog is bound to, past the light buffer: the cubemap, the integrated
- *  volume, the sampler both are read through, and the lists of the local fog volumes over each tile
+ *  volume, the sampler both are read through, and the lists of the fog spheres over each tile
  *  (`fogResourcesWgsl`). A new object where one of the views or the lists' buffer changed, so that a
  *  program that keeps its group compares the object. */
 export interface FogRead {
@@ -25,7 +25,7 @@ export interface FogRead {
 /**
  * What a program that reads the fog is bound to where the scene has no cubemap and builds no
  * volume: a white cubemap, one empty cell of volume — the view block says no volume is built, its
- * read answers none (`fogVolumeBuilt`) — the sampler, and one word of lists of local fog volumes,
+ * read answers none (`fogVolumeBuilt`) — the sampler, and one word of lists of fog spheres,
  * which the view's tiling is checked against and found too small (`localFogTiled`). Made when the
  * first program asks for it (`DeferredPlaceholders.fog`), handed to every program that reads the fog.
  */
@@ -51,7 +51,7 @@ export function createFogStandIns(device: GPUDevice) {
   }
 }
 
-/** The layout entries of a program that reads the fog's cubemap, volume and local fog volumes' lists as
+/** The layout entries of a program that reads the fog's cubemap, volume and fog spheres' lists as
  *  `b` binds them (`fogResourcesWgsl`), seen by `visibility`: what a lighting program adds to its own
  *  layout so the fog's read runs in it. The cubemap is a filterable cube, the volume a filterable 3D
  *  texture, the lists a read-only storage buffer. */

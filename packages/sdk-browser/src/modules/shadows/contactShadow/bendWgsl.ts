@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { SURFACE_WORDS } from '../../../materials/surface/surfaceOutputs.ts'
-import { vsmViewDepthOfDeviceZ } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import { pagedShadowViewDepthOfDeviceZ } from '../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
 import { BEND_WAVE } from '../../../lighting/contactShadow/bendDispatches.ts'
 import { BEND_OUTPUT_FORMAT } from '../../../lighting/contactShadow/bendTarget.ts'
 import { hitCastsContactShadow } from '../../../lighting/contactShadow/contactShadowWgsl.ts'
@@ -18,7 +18,7 @@ const READS = Math.trunc(BEND_SAMPLES / BEND_WAVE) + 2
  * THE KERNEL'S UNIFORM, one a dispatch: `light` the light's coordinate (`BendDispatchList.light`); `wave` the wavefront offset of the dispatch
  * (x, y, pixels) and the depth's size; `tune` the surface thickness (a share of the depth left to the far plane) in `x`; `intensity` the casting
  * and non-casting intensities of the light, the depth where the fade begins (metres) and the reciprocal of its length; `depthWords` the
- * words that turn a device depth into a view depth (`vsmWriteDepthFromDeviceZ`).
+ * words that turn a device depth into a view depth (`pagedShadowWriteDepthFromDeviceZ`).
  */
 export const BEND_PARAMS = fieldLayout('BendParams', [
   ['light', 'vec4f'],
@@ -39,7 +39,7 @@ export const BEND_BINDING = { params: 0, depth: 1, flags: 2, output: 3 } as cons
 
 const SHADOW_BLOCK = wgslBlock(
   'BEND_SHADOW_WGSL',
-  [vsmViewDepthOfDeviceZ, hitCastsContactShadow],
+  [pagedShadowViewDepthOfDeviceZ, hitCastsContactShadow],
   `
 override INTENSITY_MODE:u32=0u;
 ${BEND_PARAMS.wgsl}
@@ -153,7 +153,7 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
   let flags=select(0u,textureLoad(bendFlags,hit,${SURFACE_WORDS.flags},0).r,known);
   occlusion=select(bend.intensity.y,bend.intensity.x,hitCastsContactShadow(flags));
  }else if(INTENSITY_MODE==1u){
-  let sceneDepth=vsmViewDepthOfDeviceZ(bendDepthAt(writeXY),bend.depthWords);
+  let sceneDepth=pagedShadowViewDepthOfDeviceZ(bendDepthAt(writeXY),bend.depthWords);
   let fade=saturate((sceneDepth-bend.intensity.z)*bend.intensity.w);
   occlusion=mix(bend.intensity.y,bend.intensity.x,fade);
  }

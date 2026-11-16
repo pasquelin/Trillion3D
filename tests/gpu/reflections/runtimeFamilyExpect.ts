@@ -2,7 +2,7 @@
 // floor point its primary ray meets, the lobe of its reflection — the engine's GGX lobe at the floor's
 // roughness, a deterministic many-sample reference over the exact geometry (`runtimeFamilyRays.ts`) —, weighed
 // by the split-sum term of the floor's reflectance and by the share of the lobe the rays answer
-// (`tracedShare`): the reflection target holds that share alone, the rest being the screen probes' rough light.
+// (`tracedShare`): the reflection target holds that share alone, the rest being the view probes' rough light.
 // A pixel is decided when it is floor alone and neither it
 // nor its four neighbours have their mirror ray end on another shape: the pixels on the edge of a reflected
 // shape are antialiased, which no ray answers whole.
@@ -30,7 +30,7 @@ const FLOOR_REACH = 30
 /**
  * The share of a lobe of roughness `rough` the engine's rays answer, by its rule (`reflectionTraceShare`, `reach.ts`) and its default
  * settings, which the family's worlds keep: the roughness biased toward a mirror under the smooth bias (`reflectionSmoothed`), whole a
- * fade under the roughness past which no ray is cast (0.3), none from it (0.4). The rest of the lobe is the screen probes' rough
+ * fade under the roughness past which no ray is cast (0.3), none from it (0.4). The rest of the lobe is the view probes' rough
  * light, added by the opaque resolve: the reflection target the page reads never holds it.
  */
 export function tracedShare(rough: number) {
@@ -142,7 +142,7 @@ function classesOf(c: FamilyCase | undefined, hit: number) {
 /** The decided pixels `samples` (RGB, the grid order) meets, the share of them within the tolerance, and the
  *  worst one: the pixel off by the largest share of what it must show; with the case `c`, the pixels failed and
  *  decided by what their mirror ray meets first (`byFirst`, `classesOf`): a class far above the others names what
- *  the reflection loses — the blended shapes, the moved ones, a kind the run-time fields or cards miss, a lobe's light (`none`). */
+ *  the reflection loses — the blended shapes, the moved ones, a kind the run-time fields or imprints miss, a lobe's light (`none`). */
 export function judge(decided: Decided[], samples: number[], c?: FamilyCase) {
   let passed = 0
   // The failing pixels by what is wrong: nothing shown where something is expected (`missing`), something

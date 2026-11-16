@@ -1,7 +1,7 @@
-// The translucent surfaces' mark of the radiance cache (`radianceMark.ts`): the stage's text, and when the pass is encoded.
+// The translucent surfaces' mark of the probe cache (`radianceMark.ts`): the stage's text, and when the pass is encoded.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { checkStageLimits } from '../../../../tests/kit/fakeDevice/limitRules.ts'
 import { blendLayoutEntries } from '../gpu/bind/blendBindEntries.ts'
@@ -176,7 +176,7 @@ test('the stage binds what it reads of the blend group alone: its two layouts ke
     assert.ok(read.has(binding), `binding ${binding} is declared but not in the layout`)
 })
 
-test('the same fragment marks the translucency volume before a medium returns, and the radiance cache after; a layer its own stage lights is never a medium', () => {
+test('the same fragment marks the translucent light volume before a medium returns, and the probe cache after; a layer its own stage lights is never a medium', () => {
   const code = blendRadianceMarkShader()
   const stage = code.slice(code.indexOf('@fragment fn fsRadianceMark'))
   // A transmissive layer reads the cache whatever lighting mode it names (`surfaceReflection`): its stage reads none.

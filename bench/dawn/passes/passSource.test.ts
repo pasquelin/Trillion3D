@@ -10,7 +10,7 @@ const SOURCES: [string, string][] = [
   ],
   [
     'b/raster.ts',
-    "import { SHADER } from './rasterWgsl.ts'\nclass Raster {\n  encode(encoder, k) {\n    encoder.beginRenderPass({ label: `vsm.render.raster ${k}` })\n  }\n}\n",
+    "import { SHADER } from './rasterWgsl.ts'\nclass Raster {\n  encode(encoder, k) {\n    encoder.beginRenderPass({ label: `paged shadow map.render.raster ${k}` })\n  }\n}\n",
   ],
 ]
 
@@ -26,31 +26,31 @@ test('a label constant leads to the file that begins the pass, its function and 
 // The one-pass shadow projection: its label a constant built on the engine's prefix, begun by a compute run through a
 // descriptor; a layout of the per-light path's mentions the label's last part in the same folder, and is no encoder.
 const BUILT: [string, string][] = [
-  ['src/labels.ts', "export const VSM_PASS_PREFIX = 'vsm.'\n"],
+  ['src/labels.ts', "export const PAGED_SHADOW_PASS_PREFIX = 'paged shadow map.'\n"],
   [
-    'src/vsm/perLight.ts',
-    "export function perLight(device) {\n  device.createBindGroupLayout({\n    label: 'vsm.projection.perLight',\n  })\n}\n",
+    'src/pagedShadow/perLight.ts',
+    "export function perLight(device) {\n  device.createBindGroupLayout({\n    label: 'paged shadow map.projection.perLight',\n  })\n}\n",
   ],
   [
-    'src/vsm/pipelines.ts',
-    "import { VSM_PASS_PREFIX } from '../labels.ts'\nexport const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`\n",
+    'src/pagedShadow/pipelines.ts',
+    "import { PAGED_SHADOW_PASS_PREFIX } from '../labels.ts'\nexport const PAGED_SHADOW_PROJECTION_PASS = `${PAGED_SHADOW_PASS_PREFIX}projection`\n",
   ],
   [
-    'src/vsm/pass.ts',
-    "import { projectionWgsl } from './projectionWgsl.ts'\nimport {\n  VSM_PROJECTION_PASS,\n} from './pipelines.ts'\nconst PROJECTION_PASS = { label: VSM_PROJECTION_PASS }\nexport function encodeProjection(steps) {\n  const pass = steps.pass(PROJECTION_PASS)\n  pass.dispatchWorkgroups(1)\n}\n",
+    'src/pagedShadow/pass.ts',
+    "import { projectionWgsl } from './projectionWgsl.ts'\nimport {\n  PAGED_SHADOW_PROJECTION_PASS,\n} from './pipelines.ts'\nconst PROJECTION_PASS = { label: PAGED_SHADOW_PROJECTION_PASS }\nexport function encodeProjection(steps) {\n  const pass = steps.pass(PROJECTION_PASS)\n  pass.dispatchWorkgroups(1)\n}\n",
   ],
 ]
 
 test('a label built on a prefix constant leads past a mere mention to the run that begins it through its descriptor', () => {
-  const found = findPassSources(BUILT, ['vsm.projection']).get('vsm.projection')!
-  assert.deepEqual([found.file, found.line, found.fn], ['src/vsm/pass.ts', 7, 'encodeProjection'])
+  const found = findPassSources(BUILT, ['pagedShadow.projection']).get('pagedShadow.projection')!
+  assert.deepEqual([found.file, found.line, found.fn], ['src/pagedShadow/pass.ts', 7, 'encodeProjection'])
   assert.deepEqual(found.shaders, ['./projectionWgsl.ts'])
 })
 
 test('a batch label with a number finds its templated label, a name nothing holds finds nothing', () => {
-  const found = findPassSources(SOURCES, ['vsm.render.raster *', 'no such pass'])
-  assert.equal(found.get('vsm.render.raster *')?.file, 'b/raster.ts')
-  assert.equal(found.get('vsm.render.raster *')?.fn, 'encode')
+  const found = findPassSources(SOURCES, ['paged shadow map.render.raster *', 'no such pass'])
+  assert.equal(found.get('paged shadow map.render.raster *')?.file, 'b/raster.ts')
+  assert.equal(found.get('paged shadow map.render.raster *')?.fn, 'encode')
   assert.equal(found.has('no such pass'), false)
-  assert.equal(labelStem('Trillion3D vsm.render.raster 12'), 'vsm.render.raster')
+  assert.equal(labelStem('Trillion3D paged shadow map.render.raster 12'), 'pagedShadow.render.raster')
 })

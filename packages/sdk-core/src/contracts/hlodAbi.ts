@@ -146,8 +146,8 @@ export const MIN_HLOD_TEXTURE_SIZE = 16
 export const MAX_HLOD_TEXTURE_SIZE = 8192
 /** The largest side a `texelDensity`, `screenSize` or `drawDistance` atlas is given, texels: an
  *  HLOD actor stands in for its cell far away, over a small share of a 1920-texel view, never in
- *  4K. Unreal's merged HLOD material is 1024 by default (`FMaterialProxySettings::TextureSize`,
- *  `MaterialMerging.cpp`); its automatic sizings reach 8192, more than the web's view needs. A
+ * 4K. Unreal's merged HLOD material is 1024 by default (
+ *); its automatic sizings reach 8192, more than the web's view needs. A
  *  `fixed` or `biased` atlas may name more, up to `MAX_HLOD_TEXTURE_SIZE`. */
 export const MAX_AUTO_HLOD_TEXTURE_SIZE = 1024
 /** A layer's atlas side when it names none. */

@@ -31,7 +31,7 @@ const skin = material.meshPhysical({
 
 **The shading model of a material** (`shadingModel`, reference names: `defaultLit` the default,
 `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`, `twoSidedFoliage`,
-`hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`; no
+`hair`, `cloth`, `eye`, `thinWater`, `thinTranslucent`, `toon` (`material.meshToon`; no
 graph picks it) and `fromMaterialExpression`, the model the graph's `shadingModel` output gives
 each pixel; under any other name that output is ignored). With no graph, as material parameters:
 
@@ -44,7 +44,7 @@ each pixel; under any other name that output is ignored). With no graph, as mate
   `metalness` is the scatter amount, and `roughness`;
 - clear coat and cloth: `clearcoat`, `clearcoatRoughness`, `sheen`, `sheenColor`, `sheenRoughness`;
   thin subsurface (`subsurface`, `twoSidedFoliage`): `subsurfaceColor` of a double-sided surface;
-- `singleLayerWater` and `thinTranslucent` stay node-driven: their inputs are the graph's water and
+- `thinWater` and `thinTranslucent` stay node-driven: their inputs are the graph's water and
   thin translucent output nodes.
 
 **The toon material** (`material.meshToon`; `color`, `metalness`, `roughness`,

@@ -24,7 +24,7 @@ export interface ClipMoment {
   /** Its name. */ readonly name: string
 }
 
-/** An event of a clip, Unreal's `FAnimNotifyEvent`: a named instant its actions tell
+/** An event of a clip, Unreal's: a named instant its actions tell
  *  (`Action.onEvent`, a notify), or, with a `duration`, a window from its time (a notify state),
  *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
  *  (`Action.onEventEnd`); one past the clip's end stands at that end, as the compiler moves it. A

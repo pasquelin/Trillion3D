@@ -3,7 +3,7 @@
 // when the mip is asked, checked against its digest.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createHash } from 'node:crypto'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
@@ -18,7 +18,7 @@ import {
 import { unmetered } from '../../geometry/cluster/byteMeter.ts'
 import { distanceFieldMeshes, readDistanceFields } from './fieldsLoad.ts'
 
-const field = (mesh: number, hlodCell: boolean) => ({ mesh, hlodCell }) as MeshDistanceField
+const field = (mesh: number, hlodCell: boolean) => ({ mesh, hlodCell }) as MeshField
 
 test('the meshes that have a field leave out the HLOD cells that do', () => {
   assert.equal(distanceFieldMeshes(undefined), undefined)

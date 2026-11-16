@@ -16,10 +16,10 @@ without `sourceTexture`: `INVALID_SCENE_LIGHT`. `world.setRectLightTexture(id, i
 `world.refreshRectLightTexture(id)` flags in-place change. One square atlas, slot per picture and
 share.
 
-Read by: diffuse, specular, thin transmission, surface cache cards, sampled lighting; fog with
+Read by: diffuse, specular, thin transmission, surface atlas imprints, sampled lighting; fog with
 `volumetricFogRectLightTexture` on (`false`); translucent forward programs with 17 sampled textures
-a stage (16: plain). Not the translucency lighting volume; reflection and bounce rays use surface
-cache light.
+a stage (16: plain). Not the translucent light volume; reflection and bounce rays use surface
+atlas light.
 
 `world.rectLightAtlas` settings (also `createWorld` options), reference defaults:
 
@@ -67,7 +67,7 @@ least 0) and opened `barnDoorAngle` degrees from the face's normal (`88`, 0 to 9
 from each point they stand between it and, so the beam narrows as they close, its light and its
 picture both (the part of the picture the point still sees). From 88 degrees up, or at length 0, they
 lie flat and shade nothing: such a rect costs nothing more. Read by the direct light, the sampled
-lights, the ray-traced shadows and the light shapes; not by the path tracer, the translucency lighting
+lights, the ray-traced shadows and the light shapes; not by the path tracer, the translucent light
 volume nor the fog. Other kinds refuse the fields (`INVALID_SCENE_LIGHT`).
 
 ```js
@@ -98,7 +98,7 @@ Declared: `addLight({ ..., mobility: 'movable', transmission: true })`.
 `mobility`: `'static'` (baked; no dynamic shadow), `'stationary'` (**default**; colour and intensity
 may change) or `'movable'`. Other: on a light, the `TypeError` of `Fields.set`
 (`light.mobility: must be one of ...`), written or given to its maker; declared,
-`INVALID_SCENE_LIGHT`. Read by the volumetric lightmap
+`INVALID_SCENE_LIGHT`. Read by the baked light volume
 (`mobilityOf(light)`, `scene/light/fields.ts`).
 
 ```js

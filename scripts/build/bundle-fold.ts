@@ -53,9 +53,9 @@ export const FAMILY_MODULES = {
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
   water: ['sdk-browser/src/modules/water/passes/waterCode.js'],
   fog: ['sdk-browser/src/modules/fog/fogCode.js'],
-  translucencyVolume: ['sdk-browser/src/modules/translucencyVolume/translucencyVolumeCode.js'],
+  translucentLightVolume: ['sdk-browser/src/modules/translucentLightVolume/translucentLightVolumeCode.js'],
   sortedTranslucency: ['sdk-browser/src/modules/sortedTranslucency/sortedTranslucencyCode.js'],
-  reflectionCaptures: ['sdk-browser/src/modules/reflectionCaptures/reflectionCapturesCode.js'],
+  cubeCaptures: ['sdk-browser/src/modules/cubeCaptures/cubeCapturesCode.js'],
   planarReflections: ['sdk-browser/src/modules/planarReflections/planarReflectionsCode.js'],
   reflections: ['sdk-browser/src/modules/reflections/reflectionsCode.js'],
   bounce: ['sdk-browser/src/modules/bounce/bounceCode.js'],
@@ -74,9 +74,9 @@ export const FAMILY_MODULES = {
   modelSurface: ['sdk-browser/src/modules/foliage/surfaceCode.js'],
   modelCapture: ['sdk-browser/src/api/capture/modelCapture.js'],
   fields: ['sdk-browser/src/api/fieldsCode.js'],
-  pawn: ['sdk-browser/src/modules/pawn/pawnCode.js'],
+  avatar: ['sdk-browser/src/modules/avatar/avatarCode.js'],
   headless: ['sdk-browser/src/api/headlessCode.js'],
-  partition: ['sdk-browser/src/modules/worldPartition/partitionCode.js'],
+  partition: ['sdk-browser/src/modules/worldGrid/partitionCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

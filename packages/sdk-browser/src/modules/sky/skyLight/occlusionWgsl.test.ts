@@ -1,4 +1,4 @@
-// The sky light under the distance-field occlusion, run on the shipped text (`shaderRun`): the visibility the bent normal gives
+// The sky light under the field-sky occlusion, run on the shipped text (`shaderRun`): the visibility the bent normal gives
 // the diffuse light, the light read along the bent normal, and the specular occlusion — each against the occlusion's rules
 // written out in the test, with the light's settings in the uniform as `writeSkyLightRead` lays them.
 import test from 'node:test'

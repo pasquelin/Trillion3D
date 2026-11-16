@@ -2,20 +2,20 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { transformHomogeneousPoint } from '../../../../math/src/vector/vector.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import {
-  VSM_ENTRY_COARSER_MASK,
-  VSM_ENTRY_COARSER_SHIFT,
-  VSM_ENTRY_DRAWABLE_BIT,
-  VSM_ENTRY_MAPPED_BIT,
-  VSM_LEVEL0_PAGES,
-  VSM_MAP_UNSEEN,
-} from '../../lighting/shadows/vsm/constants.ts'
-import type { VsmLightCache } from '../../modules/shadows/engine.ts'
-import type { VsmProjectionDataValues } from '../../lighting/shadows/vsm/projection/projectionData.ts'
+  PAGED_SHADOW_ENTRY_COARSER_MASK,
+  PAGED_SHADOW_ENTRY_COARSER_SHIFT,
+  PAGED_SHADOW_ENTRY_DRAWABLE_BIT,
+  PAGED_SHADOW_ENTRY_MAPPED_BIT,
+  PAGED_SHADOW_LEVEL0_PAGES,
+  PAGED_SHADOW_MAP_UNSEEN,
+} from '../../lighting/shadows/pagedShadow/constants.ts'
+import type { PagedShadowLightCache } from '../../modules/shadows/engine.ts'
+import type { PagedShadowProjectionDataValues } from '../../lighting/shadows/pagedShadow/projection/projectionData.ts'
 import { unprojectInto } from './camera.ts'
 import type { InspectedShadowMap } from './types.ts'
 
 /**
- * One shadow map as its image packed it (`../../modules/shadows/vsm/frameSetup.ts`): where its table lies in
+ * One shadow map as its image packed it (`../../modules/shadows/pagedShadow/frameSetup.ts`): where its table lies in
  * the page table, its finest mip, and — a sun's level — the map's UV back to the world: the inverse
  * of its record's `shiftedToMapUv`, the level's centre and the UV depth of that centre.
  */
@@ -35,17 +35,17 @@ const centreUv = new Float64Array(4)
 
 /** `map`'s record as its light's entry holds it, copied: the next plan rewrites the entry. */
 function snapshotMap(
-  entry: VsmLightCache,
+  entry: PagedShadowLightCache,
   kind: SceneLight['kind'],
-  data: VsmProjectionDataValues,
+  data: PagedShadowProjectionDataValues,
 ): ShadowMapSnapshot {
   const snap: ShadowMapSnapshot = {
     light: entry.lightId,
     kind,
     level: kind === 'directional' ? data.mapLevel : 0,
-    seen: (data.flags & VSM_MAP_UNSEEN) === 0,
+    seen: (data.flags & PAGED_SHADOW_MAP_UNSEEN) === 0,
     origin: data.tableOrigin,
-    side: VSM_LEVEL0_PAGES >> data.finestMip,
+    side: PAGED_SHADOW_LEVEL0_PAGES >> data.finestMip,
   }
   if (kind !== 'directional') return snap
   transformHomogeneousPoint(centreUv, data.shiftedToMapUv, 0, 0, 0)
@@ -60,10 +60,10 @@ function snapshotMap(
 }
 
 /** Every map the image's plan packed for the main view: its suns' levels, its local lights' maps
- *  — a sun's clipmap of another view keyed apart (`VsmLightCache.view`) and its first-person
- *  clipmap (`VsmLightCache.typeTag`) left out. */
+ *  — a sun's clipmap of another view keyed apart (`PagedShadowLightCache.view`) and its first-person
+ *  clipmap (`PagedShadowLightCache.typeTag`) left out. */
 export function snapshotShadowMaps(
-  entries: Iterable<VsmLightCache>,
+  entries: Iterable<PagedShadowLightCache>,
   kindOf: (light: string) => SceneLight['kind'] | undefined,
 ): ShadowMapSnapshot[] {
   const maps: ShadowMapSnapshot[] = []
@@ -93,8 +93,8 @@ function pageCorners(
   y: number,
 ) {
   for (let corner = 0; corner < 4; corner++) {
-    const u = (x + (corner === 1 || corner === 2 ? 1 : 0)) / VSM_LEVEL0_PAGES,
-      v = (y + (corner >= 2 ? 1 : 0)) / VSM_LEVEL0_PAGES
+    const u = (x + (corner === 1 || corner === 2 ? 1 : 0)) / PAGED_SHADOW_LEVEL0_PAGES,
+      v = (y + (corner >= 2 ? 1 : 0)) / PAGED_SHADOW_LEVEL0_PAGES
     // The inverse of `shiftedToMapUv` takes the map's UV — its clip y flipped — to the world
     // shifted by the level's centre.
     unprojectInto(shifted, 0, sun.toShifted, u, v, sun.depth)
@@ -117,9 +117,9 @@ export function decodeShadowMap(
   for (let y = 0; y < rows; y++)
     for (let x = 0; x < map.side; x++) {
       const word = words[(oy + y) * width + ox + x] ?? 0
-      const mapped = (word & VSM_ENTRY_MAPPED_BIT) !== 0,
-        coarser = (word >>> VSM_ENTRY_COARSER_SHIFT) & VSM_ENTRY_COARSER_MASK
-      if (mapped && coarser === 0) found.push(x, y, (word & VSM_ENTRY_DRAWABLE_BIT) !== 0 ? 1 : 0)
+      const mapped = (word & PAGED_SHADOW_ENTRY_MAPPED_BIT) !== 0,
+        coarser = (word >>> PAGED_SHADOW_ENTRY_COARSER_SHIFT) & PAGED_SHADOW_ENTRY_COARSER_MASK
+      if (mapped && coarser === 0) found.push(x, y, (word & PAGED_SHADOW_ENTRY_DRAWABLE_BIT) !== 0 ? 1 : 0)
     }
   const count = found.length / 3,
     placed = map.sun ? count : 0

@@ -25,7 +25,7 @@ const ROWS = {
   shadowSamplesPerRayDirectional: [2, 2, 4],
   shadowRayCountLocal: [0, 0, 0],
   shadowSamplesPerRayLocal: [2, 2, 4],
-  shadowMaxPhysicalPages: [512, 512, 2048],
+  shadowMaxPoolPages: [512, 512, 2048],
   shadowMaxResolution: [512, 1024, 1024],
   // The first level turns every shadow off, the second keeps a middle level, the third the top.
   shadowQuality: [0, 3, 5],
@@ -82,7 +82,7 @@ test('the shadow maps’ settings refuse what they cannot take, in words', () =>
   refuses('shadowUseReceiverMaskDirectional', 1, /true or false/)
   refuses('shadowUseReceiverMaskLocal', 1, /true or false/)
   refuses('shadowLightActiveFrameCount', 0, /at least 1/)
-  refuses('shadowMaxPhysicalPages', 0, /at least 1/)
+  refuses('shadowMaxPoolPages', 0, /at least 1/)
   refuses('shadowDistantLightMode', 3, /from 0 to 2/)
   refuses('shadowMaxDistantUpdatePerFrame', -2, /from -1/)
   refuses('shadowMaxResolution', 0, /from 1 to 8192/)
@@ -98,7 +98,7 @@ test('the shadow maps’ settings refuse what they cannot take, in words', () =>
   // The map bias's history weight is the reference's free number: beyond 0 to 1 is taken as given.
   for (const weight of [-0.5, 1.5])
     assert.equal(
-      resolveSetting(SHADOW_RULES.shadowDynamicResolutionPerVsmBiasHistoryWeight, weight),
+      resolveSetting(SHADOW_RULES.shadowDynamicResolutionPerPagedShadowBiasHistoryWeight, weight),
       weight,
     )
   refuses('shadowPointLightCubemaps', 1, /true or false/)

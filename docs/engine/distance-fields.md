@@ -8,9 +8,9 @@ writes records in `distanceFields.bin` (`asset-compiler-rust/src/distance_field/
 data in its own object, named by the manifest's `distanceFields` section;
 `sdk-core/src/lighting/distanceFieldFile.ts` reads it (`parseDistanceFields`).
 
-Global distance field composites them into clipmaps around the viewer
-(`sdk-core/src/lighting/globalDistanceField.ts`: `clipmapExtent`, `pageAtlasSizeInPages`,
-`updateFrequency`); `contracts/globalDistanceFieldOptions.ts` holds settings with defaults (4
+World field composites them into clipmaps around the viewer
+(`sdk-core/src/lighting/worldField.ts`: `clipmapExtent`, `pageAtlasSizeInPages`,
+`updateFrequency`); `contracts/worldFieldOptions.ts` holds settings with defaults (4
 clipmaps of 128 voxels, extent of view distance 20000 cm over 8, doubling per next clipmap, mips by
 4, pages of 7 voxels, static meshes composited apart, two clipmaps updated a frame; lengths in cm).
 `lighting/distanceField/globalReadWgsl.ts` reads them: `gdfSample`, `gdfDistanceToNearestSurface`,
@@ -22,11 +22,11 @@ stand-in where the device keeps none), sampler (linear, repeating); the view blo
 atlas is read (`gdfAtlasSample`). Positions go through `gdfTranslated` first. A pass takes layout
 and entries from the scene (`readLayoutEntries`, `readEntries`), remaking its group when
 `readGeneration` changes. `lighting/distanceField/representationWgsl.ts` tells whether a pixel's
-surface has a field (`hasDistanceFieldRepresentation`, `screenTraceDepthThresholdScale`):
+surface has a field (`hasFieldShape`, `screenTraceDepthThresholdScale`):
 
 ```ts
-import { globalDistanceFieldReadWgsl } from './lighting/distanceField/globalReadWgsl.ts'
-const read = globalDistanceFieldReadWgsl(/* group */ 2, /* first binding */ 0)
+import { worldFieldReadWgsl } from './lighting/distanceField/globalReadWgsl.ts'
+const read = worldFieldReadWgsl(/* group */ 2, /* first binding */ 0)
 // in a program: let visibility = gdfSkyVisibility(gdfTranslated(positionInCentimetres), vec3f(0.0, 1.0, 0.0));
 ```
 
@@ -36,19 +36,19 @@ and casts shadows, the bounce is off and the scene has distance-field objects (`
 
 - scene normals and depths at half resolution (`dfaoNormals`);
 - nine cones per surface hemisphere, traced at quarter of that resolution against the global field
-  from `globalDistanceFieldStartDistance` (100 cm) on and, at high quality
-  (`distanceFieldOcclusionQuality` 2), against meshes' own fields up to it;
+  from `worldFieldStartDistance` (100 cm) on and, at high quality
+  (`fieldSkyOcclusionQuality` 2), against meshes' own fields up to it;
 - cone visibilities combined into a bent normal, upsampled by surface plane and normal, filtered
-  over time (`distanceFieldOcclusionUseHistory`, history weight 0.85, a stability pass).
+  over time (`fieldSkyOcclusionUseHistory`, history weight 0.85, a stability pass).
 
-Settings: `contracts/distanceFieldOcclusionOptions.ts`. Last pass packs the image into a buffer, two
+Settings: `contracts/fieldSkyOcclusionOptions.ts`. Last pass packs the image into a buffer, two
 words a cell (`dfaoPack`, `packWgsl.ts`); the lit pass reads it from a read-only storage buffer and
 its uniform (`DEFERRED_BINDINGS.dfaoBent`, `dfaoRead`, `writeDfaoRead`).
 
 Indirect light's pass applies it (`indirectPassWgsl` with `skyShadowing`, `createContractVariants`).
 A pixel reads the image once (`dfaoBentNormal`): four cells weighed by bilinear share and
 `1 / (|their depth − its depth| + 0.0001)`, faded to the pixel's normal from the farthest lit pixel
-(`distanceFieldOcclusionMaxViewDistance`, `distanceFieldOcclusionViewFadeDistanceScale`).
+(`fieldSkyOcclusionMaxViewDistance`, `fieldSkyOcclusionViewFadeDistanceScale`).
 
 - Sky light diffuse (`skyLightVisibility`): bent normal's length = share of sky seen, through the
   contrast curve (logistic of `contrast · (10 · visibility − 5)` back to 0 .. 1), the light's
@@ -62,7 +62,7 @@ A pixel reads the image once (`dfaoBentNormal`): four cells weighed by bilinear 
   least occlusion. Applies to the share the reflection trace left to the field
   (`REFLECTION_PROBES_LEFT`, `resolvedReflectionOccluded`).
 - Not applied: thin surface back lighting; diffuse occlusion of an indirect irradiance.
-- Mesh fields are read through `meshFieldWgsl` (`loadDfObjectBounds`, `loadDfObjectData`,
+- Mesh fields are read through `meshFieldWgsl` (`loadFieldObjectBounds`, `loadFieldObjectData`,
   `dfAssetMip`); the sky light read takes the occlusion's state (`skyOcclusionUse`, `occlusion`
   argument of `writeSkyLightRead`).
 
@@ -80,9 +80,9 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   distances, volume-to-world rows, scale, asset) and names its changed region for the global field,
   per cache (static, movable). An image after which no root was written (`rootsRevision`) reads none
   of them, one after few writes those of the ranks they name (`writtenRank`,
-  `geometry/selection/writtenItems.ts`, which the surface cache's placements read by too), in the
+  `geometry/selection/writtenItems.ts`, which the surface atlas's placements read by too), in the
   order a read of them all takes. Landscape heightfields: none.
-  - World DAG places no mesh itself: each HLOD cell's field (`MeshDistanceField.hlodCell`, world
+  - World DAG places no mesh itself: each HLOD cell's field (`MeshField.hlodCell`, world
     space, one per cell the layer's `allowDistanceField` gave one,
     [FORMAT.md](../format/distancefieldsbin.md)) is placed by a stand-in for the cut root
     (`lighting/distanceField/hlodObjects.ts`) at the root's world matrix, one per instance and cell.
@@ -92,8 +92,8 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
   `streamingWgsl.ts`): a mesh's coarsest mip loads with its first placement; each frame the GPU asks
   for the mips its nearest placement wants (outer clipmap's box: two; clipmap half way in: three),
   the answer returns through four staging buffers, and mips that fit
-  (`meshDistanceFieldBrickAtlasDepth`, `meshDistanceFieldUploadKiB`) load a frame later, in blocks of
-  `meshDistanceFieldBlockBricks` bricks of an `r8unorm` 3D texture.
+  (`meshFieldBrickAtlasDepth`, `meshFieldUploadKiB`) load a frame later, in blocks of
+  `meshFieldBlockBricks` bricks of an `r8unorm` 3D texture.
 - **Passes** (`globalUpdate.ts`, `updateRegions.ts`, `regionBounds.ts`, `cullWgsl.ts`,
   `allocateWgsl.ts`, `composeWgsl.ts`, `coverageWgsl.ts`, `objectGridWgsl.ts`, `mipWgsl.ts`), per
   cache (clipmap centre snapped to a page), in order: placements culled to
@@ -115,7 +115,7 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
     lattice, one thread per second voxel; a voxel reached by a mostly two-sided placement and by no
     other within four voxels has coverage 0, else 1, written to the coverage atlas; one such voxel
     sets the page's top bit, none clears it).
-  - While a pass reads it (`grid`: surface cache asked for, `demandSurfaceCache`), the object grid
+  - While a pass reads it (`grid`: surface atlas asked for, `demandSurfaceAtlas`), the object grid
     (`objectGridWgsl.ts`: 4 × 4 × 4 cells of two voxels per page; a cell keeps the four objects
     whose surface lies nearest its centre within 1.44 of its extent plus three voxel extents, a word
     each (object row 24 bits, distance 8), sorted; a movable page's cell begins with the static
@@ -134,18 +134,18 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
 - **Rays** (`globalTraceWgsl.ts`): `gdfTrace` marches a ray through the clipmaps from the finest one
   holding its start: each step the coarse mip, then near a surface the filtered page, a flagged page
   having the coverage the coverage atlas gives at the sample (`gdfCoverageSample`), 0 whole with
-  `globalDistanceFieldSimpleCoverageBasedExpand` (false by default).
-  - Surface expanded by half a voxel × coverage (`globalDistanceFieldCoveredExpandSurfaceScale` 1,
-    `globalDistanceFieldNotCoveredExpandSurfaceScale` 0.6), least step
-    `globalDistanceFieldNotCoveredMinStepScale` (4) where it is 0, a dithered ray stopped there by
-    noise under `globalDistanceFieldDitheredTransparencyStepThreshold` (0.5) and `…TraceThreshold`
-    (0.9); at most 256 steps per clipmap (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`).
+  `worldFieldSimpleCoverageBasedExpand` (false by default).
+  - Surface expanded by half a voxel × coverage (`worldFieldCoveredExpandSurfaceScale` 1,
+    `worldFieldNotCoveredExpandSurfaceScale` 0.6), least step
+    `worldFieldNotCoveredMinStepScale` (4) where it is 0, a dithered ray stopped there by
+    noise under `worldFieldDitheredTransparencyStepThreshold` (0.5) and `…TraceThreshold`
+    (0.9); at most 256 steps per clipmap (`WORLD_FIELD_TRACE_MAX_STEPS`).
   - `gdfNormal` = central difference of the pages; `gdfClipRayOutside` draws a ray out of the
     outermost clipmap.
-  - While rays march, the field takes `globalDistanceFieldTraceResolution` (252 voxels) and
-    `globalDistanceFieldTraceClipmapExtent` (2500 cm, each next twice the previous) instead of its
+  - While rays march, the field takes `worldFieldTraceResolution` (252 voxels) and
+    `worldFieldTraceClipmapExtent` (2500 cm, each next twice the previous) instead of its
     own sizes, and the options' clipmaps plus one where the next extent reaches
-    `globalDistanceFieldTraceViewDistance` (80000 cm, which gives a sixth; 40000 a fifth), plus two
+    `worldFieldTraceViewDistance` (80000 cm, which gives a sixth; 40000 a fifth), plus two
     where the one after's does; its pages keep the coverage atlas, and the object grid while a pass
     reads it (`resourceShape`; a field composited without them is remade). Atlas as buffer holds at
     most the pages the device binds in one buffer.
@@ -171,8 +171,8 @@ device.queue.submit([encoder.finish()])
 scene.submitted()
 ```
 
-**Sun's distance-field shadow** is no image pass (cascades:
-[SHADOWS.md](../shadows/far-casters.md#far-casters)); mesh fields shade the sun on surface cache
-cards only (`lighting/surfaceCache/lighting/meshShadow.ts`): per shadowed sun, casting meshes
-culled to the cards' cube hull (extruded toward the light), their boxes drawn into a tile grid
-across the light; the cards' direct light steps a ray from each texel through its tile's meshes.
+**Sun's field shadow** is no image pass (cascades:
+[SHADOWS.md](../shadows/far-casters.md#far-casters)); mesh fields shade the sun on surface atlas
+imprints only (`lighting/surfaceAtlas/lighting/meshShadow.ts`): per shadowed sun, casting meshes
+culled to the imprints' cube hull (extruded toward the light), their boxes drawn into a tile grid
+across the light; the imprints' direct light steps a ray from each texel through its tile's meshes.

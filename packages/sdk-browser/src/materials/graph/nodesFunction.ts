@@ -12,7 +12,7 @@ import { constantOf, forceCast, type Value } from './value.ts'
 import type { State } from './state.ts'
 
 /**
- * An input of a material function, in a graph its calls were flattened into (`flatten.ts`): the
+ * An input of a material part, in a graph its calls were flattened into (`flatten.ts`): the
  * value wired to its preview — the call's wire, where a call runs the function — or its preview
  * value, cast to its type as Unreal's `ValidCast` does: a scalar repeated, a wider vector cut, a
  * narrower one refused. A call that wires nothing to an input that takes no default is refused once

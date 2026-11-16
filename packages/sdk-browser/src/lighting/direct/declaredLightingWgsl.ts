@@ -42,7 +42,7 @@ export const declaredLightingWgsl = (
     [lightingBase(bindings, key, { translucentShadow, rays: 'asked' })],
     `
 fn declaredLighting(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->vec3f{
- vsmTraceAt(pixel);
+ pagedShadowTraceAt(pixel);
  return sliceLighting(rgb,metal,rough,N,V,P,1.0,cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles))));
 }`,
   )
@@ -59,7 +59,7 @@ export const declaredLightingSplitWgsl = (key: Partial<ContractKey> = LOBELESS_K
     [declaredLightWgsl(key, { term: 'split', rays: 'asked' }), sliceLightingWgsl('split')],
     `
 fn declaredLightingSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->LightSplit{
- vsmTraceAt(pixel);
+ pagedShadowTraceAt(pixel);
  return sliceLightingSplit(rgb,metal,rough,N,V,P,cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles))));
 }`,
   )

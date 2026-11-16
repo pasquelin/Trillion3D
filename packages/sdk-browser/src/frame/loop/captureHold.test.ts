@@ -1,5 +1,5 @@
 // The engine holds the interactive loop's frame while a capture of its own draws aside — a sky
-// light's captured scene, a reflection capture —, whose images the loop's would interleave with and
+// light's captured scene, a cube capture —, whose images the loop's would interleave with and
 // be refused by (`SURFACE_CAPTURE_BUSY`), and while it measures the display; never otherwise.
 import test from 'node:test'
 import assert from 'node:assert/strict'

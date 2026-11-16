@@ -10,9 +10,9 @@ import type { CheckedVariety } from './grassOptions.ts'
 /**
  * ONE PIECE OF A TERRAIN'S GRASS, grown at once: one variety over one square of one component —
  * the whole of it, or one of its subsections when it would hold more than `MAX_PIECE_COPIES` —,
- * as the reference grows a grass component (`FAsyncGrassBuilder`). Its square in the terrain's
+ * as the reference grows a grass component. Its square in the terrain's
  * local metres, the cells a side its copies are laid on, the seed its copies' places are drawn
- * from (`FRandomStream`) and the first index of its Halton points.
+ * from and the first index of its Halton points.
  */
 export type GrassPiece = {
   readonly x: number
@@ -201,7 +201,7 @@ function writeCopy(
   out[o + 15] = 1
 }
 
-/** The copies of `v` on `piece`'s jittered grid (`bUseGrid`): each cell's point jittered by two
+/** The copies of `v` on `piece`'s jittered grid: each cell's point jittered by two
  *  numbers drawn, kept or not by the third (`keeps`); then each kept copy's matrix
  *  (`writeCopy`) and the two numbers the reference draws for its random, cell after cell along z
  *  within each column along x. A pause after each column. */
@@ -248,7 +248,7 @@ function* gridCopies(
   return out
 }
 
-/** The copies of `v` at the points of the Halton sequence from `piece.halton` (`bUseGrid` off),
+/** The copies of `v` at the points of the Halton sequence from `piece.halton` ( off),
  *  bases 2 along x and 3 along z, each kept or not (`keeps`) and its matrix written at once. A pause
  *  after every `cells` points. The copies kept are a view of the matrices written, never a copy:
  *  their placing copies them once more into its instances. */

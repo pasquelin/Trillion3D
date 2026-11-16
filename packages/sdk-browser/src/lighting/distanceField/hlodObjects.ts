@@ -1,4 +1,4 @@
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
 import type { TrackedRoot } from './objectTracker.ts'
 
@@ -35,7 +35,7 @@ interface WorldRoot {
 /** The stand-in for `world` that places `field` in instance `instance`. It is listed only while
  *  the cut draws its cell's actor (`createHlodObjects`), so it is hidden as its root is; every
  *  value is read from the root as it stands. */
-function standIn(world: WorldRoot, instance: number, field: MeshDistanceField) {
+function standIn(world: WorldRoot, instance: number, field: MeshField) {
   const { root, rank } = world
   return {
     field,
@@ -100,7 +100,7 @@ function heldMovingOf() {
  * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
-export function createHlodObjects(fields: readonly MeshDistanceField[]) {
+export function createHlodObjects(fields: readonly MeshField[]) {
   const cells = fields.filter((field) => field.hlodCell)
   let joined: readonly TrackedRoot[] = []
   let source: readonly TrackedRoot[] | undefined

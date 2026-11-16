@@ -116,9 +116,9 @@ export const ITEM_RESPONSIVE_SHIFT = Math.log2(ITEM_FLAG_BITS + 1)
 /** Above them, read by the vertex stage alone, one bit: the item's object is held out of the image's alpha
  *  (`Object3D.holdout`), which its layers' holdout reads (`TRI_HOLDOUT_SHIFT`). */
 export const ITEM_HOLDOUT = 1 << (ITEM_RESPONSIVE_SHIFT + RESPONSIVE_BITS)
-/** Above it, read by the vertex stage alone, the item's object's lighting channels, three bits, stored
- *  (`storedChannelsOf`, `Object3D.lightingChannels`), which its layers' lights are chosen by
- *  (`TRI_LIGHTING_CHANNELS_SHIFT`). */
+/** Above it, read by the vertex stage alone, the item's object's light groups, three bits, stored
+ *  (`storedChannelsOf`, `Object3D.lightGroups`), which its layers' lights are chosen by
+ *  (`TRI_LIGHT_GROUPS_SHIFT`). */
 export const ITEM_CHANNELS_SHIFT = ITEM_RESPONSIVE_SHIFT + RESPONSIVE_BITS + 1
 /** Above them, read by the vertex stage alone, from bit 28: the HLOD index its placement draws as
  *  (`drawnAsHlod`, `none` itself) — its cell's HLOD 0 actor (`RowCell.proxy`), an instanced actor
@@ -144,7 +144,7 @@ const floatSecondUv = (
 /** What an item's record says of the programs and targets it needs (`writeBlendItemRecord`): the
  *  lobed programs — its surface carries a lobe, or a map reading a UV set past the first —, and the
  *  responsive target — its surface's responsiveness code is not 0 (`blendResponsiveTargets`) —, the lit
- *  programs' test of the lighting channels — its object's are not the default's —, and from
+ *  programs' test of the light groups — its object's are not the default's —, and from
  *  `passShift` its pass of the image (`translucencyPassCode`). */
 export const ITEM_NEEDS = { lobed: 1, responsive: 2, channelled: 4, passShift: 3 } as const
 

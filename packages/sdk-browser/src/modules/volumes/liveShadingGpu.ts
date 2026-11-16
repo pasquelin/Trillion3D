@@ -1,8 +1,8 @@
 import {
-  readHeterogeneousVolumeSetting,
-  type HeterogeneousVolumeField,
-} from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+  readDensityVolumeSetting,
+  type DensityVolumeField,
+} from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { packVolume } from './liveShadingPack.ts'
 import { HV_ALL_LIGHTS } from './liveShadingPack.ts'
@@ -17,7 +17,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
  * The voxels of the lighting cache of a volume of `resolution` voxels: the resolution over the
  * downsample factor — the override when it is above 0, else the volume's own (`lightingDownsample`)
  * —, held to 1 up to 1024, 1024 and 512 a side (`GetLightingCacheResolution`,
- * `HeterogeneousVolumes.cpp:889-901`); the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
+ *); the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
  * held to 1/8 or more. Written into `out`, which a frame holds, making nothing.
  */
 export function lightingCacheResolution(
@@ -36,16 +36,16 @@ export function lightingCacheResolution(
 
 /** The settings that replace each axis of a volume's resolution (`volumeResolutionOf`). */
 const RESOLUTION_AXES = [
-  'heterogeneousVolumesVolumeResolutionX',
-  'heterogeneousVolumesVolumeResolutionY',
-  'heterogeneousVolumesVolumeResolutionZ',
+  'densityVolumesVolumeResolutionX',
+  'densityVolumesVolumeResolutionY',
+  'densityVolumesVolumeResolutionZ',
 ] as const
 
 /** The resolution a volume is baked, lit and occluded at: its own, an axis replaced by the setting where above 0, each held to 1 up to 1024
- *  (`GetVolumeResolution`, `HeterogeneousVolumes.cpp:594-612`). Written into `out`, which a frame holds, making nothing. */
+ * (`GetVolumeResolution`). Written into `out`, which a frame holds, making nothing. */
 export function volumeResolutionOf(
   resolution: readonly [number, number, number],
-  settings: (field: HeterogeneousVolumeField) => number,
+  settings: (field: DensityVolumeField) => number,
   out: [number, number, number] = [0, 0, 0],
 ): [number, number, number] {
   for (let axis = 0; axis < 3; axis++) {
@@ -123,8 +123,8 @@ export function createVolumeImage(
 
 /** What the words of a volume's uniform are made of, apart from the pass: the settings, the volume and where it is. */
 export interface VolumeWordsInputs {
-  settings: (field: Parameters<typeof readHeterogeneousVolumeSetting>[1]) => number
-  volume: ResolvedHeterogeneousVolume
+  settings: (field: Parameters<typeof readDensityVolumeSetting>[1]) => number
+  volume: ResolvedDensityVolume
   toWorld: ArrayLike<number>
   toLocal: ArrayLike<number>
   centre: [number, number, number]
@@ -138,7 +138,7 @@ export interface VolumeWordsInputs {
   holdout: boolean
   existence: boolean
   cameraMap: boolean
-  /** Whether the passes read the volume's baked textures in place of its material (`heterogeneousVolumesPreshading`). */
+  /** Whether the passes read the volume's baked textures in place of its material (`densityVolumesPreshading`). */
   baked?: boolean
   /** Whether the march walks the hierarchy of boxes built over the sparse voxels. */
   boxes?: boolean
@@ -157,38 +157,38 @@ export function volumeWords(c: VolumeWordsInputs, light: number, last: boolean, 
     boundsExtent: c.extent,
     resolution: c.entry.resolution,
     lightKinds:
-      (settings('heterogeneousVolumesLightDirectional') ? 1 : 0) |
-      (settings('heterogeneousVolumesLightPoint') ? 2 : 0) |
-      (settings('heterogeneousVolumesLightSpot') ? 4 : 0) |
-      (settings('heterogeneousVolumesLightRect') ? 8 : 0),
-    heightFog: !!settings('heterogeneousVolumesHeightFog'),
-    volumetricFog: !!settings('heterogeneousVolumesVolumetricFog'),
+      (settings('densityVolumesLightDirectional') ? 1 : 0) |
+      (settings('densityVolumesLightPoint') ? 2 : 0) |
+      (settings('densityVolumesLightSpot') ? 4 : 0) |
+      (settings('densityVolumesLightRect') ? 8 : 0),
+    heightFog: !!settings('densityVolumesHeightFog'),
+    volumetricFog: !!settings('densityVolumesVolumetricFog'),
     cacheResolution: c.cacheSize,
     shadowBiasFactor: volume.shadowBiasFactor,
     step: [
-      settings('heterogeneousVolumesStepSize'),
+      settings('densityVolumesStepSize'),
       volume.stepFactor * (c.lodFactor ?? 1),
       build
-        ? settings('heterogeneousVolumesShadowsStepSize')
-        : settings('heterogeneousVolumesShadowStepSize'),
+        ? settings('densityVolumesShadowsStepSize')
+        : settings('densityVolumesShadowStepSize'),
       build ? 1 : volume.shadowStepFactor * (c.lodFactor ?? 1),
     ],
     limits: [
-      settings('heterogeneousVolumesMaxTraceDistance'),
-      settings('heterogeneousVolumesMaxShadowTraceDistance'),
-      settings('heterogeneousVolumesMaxStepCount'),
-      settings('heterogeneousVolumesJitter') ? 1 : 0,
+      settings('densityVolumesMaxTraceDistance'),
+      settings('densityVolumesMaxShadowTraceDistance'),
+      settings('densityVolumesMaxStepCount'),
+      settings('densityVolumesJitter') ? 1 : 0,
     ],
     flags: [last ? 1 : 0, 1, mode, c.fogMode],
     lightRank: mode === 1 ? light : HV_ALL_LIGHTS,
     indirectMode: c.indirectMode,
-    indirectFactor: settings('heterogeneousVolumesIndirectLighting'),
+    indirectFactor: settings('densityVolumesIndirectLighting'),
     ambientOcclusion: c.ambientOcclusion,
     holdout: c.holdout,
     existence: c.existence,
     cameraMap: c.cameraMap,
     baked: c.baked,
     boxes: c.boxes,
-    bakedMip: settings('heterogeneousVolumesPreshadingMipLevel'),
+    bakedMip: settings('densityVolumesPreshadingMipLevel'),
   })
 }

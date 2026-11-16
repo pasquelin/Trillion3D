@@ -39,7 +39,7 @@ function blendGraphPrograms() {
   return [program]
 }
 
-/** The program of a single-layer water's graph: a colour and the scattering of its volume wired. */
+/** The program of a thin water's graph: a colour and the scattering of its volume wired. */
 function waterGraphPrograms() {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0.1, 0.3, 0.5))
@@ -86,7 +86,7 @@ export const BLEND_SHADERS: Record<string, string> = {
   BLEND_SORTED_PIXELS: blendShader({}, { oit: true }),
   BLEND_SORTED_PIXELS_GRAPH: blendShader({}, { oit: true, graphs: blendGraphPrograms() }),
   BLEND_DIAGNOSTIC: blendShader({}, { diagnostic: DIAGNOSTIC_BLEND_WGSL }),
-  // The single-layer water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
+  // The thin water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
   BLEND_WATER: blendShader({}, { water: waterWgsl({}) }),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(

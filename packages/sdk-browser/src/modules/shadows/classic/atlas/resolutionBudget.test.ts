@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_LEVEL0_TEXELS } from '../../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_LEVEL0_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { capResolutionChanges, type BudgetedLight } from './resolutionBudget.ts'
 
 const light = (key: number, mapCount: number, resolution: number): BudgetedLight => ({
@@ -53,7 +53,7 @@ test('the lights that waited longest are served first, so none starves', () => {
   capResolutionChanges(second, held, 1, 1, waits)
   assert.deepEqual([held.get(0), held.get(1)], [5, 5])
   assert.equal(second[1]!.resolution, 512)
-  assert.equal(second[0]!.resolution, VSM_LEVEL0_TEXELS >> 5)
+  assert.equal(second[0]!.resolution, PAGED_SHADOW_LEVEL0_TEXELS >> 5)
   assert.equal(waits.size, 1)
 })
 

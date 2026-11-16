@@ -56,8 +56,8 @@ export const voxelTransmittanceBinds = () =>
   )
 
 /** A light for the transmittance: where it is (`position` with `directional` false) or the way it shines
- *  (`directional`), in the camera's translated world, the channel of its shadow mask and its lighting
- *  channels. */
+ *  (`directional`), in the camera's translated world, the channel of its shadow mask and its light
+ *  groups. */
 export interface TransmittanceLight {
   readonly vector: readonly [number, number, number]
   readonly directional: boolean

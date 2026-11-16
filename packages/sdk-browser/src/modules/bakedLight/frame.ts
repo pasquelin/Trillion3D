@@ -3,52 +3,52 @@ import {
   resolveSettingsInto,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  VOLUMETRIC_LIGHTMAP_RULES,
-  type VolumetricLightmapValues,
-} from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
-import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+  BAKED_LIGHT_VOLUME_RULES,
+  type BakedLightVolumeValues,
+} from '../../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
+import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
-  createVolumetricLightmapGpu,
+  createBakedLightVolumeGpu,
   type CellStreaming,
-  type VolumetricLightmapGpu,
+  type BakedLightVolumeGpu,
 } from './gpu.ts'
-import type { VolumetricLightmapReader } from './fileLoad.ts'
-import { disposeVolumetricLightmapVisualize } from './visualizeState.ts'
+import type { BakedLightVolumeReader } from './fileLoad.ts'
+import { disposeBakedLightVolumeVisualize } from './visualizeState.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
 /**
- * THE VOLUMETRIC LIGHTMAP IN THE FRAME. A session whose cache carries one (`EngineContext.volumetricLightmapData`)
- * has its textures made at the first image that asks for them (`volumetricLightmapOf`), once, and freed
- * with the runtime (`disposeVolumetricLightmap`). A session whose cache carries none allocates nothing.
+ * THE BAKED LIGHT VOLUME IN THE FRAME. A session whose cache carries one (`EngineContext.bakedLightVolumeData`)
+ * has its textures made at the first image that asks for them (`bakedLightVolumeOf`), once, and freed
+ * with the runtime (`disposeBakedLightVolume`). A session whose cache carries none allocates nothing.
  * A lightmap the device refuses — past its 3D limit, or its budget — is diagnosed once and left out: the
  * passes that would read it read none. While the baked light module is off (`bakedLightRuns`) none is
  * read, made nor held: its stop gives everything back (`followBakedLight`), and the first image that
- * asks once it runs again reads the file anew (`EngineContext.volumetricLightmapFile`).
+ * asks once it runs again reads the file anew (`EngineContext.bakedLightVolumeFile`).
  */
 
 /** What the runtime keeps of the lightmap: its GPU resources, none where they could not be made, and
  *  the programs no image reads it without (`lightmapProgramsReady`). */
-export interface VolumetricLightmapFrameState {
-  gpu?: VolumetricLightmapGpu
+export interface BakedLightVolumeFrameState {
+  gpu?: BakedLightVolumeGpu
   programs?: ProgramSet
 }
 
 type Rt = WebgpuPagesRuntime
 
 /** What each runtime's frame (`run.frame`) resolved once: the settings, and the lightmap its passes read
- *  (`volumetricLightmapOf`), forgotten by a stop or a close (`forgetLightmapRead`). */
+ *  (`bakedLightVolumeOf`), forgotten by a stop or a close (`forgetLightmapRead`). */
 interface Resolved {
   frame: number
-  settings: VolumetricLightmapValues
+  settings: BakedLightVolumeValues
   readFrame: number
-  lightmap: VolumetricLightmapGpu | undefined
+  lightmap: BakedLightVolumeGpu | undefined
 }
 const resolved = new WeakMap<object, Resolved>()
 
@@ -60,7 +60,7 @@ function resolvedOf(rt: Rt) {
       rt,
       (record = {
         frame: -1,
-        settings: {} as VolumetricLightmapValues,
+        settings: {} as BakedLightVolumeValues,
         readFrame: -1,
         lightmap: undefined,
       }),
@@ -78,13 +78,13 @@ function forgetLightmapRead(rt: Rt) {
 }
 
 /** One setting read as written now, outside any frame: never the frame's reading (`settingsOf`). */
-const readNow = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
+const readNow = contextReader(BAKED_LIGHT_VOLUME_RULES)
 
 /** The lightmap's settings as `rt`'s frame reads them, resolved once for it. */
 function settingsOf(rt: Rt) {
   const held = resolvedOf(rt)
   if (held.frame !== rt.run.frame) {
-    resolveSettingsInto(VOLUMETRIC_LIGHTMAP_RULES, rt.context, held.settings)
+    resolveSettingsInto(BAKED_LIGHT_VOLUME_RULES, rt.context, held.settings)
     held.frame = rt.run.frame
   }
   return held.settings
@@ -92,23 +92,23 @@ function settingsOf(rt: Rt) {
 
 /**
  * The file asked again once the baked light module runs after a stop (or after a session opened while it was off), the
- * session holding no lightmap (`EngineContext.volumetricLightmapRead`, asked once until the next stop): on landing, the
+ * session holding no lightmap (`EngineContext.bakedLightVolumeRead`, asked once until the next stop): on landing, the
  * lightmap read is the context's and a held image is drawn again to carry it; a read that fails is told and asked no more
  * until the module stops again. A read the stop let go meanwhile lands into nothing. Answers no lightmap: the image asking
  * is drawn without one, as a scene baked with none.
  */
-function askVolumetricLightmap(rt: Rt, read: VolumetricLightmapReader) {
+function askBakedLightVolume(rt: Rt, read: BakedLightVolumeReader) {
   const { context } = rt
-  const reading: Promise<void> = (context.volumetricLightmapRead ??= read().then(
+  const reading: Promise<void> = (context.bakedLightVolumeRead ??= read().then(
     (lightmap) => {
-      if (context.volumetricLightmapRead !== reading || !lightmap) return
-      context.volumetricLightmapData = lightmap.data
-      context.readVolumetricLightmapCell = lightmap.readCell
-      if (!rt.signal.aborted) rt.run.gate.resourcesChanged(CAUSE.volumetricLightmap)
+      if (context.bakedLightVolumeRead !== reading || !lightmap) return
+      context.bakedLightVolumeData = lightmap.data
+      context.readBakedLightVolumeCell = lightmap.readCell
+      if (!rt.signal.aborted) rt.run.gate.resourcesChanged(CAUSE.bakedLightVolume)
     },
     (error: unknown) => {
-      if (context.volumetricLightmapRead === reading)
-        rt.diag.diagnosticFailure('volumetric-lightmap-load-failed', error)
+      if (context.bakedLightVolumeRead === reading)
+        rt.diag.diagnosticFailure('baked-light-volume-load-failed', error)
     },
   ))
   return undefined
@@ -119,20 +119,20 @@ function askVolumetricLightmap(rt: Rt, read: VolumetricLightmapReader) {
 function makeLightmap(
   rt: Rt,
   device: GPUDevice,
-  data: VolumetricLightmapData,
-  settings: VolumetricLightmapValues,
+  data: BakedLightVolumeData,
+  settings: BakedLightVolumeValues,
 ) {
-  const held: VolumetricLightmapFrameState = (rt.volumetricLightmap = {})
+  const held: BakedLightVolumeFrameState = (rt.bakedLightVolume = {})
   try {
-    const read = rt.context.readVolumetricLightmapCell
+    const read = rt.context.readBakedLightVolumeCell
     const streaming: CellStreaming | undefined = read && {
       read,
-      memoryMb: settings.volumetricLightmapBrickMemory,
+      memoryMb: settings.bakedLightVolumeBrickMemory,
       report: (code: string, detail?: unknown) => rt.diag.diagnosticFailure(code, detail),
     }
-    held.gpu = ledgerTentative(device, () => createVolumetricLightmapGpu(device, data, streaming))
+    held.gpu = ledgerTentative(device, () => createBakedLightVolumeGpu(device, data, streaming))
   } catch (error) {
-    rt.diag.diagnosticFailure('volumetric-lightmap-refused', error)
+    rt.diag.diagnosticFailure('baked-light-volume-refused', error)
   }
   return held
 }
@@ -141,22 +141,22 @@ function makeLightmap(
  * Whether the program that reads the lightmap — the lighting's gather of its light (`volumetricLightPass.ts`) — is
  * compiled: one set (`ProgramSet`), asked while the session has not shown its first image — that image waits for it, as
  * it always did —, started after it, no frame held, its landing drawing the view again once (`compiledOrSwapped`). A
- * lighting not made yet reads none. The capsule shadows' light directions over the lightmap are the shadows' own,
- * asked by their passes (`../shadows/capsuleShadows/frame.ts`): the lightmap never waits for another module's program.
+ * lighting not made yet reads none. The body shadows' light directions over the lightmap are the shadows' own,
+ * asked by their passes (`../shadows/bodyShadows/frame.ts`): the lightmap never waits for another module's program.
  */
-function lightmapProgramsReady(rt: Rt, device: GPUDevice, held: VolumetricLightmapFrameState) {
+function lightmapProgramsReady(rt: Rt, device: GPUDevice, held: BakedLightVolumeFrameState) {
   const deferred = rt.gpu.deferred
   if (!deferred) return false
-  held.programs ??= new ProgramSet('volumetric lightmap', [deferred.volumetricLightProgram()])
-  return compiledOrSwapped(device, held.programs, rt.run.gate, CAUSE.volumetricLightmap)
+  held.programs ??= new ProgramSet('baked light volume', [deferred.volumetricLightProgram()])
+  return compiledOrSwapped(device, held.programs, rt.run.gate, CAUSE.bakedLightVolume)
 }
 
-/** The lightmap on the GPU where the baked light module runs, the session has one, the `volumetricLightmap` setting is on,
+/** The lightmap on the GPU where the baked light module runs, the session has one, the `bakedLightVolume` setting is on,
  *  the device made its textures and the programs that read it are compiled (`lightmapProgramsReady`); none otherwise. A
  *  session that holds none while the module runs again asks its file. Resolved once a frame (`run.frame`) for every pass
- *  that reads it — the lighting's gather, the capsule shadows, the fog's static term, the strands' static light —, read
+ *  that reads it — the lighting's gather, the body shadows, the fog's static term, the strands' static light —, read
  *  anew after a stop or a close (`forgetLightmapRead`). */
-export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
+export function bakedLightVolumeOf(rt: Rt, device: GPUDevice) {
   const record = resolvedOf(rt)
   if (record.readFrame !== rt.run.frame) {
     record.lightmap = lightmapNow(rt, device)
@@ -165,27 +165,27 @@ export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
   return record.lightmap
 }
 
-/** The lightmap `volumetricLightmapOf` answers, resolved now: the gate, the programs, the cells near the eye loaded. */
+/** The lightmap `bakedLightVolumeOf` answers, resolved now: the gate, the programs, the cells near the eye loaded. */
 function lightmapNow(rt: Rt, device: GPUDevice) {
   const { context } = rt
   if (!bakedLightRuns(context)) return undefined
-  const data = context.volumetricLightmapData
-  const file = context.volumetricLightmapFile
+  const data = context.bakedLightVolumeData
+  const file = context.bakedLightVolumeFile
   if (!data && !file) return undefined
   const settings = settingsOf(rt)
-  if (!settings.volumetricLightmap) return undefined
-  if (!data) return askVolumetricLightmap(rt, file!)
-  const held = rt.volumetricLightmap ?? makeLightmap(rt, device, data, settings)
+  if (!settings.bakedLightVolume) return undefined
+  if (!data) return askBakedLightVolume(rt, file!)
+  const held = rt.bakedLightVolume ?? makeLightmap(rt, device, data, settings)
   if (!held.gpu || !lightmapProgramsReady(rt, device, held)) return undefined
   // The cells of the finest bricks within reach of the view, loaded as it moves.
-  held.gpu.update(rt.run.gate.cam.eye, settings.volumetricLightmapLoadingRange)
+  held.gpu.update(rt.run.gate.cam.eye, settings.bakedLightVolumeLoadingRange)
   return held.gpu
 }
 
 /** Frees the lightmap of `rt`. */
-export function disposeVolumetricLightmap(rt: Rt) {
-  rt.volumetricLightmap?.gpu?.dispose()
-  rt.volumetricLightmap = undefined
+export function disposeBakedLightVolume(rt: Rt) {
+  rt.bakedLightVolume?.gpu?.dispose()
+  rt.bakedLightVolume = undefined
   forgetLightmapRead(rt)
 }
 
@@ -196,19 +196,19 @@ export function disposeVolumetricLightmap(rt: Rt) {
  *  of it: a lightmap read and never made — the setting off — changed no image. */
 function stopBakedLight(rt: Rt) {
   const { context, gpu } = rt
-  const held = !!rt.volumetricLightmap
-  context.volumetricLightmapFile?.forget()
-  context.volumetricLightmapRead = undefined
-  context.volumetricLightmapData = undefined
-  context.readVolumetricLightmapCell = undefined
-  const made = rt.volumetricLightmap?.gpu
-  rt.volumetricLightmap = undefined
+  const held = !!rt.bakedLightVolume
+  context.bakedLightVolumeFile?.forget()
+  context.bakedLightVolumeRead = undefined
+  context.bakedLightVolumeData = undefined
+  context.readBakedLightVolumeCell = undefined
+  const made = rt.bakedLightVolume?.gpu
+  rt.bakedLightVolume = undefined
   forgetLightmapRead(rt)
   // A device lost meanwhile names nothing any more: what was made goes at once, its cells' reads
   // under way aborted with it, and the spheres' block too.
   const { device } = gpu
   retireDisposable(device, made)
-  disposeVolumetricLightmapVisualize(rt, device)
+  disposeBakedLightVolumeVisualize(rt, device)
   if (held) gpu.deferred?.releaseVolumetricLight()
   return held
 }
@@ -226,6 +226,6 @@ export const followBakedLight = (rt: Rt) =>
     bakedLightRuns(rt.context),
     // The start changes the image only where the scene baked a lightmap the setting lets it read:
     // the setting as written now, which the last image's reading may not hold yet.
-    () => !!rt.context.volumetricLightmapFile && readNow(rt, 'volumetricLightmap'),
+    () => !!rt.context.bakedLightVolumeFile && readNow(rt, 'bakedLightVolume'),
     () => stopBakedLight(rt),
   )

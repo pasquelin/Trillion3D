@@ -3,7 +3,7 @@
  * placement may have changed, one thread a placement compares its world box and its word with the
  * ones it was seen with, and appends the boxes whose pages the shadow maps must draw again to the
  * shadow changes (`castChanges.ts`), which the invalidation then reads
- * (`../../../modules/shadows/vsm/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
+ * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`). The reference collects the instances that moved,
  * appeared or left from the scene's updates and invalidates each by its previous and its new bounds;
  * the placements' worlds here move on the GPU too (a parent composing them), so the comparison is the
  * GPU's, against the boxes the roots pass derives (`../../../placement/roots/rootBoxes.ts`).
@@ -26,9 +26,9 @@ import {
 } from '../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
-import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../pagedShadow/mapSettings.ts'
 import type { ShadowMobility } from './mobility.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
@@ -52,7 +52,7 @@ import { askCasts, castsWalked, takeCastWalk, walkSubmitted } from './castDiffLi
 import { commitOnSubmit } from '../../../gpu/core/frameRetire.ts'
 import { destroyCastDiffGpu, gpus } from './release.ts'
 
-const LABEL = `${VSM_PASS_PREFIX}castDiff`
+const LABEL = `${PAGED_SHADOW_PASS_PREFIX}castDiff`
 const DIFF_PASS: GPUComputePassDescriptor = { label: LABEL }
 /** The bindings of the walk's parameters, of the diff's own and of the list it walks (`castDiffWgsl.ts`). */
 const WALK_BINDING = 0,
@@ -142,7 +142,7 @@ export function letCastDiffTablesGo(casts: CastChanges) {
 export function followRoots(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  shadows: ShadowValues = VSM_DEFAULT_SHADOWS,
+  shadows: ShadowValues = PAGED_SHADOW_DEFAULT_SHADOWS,
 ): CastDiffAsk | null {
   const { lights, rootWorlds } = rt
   lights.mobility.settle(shadows.shadowCacheFramesStaticThreshold)
@@ -157,7 +157,7 @@ export function followRoots(
   // or roots grown, is the other event. The state per view changes with the words (the deforming
   // flag), and starts to track a view or a placement at its first run: it runs then, and once more to
   // clear the transitions it set.
-  const views = lights.vsm?.state.cache.viewCount ?? 1
+  const views = lights.pagedShadow?.state.cache.viewCount ?? 1
   const diff = askCasts(casts, fresh, wrote, roots, rt.rootBoxes?.written ?? 0, views)
   // Every placement may append its two boxes; one whose state turned to dynamic, a box more.
   if (!fresh) reserveCasts(casts, device, (diff ? 3 : 1) * roots, roots)

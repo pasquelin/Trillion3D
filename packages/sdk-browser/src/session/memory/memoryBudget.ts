@@ -71,7 +71,7 @@ export function defaultGpuBudget(
 
 /**
  * One memory budget, split by a fixed rule — never by what the machine says it has:
- * - GPU: the shadows first (`SHADOW_POOL_BYTES`), what the virtual shadow maps of one sun take at
+ * - GPU: the shadows first (`SHADOW_POOL_BYTES`), what the paged shadow maps of one sun take at
  *   the default pool — their buffers and the raster's lists at their ceiling; then the bounce
  *   probes at their largest
  *   (`BOUNCE_PROBE_BYTES`), then the effect chain's targets on the declared `canvas`

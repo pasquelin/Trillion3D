@@ -43,7 +43,7 @@ fn surfaceF0(rgb:vec3f,metal:f32)->vec3f{
 )
 
 /** The share of a pixel a surface's lit layer covers: what it does not transmit, all of it for a metal, which transmits nothing, and a rough
- *  surface, which scatters what it does. The transparent pass's layer (`thinLayer`) and a card's diffuse colour (`resolvePages`) read it. */
+ *  surface, which scatters what it does. The transparent pass's layer (`thinLayer`) and a imprint's diffuse colour (`resolvePages`) read it. */
 export const LAYER_COVER_WGSL = wgslFn(
   'layerCover',
   [],

@@ -65,7 +65,7 @@ function referenceExplorer(
 }
 
 /** The public session over its runtime: the API, its own loop when interactive, and the capture
- *  of reference mode with its mode, read only (`ReferenceMode`). */
+ *  of reference mode with its mode, read only (`ExactMode`). */
 function sessionApi(
   runtime: SessionRuntime,
   inputs: {

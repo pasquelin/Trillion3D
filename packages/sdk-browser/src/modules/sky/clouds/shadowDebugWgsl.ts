@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
-import { gpuLineSink } from '../../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
+import { gpuLineSink } from '../../../lighting/surfaceAtlas/sceneDebug/gpuLines.ts'
 
 /** The threads along each side of a group of the debug kernel. */
 export const CLOUD_SHADOW_DEBUG_GROUP = 8

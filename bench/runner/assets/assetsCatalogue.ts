@@ -30,7 +30,7 @@ export const SAMPLE_MODELS: Record<string, string> = {
   AnimatedMorphCube: 'morph targets played by a clip: the GPU deformation stage',
 }
 
-/** `SciFiHelmet` → `sci-fi-helmet`, `ABeautifulGame` → `abeautiful-game`. */
+/** `SciFiHelmet` → `sci-fi-helmet` → `abeautiful-game`. */
 export const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
 
 /** Scene folder name of each catalogue model, in catalogue order. */

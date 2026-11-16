@@ -1,7 +1,7 @@
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import type { SceneLight } from './contracts.ts'
-import { bad } from './lightFunction.ts'
+import { bad } from './lightPattern.ts'
 import { unused } from './validateBasics.ts'
 
 /** The fields of a rectangle light that map a texture on its face (`SceneLight`). */

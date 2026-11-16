@@ -69,7 +69,7 @@ const simulationControls = (s: PhysicsState, switchTo: (on: boolean) => void) =>
   },
   /**
    * Advances the simulation by `steps` fixed steps, then stands it still: a running one is paused
-   * first — Unreal's editor advancing a paused world one frame (`bDebugFrameStepExecution`), the
+   * first — Unreal's editor advancing a paused world one frame, the
    * Physics Asset editor's simulation stepped by hand. The next frames take them, as many as a
    * frame catches up at most each; a world at rest takes none, nothing in it moving.
    * @param steps - Whole fixed steps (`fixedStep` seconds each), 1 or more.
@@ -283,7 +283,7 @@ const physicsHandle = (
        * @example
        * const { hits, blocking } = await world.physics.overlap(
        *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-       *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
+       *   { at: door.position, channel: { objectType: 'avatar' }, mode: 'blocking' },
        * )
        */
       overlap: async (shape: OverlapShape, options: OverlapOptions) =>
@@ -361,7 +361,7 @@ export function createWorldPhysics(
 }
 
 /** The character's body in the running session, for `world.controls`, and the sweep of a possessed
- *  pawn's arm through its body; `watch` is told each time a session starts or ends. */
+ *  avatar's arm through its body; `watch` is told each time a session starts or ends. */
 const characterSource = (s: PhysicsState) => ({
   body: () => s.session?.characterBody ?? null,
   probe: (node: Object3D) => s.session?.armProbe(node) ?? null,

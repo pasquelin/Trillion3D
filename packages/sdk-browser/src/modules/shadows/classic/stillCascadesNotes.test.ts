@@ -6,10 +6,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   noteShadowMoves,
-  vsmMapSettings,
-} from '../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+  pagedShadowMapSettings,
+} from '../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { classicSunMoved } from './stillCascades.ts'
-import { PROJECTION, VIEW } from '../vsm/clipmap.fixture.ts'
+import { PROJECTION, VIEW } from '../pagedShadow/clipmap.fixture.ts'
 import { picture, sourcesOver } from '../../../materials/virtual/sources/sources.fixture.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -35,7 +35,7 @@ const noteRuntime = (
 /** The moves the plan notes over `runtime`, its shadow settings followed by the note, as a frame does. */
 const noted = (runtime: WebgpuPagesRuntime, ask: { diff: boolean; state: boolean } | null) => {
   noteShadowMoves(runtime, ask)
-  return { ...vsmMapSettings(runtime).moves! }
+  return { ...pagedShadowMapSettings(runtime).moves! }
 }
 
 const STILL = { diff: false, state: false }
@@ -73,7 +73,7 @@ test('a still classic sun is drawn whole on the plan after a page’s canvas a c
   /** The gate of the next plan: whether it draws the sun whole. */
   const whole = () => {
     noteShadowMoves(runtime, STILL)
-    return classicSunMoved(sun, camera, { width: 64, height: 64 }, 0, 0, vsmMapSettings(runtime))
+    return classicSunMoved(sun, camera, { width: 64, height: 64 }, 0, 0, pagedShadowMapSettings(runtime))
   }
   assert.deepEqual([whole(), whole()], [true, false], 'drawn once, then kept')
   assert.equal(sources.refresh(atlas, 1), true, 'the canvas’s new picture copied in')

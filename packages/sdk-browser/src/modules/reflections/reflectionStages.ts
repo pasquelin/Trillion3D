@@ -1,10 +1,10 @@
-/** THE REFLECTIONS' KERNELS, compiled once a device and followed as the surface cache's light format moves: the
+/** THE REFLECTIONS' KERNELS, compiled once a device and followed as the surface atlas's light format moves: the
  *  trace stages (`createTraceStages`) built over the layouts of `../../lighting/rays/view/layouts.ts`, asked by
  *  the traced reflections' code (`askReflectionKernels`, its row's ask). */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
-import { surfaceCacheLightOf } from '../../lighting/surfaceCache/light.ts'
+import { surfaceAtlasLightOf } from '../../lighting/surfaceAtlas/light.ts'
 import { reflectionKernelsWanted } from './wanted.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
@@ -20,7 +20,7 @@ import { createTraceStages } from './trace/traceEncode.ts'
 
 /** The reflection's kernels — the tiles' classification, the trace, reuse, accumulation and filter of
  *  both surfaces — compiled once a device under one validation scope, refused with the compiler's or the device's words, with the counting of the rays
- *  (`statistics`, `reflectionStatistics`) or without it, each kept apart, and for the format the surface cache's final light is stored in
+ *  (`statistics`, `reflectionStatistics`) or without it, each kept apart, and for the format the surface atlas's final light is stored in
  *  (`light`): a format that moved brings kernels of its own. */
 const kernelsOf = (statistics: boolean) =>
   oncePerDeviceKey(async (device: GPUDevice, light: LightAtlasFormat) => {
@@ -75,12 +75,12 @@ export const createReflectionPipelines = (
 export type ReflectionPipelines = NonNullable<Awaited<ReturnType<typeof createReflectionPipelines>>>
 
 /** The trace's kernels of the session `rt` on `device`: with the counting of the rays where it
- *  counts them (`reflectionStatistics`), for the format `light` the surface cache's final light is
+ *  counts them (`reflectionStatistics`), for the format `light` the surface atlas's final light is
  *  stored in, by default the one it is stored in now. */
 const sessionKernels = (
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
-  light = surfaceCacheLightOf(rt, device),
+  light = surfaceAtlasLightOf(rt, device),
 ) => createReflectionPipelines(device, rt.setup.reflectionStatistics, light)
 
 /** The trace's kernels of the session `rt` made on `device` by its preparation, beside the depth
@@ -98,7 +98,7 @@ const KERNELS_LABEL = 'Trillion3D reflection trace kernels'
  *  they landed or were refused. */
 const kernelsAsked = new WeakSet<object>()
 
-/** The format of the surface cache's final light each session's kernels were refused for
+/** The format of the surface atlas's final light each session's kernels were refused for
  *  (`askReflectionKernels`): not asked again for it — a device that cannot run the trace refuses it
  *  at every ask — until the format moves or the module starts again (`forgetRefusedKernels`). */
 const kernelsRefused = new WeakMap<object, LightAtlasFormat>()
@@ -128,13 +128,13 @@ const KERNELS_REFUSED = 'reflection-kernels-refused'
  * program swapped in (`trackSwapped`), and its landing, told once, draws the view again, traced
  * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
  * trace) after the preparation leaves the view staged and traced by none, told once (`rt.diag`), and
- * is kept (`kernelsRefused`): no ask compiles them again until the format of the surface cache's
+ * is kept (`kernelsRefused`): no ask compiles them again until the format of the surface atlas's
  * final light moves or the module starts again.
  */
 export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   if (vis.reflectionPipelines || kernelsAsked.has(vis) || !reflectionKernelsWanted(rt)) return
-  const light = surfaceCacheLightOf(rt, device)
+  const light = surfaceAtlasLightOf(rt, device)
   if (kernelsRefusedFor(vis, light)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
@@ -182,13 +182,13 @@ export function forgetRefusedKernels(vis: object) {
 }
 
 /**
- * The kernels of the session `rt` follow the format the surface cache's final light is stored in (`wanted`): those held are for another, so the kernels of `wanted`
- * are asked of `device`, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no card.
+ * The kernels of the session `rt` follow the format the surface atlas's final light is stored in (`wanted`): those held are for another, so the kernels of `wanted`
+ * are asked of `device`, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no imprint.
  * A refusal is told once (`rt.diag`) and kept: the kernels of that format are not asked again until the format moves.
  */
 export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
-  const wanted = surfaceCacheLightOf(rt, device)
+  const wanted = surfaceAtlasLightOf(rt, device)
   if (!vis.reflectionPipelines) return
   if (vis.reflectionPipelines.light === wanted) return void askedLight.delete(vis)
   if (askedLight.get(vis) === wanted) return

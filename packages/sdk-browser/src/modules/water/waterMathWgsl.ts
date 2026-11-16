@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
-import { VSM_CM_PER_UNIT } from '../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_CM_PER_UNIT } from '../../lighting/shadows/pagedShadow/constants.ts'
 import { WATER_PARAMS_WGSL } from './waterLayout.ts'
 
 /**
@@ -24,7 +24,7 @@ import { WATER_PARAMS_WGSL } from './waterLayout.ts'
 export const WATER_MATH_WGSL = wgslBlock(
   'WATER_MATH_WGSL',
   [WATER_PARAMS_WGSL, PI, unprojectPoint],
-  `const WATER_CM:f32=${VSM_CM_PER_UNIT}.0;
+  `const WATER_CM:f32=${PAGED_SHADOW_CM_PER_UNIT}.0;
 const WATER_MASK_IS_WATER:f32=128.0/255.0;
 const WATER_MASK_REFRACTION:f32=127.0/255.0;
 const WATER_FAR:f32=1e30;

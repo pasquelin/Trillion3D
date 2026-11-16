@@ -57,7 +57,7 @@ export function planTotals() {
     /** A transmissive item of the plan may transmit some channels more than others (`chromaRank`): the
      *  dual blend and the modulation pass draw, built with the plan. */
     chromatic: false,
-    /** The single-layer water items of the plan (`WATER_BASE`): the water pass is drawn when it holds one (`../../modules/water/passes/waterPass.ts`), and
+    /** The thin water items of the plan (`WATER_BASE`): the water pass is drawn when it holds one (`../../modules/water/passes/waterPass.ts`), and
      *  they are the bodies the camera is tested against (`../../modules/water/waterView.ts`), built with the plan. */
     waterItems: [] as BlendGpuItem[],
     /** The rank of each of `waterItems` in the blend's items (the rank the vertex stage carries, `../../modules/water/waterBodyLane.ts`), built with the plan. */

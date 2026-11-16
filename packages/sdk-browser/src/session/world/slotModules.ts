@@ -17,8 +17,8 @@ import { createWaterGate } from '../../modules/water/world/engine.ts'
 import { createAmbientOcclusionGate } from '../../modules/ambientOcclusion/world/engine.ts'
 import { createHairGate } from '../../modules/hair/world/engine.ts'
 import { createFogGate } from '../../modules/fog/world/engine.ts'
-import { createTranslucencyVolumeGate } from '../../modules/translucencyVolume/world/engine.ts'
-import { createReflectionCapturesGate } from '../../modules/reflectionCaptures/world/engine.ts'
+import { createTranslucentLightVolumeGate } from '../../modules/translucentLightVolume/world/engine.ts'
+import { createCubeCapturesGate } from '../../modules/cubeCaptures/world/engine.ts'
 import { createPlanarReflectionsGate } from '../../modules/planarReflections/world/engine.ts'
 import { createSortedTranslucencyGate } from '../../modules/sortedTranslucency/world/engine.ts'
 import { createReflectionsGate } from '../../modules/reflections/world/engine.ts'
@@ -26,7 +26,7 @@ import { createBounceGate } from '../../modules/bounce/world/engine.ts'
 import { createShadowsGate } from '../../modules/shadows/world/engine.ts'
 import { createSkyGate } from '../../modules/sky/world/engine.ts'
 import { createLightProfilesGate } from '../../modules/lightProfiles/world/engine.ts'
-import { createLightFunctionsGate } from '../../modules/lightFunctions/world/engine.ts'
+import { createLightPatternsGate } from '../../modules/lightPatterns/world/engine.ts'
 import { createAutoExposureGate } from '../../modules/autoExposure/world/engine.ts'
 import { createDisplacementGate } from '../../modules/displacement/world/engine.ts'
 import { createRectLightPicturesGate } from '../../modules/rectLightPictures/world/engine.ts'
@@ -46,7 +46,7 @@ type SlotEntry = { readonly gate: () => SlotGate } & (
 
 /** Every slot module, in the order its life is made and told a session opened: those behind a row
  *  of the pass slots, the sky's code among them and the instruments' row the debug views', then
- *  those the renderer's own frame fills for — the light profiles, the light functions, the rect
+ *  those the renderer's own frame fills for — the light profiles, the light patterns, the rect
  *  light pictures, the virtual textures' streaming and the baked light. */
 export const SLOT_MODULES = {
   pathTracing: { gate: createPathTracingGate, family: 'pathTracing' },
@@ -58,8 +58,8 @@ export const SLOT_MODULES = {
   ambientOcclusion: { gate: createAmbientOcclusionGate, family: 'ambientOcclusion' },
   hair: { gate: createHairGate, family: 'hair' },
   fog: { gate: createFogGate, family: 'fog' },
-  translucencyVolume: { gate: createTranslucencyVolumeGate, family: 'translucencyVolume' },
-  reflectionCaptures: { gate: createReflectionCapturesGate, family: 'reflectionCaptures' },
+  translucentLightVolume: { gate: createTranslucentLightVolumeGate, family: 'translucentLightVolume' },
+  cubeCaptures: { gate: createCubeCapturesGate, family: 'cubeCaptures' },
   planarReflections: { gate: createPlanarReflectionsGate, family: 'planarReflections' },
   sortedTranslucency: { gate: createSortedTranslucencyGate, family: 'sortedTranslucency' },
   reflections: { gate: createReflectionsGate, family: 'reflections' },
@@ -70,7 +70,7 @@ export const SLOT_MODULES = {
   displacement: { gate: createDisplacementGate, family: 'displacement' },
   instruments: { gate: createInstrumentsGate, family: 'debugViews' },
   lightProfiles: { gate: createLightProfilesGate, follow: true },
-  lightFunctions: { gate: createLightFunctionsGate, follow: true },
+  lightPatterns: { gate: createLightPatternsGate, follow: true },
   rectLightPictures: { gate: createRectLightPicturesGate, follow: true },
   virtualTextures: { gate: createVirtualTexturesGate, follow: true },
   bakedLight: { gate: createBakedLightGate, follow: true },

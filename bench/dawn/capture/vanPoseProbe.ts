@@ -1,8 +1,8 @@
 // The probe of the van's pose (`vanPose.ts`, #1598): a kernel that reads the global field and the
-// surface cache as the screen probes' rays do (`surfaceHitWgsl`), along a line through the face
+// surface atlas as the view probes' rays do (`surfaceHitWgsl`), along a line through the face
 // of a root — at each offset of `PROBE_OFFSETS` the field's distance, its clipmap and the object
-// grid's cell; a march toward the face, and the weight the cards give its hit; a march away from
-// the face, the way a probe on it looks —, then the mesh cards the cache holds for the root's
+// grid's cell; a march toward the face, and the weight the imprints give its hit; a march away from
+// the face, the way a probe on it looks —, then the mesh imprints the cache holds for the root's
 // instance. Every engine module is the engine's own, from the tree the page runs
 // (`engineModule`): the tables are read in the drawn commit's layouts.
 import { join } from 'node:path'
@@ -12,14 +12,14 @@ import type * as Bindings from '../../../packages/sdk-browser/src/gpu/core/compu
 import type * as Filterable from '../../../packages/sdk-browser/src/gpu/core/float32Filterable.ts'
 import type * as Records from '../../../packages/sdk-browser/src/gpu/core/recordLayout.ts'
 import type * as WorldTable from '../../../packages/sdk-browser/src/geometry/dag/worlds/worldTable.ts'
-import type * as Hit from '../../../packages/sdk-browser/src/lighting/surfaceCache/hitWgsl.ts'
-import type * as CacheFrame from '../../../packages/sdk-browser/src/lighting/surfaceCache/frame.ts'
-import type * as Light from '../../../packages/sdk-browser/src/lighting/surfaceCache/light.ts'
+import type * as Hit from '../../../packages/sdk-browser/src/lighting/surfaceAtlas/hitWgsl.ts'
+import type * as CacheFrame from '../../../packages/sdk-browser/src/lighting/surfaceAtlas/frame.ts'
+import type * as Light from '../../../packages/sdk-browser/src/lighting/surfaceAtlas/light.ts'
 import type * as FieldLayout from '../../../packages/sdk-browser/src/lighting/distanceField/layout.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
-import type * as ScreenLayout from '../../../packages/sdk-browser/src/lighting/bounce/screen/screenProbeLayout.ts'
-import type * as Integrate from '../../../packages/sdk-browser/src/modules/bounce/screen/kit.fixture.ts'
-import type * as Image from '../../../packages/sdk-browser/src/modules/bounce/translucencyGi/kit.fixture.ts'
+import type * as ScreenLayout from '../../../packages/sdk-browser/src/lighting/bounce/screen/viewProbeLayout.ts'
+import type * as Integrate from '../../../packages/sdk-browser/src/modules/bounce/viewProbes/kit.fixture.ts'
+import type * as Image from '../../../packages/sdk-browser/src/modules/bounce/translucentBounce/kit.fixture.ts'
 import type * as Reflections from '../../../packages/sdk-browser/src/lighting/rays/view/layouts.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
@@ -38,18 +38,18 @@ export async function loadEngine(root: string) {
       at<typeof Filterable>(`${sdk}gpu/core/float32Filterable.ts`),
       at<typeof Records>(`${sdk}gpu/core/recordLayout.ts`),
       at<typeof WorldTable>(`${sdk}geometry/dag/worlds/worldTable.ts`),
-      at<typeof Hit>(`${sdk}lighting/surfaceCache/hitWgsl.ts`),
-      at<typeof CacheFrame>(`${sdk}lighting/surfaceCache/frame.ts`),
-      at<typeof Light>(`${sdk}lighting/surfaceCache/light.ts`),
+      at<typeof Hit>(`${sdk}lighting/surfaceAtlas/hitWgsl.ts`),
+      at<typeof CacheFrame>(`${sdk}lighting/surfaceAtlas/frame.ts`),
+      at<typeof Light>(`${sdk}lighting/surfaceAtlas/light.ts`),
       at<typeof FieldLayout>(`${sdk}lighting/distanceField/layout.ts`),
       at<typeof Slot>(`${sdk}frame/loop/slot.ts`),
-      at<typeof ScreenLayout>(`${sdk}lighting/bounce/screen/screenProbeLayout.ts`),
+      at<typeof ScreenLayout>(`${sdk}lighting/bounce/viewProbes/viewProbeLayout.ts`),
     ])
   // The integration's program and the reflection group it reads, for the face pixel's pick
   // (`vanPick.ts`): each from its part's kit of the bounce module, none of the family's other code.
   const [integrate, reflectImage, reflections] = await Promise.all([
-    at<typeof Integrate>(`${sdk}modules/bounce/screen/kit.fixture.ts`),
-    at<typeof Image>(`${sdk}modules/bounce/translucencyGi/kit.fixture.ts`),
+    at<typeof Integrate>(`${sdk}modules/bounce/viewProbes/kit.fixture.ts`),
+    at<typeof Image>(`${sdk}modules/bounce/translucentBounce/kit.fixture.ts`),
     at<typeof Reflections>(`${sdk}lighting/rays/view/layouts.ts`),
   ])
   return {
@@ -74,11 +74,11 @@ export type Engine = Awaited<ReturnType<typeof loadEngine>>
 /** The offsets, centimetres, along the face's normal the probe reads at: inside the root (below
  *  0), on its face, and out of it toward the eye farther than an image of a car's motion. */
 export const PROBE_OFFSETS = [-60, -30, -15, -5, 0, 5, 15, 30, 45, 60, 80, 120]
-/** The words a sample of the probe writes, and those after the samples: the root's mesh cards. */
+/** The words a sample of the probe writes, and those after the samples: the root's mesh imprints. */
 const SAMPLE_WORDS = 11
-const CARDS_WORDS = 10
+const IMPRINTS_WORDS = 10
 /** The bytes the probe writes. */
-export const PROBE_BYTES = (PROBE_OFFSETS.length * SAMPLE_WORDS + CARDS_WORDS) * 4
+export const PROBE_BYTES = (PROBE_OFFSETS.length * SAMPLE_WORDS + IMPRINTS_WORDS) * 4
 /** Where the hit's reads begin among the probe's bindings, after its own three. */
 export const HIT_FIRST = 8
 /** How far each march of the probe goes, centimetres. */
@@ -87,7 +87,7 @@ const NONE = 0xffffffff
 export const PROBE_LABEL = 'bench van-pose probe'
 const ENTRY = 'vanPoseProbe'
 
-/** The format the cache stores its light in (`surfaceCacheLightOf`). */
+/** The format the cache stores its light in (`surfaceAtlasLightOf`). */
 export type LightFormat = Parameters<Engine['hit']['surfaceHitWgsl']>[1]
 
 /** The probe's program: its line in group 0 at 0 to 2, the hit's reads from `HIT_FIRST`. */
@@ -120,24 +120,24 @@ function probeWgsl(engine: Engine, light: LightFormat, filterableMip: boolean) {
    let taken=scGlobalTaken(p,-n,toward,0.01,false,-1.0,false);
    ${f('o+7u', 'taken.taken.weightSum')}
    vanOut[o+8u]=taken.instance;
-   vanOut[o+9u]=select(${NONE}u,taken.taken.best.card,taken.taken.best.valid);
+   vanOut[o+9u]=select(${NONE}u,taken.taken.best.imprint,taken.taken.best.valid);
   }
   let away=gdfTraceRay(p,n,0.01,${REACH}.0,1.0,false,false,vec2u(0u),0.0);
   ${f('o+10u', 'away.hitTime')}
  }
  let c=vanProbe.counts.x*${SAMPLE_WORDS}u;
- for(var k=0u;k<${CARDS_WORDS}u;k++){vanOut[c+k]=0u;}
+ for(var k=0u;k<${IMPRINTS_WORDS}u;k++){vanOut[c+k]=0u;}
  let placement=scHitPlacement(vanProbe.counts.y);
- let meshCards=scPlacementMeshCards(placement);
+ let meshImprints=scPlacementMeshImprints(placement);
  vanOut[c]=placement;
- vanOut[c+1u]=meshCards;
- if(meshCards==SC_NONE){return;}
- let m=scMeshCards(meshCards);
+ vanOut[c+1u]=meshImprints;
+ if(meshImprints==SC_NONE){return;}
+ let m=scMeshImprints(meshImprints);
  ${f('c+2u', 'm.origin.x')}${f('c+3u', 'm.origin.y')}${f('c+4u', 'm.origin.z')}
  vanOut[c+5u]=m.first;
  vanOut[c+6u]=m.count;
  if(m.count==0u){return;}
- let centre=scCardWorld(scCard(m.first),vec2f(0.5),0.0);
+ let centre=scImprintWorld(scImprint(m.first),vec2f(0.5),0.0);
  ${f('c+7u', 'centre.x')}${f('c+8u', 'centre.y')}${f('c+9u', 'centre.z')}
 }`,
     [hit.surfaceHitWgsl(b, light, filterableMip)],
@@ -161,7 +161,7 @@ export async function openProbe(
   device: GPUDevice,
   rt: WebgpuPagesRuntime,
 ): Promise<Probe> {
-  const light = engine.light.surfaceCacheLightOf(rt, device)
+  const light = engine.light.surfaceAtlasLightOf(rt, device)
   const filterableMip = engine.filterable.hasFloat32Filterable(device.features)
   const b = engine.hit.surfaceHitBindingsFrom(0, HIT_FIRST)
   const { computeBufferEntry } = engine.bindings
@@ -247,7 +247,7 @@ export function encodeProbe(
   return made
 }
 
-/** The probe's samples at `offsets`, then the mesh cards it found for the instance. */
+/** The probe's samples at `offsets`, then the mesh imprints it found for the instance. */
 export function probeOf(bytes: ArrayBuffer, offsets: readonly number[]) {
   const f = new Float32Array(bytes),
     u = new Uint32Array(bytes)
@@ -255,18 +255,18 @@ export function probeOf(bytes: ArrayBuffer, offsets: readonly number[]) {
     const o = i * SAMPLE_WORDS
     const [distance, toward, weight, away] = [f[o], f[o + 6], f[o + 7], f[o + 10]]
     const cell = Array.from(u.subarray(o + 2, o + 6))
-    const [clipmap, instance, card] = [u[o + 1], u[o + 8], u[o + 9]]
-    return { s, distance, clipmap, cell, toward, weight, instance, card, away }
+    const [clipmap, instance, imprint] = [u[o + 1], u[o + 8], u[o + 9]]
+    return { s, distance, clipmap, cell, toward, weight, instance, imprint, away }
   })
   const c = offsets.length * SAMPLE_WORDS
-  const cards = {
+  const imprints = {
     placement: u[c],
-    meshCards: u[c + 1],
+    meshImprints: u[c + 1],
     origin: [f[c + 2], f[c + 3], f[c + 4]],
     first: u[c + 5],
     count: u[c + 6],
-    cardCentre: [f[c + 7], f[c + 8], f[c + 9]],
+    imprintCentre: [f[c + 7], f[c + 8], f[c + 9]],
   }
-  return { samples, cards }
+  return { samples, imprints }
 }
 export type ProbeRead = ReturnType<typeof probeOf>

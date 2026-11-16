@@ -9,7 +9,7 @@ instances.
 - A `node` names the source node (its `sourceNode` in the
   [prepared scene tables](prepared-scene-tables.md#prepared-scene-tables), never its rank in a
   partition's core). The node of a body that moves or bends stays in the core and a cell draws it
-  ([World partition](prepared-scene-tables.md#world-partition)), each cell node naming the source node
+  ([World grid](prepared-scene-tables.md#world-grid)), each cell node naming the source node
   it draws; the runtime finds a body's node by that source rank, and makes the body while a placed cell
   draws it.
 - Each tile names its `surface` (`rust/physics_cook/surface.rs`, cook stage 13): a SHA-addressed

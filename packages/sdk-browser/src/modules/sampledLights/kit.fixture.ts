@@ -25,7 +25,7 @@ export { spatialWgsl } from './spatialWgsl.ts'
 export { temporalWgsl } from './temporalWgsl.ts'
 export { tileArgsWgsl, tileBitmaskWgsl, tileListsWgsl } from './tileWgsl.ts'
 export { volumeHashText, volumeSampleText } from './volumeText.ts'
-export { vsmTraceSamplesWgsl } from './vsmTraceWgsl.ts'
+export { pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
 
 /** The sampled lighting's code, loaded as its family loads it (`session/host/families.ts`): for a
  *  test that serves the family itself (`frame/slots/passSlot.fixture.ts`, `servedFamily`). */

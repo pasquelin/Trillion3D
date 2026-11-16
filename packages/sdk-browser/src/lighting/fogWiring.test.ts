@@ -20,7 +20,7 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { fogComposeWgsl } from './fogCompose.ts'
 import { newFogStaticLight, setFogStaticLight } from '../modules/fog/kit.fixture.ts'
 import type { SkyLightPart } from '../../../sdk-core/src/modules/sky/engine.ts'
-import type { VolumetricLightmapData } from '../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+import type { BakedLightVolumeData } from '../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import { DEFERRED_BINDINGS } from './deferred/bindings.ts'
 import { heightFogLayoutEntries } from './deferred/layoutEntries.ts'
 import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
@@ -77,9 +77,9 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
     /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,\}/,
   )
   // The clip plane of the view's, a vec4 behind them at the next 16 bytes (`clipPlane`): 240 bytes, the
-  // clock in the gap the plane's alignment left, then the copy of the tone table's baking words, then the translucency
-  // lighting volume's five vec4 (two cascades' corners and scales, the read words), the global illumination volume's two (its grid and
-  // slices' law), then the holdout word (`holdout`), the heterogeneous volumes' camera map's switch and factor (`volumeCamera`, `volumeCameraFactor`:
+  // clock in the gap the plane's alignment left, then the copy of the tone table's baking words, then the translucent
+  // light volume's five vec4 (two cascades' corners and scales, the read words), the global illumination volume's two (its grid and
+  // slices' law), then the holdout word (`holdout`), the density volumes' camera map's switch and factor (`volumeCamera`, `volumeCameraFactor`:
   // they take two of the three words the holdout leaves before the next 16-byte boundary, so the size does not move), the normal curvature's three
   // words on their 16-byte boundary, then the pair of the size a reduced translucent layer draws at (`reduced`), past the vec3's 16 bytes,
   // and the view of the lit image the layers show a term of (`lightView`) in the word after it, which the struct's 16-byte alignment pads to 48 bytes.
@@ -160,19 +160,19 @@ test('every program that lays the fog over a pixel reads the cubemap and the vol
   assert.doesNotMatch(AIR_PROGRAMS.sky.code, /fogVolume|fogSampler|fogBeyond/)
 })
 
-test('a translucency volume takes the sky light’s whole place in the cells: its term is not left to the static term’s pass either', () => {
+test('a translucent light volume takes the sky light’s whole place in the cells: its term is not left to the static term’s pass either', () => {
   const sky = { light: { mobility: 'stationary', castShadows: true } } as unknown as SkyLightPart
   const from = {
     medium: { staticLightingScatteringIntensity: 1 },
     lit: true,
     skyLighting: true,
-    lightmap: { skyBentNormal: {} } as unknown as VolumetricLightmapData,
+    lightmap: { skyOpenDirection: {} } as unknown as BakedLightVolumeData,
     sky,
-    translucencyGi: false,
+    translucentBounce: false,
   }
   const alone = setFogStaticLight(newFogStaticLight(), from)
   assert.deepEqual([alone.skyDiffuse, alone.skyShadowing], [true, true])
-  const volume = setFogStaticLight(newFogStaticLight(), { ...from, translucencyGi: true })
+  const volume = setFogStaticLight(newFogStaticLight(), { ...from, translucentBounce: true })
   assert.deepEqual([volume.skyDiffuse, volume.skyShadowing], [true, false])
   assert.equal(volume.intensity, 1, 'the lightmap’s own light stays')
 })

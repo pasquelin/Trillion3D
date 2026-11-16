@@ -15,13 +15,13 @@ import { coverHeldRoots } from '../prepare/worldRoot.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
 import { holdRanks } from '../../placement/ranks/rankMap.ts'
 import {
-  cardRequestCuts,
-  forgetCardRequests,
-} from '../../lighting/surfaceCache/capture/cardRequests.ts'
+  imprintRequestCuts,
+  forgetImprintRequests,
+} from '../../lighting/surfaceAtlas/capture/imprintRequests.ts'
 import {
-  forgetVsmRequests,
-  vsmShadowRequestCuts,
-} from '../../lighting/shadows/vsm/traversal/requests.ts'
+  forgetPagedShadowRequests,
+  pagedShadowMapRequestCuts,
+} from '../../lighting/shadows/pagedShadow/traversal/requests.ts'
 
 export type WebgpuPagesServices = ReturnType<typeof createWebgpuPagesServices>
 
@@ -50,21 +50,21 @@ function imageRelevanceOf(rt: WebgpuPagesCore, residencySets: WebgpuResidencySet
 }
 
 /** The readbacks the streaming reads its requests from: every view's last adopted, the shadow
- *  views' and the cards' requests behind them. */
+ *  views' and the imprints' requests behind them. */
 const streamedReadbacks = (
   rt: WebgpuPagesCore,
   publication: Pick<ReturnType<typeof createWebgpuCutPublication>, 'viewReadbacks'>,
-) => cardRequestCuts(rt.run, vsmShadowRequestCuts(rt, publication.viewReadbacks()))
+) => imprintRequestCuts(rt.run, pagedShadowMapRequestCuts(rt, publication.viewReadbacks()))
 
 /** What the services hold by rank follows every compaction of the session's ranks: the residency
  *  sets, held after the publication — the pages of the roots let go leave the sets before the
- *  wanted list is renumbered —; the shadow views' and the cards' requests, landed or on their way,
+ *  wanted list is renumbered —; the shadow views' and the imprints' requests, landed or on their way,
  *  which name the ranks before, let go as the views' readbacks are (`streamedReadbacks`). */
 function holdServiceRanks(rt: WebgpuPagesCore, residencySets: WebgpuResidencySets) {
   holdRanks(rt.layout, 'residencySets', ({ packed }) => residencySets.renumber(packed))
   holdRanks(rt.layout, 'descentRequests', () => {
-    forgetVsmRequests(rt)
-    forgetCardRequests(rt.run)
+    forgetPagedShadowRequests(rt)
+    forgetImprintRequests(rt.run)
   })
 }
 
@@ -103,7 +103,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     /** Whether the pass is owed: the cache moved a page, or the surfaces did. */
     clustersOwed: () => clusterSync.owed,
     /** The frame's streaming update over the views' readbacks (`../../geometry/residency/queue.ts`),
-     *  the shadow views' and the cards' requests among them. */
+     *  the shadow views' and the imprints' requests among them. */
     queueCutResidency: () => residency.queueCuts(streamedReadbacks(rt, publication)),
     pageSource,
     hasBytes,

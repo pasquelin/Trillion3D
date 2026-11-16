@@ -1,4 +1,4 @@
-// The numbers of the sun's light function for the fog: the texture's side from the volume's cells and the sun's facing, the sphere that
+// The numbers of the sun's light pattern for the fog: the texture's side from the volume's cells and the sun's facing, the sphere that
 // bounds the view slice, and the view block.
 import test from 'node:test'
 import assert from 'node:assert/strict'

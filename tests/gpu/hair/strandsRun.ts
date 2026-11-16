@@ -16,9 +16,9 @@ import {
   createHairScene,
   createHairViewGpu,
   encodeHairScene,
-  HAIR_AABB_PRECISION_SCALE,
+  HAIR_BOUNDS_QUANTUM_SCALE,
   HAIR_BOUNDS_FLOATS,
-  HAIR_MIN_VOXEL_SIZE,
+  HAIR_VOXEL_SIZE_MIN,
   HAIR_TANGENT_BYTES,
   type HairFrameInputs,
   MAX_MACRO_GROUPS,
@@ -166,7 +166,7 @@ export async function runHairStrands(strands: HairStrands) {
   let boundGap = 0,
     sizeGap = 0,
     compared = 0
-  const scale = HAIR_AABB_PRECISION_SCALE
+  const scale = HAIR_BOUNDS_QUANTUM_SCALE
   scene.instances.forEach((_, k) => {
     for (let axis = 0; axis < 3; axis++) {
       boundGap = Math.max(
@@ -212,7 +212,7 @@ export async function runHairStrands(strands: HairStrands) {
     let voxel = pixel * SIZE_IN_PIXEL
     const reach = Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!)
     if (reach / voxel < PAGE_RESOLUTION) voxel = reach / PAGE_RESOLUTION
-    voxel = Math.max(HAIR_MIN_VOXEL_SIZE, voxel)
+    voxel = Math.max(HAIR_VOXEL_SIZE_MIN, voxel)
     sizeGap = Math.max(sizeGap, Math.abs(voxelSizes[rank]! / voxel - 1))
     compared++
   })

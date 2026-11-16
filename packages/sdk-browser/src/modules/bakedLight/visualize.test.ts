@@ -1,8 +1,8 @@
-// The volumetric lightmap's sample spheres: their settings and the program.
+// The baked light volume's sample spheres: their settings and the program.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
 import {
   VISUALIZE_VIEWER_WORDS,
   VLM_VISUALIZE_WGSL,
@@ -12,7 +12,7 @@ import {
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
-import { encodeVolumetricLightmapVisualize } from './visualize.ts'
+import { encodeBakedLightVolumeVisualize } from './visualize.ts'
 import { visualizeStateOf } from './visualizeState.ts'
 
 // The spheres unticked mid-encode (or the lightmap lost) give their viewer's block back retired on
@@ -20,20 +20,20 @@ import { visualizeStateOf } from './visualizeState.ts'
 // destroys the block at once under that image.
 test('the spheres let go mid-encode retire their block till the image that may name it settles', () => {
   const { device, destroyed } = fakeDevice()
-  const rt = { context: {}, gpu: {}, volumetricLightmap: undefined } as never
+  const rt = { context: {}, gpu: {}, bakedLightVolume: undefined } as never
   const { buffer } = visualizeStateOf(rt, device).block
   const image = openEncoder(device, () => device.createCommandEncoder())
-  encodeVolumetricLightmapVisualize(rt, device, image, undefined as never)
+  encodeBakedLightVolumeVisualize(rt, device, image, undefined as never)
   assert.equal(destroyed.includes(buffer), false, 'standing while the image is open')
   destroyRetired(device, image)
   assert.equal(destroyed.includes(buffer), true, 'destroyed once it settled')
 })
 
 test('the sample spheres default to the reference', () => {
-  const s = resolveSettings(VOLUMETRIC_LIGHTMAP_RULES, {})
-  assert.equal(s.volumetricLightmapVisualize, false)
-  assert.equal(s.volumetricLightmapVisualizeRadiusScale, 0.01)
-  assert.equal(s.volumetricLightmapVisualizeMinScreenFraction, 0.001)
+  const s = resolveSettings(BAKED_LIGHT_VOLUME_RULES, {})
+  assert.equal(s.bakedLightVolumeVisualize, false)
+  assert.equal(s.bakedLightVolumeVisualizeRadiusScale, 0.01)
+  assert.equal(s.bakedLightVolumeVisualizeMinScreenFraction, 0.001)
 })
 
 test('the program draws unlit surfaces from the lightmap in group 1', () => {

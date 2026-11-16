@@ -12,7 +12,7 @@
  * moving (sign `-1`): the static layer never held it; so is one that deforms. Beside the sign, a box
  * carries the placement's offset facts (it wears an offset that invalidates its shadows, one that
  * always evaluates, and the square of the distance past which its object stops evaluating it), from
- * which the stale decides, map by map, the layer the box was cached in (`vsmCachesAsStatic`). A
+ * which the stale decides, map by map, the layer the box was cached in (`pagedShadowCachesAsStatic`). A
  * placement whose transform never invalidates its cache (`MOBILITY_CACHE_STATIC`) is followed without a record for its moves. The first diff of
  * a memory made anew (`quiet`) remembers every placement and appends none. Beside the bounds, the
  * instance's cache-as-dynamic state: a tracked placement that began to deform appends its box in
@@ -37,7 +37,7 @@
  * A box is the placement's oriented box — the reference invalidates an instance by its local bounds
  * carried by its transform: its centre and three half axes, rounded to single precision and widened
  * by `BOX_SLACK` of their magnitudes, so that no rounding leaves a page out; one that bounds nothing finite is the box
- * holding the world (`UNBOUNDED_EXTENT`), as the CPU's boxes are (`../../../modules/shadows/vsm/invalidation/castBoxes.ts`).
+ * holding the world (`UNBOUNDED_EXTENT`), as the CPU's boxes are (`../../../modules/shadows/pagedShadow/invalidation/castBoxes.ts`).
  */
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
@@ -251,7 +251,7 @@ fn worldDigest(r:u32)->vec2u{
  let at=r*CAST_STATE_WORDS;
  if(at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
  let cur=instanceBox(r);
- let roots=vsmRootWords(r);
+ let roots=pagedShadowRootWords(r);
  let was=castState[at+7u];
  let seen=(was&CAST_SEEN)!=0u;
  let wasBoxed=(was&CAST_BOXED)!=0u;
@@ -337,12 +337,12 @@ fn worldDigest(r:u32)->vec2u{
  let r=listedRank(id,n);
  // The worlds are the diff's: named so that both entries bind the same group.
  let worlds=arrayLength(&rootWorlds);
- let base=vsmRootCount();
- let room=vsmRootRoom();
+ let base=pagedShadowRootCount();
+ let room=pagedShadowRootRoom();
  let at=r*CAST_STATE_WORDS;
  // A thread past the walk is NO_INDEX, past any count.
  if(r>=base||worlds==0xffffffffu||at+CAST_STATE_WORDS>arrayLength(&castState)){return;}
- let roots=vsmRootWordsIn(r,base,room);
+ let roots=pagedShadowRootWordsIn(r,base,room);
  let deforming=(roots.word&MOBILITY_DEFORMS)!=0u;
  // A placement that arrived starts with no cache state in any view, as an instance added to the scene does.
  let previous=select(castState[at+CAST_VIEWS_WORD],0u,arrivedSince(r));

@@ -78,8 +78,8 @@ test('every raster holds the graph masks it is made with, and none holds them ot
     'VIS_MASKED_CLIP_PIXEL',
     'RASTER_MASKED',
     'TESSELLATION_DICE_MASKED',
-    'VSM_RENDER_RASTER_MASKED',
-    'VSM_TESSELLATION_DICE_MASKED_GRAPH',
+    'PAGED_SHADOW_RENDER_RASTER_MASKED',
+    'PAGED_SHADOW_TESSELLATION_DICE_MASKED_GRAPH',
   ]
   for (const name of names) {
     const text = ENGINE_SHADERS[name]!
@@ -99,10 +99,10 @@ test('every raster holds the graph masks it is made with, and none holds them ot
     'VIS_MASKED',
     'VIS_MASKED_CLIP_PIXEL',
     'RASTER_MASKED',
-    'VSM_RENDER_RASTER_MASKED',
+    'PAGED_SHADOW_RENDER_RASTER_MASKED',
   ])
     assert.match(ENGINE_SHADERS[name]!, dithered, name)
-  for (const name of ['TESSELLATION_DICE_MASKED', 'VSM_TESSELLATION_DICE_MASKED_GRAPH'])
+  for (const name of ['TESSELLATION_DICE_MASKED', 'PAGED_SHADOW_TESSELLATION_DICE_MASKED_GRAPH'])
     assert.match(ENGINE_SHADERS[name]!, plain, name)
   assert.ok(
     ENGINE_SHADERS.VIS_MASKED!.includes('maskKeepAt(page,in.tc.xy,in.tc.z,gx,gy,in.position.xy)'),
@@ -113,8 +113,8 @@ test('every raster holds the graph masks it is made with, and none holds them ot
   )
   // The shadow raster gives the map's virtual pixel, which the dither is read at.
   assert.match(
-    ENGINE_SHADERS.VSM_RENDER_RASTER_MASKED!,
-    /maskKeepAt\(pages\[in\.row\],in\.uv,1\.0,gx,gy,vsmRenderMapPixel\(in\.clip,vsmRenderWindowMip\(in\.window\)\)\)/,
+    ENGINE_SHADERS.PAGED_SHADOW_RENDER_RASTER_MASKED!,
+    /maskKeepAt\(pages\[in\.row\],in\.uv,1\.0,gx,gy,pagedShadowRenderMapPixel\(in\.clip,pagedShadowRenderWindowMip\(in\.window\)\)\)/,
   )
   assert.match(
     ENGINE_SHADERS.TESSELLATION_DICE_MASKED!,
@@ -130,13 +130,13 @@ test('every raster holds the graph masks it is made with, and none holds them ot
     'VIS_SHADER',
     'RASTER',
     'TESSELLATION_DICE',
-    'VSM_RENDER_RASTER',
-    'VSM_TESSELLATION_DICE',
+    'PAGED_SHADOW_RENDER_RASTER',
+    'PAGED_SHADOW_TESSELLATION_DICE',
   ])
     assert.doesNotMatch(ENGINE_SHADERS[name]!, /maskGraph|maskKeepAt/, name)
   // The camera's passes read a texture at the render pixel's footprint, the shadows' at no offset.
   assert.match(ENGINE_SHADERS.VIS_MASKED!, /let stepX=ddx\*exp2\(-uni\.mipBias\);/)
-  assert.match(ENGINE_SHADERS.VSM_RENDER_RASTER_MASKED!, /let stepX=ddx\*1\.0;/)
+  assert.match(ENGINE_SHADERS.PAGED_SHADOW_RENDER_RASTER_MASKED!, /let stepX=ddx\*1\.0;/)
 })
 
 test('the session’s camera passes carry the dither whatever graphs they hold: a masked material asks it', () => {
@@ -160,6 +160,6 @@ test('a raster of a session that draws copies gives a mask that reads a copy the
       name,
     )
   }
-  for (const name of ['VIS_MASKED', 'RASTER_MASKED', 'VSM_RENDER_RASTER_MASKED'])
+  for (const name of ['VIS_MASKED', 'RASTER_MASKED', 'PAGED_SHADOW_RENDER_RASTER_MASKED'])
     assert.doesNotMatch(ENGINE_SHADERS[name]!, /instanceMask|maskReadsCopy|mgInstance/, name)
 })

@@ -1,8 +1,8 @@
 import type { CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import {
-  vsmConsumerResources,
-  vsmOrStandIns,
-} from '../../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+  pagedShadowConsumerResources,
+  pagedShadowOrStandIns,
+} from '../../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import type { SkyLightReadSet } from '../skyLight/read.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { cloudShadowStandIn } from '../../../lighting/atmosphere/cloudShadowStandIn.ts'
@@ -33,7 +33,7 @@ export const WHITE = [1, 1, 1]
 
 /** The blue noise the capture's clouds jitter by: the shadow maps', or their stand-in. */
 export const noiseOf = (rt: WebgpuPagesRuntime) =>
-  vsmOrStandIns(vsmConsumerResources(rt), rt.gpu.deferred!.placeholders).noise
+  pagedShadowOrStandIns(pagedShadowConsumerResources(rt), rt.gpu.deferred!.placeholders).noise
 
 /** The capture's clouds over the material's `entries`: the inputs an image changes are refilled each
  *  image (`refillCapture`), and the shadow maps are read where the capture's inputs are made, once

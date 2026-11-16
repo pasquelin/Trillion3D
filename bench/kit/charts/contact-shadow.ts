@@ -17,7 +17,7 @@
  * contact shadow alone, as the resolve smooths it, can leave a dark trail: the block and the pillar
  * cast no shadow of the sun's maps (the shadow cache), and the pillar no contact shadow either, so
  * the block's is the one read, under the strafe too; the room's indirect light, its reflections and
- * its short-range occlusion — which darkens the mat at the block's foot too, with a history of its
+ * its near occlusion — which darkens the mat at the block's foot too, with a history of its
  * own — are off. The block is lit by nothing either way, its own light white, so its own image holds
  * no darkness. That hides no interaction this chart judges: the ray reads the depth whatever lit it;
  * the shadow cache, the occlusion and the bounce have their charts, and the chart of them all at

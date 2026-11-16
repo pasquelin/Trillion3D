@@ -1,5 +1,5 @@
-import type { EngineVsm, VsmFrameLight, VsmRefusal } from '../../../modules/shadows/engine.ts'
-import { vsmArrived, vsmUnsettled } from './vsmSettle.ts'
+import type { EnginePagedShadow, PagedShadowFrameLight, PagedShadowRefusal } from '../../../modules/shadows/engine.ts'
+import { pagedShadowArrived, pagedShadowUnsettled } from './pagedShadowSettle.ts'
 import {
   createSceneLightStore,
   type SceneLightStore,
@@ -10,7 +10,7 @@ import {
 } from '../../../../../sdk-core/src/scene/light/shadow/changes.ts'
 import type { GpuLightTiles } from '../../../lighting/tiles/tiles.ts'
 import { createDrawnLights, type DrawnLights } from '../../../lighting/lightDrawRange.ts'
-import type { LightFunctionFrame } from '../../../modules/lightFunctions/engine.ts'
+import type { LightPatternFrame } from '../../../modules/lightPatterns/engine.ts'
 import type { LightProfileFrame } from '../../../modules/lightProfiles/engine.ts'
 import type { LightShapeFrame } from '../../../lighting/lightShape/frame.ts'
 import type { RectLightAtlasFrame } from '../../../modules/rectLightPictures/engine.ts'
@@ -27,22 +27,22 @@ import {
   type ShadowMemory,
 } from '../../../lighting/shadows/casters/memoryGrant.ts'
 
-/** Direct lighting: the light store (the host's too), tile lists, and what the virtual shadow maps
+/** Direct lighting: the light store (the host's too), tile lists, and what the paged shadow maps
  *  read of the engine — the world's change boxes, the placements' words
  *  and the casters. */
 export interface WebgpuLightState {
   store: SceneLightStore
-  /** What moved in the world since the last frame, as boxes the virtual shadow maps' invalidation
-   *  reads, then consumes (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
+  /** What moved in the world since the last frame, as boxes the paged shadow maps' invalidation
+   *  reads, then consumes (`../../../modules/shadows/pagedShadow/frame/pagedShadowPlan.ts`). */
   changes: ReturnType<typeof createShadowChanges>
   buffer: GPUBuffer | undefined
   /** The ranks of the directional lights in `buffer`, after their count: what the sun's pass walks
    *  (`createSunRanksBuffer`, `lightBuffer.ts`). Made and replaced with `buffer`. */
   sunRanks: GPUBuffer | undefined
   tiles: GpuLightTiles | undefined
-  /** The light functions' atlas, plan and table, made when a light wears one
-   *  (`../../../modules/lightFunctions/frame.ts`). */
-  lightFunction?: LightFunctionFrame
+  /** The light patterns' atlas, plan and table, made when a light wears one
+   *  (`../../../modules/lightPatterns/frame.ts`). */
+  lightPattern?: LightPatternFrame
   /** The light profiles' atlas and the profiles read, made when a light names one
    *  (`../../../modules/lightProfiles/frame.ts`). */
   lightProfile?: LightProfileFrame
@@ -79,14 +79,14 @@ export interface WebgpuLightState {
   /** The shadows' memory pressure events and resolution bias (`../../../lighting/shadows/casters/memoryGrant.ts`). */
   memory: ShadowMemory
   firstFrameLogged: boolean // the first contract-lit image's configuration is logged once
-  /** The virtual shadow maps (`../../../modules/shadows/vsm/frame/engineVsm.ts`), made at the first lit frame. */
-  vsm?: EngineVsm
-  /** Why the last set asked was not made, until one is (`../../../modules/shadows/vsm/frame/vsmGrant.ts`). */
-  vsmRefusal?: VsmRefusal
+  /** The paged shadow maps (`../../../modules/shadows/pagedShadow/frame/enginePagedShadow.ts`), made at the first lit frame. */
+  pagedShadow?: EnginePagedShadow
+  /** Why the last set asked was not made, until one is (`../../../modules/shadows/pagedShadow/frame/pagedShadowGrant.ts`). */
+  pagedShadowRefusal?: PagedShadowRefusal
   /** The store's lights as the shadow maps read them, rewritten in place: the plan's, and the
-   *  reserve's (`vsmReserveBytes`), apart so that neither rewrites the other's while it is read
-   *  (`../../../modules/shadows/vsm/frame/vsmPlan.ts`). */
-  vsmLights?: { plan: VsmFrameLight[]; reserve: VsmFrameLight[] }
+   *  reserve's (`pagedShadowReserveBytes`), apart so that neither rewrites the other's while it is read
+   *  (`../../../modules/shadows/pagedShadow/frame/pagedShadowPlan.ts`). */
+  pagedShadowLights?: { plan: PagedShadowFrameLight[]; reserve: PagedShadowFrameLight[] }
   /** What the placements' words are written from (`../../../lighting/shadows/casters/rootWords.ts`),
    *  built once for the session. */
   mobilitySource?: RootWordsSource
@@ -115,23 +115,23 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
 }
 
 /**
- * True while the shadows can still change what the image shows: the virtual shadow maps still
- * drawing, by their own state (`vsmSettle.ts`). A scene without a shadow light, or an unlit view,
+ * True while the shadows can still change what the image shows: the paged shadow maps still
+ * drawing, by their own state (`pagedShadowSettle.ts`). A scene without a shadow light, or an unlit view,
  * waits for no map.
  */
 export function shadowsUnsettled(lights: WebgpuLightState) {
-  // The virtual shadow maps: pages drawn, invalidated or uncached since the last count read back,
-  // the budget feedback moving the resolution (`vsmSettle.ts`).
-  const vsm = mapsWaitedFor(lights)
-  return !!vsm && vsmUnsettled(vsm.settle, vsm.countersOn)
+  // The paged shadow maps: pages drawn, invalidated or uncached since the last count read back,
+  // the budget feedback moving the resolution (`pagedShadowSettle.ts`).
+  const pagedShadow = mapsWaitedFor(lights)
+  return !!pagedShadow && pagedShadowUnsettled(pagedShadow.settle, pagedShadow.countersOn)
 }
 
-/** True once the shadows have arrived (`vsmArrived`): the maps drawn as the image asks them,
+/** True once the shadows have arrived (`pagedShadowArrived`): the maps drawn as the image asks them,
  *  whatever casters that move keep redrawing. A scene without a shadow light, or an unlit view,
  *  waits for no map. */
 export function shadowsArrived(lights: WebgpuLightState) {
-  const vsm = mapsWaitedFor(lights)
-  return !vsm || vsmArrived(vsm.settle, vsm.countersOn)
+  const pagedShadow = mapsWaitedFor(lights)
+  return !pagedShadow || pagedShadowArrived(pagedShadow.settle, pagedShadow.countersOn)
 }
 
 /** True while a barrier still waits for the shadows: until they settle at a capture's
@@ -141,6 +141,6 @@ export function shadowsArrived(lights: WebgpuLightState) {
 export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
   pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
 
-/** The virtual shadow maps the image waits for: none in a scene without a shadow light or an unlit view. */
-const mapsWaitedFor = ({ store, vsm }: WebgpuLightState) =>
-  vsm && store.count && !store.unlit ? vsm : undefined
+/** The paged shadow maps the image waits for: none in a scene without a shadow light or an unlit view. */
+const mapsWaitedFor = ({ store, pagedShadow }: WebgpuLightState) =>
+  pagedShadow && store.count && !store.unlit ? pagedShadow : undefined

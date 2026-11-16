@@ -102,7 +102,7 @@ function readingFields(material: Material, reading: SurfaceReading) {
  *  double-sided surface is unless its material asks two (`twoSidedPasses`). */
 export type SurfaceReading = 'faces' | 'lines' | 'sprite' | 'sheet'
 
-/** What a mesh draws with a material of a domain its surface does not draw — a light function's,
+/** What a mesh draws with a material of a domain its surface does not draw — a light pattern's,
  *  a post-process material's, a volume or a decal past its first material (`domainNotDrawn.ts`)
  *  —: the default material, white and unlit, which a mesh made with no material wears. */
 const DEFAULT_MATERIAL = new Material('meshBasic')

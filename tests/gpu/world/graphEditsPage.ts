@@ -1,7 +1,7 @@
 // Page of the graph edits proof (`graph-edits.gpu.ts`): a world draws graph materials — a box
 // transparent (`runEdits`), cut and moved by its graph under a sun that casts shadows on a floor
-// (`runCutEdits`), a post-process material over the image (`runPostEdits`), the sun's light function
-// (`runLightFunctionEdits`) —, then gives each a graph of a new shape `ROUNDS` times — a material
+// (`runCutEdits`), a post-process material over the image (`runPostEdits`), the sun's light pattern
+// (`runLightPatternEdits`) —, then gives each a graph of a new shape `ROUNDS` times — a material
 // edited node by node —, each drawn until the compiles it asked landed and its image settled; after
 // each, the collector run until the device holds no more pipelines nor modules of a program than
 // after the first edit (twenty turns at most), the pipelines the device keeps and those an owner or
@@ -137,13 +137,13 @@ function postEdited(): Edited {
   }
 }
 
-/** The sun's light function, in `seed`'s stripes. */
-function lightFunctionEdited(): Edited {
-  const paint = material.lightFunction({})
+/** The sun's light pattern, in `seed`'s stripes. */
+function lightPatternEdited(): Edited {
+  const paint = material.lightPattern({})
   return {
-    stage: (_world, _at, _of, sun) => void (sun!.lightFunction = paint),
+    stage: (_world, _at, _of, sun) => void (sun!.lightPattern = paint),
     give(seed) {
-      const g = material.graph('lightFunction')
+      const g = material.graph('lightPattern')
       g.output('emissive', g.multiply(g.constant(1, 1, 1), stripesOf(g, seed)))
       paint.graph = g
     },
@@ -155,10 +155,10 @@ function lightFunctionEdited(): Edited {
 type Read = { kept: number; held: number; modules: number }
 
 /** A world on the proofs' canvas, lit by a sun casting its shadow on a floor where `lit` — the
- *  surface cache's bounce on where `bounce`, its lights evaluating their light functions apart from
- *  the atlas (`lightFunctionBounce` off: `standaloneMask.ts`) —, `parts` staged on it. */
+ *  surface atlas's bounce on where `bounce`, its lights evaluating their light patterns apart from
+ *  the atlas (`lightPatternBounce` off: `standaloneMask.ts`) —, `parts` staged on it. */
 async function stagedWorld(parts: readonly Edited[], lit: boolean, bounce: boolean) {
-  const apart = bounce ? { lightFunctionBounce: false } : {}
+  const apart = bounce ? { lightPatternBounce: false } : {}
   const opened = flatWorld('#000000', lit ? { ...HELD_LIGHT, ...apart } : {})
   const { world } = opened
   await opened.ready
@@ -251,11 +251,11 @@ export const runCutEdits = () =>
 export const runPostEdits = () =>
   edited([postEdited(), boxEdited(material.meshStandard({ color: '#ffffff' }), shaped)], false)
 
-/** The sun's light function, over a box and the floor, edited in turn: drawn into the atlas the
- *  image reads, and apart from it for the surface cache's bounce. */
-export const runLightFunctionEdits = () =>
+/** The sun's light pattern, over a box and the floor, edited in turn: drawn into the atlas the
+ *  image reads, and apart from it for the surface atlas's bounce. */
+export const runLightPatternEdits = () =>
   edited(
-    [lightFunctionEdited(), boxEdited(material.meshStandard({ color: '#ffffff' }), cutShaped)],
+    [lightPatternEdited(), boxEdited(material.meshStandard({ color: '#ffffff' }), cutShaped)],
     true,
     true,
   )

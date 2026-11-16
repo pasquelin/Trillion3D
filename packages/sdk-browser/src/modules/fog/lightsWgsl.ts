@@ -9,7 +9,7 @@ import { REACH } from '../../lighting/direct/lightTermsWgsl.ts'
 import { FOG_VOLUME_FLAG } from '../../lighting/fog/frame.ts'
 import { FOG_TRACED_WORD_BITS } from '../../lighting/fog/layout.ts'
 import { FOG_SKY_LIGHT_WGSL } from './skyLightWgsl.ts'
-import { FOG_GI_WGSL } from './translucencyGiWgsl.ts'
+import { FOG_GI_WGSL } from './translucentBounceWgsl.ts'
 import { ML_SHADE_WGSL } from '../../lighting/lightSampling/volumeWgsl.ts'
 
 /**
@@ -34,9 +34,9 @@ import { ML_SHADE_WGSL } from '../../lighting/lightSampling/volumeWgsl.ts'
  * (`skyLightScattering`; none where no sky light shines); where
  * the colours are overridden, by the fog's inscattering colour times the ambient harmonic, times
  * the same intensity (none where no sky light is); either times the sample's sky visibility (`fogSkyVisibility`, `skyVisibilityWgsl.ts`: the share of the sky
- * a cone straight up from the sample sees through the global distance field). Where the frame leaves the sky light to the
+ * a cone straight up from the sample sees through the world field). Where the frame leaves the sky light to the
  * static term's pass (`staticLight.y`: stationary, casting shadows, a lightmap with a bent normal), this one adds none of it. Where the image made
- * a translucency volume (`fogGiShown`), its light along the camera vector (`fogGiLight`, `translucencyGiWgsl.ts`) takes the place of the sky
+ * a translucent light volume (`fogGiShown`), its light along the camera vector (`fogGiLight`, `translucentBounceWgsl.ts`) takes the place of the sky
  * light's whole, the sky's visibility and the fog's colours with it. And the local lights of the cell's list of the
  * light grid (`gridCell`): a point, a spot or a lamp with a size by the inverse square of its
  * distance, or along its tube (`lampSeen`), the squared distance a cell's radius (scaled,
@@ -132,7 +132,7 @@ ${REACH('vec3f(0.0)')}
   if(fogTracedHeld(rank)){seen.w*=fogTracedSeen(rank);}
   else{seen.w*=shadowFactor(i32(light.params.y),light,P,vec3f(0.0),true);}
  }
- var colour=light.colorIntensity.rgb*lightFunctionFogLocalOf(light,P);
+ var colour=light.colorIntensity.rgb*lightPatternFogLocalOf(light,P);
  if(seen.w>0.0&&isRect(light)&&(u32(frame.medium.w)&${FOG_VOLUME_FLAG.rectTexture}u)!=0u){colour*=fogRectPicture(light,P);}
  return colour*(lightStrength(light)*light.params.z)*(seen.w*hgPhase(frame.medium.x,dot(seen.xyz,toEye)));
 }`,

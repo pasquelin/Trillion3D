@@ -1,5 +1,5 @@
 // The shadow projection answers a sun's window from the pool's edge bounds only where the sixteen taps would answer the
-// same, to the bit (`traceFilteredWgsl.ts`, `vsmPcfEdge`), and a local light's never: on generated scenes — a soft
+// same, to the bit (`traceFilteredWgsl.ts`, `pagedShadowPcfEdge`), and a local light's never: on generated scenes — a soft
 // edge, a lit concave crease, a floor across the clipmap's levels, a local light, a ring of eight shadowed lamps over
 // pebbles — the masks drawn with the edge test and with the taps alone (`edgeProof.fixture.ts`, the proof's switch) are
 // the same word for word, the test answered suns' pixels (those its swapped answers move), whose share each scene

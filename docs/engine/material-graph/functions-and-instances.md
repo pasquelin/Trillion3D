@@ -16,7 +16,7 @@ served what a check compiled past its refusals. A graph that calls functions is 
 flattened graph, apart (a `GraphCheck` of its own), each refusal written to the caller's check
 under the node it stands for (`origin`): the call, for a function's node.
 
-**Functions** (`world/material/graph/functions.ts`, `calls.ts`, `flatten.ts`): a `MaterialFunction` is
+**Functions** (`world/material/graph/functions.ts`, `calls.ts`, `flatten.ts`): a `MaterialPart` is
 a `CallGraph` with `functionInput` nodes (name, type, preview value, `usePreviewValueAsDefault`, an
 optional `preview` wire) and an ordered list of outputs (`results`). A graph holds the functions its
 `call` nodes run by name and hears them (a function's write bumps the caller's `shape`); its
@@ -54,7 +54,7 @@ its meshes (`SceneLink.values`): the world writes them into the material's entry
 held, and the next frame hands the entry to the session, which rewrites its record. An entry two
 materials share, a mesh of several materials, a volume's or a decal's, or a material written
 otherwise since its last read is read again as any write. A copy (`clone`) follows nothing. The
-reference keeps the collections in one uniform buffer a scene binds (`FMaterialParameterCollectionInstanceResource`):
+reference keeps the collections in one uniform buffer a scene binds:
 here each reading graph's record holds the value.
 
 **Previews** (`materials/graph/preview/`): `previewProgram` flattens the graph into an unlit surface

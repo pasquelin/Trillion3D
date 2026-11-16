@@ -24,7 +24,7 @@ import { createWebgpuBlendPipelines } from '../pipelines.ts'
 import type { BlendGpuItem } from '../state.ts'
 import { NO_VERTEX_READS } from '../cloudVertexText.ts'
 
-const volume = { translucencyVolume: true }
+const volume = { translucentLightVolume: true }
 
 test('the device reads the atlas from the texture where it spares two sampled ones, from the packed table where it spares one, else not at all', () => {
   const read = (limits: Record<string, number>) => objectShadowAtlasRead({ limits } as never)
@@ -63,9 +63,9 @@ test('the module holds the read only where asked, from the texture or from the p
   for (const read of ['texture', 'packed'] as const) {
     const code = blendShader({}, { ...volume, objectShadow: read })
     assertProgramAssembles(code, 'vs', `the blend module reading its object's shadow (${read})`)
-    assert.match(code, /fn translucencyVolumeLightSelf\(/)
+    assert.match(code, /fn translucentLightVolumeLightSelf\(/)
     assert.match(code, /fn selfShadowRecordOf\(in:VSOut\)->u32/)
-    assert.match(code, /translucencyVolumeLightSelf\(s\.rgb,s\.metal,s\.N,in\.view,/)
+    assert.match(code, /translucentLightVolumeLightSelf\(s\.rgb,s\.metal,s\.N,in\.view,/)
     assert.match(code, /objectShadowSeries\(/)
     assert.match(code, /fn selfRecordAt\(first:u32\)->SelfShadow/)
     assert.ok(!/var<uniform> selfShadows|array<SelfShadow/.test(code), 'no record cap')
@@ -219,13 +219,13 @@ test('sixteen sampled textures with the sorted translucency fold its depth into 
       ),
       'foldedDepth',
     )
-  const code = blendShader({}, { translucencyVolume: true, objectShadow: 'foldedDepth', oit: true })
+  const code = blendShader({}, { translucentLightVolume: true, objectShadow: 'foldedDepth', oit: true })
   assertProgramAssembles(code, 'vs', 'the blend module folding the sorted depth')
   assert.match(code, /fn oitSceneDepth\(pixel:vec2u\)->f32\{\n let head=selfPackedAt\(1u,0u\)/)
   assert.ok(!/var oitDepth/.test(code))
   assert.ok(/fn lightProfileFolded/.test(code) && !/var lightProfileAtlas/.test(code))
   // Without the fold the program tests against the texture.
-  const textured = blendShader({}, { translucencyVolume: true, objectShadow: 'folded', oit: true })
+  const textured = blendShader({}, { translucentLightVolume: true, objectShadow: 'folded', oit: true })
   assert.match(textured, /var oitDepth:texture_depth_2d/)
   assert.ok(!/fn oitSceneDepth\(pixel:vec2u\)->f32\{\n let head/.test(textured))
   // The pass that writes the depth into the table.
@@ -268,7 +268,7 @@ test('the folded layout drops the profiles atlas for the packed table, and the p
       (e) => e.binding === BLEND_BINDINGS.lightProfileAtlas,
     ),
   )
-  const code = blendShader({}, { translucencyVolume: true, objectShadow: 'folded' })
+  const code = blendShader({}, { translucentLightVolume: true, objectShadow: 'folded' })
   assert.ok(/fn lightProfileFolded/.test(code) && !/var lightProfileAtlas/.test(code))
   assert.ok(!/@binding\(${BLEND_BINDINGS.lightProfileAtlas}\)/.test(code))
   // Without a volume the program still reads the profiles from the table.

@@ -69,7 +69,7 @@ export const hairLightLayout = oncePerDevice((device) => {
 })
 
 /** The sampler of the table of the fibre's scattering: bilinear, clamped to the edge. */
-export const hairLutSampler = oncePerDevice((device) =>
+export const hairTableSampler = oncePerDevice((device) =>
   device.createSampler({
     magFilter: 'linear',
     minFilter: 'linear',
@@ -199,7 +199,7 @@ interface HairLightResources {
   readonly lut: GPUTextureView
   /** The lit image the samples that scatter its light read. */
   readonly scene: GPUTextureView
-  /** The strands' light from the radiance cache (`HAIR_ENV_KERNEL`), read where the sky pass is told to. */
+  /** The strands' light from the probe cache (`HAIR_ENV_KERNEL`), read where the sky pass is told to. */
   readonly env: GPUTextureView
   /** The draws of the sampled lighting, none: a stand-in the plain form never reads. */
   readonly draws?: GPUBuffer
@@ -226,7 +226,7 @@ export function hairLightGroup(
       { buffer: r.slots },
       { buffer: r.params },
       r.lut,
-      hairLutSampler(device),
+      hairTableSampler(device),
       r.scene,
       r.env,
       { buffer: r.draws ?? noDraws(device) },

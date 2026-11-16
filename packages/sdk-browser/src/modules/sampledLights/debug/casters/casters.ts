@@ -13,7 +13,7 @@ import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { isPending, isReady } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { SceneMaskPrograms } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
-import { sceneRaysOf } from '../../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import { sceneRaysOf } from '../../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { hairVoxelsOf } from '../../frame.ts'
 import { followSampledLights } from '../../sampledRead.ts'
 import { HAIR_SURFACE_OCCLUSION } from '../../hairSurfaceTraceWgsl.ts'
@@ -21,7 +21,7 @@ import { noiseFrame } from '../../../../frame/render/noiseFrame.ts'
 import { HAIR_TRAVERSAL_MAX_DISTANCE } from '../../../hair/view/engine.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
 import { skyLightReadBindEntries } from '../../../sky/read/engine.ts'
-import { visualizeTonemapBindings } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
+import { visualizeTonemapBindings } from '../../../../lighting/surfaceAtlas/sceneDebug/visualizeTonemap.ts'
 import {
   CASTER_HITS_FORMAT,
   CASTER_RAY,
@@ -215,7 +215,7 @@ export function encodeCasters(
   encoder: GPUCommandEncoder,
   size: readonly [number, number],
 ) {
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
+  const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   const deferred = rt.gpu.deferred
   const tone = visualizeTonemapBindings(rt)
   if (!rays || !deferred || !tone) return undefined

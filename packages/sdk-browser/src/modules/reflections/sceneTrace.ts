@@ -42,7 +42,7 @@ fn reflectionMarch(P:vec3f,R:vec3f,begin:f32,reach:f32,coord:vec2u,cone:f32)->Gd
 
 /** The answer of a march that met a surface, and where the screen's far trace begins. */
 const HIT_WGSL = `/** The answer of a march that met a surface at \`marched\`: the cache's light there, fogged along the ray or the lit
- *  image where it agrees (\`reflectionSeenAt\`), read with the ray's cone angle \`cone\` — where no card gave any light, a hit at the march's distance lit all
+ *  image where it agrees (\`reflectionSeenAt\`), read with the ray's cone angle \`cone\` — where no imprint gave any light, a hit at the march's distance lit all
  *  the same (\`reflectionUncarded\`, at the field's face). \`bias\` is the metres the march began from \`P\` along \`R\`. */
 var<private> reflectionHitCarded:bool;
 fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f32,coord:vec2u,cone:f32)->RadianceAnswer{
@@ -56,7 +56,7 @@ fn reflectionHitAnswer(P:vec3f,lobe:ReflectionLobe,marched:GdfTraceResult,bias:f
  return RadianceAnswer(reflectionSeenAt(surface.radiance,at,surface.face,coord),true,distanceOf);
 }
 /** The screen's answer to a ray the screen stage left here having met a surface \`begin\` metres along it (\`reflectionScreenMet\`), where the march did not vouch for that surface: it met nothing there, nothing within two voxels of it (a mesh too small for its clipmap,
- *  one whose field is not composited yet), or no card lights what it met. What the fields and the cards hold is the scene's, so that a reflection does not follow the camera; the rest stays what the screen shows.
+ *  one whose field is not composited yet), or no imprint lights what it met. What the fields and the imprints hold is the scene's, so that a reflection does not follow the camera; the rest stays what the screen shows.
  *  The lit image where it holds the point, its \`w\` 0 where it does not, the march's answer then standing. */
 fn reflectionMetAnswers(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u)->vec4f{
  let at=P+N*reflectionRayBias(P,N)+R*begin;
@@ -128,8 +128,8 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
 
 /**
  * The scene's answer to a reflection (`reflectionSceneTrace`), where the screen did not give one: a ray marched
- * through the global distance field (`gdfTrace`, `../../lighting/distanceField/globalTraceWgsl.ts`), then, where it meets a
- * surface, the light of that surface read in the surface cache's final lighting (`scGlobalHit`, `../../lighting/surfaceCache/hitWgsl.ts`), or
+ * through the world field (`gdfTrace`, `../../lighting/distanceField/globalTraceWgsl.ts`), then, where it meets a
+ * surface, the light of that surface read in the surface atlas's final lighting (`scGlobalHit`, `../../lighting/surfaceAtlas/hitWgsl.ts`), or
  * the lit image where it agrees with the depth (`reflectionSeenAt`, `rayLightWgsl.ts`). One ray a call, cast this
  * image, kept nowhere, by the trace's scene stage alone (`trace/trace.ts`), over its own group's field and cache
  * (`reflectionFieldWgsl`, `reflectionSurfaceHitWgsl`). The ray leaves the surface along itself by `surfaceBias`; it goes no
@@ -143,10 +143,10 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  * for a wide cone.
  *
  * THE HIT is the first surface the march meets, opaque: the ray stops there whole. Its light is the cache's, read at
- * the point with the cone's footprint (the lobe's, and the pixel's at the eye) for the radius: where no card of
+ * the point with the cone's footprint (the lobe's, and the pixel's at the eye) for the radius: where no imprint of
  * the placements near the hit gave any weight, the hit, at the march's distance, is lit all the same (`reflectionUncarded`,
  * `rayLightWgsl.ts`: the lit image where it holds the point, else the sky light's diffuse light at the field's face by the
- * average albedo), never the black that drew every mesh no card covers there as a hole.
+ * average albedo), never the black that drew every mesh no imprint covers there as a hole.
  *
  * What a ray answers is its surface's radiance, whether it hit one, and the distance of the
  * first from `P`; nothing where it hits nothing, or where the scene has no field. `open`: whether the

@@ -3,7 +3,7 @@ import { defineModule } from '../descriptor.ts'
 /**
  * The rect light pictures module: the pictures a rectangle light maps on its face
  * (`light.sourceTexture`, the images the page registers with `world.setRectLightTexture`), kept in
- * one atlas the lit programs, the surface cache, the sampled lighting and the fog read. On unless a
+ * one atlas the lit programs, the surface atlas, the sampled lighting and the fog read. On unless a
  * source switches it off, so a page that says nothing draws its pictured rectangles as it always
  * did. Off, every rectangle shines as one that names no picture — the image a scene whose
  * rectangles name none draws —: no atlas made nor drawn, none of its programs asked, the lit

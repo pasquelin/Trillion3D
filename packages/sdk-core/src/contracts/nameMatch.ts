@@ -28,7 +28,7 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Whether `value` is a set of the switches `names`: an object holding each of them, true or
- *  false, and no other — an object's lighting channels (`isLightingChannels`), and a write by name
+ *  false, and no other — an object's light groups (`isLightGroups`), and a write by name
  *  of any such set, checked alike. */
 export const isSwitchSet = (names: readonly string[], value: unknown) =>
   typeof value === 'object' &&

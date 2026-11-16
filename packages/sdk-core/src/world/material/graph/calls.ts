@@ -3,7 +3,7 @@ import type { Texture } from '../../texture/texture.ts'
 import { HOLD_VALUE, type GraphNode, type ParameterValue, type Pin } from './graph.ts'
 import type { NodeKind } from './nodeSpecs.ts'
 import { InputGraph } from './inputs.ts'
-import type { MaterialFunction } from './functions.ts'
+import type { MaterialPart } from './functions.ts'
 import { followCollection, type ParameterCollection } from './collections.ts'
 import { assertParameterValue } from './parameterValue.ts'
 import { graphError } from './valueType.ts'
@@ -18,7 +18,7 @@ function collectionReads(graph: CallGraph, into: [string, string][] = []) {
 }
 
 /**
- * THE GRAPHS THAT CALL MATERIAL FUNCTIONS (Unreal's Material Function Call): a graph holds the
+ * THE GRAPHS THAT CALL MATERIAL PARTS (Unreal's Material Part Call): a graph holds the
  * functions its call nodes run by name (`functions`), the named sub-graphs of `functions.ts`, and
  * hears each: a write to a function is a change of the program of every graph that calls it. A call
  * node's inputs are the function's inputs, wired by name; its outputs are the function's, in order.
@@ -26,8 +26,8 @@ function collectionReads(graph: CallGraph, into: [string, string][] = []) {
  * written in place of the call.
  */
 export class CallGraph extends InputGraph {
-  /** The material functions the graph's calls run, by name. */
-  readonly functions = new Map<string, MaterialFunction>()
+  /** The material parts the graph's calls run, by name. */
+  readonly functions = new Map<string, MaterialPart>()
   /** What a write of a function tells: the graph's program changed. */
   private readonly reshaped = () => {
     this.shape++
@@ -37,10 +37,10 @@ export class CallGraph extends InputGraph {
 
   /** Calls `fn` with `inputs` wired to its inputs by name; returns the wire of each of its outputs,
    *  by name. An input not wired takes what the function says (`FunctionInputOptions`). */
-  call(fn: MaterialFunction, inputs: Record<string, Pin> = {}): Record<string, Pin> {
+  call(fn: MaterialPart, inputs: Record<string, Pin> = {}): Record<string, Pin> {
     // A refusal names the rank the call would have taken, as every node refused as it is added.
     const node = this.nodes.length
-    if (!fn?.isMaterialFunction) throw graphError('a call runs a material function', { node })
+    if (!fn?.isMaterialPart) throw graphError('a call runs a material part', { node })
     const names = fn.inputNames()
     for (const name of Object.keys(inputs))
       if (!names.includes(name))
@@ -86,7 +86,7 @@ export class CallGraph extends InputGraph {
 
   /** Refuses `fn` where the graph holds another function of its name, or where it would call
    *  itself. */
-  protected assertHoldable(fn: MaterialFunction) {
+  protected assertHoldable(fn: MaterialPart) {
     const held = this.functions.get(fn.name)
     if (held && held !== fn)
       throw graphError(`the graph holds another function named '${fn.name}'`, {
@@ -101,7 +101,7 @@ export class CallGraph extends InputGraph {
   }
 
   /** Holds `fn` under its name, heard; with `follow`, the graph reads the collections it reads. */
-  protected holdFunction(fn: MaterialFunction, follow = true) {
+  protected holdFunction(fn: MaterialPart, follow = true) {
     this.assertHoldable(fn)
     if (this.functions.get(fn.name) === fn) return
     this.functions.set(fn.name, fn)
@@ -131,12 +131,12 @@ export class CallGraph extends InputGraph {
    * read as it takes them; a copy follows none. A node out of its rank is refused, naming the first.
    */
   protected replay(
-    functions: Iterable<MaterialFunction>,
+    functions: Iterable<MaterialPart>,
     nodes: readonly GraphNode[],
     textures?: ReadonlyMap<number, Texture>,
   ) {
     for (const fn of functions) this.holdFunction(fn, !textures)
-    const what = (this as Partial<MaterialFunction>).isMaterialFunction ? 'function' : 'graph'
+    const what = (this as Partial<MaterialPart>).isMaterialPart ? 'function' : 'graph'
     for (const node of nodes) {
       if (node.id !== this.nodes.length)
         throw graphError(`a saved ${what} lists its nodes out of order`, {

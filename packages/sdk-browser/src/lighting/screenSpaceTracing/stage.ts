@@ -19,7 +19,7 @@ import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import { screenProbeVectors } from '../bounce/screen/vectorSource.ts'
+import { viewProbeVectors } from '../bounce/screen/vectorSource.ts'
 import {
   createScreenSpaceTargets,
   createScreenSpaceViewBuffer,
@@ -318,7 +318,7 @@ function writeInputs(
     normals: views[1],
     flags: views[3],
     lobes: surfaces.lobesView,
-    vectors: screenProbeVectors(rt) ?? reflection.noVectors,
+    vectors: viewProbeVectors(rt) ?? reflection.noVectors,
     sampler,
   }
 }
@@ -478,7 +478,7 @@ export function encodeScreenSpaceReflections(
 }
 
 /**
- * THE SCREEN INDIRECT LIGHT'S OUTPUT, for the pass that composes it with the indirect light (the screen probes' integration):
+ * THE SCREEN INDIRECT LIGHT'S OUTPUT, for the pass that composes it with the indirect light (the view probes' integration):
  * - `diffuse`: a view of an `rgba16float` texture of `size` texels, one per `ratio` (1 or 2) pixels of the image on each axis (texel `t` stands for the
  *   pixel centre `t * ratio + 0.5`; a pixel reads the texel `floor(pixel / ratio)`). `rgb` is the MEAN RADIANCE the
  *   cosine-weighted rays brought back, in the units of the reflection target (the last lit image divided by the pre-exposure it was lit with; not

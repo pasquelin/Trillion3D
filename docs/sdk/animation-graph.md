@@ -6,7 +6,7 @@ action also has, as Unreal's animation system has them:
 - **Fades**: `action.fadeIn(seconds)` starts a stopped action and counts it from nothing to all of
   it, linearly; `action.fadeOut(seconds)` counts it down, then stops it;
   `from.crossFadeTo(to, seconds)` does both. A fade of no seconds — 0, below or `NaN`, as Unreal's
-  `FAlphaBlend` keeps no time below 0 — is done by the next update, as Unreal's montage stopped
+ keeps no time below 0 — is done by the next update, as Unreal's montage stopped
   with no blend.
 - **Layers**: `action.layer` (0, the base pose) puts an action over the layers under it. A layer
   replaces them by its weight, property by property — `under · (1 − W) + Σ wᵢ · poseᵢ`, `W` its
@@ -62,7 +62,7 @@ action also has, as Unreal's animation system has them:
   What an update passes is told once it ended — its pose written, its root motion published —:
   its events, its windows' openings and closings and its laps in the order it passed them, then its
   ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
-  `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies, then its montages' ends, after
+ triggers its notifies, then its montages' ends, after
   its update: a listener that seeks, stops or updates the mixer finds that update whole — a stop
   leaves the laps and the root motion of the move it stopped told and taken, and a `'once'` action
   its listener plays again at its end is told that end all the same. A close a page makes
@@ -185,10 +185,10 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
   `speedFrom` (a parameter it is taken by), `rootMotion`, `syncGroup`. A state entered while
   another of its sync group counts starts where that one stands: on the sync markers both clips
   hold, else at the same fraction of their length.
-- **Blend spaces**: samples along one parameter (`x`) or two (`x`, `y`), read in their box made
+- **Blend grids**: samples along one parameter (`x`) or two (`x`, `y`), read in their box made
   unit. In 1D the two around the reading blend linearly; in 2D the Delaunay triangle holding it by
   its barycentric coordinates, and outside the samples the nearest point of their hull (Unreal's
-  `FBlendSpaceData`). Its clips play as one: its pace is theirs blended
+). Its clips play as one: its pace is theirs blended
   (`1 / Σ wᵢ · speedᵢ / lengthᵢ` a lap), the clip that counts most leads, and the others follow it
   on the sync markers they all hold (`clip.markers`: a foot down), else at the same fraction of
   their length. Only the leader tells its events (Unreal's highest weighted animation).
@@ -219,5 +219,5 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
 
 An update of the graph, ahead of the mixer's, reads its parameters, takes its ways, moves its fades,
 weighs its states and moves their clocks; it makes no object, array or closure. Measured in Node, a
-4-state graph with a 2D blend space of five clips costs about 0.6 µs a character a frame on top of
+4-state graph with a 2D blend grid of five clips costs about 0.6 µs a character a frame on top of
 the mixer's sampling of the clips that count.

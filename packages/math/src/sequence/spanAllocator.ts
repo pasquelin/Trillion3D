@@ -1,6 +1,6 @@
 /**
  * THE ONE ALLOCATOR OF RUNS OF INDICES: the home of every range whose records the GPU names by their
- * first index — the cards, mesh cards and pages of the surface cache, the words of the mesh fields'
+ * first index — the imprints, mesh imprints and pages of the surface atlas, the words of the mesh fields'
  * indirection tables.
  *
  * A run is the first free run, lowest first, that is long enough, else the range grows. A run given

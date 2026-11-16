@@ -1,5 +1,5 @@
 // A headless world's `render()` is its tick, as Unreal's test world is ticked by hand
-// (`FTestWorldWrapper::TickTestWorld`): it lives one frame at once — its clock, its clips, its hooks
+//: it lives one frame at once — its clock, its clips, its hooks
 // before and after — and draws nothing. Frame by frame, it lives what a world that draws lives: the
 // same hooks in the same order, the same deltas and times on a fixed time step, the same clip
 // advanced, as a normal world on the mock device draws them. Its controller steps as a world that

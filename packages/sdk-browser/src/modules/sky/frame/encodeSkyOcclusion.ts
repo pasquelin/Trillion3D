@@ -1,11 +1,11 @@
-// The sky light's distance-field occlusion of the image, the sky's code's: drawn only where its gate
+// The sky light's field-sky occlusion of the image, the sky's code's: drawn only where its gate
 // holds, which reads a sky light the sky's code alone holds (`DistanceFieldFrameState.skyLight`,
 // `holdSkyLight`). Its gate and what the fog and the lit key read of it stay read side
 // (`frame/render/encodeSkyOcclusion.ts`).
-import { occlusionDistances } from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { occlusionDistances } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import {
-  encodeDistanceFieldOcclusion,
+  encodeFieldSkyOcclusion,
   type DfaoInputs,
 } from '../../../lighting/distanceField/ao/frame.ts'
 import type { DfaoImage } from '../../../lighting/distanceField/ao/params.ts'
@@ -101,10 +101,10 @@ function describe(
 }
 
 /**
- * THE SKY LIGHT'S DISTANCE-FIELD OCCLUSION OF THE IMAGE, drawn where its gate holds (`skyOcclusionGate`) and no
+ * THE SKY LIGHT'S FIELD-SKY OCCLUSION OF THE IMAGE, drawn where its gate holds (`skyOcclusionGate`) and no
  * bounce lights the pixels — the bounce program's probes carry the sky themselves, its program applies no occlusion —, after
  * the distance fields' update (`encodeDistanceFields`) and the depth pyramid the image built, before the last write of the sky
- * light's read uniform (`writeSkyLightParams`, `encodePreLight`), whose occlusion words only the lighting reads: the surface cards
+ * light's read uniform (`writeSkyLightParams`, `encodePreLight`), whose occlusion words only the lighting reads: the surface imprints
  * and the bounce, before, read its light and cube words alone. It leaves the buffers the lit pass reads the image from, their
  * uniform and how the light applies it on the state (`DistanceFieldFrameState.occlusion`); none, and the resources given
  * back, where the gate fails.
@@ -135,7 +135,7 @@ export function encodeSkyOcclusion(
   occlusionDistances(rt.distanceFields!.settings, part.light.occlusionMaxDistance, inputs.distances)
   inputs.historyCut = cut
   inputs.skyShadows = shadowsCode()?.capsuleSkyShadows(rt, cam)
-  const view = encodeDistanceFieldOcclusion(state.dfao, device, encoder, inputs)
+  const view = encodeFieldSkyOcclusion(state.dfao, device, encoder, inputs)
   // Nothing of the image named past its encode: its targets, its fields, the sky's shadows (the
   // capsules' callback).
   inputs.depth = inputs.surfaceNormals = undefined as never

@@ -1,5 +1,5 @@
 /** THE MESHES' STAGE'S GROUPS, the words and layouts every stage that traces the meshes' fields
- *  binds (the screen probes', the reflections'): the fields and the grid, and the list of its rays. */
+ *  binds (the view probes', the reflections'): the fields and the grid, and the list of its rays. */
 import {
   computeBufferEntry,
   computeUniformEntry,

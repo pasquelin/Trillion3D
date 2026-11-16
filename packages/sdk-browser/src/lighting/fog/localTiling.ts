@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
-/** How the view is cut into the tiles the local fog volumes are culled by: the tile's side in pixels, the
+/** How the view is cut into the tiles the fog spheres are culled by: the tile's side in pixels, the
  *  tiles across the view and down it, the words a tile's list takes, and the words of the lists of all
  *  the tiles and of the flags that follow them (`localFogTiling`). */
 export interface LocalFogTiling {

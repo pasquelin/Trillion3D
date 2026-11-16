@@ -144,7 +144,7 @@ export function writeSampleOffsets(
  * were made for —, the numbers that map a depth to a slice and a device depth to a view depth, how
  * the history is read (`previous`, `history`: the previous image's view against this one's, and
  * where its cells end) and blended, the lights it takes, the tuning, the medium, the baked light it takes (`FogStaticLight`), the pre-exposure its light is
- * written multiplied by — with the ratio of it to the history's, its reciprocal and the exposure of the image before, which the lights' blend with its inverse is taken at —, the translucency volume
+ * written multiplied by — with the ratio of it to the history's, its reciprocal and the exposure of the image before, which the lights' blend with its inverse is taken at —, the translucent light volume
  * the cells read (its slices in `giGrid.z`, whether one is made in `giGrid.w`, the slices' law in `giZ`) and the
  * offsets of the samples, the words of the lights whose ray traced shadow the volume holds (`traced.x`: how many words of 32 ranks of the light buffer, whose bits `tracedHeld` holds). Every field is written by `writeFogVolumeFrame`; what a surface reads of it is the view
  * block (`viewSlots.ts`).

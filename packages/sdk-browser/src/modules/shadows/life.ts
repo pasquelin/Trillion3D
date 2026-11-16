@@ -10,25 +10,25 @@ import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
 import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
-import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
+import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
-import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
-import { releaseEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
-import { forgetSetMove } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { disposePagedShadowVisualizeView } from '../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
+import { releaseEnginePagedShadow } from '../../lighting/shadows/pagedShadow/frame/pagedShadowRelease.ts'
+import { forgetSetMove } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import {
   landShadows,
   shadowsLanded,
   shadowsAsked,
   unlandShadows,
-} from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { releaseObjectShadowDepths } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { releaseObjectShadowRead } from '../../blend/objectShadow/objectShadowSelf.ts'
-import { releaseCapsuleShadows } from './capsuleShadows/host.ts'
+import { releaseBodyShadows } from './bodyShadows/host.ts'
 import { releaseFieldShadow } from './classic/fieldShadow/fieldShadowKit.ts'
 import { releaseFirstPersonSelfShadow } from './firstPerson/selfShadow.ts'
 import { releaseObjectShadows } from './perObject/objectShadowFrame.ts'
 import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
-import { wantedVsmPipelines } from './vsm/frame/vsmPipelines.ts'
+import { wantedPagedShadowPipelines } from './pagedShadow/frame/pagedShadowPipelines.ts'
 
 /** The name the maps' programs asked after a session's first image are tracked under. */
 const PROGRAMS_LABEL = 'shadows maps programs'
@@ -51,7 +51,7 @@ const pageGroupDecided = (lights: WebgpuPagesRuntime['lights']) =>
  * lands them (`prepareShadowPipelines`): the session holds them then. Otherwise — the module turned
  * on, while the session loads or after its first image, a quality raised from 0, the code refused at
  * the preparation — they are asked off the frame
- * (`wantedVsmPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
+ * (`wantedPagedShadowPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
  * (`shadowsOn`), no frame held, their round tracked as a program swapped in; their landing — each
  * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
  * the shadows in and draws the view again, told once. Before the session's first image — the module
@@ -64,9 +64,9 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights } = rt
   if (shadowsLanded(lights) || asking.has(lights) || !shadowsAsked(rt)) return
   if (!pageGroupDecided(lights)) return
-  let compiles: ReturnType<typeof wantedVsmPipelines> = []
+  let compiles: ReturnType<typeof wantedPagedShadowPipelines> = []
   try {
-    compiles = wantedVsmPipelines(rt, device)
+    compiles = wantedPagedShadowPipelines(rt, device)
   } catch {
     // A device without compute pipelines makes none, as at the preparation: they land at once, the
     // frames asking them where they are first used.
@@ -107,7 +107,7 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
  * their pool, tables, mask and readbacks — a pool refused forgotten —, the casters' words, diff and
  * feed, each retired with the image that may still name it, the translucent casters' nodes let go; the denoise's scratch, tile lists and uniform ring, the contact
- * shadows' march, the capsule shadows' view, layers and factors, the maps' debug view —; and
+ * shadows' march, the body shadows' view, layers and factors, the maps' debug view —; and
  * the maps' programs forgotten, an ask under way with them and a move of the maps' set
  * (`setMoveHeld`), so the module's next start asks them again (`askShadowPrograms`). Whether it held
  * any: the image after is then drawn again.
@@ -115,7 +115,7 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
 export function releaseShadows(rt: WebgpuPagesRuntime) {
   const { lights, gpu } = rt
   const device = gpu.device
-  const held = shadowsLanded(lights) || asking.has(lights) || !!lights.vsm
+  const held = shadowsLanded(lights) || asking.has(lights) || !!lights.pagedShadow
   asking.delete(lights)
   forgetSetMove(lights)
   unlandShadows(lights)
@@ -125,17 +125,17 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
     releaseObjectShadowRead(share, keepProfiles)
     return false
   })
-  releaseEngineVsm(rt)
+  releaseEnginePagedShadow(rt)
   // A pool the device refused is asked again at the next start, as a session's first would be.
-  lights.vsmRefusal = undefined
+  lights.pagedShadowRefusal = undefined
   // Each buffer retired with its bytes where there is a device; destroyed at once where there is none.
   releaseShadowCasters(lights, device ? (buffer) => retire(device, buffer) : undefined)
   releaseTranslucentCasters(rt)
   if (device) {
     disposeDenoise(device)
     dropBendTarget(rt, device)
-    releaseCapsuleShadows(rt, device)
+    releaseBodyShadows(rt, device)
   }
-  disposeVsmVisualizeView(rt)
+  disposePagedShadowVisualizeView(rt)
   return held
 }

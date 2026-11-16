@@ -23,7 +23,7 @@ override is off.
   - Faces written over several images, at most about a million channels per image; cube is the
     light's once all six are written (`SkyCubemaps.pending`).
   - `cubemapBlend` (`SkyLightInputs.blend`) mixes in a second cubemap.
-- Harmonics = seven vectors per cube (no mean-brightness eighth); the volumetric lightmap lights the
+- Harmonics = seven vectors per cube (no mean-brightness eighth); the baked light volume lights the
   volumetric fog alone, no surface (`modules/fog/staticPass.ts`). `cloudAmbientOcclusion…` fields only dim the air's multiple
   scattering.
 
@@ -39,7 +39,7 @@ Sky pass. Surfaces of a sky material (compiler's `sky` property) are drawn by `e
 clouds: unlit, alpha 1 (cutout keeps its mask), depth-tested against opaque, no depth write. In no
 translucency layer: `ITEM_FILTER.sky`; expansion keeps them in their own view only (`SKY_VIEW`,
 `blend/expand/expansionViews.ts`): front pass, hierarchical depth, shadow page marking, screen
-traces, cards and shadows never see them. `FLAG_FOG_FREE`: fog composition lays fog once.
+traces, imprints and shadows never see them. `FLAG_FOG_FREE`: fog composition lays fog once.
 
 Sky meshes. Where the scene has a drawn sky material (`sceneHasSkyMaterial`,
 `frame/render/skyRoots.ts`: a root with compiler's `sky` property not hidden by its host, or a plan

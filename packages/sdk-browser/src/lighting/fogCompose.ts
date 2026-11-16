@@ -5,8 +5,7 @@ import { FOG_LOCAL_OVER_WGSL } from './fog/localWgsl.ts'
 import { AIR_SHOWN, fog } from './fogBlockAccess.ts'
 
 /**
- * THE FOG LAID OVER A POINT, from the analytic fog (`./fogShader.ts`), the haze of the air, the local
- * fog volumes and the fog's volume.
+ * THE FOG LAID OVER A POINT, from the analytic fog (`./fogShader.ts`), the haze of the air, the fog spheres and the fog's volume.
  *
  * `fogOver`: the fog apart, for a layer that multiplies what lies behind it — its inscattering,
  * then the transmittance from the eye to `P`; no fog adds nothing and keeps everything —
@@ -21,12 +20,11 @@ import { AIR_SHOWN, fog } from './fogBlockAccess.ts'
  * haze of the air (`aerialPerspective`, `../atmosphere/hazeReadWgsl.ts`) lies over the fog's: the
  * fog's inscattering and transmittance first, then the haze's light through the fog's
  * transmittance, the two transmittances multiplied. A fog that holds its light out (`fogHeld`) leaves the coverage of all of it alone: the
- * height fog's, the local volumes', the haze's and the volume's inscattering are nothing. Without one, nothing of it is read. The local fog
- * volumes (`localFogOver`, `./fog/localWgsl.ts`) lie over the height fog, the haze behind both: a surface,
+ * height fog's, the local volumes', the haze's and the volume's inscattering are nothing. Without one, nothing of it is read. The fog spheres (`localFogOver`, `./fog/localWgsl.ts`) lie over the height fog, the haze behind both: a surface,
  * a translucent fragment and the clouds are fogged by them, a translucent surface's vertex only where the run says so
  * (`LOCAL_FOG_FLAG.onTranslucent`); each is given the pixel it is seen in, which finds the tile whose
- * list of volumes it walks (`localFogListAt`). A program made without the local fog volumes (the project
- * switch `localFogVolumeSupport`, `fogComposeWgsl(false)`) holds none of that code: its fog is the
+ * list of volumes it walks (`localFogListAt`). A program made without the fog spheres (the project
+ * switch `fogSphereSupport`, `fogComposeWgsl(false)`) holds none of that code: its fog is the
  * height fog, the haze and the volume. Nearest of all lies the volume (`fogVolumeLookup`,
  * `./fog/readWgsl.ts`): its light, and the fog, the local volumes and the haze through its
  * transmittance — the local volumes under it whether the run voxelises them into it (`LOCAL_FOG_FLAG.inVolume`, the default) or not.
@@ -36,18 +34,17 @@ import { AIR_SHOWN, fog } from './fogBlockAccess.ts'
  * pixel, with no haze, for the sky is the air. A ray that rises keeps what the density above the
  * eye lets through, nothing near the horizon; a level or falling one keeps nothing, so that from
  * the horizon down the pixel is the fog's colour alone; a cutoff distance leaves the sky as it is.
- * A distance fog leaves the sky as it is. `fogBeyondAt`, the same over the sky's pixel, lays the local
- * fog volumes too, which `fogBeyond` — the sky light's capture reads it — does not. The view's
+ * A distance fog leaves the sky as it is. `fogBeyondAt`, the same over the sky's pixel, lays the fog spheres too, which `fogBeyond` — the sky light's capture reads it — does not. The view's
  * height fog is shown there by the view (`heightFogShown`) and lit by the sky light; the capture's
  * draws it whatever the view says (its own switch is `inSkyCapture`, on the CPU) and unlit by the
  * sky light, which would read what it writes.
  * `fogsBackground`: whether the pixels no surface drew are fogged by the fog pass (`./fog/fogPass.ts`) itself,
- * because no sky is drawn on them — a height fog and no atmosphere, or a local fog volume and no atmosphere.
+ * because no sky is drawn on them — a height fog and no atmosphere, or a fog sphere and no atmosphere.
  */
 const composed = new Map<boolean, ReturnType<typeof wgslBlock>>()
 
-/** The fog's composition, over the local fog volumes where `local` (the project switch
- *  `localFogVolumeSupport`, on by default), else without any of their code; one block of each, made at
+/** The fog's composition, over the fog spheres where `local` (the project switch
+ *  `fogSphereSupport`, on by default), else without any of their code; one block of each, made at
  *  the first ask. */
 export function fogComposeWgsl(local: boolean) {
   let block = composed.get(local)
@@ -55,7 +52,7 @@ export function fogComposeWgsl(local: boolean) {
   return block
 }
 
-/** What the composition asks of the local fog volumes, as text: whether one lies over a point (the view
+/** What the composition asks of the fog spheres, as text: whether one lies over a point (the view
  *  draws one), and the layer they lay over a point seen in a pixel; nothing of either where the program is
  *  made without them. The volumes lie under the fog's volume, over the height fog and the haze behind both.
  *  A fragment lays them whether the run puts them on a translucent surface or not; a vertex works them out
@@ -63,7 +60,7 @@ export function fogComposeWgsl(local: boolean) {
 function localFogText(local: boolean) {
   return {
     functions: local
-      ? `/** Whether a local fog volume lies over a point: the view draws one. */
+      ? `/** Whether a fog sphere lies over a point: the view draws one. */
 fn localFogApplies()->bool{return localFogCount()>0u;}
 `
       : '',
@@ -117,7 +114,7 @@ fn fogLaidFar(P:vec3f,eye:vec3f,haze:bool)->vec4f{
  if(haze&&${AIR_SHOWN}){over=fogStack(over,fogHeld(aerialPerspective(P,eye)));}
  return over;
 }
-/** The local fog volumes over a vertex \`P\` seen from \`eye\`, in the tile the vertex lies in, where a translucent
+/** The fog spheres over a vertex \`P\` seen from \`eye\`, in the tile the vertex lies in, where a translucent
  *  surface is fogged by them (\`LOCAL_FOG_FLAG.onTranslucent\`): the layer to lay over \`fogLaidFar\` at the vertex;
  *  none, \`(0, 0, 0, 1)\`, otherwise. It reads the light buffer and the lists of the volumes alone. */
 fn fogLocalVertex(P:vec3f,eye:vec3f)->vec4f{
@@ -129,8 +126,7 @@ fn fogVolumeOver(layer:vec4f,P:vec3f,eye:vec3f)->vec4f{
  if(!fogDrawn()||${fog(FOG_SLOT.color)}.w<=${FOG_MODE.exponential - 0.5}){return layer;}
  return fogStack(fogHeld(fogVolumeLookup(P-eye)),layer);
 }
-/** The near part, laid over \`far\` (\`fogLaidFar\`, at this point, worked out where the material says): the local
- *  fog volumes seen in the pixel \`pixel\`, and nearest of all the fog's volume. */
+/** The near part, laid over \`far\` (\`fogLaidFar\`, at this point, worked out where the material says): the fog spheres seen in the pixel \`pixel\`, and nearest of all the fog's volume. */
 fn fogNear(far:vec4f,P:vec3f,eye:vec3f,local:bool,pixel:vec2f)->vec4f{
  var over=far;
  if(!fogDrawn()){return over;}${text.laid('P-eye')}

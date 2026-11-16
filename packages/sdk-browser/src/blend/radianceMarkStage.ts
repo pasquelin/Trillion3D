@@ -100,7 +100,7 @@ export function stageOfCulls(
 }
 
 /** The mark group's layout (after the blend group's), once a device: the parameters and the levels' uniform, the bitmap the fragments mark,
- *  the depth pyramid, and the translucency volume's frame and marks (`translucencyVolumeMarkWgsl`), all seen by the fragment stage. */
+ *  the depth pyramid, and the translucent light volume's frame and marks (`translucentLightVolumeMarkWgsl`), all seen by the fragment stage. */
 export const radianceMarkLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D translucent radiance mark',
@@ -148,7 +148,7 @@ export function createRadianceMarkStage(
   })
 }
 
-/** Prepare's compile of the mark stage, where the settings mark the radiance cache from the translucent surfaces (`marks`) and the scene has any
+/** Prepare's compile of the mark stage, where the settings mark the probe cache from the translucent surfaces (`marks`) and the scene has any
  *  (`items`), off the frame as the front stage's is (`prepareFrontStage`); none else, and a refusal leaves the mark asked at its first frame. */
 export const prepareRadianceMarkStage = (
   stage: FrontStagePipelines,

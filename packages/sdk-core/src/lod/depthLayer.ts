@@ -6,7 +6,7 @@
  * (`sdk-browser/src/placement/coplanar/`), added to its clusters' at decode. Here that layer becomes
  * a depth offset in whole hardware units — units of the depth buffer's own last bit — applied
  * identically on every path: the integer offset every raster adds to the packed depth key
- * (`visKey`, from the decoded row's `depthBias`), the cards' capture as the camera's. This file publishes the MAGNITUDE only; each
+ * (`visKey`, from the decoded row's `depthBias`), the imprints' capture as the camera's. This file publishes the MAGNITUDE only; each
  * path applies the sign its own depth test needs, the engine drawing in reversed depth (nearer =
  * larger, `depthConvention.ts`). Nothing is computed per pixel, no vertex moves, and a cluster of
  * layer 0 draws exactly as it did before.

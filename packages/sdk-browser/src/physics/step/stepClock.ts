@@ -17,12 +17,12 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
  * moves first included, reads that one time.
  *
  * A paused clock owes nothing but the whole steps a page asks of it (`step`), as Unreal's editor
- * advances a paused world one frame (`UWorld::bDebugFrameStepExecution`): its next frames take
+ * advances a paused world one frame: its next frames take
  * them, `MAX_CATCH_UP_STEPS` a frame at most and never past `limit`, then it stands still again.
  *
  * Its step is the world's fixed step, written live (`restep`): the steps owed from then on are of
  * the new one, the time owed short of a step kept, as Unreal's solver takes a new step
- * (`FPhysicsSolverBase::SetAsyncDeltaTime`).
+ *.
  */
 export function createStepClock(step: number) {
   let steps = 0,

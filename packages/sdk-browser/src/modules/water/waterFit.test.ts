@@ -1,4 +1,4 @@
-// The single-layer water's passes fit every device the engine draws on. Each binds what it reads: the shading and the composite their part
+// The thin water's passes fit every device the engine draws on. Each binds what it reads: the shading and the composite their part
 // of the blend group (`waterBlendLayout`), of the reflection's and of the water's own (`waterGroupEntries`), the depth pass the volumes'
 // table alone. Every water pipeline is made on the kit's device, which refuses a layout past its limits and an entry point that reads a
 // binding its layout lacks or hides, on every rung of the blends' grant ladder (each limit where a set of grants begins:
@@ -40,7 +40,7 @@ const DEVICES: Record<number, Record<string, number>> = {
 }
 
 /** The text of the blend module of a scene with water on `device`, every lane the programs may hold on: the fog and clouds a vertex
- *  lays, the translucency volume, the local fog volumes, the rectangle lights' pictures, the scene's reflection where the device grants it. */
+ *  lays, the translucent light volume, the fog spheres, the rectangle lights' pictures, the scene's reflection where the device grants it. */
 const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
   blendShader(
     {},
@@ -49,7 +49,7 @@ const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
       waterExcludes: exclusion,
       reads: { clouds: true, fog: true },
       localFog: true,
-      translucencyVolume: true,
+      translucentLightVolume: true,
       rectPictures: true,
       reflectScene: grantsTranslucentReflection(device)
         ? translucentReflectionLight(device)
@@ -164,7 +164,7 @@ test("each pass binds the sampled textures it reads and no more: WebGPU's sixtee
   // twenty-four with the table, in every pass.
   assert.equal(fragmentTextures([blend]), 14)
   assert.equal(fragmentTextures([reflection]), 2)
-  // The shading: the blend group but the fog's volume and cubemap, the translucency volume and the volumes' camera map (10), the scene's
+  // The shading: the blend group but the fog's volume and cubemap, the translucent light volume and the volumes' camera map (10), the scene's
   // copy, its depth and the refraction mask, the table.
   const shade = [waterBlendEntries('shade', blend), reflection, waterGroupEntries('shade', true)]
   assert.equal(fragmentTextures(shade), 16)

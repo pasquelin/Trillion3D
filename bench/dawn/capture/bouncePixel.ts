@@ -1,5 +1,5 @@
 // A road pixel's bounce light through the images (#1598, `--instrument bounce-pixel:x,y`): at each image
-// of the segments `--instrument-at` names, at the display pixel (x, y), what the screen probes'
+// of the segments `--instrument-at` names, at the display pixel (x, y), what the view probes'
 // integration read — the jitter of its read, the four probes it picked with their weights, their share
 // of moving rays and their light, whether it draws one (`bouncePick`, the integration's own program run
 // again over the image's own groups, as `vanPick.ts` does) — and what the temporal pass kept: the frames
@@ -148,7 +148,7 @@ function readBounce(
   display: readonly number[],
   canvas: readonly number[],
 ): Promise<BounceRead> | string {
-  const view = rt.gpu.screenProbes
+  const view = rt.gpu.viewProbes
   const g = view?.image
   const groups = imageGroupsOf(engine, rt)
   if (!view || !g || !groups) return 'the view integrates no probes this image'
@@ -182,7 +182,7 @@ function readBounce(
   ]
   let scope!: Promise<GPUError | null>
   io.gpu.quiet(() => {
-    const temporal = engine.screen.SCREEN_PROBE_FLAGS.probeTemporal
+    const temporal = engine.screen.VIEW_PROBE_FLAGS.probeTemporal
     device.queue.writeBuffer(pickAsk, 0, new Uint32Array([cell[0]!, cell[1]!, 0, 0]))
     device.queue.writeBuffer(
       historyAsk,
@@ -245,7 +245,7 @@ export async function openBouncePixel(ask: InstrumentAsk, root: string, rig: Ins
   const rt = watched.runtime
   if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
   const engine = await loadEngine(root)
-  const stochastic = engine.screen.SCREEN_PROBE_FLAGS.stochastic
+  const stochastic = engine.screen.VIEW_PROBE_FLAGS.stochastic
   const io = { gpu: rig.gpu, device: rig.device }
   const pending: Promise<void>[] = []
   const segments = segmentsOf(ask.at)

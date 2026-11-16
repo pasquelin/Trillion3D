@@ -13,7 +13,7 @@
  *   that disables the disocclusion, the colour image is read bilinearly, for a soft look;
  *   elsewhere the chosen texel is read as it is.
  *
- * Over a pixel the single-layer water was shaded on (`isWaterPixel`), the clouds that count are those in front of the water's
+ * Over a pixel the thin water was shaded on (`isWaterPixel`), the clouds that count are those in front of the water's
  * surface: with two surfaces each texel's furthest depth is held to the pixel's distance, a pixel no cloud front lies before takes no
  * cloud, and the cloud is read bilinearly; with one surface the blend by depth is kept for a pixel no cloud lies before, and the
  * texels whose scene depth reaches the water are taken alone where far water meets depths of an unrendered distance.

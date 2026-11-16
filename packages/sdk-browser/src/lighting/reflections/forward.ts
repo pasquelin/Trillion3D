@@ -25,9 +25,9 @@ const FRONT_DEPTH_THRESHOLD = 1024
  * a surface behind the front, an image whose trace did not answer it —, the environment through each lobe
  * (`reflectionEnvironmentOf`), only the front layer being worth a traced ray, the layers behind it seen
  * through it. No forward fragment
- * casts a ray: the scene trace is the trace's alone. With `scene` (the format the radiance cache's final maps are read in, a device that grants
+ * casts a ray: the scene trace is the trace's alone. With `scene` (the format the probe cache's final maps are read in, a device that grants
  * the sampled textures for it, `grantsTranslucentReflection`) the fragment that is not the front surface reflects what the scene holds along its mirror direction
- * (`translucentReflectionWgsl`, `forwardScene`: the radiance cache, else the environment, then the last lit image); without it, the fragment stage keeps within the sixteen sampled
+ * (`translucentReflectionWgsl`, `forwardScene`: the probe cache, else the environment, then the last lit image); without it, the fragment stage keeps within the sixteen sampled
  * textures WebGPU guarantees and reflects the environment alone. `surfaceReflection` is the blend's, weighed on the
  * reflectance `f0` as the opaque trace's is.
  */
@@ -79,7 +79,7 @@ fn surfaceReflection(f0:vec3f,rough:f32,N:vec3f,V:vec3f,P:vec3f,position:vec4f)-
 
 /**
  * A forward fragment's indirect light (`forwardIndirect`, the blend's): its diffuse bounce and its reflection weighed on the reflectance
- * `f0` (`surfaceReflection`), a column each. The bounce is what the translucency volume holds at the fragment's point (`gi`:
+ * `f0` (`surfaceReflection`), a column each. The bounce is what the translucent light volume holds at the fragment's point (`gi`:
  * `translucentGiIrradiance`, one filtered fetch, the sky light's where no volume is made); the reflection is the front's traced radiance where the
  * fragment is the front surface of its pixel, else what the scene holds along its mirror direction (`scene`) or the environment through its lobes. A fragment that `reflects` nothing (the
  * caller's `blendUnreflecting`) takes no reflection at all: the trace is not read, the column is zero.

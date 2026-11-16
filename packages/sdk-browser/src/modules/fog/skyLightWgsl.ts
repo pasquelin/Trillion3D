@@ -5,7 +5,7 @@ import { FOG_VOLUME_FLAG } from '../../lighting/fog/frame.ts'
 /**
  * THE SKY LIGHT'S LIGHT IN THE VOLUME (`fogSky`), read by the scatter (`lightsWgsl.ts`, which
  * multiplies it by the sky's visibility of the sample) and by the static term's pass
- * (`staticWgsl.ts`, which multiplies it by the visibility the volumetric lightmap stores). The
+ * (`staticWgsl.ts`, which multiplies it by the visibility the baked light volume stores). The
  * program declares the light buffer (`directLights`) and the frame (`frame`), and lists the fog's text
  * (`fogInscattering`) and the sky light's diffuse read (`skyLightDiffuseWgsl`).
  *

@@ -3,7 +3,7 @@ import { litBlendPipelines } from '../../../blend/draw.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { readSingleLayerWaterSetting } from '../../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
 import {
@@ -32,7 +32,7 @@ const drawsWater = (rt: WebgpuPagesRuntime) =>
  *  grants subgroups. No frame waits for it: the plain list draws the same tiles meanwhile
  *  (`listTiles`). */
 export function startWaterWaved(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (readSingleLayerWaterSetting(rt, 'singleLayerWaterWaveOps'))
+  if (readThinWaterSetting(rt, 'thinWaterWaveOps'))
     waterScenePipelines(device).waved()?.start()
 }
 
@@ -54,17 +54,17 @@ export interface WaterFrame {
   settings: WaterSettings
   width: number
   height: number
-  /** The water's depth is drawn before the shading (`singleLayerWaterDepthPrepass`). */
+  /** The water's depth is drawn before the shading (`thinWaterDepthPrepass`). */
   prepass: boolean
   /** The reflection composite is drawn: the water reflects something. */
   reflects: boolean
   /** The sun is kept apart from the shading. */
   separated: boolean
   /** The layer of the projection's mask that holds the forward sun, where the sun's shadow on the water is the projection's
-   *  (`singleLayerWaterVsmFiltering`) and the image projects it; −1 else. */
+   *  (`thinWaterPagedShadowFiltering`) and the image projects it; −1 else. */
   sunLayer: number
   /** The layer of the field mask that holds the forward sun, where the sun's shadow on the water is the classic distance-field cascade's
-   *  (`singleLayerWaterDistanceFieldShadow`) and the image traced it; −1 else. */
+   *  (`thinWaterFieldShadow`) and the image traced it; −1 else. */
   fieldSunLayer: number
   /** The forward sun's field shadow, resolved once for the image (`fieldSunLayer` is its layer), none where `fieldSunLayer` is −1. */
   fieldSun: ForwardFieldSun | undefined
@@ -89,8 +89,8 @@ function tilingOf(
   composited: boolean,
   shadowed: boolean,
 ) {
-  const copiesTiled = settings.singleLayerWaterTiledSceneColorCopy && copyable
-  const compositeTiled = settings.singleLayerWaterTiledComposite && composited
+  const copiesTiled = settings.thinWaterTiledSceneColorCopy && copyable
+  const compositeTiled = settings.thinWaterTiledComposite && composited
   // Without the depth pass the list is made once the water is shaded: the colour copy before it cannot use it.
   const listed = shadowed || compositeTiled || (prepass && copiesTiled)
   return { listed, tiledCopy: listed && prepass && copiesTiled, tiledComposite: compositeTiled }
@@ -173,11 +173,11 @@ function waterFrameOf(
   // The settings of the image, one reading; the sun kept apart where the programs hold it and a setting asks.
   const settings = targets.watch.read(rt.context)
   const separated = pipelines.separate && !!waterSeparated(settings, !!rt.distanceFields)
-  const prepass = settings.singleLayerWaterDepthPrepass
+  const prepass = settings.thinWaterDepthPrepass
   const masked = writeWaterSun(rt, device, targets, settings, separated)
   const { sunLayer, fieldSunLayer, fieldSun } = waterSun
   const [width, height] = rt.gpu.targetSize
-  const reflects = settings.singleLayerWaterReflection !== 'disabled'
+  const reflects = settings.thinWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
     prepass,
@@ -208,8 +208,8 @@ function waterFrameOf(
     fieldSun,
     masked,
     ...tiling,
-    // The depth is copied over the view alone (`singleLayerWaterOptimizedClear`), else over the whole texture.
-    extent: settings.singleLayerWaterOptimizedClear
+    // The depth is copied over the view alone (`thinWaterOptimizedClear`), else over the whole texture.
+    extent: settings.thinWaterOptimizedClear
       ? [width, height]
       : [targets.waterDepth.width, targets.waterDepth.height],
   }

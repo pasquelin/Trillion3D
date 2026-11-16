@@ -49,7 +49,7 @@ function eyeOf(camera: Camera, parts: Parts) {
  * turns its rotate handles each frame: a ring of the screen faces the camera, always drawn; a half
  * ring turns about its axis until its middle faces the eye, drawn unless the view looks down that
  * axis — then the whole ring is drawn in its stead, as Unreal draws a full ring in an orthographic
- * view that faces it (`bIsOrthoDrawingFullRing`).
+ * view that faces it.
  */
 function faceEye(part: TransformPart, camera: Camera, parts: Parts) {
   const { mesh, facing, axis } = part

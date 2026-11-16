@@ -127,7 +127,7 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   gate: FrameGateCore
   /** The clocks a material graph reads, in seconds — the world's, which a pause holds, and the wall
    *  clock —, taken once at the start of each image (`resetFrameCounters`, `takeGraphClocks`): the
-   *  opaque resolve, the transparent pass, the fog's voxelisation, the light functions' atlas and
+   *  opaque resolve, the transparent pass, the fog's voxelisation, the light patterns' atlas and
    *  the exposure of one image read one value. */
   graphClocks: GraphClocks
   /** The world's time the view's last image was drawn at (`graphClocks.time`), NaN before it drew

@@ -2,7 +2,7 @@ import { fieldLayout, vec4Array } from '../../../gpu/core/fieldLayout.ts'
 import { CONE_DIRECTIONS } from './cones.ts'
 
 /**
- * THE DISTANCE-FIELD OCCLUSION'S UNIFORM, one for the view, read by every pass (`dfaoParams`, `params.ts`). Lengths
+ * THE FIELD-SKY OCCLUSION'S UNIFORM, one for the view, read by every pass (`dfaoParams`, `params.ts`). Lengths
  * are centimetres, the unit of the fields; a matrix takes a position in centimetres.
  *  - `unprojectToWorld` takes a device position (and a device depth) to the world, `previousUnproject` the
  *    previous image's, `viewProjection` a world position to the clip space, `clipToPreviousClip` this image's clip
@@ -68,7 +68,7 @@ export const DFAO_STAND_IN_FORMAT: GPUTextureFormat = 'rgba8unorm'
 /**
  * The bindings, one table for every pass, so a resource has one number: a pass binds the ones it names
  * (`DFAO_PROGRAM_BINDINGS`). The depth pyramid takes three, from `depth`; the global field's reads six, from
- * `field` (`globalDistanceFieldReadWgsl`); the meshes' fields seven, from `objects` (`meshFieldWgsl`).
+ * `field` (`worldFieldReadWgsl`); the meshes' fields seven, from `objects` (`meshFieldWgsl`).
  */
 export const DFAO_BINDING = {
   params: 0,

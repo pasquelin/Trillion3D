@@ -1,25 +1,25 @@
 import { settingsRecord } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  SURFACE_CACHE_RULES,
-  type SurfaceCacheSettings,
-} from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { resolveSurfaceCacheSettings } from '../../../../sdk-core/src/lighting/surfaceCache/levelSettings.ts'
+  SURFACE_ATLAS_RULES,
+  type SurfaceAtlasSettings,
+} from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
+import { resolveSurfaceAtlasSettings } from '../../../../sdk-core/src/lighting/surfaceAtlas/levelSettings.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { imageSceneTrace, maskHoldReport } from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
 import type { SceneTrace } from '../../lighting/rays/sceneTrace/sceneTraceResources.ts'
-import { sceneRaysOver } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import { sceneRaysOver } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 
 /** The scene trace the path tracer made of its own, the hold of the graph masks it cuts by, and the settings it is traced with. */
 interface OwnRays {
   sceneTrace?: SceneTrace
   readonly maskHold: MaskHold
-  readonly settings: SurfaceCacheSettings
+  readonly settings: SurfaceAtlasSettings
   readonly report: (pass: string) => void
   /** Why the device refused the trace, as last said: a refusal is said once, again only once a trace was made since. */
   said?: string
@@ -34,7 +34,7 @@ function ownOf(rt: WebgpuPagesRuntime) {
       rt,
       (own = {
         maskHold: createMaskHold(),
-        settings: settingsRecord(SURFACE_CACHE_RULES),
+        settings: settingsRecord(SURFACE_ATLAS_RULES),
         report: maskHoldReport(rt),
       }),
     )
@@ -44,7 +44,7 @@ function ownOf(rt: WebgpuPagesRuntime) {
 /**
  * THE SCENE THE PATH TRACER'S RAYS ARE CAST THROUGH in the image: a scene trace of the tracer's own over the scene's acceleration
  * structures and the cut (`imageSceneTrace`), its placements chosen on `encoder` before any ray is cast — the scene traced whatever
- * the surface cache's lighting does: the same at every image, whether the surface cache lights it or not, has cards or
+ * the surface atlas's lighting does: the same at every image, whether the surface atlas lights it or not, has imprints or
  * none. None while the scene has no acceleration structures or its file is being read, the cut has no tables, or the device refuses
  * the trace (its budget, or a buffer too large to bind: `ensureSceneTrace`).
  */
@@ -59,7 +59,7 @@ export function pathTracingRays(
     cut = rt.run.gpuSelection?.cutTables()
   if (!file || !cut) return undefined
   const own = ownOf(rt)
-  resolveSurfaceCacheSettings(rt.context, screenProbeSettingsOf(rt).level, own.settings)
+  resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, own.settings)
   own.maskHold.settle(
     sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
     rt.run.frame,

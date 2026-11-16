@@ -156,7 +156,7 @@ test('the frame a capture asks waits while the next capture draws', async (t) =>
 })
 
 // A capture the engine draws of its own between two frames — a sky light's captured scene written
-// into a running world, a reflection capture — refuses an image drawn meanwhile: the loop holds its
+// into a running world, a cube capture — refuses an image drawn meanwhile: the loop holds its
 // frames while it runs, and never stops on it.
 test('the loop holds its frames while the engine captures aside, and draws once it is done', async (t) => {
   const logged = t.mock.method(console, 'error', () => {})

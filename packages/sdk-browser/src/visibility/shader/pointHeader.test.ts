@@ -5,20 +5,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { type Fn } from './triangleScene.fixture.ts'
-import { vsmRenderRasterWgsl } from '../../modules/shadows/kit.fixture.ts'
+import { pagedShadowRenderRasterWgsl } from '../../modules/shadows/kit.fixture.ts'
 import * as F from '../types.ts'
 import { ROWS } from './pointHeader.fixture.ts'
-import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
+import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 
-const VSM_CODE = vsmRenderRasterWgsl(
-  vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 }),
+const PAGED_SHADOW_CODE = pagedShadowRenderRasterWgsl(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 }),
 )
 
 // The shadow cutout of an unmasked row keeps every fragment before it reads a UV or a map: the
 // UV its stage does not hand on changes no texel of the pool.
 test('an unmasked shadow caster keeps every fragment whatever its UV', () => {
   const fail = () => assert.fail('an unmasked row reads its cutout')
-  const run = shaderRun<{ maskKeep: Fn }>(VSM_CODE, ['maskKeep'], {
+  const run = shaderRun<{ maskKeep: Fn }>(PAGED_SHADOW_CODE, ['maskKeep'], {
     lineDash: fail,
     maskAlpha: fail,
     materialAt: fail,

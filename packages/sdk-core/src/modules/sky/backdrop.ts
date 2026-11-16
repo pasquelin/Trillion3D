@@ -14,12 +14,12 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
 /**
  * THE BACKDROP PART OF THE SKY MODULE: a picture of the surroundings — a photograph, a painted sky
  * or a film, equirectangular, its centre facing -z, ahead of a camera not turned, as Unreal's
- * long-lat cubemap faces its -Y — as Unreal's HDRI Backdrop shows one: the image
+ * long-lat cubemap faces its -Y — as Unreal's Sky Picture shows one: the image
  * behind every surface, and the sky light's picture (`skyLightSource`). It is drawn at infinity
  * where no surface is, with no mesh: no parallax, no distance past which a surface is hidden, in
  * every view, orthographic ones included, the fog and the clouds laid over it as over a sky
  * material. A part with no `map` shows nothing. Run-time settings, as
- * `../../contracts/settingRules.ts` says, the HDRI Backdrop's own:
+ * `../../contracts/settingRules.ts` says, the Sky Picture's own:
  * - `intensity` (1): what the picture's light is multiplied by, in the image and in the sky light
  *   it gives (`Intensity`);
  * - `rotation` (0, degrees): the picture turned about the up axis, counter-clockwise seen from
@@ -34,8 +34,8 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  */
 export const BACKDROP_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Factor on the picture's light, in the image and in the sky light it gives (the HDRI
-     *  Backdrop's Intensity). Takes a finite number of at least 0. @defaultValue 1 */
+    /** Factor on the picture's light, in the image and in the sky light it gives (the Sky
+     *  Picture's Intensity). Takes a finite number of at least 0. @defaultValue 1 */
     intensity: nonNegative('intensity', 1),
     /** Degrees the picture is turned about the up axis, counter-clockwise seen from above; the sky
      *  light turns with it. @defaultValue 0 */

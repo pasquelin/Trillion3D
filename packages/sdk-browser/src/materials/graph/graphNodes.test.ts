@@ -159,11 +159,11 @@ test('a contrast spreads from its pivot, a desaturation goes to the luminance, a
     body((g) => g.fresnel({ normal: g.vertexNormal(), exponent: 2, baseReflectFraction: 0 })),
     /dot\(ctx\.vertexNormal,v0\)[^]*pow\(v5,2\.00000000\)/,
   )
-  const light = material.graph('lightFunction')
+  const light = material.graph('lightPattern')
   light.output('emissive', light.fresnel())
   assert.throws(
     () => compileGraph(light, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' }),
-    /pixelNormal has no value in the lightFunction domain/,
+    /pixelNormal has no value in the lightPattern domain/,
   )
 })
 
@@ -172,11 +172,11 @@ test('a camera vector is the unit vector to the camera where the domain has a po
     body((g) => g.cameraVector()),
     /let v0:vec3f=select\(normalize\(ctx\.eye-ctx\.world\),-ctx\.viewForward,any\(ctx\.viewForward!=vec3f\(0\.0\)\)\);/,
   )
-  const light = material.graph('lightFunction')
+  const light = material.graph('lightPattern')
   light.output('emissive', light.cameraVector())
   assert.throws(
     () => compileGraph(light, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' }),
-    /cameraVector has no value in the lightFunction domain/,
+    /cameraVector has no value in the lightPattern domain/,
   )
   // Every pass of a surface carries the vertex colour unless it says it does not
   // (`CompileOptions.vertexColor`).

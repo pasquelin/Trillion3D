@@ -7,7 +7,7 @@ export interface IrradianceTerm {
   basis: number
   /** Cosine-lobe factor `Â_l · basis`: the term's irradiance is `L_k · band · polynomial(n)`. */
   band: number
-  /** `basis` as the sky light's projection and the volumetric lightmap's file format write it: six
+  /** `basis` as the sky light's projection and the baked light volume's file format write it: six
    *  digits, signed with the real harmonics' sign (negative on the terms 1, 3, 5 and 7). */
   contract: number
   /** The polynomial in the components of a unit vector named `v`, as WGSL shader text. With `squares`,

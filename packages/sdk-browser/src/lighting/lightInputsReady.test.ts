@@ -8,7 +8,7 @@ const world = (pending = 0, converging = false) =>
   ({
     lights: {
       store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      vsm: undefined,
+      pagedShadow: undefined,
     },
     vis: { textures: { counters: { pending, pendingCoarse: pending } } },
     run: { textureConverging: converging },
@@ -16,7 +16,7 @@ const world = (pending = 0, converging = false) =>
     gpu: {},
   }) as unknown as WebgpuPagesRuntime
 
-test('tiles pending at a finer level than the cards read hold nothing back: a moving camera over a streamed world has some all the time', () => {
+test('tiles pending at a finer level than the imprints read hold nothing back: a moving camera over a streamed world has some all the time', () => {
   const rt = world() as unknown as { vis: { textures: { counters: { pending: number } } } }
   rt.vis.textures.counters.pending = 40
   assert.equal(lightInputsReady(rt as unknown as WebgpuPagesRuntime), true)
@@ -38,7 +38,7 @@ test('a session with no texture streamer waits for no texture', () => {
 })
 
 test('a scene with a shadowed light whose shadow maps are not made yet has its shadows to come: not ready', () => {
-  const rt = world() as unknown as { lights: { store: { shadowedSuns: number }; vsm: unknown } }
+  const rt = world() as unknown as { lights: { store: { shadowedSuns: number }; pagedShadow: unknown } }
   rt.lights.store.shadowedSuns = 1
   assert.equal(lightInputsReady(rt as unknown as WebgpuPagesRuntime), false)
   rt.lights.store.shadowedSuns = 0
@@ -51,13 +51,13 @@ test('a scene with a shadowed light whose shadow maps are not made yet has its s
 
 test('shadows that will never exist are not waited for: cut (shadowQuality 0), or the pool refused', () => {
   const rt = world() as unknown as {
-    lights: { store: { shadowedSuns: number }; vsmRefusal?: unknown }
+    lights: { store: { shadowedSuns: number }; pagedShadowRefusal?: unknown }
     context: Record<string, unknown>
   }
   rt.lights.store.shadowedSuns = 1
   rt.context.shadowQuality = 0
   assert.equal(lightInputsReady(rt as unknown as WebgpuPagesRuntime), true, 'the shadows are cut')
   delete rt.context.shadowQuality
-  rt.lights.vsmRefusal = {}
+  rt.lights.pagedShadowRefusal = {}
   assert.equal(lightInputsReady(rt as unknown as WebgpuPagesRuntime), true, 'the pool was refused')
 })

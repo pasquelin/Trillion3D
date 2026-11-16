@@ -1,5 +1,5 @@
 // What a terrain's grass is told, checked before anything grows: the reference's grass variety's
-// defaults (`FGrassVariety`: 400 copies a 100 m², a jittered grid, 100 m cull distances, every
+// defaults (: 400 copies a 100 m², a jittered grid, 100 m cull distances, every
 // weight, uniform scale 1, turned and aligned, shadowed), its layer by name or rank, and every field
 // out of its range or of another kind refused by name; a model that cannot be copied refused as
 // `object.instances` refuses it. Each write of heights, weights or holes counts one more on the

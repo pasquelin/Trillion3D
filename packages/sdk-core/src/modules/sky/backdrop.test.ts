@@ -1,5 +1,5 @@
-// The sky module's backdrop: a part that shows nothing without a picture, its settings the HDRI
-// Backdrop's, refused by name; no source of the sky light, whose part it leaves as it is — the frame
+// The sky module's backdrop: a part that shows nothing without a picture, its settings the Sky
+// Picture's, refused by name; no source of the sky light, whose part it leaves as it is — the frame
 // hands the picture to whichever source reads it, a specified cubemap given none taking a cube from it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { skyLightGetsCube, skyLightSource } from './skyLight.ts'
 const picture = () =>
   new Texture({ data: new Float32Array(8), width: 2, height: 1 }, 'data', 'rgba32f')
 
-test('a backdrop shows nothing without a picture, and its settings default to the HDRI Backdrop’s', () => {
+test('a backdrop shows nothing without a picture, and its settings default to the Sky Picture’s', () => {
   assert.equal(resolveBackdrop({}), undefined)
   assert.equal(resolveBackdrop({ intensity: 2, map: null }), undefined)
   const map = picture()

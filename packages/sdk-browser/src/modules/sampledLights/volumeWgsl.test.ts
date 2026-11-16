@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { injectProgram } from '../translucencyVolume/kit.fixture.ts'
+import { injectProgram } from '../translucentLightVolume/kit.fixture.ts'
 import { FOG_PROGRAMS } from '../fog/kit.fixture.ts'
 import { FOG_PROGRAM_BINDINGS } from '../../lighting/fog/bindings.ts'
 import { volumeHashText, volumeSampleText, volumeTraceText } from './volumeText.ts'
@@ -19,7 +19,7 @@ import {
   VOLUME_SAMPLE_ENTRY,
 } from '../../lighting/lightSampling/volumeWgsl.ts'
 
-test('the sampled lighting’s volume is sampled and hashed apart from the fog, and read by the fog’s scatter and the translucency volume', () => {
+test('the sampled lighting’s volume is sampled and hashed apart from the fog, and read by the fog’s scatter and the translucent light volume', () => {
   const sample = volumeSampleText(false)
   const sky = volumeSampleText(true)
   assert.ok(sample.includes(`fn ${VOLUME_SAMPLE_ENTRY}(`))
@@ -65,7 +65,7 @@ test('the sampled lighting’s volume is sampled and hashed apart from the fog, 
   const injection = injectProgram(true)
   assert.ok(
     injection.includes('fn mlTake(') && injection.includes('tvInjectWeighted('),
-    'the translucency volume’s injection reads the samples',
+    'the translucent light volume’s injection reads the samples',
   )
   assert.ok(!injectProgram(false).includes('mlTake('), 'and the plain one does not')
 })

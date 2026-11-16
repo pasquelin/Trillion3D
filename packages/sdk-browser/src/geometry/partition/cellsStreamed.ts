@@ -1,7 +1,7 @@
 /**
  * WHETHER A PARTITION'S PLACEMENT STREAMED WHAT ITS SOURCES WISH, as its last frame left it
- * (`cells.ts`, `streamed`): the reference's `UWorldPartitionSubsystem::IsStreamingCompleted`, for
- * every source or for a page's own (`IWorldPartitionStreamingSourceProvider`). Its sources as the
+ * (`cells.ts`, `streamed`): the reference's, for
+ * every source or for a page's own (`IWorldGridStreamingSourceProvider`). Its sources as the
  * world holds them now must be those the frame read (`revision`), and they, the settings and the
  * scene's root must stand where that frame saw them, as its update cuts a move
  * (`FramePlanning.stale`, the update's own key): a source added, moved off, moved or written, a

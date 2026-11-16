@@ -61,7 +61,7 @@ export const cellToRead = ({ cell }: ModelRecord) => !!cell && 'page' in cell
 
 /** `record`'s one cell, which did not read, to read again for the copies asking it now — the
  *  reference queues a load that failed again at its next request
- *  (`FStreamableManager::StreamInternal`) —; the copies that waited on the read that failed were
+ * —; the copies that waited on the read that failed were
  *  told why (`copiesRefused`). */
 export function retryCell(record: ModelRecord) {
   const page = failed.get(record)

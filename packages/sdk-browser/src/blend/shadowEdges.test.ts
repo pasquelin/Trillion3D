@@ -1,6 +1,6 @@
 // The blends' trace answers a window from the shadow pool's edge bounds where the device grants their fragment stage a
 // storage buffer past those their pipelines bind (`groupLayouts.ts`): the layouts hold the bounds then,
-// the groups bind them, the programs declare them and take the edge test (`vsmFragmentTraceWgsl`); elsewhere none of it,
+// the groups bind them, the programs declare them and take the edge test (`pagedShadowFragmentTraceWgsl`); elsewhere none of it,
 // every tap read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -56,14 +56,14 @@ test('a traced program declares the bounds and takes the edge test where its lay
     edges = BLEND_SHADOW_EDGES_BINDING
   const edged = blendShader({}, { translucentShadow: { ...shadow, edges } })
   const taps = blendShader({}, { translucentShadow: shadow })
-  const declared = `@group(0) @binding(${BLEND_SHADOW_EDGES_BINDING}) var<storage,read> vsmEdgeBounds:array<u32>;`
+  const declared = `@group(0) @binding(${BLEND_SHADOW_EDGES_BINDING}) var<storage,read> pagedShadowEdgeBounds:array<u32>;`
   assert.ok(edged.includes(declared), 'the bounds declared')
-  assert.ok(edged.includes('let edge=vsmPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);'))
-  assert.ok(!taps.includes('vsmEdgeBounds'))
-  assert.ok(taps.includes('let edge=VSM_PCF_TAPS;'))
+  assert.ok(edged.includes('let edge=pagedShadowPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);'))
+  assert.ok(!taps.includes('pagedShadowEdgeBounds'))
+  assert.ok(taps.includes('let edge=PAGED_SHADOW_PCF_TAPS;'))
   // The classic filter reads no bound, whatever the layout holds.
   const classic = blendShader({}, { translucentShadow: { ...shadow, classic: true, edges } })
-  assert.ok(!classic.includes('vsmEdgeBounds'))
+  assert.ok(!classic.includes('pagedShadowEdgeBounds'))
 })
 
 /** The storage buffers the fragment stage of a pipeline over `groups` binds. */

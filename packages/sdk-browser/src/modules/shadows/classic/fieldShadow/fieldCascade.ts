@@ -34,7 +34,7 @@ export interface FieldCascade {
 export interface FieldCascadeInput {
   readonly sun: SunCascadeSettings
   readonly view: ViewCascadeSettings
-  /** The sun's distance-field distance, scaled by the view's (`distanceFieldDistanceScale`), centimetres; 0 where the sun has none (`distanceFieldShadows` off). */
+  /** The sun's distance-field distance, scaled by the view's (`distanceFieldDistanceScale`), centimetres; 0 where the sun has none (`fieldShadowCascade` off). */
   readonly reach: number
   readonly farTransitionScale: number
   /** The half fields' tangents of the view. */

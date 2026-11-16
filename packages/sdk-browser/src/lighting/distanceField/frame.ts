@@ -1,6 +1,6 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   resolveSetting,
   resolveSettingsInto,
@@ -16,7 +16,7 @@ import { imageTimeMs } from '../../materials/graph/clocks.ts'
 import {
   occlusionDistances,
   sizeForTraces,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'
@@ -39,19 +39,19 @@ import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevisi
  * drawn aside updates nothing: the field follows the main camera. The camera's position is taken
  * to the field's unit, the centimetre. The global field is given the occlusion distance the fog's sky visibility and the
  * sky light's occlusion trace to: the sky light's where it is not static, else the scene's default.
- * The sky light's occlusion (`ao/runtime.ts`) keeps its state here too. With `runtimeMeshDistanceFields`, the meshes the world cut at
+ * The sky light's occlusion (`ao/runtime.ts`) keeps its state here too. With `runtimeMeshFields`, the meshes the world cut at
  * run time get a field built for them (`runtime/runtimeFields.ts`), and a session whose cache carries none is given the scene for them.
  */
 
 /** What the frame keeps of the distance fields. */
 export interface DistanceFieldFrameState {
   readonly scene: DistanceFieldScene
-  readonly settings: GlobalDistanceFieldSettings
+  readonly settings: WorldFieldSettings
   /** The clock of the last image, milliseconds. */
   time: number
   /** The sky light the frame held at this image's update, none where it has none. */
   skyLight: SkyLightPart | undefined
-  /** The sky light's distance-field occlusion (`encodeSkyOcclusion`). */
+  /** The sky light's field-sky occlusion (`encodeSkyOcclusion`). */
   readonly occlusion: SkyOcclusionState
   /** Whether the placement of a root moves: one function, not one an image. */
   readonly moving: (rank: number) => boolean
@@ -71,16 +71,16 @@ const LONGEST_STEP = 0.1
 export const imageStep = (now: number, before: number) =>
   clamp((now - before) / 1000, 0, LONGEST_STEP)
 
-/** Whether `runtimeMeshDistanceFields` is on and the cut holds a mesh cut at run time whose triangles are known (`Primitive.rayTracing`). */
+/** Whether `runtimeMeshFields` is on and the cut holds a mesh cut at run time whose triangles are known (`Primitive.rayTracing`). */
 function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {
-  const rule = GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields
-  if (!resolveSetting(rule, rt.context.runtimeMeshDistanceFields)) return false
+  const rule = WORLD_FIELD_RULES.runtimeMeshFields
+  if (!resolveSetting(rule, rt.context.runtimeMeshFields)) return false
   // Read until the state exists, then no more: only while the setting is on and nothing runtime is in the cut yet.
   return rt.layout.selectionRoots.some((root) => root.runtime && root.rayTracing)
 }
 
 /** Whether the scene has distance fields: its cache carries the meshes' (`EngineContext.distanceFields`), or it holds a mesh cut at run time
- *  that gets one (`runtimeMeshDistanceFields`). The one question every reader of the fields asks before the scene is made, and the scene
+ *  that gets one (`runtimeMeshFields`). The one question every reader of the fields asks before the scene is made, and the scene
  *  answers after. */
 export const hasDistanceFields = (
   rt: Pick<WebgpuPagesRuntime, 'context' | 'layout' | 'distanceFields'>,
@@ -93,7 +93,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const fields = rt.context.distanceFields
   const state: DistanceFieldFrameState = {
     scene: createDistanceFieldScene(device, fields ?? [], (root) =>
-      state.settings.runtimeMeshDistanceFields
+      state.settings.runtimeMeshFields
         ? (state.runtime ??= createRuntimeFields(
             (signal) => createVoxelKernel(device, signal),
             fieldTasks,
@@ -101,7 +101,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
           )).fieldOf(root)
         : undefined,
     ),
-    settings: {} as GlobalDistanceFieldSettings,
+    settings: {} as WorldFieldSettings,
     time: imageTimeMs(rt),
     skyLight: undefined,
     occlusion: createSkyOcclusionState(),
@@ -126,12 +126,12 @@ export function encodeDistanceFields(
   const now = imageTimeMs(rt)
   const delta = imageStep(now, state.time)
   state.time = now
-  resolveSettingsInto(GLOBAL_DISTANCE_FIELD_RULES, rt.context, state.settings)
-  // Rays marched through the field (the reflections' scene stage, and the passes that read the surface cache: the
+  resolveSettingsInto(WORLD_FIELD_RULES, rt.context, state.settings)
+  // Rays marched through the field (the reflections' scene stage, and the passes that read the surface atlas: the
   // cache's own lighting, the probes' traces) ask it the sizes of a march, and its pages flagged; a pass that reads
-  // the surface cache asks for the object grid beside it (`demandSurfaceCache`, set by the last image, reset by the
+  // the surface atlas asks for the object grid beside it (`demandSurfaceAtlas`, set by the last image, reset by the
   // cache's own encode that follows this one).
-  const demanded = !!rt.surfaceCache?.demanded
+  const demanded = !!rt.surfaceAtlas?.demanded
   // The march read from the view's reflection's one reader of its settings, as the view's trace reads it: asked once the
   // session holds the trace's code and kernels.
   const traced =
@@ -154,7 +154,7 @@ export function encodeDistanceFields(
       world: rt.run.gpuSelection?.world,
       moving: state.moving,
       // A placement cut at run time is read again when a field was built for one, or the setting changed.
-      epoch: (state.runtime?.version ?? 0) * 2 + Number(state.settings.runtimeMeshDistanceFields),
+      epoch: (state.runtime?.version ?? 0) * 2 + Number(state.settings.runtimeMeshFields),
       revision: rootsRevision(),
       writtenRank,
       origin,

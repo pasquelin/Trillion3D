@@ -16,7 +16,7 @@ mips, harmonics, filter (`captureFilter.ts`).
   face; 4π × sphere-share-weighted radiance × basis / weight sum. Cube at pre-exposure 1.
 
 Faces use `ViewOverrides` (`frame/backend/state/viewOverrides.ts`): no sky light, roughness 1, no
-particle, shaft, light function, effect, exposure, tone curve, temporal pass or reflection; cut at `skyLightCaptureLodDistanceScale` (1; <= 0 = 1). `captureEmissiveOnly`: no lights, probes,
+particle, shaft, light pattern, effect, exposure, tone curve, temporal pass or reflection; cut at `skyLightCaptureLodDistanceScale` (1; <= 0 = 1). `captureEmissiveOnly`: no lights, probes,
 reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOverride.ts`). The
 rewrite's program is one of the scene's, asked with the copy of its faces at the first look that
 wants them (`surfaceRewritePipeline`): before the first image the frames wait for them, after it
@@ -35,12 +35,12 @@ flush, a read of the image (`Engine.capture`) and a page's capture (`capture.buf
 `capture.surface`) wait for it. An engine capture is over once its owner applied what it drew — the
 cube filtered, the records written, the light told —, so the image they end on is lit with it; a
 flush whose settle a capture interrupted settles again, and ends on the settled image, the cause
-`captureDue` (`world.diagnostic.why`). A wait is bounded: past every reflection capture and the
+`captureDue` (`world.diagnostic.why`). A wait is bounded: past every cube capture and the
 sky light's scene in a row it is refused by name (`CAPTURES_UNENDING`), and a capture that drew no
-image is asked again from the next frame, never by the images a wait draws after it. Reflection
+image is asked again from the next frame, never by the images a wait draws after it. Cube
 captures, and a page's own capture, draw aside the same way.
 One capture holds the engine at a time (`frame/io/captureSlot.ts`), taken in the step that checks
-it: a captured scene or a reflection capture due while another holds it — a capture aside, one
+it: a captured scene or a cube capture due while another holds it — a capture aside, one
 started at the same submit, a `capture.surface` result not disposed — is not started and waits; the
 slot let go draws the views once (`captureSlotFreed`, the cause `captureDue`), whose image's look
 starts it once the step that submitted that image is over — the views drawn beside it and a capture

@@ -1,6 +1,6 @@
 import { ceilDiv, workgroupCount } from '../../../../../math/src/scalar/integers.ts'
 import type { BounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
-import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import {
   computeBufferEntry,
@@ -86,7 +86,7 @@ async function createImageMarks(
   }
 }
 
-/** The mark pass over the screen probes the last image cast: its layout and pipeline, compiled off the thread, its uniform (the counts
+/** The mark pass over the view probes the last image cast: its layout and pipeline, compiled off the thread, its uniform (the counts
  *  it bounds the atlas by) and its group, made again only when the records or the count's buffer moved. */
 async function createProbeMarks(device: GPUDevice, grid: GPUBuffer, marks: GPUBuffer) {
   const module = await createCheckedShaderModule(device, MARK_PROBES_SHADER, 'BOUNCE_MARK_PROBES')
@@ -101,7 +101,7 @@ async function createProbeMarks(device: GPUDevice, grid: GPUBuffer, marks: GPUBu
   })
   const { markProbes } = await buildComputeStages(device, [layout], module, ['markProbes'])
   const source = device.createBuffer({
-    label: 'Trillion3D bounce marks screen probes v1',
+    label: 'Trillion3D bounce marks view probes v1',
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
@@ -225,7 +225,7 @@ const compilePool = oncePerDevice(async (device: GPUDevice) => {
   return { ...kernels, ...finish }
 })
 
-/** What one image asks of the pool's pass: the budget in probes, the probes its queue may hold (`queueProbes`, the block of the queue the radiance cache's
+/** What one image asks of the pool's pass: the budget in probes, the probes its queue may hold (`queueProbes`, the block of the queue the probe cache's
  *  atlases follow), the frames a probe nothing reads is kept, the factors the image is
  *  downsampled by to mark the cells it reads (the mark's, then the interpolation's), the squares of the distances the cost of a probe
  *  changes at. */
@@ -381,14 +381,14 @@ function encodePoolKernels(
 }
 
 /** What the pool is made over: the levels' uniform, the published table, the probe queue the pool writes, and whether the surfaces the image
- *  draws mark cells (the world's probes: the image's depth, the screen probes it cast) — else only the marks the engine's other passes add
+ *  draws mark cells (the world's probes: the image's depth, the view probes it cast) — else only the marks the engine's other passes add
  *  (`MarkSurface.markers`) do. */
 interface PoolParts {
   grid: GPUBuffer
   published: GPUTextureView
   queue: GPUBuffer
   surfaceMarks: boolean
-  /** Whether the cells take adaptive probes where the pixels miss the interpolation (the irradiance field's: `irradianceFieldAdaptivePlacement`); the others' results are the same without. */
+  /** Whether the cells take adaptive probes where the pixels miss the interpolation (the diffuse grid's: `diffuseGridAdaptivePlacement`); the others' results are the same without. */
   adaptive: boolean
 }
 
@@ -508,7 +508,7 @@ function poolPasses(kit: PoolKit) {
       encoder.clearBuffer(buffers.marks)
     },
     /**
-     * The pool's work in the bounce pass: the indirection cleared, the cells the image reads marked (from the screen probes' points where `surface`
+     * The pool's work in the bounce pass: the indirection cleared, the cells the image reads marked (from the view probes' points where `surface`
      * holds them, else from the image's surface), and the pool's kernels. The arguments of the dispatches over the queue are written as soon as it is chosen.
      */
     dispatch(pass: GPUComputePassEncoder, work: PoolWork, surface: MarkSurface | undefined) {
@@ -540,7 +540,7 @@ function poolPasses(kit: PoolKit) {
 
 /**
  * THE POOL OF PROBES, on the GPU (`poolWgsl.ts`): a fixed count of probes, given to the cells the image reads and given back, and
- * the choice of those traced each image, none of it read back to be decided. Every image marks the points of the screen probes the last
+ * the choice of those traced each image, none of it read back to be decided. Every image marks the points of the view probes the last
  * image cast — the image's own surface where it cast none —, the indirection is made again from the probes it kept and the cells round
  * the points take a probe from the pool or are refused one; every probe is then in the one histogram the budget chooses the probes traced
  * from, and the queue and the arguments of the dispatches over it, which the passes that read it are dispatched by (`args`), are written.
@@ -557,7 +557,7 @@ export async function createBouncePool(
   return {
     /** The statistics the last read brought back (`PoolStats`): a few images late. */
     stats,
-    /** The arguments of the dispatches over the probes the image traces (`POOL_ARGS`): what the radiance cache is dispatched by. */
+    /** The arguments of the dispatches over the probes the image traces (`POOL_ARGS`): what the probe cache is dispatched by. */
     args: buffers.args,
     /** The buffers the pixels' gather of an adaptive pool reads and writes: the slots (their offsets, the frame each was last read), the adaptive probes of each entry and the interpolation misses. */
     adaptive: { slots: buffers.slots, probes: buffers.adaptive, misses: buffers.misses },

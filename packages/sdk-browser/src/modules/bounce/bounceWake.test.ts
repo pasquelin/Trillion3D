@@ -1,6 +1,6 @@
 // A session that wakes for the bounce's code — opened while its module was off, then started —
 // draws the module off's images until all its first bounced image reads stands: the probes rigged
-// and the screen probes' kernels compiled (`wakeBounce`, `askScreenProbes`). Never an image that
+// and the view probes' kernels compiled (`wakeBounce`, `askViewProbes`). Never an image that
 // bounces without them: the lighting would read the sky light's stand-in while every other reader
 // of the bounce's word took the bounce for on. So does a session whose preparation ended without
 // the code (`followBounceCode`): the host's bounce asked later is drawn as off until it arrived.
@@ -17,7 +17,7 @@ import {
   untilRigged,
 } from './bouncedWorld.fixture.ts'
 
-test("woken once the screen probes' kernels answered: drawn as off while they compile, the probes standing", async (t) => {
+test("woken once the view probes' kernels answered: drawn as off while they compile, the probes standing", async (t) => {
   const world = bouncedWorld(t)
   const { session, land } = await startWaking(world, 'placeUniform')
   const { bouncedBare } = await untilRigged(session)

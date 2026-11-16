@@ -1,19 +1,19 @@
-import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { heldLightingCache } from './liveShadingGpu.ts'
 import type { State } from './liveShadingState.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
-type Settings = (field: HeterogeneousVolumeField) => number
+type Settings = (field: DensityVolumeField) => number
 
 /** Whether the volumes' indirect light is darkened by an occlusion: the setting, and an indirect light to darken
- *  (`HeterogeneousVolumesAmbientOcclusionPipeline.cpp:748`, `EnableAmbientOcclusion() && UseIndirectLighting()`). */
+ * (`EnableAmbientOcclusion() && UseIndirectLighting()`). */
 const ambientOcclusionOn = (settings: Settings, indirectMode: number) =>
-  !!settings('heterogeneousVolumesAmbientOcclusion') && indirectMode !== 0
+  !!settings('densityVolumesAmbientOcclusion') && indirectMode !== 0
 
 /** The voxels of the occlusion of a volume of `resolution` voxels: the resolution over the downsample factor (at least 1/8), held to
- *  1024 by 1024 by 512 (`GetAmbientOcclusionResolution`, `HeterogeneousVolumesAmbientOcclusionPipeline.cpp:94-106`), the factor made coarser by
+ * 1024 by 1024 by 512 (`GetAmbientOcclusionResolution`), the factor made coarser by
  *  the level of detail's. */
 function ambientOcclusionResolution(
   resolution: readonly number[],
@@ -30,7 +30,7 @@ function ambientOcclusionResolution(
 
 /**
  * The occlusion texture of a volume, computed by a dispatch of `pipeline` before the passes read it: none (the volume reads one) where
- * the occlusion is off or the volume is a holdout (`HeterogeneousVolumeInterface->IsHoldout()`, `:757`). `groupOf` makes the bind
+ * the occlusion is off or the volume is a holdout (`DensityVolumeInterface->IsHoldout()`, `:757`). `groupOf` makes the bind
  * group that writes `texture`, the view's words being the rays along each side, the farthest ray's bits and the most steps.
  */
 export function ambientOcclusionOf(c: {
@@ -64,7 +64,7 @@ export function ambientOcclusionOf(c: {
   }
   const size = ambientOcclusionResolution(
     c.resolution,
-    settings('heterogeneousVolumesAmbientOcclusionDownsampleFactor'),
+    settings('densityVolumesAmbientOcclusionDownsampleFactor'),
     c.lodFactor,
   )
   const texture = heldLightingCache(held.caches, device, c.key, size, c.label)
@@ -72,18 +72,18 @@ export function ambientOcclusionOf(c: {
   const distance = new Uint32Array(
     new Float32Array([
       Math.min(
-        settings('heterogeneousVolumesAmbientOcclusionMaxTraceDistance'),
-        settings('heterogeneousVolumesMaxShadowTraceDistance'),
+        settings('densityVolumesAmbientOcclusionMaxTraceDistance'),
+        settings('densityVolumesMaxShadowTraceDistance'),
       ),
     ]).buffer,
   )[0]
   const words = [
-    settings('heterogeneousVolumesAmbientOcclusionRayCountX'),
-    settings('heterogeneousVolumesAmbientOcclusionRayCountY'),
+    settings('densityVolumesAmbientOcclusionRayCountX'),
+    settings('densityVolumesAmbientOcclusionRayCountY'),
     distance,
     Math.min(
-      settings('heterogeneousVolumesAmbientOcclusionMaxStepCount'),
-      settings('heterogeneousVolumesMaxStepCount'),
+      settings('densityVolumesAmbientOcclusionMaxStepCount'),
+      settings('densityVolumesMaxStepCount'),
     ),
     0,
     0,
@@ -91,7 +91,7 @@ export function ambientOcclusionOf(c: {
     0,
   ]
   const mask = c.existenceOf(size)
-  const pass = c.encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume occlusion' })
+  const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume occlusion' })
   pass.setPipeline(c.pipeline)
   pass.setBindGroup(0, c.groupOf(words, texture, mask))
   pass.dispatchWorkgroups(ceilDiv(size[0], 4), ceilDiv(size[1], 4), ceilDiv(size[2], 4))

@@ -1,5 +1,5 @@
 // The opaque resolve's indirect light (`resolvedIndirect`) and the lobes' weights (`reflectionCoatShare`, `reflectionBaseShare`),
-// run in JavaScript by `shaderRun`: the rough light of a pixel the screen probes read, of one they left unread while they gather and of
+// run in JavaScript by `shaderRun`: the rough light of a pixel the view probes read, of one they left unread while they gather and of
 // one they never gathered, the environment a ray that leaves the scene reaches (black without a sky light, a mirror's floor of roughness
 // with one), and the clear coat's own roughness in its share. `reflectionShare` stands for the lobes' look and weight where the lights
 // they are given are read (`weightLook.test.ts` runs it).
@@ -27,7 +27,7 @@ const texels = { rays: [1, 2, 3, -1], rough: [4, 5, 6, 0] }
 const sumOfLobes = (lights: { base: Vec3; coat: Vec3 }) =>
   lights.base.map((c, i) => c + lights.coat[i])
 
-/** `resolvedIndirect` of a pixel over the target above: `read` whether the screen probes left light for the pixel, `only` whether the view's mode is
+/** `resolvedIndirect` of a pixel over the target above: `read` whether the view probes left light for the pixel, `only` whether the view's mode is
  *  the probes' occlusion alone, `sky` whether a sky light shines. The probes' light is (0.1, 0.2, 0.3), their rough specular 2 under an occlusion of a half. */
 const indirect = (read: boolean, only: boolean, sky = false) =>
   shaderRun<{ resolvedIndirect: (...args: unknown[]) => Vec3[] }>(
@@ -50,7 +50,7 @@ const indirect = (read: boolean, only: boolean, sky = false) =>
       screenDiffuse: () => [0.1, 0.2, 0.3],
       bounceLighting: () => [1, 1, 1],
       screenShortRange: () => [0.5, 0.5, 0.5],
-      screenShortRangeGiAt: () => [0, 0, 0],
+      screenNearBounceAt: () => [0, 0, 0],
       lambertDiffuse: () => [0, 0, 0],
       screenRoughAt: () => [2, 2, 2],
       screenSpecularOcclusion: () => 0.5,
@@ -59,7 +59,7 @@ const indirect = (read: boolean, only: boolean, sky = false) =>
     },
   ).resolvedIndirect([0, 0], [0.5, 0.5, 0.5], 0, 0.5, N, V, [0, 0, 0], 1, 1, false)
 
-test('a pixel the screen probes left unread while they gather has no rough light, as it has no diffuse: the rays’ share alone', () => {
+test('a pixel the view probes left unread while they gather has no rough light, as it has no diffuse: the rays’ share alone', () => {
   const [diffuse, specular] = indirect(false, false)
   near(diffuse, [0, 0, 0], 'no diffuse')
   near(specular, [1, 2, 3], 'the rays alone, not the environment of the last pass')

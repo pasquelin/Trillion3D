@@ -1,4 +1,4 @@
-// The lattice of the radiance cache's probes, as the reference lays it: a level's corner is its snapped origin less half a cell and half its
+// The lattice of the probe cache's probes, as the reference lays it: a level's corner is its snapped origin less half a cell and half its
 // cube, a probe stands at the corner plus its coordinate and a half cells — a multiple of the cell's side —, a point's coordinate is its
 // distance from the corner over the side, the first of the eight probes round it the floor of that coordinate less a half, the weights of
 // their interpolation its fraction. The shipped text is run beside a twin of those formulas written here from the reference alone.
@@ -9,7 +9,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { bounceBindingsWgsl } from './gridWgsl.ts'
 import { CACHE_WORDS_WGSL } from './cache/cacheWordsWgsl.ts'
 import { spCacheRead } from './screen/cacheReadWgsl.ts'
@@ -32,7 +32,7 @@ const { size } = cascades
 
 /** The levels' uniform over the cascades as they stand. */
 const uniform = () => ({
-  reach: [200, SCREEN_PROBE_CONSTANTS.radianceProbeMinTraceScale, 1, 1],
+  reach: [200, VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale, 1, 1],
   counts: [size, cascades.levels.length, cascades.cells, cascades.probes],
   levels: cascades.levels.map(({ base, spacing }) => ({ base: [...base], spacing })),
   forward: [0, 0, 0, 0],
@@ -204,7 +204,7 @@ test('a cell’s probe read back from its place is the same cell: cell to positi
 })
 
 test('the level that covers a point is the reference’s pick: the first whose edge fade, from the first probe, is above the number drawn', () => {
-  const fade = SCREEN_PROBE_CONSTANTS.radianceInvLevelFadeSize
+  const fade = VIEW_PROBE_CONSTANTS.radianceInvLevelFadeSize
   for (const origin of ORIGINS) {
     const shader = follow(origin)
     for (const distance of [

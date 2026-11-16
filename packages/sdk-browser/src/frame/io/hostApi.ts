@@ -64,7 +64,7 @@ export function refreshLightPictures(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The store of the objects voxelised into the fog's volume, or the one of the local fog volumes, has
+ * The store of the objects voxelised into the fog's volume, or the one of the fog spheres, has
  * changed. As for the lights, nothing is recomputed here: the next image reads the store, and the
  * cached capture is invalidated.
  */

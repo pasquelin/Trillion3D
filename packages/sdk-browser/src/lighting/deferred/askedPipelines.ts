@@ -14,7 +14,7 @@ import { madeOnce } from '../../gpu/core/madeOnce.ts'
  * Told: `settled` is called each time the pipelines started have all ended, one at least landed — once
  * for those started together; a group wholly refused tells nothing (`followCompile`) —, and the caller draws every view again with them, under a
  * cause of its own (`resourcesChanged`): the view's clouds (`cloudPrograms`), a planar reflection's
- * and a reflection capture's (`reflectionPrograms`); a still view pays nothing while they compile,
+ * and a cube capture's (`reflectionPrograms`); a still view pays nothing while they compile,
  * and nothing is kept of them once ended. Read (no `settled`): the sky light's capture reads `compiling` and `landed` at each image, as a landing is its
  * state — the light keeps the cube it had, the view drawn on while one compiles, then until a cube
  * begun with it is whole (`SkyLightCapture.owed`).

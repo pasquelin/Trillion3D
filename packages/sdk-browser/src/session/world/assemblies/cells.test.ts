@@ -31,10 +31,10 @@ test('a placement joins the group of its surface, its sides, its casting and its
 test('a placement joins the group of its switches, which its merged mesh wears for all', () => {
   const stone = batch()
   const outlined = mesh({ index: 0 })
-  assignOffsetSwitches(outlined as never, { renderCustomDepth: true })
+  assignOffsetSwitches(outlined as never, { renderMarkedDepth: true })
   assert.notEqual(assemblyGroup(outlined, stone), assemblyGroup(mesh(), stone))
   const other = mesh({ index: 1 })
-  assignOffsetSwitches(other as never, { renderCustomDepth: true })
+  assignOffsetSwitches(other as never, { renderMarkedDepth: true })
   assert.equal(assemblyGroup(other, stone), assemblyGroup(outlined, stone))
   // One its owner's view skips by its own root stands apart.
   const held = mesh({ index: 3 })

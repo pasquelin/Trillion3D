@@ -3,7 +3,7 @@
  * `../physics/ragdoll/ragdollAsset.ts`), written once as rules and read by the job's resolver
  * (`ragdollOptions.ts`), the options schema and the compiler's Rust
  * (`scripts/build/shared-rules/ragdoll.ts` prints them into `compiler/tables/ragdoll/abi.rs`):
- * Unreal's "Create Physics Asset" (`FPhysAssetCreateParams`, `PhysicsAssetUtils.cpp`) run at
+ * Unreal's "Create Physics Asset" run at
  * compile time. The job field `ragdoll` is `true` or none (the
  * defaults), `false` (no ragdoll), or an object of the settings below, each left out for its
  * default. Unreal's lengths are in centimetres; ours are metres.
@@ -17,7 +17,7 @@
  * - `minVertices`: the fewest vertices a part holds; a bone weighted to fewer joins its parent.
  * - `vertexWeight`: which bones a vertex counts for — `dominant`, the bone of its largest weight,
  *   or `any`, every bone weighting it (Unreal's `VertWeight`).
- * - `bodyForAll`: every bone with a vertex makes a part, none joined (Unreal's `bBodyForAll`).
+ * - `bodyForAll`: every bone with a vertex makes a part, none joined (Unreal's).
  * - `radiusPercentile`: the share of a part's vertices its capsule's radius reaches around its
  *   axis, the axis through the middle of their section: a robust radius, never the farthest
  *   vertex's, the skin held but a stray vertex in a hundred (0.99), so a limb lying on the ground

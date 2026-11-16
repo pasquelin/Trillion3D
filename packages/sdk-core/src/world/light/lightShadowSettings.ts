@@ -26,16 +26,16 @@ declare module './light.ts' {
     shadowCascadeTransition: number
     /** Directional only: whether the cascade of the distance fields follows its near levels, where
      *  the scene has distance fields. @defaultValue true */
-    distanceFieldShadows: boolean
+    fieldShadowCascade: boolean
     /** Directional only: where that cascade ends, in metres, scaled by the view's
      *  `distanceFieldDistanceScale`. @defaultValue 512 @unit metres */
-    distanceFieldShadowDistance: number
+    fieldShadowDistance: number
     /** Directional only: how far, in metres, a ray of that cascade goes toward the light.
      *  @defaultValue 100 @unit metres */
-    distanceFieldShadowTraceDistance: number
+    fieldShadowTraceDistance: number
     /** Directional only: the share of a pixel's depth a ray of that cascade starts off the
      *  surface by, over a fixed 2 cm. @defaultValue 0.003 */
-    distanceFieldShadowRayStartOffsetDepthScale: number
+    fieldShadowRayStartOffsetDepthScale: number
     /** Directional only: the share, 0 to 1, of the distance its classic shadow (`shadowVirtualEnable` off) reaches — its
      *  cascades', or its distance-field cascade's where it draws one — over the end of which that shadow fades out to the light
      *  unshadowed; 0 cuts it at its end. @defaultValue 0.1 */

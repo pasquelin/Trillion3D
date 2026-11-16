@@ -3,8 +3,8 @@
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`modules/audio/defaults.ts`), the one its sounds go through; a character's body, head and arm
-// off the tables its controller is made of (`createCharacterCameraControls`); a pawn's spring arm
-// off Unreal's (`SPRING_ARM_DEFAULTS`), which a possessed pawn's arm starts from; each effect pass
+// off the tables its controller is made of (`createCharacterCameraControls`); a avatar's arm camera
+// off Unreal's (`ARM_CAMERA_DEFAULTS`), which a possessed avatar's arm starts from; each effect pass
 // the fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { heldParameters } from '../../../packages/sdk-core/src/world/material/material.ts'
@@ -25,7 +25,7 @@ import {
   WORLD_PHYSICS_RULES,
 } from '../../../packages/sdk-browser/src/physics/generators.ts'
 import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
-import { worldOf } from '../../../packages/sdk-browser/src/modules/worldPartition/kit.fixture.ts'
+import { worldOf } from '../../../packages/sdk-browser/src/modules/worldGrid/kit.fixture.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
   LISTENER_RULES,
@@ -53,9 +53,9 @@ import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSe
 import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
 import {
-  SPRING_ARM_DEFAULTS,
-  SPRING_ARM_RULES,
-} from '../../../packages/sdk-core/src/collision/springArmDefaults.ts'
+  ARM_CAMERA_DEFAULTS,
+  ARM_CAMERA_RULES,
+} from '../../../packages/sdk-core/src/collision/armCameraDefaults.ts'
 import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import { classDefault } from '../../../packages/sdk-core/src/world/fields/fieldDefaults.ts'
 import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
@@ -293,7 +293,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),
-  // Its numbers bounded as Unreal clamps them (`SPRING_ARM_RULES`).
-  SpringArmSettings: { ...spread(SPRING_ARM_DEFAULTS), ranges: [SPRING_ARM_RULES] },
+  // Its numbers bounded as Unreal clamps them (`ARM_CAMERA_RULES`).
+  ArmCameraSettings: { ...spread(ARM_CAMERA_DEFAULTS), ranges: [ARM_CAMERA_RULES] },
   ...PASS_MAKERS,
 }

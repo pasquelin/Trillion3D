@@ -29,7 +29,7 @@ export { AO_SETUP_WGSL } from './setupWgsl.ts'
 export { AO_SMOOTH_WGSL } from './smoothWgsl.ts'
 
 /** The horizon search's parameters' source and the occlusion's frame's, for a test that reads which
- *  clock their noise turns on (`../../lighting/surfaceCache/lighting/phase.test.ts`). */
+ *  clock their noise turns on (`../../lighting/surfaceAtlas/lighting/phase.test.ts`). */
 export const HORIZON_PARAMS_SOURCE = new URL('./horizon/params.ts', import.meta.url)
 export const AO_FRAME_SOURCE = new URL('./frame.ts', import.meta.url)
 

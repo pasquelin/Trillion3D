@@ -4,19 +4,19 @@
 // occlusion's pyramid, the invalidation, the froxels, the throttle, the projection, its views and the
 // denoise), of the classic atlas and the field shadows, of the capsule, first-person, per-object and
 // ray-traced shadows, their bindings' specs, a few of their passes, and the clipmap's light
-// fixture. The fixtures that hold a device are the shadow maps' kit's (`./vsm/kit.fixture.ts`);
+// fixture. The fixtures that hold a device are the shadow maps' kit's (`./pagedShadow/kit.fixture.ts`);
 // those that build whole programs as they load, the page world's and the projection's run, have a
 // door of their own (`./programs/kit.fixture.ts`).
 import { families } from '../../session/host/families.ts'
 
-export { type CapsuleMode, capsuleShadowShader } from './capsuleShadows/capsuleShadowWgsl.ts'
-export { capsuleHooks } from './capsuleShadows/hooks.ts'
-export { lightDirectionShader } from './capsuleShadows/lightDirectionWgsl.ts'
-export { capsuleComposeShader, capsuleUpsampleShader } from './capsuleShadows/upsampleWgsl.ts'
-export { type CapsuleShape, ensureCapsuleView } from './capsuleShadows/view.ts'
+export { type CapsuleMode, bodyShadowShader } from './bodyShadows/bodyShadowWgsl.ts'
+export { capsuleHooks } from './bodyShadows/hooks.ts'
+export { lightDirectionShader } from './bodyShadows/lightDirectionWgsl.ts'
+export { capsuleComposeShader, capsuleUpsampleShader } from './bodyShadows/upsampleWgsl.ts'
+export { type CapsuleShape, ensureCapsuleView } from './bodyShadows/view.ts'
 export { atlasBudgetOf, cascadeResolutionIn } from './classic/atlas/atlasBudget.ts'
-export { vsmAtlasCopyInWgsl } from './classic/atlas/atlasCopyWgsl.ts'
-export { vsmAtlasRasterWgsl } from './classic/atlas/atlasRasterWgsl.ts'
+export { pagedShadowAtlasCopyInWgsl } from './classic/atlas/atlasCopyWgsl.ts'
+export { pagedShadowAtlasRasterWgsl } from './classic/atlas/atlasRasterWgsl.ts'
 export { fieldViewOf } from './classic/fieldShadow/fieldShadowKit.ts'
 export {
   fieldShadowTraceProgram,
@@ -30,60 +30,60 @@ export {
   objectShadowSunShader,
 } from './perObject/objectShadowProjectWgsl.ts'
 export { rayTracedMergeProgram, rayTracedProgram } from './rayTraced/rayTracedWgsl.ts'
-export { VsmCacheManager } from './vsm/cacheManager.ts'
-export { frame } from './vsm/clipmap.fixture.ts'
-export { vsmDenoiseMarkWgsl, vsmDenoiseTilesWgsl } from './vsm/denoise/denoiseTilesWgsl.ts'
-export { vsmDenoiseWgsl } from './vsm/denoise/denoiseWgsl.ts'
-export { vsmPenumbraWgsl } from './vsm/denoise/penumbraWgsl.ts'
-export { vsmFilterableKernels } from './vsm/filterableWgsl.ts'
-export { shadowLodScale, shadowSelectionPixelError } from './vsm/frame/shadowLodScale.ts'
-export { createProjectionLight, writeProjectionLight } from './vsm/frame/vsmPlan.ts'
-export { FROXEL_ARGS_WGSL, froxelBuildWgsl } from './vsm/froxel/froxelBuildWgsl.ts'
-export { vsmFroxelPageMarkingWgsl } from './vsm/froxel/froxelMarkWgsl.ts'
-export { CAST_ARGS_WGSL, castInvalidationWgsl } from './vsm/invalidation/castInvalidationWgsl.ts'
-export { VSM_INVALIDATION_SPECS } from './vsm/invalidationWgsl.ts'
-export { keepOcclusionTables } from './vsm/occlusion/occlusionPass.ts'
+export { PagedShadowCacheManager } from './pagedShadow/cacheManager.ts'
+export { frame } from './pagedShadow/clipmap.fixture.ts'
+export { pagedShadowDenoiseMarkWgsl, pagedShadowDenoiseTilesWgsl } from './pagedShadow/denoise/denoiseTilesWgsl.ts'
+export { pagedShadowDenoiseWgsl } from './pagedShadow/denoise/denoiseWgsl.ts'
+export { pagedShadowPenumbraWgsl } from './pagedShadow/denoise/penumbraWgsl.ts'
+export { pagedShadowFilterableKernels } from './pagedShadow/filterableWgsl.ts'
+export { shadowLodScale, shadowSelectionPixelError } from './pagedShadow/frame/shadowLodScale.ts'
+export { createProjectionLight, writeProjectionLight } from './pagedShadow/frame/pagedShadowPlan.ts'
+export { FROXEL_ARGS_WGSL, froxelBuildWgsl } from './pagedShadow/froxel/froxelBuildWgsl.ts'
+export { pagedShadowFroxelPageMarkingWgsl } from './pagedShadow/froxel/froxelMarkWgsl.ts'
+export { CAST_ARGS_WGSL, castInvalidationWgsl } from './pagedShadow/invalidation/castInvalidationWgsl.ts'
+export { PAGED_SHADOW_INVALIDATION_SPECS } from './pagedShadow/invalidationWgsl.ts'
+export { keepOcclusionTables } from './pagedShadow/occlusion/occlusionPass.ts'
 export {
-  vsmBuildPyramidTopWgsl,
-  vsmBuildPyramidWgsl,
-  vsmSelectPyramidWgsl,
-} from './vsm/occlusion/occlusionWgsl.ts'
-export { vsmPageManagementKernels } from './vsm/pageManagementWgsl.ts'
-export { vsmPhysicalPageKernels } from './vsm/physicalPagesWgsl.ts'
-export { vsmPerLightProjectionWgsl } from './vsm/projection/perLightProjectionWgsl.ts'
+  pagedShadowBuildPyramidTopWgsl,
+  pagedShadowBuildPyramidWgsl,
+  pagedShadowSelectPyramidWgsl,
+} from './pagedShadow/occlusion/occlusionWgsl.ts'
+export { pagedShadowPageManagementKernels } from './pagedShadow/pageManagementWgsl.ts'
+export { pagedShadowPoolPageKernels } from './pagedShadow/poolPagesWgsl.ts'
+export { pagedShadowPerLightProjectionWgsl } from './pagedShadow/projection/perLightProjectionWgsl.ts'
 export {
-  VSM_PROJECTION_VSM_SPECS,
-  vsmLocalsProjectionWgsl,
-  vsmSunsProjectionWgsl,
-} from './vsm/projection/projectionWgsl.ts'
+  PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS,
+  pagedShadowLocalsProjectionWgsl,
+  pagedShadowSunsProjectionWgsl,
+} from './pagedShadow/projection/projectionWgsl.ts'
 export {
-  vsmVisualizeLocalsWgsl,
-  vsmVisualizePerLightWgsl,
-  vsmVisualizeSunsWgsl,
-} from './vsm/projection/visualizeWgsl.ts'
-export { VSM_RENDER_BIN_SPECS, vsmRenderBinWgsl } from './vsm/render/renderBinWgsl.ts'
+  pagedShadowVisualizeLocalsWgsl,
+  pagedShadowVisualizePerLightWgsl,
+  pagedShadowVisualizeSunsWgsl,
+} from './pagedShadow/projection/visualizeWgsl.ts'
+export { PAGED_SHADOW_RENDER_BIN_SPECS, pagedShadowRenderBinWgsl } from './pagedShadow/render/renderBinWgsl.ts'
 export {
-  VSM_RENDER_COPIES_BINDING,
-  vsmRenderCandidatesWgsl,
-  vsmRenderCastersDoneWgsl,
-} from './vsm/render/renderCandidatesWgsl.ts'
-export { VSM_RENDER_CULL_SPECS, vsmRenderCullWgsl } from './vsm/render/renderCullWgsl.ts'
-export { vsmCandidatesEntries } from './vsm/render/renderParams.ts'
-export { VSM_RENDER_ARGS_WGSL } from './vsm/render/renderParamsWgsl.ts'
-export { encodeVsmRender } from './vsm/render/renderPass.ts'
+  PAGED_SHADOW_RENDER_COPIES_BINDING,
+  pagedShadowRenderCandidatesWgsl,
+  pagedShadowRenderCastersDoneWgsl,
+} from './pagedShadow/render/renderCandidatesWgsl.ts'
+export { PAGED_SHADOW_RENDER_CULL_SPECS, pagedShadowRenderCullWgsl } from './pagedShadow/render/renderCullWgsl.ts'
+export { pagedShadowCandidatesEntries } from './pagedShadow/render/renderParams.ts'
+export { PAGED_SHADOW_RENDER_ARGS_WGSL } from './pagedShadow/render/renderParamsWgsl.ts'
+export { encodePagedShadowRender } from './pagedShadow/render/renderPass.ts'
 export {
-  VSM_RENDER_OUT_WGSL,
-  VSM_RENDER_RASTER_FRAGMENT_SPECS,
-  VSM_RENDER_RASTER_SHARED_SPECS,
-  VSM_RENDER_RASTER_VERTEX_SPECS,
-  vsmRenderRasterWgsl,
-} from './vsm/render/renderRasterWgsl.ts'
-export { vsmRenderSoftwareWgsl } from './vsm/render/renderSoftwareWgsl.ts'
-export { vsmRenderViewsWgsl } from './vsm/render/renderViewsWgsl.ts'
-export { vsmRenderVoxelWgsl } from './vsm/render/renderVoxelWgsl.ts'
-export { VSM_SOFTWARE_SLOTS } from './vsm/render/windowRasterWgsl.ts'
-export { VSM_THROTTLE_PROCESS_WGSL, VSM_THROTTLE_UPDATE_WGSL } from './vsm/throttleWgsl.ts'
-export { VSM_DESCENT_SHAPE, vsmDescentWgsl } from './vsm/traversal/traversalWgsl.ts'
+  PAGED_SHADOW_RENDER_OUT_WGSL,
+  PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS,
+  PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS,
+  PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
+  pagedShadowRenderRasterWgsl,
+} from './pagedShadow/render/renderRasterWgsl.ts'
+export { pagedShadowRenderSoftwareWgsl } from './pagedShadow/render/renderSoftwareWgsl.ts'
+export { pagedShadowRenderViewsWgsl } from './pagedShadow/render/renderViewsWgsl.ts'
+export { pagedShadowRenderVoxelWgsl } from './pagedShadow/render/renderVoxelWgsl.ts'
+export { PAGED_SHADOW_SOFTWARE_SLOTS } from './pagedShadow/render/windowRasterWgsl.ts'
+export { PAGED_SHADOW_THROTTLE_PROCESS_WGSL, PAGED_SHADOW_THROTTLE_UPDATE_WGSL } from './pagedShadow/throttleWgsl.ts'
+export { PAGED_SHADOW_DESCENT_SHAPE, pagedShadowDescentWgsl } from './pagedShadow/traversal/traversalWgsl.ts'
 
 /** The shadows' code, loaded by the `shadows` family itself (`session/host/families.ts`), before a test
  *  serves the family its own (`servedFamily`): the code its entry names, so an entry moved turns the

@@ -1,5 +1,5 @@
-// The screen probes' pre-blur near what moves (`preBlurWgsl.ts`, `spPreBlur`) run alone in JavaScript (`shaderRun`) on a field the
-// tests write (`screenProbePreBlur.test.ts`, `screenProbeNearMovers.test.ts`).
+// The view probes' pre-blur near what moves (`preBlurWgsl.ts`, `spPreBlur`) run alone in JavaScript (`shaderRun`) on a field the
+// tests write (`viewProbePreBlur.test.ts`, `viewProbeNearMovers.test.ts`).
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 

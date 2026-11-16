@@ -1,5 +1,5 @@
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { createGlobalField, type GlobalFieldFrame } from './globalField.ts'
 import { createGlobalPipelines } from './globalPipelines.ts'
 import { createMeshFieldScene, type MeshFieldFrame } from './meshFieldScene.ts'
@@ -8,7 +8,7 @@ import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
 
 /**
  * THE DISTANCE FIELDS OF A SCENE, the one object a session holds: the meshes' fields streamed into
- * their atlas and the placements that use them (`meshFieldScene.ts`), the global distance field
+ * their atlas and the placements that use them (`meshFieldScene.ts`), the world field
  * composited from them around the camera (`globalField.ts`), and the bindings a program that reads
  * the global field takes (`globalReadWgsl.ts`). A frame calls `update` on its encoder before any
  * pass that reads the field, and `submitted` once the encoder is submitted. While the field is off,
@@ -27,7 +27,7 @@ export const DEFAULT_OCCLUSION_DISTANCE = 600
 /** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time. */
 export function createDistanceFieldScene(
   device: GPUDevice,
-  fields: readonly MeshDistanceField[],
+  fields: readonly MeshField[],
   runtime?: RuntimeField,
 ) {
   const pipelines = createGlobalPipelines(device)
@@ -44,7 +44,7 @@ export function createDistanceFieldScene(
     update(
       encoder: GPUCommandEncoder,
       frame: DistanceFieldFrame,
-      settings: GlobalDistanceFieldSettings,
+      settings: WorldFieldSettings,
     ) {
       if (!pipelines.ready) return false
       const state = meshes.update(encoder, frame, settings)

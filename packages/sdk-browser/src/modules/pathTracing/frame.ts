@@ -19,7 +19,7 @@ import {
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
 import { skyShown } from '../sky/read/engine.ts'
-import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { airHeld, airTraced } from './airDepth.ts'
 import { cloudsAtTime } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'

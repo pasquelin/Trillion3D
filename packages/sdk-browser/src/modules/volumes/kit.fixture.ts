@@ -1,7 +1,7 @@
-// The heterogeneous volumes' kit: what tests and fixtures outside their folder read of them beyond
+// The density volumes' kit: what tests and fixtures outside their folder read of them beyond
 // their doors (`./engine.ts`, `./world/engine.ts`, `./file/engine.ts`) — the texts the engine's
-// shader sweep lists (`gpu/core/engineShaders.heterogeneousVolumes.fixture.ts`), the bindings, the
-// layout and the stand-ins the shadows' consumers bind (`vsmConsumers.test.ts`), and the views'
+// shader sweep lists (`gpu/core/engineShaders.densityVolumes.fixture.ts`), the bindings, the
+// layout and the stand-ins the shadows' consumers bind (`pagedShadowConsumers.test.ts`), and the views'
 // states whose clocks the hold's tests set (`holdPaused.test.ts`). Light: it re-exports no fixture.
 export {
   compositeProgram,
@@ -14,20 +14,20 @@ export { volumeGroup } from './liveShadingGroup.ts'
 export { ensureStandIns, states, type Program, type State } from './liveShadingState.ts'
 export { HV_PRESHADING_MIPS_WGSL } from './preshadingMips.ts'
 export { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
-export { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './sparseVoxels/allocateSparseVoxelsWgsl.ts'
+export { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './sparseVoxels/allocateSparseCellsWgsl.ts'
 export { SV_ALLOCATE_TO_REFINE_WGSL } from './sparseVoxels/allocateToRefineWgsl.ts'
 export { SV_CLEAR_ALLOCATOR_WGSL } from './sparseVoxels/clearAllocatorWgsl.ts'
 export { SV_GROUP_ARGS_WGSL } from './sparseVoxels/groupArgsWgsl.ts'
 export {
   SV_FLUSH_REFINED_WGSL,
   SV_REFINE_SPARSE_VOXELS_WGSL,
-} from './sparseVoxels/refineSparseVoxelsWgsl.ts'
+} from './sparseVoxels/refineSparseCellsWgsl.ts'
 export { SV_BOX_HIERARCHY_WGSL, SV_MIN_LEVEL_WGSL } from './sparseVoxels/boxHierarchyWgsl.ts'
 export { SV_BLAS_WGSL } from './sparseVoxels/sparseVoxelBlasWgsl.ts'
-export { AVSM_COMBINE_WGSL } from './volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
-export { AVSM_COMPRESS_WGSL } from './volumetricShadow/compressVolumetricShadowMapWgsl.ts'
-export { avsmConvertToBeerProgram } from './volumetricShadow/convertAvsmToBeerWgsl.ts'
-export { avsmRenderProgram } from './volumetricShadow/renderVolumetricShadowMapWgsl.ts'
+export { ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL } from './volumetricShadow/combineVolumetricShadowMapsWgsl.ts'
+export { ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL } from './volumetricShadow/compressVolumeShadowMapWgsl.ts'
+export { adaptiveVolumeShadowConvertToBeerProgram } from './volumetricShadow/convertAdaptiveVolumeShadowToBeerWgsl.ts'
+export { adaptiveVolumeShadowRenderProgram } from './volumetricShadow/renderVolumetricShadowMapWgsl.ts'
 export { VG_CLEAR_TOP_LEVEL_WGSL } from './voxelGrid/clearTopLevelWgsl.ts'
 export { VG_RASTERIZE_BOTTOM_LEVEL_WGSL } from './voxelGrid/rasterizeBottomLevelWgsl.ts'
 export { VG_PREPARE_RASTER_SAMPLES_WGSL } from './voxelGrid/rasterSamplesWgsl.ts'

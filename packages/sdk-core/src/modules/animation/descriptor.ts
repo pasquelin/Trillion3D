@@ -5,7 +5,7 @@ import { defineModule } from '../descriptor.ts'
  * the animation graphs and the montages they play, and, a part of its own (`cinematics`), the
  * playing sequences. On unless a source switches it off, so a page that says nothing animates as
  * it always did. Off, the world's step advances no mixer and no sequence, and its frames wait for
- * none of the animation's code: every mixer, action, sequence and cine camera stays as declared and
+ * none of the animation's code: every mixer, action, sequence and film camera stays as declared and
  * holds its pose, and goes on from there when it is switched back on — no time it did not live is
  * caught up. The page's makers name no world, so they are the page's whatever a world says: the
  * clips, mixers and their calls are made at once, and `animation.graph`, `animation.sequence`,

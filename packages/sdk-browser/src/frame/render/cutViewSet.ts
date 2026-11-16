@@ -38,9 +38,9 @@ export function writeCutViewSet(
   let filter = filters.get(uniforms)
   // The roots the view does not draw whatever its lists say, the host's switch on lists apart: those its
   // owner does not see among them.
-  // The custom depth's view follows the main view's rules (the stand-ins of first-person objects are left out), and leaves out as well
-  // every root whose object does not ask for it (`ViewOverrides.customDepthCapture`).
-  const custom = rt.views.active.overrides.customDepthCapture
+  // The marked depth's view follows the main view's rules (the stand-ins of first-person objects are left out), and leaves out as well
+  // every root whose object does not ask for it (`ViewOverrides.markedDepthCapture`).
+  const custom = rt.views.active.overrides.markedDepthCapture
   const viewed = hiddenFromViews(rt, rt.views.active === rt.views.main || !!custom, owner)
   const forced = custom?.hidden(viewed) ?? viewed
   // The main view alone is tested against the depth it drew (`hzbOccludedRanks`).

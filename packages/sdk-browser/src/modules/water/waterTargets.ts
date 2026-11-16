@@ -3,10 +3,10 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import {
-  readSingleLayerWaterSetting,
-  SINGLE_LAYER_WATER_RULES,
-  type SingleLayerWaterValues,
-} from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+  readThinWaterSetting,
+  THIN_WATER_RULES,
+  type ThinWaterValues,
+} from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { WATER_BINDINGS, WATER_PARAMS_WORDS, WATER_TILE_PIXELS } from './waterLayout.ts'
@@ -16,7 +16,7 @@ import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResour
 import { waterRuns } from './waterRuns.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
-export type WaterSettings = SingleLayerWaterValues
+export type WaterSettings = ThinWaterValues
 
 /**
  * THE WATER PASS'S TARGETS, made at the size of the render targets: the copy of the scene without the
@@ -65,7 +65,7 @@ export interface WaterTargets {
   separate: boolean
   masked: boolean
   /** The settings this image reads, and whether any moved. */
-  watch: ReturnType<typeof settingsWatch<typeof SINGLE_LAYER_WATER_RULES>>
+  watch: ReturnType<typeof settingsWatch<typeof THIN_WATER_RULES>>
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
@@ -131,7 +131,7 @@ function createTargets(
     written: false,
     separate: false,
     masked: false,
-    watch: settingsWatch(SINGLE_LAYER_WATER_RULES),
+    watch: settingsWatch(THIN_WATER_RULES),
   } as WaterTargets
   targets.shadeGroup = waterShadeGroup(device, targets)
   return targets
@@ -201,32 +201,32 @@ export function disposeWaterTargets(blendState: {
   blendState.waterTable = undefined
 }
 
-/** Whether the image draws single-layer water as far as the scene, the module's word and the settings
- *  go: the plan holds a water item, the water module runs and `singleLayerWater` is on
+/** Whether the image draws thin water as far as the scene, the module's word and the settings
+ *  go: the plan holds a water item, the water module runs and `thinWater` is on
  *  (`waterRuns`). */
 export const waterWanted = (rt: WebgpuPagesRuntime) =>
   rt.blendState.waterItems.length > 0 && waterRuns(rt)
 
 /** Whether the water's depth is drawn ahead of the lights: the water is drawn (`waterWanted`) with its
- *  depth pass (`singleLayerWaterDepthPrepass`). */
+ *  depth pass (`thinWaterDepthPrepass`). */
 export const waterDepthPrepassWanted = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) && readSingleLayerWaterSetting(rt, 'singleLayerWaterDepthPrepass')
+  waterWanted(rt) && readThinWaterSetting(rt, 'thinWaterDepthPrepass')
 
 /** Whether the programs keep the sun apart from the rest of the water's light: either project switch that
- *  asks for the separated term (`singleLayerWaterShadersSupportDistanceFieldShadow`,
- *  `singleLayerWaterShadersSupportVsmFiltering`), read when the session opens, a later write refused by name. */
+ *  asks for the separated term (`thinWaterShadersSupportFieldShadow`,
+ *  `thinWaterShadersSupportPagedShadowFiltering`), read when the session opens, a later write refused by name. */
 export const waterSeparates = (rt: {
-  context: Parameters<typeof readSingleLayerWaterSetting>[0]['context']
+  context: Parameters<typeof readThinWaterSetting>[0]['context']
 }) =>
-  readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportDistanceFieldShadow') ||
-  readSingleLayerWaterSetting(rt, 'singleLayerWaterShadersSupportVsmFiltering')
+  readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') ||
+  readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering')
 
 /** The water targets of the image at the render size, made or remade for the setting's factor
- *  (`singleLayerWaterRefractionDownsample`) and for the scene's depth whose whole extent the water's
+ *  (`thinWaterRefractionDownsample`) and for the scene's depth whose whole extent the water's
  *  depth copies (`copySceneDepth`), its width and its height. */
 export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): WaterTargets {
   const [width, height] = rt.gpu.targetSize,
-    factor = readSingleLayerWaterSetting(rt, 'singleLayerWaterRefractionDownsample')
+    factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample')
   const { depthTexture } = rt.gpu
   const held = rt.blendState.waterTargets
   if (
@@ -252,7 +252,7 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
 }
 
 /** The scene's depth with the water drawn into it, where the water's depth pass was drawn ahead of this
- *  image's lights, so that the sun's page marking reads it (`vsmPixelPageMarkingWgsl` `water`). Targets
+ *  image's lights, so that the sun's page marking reads it (`pagedShadowPixelPageMarkingWgsl` `water`). Targets
  *  remade since hold none. */
 export function waterDepthMarked(rt: WebgpuPagesRuntime) {
   const targets = rt.blendState.waterTargets

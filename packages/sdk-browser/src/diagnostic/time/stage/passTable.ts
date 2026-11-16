@@ -9,7 +9,7 @@ import {
   ENGINE_PASSES,
   MATERIAL_DETAIL_FAMILIES,
   OTHER_PASS_FAMILIES,
-  VSM_PASSES,
+  PAGED_SHADOW_PASSES,
 } from './passLabels.ts'
 import { MIPS_PASSES } from '../../../materials/texture/mipsPass.ts'
 import { DEFORMATION_PASSES } from '../../../modules/deformation/labels/engine.ts'
@@ -37,7 +37,7 @@ const rowOf = ({ stage, block }: PassFiling): PassRow =>
   Object.freeze({ stage, at: WEBGPU_STAGES.indexOf(stage), block })
 
 const ROWS = new Map(DECLARED_PASSES.map((pass) => [pass.label, rowOf(pass)]))
-const FAMILIES = [VSM_PASSES, ...MATERIAL_DETAIL_FAMILIES, ...OTHER_PASS_FAMILIES].map(
+const FAMILIES = [PAGED_SHADOW_PASSES, ...MATERIAL_DETAIL_FAMILIES, ...OTHER_PASS_FAMILIES].map(
   (family) => ({
     prefix: family.prefix,
     row: rowOf(family),

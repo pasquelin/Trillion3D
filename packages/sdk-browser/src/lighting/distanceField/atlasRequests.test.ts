@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {
   DistanceFieldMip,
-  MeshDistanceField,
+  MeshField,
 } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { createAtlasState, type AtlasBudget, type AtlasState } from './atlasState.ts'
@@ -16,7 +16,7 @@ const mip = (brickCount: number, read?: () => Promise<unknown>) =>
 
 /** A mesh's field of three mips, the finest first. */
 const fieldOf = (coarsest = mip(1)) =>
-  ({ mips: [mip(4), mip(2), coarsest] }) as unknown as MeshDistanceField
+  ({ mips: [mip(4), mip(2), coarsest] }) as unknown as MeshField
 
 const BUDGET: AtlasBudget = {
   sizeXY: 16,

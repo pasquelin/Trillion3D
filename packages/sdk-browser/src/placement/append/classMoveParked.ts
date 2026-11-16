@@ -14,7 +14,7 @@
  * back any more — parked before they grew, or left without the items the pass refused — is let go
  * for good at its source's next park (`keep`, `letGoForGood`): its pages' bytes, its cluster
  * records and the classes they wore, its surfaces out of the census, its roots' local box and the
- * cards the surface cache made of it. The source let go
+ * imprints the surface atlas made of it. The source let go
  * (`webgpuRelease.ts`), its parked generations go with it.
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -42,7 +42,7 @@ export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
 export type Leaving = { source?: DrawSource; roots: readonly Ranked[] }
 
 /** A generation parked: its roots, ranked, the ranks of the blend items it drew, and how many of
- *  them the translucency lighting volume lit (`TransparentTable.volumeReaders`). */
+ *  them the translucent light volume lit (`TransparentTable.volumeReaders`). */
 type Parked = { roots: readonly Ranked[]; items: readonly number[]; readers: number }
 
 const parked = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, Parked[]>>()
@@ -82,7 +82,7 @@ function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
 
 /** The items of the blend pass standing on the views of the blended roots of each of `leaving`,
  *  drawn no more — their key records written again, the pass's drawn items counted down, and the
- *  readers of the translucency lighting volume with them —, by generation: one walk of the items.
+ *  readers of the translucent light volume with them —, by generation: one walk of the items.
  *  The last item it drew gone, the pass is turned off (`transparentPassOff`). */
 function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const owner = new Map<object, number>()
@@ -109,9 +109,9 @@ function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   return parked
 }
 
-/** The readers of the translucency lighting volume the table counts moved by `by`: a generation's,
+/** The readers of the translucent light volume the table counts moved by `by`: a generation's,
  *  counted out as it is parked and in again as it is drawn again, so the volume is wanted for
- *  as long as a drawn item reads it, and for no retired one (`../../modules/translucencyVolume/frame.ts`). */
+ *  as long as a drawn item reads it, and for no retired one (`../../modules/translucentLightVolume/frame.ts`). */
 function countVolumeReaders(blendState: WebgpuPagesRuntime['blendState'], by: number) {
   if (blendState.table) blendState.table.volumeReaders += by
 }
@@ -135,7 +135,7 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
  *  each blended root's item, through it (`pageBox`) and its copy (`BlendCopy.localBox`), with its
  *  world box: an item let go is walked by no pose (`refreshBlendWorlds`), drawn by no pass, and its
  *  key record reads its origin. The box, its primitive's, goes with the last placement that holds
- *  it, and the cards the surface cache made of it for a primitive cut at run time with it
+ *  it, and the imprints the surface atlas made of it for a primitive cut at run time with it
  *  (`fromBounds`), where they stayed till the next compaction. */
 function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
   const { clusters, placement } = rt.layout,
@@ -150,8 +150,8 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
   }
   for (const { root, rank } of roots) {
     const base = placement.baseOfRoot[rank]
-    // Never drawn again: the surface its cards were captured with goes (`ClusterRoot.worn`), and
-    // the box a run-time primitive's cards are made of, as its records' do — its rank stays until
+    // Never drawn again: the surface its imprints were captured with goes (`ClusterRoot.worn`), and
+    // the box a run-time primitive's imprints are made of, as its records' do — its rank stays until
     // the next cut made beside packs the roots without it, counted till then (`rootsLeft`).
     root.worn = undefined
     root.localBox = undefined
@@ -221,7 +221,7 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
 /** `generation` is drawn again: its roots read by its rows — parked or taken as each says, which
  *  the follow of its rows settles (`updateWebgpuPlacements`) —, their deformation records written
  *  again from the next frame, cold, its items drawn and counted among the pass's, its readers of
- *  the translucency lighting volume among the volume's. */
+ *  the translucent light volume among the volume's. */
 function revive(rt: WebgpuPagesRuntime, { roots, items, readers }: Parked) {
   for (const { root, rank } of roots) {
     root.retired = false

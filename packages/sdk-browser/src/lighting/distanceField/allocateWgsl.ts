@@ -84,10 +84,10 @@ fn nearestSurface(grid:vec3u,thread:u32)->f32{
  var nearest=influenceMax;
  for(var k=thread;k<count;k+=64u){
   let object=cullGrid[clip.cullArray+start+k];
-  let bounds=loadDfObjectBounds(object);
+  let bounds=loadFieldObjectBounds(object);
   let apart=squaredDistanceBetweenBoxes(centre,clip.pageWorldExtent,dfToTranslated(bounds.center,translation),bounds.boxExtent);
   if(apart<clip.influenceRadius*clip.influenceRadius){
-   nearest=min(nearest,distanceToNearestSurfaceForObject(loadDfObjectData(object),world,influenceMax));
+   nearest=min(nearest,fieldDistanceToObject(loadFieldObjectData(object),world,influenceMax));
   }
  }
  return nearest;

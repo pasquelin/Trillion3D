@@ -11,9 +11,9 @@ import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import {
   surfaceHitBindingsFrom,
-  surfaceHitCardsLayoutEntries,
+  surfaceHitImprintsLayoutEntries,
   surfaceHitLayoutEntries,
-} from '../../../lighting/surfaceCache/hitWgsl.ts'
+} from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import {
   WORD_LIGHT_FORMAT,
   lightAtlasSampleType,
@@ -21,13 +21,13 @@ import {
 } from '../../../gpu/core/lightAtlasFormat.ts'
 import {
   CACHE_LIT_MARKS_FORMAT,
-  radianceCacheFormats,
+  probeCacheFormats,
   radianceRawFormat,
-  radianceCacheTempFormats,
+  probeCacheTempFormats,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 
 /** The bindings of the kernel that makes the trace tiles of the probes the frame queued (`cacheTilesWgsl.ts`): the levels' uniform,
- *  the cell table, the queue, the cache's parameters, the list of the tiles and the lobes the screen probes want light in. */
+ *  the cell table, the queue, the cache's parameters, the list of the tiles and the lobes the view probes want light in. */
 export const CACHE_TILES_BINDINGS = {
   grid: 0,
   table: 1,
@@ -78,7 +78,7 @@ export const CACHE_TRACE_BINDINGS = {
   params: 21,
 } as const
 
-/** Where the trace reads what its rays' hits find (`surfaceHitWgsl`): the global distance field, its object grid and the surface cache. */
+/** Where the trace reads what its rays' hits find (`surfaceHitWgsl`): the world field, its object grid and the surface atlas. */
 export const CACHE_TRACE_HIT = surfaceHitBindingsFrom(0, 22)
 
 /** Where the trace reads the sky light (`skyLightReadWgsl`). */
@@ -105,7 +105,7 @@ const cacheTraceBaseEntries = (light: LightAtlasFormat) => {
   ]
 }
 
-/** The layout of the trace kernel, the surface cache's final light read in the format `light`, the field's coarse mip read through the hardware's filter
+/** The layout of the trace kernel, the surface atlas's final light read in the format `light`, the field's coarse mip read through the hardware's filter
  *  where `filterableMip` (`cacheTraceProgramOf`). */
 export const cacheTraceEntries = (
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
@@ -116,32 +116,32 @@ export const cacheTraceEntries = (
 ]
 
 /** Where the trace that casts its rays through the scene's triangles reads what a hit finds, from 22 (`probeRayTracedWgsl.ts`): the
- *  surface cache alone, the global field neither marched nor bound; the cut's tables it traces beside are at the culling's bindings
+ *  surface atlas alone, the global field neither marched nor bound; the cut's tables it traces beside are at the culling's bindings
  *  (1, 6, 7 and 9), and the scene trace's own group is the second. */
-export const CACHE_TRACED_HIT = { group: 0, cards: 22, instances: 30 } as const
+export const CACHE_TRACED_HIT = { group: 0, imprints: 22, instances: 30 } as const
 
 /** The scene trace's group and its first binding in it. */
 export const CACHE_TRACED_SCENE = { group: 1, first: 0 } as const
 
-/** The bindings of the radiance cache's hit lighting (`cacheHitLitWgsl.ts`) beside the trace's own: the list of the hits to light, its sorted copy and the first pass's radiance, the texture the trace marks its hits in, the light functions' atlas and the light profiles'. */
+/** The bindings of the probe cache's hit shading (`cacheHitShadedWgsl.ts`) beside the trace's own: the list of the hits to light, its sorted copy and the first pass's radiance, the texture the trace marks its hits in, the light patterns' atlas and the light profiles'. */
 export const CACHE_LIT_BINDINGS = {
   litList: 60,
   litSorted: 61,
   litRadiance: 62,
   marks: 63,
-  lightFunction: 64,
+  lightPattern: 64,
   lightProfile: 65,
   lightProfileSampler: 66,
   lightGrid: 67,
 } as const
 
-/** The layouts of the trace kernel that casts its rays through the scene's triangles: its own group, then the scene trace's; the surface cache's final light read in the format `light`; with `hitLit` the texture the hits are marked in is written too (the kernels carry it: `TracedCacheKernels.hitLit`). */
-export const cacheTracedLayouts = (light: LightAtlasFormat = WORD_LIGHT_FORMAT, hitLit = false) => [
+/** The layouts of the trace kernel that casts its rays through the scene's triangles: its own group, then the scene trace's; the surface atlas's final light read in the format `light`; with `hitShaded` the texture the hits are marked in is written too (the kernels carry it: `TracedCacheKernels.hitShaded`). */
+export const cacheTracedLayouts = (light: LightAtlasFormat = WORD_LIGHT_FORMAT, hitShaded = false) => [
   [
     ...cacheTraceBaseEntries(light),
     ...dagReadLayoutEntries(),
-    ...surfaceHitCardsLayoutEntries(CACHE_TRACED_HIT, light),
-    ...(hitLit
+    ...surfaceHitImprintsLayoutEntries(CACHE_TRACED_HIT, light),
+    ...(hitShaded
       ? [computeStorageTextureEntry(CACHE_LIT_BINDINGS.marks, CACHE_LIT_MARKS_FORMAT)]
       : []),
   ],
@@ -189,7 +189,7 @@ export const CACHE_FILTER_BINDINGS = {
 /** The layout of the filter kernel, its light written in the format `light` stores it in. */
 export const cacheFilterEntries = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) => {
   const B = CACHE_FILTER_BINDINGS
-  const T = radianceCacheTempFormats(light)
+  const T = probeCacheTempFormats(light)
   return [
     ...cacheKernelEntries(B),
     computeTextureEntry(B.raw, 'uint'),
@@ -220,7 +220,7 @@ export const CACHE_FIXUP_BINDINGS = {
 /** The layout of the fixup's kernel, the filtered light read and the final maps written in the format `light` stores it in. */
 export const cacheFixupEntries = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) => {
   const B = CACHE_FIXUP_BINDINGS
-  const F = radianceCacheFormats(light)
+  const F = probeCacheFormats(light)
   return [
     ...cacheKernelEntries(B),
     computeTextureEntry(B.raw, 'uint'),

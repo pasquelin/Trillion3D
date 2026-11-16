@@ -68,7 +68,7 @@ test('a big change of the sun’s colour discards the probes, once, where the se
         skyColour: 0,
         historyLost: false,
       },
-      context: { surfaceCachePropagateGlobalLightingChange: propagate },
+      context: { surfaceAtlasPropagateGlobalLightingChange: propagate },
       lights: { store: sunWith(1) },
     }
     let discarded = 0
@@ -82,7 +82,7 @@ test('a big change of the sun’s colour discards the probes, once, where the se
   }
   const on = run(true)
   assert.equal(on.follow(1), 1, 'the sun appears')
-  assert.equal(on.rt.bounce.historyLost, true, 'the screen probes read no history in that image')
+  assert.equal(on.rt.bounce.historyLost, true, 'the view probes read no history in that image')
   assert.equal(on.follow(1.5), 1, 'a small change follows at the budget')
   assert.equal(on.rt.bounce.historyLost, false, 'the next image reads its history again')
   assert.equal(on.follow(0.5), 1, 'down to a third of the last image’s: not a big change')
@@ -118,7 +118,7 @@ function skyFollowed() {
 }
 
 /** A specified cubemap of no cube, `intensity` strong, given the backdrop's picture in its place where
- *  `backdrop` (its intensity) is given, as Unreal's HDRI Backdrop gives its light. */
+ *  `backdrop` (its intensity) is given, as Unreal's Sky Picture gives its light. */
 function skySource(intensity: number, backdrop?: number): SkyLightSource {
   const part = resolveSkyLight(
     { color: [0.5, 1, 0.25], intensity, realTimeCapture: false, sourceType: 'specifiedCubemap' },

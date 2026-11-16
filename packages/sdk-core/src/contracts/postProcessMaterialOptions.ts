@@ -18,7 +18,7 @@ export const POST_PROCESS_MATERIAL_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue false */
     postProcessDisableMaterials: flag('postProcessDisableMaterials', false),
     /** Whether a post-process material with enableStencilTest draws only the pixels whose custom
-     *  stencil passes its comparison (it needs customDepth 3); true by default. @defaultValue
+     *  stencil passes its comparison (it needs markedDepth 3); true by default. @defaultValue
      *  true */
     postProcessAllowStencilTest: flag('postProcessAllowStencilTest', true),
     /** Whether a post-process material with blendableOutputAlpha blends by its opacity output; true

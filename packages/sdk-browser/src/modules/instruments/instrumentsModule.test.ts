@@ -19,7 +19,7 @@ import { DEBUG_VIEWS_SLOT } from './engine.ts'
 import { createInstrumentsGate } from './world/engine.ts'
 
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
-const VIEW = 'virtual-shadow-map-shadow-casters'
+const VIEW = 'paged-shadow-map-shadow-casters'
 /** The shadow casters' false colour (`casterColor.ts`): its pass and its uniform. */
 const COLOURS = 'Trillion3D shadow caster colours'
 

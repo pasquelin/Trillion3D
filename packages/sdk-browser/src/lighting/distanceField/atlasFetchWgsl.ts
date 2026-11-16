@@ -1,14 +1,14 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { unorm8 } from '../../../../math/src/wgsl/color.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_COVERAGE_PAGE_RESOLUTION as COVERAGE,
-  GLOBAL_DISTANCE_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS as COVERAGE_IN_ATLAS,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_COVERAGE_PAGE_RESOLUTION as COVERAGE,
+  WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS as COVERAGE_IN_ATLAS,
+  WORLD_FIELD_PAGE_RESOLUTION as PAGE,
+  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 
 /**
- * THE GLOBAL DISTANCE FIELD'S ATLASES, READ. The page atlas holds, for each page, 8 × 8 × 8 voxels —
+ * THE WORLD FIELD'S ATLASES, READ. The page atlas holds, for each page, 8 × 8 × 8 voxels —
  * the page's own 7 along each axis, the eighth the trilinear filter's margin — each the distance to
  * the nearest surface mapped to a byte over twice the clipmap's influence range. A page's place in
  * the atlas is its index split into its x (7 bits), its y (7 bits) and its layer: the atlas is 128

@@ -30,7 +30,7 @@ test('a kind reads what its surface model reads, and no more', () => {
     ['lineDashed', ['dashSize', 'gapSize', 'scale'], ['size']],
     ['sprite', ['rotation', 'sizeAttenuation'], ['metalness']],
     ['volume', ['albedo', 'extinction', 'emissiveIntensity'], ['color', 'map']],
-    ['lightFunction', ['emissive', 'emissiveMap'], ['color', 'opacity']],
+    ['lightPattern', ['emissive', 'emissiveMap'], ['color', 'opacity']],
     ['postProcess', ['blendableLocation', 'stencilRefValue'], ['color', 'emissive']],
     ['deferredDecal', ['color', 'opacity', 'blending'], ['roughness', 'map']],
   ])

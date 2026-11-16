@@ -1,7 +1,7 @@
 // What the fog's code gives back (`release.ts`, the pass slots' `release`): the module's stop,
 // reached outside any frame (`Engine.releasePassSlot`), gives back all the session holds of the
 // fog's code — each view's local volumes' lists and plan, its volume's GPU work and history, the
-// sun's light function drawn for it —, retired with the image that may still name them, and answers
+// sun's light pattern drawn for it —, retired with the image that may still name them, and answers
 // whether it held any; the next image makes them again; the session's close gives them back as one
 // step of the pass slots'.
 import test from 'node:test'

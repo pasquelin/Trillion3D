@@ -8,7 +8,7 @@ import { clipToPreviousClip } from '../../../../math/src/matrix/matrix4Motion.ts
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { TemporalInput } from '../../lighting/fog/separateTemporal.ts'
-import { screenProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
+import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { cameraSeen, NEVER_SEEN, previousCameraOf } from '../backend/state/previousCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -126,7 +126,7 @@ function temporalInput(
     cut,
     slot: noiseFrame(rt) & 7,
     depth: gpu.depthView,
-    vectors: screenProbeVectors(rt),
+    vectors: viewProbeVectors(rt),
     packed,
   }
 }

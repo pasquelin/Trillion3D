@@ -1,4 +1,4 @@
-// The screen probes round the van's face as the run reads them (`vanProbes.ts`, #1598): the window
+// The view probes round the van's face as the run reads them (`vanProbes.ts`, #1598): the window
 // of tiles about the face pixel, each probe's block of words decoded — its record, its rays' light
 // and ends, its gathered radiance, its marches —, the uniform probes' then the adaptive ones' the
 // window's tiles list, and the face pixel's texels; `vanProbesLines.ts` says them. Pure: what it
@@ -43,7 +43,7 @@ export const imagePixel = (
   image: readonly number[],
 ) => [0, 1].map((k) => Math.min(Math.floor(((at[k] + 0.5) * image[k]) / canvas[k]), image[k] - 1))
 
-/** The image's probes as the window reads them (`ScreenProbeGeometry`). */
+/** The image's probes as the window reads them (`ViewProbeGeometry`). */
 type Geometry = { width: number; height: number; tile: number; tilesX: number; tilesY: number } & {
   samplesX: number
   samplesY: number

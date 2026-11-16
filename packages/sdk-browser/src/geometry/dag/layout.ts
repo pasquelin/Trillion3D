@@ -51,8 +51,8 @@ export const COLD_WORDS = 9
 const CLUSTER_LEVEL_MAX = 0xffffff
 
 /** The flags word of a cluster (`clusterFlags.ts`): never selected, blended, left out of the shadow
- *  maps (`mapless`, a blended one by default: `castsIntoMaps` says which casts), left out of the cards
- *  (`cardless`, a blended one by default: `drawsIntoCards` says which shows), its level. */
+ *  maps (`mapless`, a blended one by default: `castsIntoMaps` says which casts), left out of the imprints
+ *  (`cardless`, a blended one by default: `drawsIntoImprints` says which shows), its level. */
 export function packClusterFlags(
   never: boolean,
   level: number,

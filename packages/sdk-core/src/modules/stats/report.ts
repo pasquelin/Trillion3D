@@ -319,7 +319,7 @@ const longestFirst = (rows: readonly StatsRow[]) =>
 const groupOf = new Map<string, string>()
 
 /** @internal A pass's group: its label without the number of the chunk, light or set it works on
- *  (`vsm.render.cull 12` → `vsm.render.cull`), so the passes of one family read as one row. */
+ *  (`pagedShadow.render.cull 12` → `pagedShadow.render.cull`), so the passes of one family read as one row. */
 export function passGroup(name: string) {
   let group = groupOf.get(name)
   if (group === undefined) groupOf.set(name, (group = name.replace(/\s+\d+$/, '')))

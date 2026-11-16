@@ -1,6 +1,6 @@
 // AN ACTION'S MASK: the weight each track of its clip counts by — the bones it moves (`Action.bones`,
 // each with every node under it, Unreal's branch filter of a layered blend per bone,
-// `FAnimNode_LayeredBoneBlend`) times a weight per track (`Action.trackWeights`, Unreal's blend
+//) times a weight per track (`Action.trackWeights`, Unreal's blend
 // mask). Read again when another array is set to either, never per frame, and when a track of the
 // action binds a node (`actionSlots.ts`), so a node added under the root late is masked as the others.
 // A track's node is the one its binding writes into, never one found again by its name.

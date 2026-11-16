@@ -19,7 +19,7 @@ only where none can be drawn: its box's centre distance, nearer or farther by tw
 diagonal, lies outside their nearest and farthest distance (smaller scale for nearest, larger for
 farthest). A group with a placement naming no distance is never culled by it, nor is any while
 `cutDrawDistanceCulling` is off; a one-pass cut tests placements alone.
-An out-of-distance object casts no shadow in the virtual shadow maps (tested at its bounds' centre with
+An out-of-distance object casts no shadow in the paged shadow maps (tested at its bounds' centre with
 `cutViewDistanceScale` alone; instances follow `cutDrawDistanceCulling`). Bounce and reflection rays: an
 object of its own is judged on its farthest distance alone, an instance on both at its centre, none
 while `cutDrawDistanceCulling` is off. No fade over a travel distance; the reference's fifth field of

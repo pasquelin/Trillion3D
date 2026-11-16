@@ -1,6 +1,6 @@
 /**
  * THE SAMPLED LIGHTING'S VOLUME, its programs and its pass (`volumeWgsl.ts`, `volumeTraceWgsl.ts`): the sampling of the voxels, the compaction of the samples whose ray is to be traced, their trace through the
- * global distance field (without one, nothing blocks a light and neither is made), and the hash of the lights each tile drew. The sampling comes in the variants of what it binds: the depth pyramid (the
+ * world field (without one, nothing blocks a light and neither is made), and the hash of the lights each tile drew. The sampling comes in the variants of what it binds: the depth pyramid (the
  * fog's voxels hidden behind the surfaces are skipped; without, none is). Its pipelines are asked at the first image that wants them, off the frame; until they are compiled the pass is not recorded, and
  * the readers keep their walk of the lights.
  */
@@ -25,7 +25,7 @@ import {
   cloudShadowLayoutEntries,
   type CloudShadowSet,
 } from '../../lighting/atmosphere/cloudShadowRead.ts'
-import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
+import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
 import type { SampledVolumeBinding } from './volume.ts'
 import { ML_BINDING as B, ML_CLOUD_SHADOW } from '../../lighting/lightSampling/volumeBindings.ts'
 import {
@@ -43,7 +43,7 @@ import { VOLUME_HASH_ENTRY, VOLUME_SAMPLE_ENTRY } from '../../lighting/lightSamp
 const sampleEntries = (pyramid: boolean): GPUBindGroupLayoutEntry[] => [
   computeBufferEntry(B.lights, 'read-only-storage'),
   computeBufferEntry(B.tiles, 'read-only-storage'),
-  lightFunctionLayoutEntry(B.lightFunction),
+  lightPatternLayoutEntry(B.lightPattern),
   ...cloudShadowLayoutEntries(ML_CLOUD_SHADOW, GPUShaderStage.COMPUTE),
   computeUniformEntry(B.params),
   computeStorageTextureEntry(B.samplesOut, 'r32uint', 'write-only', '3d'),
@@ -147,7 +147,7 @@ export type VolumePrograms = ReturnType<typeof createVolumePrograms>
 export interface VolumePassInputs {
   lights: GPUBuffer
   tiles: GPUBuffer
-  lightFunction: GPUTextureView
+  lightPattern: GPUTextureView
   /** The clouds' shade, or the stand-ins that answer none. */
   cloudShadow: CloudShadowSet
   /** The depth pyramid the fog's hidden voxels are found by, none: no voxel is skipped. */
@@ -198,7 +198,7 @@ function encodeVolumeSamples(
   const { next } = sampleGroups.identity
   next[0] = inputs.lights
   next[1] = inputs.tiles
-  next[2] = inputs.lightFunction
+  next[2] = inputs.lightPattern
   next[3] = volume.params
   next[4] = volume.samplesWrite
   next[5] = volume.hashHistory
@@ -220,7 +220,7 @@ function encodeVolumeSamples(
         [
           { binding: B.lights, resource: { buffer: inputs.lights } },
           { binding: B.tiles, resource: { buffer: inputs.tiles } },
-          { binding: B.lightFunction, resource: inputs.lightFunction },
+          { binding: B.lightPattern, resource: inputs.lightPattern },
           { binding: B.params, resource: { buffer: volume.params } },
           { binding: B.samplesOut, resource: volume.samplesWrite },
           { binding: B.raysOut, resource: volume.rays },

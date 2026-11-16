@@ -143,11 +143,11 @@ const entries = (text: string) =>
 const bindings = (text: string) => [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1]))
 
 test('each kernel declares its entry point over the bindings its layout lists, with no backtick', () => {
-  assert.deepEqual(entries(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), ['allocateBottomLevelGrid'])
+  assert.deepEqual(entries(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), ['allocateLowGrid'])
   assert.deepEqual(entries(VG_GENERATE_RASTER_TILES_WGSL), ['generateRasterTiles'])
-  assert.deepEqual(entries(VG_RASTER_ARGS_WGSL), ['setRasterizeBottomLevelGridIndirectArgs'])
+  assert.deepEqual(entries(VG_RASTER_ARGS_WGSL), ['setRasterizeLowGridArgs'])
   assert.deepEqual(entries(VG_PREPARE_RASTER_SAMPLES_WGSL), ['prepareRasterSamples'])
-  assert.deepEqual(entries(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), ['rasterizeBottomLevelGrid'])
+  assert.deepEqual(entries(VG_RASTERIZE_BOTTOM_LEVEL_WGSL), ['rasterizeLowGrid'])
   assert.deepEqual(bindings(VG_ALLOCATE_BOTTOM_LEVEL_WGSL), [0, 1, 2])
   assert.deepEqual(bindings(VG_GENERATE_RASTER_TILES_WGSL), [0, 1, 2, 3])
   assert.deepEqual(bindings(VG_RASTER_ARGS_WGSL), [0, 1, 2])
@@ -184,7 +184,7 @@ test('the transmittance program of each way differs by its mode alone, and a way
   assert.equal(new Set(programs).size, 9)
   programs.forEach((text, mode) => {
     assert.match(text, new RegExp(`const TRANSMITTANCE_MODE=${mode};`))
-    assert.deepEqual(entries(text), ['renderTransmittanceWithVoxelGrid'])
+    assert.deepEqual(entries(text), ['renderTransmittanceThroughGrid'])
     assert.deepEqual(
       bindings(text).sort((a, b) => a - b),
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],

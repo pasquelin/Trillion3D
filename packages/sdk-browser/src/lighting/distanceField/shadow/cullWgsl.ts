@@ -7,7 +7,7 @@ import { DFSH_BINDING as B, DFSH_CULL_GROUP, DFSH_OFFSET_GROUP } from './layout.
 /**
  * THE MESHES CULLED TO THE VOLUME (`dfshCull`), a thread a mesh of the scene. A mesh is listed if it
  * casts a shadow (`dfshCasts`), shown or hidden — the meshes made of clusters too, which the shadow maps do not
- * reach on the cards. It is listed if its bounding sphere meets the hull of the volume (`dfCullInFrustum`: no
+ * reach on the imprints. It is listed if its bounding sphere meets the hull of the volume (`dfCullInFrustum`: no
  * plane puts it wholly outside). It is listed if it is drawn at its distance from the eye (the
  * squared distance over `drawDistance2.x` if that is above 0.0001, under `.y` likewise). A place each
  * by an atomic add. The draw's arguments (the vertex count of the cube, the meshes listed, zeros) are
@@ -23,12 +23,12 @@ fn dfshCasts(flags:u32)->bool{
 fn dfshCull(@builtin(global_invocation_id) id:vec3u){
  if(id.x==0u){atomicStore(&objectArgs[0],dfsh.counts.y);}
  if(id.x>=dfsh.tiles.z){return;}
- let bounds=loadDfObjectBounds(id.x);
+ let bounds=loadFieldObjectBounds(id.x);
  if(!dfshCasts(bounds.flags)){return;}
  let centre=dfshFromEye(bounds.center);
  if(!dfCullInFrustum(centre,bounds.sphereRadius)){return;}
  let distanceSquared=dot(centre,centre);
- if(dfCullDrawn(loadDfObjectData(id.x).drawDistance2,distanceSquared)){
+ if(dfCullDrawn(loadFieldObjectData(id.x).drawDistance2,distanceSquared)){
   culledObjects[atomicAdd(&objectArgs[1],1u)]=id.x;
  }
 }`,

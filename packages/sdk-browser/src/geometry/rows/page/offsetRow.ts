@@ -6,8 +6,8 @@ import {
   PLACEMENT_CAPSULE_INDIRECT_CASTER,
   PLACEMENT_NO_CONTACT_SHADOW,
 } from '../../dag/info/placementInfoLayout.ts'
-import { storedChannelsOf } from '../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
-import { customDepthWord } from '../../../../../sdk-core/src/contracts/customDepthAbi.ts'
+import { storedChannelsOf } from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import { markedDepthWord } from '../../../../../sdk-core/src/contracts/markedDepthAbi.ts'
 import type { SurfaceRow } from '../surfaceRow.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import {
@@ -41,11 +41,11 @@ export interface RootOffsetRow {
   always: boolean
   /** How the object keeps its shadows (`Object3D.shadowCacheInvalidation`). */
   cache: ShadowCacheInvalidation
-  /** The object's bits (`objectBits`): first person, holdout, no contact shadow, its lighting channels stored, what its views see of
+  /** The object's bits (`objectBits`): first person, holdout, no contact shadow, its light groups stored, what its views see of
    *  it; 0 for none of them. */
   bits: number
-  /** The object's custom depth word (`customDepthWord`): its request, its stencil value and its write mask; 0 for an object that does not ask. */
-  customDepth: number
+  /** The object's marked depth word (`markedDepthWord`): its request, its stencil value and its write mask; 0 for an object that does not ask. */
+  markedDepth: number
   /** The object's `renderOrder`: which of two placements lying in one plane shows (`../../../placement/coplanar/`). */
   order: number
 }
@@ -61,14 +61,14 @@ export const OBJECT_NOT_IN_CAPTURES = 1 << 28,
 export const OBJECT_VIEW_BITS = OBJECT_NOT_IN_CAPTURES | OBJECT_OWNER_NO_SEE | OBJECT_ONLY_OWNER_SEE
 
 /** The bits of an object whose node has switches `s` (`RootOffsetRow.bits`): the placement's own bits for the
- *  object (`PLACEMENT_OBJECT_BITS`: first person, holdout, no contact shadow, its lighting channels stored from
+ *  object (`PLACEMENT_OBJECT_BITS`: first person, holdout, no contact shadow, its light groups stored from
  *  `PLACEMENT_CHANNELS_SHIFT` where they are not the default), then what its views see of it (`OBJECT_VIEW_BITS`). */
 export const objectBits = (s: ReturnType<typeof switchesOfObject>) =>
   (s.firstPerson ? PLACEMENT_FIRST_PERSON : 0) |
   (s.holdout ? PLACEMENT_HOLDOUT : 0) |
   (s.castContactShadow ? 0 : PLACEMENT_NO_CONTACT_SHADOW) |
   (s.castCapsuleIndirectShadow ? PLACEMENT_CAPSULE_INDIRECT_CASTER : 0) |
-  (storedChannelsOf(s.lightingChannels) << PLACEMENT_CHANNELS_SHIFT) |
+  (storedChannelsOf(s.lightGroups) << PLACEMENT_CHANNELS_SHIFT) |
   (s.ownerNoSee ? OBJECT_OWNER_NO_SEE : 0) |
   (s.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0) |
   (s.visibleInReflections ? 0 : OBJECT_NOT_IN_CAPTURES)
@@ -84,7 +84,7 @@ const DEFAULT_OFFSET_ROW: RootOffsetRow = {
   always: false,
   cache: 'auto',
   bits: 0,
-  customDepth: 0,
+  markedDepth: 0,
   order: 0,
 }
 
@@ -124,10 +124,10 @@ export function objectOffsetRow(
     always: facts?.always === true,
     cache: s.shadowCache,
     bits: objectBits(s),
-    customDepth: customDepthWord(
-      s.renderCustomDepth,
-      s.customDepthStencilValue,
-      s.customDepthStencilWriteMask,
+    markedDepth: markedDepthWord(
+      s.renderMarkedDepth,
+      s.markedDepthStencilValue,
+      s.markedDepthStencilWriteMask,
     ),
     order: node?.renderOrder ?? 0,
   }

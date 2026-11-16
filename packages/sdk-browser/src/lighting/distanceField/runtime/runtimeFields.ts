@@ -1,5 +1,5 @@
 import { measureField } from '../../../../../sdk-core/src/lighting/distanceFieldBuild.ts'
-import type { MeshDistanceField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type {
   Measured,
   PreparedField,
@@ -13,7 +13,7 @@ import type { TrackedRoot } from '../objectTable.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
- * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshDistanceFields`): a mesh no compiler saw has no field, so one is built
+ * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshFields`): a mesh no compiler saw has no field, so one is built
  * where the mesh is made, by the compiler's own program on the page's device. The triangles are those of the tree rays walk over the mesh
  * (`Primitive.rayTracing`), which every placement of the primitive shares and which is made only for a mesh that does not deform: a mesh that
  * does, or that has no tree, gets none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
@@ -24,7 +24,7 @@ import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
  */
 export interface RuntimeFields {
   /** The field built for the primitive `root` places, none while it is being built or when it gets none; starts the build the first time. */
-  fieldOf(root: TrackedRoot): MeshDistanceField | undefined
+  fieldOf(root: TrackedRoot): MeshField | undefined
   /** A number that moves each time a build ends. */
   readonly version: number
   /** Stops the build in flight and the ones queued. */
@@ -39,7 +39,7 @@ export interface RuntimeFieldTasks {
     positions: Float32Array,
     doubleSided: boolean,
     measured: Measured,
-  ): Promise<MeshDistanceField | undefined>
+  ): Promise<MeshField | undefined>
 }
 
 /** The fields of the trees of the page, measured by the kernel `kernelOf` makes for the signal that stops it (`createVoxelKernel`); `failed`
@@ -51,12 +51,12 @@ export function createRuntimeFields(
 ): RuntimeFields {
   const abort = new AbortController()
   const kernel = kernelOf(abort.signal)
-  const held = new WeakMap<RayTracingTree, { field?: MeshDistanceField }>()
+  const held = new WeakMap<RayTracingTree, { field?: MeshField }>()
   let queue: Promise<void> = Promise.resolve()
   let version = 0
   // Their numbers are below every compiled mesh's, which start at 0.
   let mesh = -1
-  const build = (tree: RayTracingTree, doubleSided: boolean, into: { field?: MeshDistanceField }) =>
+  const build = (tree: RayTracingTree, doubleSided: boolean, into: { field?: MeshField }) =>
     (queue = queue.then(async () => {
       if (abort.signal.aborted) return
       const { positions } = treeTriangles(tree)

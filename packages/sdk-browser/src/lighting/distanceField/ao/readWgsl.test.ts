@@ -1,17 +1,17 @@
-// What the lit pass reads of the sky light's distance-field occlusion, on the shipped text (`shaderRun`): the uniform
+// What the lit pass reads of the sky light's field-sky occlusion, on the shipped text (`shaderRun`): the uniform
 // that describes the image (`writeDfaoRead`), the image packed into a buffer by the occlusion's last pass (`dfaoPack`), and
 // the bent normal a pixel finds in it (`dfaoBentNormal`) — weighed by depth at an edge, held to the view, faded with distance.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { fromHalf, toHalf } from '../../../../../math/src/float/half.ts'
-import { resolveDistanceFieldOcclusion } from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+import { resolveFieldSkyOcclusion } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { DFAO_PACK_WGSL } from './packWgsl.ts'
 import { DFAO_READ_WORDS, dfaoReadWgsl, writeDfaoRead } from './readWgsl.ts'
 
-const settings = resolveDistanceFieldOcclusion(resolveSettings(DISTANCE_FIELD_OCCLUSION_RULES, {}))
+const settings = resolveFieldSkyOcclusion(resolveSettings(FIELD_SKY_OCCLUSION_RULES, {}))
 type Vec3 = [number, number, number]
 type Cell = [Vec3, number]
 

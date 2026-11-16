@@ -109,7 +109,7 @@ cooked chain stays drawn until it does, never a frame without the model, and one
 refuses is said on `content-refused`, the chain kept. Given again at the same size — a canvas drawn
 on anew — it is copied in place; at another size it takes a new slot. A model with no live image
 pays nothing: no binding, branch or frame work is added to its path. A path traced image starts
-over at each picture, and the surface cache follows it once it holds still, as it follows tiles
+over at each picture, and the surface atlas follows it once it holds still, as it follows tiles
 landing. The compile's far HLOD actors draw their own flattened images: where none of them wears
 the image, the world says so on `image-override-not-drawn`. The live slot, its working texture
 and the picture are let go by `resetImage`, and when the last model of the manifest standing in

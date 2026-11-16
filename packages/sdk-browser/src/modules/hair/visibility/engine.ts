@@ -18,5 +18,5 @@ export {
   HAIR_NODE_OFFSET_MASK,
   HAIR_TILE_ALL,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from '../visibilityMath.ts'

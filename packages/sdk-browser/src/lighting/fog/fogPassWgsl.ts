@@ -18,7 +18,7 @@ import { fogBlockOf, type FogResourceBindings } from './readWgsl.ts'
 
 /**
  * THE FOG PASS: the fog laid over the lit image, once, whole — the height fog, the distance fog, the
- * local fog volumes, the fog's volume, the haze of the air on the surfaces, the light shafts' mask —,
+ * fog spheres, the fog's volume, the haze of the air on the surfaces, the light shafts' mask —,
  * after the lights and the sky. A fullscreen draw that multiplies what lies in the image by the fog's
  * transmittance, written as its coverage (one minus it), and adds its inscattering, pre-exposed like every light (`FOG_OVER`): the pixel of a
  * surface by the fog along the way from the eye to the surface (`fogOpaque`), the pixel no surface drew,
@@ -34,7 +34,7 @@ const FOG_LIGHTS_BINDING_WGSL = wgslBlock(
 )
 
 /** The fog's bindings in this pass: the cubemap, the volume, the light shafts' mask, the lists of the
- *  local fog volumes and the sampler they are read through, and the haze's volume. */
+ *  fog spheres and the sampler they are read through, and the haze's volume. */
 export const FOG_PASS_BINDINGS = (localFog: boolean): FogResourceBindings => ({
   ...DEFERRED_FOG_BINDINGS,
   localFog,

@@ -4,8 +4,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { numClipmaps } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import { numClipmaps } from '../../../../sdk-core/src/lighting/worldField.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { disposeDistanceFields } from './frame.ts'
 import { rig } from './frameRig.fixture.ts'
@@ -21,7 +21,7 @@ import {
 } from './regionBounds.ts'
 import { createRegionState, endFrame, planRegions, type ClipmapPlan } from './updateRegions.ts'
 
-const settings = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {})
+const settings = resolveSettings(WORLD_FIELD_RULES, {})
 const clipmaps = numClipmaps(settings)
 const FOREST = 96_000
 const EYE: Vec3 = [0, 170, 0]

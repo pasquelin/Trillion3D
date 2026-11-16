@@ -5,7 +5,7 @@ import type { PartitionGridFields } from './gridByName.ts'
 /** The fields of a grid a form names: its live members. */
 const FIELDS: readonly (keyof PartitionGridFields)[] = ['loadingRange']
 
-/** `grid` as a grid `WorldPartition.grids` gave, refused by name otherwise. */
+/** `grid` as a grid `WorldGrid.grids` gave, refused by name otherwise. */
 function gridOf(grid: unknown): PartitionGridFields {
   if (!(grid as { isStreamingGrid?: boolean } | null)?.isStreamingGrid)
     return refusal('partitionGrid')(`must be a grid world.partition() gave, got ${String(grid)}`)

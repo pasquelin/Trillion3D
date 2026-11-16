@@ -9,7 +9,7 @@ import { HAIR_COVERAGE_COUNT_WGSL, HAIR_COVERAGE_MAP_WGSL } from './coverageMapW
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import type { DrawnInstance } from './ribbonBinds.ts'
 import { SEGMENT_VERTICES } from './transmittanceWgsl.ts'
-import { HAIR_TILE_SIZE } from './visibilityMath.ts'
+import { HAIR_TILE_EDGE } from './visibilityMath.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The opaque depth the count is tested against, and the count's pass: written in place by each image. */
@@ -112,8 +112,8 @@ export function encodeCoverageMapping(
   drawn: readonly DrawnInstance[],
 ) {
   const { size, rect, tiles } = frame
-  const y0 = tiles[1] * HAIR_TILE_SIZE,
-    y1 = Math.min(size[1], tiles[3] * HAIR_TILE_SIZE)
+  const y0 = tiles[1] * HAIR_TILE_EDGE,
+    y1 = Math.min(size[1], tiles[3] * HAIR_TILE_EDGE)
   encoder.clearBuffer(counts, y0 * size[0] * 8, (y1 - y0) * size[0] * 8)
   countDepth.view = frame.depthView
   const pass = encoder.beginRenderPass(COUNT_PASS)

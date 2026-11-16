@@ -16,12 +16,12 @@ import {
   type SoundReverb,
 } from '../../modules/audio/engine.ts'
 import {
-  LocalFogVolume,
+  FogSphere,
   PlanarReflection,
-  ReflectionCapture,
-  type LocalFogVolumeSettings,
+  CubeCapture,
+  type FogSphereSettings,
   type PlanarReflectionSettings,
-  type ReflectionCaptureSettings,
+  type CubeCaptureSettings,
 } from './placedObjects.ts'
 
 /** A mesh reading its geometry as `primitive`, in the material kind a page gets by default. */
@@ -151,17 +151,17 @@ export const object = {
    */
   planarReflection: (settings: PlanarReflectionSettings = {}) => new PlanarReflection(settings),
   /**
-   * A place the scene is captured from into a cube (`ReflectionCapture`, Unreal's Sphere or Box Reflection Capture), which the
+   * A place the scene is captured from into a cube (`CubeCapture`, Unreal's Sphere or Box Cube Capture), which the
    * surfaces around it read as their distant light: a sphere of `influenceRadius`, or a box of the node's scale as half extents.
-   * @param settings - Its settings (`ReflectionCaptureSettings`): `shape`, `influenceRadius`… each left out at its default.
-   * @example const hall = object.reflectionCapture({ shape: 'box' }); hall.scale.set(10, 4, 20); world.scene.add(hall);
+   * @param settings - Its settings (`CubeCaptureSettings`): `shape`, `influenceRadius`… each left out at its default.
+   * @example const hall = object.cubeCapture({ shape: 'box' }); hall.scale.set(10, 4, 20); world.scene.add(hall);
    */
-  reflectionCapture: (settings: ReflectionCaptureSettings = {}) => new ReflectionCapture(settings),
+  cubeCapture: (settings: CubeCaptureSettings = {}) => new CubeCapture(settings),
   /**
-   * A sphere of fog placed in the scene (`LocalFogVolume`, Unreal's Local Fog Volume): five metres times the node's largest scale
+   * A sphere of fog placed in the scene (`FogSphere`, Unreal's Fog Sphere): five metres times the node's largest scale
    * in radius, densest at its centre and thinning with its height along the node's up.
-   * @param settings - Its settings (`LocalFogVolumeSettings`): `radialDensity`, `heightDensity`… each left out at its default.
-   * @example const mist = object.localFogVolume({ albedo: [0.8, 0.9, 1] }); mist.scale.setScalar(4); world.scene.add(mist);
+   * @param settings - Its settings (`FogSphereSettings`): `radialDensity`, `heightDensity`… each left out at its default.
+   * @example const mist = object.fogSphere({ albedo: [0.8, 0.9, 1] }); mist.scale.setScalar(4); world.scene.add(mist);
    */
-  localFogVolume: (settings: LocalFogVolumeSettings = {}) => new LocalFogVolume(settings),
+  fogSphere: (settings: FogSphereSettings = {}) => new FogSphere(settings),
 }

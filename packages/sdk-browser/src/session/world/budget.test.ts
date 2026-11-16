@@ -11,14 +11,14 @@ import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/index.t
 import { createBounceCascades } from '../../../../sdk-core/src/bounce/cascades.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { tableBytes, tableExtent } from '../../lighting/bounce/atlas.ts'
-import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
-import { poolSliceBytes } from '../../lighting/shadows/vsm/layoutBytes.ts'
+import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import { poolSliceBytes } from '../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
 
-/** The virtual shadow maps of one sun at the default pool when this golden was taken, every part
+/** The paged shadow maps of one sun at the default pool when this golden was taken, every part
  *  the shadow share sums (`shadowBudgetBytes.ts`): the set's buffers, the raster's two record lists
- *  at the records the reference's rule gives them (`vsmRecordCapacity`: 2²² · 1.5 records each, 134 217 728
+ *  at the records the reference's rule gives them (`pagedShadowRecordCapacity`: 2²² · 1.5 records each, 134 217 728
  *  B more than 2²¹ records did). A change to any of them moves this number, and the share must be
  *  retaken with it. Retaken when the raster's chunks gave way to one cull and one raster a view pass:
  *  671 291 332 less the 2²¹ pairs, commands and order places (36 B each) plus the 2²¹ records and
@@ -30,7 +30,7 @@ import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixtur
  *  1024 projection records over both frames, next-map records and per-page ids, 643 072 B.
  *  Retaken when the pool kept the edge bounds of its pages (`edgeBoundsWgsl.ts`): two words a 4×4 texels, 33 554 432 B, and
  *  16 B of their build's indirect arguments.
- *  The receiver cover is the default settings' (`coverMode` `'suns'`, `vsmCoverModeOf`); that of every map (`'all'`) is 23 592 600 B more. */
+ *  The receiver cover is the default settings' (`coverMode` `'suns'`, `pagedShadowCoverModeOf`); that of every map (`'all'`) is 23 592 600 B more. */
 const ONE_SUN_SHADOW_MAP_BYTES = 955_946_856
 
 const budget = (
@@ -81,10 +81,10 @@ test("the default totals split into each pool's own default", () => {
   assert.equal(handle.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
 })
 
-test('the shadow share holds the virtual shadow maps of one sun, within a MiB', () => {
-  const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 }),
+test('the shadow share holds the paged shadow maps of one sun, within a MiB', () => {
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 }),
     bytes = ONE_SUN_SHADOW_MAP_BYTES
-  // One page-table row; 4096 physical pages a slice, each slice one 256 MiB buffer.
+  // One page-table row; 4096 pool pages a slice, each slice one 256 MiB buffer.
   assert.equal(layout.pageTableRows, 1)
   assert.equal(layout.poolPages, 4096)
   assert.equal(poolSliceBytes(layout), 2 ** 28)
@@ -118,7 +118,7 @@ test('a GPU total redraws every pool by the split, and the pools never sum past 
   }
 })
 
-// What the shadows take is sized inside `split.shadowPool` — the virtual shadow maps
+// What the shadows take is sized inside `split.shadowPool` — the paged shadow maps
 // of one sun at the default pool, whatever the device (a device that binds less holds a smaller pool), the screen
 // sizing none of it (the projection's mask is a frame target) —, and a total below 512 MiB never
 // lets the pools sum past it.

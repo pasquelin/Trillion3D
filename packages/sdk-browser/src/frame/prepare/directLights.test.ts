@@ -1,4 +1,4 @@
-// The virtual shadow maps make their own pages at the first lit frame: prepare fits the light
+// The paged shadow maps make their own pages at the first lit frame: prepare fits the light
 // lists and the raster's page rows layout, and the contract lights are fitted.
 import assert from 'node:assert/strict'
 import test from 'node:test'

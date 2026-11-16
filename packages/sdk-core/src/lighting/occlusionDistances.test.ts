@@ -3,11 +3,11 @@
 // made one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { occlusionDistances } from './globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../contracts/globalDistanceFieldOptions.ts'
+import { occlusionDistances } from './worldField.ts'
+import type { WorldFieldSettings } from '../contracts/worldFieldOptions.ts'
 
-const settingsOf = (globalDistanceField: boolean) =>
-  ({ globalDistanceField, globalDistanceFieldStartDistance: 100 }) as GlobalDistanceFieldSettings
+const settingsOf = (worldField: boolean) =>
+  ({ worldField, worldFieldStartDistance: 100 }) as WorldFieldSettings
 
 test('the distances are written into the record given, held to 2 .. 3000, the global one past its start', () => {
   const out = { object: -1, global: -1 }

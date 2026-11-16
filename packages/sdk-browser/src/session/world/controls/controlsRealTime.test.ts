@@ -1,5 +1,5 @@
 // Whether `world.controls` steps on the real time (`realTime`): a camera's controller does by
-// default, a pawn's does not, as Unreal's debug camera alone ticks while its world is paused; a page
+// default, a avatar's does not, as Unreal's debug camera alone ticks while its world is paused; a page
 // may say either, and `null` gives the kind's back; anything else is refused by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,15 +9,15 @@ import { controlSettingAccessors } from './controlsAccessors.ts'
 import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
 import type { WorldControls } from '../camera.ts'
 
-test('a camera’s controller steps on the real time by default, a pawn’s on the world’s', () => {
+test('a camera’s controller steps on the real time by default, a avatar’s on the world’s', () => {
   const viewers: WorldControls[] = ['orbit', 'fly', 'firstPerson', 'trackball', 'panZoom']
-  const pawns: WorldControls[] = ['character', 'vehicle', 'pawn']
+  const avatars: WorldControls[] = ['character', 'vehicle', 'avatar']
   /** Whether controls of `kind` holding `realTime` step on the real time. */
   const steps = (kind: WorldControls, realTime: boolean | null) =>
     createControlsLoop(controlState(kind), () => {}, { ...CONTROL_SETTINGS, realTime }).realTime
   for (const kind of viewers) assert.equal(steps(kind, null), true, kind)
-  for (const kind of pawns) assert.equal(steps(kind, null), false, kind)
-  for (const kind of [...viewers, ...pawns]) {
+  for (const kind of avatars) assert.equal(steps(kind, null), false, kind)
+  for (const kind of [...viewers, ...avatars]) {
     assert.equal(steps(kind, true), true, `${kind}: told so`)
     assert.equal(steps(kind, false), false, `${kind}: told not`)
   }

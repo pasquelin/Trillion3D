@@ -1,4 +1,4 @@
-// The screen probes' classified integration, whose workgroup fills its tile of the probes before a barrier (`spIntegrateTile`,
+// The view probes' classified integration, whose workgroup fills its tile of the probes before a barrier (`spIntegrateTile`,
 // `probeTileWgsl.ts`), compiles and makes a pipeline of every entry on the machine's device: the view's integration, the overflow tiles'
 // and the one whose probes keep an extra occlusion. The Node gate only parses the text; the GPU's own WGSL compiler holds the barrier to
 // uniform control flow. The proof can fail: a copy whose barrier only the first column of threads meets, and one whose tile index mixes an
@@ -8,19 +8,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { screenProbeSettings } from '../../../packages/sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../packages/sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import {
   CLASSIFIED_POINTS,
   kernelShapeOf,
-  screenProbeSources,
+  viewProbeSources,
 } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { ProgramText } from './integrateTileCompilePage.ts'
 
-const shape = kernelShapeOf(screenProbeSettings({ screenProbes: 'ultra' }))
+const shape = kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra' }))
 /** The integration's texts of the kernel shape `of`: the view's and, where it has one, the overflow tiles'. */
 const integrationsOf = (of: typeof shape) => {
-  const sources = screenProbeSources(of, undefined, undefined, undefined, undefined, false)
+  const sources = viewProbeSources(of, undefined, undefined, undefined, undefined, false)
   return { view: sources.integrate!.code, overflow: sources.integrateOverflow?.code }
 }
 const ultra = integrationsOf({ ...shape, overflow: true })

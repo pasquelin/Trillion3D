@@ -129,16 +129,16 @@ export const PASSES: K.PassModel[] = [
     ],
   },
   {
-    label: 'vsm.marking',
+    label: 'pagedShadow.marking',
     formula: `P/${K.MARK_STRIDE} pixels (a stride of 2 each way) × (depth 4 + normal 8 + flags 4 B, a light-grid cell) + page marks`,
     work: (f) => ({ bytes: (K.MARK_BYTES * f.P) / K.MARK_STRIDE, texels: f.P, passes: 1 }),
     sources: [
-      K.engine('modules/shadows/vsm/frame/vsmEncode.ts', 'encodeVsmFrame'),
+      K.engine('modules/shadows/pagedShadow/frame/pagedShadowEncode.ts', 'encodePagedShadowFrame'),
       { path: 'docs/SHADOWS.md', symbol: 'One frame' },
     ],
   },
   {
-    label: 'vsm.projection',
+    label: 'pagedShadow.projection',
     formula: `P·cover·(${K.PROJECTION_BYTES} B + ${K.SCREEN_RAY} fetches) + P·cover·reach·L·(1 ray of ${TRACE_STEPS + 1} samples × ${K.SAMPLE_FETCHES} fetches) at least; up to ${TRACE_RAYS} rays; 8 B a pixel for the local lights' mask (16 lights of 4 bits)`,
     work: (f) => {
       const lit = f.P * f.cover
@@ -151,7 +151,7 @@ export const PASSES: K.PassModel[] = [
     },
     sources: [
       K.core('contracts/shadowMapOptions.ts', 'SHADOW_MAP_RULES'),
-      K.engine('modules/shadows/vsm/projection/projectionWgsl.ts', 'vsmProjectionGroups'),
+      K.engine('modules/shadows/pagedShadow/projection/projectionWgsl.ts', 'pagedShadowProjectionGroups'),
     ],
   },
   ...LIGHTING_PASSES,

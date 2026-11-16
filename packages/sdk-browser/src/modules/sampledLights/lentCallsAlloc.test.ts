@@ -1,5 +1,5 @@
 // The calls the sampled lighting's code lends its owners — the strands' draws (`encodeHairSamples`)
-// and the translucency volume's cells (`sampledTranslucencyCells`), each asked every image — pass
+// and the translucent light volume's cells (`sampledTranslucencyCells`), each asked every image — pass
 // their arguments on by name: where a rest list made an array of them at each call. Asked here while
 // the code is absent, the call passing them on to none. Measured as the optimiser compiles it,
 // escape analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an array

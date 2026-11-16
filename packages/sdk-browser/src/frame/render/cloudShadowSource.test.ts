@@ -109,7 +109,7 @@ test('the clouds’ maps are built for the sky occlusion with no light casting a
   const set = await imageWith(true)
   assert.ok(set && set.ao !== set.maps[0], 'the sky occlusion map is built')
   // The sky light's capture reads the maps of this image, the stand-in where the image built none.
-  Object.assign(rt.gpu, { deferred: { placeholders: { vsmBlueNoise: {} } } })
+  Object.assign(rt.gpu, { deferred: { placeholders: { pagedShadowBlueNoise: {} } } })
   const capture = captureCloudsOf(rt, clouds.clouds!, [])
   assert.equal(capture.cloudShadow, set)
   setCloudShadowSource(rt, undefined)

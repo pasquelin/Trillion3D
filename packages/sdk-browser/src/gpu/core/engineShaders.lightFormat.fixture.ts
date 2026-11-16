@@ -1,6 +1,6 @@
-// The WGSL text of `ENGINE_SHADERS` that depends on the format an atlas of light is stored in (`lightAtlasFormat.ts`): the passes that write or read the radiance cache's final maps
-// and the surface cache's direct, indirect and final light (and every pass whose rays read that final light at their hits), in each format but the word format, which the main
-// list holds (`CACHE_FILTER_PROGRAM`, `CACHE_FIXUP_PROGRAM`, `FIELD_IRRADIANCE_MAPS`, `FIELD_GATHER`, `SURFACE_CACHE_*`).
+// The WGSL text of `ENGINE_SHADERS` that depends on the format an atlas of light is stored in (`lightAtlasFormat.ts`): the passes that write or read the probe cache's final maps
+// and the surface atlas's direct, indirect and final light (and every pass whose rays read that final light at their hits), in each format but the word format, which the main
+// list holds (`CACHE_FILTER_PROGRAM`, `CACHE_FIXUP_PROGRAM`, `FIELD_IRRADIANCE_MAPS`, `FIELD_GATHER`, `SURFACE_ATLAS_*`).
 import {
   cacheFilterProgram,
   cacheFixupProgram,
@@ -16,37 +16,37 @@ import {
   traceSceneShader,
   traceTracedShader,
 } from '../../modules/bounce/kit.fixture.ts'
-import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
+import { fieldGatherProgram } from '../../lighting/bounce/diffuseGrid/gatherWgsl.ts'
 import { reflectionTraceShader } from '../../modules/reflections/kit.fixture.ts'
-import { combineWgsl } from '../../lighting/surfaceCache/lighting/combineWgsl.ts'
-import { directProgramOf } from '../../lighting/surfaceCache/lighting/directWgsl.ts'
-import { radiosityFilterProgramOf } from '../../lighting/surfaceCache/lighting/radiosityFilterWgsl.ts'
-import { radiosityIntegrateProgramOf } from '../../lighting/surfaceCache/lighting/radiosityIntegrateWgsl.ts'
+import { combineWgsl } from '../../lighting/surfaceAtlas/lighting/combineWgsl.ts'
+import { directProgramOf } from '../../lighting/surfaceAtlas/lighting/directWgsl.ts'
+import { radiosityFilterProgramOf } from '../../lighting/surfaceAtlas/lighting/radiosityFilterWgsl.ts'
+import { radiosityIntegrateProgramOf } from '../../lighting/surfaceAtlas/lighting/radiosityIntegrateWgsl.ts'
 import {
   radiosityTraceProgramOf,
   radiosityTracedProgramOf,
-} from '../../lighting/surfaceCache/lighting/radiosityTraceWgsl.ts'
+} from '../../lighting/surfaceAtlas/lighting/radiosityTraceWgsl.ts'
 import {
   stochasticShadeProgramOf,
   stochasticTemporalProgramOf,
-} from '../../lighting/surfaceCache/lighting/stochasticWgsl.ts'
+} from '../../lighting/surfaceAtlas/lighting/stochasticWgsl.ts'
 import {
   lightsProgramOf,
   resampleLightingProgramOf,
   resampleProgramOf,
-} from '../../lighting/surfaceCache/copyWgsl.ts'
-import { radianceCacheProgram } from '../../lighting/reflections/radianceCache/wgsl.ts'
-import { sceneVisualizeWgsl } from '../../lighting/surfaceCache/sceneDebug/sceneVisualizeWgsl.ts'
+} from '../../lighting/surfaceAtlas/copyWgsl.ts'
+import { probeCacheProgram } from '../../lighting/reflections/probeCache/wgsl.ts'
+import { sceneVisualizeWgsl } from '../../lighting/surfaceAtlas/sceneDebug/sceneVisualizeWgsl.ts'
 import {
-  cursorCardPreviewWgsl,
-  cursorCardWgsl,
-} from '../../lighting/surfaceCache/sceneDebug/cursorCardWgsl.ts'
-import { radianceProbeDrawWgsl } from '../../lighting/surfaceCache/sceneDebug/radianceProbesWgsl.ts'
+  cursorImprintPreviewWgsl,
+  cursorImprintWgsl,
+} from '../../lighting/surfaceAtlas/sceneDebug/cursorImprintWgsl.ts'
+import { radianceProbeDrawWgsl } from '../../lighting/surfaceAtlas/sceneDebug/radianceProbesWgsl.ts'
 import {
   OVERVIEW_TILES,
   VISUALIZE_MODE,
   visualizeTracesScene,
-} from '../../lighting/surfaceCache/visualizeModes.ts'
+} from '../../lighting/surfaceAtlas/visualizeModes.ts'
 import type { LightAtlasFormat } from './lightAtlasFormat.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
@@ -55,8 +55,8 @@ const SCENE_MODES = Object.values(VISUALIZE_MODE).filter(
   (mode) => mode !== VISUALIZE_MODE.none && !(mode in OVERVIEW_TILES) && visualizeTracesScene(mode),
 )
 
-/** The layer modes the card preview shows, and those of them that read the light in the format. */
-const CURSOR_CARD_MODES = [
+/** The layer modes the imprint preview shows, and those of them that read the light in the format. */
+const CURSOR_IMPRINT_MODES = [
   VISUALIZE_MODE.albedo,
   VISUALIZE_MODE.normals,
   VISUALIZE_MODE.emissive,
@@ -81,7 +81,7 @@ const sceneModesOf = (format: LightAtlasFormat) =>
         (
           [
             VISUALIZE_MODE.scene,
-            VISUALIZE_MODE.surfaceCache,
+            VISUALIZE_MODE.surfaceAtlas,
             VISUALIZE_MODE.directLighting,
             VISUALIZE_MODE.indirectLighting,
           ] as readonly number[]
@@ -91,7 +91,7 @@ const sceneModesOf = (format: LightAtlasFormat) =>
 export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
   ...EVERY_FORMAT.flatMap((format) => [
     [`RESERVOIR_TRACE_${format}`, reservoirTraceProgram(format)],
-    [`RADIANCE_CACHE_${format}`, radianceCacheProgram(format)],
+    [`PROBE_CACHE_${format}`, probeCacheProgram(format)],
     ...sceneModesOf(format).map((mode) => [
       `SCENE_VISUALIZE_${format}_${mode}`,
       sceneVisualizeWgsl(format, mode, false, false, false),
@@ -101,13 +101,13 @@ export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
       sceneVisualizeWgsl(format, mode, false, false, true),
     ]),
     [`RADIANCE_PROBE_DRAW_${format}`, radianceProbeDrawWgsl(format)],
-    [`CURSOR_CARD_${format}`, cursorCardWgsl(format, false)],
-    [`CURSOR_CARD_FILTERED_MIP_${format}`, cursorCardWgsl(format, true)],
-    ...CURSOR_CARD_MODES.filter(
+    [`CURSOR_IMPRINT_${format}`, cursorImprintWgsl(format, false)],
+    [`CURSOR_IMPRINT_FILTERED_MIP_${format}`, cursorImprintWgsl(format, true)],
+    ...CURSOR_IMPRINT_MODES.filter(
       (mode) => format === WORD_LIGHT_FORMAT || LIGHT_READ_MODES.includes(mode),
     ).map((mode) => [
-      `CURSOR_CARD_PREVIEW_${format}_${mode}`,
-      cursorCardPreviewWgsl(format, mode, false),
+      `CURSOR_IMPRINT_PREVIEW_${format}_${mode}`,
+      cursorImprintPreviewWgsl(format, mode, false),
     ]),
   ]),
   ...FORMATS.flatMap((format) => [
@@ -115,44 +115,44 @@ export const LIGHT_FORMAT_SHADERS: Record<string, string> = Object.fromEntries([
     [`CACHE_FIXUP_${format}`, cacheFixupProgram(format)],
     [`FIELD_IRRADIANCE_MAPS_${format}`, irradianceProgram(8, format)],
     [`FIELD_GATHER_${format}`, fieldGatherProgram(format)],
-    [`SCREEN_PROBE_RAYS_${format}`, raysShader(8, 8, [4, 4], format)],
-    [`SCREEN_PROBE_TRACE_SCENE_${format}`, traceSceneShader(8, [4, 4], false, [], format, false)],
+    [`VIEW_PROBE_RAYS_${format}`, raysShader(8, 8, [4, 4], format)],
+    [`VIEW_PROBE_TRACE_SCENE_${format}`, traceSceneShader(8, [4, 4], false, [], format, false)],
     [
-      `SCREEN_PROBE_TRACE_SCENE_FILTERED_MIP_${format}`,
+      `VIEW_PROBE_TRACE_SCENE_FILTERED_MIP_${format}`,
       traceSceneShader(8, [4, 4], false, [], format, true),
     ],
-    [`SCREEN_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format)],
-    [`TRANSLUCENCY_GI_TRACE_${format}`, traceGiProgram('rgba16float', format, false)],
-    [`TRANSLUCENCY_GI_TRACE_FILTERED_MIP_${format}`, traceGiProgram('rgba16float', format, true)],
+    [`VIEW_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format)],
+    [`TRANSLUCENT_BOUNCE_TRACE_${format}`, traceGiProgram('rgba16float', format, false)],
+    [`TRANSLUCENT_BOUNCE_TRACE_FILTERED_MIP_${format}`, traceGiProgram('rgba16float', format, true)],
     [`CACHE_TRACE_${format}`, cacheTraceProgramOf(format, false)],
     [`CACHE_TRACE_FILTERED_MIP_${format}`, cacheTraceProgramOf(format, true)],
     [`CACHE_SPLAT_${format}`, cacheSplatProgramOf(format)],
     [`FIELD_OCCLUSION_MAPS_${format}`, occlusionProgram(8, format, false)],
     [`FIELD_OCCLUSION_MAPS_FILTERED_MIP_${format}`, occlusionProgram(8, format, true)],
     [`CACHE_TRACED_${format}`, cacheTracedProgramOf(format)],
-    [`SCREEN_PROBE_TRACE_TRIANGLES_${format}`, traceTracedShader(8, [4, 4], false, format)],
+    [`VIEW_PROBE_TRACE_TRIANGLES_${format}`, traceTracedShader(8, [4, 4], false, format)],
     [`REFLECTION_TRACE_${format}`, reflectionTraceShader(false, false, 'none', format)],
     [
       `REFLECTION_TRACE_FILTERED_MIP_${format}`,
       reflectionTraceShader(false, false, 'none', format, undefined, undefined, undefined, true),
     ],
     [`REFLECTION_TRACE_HARDWARE_${format}`, reflectionTraceShader(false, true, 'none', format)],
-    [`SURFACE_CACHE_RESAMPLE_${format}`, resampleProgramOf(false, format)],
-    [`SURFACE_CACHE_RESAMPLE_LIGHTING_${format}`, resampleLightingProgramOf(false, format)],
+    [`SURFACE_ATLAS_RESAMPLE_${format}`, resampleProgramOf(false, format)],
+    [`SURFACE_ATLAS_RESAMPLE_LIGHTING_${format}`, resampleLightingProgramOf(false, format)],
     [
-      `SURFACE_CACHE_RESAMPLE_LIGHTING_COMPRESSED_${format}`,
+      `SURFACE_ATLAS_RESAMPLE_LIGHTING_COMPRESSED_${format}`,
       resampleLightingProgramOf(true, format),
     ],
-    [`SURFACE_CACHE_LIGHTS_${format}`, lightsProgramOf(format)],
-    [`SURFACE_CACHE_DIRECT_${format}`, directProgramOf('grey', format)],
-    [`SURFACE_CACHE_STOCHASTIC_SHADE_${format}`, stochasticShadeProgramOf('grey', format)],
-    [`SURFACE_CACHE_STOCHASTIC_TEMPORAL_${format}`, stochasticTemporalProgramOf(format)],
-    [`SURFACE_CACHE_COMBINE_${format}`, combineWgsl(false, format)],
-    [`SURFACE_CACHE_COMBINE_COMPRESSED_${format}`, combineWgsl(true, format)],
-    [`SURFACE_CACHE_RADIOSITY_TRACE_${format}`, radiosityTraceProgramOf(format, false)],
-    [`SURFACE_CACHE_RADIOSITY_TRACE_FILTERED_MIP_${format}`, radiosityTraceProgramOf(format, true)],
-    [`SURFACE_CACHE_RADIOSITY_TRACED_${format}`, radiosityTracedProgramOf(format)],
-    [`SURFACE_CACHE_RADIOSITY_FILTER_${format}`, radiosityFilterProgramOf(format)],
-    [`SURFACE_CACHE_RADIOSITY_INTEGRATE_${format}`, radiosityIntegrateProgramOf(format)],
+    [`SURFACE_ATLAS_LIGHTS_${format}`, lightsProgramOf(format)],
+    [`SURFACE_ATLAS_DIRECT_${format}`, directProgramOf('grey', format)],
+    [`SURFACE_ATLAS_STOCHASTIC_SHADE_${format}`, stochasticShadeProgramOf('grey', format)],
+    [`SURFACE_ATLAS_STOCHASTIC_TEMPORAL_${format}`, stochasticTemporalProgramOf(format)],
+    [`SURFACE_ATLAS_COMBINE_${format}`, combineWgsl(false, format)],
+    [`SURFACE_ATLAS_COMBINE_COMPRESSED_${format}`, combineWgsl(true, format)],
+    [`SURFACE_ATLAS_RADIOSITY_TRACE_${format}`, radiosityTraceProgramOf(format, false)],
+    [`SURFACE_ATLAS_RADIOSITY_TRACE_FILTERED_MIP_${format}`, radiosityTraceProgramOf(format, true)],
+    [`SURFACE_ATLAS_RADIOSITY_TRACED_${format}`, radiosityTracedProgramOf(format)],
+    [`SURFACE_ATLAS_RADIOSITY_FILTER_${format}`, radiosityFilterProgramOf(format)],
+    [`SURFACE_ATLAS_RADIOSITY_INTEGRATE_${format}`, radiosityIntegrateProgramOf(format)],
   ]),
 ])

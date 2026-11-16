@@ -38,7 +38,7 @@ const made = new WeakMap<EngineContext, WeakMap<object, Made>>()
 
 /**
  * The camera's settings over `base`, written into `held.over`, as Unreal's
- * `FSceneView::OverridePostProcessSettings` takes them: a number it blends (`LERP_PP`) `weight` of
+ * takes them: a number it blends (`LERP_PP`) `weight` of
  * the way from the world's to the camera's, the rest the camera's whole (`SET_PP`,
  * `cameraPostBlendsWhole`); the vignette and sharpening, which the world holds beside its settings,
  * handed on with the weight (`cameraDisplay`). Its fields are the camera's settings' own, the same

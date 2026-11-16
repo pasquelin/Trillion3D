@@ -1,4 +1,4 @@
-// The screen probes' temporal pass run for one pixel on the shipped text: every read the pixel makes stubbed — its surface, the
+// The view probes' temporal pass run for one pixel on the shipped text: every read the pixel makes stubbed — its surface, the
 // integration's light, this image's occlusion and its neighbourhood, the history reprojected and what it kept, its light's short memory
 // among it —, the words it stores caught by texture and read back.
 
@@ -7,7 +7,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
 import { unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, SP_HOLD_SHIFT, spHistory } from './screen/historyWgsl.ts'
-import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
+import { VIEW_PROBE_FLAGS as F } from './screen/viewProbeLayout.ts'
 import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The longest history the pixel's counts are held to. */
@@ -22,7 +22,7 @@ export const LONGEST = 10
  *  history; `around` the integration's light at a texel round the pixel's (its own unless named); `pre` the box's pre-blur near what
  *  moves (its light, its deviation, its occlusion — the pixel's own with a deviation of one unless named, a box that holds anything —, the
  *  weight it holds: none unless named, so that the fast update's law holds), `wide` the value's where the history is cut, and the one a
- *  pixel with no history starts from (`pre` unless named); `clamp` the scale of the deviation the occlusion's history is held to (`screenProbeOcclusionClampScale`, 1 unless named). */
+ *  pixel with no history starts from (`pre` unless named); `clamp` the scale of the deviation the occlusion's history is held to (`viewProbeOcclusionClampScale`, 1 unless named). */
 export type TemporalPixel = {
   fresh: number[]
   noise?: number

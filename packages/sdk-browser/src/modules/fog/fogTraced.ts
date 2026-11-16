@@ -8,7 +8,7 @@ import { rayTracedSamples } from '../../lighting/shadows/rayTraced/rayTracedLigh
 import {
   sceneRaysOf,
   type SceneRays,
-} from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+} from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -36,13 +36,13 @@ export function writeFogTracedLights(
   into.tracedWords = 0
   into.rays = undefined
   into.tracedKernel = undefined
-  const shadows = rt.lights.vsm?.state.maps.shadows
+  const shadows = rt.lights.pagedShadow?.state.maps.shadows
   if (!settings.volumetricFogInjectRaytracedLights || !shadows) return
   // The pass is asked of the programs the scene trace holds, as the pass that runs it is, and only in an image the lighting settled them for (it made the scene trace's rays): nothing is compiled
   // outside the hold, and none before a scene trace exists. An image with no rays names the lights all the same (below).
-  const trace = rt.surfaceCache?.lighting?.sceneTrace
+  const trace = rt.surfaceAtlas?.lighting?.sceneTrace
   if (!trace) return
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
+  const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   const kernel =
     rays &&
     trace.maskHold.use(FOG_TRACED_HOLD, '', fogTracedMaker(device, 'traced'), isReady, isPending)

@@ -194,7 +194,7 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
       ? (wpo | ((switches & PLACEMENT_VELOCITY) !== 0 ? WPO_ROW_VELOCITY : 0)) >>> 0
       : 0
     // The copies' variant: a record that names a random number or a fade group.
-    const group = placements.u[p + place.customDepth] >>> PLACEMENT_FADE_SHIFT,
+    const group = placements.u[p + place.markedDepth] >>> PLACEMENT_FADE_SHIFT,
       copy = !!fades && (placements.f[p + place.random] !== 0 || group !== 0)
     for (let k = 0; k < 3; k++)
       pages.f[out + page.wpoCentre + k] = moves || copy ? placements.f[p + place.wpoCentre + k] : 0

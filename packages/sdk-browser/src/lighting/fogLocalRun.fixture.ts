@@ -1,13 +1,13 @@
-// The local fog volumes' tests' common ground (`fogLocal.test.ts`): the block of the light buffer the
+// The fog spheres' tests' common ground (`fogLocal.test.ts`): the block of the light buffer the
 // plan writes (`planLocalFog`) as the `vec4f` slots the shipped shader text reads it, that text run as
 // shipped (`shaderRun`) on it, and the oracle — the same law integrated step by step along the ray.
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import {
-  resolveLocalFogVolume,
-  type SceneLocalFogVolume,
-} from '../../../sdk-core/src/scene/localFog/contracts.ts'
+  resolveFogSphere,
+  type SceneFogSphere,
+} from '../../../sdk-core/src/scene/fogSphere/contracts.ts'
 import { localFogLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { fogWgsl } from './fogShader.ts'
 import { DEFAULT_SETTINGS, camera } from './fogVolumeRun.fixture.ts'
@@ -46,8 +46,8 @@ export const planSettings = (more: Partial<LocalFogPlanSettings> = {}): LocalFog
 export const placed = (
   id: string,
   at: V3,
-  more: Partial<SceneLocalFogVolume> & { scale?: number } = {},
-): SceneLocalFogVolume => {
+  more: Partial<SceneFogSphere> & { scale?: number } = {},
+): SceneFogSphere => {
   const { scale = 1, ...rest } = more
   return {
     id,
@@ -60,7 +60,7 @@ export const placed = (
  *  shader reads, the sun's light and direction toward it, and the sky light's three rows; the view
  *  tiled by `tiling` where one is given. */
 export function localSlots(
-  volumes: SceneLocalFogVolume[],
+  volumes: SceneFogSphere[],
   {
     sun = { light: [0, 0, 0], toward: [0, 1, 0] },
     sky = [],
@@ -78,7 +78,7 @@ export function localSlots(
   const out = new Float32Array(LOCAL_FOG_FLOATS)
   const count = planLocalFog(
     out,
-    volumes.map(resolveLocalFogVolume),
+    volumes.map(resolveFogSphere),
     view,
     sun ?? undefined,
     settings,
@@ -157,11 +157,11 @@ const unit = (v: number[]) => {
  * radius. The height axis is up.
  */
 export function coverageOracle(
-  volume: SceneLocalFogVolume,
+  volume: SceneFogSphere,
   toward: V3,
   { start = 0, excluded = 0, steps = 20000 } = {},
 ) {
-  const v = resolveLocalFogVolume(volume)
+  const v = resolveFogSphere(volume)
   const radius = 5 * maxOf([0, 4, 8].map((k) => Math.hypot(...v.matrix.slice(k, k + 3))))
   const centre = [v.matrix[12], v.matrix[13], v.matrix[14]]
   const length = Math.hypot(...toward)

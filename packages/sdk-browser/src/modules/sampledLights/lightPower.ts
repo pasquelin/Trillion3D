@@ -6,7 +6,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { askedComputeStage } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
+import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
 import {
   POWER_BINDING,
@@ -23,13 +23,13 @@ export interface LightPowerImage {
   lightCount: number
   /** The rank each light had in the view's image before, plus one, 0 for none (`previousRanks.ts`). */
   previous: GPUBuffer
-  lightFunction: GPUTextureView
+  lightPattern: GPUTextureView
   eye: ArrayLike<number>
   preExposure: number
   exposure: number
-  /** `sampledLightsPowerDelta` and `sampledLightsPowerDeltaLightFunctions`. */
+  /** `sampledLightsPowerDelta` and `sampledLightsPowerDeltaLightPatterns`. */
   measured: boolean
-  lightFunctions: boolean
+  lightPatterns: boolean
 }
 
 function createPowerLayout(device: GPUDevice) {
@@ -37,7 +37,7 @@ function createPowerLayout(device: GPUDevice) {
     entries: [
       computeUniformEntry(POWER_BINDING.frame),
       computeBufferEntry(POWER_BINDING.lights, 'read-only-storage'),
-      lightFunctionLayoutEntry(POWER_BINDING.atlas),
+      lightPatternLayoutEntry(POWER_BINDING.atlas),
       computeBufferEntry(POWER_BINDING.before, 'read-only-storage'),
       computeBufferEntry(POWER_BINDING.now, 'storage'),
       computeBufferEntry(POWER_BINDING.ratios, 'storage'),
@@ -64,7 +64,7 @@ function writePowerFrame(
   floats[7] = 0
   words[8] = input.measured ? 1 : 0
   words[9] = valid ? 1 : 0
-  words[10] = input.lightFunctions ? 1 : 0
+  words[10] = input.lightPatterns ? 1 : 0
   words[11] = 0
 }
 
@@ -82,7 +82,7 @@ interface PowerBound {
 const powerEntries = (bound: PowerBound): GPUBindGroupEntry[] => [
   { binding: POWER_BINDING.frame, resource: { buffer: bound.frame } },
   { binding: POWER_BINDING.lights, resource: { buffer: bound.input.lights } },
-  { binding: POWER_BINDING.atlas, resource: bound.input.lightFunction },
+  { binding: POWER_BINDING.atlas, resource: bound.input.lightPattern },
   { binding: POWER_BINDING.before, resource: { buffer: bound.before } },
   { binding: POWER_BINDING.now, resource: { buffer: bound.now } },
   { binding: POWER_BINDING.ratios, resource: { buffer: bound.ratios } },
@@ -100,7 +100,7 @@ function powerGroup(
 ) {
   named[0] = bound.frame
   named[1] = bound.input.lights
-  named[2] = bound.input.lightFunction
+  named[2] = bound.input.lightPattern
   named[3] = bound.before
   named[4] = bound.now
   named[5] = bound.ratios

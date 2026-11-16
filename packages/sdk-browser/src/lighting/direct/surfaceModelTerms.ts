@@ -80,7 +80,7 @@ export const scattered = (
 /** A toon pixel's whole term from a lamp (`toonLampLight`), its energy `strength`, the light's `color` and shares `share` (`toonLightOut`). */
 export const TOON_LAMP_TERM = `if(pixelModel==${PIXEL_MODEL.toon}u){return toonLightOut(toonLampLight(shading,rough,N,V,light,P,lamp,strength,terms),share,color);}`
 
-/** A toon pixel's whole term from a rectangle (`toonRectLight`), toward its centre `centre`, its colour times its light function `given` and its picture. */
+/** A toon pixel's whole term from a rectangle (`toonRectLight`), toward its centre `centre`, its colour times its light pattern `given` and its picture. */
 export const toonRectTerm = (out: Out) => `if(pixelModel==${PIXEL_MODEL.toon}u){
    return ${out('toonLightOut(toonRectLight(light,r,shading,N,V,rough,centre,terms),share,light.colorIntensity.rgb*given*select(vec3f(1.0),rectColour(r,centre),r.slot.z>0.0))')};
   }`

@@ -1,5 +1,5 @@
 // Forces a page holds on bodies of a world at rest, as Unreal's `AddForce` wakes a body (Chaos's
-// `FChaosStateOps::AddForce`): one held each frame wakes the body it pushes and steps the world,
+//): one held each frame wakes the body it pushes and steps the world,
 // however late the worker answers; a zero one, through the centre of mass, wakes nothing, through a
 // point it does. Run whole, page and worker, on the committed module (`liveWorld.fixture.ts`).
 import test from 'node:test'

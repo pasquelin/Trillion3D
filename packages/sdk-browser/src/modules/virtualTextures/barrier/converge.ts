@@ -169,7 +169,7 @@ async function landRayTracing(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, draw
 }
 
 /**
- * Drains shadow maps: images are rendered until the virtual shadow maps settle at a capture's
+ * Drains shadow maps: images are rendered until the paged shadow maps settle at a capture's
  * barrier (`pictured`), whatever staled their pages: a moving camera, a placement that moved, a
  * surface that changed; until they arrive at a wait for pages alone, which a caster moving on
  * every image would otherwise hold to the bound (`shadowsAwaited`). Each image's loads are

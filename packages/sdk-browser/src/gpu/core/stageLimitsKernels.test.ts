@@ -1,11 +1,11 @@
-// The reflections', the depth pyramid's, the cut's, the decode's, the bins' and the surface cache's kernels fit
+// The reflections', the depth pyramid's, the cut's, the decode's, the bins' and the surface atlas's kernels fit
 // WebGPU's default limits as the lighting's and the blends' programs do (`stageLimits.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createReflectionPipelines,
   hardwareReflectionKernels,
-  hitLightingKernels,
+  hitShadingKernels,
 } from '../../modules/reflections/kit.fixture.ts'
 import { reflectionSceneLayout, reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { createHizPipelines } from '../../visibility/hiz/gpu/pipelines.ts'
@@ -33,7 +33,7 @@ import {
   kernelShapeOf,
   probeLitKey,
   probeLitMaker,
-  screenProbeSources,
+  viewProbeSources,
   temporalEntries,
   tracedCacheKernels,
   tracedSceneKernel,
@@ -45,7 +45,7 @@ import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProb
 import { NO_SCENE_MASKS } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import { SCENE_CULL_WGSL } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
@@ -67,13 +67,13 @@ test("the reflections' scene stage through the scene's triangles fits WebGPU's d
   withinDefaults(layouts, 'the reflection scene stage through the scene triangles')
 })
 
-test("the reflections' hit lighting fits WebGPU's defaults: the scene stage with its marking, the compaction, the sort and the two lit passes (eight storage buffers each at most)", () => {
+test("the reflections' hit shading fits WebGPU's defaults: the scene stage with its marking, the compaction, the sort and the two lit passes (eight storage buffers each at most)", () => {
   const { device, pipelineLayouts: layouts } = fakeDevice()
   hardwareReflectionKernels(device, WORD_LIGHT_FORMAT, undefined, true)
-  hitLightingKernels(device, WORD_LIGHT_FORMAT)
+  hitShadingKernels(device, WORD_LIGHT_FORMAT)
   // The trace and its answer, then the compaction, its dispatch, the copy, the sort's arguments and the sort, and the first and second passes.
   assert.equal(layouts.length, 2 + 5 + 2)
-  withinDefaults(layouts, 'the reflection hit lighting')
+  withinDefaults(layouts, 'the reflection hit shading')
   for (const layout of layouts.slice(-2))
     assert.ok(
       (storageBufferCount(layout) ?? 0) <= 8,
@@ -144,27 +144,27 @@ test('the decode of a session that draws no copy binds the seven buffers it ever
   assert.deepEqual([storage(false), storage(true)], [7, 8])
 })
 
-test("the radiance cache's trace through the scene's triangles fits WebGPU's default limits: its group with the cut's tables, the scene trace's beside", () => {
+test("the probe cache's trace through the scene's triangles fits WebGPU's default limits: its group with the cut's tables, the scene trace's beside", () => {
   const { device, pipelineLayouts: layouts } = fakeDevice()
   tracedCacheKernels(device, WORD_LIGHT_FORMAT)
-  withinDefaults(layouts, 'the radiance cache traced kernels')
-  withinDefaults([wgslComputeLayout(CACHE_TRACED_PROGRAM)], 'the radiance cache traced trace')
+  withinDefaults(layouts, 'the probe cache traced kernels')
+  withinDefaults([wgslComputeLayout(CACHE_TRACED_PROGRAM)], 'the probe cache traced trace')
 })
 
-test("the radiance cache's hit lighting fits WebGPU's default limits: the trace that marks the hits, the compaction, the list's passes, the two lit passes (eight storage buffers each at most)", () => {
+test("the probe cache's hit shading fits WebGPU's default limits: the trace that marks the hits, the compaction, the list's passes, the two lit passes (eight storage buffers each at most)", () => {
   const { device, pipelineLayouts: layouts } = fakeDevice()
   cacheLitMaker(device, WORD_LIGHT_FORMAT)(NO_SCENE_MASKS)
-  withinDefaults(layouts, 'the radiance cache hit lighting')
+  withinDefaults(layouts, 'the probe cache hit shading')
   for (const layout of layouts)
     assert.ok((storageBufferCount(layout) ?? 0) <= 8, 'a pass binds at most eight storage buffers')
 })
 
-test("the radiance cache's spread of the trace atlas and its final maps fit WebGPU's default limits: the fixup writes four storage textures", () => {
-  withinDefaults([wgslComputeLayout(CACHE_SPLAT_PROGRAM)], 'the radiance cache spread')
-  withinDefaults([wgslComputeLayout(CACHE_FIXUP_PROGRAM)], 'the radiance cache fixup')
+test("the probe cache's spread of the trace atlas and its final maps fit WebGPU's default limits: the fixup writes four storage textures", () => {
+  withinDefaults([wgslComputeLayout(CACHE_SPLAT_PROGRAM)], 'the probe cache spread')
+  withinDefaults([wgslComputeLayout(CACHE_FIXUP_PROGRAM)], 'the probe cache fixup')
 })
 
-test("the screen probes' scene stage through the scene's triangles fits WebGPU's default limits, with the fog on its rays or not: its group with the cut's tables, the reflection group the scene stages read, the scene trace's", () => {
+test("the view probes' scene stage through the scene's triangles fits WebGPU's default limits, with the fog on its rays or not: its group with the cut's tables, the reflection group the scene stages read, the scene trace's", () => {
   const { device, pipelineLayouts: layouts } = fakeDevice()
   tracedSceneKernel(device, {
     side: 8,
@@ -173,15 +173,15 @@ test("the screen probes' scene stage through the scene's triangles fits WebGPU's
     light: WORD_LIGHT_FORMAT,
   })
   tracedSceneKernel(device, { side: 8, samples: [4, 4], heightFog: true, light: WORD_LIGHT_FORMAT })
-  withinDefaults(layouts, 'the screen probes traced scene stage')
+  withinDefaults(layouts, 'the view probes traced scene stage')
 })
 
-test("the screen probes' hit lighting fits WebGPU's default limits, with the fog on the rays or not: the stage that marks the hits, the compaction, the list's passes, the two lit passes (eight storage buffers each at most)", () => {
+test("the view probes' hit shading fits WebGPU's default limits, with the fog on the rays or not: the stage that marks the hits, the compaction, the list's passes, the two lit passes (eight storage buffers each at most)", () => {
   for (const heightFog of [false, true]) {
     const { device, pipelineLayouts: layouts } = fakeDevice()
     const shape = { side: 8, samples: [4, 4] as const, heightFog, light: WORD_LIGHT_FORMAT }
     probeLitMaker(device, probeLitKey(shape))(NO_SCENE_MASKS)
-    withinDefaults(layouts, 'the screen probes hit lighting')
+    withinDefaults(layouts, 'the view probes hit shading')
     for (const layout of layouts)
       assert.ok(
         (storageBufferCount(layout) ?? 0) <= 8,
@@ -194,30 +194,30 @@ test("the scene trace's culling pass fits WebGPU's default limits: the cut's tab
   withinDefaults([wgslComputeLayout(SCENE_CULL_WGSL)], 'the scene trace culling')
 })
 
-test("every kernel of the screen probes fits WebGPU's default limits at the levels that cast, with the extra occlusion, the filter of the probes, the levels of the gather and the fog on the rays on, the integration reduced or not, its tiles classified or the integral numerical: its group with the reflection group", () => {
+test("every kernel of the view probes fits WebGPU's default limits at the levels that cast, with the extra occlusion, the filter of the probes, the levels of the gather and the fog on the rays on, the integration reduced or not, its tiles classified or the integral numerical: its group with the reflection group", () => {
   const { device } = fakeDevice()
   const group = reflectionLayout(device)
   const sceneGroup = reflectionSceneLayout(device)
-  for (const screenProbes of ['ultra', 'cinematic'] as const)
-    for (const [screenProbeIntegrateDownsampleFactor, screenProbeDiffuseIntegralMethod] of [
+  for (const viewProbes of ['ultra', 'cinematic'] as const)
+    for (const [viewProbeIntegrateDownsampleFactor, viewProbeDiffuseIntegralMethod] of [
       [1, 0],
       [2, 1],
       [2, 2],
     ]) {
       const shape = kernelShapeOf(
-        screenProbeSettings({
-          screenProbes,
-          screenProbeExtraAmbientOcclusion: true,
-          screenProbeTemporalFilterProbes: true,
-          screenProbeGatherNumMips: 2,
-          screenProbeHeightFogOnGI: true,
-          screenProbeIntegrateDownsampleFactor,
-          screenProbeDiffuseIntegralMethod,
+        viewProbeSettings({
+          viewProbes,
+          viewProbeExtraAmbientOcclusion: true,
+          viewProbeTemporalFilterProbes: true,
+          viewProbeGatherNumMips: 2,
+          viewProbeHeightFogOnGI: true,
+          viewProbeIntegrateDownsampleFactor,
+          viewProbeDiffuseIntegralMethod,
         }),
       )
       for (const [name, source] of [false, true].flatMap((overflow) =>
         Object.entries(
-          screenProbeSources(
+          viewProbeSources(
             { ...shape, overflow },
             undefined,
             undefined,
@@ -236,12 +236,12 @@ test("every kernel of the screen probes fits WebGPU's default limits at the leve
               ] as never,
             },
           ],
-          `the screen probes' ${name} at ${screenProbes}, the integration reduced ${screenProbeIntegrateDownsampleFactor}, integral method ${screenProbeDiffuseIntegralMethod}`,
+          `the view probes' ${name} at ${viewProbes}, the integration reduced ${viewProbeIntegrateDownsampleFactor}, integral method ${viewProbeDiffuseIntegralMethod}`,
         )
     }
 })
 
-test("the screen probes' temporal pass binds four storage textures, the integration reduced or not (its light's short memory written, a reduced integration's offsets read as sampled), seven with the short-range illumination, the young history's filter two and its copy one", () => {
+test("the view probes' temporal pass binds four storage textures, the integration reduced or not (its light's short memory written, a reduced integration's offsets read as sampled), seven with the short-range illumination, the young history's filter two and its copy one", () => {
   const storageTextures = (entries: readonly GPUBindGroupLayoutEntry[]) =>
     entries.filter((entry) => entry.storageTexture).length
   for (const bentNormal of [false, true])

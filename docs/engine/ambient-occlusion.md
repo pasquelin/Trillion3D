@@ -1,6 +1,6 @@
 # Ambient occlusion
 
-**Ambient occlusion** (`modules/ambientOcclusion/`). After depth pyramid and screen probes, before the lit image's
+**Ambient occlusion** (`modules/ambientOcclusion/`). After depth pyramid and view probes, before the lit image's
 passes, a view drawing it runs one of two methods (`AoMethod`).
 
 - Disc search, up to five fragment passes:
@@ -16,7 +16,7 @@ passes, a view drawing it runs one of two methods (`AoMethod`).
     alternating textures; history is white outside its texture);
   - upsample.
 
-Colour and indirect passes multiply emission, sky light diffuse and, where asked, screen probes'
+Colour and indirect passes multiply emission, sky light diffuse and, where asked, view probes'
 light by it (`ambientOcclusionApplied`); off, a one-texel stand-in and view word 0 are bound.
 
 **Horizon history settles before the view rests.** Temporal filter keeps `1 − blend` of history per
@@ -29,12 +29,12 @@ the previous camera (`frame/backend/state/previousCamera.ts`) when its last imag
 one; else it restarts as after a cut.
 
 Not drawn: where the bounce is on, without drawn depth, in a diagnostic or unlit view. Textures are
-budget-refused as screen probes' (`ledgerAdmitted`, `ResourceAllocator`).
+budget-refused as view probes' (`ledgerAdmitted`, `ResourceAllocator`).
 
 **Its code is a family** (`ambientOcclusion`, `aoCode.ts`), drawn through its row of the renderer's
 pass slots ([The frame, in order](the-frame-in-order.md)): the renderer reads its door alone
 (`engine.ts`: the row, and whether an image casts the ray-traced rays, for which the surface
-cache's lighting keeps the scene trace); the texture's format, its stand-in and its read in the lit
+atlas's lighting keeps the scene trace); the texture's format, its stand-in and its read in the lit
 passes are the lighting's (`lighting/deferred/ambientOcclusionWgsl.ts`, `setup.ts`). The row wants an image (`wanted.ts`) where the
 contract's lighting draws light and the mode the settings and the bounce give is not `none` — read
 with the ray-traced method drawn and not, as its code draws it only where the scene trace is there —:

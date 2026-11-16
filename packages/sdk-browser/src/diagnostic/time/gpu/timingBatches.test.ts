@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { timedDevice } from './imageTimer.fixture.ts'
 import { createGpuTiming } from './timing.ts'
-import { VSM_PASS_PREFIX } from '../stage/passLabels.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../stage/passLabels.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { plant } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
-import { createVsmResources } from '../../../lighting/shadows/vsm/resources.ts'
-import { encodeVsmRender, keepOcclusionTables } from '../../../modules/shadows/kit.fixture.ts'
-import { recordingRaster } from '../../../modules/shadows/vsm/kit.fixture.ts'
-import { VSM_MAX_VIEW_PASSES } from '../../../lighting/shadows/vsm/render/renderViewPasses.ts'
+import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import { encodePagedShadowRender, keepOcclusionTables } from '../../../modules/shadows/kit.fixture.ts'
+import { recordingRaster } from '../../../modules/shadows/pagedShadow/kit.fixture.ts'
+import { PAGED_SHADOW_MAX_VIEW_PASSES } from '../../../lighting/shadows/pagedShadow/render/renderViewPasses.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import type { GpuTimingSample } from './types.ts'
 
@@ -25,7 +25,7 @@ const fillReadbacks = (f: ReturnType<typeof timedDevice>) => {
 }
 
 /** One image of `submissions` command encoders of `passes` passes each, timed, closed with its last. */
-function imageOf(submissions: number, passes: number, vsmPasses = 0) {
+function imageOf(submissions: number, passes: number, pagedShadowPasses = 0) {
   const f = timedDevice(),
     samples: any[] = []
   let sets = 0
@@ -42,8 +42,8 @@ function imageOf(submissions: number, passes: number, vsmPasses = 0) {
       last = timer.createEncoder(frame)
       for (let k = 0; k < passes; k++) last.beginComputePass({ label: 'lighting' }).end()
       if (part === 0)
-        for (let k = 0; k < vsmPasses; k++)
-          last.beginComputePass({ label: `${VSM_PASS_PREFIX}pass` }).end()
+        for (let k = 0; k < pagedShadowPasses; k++)
+          last.beginComputePass({ label: `${PAGED_SHADOW_PASS_PREFIX}pass` }).end()
       last.finish()
     }
     return last
@@ -132,7 +132,7 @@ test('the raster at the most view passes is timed whole, as the passes are sized
   const samples: GpuTimingSample[] = []
   const timer = createGpuTiming(f.device, { onSample: (sample) => void samples.push(sample) })
   const encoder = timer.createEncoder(1)
-  const res = createVsmResources(f.device, {
+  const res = createPagedShadowResources(f.device, {
     coverMode: 'suns',
     fullMapCapacity: 63,
     poolPages: 256,
@@ -143,7 +143,7 @@ test('the raster at the most view passes is timed whole, as the passes are sized
     { kind: 'point' as const, firstId: 0, count: 1 << 16 },
     { kind: 'point' as const, firstId: 1 << 16, count: 1 },
   ]
-  const stats = encodeVsmRender(
+  const stats = encodePagedShadowRender(
     encoder,
     res,
     { device: f.device, lights, lightCount: lights.length },
@@ -151,7 +151,7 @@ test('the raster at the most view passes is timed whole, as the passes are sized
   )!
   encoder.finish()
   const encoded = f.computePasses.length + f.passes.length
-  assert.deepEqual([stats.passes, encoded], [VSM_MAX_VIEW_PASSES, 2 * VSM_MAX_VIEW_PASSES])
+  assert.deepEqual([stats.passes, encoded], [PAGED_SHADOW_MAX_VIEW_PASSES, 2 * PAGED_SHADOW_MAX_VIEW_PASSES])
   const slots = f.buffers[1].size / 8
   plant(
     f.buffers[1],
@@ -167,11 +167,11 @@ test('the raster at the most view passes is timed whole, as the passes are sized
 // With the occlusion culling and the previous frame's pyramid and tables kept, a view pass draws what
 // its first cull keeps, builds the pyramid over it, judges again the nodes its descent held back,
 // culls again what the first held back and what they hold, and draws that; the frame's last build follows every view pass
-// (`vsmEncode.ts`). Each view pass is then five passes (seven with the software raster's, one after each raster) on a frame timed per pass, which the
+// (`pagedShadowEncode.ts`). Each view pass is then five passes (seven with the software raster's, one after each raster) on a frame timed per pass, which the
 // timer is sized for, and four otherwise (the build and the second cull follow one another: one pass); without a previous frame, the cull with no test and its raster alone.
 test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cull, second raster', async () => {
   const f = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 20, maxBufferSize: 1 << 20 } })
-  const res = createVsmResources(f.device, {
+  const res = createPagedShadowResources(f.device, {
     coverMode: 'suns',
     fullMapCapacity: 63,
     poolPages: 256,
@@ -183,7 +183,7 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     f.dispatches.length = 0
     res.occlusion!.prevKept = kept
     keepOcclusionTables(raster.encoder, res, { mapCount: 17, blocks: 17 })
-    encodeVsmRender(
+    encodePagedShadowRender(
       raster.encoder,
       res,
       { device: f.device, lights, lightCount: lights.length },
@@ -212,32 +212,32 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     'copy',
     'copy',
     'copy',
-    `compute ${VSM_PASS_PREFIX}render.cull 0`,
-    `render ${VSM_PASS_PREFIX}render.raster 0`,
+    `compute ${PAGED_SHADOW_PASS_PREFIX}render.cull 0`,
+    `render ${PAGED_SHADOW_PASS_PREFIX}render.raster 0`,
   ])
   assert.ok(
-    first.entries.includes('vsmRenderCull') && !first.entries.includes('vsmRenderCullFirst'),
+    first.entries.includes('pagedShadowRenderCull') && !first.entries.includes('pagedShadowRenderCullFirst'),
   )
   const { commands, entries } = frame(true)
   assert.deepEqual(commands.slice(5), [
-    `compute ${VSM_PASS_PREFIX}render.cull 0`,
-    `render ${VSM_PASS_PREFIX}render.raster 0`,
+    `compute ${PAGED_SHADOW_PASS_PREFIX}render.cull 0`,
+    `render ${PAGED_SHADOW_PASS_PREFIX}render.raster 0`,
     'copy',
-    `compute ${VSM_PASS_PREFIX}occlusion.build`,
-    `render ${VSM_PASS_PREFIX}render.rasterSecond 0`,
+    `compute ${PAGED_SHADOW_PASS_PREFIX}occlusion.build`,
+    `render ${PAGED_SHADOW_PASS_PREFIX}render.rasterSecond 0`,
   ])
   const after = (name: string) => entries.slice(entries.indexOf(name))
-  assert.deepEqual(after('vsmRenderCullFirst').slice(0, 3), [
-    'vsmRenderCullFirst',
-    'vsmRenderArgsBin',
-    'vsmRenderBin',
+  assert.deepEqual(after('pagedShadowRenderCullFirst').slice(0, 3), [
+    'pagedShadowRenderCullFirst',
+    'pagedShadowRenderArgsBin',
+    'pagedShadowRenderBin',
   ])
-  assert.deepEqual(after('vsmSelectPyramidPages'), [
-    ...['vsmSelectPyramidPages', 'vsmBuildPyramid', 'vsmBuildPyramidTop'],
+  assert.deepEqual(after('pagedShadowSelectPyramidPages'), [
+    ...['pagedShadowSelectPyramidPages', 'pagedShadowBuildPyramid', 'pagedShadowBuildPyramidTop'],
     // The descent's post pass over the nodes held back, the casters of what it lists, then the culls.
     ...['dagPostPrepare', 'dagArm', 'dagPostNodes', 'dagArm', 'dagLevel0', 'dagArm', 'dagLevel1'],
-    ...['dagArm', 'vsmDescentClose', 'vsmRenderCandidates', 'vsmRenderCandidatesPostDone'],
-    ...['vsmRenderArgsSecond', 'vsmRenderCullPost', 'vsmRenderCullSecond'],
-    ...['vsmRenderArgsBin', 'vsmRenderBin'],
+    ...['dagArm', 'pagedShadowDescentClose', 'pagedShadowRenderCandidates', 'pagedShadowRenderCandidatesPostDone'],
+    ...['pagedShadowRenderArgsSecond', 'pagedShadowRenderCullPost', 'pagedShadowRenderCullSecond'],
+    ...['pagedShadowRenderArgsBin', 'pagedShadowRenderBin'],
   ])
 })

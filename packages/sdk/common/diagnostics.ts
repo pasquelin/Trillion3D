@@ -20,16 +20,16 @@ export type {
 } from '../../sdk-core/src/contracts/metrics.ts'
 export {
   DIAGNOSTICS,
-  HETEROGENEOUS_VOLUME_GRID_VIEWS,
-  VIRTUAL_SHADOW_MAP_VIEWS,
+  DENSITY_VOLUME_GRID_VIEWS,
+  PAGED_SHADOW_MAP_VIEWS,
 } from '../../sdk-core/src/diagnostic/views.ts'
 export type {
   DiagnosticCapabilities,
   DiagnosticCapability,
   DiagnosticGroup,
   DiagnosticMode,
-  HeterogeneousVolumeGridView,
-  VirtualShadowMapView,
+  DensityVolumeGridView,
+  PagedShadowMapView,
 } from '../../sdk-core/src/diagnostic/views.ts'
 export {
   disabledStageProfile,

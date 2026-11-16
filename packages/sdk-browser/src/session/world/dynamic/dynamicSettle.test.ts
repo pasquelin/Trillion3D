@@ -2,8 +2,8 @@
 // quiet window — every rewrite read and uploaded —: the meshes drawing it are read again once, and
 // it leaves the dynamic path; its next rewrite turns it dynamic again at once. One declared dynamic
 // never rests. As the reference draws an edited landscape its static way again once its edits stopped
-// for a lag (`ALandscapeProxy::UpdateNaniteRepresentation`), and caches a primitive as static again
-// once it stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`).
+// for a lag, and caches a primitive as static again
+// once it stopped invalidating.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUIET_MS } from '../quietWindow.ts'

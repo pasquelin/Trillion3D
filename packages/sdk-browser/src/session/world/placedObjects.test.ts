@@ -1,5 +1,5 @@
-// A page places a planar reflection, a reflection capture and a local fog volume in a world's scene as Unreal places their actors
-// in a level (`object.planarReflection`, `object.reflectionCapture`, `object.localFogVolume`): each shown node is its session's
+// A page places a planar reflection, a cube capture and a fog sphere in a world's scene as Unreal places their actors
+// in a level (`object.planarReflection`, `object.cubeCapture`, `object.fogSphere`): each shown node is its session's
 // object, placed by the node's world matrix, its settings over the defaults, written again as they change; hidden or gone, it is
 // removed; one its store refuses is said once and holds none.
 import test from 'node:test'
@@ -20,8 +20,8 @@ const held = (world: World) => {
   const session = world.runtime.explorer!
   return {
     planar: session.planarReflections(),
-    captures: session.reflectionCaptures(),
-    fogs: session.localFogVolumes(),
+    captures: session.cubeCaptures(),
+    fogs: session.fogSpheres(),
   }
 }
 /** Frames led until `done` holds of what the session holds. */
@@ -34,9 +34,9 @@ test('each placed node is its session’s object, placed by its world matrix, wr
   const holder = new Group()
   holder.position.set(0, 2, 0)
   const mirror = object.planarReflection({ screenPercentage: 75, hidden: [floor] })
-  const capture = object.reflectionCapture({ shape: 'box' })
+  const capture = object.cubeCapture({ shape: 'box' })
   capture.scale.set(5, 3, 8)
-  const fog = object.localFogVolume({ radialDensity: 2 })
+  const fog = object.fogSphere({ radialDensity: 2 })
   holder.add(mirror, capture, fog)
   world.scene.add(floor, holder)
   await until(
@@ -75,7 +75,7 @@ test('each placed node is its session’s object, placed by its world matrix, wr
 test('a placed node moved in a scene that holds nothing else is placed where it stands', async (t) => {
   const world = engineWorld(t)
   const holder = new Group()
-  holder.add(object.localFogVolume())
+  holder.add(object.fogSphere())
   world.scene.add(holder)
   await until(world, ({ fogs }) => fogs.length > 0)
   holder.position.x = 3
@@ -91,11 +91,11 @@ test('a placed node its store refuses is said once and holds no object; a copy i
     }),
   )
   const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard())
-  const wrong = object.localFogVolume({ radialDensity: Number.NaN })
+  const wrong = object.fogSphere({ radialDensity: Number.NaN })
   world.scene.add(floor, wrong)
   await running(world, () => world.draws(floor))
   for (let frame = 0; frame < 3; frame++) await running(world, () => true)
-  assert.deepEqual([said, held(world).fogs], [['LocalFogVolume'], []])
+  assert.deepEqual([said, held(world).fogs], [['FogSphere'], []])
   const mirror = object.planarReflection({ extraFov: 5 })
   const copy = mirror.clone()
   assert.ok(copy instanceof PlanarReflection && copy !== mirror)

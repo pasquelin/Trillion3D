@@ -1,12 +1,12 @@
 /**
- * SHADOW CACHE (#1598): the virtual shadow maps keep their pages from image to image — the sun's
+ * SHADOW CACHE (#1598): the paged shadow maps keep their pages from image to image — the sun's
  * clipmap and each local light's maps, two caches, each page drawn once and kept while nothing it
  * holds changes (`docs/shadows/pages-and-the-pool.md`). What takes a page away: a placement that
  * moved has the pages of its old box and of its new one staled the image it moves
  * (`lighting/shadows/casters/castDiffWgsl.ts`, `castDiff.ts`; `docs/shadows/metrics.md`, "Moving
  * objects"), a placement that settles has the places it passed staled whole, and the staled pages
- * are drawn again in that image: none waits (`tests/gpu/vsm/camera-stop.gpu.ts`). The lamp proof
- * (`tests/gpu/vsm/animated-caster-trails.gpu.ts`) holds a lamp reached four ways; this chart gives
+ * are drawn again in that image: none waits (`tests/gpu/pagedShadow/camera-stop.gpu.ts`). The lamp proof
+ * (`tests/gpu/pagedShadow/animated-caster-trails.gpu.ts`) holds a lamp reached four ways; this chart gives
  * the cache a world a person can look at.
  *
  * The chart: a block that gives off a white light of its own glides and stops 0.7 m above a white
@@ -17,8 +17,7 @@
  * Its page shows the whole engine: every pass at the quality preset's value, the pillar casting its
  * shadows too. Its `isolated` control — on in its proof — keeps out, so that the shadow cache alone
  * can leave a dark trail: the temporal antialiasing is off — its history would hold the shadow's
- * darkness where it passed —, and so are the indirect light, the reflections and the short-range
- * occlusion, three histories more; the pillar casts no shadow, the block's are the ones read.
+ * darkness where it passed —, and so are the indirect light, the reflections and the near occlusion, three histories more; the pillar casts no shadow, the block's are the ones read.
  * Either way the block is lit by nothing, its own light white, so its own image holds no darkness,
  * and no light casts a contact shadow, which a light casts only when asked. That hides no
  * interaction this chart judges: the maps are drawn whatever the image keeps; the resolve, the

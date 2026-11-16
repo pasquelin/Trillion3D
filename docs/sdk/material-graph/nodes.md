@@ -67,7 +67,7 @@ start))`, `d` the eye's distance to the centre of the whole copy's bounds — on
   its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades as the
   reference's does), the transparent pass (the random number to a part in 16 383, the fade to a part
   in 511) and the path tracer read them; the traced rays' hits read 0 and 1, as for
-  `objectPosition`. In a decal, post-process, volume or light function they are the constants 0 and 1,
+  `objectPosition`. In a decal, post-process, volume or light pattern they are the constants 0 and 1,
   and so in a graph's HLOD bake, as Unreal bakes a mesh that is no instance.
 - **Not read.** Front material, surface thickness, customized texture coordinates `0` to `7`, packed material
   attributes (`displacement`, `pixelDepthOffset`, `shadingModel`: outputs,

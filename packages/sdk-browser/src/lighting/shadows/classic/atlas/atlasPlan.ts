@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
-import { VSM_LEVEL0_TEXELS, VSM_MIPS, VSM_PAGE_TEXELS } from '../../vsm/constants.ts'
+import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_MIPS, PAGED_SHADOW_PAGE_TEXELS } from '../../pagedShadow/constants.ts'
 
 /**
  * THE TILES OF THE CLASSIC DEPTH ATLAS (`shadowVirtualEnable` off): each map a frame draws takes one square tile of the atlas, placed by shelves (rows of equal-height tiles, the
@@ -9,7 +9,7 @@ import { VSM_LEVEL0_TEXELS, VSM_MIPS, VSM_PAGE_TEXELS } from '../../vsm/constant
  * take it from the page rect the dense marking wrote in the words before the tile's (`ATLAS_RECT_WORDS`).
  */
 
-/** The words a map holds in the atlas buffer: first the page rect the dense marking writes (`ATLAS_RECT_WORDS`, see `vsmMarkDense`), then its tile: atlas corner (x | y << 16), side, mip,
+/** The words a map holds in the atlas buffer: first the page rect the dense marking writes (`ATLAS_RECT_WORDS`, see `pagedShadowMarkDense`), then its tile: atlas corner (x | y << 16), side, mip,
  *  whether the map has a tile, its flags (`ATLAS_TILE_NO_DYNAMIC`), the atlas's width and height, the atlas it lies in (page), then the depth bias the draw gives the map
  *  (`DrawBias`, three floats). */
 export const ATLAS_MAP_WORDS = 15
@@ -43,11 +43,11 @@ export interface DrawBias {
 
 /** The side of a tile that holds `texels` texels of a map, up to the page: tiles hold whole pages. */
 export const tileSide = (texels: number) =>
-  Math.max(1, ceilDiv(Math.max(texels, 1), VSM_PAGE_TEXELS)) * VSM_PAGE_TEXELS
+  Math.max(1, ceilDiv(Math.max(texels, 1), PAGED_SHADOW_PAGE_TEXELS)) * PAGED_SHADOW_PAGE_TEXELS
 
 /** The side of the tile of a local light's map drawn at `resolution` texels: the mip's own side (`localMip`) at most the map's. */
 export const localTileSide = (mip: number) =>
-  Math.max(VSM_LEVEL0_TEXELS >> Math.min(mip, VSM_MIPS - 1), VSM_PAGE_TEXELS)
+  Math.max(PAGED_SHADOW_LEVEL0_TEXELS >> Math.min(mip, PAGED_SHADOW_MIPS - 1), PAGED_SHADOW_PAGE_TEXELS)
 
 /** What `planAtlasIn` made: the tiles placed, those left out (a tile larger than an atlas can be: their ids from the first entry of `left`, `leftCount` of them), the
  *  atlases there are (pages) and the extent every one is drawn in. */

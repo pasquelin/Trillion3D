@@ -7,7 +7,7 @@ import { HAIR_LUT_FORMAT, HAIR_LUT_GROUP, HAIR_LUT_WGSL } from './hairLutWgsl.ts
 import { hairLutAbsorptions } from './hairLutSize.ts'
 
 /** The settings of the table (`hairLut*`). */
-export interface HairLutSettings {
+export interface HairTableSettings {
   readonly angles: number
   readonly roughnesses: number
   /** Slices along the absorption, taken down to the square below it. */
@@ -19,16 +19,16 @@ const kernel = autoKernel(`${HAIR_STRANDS_PASS_PREFIX}scattering table`, HAIR_LU
 
 /** A table the device holds: its texture, its view and the settings it was made for (a copy, its absorptions taken down to the
  *  square). */
-export interface HairLut {
+export interface HairTable {
   readonly view: GPUTextureView
-  readonly settings: HairLutSettings
+  readonly settings: HairTableSettings
   readonly bytes: number
   dispose(): void
 }
 
 /** Whether `lut` was made for `s`: another value of a setting that decides it, another table. Compared in place: an image that
  *  finds its table makes nothing. */
-export const hairLutFor = (lut: HairLut | undefined, s: HairLutSettings) =>
+export const hairLutFor = (lut: HairTable | undefined, s: HairTableSettings) =>
   !!lut &&
   lut.settings.angles === s.angles &&
   lut.settings.roughnesses === s.roughnesses &&
@@ -41,11 +41,11 @@ export const hairLutFor = (lut: HairLut | undefined, s: HairLutSettings) =>
  * absorption. None while its program compiles. The caller keeps the table while it is for the settings (`hairLutFor`)
  * and gives it back (`dispose`) when it changes: made once, it is read by every light of every image.
  */
-export function createHairLut(
+export function createHairTable(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  settings: HairLutSettings,
-): HairLut | undefined {
+  settings: HairTableSettings,
+): HairTable | undefined {
   const pipeline = kernel(device).get()
   if (!pipeline) return undefined
   const size: [number, number, number] = [

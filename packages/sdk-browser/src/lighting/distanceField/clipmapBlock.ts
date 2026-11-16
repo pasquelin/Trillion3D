@@ -1,4 +1,4 @@
-import { GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { WORLD_FIELD_MAX_CLIPMAPS as MAX } from '../../../../sdk-core/src/lighting/worldField.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { VEC3U } from './layout.ts'
 

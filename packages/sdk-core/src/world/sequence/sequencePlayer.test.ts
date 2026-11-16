@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A sequence's player, as Unreal's `UMovieSceneSequencePlayer`: its head moved by the frames while
+// A sequence's player, as Unreal's: its head moved by the frames while
 // it plays, its laps, its end paused or completed, its tracks' completion, and the world's hook
 // that moves only the sequences under its scene.
 import { Object3D } from '../object/object3d.ts'

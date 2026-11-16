@@ -1,4 +1,4 @@
-// The single-layer water is a module, on by default, a switch over its setting `singleLayerWater`:
+// The thin water is a module, on by default, a switch over its setting `thinWater`:
 // a world that says nothing draws its water as it always did, and the setting, as every layer
 // resolves it, still turns it off while the module runs. Off, a water surface is drawn by no pass
 // of its own — the row wants no image, so its code is never asked —; the stop gives back what the
@@ -26,7 +26,7 @@ const heldLabel = (label: string | undefined) =>
   !!label &&
   (label.startsWith('Trillion3D water') ||
     label.endsWith('water mask') ||
-    label === 'vsm.projection.water.mask') &&
+    label === 'pagedShadow.projection.water.mask') &&
   !label.includes('exclusion')
 
 /** The grid's water scene opened with `settings` under a world's gate on its water, its modules
@@ -120,7 +120,7 @@ test('on: the water drawn; off: all its passes held given back, nothing drawn; o
 // The separated sun's stand-in is made only where the programs keep no sun apart (`waterSeparates`:
 // neither project switch on), the composite binding it in the sun's place (`waterGroups.ts`).
 test("where the programs keep no sun apart, the stop gives back the separated sun's stand-in", async (t) => {
-  const world = waterWorld(t, { singleLayerWaterShadersSupportDistanceFieldShadow: false })
+  const world = waterWorld(t, { thinWaterShadersSupportFieldShadow: false })
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
@@ -150,7 +150,7 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
 
 test("the module on, the water's setting off — as a saved scene, the page or the explorer wrote it: no water asked nor drawn, as before the module", async (t) => {
   // The session's setting is what the world's registry resolved from every layer.
-  const world = waterWorld(t, { singleLayerWater: false })
+  const world = waterWorld(t, { thinWater: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
   world.served.open()
@@ -187,7 +187,7 @@ test('opened with the water setting off, turned on after its first image: no fra
   const served = servedFamily('water', loadWaterCode)
   t.after(() => served.restore())
   served.open()
-  const session = waterSession({ singleLayerWater: false })
+  const session = waterSession({ thinWater: false })
   t.after(() => session.close())
   const { held, drawn } = await turnedOnLater(session, () => session.switchWater(true))
   assert.deepEqual(held, [], 'no frame waited for any compile')

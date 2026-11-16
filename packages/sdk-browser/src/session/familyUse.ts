@@ -17,14 +17,14 @@ export const frameWaits = (held: Held, barrier?: Pick<PageBarrier, 'running'>) =
 /**
  * The families a session opening on `options` loads with its scene (`prepare.ts`): those its
  * first frame draws with, the controls of what the player drives while the world's controls wait
- * for them (the pawn family) — its first image is the character's or the pawn's —, and the
+ * for them (the avatar family) — its first image is the character's or the avatar's —, and the
  * measurement's provenance when a diagnostic channel listens or debug mode is on. Started at once,
- * awaited before the session opens; once it is open no frame waits for the pawn family
+ * awaited before the session opens; once it is open no frame waits for the avatar family
  * (`frameFamilies`).
  */
 export function sessionFamilies(options: MeasuredWorldOptions, listened: boolean) {
   const names = [...frameFamilies(options)]
-  if (options.pawns?.waiting) names.push('pawn')
+  if (options.avatars?.waiting) names.push('avatar')
   if (listened || debugMode()) names.push('measurement')
   return familiesArriving(names)
 }

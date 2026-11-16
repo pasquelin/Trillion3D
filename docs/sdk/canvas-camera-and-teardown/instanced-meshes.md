@@ -78,7 +78,7 @@ What each copy carries to its surfaces' graphs, as the reference's instanced sta
   reads as `perInstanceRandom()`. 0, the default, as the reference's, seeds the copies anew: the
   model's address and the object's rank among its placements mixed, the same in every world built
   alike. Written, every copy is written again.
-- `enableDensityScaling` (`false`; `bEnableDensityScaling`): copy `i` is drawn only where its random
+- `enableDensityScaling` (`false`): copy `i` is drawn only where its random
   number is not above the world's foliage density (`world.foliage.foliageDensityScale`, the
   `foliage` quality group's: 0, 0.4, 0.8, then 1), as the reference keeps an instance under
   `foliage.DensityScale`; a new density writes those copies again.
@@ -95,7 +95,7 @@ What each copy carries to its surfaces' graphs, as the reference's instanced sta
 
 Cost: each copy's row carries five floats (`PlacementRows.instanceData`: its number, its object's
 fade group, and the whole copy's centre in the row's mesh frame, found once a mesh of a write); its
-placement's record takes no word more (the number in its last free word, the group above the custom
+placement's record takes no word more (the number in its last free word, the group above the marked
 depth's bits); the groups — one a pair of distances — are a table of a word each per world, sent
 again at a new view distance scale alone. A page that places no copy downloads none of this code.
 

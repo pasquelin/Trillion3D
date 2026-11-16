@@ -45,7 +45,7 @@ set), `sheenRoughness` (cloth amount, 0 to 1, 0 unless set), drawn with `sheenCo
 
 - Specular of every light = standard lobe mixed with inverse-GGX fuzz lobe of the fuzz colour by
   cloth amount; diffuse stays Lambert; fuzz times cloth amount joins the indirect diffuse colour
-  (environment, sky light, probes, volumetric lightmap).
+  (environment, sky light, probes, baked light volume).
 - No coat or anisotropy: `transmission` above 0, then `clearcoat` above 0, win over sheen, which is
   dropped. A glTF material declaring `KHR_materials_transmission` or `KHR_materials_clearcoat`
   beside `KHR_materials_sheen` is read so whatever the factors (`gltf-sheen-dropped`).
@@ -79,7 +79,7 @@ const velvet = material.meshPhysical({
 })
 ```
 
-With a volumetric lightmap (`volumetricLightmap`, on by default), the indirect pass lights each lit
+With a baked light volume (`bakedLightVolume`, on by default), the indirect pass lights each lit
 opaque pixel's diffuse colour with third-order harmonic irradiance along its normal; blended
 surfaces read none.
 

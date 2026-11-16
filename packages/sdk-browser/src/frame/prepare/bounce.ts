@@ -3,29 +3,29 @@ import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { bounceCode, bounceCodeRefused } from '../../modules/bounce/engine.ts'
 import { bounceRuns } from '../../modules/bounce/world/engine.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
-import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
-import { restartIrradianceField } from '../../lighting/bounce/irradianceFieldHold.ts'
+import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
+import { restartDiffuseGrid } from '../../lighting/bounce/diffuseGridHold.ts'
 import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
 
 /** What the capability declares while bouncing light is not rigged on this device. */
-export const BOUNCE_CAPABILITY = 'global illumination and surface cache'
+export const BOUNCE_CAPABILITY = 'global illumination and surface atlas'
 /** Named approximations of the bounce, published in the diagnostic (P5). */
 const BOUNCE_APPROXIMATIONS = [
-  'the world is lit by the screen probes, which trace the global distance field and read the radiance cache for what lies past it: the cache holds a map of the light by direction in each world probe, so a detail smaller than a probe cell reaches a pixel only through the screen probes and their short-range occlusion',
+  'the world is lit by the view probes, which trace the world field and read the probe cache for what lies past it: the cache holds a map of the light by direction in each world probe, so a detail smaller than a probe cell reaches a pixel only through the view probes and their near occlusion',
   'a frame traces a fixed budget of probe maps (`probesPerFrame`, in the cost of a whole map each: a quarter for a probe past the downsample distance) whatever the time the pass takes: a slow device lowers the count, nothing lowers it for it',
-  'a point no level holds a probe for reads no radiance cache: the sky light, where one shines, is all it gets',
-  'a probe is given to a cell only once the screen probes of the last image stood in it, and traced a few images after: a view that turns finds the cells it turns to unanswered for an instant',
+  'a point no level holds a probe for reads no probe cache: the sky light, where one shines, is all it gets',
+  'a probe is given to a cell only once the view probes of the last image stood in it, and traced a few images after: a view that turns finds the cells it turns to unanswered for an instant',
   'the pool holds a fixed count of probes: past it a cell asked for goes unanswered until a probe is given back',
   'a probe is traced again at every image the budget has room for, and the series closes, the frame holding, once every probe has been traced since the lights last changed',
-  "the sky reaches the radiance cache through the sky light's cube alone: a scene with no sky light has none to give",
-  "a pixel reads its indirect light from the screen probes, one a tile of pixels; where they cast none (level off, no lit image yet), it reads the sky light's irradiance",
+  "the sky reaches the probe cache through the sky light's cube alone: a scene with no sky light has none to give",
+  "a pixel reads its indirect light from the view probes, one a tile of pixels; where they cast none (level off, no lit image yet), it reads the sky light's irradiance",
   'a lamp, a sky light or a surface that gives light rigs the probes, and they stay when the last goes: a world lit by its emissive surfaces alone bounces their light',
   'a capture of the scene that lights it has no global illumination in a world with no lamp, as the reference allows none in such a view; in a world with a lamp it still reads the probes, and its eye moves them',
-  'a screen probe ray the last lit image does not answer, and the scene trace does not, reads the radiance cache, traced over the frames at the budget of the level, so what is far is as the maps hold it, a few images late; and a surface that moved gives its pixel no history that image',
+  'a view probe ray the last lit image does not answer, and the scene trace does not, reads the probe cache, traced over the frames at the budget of the level, so what is far is as the maps hold it, a few images late; and a surface that moved gives its pixel no history that image',
   "a probe's map is traced from the diagonal of its cell out, so what lies within it is the screen's and the scene trace's to give, never the map's",
 ]
 
@@ -95,7 +95,7 @@ const runningBoxes = (rt: WebgpuPagesRuntime) =>
   rt.run.gpuSelection?.placementBoxes() ?? NO_PLACEMENT_BOXES
 
 /** The probes' pool, allocated over the extent of the placements, its levels following the eye; the
- *  rays march the global distance field. Made by the bounce's code (`bounceCode`): none while it is
+ *  rays march the world field. Made by the bounce's code (`bounceCode`): none while it is
  *  absent — its arrival asks the rig again at the next frame's entry (`askBounce`, its ask). The probes follow the placements of the cut that runs,
  *  read through the runtime (`runningBoxes`): no closure names the cut they were rigged over —
  *  every closure made here shares one scope, so one that named it kept it, and with it each of its
@@ -115,7 +115,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
       selection.placementExtent(),
       { boxes: () => runningBoxes(rt) },
       () => lights.buffer!,
-      () => screenProbeSettingsOf(rt),
+      () => viewProbeSettingsOf(rt),
       { phase: () => lightingPhase(rt) },
     )
     .then((probes) => {
@@ -127,7 +127,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
       }
       bounce.probes = probes
       grantCapability(rt.capabilities, BOUNCE_CAPABILITY)
-      rt.run.gate.resourcesChanged(CAUSE.screenProbes)
+      rt.run.gate.resourcesChanged(CAUSE.viewProbes)
       publish(rt)
     })
     .catch((error: unknown) => {
@@ -176,8 +176,8 @@ export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * code that had not arrived as the preparation ended, or a rig owed after the first image (`WebgpuBounceState.waking`), woken once its code holds what its images
  * bounce by — the probes rigged, or none owed (`bounceRigOwed`): a rig refused (`reason`, which owes none: `bounceHasLight`), no lamp, sky
  * light nor surface that gives light, a view that draws none, the host's word off —, and what the image's
- * gather reads answered (`kernelsAnswered`: the screen probes' kernels, the irradiance field's probes, the reservoirs' kernels, asked by
- * its ask, `askScreenProbes`, `askGatherAhead`). The images before drew the module
+ * gather reads answered (`kernelsAnswered`: the view probes' kernels, the diffuse grid's probes, the reservoirs' kernels, asked by
+ * its ask, `askViewProbes`, `askGatherAhead`). The images before drew the module
  * off's, no frame held; the waking is told once, as a resource change, so a view at rest draws again, bounced. Asked by the bounce's
  * code at each frame's entry, after the rig and the kernels it asks (`askBounce`): nothing where the session is not waking.
  */
@@ -206,7 +206,7 @@ function publish(rt: WebgpuPagesRuntime) {
     refusedMarks: probes?.stats.refused ?? null,
     tableBytes: probes?.bytes ?? null,
     // The probes a frame traces, those never traced first, and the last duration of the pass.
-    probesPerFrame: screenProbeSettingsOf(rt).cache.budget,
+    probesPerFrame: viewProbeSettingsOf(rt).cache.budget,
     passMs: probes ? bounce.passMs : null,
     unavailable: bounce.reason,
     approximations: BOUNCE_APPROXIMATIONS,
@@ -224,6 +224,6 @@ export function syncBouncePlacements(rt: WebgpuPagesRuntime) {
   // The volume's own cache reads no placements of its own: it follows the moves the world's probes saw.
   if (probes.sync()) {
     bounceCode(rt)?.restartTranslucencyCache(rt.bounce)
-    restartIrradianceField(rt.bounce)
+    restartDiffuseGrid(rt.bounce)
   }
 }

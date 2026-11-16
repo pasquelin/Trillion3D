@@ -1,7 +1,7 @@
 // The distance fields' own frame wiring on the fake device (`frame.ts`), over placements of one
 // mesh's field whose mips hold no brick: what the tests of a frame's images make it of.
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createShadowMobility } from '../shadows/casters/mobility.ts'
@@ -27,7 +27,7 @@ const field = {
   min: [-1, -1, -1],
   max: [1, 1, 1],
   mips: [mip([1, 1, 1]), mip([1, 2, 1]), mip([2, 2, 1])],
-} as unknown as MeshDistanceField
+} as unknown as MeshField
 
 /** The frame's own wiring over `count` placements on the fake device, the `k`th at `at(k)` metres:
  *  an image, and how many times it asked whether one moves. */

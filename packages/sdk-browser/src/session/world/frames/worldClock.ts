@@ -15,12 +15,12 @@ const MAX_TIME_DILATION = 20
 export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's
-     *  `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world
+     *  `time`, clip, sequence, particle, physics step, avatar's controller step or sound of the world
      *  moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.
      *  @defaultValue false */
     paused: flagSetting('paused', false),
     /** How fast the world's time runs against the real time, a factor of no unit, as Unreal's
-     *  (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world
+     *: 0.25 is a slow motion, every clocked part of the world
      *  slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20,
      *  Unreal's global bounds. Takes a number from 0.0001 to 20. @defaultValue 1 */
     timeDilation: numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
@@ -36,13 +36,13 @@ const ruled = <T>(name: keyof typeof WORLD_CLOCK_RULES, value: T) =>
 const READ = new Float64Array(1)
 
 /**
- * THE WORLD'S CLOCK (`world.clock`), Unreal's world time (`UWorld::TimeSeconds`): the seconds the
+ * THE WORLD'S CLOCK (`world.clock`), Unreal's world time: the seconds the
  * world lived, which its frames step every clocked part of it by — a material graph's `time` and
  * the exposure's adaptation, the clips, the sequences, the particles, born and in flight, the
- * physics, a pawn's controller, the frame hooks' `delta` and `time`, and the world's sounds. Paused, it
+ * physics, a avatar's controller, the frame hooks' `delta` and `time`, and the world's sounds. Paused, it
  * stands and every one of them with it, as Unreal's `SetGamePaused`: the world is still drawn, its
  * camera moved by the page or a gesture, the image's own clock runs. Dilated, a real second lives `timeDilation` of the
- * world's (`AWorldSettings::TimeDilation`, `SetGlobalTimeDilation`). Each frame's real seconds —
+ * world's (`SetGlobalTimeDilation`). Each frame's real seconds —
  * the display's interval, bounded after a pause of the loop, or the fixed time step — are mapped
  * here, from the time and real seconds of its last change: never a sum of dilated steps that
  * drifts. The time only moves on, as Unreal's: no seek, which no clocked part of the world could
@@ -74,7 +74,7 @@ export class WorldClock {
     return READ[0]
   }
   /** Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`,
-   *  clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a
+   *  clip, sequence, particle, physics step, avatar's controller step or sound of the world moves — a
    *  sound marked `ui` plays on —; the world is still drawn, its camera moved. @defaultValue false */
   get paused() {
     return this.#paused
@@ -86,7 +86,7 @@ export class WorldClock {
     this.#changed.emit(this)
   }
   /** How fast the world's time runs against the real time, a factor of no unit, as Unreal's
-   *  (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world
+   *: 0.25 is a slow motion, every clocked part of the world
    *  slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20,
    *  Unreal's global bounds. @defaultValue 1 */
   get timeDilation() {

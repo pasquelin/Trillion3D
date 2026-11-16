@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { SkyLightReadSet } from '../sky/read/engine.ts'
-import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { PT_ACCUMULATE_BINDINGS } from './accumulateProgram.ts'
 import {
   compactionDepthOf,

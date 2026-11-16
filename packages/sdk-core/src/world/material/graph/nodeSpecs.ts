@@ -30,12 +30,12 @@ const COLOUR = ['rgb', 'r', 'g', 'b', 'a', 'rgba']
 const PARAMETER = [...COLOUR, 'rg']
 
 /** The modes of a sparse volume read's level: the computed one, an absolute one, the computed plus a
- *  bias, or the one the coordinate's derivatives give (`ETextureMipValueMode`,
- *  `MaterialExpressionSparseVolumeTextureSample.h:35-45`). */
+ * bias, or the one the coordinate's derivatives give (
+ *). */
 export const SPARSE_MIP_MODES = ['none', 'level', 'bias', 'derivative'] as const
 
 /** How a coordinate past the volume's sides reads: the edge, wrapped around, or mirrored
- *  (`SVTADDRESSMODE_*`, `SparseVolumeTextureCommon.ush:14-16`). */
+ * (`SVTADDRESSMODE_*`). */
 export const SPARSE_ADDRESS_MODES = ['clamp', 'wrap', 'mirror'] as const
 
 /** The noise functions of a `noise` node: gradient noise of a simplex lattice (`simplex`) and of a
@@ -54,7 +54,7 @@ export const NOISE_FUNCTIONS = [
 /** The name of a noise function of a `noise` node. */
 export type NoiseFunction = (typeof NOISE_FUNCTIONS)[number]
 
-/** The functions of a `vectorNoise` node (Unreal's `EVectorNoiseFunction`): a random colour for each
+/** The functions of a `vectorNoise` node (Unreal's): a random colour for each
  *  unit cell of the lattice (`cellnoise`, `VNF_CellnoiseALU`), and the point nearest among the points
  *  jittered in the cells with its distance (`voronoi`, `VNF_VoronoiALU`) — the same point for every
  *  position of one Voronoi cell, the cell's identifier. */
@@ -175,7 +175,7 @@ export const NODE_SPECS = {
   }),
   desaturation: spec(['input', 'fraction'], ['input'], { luminance: [...SRGB_LUMINANCE] }),
   contrast: spec(['input', 'amount', 'pivot'], ['input'], { constAmount: 1, constPivot: 0.5 }),
-  // A call of a material function and its inputs: `functions.ts`. Its inputs are the function's.
+  // A call of a material part and its inputs: `functions.ts`. Its inputs are the function's.
   call: spec([], [], { function: '', outputs: 1 }),
   functionInput: spec(['preview'], [], {
     name: '',

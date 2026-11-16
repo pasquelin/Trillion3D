@@ -6,7 +6,7 @@ import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './localLayou
 export const localFogBlock = (slot: number | string) => `directLights.localFog[${slot}]`
 
 /**
- * THE LOCAL FOG VOLUMES, as the programs read them from the light buffer (`localLayout.ts`): how
+ * THE FOG SPHERES, as the programs read them from the light buffer (`localLayout.ts`): how
  * many the view draws, its switches, and each volume — a centre and a radius, a height axis, the
  * numbers of its law, its albedo and its emissive light.
  *
@@ -40,7 +40,7 @@ fn localFogAt(i:u32)->LocalFog{
 }`,
 )
 
-/** The lists of the local fog volumes over each tile, as a program that binds them at `b.tiles` reads
+/** The lists of the fog spheres over each tile, as a program that binds them at `b.tiles` reads
  *  them: a word, and how many words the buffer holds, which the view's tiling is checked against
  *  (`localFogTiled`); for a program that binds none, no word, so that the view is not tiled for it. */
 export const fogTilesWgsl = (b: { group: number; tiles?: number }): WgslDecl =>
@@ -110,7 +110,7 @@ fn localFogListVolume(list:u32,k:u32)->u32{
 )
 
 /**
- * THE LOCAL FOG VOLUMES SEEN ALONG A RAY (`localFogOver`): the light they scatter toward the eye and what
+ * THE FOG SPHERES SEEN ALONG A RAY (`localFogOver`): the light they scatter toward the eye and what
  * they let of the light behind pass, over a point at `toward` from the eye — a surface, a layer, the
  * far depth of the sky. Each volume of the list of the tile of the pixel `pixel` the point is seen in
  * (`localFogListAt`; the view's, where it is not tiled), the farthest first, lays its own over those
@@ -207,7 +207,7 @@ fn localFogInstance(f:LocalFog,toward:vec3f,dir:vec3f,excluded:f32)->vec4f{
  }
  return vec4f(light,kept);
 }
-/** The local fog volumes of the list \`list\` (\`localFogListAt\`, \`localFogListOver\`) over the point \`toward\` from
+/** The fog spheres of the list \`list\` (\`localFogListAt\`, \`localFogListOver\`) over the point \`toward\` from
  *  the eye: their light and what they let of the light behind pass, the farthest laid first.
  *  \`fogVolumeExclude\` (the program's own) says how far the fog's volume covers the ray, where the volumes
  *  are voxelised into it. */
@@ -228,10 +228,10 @@ fn localFogOverList(toward:vec3f,list:u32)->vec4f{
  }
  return vec4f(light,kept);
 }
-/** The local fog volumes over the point \`toward\`, seen in the pixel \`pixel\` of the view: the list of the tile
+/** The fog spheres over the point \`toward\`, seen in the pixel \`pixel\` of the view: the list of the tile
  *  the pixel lies in (\`localFogOverList\`). */
 fn localFogOver(toward:vec3f,pixel:vec2f)->vec4f{return localFogOverList(toward,localFogListAt(pixel));}
-/** The local fog volumes over the point \`toward\`, seen at its own screen place: the list of the tile it
+/** The fog spheres over the point \`toward\`, seen at its own screen place: the list of the tile it
  *  lies in, as a vertex finds it (\`localFogListOver\`); none where the view holds no volume. */
 fn localFogOverVertex(toward:vec3f)->vec4f{
  // No volume in the view: nothing to find the tile of, the projection is not worked out.
@@ -241,7 +241,7 @@ fn localFogOverVertex(toward:vec3f)->vec4f{
 )
 
 /**
- * THE LOCAL FOG VOLUMES IN THE FOG'S VOLUME (`localFogMedium`): what the volumes add to the medium of the
+ * THE FOG SPHERES IN THE FOG'S VOLUME (`localFogMedium`): what the volumes add to the medium of the
  * cell at `position` (relative to the eye), a cell whose front is `distanceFront` from the eye and
  * back `distanceBack`, over the volumes of the list of the tile its centre lies in (`localFogListOver`).
  * Nothing before the cell's back passes the view's start distance. A volume adds

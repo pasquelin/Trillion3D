@@ -1,7 +1,7 @@
 /**
  * THE MATERIAL SLOTS OF A COMPILED MODEL, AND WHAT ONE PLACEMENT WEARS IN THEM: Unreal's material
  * list of a static mesh component — a slot per material of the mesh, an override per component,
- * the mesh's own where none is set (`UMeshComponent::OverrideMaterials`).
+ * the mesh's own where none is set.
  *
  * A slot is a material of the model's table that one of its drawn meshes wears, named by its rank
  * there — the id `world.materials()` lists it by — and its name in the file. A placement keeps the

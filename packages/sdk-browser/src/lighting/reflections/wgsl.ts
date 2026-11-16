@@ -3,26 +3,26 @@
  * traced in two stages (`reflectionStagesWgsl`) by the image's compute pass (`../../modules/reflections/trace/trace.ts`) for the opaque
  * surfaces and the transparents' front surface (`frontLayer.ts`); the blended surfaces and the water
  * read its answer, or its last stage alone (`weight.ts`) — and it reads
- * what the view holds: its depth, the previous lit image of the same view, the global distance field and the surface
- * cache, and the environment. Each stage ends a ray in a hit or a miss, never in part: a hit is final, a miss goes
+ * what the view holds: its depth, the previous lit image of the same view, the world field and the surface
+ * atlas, and the environment. Each stage ends a ray in a hit or a miss, never in part: a hit is final, a miss goes
  * to the next stage, from the distance it reached:
  *
  * - the screen (`reflectionSeen`): the previous lit image, at the point the ray meets in the depth;
- * - the scene (`reflectionSceneTrace`): the global distance field marched from where the screen stopped knowing the
- *   ray, then the light of the surface it meets read in the surface cache's final lighting, one
+ * - the scene (`reflectionSceneTrace`): the world field marched from where the screen stopped knowing the
+ *   ray, then the light of the surface it meets read in the surface atlas's final lighting, one
  *   ray a lobe the screen missed, in the trace's scene stage alone, whose group binds both
  *   (`REFLECTION_FIELD_WGSL`, `REFLECTION_SURFACE_HIT_WGSL`); or, where the scene has acceleration structures, the scene's triangles traced
- *   instead (`sceneTraceHardware.ts`, the scene stage's other program: its group binds the cut's tables and the surface cache, its third the
+ *   instead (`sceneTraceHardware.ts`, the scene stage's other program: its group binds the cut's tables and the surface atlas, its third the
  *   scene trace); a forward fragment reads the trace's front layer, or the environment;
  * - the environment (`reflectionEnvironment`, `reflectionField`): the sky the scene shows along the ray, or else the
  *   background the screen draws around the scene, as radiance, the last word — for a ray whose fate the scene did not settle, and
  *   for the share of a lobe too rough to trace, which the last pass (`bilateralWgsl.ts`) blends with the ray's answer by the lobe's share
- *   (`reflectionTraceShare`) and the opaque resolve takes from the screen probes instead (`resolvedIndirect`).
+ *   (`reflectionTraceShare`) and the opaque resolve takes from the view probes instead (`resolvedIndirect`).
  *
  * The chain reads no history of its own, so two images of a still view — its turn held — give the same bits.
  *
  * - `visibility/hiz/gpu/screenMarch.ts`: the engine's hierarchical march of the depth pyramid, and where it hits;
- * - `sceneTrace.ts`: the scene's answer (`../surfaceCache/hitWgsl.ts`: the light of the surface its march meets);
+ * - `sceneTrace.ts`: the scene's answer (`../surfaceAtlas/hitWgsl.ts`: the light of the surface its march meets);
  *   `sceneTraceHardware.ts`: the same answer from the scene's triangles;
  * - `field.ts`: the lobe and the environment;
  * - `weight.ts`: what a surface keeps of the radiance, and how each program binds it;
@@ -44,7 +44,7 @@ import { REFLECTION_FIRST_PERSON_WGSL } from './firstPerson.ts'
 /** The chain's last stage (`reflectionField`), what a lobe reflects where neither the screen nor the scene answered: the radiance
  *  around the scene through the lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray — what a
  *  ray the scene did not settle reaches, and what the share of a lobe too rough to trace reflects of the environment: its light bounced
- *  is the screen probes' (`resolvedIndirect`). The trace's rays end on it, and a forward fragment that is not the front surface reads
+ *  is the view probes' (`resolvedIndirect`). The trace's rays end on it, and a forward fragment that is not the front surface reads
  *  it alone (`forwardTrace`, `weight.ts`). */
 export const REFLECTION_FIELD_STAGE_WGSL = wgslBlock(
   'REFLECTION_FIELD_STAGE_WGSL',
@@ -123,8 +123,8 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  * - `reflectionSceneStage`: what the screen missed of a ray cast from the grid texel `coord`, the scene's answer (`reflectionSceneTrace`) from where the
  *   screen stopped knowing it, then, where the march saw the ray leave the scene (`open`), what the screen shows past the field
  *   (`reflectionDistant`, where the setting is on, told how far the screen walked the ray, `begin`: none for a ray that reads the
- *   radiance cache, nor for one the screen walked as far) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
- *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no card lights takes the lit image where it holds the point, else the sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
+ *   probe cache, nor for one the screen walked as far) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
+ *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no imprint lights takes the lit image where it holds the point, else the sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
  *
  * `stored`: the depth the last image kept is bound as a read-only storage texture (`reflectionPastWgsl`), as the scene stage through the scene's triangles reads it.
  *

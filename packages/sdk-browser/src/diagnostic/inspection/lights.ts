@@ -1,7 +1,7 @@
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { vsmLightSeen, vsmSeenPlanes } from '../../lighting/shadows/vsm/seenLights.ts'
+import { pagedShadowLightSeen, pagedShadowSeenPlanes } from '../../lighting/shadows/pagedShadow/seenLights.ts'
 import { lightDrawViewOf, type LightDrawSettings } from '../../lighting/lightDrawRange.ts'
 import type { InspectedLight } from './types.ts'
 
@@ -9,7 +9,7 @@ const copy = (v?: readonly number[]): [number, number, number] | undefined =>
   v && [v[0], v[1], v[2]]
 
 /** Every light of `store`, and whether its reach meets the view of `cam` over `size` pixels and the
- *  view draws it (`settings`): the test that spares an unseen light its shadow map (`vsmLightSeen`). */
+ *  view draws it (`settings`): the test that spares an unseen light its shadow map (`pagedShadowLightSeen`). */
 export function inspectedLights(
   store: SceneLightStore,
   cam: Pick<EngineCamera, 'view' | 'projection' | 'eye' | 'perspective' | 'fov' | 'aspect'>,
@@ -17,7 +17,7 @@ export function inspectedLights(
   settings: LightDrawSettings,
 ): InspectedLight[] {
   const draw = lightDrawViewOf(cam, store, settings)
-  const planes = vsmSeenPlanes(
+  const planes = pagedShadowSeenPlanes(
     new Float64Array(FRUSTUM_PLANE_VALUES),
     cam.view,
     cam.projection,
@@ -35,7 +35,7 @@ export function inspectedLights(
       direction: copy(light.direction),
       range: light.range,
       castsShadow: light.castsShadow,
-      seen: vsmLightSeen(light, slot, planes, draw),
+      seen: pagedShadowLightSeen(light, slot, planes, draw),
     })
   }
   return lights

@@ -28,7 +28,7 @@ const keyOf = (direct: DirectLightResources) =>
   [bounceOf(direct), !!direct.narrow, cutsIn(direct)] as const
 
 /** The whole ask of the lit program a frame bound to `direct` makes (`litResolver`), THE ONE KEY of `bind`, `awaited`, the per-light and bounce asks: its key, the failure hearer, the sky light's occlusion
- *  and the capsule shadows as planned for the frame (`DirectLightResources.skyPlanned`), the toon data. */
+ *  and the body shadows as planned for the frame (`DirectLightResources.skyPlanned`), the toon data. */
 const litKeyOf = (direct: DirectLightResources, onFailure?: (error: unknown) => void) =>
   [
     ...keyOf(direct),
@@ -90,7 +90,7 @@ type Statics = {
   litComposed(): Composer | undefined
   fog(): ReturnType<typeof createHeightFogPass> | undefined
   askFog(): void
-  /** The volumetric lightmap's light pass, made at the first lit image that has a lightmap
+  /** The baked light volume's light pass, made at the first lit image that has a lightmap
    *  (`lightPass`). */
   volumetricLight(): ReturnType<typeof createVolumetricLightPass>
   /** Gives back the target that pass left the light in, its pipeline kept, where it was made: the baked
@@ -238,8 +238,8 @@ function viewSetters(state: LightingState, view: DeferredView) {
     setSubsurfaceDistance: view.writeSubsurfaceDistance,
     /** How the lit passes apply the ambient occlusion of this image (`writeAmbientOcclusion`). */
     setAmbientOcclusion: view.writeAmbientOcclusion,
-    /** How the indirect pass reads the screen probes' history of this image (`writeScreenProbes`). */
-    setScreenProbes: view.writeScreenProbes,
+    /** How the indirect pass reads the view probes' history of this image (`writeViewProbes`). */
+    setViewProbes: view.writeViewProbes,
     /** What the lit passes' contact shadows' rays read of the view (`writeContactShadows`). */
     setContactShadows: view.writeContactShadows,
     /** The look of the light a surface reflects (`writeReflectionLook`). */
@@ -251,7 +251,7 @@ function viewSetters(state: LightingState, view: DeferredView) {
  *  once a pipeline swapped in lands, as when a lit program does. */
 function variantAsks(variants: ContractVariants, onReady?: () => void) {
   const landing: LandingGate = { resourcesChanged: () => onReady?.() }
-  // The program a frame is lent with the probes named, as the bind will pick it (`litResolver`): the table of its capsule shadows and of the toon choice, no sky occlusion with a bounce.
+  // The program a frame is lent with the probes named, as the bind will pick it (`litResolver`): the table of its body shadows and of the toon choice, no sky occlusion with a bounce.
   const bounceProgram = (
     direct: DirectLightResources,
     toon: boolean,
@@ -341,7 +341,7 @@ function compositionCalls(
   }
 }
 
-/** The volumetric lightmap's light pass as the baked light module reads it
+/** The baked light volume's light pass as the baked light module reads it
  *  (`../../modules/bakedLight/frame.ts`). */
 const volumetricLightCalls = (statics: Statics) => ({
   /** The pass's pipeline, the pass made at the first ask: one of the programs no image reads the
@@ -490,14 +490,14 @@ function lightPass(
     // The lightmap's light on the pixels, left in a texture the indirect pass reads (`volumetricLightPass.ts`):
     // none while its pipeline compiles, or where the image reads no lightmap.
     direct.volumetricLight = undefined
-    if (direct.volumetricLightmap) {
+    if (direct.bakedLightVolume) {
       const gather = statics.volumetricLight()
       if (gather.ready)
         direct.volumetricLight = gather.draw(
           encoder,
           surface,
           depth,
-          direct.volumetricLightmap,
+          direct.bakedLightVolume,
           width,
           height,
         )
@@ -632,7 +632,7 @@ function fogPass(
   }
 }
 
-/** The lighting's `fogBehindWater`: the fog over the scene without the single-layer water, at the depths the water pass's copy holds, from the
+/** The lighting's `fogBehindWater`: the fog over the scene without the thin water, at the depths the water pass's copy holds, from the
  *  resources the frame was bound to; nothing while the fog pass is not asked or compiled. */
 function fogBehindWaterPass(
   state: LightingState,

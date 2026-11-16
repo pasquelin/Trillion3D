@@ -7,7 +7,7 @@ import { skyLightColorScale, skyLightReady, skyLightStateOf } from './skyLightSt
 
 /**
  * The light's read uniform written for the view drawn now (`writeSkyLightRead`), after the capture's
- * step of the image, and again once the occlusion is drawn: the surface cards and the bounce read its
+ * step of the image, and again once the occlusion is drawn: the surface imprints and the bounce read its
  * light and cube words, the indirect pass the occlusion's (`mode`, `indirectPassWgsl.ts`). The words: the light's colour, black where the view's `skyLighting` override is off, the
  * cube of the ready capture, its last mip and the layer of it that is ready, and, for a real-time
  * capture, the inverse of the pre-exposure it is written with. Nothing while no cube is ready: the

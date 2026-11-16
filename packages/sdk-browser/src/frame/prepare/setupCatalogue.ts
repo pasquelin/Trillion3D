@@ -4,7 +4,7 @@ import { createBlendCopyRecord } from '../../geometry/cluster/blendCopyRecord.ts
 import type { EngineContext } from '../../session/engine/types.ts'
 import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { resolveSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { distanceFieldMeshes } from '../../lighting/distanceField/fieldsLoad.ts'
 import { indexPagesByUrl } from '../../geometry/selection/requests.ts'
@@ -24,8 +24,8 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
     allowMissing: true,
     distanceFieldMeshes: distanceFieldMeshes(context.distanceFields),
     runtimeDistanceFields: !!resolveSetting(
-      GLOBAL_DISTANCE_FIELD_RULES.runtimeMeshDistanceFields,
-      context.runtimeMeshDistanceFields,
+      WORLD_FIELD_RULES.runtimeMeshFields,
+      context.runtimeMeshFields,
     ),
     // A source with a page no visibility identifier addresses is left out by name, and the open
     // goes on with the others: reported, never thrown (`unaddressedPage`).

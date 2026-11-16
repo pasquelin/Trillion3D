@@ -5,5 +5,5 @@
 export const SEQUENCE_LAYER = 100
 
 /** The most a sound's time may stray from the head's before it is sought again, in seconds:
- *  Unreal's `Sequencer.Audio.MaxDesyncTolerance`. */
+ *  Unreal's `SequenceEditor.Audio.MaxDesyncTolerance`. */
 export const MAX_DESYNC = 0.5

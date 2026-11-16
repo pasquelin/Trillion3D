@@ -1,6 +1,6 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { HairDeepShadowLight, HairDeepShadowSettings } from './deepShadowMath.ts'
-import type { HairLutSettings } from './hairLutPass.ts'
+import type { HairTableSettings } from './hairLutPass.ts'
 import type { HairRasterSettings } from './rasterModes.ts'
 import type { HairShadowInputs } from './shadowCasters.ts'
 
@@ -99,7 +99,7 @@ export interface HairFrameInputs {
   }
   /** The table of the fibre's scattering the strands are lit with (`hairLut*`) and the components of the BSDF
    *  (`HAIR_COMPONENT` bits, `hairComponent*`); none for the frame hook of a proof, which lights nothing. */
-  readonly lut?: HairLutSettings
+  readonly lut?: HairTableSettings
   readonly components?: number
   /** The filter of the shadow the strands cast on the surfaces and how its voxel rays are jittered (`hairDeepShadowMaskKernelType`, `hairDeepShadowRandomType`). */
   readonly surfaceShadow?: { readonly kernelType: number; readonly randomType: number }
@@ -131,8 +131,8 @@ export interface HairFrameInputs {
   readonly coverageMapping?: boolean
   /** The compute raster's settings (`hairVisibilityNaiveRaster`, `hairVisibilityTileCompaction`, `hairVisibilityClassification` and the sizes of its passes); the reference's where none (a proof's), filled in place each image. */
   readonly raster?: HairRasterSettings
-  /** The coverage from which a pixel writes the custom depth (`hairCustomDepthCoverageThreshold`), none while the strands render none (`hairRenderCustomDepth`). */
-  readonly customDepthCoverage?: number
+  /** The coverage from which a pixel writes the marked depth (`hairMarkedDepthCoverageThreshold`), none while the strands render none (`hairRenderMarkedDepth`). */
+  readonly markedDepthCoverage?: number
   /** The curve raster pipeline's settings (`renderCurve` with `renderCurveSwRaster`, `renderCurveRasterNumBinners`, `renderCurveRasterNumRasterizers`, `renderCurveRasterMinCoverage`), none while it is off. */
   readonly renderCurve?: {
     readonly binners: number

@@ -209,7 +209,7 @@ fn spFarOf(P:vec3f,d:vec3f,size:f32)->SpFar{
 }`
 
 /**
- * THE RADIANCE CACHE AS A SCREEN PROBE READS IT: the light the world's probes hold along a direction, interpolated between the
+ * THE PROBE CACHE AS A VIEW PROBE READS IT: the light the world's probes hold along a direction, interpolated between the
  * eight probes round the point (`spCacheSample`), their final maps `sp.cache.y` texels a side read at `cacheFinal` (with
  * `sp.cache.z` levels of detail), the distances their rays went and, where the sky is kept apart, the share of their rays that left
  * the scene at `cacheRaw` and `cacheSky`. The caller names the three bindings.

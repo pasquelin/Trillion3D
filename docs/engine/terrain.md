@@ -94,4 +94,4 @@ character's listener (`character.cpp`); friction and restitution combine per sub
 
 **Streaming.** `streaming.ts`: a present component is held while its box, seen from above, lies
 within `loadingRange` of the eye or a source, and let go 10 % past it (`UNLOAD_MARGIN`), as the world
-partition's `hashSet` grids load by a range on the ground. An absent component is let go at once.
+grid's `hashSet` grids load by a range on the ground. An absent component is let go at once.

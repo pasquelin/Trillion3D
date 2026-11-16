@@ -8,8 +8,8 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 
 /**
  * THE ONE DOOR TO THE MATERIAL GRAPH'S COMPILER for the passes that compile a graph they draw: a
- * surface's program (`surfaceProgram.ts`), the image's pass (`postProgram.ts`), the light function's
- * atlas (`graphSlot.ts`), the fog's voxels (`voxelGraph.ts`), the heterogeneous volumes
+ * surface's program (`surfaceProgram.ts`), the image's pass (`postProgram.ts`), the light pattern's
+ * atlas (`graphSlot.ts`), the fog's voxels (`voxelGraph.ts`), the density volumes
  * (`liveShadingState.ts`) and the decals (`decalProgram.ts`). None of them imports the compiler
  * (`compile.ts`): it is the code of the `materialGraph` family (`graphCode.ts`,
  * `../../session/host/families.ts`), which a page whose scene holds no graph never downloads.

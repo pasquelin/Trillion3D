@@ -23,7 +23,7 @@ import {
 import { createSlotOrder } from '../../../gpu/sort/slotOrder.ts'
 
 /**
- * Physical pool of an atlas: an array-texture of 30×30-tile layers, at the size the host budget
+ * Page pool of an atlas: an array-texture of 30×30-tile layers, at the size the host budget
  * gives — never at that of the scene. What a scene asks beyond that waits for a less-looked-at
  * tile to free. A budget change replaces the pool with another (`../atlas/atlasResize.ts`),
  * which takes its places back through `adopt`.

@@ -7,7 +7,7 @@ import { createDfaoState, type DfaoState } from './frame.ts'
 import { DFAO_READ_WORDS } from './readWgsl.ts'
 
 /**
- * WHAT THE FRAME KEEPS OF THE SKY LIGHT'S DISTANCE-FIELD OCCLUSION (`DistanceFieldFrameState.occlusion`): the
+ * WHAT THE FRAME KEEPS OF THE SKY LIGHT'S FIELD-SKY OCCLUSION (`DistanceFieldFrameState.occlusion`): the
  * view's resources (`DfaoState`), the number of the last image it was drawn at (`seen`: the view's camera of the image before is
  * its history's camera where that is the image — `cameraSeen`), the temporal revision it was drawn at, and what
  * this image leaves for the lighting — the buffers the lit pass reads the image from (`read`, none where nothing was

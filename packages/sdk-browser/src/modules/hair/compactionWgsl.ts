@@ -18,7 +18,7 @@ import {
   HAIR_NODE_OFFSET_MASK,
   HAIR_TILE_ALL,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   HAIR_TRANSMITTANCE_FORMAT,
   type HairSampleCount,
 } from './visibilityMath.ts'
@@ -42,7 +42,7 @@ const compactFindText = (samples: HairSampleCount) => `struct Found{id:u32,count
 var<workgroup> allocCount:atomic<u32>;
 var<workgroup> allocBase:u32;
 var<workgroup> allocFits:u32;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairCompact(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairCompact(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  if(lane==0u){atomicStore(&allocCount,0u);}
  workgroupBarrier();
  let rank=flatIndex(block,blocks,1u);

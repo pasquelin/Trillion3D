@@ -56,7 +56,7 @@ export function multiplyQuaternion(out: Float64Array, a: ArrayLike<number>, b: A
   return out
 }
 
-/** `a · b` on the four components read at `aAt` and `bAt`, summed `x, y, z, w` left to right. */
+/** `a · b` on the four components read at `aAt` and, summed `x, y, z, w` left to right. */
 export function dotQuaternion(a: ArrayLike<number>, b: ArrayLike<number>, aAt = 0, bAt = 0) {
   return (
     a[aAt] * b[bAt] + a[aAt + 1] * b[bAt + 1] + a[aAt + 2] * b[bAt + 2] + a[aAt + 3] * b[bAt + 3]

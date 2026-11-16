@@ -11,8 +11,8 @@ test('a hold dropped leaves the fog untraced for the image: no kernel, no lights
   hold.dispose()
   const rt = {
     run: { frame: 5 },
-    lights: { vsm: { state: { maps: { shadows: {} } } } },
-    surfaceCache: { lighting: { sceneTrace: { maskHold: hold }, rays: { frame: 5 } } },
+    lights: { pagedShadow: { state: { maps: { shadows: {} } } } },
+    surfaceAtlas: { lighting: { sceneTrace: { maskHold: hold }, rays: { frame: 5 } } },
   } as unknown as WebgpuPagesRuntime
   const into = {
     tracedLights: undefined,

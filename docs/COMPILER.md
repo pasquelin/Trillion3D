@@ -47,14 +47,14 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 ## Distance fields
 [compiler/distance-fields.md](compiler/distance-fields.md)
 
-## Mesh cards
-[compiler/mesh-cards.md](compiler/mesh-cards.md)
+## Mesh imprints
+[compiler/mesh-imprints.md](compiler/mesh-imprints.md)
 
 ## Ray tracing
 [compiler/ray-tracing.md](compiler/ray-tracing.md)
 
-## Volumetric lightmap
-[compiler/volumetric-lightmap.md](compiler/volumetric-lightmap.md)
+## Baked light volume
+[compiler/baked-light-volume.md](compiler/baked-light-volume.md)
 
 ## Ragdoll
 [compiler/ragdoll.md](compiler/ragdoll.md)
@@ -96,4 +96,4 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 [compiler/adding-a-format.md](compiler/adding-a-format.md)
 
 ## Internals
-[compiler/internals.md](compiler/internals.md): `volumetric-lightmap.bin` — the baked indirect light (stage `volumetric-lightmap`) · `lights.json` — the lamps of the source file · …
+[compiler/internals.md](compiler/internals.md): `volumetric-lightmap.bin` — the baked indirect light (stage `baked-light-volume`) · `lights.json` — the lamps of the source file · …

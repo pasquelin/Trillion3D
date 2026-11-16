@@ -6,10 +6,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
-import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
-import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
-import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../pagedShadow/mapSettings.ts'
+import { PAGED_SHADOW_UNIT_PER_CM } from '../pagedShadow/constants.ts'
+import { pagedShadowLayout } from '../pagedShadow/layout.ts'
+import { pagedShadowSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import {
   CLASSIC_VEC4S,
   classicBiasWord,
@@ -17,7 +17,7 @@ import {
   type ClassicSettings,
   type ClassicSun,
 } from './classicView.ts'
-import { VSM_PROJECTION_LIGHT_STRUCT } from '../vsm/projection/projectionView.ts'
+import { PAGED_SHADOW_PROJECTION_LIGHT_STRUCT } from '../pagedShadow/projection/projectionView.ts'
 import { CLASSIC_PCF_WGSL } from './pcfWgsl.ts'
 import {
   DEFAULT_SUN_CASCADES,
@@ -26,8 +26,8 @@ import {
   type ViewCascadeSettings,
 } from './cascadeSplits.ts'
 
-const program = vsmSunsProjectionWgsl(
-  vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
+const program = pagedShadowSunsProjectionWgsl(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
 )
 const pcf = shaderRun<{
   classicSharpened: (visibility: number, sharpen: number) => number
@@ -68,7 +68,7 @@ test('a light’s two bias factors and its sharpening pack in a word the shader 
 })
 
 test('the word rides in a word lane: a slope of 4 or 2, whose bits are a NaN’s or a subnormal’s, reaches the shader whole', () => {
-  assert.ok(VSM_PROJECTION_LIGHT_STRUCT.includes('sourceWord:u32,'), 'never a float lane')
+  assert.ok(PAGED_SHADOW_PROJECTION_LIGHT_STRUCT.includes('sourceWord:u32,'), 'never a float lane')
   const nan = classicBiasWord(1, 4, 0.5)
   assert.ok(Number.isNaN(new Float32Array(new Uint32Array([nan]).buffer)[0]), 'a NaN’s bits')
   const [bias, slope, sharpen] = unpacked(nan)
@@ -108,23 +108,23 @@ test('a sun’s shadow fades out over the last share of its reach: its cascades�
 
 test('the view’s block holds each sun’s fade-out, its start and inverse length in the shader’s units', () => {
   const out = new Float32Array(4 * CLASSIC_VEC4S)
-  const noField = { ...VSM_DEFAULT_SHADOWS, distanceFieldShadowing: false }
+  const noField = { ...PAGED_SHADOW_DEFAULT_SHADOWS, distanceFieldShadowing: false }
   writeView(out, [{ mapId: 3 }], noField)
-  assert.ok(Math.abs(out[6]! - 36000 * VSM_UNIT_PER_CM) < 1e-3)
-  assert.ok(Math.abs(out[7]! - 1 / (4000 * VSM_UNIT_PER_CM)) < 1e-6)
+  assert.ok(Math.abs(out[6]! - 36000 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
+  assert.ok(Math.abs(out[7]! - 1 / (4000 * PAGED_SHADOW_UNIT_PER_CM)) < 1e-6)
   // A sun at its defaults has a distance-field cascade to 512 m where the view draws one: its end is the shadow's.
-  writeView(out, [{ mapId: 3 }], VSM_DEFAULT_SHADOWS)
-  assert.ok(Math.abs(out[6]! - 46080 * VSM_UNIT_PER_CM) < 1e-3)
+  writeView(out, [{ mapId: 3 }], PAGED_SHADOW_DEFAULT_SHADOWS)
+  assert.ok(Math.abs(out[6]! - 46080 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
   writeView(out, [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fieldDistance: 60000 } }], {
-    ...VSM_DEFAULT_SHADOWS,
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
     distanceFieldShadowing: true,
-    distanceFieldShadowQuality: 1,
+    fieldShadowQuality: 1,
   })
-  assert.ok(Math.abs(out[6]! - 54000 * VSM_UNIT_PER_CM) < 1e-3)
+  assert.ok(Math.abs(out[6]! - 54000 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
   writeView(out, [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fadeoutFraction: 0 } }], noField)
   assert.equal(out[7], 0)
   // The sun's classic trace reads its fade-out from that slot.
   assert.ok(
-    program.includes('return classicFadedOut(visible,depth,vsmView.classic[2u*slot+1u].zw);'),
+    program.includes('return classicFadedOut(visible,depth,pagedShadowView.classic[2u*slot+1u].zw);'),
   )
 })

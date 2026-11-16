@@ -36,7 +36,7 @@ export function holdReach(rt: WebgpuPagesRuntime, rank: number, reach: number) {
   const root = rt.layout.selectionRoots[rank],
     held = boundedReach(reach)
   // The shadows' words of the placement hold the deformation's part alone (`rootWords.ts`), for the
-  // maps that do not grow its bounds by the offsets' (`vsmOffsetGrows`).
+  // maps that do not grow its bounds by the offsets' (`pagedShadowOffsetGrows`).
   if (root.deformReach !== held) rt.lights.mobility.touch(rank)
   root.deformReach = held
   return sendReach(rt, rank, root)

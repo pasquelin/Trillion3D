@@ -10,7 +10,7 @@ import type { Uses } from './uses.ts'
  * world's clock does — paused or dilated —, or a world's real seconds on a fixed time step. A `time` node
  * reads the first, or, with `ignorePause` set, the second; the panner and the rotator read the first.
  * Taken once at the start of an image (`takeGraphClocks`) and read by every pass of it — the opaque
- * resolve, the transparent pass, the fog's voxelisation, the light functions' atlas, the rasters —
+ * resolve, the transparent pass, the fog's voxelisation, the light patterns' atlas, the rasters —
  * so that all of them read one value.
  */
 export interface GraphClocks {

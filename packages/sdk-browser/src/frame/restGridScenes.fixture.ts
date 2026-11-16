@@ -96,7 +96,7 @@ function clocked(output: ClockedOutput) {
   return G.standardSurface({ graph: g, maxWorldPositionOffset: 0.3, opacityMaskClipValue: 0.5 })
 }
 
-/** A single-layer water surface: a surface is water only where its graph wires a water output
+/** A thin water surface: a surface is water only where its graph wires a water output
  *  (`isWaterGraph`) — the model's name alone draws a plain translucent layer —; a colour and the
  *  scattering of its volume wired, as the engine's shader texts' water is
  *  (`../gpu/core/engineShaders.blend.fixture.ts`). */
@@ -130,7 +130,7 @@ export const MEMBERS = {
     surface: G.standardSurface({ color: 0x3060ff, transparent: true, opacity: 0.5 }),
     blend: true,
   }),
-  /** A single-layer water surface under the caster. */
+  /** A thin water surface under the caster. */
   water: () => ({
     name: 'water',
     corners: [-2, -2, 0.1, 2, -2, 0.1, 0, 2, 0.1],
@@ -171,6 +171,6 @@ export const FRONT_LAMP = spot('front', [0, 0, 1.5], [0, 0, -1])
 export const BACK_LAMP = spot('back', [0, 0, 6.5], [0, 0, 1])
 /** The lamps' shadows taken at the grid's size, for a row that is about them: on views 32 pixels
  *  wide a lamp's shadow is some 17 texels across, under the fade's least (`shadowMinResolution`,
- *  32), and the local lights' gate takes it away (`vsmLocalShadowGate`): no map, no turn of it, a
+ *  32), and the local lights' gate takes it away (`pagedShadowLocalShadowGate`): no map, no turn of it, a
  *  row on it testing nothing. With no fade every size is whole. */
 export const LAMP_SHADOWS = { shadowFadeResolution: 0 }

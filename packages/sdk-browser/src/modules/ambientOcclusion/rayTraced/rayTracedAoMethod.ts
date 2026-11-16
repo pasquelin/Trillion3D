@@ -24,7 +24,7 @@ import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTr
 import {
   sceneRaysOf,
   type SceneRays,
-} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { specCache, type AoMethod } from '../method.ts'
 import { aoTargetExtent } from '../plan.ts'
 import {
@@ -99,7 +99,7 @@ export interface RayTracedAoStage {
  *  the screen-space search then. */
 export function rayTracedAoStage(rt: WebgpuPagesRuntime): RayTracedAoStage | undefined {
   const { device } = rt.gpu
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
+  const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   if (!device || !rays) return undefined
   const kit = rayTracedAoKit(device)
   const pipeline = rays.sceneTrace.maskHold

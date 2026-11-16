@@ -32,7 +32,7 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // The object's holdout bit joined the triangle word (`TRI_HOLDOUT_SHIFT`).
 // The view joined the translucency global illumination volume's grid and slices' law (`giGrid`, `giZ`).
 // The vertex stage no longer leaves an item of another pass out (`otherPass`, the view's `translucencyPass` and the item's are gone): each draw expands its own items alone (`expand/expansionViews.ts`).
-// Retaken for the vertex stage's triangle word: the item's lighting channels and the material's facts it carries for the fragment (`TRI_LIGHTING_CHANNELS_SHIFT`, `TRI_MATERIAL_SHIFT`).
+// Retaken for the vertex stage's triangle word: the item's light groups and the material's facts it carries for the fragment (`TRI_LIGHT_GROUPS_SHIFT`, `TRI_MATERIAL_SHIFT`).
 // Retaken for the sky material's flag in the triangle word (`MATERIAL_FLAG.sky`): the opaque layer a sky surface writes (`blendSurface`).
 // Retaken for the translucent layers drawn smaller than the image (`translucencyScale.ts`): the view's `reduced` ratio, which the vertex stage's pixel
 // measure (the facing test) multiplies by (the line's width counts image pixels, whatever the size drawn at), and the function the fragment entries scale their pixel back by (`sceneVsOut`): both (declared once, with the interpolants' structure) leave
@@ -83,7 +83,7 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // and then the sky light's first terms came to be read apart from its colour (`skyHarmonicsSimple`),
 // and the view gained the wall clock beside the world's time (`realTime`, `materials/graph/clocks.ts`).
 // and the fog's composition came to be a module of its own (`fogCompose.ts`), the volume's law one function (`fog/lawWgsl.ts`)
-// and the light buffer a block of the local fog volumes (`localFog`),
+// and the light buffer a block of the fog spheres (`localFog`),
 // and then the display route ran the baking's chain on the view's copy of its words (`displayRoute`, `lighting/toneBakeWgsl.ts`: the
 // white balance, the grade, the film curve or the standard output transform with its hue tables, the transfer), where it had evaluated
 // the film curve at its defaults, and then the reach table's weight at the hue's wrap became the distance past the lower entry
@@ -106,7 +106,7 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // translucent casters left the module (the transmittance binding and its reads), a rectangle light
 // came to be lit as a point light unless the project switch `translucentRectLights` holds, and the
 // surfaces' own shadow reads (`translucentMarksFrom`) were laid in the shadow code, and then the view
-// gained the translucency lighting volume's boxes (`BlendView.volumeCorner`), the layer's surface was
+// gained the translucent light volume's boxes (`BlendView.volumeCorner`), the layer's surface was
 // set apart from its lights (`blendLightsSet`) and the layout one more storage texture, the volume,
 // and then the view gained the depth of field's split and the pass's side of it, and then the layer
 // wrote its responsiveness mark where it covers a pixel (`blendResponsive`) in place of a share at its coverage,
@@ -129,7 +129,7 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // The fog of a blended surface went per vertex (`fogLaidFar`, `fogLocalVertex`, `blendFog`, `fogVolumeOver`, the layer in one extra, the per-pixel mark in the triangle word) and the material record gained `fogPerPixel`; a program whose surfaces all take their fog per pixel holds none of its lanes; the cluster identity words moved behind the spans (`clusterIdentity`); the volume lights the translucent and additive layers alone (`blendLightsOf`).
 // The see-through surfaces' indirect light became one fetch of the translucency global illumination volume (`translucentGiWgsl`) in place of a gather of the
 // world's probes, their reflection behind the front surface the environment alone (`reflectionEnvironmentOf`).
-// The volume's read drew the sky only where its fade leaves room for it, shared the harmonics' irradiance with the translucency lighting volume
+// The volume's read drew the sky only where its fade leaves room for it, shared the harmonics' irradiance with the translucent light volume
 // (`tvIrradiance`), and left the surfaces to give back its irradiance themselves (`lambertDiffuse`: the water reads it once).
 // Retaken when the layer's light came to follow its material's lighting mode alone (`blendLightsOf`: forward, else none or the volume's), the plain module declaring the mode's codes, and its fog's text a fog-free thin layer reads no fog in.
 // The vertex stage carries the shading model in the flags (`blendShadingFlags`: the unlit one clears the lit flag and the base colour, the others leave their pixel model for the hair's reflection, `blendUnreflecting`), the lightless lane a function (`lightlessLane`), and the local fog's vertex lost its second count guard.
@@ -142,12 +142,12 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // Retaken when the light terms' documentation and cache irradiance dependencies were reworded in the text (`lightTermsWgsl`) and the shadow factor became a declared block (`shadowFactorWgsl`).
 // Retaken when the translucency global illumination volume's ambient and directional light were stacked in one texture and the freed slot
 // bound the light profiles' atlas: the text moved in three places and nowhere else (the digest held through the run before). (1) The volume:
-// one declaration `translucencyGiVolume` at binding 21 in place of two at 21 and 26, read by `giSampleVolume` (two `stackedSample` halves)
+// one declaration `translucentBounceVolume` at binding 21 in place of two at 21 and 26, read by `giSampleVolume` (two `stackedSample` halves)
 // in place of `giSampleVolumes`, which left `GI_SAMPLE_WGSL`. (2) Every key that is not `profileless` holds the profile read
 // (`lightProfileOfWgsl`: the atlas at binding 26, its sampler at 49, `lightProfileMultiplier`, `lightProfileOf`) in place of the stand-in that
 // answered 1 (`NO_LIGHT_PROFILE_WGSL`). (3) The light loop's term of a profiled light multiplies by it.
 // Retaken (with the vertex stage) for the lighting lot of 28/10: the blend view's camera-map words in its padding (`volumeCamera`), the fog
-// a blended surface takes through the heterogeneous volumes' camera map (`blendVolumeFog`), the shared shading and declared-term text
+// a blended surface takes through the density volumes' camera map (`blendVolumeFog`), the shared shading and declared-term text
 // (`SHADING_TEXT`, `DECLARED_TERM_TEXT`), the front layer's depth carried by its traced radiance (`FRONT_TRACED_FORMAT`), and the direct
 // loops' sine through `sinFromCosUnclamped`. The proofs of the blend on the GPU did not pass before this lot either.
 // Retaken for c9's fourth deduplication sweep (29/10): the held layers' read (`loadHeld`) and the packed tables' reads
@@ -163,7 +163,7 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // the sorted layers' reads (`ordered`), the pin of the commit itself having been taken on a transient tree; the digest has held since.
 // Retaken when a verifying image's speaking pixels came to name what is missing (`feedbackMissing`, `feedbackSwap`): the rows swap each time they speak.
 // Retaken when the shadow trace lost its block vote and its subgroup plumbing, and a translucent fragment's own trace
-// took at least `VSM_UNFILTERED_RAYS` rays, as it is never denoised.
+// took at least `PAGED_SHADOW_UNFILTERED_RAYS` rays, as it is never denoised.
 // Retaken when the `wireframe` view, the x-ray's image under a second name, went: the edges are the x-ray's alone.
 // Retaken when a light of no ray, the default, took the filtered read of its map (`traceFilteredWgsl.ts`) in place of one tap.
 // Retaken when the lobe traced took its widths where it is read (`reflectionTopLobe`, `reflectionLobe` gone), to keep its shape under `reflectionSmoothBias`: at the material's own roughness the same widths, but where `lobeAxis` floored one.
@@ -177,10 +177,10 @@ const VERTEX = 'd5508938f4fdd4f3f21c4c90e778184a1c1f0623f4a83199ae05a9d7cc780f9d
 // Retaken when the coat normal map came to take the second scale of the frame it is bent in
 // (`physicalValues`, `select(...,stored)`) and the record its three scales (see `VERTEX`).
 // Retaken when the shadow projection's light record carried its source in a word lane
-// (`VsmProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
+// (`PagedShadowProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
 // bias word whose bits are a NaN's or a subnormal's reaches the trace whole; the soft rays read
 // the same float through `bitcast<f32>`.
-// Retaken when a kept layer's surface became a function of its own, the single-layer water's too
+// Retaken when a kept layer's surface became a function of its own, the thin water's too
 // (`blendLayerBegin`): the same operations, in the same order.
 // Retaken (#1598) when that vertex came to hand the layers' motion a stage of its own (076b5b2617)
 // and a lit layer came to show the term of the view of the lit image in place of its light, by the opaque passes'

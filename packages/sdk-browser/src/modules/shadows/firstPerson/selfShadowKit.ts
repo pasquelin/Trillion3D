@@ -53,7 +53,7 @@ const PARAM_WORDS = 24 + 4 * SELF_SHADOW_MAX_LIGHTS
 /** The word of the uniform the lights' records begin at: after the sizes, the counts, the trace's numbers, the window, its ends and the layer base. */
 const LIGHTS_AT = 24
 /** The least a depth threshold may be, as the reference's: the weights divide by it. */
-const SMALL_NUMBER = 1e-8
+const TINY_TOLERANCE = 1e-8
 
 /** The stages of the four kernels for a march that gives up on occupancy or never (`ENTRIES`, then
  *  the march: two a kernel), made at their first ask, and the group 0 layout they share. */
@@ -213,7 +213,7 @@ function writeParams(
   floats[9] = settings.shadowFirstPersonSelfShadowMaxHzbTraceIterations
   floats[10] = settings.shadowFirstPersonSelfShadowRelativeDepthThickness
   floats[11] =
-    1 / Math.max(SMALL_NUMBER, settings.shadowFirstPersonSelfShadowBilateralFilterDepthThreshold)
+    1 / Math.max(TINY_TOLERANCE, settings.shadowFirstPersonSelfShadowBilateralFilterDepthThreshold)
   // The windows' first corners, the layer base, then their ends.
   uints[12] = low[0]!
   uints[13] = low[1]!
@@ -261,7 +261,7 @@ const boundEntries = (): GPUBindGroupEntry[] => [
 /** The group names of the runs, by rank of their uniform, made once each. */
 const runNames: string[] = []
 
-const PASS: GPUComputePassDescriptor = { label: 'vsm.firstPersonSelfShadow' }
+const PASS: GPUComputePassDescriptor = { label: 'pagedShadow.firstPersonSelfShadow' }
 
 /** `pipeline` dispatched over `width` by `height` texels and `z` lights. */
 function dispatch(

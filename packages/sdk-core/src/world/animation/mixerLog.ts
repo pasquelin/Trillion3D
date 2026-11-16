@@ -65,7 +65,7 @@ type Told = Action | Entering | ClipEvent | Action['onEventEnd'] | string | numb
 
 /** The listeners' calls an update of the rich kind makes, held until it ends (`dispatch`,
  *  `actionTell.ts`) as Unreal queues its notifies and dispatches them once its update ended
- *  (`UAnimInstance::DispatchQueuedAnimEvents`): the first `count` of `calls`, three a call
+ *: the first `count` of `calls`, three a call
  *  (`tell`, `tellEntered`). The slots past `count` are kept, emptied, so that an update that tells
  *  makes nothing once `calls` has room for the most one held — a list's length set back to 0 would
  *  give its room up —; only the room a burst took past what the frames hold lately is given back,
@@ -105,7 +105,7 @@ export function tellEntered(entering: Entering, pair: number) {
 const LAST_MOMENT = 1e-6
 
 /** Starts `action`'s blend out, a montage's (`Mixer.playMontage`), once the time left to its clock
- *  reaches it — Unreal's `FAnimMontageInstance::Advance` auto blend out, over the time left. */
+ * reaches it — Unreal's auto blend out, over the time left. */
 function startBlendOut(action: Action) {
   if (!(action._blendOut >= 0) || action._fadeRate < 0 || action.loop !== 'once') return
   const left = (action.clip.duration - action._time) / action._timeScale

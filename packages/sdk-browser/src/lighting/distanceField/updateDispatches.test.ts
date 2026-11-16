@@ -7,11 +7,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   numClipmaps,
-  GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { CLIP_BLOCK, CLIP_BLOCK_BYTES } from './clipmapBlock.ts'
 import { disposeDistanceFields, encodeDistanceFields } from './frame.ts'
@@ -21,12 +21,12 @@ import { MIP_BLOCK, MIP_BLOCK_BYTES, MIP_ENTRIES } from './mipWgsl.ts'
 import type { ClipmapPlan } from './updateRegions.ts'
 
 /** The labels of the update's passes, the static meshes' and the movable ones'. */
-const UPDATE = 'Trillion3D global distance field update'
+const UPDATE = 'Trillion3D world field update'
 
 test('an update dispatches each stage once for all the clipmaps it composites, the mip once a step', async (t) => {
   const seen = rig(3)
   t.after(() => disposeDistanceFields(seen.rt))
-  const clipmaps = numClipmaps(resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {}))
+  const clipmaps = numClipmaps(resolveSettings(WORLD_FIELD_RULES, {}))
   assert.ok(clipmaps > 1, `${clipmaps} clipmaps`)
   const run = seen.rt.run as { frame: number }
   const cam = { eye: [0, 0, 0] } as unknown as EngineCamera
@@ -57,7 +57,7 @@ test('an update dispatches each stage once for all the clipmaps it composites, t
   }
   // No clear of each clipmap's culling grid: a stage reads the header of a cell it listed alone.
   const grids = seen.gpu.clears.filter(
-    ({ buffer }) => buffer.label === 'Trillion3D global distance field culling grids',
+    ({ buffer }) => buffer.label === 'Trillion3D world field culling grids',
   )
   assert.deepEqual(grids, [])
 })

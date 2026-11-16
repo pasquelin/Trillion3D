@@ -26,7 +26,7 @@ export const KIND_FAMILIES: Readonly<Record<string, SurfaceFamily>> = {
 const PHYSICAL_KINDS: readonly string[] = ['meshStandard', 'meshPhysical', 'meshToon', 'shader']
 
 /** The family a surface of `kind` is declared in, a physical one beyond `KIND_FAMILIES`; none for a
- *  kind of another domain (a volume, a light function, a post-process or decal material) or no kind
+ *  kind of another domain (a volume, a light pattern, a post-process or decal material) or no kind
  *  at all. */
 export const surfaceFamilyOf = (kind: string): SurfaceFamily | undefined =>
   Object.hasOwn(KIND_FAMILIES, kind)

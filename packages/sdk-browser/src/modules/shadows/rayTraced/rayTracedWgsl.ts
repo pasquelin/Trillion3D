@@ -58,7 +58,7 @@ export const RAY_TRACED_ENTRY = 'rayTracedShadow'
  * tube's over the smaller of the rectangle and the cone that bound its capsule (`sampleCapsule`, the tube sampling every trace shares), a sample that misses the tube given up; a
  * rectangle's by the solid angle it covers (`sampleSphericalRect`), the sample on the back of the face given up. A sample given up shadows nothing and lights nothing: it is counted neither as seen nor as blocked, so the visibility is the share of the rays cast that arrived, whole where none was blocked.
  *
- * THE PIXEL: traced only where it is lit (`rtLit`), in a lighting channel of the light (`lightChannelsOf`, `channelsOfFlags`) and reached by the light. The faces that turn from the sample are
+ * THE PIXEL: traced only where it is lit (`rtLit`), in a light group of the light (`lightChannelsOf`, `channelsOfFlags`) and reached by the light. The faces that turn from the sample are
  * skipped, but for a rectangle's and for the surfaces light goes through: an eye, a thin two-sided sheet (foliage) and a subsurface-model pixel. A hair pixel is faced toward the light.
  *
  * THE START: moved toward the eye by the larger of a ten-thousandth of the distance to it and the normal bias, then off the surface along the normal by that bias at grazing

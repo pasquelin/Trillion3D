@@ -186,7 +186,7 @@ test('the shadow distance of a directional light is a finite number of metres, a
   // As a light whose cascades or distance-field cascade differ; a default written out is the absent one.
   for (const patch of [
     { shadowCascades: 2 },
-    { distanceFieldShadows: false },
+    { fieldShadowCascade: false },
     { shadowCascadeExponent: 2 },
   ])
     assert.equal(sameSceneLight(sun, { ...sun, ...patch }), false, JSON.stringify(patch))
@@ -196,16 +196,16 @@ test('the shadow distance of a directional light is a finite number of metres, a
   const fuller = validateSceneLight({
     ...sun,
     shadowCascades: 2,
-    distanceFieldShadowDistance: false,
+    fieldShadowDistance: false,
   } as never)
-  assert.deepEqual([fuller.shadowCascades, fuller.distanceFieldShadowDistance], [2, 0])
+  assert.deepEqual([fuller.shadowCascades, fuller.fieldShadowDistance], [2, 0])
   assert.throws(
     () => validateSceneLight({ ...sun, shadowCascades: 1.5 }),
     /shadowCascades: must be/,
   )
   assert.throws(
-    () => validateSceneLight({ ...lamp, distanceFieldShadows: true } as SceneLight),
-    /distanceFieldShadows exists only for a directional/,
+    () => validateSceneLight({ ...lamp, fieldShadowCascade: true } as SceneLight),
+    /fieldShadowCascade exists only for a directional/,
   )
 })
 

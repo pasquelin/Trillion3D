@@ -1,6 +1,6 @@
-import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../contracts/lightingChannelsAbi.ts'
+import { DEFAULT_LIGHT_GROUPS_MASK } from '../../contracts/lightGroupsAbi.ts'
 import type { SceneLight } from './contracts.ts'
-import { lightingChannelMaskOf } from './fields.ts'
+import { lightGroupMaskOf } from './fields.ts'
 import { castsContactShadow, type ContactShadowView } from './contactShadowView.ts'
 import type { LightShadowView } from './shadowedBits.ts'
 
@@ -44,7 +44,7 @@ const kindCounts = (n: KindTallies) => ({
   get contacts() {
     return n.contacts
   },
-  /** The lights in a lighting channel set other than the default's (channel 0 alone). */
+  /** The lights in a light group set other than the default's (channel 0 alone). */
   get channelled() {
     return n.channelled
   },
@@ -60,7 +60,7 @@ const kindCounts = (n: KindTallies) => ({
 
 /**
  * A light store's lights by what the lit programs key on: the suns and the local lights, those that
- * cast a shadow, rectangles, those that ask for a contact shadow, those in a lighting channel set other
+ * cast a shadow, rectangles, those that ask for a contact shadow, those in a light group set other
  * than the default's, those that name a light profile. `tally` counts a light in (`by` 1) or out (`by` −1) at every add, change and
  * removal of the store (`./store.ts`): `counts` reads them in O(1), never a walk of the store.
  */
@@ -88,7 +88,7 @@ export function createLightKinds(view: ContactShadowView, shadows: LightShadowVi
       }
       if (light.kind === 'rect') n.rects += by
       if (castsContactShadow(light, view, shadows)) n.contacts += by
-      if (lightingChannelMaskOf(light) !== DEFAULT_LIGHTING_CHANNELS_MASK) n.channelled += by
+      if (lightGroupMaskOf(light) !== DEFAULT_LIGHT_GROUPS_MASK) n.channelled += by
       if (light.iesProfile !== undefined) n.profiled += by
       if (light.sourceTexture !== undefined) n.sourceTextured += by
     },

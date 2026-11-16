@@ -134,7 +134,7 @@ test('the cost kernel adds the costs of the reference per light and the heat map
     'var total=1+add;',
     'total+=0.25+select(0.0,0.5,rectSlotOf(light).z>0.0);',
     'if(isAreaLight(light)){total+=0.25;}',
-    'if(hasLightFunction(light)){total+=0.5;}',
+    'if(hasLightPattern(light)){total+=0.5;}',
     'if(lightProfileLane(light)!=0u){total+=0.5;}',
   ])
     assert.ok(cost.includes(part), part)

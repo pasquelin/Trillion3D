@@ -7,12 +7,12 @@ import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn
 import type { FogVolumeInputs, Scratch } from './gpu.ts'
 import { fillFogStaticLight } from './staticFrame.ts'
 import { newFogStaticLight } from './staticLight.ts'
-import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { lightPatternResources } from '../lightPatterns/engine.ts'
 import { sunFogResources } from './sunFunction/frame.ts'
 import { rectAtlasStandIn } from '../../lighting/rectLightAtlas/bindings.ts'
 import { rectAtlasResources } from '../rectLightPictures/engine.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
-import { vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { pagedShadowOrStandIns } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { sampledVolumeFog } from '../sampledLights/engine.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -75,20 +75,20 @@ const inputs: Scratch<FogVolumeInputs> = frameRecord({
   tiles: undefined,
   localTiles: undefined,
   cubemap: undefined,
-  lightFunction: undefined,
+  lightPattern: undefined,
   sunFunction: undefined,
   rectAtlas: undefined,
   cloudShadow: undefined,
   sky: undefined,
-  translucencyGi: undefined,
+  translucentBounce: undefined,
   staticLight: newFogStaticLight(),
   lightmap: undefined,
   cut: false,
   mlVolume: undefined,
-  vsm: undefined,
+  pagedShadow: undefined,
 })
-/** The virtual shadow maps' slot of the inputs: its own object, whose fields are let go too. */
-const vsmInputs: Scratch<NonNullable<FogVolumeInputs['vsm']>> = frameRecord({
+/** The paged shadow maps' slot of the inputs: its own object, whose fields are let go too. */
+const pagedShadowInputs: Scratch<NonNullable<FogVolumeInputs['pagedShadow']>> = frameRecord({
   pageTable: undefined,
   projectionData: undefined,
   uniforms: undefined,
@@ -112,25 +112,25 @@ function writeCamera(cam: EngineCamera, size: ArrayLike<number>) {
   return camera
 }
 
-/** The virtual shadow maps the sun's shadow reads (or their stand-ins) written into their slot of the inputs. */
-function writeVsm(vsm: ReturnType<typeof vsmOrStandIns>) {
-  vsmInputs.pageTable = vsm.pageTable
-  vsmInputs.projectionData = vsm.projectionData
-  vsmInputs.uniforms = vsm.uniforms
-  vsmInputs.pool = vsm.pool
-  vsmInputs.view = vsm.view
-  return vsmInputs as FogVolumeInputs['vsm']
+/** The paged shadow maps the sun's shadow reads (or their stand-ins) written into their slot of the inputs. */
+function writePagedShadow(pagedShadow: ReturnType<typeof pagedShadowOrStandIns>) {
+  pagedShadowInputs.pageTable = pagedShadow.pageTable
+  pagedShadowInputs.projectionData = pagedShadow.projectionData
+  pagedShadowInputs.uniforms = pagedShadow.uniforms
+  pagedShadowInputs.pool = pagedShadow.pool
+  pagedShadowInputs.view = pagedShadow.view
+  return pagedShadowInputs as FogVolumeInputs['pagedShadow']
 }
 
 /**
  * The image's camera and lights written into the volume's inputs: the unjittered matrices and the
  * render matrix the depth was drawn with, the light buffer and its lists, the sun's rank, and the
- * virtual shadow maps the sun's shadow reads — the very ones a blended surface binds
+ * paged shadow maps the sun's shadow reads — the very ones a blended surface binds
  * (`directLightResources`), or their stand-ins. `direct` is what the light lists encoded
  * (`encodeDirectLights`), whose columns and rows the volume's lights are read from; `cut` whether
- * the camera cut the history; the light functions' atlas, the clouds' shade and the sky light are the
+ * the camera cut the history; the light patterns' atlas, the clouds' shade and the sky light are the
  * ones the image holds or their stand-ins, the baked light (`fillFogStaticLight`) the one the medium and
- * the view's switches let it read, the translucency volume the one the image made earlier (`encodeTranslucencyGi`), if any. Returns the inputs whole: they stay valid until `clearFogInputs`.
+ * the view's switches let it read, the translucent light volume the one the image made earlier (`encodeTranslucentBounce`), if any. Returns the inputs whole: they stay valid until `clearFogInputs`.
  */
 export function fogInputsOf(
   rt: WebgpuPagesRuntime,
@@ -148,11 +148,11 @@ export function fogInputsOf(
   inputs.allocated = gpu.allocatedSize
   inputs.depth = gpu.depthView
   inputs.hiz = opaquePyramidOf(rt)
-  // The translucency volume of this image, where one is made (a view without lighting makes none): its light is the sky light's
+  // The translucent light volume of this image, where one is made (a view without lighting makes none): its light is the sky light's
   // place in the cells, and the sky's visibility in the distance field has no use then.
-  const gi = rt.views.active.overrides.lighting ? gpu.translucencyGi?.published : undefined
-  inputs.translucencyGi = gi?.fogView
-    ? (gi as NonNullable<FogVolumeInputs['translucencyGi']>)
+  const gi = rt.views.active.overrides.lighting ? gpu.translucentBounce?.published : undefined
+  inputs.translucentBounce = gi?.fogView
+    ? (gi as NonNullable<FogVolumeInputs['translucentBounce']>)
     : undefined
   inputs.field = gi?.fogView ? undefined : fogSkyField(rt, camera.perspective)
   inputs.volumes = rt.context.sceneVolumes
@@ -162,7 +162,7 @@ export function fogInputsOf(
   inputs.lights = buffer
   inputs.tiles = contract.tiles ?? placeholders.tiles
   inputs.localTiles = (fogReadOf(rt) ?? placeholders.fog).tiles
-  inputs.vsm = writeVsm(vsmOrStandIns(contract.vsm, placeholders))
+  inputs.pagedShadow = writePagedShadow(pagedShadowOrStandIns(contract.pagedShadow, placeholders))
   inputs.sunRank = lights.store.forwardDirectionalSlot
   lightCells[0] = direct[1]
   lightCells[1] = direct[2]
@@ -174,8 +174,8 @@ export function fogInputsOf(
   const pre = preExposureOf(rt)
   inputs.preExposure = pre.now
   inputs.exposure = pre.exposure
-  inputs.lightFunction =
-    lightFunctionResources(rt, 'lightFunctionFog') ?? placeholders.lightFunction
+  inputs.lightPattern =
+    lightPatternResources(rt, 'lightPatternFog') ?? placeholders.lightPattern
   inputs.sunFunction = sunFogResources(rt, device)
   inputs.rectAtlas = rectAtlasResources(rt) ?? rectAtlasStandIn(device)
   inputs.cloudShadow = cloudShadowOf(rt) ?? cloudShadowStandIn(device)
@@ -197,17 +197,17 @@ export function clearFogInputs() {
     inputs.mlVolume =
     inputs.cubemap =
     inputs.field =
-    inputs.lightFunction =
+    inputs.lightPattern =
     inputs.sunFunction =
     inputs.rectAtlas =
     inputs.cloudShadow =
     inputs.sky =
     inputs.lightmap =
-    inputs.translucencyGi =
+    inputs.translucentBounce =
     inputs.rays =
     inputs.tracedKernel =
       undefined
-  inputs.vsm = undefined
-  vsmInputs.pageTable = vsmInputs.projectionData = vsmInputs.uniforms = undefined
-  vsmInputs.pool = vsmInputs.view = undefined
+  inputs.pagedShadow = undefined
+  pagedShadowInputs.pageTable = pagedShadowInputs.projectionData = pagedShadowInputs.uniforms = undefined
+  pagedShadowInputs.pool = pagedShadowInputs.view = undefined
 }

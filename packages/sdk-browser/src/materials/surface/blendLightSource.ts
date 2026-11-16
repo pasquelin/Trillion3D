@@ -11,15 +11,15 @@ import {
   volumeLightsShading,
 } from './translucencyLighting.ts'
 
-/** Where a blended layer gets its light: `forward`, the declared lights read for the pixel; `volume`, the translucency lighting volume
- *  at its point; `none`, nothing; `own`, a stage of its own (the single-layer water, a transmissive layer). */
+/** Where a blended layer gets its light: `forward`, the declared lights read for the pixel; `volume`, the translucent light volume
+ *  at its point; `none`, nothing; `own`, a stage of its own (the thin water, a transmissive layer). */
 type BlendLightSource = 'forward' | 'volume' | 'none' | 'own'
 
 /**
  * THE ONE TRUTH TABLE OF A BLENDED LAYER'S LIGHT: where the layer of lighting mode `mode` (`TRANSLUCENCY_LIGHTING_CODE`'s names),
  * blending `blending`, shading model `shadingModel` and surface model `model` is lit from; `lit` whether its material is lit, `own` whether
- * it is the water or a transmissive layer. The translucency lighting volume's scene
- * test (`translucencyVolumeOf`), the record's model lane (`laneModelOf`) and the blend fragment (`blendLightsOf`) all follow it.
+ * it is the water or a transmissive layer. The translucent light volume's scene
+ * test (`translucentLightVolumeOf`), the record's model lane (`laneModelOf`) and the blend fragment (`blendLightsOf`) all follow it.
  * - the water and a transmissive layer have a stage of their own;
  * - an unlit surface, or the unlit shading model, is lit by nothing;
  * - the forward mode, and the shadow catcher in any mode, read the declared lights;
@@ -64,11 +64,11 @@ const sourceOf = (surface: SourceFacts, transmissive = false) =>
     surface.water === true || transmissive,
   )
 
-/** Whether a blended surface is lit from the translucency lighting volume (`blendLightSource`: `volume`). */
+/** Whether a blended surface is lit from the translucent light volume (`blendLightSource`: `volume`). */
 export const readsVolume = ({ surface, transmissive }: BlendedSurface) =>
   sourceOf(surface, transmissive) === 'volume'
 
-/** Whether a material asks for contact shadows (`VisMaterial.contactShadows`): it says so and it is no single-layer water. */
+/** Whether a material asks for contact shadows (`VisMaterial.contactShadows`): it says so and it is no thin water. */
 export const asksContact = (surface: Pick<VisMaterial, 'contactShadows' | 'water'>) =>
   surface.contactShadows === true && surface.water !== true
 
@@ -81,12 +81,12 @@ const asksContactShadows = ({ surface, transmissive }: BlendedSurface) =>
 /** Whether a surface of `items` casts contact shadow rays (`asksContactShadows`): the programs then hold their code. */
 export const contactShadowsOf = (items: readonly BlendedSurface[]) => items.some(asksContactShadows)
 
-/** Whether a surface of `items` is lit from the translucency lighting volume: the programs then read it, and the frame builds it
+/** Whether a surface of `items` is lit from the translucent light volume: the programs then read it, and the frame builds it
  *  for as long as some item does. */
-export const translucencyVolumeOf = (items: readonly BlendedSurface[]) => items.some(readsVolume)
+export const translucentLightVolumeOf = (items: readonly BlendedSurface[]) => items.some(readsVolume)
 
 /** THE LIGHTING PROGRAMS of the blend fragment, one per way a layer is lit (`blendLightingOf`), each a pipeline of its own:
- *  `forward` reads the declared lights, `volume` the translucency lighting volume (no declared light, no shadow trace), `lightless` is lit
+ *  `forward` reads the declared lights, `volume` the translucent light volume (no declared light, no shadow trace), `lightless` is lit
  *  by neither (its bounce and reflection only) and `unlit` shows its emission alone. The plan ranks them (`../../blend/plan/planCull.ts`)
  *  and the fragment folds the rest away by the pipeline constant `BLEND_LIGHTING` (`blendLightingConstant`). */
 export const BLEND_LIGHTINGS = ['forward', 'volume', 'lightless', 'unlit'] as const

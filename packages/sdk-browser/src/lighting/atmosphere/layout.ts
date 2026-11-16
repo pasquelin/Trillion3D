@@ -78,7 +78,7 @@ export const FOG_VIEW_REGION_AT = ATMOSPHERE_BYTES + ATMOSPHERE_VIEW_BYTES
 const AERIAL_BYTES = AERIAL_TEXELS * AERIAL_TEXEL_BYTES
 /** A texel of the published transmittance: its three channels, as the table stores them, in half floats. */
 const TINT_BYTES = TINT_TEXELS * 8
-/** Where the local fog volumes' block starts, in bytes from the atmosphere's block: behind the
+/** Where the fog spheres' block starts, in bytes from the atmosphere's block: behind the
  *  published transmittance, the last region before the rectangles' lobe. */
 export const LOCAL_FOG_REGION_AT =
   ATMOSPHERE_BYTES + ATMOSPHERE_VIEW_BYTES + FOG_VIEW_BYTES + AERIAL_BYTES + TINT_BYTES

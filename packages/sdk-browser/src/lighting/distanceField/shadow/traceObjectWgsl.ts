@@ -17,7 +17,7 @@ fn dfshLineBox(origin:vec3f,end:vec3f,boxMin:vec3f,boxMax:vec3f)->vec2f{
 /** The cone traced through one mesh's field: its visibility along the ray. */
 const DFSH_TRACE_CONE_WGSL = `fn dfshTraceCone(object:u32,rayStart:vec3f,rayEnd:vec3f,tanAngle:f32,minRadiusCm:f32,expandSurface:bool,visibilityIn:f32)->f32{
  var visibility=visibilityIn;
- let data=loadDfObjectData(object);
+ let data=loadFieldObjectData(object);
  let volumeStart=dfWorldToVolume(data,dfshWorld(rayStart));
  let volumeEnd=dfWorldToVolume(data,dfshWorld(rayEnd));
  var direction=volumeEnd-volumeStart;

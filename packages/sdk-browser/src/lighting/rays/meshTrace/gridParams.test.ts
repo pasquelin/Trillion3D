@@ -4,10 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  MESH_DISTANCE_FIELD_TRACE_RULES,
-  resolveMeshDistanceFieldTrace,
-  type MeshDistanceFieldTraceValues,
-} from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+  MESH_FIELD_TRACE_RULES,
+  resolveMeshFieldTrace,
+  type MeshFieldTraceValues,
+} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   gridCellCount,
@@ -18,19 +18,19 @@ import {
 import { MESH_GRID_FLAG, MESH_GRID_PARAMS } from './layout.ts'
 
 const defaults = () =>
-  resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {}) as MeshDistanceFieldTraceValues
-const settings = (values: Partial<MeshDistanceFieldTraceValues> = {}) =>
-  resolveMeshDistanceFieldTrace({ ...defaults(), ...values })
+  resolveSettings(MESH_FIELD_TRACE_RULES, {}) as MeshFieldTraceValues
+const settings = (values: Partial<MeshFieldTraceValues> = {}) =>
+  resolveMeshFieldTrace({ ...defaults(), ...values })
 
 test('the trace is off by default, as the reference leaves it, and on once switched', () => {
   assert.equal(settings().enabled, false)
-  assert.equal(settings({ meshDistanceFieldTrace: true }).enabled, true)
+  assert.equal(settings({ meshFieldTrace: true }).enabled, true)
   assert.equal(
-    settings({ meshDistanceFieldTrace: true, meshDistanceFieldTraceAllow: false }).enabled,
+    settings({ meshFieldTrace: true, meshFieldTraceAllow: false }).enabled,
     false,
   )
   assert.equal(
-    settings({ meshDistanceFieldTrace: true, meshDistanceFieldDetailTraces: false }).enabled,
+    settings({ meshFieldTrace: true, meshFieldDetailTraces: false }).enabled,
     false,
   )
 })
@@ -43,7 +43,7 @@ test('a cell is 64 pixels and the slices number the doublings of the span to the
   assert.deepEqual([...shape.law], [0.01, 1, 4])
   // A cell size that is no power of two is rounded down to one.
   assert.equal(
-    meshGridShape([100, 100], 10, 4000, settings({ meshDistanceFieldTraceCullGridPixelSize: 100 }))
+    meshGridShape([100, 100], 10, 4000, settings({ meshFieldTraceCullGridPixelSize: 100 }))
       .pixelShift,
     6,
   )

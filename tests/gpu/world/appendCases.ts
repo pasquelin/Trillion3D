@@ -21,14 +21,14 @@ interface AppendResult extends PageProofResult {
 
 /** How alike a joined session's image must be to the fresh open's, as the reference's automation
  *  compares a screenshot to its own (a tolerance, not bit for bit) and the house holds a technique to
- *  a named reference image (CONTRIBUTING.md, "Image and fidelity", class 2): the screen probes' and
+ *  a named reference image (CONTRIBUTING.md, "Image and fidelity", class 2): the view probes' and
  *  the reflections' screen traces read the previous lit image (`litImage.ts`), so the image a session
  *  settles on is the fixed point of a stochastic feedback — the lit image traced into the next one —,
  *  and the histories that blend it (exponential averages in the reference's short formats) come to
  *  rest on values their own past chose: a noise of a step or two over the image, a few traced pixels
  *  farther, zero on average. Bounded: the house measures (`referenceDiff`) — the 99.9th percentile of
  *  the channel errors within the reference's lowest tolerance on one pixel (16 levels,
- *  `EComparisonTolerance::Low`), their mean within half a step, the mean LDR-FLIP within a
+ *), their mean within half a step, the mean LDR-FLIP within a
  *  hundredth —, which a structure drawn otherwise over the image raises; the mean shift of each
  *  channel, which a light, a shadow or an exposure left from before moves; and the windows of
  *  `windowShifts`, which a cell, a shadow, a light or a level of detail drawn otherwise in one place

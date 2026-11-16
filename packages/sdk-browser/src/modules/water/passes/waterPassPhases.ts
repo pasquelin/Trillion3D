@@ -14,7 +14,7 @@ import {
   WATER_TILES_PASS,
   WATER_VELOCITY_PASS,
 } from '../../../diagnostic/time/stage/passLabels.ts'
-import { shadowsCode, type VsmWaterSunSource } from '../../shadows/engine.ts'
+import { shadowsCode, type PagedShadowWaterSunSource } from '../../shadows/engine.ts'
 import { drawBlendRuns } from '../../../blend/draw.ts'
 import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
@@ -47,7 +47,7 @@ const copySceneDepth = (f: WaterFrame) =>
     f.extent,
   )
 
-/** The water's velocity (`singleLayerWaterVelocityOutputPass`): the vectors of the texels it covers, and their
+/** The water's velocity (`thinWaterVelocityOutputPass`): the vectors of the texels it covers, and their
  *  identifiers cleared so that the temporal pass reads them as a surface that moves with the camera alone.
  *  Returns the passes encoded. */
 function encodeVelocity(f: WaterFrame) {
@@ -66,9 +66,9 @@ function encodeVelocity(f: WaterFrame) {
   return 1
 }
 
-/** The velocity pass of the depth pass, when `singleLayerWaterVelocityOutputPass` asks for it there. */
+/** The velocity pass of the depth pass, when `thinWaterVelocityOutputPass` asks for it there. */
 const velocityInPrepass = (f: WaterFrame) =>
-  f.prepass && f.settings.singleLayerWaterVelocityOutputPass === 'depthPrepass'
+  f.prepass && f.settings.thinWaterVelocityOutputPass === 'depthPrepass'
 
 /** The water's depth: the scene's copied, the water drawn into the copy. Returns the draws encoded. */
 export function encodeDepthPrepass(f: WaterFrame) {
@@ -135,7 +135,7 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   const { encoder, targets, stages } = f
   // The subgroup variant, started ahead (`startWaterWaved`): the plain list, the same tiles, until it
   // is ready, no frame waiting for it.
-  const waved = f.settings.singleLayerWaterWaveOps ? stages.waved()?.start() : undefined
+  const waved = f.settings.thinWaterWaveOps ? stages.waved()?.start() : undefined
   const marks = stages.marks.get(),
     lists = (waved?.ready ? waved : stages.lists).get()
   const dispatchArgs = stages.dispatch.get()
@@ -176,13 +176,13 @@ export function encodeColourCopy(f: WaterFrame) {
   return 1
 }
 
-/** The height fog laid on the colour copy at the depths of the copy's linear depth (`singleLayerWaterUnderwaterFogWhenCameraIsAboveWater`): the
+/** The height fog laid on the colour copy at the depths of the copy's linear depth (`thinWaterUnderwaterFogWhenCameraIsAboveWater`): the
  *  fog behind the water, the copy being what the water refracts. Not with the camera under the water, whose fog is laid before the water
  *  (`encodeBlend`): it would be laid twice. Returns the draws encoded. */
 export function encodeFogBehindWater(f: WaterFrame) {
   const { rt, targets } = f
   const deferred = rt.gpu.deferred
-  if (!f.settings.singleLayerWaterUnderwaterFogWhenCameraIsAboveWater || !deferred) return 0
+  if (!f.settings.thinWaterUnderwaterFogWhenCameraIsAboveWater || !deferred) return 0
   if (waterViewOf(rt).stage !== 'after') return 0
   if (
     !litImageShown(rt) ||
@@ -268,7 +268,7 @@ export function encodeShading(f: WaterFrame) {
     { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )
   pass.end()
-  if (f.settings.singleLayerWaterVelocityOutputPass !== 'none' && !velocityInPrepass(f))
+  if (f.settings.thinWaterVelocityOutputPass !== 'none' && !velocityInPrepass(f))
     drawn += encodeVelocity(f)
   return drawn
 }
@@ -289,7 +289,7 @@ function drawSunShadow(f: WaterFrame, pipeline: GPURenderPipeline, mask: GPUText
 
 /** What the sun's shadow on the water reads of the image's targets (`encodeSunShadow`), written again at each image: the passes read it as
  *  they are encoded; a frame record, a closed session's targets let go (`frameRecord`). */
-const sunSource: VsmWaterSunSource = frameRecord({
+const sunSource: PagedShadowWaterSunSource = frameRecord({
   depth: undefined as never,
   normals: undefined as never,
   tiles: undefined as never,
@@ -299,7 +299,7 @@ const sunSource: VsmWaterSunSource = frameRecord({
 
 /** The sun's shadow on the water, over the listed tiles: the suns projected onto its surface from the shadow maps (the projection of
  *  the shadow maps, input `water`) and, with the classic shadows, the sun's distance-field cascade traced on the water's depth and
- *  upsampled over the tiles (`singleLayerWaterDistanceFieldShadow`); each multiplies the forward sun's share into the separated sun.
+ *  upsampled over the tiles (`thinWaterFieldShadow`); each multiplies the forward sun's share into the separated sun.
  *  Returns the passes encoded. */
 export function encodeSunShadow(f: WaterFrame) {
   if (f.sunLayer < 0 && f.fieldSunLayer < 0) return 0

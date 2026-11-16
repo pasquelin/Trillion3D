@@ -6,11 +6,11 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { sessionBounce, settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
-import { createVsmViewSettles } from '../backend/state/vsmSettle.ts'
+import { createPagedShadowViewSettles } from '../backend/state/pagedShadowSettle.ts'
 import { servedFamily } from '../slots/passSlot.fixture.ts'
 import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
 
-/** The bounce's code arrived, as a session's preparation has it: the screen probes' convergence is
+/** The bounce's code arrived, as a session's preparation has it: the view probes' convergence is
  *  its to answer (`passSlot.settling`), read through its row of the pass slots. */
 async function bounceArrived(t: { after(done: () => void): void }) {
   const served = servedFamily('bounce', async () => ({ passSlot }))
@@ -22,7 +22,7 @@ async function bounceArrived(t: { after(done: () => void): void }) {
 
 /** Shadow maps of a previous frame, all drawn: their cache takes the invalidations that turn a caster static. */
 const mapsHeld = () => ({
-  settle: { ...createVsmViewSettles(() => '').current, landedFrame: 0 },
+  settle: { ...createPagedShadowViewSettles(() => '').current, landedFrame: 0 },
   countersOn: true,
   state: { cache: { acceptsInvalidations: () => true } },
 })
@@ -34,7 +34,7 @@ function casterRt() {
   const world = new Float64Array(16)
   mobility.ensure(1, () => world)
   ;(rt.lights as { mobility: typeof mobility }).mobility = mobility
-  ;(rt.lights as { vsm?: unknown }).vsm = mapsHeld()
+  ;(rt.lights as { pagedShadow?: unknown }).pagedShadow = mapsHeld()
   ;(rt.lights.store as { count: number }).count = 1
   const place = new Float64Array(16)
   place[12] = 3
@@ -88,49 +88,49 @@ test('probes still being built keep the frame drawn, a refused bounce does not',
   assert.equal(unsettledMask(rt), 0, 'a bounce that will never come is a steady state')
 })
 
-test('screen probes still building their history keep the frame drawn, a whole one or an image that cast none does not', async (t) => {
+test('view probes still building their history keep the frame drawn, a whole one or an image that cast none does not', async (t) => {
   await bounceArrived(t)
   const rt = settledRt()
   type Read = NonNullable<typeof rt.bounce.screenSettings>
-  type View = NonNullable<typeof rt.gpu.screenProbes>
-  const settings = { values: { screenProbeTemporal: true }, maxFramesAccumulated: 10 }
+  type View = NonNullable<typeof rt.gpu.viewProbes>
+  const settings = { values: { viewProbeTemporal: true }, maxFramesAccumulated: 10 }
   rt.bounce.screenSettings = (() => settings) as unknown as Read
   const view = { indirect: {}, frame: 3 }
-  rt.gpu.screenProbes = view as unknown as View
-  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['screenProbes'])
+  rt.gpu.viewProbes = view as unknown as View
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['viewProbes'])
   view.frame = 10
   assert.equal(unsettledMask(rt), 0, 'a history of the frames it holds at most is a steady state')
   view.frame = 3
-  settings.values.screenProbeTemporal = false
+  settings.values.viewProbeTemporal = false
   assert.equal(unsettledMask(rt), 0, 'a history that is not temporal is never built')
-  settings.values.screenProbeTemporal = true
+  settings.values.viewProbeTemporal = true
   view.indirect = undefined as unknown as object
   assert.equal(unsettledMask(rt), 0, 'an image that cast no probe leaves nothing to wait for')
 })
 
-test('screen probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', async (t) => {
+test('view probes follow a change by blending: a view changed (a tile landed) is drawn till the frames the history holds have passed since', async (t) => {
   await bounceArrived(t)
   const rt = settledRt()
   type Read = NonNullable<typeof rt.bounce.screenSettings>
-  type View = NonNullable<typeof rt.gpu.screenProbes>
+  type View = NonNullable<typeof rt.gpu.viewProbes>
   rt.bounce.screenSettings = (() => ({
-    values: { screenProbeTemporal: true },
+    values: { viewProbeTemporal: true },
     maxFramesAccumulated: 10,
   })) as unknown as Read
-  rt.gpu.screenProbes = { indirect: {}, frame: 500 } as unknown as View
+  rt.gpu.viewProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
   rt.run.frame = 261
   rt.run.gate.hold.noise.changedAt = 261
   rt.run.frame = 265
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
-    ['screenProbes'],
+    ['viewProbes'],
     'four images after the change',
   )
   rt.run.frame = 261 + imagesToForget(10) - 1
   assert.deepEqual(
     unsettledReasons(unsettledMask(rt)),
-    ['screenProbes'],
+    ['viewProbes'],
     'the last image before the old light is under a display step',
   )
   rt.run.frame = 261 + imagesToForget(10)

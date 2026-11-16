@@ -1,4 +1,4 @@
-// The constants of the volumetric lightmap's bake, written once in TypeScript
+// The constants of the baked light volume's bake, written once in TypeScript
 // (`packages/sdk-core/src/contracts/lightmapBakeAbi.ts`) and printed into the compiler's Rust
 // (`../generate-shared-rules.ts`): the job field, the settings' names, defaults and ranges.
 import * as bake from '../../../packages/sdk-core/src/contracts/lightmapBakeAbi.ts'

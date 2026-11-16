@@ -18,7 +18,7 @@ function first<T extends Rival>(rivals: readonly T[], worse: (a: T, b: T) => num
 
 /**
  * Which sound gives way when `newcomer` would start in a group already playing its most
- * (`EMaxConcurrentResolutionRule`): a rival to stop, `'newcomer'` when the newcomer does not start.
+ *: a rival to stop, `'newcomer'` when the newcomer does not start.
  * The farthest and the lowest priority are looked for among the rivals and the newcomer: a newcomer
  * that is the farthest, the lowest or the quietest does not start; a tie among rivals stops the
  * oldest, or keeps the newcomer out under the `…ThenPreventNew` rules.

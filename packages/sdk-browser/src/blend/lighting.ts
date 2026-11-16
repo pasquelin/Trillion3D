@@ -1,13 +1,13 @@
 import { directLightResources } from '../frame/prepare/contractLight.ts'
 import type { BlendLighting } from '../gpu/bind/blendBindEntries.ts'
-import { vsmEdgesOrStandIn, vsmOrStandIns } from '../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { pagedShadowEdgesOrStandIn, pagedShadowOrStandIns } from '../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { holdsShadowEdges } from './groupLayouts.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { lightFunctionResources } from '../modules/lightFunctions/engine.ts'
+import { lightPatternResources } from '../modules/lightPatterns/engine.ts'
 import { cloudVertexStandIns, translucentCloudVertex } from './cloudVertex.ts'
 import { FLAGS_VIEW } from '../materials/surface/surfaceOutputs.ts'
-import { translucencyVolumeView } from '../lighting/translucency/read.ts'
-import { translucencyGiSampler, translucencyGiView } from '../lighting/translucencyGi/frame.ts'
+import { translucentLightVolumeView } from '../lighting/translucency/read.ts'
+import { translucentBounceSampler, translucentBounceView } from '../lighting/translucentBounce/frame.ts'
 import { lightProfileResources } from '../modules/lightProfiles/engine.ts'
 import { cameraStandIn, heterogeneousCameraOf } from '../modules/volumes/engine.ts'
 import { lightProfileStandIn } from '../lighting/lightProfile/profileStandIn.ts'
@@ -30,26 +30,26 @@ export function blendLightResources(
 ): BlendLighting {
   const { placeholders } = rt.gpu.deferred!
   const fog = contract.fog ?? placeholders.fog
-  const vsm = vsmOrStandIns(contract.vsm, placeholders)
-  // The translucent layers read the light functions where the setting says (`lightFunctionTranslucent`).
-  const lightFunction =
-    lightFunctionResources(rt, 'lightFunctionTranslucent') ?? placeholders.lightFunction
+  const pagedShadow = pagedShadowOrStandIns(contract.pagedShadow, placeholders)
+  // The translucent layers read the light patterns where the setting says (`lightPatternTranslucent`).
+  const lightPattern =
+    lightPatternResources(rt, 'lightPatternTranslucent') ?? placeholders.lightPattern
   const device = rt.gpu.device!,
     clouds = sky ? cloudVertexStandIns(device) : translucentCloudVertex(rt, device)
   let into = records.get(rt.blendState)
   if (!into) records.set(rt.blendState, (into = {} as BlendLighting))
   into.directLights = contract.lights!
-  into.shadowData = vsm.pageTable
-  into.shadowAtlas = vsm.projectionData
-  into.shadowSampler = vsm.uniforms
-  into.shadowPool = vsm.pool
-  // What a fragment traces with past the maps: the projection's view and noise (`vsmTraceFactor`).
-  into.shadowView = vsm.view
-  into.shadowNoise = vsm.noise
+  into.shadowData = pagedShadow.pageTable
+  into.shadowAtlas = pagedShadow.projectionData
+  into.shadowSampler = pagedShadow.uniforms
+  into.shadowPool = pagedShadow.pool
+  // What a fragment traces with past the maps: the projection's view and noise (`pagedShadowTraceFactor`).
+  into.shadowView = pagedShadow.view
+  into.shadowNoise = pagedShadow.noise
   // The pool's edge bounds the trace answers a window from, the bound pool's own, where the layout holds them
   // (`holdsShadowEdges`): none elsewhere, where the group binds none (`blendEntries`).
   into.shadowEdges = holdsShadowEdges(rt.vis.blendBindGroupLayout)
-    ? vsmEdgesOrStandIn(contract.vsm, placeholders)
+    ? pagedShadowEdgesOrStandIn(contract.pagedShadow, placeholders)
     : undefined
   into.tileLights = contract.tiles ?? placeholders.tiles
   // The opaque surfaces' flags, which a translucent surface's contact shadow ray reads at the surface it hits.
@@ -61,19 +61,19 @@ export function blendLightResources(
   into.fogVolume = fog.volume
   into.fogSampler = fog.sampler
   into.fogTiles = fog.tiles
-  into.lightFunctionAtlas = lightFunction
-  // The translucency lighting volume this image built, or the stand-in the surfaces lit from it read black from.
-  into.translucencyVolume = translucencyVolumeView(rt, rt.gpu.device!)
+  into.lightPatternAtlas = lightPattern
+  // The translucent light volume this image built, or the stand-in the surfaces lit from it read black from.
+  into.translucentLightVolume = translucentLightVolumeView(rt, rt.gpu.device!)
   // The translucency global illumination volume this image built, or the stand-in the surfaces read the sky light from.
-  into.translucencyGi = translucencyGiView(rt, rt.gpu.device!)
-  into.translucencyGiSampler = translucencyGiSampler(rt.gpu.device!)
+  into.translucentBounce = translucentBounceView(rt, rt.gpu.device!)
+  into.translucentBounceSampler = translucentBounceSampler(rt.gpu.device!)
   // The light profiles' atlas the scene's lights name, or the stand-in a profiled light never reads.
   const profiles = lightProfileResources(rt) ?? lightProfileStandIn(rt.gpu.device!)
   into.lightProfileAtlas = profiles.view
   into.lightProfileSampler = profiles.sampler
   into.rectAtlas = profiles.rectView
   into.rectSampler = profiles.rectSampler
-  // The heterogeneous volumes' camera map this image made (composited with the translucency), or the stand-in that holds nothing.
+  // The density volumes' camera map this image made (composited with the translucency), or the stand-in that holds nothing.
   into.volumeCamera = (!sky && heterogeneousCameraOf(rt.gpu)?.view) || cameraStandIn(device)
   // The records and table of the translucent surfaces' own shadow the depth pass made this image, or the stand-ins that shadow nothing.
   into.objectShadow = objectShadowReadResources(rt, device)

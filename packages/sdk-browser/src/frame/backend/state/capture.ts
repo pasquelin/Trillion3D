@@ -7,7 +7,7 @@ export interface WebgpuCaptureState {
   /** A capture holds the engine: the image is rendered aside, into surfaces the host will own,
    *  so nothing presents, nothing feeds back and nothing is held until it is over. */
   capturing: boolean
-  /** An engine capture — a sky light's scene, a reflection capture — found the slot held by
+  /** An engine capture — a sky light's scene, a cube capture — found the slot held by
    *  another, and waits for it: its release draws the views once (`captureSlotFreed`). */
   slotWanted: boolean
   /** The capture under way, settled once it is over: from the slot's claim to its release, or to

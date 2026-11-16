@@ -12,7 +12,7 @@ world.controls.target.set(0, 1, 0) // orbit pivot
 Controllers follow `world.camera` when replaced; setting `kind` releases the current one and builds
 the next. `firstPerson` is the character's head without a body.
 
-A press on the canvas under `'firstPerson'`, `'character'` or `'pawn'` asks the pointer lock. It is
+A press on the canvas under `'firstPerson'`, `'character'` or `'avatar'` asks the pointer lock. It is
 the canvas's, not the controller's: `possess`, `unpossess` and `kind` keep it, with no
 `pointerlockchange`; only `enabled = false`, `dispose()`, the page's `document.exitPointerLock()` or
 the viewer's Escape end it.
@@ -24,7 +24,7 @@ the viewer's Escape end it.
 | `'firstPerson'`       | pointer-locked walk                            | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift`                     |
 | `'character'`         | body that walks, jumps, falls                  | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps                       |
 | `'vehicle'`           | drives `world.controls.vehicle`                | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake           |
-| `'pawn'`              | the pawn `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
+| `'avatar'`              | the avatar `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
 | `'trackball'`         | free spin, roll                                | drag spins, secondary drag pans, wheel zooms                        |
 | `'panZoom'`           | planar                                         | drag slides, wheel/pinch zoom, arrows pan                           |
 | `'none'` (default)    | host poses camera                              | none                                                                |
@@ -126,8 +126,8 @@ world.beforeFrame(() => {
 
 ## The character seen from outside
 
-The camera stands on the engine's one spring arm (Unreal's `USpringArmComponent`), the character's
-and every pawn's (`SPRING_ARM_SCHEMA`, `trillion3d/llm`, lists each field). `armLength` above 0 (0,
+The camera stands on the engine's one arm camera (Unreal's), the character's
+and every avatar's (`ARM_CAMERA_SCHEMA`, `trillion3d/llm`, lists each field). `armLength` above 0 (0,
 first person, by default) stands it behind the arm's origin: the pointer turns it round the body,
 the keys walk where it looks. The origin is the eye, or `armPivot` (`[x, y, z]` m in the body's
 frame: its feet turned by the look's yaw alone, so a point before the eyes stays there whatever the
@@ -136,17 +136,17 @@ pitch, lowered on a crouch as the eye is), or a node `armParent` hangs it from (
 back to the body, as Unreal moves a destroyed parent's children up), moved by `armTargetOffset` in
 the world. `armOffset` (Unreal's `SocketOffset`, `[right, up, back]` m in the arm's frame) looks
 over a shoulder, in first person too. A write that is not a setting — a point of other than three
-finite numbers, a parent that is not a node, a number past the bound `SPRING_ARM_SCHEMA` publishes
+finite numbers, a parent that is not a node, a number past the bound `ARM_CAMERA_SCHEMA` publishes
 (`armLength`, `armProbeRadius`, `armLagSpeed`, `armLagMaxDistance`, `armRotationLagSpeed` below 0,
 `armLagMaxTimeStep` below 1/200) — is refused with a `TypeError`, nothing changed, by a write as by
 `possess`; a point is kept as a copy, so the page's own array is its own.
 
-The arm turns as the look (`armFollowsLook`, Unreal's `bUsePawnControlRotation`: the character's
+The arm turns as the look (`armFollowsLook`, Unreal's: the character's
 default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
 (true) hold an axis not inherited level, facing −z, upright; `armPitch` (`null`) holds the pitch at
 a number, a top view. With physics `armCollision` (true) sweeps a sphere of `armProbeRadius`
 (0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the
-character's capsule or every body under a pawn's node (Unreal ignores the arm's owner), and
+character's capsule or every body under a avatar's node (Unreal ignores the arm's owner), and
 stops the camera where it is blocked, as the last sweep answered between two frames; an arm of no
 length sweeps nothing.
 
@@ -159,7 +159,7 @@ Unreal's at a `TargetArmLength` of 0, and a lag turned on starts from where the 
 before. `armDrawLagMarkers` draws the origin (green), the lagged origin (yellow) and the line
 between (red while held) through the world's guides. What a frame of the arm branches on is worked
 out when a setting is written, never in a frame. `world.controls.feet` reads where the body is drawn; a camera the page moves still
-puts the body's eye there (`controlsArm.test.ts`, `springArm.test.ts`, `springArmLag.test.ts`).
+puts the body's eye there (`controlsArm.test.ts`, `armCamera.test.ts`, `armCameraLag.test.ts`).
 
 ```js
 world.controls.kind = 'character'
@@ -174,8 +174,8 @@ world.controls.armParent = model.bone('head') // or a camera on the head
 First person is the same arm at `armLength` 0: the camera stands at the arm's origin and the look
 turns it alone (`armFollowsLook`), and an arm of no length sweeps nothing, as Unreal's arm traces
 nothing at a `TargetArmLength` of 0. That is Unreal's first-person template: a camera on the
-first-person mesh's `head` socket, turning as the look (`bUsePawnControlRotation`), with no spring
-arm. With no other setting the origin is the eye, on the body's axis, inside a model's head. Two
+first-person mesh's `head` socket, turning as the look, with no arm
+camera. With no other setting the origin is the eye, on the body's axis, inside a model's head. Two
 settings stand it elsewhere, each read where the frame drew the body, and `armOffset`
 (`[0, 0, 0]`) is best left at none: it turns with the pitch, under the eye looking down.
 
@@ -222,65 +222,65 @@ world.controls.gravityScale = 0.5 // and feels half of it
 `'vehicle'` maps keys to a `VehicleInput` (`throttle`, `brake`, `steer`, `handbrake`) for
 `world.controls.vehicle.drive(input)`; any object with `drive` works (`vehicle.car`,
 [PHYSICS.md](../../PHYSICS.md#vehicles)). `kind = 'vehicle'` while `vehicle` is `null` throws
-`NO_VEHICLE`. The camera does not follow: possess the vehicle as a pawn for a camera on its arm
+`NO_VEHICLE`. The camera does not follow: possess the vehicle as a avatar for a camera on its arm
 (below), or move it in `world.beforeFrame` ([Loop](../loop.md#loop)), never `onFrame`.
 
-## Pawns: what the player takes in hand
+## Avatars: what the player takes in hand
 
-`world.controls.possess(target)` (Unreal's `APlayerController::Possess`) takes `'character'` or a
-pawn (`Pawn`): a `body` the camera's arm follows where the frame draws it, and what hears the
+`world.controls.possess(target)` (Unreal's) takes `'character'` or a
+avatar (`Avatar`): a `body` the camera's arm follows where the frame draws it, and what hears the
 player — a `vehicle` (`drive(VehicleInput)`: `W` throttle, `S` brake, `A`/`D` steer, `Space`
-handbrake), or the page's `drive(input, delta)` (`PawnInput`: `forward`, `right`, `up`, `jump`,
+handbrake), or the page's `drive(input, delta)` (`AvatarInput`: `forward`, `right`, `up`, `jump`,
 `crouch` from the keys), or neither. `world.controls.input` reaches it in the keys' place (a
 vehicle reads `forward` as throttle and, below 0, brake). Its camera stands on its own arm,
-`pawn.arm` over Unreal's defaults (3 m, turning as the body, no lag), read when first taken; while it
+`avatar.arm` over Unreal's defaults (3 m, turning as the body, no lag), read when first taken; while it
 is in hand `world.controls.arm…` reads and writes it, and its look starts as the body is turned.
 One at a time: taking another lets the first go — its pedals or its move released, then
-`onUnpossessed`, as Unreal's `APawn::UnPossessed` drops the input before its event —, then
+`onUnpossessed`, as Unreal's drops the input before its event —, then
 `onPossessed` on the new one; `unpossess()` gives the controls back to the kind in place before the
 first `possess`, a character let go standing where it was (the character in hand is kept as it is).
-A new world camera keeps the character, in hand or let go, where it stood, and a pawn in hand its
+A new world camera keeps the character, in hand or let go, where it stood, and a avatar in hand its
 keys, its look and its arm: each places the new camera.
 A `possess`, an `unpossess` or a `kind` written applies at its call and is refused there
-(`INVALID_PAWN`, `NO_VEHICLE`, `NO_PAWN`). Each callback reads what Unreal's `GetPawn()` reads at
-that point: inside `onUnpossessed` the pawn let go is still `world.controls.pawn`, inside
+(`INVALID_AVATAR`, `NO_VEHICLE`, `NO_AVATAR`). Each callback reads what Unreal's `GetAvatar()` reads at
+that point: inside `onUnpossessed` the avatar let go is still `world.controls.avatar`, inside
 `onPossessed` the one taken is, and an arm written there is its own. A change asked from a callback
 applies once the change under way and its callbacks are through — refused at its call against the
 hand it will apply to —, so the last asked wins, as Unreal's game mode respawns on its own tick,
 never inside `UnPossessed`: `onUnpossessed = () => world.controls.possess(spawn())` puts the new
-pawn in hand, once per death. Each pawn told `onPossessed` is told `onUnpossessed` once; once
+avatar in hand, once per death. Each avatar told `onPossessed` is told `onUnpossessed` once; once
 `world.controls` is disposed — from a callback too — nothing is taken nor told taken. What a page's
-callback the controls call throws — `onPossessed`, `onUnpossessed`, a pawn's or a vehicle's
+callback the controls call throws — `onPossessed`, `onUnpossessed`, a avatar's or a vehicle's
 `drive`, `onLand`, `onJump` — is reported on `world.diagnostic.error`, never the end of the change,
-the step, the release or the dispose that called it. A pawn whose body leaves the world while in hand is let go as
+the step, the release or the dispose that called it. A avatar whose body leaves the world while in hand is let go as
 `unpossess()` lets it go (Unreal's `DetachFromControllerPendingDestroy`), to `'none'` when the kind
 before cannot be made again (`NO_VEHICLE`).
 The character taken again looks level at its body's turn, as `Possess` sets the control rotation to
-the actor's. A `possess` inside a frame — from a pawn's `drive`, from `onLand`, from a mixer's event
-— takes effect at the next: the camera stands where it stood, place and turn, until the new pawn's
-first step has set it up, the character taken back included. The physics streams its tiles around the pawn in hand (Unreal's streaming source, its
-view target's eyes: the character's eye, a pawn's body), else around the camera; one taken inside
-a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'pawn'`, `pawn` the one in
-hand; `kind = 'pawn'` with none throws `NO_PAWN`, a target with no node `body` `INVALID_PAWN`. The
-character's and the pawns' controllers are a family of its own, fetched by the first world that
-plays one (`controlsPawn.test.ts`): a `possess` before it has come is taken at the call as after —
-`world.controls.pawn` reads it, an arm written then is that pawn's —, its controller made at the
+the actor's. A `possess` inside a frame — from a avatar's `drive`, from `onLand`, from a mixer's event
+— takes effect at the next: the camera stands where it stood, place and turn, until the new avatar's
+first step has set it up, the character taken back included. The physics streams its tiles around the avatar in hand (Unreal's streaming source, its
+view target's eyes: the character's eye, a avatar's body), else around the camera; one taken inside
+a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'avatar'`, `avatar` the one in
+hand; `kind = 'avatar'` with none throws `NO_AVATAR`, a target with no node `body` `INVALID_AVATAR`. The
+character's and the avatars' controllers are a family of its own, fetched by the first world that
+plays one (`controlsAvatar.test.ts`): a `possess` before it has come is taken at the call as after —
+`world.controls.avatar` reads it, an arm written then is that avatar's —, its controller made at the
 first frame once the family has come, a frame asked as it comes. No frame waits for it nor asks
 it: the world draws on meanwhile, the camera where it stands; a session opening while the controls
 wait for it loads it with its scene. A try that fails is told on `world.diagnostic.error`
 (`FAMILY_LOAD_FAILED`), once a try, and the controls wait on. The family is tried again, ten
-seconds after the failure at the soonest, as the page asks for the character or a pawn again —
+seconds after the failure at the soonest, as the page asks for the character or a avatar again —
 `kind`, `possess`, `unpossess` —, as it sets `world.camera` while the controls wait, or as a
 session opens while they do; possessing the one in hand again changes nothing. A world that never
 plays one fetches and steps none of it.
 
-They are the pawn module's ([Engine modules](../modules.md), `pawn`, on by default). A world that
-switches it off (`world.modules.set('pawn', false)`) still takes a `kind` and a `possess` at the
-call — the pawn told `onPossessed`, `world.controls.pawn` reading it, its arm's settings kept — but
-makes no controller of the character nor of a pawn, and neither fetches nor waits for their family:
+They are the avatar module's ([Engine modules](../modules.md), `avatar`, on by default). A world that
+switches it off (`world.modules.set('avatar', false)`) still takes a `kind` and a `possess` at the
+call — the avatar told `onPossessed`, `world.controls.avatar` reading it, its arm's settings kept — but
+makes no controller of the character nor of a avatar, and neither fetches nor waits for their family:
 the camera stands where it stood and a session opens without it. Switched off while one plays, the
-controller is given back — its keys and pointer off the canvas, a pawn's input released and its
-arm's sweep given back, the character let go while a pawn was in hand disposed —, the pawn staying
+controller is given back — its keys and pointer off the canvas, a avatar's input released and its
+arm's sweep given back, the character let go while a avatar was in hand disposed —, the avatar staying
 in hand, told nothing; switched on again, the controller is made again as if taken then, its first
 frame asked. Any other controller is left as it is.
 

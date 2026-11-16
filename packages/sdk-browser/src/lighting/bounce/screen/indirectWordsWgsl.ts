@@ -20,7 +20,7 @@ export const INDIRECT_WORDS_BINDINGS = {
 } as const
 const B = INDIRECT_WORDS_BINDINGS
 
-/** The words' format (`SCREEN_PROBE_FORMATS.history`): four words a pixel, which the lighting reads (`SCREEN_INDIRECT_WGSL`). */
+/** The words' format (`VIEW_PROBE_FORMATS.history`): four words a pixel, which the lighting reads (`SCREEN_INDIRECT_WGSL`). */
 export const INDIRECT_WORDS_FORMAT = 'rgba32uint' as const
 
 /** The flags of the writer's parameters (`x` the reduction of the sources, `y` these bits, `z` the factor the light is written under, the image's pre-exposure as float bits, `w` the reduction of the openness texture where it is not the light's, zero for the light's): the light's alpha says whether its texel answered; the openness is read from its own texture. */
@@ -37,7 +37,7 @@ export const indirectWordsEntries = (bent: boolean) => [
 ]
 
 /**
- * THE ONE WRITER OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT (`SCREEN_INDIRECT_WGSL`), whatever gathered it — the irradiance field, the screen's own
+ * THE ONE WRITER OF THE WORDS THE LIGHTING READS OF THE PIXELS' INDIRECT LIGHT (`SCREEN_INDIRECT_WGSL`), whatever gathered it — the diffuse grid, the screen's own
  * indirect light —: a thread a pixel of the image reads the four texels of the sources (a texel every `reduction` pixels, the texel t standing at the pixel t times the reduction) that lie round it, each weighed by its place bilinearly, by how much
  * its normal agrees with the pixel's (to the eighth power, a thousandth at least) and by whether it answered, and writes the words: the mean radiance `light` times pi as the irradiance (`x`), the rough
  * specular's radiance (`y`), none for the back of a thin sheet (`z`), and the bent normal (`w`) — the pixel's normal times the openness, which is one where the source knows none, so the lighting

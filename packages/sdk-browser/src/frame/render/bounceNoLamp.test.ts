@@ -1,4 +1,4 @@
-// A world whose last lamp went kept its probes, which the screen probes went on reading, and stopped
+// A world whose last lamp went kept its probes, which the view probes went on reading, and stopped
 // working them: they held the light of the lamp and of no sky, and a real-time sky light that came
 // after left the floor black, as a sky light taken away left it lit. The pixels' side:
 // `tests/gpu/blend/runtime-sky.gpu.ts`.
@@ -18,7 +18,7 @@ import { holdSkyLight } from './skyLightHeld.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
 import { litProbes } from '../prepare/lit.ts'
 import { word } from './skyFollow.fixture.ts'
-import { bounceLitImage, screenProbesCast } from '../../lighting/bounce/screen/cast.ts'
+import { bounceLitImage, viewProbesCast } from '../../lighting/bounce/screen/cast.ts'
 
 /** A sky light given by the module, of a specified cube: no capture to wait for. */
 const SKY_LIGHT_WORD = {
@@ -107,14 +107,14 @@ test('a world that loses its last lamp goes on working its probes: they restart,
   await flushWebgpuPages(rt, { image: false })
 })
 
-test('a world with neither lamp nor sky light makes no probes and casts no screen probe', async (t) => {
+test('a world with neither lamp nor sky light makes no probes and casts no view probe', async (t) => {
   const { rt, rigsNothing } = await world(t)
   await rigsNothing()
-  assert.equal(screenProbesCast(rt), false)
+  assert.equal(viewProbesCast(rt), false)
   assert.equal(
     bounceLitImage(rt),
     false,
-    'nor what reads them: the vectors, the translucency volume',
+    'nor what reads them: the vectors, the translucent light volume',
   )
 })
 
@@ -134,13 +134,13 @@ test('a surface that comes to give light rigs the probes as a lamp does', async 
 test('a sky light that lights the world rigs the probes as a lamp does', async (t) => {
   const { rt, rigged } = await world(t)
   applySkyToRuntime(rt, word({ skyLight: SKY_LIGHT_WORD }), {} as never)
-  assert.equal(screenProbesCast(rt), true)
+  assert.equal(viewProbesCast(rt), true)
   // Before the image that carries it is encoded: none is drawn while the probes are made.
   askBounce(rt, rt.gpu.device!)
   assert.ok(rt.bounce.pending, `rigged at the frame's entry: ${rt.bounce.reason}`)
   await rigged()
   holdSkyLight(rt, undefined)
-  assert.equal(screenProbesCast(rt), true, 'gone, what it rigged stays')
+  assert.equal(viewProbesCast(rt), true, 'gone, what it rigged stays')
 })
 
 test('a view of no light rigs nothing for a sky light', async (t) => {
@@ -163,7 +163,7 @@ test('a sky light the quality settings leave no light to rigs nothing', async (t
 test('a sky light of no light rigs nothing: it would cost the frames and light no pixel', async (t) => {
   const { rt, rigsNothing } = await world(t)
   holdSkyLight(rt, word({ skyLight: { ...SKY_LIGHT_WORD, intensity: 0 } }).skyLight!)
-  assert.equal(screenProbesCast(rt), false)
+  assert.equal(viewProbesCast(rt), false)
   await rigsNothing()
 })
 
@@ -174,7 +174,7 @@ test('a sky light that will never have a cube rigs nothing: no cube given, or th
   ]) {
     const { rt, rigsNothing } = await world(t)
     holdSkyLight(rt, word({ skyLight: light }).skyLight!)
-    assert.equal(screenProbesCast(rt), false, JSON.stringify(light))
+    assert.equal(viewProbesCast(rt), false, JSON.stringify(light))
     await rigsNothing()
   }
 })
@@ -183,16 +183,16 @@ test('a view that reads no sky light rigs nothing for it', async (t) => {
   const { rt, rigsNothing } = await world(t)
   holdSkyLight(rt, SKY_LIGHT)
   rt.views.active.overrides = { ...rt.views.active.overrides, skyLighting: false }
-  assert.equal(screenProbesCast(rt), false)
+  assert.equal(viewProbesCast(rt), false)
   await rigsNothing()
 })
 
-test('a rig refused casts no screen probe: the sky keeps its occlusion, no pool would answer', async (t) => {
+test('a rig refused casts no view probe: the sky keeps its occlusion, no pool would answer', async (t) => {
   const { rt } = await world(t)
   holdSkyLight(rt, SKY_LIGHT)
-  assert.equal(screenProbesCast(rt), true)
+  assert.equal(viewProbesCast(rt), true)
   rt.bounce.reason = 'bounce unavailable: refused'
-  assert.equal(screenProbesCast(rt), false)
+  assert.equal(viewProbesCast(rt), false)
   assert.equal(bounceLitImage(rt), false)
 })
 
@@ -215,9 +215,9 @@ test('a capture of the scene with no lamp neither works the probes nor reads the
   const probes = await rigged()
   const track = t.mock.method(probes, 'track')
   const main = rt.views.active.overrides
-  rt.views.active.overrides = { ...main, skyLighting: false, reflectionCapture: true }
+  rt.views.active.overrides = { ...main, skyLighting: false, cubeCapture: true }
   assert.equal(litProbes(rt), undefined)
-  assert.equal(screenProbesCast(rt), false)
+  assert.equal(viewProbesCast(rt), false)
   asked()
   await images(1)
   assert.equal(track.mock.callCount(), 0, 'its eye does not move their levels')

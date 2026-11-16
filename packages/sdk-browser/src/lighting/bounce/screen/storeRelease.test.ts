@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired, openEncoder, retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import { viewResources } from '../../distanceField/viewResources.ts'
-import { createScreenProbeStore } from './store.ts'
+import { createViewProbeStore } from './store.ts'
 
 // Fails where the stop answers the grid inside a part retired whole: its dispose then retires the
 // buffers a second time, behind the next image's encoder, their bytes declared twice.
@@ -14,7 +14,7 @@ test("the stop's grid is destroyed once the image that may name it is submitted"
   const { device, destroyed } = fakeDevice()
   const made = viewResources(device, 'Trillion3D test grid')
   const cells = made.buffer('cells', 256, GPUBufferUsage.STORAGE)
-  const store = createScreenProbeStore()
+  const store = createViewProbeStore()
   store.meshes.grid.view = { bytes: 256, dispose: made.dispose } as never
   const image = openEncoder(device, () => device.createCommandEncoder())
   retireDisposable(device, store.release(false))

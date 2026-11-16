@@ -2,7 +2,7 @@ import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
-/** What the objects of the volume (a fog volume, a heterogeneous volume, a local fog volume) share
+/** What the objects of the volume (a fog volume, a density volume, a fog sphere) share
  *  of their declaration: the identity placement, the refusal that names the object, the check of
  *  its placement and the comparison of two resolved ones. */
 

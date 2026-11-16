@@ -106,7 +106,7 @@ export const EXPOSURE_CURVE_MIN_EV = -10
 export const EXPOSURE_CURVE_MAX_EV = 20
 
 /** The smallest time span a computed tangent divides by. */
-const KINDA_SMALL = 1e-4
+const SMALL_TOLERANCE = 1e-4
 export const INTERPOLATIONS = ['linear', 'constant', 'cubic'] as const
 export const TANGENT_MODES = ['auto', 'user', 'break', 'none', 'smartAuto'] as const
 export const WEIGHT_MODES = ['none', 'arrive', 'leave', 'both'] as const
@@ -196,7 +196,7 @@ function setAutoTangents(keys: ExposureCurveKey[]) {
       if (key.interpolation === 'cubic' && key.tangentMode === 'auto') {
         arriveTangent =
           (key.compensation - previous.compensation + (next.compensation - key.compensation)) /
-          Math.max(KINDA_SMALL, next.ev - previous.ev)
+          Math.max(SMALL_TOLERANCE, next.ev - previous.ev)
         leaveTangent = arriveTangent
       } else if (previous.interpolation === 'constant' || key.interpolation === 'constant') {
         leaveTangent = 0

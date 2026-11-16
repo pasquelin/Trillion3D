@@ -1,4 +1,4 @@
-// A view's heterogeneous volumes let go (`releaseViewVolumes`) retire each buffer and texture it
+// A view's density volumes let go (`releaseViewVolumes`) retire each buffer and texture it
 // held — and, with the scene's last view, the scene's stand-ins and frames uploaded — one at a
 // time on its device: the budget counts their bytes given back at once, though they stand until
 // the image that may name them settled. The module's stop retires the scene's GPU part though a

@@ -50,31 +50,30 @@ export function encodePreLight(
   encodeDepthPyramid(rt, encoder)
   // The screen-space contact shadow of the suns (`contactShadowMethod` 1), over the depth just complete: the lit term of a light reads it.
   encodeBendContactShadows(rt, device, encoder, cam)
-  // The passes of the `depthPyramidBuilt` point (`../slots/table.ts`): the lists of the local fog
-  // volumes over each tile, culled by the tile's frustum and by the pyramid just built — before the
+  // The passes of the `depthPyramidBuilt` point (`../slots/table.ts`): the lists of the fog spheres over each tile, culled by the tile's frustum and by the pyramid just built — before the
   // fog's volume and everything that lays the fog reads them.
   encodePoint(rt, 'depthPyramidBuilt', device, encoder, cam)
   // The sky light's occlusion by the distance fields, where no bounce lights the pixels: before the light's read uniform is
   // written (`writeSkyLightParams`), which says whether the image has one.
   // The sky's code's: none while it is absent, as no sky light is held then.
   skyCode()?.encodeSkyOcclusion(rt, encoder, cam)
-  // The indirect capsule shadows, drawn into the buffer the indirect pass reads (R: after the diffuse indirect and the occlusion, before the direct lights).
+  // The indirect body shadows, drawn into the buffer the indirect pass reads (R: after the diffuse indirect and the occlusion, before the direct lights).
   shadowsCode()?.encodeCapsuleIndirectFactors(rt, encoder, cam)
-  // The light's read uniform, written again with this image's occlusion: the capture and a first write were made on this image's air before the surface cards (`encodeDirectLights`).
+  // The light's read uniform, written again with this image's occlusion: the capture and a first write were made on this image's air before the surface imprints (`encodeDirectLights`).
   writeSkyLightParams(rt, device)
   // The passes of the `skyLightWritten` point (`../slots/table.ts`): the sky light's term in the
-  // local fog volumes, which the passes below lay over the surfaces.
+  // fog spheres, which the passes below lay over the surfaces.
   encodePoint(rt, 'skyLightWritten', device, encoder, cam)
   // What every surface reflects, and the light the pixels receive from the probes, where the view is lit.
   if (overrides.lighting) encodeIndirectLight(rt, device, encoder, cam, overrides)
   // The medium of the fog's volume, resolved once for the image: the passes before it read it too.
   resolveImageFogMedium(rt)
   // The passes of the `beforeFog` point (`../slots/table.ts`): the sampled lighting of the volumes
-  // (the fog's, shared by the translucency volume where it holds), before the fog is built and apart
-  // from it; then the sun's light function the fog's volume reads, drawn for the medium resolved.
+  // (the fog's, shared by the translucent light volume where it holds), before the fog is built and apart
+  // from it; then the sun's light pattern the fog's volume reads, drawn for the medium resolved.
   encodePoint(rt, 'beforeFog', device, encoder, cam)
   // The fog's volume, built over the light lists and the sun's shadow maps just made, the opaque depth and the global illumination volume
-  // of the see-through surfaces (`encodeTranslucencyGi`; its cells take that volume's light): the resolve, the blends and the sky read it.
+  // of the see-through surfaces (`encodeTranslucentBounce`; its cells take that volume's light): the resolve, the blends and the sky read it.
   encodeFogVolume(rt, device, compute.begin(encoder), cam, direct)
   compute.end()
   // The light shafts' occlusion, which the resolve multiplies the fog's inscattering by: its mask's slots are written into the
@@ -83,7 +82,7 @@ export function encodePreLight(
   // The shadow of each direct light, projected per light once the indirect light is composed and just before the light itself is
   // lit, as the reference does. Nothing before reads the result: the resolve alone does.
   const projection = compute.begin(encoder)
-  shadowsCode()?.encodeHeldVsmProjection(rt, projection)
+  shadowsCode()?.encodeHeldPagedShadowProjection(rt, projection)
   projection.end()
   // The reflection grids' keeping windows fold every image, whether the view is lit or not and whether the trace, the screen's march or none ran
   // — by the traced reflections' code, none while it is absent or its module off.
@@ -91,7 +90,7 @@ export function encodePreLight(
 }
 
 /**
- * The pixels' indirect light where the screen probes gather none (`indirectSourceOf`): the irradiance field's gather over the maps just made, the reservoirs' gather, or the screen's own indirect light traced
+ * The pixels' indirect light where the view probes gather none (`indirectSourceOf`): the diffuse grid's gather over the maps just made, the reservoirs' gather, or the screen's own indirect light traced
  * from the last lit image, each written by the one writer of the lighting's words (`writeIndirectWords`) — never both, never with the probes' own. The field's and the reservoirs' gathers are the bounce's code
  * (`bounceCode`), none while it is absent.
  */
@@ -103,8 +102,8 @@ function encodeIndirectWords(
 ) {
   const source = indirectSourceOf(rt)
   const code = bounceCode(rt)
-  if (source === 'reservoirs') return code?.encodeReservoirGather(rt, device, encoder)
-  code?.idleReservoirGather(rt)
+  if (source === 'reservoirs') return code?.encodeResampledGather(rt, device, encoder)
+  code?.idleResampledGather(rt)
   if (source === 'field') return code?.encodeFieldPixels(rt, device, encoder)
   if (source !== 'screen' || !screenIndirectAsked(rt, true)) return
   const out = encodeScreenSpaceIndirect(rt, device, encoder, cam)
@@ -139,21 +138,21 @@ function encodeIndirectLight(
   // The pixels' indirect light, from the probes placed on the image: after the reflection view is staged, and before the lighting, which reads them.
   // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
   const code = bounceCode(rt)
-  const placed = code?.placeScreenProbes(rt, encoder)
+  const placed = code?.placeViewProbes(rt, encoder)
   if (!code) castNoProbes(rt)
   // The probe pass held for the placement: it marks the cells the probes just placed stand in — from the last image's, where they cast none this image —,
-  // before the radiance cache's update that follows fills every cell they read.
+  // before the probe cache's update that follows fills every cell they read.
   encodeQueuedBounce(rt, encoder, placed?.marks)
-  // The translucency volume's marks no pass drew with the radiance cache's: the reference's mark pass runs when only the volume is marked too.
+  // The translucent light volume's marks no pass drew with the probe cache's: the reference's mark pass runs when only the volume is marked too.
   drawHeldVolumeMarks(rt, device, encoder)
   // The probes' rays, traced over the cells just filled, and the pixels' integration of them.
-  code?.traceScreenProbes(rt, encoder, placed)
-  // The world probes' radiance maps the image queued, where the screen probes made none of the update: before the lighting.
-  code?.flushRadianceCache(rt, encoder)
-  // The light of the sources other than the probes (the irradiance field's gather, the screen's own indirect light), written as the one set of words the lighting reads.
+  code?.traceViewProbes(rt, encoder, placed)
+  // The world probes' radiance maps the image queued, where the view probes made none of the update: before the lighting.
+  code?.flushProbeCache(rt, encoder)
+  // The light of the sources other than the probes (the diffuse grid's gather, the screen's own indirect light), written as the one set of words the lighting reads.
   encodeIndirectWords(rt, device, encoder, cam)
-  // The see-through surfaces' indirect light, traced from the radiance cache just brought up to date: before the blends, which read it.
-  code?.encodeTranslucencyGi(rt, device, encoder, cam)
+  // The see-through surfaces' indirect light, traced from the probe cache just brought up to date: before the blends, which read it.
+  code?.encodeTranslucentBounce(rt, device, encoder, cam)
   // The reflections, traced after the probes: they read the vectors the probes made of this image, and the probes' light, which they take the place of past the rays.
   // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
   const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)

@@ -59,7 +59,7 @@ const SECOND_SHOWN = `${air(ATMOSPHERE_SLOT.secondDisk)}.w>0.0`
 
 /** The analytic fog: the linear ramp and the height fog along a ray (`heightFogAlong`), with the
  *  colour it scatters — its own, the cubemap's, the atmosphere's sky — and the sun's lobe. How it is
- *  laid over a point, under the haze of the air, the local fog volumes and the fog's volume, is
+ *  laid over a point, under the haze of the air, the fog spheres and the fog's volume, is
  *  `./fogCompose.ts`.
  *
  *  With an atmosphere the sky's mean radiance, times the fog's factor and the atmosphere's
@@ -86,7 +86,7 @@ const FOG_TAYLOR_BELOW:f32=0.01;
  *  match the volume. */
 fn fogDrawn()->bool{return ${view(FOG_VIEW_SLOT.options)}.x==0.0;}
 /** Whether the view shows the height fog (\`FOG_VIEW_SLOT.heightFog\`): not so where its \`inMainView\`, or
- *  its \`inReflectionCaptures\` in a capture of the scene, is off. */
+ *  its \`inCubeCaptures\` in a capture of the scene, is off. */
 fn heightFogShown()->bool{return ${view(FOG_VIEW_SLOT.heightFog)}.x==0.0;}
 /** Whether the height fog holds its light out (\`FOG_VIEW_SLOT.holdout\`): its inscattering is then nothing
  *  and its coverage alone is left, which punches a hole in the image's alpha (\`fogHeld\`). */
@@ -256,13 +256,13 @@ fn heightFog(P:vec3f,eye:vec3f,withSky:bool)->vec4f{
 
 /** The fog's shader text over the program's own resources: `resources` answers the cubemap and the
  *  volume (`fogResourcesWgsl`, `./fog/readWgsl.ts`, which answers as none would what the program
- *  does not bind). It lays the local fog volumes (`./fog/localWgsl.ts`) unless `local` is false, the
- *  project switch `localFogVolumeSupport` off: the program then holds none of their code. The haze of
+ *  does not bind). It lays the fog spheres (`./fog/localWgsl.ts`) unless `local` is false, the
+ *  project switch `fogSphereSupport` off: the program then holds none of their code. The haze of
  *  the air is read by `haze`: from the light buffer's region, unless the program gives the read of a
  *  texture (`hazeSampledWgsl`, `./atmosphere/hazeReadWgsl.ts`). */
 export const fogWgsl = (resources: WgslDecl, local = true, haze: WgslDecl = HAZE_READ_WGSL) =>
   wgslBlock(
-    `fogWgsl(${resources.name}${local ? '' : ', no local fog volumes'}${haze === HAZE_READ_WGSL ? '' : `, ${haze.name}`})`,
+    `fogWgsl(${resources.name}${local ? '' : ', no fog spheres'}${haze === HAZE_READ_WGSL ? '' : `, ${haze.name}`})`,
     [haze, INVERSE_FOUR_PI, hgPhase, FOG_LAW_WGSL, fogComposeWgsl(local), resources],
     FOG_TEXT,
   )

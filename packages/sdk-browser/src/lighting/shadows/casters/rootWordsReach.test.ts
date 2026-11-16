@@ -1,6 +1,6 @@
 // The reach of a placement's deformation is a section of the placements' buffer of its own
 // (`rootWords.ts`, `ROOT_SECTION`), the part of the mark's reach the maps that do not allow its
-// offsets keep (`vsmBareReach`): written from the root, written again whenever it changes, and
+// offsets keep (`pagedShadowBareReach`): written from the root, written again whenever it changes, and
 // a placement the buffer does not hold has none to cap with.
 
 import test from 'node:test'
@@ -91,24 +91,24 @@ test('a placement the buffer holds is capped by its deformation’s reach, any o
   // A word left in the room past the count: no placement's.
   rootWords[ROOTS] = 1
   const C = wgslConstants(ROOT_WORDS_WGSL)
-  const { vsmRootWords, vsmBareReach } = shaderRun<{
-    vsmRootWords(w: number): { deformReach: number; word: number; viewBits: number }
-    vsmBareReach(roots: object, whole: number): number
-  }>(ROOT_WORDS_WGSL, ['vsmRootWords', 'vsmBareReach'], {
+  const { pagedShadowRootWords, pagedShadowBareReach } = shaderRun<{
+    pagedShadowRootWords(w: number): { deformReach: number; word: number; viewBits: number }
+    pagedShadowBareReach(roots: object, whole: number): number
+  }>(ROOT_WORDS_WGSL, ['pagedShadowRootWords', 'pagedShadowBareReach'], {
     ...C,
     rootWords,
     arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
   })
-  const held = vsmRootWords(1)
+  const held = pagedShadowRootWords(1)
   assert.equal(held.deformReach, 0.25)
-  assert.equal(vsmBareReach(held, 0.75), 0.25, 'the whole reach held to the deformation’s')
-  assert.equal(vsmBareReach(held, 0.125), 0.125, 'never beyond the whole')
+  assert.equal(pagedShadowBareReach(held, 0.75), 0.25, 'the whole reach held to the deformation’s')
+  assert.equal(pagedShadowBareReach(held, 0.125), 0.125, 'never beyond the whole')
   // Past the count, in the room: no words, no view bits, no distance, and a reach that caps nothing.
-  const absent = vsmRootWords(ROOTS)
+  const absent = pagedShadowRootWords(ROOTS)
   assert.deepEqual([absent.word, absent.viewBits], [0, 0])
-  assert.equal(vsmBareReach(absent, 0.75), 0.75)
+  assert.equal(pagedShadowBareReach(absent, 0.75), 0.75)
   // The unbounded extent as the shader holds it (an f32): the reach the cap leaves whole.
-  assert.equal(vsmBareReach(absent, 1e15), C.UNBOUNDED_EXTENT)
+  assert.equal(pagedShadowBareReach(absent, 1e15), C.UNBOUNDED_EXTENT)
 })
 
 // A growth leaves room past the placements in each section: the state per view reads a placement's

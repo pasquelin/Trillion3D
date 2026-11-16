@@ -262,7 +262,7 @@ export function createFogVolumeResources(
      *  changed (`uniformBlock`). */
     frame,
     programs,
-    /** The scatter that finds the sky's visibility of each sample in the global distance field, its pipeline asked at the
+    /** The scatter that finds the sky's visibility of each sample in the world field, its pipeline asked at the
      *  first call: the plain scatter serves until it is `ready`. */
     skyScatter,
     /** The scatters that light the local lights by samples (`sampledLightsVolume`), with and without the sky's visibility, their pipelines asked at the first call: the plain ones serve until they are `ready`. */

@@ -13,8 +13,8 @@ import {
 
 /**
  * THE SURFACE FLAGS OF A PAGE'S MARKS (`PageInfo.marks`, `PLACEMENT_PAGE_MARKS`): the opaque resolve ORs them into the
- * flags of every surface it writes (`withPageMarks`) — the first-person flag, the contact shadow's bit and the lighting
- * channels —, the one place a mark becomes a flag.
+ * flags of every surface it writes (`withPageMarks`) — the first-person flag, the contact shadow's bit and the light
+ * groups —, the one place a mark becomes a flag.
  */
 export const surfaceFlagsOfMarks = wgslFn(
   'surfaceFlagsOfMarks',

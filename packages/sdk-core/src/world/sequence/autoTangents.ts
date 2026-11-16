@@ -1,6 +1,6 @@
 // The tangents a channel's keys compute rather than hold: Unreal's `AutoSetTangents` and
-// `CalcSmartTangent` (`MovieSceneCurveChannelImpl.cpp`) as it runs by default
-// (`Sequencer.AutoTangentNew` 2: flattened, with no overshoot) — an auto key's slope through its
+// `CalcSmartTangent` as it runs by default
+// (`SequenceEditor.AutoTangentNew` 2: flattened, with no overshoot) — an auto key's slope through its
 // neighbours held under theirs, a smart auto key's from its neighbours' handles, a linear key's
 // its two slopes. Run once, when a channel is compiled; its evaluation reads the slopes only.
 
@@ -11,7 +11,7 @@ export const LINEAR = 0,
 const AUTO = 0,
   SMART_AUTO = 3
 
-/** Unreal's `KINDA_SMALL_NUMBER` floor of a time step, 1e-4 of its tick, at its 24 000 ticks a
+/** Unreal's `SMALL_TOLERANCE` floor of a time step, 1e-4 of its tick, at its 24 000 ticks a
  *  second: two keys at one time never divide by zero. */
 const LEAST_STEP = 1e-4 / 24_000
 /** Unreal's `IsNearlyZero` and `IsNearlyEqual` tolerances: its smart auto's, and its default. */

@@ -11,17 +11,17 @@ import type { ExposureMeterMaskOptions } from '../../../sdk-core/src/contracts/e
 import type { ExposureOptions } from '../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { TemporalOptions } from '../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { HizOptions } from '../../../sdk-core/src/contracts/hizOptions.ts'
-import type { LightFunctionOptions } from '../../../sdk-core/src/contracts/lightFunctionOptions.ts'
+import type { LightPatternOptions } from '../../../sdk-core/src/contracts/lightPatternOptions.ts'
 import type { LightProfileOptions } from '../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import type { OrderIndependentTranslucencyOptions } from '../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
 import type { SeparateTranslucencyOptions } from '../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import type { LightShapeOptions } from '../../../sdk-core/src/contracts/lightShapeOptions.ts'
 import type { RectLightAtlasOptions } from '../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import type { SimpleLightOptions } from '../../../sdk-core/src/contracts/simpleLightOptions.ts'
-import type { VolumetricLightmapOptions } from '../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
-import type { DistanceFieldOcclusionOptions } from '../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
-import type { GlobalDistanceFieldOptions } from '../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import type { SurfaceCacheOptions } from '../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import type { BakedLightVolumeOptions } from '../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
+import type { FieldSkyOcclusionOptions } from '../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import type { WorldFieldOptions } from '../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import type { SurfaceAtlasOptions } from '../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import type { ShadowOptions } from '../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { MotionBlurSettings } from '../../../sdk-core/src/contracts/motionBlurOptions.ts'
 import type { DepthOfFieldSettings } from '../../../sdk-core/src/contracts/depthOfFieldRules.ts'
@@ -31,24 +31,24 @@ import type { FilmSettings } from '../../../sdk-core/src/contracts/filmOptions.t
 import type { ColorGradingSettings } from '../../../sdk-core/src/contracts/colorGradingOptions.ts'
 import type { AmbientOcclusionOptions } from '../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import type { AmbientCubemapOptions } from '../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
-import type { ReflectionCaptureOptions } from '../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
+import type { CubeCaptureOptions } from '../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import type { SkyQualityOptions } from '../../../sdk-core/src/modules/sky/engine.ts'
-import type { ScreenProbeOptions } from '../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { ViewProbeOptions } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { ReflectionOptions } from '../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { VolumetricFogOptions } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { LightingDataFormatOptions } from '../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
 import type { RayTracingOptions } from '../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import type { ClosureOptions } from '../../../sdk-core/src/contracts/closureOptions.ts'
-import type { MeshDistanceFieldTraceOptions } from '../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import type { MeshFieldTraceOptions } from '../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import type { ScreenSpaceTracingOptions } from '../../../sdk-core/src/contracts/screenSpaceTracingOptions.ts'
-import type { SingleLayerWaterOptions } from '../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import type { ThinWaterOptions } from '../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { SubsurfaceScatteringOptions } from '../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
-import type { TranslucencyVolumeOptions } from '../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
-import type { TranslucencyGiOptions } from '../../../sdk-core/src/contracts/translucencyGiOptions.ts'
+import type { TranslucentLightVolumeOptions } from '../../../sdk-core/src/contracts/translucentLightVolumeOptions.ts'
+import type { TranslucentBounceOptions } from '../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import type { HairStrandsOptions } from '../../../sdk-core/src/contracts/hairStrandsOptions.ts'
-import type { CustomDepthOptions } from '../../../sdk-core/src/contracts/customDepthOptions.ts'
+import type { MarkedDepthOptions } from '../../../sdk-core/src/contracts/markedDepthOptions.ts'
 import type { PostProcessMaterialOptions } from '../../../sdk-core/src/contracts/postProcessMaterialOptions.ts'
-import type { HeterogeneousVolumeOptions } from '../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import type { DensityVolumeOptions } from '../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import type { PathTracingOptions } from '../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import type { SampledLightsOptions } from '../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import type { TessellationOptions } from '../../../sdk-core/src/contracts/tessellationOptions.ts'
@@ -75,17 +75,17 @@ export interface SettingOptions
     ExposureMeterMaskOptions,
     TemporalOptions,
     HizOptions,
-    LightFunctionOptions,
+    LightPatternOptions,
     LightProfileOptions,
     LightShapeOptions,
     OrderIndependentTranslucencyOptions,
     SeparateTranslucencyOptions,
     RectLightAtlasOptions,
     SimpleLightOptions,
-    VolumetricLightmapOptions,
-    GlobalDistanceFieldOptions,
-    SurfaceCacheOptions,
-    DistanceFieldOcclusionOptions,
+    BakedLightVolumeOptions,
+    WorldFieldOptions,
+    SurfaceAtlasOptions,
+    FieldSkyOcclusionOptions,
     ShadowOptions,
     MotionBlurSettings,
     DepthOfFieldSettings,
@@ -94,28 +94,28 @@ export interface SettingOptions
     FilmSettings,
     ColorGradingSettings,
     VolumetricFogOptions,
-    TranslucencyVolumeOptions,
-    TranslucencyGiOptions,
+    TranslucentLightVolumeOptions,
+    TranslucentBounceOptions,
     SubsurfaceScatteringOptions,
-    SingleLayerWaterOptions,
+    ThinWaterOptions,
     HairStrandsOptions,
-    CustomDepthOptions,
+    MarkedDepthOptions,
     PostProcessMaterialOptions,
-    HeterogeneousVolumeOptions,
+    DensityVolumeOptions,
     PathTracingOptions,
     SampledLightsOptions,
     TessellationOptions,
     TextureFilteringOptions,
-    ScreenProbeOptions,
+    ViewProbeOptions,
     ReflectionOptions,
     ScreenSpaceTracingOptions,
     LightingDataFormatOptions,
     RayTracingOptions,
     ClosureOptions,
-    MeshDistanceFieldTraceOptions,
+    MeshFieldTraceOptions,
     AmbientOcclusionOptions,
     AmbientCubemapOptions,
-    ReflectionCaptureOptions,
+    CubeCaptureOptions,
     SkyQualityOptions,
     RasterOptions,
     StreamingOptions {}

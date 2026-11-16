@@ -26,7 +26,7 @@ import { SHADING_RULES } from '../../../../sdk-core/src/contracts/shadingOptions
 import { EXPOSURE_RULES } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { TEMPORAL_RULES } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { HIZ_RULES } from '../../../../sdk-core/src/contracts/hizOptions.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
 import { SKY_QUALITY_RULES } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { TESSELLATION_RULES } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import { TEXTURE_FILTERING_RULES } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
@@ -37,25 +37,25 @@ import { GAUSSIAN_BLUR_RULES } from '../../../../sdk-core/src/contracts/gaussian
 import { FILM_RULES, tonemapperSharpness } from '../../../../sdk-core/src/contracts/filmOptions.ts'
 import { COLOR_GRADING_RULES } from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 import { VOLUMETRIC_FOG_RULES } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import { SINGLE_LAYER_WATER_RULES } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+import { THIN_WATER_RULES } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { HAIR_STRANDS_RULES } from '../../../../sdk-core/src/contracts/hairStrandsOptions.ts'
-import { CUSTOM_DEPTH_RULES } from '../../../../sdk-core/src/contracts/customDepthOptions.ts'
+import { MARKED_DEPTH_RULES } from '../../../../sdk-core/src/contracts/markedDepthOptions.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../../../../sdk-core/src/contracts/postProcessMaterialOptions.ts'
-import { HETEROGENEOUS_VOLUME_RULES } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import { DENSITY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { SUBSURFACE_SCATTERING_RULES } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
-import { TRANSLUCENCY_GI_RULES } from '../../../../sdk-core/src/contracts/translucencyGiOptions.ts'
-import { SCREEN_PROBE_RULES } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucentLightVolumeOptions.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
+import { VIEW_PROBE_RULES } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
 import { RAY_TRACING_RULES } from '../../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../../../../sdk-core/src/contracts/closureOptions.ts'
-import { MESH_DISTANCE_FIELD_TRACE_RULES } from '../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../../../../sdk-core/src/contracts/screenSpaceTracingOptions.ts'
 import { AMBIENT_OCCLUSION_RULES } from '../../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
-import { REFLECTION_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
-import { LIGHT_FUNCTION_RULES } from '../../../../sdk-core/src/contracts/lightFunctionOptions.ts'
+import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
+import { LIGHT_PATTERN_RULES } from '../../../../sdk-core/src/contracts/lightPatternOptions.ts'
 import { FOLIAGE_RULES } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
@@ -65,9 +65,9 @@ import { SEPARATE_TRANSLUCENCY_RULES } from '../../../../sdk-core/src/contracts/
 import { LIGHT_SHAPE_RULES } from '../../../../sdk-core/src/contracts/lightShapeOptions.ts'
 import { RECT_LIGHT_ATLAS_RULES } from '../../../../sdk-core/src/contracts/rectLightAtlasOptions.ts'
 import { SIMPLE_LIGHT_RULES } from '../../../../sdk-core/src/contracts/simpleLightOptions.ts'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from '../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
-import { SURFACE_CACHE_RULES } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from '../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import { SURFACE_ATLAS_RULES } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { DEPTH_OF_FIELD_RULES } from '../../../../sdk-core/src/contracts/depthOfFieldRules.ts'
 import { QUALITY_LEVELS } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
 import { createWorldSettings } from './settings.ts'
@@ -114,8 +114,8 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(TEXTURE_FILTERING_RULES, {}),
   // The depth pyramid's trace, transparent fold and transparent test: each its contract's default.
   ...resolveSettings(HIZ_RULES, {}),
-  // The volumetric lightmap: read, its contract's default.
-  ...resolveSettings(VOLUMETRIC_LIGHTMAP_RULES, {}),
+  // The baked light volume: read, its contract's default.
+  ...resolveSettings(BAKED_LIGHT_VOLUME_RULES, {}),
   // The sky's quality settings: each its rule's default.
   ...resolveSettings(SKY_QUALITY_RULES, {}),
   // The sun's shadows: the distance scale 1, the far-shadow culling on, its reach the merged shells.
@@ -133,21 +133,21 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(COLOR_GRADING_RULES, {}),
   // The volumetric fog: the quality level `max`, its other settings the contract's defaults.
   ...resolveSettings(VOLUMETRIC_FOG_RULES, {}),
-  // The translucency lighting volume: the reference's cascades, blur and history, in metres.
-  ...resolveSettings(TRANSLUCENCY_VOLUME_RULES, {}),
-  ...resolveSettings(TRANSLUCENCY_GI_RULES, {}),
+  // The translucent light volume: the reference's cascades, blur and history, in metres.
+  ...resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {}),
+  ...resolveSettings(TRANSLUCENT_BOUNCE_RULES, {}),
   ...resolveSettings(SUBSURFACE_SCATTERING_RULES, {}),
-  // The single-layer water: the reference's defaults.
-  ...resolveSettings(SINGLE_LAYER_WATER_RULES, {}),
+  // The thin water: the reference's defaults.
+  ...resolveSettings(THIN_WATER_RULES, {}),
   // The hair strands: off, a new project's defaults.
   ...resolveSettings(HAIR_STRANDS_RULES, {}),
-  // The custom depth: the reference's defaults.
-  ...resolveSettings(CUSTOM_DEPTH_RULES, {}),
+  // The marked depth: the reference's defaults.
+  ...resolveSettings(MARKED_DEPTH_RULES, {}),
   ...resolveSettings(POST_PROCESS_MATERIAL_RULES, {}),
-  // The heterogeneous volumes: the reference's defaults.
-  ...resolveSettings(HETEROGENEOUS_VOLUME_RULES, {}),
-  // The screen probes: the level `ultra`, its other settings the contract's defaults.
-  ...resolveSettings(SCREEN_PROBE_RULES, {}),
+  // The density volumes: the reference's defaults.
+  ...resolveSettings(DENSITY_VOLUME_RULES, {}),
+  // The view probes: the level `ultra`, its other settings the contract's defaults.
+  ...resolveSettings(VIEW_PROBE_RULES, {}),
   // The reflections' trace: the reference's 50 screen iterations and 256 steps a ring.
   ...resolveSettings(REFLECTION_RULES, {}),
   // The screen-space traces: the scene answers the reflections and the indirect light; the screen reflections' and screen indirect light's settings are the reference's.
@@ -159,16 +159,16 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The closures of a pixel: four, counted from the materials in view.
   ...resolveSettings(CLOSURE_RULES, {}),
   // The meshes' fields trace: off by default, the reference's project setting; its distances and grid are the reference's.
-  ...resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {}),
+  ...resolveSettings(MESH_FIELD_TRACE_RULES, {}),
   // The screen-space ambient occlusion: the reference's post-process defaults, in metres.
   ...resolveSettings(AMBIENT_OCCLUSION_RULES, {}),
   // The ambient cubemap: a white tint at an intensity of 1, the cube none.
   ...resolveSettings(AMBIENT_CUBEMAP_RULES, {}),
-  ...resolveSettings(REFLECTION_CAPTURE_RULES, {}),
+  ...resolveSettings(CUBE_CAPTURE_RULES, {}),
   // The foliage: every copy drawn and the grass at its own density, the reference's level 3.
   ...resolveSettings(FOLIAGE_RULES, {}),
-  // The light functions: the reference's atlas defaults, the translucent layers off.
-  ...resolveSettings(LIGHT_FUNCTION_RULES, {}),
+  // The light patterns: the reference's atlas defaults, the translucent layers off.
+  ...resolveSettings(LIGHT_PATTERN_RULES, {}),
   // The light profiles' atlas: the reference's 256 texels a slice and 32 profiles.
   ...resolveSettings(LIGHT_PROFILE_RULES, {}),
   ...resolveSettings(LIGHT_SHAPE_RULES, {}),
@@ -179,12 +179,12 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The sampled lights: each its contract's default.
   ...resolveSettings(SAMPLED_LIGHTS_RULES, {}),
   ...resolveSettings(PATH_TRACING_RULES, {}),
-  // The global distance field: the reference's clipmaps, update rhythm and atlas budgets.
-  ...resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {}),
-  // The surface cache: the reference's atlas, card law, capture budgets and feedback.
-  ...resolveSettings(SURFACE_CACHE_RULES, {}),
-  // The distance-field occlusion: the reference's defaults.
-  ...resolveSettings(DISTANCE_FIELD_OCCLUSION_RULES, {}),
+  // The world field: the reference's clipmaps, update rhythm and atlas budgets.
+  ...resolveSettings(WORLD_FIELD_RULES, {}),
+  // The surface atlas: the reference's atlas, imprint law, capture budgets and feedback.
+  ...resolveSettings(SURFACE_ATLAS_RULES, {}),
+  // The field-sky occlusion: the reference's defaults.
+  ...resolveSettings(FIELD_SKY_OCCLUSION_RULES, {}),
   // The depth of field's drawing: on, the gather at half size, four rings, the median
   // post-filter, the background's scatter occluding, the recombine at its low quality.
   ...resolveSettings(DEPTH_OF_FIELD_RULES, {}),

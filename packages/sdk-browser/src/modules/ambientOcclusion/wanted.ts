@@ -11,7 +11,7 @@ import {
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { AmbientOcclusionMethod } from '../../../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
 import type { AmbientOcclusionFrameMetrics } from '../../../../sdk-core/src/contracts/shadowMetrics.ts'
-import { readShortRangeOcclusion } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import { readNearOcclusion } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { litView } from '../../frame/prepare/lit.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
@@ -26,7 +26,7 @@ interface Reading {
 const readings = new WeakMap<WebgpuPagesRuntime, Reading>()
 
 /** What the mode is decided from (`ambientOcclusionMode`), refilled at each reading. */
-const modeInput = { enabled: false, withScreenProbes: false, rayTraced: { wanted: false } }
+const modeInput = { enabled: false, withViewProbes: false, rayTraced: { wanted: false } }
 /** The image's indirect light as the row reads it; the code reads it into its state's own. */
 const rowIndirect: IndirectLightState = { bounce: false, shortRange: true }
 
@@ -57,8 +57,8 @@ export const occlusionRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
 /**
  * The mode an image of `settings` draws the occlusion in (`ambientOcclusionMode`), the ray-traced
  * method counted where `traced` says, and the image's indirect light read into `indirect`: whether
- * the bounce is on — the world's probes, and the screen probes over them, light the pixels, so that
- * the probes' own occlusion is the one there — and the short-range occlusion's switch as written,
+ * the bounce is on — the world's probes, and the view probes over them, light the pixels, so that
+ * the probes' own occlusion is the one there — and the near occlusion's switch as written,
  * which decides whether the probes' light is occluded here. The reference decides on the settings:
  * a bounce that has not yet rigged its probes counts. The one reading of the row and the code
  * (`./frame.ts`), so what the row wants follows what the code draws; neither asks it while the
@@ -71,10 +71,10 @@ export function occlusionMode(
   indirect: IndirectLightState,
 ) {
   modeInput.enabled = settings.enabled
-  modeInput.withScreenProbes = settings.withScreenProbes
+  modeInput.withViewProbes = settings.withViewProbes
   modeInput.rayTraced.wanted = traced
   indirect.bounce = rt.bounce.wanted
-  indirect.shortRange = readShortRangeOcclusion(rt)
+  indirect.shortRange = readNearOcclusion(rt)
   return ambientOcclusionMode(modeInput, indirect)
 }
 

@@ -141,7 +141,7 @@ function readLight(
     ...saved.cloudShadows,
     ...saved.contactShadows,
     ...saved.shadows,
-    ...readLightFunction(saved.lightFunction, materials),
+    ...readLightPattern(saved.lightPattern, materials),
   })
 }
 
@@ -160,14 +160,14 @@ function wear(o: Object3D, saved: SavedNode) {
   o.userData = saved.userData
 }
 
-/** The light function a saved light wears: its material out of `materials`, and its settings. */
-function readLightFunction(
-  saved: NonNullable<SavedNode['light']>['lightFunction'],
+/** The light pattern a saved light wears: its material out of `materials`, and its settings. */
+function readLightPattern(
+  saved: NonNullable<SavedNode['light']>['lightPattern'],
   materials: readonly Material[],
 ) {
   if (!saved) return {}
   const { material, ...settings } = saved
-  return { ...settings, lightFunction: materials[material] }
+  return { ...settings, lightPattern: materials[material] }
 }
 
 /** The up of a node that saved none (`Object3D.up`'s default). */

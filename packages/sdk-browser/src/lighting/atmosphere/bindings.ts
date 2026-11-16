@@ -1,7 +1,7 @@
 import type { CloudShadowSet } from './cloudShadowRead.ts'
 import type { AirResources } from './resources.ts'
 
-/** The virtual shadow maps the air's lights shade it with (`AirBindings.shadow`): the buffers the
+/** The paged shadow maps the air's lights shade it with (`AirBindings.shadow`): the buffers the
  *  fog's volume binds as well. */
 export interface AirShadowMaps {
   pageTable: GPUBuffer
@@ -32,7 +32,7 @@ export const sameCloudShadow = (a: CloudShadowSet | undefined, b: CloudShadowSet
     a.maps[1] === b.maps[1] &&
     a.ao === b.ao)
 
-/** What a group of the air's programs binds of the virtual shadow maps, by the air's binding
+/** What a group of the air's programs binds of the paged shadow maps, by the air's binding
  *  names. */
 export const shadowMapResources = (maps: AirShadowMaps) => ({
   pageTable: { buffer: maps.pageTable },

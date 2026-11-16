@@ -5,7 +5,7 @@
 // sources are read where each pass takes its label, each helper a label goes through followed to its
 // calls. A pass site the scan cannot read fails here, so a pass new tomorrow reaches the stats panel
 // through the same reading, or the scan is taught it; each label the scan finds is filed on its
-// family's stage, the virtual shadow maps' counted in the direct light's shadows, and has words of
+// family's stage, the paged shadow maps' counted in the direct light's shadows, and has words of
 // its own (`words.ts`), no words staying for a label the sources no longer begin.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ import {
 } from '../../../../sdk-core/src/modules/stats/words.ts'
 import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { directLightTimings } from '../../diagnostic/time/stage/mapping.ts'
-import { VSM_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { passRowOf } from '../../diagnostic/time/stage/passTable.ts'
 import {
   DECLARED_PASSES,
@@ -78,17 +78,17 @@ test("every family's label is spelled whole and filed by its family, on the stag
   }
 })
 
-test("every virtual shadow map pass the engine can begin counts in the direct light's shadows", () => {
+test("every paged shadow map pass the engine can begin counts in the direct light's shadows", () => {
   // Each label the sources give the family, and each with the number of its view pass after it.
-  const found = familyLabels().filter((label) => label.startsWith(VSM_PASS_PREFIX))
-  const vsm = new Set([...found, ...found.map((label) => `${label} 2`)])
+  const found = familyLabels().filter((label) => label.startsWith(PAGED_SHADOW_PASS_PREFIX))
+  const pagedShadow = new Set([...found, ...found.map((label) => `${label} 2`)])
   assert.ok(found.length >= 25, `the family's labels (${found.length})`)
   const sample: GpuPassTimings = {
     frame: 1,
     totalMs: null,
-    passes: [...vsm].map((name) => ({ name, gpuMs: 1 })),
+    passes: [...pagedShadow].map((name) => ({ name, gpuMs: 1 })),
   }
-  assert.equal(directLightTimings(sample).gpuShadowsMs, vsm.size)
+  assert.equal(directLightTimings(sample).gpuShadowsMs, pagedShadow.size)
 })
 
 test("every label the sources give a family's passes has words of its own, never only its family's", () => {

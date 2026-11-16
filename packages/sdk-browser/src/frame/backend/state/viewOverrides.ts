@@ -18,13 +18,13 @@ import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/view
  * - `diffuse`, `specular`: `colour * w + xyz` on the diffuse colour and on the specular one; none,
  *   the surface's own. The specular colour is no texel of this engine's surfaces: a specular
  *   override of zero removes the reflections (`reflects`), and no other value is read;
- * - `particles`, `lightShafts`, `lightFunctions`: the particle pools, the light shafts and the
- *   light functions are drawn; `post`: the effects, the exposure, the finishing, the composition
+ * - `particles`, `lightShafts`, `lightPatterns`: the particle pools, the light shafts and the
+ *   light patterns are drawn; `post`: the effects, the exposure, the finishing, the composition
  *   and the temporal pass are run, off the lit image is the view's output (`readLit`);
  * - `staticSceneOnly`: only what has static lighting is drawn (no surface of this engine has);
  * - `lodScale`: the factor the cut's screen-space tolerance is divided by, to ask more detail;
- * - `reflectionCapture`: the view is a capture of the scene that lights it (the sky light's captured
- *   scene), not a view of the page; the height fog then shows by its `inReflectionCaptures` and not by
+ * - `cubeCapture`: the view is a capture of the scene that lights it (the sky light's captured
+ *   scene), not a view of the page; the height fog then shows by its `inCubeCaptures` and not by
  *   its `inMainView` (`../../render/fogView.ts`);
  * - `skyMeshCapture`: the view is a face of the sky meshes' capture (`encodeSkyMeshes.ts`): its image is the scene's sky surfaces alone, drawn through
  *   the blend pass's plan with no lighting, shadow, fog, sky, cloud nor effect, and with a depth buffer where `depthBuffer` says so
@@ -33,11 +33,11 @@ import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/view
  *   explorer's surface capture): `run.diagnostic` is `'beauty'` while it is drawn, written as the
  *   view is switched in and out (`followDrawnDiagnostic`), the world's mode untouched; none, the
  *   world's mode. Read at the switch: a view is made with it, never given it in place;
- * - `customDepthCapture`: the view is the custom depth's (`frame/render/encodeCustomDepth.ts`): it draws only the objects that ask for the custom
+ * - `markedDepthCapture`: the view is the marked depth's (`frame/render/encodeMarkedDepth.ts`): it draws only the objects that ask for the marked
  *   depth, `hidden` the roots of the others it leaves out of its cut, and its image is the visibility of those objects alone, which `emit` writes into the
- *   custom depth targets (`encodeCustomDepthView`); none, the view is not one;
- * - `jitter`: the sub-pixel jitter the view's image is drawn with, lent by its owner — the main view's for the custom depth's view
- *   (`customDepthTemporalAAJitter`), a sample's offset for the main view during a reference capture (`frame/reference/referenceStand.ts`) —, in
+ *   marked depth targets (`encodeMarkedDepthView`); none, the view is not one;
+ * - `jitter`: the sub-pixel jitter the view's image is drawn with, lent by its owner — the main view's for the marked depth's view
+ *   (`markedDepthTemporalAAJitter`), a sample's offset for the main view during a reference capture (`frame/reference/referenceStand.ts`) —, in
  *   the pixels of `grid` (zero: none, the view steady), `matrix` the view-projection it shifts: what the render matrices read in the place of the
  *   temporal pass's own (`taaRenderMatrix`, `taaRenderProjection`, `taaRenderJitter`), the engine camera untouched. Written by the owner before
  *   each image;
@@ -56,17 +56,17 @@ export interface ViewOverrides {
   readonly specular?: readonly [number, number, number, number]
   readonly particles: boolean
   readonly lightShafts: boolean
-  readonly lightFunctions: boolean
+  readonly lightPatterns: boolean
   readonly post: boolean
   readonly staticSceneOnly: boolean
   readonly lodScale: number
-  readonly reflectionCapture: boolean
+  readonly cubeCapture: boolean
   readonly beauty?: boolean
   readonly skyMeshCapture?: { readonly depthBuffer: boolean; readonly empty: () => void }
-  readonly customDepthCapture?: {
-    /** The ranks of the roots the view does not draw, those of the objects that do not ask for the custom depth. */
+  readonly markedDepthCapture?: {
+    /** The ranks of the roots the view does not draw, those of the objects that do not ask for the marked depth. */
     readonly hidden: (viewed: readonly number[]) => readonly number[]
-    /** Encodes the emission into the custom depth targets once the visibility is drawn (`drawn`), else the targets cleared. */
+    /** Encodes the emission into the marked depth targets once the visibility is drawn (`drawn`), else the targets cleared. */
     readonly emit: (encoder: GPUCommandEncoder, drawn: boolean) => void
   }
   readonly jitter?: LentJitter
@@ -113,11 +113,11 @@ export const NO_OVERRIDES: ViewOverrides = Object.freeze({
   reflections: true,
   particles: true,
   lightShafts: true,
-  lightFunctions: true,
+  lightPatterns: true,
   post: true,
   staticSceneOnly: false,
   lodScale: 1,
-  reflectionCapture: false,
+  cubeCapture: false,
 })
 
 /** The overrides of a view drawn as the scene is, whatever the world's diagnostic view (`beauty`). */
@@ -156,9 +156,9 @@ export const rewritesSurfaces = (o: ViewOverrides) => !!o.roughness || !!o.diffu
 const isZero = (v: readonly number[] | undefined) => !!v && v.every((x) => x === 0)
 
 /** Whether the view draws no light, whatever the scene's is doing: a face of the sky meshes' capture, the
- *  custom depth's. It neither waits for that work nor is drawn again for it (`../../loop/unsettled.ts`,
+ *  marked depth's. It neither waits for that work nor is drawn again for it (`../../loop/unsettled.ts`,
  *  `../../loop/everyImage.ts`). */
-export const drawsNoLight = (o: ViewOverrides) => !!o.skyMeshCapture || !!o.customDepthCapture
+export const drawsNoLight = (o: ViewOverrides) => !!o.skyMeshCapture || !!o.markedDepthCapture
 
 /** Whether the view's surfaces reflect: it is lit, traces reflections, and its specular colour is
  *  not forced to zero. */

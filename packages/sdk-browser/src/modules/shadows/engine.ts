@@ -9,47 +9,47 @@
  * views and the other modules hold for it: the shadow maps' state and plan, their pool's parts (the
  * page management, the occlusion, the raster, the throttle, the descent, the invalidation, the
  * projection's stores), the per-light and the strands' masks, the per-object shadows' frame, the
- * first-person shadow's window, the capsule shadows' sources, the contact shadows'
+ * first-person shadow's window, the body shadows' sources, the contact shadows'
  * settings. Their code is the `shadows` family's (`./shadowsCode.ts`). What the lighting reads
- * whatever the shadows do is no part of the module (`lighting/shadows/`, `lighting/capsuleShadows/`,
+ * whatever the shadows do is no part of the module (`lighting/shadows/`, `lighting/bodyShadows/`,
  * `lighting/contactShadow/`). Tests read the rest through the kit (`./kit.fixture.ts`, and
- * `./vsm/kit.fixture.ts` for the fixtures that hold a device).
+ * `./pagedShadow/kit.fixture.ts` for the fixtures that hold a device).
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PassSlot } from '../../frame/slots/passSlot.ts'
-import { shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsAsked } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { families, familiesArriving } from '../../session/host/families.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 
-export type { CapsuleSources } from './capsuleShadows/frame.ts'
+export type { CapsuleSources } from './bodyShadows/frame.ts'
 export type { ForwardFieldSun } from './classic/fieldShadow/fieldShadowWater.ts'
 export type { BendSettings } from './contactShadow/bendPass.ts'
 export type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
 export type { ObjectShadowFrame } from './perObject/objectShadowFrame.ts'
 export type { ObjectShadowProjection } from './perObject/objectShadowSetup.ts'
-export type { VsmCacheManager } from './vsm/cacheManager.ts'
-export type { DenoiseKind } from './vsm/denoise/denoiseWgsl.ts'
-export type { EngineVsm } from './vsm/frame/engineVsm.ts'
-export type { VsmRefusal } from './vsm/frame/vsmGrant.ts'
-export type { VsmFrameLight, VsmFramePlan, VsmLightAllocation } from './vsm/frameSetup.ts'
-export type { VsmCastState } from './vsm/invalidation/castStale.ts'
-export type { VsmLightCache } from './vsm/lightCache.ts'
-export type { VsmMarkingFrontSamples, VsmMarkingSamples } from './vsm/markingPass.ts'
-export type { VsmOcclusionContext } from './vsm/occlusion/occlusionPass.ts'
-export type { VsmOverflowLog } from './vsm/overflowLog.ts'
-export type { VsmPageManagementContext } from './vsm/pageManagementPass.ts'
-export type { HairProjectionHeld, VsmHairMasks } from './vsm/projection/hairProjectionPass.ts'
-export type { PerLightLights } from './vsm/projection/perLightPass.ts'
+export type { PagedShadowCacheManager } from './pagedShadow/cacheManager.ts'
+export type { DenoiseKind } from './pagedShadow/denoise/denoiseWgsl.ts'
+export type { EnginePagedShadow } from './pagedShadow/frame/enginePagedShadow.ts'
+export type { PagedShadowRefusal } from './pagedShadow/frame/pagedShadowGrant.ts'
+export type { PagedShadowFrameLight, PagedShadowFramePlan, PagedShadowLightAllocation } from './pagedShadow/frameSetup.ts'
+export type { PagedShadowCastState } from './pagedShadow/invalidation/castStale.ts'
+export type { PagedShadowLightCache } from './pagedShadow/lightCache.ts'
+export type { PagedShadowMarkingFrontSamples, PagedShadowMarkingSamples } from './pagedShadow/markingPass.ts'
+export type { PagedShadowOcclusionContext } from './pagedShadow/occlusion/occlusionPass.ts'
+export type { PagedShadowOverflowLog } from './pagedShadow/overflowLog.ts'
+export type { PagedShadowPageManagementContext } from './pagedShadow/pageManagementPass.ts'
+export type { HairProjectionHeld, PagedShadowHairMasks } from './pagedShadow/projection/hairProjectionPass.ts'
+export type { PerLightLights } from './pagedShadow/projection/perLightPass.ts'
 export type {
-  VsmPerLightState,
-  VsmProjectionState,
-  VsmWaterProjectionState,
-} from './vsm/projection/projectionStore.ts'
-export type { VsmWaterSunSource } from './vsm/projection/waterSunProjection.ts'
-export type { VsmRenderStats } from './vsm/render/renderPass.ts'
-export type { VsmRenderContext } from './vsm/render/renderPipes.ts'
-export type { VsmThrottleState } from './vsm/throttle.ts'
-export type { VsmDescent } from './vsm/traversal/traversalPass.ts'
+  PagedShadowPerLightState,
+  PagedShadowProjectionState,
+  PagedShadowWaterProjectionState,
+} from './pagedShadow/projection/projectionStore.ts'
+export type { PagedShadowWaterSunSource } from './pagedShadow/projection/waterSunProjection.ts'
+export type { PagedShadowRenderStats } from './pagedShadow/render/renderPass.ts'
+export type { PagedShadowRenderContext } from './pagedShadow/render/renderPipes.ts'
+export type { PagedShadowThrottleState } from './pagedShadow/throttle.ts'
+export type { PagedShadowDescent } from './pagedShadow/traversal/traversalPass.ts'
 
 /** The shadows' code once its family arrived, none before: read by what the family holds, never by
  *  an ask — a read starts no fetch. Allocation-free. */
@@ -75,17 +75,17 @@ export async function shadowsArriving(rt: Pick<WebgpuPagesRuntime, 'context' | '
     await familiesArriving(['shadows'], { signal: rt.signal })?.catch(() => undefined)
 }
 
-/** The maps' pipelines for a scene with no casting light yet (`prepareReserveVsmPipelines`), asked
+/** The maps' pipelines for a scene with no casting light yet (`prepareReservePagedShadowPipelines`), asked
  *  among the global passes: at once where the code is held, as before it moved; else once it arrived,
  *  none while it is absent nor for a session closed meanwhile. */
 export function prepareReserveShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const code = shadowsCode()
-  if (code) return code.prepareReserveVsmPipelines(rt, device)
+  if (code) return code.prepareReservePagedShadowPipelines(rt, device)
   // A session closed while it waited compiles nothing more.
   return shadowsArriving(rt).then(() =>
     isCancelled(rt.signal)
       ? undefined
-      : Promise.allSettled(shadowsCode()?.prepareReserveVsmPipelines(rt, device) ?? []),
+      : Promise.allSettled(shadowsCode()?.prepareReservePagedShadowPipelines(rt, device) ?? []),
   )
 }
 

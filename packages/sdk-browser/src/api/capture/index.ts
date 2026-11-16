@@ -1,6 +1,6 @@
 import { families } from '../../session/host/families.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
-import type { MaterialFunction } from '../../../../sdk-core/src/world/material/graph/functions.ts'
+import type { MaterialPart } from '../../../../sdk-core/src/world/material/graph/functions.ts'
 import type { Pin } from '../../../../sdk-core/src/world/material/graph/graph.ts'
 import type {
   GraphNodePreview,
@@ -83,12 +83,12 @@ export const capture = {
    * display bytes (sRGB) and as the values computed (`previewGraphNode`). Its program is compiled
    * once a node and shape; it runs on a device of the previews' own, opened once, or `device`. Its
    * code is a family of its own (`graphPreview`), fetched by the first preview.
-   * @param graph - The graph, or the material function, that holds the node.
+   * @param graph - The graph, or the material part, that holds the node.
    * @param pin - The node's output (the wire a node call gave).
    * @param options - The width and height (64), the time (0) and the device.
    */
   async graphNode(
-    graph: MaterialGraph | MaterialFunction,
+    graph: MaterialGraph | MaterialPart,
     pin: Pin,
     options?: GraphNodePreviewOptions,
   ): Promise<GraphNodePreview> {

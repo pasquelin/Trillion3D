@@ -14,7 +14,7 @@ import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { deviceFacts } from './censusFacts.fixture.ts'
 
 /** The contract keys whose programs the census pins (T2): every code path, the lobes left out, the
- *  sampled lighting on (off is the first), the heterogeneous volumes' shadows read. */
+ *  sampled lighting on (off is the first), the density volumes' shadows read. */
 export const PROGRAM_KEYS: Readonly<Record<string, ContractKey>> = {
   full: FULL_CONTRACT,
   lobeless: { ...FULL_CONTRACT, lobeless: true },

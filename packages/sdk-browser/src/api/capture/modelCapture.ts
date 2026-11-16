@@ -30,7 +30,7 @@ export interface ModelCaptureOptions {
 }
 
 /** The reference's thumbnail: a field of 30° and its sphere 1.15 times as wide, seen from its orbit
- *  (`FThumbnailPreviewScene`, `USceneThumbnailInfo`: pitch −11.25°, yaw −157.5°). */
+ * (: pitch −11.25°, yaw −157.5°). */
 const THUMBNAIL_FOV = 30,
   THUMBNAIL_MARGIN = 1.15,
   ORBIT_PITCH = 11.25 * DEG2RAD,

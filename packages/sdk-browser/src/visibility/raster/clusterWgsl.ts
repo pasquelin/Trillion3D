@@ -41,7 +41,7 @@ import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
 /**
  * What a program's software raster rasters, and where: the one cluster kernel (`clusterRasterKernels`)
  * reads its item, transforms its vertices and writes its pixels through these, the camera's
- * (`clusterKernels`) and a shadow map's (`../../modules/shadows/vsm/render/renderSoftwareWgsl.ts`).
+ * (`clusterKernels`) and a shadow map's (`../../modules/shadows/pagedShadow/render/renderSoftwareWgsl.ts`).
  * - `item`: the text, run by the group's first lane with \`at\` (the group's flat rank), that may
  *   set \`groupRow\` to the row it rasters; it starts at \`NONE\`, a group with no row returns; `itemOwn`, run by every lane once the row is
  *   known, what each lane holds of the item (its private words).
@@ -54,7 +54,7 @@ import { FLAG_CLUSTER_PAGE, FLAG_MASK } from '../types.ts'
  *   scanlines); the row's \`FLAG_MASK\` where it is not given.
  * - `entries`: the program's entry points, each calling \`clusterGroup(group,lane,n,mode)\`.
  * - `sharedBox`, optional: the pixels of a box past which an unmasked triangle is rastered by the whole group, a pixel a lane, instead of
- *   by its own lane alone (`sharedTurnText`); none where not given. A raster whose triangles may cover a whole page (the cards') would
+ *   by its own lane alone (`sharedTurnText`); none where not given. A raster whose triangles may cover a whole page (the imprints') would
  *   otherwise wait on one lane walking thousands of pixels; it needs a page table read-only, the turns' barriers being taken in a loop
  *   bounded by the page.
  * The program declares `writePixel(t,pixel,c,mode)`, the page rows and `flatIndex`.

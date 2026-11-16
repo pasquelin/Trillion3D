@@ -32,7 +32,7 @@ of the module off, no frame held, until the code arrived and every part is ready
 sky whole in one image. A word given after the first image is never shown half made: its sources
 are set, its capture steps and its programs and the air's variants it reads are started off the
 frame, while every reader of its parts — the view's clouds, the backdrop, the clouds' shade, the sky
-light's read, the light the lit image, the bounce, the fog, the path tracer and the reflection
+light's read, the light the lit image, the bounce, the fog, the path tracer and the cube
 captures hold — shows none of it (`skyShown`, `modules/sky/shown.ts`); the image that finds the
 capture's cube whole and every program landed (`followSkyLanding`) marks the landing, which the next
 frame's entry takes (`landDueSky`): told once, the bounce begun again, every part in its image. The
@@ -45,7 +45,7 @@ module says stays in the renderer (its group of `scripts/build/not-in-renderer-l
 light's read side and stand-in, the `ambientCubemap` setting's cube, and the clouds' read side for
 the blends. The other families compose what they share of its code through the doors of its
 parts, which no frame of the renderer reads: the path tracer's traced clouds the clouds' material
-and the instruments the clouds' maps' debug text (`clouds/engine.ts`), the reflection captures the
+and the instruments the clouds' maps' debug text (`clouds/engine.ts`), the cube captures the
 sky light's capture (`skyLight/engine.ts`) — files those families share
 with the sky's, none of them reaching its family's entry (`skyCode.ts`), so a world whose sky
 is off fetches those files with them and never the sky's family. `check:module-borders` holds the
@@ -80,7 +80,7 @@ what that scene said: captured once and again when the scene changes, not every 
 (`realTimeCapture` off, `sourceType: 'capturedScene'`), with the light's colour, intensity, ground
 colour and volumetric scattering.
 
-**The backdrop** (`modules/sky/backdrop.ts`), Unreal's HDRI Backdrop without its mesh: its picture is
+**The backdrop** (`modules/sky/backdrop.ts`), Unreal's Sky Picture without its mesh: its picture is
 held whole on the device by the path a page's picture takes (`createTileScratch`,
 `modules/sky/backdrop/picture.ts`), under its own label (`gpuAllocatedByLabel`), and drawn first in
 the sky pass — its first draw, in the pass itself, the feedback target written none; in a pass of its
@@ -118,7 +118,7 @@ it, where the capture is sliced; a cube made whole at each image follows a look 
 (the clouds' drift, the eye's adaptation) as a light without a backdrop follows its sky, the rays
 restarted for none of it —, and a capture whose look holds, its cubes made whole, is not stepped: a
 camera that moves costs nothing. A specified cubemap given no
-cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the HDRI Backdrop gives
+cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the Sky Picture gives
 its light its cubemap, on the same steps (`encodeRealTime`): whole in a frame for another picture or
 turn, a write (a film's frame) over the frames on the slices, the ready cube read meanwhile, at 1, the
 intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`, as Unreal's

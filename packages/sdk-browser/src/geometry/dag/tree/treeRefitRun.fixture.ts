@@ -203,7 +203,7 @@ export function leavesWritten(
   dag: PackedDag,
   roots: readonly DagRoot[],
   parented = true,
-  records?: readonly { customDepth: number; wpoCentre: readonly number[] }[],
+  records?: readonly { markedDepth: number; wpoCentre: readonly number[] }[],
 ) {
   const stride = leafStride(parented)
   const members: Pair[] = Array.from({ length: roots.length * stride }, () => [0, 0])

@@ -29,7 +29,7 @@ import { COUNTED, START, STOP, UNTIL, handed } from './handOver.ts'
 
 /** The weight by its fade an action tells its events from: Unreal's `ZERO_ANIMWEIGHT_THRESH`, a
  *  notify's default `TriggerWeightThreshold`, which a notify passes at that weight and above
- *  (`AnimNotifyQueue.cpp`'s `TriggerWeightThreshold <= InstanceWeight`). */
+ * ('s `TriggerWeightThreshold <= InstanceWeight`). */
 const TELLING_WEIGHT = 1e-5
 
 /** Whether a move of `action`'s clock tells its clip's events: it has some, its listeners as it

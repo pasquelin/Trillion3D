@@ -24,7 +24,7 @@ import { PIXEL_MODEL, pixelModelOf } from '../../materials/surface/pixelModel.ts
 import { SUBSURFACE_FLAG } from '../../materials/surface/subsurface.ts'
 import {
   DEFERRED_BINDINGS,
-  DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  DEFERRED_LIGHT_PATTERN_BINDINGS,
   DEFERRED_LIGHT_PROFILE_BINDINGS,
   DEFERRED_TOON_TABLES,
 } from '../../lighting/deferred/bindings.ts'
@@ -76,14 +76,14 @@ const B = SAMPLED_BINDINGS
 export const SAMPLE_ENTRY = 'sampleMain'
 export const CLEAR_ENTRY = 'clearSamplesMain'
 
-/** What the sampling reads of the light functions and the light profiles: no shadow of any kind. */
+/** What the sampling reads of the light patterns and the light profiles: no shadow of any kind. */
 export const SAMPLING_BINDINGS: LightingBindings = {
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   lightProfile: DEFERRED_LIGHT_PROFILE_BINDINGS,
 }
 /** The same for a sampling that reads no picture of the rectangle lights (`sampledLightsTexturedRectLights` off): a rectangle is plain. */
 const PLAIN_RECT_BINDINGS: LightingBindings = {
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   lightProfile: {
     group: DEFERRED_LIGHT_PROFILE_BINDINGS.group,
     atlas: DEFERRED_LIGHT_PROFILE_BINDINGS.atlas,
@@ -99,7 +99,7 @@ const PLAIN_RECT_LIGHT_BINDINGS: LightingBindings = {
   ...PLAIN_RECT_BINDINGS,
   toon: DEFERRED_TOON_TABLES,
 }
-/** What the sampling and the shading read of the light functions, the light profiles, the toon tables and, where `textured`, the rectangle lights' pictures. */
+/** What the sampling and the shading read of the light patterns, the light profiles, the toon tables and, where `textured`, the rectangle lights' pictures. */
 export const samplingBindingsOf = (textured: boolean) =>
   textured ? SAMPLING_LIGHT_BINDINGS : PLAIN_RECT_LIGHT_BINDINGS
 

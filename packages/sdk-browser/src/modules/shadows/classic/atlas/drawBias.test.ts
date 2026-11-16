@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_UNIT_PER_CM } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   biasSlope,
   cascadeBiasInDistance,
@@ -27,8 +27,8 @@ test('a cascade’s draw bias is the reference’s, strictly, for every size and
     for (const nol of [1, 0.8, 0.4, 0.1]) {
       const slope = biasSlope(nol, 1)
       const expected = cascadeBiasInDistance(radiusCm, 2048, 10, 3, light, slope).depth
-      const drawn = lift(cascadeDrawBias(radiusCm * VSM_UNIT_PER_CM, settings), slope)
-      assert.ok(Math.abs(drawn - expected * VSM_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
+      const drawn = lift(cascadeDrawBias(radiusCm * PAGED_SHADOW_UNIT_PER_CM, settings), slope)
+      assert.ok(Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
     }
 })
 
@@ -37,7 +37,7 @@ test('a spot’s draw bias is the reference’s, strictly, for every map size an
     for (const nol of [1, 0.5, 0.2]) {
       const slope = biasSlope(nol, 1)
       const expected = spotBiasInDistance(
-        VSM_LEVEL0_TEXELS >> mip,
+        PAGED_SHADOW_LEVEL0_TEXELS >> mip,
         3,
         3,
         60,
@@ -46,7 +46,7 @@ test('a spot’s draw bias is the reference’s, strictly, for every map size an
         slope,
       ).depth
       const drawn = lift(spotDrawBias(mip, settings), slope)
-      assert.ok(Math.abs(drawn - expected * VSM_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
+      assert.ok(Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
     }
 })
 

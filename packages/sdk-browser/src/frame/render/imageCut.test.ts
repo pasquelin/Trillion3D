@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { VsmCacheManager } from '../../modules/shadows/kit.fixture.ts'
+import { PagedShadowCacheManager } from '../../modules/shadows/kit.fixture.ts'
 import {
   abandonFrameEncoder,
   abandonPart,
@@ -52,7 +52,7 @@ test('an image cut at its fills leaves in its parts, one submit each, in the ord
   assert.deepEqual(sent, [], 'nothing leaves before the image is whole')
   submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
   assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'])
-  assert.deepEqual(committed, ['geometry and field', 'lists and cards', 'shadow maps', 'lighting'])
+  assert.deepEqual(committed, ['geometry and field', 'lists and imprints', 'shadow maps', 'lighting'])
   assert.deepEqual(settled, [true], 'the selection of the first part left')
   assert.deepEqual(counted(rt), [1, 4], 'one image cut, four parts')
   assert.equal(rt.timing.frameEncoder, undefined)
@@ -78,7 +78,7 @@ test('a cut image held for the last image’s slot leaves there from its last pa
   assert.notEqual(imagePart(rt, first), last, 'no frame goes on in its parts meanwhile')
   presentAtSlot(loop, 2 * HZ120, true, true, true)
   assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'], 'at the slot, from its last')
-  assert.deepEqual(committed, ['geometry and field', 'lists and cards', 'shadow maps', 'lighting'])
+  assert.deepEqual(committed, ['geometry and field', 'lists and imprints', 'shadow maps', 'lighting'])
   assert.deepEqual(settled, [true], 'its selection left with it')
   assert.deepEqual(counted(rt), [1, 4])
   assert.equal(nothingOpen(device), true)
@@ -144,7 +144,7 @@ const KEPT = { mapCount: 2, sunBase: 0 }
 /** A shadows' cache in which each view of `kept` kept a frame in turn (`keepFrameForNext`), then
  *  the frame of `view` set up (`beginFrame`); `cacheEnabled` false, a cache turned off. */
 function cacheOf(kept: readonly string[], view = '', cacheEnabled = true) {
-  const cache = new VsmCacheManager({ cacheEnabled })
+  const cache = new PagedShadowCacheManager({ cacheEnabled })
   for (const one of kept) {
     cache.beginFrame(cache.frameStamp + 1, one)
     cache.keepFrameForNext(KEPT)
@@ -157,12 +157,12 @@ function cacheOf(kept: readonly string[], view = '', cacheEnabled = true) {
  *  the image's shadow plan (`null`: none yet, before the light lists make it); no cache, no shadow
  *  maps. */
 function fills(
-  cache?: VsmCacheManager,
+  cache?: PagedShadowCacheManager,
   plan: { overflow: boolean; projectionCount: number } | null = DRAWS,
   view = '',
 ) {
-  const vsm = cache && { state: { cache }, plan: plan ?? undefined }
-  return shadowsFill(vsm as unknown as Parameters<typeof shadowsFill>[0], view)
+  const pagedShadow = cache && { state: { cache }, plan: plan ?? undefined }
+  return shadowsFill(pagedShadow as unknown as Parameters<typeof shadowsFill>[0], view)
 }
 
 test('the shadow maps fill while their plan draws maps into a cache that holds no frame of the view', () => {
@@ -186,14 +186,14 @@ test('the shadow maps fill while their plan draws maps into a cache that holds n
 function drawViews(
   rt: ReturnType<typeof submitting>,
   device: GPUDevice,
-  cache: VsmCacheManager,
+  cache: PagedShadowCacheManager,
   views: readonly string[],
 ) {
-  const vsm = { state: { cache }, plan: DRAWS } as unknown as Parameters<typeof shadowsFill>[0]
+  const pagedShadow = { state: { cache }, plan: DRAWS } as unknown as Parameters<typeof shadowsFill>[0]
   for (const view of views) {
     cache.beginFrame(cache.frameStamp + 1, view)
     const first = openFrameEncoder(rt, device)
-    const filling = shadowsFill(vsm, view)
+    const filling = shadowsFill(pagedShadow, view)
     cutAtFill(rt, device, cutAtFill(rt, device, first, filling), filling)
     submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
     cache.keepFrameForNext(KEPT)
@@ -207,7 +207,7 @@ const MIRROR_THEN_MAIN = ['view1', '']
 test("a view's first image is cut at its shadow fill though another view kept a frame before it, and each view once again once the cache begins again", () => {
   const { device, sent } = partsDevice()
   const rt = submitting(device)
-  const cache = new VsmCacheManager()
+  const cache = new PagedShadowCacheManager()
   assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 2, 'the mirror and the main view')
   assert.equal(sent.length, 6, 'three parts each')
   assert.equal(drawViews(rt, device, cache, MIRROR_THEN_MAIN), 2, 'both settled: none cut')
@@ -219,7 +219,7 @@ test("a view's first image is cut at its shadow fill though another view kept a 
 
 test('a settled pair of views cuts no image: one submit an image, as before the cut', () => {
   const { device, sent } = partsDevice()
-  const cache = new VsmCacheManager()
+  const cache = new PagedShadowCacheManager()
   drawViews(submitting(device), device, cache, MIRROR_THEN_MAIN)
   sent.length = 0
   const rt = submitting(device)
@@ -239,19 +239,19 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
   const fields = at(0, 'const whole = encodeDistanceFields('),
     afterFields = at(0, 'encoder = cutAtFill(rt, device, encoder, whole)'),
     lists = at(0, 'encodeLightLists('),
-    cards = at(0, 'encodeSurfaceCache('),
+    imprints = at(0, 'encodeSurfaceAtlas('),
     step = at(0, 'encoder = encodeShadowPages(rt, device, encoder, cam, lit)'),
-    lit = at(0, 'lightSurfaceCards(')
+    lit = at(0, 'lightSurfaceImprints(')
   const planRead = inPages(
       0,
-      'const filling = lit && shadowsFill(rt.lights.vsm, rt.views.active.id)',
+      'const filling = lit && shadowsFill(rt.lights.paged shadow map, rt.views.active.id)',
     ),
     before = inPages(planRead, 'encoder = cutAtFill(rt, device, encoder, filling)'),
-    shadows = inPages(0, 'encodeVsmFrame('),
+    shadows = inPages(0, 'encodePagedShadowFrame('),
     after = inPages(shadows, 'return cutAtFill(rt, device, encoder, filling)')
   assert.ok(fields >= 0 && afterFields > fields, 'the field’s fill ends its part')
   assert.ok(afterFields < lists, 'before the light lists')
-  assert.ok(step > lists && step > cards && step < lit, 'the plan read once made, after the cards')
+  assert.ok(step > lists && step > imprints && step < lit, 'the plan read once made, after the imprints')
   assert.ok(
     planRead >= 0 && before > planRead && before < shadows,
     'the part closes before the maps',

@@ -19,26 +19,26 @@ import {
 } from './waterPassPhases.ts'
 
 /**
- * THE SINGLE-LAYER WATER'S PASSES, after the opaque scene is lit and before any translucent layer is
+ * THE THIN WATER'S PASSES, after the opaque scene is lit and before any translucent layer is
  * drawn over it (`encodeBlend`), in the order the water has:
- *  1. the water's depth (`WATER_DEPTH_PASS`, with `singleLayerWaterDepthPrepass`): the scene's depth
+ *  1. the water's depth (`WATER_DEPTH_PASS`, with `thinWaterDepthPrepass`): the scene's depth
  *     copied, the water drawn into the copy — before the lights where the sun's shadow pages are
  *     marked at the water's surface (`encodeWaterDepth`); without it the shading writes the scene's
  *     depth itself;
- *  2. the scene without the water: its linear depth, at `singleLayerWaterRefractionDownsample`
+ *  2. the scene without the water: its linear depth, at `thinWaterRefractionDownsample`
  *     (`WATER_COPY_PASS`);
  *  3. the tiles that hold water (`WATER_TILES_PASS`), when the composite or the colour copy is tiled
- *     (`singleLayerWaterTiledComposite`, `singleLayerWaterTiledSceneColorCopy`): marked, then listed,
- *     with subgroup operations where `singleLayerWaterWaveOps` and the device allow;
+ *     (`thinWaterTiledComposite`, `thinWaterTiledSceneColorCopy`): marked, then listed,
+ *     with subgroup operations where `thinWaterWaveOps` and the device allow;
  *  4. the scene's colour (`WATER_COPY_PASS`): over the target, or the listed tiles alone where the
  *     refraction mask limits what is read, undownsampled;
- *  4b. the height fog on that copy (`encodeFogBehindWater`, `singleLayerWaterUnderwaterFogWhenCameraIsAboveWater`, off by default);
+ *  4b. the height fog on that copy (`encodeFogBehindWater`, `thinWaterUnderwaterFogWhenCameraIsAboveWater`, off by default);
  *  4c. the clouds on that copy (`encodeCloudsBehindWater`), for a camera that may intersect the water without being under it;
  *  5. the mask of the refraction (`WATER_MASK_PASS`) where a culling asks for it;
  *  6. the water shaded over the scene (`WATER_PASS`, `fsWater`): volume and lights, no blend, its
  *     surface written beside;
  *  6a. without the depth pass, the tiles listed from the shaded depth (`encodeShadedTiles`) and the water's depth kept;
- *  6b. the sun's shadow on the water (`WATER_SUN_SHADOW_PASS`), with `singleLayerWaterVsmFiltering`: the shadow maps
+ *  6b. the sun's shadow on the water (`WATER_SUN_SHADOW_PASS`), with `thinWaterPagedShadowFiltering`: the shadow maps
  *     projected onto the water's surface over the listed tiles, then the forward sun's share multiplied into
  *     the separated sun;
  *  7. the reflection composite (`WATER_COMPOSITE_PASS`, `fsWaterComposite`): the reflection of that

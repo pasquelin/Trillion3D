@@ -55,7 +55,7 @@ export const transmitBase = (refracts: boolean, chromatic: boolean) =>
 export const refractsRank = (rank: number) =>
   transmitsRank(rank) && Math.floor((rank - TRANSMIT_BASE) / CULL_RANKS) % 2 === 1
 export const chromaRank = (rank: number) => rank >= transmitBase(false, true) && rank < WATER_BASE
-/** A single-layer water item's three culls, past the transmissive kinds' (`../water/`): the water pass
+/** A thin water item's three culls, past the transmissive kinds' (`../water/`): the water pass
  *  draws them alone, over the scene without them, and no other pass draws them. */
 export const WATER_BASE = transmitBase(false, true) + 2 * CULL_RANKS
 export const waterRank = (rank: number) => rank >= WATER_BASE

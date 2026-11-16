@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { interleavedGradientNoise } from '../../../../../math/src/wgsl/sampling.ts'
-import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { TranslucentMarkSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
@@ -9,7 +9,7 @@ import { BOUNCE_GRID_STRUCTS_WGSL } from '../gridWgsl.ts'
 import { markPoint } from './poolMarkWgsl.ts'
 
 /**
- * THE TRANSLUCENT SURFACES' MARK OF THE RADIANCE CACHE (`TranslucentMarker`): the cells a translucent surface reads are marked by the
+ * THE TRANSLUCENT SURFACES' MARK OF THE PROBE CACHE (`TranslucentMarker`): the cells a translucent surface reads are marked by the
  * surface itself, not by the opaque pixel behind it. The meshes of the translucent surfaces that are lit per surface are drawn once more, at
  * the view's size divided by `downsample`, before the pool's kernels and after the bitmap of the marks is cleared; no depth is tested nor
  * written and no colour kept — each fragment, unless the opaque surfaces hide it (`translucentMarkHidden`), marks the eight probes round its

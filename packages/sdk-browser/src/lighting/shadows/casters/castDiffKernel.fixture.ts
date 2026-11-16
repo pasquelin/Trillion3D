@@ -104,7 +104,7 @@ export function diffKernel(roots: number, records = 16, room = roots) {
     world(r: number, x: number) {
       rootWorlds[r * 16 + 12] = double(x)
     },
-    /** The placements the words hold (`vsmRootCount`): past them a placement reads no word. */
+    /** The placements the words hold (`pagedShadowRootCount`): past them a placement reads no word. */
     count(n: number) {
       rootWords[rootWords.length - 1] = n
     },

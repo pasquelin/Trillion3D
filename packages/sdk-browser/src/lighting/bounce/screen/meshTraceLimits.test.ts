@@ -49,7 +49,7 @@ const entriesOf = (layout: GPUBindGroupLayout) =>
   (layout as unknown as { entries: GPUBindGroupLayoutEntry[] }).entries
 
 for (const heightFog of [false, true])
-  test(`the screen probes' trace of the meshes fits a device's storage buffers and holds what its text reaches, ${heightFog ? 'with' : 'without'} the fog`, () => {
+  test(`the view probes' trace of the meshes fits a device's storage buffers and holds what its text reaches, ${heightFog ? 'with' : 'without'} the fog`, () => {
     const { device, pipelineLayouts: layouts } = fakeDevice(LIMITS)
     const light = WORD_LIGHT_FORMAT
     const layout = device.createBindGroupLayout({
@@ -97,22 +97,22 @@ test('a device that grants less than a stage leaves its rays to the global field
     engineDiagnostic: (_: string, message: string, details: Record<string, unknown>) =>
       told.push({ message, details }),
   }
-  const rt = { context: { meshDistanceFieldTrace: true }, diag } as never
+  const rt = { context: { meshFieldTrace: true }, diag } as never
   const stages = (maxStorageBuffersPerShaderStage: number) => {
     const device = { limits: { maxStorageBuffersPerShaderStage } } as never
-    const { screenProbes, reflections } = meshTraceSettingsOf(rt, device)
-    return { screenProbes, reflections }
+    const { viewProbes, reflections } = meshTraceSettingsOf(rt, device)
+    return { viewProbes, reflections }
   }
   assert.deepEqual(stages(REFLECTION_MESH_TRACE_STORAGE_BUFFERS), {
-    screenProbes: true,
+    viewProbes: true,
     reflections: true,
   })
   assert.deepEqual(stages(SCREEN_MESH_TRACE_STORAGE_BUFFERS), {
-    screenProbes: true,
+    viewProbes: true,
     reflections: false,
   })
   assert.deepEqual(stages(SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1), {
-    screenProbes: false,
+    viewProbes: false,
     reflections: false,
   })
   stages(SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1)
@@ -120,7 +120,7 @@ test('a device that grants less than a stage leaves its rays to the global field
     told.map(({ details }) => [details.stage, details.wanted, details.granted]),
     [
       ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS],
-      ['screenProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1],
+      ['viewProbes', SCREEN_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1],
       ['reflections', REFLECTION_MESH_TRACE_STORAGE_BUFFERS, SCREEN_MESH_TRACE_STORAGE_BUFFERS - 1],
     ],
     'each refusal once, a warning',

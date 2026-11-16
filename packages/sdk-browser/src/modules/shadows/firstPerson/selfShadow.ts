@@ -1,7 +1,7 @@
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { firstPersonBoundsOf } from '../../../lighting/reflections/firstPersonBounds.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { PagedShadowProjectionLight } from '../pagedShadow/projection/projectionPass.ts'
 import {
   keepSelfShadowKit,
   releaseSelfShadowKit,
@@ -49,7 +49,7 @@ export function encodeFirstPersonSelfShadow(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
   settings: ShadowValues,
-  lights: readonly VsmProjectionLight[],
+  lights: readonly PagedShadowProjectionLight[],
   suns: number,
   sunMask: GPUTextureView,
   views: readonly GPUTextureView[],

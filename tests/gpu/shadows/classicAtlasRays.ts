@@ -97,7 +97,7 @@ function receiverAt(
 }
 
 /** The face of the point lamp's cube at `at` that holds the wall point (x, y), in the shaders' order (+x, −x, +y, −y,
- *  +z, −z: `vsmCubeFace`); none near a seam. */
+ *  +z, −z: `pagedShadowCubeFace`); none near a seam. */
 function faceAt(x: number, y: number, at: Vec3) {
   const d = [x - at[0], y - at[1], -at[2]]
   const a = d.map(Math.abs) as [number, number, number]

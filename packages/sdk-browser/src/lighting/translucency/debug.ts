@@ -6,12 +6,12 @@ import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
 import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
-import type { PublishedVolume } from '../../modules/translucencyVolume/engine.ts'
+import type { PublishedVolume } from '../../modules/translucentLightVolume/engine.ts'
 import {
   bindBuffer,
   createGpuLines,
   type GpuLines,
-} from '../surfaceCache/sceneDebug/gpuLines.ts'
+} from '../surfaceAtlas/sceneDebug/gpuLines.ts'
 import {
   DEBUG_BOXES_BINDING,
   DEBUG_COUNT_WORDS,
@@ -21,12 +21,12 @@ import {
   TV_DEBUG_CULL_WGSL,
   debugGroupSide,
 } from './debugWgsl.ts'
-import { translucencyVolumeTableAsked } from '../../modules/instruments/engine.ts'
+import { translucentLightVolumeTableAsked } from '../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { TRANSLUCENCY_CASCADES } from './layout.ts'
-import { heldTable, tableMoved, type HeldTable } from '../surfaceCache/sceneDebug/heldTable.ts'
+import { heldTable, tableMoved, type HeldTable } from '../surfaceAtlas/sceneDebug/heldTable.ts'
 
-const LABEL = 'Trillion3D translucency volume'
+const LABEL = 'Trillion3D translucent light volume'
 /** The most groups a dispatch holds along an axis: a cube whose depth slabs stacked pass it is not counted nor boxed. */
 const MOST_GROUPS = 65535
 /** Where the table begins, pixels from the display's corner, and the pixels a character of it is wide. */
@@ -72,7 +72,7 @@ const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 /** Gives the boxes' and the table's buffers and text back, the counts retired with the image that
  *  may still name them; whether it held them. The spheres, drawn into the lit image, are the
  *  renderer's own (`debugSpheres.ts`). */
-export function disposeTranslucencyVolumeDebug(rt: WebgpuPagesRuntime) {
+export function disposeTranslucentLightVolumeDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
   if (!state) return false
   state.text.dispose(rt.gpu.device)
@@ -83,7 +83,7 @@ export function disposeTranslucencyVolumeDebug(rt: WebgpuPagesRuntime) {
 }
 
 /** After the image's submit: the copy of the counts maps. */
-export const translucencyVolumeDebugSubmitted = (rt: object) =>
+export const translucentLightVolumeDebugSubmitted = (rt: object) =>
   states.get(rt as WebgpuPagesRuntime)?.reader.submitted()
 
 /** The text, the lines and the counts of the debug path, made when it is first asked for. */
@@ -134,7 +134,7 @@ const countText = (count: number, cells: number) =>
  *  cascades' boxes and the counts last read back. */
 function tableRows(state: DebugState, published: PublishedVolume, marking: boolean) {
   const cells = published.dim ** 3
-  const rows: string[] = ['Translucency Lighting Volume', '']
+  const rows: string[] = ['Translucent Light Volume', '']
   let markedCells = 0
   for (let cascade = 0; cascade < TRANSLUCENCY_CASCADES; cascade++) {
     const side = (1 / published.scale[4 * cascade]!).toFixed(2)
@@ -242,21 +242,21 @@ function describeCells(
 }
 
 /**
- * THE TRANSLUCENCY LIGHTING VOLUME'S BOXES AND TABLE OVER THE IMAGE (`translucencyVolumeDebug`), from the volume this image built: the box of
+ * THE TRANSLUCENT LIGHT VOLUME'S BOXES AND TABLE OVER THE IMAGE (`translucentLightVolumeDebug`), from the volume this image built: the box of
  * each cascade, the box of each marked cell and a table of each cascade's size, cells in view and cells marked (`TV_DEBUG_CULL_WGSL`, read back
  * a few images late). Its spheres are drawn into the lit image (`debugSpheres.ts`). Nothing is drawn, and nothing is held, while it is not
  * asked or the volume is not made.
  */
-export function encodeTranslucencyVolumeDebug(
+export function encodeTranslucentLightVolumeDebug(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  const published = gpu.translucencyVolume?.gpu?.published
+  const published = gpu.translucentLightVolume?.gpu?.published
   const target = gpu.displayView
-  if (!translucencyVolumeTableAsked(rt)) return void disposeTranslucencyVolumeDebug(rt)
+  if (!translucentLightVolumeTableAsked(rt)) return void disposeTranslucentLightVolumeDebug(rt)
   // The volume is not made this image (its pipelines compile, a cascade holds nothing): the view waits, what it holds is kept.
   if (!published?.view || !target) return
   let state = states.get(rt)

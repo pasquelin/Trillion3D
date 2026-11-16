@@ -10,7 +10,7 @@ import { withCopies } from './copyLane.ts'
 /**
  * WHAT A FRAGMENT STAGE OF THE BLEND MODULE IS MADE WITH, one object for every stage (the blend stage, the transmissive stages,
  * the water's), made once from the scene (`stageOptions`): the key its lights are cut by (`lit`, `translucentLitKey`: whether
- * the lights test the lighting channels, whether the contact shadows' asked ray is held and whether the surfaces carry a lobe
+ * the lights test the light groups, whether the contact shadows' asked ray is held and whether the surfaces carry a lobe
  * follow from it, `stageLobes`); whether the items wear a graph
  * (`graphs`), a graph pushes the depth (`depth`) or wires a layer (`layer`); the words of the clouds per vertex (`shade`);
  * whether surfaces ask for shadow reads of their own (`marks`). The block name of a stage is derived from it (`stageLabel`), so
@@ -66,12 +66,12 @@ const SET_SHADING = [
   'roughDiffuse=uni.roughDiffuse!=0u;',
   'shadingAccurate=uni.shadingAccurate!=0u;',
 ]
-/** The statement that sets the lighting channels of the layer's item, from its triangle word (`blendChannelsOf`). */
+/** The statement that sets the light groups of the layer's item, from its triangle word (`blendChannelsOf`). */
 const SET_SURFACE_CHANNELS = 'surfaceChannels=blendChannelsOf(in);'
 
 /** The statements every lit stage runs before it lights a layer, `indent` deep: the rough diffuse's switch, the ask of the
- *  contact shadows' ray where the lights hold the ray (`SET_CONTACT_ASKED`), and the item's lighting channels where the lights test
- *  them. The ask is set only by a stage whose surface can ask: the single-layer water's (`stage` `'water'`) never does (`asksContact`), so its
+ *  contact shadows' ray where the lights hold the ray (`SET_CONTACT_ASKED`), and the item's light groups where the lights test
+ *  them. The ask is set only by a stage whose surface can ask: the thin water's (`stage` `'water'`) never does (`asksContact`), so its
  *  ray never marches, though its lights hold the code. */
 export const stagePrologue = (
   { lit }: StageOptions,

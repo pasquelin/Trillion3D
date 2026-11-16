@@ -1,4 +1,4 @@
-// Material functions (`functions.ts`) and the calls that run them (`calls.ts`): named sub-graphs
+// Material parts (`functions.ts`) and the calls that run them (`calls.ts`): named sub-graphs
 // with named inputs and outputs, held by the graphs that call them, flattened into one program
 // (`flatten.ts`).
 import test from 'node:test'
@@ -59,7 +59,7 @@ test('a function that would call itself is refused, at any depth', () => {
 test('a write to a function is a write of the program of every graph that calls it', () => {
   const fn = doubler()
   const a = material.graph('surface'),
-    b = material.graph('lightFunction')
+    b = material.graph('lightPattern')
   a.output('emissive', a.call(fn, { color: a.constant(1) }).twice)
   b.output('emissive', b.call(fn).same)
   const shapes = [a.shape, b.shape],

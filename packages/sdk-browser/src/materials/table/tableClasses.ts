@@ -31,7 +31,7 @@ function addOnce(into: number[], worn: readonly number[], key: number) {
  * The session's classes as the material table asks them (`TableClasses`): the classes a surface's
  * rows draw under once they carry a row read ahead and not carrying the row worn, on each geometry
  * the census counts the surface worn on (`ShadeCensus.keysAs`); whether they landed, each started
- * off the thread in the set the frames draw with — the cards' twins where a cache stands, the
+ * off the thread in the set the frames draw with — the imprints' twins where a cache stands, the
  * displaced pipelines where the session tessellates (`displacementOn`: its module runs and its
  * setting is on), as the frame entry asks them for the rows it
  * finds (`../../frame/loop/framePipelines.ts`) —, never asked: no frame waits on them. Asked at a
@@ -49,7 +49,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime): TableClasses => ({
   landed(waits) {
     const classes = rt.vis.shadeClasses
     if (!classes) return true
-    let landed = classesLanded(classes, waits.keys, rt.surfaceCache ? classes.cards() : undefined)
+    let landed = classesLanded(classes, waits.keys, rt.surfaceAtlas ? classes.imprints() : undefined)
     const { displaced } = waits
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)

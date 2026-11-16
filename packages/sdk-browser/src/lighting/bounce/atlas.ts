@@ -16,7 +16,7 @@ export const BOUNCE_ATLAS_FORMAT: GPUTextureFormat = 'rgba32float'
 /** Entries of the table a texel holds, one lane each. */
 export const TABLE_LANES = 4
 
-/** Probes along a row of the maps the radiance cache keeps (`cache/cacheLayout.ts`): a power of two, so that a slot's row is a shift. */
+/** Probes along a row of the maps the probe cache keeps (`cache/cacheLayout.ts`): a power of two, so that a slot's row is a shift. */
 export const POOL_ROW_PROBES = 128
 
 /** Texels along a row of the table, and its one layer. */

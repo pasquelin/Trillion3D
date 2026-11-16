@@ -1,12 +1,12 @@
-// The page of the surface cache's held answers (`cache-walk.gpu.ts`): a field of boxes of two sizes under a sun, the
-// cards' captures cut to a few an image so that placements wait for them, drawn frame after frame along one script — the eye crossing the field far enough for verdicts and card levels to turn, a
+// The page of the surface atlas's held answers (`cache-walk.gpu.ts`): a field of boxes of two sizes under a sun, the
+// imprints' captures cut to a few an image so that placements wait for them, drawn frame after frame along one script — the eye crossing the field far enough for verdicts and imprint levels to turn, a
 // box moved, the sun changed, then a still eye —, once as the cache runs, holding its answers while the eyes travel
-// within them (`eyeTravel.ts`), once again as a witness, and once walking every placement and every card at each
+// within them (`eyeTravel.ts`), once again as a witness, and once walking every placement and every imprint at each
 // image: there each image is drawn under other limits of the law than the one before, two that decide alike (the
-// greatest distance a card is kept to, a centimetre more or less, far past the field), which the cache meets as it
+// greatest distance a imprint is kept to, a centimetre more or less, far past the field), which the cache meets as it
 // meets a jump of the eye — its answers all given again (`followEyes`). The world settles before the script, each frame waits for the device's work
 // and the answers it sends back, and the rays' feedback is off. Each frame keeps what the cache decided, every fifth its
-// image; the script over, the eye still, two views of the atlas are drawn — a colour for each card's pages, and their
+// image; the script over, the eye still, two views of the atlas are drawn — a colour for each imprint's pages, and their
 // captured albedo —, each in an image of its own.
 import { createHash } from 'node:crypto'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
@@ -14,7 +14,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
-import type { SurfaceCacheFrameMetrics } from '../../../packages/sdk-core/src/contracts/surfaceCacheMetrics.ts'
+import type { SurfaceAtlasFrameMetrics } from '../../../packages/sdk-core/src/contracts/surfaceAtlasMetrics.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
@@ -28,23 +28,23 @@ const CROSS = 150,
   END = 240,
   EVERY = 5
 
-/** The margin of the greatest distance a card is kept to, centimetres, of each image of the full walk: 0 or 1, far
- *  past the field (`cardLimits`), so that both decide alike. */
+/** The margin of the greatest distance a imprint is kept to, centimetres, of each image of the full walk: 0 or 1, far
+ *  past the field (`imprintLimits`), so that both decide alike. */
 const marginOf = (frame: number) => frame % 2
 
 /** The atlas views read once the script is over (`ATLAS_VIEWS`). */
-const ATLAS = ['surface-cache-cards', 'surface-cache-albedo'] as const
+const ATLAS = ['surface-atlas-imprints', 'surface-atlas-albedo'] as const
 
 /** What the cache decided in an image, as its metrics tell it: what it walked to decide it (`placementsCulled`,
- *  `cardsAsked`, `answersRead`) left out, the full walk walking everything; the pages it made counted whole, drawn or
- *  copied from a card that shares them — which of the two follows when the device's work for the first was ready. */
-const decisionOf = (m: SurfaceCacheFrameMetrics | null | undefined) =>
+ *  `imprintsAsked`, `answersRead`) left out, the full walk walking everything; the pages it made counted whole, drawn or
+ *  copied from a imprint that shares them — which of the two follows when the device's work for the first was ready. */
+const decisionOf = (m: SurfaceAtlasFrameMetrics | null | undefined) =>
   m &&
   JSON.stringify([
     m.placements,
-    m.meshCards,
-    m.meshCardsToAdd,
-    m.lockedCardsToUpdate,
+    m.meshImprints,
+    m.meshImprintsToAdd,
+    m.lockedImprintsToUpdate,
     m.hiResPagesToAdd,
     m.captured + m.copied,
     m.refreshed,
@@ -110,8 +110,8 @@ async function script(full: boolean) {
       clouds: false,
       skyLight: false,
     }
-    // A few captures an image: the placements that want cards wait for them, nearest first.
-    world.surfaceCache = { surfaceCacheCardCapturesPerFrame: 3, surfaceCacheFeedback: false }
+    // A few captures an image: the placements that want imprints wait for them, nearest first.
+    world.surfaceAtlas = { surfaceAtlasImprintCapturesPerFrame: 3, surfaceAtlasFeedback: false }
     const sun = light.directional({ intensity: 3, position: [6, 10, 4] })
     world.scene.add(light.ambient({ intensity: 0.2 }), sun)
     const boxes = field(world)
@@ -138,10 +138,10 @@ async function script(full: boolean) {
     /** A frame drawn and what the cache decided in it, under limits of its own where the cache walks everything; beside
      *  it, what the geometry's streaming and cut held (`streamOf`). */
     const frameOf = async (frame: number) => {
-      if (full) world.surfaceCache = { surfaceCacheCardCaptureMargin: marginOf(frame) }
+      if (full) world.surfaceAtlas = { surfaceAtlasImprintCaptureMargin: marginOf(frame) }
       await draw(world, device)
       const last = lastFrameOf(world)
-      decided.push(decisionOf(last?.surfaceCache) ?? 'none')
+      decided.push(decisionOf(last?.surfaceAtlas) ?? 'none')
       streamed.push(streamOf(last))
     }
     for (let frame = 0; frame < END; frame++) {

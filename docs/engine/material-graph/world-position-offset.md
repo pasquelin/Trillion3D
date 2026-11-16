@@ -23,7 +23,7 @@ disable distance (`wpoDisableSq`) from the camera to the centre of its bounds (`
 a surface always evaluates.
 
 - In a shadow pass `wpoThreshold`, from the map's projection record (a float at byte 292,
-  `writeWpoThreshold` in `modules/shadows/vsm/clipmap.ts`), replaces the camera: the offset is evaluated where the
+  `writeWpoThreshold` in `modules/shadows/pagedShadow/clipmap.ts`), replaces the camera: the offset is evaluated where the
   threshold is not past the object's distance. It is the squared distance past which the clipmap
   level no longer shows the motion, held back by `shadowClipmapWpoDisableDistanceLodBias` and the
   clipmap's resolution bias; a shift of it redraws the level only with
@@ -51,4 +51,4 @@ _Reach_: a cluster whose bounds the offset may leave carries the surface's great
 root's reach (`ClusterRoot.offsetReach`, added to the deformation's in `holdReach`,
 `holdOffsetReach`): every cut grows the root's page bounds by it. The rays of the reflections and indirect
 light
-(`lighting/rays/`), the distance fields and the screen probes' traces see the rest pose.
+(`lighting/rays/`), the distance fields and the view probes' traces see the rest pose.

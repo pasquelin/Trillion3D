@@ -54,7 +54,7 @@ export function createMobilityState() {
     reach: new Float32Array(0),
     /** Where each placement's skin lies this frame and the last (`posedBoxOf`), in six planes of the
      *  room — `lo.x`, `lo.y`, `lo.z`, `hi.x`, `hi.y`, `hi.z` —, zeros, an empty box, for none: what
-     *  the GPU reads after the reaches (`writeRootWords`, `vsmPosedBounds`). */
+     *  the GPU reads after the reaches (`writeRootWords`, `pagedShadowPosedBounds`). */
     posed: new Float32Array(0),
     /** How many placements' words carry `MOBILITY_WORLD_SPACE`: whether a sun takes a first-person clipmap. */
     worldSpace: 0,

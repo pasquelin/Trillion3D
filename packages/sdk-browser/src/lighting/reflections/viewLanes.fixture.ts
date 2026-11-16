@@ -6,11 +6,11 @@ import {
   resolveReflections,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 
-/** The reflections' settings the options give, over the screen probes' the options give too. */
+/** The reflections' settings the options give, over the view probes' the options give too. */
 export const reflections = (options: object) =>
-  resolveReflections(resolveSettings(REFLECTION_RULES, options), screenProbeSettings(options))
+  resolveReflections(resolveSettings(REFLECTION_RULES, options), viewProbeSettings(options))
 
 /** The lanes of the view a still frame writes, each as four words (`uints` as they are, the others as floats). */
 export function lanesOf(extra: object) {

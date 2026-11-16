@@ -10,7 +10,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
  */
 
 /** The pixels a tile spans a side. */
-export const HAIR_TILE_SIZE = 8
+export const HAIR_TILE_EDGE = 8
 /** The lists of tiles: those with any strand, those fully covered, those partly covered. A tile with
  *  no strand is in none. */
 export const HAIR_TILE_ALL = 0
@@ -127,8 +127,8 @@ export const hairMinRadiusAtDepth1 = (
 
 /** The tiles of an image of `width` by `height` pixels: the count a side and in all. */
 export function hairTileGrid(width: number, height: number) {
-  const x = ceilDiv(width, HAIR_TILE_SIZE),
-    y = ceilDiv(height, HAIR_TILE_SIZE)
+  const x = ceilDiv(width, HAIR_TILE_EDGE),
+    y = ceilDiv(height, HAIR_TILE_EDGE)
   return { x, y, count: x * y }
 }
 
@@ -137,10 +137,10 @@ export function hairTileRect(
   out: [number, number, number, number],
   rect: readonly [number, number, number, number],
 ) {
-  out[0] = Math.floor(rect[0] / HAIR_TILE_SIZE)
-  out[1] = Math.floor(rect[1] / HAIR_TILE_SIZE)
-  out[2] = ceilDiv(rect[2], HAIR_TILE_SIZE)
-  out[3] = ceilDiv(rect[3], HAIR_TILE_SIZE)
+  out[0] = Math.floor(rect[0] / HAIR_TILE_EDGE)
+  out[1] = Math.floor(rect[1] / HAIR_TILE_EDGE)
+  out[2] = ceilDiv(rect[2], HAIR_TILE_EDGE)
+  out[3] = ceilDiv(rect[3], HAIR_TILE_EDGE)
   return out
 }
 
@@ -197,8 +197,8 @@ export const HAIR_BAND_WORDS = 4
  * 0 where not one tile of rows does.
  */
 export const hairBandRows = (width: number, samples: number, limit: number) =>
-  Math.floor(Math.floor(limit / (width * samples * HAIR_SAMPLE_BYTES)) / HAIR_TILE_SIZE) *
-  HAIR_TILE_SIZE
+  Math.floor(Math.floor(limit / (width * samples * HAIR_SAMPLE_BYTES)) / HAIR_TILE_EDGE) *
+  HAIR_TILE_EDGE
 
 /** The bands of an image `height` rows high cut in bands of `rows`: how many. */
 export const hairBandCount = (height: number, rows: number) => ceilDiv(height, rows)

@@ -91,7 +91,7 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
           'sdk-browser/src/session/world/world.js': 900,
           'sdk-browser/src/diagnostic/time/gpu/cadence.js': 150,
           'sdk-browser/src/diagnostic/inspection/types.js': 50,
-          'sdk-browser/src/lighting/shadows/vsm/layout.js': 100,
+          'sdk-browser/src/lighting/shadows/pagedShadow/layout.js': 100,
           ...sources,
         },
         'trillion3d-chunk-A.js': { 'sdk-core/src/math/vec.js': 400 },
@@ -121,8 +121,8 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     'sdk-browser/src/frame/backend/pages.js',
     'sdk-browser/src/lighting/shadows/atlas.js',
     'sdk-browser/src/lighting/shadows/casters/pageRequests.js',
-    'sdk-browser/src/lighting/shadows/vsm/allocWgsl.js',
-    'sdk-browser/src/lighting/shadows/vsm/render/renderPass.js',
+    'sdk-browser/src/lighting/shadows/pagedShadow/allocWgsl.js',
+    'sdk-browser/src/lighting/shadows/pagedShadow/render/renderPass.js',
     'sdk-browser/src/diagnostic/time/window.js',
     'sdk-browser/src/diagnostic/time/gpu/timingState.js',
     // A reader no entry names: under the instruments' folders, the core refuses it.
@@ -202,7 +202,7 @@ test('a build with no renderer chunk says nothing of what the renderer holds', (
 
 test("a group's held sources exempt nothing from another group's", () => {
   const [shadow, cadence] = [
-    'sdk-browser/src/lighting/shadows/vsm/layout.js',
+    'sdk-browser/src/lighting/shadows/pagedShadow/layout.js',
     'sdk-browser/src/diagnostic/time/gpu/cadence.js',
   ]
   // Each source held by one group and covered by the other.

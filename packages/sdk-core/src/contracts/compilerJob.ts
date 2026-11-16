@@ -166,7 +166,7 @@ export interface CompilerEvent {
    *  computeWeightedNormals, skinnedWeldPosition, skinnedWeldNormal, skinnedWeldTexture,
    *  voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity, allowAssemblies,
    *  distanceField, distanceFieldScale, distanceFieldTwoSided, distanceFieldDensity,
-   *  distanceFieldMaxResolution, maxMeshCards, meshCardMinDensity, meshCardNormalThreshold,
+   *  distanceFieldMaxResolution, maxMeshImprints, meshImprintMinDensity, meshImprintNormalThreshold,
    *  displacementMaps, displacementUvChannel, displacementEdgeSplit,
    *  positionPrecision, normalPrecision, tangentPrecision, objects }`
    *  — whether its pages store the build's tangents (default `false`), the share of its triangles
@@ -184,11 +184,11 @@ export interface CompilerEvent {
    *  a voxel keeps its normals' spread (default `true`) and its coverage as opacity (default
    *  `false`), whether the assembly its glTF `extras.assembly` names — parts and nodes — is built,
    *  each node a node of the scene carrying its part's mesh, whose pages are written once (default
-   *  `false`: its own triangles alone), the cards found for each mesh — boxes, each looking at it
+   *  `false`: its own triangles alone), the imprints found for each mesh — boxes, each looking at it
    *  along one of the six axis directions, that cover its surface —: the most it keeps (a whole
-   *  number from 0 to 32, default 12, 0 builds none), how much of its box's face a card's
+   *  number from 0 to 32, default 12, 0 builds none), how much of its box's face a imprint's
    *  surfaces must fill to be kept (0 to 1, default 0.2) and the cosine at which a surface faces a
-   *  card squarely enough to be covered by it (0 to 1, default 0.25), the height maps baked into
+   *  imprint squarely enough to be covered by it (0 to 1, default 0.25), the height maps baked into
    *  the triangles of a mesh of one
    *  triangle primitive that names a `trimmedError` — `[{ texture: { index }, magnitude, center }]`,
    *  the first the one read, default none: nothing baked —, the set of texture coordinates they are
@@ -224,7 +224,7 @@ export interface CompilerEvent {
    *  the first rule matching, the scene's, the node's own `extras`, the default
    *  (`resolveObjectSettings`). Left out, every default, the cache key unchanged. */
   objectSettings?: ObjectSettingsOption
-  /** Whether the compiled scene gets a volumetric lightmap — its indirect light baked in bricks of
+  /** Whether the compiled scene gets a baked light volume — its indirect light baked in bricks of
    *  spherical harmonics samples, traced on the CPU as the reference's GPU lightmapper traces it,
    *  written as `volumetric-lightmap.bin` and named by the manifest's `volumetricLightmap` — and how
    *  it is baked: `true` every default, `false` none, or `{ detailCellSize, qualityMultiplier,

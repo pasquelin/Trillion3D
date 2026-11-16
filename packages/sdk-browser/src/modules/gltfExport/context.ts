@@ -34,7 +34,7 @@ export interface GltfBoundClip {
  * - `light-kind`: an ambient, sky, probe or rectangle light, which `KHR_lights_punctual` has not;
  * - `material-kind`: a kind or a shading model glTF has not (Phong, normal, depth, matcap, toon…),
  *   written as the metal-rough surface closest to how the engine lights it;
- * - `material-domain`: a volume, light function or post-process material, which draws no surface;
+ * - `material-domain`: a volume, light pattern or post-process material, which draws no surface;
  * - `material-graph`: a material graph, whose outputs glTF cannot carry: its parameters are
  *   written;
  * - `material-map`: a map glTF has no slot for (`field` names it: `alphaMap`, `matcap`…);

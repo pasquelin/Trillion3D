@@ -193,7 +193,7 @@ test('a light the tool accepts, the engine accepts; a field bound it refuses, th
     assert.equal(validate({ ...complete.point, ...patch }), false, JSON.stringify(patch))
 })
 
-test('a light’s lighting channels are three booleans, in the tool as in the engine', () => {
+test('a light’s light groups are three booleans, in the tool as in the engine', () => {
   const validate = validatorOf('trillion3d_add_light')
   const light = {
     id: 'lamp',
@@ -213,15 +213,15 @@ test('a light’s lighting channels are three booleans, in the tool as in the en
     }
   }
   const channels = { channel0: false, channel1: true, channel2: true }
-  for (const [lightingChannels, accepted] of [
+  for (const [lightGroups, accepted] of [
     [channels, true],
     [{ channel0: true }, false],
     [{ ...channels, channel3: true }, false],
     [{ channel0: 1, channel1: 0, channel2: 0 }, false],
   ] as const) {
-    const input = { ...light, lightingChannels }
-    assert.equal(validate(input), accepted, JSON.stringify(lightingChannels))
-    assert.equal(engineAccepts(input), accepted, JSON.stringify(lightingChannels))
+    const input = { ...light, lightGroups }
+    assert.equal(validate(input), accepted, JSON.stringify(lightGroups))
+    assert.equal(engineAccepts(input), accepted, JSON.stringify(lightGroups))
   }
 })
 

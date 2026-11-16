@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { mix, saturate } from '../../../../../math/src/scalar/reals.ts'
-import { showsInCards, type ShadowAsker } from '../../../materials/surface/transparentShadow.ts'
+import { showsInImprints, type ShadowAsker } from '../../../materials/surface/transparentShadow.ts'
 
 /** The words a placement's material takes in the scene trace's table (`sceneTraceResources.ts`): nineteen words, read by a hit through its placement. */
 export const TRACED_MATERIAL_WORDS = 19
@@ -22,7 +22,7 @@ export const TRACED_MATERIAL_AT = {
 } as const
 
 /** The flags of a material: it is worn (a placement without a surface is opaque grey), it is translucent (blended or transmissive), it stands in the
- *  cards (`carded`, a translucent surface the cards draw, `showsInCards`: a ray that reads the cards where it stops may meet it, `stLeavesOut`). */
+ *  imprints (`carded`, a translucent surface the imprints draw, `showsInImprints`: a ray that reads the imprints where it stops may meet it, `stLeavesOut`). */
 export const TRACED_MATERIAL_FLAGS = { worn: 1, translucent: 2, carded: 4 } as const
 
 /** The bits of a cutout's word: the surface is cut by its base map's alpha or its opacity (`masked`), reads a base map (`mapped`), reads it by the filter its slot takes (`sampled`), multiplies the alpha by the vertex colour's (`coloured`) and is cut by the `opacityMask` of its material graph (`graph`: the map word is then the rank of its record in the material table, and no base map is read). */
@@ -45,7 +45,7 @@ export interface TracedMask {
   readonly flags: number
 }
 
-/** What the words take of a surface a placement wears, and what says whether the cards draw it (`showsInCards`: water, a sky and a shadow catcher draw nothing there). */
+/** What the words take of a surface a placement wears, and what says whether the imprints draw it (`showsInImprints`: water, a sky and a shadow catcher draw nothing there). */
 export interface TracedSurface extends Pick<ShadowAsker, 'water' | 'sky' | 'family'> {
   readonly baseColor: readonly number[]
   readonly metalness: number
@@ -65,7 +65,7 @@ const DIELECTRIC_F0 = 0.04
  * @internal THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
  * reflectance mixed to the base colour by the metalness), the roughness, the emitted light, the opacity (the coverage of a blended surface; one for an opaque one), and, for a transmissive one,
  * the index of refraction and the colour its medium lets through (its attenuation colour times its transmission) — a blended surface lets through what its coverage leaves. A surface the
- * material graph shades by texture is read at its constants: the hit lighting reads the textures where it lights a hit.
+ * material graph shades by texture is read at its constants: the hit shading reads the textures where it lights a hit.
  */
 export function writeTracedMaterial(
   out: Float32Array<ArrayBuffer>,
@@ -100,7 +100,7 @@ export function writeTracedMaterial(
   new Uint32Array(out.buffer, out.byteOffset, out.length)[at + A.flags] =
     TRACED_MATERIAL_FLAGS.worn |
     (translucent ? TRACED_MATERIAL_FLAGS.translucent : 0) |
-    (showsInCards(surface) ? TRACED_MATERIAL_FLAGS.carded : 0)
+    (showsInImprints(surface) ? TRACED_MATERIAL_FLAGS.carded : 0)
   if (mask) {
     out[at + A.cut] = mask.cut
     new Uint32Array(out.buffer, out.byteOffset, out.length).set([mask.map, mask.flags], at + A.map)

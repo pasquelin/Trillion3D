@@ -106,7 +106,7 @@ const texts = new WeakMap<CompiledGraph, string>()
 
 /**
  * THE PROGRAM OF A NODE'S PREVIEW: the node `pin` names of `graph` — a graph, or a material
- * function, whose inputs read their previews —, its calls flattened, wired into the emission of an
+ * part, whose inputs read their previews —, its calls flattened, wired into the emission of an
  * unlit surface and compiled as any graph (`compileGraph`: one compile a node and shape), evaluated
  * at each pixel of a unit square: its texture coordinates the pixel's place (u right, v down), its
  * world position (u, 1 − v, 0) facing the camera at (0.5, 0.5, 1), its normal +z, its vertex colour

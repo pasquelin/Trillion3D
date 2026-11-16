@@ -126,7 +126,7 @@ test('a cooked map gone live takes a slot of its picture, is copied in place, an
     await follow(rt)
     const copied = held(rt, map)
     assert.equal(copied.slot, live.slot, 'the same size: copied in place')
-    assert.ok(tally.refreshed > refreshed, 'its places refreshed: the cards follow them')
+    assert.ok(tally.refreshed > refreshed, 'its places refreshed: the imprints follow them')
     assert.equal(tally.served, served, 'no tile served')
     assert.ok(
       copied.scene > live.scene,

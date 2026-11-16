@@ -61,7 +61,7 @@ export function encodeClearTopLevel(c: Encoding & { topLevel: GPUBuffer; resolut
     layout: c.passes.clear.layout,
     entries: [{ binding: 0, resource: { buffer: c.topLevel, size: cellsOf(c.resolution) * 4 } }],
   })
-  const pass = c.encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume grid clear' })
+  const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid clear' })
   run(pass, c.passes.clear.pipeline, group, [256, rows, 1])
   pass.end()
 }
@@ -110,7 +110,7 @@ export function encodeTopLevelBitmask(
       { binding: 2, resource: { buffer: c.bitmask } },
     ],
   })
-  const pass = c.encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume grid bitmask' })
+  const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume grid bitmask' })
   run(pass, c.passes.bitmask.pipeline, group, groupsOf(c.resolution))
   pass.end()
 }
@@ -175,7 +175,7 @@ export function encodeMajorantGrid(
       ],
     })
   const pass = c.encoder.beginComputePass({
-    label: 'Trillion3D heterogeneous volume grid majorant',
+    label: 'Trillion3D density volume grid majorant',
   })
   // The build reads no input grid; a scratch one stands in, as a buffer may not be read and written by the same dispatch.
   run(

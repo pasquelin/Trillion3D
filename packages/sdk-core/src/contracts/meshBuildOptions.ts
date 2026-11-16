@@ -55,11 +55,11 @@
  *   is built: each node of the assembly is a node of the scene under every node that places the
  *   mesh, carrying its part's mesh, whose pages are written once (`true`), or the mesh is its own
  *   triangles alone and the import report counts it (`false`, the default);
- * - `maxMeshCards`, `meshCardMinDensity`, `meshCardNormalThreshold`: the cards the compiler finds
- *   for the mesh (`meshCardsAbi.ts`) — boxes, each looking at the mesh along one of the six axis
+ * - `maxMeshCards`, `meshCardMinDensity`, `meshCardNormalThreshold`: the imprints the compiler finds
+ *   for the mesh (`meshImprintsAbi.ts`) — boxes, each looking at the mesh along one of the six axis
  *   directions, that cover its surface —: the most it keeps, a whole number from 0 to
- *   `MAX_MESH_CARDS` (12, and 0 builds none), how much of its box's face a card's surfaces must
- *   fill to be kept, a number from 0 to 1 (0.2), and how squarely a surface must face a card's
+ *   `MAX_MESH_CARDS` (12, and 0 builds none), how much of its box's face a imprint's surfaces must
+ *   fill to be kept, a number from 0 to 1 (0.2), and how squarely a surface must face a imprint's
  *   direction to be covered by it, the cosine of the angle between them, a number from 0 to 1
  *   (0.25);
  * - `displacementMaps`, `displacementUvChannel`, `displacementEdgeSplit`: the height maps baked
@@ -171,7 +171,7 @@ export type MeshBuildSettings = {
    *  of the scene under every node that places the mesh, carrying its part's mesh; false draws the
    *  mesh's own triangles alone. @defaultValue false */
   allowAssemblies?: boolean
-  /** Whether the mesh's signed distance field is built, for the distance-field occlusion and the
+  /** Whether the mesh's signed distance field is built, for the field-sky occlusion and the
    *  software ray tracing. @defaultValue true */
   distanceField?: boolean
   /** The mesh's distance field resolution scale, at least 0 (0 builds none): the voxels a unit of
@@ -185,14 +185,14 @@ export type MeshBuildSettings = {
   /** The most voxels along one axis a field holds, at least 1; a mesh of scale 1 or less holds
    *  half. @defaultValue 256 */
   distanceFieldMaxResolution?: number
-  /** The most cards the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_CARDS`: a
-   *  card is a box looking at the mesh along one of the six axis directions, and more cards cover
+  /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_CARDS`: a
+   *  imprint is a box looking at the mesh along one of the six axis directions, and more imprints cover
    *  the surface better. 0 builds none. @defaultValue 12 */
   maxMeshCards?: number
-  /** How much of its box's face the surfaces a card covers must fill for the card to be kept, a
+  /** How much of its box's face the surfaces a imprint covers must fill for the imprint to be kept, a
    *  number from 0 to 1. @defaultValue 0.2 */
   meshCardMinDensity?: number
-  /** How squarely a surface must face a card's direction to be covered by it, the cosine of the
+  /** How squarely a surface must face a imprint's direction to be covered by it, the cosine of the
    *  angle between them, a number from 0 to 1. @defaultValue 0.25 */
   meshCardNormalThreshold?: number
   /** The height maps baked into the mesh's triangles — `{ texture: { index }, magnitude, center }`,

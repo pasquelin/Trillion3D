@@ -1,15 +1,15 @@
 /**
  * THE CHANGE OF EACH LIGHT'S POWER (`sampledLightsPowerDelta`), once an image before any sampling: one thread a light, the simple lights after the scene's. A light's power is its colour's luminance times its strength (a rectangle's
- * times its area), times the larger of its shares of diffuse and specular light, times the pre-exposure; with `sampledLightsPowerDeltaLightFunctions` the light function is in the colour,
+ * times its area), times the larger of its shares of diffuse and specular light, times the pre-exposure; with `sampledLightsPowerDeltaLightPatterns` the light pattern is in the colour,
  * evaluated once, at the light's place (a sun's at the eye). The ratio of the power of the image before to this one's (over 0.01 at least, 1 where the light has no history, the history of a light found by its identity in the view) is written where the
- * draws read it (`ratios`: a word a light, then, from the middle of the buffer, the rank each light had in the view's image before plus one, 0 for none, from the view's `previousRanks`), and this image's power is kept for the next. A light just turned on has a ratio of 0, and the draw treats it as visible at once. The lights' buffer, the light functions'
- * atlas and the frame (`PowerFrame`: the eye, the pre-exposure and exposure, whether the ratios are measured, whether a power of the image before is held, whether the light functions are in the power)
+ * draws read it (`ratios`: a word a light, then, from the middle of the buffer, the rank each light had in the view's image before plus one, 0 for none, from the view's `previousRanks`), and this image's power is kept for the next. A light just turned on has a ratio of 0, and the draw treats it as visible at once. The lights' buffer, the light patterns'
+ * atlas and the frame (`PowerFrame`: the eye, the pre-exposure and exposure, whether the ratios are measured, whether a power of the image before is held, whether the light patterns are in the power)
  * are the only things it reads, so that it runs before the image's surfaces exist.
  */
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
-import { lightFunctionReadWgsl } from '../../lighting/lightFunction/readWgsl.ts'
+import { lightPatternReadWgsl } from '../../lighting/lightPattern/readWgsl.ts'
 
 export const POWER_DELTA_ENTRY = 'lightPowerDeltaMain'
 export const POWER_DELTA_THREADS = 64
@@ -53,7 +53,7 @@ fn ${POWER_DELTA_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let light=directLights.items[rank];
  var colour=light.colorIntensity.rgb*lightStrength(light);
  if(pf.flags.z!=0u){
-  colour*=lightFunctionOf(light,select(pf.eye.xyz,light.positionRange.xyz,!isSun(light)));
+  colour*=lightPatternOf(light,select(pf.eye.xyz,light.positionRange.xyz,!isSun(light)));
  }
  var power=dot(colour,vec3f(0.3,0.59,0.11));
  if(isRect(light)){power*=2.0*length(light.shape.xyz)*2.0*light.shape.w;}
@@ -72,6 +72,6 @@ fn ${POWER_DELTA_ENTRY}(@builtin(global_invocation_id) id:vec3u){
     [
       DIRECT_LIGHT_WGSL,
       lightStrengthWgsl('pf.pre.x*pf.pre.y'),
-      lightFunctionReadWgsl({ group: 0, atlas: b.atlas, eye: 'pf.eye.xyz' }),
+      lightPatternReadWgsl({ group: 0, atlas: b.atlas, eye: 'pf.eye.xyz' }),
     ],
   )

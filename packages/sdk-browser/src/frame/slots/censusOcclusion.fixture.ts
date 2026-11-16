@@ -102,8 +102,8 @@ export function combinationInto(
     ambientOcclusionIntensity: has('intensity') ? 1 : 0,
     ambientOcclusionMethod: has('horizon') ? 'horizon' : 'disc',
     rayTracedAmbientOcclusion: has('rayTraced') ? 'on' : 'off',
-    screenProbeShortRangeOcclusion: has('shortRange'),
-    ambientOcclusionWithScreenProbes: has('withProbes'),
+    viewProbeNearOcclusion: has('shortRange'),
+    ambientOcclusionWithViewProbes: has('withProbes'),
   } as unknown as EngineContext
   rt.bounce.asked = has('bounce')
   rt.run.diagnostic = has('lit') ? 'beauty' : 'clusters'
@@ -115,7 +115,7 @@ const ORACLE_TURNS = 100
 /**
  * T4'S ORACLE: for each of the 256 combinations of the occlusion switched on or off, an intensity of 1
  * or 0, the horizon method or the disc, the ray-traced occlusion asked or not, the bounce on or off, the
- * probes' short-range occlusion on or off, the occlusion over the screen probes' light or not, and a lit
+ * probes' near occlusion on or off, the occlusion over the view probes' light or not, and a lit
  * view or a raw one (`clusters`), whether today's encode records a pass of the occlusion (`pass`), and
  * whether it leaves the lighting a mode and share that are not zero (`word`), over the runtime its
  * tests draw it in. One runtime walks every combination, each its settings anew and one image, encoded

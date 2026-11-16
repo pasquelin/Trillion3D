@@ -35,7 +35,7 @@ export type WebgpuPagesSetup = ReturnType<typeof createWebgpuPagesSetup>
 /** The project switches the session reads once, here: its programs are made with them. Each is decided when the world opens (`atOpen`,
  *  read by `readAtOpen`, which reads no other): a write of it after the open is refused by name, the value left as it was, for no
  *  off-frame rebuild follows it. The clouds' shade on translucent surfaces is read so where the blend state is made (`../../blend/state.ts`);
- *  the water's two (`singleLayerWaterShadersSupport…`) are decided when the world opens too, read where its programs and targets are made
+ *  the water's two (`thinWaterShadersSupport…`) are decided when the world opens too, read where its programs and targets are made
  *  (`../../modules/water/waterTargets.ts`), which the refusal keeps in step. */
 function projectSwitches(context: EngineContext) {
   return {
@@ -43,10 +43,10 @@ function projectSwitches(context: EngineContext) {
      *  `cutClipPlane` is off: decided here, as the reference's read-only switch is
      *  (`../../gpu/core/clipDistances.ts`). */
     clipping: clippingFor(context),
-    /** Whether every program that lays the fog holds the local fog volumes' code, the project switch
-     *  `localFogVolumeSupport` (on by default): decided here, as `clipping` is; off, no program holds
+    /** Whether every program that lays the fog holds the fog spheres' code, the project switch
+     *  `fogSphereSupport` (on by default): decided here, as `clipping` is; off, no program holds
      *  any of it and no pass, buffer or block is made for the volumes (`../../modules/fog/encodeLocalFog.ts`). */
-    localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'localFogVolumeSupport'),
+    localFog: readAtOpen(VOLUMETRIC_FOG_RULES, context, 'fogSphereSupport'),
     /** How the translucent surfaces read a light's shadow, the project switches
      *  `shadowTranslucentQuality` (0, one sample) and `shadowTranslucentLocalLights` (off, the sun's
      *  shadow alone): decided here, as `localFog` is; the translucent programs are made with them

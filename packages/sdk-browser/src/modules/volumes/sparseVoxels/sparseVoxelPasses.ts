@@ -6,11 +6,11 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { layoutStagesOf } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './allocateSparseVoxelsWgsl.ts'
+import { SV_ALLOCATE_SPARSE_VOXELS_WGSL } from './allocateSparseCellsWgsl.ts'
 import { SV_ALLOCATE_TO_REFINE_WGSL } from './allocateToRefineWgsl.ts'
 import { SV_CLEAR_ALLOCATOR_WGSL } from './clearAllocatorWgsl.ts'
 import { SV_GROUP_ARGS_WGSL } from './groupArgsWgsl.ts'
-import { SV_FLUSH_REFINED_WGSL, SV_REFINE_SPARSE_VOXELS_WGSL } from './refineSparseVoxelsWgsl.ts'
+import { SV_FLUSH_REFINED_WGSL, SV_REFINE_SPARSE_VOXELS_WGSL } from './refineSparseCellsWgsl.ts'
 import { SV_BOX_HIERARCHY_WGSL, SV_MIN_LEVEL_WGSL } from './boxHierarchyWgsl.ts'
 import { SV_BLAS_WGSL } from './sparseVoxelBlasWgsl.ts'
 
@@ -23,7 +23,7 @@ const minTexture = computeTextureEntry(1, 'unfilterable-float', '3d')
  * bind-group layout, the stage's.
  */
 export const sparseVoxelPassesOf = oncePerDevice((device: GPUDevice) => {
-  const label = 'Trillion3D heterogeneous volume sparse voxels'
+  const label = 'Trillion3D density volume sparse voxels'
   const stage = layoutStagesOf(device, label)
   return {
     clear: stage(
@@ -35,13 +35,13 @@ export const sparseVoxelPassesOf = oncePerDevice((device: GPUDevice) => {
     allocate: stage(
       'allocate',
       device.createShaderModule({ label, code: SV_ALLOCATE_SPARSE_VOXELS_WGSL }),
-      'allocateSparseVoxels',
+      'allocateSparseCells',
       [params, minTexture, computeStorageEntry(2, true), computeStorageEntry(3, true)],
     ),
     allocateToRefine: stage(
       'allocate to refine',
       device.createShaderModule({ label, code: SV_ALLOCATE_TO_REFINE_WGSL }),
-      'allocateSparseVoxelsToRefine',
+      'allocateSparseCellsToRefine',
       [
         params,
         minTexture,
@@ -54,7 +54,7 @@ export const sparseVoxelPassesOf = oncePerDevice((device: GPUDevice) => {
     refine: stage(
       'refine',
       device.createShaderModule({ label, code: SV_REFINE_SPARSE_VOXELS_WGSL }),
-      'refineSparseVoxels',
+      'refineSparseCells',
       [
         params,
         minTexture,
@@ -87,7 +87,7 @@ export const sparseVoxelPassesOf = oncePerDevice((device: GPUDevice) => {
     blas: stage(
       'boxes',
       device.createShaderModule({ label, code: SV_BLAS_WGSL }),
-      'createSparseVoxelBlas',
+      'createSparseCellBlas',
       [
         params,
         computeStorageEntry(1, false),

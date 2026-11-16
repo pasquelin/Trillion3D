@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// The states of an animation graph at play: blend spaces, their pace and sync, events, speeds,
+// The states of an animation graph at play: blend grids, their pace and sync, events, speeds,
 // parameters read off functions and bodies, sync groups, layers and root motion.
 import { animation } from '../family.ts'
 import { Mixer } from '../mixer.ts'
@@ -35,7 +35,7 @@ const lap = (
     moments,
   )
 
-test('a blend space weighs its clips at the reading, at their blended pace, in step', () => {
+test('a blend grid weighs its clips at the reading, at their blended pace, in step', () => {
   const { a, b, mixer } = rig()
   const graph = createGraph(mixer, {
     states: {
@@ -62,7 +62,7 @@ test('a blend space weighs its clips at the reading, at their blended pace, in s
   close(b.position.x, 0.5 * 0.3, 'the run let go keeps its last pose')
 })
 
-test("a blend space's followers line up on the markers they share with the leader", () => {
+test("a blend grid's followers line up on the markers they share with the leader", () => {
   const { a, b, mixer } = rig()
   const feet = (right: number) => ({
     markers: [

@@ -2,7 +2,7 @@
 // (`encoder.ts`), and the profile files a span by that label alone (`../stage/passTable.ts`).
 // Every label a pass begins with is a constant of a label module, and every one of them is declared
 // once, with its stage and block, in that module (`../stage/passDeclaration.ts`); the passes whose
-// labels carry their chunk, set or kernel — the virtual shadow maps' among them — are declared by
+// labels carry their chunk, set or kernel — the paged shadow maps' among them — are declared by
 // family, their labels filed by the family's prefix (`../../../modules/stats/passFamilies.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,11 +13,11 @@ import * as mipsLabels from '../../../materials/texture/mipsPass.ts'
 import { deformationLabels } from '../../../modules/deformation/kit.fixture.ts'
 import { DECLARED_PASSES, ofFamily } from '../stage/passFamilies.fixture.ts'
 
-const { VSM_PASS_PREFIX } = engineLabels
+const { PAGED_SHADOW_PASS_PREFIX } = engineLabels
 
 /**
  * The labels a label module gives the passes to begin with: each of its `…_PASS` constants, but a
- * family's labels (`vsm.…` among them), filed by their family's prefix with no declaration of their
+ * family's labels (`pagedShadow.…` among them), filed by their family's prefix with no declaration of their
  * own (the third test).
  */
 const labelsOf = (labelModule: object) =>
@@ -41,11 +41,11 @@ test('every declaration files its pass on a stage the engine profiles, at its in
   assert.ok(DECLARED_PASSES.every(({ stage }) => WEBGPU_STAGES.includes(stage)))
 })
 
-test('the virtual shadow maps are one declared family, which no declared label repeats', () => {
-  assert.equal(passRowOf(`${VSM_PASS_PREFIX}render.cull 3`)?.stage, 'shadows')
-  assert.equal(passRowOf(`${VSM_PASS_PREFIX}render.cull 3`)?.block, 'other')
+test('the paged shadow maps are one declared family, which no declared label repeats', () => {
+  assert.equal(passRowOf(`${PAGED_SHADOW_PASS_PREFIX}render.cull 3`)?.stage, 'shadows')
+  assert.equal(passRowOf(`${PAGED_SHADOW_PASS_PREFIX}render.cull 3`)?.block, 'other')
   assert.deepEqual(
-    DECLARED_PASSES.filter(({ label }) => label.startsWith(VSM_PASS_PREFIX)),
+    DECLARED_PASSES.filter(({ label }) => label.startsWith(PAGED_SHADOW_PASS_PREFIX)),
     [],
   )
   assert.deepEqual(

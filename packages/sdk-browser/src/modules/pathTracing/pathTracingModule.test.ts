@@ -29,8 +29,8 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 
 /** The floor world (`floorWorld`), its session handed the gate of a world's path tracing module,
  *  the module's word written through `page`, whose life gives back through the open session what
- *  the tracer holds at each stop, as a world's does (`Engine.releasePassSlot`). The surface cache
- *  makes no card: every scene trace made is the tracer's own; `held` lists the buffers the tracer
+ *  the tracer holds at each stop, as a world's does (`Engine.releasePassSlot`). The surface atlas
+ *  makes no imprint: every scene trace made is the tracer's own; `held` lists the buffers the tracer
  *  and that trace made so far. */
 async function tracedWorld(t: TestContext) {
   const gate = createPathTracingGate()
@@ -46,7 +46,7 @@ async function tracedWorld(t: TestContext) {
   })
   t.after(() => modules.dispose())
   await running(world, () => true)
-  world.runtime.explorer!.setSurfaceCache('runtimeMeshCards', false)
+  world.runtime.explorer!.setSurfaceAtlas('runtimeMeshImprints', false)
   await running(world, () => true)
   const held = () =>
     world.gpu.buffers.filter(

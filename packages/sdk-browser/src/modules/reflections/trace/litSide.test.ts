@@ -1,6 +1,6 @@
-// The hit lighting's view of a closure past the first (`litSideOf`) follows the side's grids: the
+// The hit shading's view of a closure past the first (`litSideOf`) follows the side's grids: the
 // traced reflections module's stop gives them back (`ClosureSide.releaseGrids`) and the start makes
-// them again, the hit lighting then lighting the new grids, never the retired ones.
+// them again, the hit shading then lighting the new grids, never the retired ones.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -10,7 +10,7 @@ import { litSideOf } from './traceEncode.ts'
 
 installGpuGlobals()
 
-test("a closure side's hit lighting lights the grids made after a stop and a start, never the retired ones", () => {
+test("a closure side's hit shading lights the grids made after a stop and a start, never the retired ones", () => {
   const { device } = fakeDevice()
   const target = device.createTexture({
     size: [8, 4, 4],

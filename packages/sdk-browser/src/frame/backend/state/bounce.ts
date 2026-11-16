@@ -1,12 +1,12 @@
 import type { BounceFrameMetrics } from '../../../../../sdk-core/src/contracts/shadowMetrics.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
-import type { GpuBounceProbes, ScreenProbeStage } from '../../../modules/bounce/engine.ts'
-import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
-import type { ScreenProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
-import type { SurfaceHitReads } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import type { IrradianceFieldHold } from '../../../lighting/bounce/irradianceFieldHold.ts'
-import type { TranslucencyCacheHold } from '../../../lighting/translucencyGi/cacheHold.ts'
+import type { GpuBounceProbes, ViewProbeStage } from '../../../modules/bounce/engine.ts'
+import type { ViewProbeStore } from '../../../lighting/bounce/screen/store.ts'
+import type { ViewProbeSettingsReader } from '../../../lighting/bounce/screen/settingsReader.ts'
+import type { SurfaceHitReads } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
+import type { DiffuseGridHold } from '../../../lighting/bounce/diffuseGridHold.ts'
+import type { TranslucencyCacheHold } from '../../../lighting/translucentBounce/cacheHold.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
 import { bounceRuns } from '../../../modules/bounce/world/engine.ts'
 
@@ -19,25 +19,25 @@ export interface QueuedBounce {
 }
 
 /**
- * State of bouncing light: the probe pool and its radiance cache, what the host asked of it, and what the last image
+ * State of bouncing light: the probe pool and its probe cache, what the host asked of it, and what the last image
  * actually did. Nothing is allocated per image.
  */
 export interface WebgpuBounceState {
   probes: GpuBounceProbes | undefined
-  /** The radiance cache of the translucency volume's own (`lighting/translucencyGi/cacheHold.ts`, its pass `modules/bounce/translucencyGi/cache.ts`), made where the volume reads one that is
+  /** The probe cache of the translucent light volume's own (`lighting/translucentBounce/cacheHold.ts`, its pass `modules/bounce/translucentBounce/cache.ts`), made where the volume reads one that is
    *  not the world's. */
   translucency?: TranslucencyCacheHold
-  /** The radiance cache of the irradiance field (`lighting/bounce/irradianceFieldHold.ts`, its pass `modules/bounce/irradianceField/cache.ts`), made where the indirect light is gathered by the field. */
-  irradianceField?: IrradianceFieldHold
-  /** The screen probes of the views, made at the first image that casts them
-   *  (`modules/bounce/screen/frame.ts`). */
-  screen?: ScreenProbeStore
-  /** The reader of the screen probes' settings, made at their first read (`lighting/bounce/screen/settingsOf.ts`): the store reads
+  /** The probe cache of the diffuse grid (`lighting/bounce/diffuseGridHold.ts`, its pass `modules/bounce/diffuseGrid/cache.ts`), made where the indirect light is gathered by the field. */
+  diffuseGrid?: DiffuseGridHold
+  /** The view probes of the views, made at the first image that casts them
+   *  (`modules/bounce/viewProbes/frame.ts`). */
+  screen?: ViewProbeStore
+  /** The reader of the view probes' settings, made at their first read (`lighting/bounce/viewProbes/settingsOf.ts`): the store reads
    *  through it, and a read of the settings alone makes no store. */
-  screenSettings?: ScreenProbeSettingsReader
-  /** A stage a pass of the frame adds to the screen probes' pass, set again at each image by the pass that brings it (the hair strands'
+  screenSettings?: ViewProbeSettingsReader
+  /** A stage a pass of the frame adds to the view probes' pass, set again at each image by the pass that brings it (the hair strands'
    *  environment light, `modules/hair/environment.ts`): none else. */
-  stage?: ScreenProbeStage
+  stage?: ViewProbeStage
   /** In-flight making of the probes; it is launched only once, at the first light. */
   pending: Promise<unknown> | undefined
   /** What the host asked (the `bounce` switch, `setWebgpuBounce`). */
@@ -62,8 +62,8 @@ export interface WebgpuBounceState {
   reason: string | null
   /** The light's transport as already seen, the store's revision plus the sky light's (`skyEpoch`): a change restarts convergence. */
   lightEpoch: number
-  /** The light functions' atlas as the bounce's lights read it (`lightFunctionRevision`) already seen: a change restarts it too. */
-  lightFunctions: number
+  /** The light patterns' atlas as the bounce's lights read it (`lightPatternRevision`) already seen: a change restarts it too. */
+  lightPatterns: number
   /** How many times the sky light's own light changed, its colour or its cube, which no light table holds (`restartOnLightChange`). */
   skyEpoch: number
   /** Scene revision the probes last followed the placements at, -1 before any
@@ -75,11 +75,11 @@ export interface WebgpuBounceState {
    *  sky light, as the last image held them, zero for none (`../../prepare/globalLighting.ts`, `followGlobalLighting`). */
   sunColour: number
   skyColour: number
-  /** Whether this image saw a big change of the lighting that the bounce follows at once: the screen probes read no history in it
+  /** Whether this image saw a big change of the lighting that the bounce follows at once: the view probes read no history in it
    *  (`../../prepare/globalLighting.ts`, `followGlobalLighting`; refilled each image). */
   historyLost: boolean
-  /** What the probe pass this image holds back until its screen probes are placed is encoded with (`../../render/encodeLights.ts`,
-   *  `encodeBounce`, `encodeQueuedBounce`); none once encoded, or where the image casts no screen probe. */
+  /** What the probe pass this image holds back until its view probes are placed is encoded with (`../../render/encodeLights.ts`,
+   *  `encodeBounce`, `encodeQueuedBounce`); none once encoded, or where the image casts no view probe. */
   queued?: QueuedBounce
   firstFrameLogged: boolean
   /** What the frame's metrics last published of the bounce (`bounceState`): made anew only where a
@@ -126,7 +126,7 @@ const sameBounce = (a: BounceFrameMetrics, b: BounceFrameMetrics) =>
 /**
  * Bounce state, as the image diagnostics, the frame's metrics and the per-stage profile publish it:
  * the CPU's counts of the image just drawn — the probes alive and the marks, the probes queued,
- * whether the series is closed, the screen probes'. The record last published
+ * whether the series is closed, the view probes'. The record last published
  * (`WebgpuBounceState.metrics`) while nothing moved, so a read at rest makes none; a new one where a
  * value did, the one a caller holds never rewritten.
  */
@@ -178,7 +178,7 @@ export function createWebgpuBounceState(
     passMs: null,
     reason: null,
     lightEpoch: 0,
-    lightFunctions: -1,
+    lightPatterns: -1,
     skyEpoch: 0,
     sceneEpoch: -1,
     probesUpdated: 0,

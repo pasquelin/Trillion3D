@@ -26,26 +26,26 @@ import {
 import { wgslBindingNumbers } from '../../../gpu/core/wgslBindings.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { shadowPageComputeEntries } from '../../../lighting/shadows/casters/pageGroup.ts'
-import { VSM_PAGE_TEXELS } from '../../../lighting/shadows/vsm/constants.ts'
-import { SUNS_LAYOUT } from '../../../lighting/shadows/vsm/layout.fixture.ts'
-import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
-import { VSM_SOFTWARE_SLOTS, vsmRenderSoftwareWgsl } from '../../shadows/kit.fixture.ts'
-import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
+import { PAGED_SHADOW_PAGE_TEXELS } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import { SUNS_LAYOUT } from '../../../lighting/shadows/pagedShadow/layout.fixture.ts'
+import { PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
+import { PAGED_SHADOW_SOFTWARE_SLOTS, pagedShadowRenderSoftwareWgsl } from '../../shadows/kit.fixture.ts'
+import { pagedShadowBindGroupLayoutEntries } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   DICE_LAYERS,
-  VSM_TESS_DICE_POOL_GROUP,
-  VSM_TESS_DICE_SPECS,
-  VSM_TESS_DICE_TESS_GROUP,
-  vsmTessDiceWgsl,
+  PAGED_SHADOW_TESS_DICE_POOL_GROUP,
+  PAGED_SHADOW_TESS_DICE_SPECS,
+  PAGED_SHADOW_TESS_DICE_TESS_GROUP,
+  pagedShadowTessDiceWgsl,
 } from './shadowDiceWgsl.ts'
 import {
-  VSM_WINDOW_BIAS_BINDING,
-  VSM_WINDOW_BIAS_GROUP,
-  VSM_WINDOW_SPECS,
-  vsmWindowFillSource,
+  PAGED_SHADOW_WINDOW_BIAS_BINDING,
+  PAGED_SHADOW_WINDOW_BIAS_GROUP,
+  PAGED_SHADOW_WINDOW_SPECS,
+  pagedShadowWindowFillSource,
 } from './shadowWindowWgsl.ts'
 
-const DICE = vsmTessDiceWgsl(SUNS_LAYOUT)
+const DICE = pagedShadowTessDiceWgsl(SUNS_LAYOUT)
 
 test('the dicing declares what it reads in the groups its layouts list, and binds the eight storage buffers every device holds', () => {
   const device = fakeDevice().device as unknown as GPUDevice
@@ -55,35 +55,35 @@ test('the dicing declares what it reads in the groups its layouts list, and bind
   // Group 0 is the page group’s compute twin: the dicing reads a subset of it; the others are declared whole.
   assert.ok(wgslBindingNumbers(DICE, 0).every((binding) => bindings(page).includes(binding)))
   assert.deepEqual(
-    wgslBindingNumbers(DICE, VSM_TESS_DICE_TESS_GROUP),
+    wgslBindingNumbers(DICE, PAGED_SHADOW_TESS_DICE_TESS_GROUP),
     bindings(tessLayoutEntries('shadowDice')),
   )
   assert.deepEqual(
-    wgslBindingNumbers(DICE, VSM_TESS_DICE_POOL_GROUP),
-    bindings(vsmBindGroupLayoutEntries(VSM_TESS_DICE_SPECS, 4)),
+    wgslBindingNumbers(DICE, PAGED_SHADOW_TESS_DICE_POOL_GROUP),
+    bindings(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_TESS_DICE_SPECS, 4)),
   )
   const storage = (entries: GPUBindGroupLayoutEntry[]) =>
     entries.filter((e) => e.buffer && e.buffer.type !== 'uniform').length
   assert.equal(
     storage(page) +
       storage(tessLayoutEntries('shadowDice')) +
-      storage(vsmBindGroupLayoutEntries(VSM_TESS_DICE_SPECS, 4)),
+      storage(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_TESS_DICE_SPECS, 4)),
     8,
     'five page rows, tess and the data atlas’s page table, the pool’s slice',
   )
   // Every storage buffer the text declares is one of those eight.
   assert.equal((DICE.match(/var<storage/g) ?? []).length, 8)
   // The records, the maps’ projections and the page table are read from the windows, not bound.
-  assert.doesNotMatch(DICE, /vsmProjectionData|vsmPageTableLoad|vsmTessRecords/)
+  assert.doesNotMatch(DICE, /pagedShadowProjectionData|pagedShadowPageTableLoad|pagedShadowTessRecords/)
   // The windows’ fill declares its groups whole.
-  const fill = vsmWindowFillSource(SUNS_LAYOUT)
+  const fill = pagedShadowWindowFillSource(SUNS_LAYOUT)
   assert.deepEqual(wgslBindingNumbers(fill, 0), bindings(tessLayoutEntries('shadowWindow')))
   assert.deepEqual(
     wgslBindingNumbers(fill, 1),
-    bindings(vsmBindGroupLayoutEntries(VSM_WINDOW_SPECS, 4)),
+    bindings(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_WINDOW_SPECS, 4)),
   )
   // The fill reads the maps' draw bias from the atlas buffer, a group of its own.
-  assert.deepEqual(wgslBindingNumbers(fill, VSM_WINDOW_BIAS_GROUP), [VSM_WINDOW_BIAS_BINDING])
+  assert.deepEqual(wgslBindingNumbers(fill, PAGED_SHADOW_WINDOW_BIAS_GROUP), [PAGED_SHADOW_WINDOW_BIAS_BINDING])
   assert.ok(
     TESS_PROGRAMS.shadowDice.every((name) => name !== 'sampler'),
     'the sampler is the page group’s',
@@ -91,11 +91,11 @@ test('the dicing declares what it reads in the groups its layouts list, and bind
 })
 
 test('a window holds the record, the map’s view, the mip’s lens and the pool origin of each page of the record’s window, one a lane of the group', () => {
-  assert.equal(WINDOW_PAGE_SLOTS, VSM_SOFTWARE_SLOTS, 'the pages of the casters’ window')
+  assert.equal(WINDOW_PAGE_SLOTS, PAGED_SHADOW_SOFTWARE_SLOTS, 'the pages of the casters’ window')
   assert.equal(WINDOW_PAGE_SLOTS, WORKGROUP_THREADS, 'a lane a page')
-  assert.equal(WINDOW_VIEW_RECORDS, VSM_RENDER_SOFTWARE_VIEW_RECORDS)
-  assert.equal(WINDOW_VIEW_WORDS, 4 * (VSM_RENDER_SOFTWARE_VIEW_RECORDS + 1))
-  assert.equal(WINDOW_LENS_AT, WINDOW_VIEW_AT + 4 * VSM_RENDER_SOFTWARE_VIEW_RECORDS)
+  assert.equal(WINDOW_VIEW_RECORDS, PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS)
+  assert.equal(WINDOW_VIEW_WORDS, 4 * (PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS + 1))
+  assert.equal(WINDOW_LENS_AT, WINDOW_VIEW_AT + 4 * PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS)
   assert.equal(WINDOW_WORDS, WINDOW_POOL_AT + WINDOW_PAGE_SLOTS)
 })
 
@@ -108,12 +108,12 @@ test('a shadow map’s dicing cuts a micro-triangle by the near plane where its 
     /if\(item\.near==1u&&\(clipOf\[c\.x\]\.w<clipOf\[c\.x\]\.z\|\|clipOf\[c\.y\]\.w<clipOf\[c\.y\]\.z\|\|clipOf\[c\.z\]\.w<clipOf\[c\.z\]\.z\)\)\{diceNear\(/,
     'cut only a micro-triangle with a corner short of the plane',
   )
-  assert.match(DICE, /select\(1u,2u,vsmRecordNoNearClip\(diceRecord\)\)/)
+  assert.match(DICE, /select\(1u,2u,pagedShadowRecordNoNearClip\(diceRecord\)\)/)
   // The layers: one entry point and one dispatch word each, the dynamic layer's patches counted by the first counter and kept from the start of the
   // visible region, the static layer's by the second and from its end.
   assert.deepEqual(
     DICE_LAYERS.map(({ entry }) => entry),
-    ['vsmTessDice0', 'vsmTessDice1'],
+    ['pagedShadowTessDice0', 'pagedShadowTessDice1'],
   )
   for (const { entry } of DICE_LAYERS) assert.match(DICE, new RegExp(`fn ${entry}\\(`))
   assert.deepEqual(
@@ -128,13 +128,13 @@ test('a shadow map’s dicing cuts a micro-triangle by the near plane where its 
 })
 
 test('the dicing rasters with the casters’ own functions: their setup, their box walk, their page translation and depth write', () => {
-  const caster = vsmRenderSoftwareWgsl(SUNS_LAYOUT)
+  const caster = pagedShadowRenderSoftwareWgsl(SUNS_LAYOUT)
   for (const name of [
     'setupSubpixel',
     'rasterRect',
     'subpixelOf',
-    'vsmSoftwarePlace',
-    'vsmSoftwareSides',
+    'pagedShadowSoftwarePlace',
+    'pagedShadowSoftwareSides',
   ])
     assert.equal(functionsOf(DICE, [name]), functionsOf(caster, [name]), name)
   // The pixel write is the casters’ own, text for text; what differs is the cutout, which the casters judge at the pixel
@@ -148,7 +148,7 @@ test('a micro-triangle is rastered on the texels a CPU reference covers: its pix
   const S = SUBPIXEL_SAMPLES
   const NONE = 0xffffffff
   // The window’s table of origins: page (0, 0) is the pool page (3, 5), page (1, 0) none, page (2, 0) (7, 2).
-  const pool = Array.from({ length: VSM_SOFTWARE_SLOTS }, () => NONE)
+  const pool = Array.from({ length: PAGED_SHADOW_SOFTWARE_SLOTS }, () => NONE)
   pool[0] = 3 | (5 << 16)
   pool[2] = 7 | (2 << 16)
   const written = new Map<string, number>()
@@ -158,7 +158,7 @@ test('a micro-triangle is rastered on the texels a CPU reference covers: its pix
   }>(DICE, ['setupSubpixel', 'rasterRect'], {
     ...wgslConstants(DICE),
     swPool: pool,
-    vsmPoolAtomicMax: (texel: number[], slice: number, depth: number) => {
+    pagedShadowPoolAtomicMax: (texel: number[], slice: number, depth: number) => {
       const key = `${texel[0]},${texel[1]}`
       written.set(key, Math.max(written.get(key) ?? 0, depth))
       assert.equal(slice, 0)
@@ -172,7 +172,7 @@ test('a micro-triangle is rastered on the texels a CPU reference covers: its pix
   }
   // A triangle of the window’s pixels, at odd fractions so that no pixel centre lies on an edge, over the
   // pages 0 and 1 and again 1 and 2; its depths differ per corner.
-  const side = VSM_PAGE_TEXELS
+  const side = PAGED_SHADOW_PAGE_TEXELS
   const cases = [
     [
       [100.3, 10.2, 0.25],
@@ -237,15 +237,15 @@ test('a micro-triangle is rastered on the texels a CPU reference covers: its pix
 })
 
 test('a patch’s vertex is lifted by the draw bias its window holds, the lift of the pool raster’s own function', () => {
-  const fill = vsmWindowFillSource(SUNS_LAYOUT)
+  const fill = pagedShadowWindowFillSource(SUNS_LAYOUT)
   // The fill lays the bias words after the lens, from the atlas buffer and the map’s record.
-  assert.match(fill, /vsmDrawBiasOf\(vsmRecordMap\(record\)\)/)
-  assert.match(fill, /vsmDrawDepthPerDistance\(raw\.lightViewToClip\)/)
+  assert.match(fill, /pagedShadowDrawBiasOf\(pagedShadowRecordMap\(record\)\)/)
+  assert.match(fill, /pagedShadowDrawDepthPerDistance\(raw\.lightViewToClip\)/)
   assert.match(
     DICE,
-    /fn diceClip\([^)]*\)->vec4f\{[^}]*vsmDrawLift\(diceBias\.xyz,normalize\(at\.point\.normal\),diceAxis\)/,
+    /fn diceClip\([^)]*\)->vec4f\{[^}]*pagedShadowDrawLift\(diceBias\.xyz,normalize\(at\.point\.normal\),diceAxis\)/,
   )
-  assert.match(DICE, /vsmSoftwarePlaceLifted\(/)
+  assert.match(DICE, /pagedShadowSoftwarePlaceLifted\(/)
   assert.equal(WINDOW_BIAS_AT, WINDOW_VIEW_AT + WINDOW_VIEW_WORDS)
   assert.equal(WINDOW_POOL_AT, WINDOW_BIAS_AT + WINDOW_BIAS_WORDS)
 })

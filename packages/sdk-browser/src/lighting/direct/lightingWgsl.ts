@@ -4,7 +4,7 @@ import {
   toonTablesBinding,
   type ToonTablesBinding,
 } from '../toon/tablesWgsl.ts'
-import { vsmTraceKindsOf } from '../shadows/vsm/trace/traceWgsl.ts'
+import { pagedShadowTraceKindsOf } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import { directLightWgsl, LIGHT_GRID_WGSL } from './lightWgsl.ts'
 import { lightUndrawn } from './lightReachWgsl.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
@@ -17,11 +17,11 @@ import {
   type LightCut,
 } from './lightLoopWgsl.ts'
 import {
-  type VsmConsumerBindings,
-  type VsmMaskReadBindings,
-  type VsmTraceBindings,
-  vsmBindingsLabel,
-  vsmTraceBindingsLabel,
+  type PagedShadowConsumerBindings,
+  type PagedShadowMaskReadBindings,
+  type PagedShadowTraceBindings,
+  pagedShadowBindingsLabel,
+  pagedShadowTraceBindingsLabel,
 } from './shadowBindings.ts'
 import {
   raysLabel,
@@ -34,11 +34,11 @@ import { lambertDiffuse } from '../../../../math/src/wgsl/lighting.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { fogBlockOf } from '../fog/readWgsl.ts'
 import {
-  lightFunctionBindingsLabel,
-  lightFunctionReadWgsl,
-  NO_LIGHT_FUNCTION_WGSL,
-  type LightFunctionBindings,
-} from '../lightFunction/readWgsl.ts'
+  lightPatternBindingsLabel,
+  lightPatternReadWgsl,
+  NO_LIGHT_PATTERN_WGSL,
+  type LightPatternBindings,
+} from '../lightPattern/readWgsl.ts'
 import { fogBindingsLabel, type FogResourceBindings } from '../fog/readWgsl.ts'
 import { lightProfileOfWgsl, NO_LIGHT_PROFILE_WGSL } from '../lightProfile/lightProfileWgsl.ts'
 import { rectBindingsOf, rectSourceWgsl } from '../rectLightAtlas/readWgsl.ts'
@@ -61,9 +61,9 @@ import {
 } from './lobesWgsl.ts'
 
 /** A cell's list of lights over the grid the buffer `grid` holds — the view's light grid, `tileLights`,
- *  by default: what the resolves walk, and the virtual shadow maps' marking pass
- *  (`../shadows/vsm/markingWgsl.ts`). A pass that reads the shadowed lights' grid alone, which holds the
- *  view's grid head and records (`../shadows/vsm/projection/lightGridWgsl.ts`), reads its cells there. */
+ *  by default: what the resolves walk, and the paged shadow maps' marking pass
+ *  (`../shadows/pagedShadow/markingWgsl.ts`). A pass that reads the shadowed lights' grid alone, which holds the
+ *  view's grid head and records (`../shadows/pagedShadow/projection/lightGridWgsl.ts`), reads its cells there. */
 export const tileSliceWgsl = (grid = 'tileLights') =>
   wgslBlock(
     grid === 'tileLights' ? 'TILE_SLICE_WGSL' : `TILE_SLICE_WGSL_${grid}`,
@@ -121,7 +121,7 @@ fn gridCell(pixel:vec2f,z:f32,cells:vec2u)->u32{
 export const TILE_SLICE_WGSL = tileSliceWgsl()
 /**
  * A pixel's cell of the light grid, read by the local lights' pass (`../deferred/lightPassWgsl.ts`) and the
- * virtual shadow maps' marking pass (`../shadows/vsm/markingWgsl.ts`), both on the deferred view (#1369).
+ * paged shadow maps' marking pass (`../shadows/pagedShadow/markingWgsl.ts`), both on the deferred view (#1369).
  */
 export const pixelCellWgsl = () =>
   wgslBlock(
@@ -135,31 +135,31 @@ fn pixelCell(pixel:vec2f,z:f32)->u32{return gridCell(pixel,z,vec2u(view.lightPar
   )
 /**
  * The **ranks** of the bindings a lighting program reads, which the layouts number differently.
- * The opaque lit passes read the virtual shadow maps' masks at `vsmSunMask` and `vsmMask`; the blend pass, without them, traces its
- * fragments over the virtual shadow maps `vsm` with `trace` (`directShadowWgsl`'s unless given).
+ * The opaque lit passes read the paged shadow maps' masks at `pagedShadowSunMask` and `pagedShadowMask`; the blend pass, without them, traces its
+ * fragments over the paged shadow maps `pagedShadow` with `trace` (`directShadowWgsl`'s unless given).
  */
 export type LightingBindings = {
   /** The suns' mask (a layer a sun) the pass reads: its presence makes a mask read of the shadows. */
-  vsmSunMask?: number
+  pagedShadowSunMask?: number
   /** The local lights' mask the pass reads beside it, and, with it, where the maps are bound that a light
-   *  past the mask's lanes is read from (`vsmSampleMapLocal`). A pass that walks no local light has
+   *  past the mask's lanes is read from (`pagedShadowSampleMapLocal`). A pass that walks no local light has
    *  none. */
-  vsmMask?: number
-  maskFallback?: VsmMaskReadBindings
-  vsm?: VsmConsumerBindings
-  /** Where the shadows the heterogeneous volumes cast are bound (`beerShadowReadWgsl`): each shadowed light's share is multiplied by the
+  pagedShadowMask?: number
+  maskFallback?: PagedShadowMaskReadBindings
+  pagedShadow?: PagedShadowConsumerBindings
+  /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`): each shadowed light's share is multiplied by the
    *  transmittance of the volumes toward it; left out, a program reads none. */
   volumeShadow?: number
-  trace?: VsmTraceBindings
+  trace?: PagedShadowTraceBindings
   /** The binding of the per-light draw's mask, an array a layer a light (`directShadowWgsl`, `pass: 'perLight'`): the
    *  shadow of the one light the draw lights is its layer, no other shadow read. */
   perLightMask?: number
   /** Where the fog's cubemap, volume and frame are bound (`fogBlockOf`); left out, a program holds
    *  no fog: the passes that light a surface and lay no fog over it. */
   fog?: FogResourceBindings
-  /** Where the light functions' atlas and table are bound and the eye their fade is measured from
-   *  (`lightFunctionReadWgsl`); left out, a program reads none: every light is unchanged. */
-  lightFunction?: LightFunctionBindings
+  /** Where the light patterns' atlas and table are bound and the eye their fade is measured from
+   *  (`lightPatternReadWgsl`); left out, a program reads none: every light is unchanged. */
+  lightPattern?: LightPatternBindings
   /** Where the clouds' shade of the air's lights is bound (`cloudShadowReadWgsl`); left out, a program
    *  reads none: every light is unshaded (`NO_CLOUD_SHADOW_WGSL`). */
   cloudShadow?: CloudShadowBindings
@@ -175,27 +175,27 @@ export type LightingBindings = {
 
 /** The bindings as a block name reads them, in their declared order, the defaults resolved. */
 export const bindingsLabel = ({
-  vsmSunMask,
-  vsmMask,
+  pagedShadowSunMask,
+  pagedShadowMask,
   maskFallback,
-  vsm,
+  pagedShadow,
   volumeShadow,
   trace,
   fog,
-  lightFunction,
+  lightPattern,
   cloudShadow,
   lightProfile,
   contactBend,
   perLightMask,
   toon,
 }: LightingBindings) =>
-  `${vsmSunMask ?? null} ${vsmMask ?? null}${maskFallback ? ` + ${maskFallback.lightGrid} ${vsmBindingsLabel(maskFallback.vsm)} ${maskFallback.view}` : ''}, ${vsm ? vsmBindingsLabel(vsm) : null}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}, ${trace ? vsmTraceBindingsLabel(trace) : null}, ${fog ? fogBindingsLabel(fog) : null}, ${lightFunctionBindingsLabel(lightFunction)}, ${cloudShadow ? `cloud ${cloudShadow.group}:${cloudShadow.block}` : null}${lightProfile ? `, profile ${lightProfileBindingsLabel(lightProfile)}` : ''}${contactBend ? `, contact bend ${contactBend.array} ${contactBend.ranks}` : ''}${perLightMask === undefined ? '' : `, per-light mask ${perLightMask}`}${toon ? `, toon ${toon.group}:${toon.binding}` : ''}`
+  `${pagedShadowSunMask ?? null} ${pagedShadowMask ?? null}${maskFallback ? ` + ${maskFallback.lightGrid} ${pagedShadowBindingsLabel(maskFallback.pagedShadow)} ${maskFallback.view}` : ''}, ${pagedShadow ? pagedShadowBindingsLabel(pagedShadow) : null}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}, ${trace ? pagedShadowTraceBindingsLabel(trace) : null}, ${fog ? fogBindingsLabel(fog) : null}, ${lightPatternBindingsLabel(lightPattern)}, ${cloudShadow ? `cloud ${cloudShadow.group}:${cloudShadow.block}` : null}${lightProfile ? `, profile ${lightProfileBindingsLabel(lightProfile)}` : ''}${contactBend ? `, contact bend ${contactBend.array} ${contactBend.ranks}` : ''}${perLightMask === undefined ? '' : `, per-light mask ${perLightMask}`}${toon ? `, toon ${toon.group}:${toon.binding}` : ''}`
 
 /**
  * The state a surface is lit through, and what a program does with the thin two-sided surface:
  * `thinSubsurface`, the transmission colour of the pixel (zero where it is not thin),
- * `thinScreenBack`, the irradiance at its back that the screen probes left in the pixel (`screenBackAt`,
- * `../bounce/screen/indirectWgsl.ts`) with its alpha 1 where they answered, or 2 with their front irradiance where the level gathers no
+ * `thinScreenBack`, the irradiance at its back that the view probes left in the pixel (`screenBackAt`,
+ * `../bounce/viewProbes/indirectWgsl.ts`) with its alpha 1 where they answered, or 2 with their front irradiance where the level gathers no
  * light at the back — set by the pass that reads them, zero in any other —, `thinCubeBack`, the irradiance the ambient cubemap gives its back
  * (`ambientCubemapBack`) — set by the pass that reads the cube, zero in any other —, `thinSkyBack`, the sky light's diffuse light along '-N' under the visibility its front takes, with no tint added (`skyLightBackOccluded`) — set by the pass that applies the sky light itself, zero in any other —, and `thinSurface`, the one test every term of its back reads.
  */
@@ -244,7 +244,7 @@ fn environmentLighting(rgb:vec3f,metal:f32,N:vec3f,ao:f32)->vec3f{
  return environmentLightingWith(rgb,metal,N,ao,environmentSky(N,ao));
 }
 /** A thin two-sided surface's back, the one sum of it: the light the probes give, the environment's and the sky light's ('thinSkyBack'),
- *  lit from '-N' on its subsurface colour ('lambertDiffuse'); the probes' light is the screen probes'
+ *  lit from '-N' on its subsurface colour ('lambertDiffuse'); the probes' light is the view probes'
  *  where they left one in the pixel ('thinScreenBack', a black back kept black), else the world's
  *  ('indirectIrradiance': a pass with no bounce answers zero); a level that gathers no back light folds the
  *  subsurface colour, over pi, into the front diffuse instead. The sky light's back is its light on the subsurface colour with no 1/pi ('thinSkyBack'; the front's PI * 'skyLightDiffuseOccluded' meets the 1/pi of 'lambertDiffuse'). Zero on any other surface. */
@@ -277,17 +277,17 @@ const shadowReadOf = (
   directShadowWgsl(
     bindings.perLightMask !== undefined
       ? { pass: 'perLight', mask: bindings.perLightMask, volumeShadow: bindings.volumeShadow }
-      : bindings.vsmSunMask === undefined
+      : bindings.pagedShadowSunMask === undefined
         ? {
-            vsm: bindings.vsm,
+            pagedShadow: bindings.pagedShadow,
             trace: bindings.trace,
-            kinds: vsmTraceKindsOf(key),
+            kinds: pagedShadowTraceKindsOf(key),
             ...translucentShadow,
           }
         : {
             pass: 'mask',
-            sun: bindings.vsmSunMask,
-            local: bindings.vsmMask,
+            sun: bindings.pagedShadowSunMask,
+            local: bindings.pagedShadowMask,
             volumeShadow: bindings.volumeShadow,
             fallback: bindings.maskFallback,
           },
@@ -345,9 +345,9 @@ export const lightingBase = (
       directLightWgsl(narrow ? LIGHT_SETTINGS.tileLights : undefined),
       shadowReadOf(bindings, key, translucentShadow),
       ...(bindings.fog ? [fogBlockOf(bindings.fog)] : []),
-      bindings.lightFunction
-        ? lightFunctionReadWgsl(bindings.lightFunction)
-        : NO_LIGHT_FUNCTION_WGSL,
+      bindings.lightPattern
+        ? lightPatternReadWgsl(bindings.lightPattern)
+        : NO_LIGHT_PATTERN_WGSL,
       bindings.cloudShadow ? cloudShadowReadWgsl(bindings.cloudShadow) : NO_CLOUD_SHADOW_WGSL,
       ...(key.profileless
         ? []

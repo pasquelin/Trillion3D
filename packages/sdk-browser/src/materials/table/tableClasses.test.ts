@@ -49,7 +49,7 @@ function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers, context =
   })
   const shadeClasses = {
     ...{ of: pipe('class'), displaced: pipe('displaced') },
-    cards: (): unknown => shadeClasses,
+    imprints: (): unknown => shadeClasses,
   }
   const vis = { shadeClasses, shadeCensus: census }
   const rt = { vis, context } as unknown as WebgpuPagesRuntime

@@ -5,7 +5,7 @@ import { cross } from '../../../math/src/vector/vectorTuple.ts'
 import { DISTANCE_FIELD_BRICK } from '../contracts/distanceFieldAbi.ts'
 import { buildDistanceField, buildDistanceFieldOnGpu, sphere } from './distanceFieldCpu.fixture.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
-import type { MeshDistanceField } from './distanceFieldFile.ts'
+import type { MeshField } from './distanceFieldFile.ts'
 import { prepareField, voxelJobOf, type VoxelJob, type VoxelKernel } from './distanceFieldGpu.ts'
 import { cellOf, frameOf, gridOf, reached, volumeOf } from './distanceFieldGrid.ts'
 import { sceneOf, signedDistance } from './distanceFieldScene.ts'
@@ -86,7 +86,7 @@ function stubKernel(
 
 // No voxel of the grid lies on the ball's edges, where the sign of a voxel is a tie the kernel marks doubtful.
 const BALL = sphere(0.5, 24, 12)
-const bytes = (field: MeshDistanceField | undefined) =>
+const bytes = (field: MeshField | undefined) =>
   field?.mips.map((mip) => [Array.from(mip.indirection), Array.from(mip.bricks)])
 
 test('the scene words hold the tree, the triangles about the box centre, the rays and the volumes the kernel reads', () => {
@@ -264,7 +264,7 @@ test('an open disc is signed inside on its back side when one-sided, and has no 
   const mesh = disc(0.45)
   const settings = { distanceFieldDensity: 0.4 }
   // The farthest inside is byte 0: a voxel inside is under the middle, 127.5, past the byte that holds the surface.
-  const inside = (field: MeshDistanceField | undefined) =>
+  const inside = (field: MeshField | undefined) =>
     field!.mips.some((mip) => mip.bricks.some((byte) => byte < 126))
   const one = buildDistanceField(1, mesh.positions, mesh.indices, { settings })
   const two = buildDistanceField(1, mesh.positions, mesh.indices, { settings, doubleSided: true })

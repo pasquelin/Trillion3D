@@ -1,7 +1,7 @@
 // The scene shapes the census runs (T1): the lit view of the quad under the sun, the bounce off
 // (`WITHOUT_BOUNCE`), and each shape a pass slot must keep — the occlusion off, the bounce, a raw and a
 // debug view, a view beside the main one, the sampled lighting, a sky word, the occlusion over the
-// screen probes' light —, each with what its frames must reach or lack. Read by the session's run
+// view probes' light —, each with what its frames must reach or lack. Read by the session's run
 // (`censusScene.fixture.ts`), the occlusion's (`censusOcclusion.fixture.ts`) and `census.test.ts`.
 import { word } from '../render/skyFollow.fixture.ts'
 import type { Engine, EngineContext, EngineView } from '../../session/engine/types.ts'
@@ -35,7 +35,7 @@ const LIT_DRAW = / ← (DIRECT|BOUNCE)/
 
 /**
  * The session every shape starts from: the bounce off. The engine's own default has it on, where the
- * screen probes carry their own short-range occlusion and the ambient occlusion draws nothing
+ * view probes carry their own near occlusion and the ambient occlusion draws nothing
  * (`ambientOcclusionMode`): the lit view the occlusion draws in is the one without it.
  */
 export const WITHOUT_BOUNCE: Partial<EngineContext> = { bounce: false }
@@ -44,7 +44,7 @@ export const WITHOUT_BOUNCE: Partial<EngineContext> = { bounce: false }
  * THE SHAPES THE CENSUS RUNS, in the order it runs them: those that never draw the ambient occlusion
  * first (its switch off, the bounce on, a raw view), so that no family a later shape fetches has
  * arrived when they are recorded. Each name starts with the design's number of its shape; S9, the
- * occlusion laid over the screen probes' light (its mode `probes`), is the census's own.
+ * occlusion laid over the view probes' light (its mode `probes`), is the census's own.
  */
 export const SCENE_SHAPES: Readonly<Record<string, SceneShape>> = {
   'S3 the lit view, the ambient occlusion off': {
@@ -62,11 +62,11 @@ export const SCENE_SHAPES: Readonly<Record<string, SceneShape>> = {
   'S1 the lit view: a sun, its shadows, every default but the bounce': {
     reaches: [OCCLUSION, LIT_DRAW],
   },
-  "S9 the bounce with the ambient occlusion over the screen probes' light": {
+  "S9 the bounce with the ambient occlusion over the view probes' light": {
     context: {
       bounce: true,
-      ambientOcclusionWithScreenProbes: true,
-      screenProbeShortRangeOcclusion: false,
+      ambientOcclusionWithViewProbes: true,
+      viewProbeNearOcclusion: false,
     },
     reaches: [OCCLUSION, LIT_DRAW],
   },
@@ -85,7 +85,7 @@ export const SCENE_SHAPES: Readonly<Record<string, SceneShape>> = {
     reaches: [OCCLUSION],
   },
   'S8 a debug view of the lit image': {
-    open: given((backend) => backend.setDiagnostic('virtual-shadow-map-shadow-factor')),
+    open: given((backend) => backend.setDiagnostic('paged-shadow-map-shadow-factor')),
     reaches: [OCCLUSION],
   },
 }

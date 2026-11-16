@@ -98,7 +98,7 @@ test('its nodes carry its tag down the levels, and its leaves ask their pages an
   }
 })
 
-test('a descent beside the camera’s — the shadows’, the cards’ — holds no asking row', () => {
+test('a descent beside the camera’s — the shadows’, the imprints’ — holds no asking row', () => {
   const beside = dagLevelWgsl({ ...CAMERA_DESCENT, views: true, asking: undefined }).text
   const camera = dagLevelWgsl(CAMERA_DESCENT).text
   assert.ok(camera.includes('readAsking(') && camera.includes('!askingRow'))

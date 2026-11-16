@@ -3,7 +3,7 @@ import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { VOLUMETRIC_IRRADIANCE_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
 import { UNLIT_FLAG } from '../../materials/surface/surfaceModelWord.ts'
-import { volumetricLightmapWgsl } from '../../lighting/volumetricLightmap/sampleWgsl.ts'
+import { bakedLightVolumeWgsl } from '../../lighting/bakedLightVolume/sampleWgsl.ts'
 
 /** The words of a draw's uniform (`Viewer`): the view-projection, then the eye, the right, the up and the parameters, a vector each. */
 export const VISUALIZE_VIEWER_WORDS = 32
@@ -20,7 +20,7 @@ export const visualizeInstances = (cells: number) =>
   ceilDiv(Math.min(cells, 0x7fffffff >>> 2), VISUALIZE_QUADS_PER_INSTANCE)
 
 /**
- * THE SAMPLES OF THE VOLUMETRIC LIGHTMAP AS SPHERES: a quad a sample of the finest density (the indirection texels times the brick side, a side
+ * THE SAMPLES OF THE BAKED LIGHT VOLUME AS SPHERES: a quad a sample of the finest density (the indirection texels times the brick side, a side
  * each), eight quads an instance, the quad being the vertex index over four and its corner the two low bits; the sample's brick is found as the lookup does (`vlmBrickUvs`), and a sample the brick does not hold (the fraction of its position in the brick
  * is not a whole sample) draws nothing. A sphere's radius is a fraction of the world size of its brick, kept at least a share of the screen; the fragment
  * intersects the eye's ray with the sphere, lights it with the harmonics of the sample along the normal, and fades to the ambient light where the
@@ -28,7 +28,7 @@ export const visualizeInstances = (cells: number) =>
  *
  *   viewer   uniform  group 0: the view-projection at the eye, the eye, the camera's right (w the projection's horizontal scale),
  *                     its up (w the radius scale), the parameters (x the least screen fraction, y the grey of the spheres)
- *   lightmap          group 1, from 0: the lightmap (`volumetricLightmapWgsl`)
+ *   lightmap          group 1, from 0: the lightmap (`bakedLightVolumeWgsl`)
  */
 export const VLM_VISUALIZE_WGSL = wgslProgram(
   `
@@ -90,5 +90,5 @@ struct Shaded{@location(0) colour:vec4f,@location(1) flags:u32,}
  let light=mix(ambient,sphere,in.fade)*viewer.params.y;
  return Shaded(vec4f(light,1.0),${UNLIT_FLAG}u);
 }`,
-  [volumetricLightmapWgsl(1, 0), VOLUMETRIC_IRRADIANCE_WGSL, PI],
+  [bakedLightVolumeWgsl(1, 0), VOLUMETRIC_IRRADIANCE_WGSL, PI],
 )

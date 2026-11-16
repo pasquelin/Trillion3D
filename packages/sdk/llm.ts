@@ -23,7 +23,7 @@ export { CAMERA_POST_PROCESS_SCHEMA } from '../sdk-core/src/llm/cameraPostProces
 export type { CameraPostProcessFieldSchema } from '../sdk-core/src/llm/cameraPostProcessSchema.ts'
 export { checkRagdollAsset } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 export type { RagdollProblem } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
-export { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from '../sdk-core/src/llm/sequenceSchema.ts'
+export { FILM_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from '../sdk-core/src/llm/sequenceSchema.ts'
 export { COMPILER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/compilerOptionsSchema.ts'
 export {
   EXPLORER_OPTIONS_SCHEMA,
@@ -55,7 +55,7 @@ export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
 export { RAGDOLL_TUNING_DOCS } from '../sdk-core/src/llm/ragdollTuningDocs.ts'
 export type { SettingUnit } from '../sdk-core/src/llm/fieldUnits.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
-export { SPRING_ARM_SCHEMA } from '../sdk-core/src/llm/springArmSchema.ts'
+export { ARM_CAMERA_SCHEMA } from '../sdk-core/src/llm/armCameraSchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from '../sdk-core/src/llm/structuredFieldsSchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'
 export { WORLD_OPTION_PLACES } from '../sdk-core/src/llm/worldOptionPlaces.ts'

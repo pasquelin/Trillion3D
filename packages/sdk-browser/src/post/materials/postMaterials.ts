@@ -21,7 +21,7 @@ import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
 import { DEPTH_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { fullscreenDraw } from '../filters/fullscreenDraw.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { CUSTOM_STENCIL_FORMAT } from '../../visibility/customDepth/customDepthWgsl.ts'
+import { CUSTOM_STENCIL_FORMAT } from '../../visibility/markedDepth/markedDepthWgsl.ts'
 import { POST_BINDINGS } from './postLayout.ts'
 import {
   blendOf,
@@ -44,10 +44,10 @@ export interface PostCall {
   readonly format: GPUTextureFormat
   /** The sizes and the projection of the image (`PostViewInput`). */
   readonly frame: PostViewInput
-  /** The lit image, its depth, and the custom depth targets: their stencil where it is allocated (`customDepth` 3), whether or not an object asked. */
+  /** The lit image, its depth, and the marked depth targets: their stencil where it is allocated (`markedDepth` 3), whether or not an object asked. */
   readonly lit: GPUTextureView
   readonly depth: GPUTextureView
-  readonly customDepth: GPUTextureView | undefined
+  readonly markedDepth: GPUTextureView | undefined
   readonly customStencil: GPUTextureView | undefined
   readonly stencilAllocated: boolean
   readonly clocks: { time: number; realTime: number }
@@ -85,7 +85,7 @@ const deviceKit = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(POST_BINDINGS.input, 'float', '2d', fragment),
       computeTextureEntry(POST_BINDINGS.sceneColor, 'float', '2d', fragment),
       computeTextureEntry(POST_BINDINGS.sceneDepth, 'depth', '2d', fragment),
-      computeTextureEntry(POST_BINDINGS.customDepth, 'depth', '2d', fragment),
+      computeTextureEntry(POST_BINDINGS.markedDepth, 'depth', '2d', fragment),
       computeTextureEntry(POST_BINDINGS.customStencil, 'uint', '2d', fragment),
       computeSamplerEntry(POST_BINDINGS.sampler, 'filtering', fragment),
     ],

@@ -21,7 +21,7 @@ import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { chainReady, preparedPipeline } from '../deferred/fullscreen.ts'
-import { vsmMapSettings } from '../shadows/vsm/frame/vsmMapSettings.ts'
+import { pagedShadowMapSettings } from '../shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
 import {
@@ -342,7 +342,7 @@ export function encodeLightShapes(
   const state = pipelines(device)
   if (!chainReady(state.point, state.spot, state.rect)) return
   const { store } = lights
-  const draw = lightDrawViewOf(cam, store, vsmMapSettings(rt).shadows)
+  const draw = lightDrawViewOf(cam, store, pagedShadowMapSettings(rt).shadows)
   const { count, kinds: order } = lightShapeInstances(
     store.packed,
     store.kindOf,

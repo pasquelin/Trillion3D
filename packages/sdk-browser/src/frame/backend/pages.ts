@@ -18,14 +18,14 @@ import { releaseGuidePass } from '../render/encodeGuides.ts'
 import { passSlotEngine } from '../slots/run.ts'
 import { followDeformationGate } from '../../modules/deformation/engine.ts'
 import { followLightProfiles } from '../../modules/lightProfiles/engine.ts'
-import { followLightFunctions } from '../../modules/lightFunctions/engine.ts'
+import { followLightPatterns } from '../../modules/lightPatterns/engine.ts'
 import { followRectLightPictures } from '../../modules/rectLightPictures/engine.ts'
 import { followVirtualTextures } from '../../modules/virtualTextures/follow/engine.ts'
 import { followBakedLight } from '../../modules/bakedLight/engine.ts'
-import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
-import { recaptureReflections } from '../../modules/reflectionCaptures/engine.ts'
+import { cubeCaptureHosts } from '../render/cubeCaptureState.ts'
+import { recaptureReflections } from '../../modules/cubeCaptures/engine.ts'
 import { renderPlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
+import { renderMarkedDepth } from '../render/encodeMarkedDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
 import { mainViewGpu, viewGpu } from './state/view.ts'
 import { showDiagnostic } from './state/viewOverrides.ts'
@@ -57,15 +57,15 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   // The sky meshes the real-time sky capture shows in the place of the atmosphere, drawn aside likewise
   // by the sky's code, none while it is absent: no sky light captures.
   skyCode()?.renderSkyMeshes(rt, camera)
-  // The custom depth of the objects that ask for it, drawn aside likewise.
-  renderCustomDepth(rt, camera)
+  // The marked depth of the objects that ask for it, drawn aside likewise.
+  renderMarkedDepth(rt, camera)
   renderWebgpuPages(rt, camera)
 }
 
 /** The follow of each module the renderer's own frame fills for (`Engine.followModule`), by name. */
 const FOLLOWS = {
   lightProfiles: followLightProfiles,
-  lightFunctions: followLightFunctions,
+  lightPatterns: followLightPatterns,
   rectLightPictures: followRectLightPictures,
   virtualTextures: followVirtualTextures,
   bakedLight: followBakedLight,
@@ -73,7 +73,7 @@ const FOLLOWS = {
 
 /** The session's following of the modules' words it is told of: the deformation's
  *  (`Engine.followDeformation`) and those of the modules the renderer's own frame fills for — the
- *  light profiles, the light functions, the rect light pictures, the virtual textures' streaming,
+ *  light profiles, the light patterns, the rect light pictures, the virtual textures' streaming,
  *  the baked light (`Engine.followModule`). */
 const moduleFollows = (rt: WebgpuPagesRuntime) => ({
   followDeformation: () => followDeformationGate(rt),
@@ -136,7 +136,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     ...webgpuAudits(rt),
     dispose: () => disposeSession(rt, session),
   })
-  // The engine draws the scene aside for the reflection captures too (`captureHdrViews`).
-  reflectionCaptureHosts.set(rt, backend)
+  // The engine draws the scene aside for the cube captures too (`captureHdrViews`).
+  cubeCaptureHosts.set(rt, backend)
   return backend
 }) satisfies EngineFactory

@@ -17,7 +17,7 @@ import {
 import { PLACEMENT_FADE_SHIFT } from '../info/placementInfoLayout.ts'
 import { OCCLUSION_TWO_PASS } from './occlusionWgsl.ts'
 import { TREE_DRAW_FAR } from '../nodeLayout.ts'
-import { vsmRenderCandidatesWgsl } from '../../../modules/shadows/kit.fixture.ts'
+import { pagedShadowRenderCandidatesWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import {
   SCENE_CULL_FLAGS,
   SCENE_CULL_MODE,
@@ -69,9 +69,9 @@ export function fadeOf(start: number, end: number, scale: number) {
 }
 
 /** The placements' records of the tree's two meshes as the host makes them for a copy of fade group
- *  `group` (`PlacementInfo.wpoCentre`, `customDepth`): none of a copy where `group` is 0. */
+ *  `group` (`PlacementInfo.wpoCentre`, `markedDepth`): none of a copy where `group` is 0. */
 export const recordsOf = (group: number) =>
-  TREE.map(({ centre }) => ({ wpoCentre: centre, customDepth: group << PLACEMENT_FADE_SHIFT }))
+  TREE.map(({ centre }) => ({ wpoCentre: centre, markedDepth: group << PLACEMENT_FADE_SHIFT }))
 
 type Record = ReturnType<typeof recordsOf>[number]
 
@@ -120,9 +120,9 @@ export function cutOut(copies: boolean, view: CullView) {
 export function castersOut(view: CullView) {
   const params = { drawDistances: 3, viewDistanceScale: 1 }
   const kernel = shaderRun<{
-    vsmRenderOutsideDrawDistance(w: number, delta: number[]): boolean
+    pagedShadowRenderOutsideDrawDistance(w: number, delta: number[]): boolean
     copyCullCentre(w: number, pose: Mat, fallback: number[]): number[]
-  }>(vsmRenderCandidatesWgsl(true), ['vsmRenderOutsideDrawDistance', 'copyCullCentre'], {
+  }>(pagedShadowRenderCandidatesWgsl(true), ['pagedShadowRenderOutsideDrawDistance', 'copyCullCentre'], {
     params,
     markOf: () => INSTANCE,
     framesWord: farWord(view),
@@ -135,7 +135,7 @@ export function castersOut(view: CullView) {
       pose,
       [0, 1, 2].map((a) => 0.5 * (TREE[w].low[a] + TREE[w].high[a])),
     )
-    return kernel.vsmRenderOutsideDrawDistance(w, kernel.copyCullCentre(w, new Mat(pose), object))
+    return kernel.pagedShadowRenderOutsideDrawDistance(w, kernel.copyCullCentre(w, new Mat(pose), object))
   }
 }
 

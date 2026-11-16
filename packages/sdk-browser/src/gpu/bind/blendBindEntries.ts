@@ -16,7 +16,7 @@ import {
 import { bufferLayout, storageTextureLayout, textureLayout } from '../core/computeBindings.ts'
 import { BLUE_NOISE_FORMAT } from '../noise/blueNoiseTextures.ts'
 import { atlasEntries, type AtlasResources } from './bindEntries.ts'
-import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightFunction/layout.ts'
+import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightPattern/layout.ts'
 import { FRONT_TRACED_LAYOUT } from '../../lighting/reflections/frontLayer.ts'
 import { rectAtlasLayoutEntries } from '../../lighting/rectLightAtlas/bindings.ts'
 import { SURFACE_WORDS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
@@ -30,7 +30,7 @@ import {
 /** Lighting shared with the opaque resolve; deferred stand-ins cover resources not ready yet. */
 export type BlendLighting = {
   directLights: GPUBuffer
-  /** The virtual shadow maps a transparent samples (`BLEND_VSM_BINDINGS`), on the old shadow
+  /** The paged shadow maps a transparent samples (`BLEND_PAGED_SHADOW_BINDINGS`), on the old shadow
    *  numbers: page table, projection data, uniforms and the pool's first slice. */
   shadowData: GPUBuffer
   shadowAtlas: GPUBuffer
@@ -53,22 +53,22 @@ export type BlendLighting = {
    *  or its stand-in: what a fragment of the front surface reflects. */
   frontTraced: GPUTextureView
   /** What the fog reads past the light buffer (`BLEND_FOG_BINDINGS`, `FogRead`): the cubemap, the
-   *  volume, the sampler and the lists of the local fog volumes, or their stand-ins. */
+   *  volume, the sampler and the lists of the fog spheres, or their stand-ins. */
   fogCubemap: GPUTextureView
   fogVolume: GPUTextureView
   fogSampler: GPUSampler
   fogTiles: GPUBuffer
-  /** What the light functions are read from (`BLEND_LIGHT_FUNCTION_BINDINGS`): the atlas and its
-   *  table, or the stand-in, which answers no light function. */
-  lightFunctionAtlas: GPUTextureView
-  /** The translucency lighting volume the surfaces lit from it read (`../../lighting/translucency/readWgsl.ts`): this image's, or
+  /** What the light patterns are read from (`BLEND_LIGHT_PATTERN_BINDINGS`): the atlas and its
+   *  table, or the stand-in, which answers no light pattern. */
+  lightPatternAtlas: GPUTextureView
+  /** The translucent light volume the surfaces lit from it read (`../../lighting/translucency/readWgsl.ts`): this image's, or
    *  the one-cell stand-in where none is made (`BlendView.volumeRead` then says so). */
-  translucencyVolume: GPUTextureView
-  /** The translucency global illumination volume the surfaces read their indirect light from (`../../lighting/translucencyGi/readWgsl.ts`):
+  translucentLightVolume: GPUTextureView
+  /** The translucency global illumination volume the surfaces read their indirect light from (`../../lighting/translucentBounce/readWgsl.ts`):
    *  this image's ambient and directional light, stacked in one texture of the one grid, or its one-cell stand-in where none is made
    *  (`BlendView.giGrid` then says so), and their trilinear sampler. */
-  translucencyGi: GPUTextureView
-  translucencyGiSampler: GPUSampler
+  translucentBounce: GPUTextureView
+  translucentBounceSampler: GPUSampler
   /** The light profiles' atlas and its sampler (`BLEND_LIGHT_PROFILE_BINDINGS`), or the stand-in a program that reads none binds. */
   lightProfileAtlas: GPUTextureView
   lightProfileSampler: GPUSampler
@@ -150,7 +150,7 @@ const BLEND_TABLE: { readonly [name in Single]: Row } = {
   directLights: ['both', STORAGE],
   planInstances: ['vertex', STORAGE],
   clusterSpans: ['vertex', STORAGE],
-  // The virtual shadow maps (`BLEND_VSM_BINDINGS`): page table, projection data, uniforms, pool.
+  // The paged shadow maps (`BLEND_PAGED_SHADOW_BINDINGS`): page table, projection data, uniforms, pool.
   shadowData: ['fragment', STORAGE],
   shadowAtlas: ['fragment', STORAGE],
   shadowSampler: ['fragment', UNIFORM],
@@ -172,21 +172,21 @@ const BLEND_TABLE: { readonly [name in Single]: Row } = {
   fogCubemap: ['both', textureLayout('float', 'cube')],
   fogVolume: ['fragment', textureLayout('float', '3d')],
   fogSampler: ['both', { sampler: { type: 'filtering' } }],
-  // The lists of the local fog volumes over each tile: words, read by index; the vertex stage reads them too,
-  // for the local fog volumes it lays over the fog of a vertex.
+  // The lists of the fog spheres over each tile: words, read by index; the vertex stage reads them too,
+  // for the fog spheres it lays over the fog of a vertex.
   fogTiles: ['both', STORAGE],
-  // The light functions: their atlas and its table, words read by load.
-  lightFunctionAtlas: ['fragment', storageTextureLayout(ATLAS_TEXTURE_FORMAT)],
-  // The translucency lighting volume: one filterable 3D texture, the ambient and directional light of its two cascades stacked, sampled trilinear.
-  translucencyVolume: ['fragment', textureLayout('float', '3d')],
+  // The light patterns: their atlas and its table, words read by load.
+  lightPatternAtlas: ['fragment', storageTextureLayout(ATLAS_TEXTURE_FORMAT)],
+  // The translucent light volume: one filterable 3D texture, the ambient and directional light of its two cascades stacked, sampled trilinear.
+  translucentLightVolume: ['fragment', textureLayout('float', '3d')],
   // The translucency global illumination volume, its ambient and its directional light stacked, and its sampler: the surfaces' indirect light,
   // two filtered fetches.
-  translucencyGi: ['fragment', textureLayout('float', '3d')],
-  translucencyGiSampler: ['fragment', { sampler: { type: 'filtering' } }],
+  translucentBounce: ['fragment', textureLayout('float', '3d')],
+  translucentBounceSampler: ['fragment', { sampler: { type: 'filtering' } }],
   // The light profiles' atlas and its sampler, read by the lit programs of a scene whose lights name a profile.
   lightProfileAtlas: ['fragment', textureLayout('float', '2d-array')],
   lightProfileSampler: ['fragment', { sampler: { type: 'filtering' } }],
-  // The heterogeneous volumes' camera map and radiance, read by load.
+  // The density volumes' camera map and radiance, read by load.
   volumeCamera: ['fragment', textureLayout('unfilterable-float', '2d-array')],
   // The surfaces' records (`../../materials/table/materialTable.ts`), which the vertex stage reads an item's
   // factors and maps from and a lobed fragment its lobes: a texture, the fragment stage holding

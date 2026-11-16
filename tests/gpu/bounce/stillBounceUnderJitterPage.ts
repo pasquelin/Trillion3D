@@ -1,5 +1,5 @@
 // The page of `still-bounce-under-jitter.gpu.ts`: the reference proof's emitter world with its bounce on (`lampWorld`, a small bright
-// lamp before a dim wall), its screen probes at their own settings, their probes filtered in time too (`screenProbeTemporalFilterProbes`),
+// lamp before a dim wall), its view probes at their own settings, their probes filtered in time too (`viewProbeTemporalFilterProbes`),
 // so that every history they read is read: the pixels' (`spReproject`), the probes' light the directions are drawn by
 // (`spHistoryLighting`) and the probes' own (`spHistoryRadiance`). Its rays meet the lamp a few at a time: the probes' output (the
 // history the lighting reads, before any antialiasing) holds a grain, which the history smooths over the images and a still view keeps
@@ -10,14 +10,14 @@ import { openWorld, flat, held } from '../frame/referenceWorld.ts'
 import { H, W } from '../frame/referenceReads.ts'
 import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 
 /** The frames of a batch: two of the longest history a pixel holds (`maxFramesAccumulated`), so that two batches share little of
  *  it, in whole turns of the probes' tile jitter (`tileJitters`); and the batches each run reads. */
-const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = SCREEN_PROBE_CONSTANTS
+const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = VIEW_PROBE_CONSTANTS
 const BATCH = Math.ceil((2 * LONGEST) / TURN) * TURN
 const BATCHES = 12
 /** The verdicts of a frame drawn and shown. */
@@ -58,7 +58,7 @@ function grainOf(words: number[], pairs: readonly [number, number][]) {
 }
 
 export async function run() {
-  const lit = await openWorld(undefined, lampWorld(true), { screenProbeTemporalFilterProbes: true })
+  const lit = await openWorld(undefined, lampWorld(true), { viewProbeTemporalFilterProbes: true })
   flat(lit.world)
   const steadyHeld = await held(lit.world)
   const { gpuDevice, engine } = sessionOf(lit.world)
@@ -79,11 +79,11 @@ export async function run() {
       await engine.flush({ image: false })
       if (!DRAWN.has(lit.frames.at(-1)!.verdict ?? '')) continue
       drawn++
-      const { screenProbes, temporal } = lit.runtime()!.gpu
-      if (!read || !screenProbes?.indirect) continue
+      const { viewProbes, temporal } = lit.runtime()!.gpu
+      if (!read || !viewProbes?.indirect) continue
       if (temporal?.frame.active) jitters.add(temporal.frame.jitter.join())
       const words = await computeReadback(device, kernel, W * H * 4, [W / 8, H / 8], {
-        inputs: [screenProbes.indirect],
+        inputs: [viewProbes.indirect],
         words: 'u32',
       })
       grains.push(grainOf(words as number[], pairs))

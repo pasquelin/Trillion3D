@@ -1,7 +1,7 @@
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 
 /** How the reference walk counts the lanes of its subgroup that are still walking (`screenMarchReference`): not at all (`none`, the
- *  text the screen probes read), by the subgroup's own sum (`native`, the `subgroups` feature) or, where the device has none or no subgroup
+ *  text the view probes read), by the subgroup's own sum (`native`, the `subgroups` feature) or, where the device has none or no subgroup
  *  of 32 lanes, by a count the threads of the workgroup keep in its memory (`polyfill`), the same number. */
 export type MarchLanes = 'none' | 'native' | 'polyfill'
 

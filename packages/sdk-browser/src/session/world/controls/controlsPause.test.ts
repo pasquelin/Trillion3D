@@ -1,5 +1,5 @@
 import { HALF_PI } from '../../../../../math/src/constants.ts'
-import './pawnFamily.fixture.ts'
+import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'

@@ -7,8 +7,8 @@ import { PAGE_NORMAL_WGSL } from '../visibility/shader/pageGeometryWgsl.ts'
 import { LINE_CLIP_WGSL } from '../visibility/shader/lineWgsl.ts'
 import { SPRITE_WGSL } from '../visibility/shader/spriteWgsl.ts'
 import { type WgslDecl, wgslBlock, wgslFn } from '../../../math/src/wgsl/decl.ts'
-import { LIGHTING_CHANNEL_COUNT } from '../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../lighting/lightingChannelsWgsl.ts'
+import { LIGHT_GROUP_COUNT } from '../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import { LIGHT_GROUPS_WGSL } from '../lighting/lightGroupsWgsl.ts'
 import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
 import { RESPONSIVE_BITS, RESPONSIVE_MARK_WGSL } from '../visibility/types.ts'
 import { clippedStructText, memberName, type Clipping } from '../gpu/core/clipDistances.ts'
@@ -73,14 +73,14 @@ export const ORDER_WORD = 'words.w'
 export const TRI_CHANNELS_SHIFT = 16
 /** The bits of the channels word `tri` carries, a bit a map (`SURFACE_MAP_FIELDS`). */
 export const TRI_CHANNELS_BITS = SURFACE_MAP_FIELDS.length
-/** Where `tri` carries, above the channels, the item's lighting channels
+/** Where `tri` carries, above the channels, the item's light groups
  *  (`ITEM_CHANNELS_SHIFT`), stored: read off the item by the vertex stage, which reads it already, for the
  *  fragment to light the surface only with the lights that share a channel with it (`blendChannelsOf`). */
-export const TRI_LIGHTING_CHANNELS_SHIFT = TRI_CHANNELS_SHIFT + TRI_CHANNELS_BITS
-/** Where `tri` carries, above the lighting channels, the item's
+export const TRI_LIGHT_GROUPS_SHIFT = TRI_CHANNELS_SHIFT + TRI_CHANNELS_BITS
+/** Where `tri` carries, above the light groups, the item's
  *  responsiveness code (`ITEM_RESPONSIVE_SHIFT`): read off the item by the vertex stage, which reads
  *  it already. */
-export const TRI_RESPONSIVE_SHIFT = TRI_LIGHTING_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT
+export const TRI_RESPONSIVE_SHIFT = TRI_LIGHT_GROUPS_SHIFT + LIGHT_GROUP_COUNT
 /** Where `tri` carries, above the responsiveness code, whether the item's object is held out (`ITEM_HOLDOUT`). The next fact
  *  of a see-through item is read in the fragment from the material table bound there (`materialAt`, a flag of
  *  `MATERIAL_FLAG` for a fact of its material, `materialFlagOf`), not from another interpolant. */
@@ -96,11 +96,11 @@ export const TRI_MATERIAL_FLAGS = Object.values(MATERIAL_FLAG).reduce((all, bit)
 export const materialFlagOf = (flag: keyof typeof MATERIAL_FLAG) =>
   `(((in.${WORDS.tri}>>${TRI_MATERIAL_SHIFT}u)&${MATERIAL_FLAG[flag]}u)!=0u)`
 
-/** The mask of the lighting channels of the item the fragment `in` belongs to, from its triangle word. */
+/** The mask of the light groups of the item the fragment `in` belongs to, from its triangle word. */
 export const BLEND_CHANNELS_WGSL = wgslFn(
   'blendChannelsOf',
-  [LIGHTING_CHANNELS_WGSL],
-  `fn blendChannelsOf(in:VSOut)->u32{return storedToChannels(in.${WORDS.tri}>>${TRI_LIGHTING_CHANNELS_SHIFT}u);}`,
+  [LIGHT_GROUPS_WGSL],
+  `fn blendChannelsOf(in:VSOut)->u32{return storedToChannels(in.${WORDS.tri}>>${TRI_LIGHT_GROUPS_SHIFT}u);}`,
 )
 
 /** What a transparent fragment's layer writes of its surface's responsiveness, from its code in

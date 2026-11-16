@@ -1,4 +1,4 @@
-// The translucent surfaces' mark of the radiance cache (`lighting/bounce/pool/translucentMark.ts`) run as JavaScript: the level a fragment marks with the
+// The translucent surfaces' mark of the probe cache (`lighting/bounce/pool/translucentMark.ts`) run as JavaScript: the level a fragment marks with the
 // mark's own fade, the test against the opaque surfaces, and the bindings of the program that binds it.
 import test from 'node:test'
 import assert from 'node:assert/strict'

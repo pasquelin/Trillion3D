@@ -111,13 +111,13 @@ test('views of their own keep the main view’s targets; those drawn at its shap
   Object.assign(view, { role: VIEW_ROLE.skyFace })
   await frame(44, 32)
   assert.deepEqual(shown(), [40, 32], 'a face of the sky follows no canvas')
-  Object.assign(view, { role: VIEW_ROLE.customDepth })
+  Object.assign(view, { role: VIEW_ROLE.markedDepth })
   view.parked = true
   await frame(46, 32)
-  assert.deepEqual(shown(), [40, 32], 'a custom depth parked draws nothing')
+  assert.deepEqual(shown(), [40, 32], 'a marked depth parked draws nothing')
   view.parked = false
   await frame(48, 32)
-  assert.deepEqual(shown(), [48, 32], 'the custom depth draws at the main image’s shape')
+  assert.deepEqual(shown(), [48, 32], 'the marked depth draws at the main image’s shape')
   Object.assign(view, { role: VIEW_ROLE.planarReflection })
   await frame(50, 32)
   assert.deepEqual(shown(), [50, 32], 'a mirror too')
@@ -128,7 +128,7 @@ test('the engine’s own views are drawn at the size it gives them, whatever it 
   const { rt, tick } = await moving(t)
   const { view } = await addWebgpuView(rt, { rect: { x: 4, y: 4, width: 16, height: 8 } })
   view.rect = undefined
-  Object.assign(view, { role: VIEW_ROLE.customDepth })
+  Object.assign(view, { role: VIEW_ROLE.markedDepth })
   view.parked = true
   for (const width of [16, 18, 20, 22]) {
     tick()
@@ -203,10 +203,10 @@ test('a grant held beside targets in place is asked on: no keep leaves its frame
   rt.gpu.targetGrant = undefined
 })
 
-test('a custom depth no object asks any more leaves the targets kept: it draws nothing', async (t) => {
+test('a marked depth no object asks any more leaves the targets kept: it draws nothing', async (t) => {
   const { rt, backend, frame, shown } = await movingBackend(t)
   try {
-    const asking = t.mock.method(rt.vis.rootOffsets, 'askingCustomDepth', () => new Set([0]))
+    const asking = t.mock.method(rt.vis.rootOffsets, 'askingMarkedDepth', () => new Set([0]))
     await frame(40, 32)
     await frame(44, 32)
     assert.deepEqual(shown(), [44, 32], 'while it draws, at the canvas’s shape: the exact size')

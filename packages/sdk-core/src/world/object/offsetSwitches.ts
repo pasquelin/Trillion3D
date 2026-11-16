@@ -2,15 +2,15 @@ import { noteNodeWrite } from '../../scene/core/nodeEdits.ts'
 import { settingFits, settingTakes, type SettingRule } from '../../contracts/settingRules.ts'
 import {
   NO_SHADOW_CAPSULES,
-  OBJECT_CAPSULE_SHADOW_RULES,
+  OBJECT_BODY_SHADOW_RULES,
   SHADOW_CAPSULES_EXPECTED,
   isShadowCapsules,
   type ShadowCapsuleBody,
-} from '../../contracts/capsuleShadowOptions.ts'
+} from '../../contracts/bodyShadowOptions.ts'
 import {
-  isCustomDepthStencilWriteMask,
-  type CustomDepthStencilWriteMask,
-} from '../../contracts/customDepthAbi.ts'
+  isMarkedDepthStencilWriteMask,
+  type MarkedDepthStencilWriteMask,
+} from '../../contracts/markedDepthAbi.ts'
 import { defineStore, fieldKind, nodeChecker } from '../fields/fieldCheck.ts'
 import { OBJECT_TRANSLUCENT_SHADOW_RULES } from '../../contracts/translucentObjectShadowOptions.ts'
 import {
@@ -19,12 +19,12 @@ import {
   type ObjectMobility,
 } from '../../contracts/objectAbi.ts'
 import {
-  DEFAULT_LIGHTING_CHANNELS,
-  internLightingChannels,
-  isLightingChannels,
-  LIGHTING_CHANNELS_EXPECTED,
-  type LightingChannels,
-} from '../../contracts/lightingChannelsAbi.ts'
+  DEFAULT_LIGHT_GROUPS,
+  internLightGroups,
+  isLightGroups,
+  LIGHT_GROUPS_EXPECTED,
+  type LightGroups,
+} from '../../contracts/lightGroupsAbi.ts'
 
 /**
  * HOW A SCENE NODE HOLDS ITS WORLD POSITION OFFSET: the four switches of the object whose surfaces'
@@ -42,7 +42,7 @@ import {
  * `movable` one is cached in the dynamic layer of the shadow maps from the frame it joins the scene,
  * the others in the static layer until they first move; any goes back to the static layer once still
  * for `shadowCacheFramesStaticThreshold` frames, as the reference's primitive does
- * (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). Its geometry is another matter: rewritten on
+ *. Its geometry is another matter: rewritten on
  * consecutive frames it turns dynamic itself and is cut static again once unchanged for the world's
  * quiet window, unless it declares `usage: 'dynamic'` (`Geometry.usage`). Left unset (the default,
  * `undefined`) it is the object's own: `movable` for one whose vertices a skin or a morph moves,
@@ -61,26 +61,26 @@ import {
  * `../../contracts/filmOptions.ts`): its pixels draw black, lit by nothing, and punch a hole in the alpha.
  * One more, `castContactShadow` (true), says whether the object stops the contact shadow rays the lights
  * cast from the pixels around it (`../../contracts/contactShadowOptions.ts`); `false` lets them through.
- * `affectDistanceFieldLighting` (true) says whether the object enters the scene of the distance fields — the global field the screen probes march and the distance-field shadows —, where it also needs
+ * `affectDistanceFieldLighting` (true) says whether the object enters the scene of the distance fields — the global field the view probes march and the field shadows —, where it also needs
  * a dynamic shadow (`castShadow`) and a field of its mesh; `false` leaves it out of that scene and out of what is traced against it.
- * `castCapsuleDirectShadow` and `castCapsuleIndirectShadow` (false) say whether the object casts the capsule shadows of its
+ * `castCapsuleDirectShadow` and `castCapsuleIndirectShadow` (false) say whether the object casts the body shadows of its
  * `shadowCapsules` (none), spheres and capsules fitted to its bones, from the lights and on the sky and the indirect light
- * (`../../contracts/capsuleShadowOptions.ts`), `capsuleIndirectShadowMinVisibility` (0.1) the share of the indirect light that
+ * (`../../contracts/bodyShadowOptions.ts`), `capsuleIndirectShadowMinVisibility` (0.1) the share of the indirect light that
  * stays under that shadow.
  * `castVolumetricTranslucentShadow` (false) makes the object cast a volumetric translucent shadow into the classic shadow maps of the lights that
  * let translucent surfaces cast (`../../contracts/translucentObjectShadowOptions.ts`); it needs the object to cast a dynamic shadow.
- * `lightingChannels` (channel 0 alone) says which of the three lighting channels the object is in: a light
- * lights it, and a light's shadow holds it, only where they share a channel (`../../contracts/lightingChannelsAbi.ts`).
- * `renderCustomDepth` (false) draws the object into the custom depth (`../../contracts/customDepthOptions.ts`), whatever stands in front
- * of it, with `customDepthStencilValue` (0, from 0 to 255) written into the custom stencil under `customDepthStencilWriteMask`
- * (`'default'`, or the bits written, `../../contracts/customDepthAbi.ts`).
+ * `lightGroups` (channel 0 alone) says which of the three light groups the object is in: a light
+ * lights it, and a light's shadow holds it, only where they share a channel (`../../contracts/lightGroupsAbi.ts`).
+ * `renderMarkedDepth` (false) draws the object into the marked depth (`../../contracts/markedDepthOptions.ts`), whatever stands in front
+ * of it, with `markedDepthStencilValue` (0, from 0 to 255) written into the custom stencil under `markedDepthStencilWriteMask`
+ * (`'default'`, or the bits written, `../../contracts/markedDepthAbi.ts`).
  * Four say what sees the object beyond the views, as the reference's primitive flags do, and cost
  * nothing while they hold their defaults: `visibleInReflections` (true) draws it in the captures of
- * the scene that lights it, the reflection captures and the sky light's captured scene
- * (`bVisibleInReflectionCaptures`); `visibleInRayTracing` (true) lets the rays traced through the
- * scene's triangles meet it (the mirror reflections' walk, `bVisibleInRayTracing`);
- * `affectIndirectLighting` (true) gives it cards in the surface cache, through which it bounces
- * its light and shows in what the rays read of the scene (`bAffectDynamicIndirectLighting`);
+ * the scene that lights it, the cube captures and the sky light's captured scene
+ *`visibleInRayTracing` (true) lets the rays traced through the
+ * scene's triangles meet it (the mirror reflections' walk);
+ * `affectIndirectLighting` (true) gives it imprints in the surface atlas, through which it bounces
+ * its light and shows in what the rays read of the scene;
  * `maxDrawDistance` (0, none) is the distance in metres from the eye past which it is not drawn,
  * cast nor traced, as a compiled object's `drawDistance.max` (`LDMaxDrawDistance`).
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
@@ -122,12 +122,12 @@ export interface OffsetSwitches {
   castCapsuleIndirectShadow: boolean
   capsuleIndirectShadowMinVisibility: number
   shadowCapsules: readonly ShadowCapsuleBody[]
-  lightingChannels: Readonly<LightingChannels>
+  lightGroups: Readonly<LightGroups>
   ownerNoSee: boolean
   onlyOwnerSee: boolean
-  renderCustomDepth: boolean
-  customDepthStencilValue: number
-  customDepthStencilWriteMask: CustomDepthStencilWriteMask
+  renderMarkedDepth: boolean
+  markedDepthStencilValue: number
+  markedDepthStencilWriteMask: MarkedDepthStencilWriteMask
   visibleInReflections: boolean
   visibleInRayTracing: boolean
   affectIndirectLighting: boolean
@@ -147,19 +147,19 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   holdout: false,
   castContactShadow: true,
   affectDistanceFieldLighting: true,
-  castCapsuleDirectShadow: OBJECT_CAPSULE_SHADOW_RULES.castCapsuleDirectShadow.default,
+  castCapsuleDirectShadow: OBJECT_BODY_SHADOW_RULES.castCapsuleDirectShadow.default,
   castVolumetricTranslucentShadow:
     OBJECT_TRANSLUCENT_SHADOW_RULES.castVolumetricTranslucentShadow.default,
-  castCapsuleIndirectShadow: OBJECT_CAPSULE_SHADOW_RULES.castCapsuleIndirectShadow.default,
+  castCapsuleIndirectShadow: OBJECT_BODY_SHADOW_RULES.castCapsuleIndirectShadow.default,
   capsuleIndirectShadowMinVisibility:
-    OBJECT_CAPSULE_SHADOW_RULES.capsuleIndirectShadowMinVisibility.default,
+    OBJECT_BODY_SHADOW_RULES.capsuleIndirectShadowMinVisibility.default,
   shadowCapsules: NO_SHADOW_CAPSULES,
-  lightingChannels: DEFAULT_LIGHTING_CHANNELS,
+  lightGroups: DEFAULT_LIGHT_GROUPS,
   ownerNoSee: false,
   onlyOwnerSee: false,
-  renderCustomDepth: false,
-  customDepthStencilValue: 0,
-  customDepthStencilWriteMask: 'default',
+  renderMarkedDepth: false,
+  markedDepthStencilValue: 0,
+  markedDepthStencilWriteMask: 'default',
   visibleInReflections: true,
   visibleInRayTracing: true,
   affectIndirectLighting: true,
@@ -296,7 +296,7 @@ const SWITCHES = {
   castCapsuleIndirectShadow: switchRule('castCapsuleIndirectShadow', isBoolean, 'true or false'),
   capsuleIndirectShadowMinVisibility: ruledSwitch(
     'capsuleIndirectShadowMinVisibility',
-    OBJECT_CAPSULE_SHADOW_RULES.capsuleIndirectShadowMinVisibility,
+    OBJECT_BODY_SHADOW_RULES.capsuleIndirectShadowMinVisibility,
   ),
   shadowCapsules: switchRule(
     'shadowCapsules',
@@ -305,22 +305,22 @@ const SWITCHES = {
     (bodies) => (bodies.length ? Object.freeze([...bodies]) : NO_SHADOW_CAPSULES),
   ),
   // The channels held are the one frozen object of their mask: equal sets are the same value.
-  lightingChannels: switchRule(
-    'lightingChannels',
-    isLightingChannels,
-    LIGHTING_CHANNELS_EXPECTED,
-    internLightingChannels,
+  lightGroups: switchRule(
+    'lightGroups',
+    isLightGroups,
+    LIGHT_GROUPS_EXPECTED,
+    internLightGroups,
   ),
   ownerNoSee: switchRule('ownerNoSee', isBoolean, 'true or false'),
   onlyOwnerSee: switchRule('onlyOwnerSee', isBoolean, 'true or false'),
-  renderCustomDepth: switchRule('renderCustomDepth', isBoolean, 'true or false'),
-  customDepthStencilValue: ruledSwitch(
-    'customDepthStencilValue',
-    OBJECT_SWITCH_RULES.customDepthStencilValue,
+  renderMarkedDepth: switchRule('renderMarkedDepth', isBoolean, 'true or false'),
+  markedDepthStencilValue: ruledSwitch(
+    'markedDepthStencilValue',
+    OBJECT_SWITCH_RULES.markedDepthStencilValue,
   ),
-  customDepthStencilWriteMask: switchRule(
-    'customDepthStencilWriteMask',
-    isCustomDepthStencilWriteMask,
+  markedDepthStencilWriteMask: switchRule(
+    'markedDepthStencilWriteMask',
+    isMarkedDepthStencilWriteMask,
     "'default', 255, or one bit: 1, 2, 4, 8, 16, 32, 64 or 128",
   ),
   visibleInReflections: switchRule('visibleInReflections', isBoolean, 'true or false'),

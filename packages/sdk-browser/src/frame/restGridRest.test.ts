@@ -2,7 +2,7 @@
 // opening it draws at most K images (`judgeOpening`) and then none for `REST_TICKS` ticks, its clock standing, and
 // none either once its clock runs with nothing in view that reads it. Scenes: opaque members under a
 // sun; a lamp near the view, none distant; the same lamp distant; a translucent pane drawn sorted;
-// single-layer water; a reflection capture. A member whose graph reads the world's time — its colour
+// thin water; a cube capture. A member whose graph reads the world's time — its colour
 // alone, its cutout, its vertex offset — moves the image while the clock runs: it is drawn at every
 // tick then (the rule's one exception), and the world rests again within K once the clock stands.
 // The engine's frame entry on the fake device (`restGrid.fixture.ts`); every row from the rule
@@ -55,11 +55,11 @@ const STILL_SCENES: Record<
     members: () => [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()],
     options: { lights: [SUN] },
   },
-  'single-layer water': {
+  'thin water': {
     members: () => [MEMBERS.floor(), MEMBERS.caster(), MEMBERS.water()],
     options: { lights: [SUN] },
   },
-  'a reflection capture': {
+  'a cube capture': {
     members: () => [MEMBERS.floor(), MEMBERS.caster()],
     options: { lights: [SUN] },
     capture: 'hall',
@@ -71,8 +71,8 @@ async function stillScene(rows: GridRow[], name: string) {
   const { members, options, distant = 0, capture } = STILL_SCENES[name]
   const grid = await openGrid(gridScene(members()), options)
   try {
-    // A capture the scene holds before its first image, as a page adds it (`addReflectionCapture`).
-    if (capture) grid.session.captures.addReflectionCapture({ id: capture, influenceRadius: 5 })
+    // A capture the scene holds before its first image, as a page adds it (`addCubeCapture`).
+    if (capture) grid.session.captures.addCubeCapture({ id: capture, influenceRadius: 5 })
     await openedRow(rows, grid, `${name}: opened, clock standing`, distant)
     await clockRow(rows, grid, `${name}: clock running, nothing in view reads it`)
   } finally {

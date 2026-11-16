@@ -12,7 +12,7 @@ import {
   type VolumeBounds,
 } from '../../../../lighting/distanceField/shadow/bounds.ts'
 import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layout.ts'
-import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import type { PagedShadowFrame } from '../../pagedShadow/frame/pagedShadowProject.ts'
 import { cascadeSuns, copySuns, createCascadeSuns, sameRun } from './fieldCascadeSuns.ts'
 import type { PreparedField } from './fieldShadowKit.ts'
 
@@ -52,7 +52,7 @@ const volume = frameRecord({
 /** The frame's suns that have the cascade, written into the run's records, and the stamp of the lists: how many. Asked at each
  *  image, it makes nothing. */
 export function cascadeRun(
-  frame: VsmFrame,
+  frame: PagedShadowFrame,
   shadows: ShadowValues,
   suns: number,
   objects: { generation: number; revision?: number } | undefined,
@@ -66,7 +66,7 @@ export function cascadeRun(
   stamp[1] = objects?.revision ?? 0
   stamp[2] = rt.gpu.targetSize[0]
   stamp[3] = rt.gpu.targetSize[1]
-  stamp[4] = shadows.distanceFieldShadowFullResolution ? 1 : 0
+  stamp[4] = shadows.fieldShadowFullResolution ? 1 : 0
   return count
 }
 
@@ -102,7 +102,7 @@ export function prepareRun(
   count: number,
 ) {
   const window = rt.gpu.targetSize
-  const factor = shadows.distanceFieldShadowFullResolution ? 1 : 2
+  const factor = shadows.fieldShadowFullResolution ? 1 : 2
   prepared.frame = rt.run.frame
   for (let k = 0; k < stamp.length; k++) prepared.stamp[k] = stamp[k]!
   prepared.encoder = encoder

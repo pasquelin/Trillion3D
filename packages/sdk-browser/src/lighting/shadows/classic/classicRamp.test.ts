@@ -1,7 +1,7 @@
 // The ramp a sun's and a spot's classic shadow falls over (`classicTraceWgsl.ts`, `classicRampScale`): the reference's, in
 // distance (`classicBias.fixture.ts` brings it out of the normalised depth range the reference gives it in), taken to the
-// depth of the map the receiver reads by the depth a unit of distance takes there (`vsmMapDepthScale` for a cascade,
-// `vsmDepthPerDistance` for a spot). The shipped `classicSun` and `classicSpot` run in JavaScript (`shaderRun`), every
+// depth of the map the receiver reads by the depth a unit of distance takes there (`pagedShadowMapDepthScale` for a cascade,
+// `pagedShadowDepthPerDistance` for a spot). The shipped `classicSun` and `classicSpot` run in JavaScript (`shaderRun`), every
 // texel of their filter's window holding one stored depth, at depth scales their maps have: a cascade is drawn in a
 // clipmap level deep a thousand times its radius (`shadowClipmapZRangeScale`), a spot's map is a perspective one whose
 // depth a unit of distance takes falls with the square of the distance from its near plane (0.1 cm). The sun's is also
@@ -10,13 +10,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { F32_SCOPE } from '../../shaderRunF32.fixture.ts'
-import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
+import { pagedShadowLayout } from '../pagedShadow/layout.ts'
+import { pagedShadowSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import { cascadeBiasInDistance, spotBiasInDistance } from './classicBias.fixture.ts'
 import { classicBiasWord } from './classicView.ts'
 
-const program = vsmSunsProjectionWgsl(
-  vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
+const program = pagedShadowSunsProjectionWgsl(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
 )
 
 /** The light's own factors, the reference's defaults (`classicBiasWord()`). */
@@ -59,7 +59,7 @@ type Shadows = {
 const shadowsOf = (stored: number, receiver: number, perDistance: number, f32 = false) =>
   shaderRun<Shadows>(program, ['classicSun', 'classicSpot'], {
     ...(f32 ? F32_SCOPE : {}),
-    vsmView: {
+    pagedShadowView: {
       isOrtho: 0,
       classic,
       viewForward: [0, 0, 1],
@@ -68,14 +68,14 @@ const shadowsOf = (stored: number, receiver: number, perDistance: number, f32 = 
     },
     classicDepthAt: () => [1, stored],
     classicResidentMip: () => 0,
-    vsmTexelsAtLevel: () => 64,
-    vsmLightMapOn: (m: Ref) => m.set({ ...m.get(), mapPoint: [0.5, 0.5, receiver, 1] }),
+    pagedShadowTexelsAtLevel: () => 64,
+    pagedShadowLightMapOn: (m: Ref) => m.set({ ...m.get(), mapPoint: [0.5, 0.5, receiver, 1] }),
     perspectiveDivide: () => [0.5, 0.5, receiver],
-    vsmMapDepthScale: () => perDistance,
-    vsmDepthPerDistance: () => perDistance,
-    vsmProjectionOf: () => ({ levelsLeft: 0, finestMip: 0 }),
-    vsmHandleFromId: () => 0,
-    vsmHandleOffset: () => 0,
+    pagedShadowMapDepthScale: () => perDistance,
+    pagedShadowDepthPerDistance: () => perDistance,
+    pagedShadowProjectionOf: () => ({ levelsLeft: 0, finestMip: 0 }),
+    pagedShadowHandleFromId: () => 0,
+    pagedShadowHandleOffset: () => 0,
   })
 
 /** A light record of `kind` (1 spot, 2 sun) at the reference's bias factors. */

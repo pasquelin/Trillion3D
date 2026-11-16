@@ -44,7 +44,7 @@ export const MARK_BITS = {
 export const SHADOWLESS_ROOT = MARK_BITS.shadowless
 /** The bit of a root whose node, or the row placing it, leaves its surface out of the shadow maps
  *  (`castsShadowMaps = false`) while another primitive of its mesh casts into them: the shadow raster
- *  leaves its rows out, the distance fields, the cards and the views keep it. A mesh no primitive of
+ *  leaves its rows out, the distance fields, the imprints and the views keep it. A mesh no primitive of
  *  which casts into the maps casts none at all: every primitive is `SHADOWLESS_ROOT` (`nodeCasting`). */
 export const SHADOW_MAPLESS_ROOT = MARK_BITS.shadowMapless
 /** The bit of a root whose node says its shadow cache is not invalidated by a change of its transform
@@ -67,7 +67,7 @@ export const HIDDEN_SHADOW_ROOT = MARK_BITS.hiddenShadow
  *  mark. */
 export const NO_DISTANCE_FIELD_ROOT = MARK_BITS.noDistanceField
 /** The bit of a root whose node gives no indirect light (`affectIndirectLighting` `false`): its
- *  placement keeps no card in the surface cache (`cardRootVisible`). */
+ *  placement keeps no imprint in the surface atlas (`imprintRootVisible`). */
 export const NO_INDIRECT_ROOT = MARK_BITS.noIndirect
 /** The bit of a root whose node the traced rays do not meet (`visibleInRayTracing` `false`): the
  *  scene trace's culling leaves its placement out of every ray's walk (`sceneCullWgsl.ts`). */

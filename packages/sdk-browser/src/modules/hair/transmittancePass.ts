@@ -20,7 +20,7 @@ import {
   HAIR_COVERAGE_FORMAT,
   HAIR_NODE_INDEX_FORMAT,
   HAIR_ONLY_DEPTH_FORMAT,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -280,14 +280,14 @@ export function encodeTransmittance(
   const { size, rect, tiles } = frame
   // The pixels of the tiles of the rectangle: the tiles are classified, and the product resolved, over
   // all of them.
-  const x1 = Math.min(size[0], tiles[2] * HAIR_TILE_SIZE),
-    y0 = tiles[1] * HAIR_TILE_SIZE,
-    y1 = Math.min(size[1], tiles[3] * HAIR_TILE_SIZE)
+  const x1 = Math.min(size[0], tiles[2] * HAIR_TILE_EDGE),
+    y0 = tiles[1] * HAIR_TILE_EDGE,
+    y1 = Math.min(size[1], tiles[3] * HAIR_TILE_EDGE)
   if (bits) encoder.clearBuffer(bits, y0 * size[0] * 4, (y1 - y0) * size[0] * 4)
   targets.depthStencilAttachment.view = frame.depthView
   const pass = encoder.beginRenderPass(targets.pass)
   pass.setViewport(0, 0, size[0], size[1], 0, 1)
-  const x0 = tiles[0] * HAIR_TILE_SIZE
+  const x0 = tiles[0] * HAIR_TILE_EDGE
   pass.setScissorRect(x0, y0, x1 - x0, y1 - y0)
   pass.setPipeline(pipelines.clear)
   pass.draw(3)

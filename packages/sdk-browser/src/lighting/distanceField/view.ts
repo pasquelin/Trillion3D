@@ -3,13 +3,13 @@ import {
   clipmapResolution,
   OCCLUSION_CONE_HALF_ANGLE,
   pageTableClipmapResolution,
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  WORLD_FIELD_TRACE_MAX_STEPS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -23,7 +23,7 @@ import type { ClipmapPlan } from './updateRegions.ts'
 import type { Vec3 } from './regionBounds.ts'
 
 /**
- * WHAT A SHADER NEEDS TO FIND A POSITION IN THE GLOBAL DISTANCE FIELD, written from the clipmaps'
+ * WHAT A SHADER NEEDS TO FIND A POSITION IN THE WORLD FIELD, written from the clipmaps'
  * places (`globalReadWgsl.ts` reads it): for each clipmap its centre carried to the translated world
  * — the camera at the origin — and its half-extent; the position-to-volume coordinate, scroll
  * included; the position-to-mip coordinate, the mip's layers the clipmap owns held to their middle
@@ -83,7 +83,7 @@ function writeClipmapView(
 export function writeGdfView(
   words: Float32Array,
   at: number,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   plans: readonly ClipmapPlan[],
   origin: Vec3,
   occlusionDistance: number,
@@ -106,22 +106,22 @@ export function writeGdfView(
     occlusionDistance / (1 + Math.tan(OCCLUSION_CONE_HALF_ANGLE)),
     reach,
   )
-  const factor = settings.globalDistanceFieldMipFactor
+  const factor = settings.worldFieldMipFactor
   words[at + field.mipFactor] = factor
   words[at + field.mipTransition] =
     (INFLUENCE_VOXELS + factor / INFLUENCE_VOXELS) / (2 * INFLUENCE_VOXELS)
   words[at + field.occlusionDistance] = occlusionDistance
-  ints[at + field.traceSteps] = GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS
-  words[at + field.expandCovered] = settings.globalDistanceFieldCoveredExpandSurfaceScale
-  words[at + field.expandNotCovered] = settings.globalDistanceFieldNotCoveredExpandSurfaceScale
-  words[at + field.minStepNotCovered] = settings.globalDistanceFieldNotCoveredMinStepScale
-  words[at + field.ditherStep] = settings.globalDistanceFieldDitheredTransparencyStepThreshold
-  words[at + field.ditherTrace] = settings.globalDistanceFieldDitheredTransparencyTraceThreshold
+  ints[at + field.traceSteps] = WORLD_FIELD_TRACE_MAX_STEPS
+  words[at + field.expandCovered] = settings.worldFieldCoveredExpandSurfaceScale
+  words[at + field.expandNotCovered] = settings.worldFieldNotCoveredExpandSurfaceScale
+  words[at + field.minStepNotCovered] = settings.worldFieldNotCoveredMinStepScale
+  words[at + field.ditherStep] = settings.worldFieldDitheredTransparencyStepThreshold
+  words[at + field.ditherTrace] = settings.worldFieldDitheredTransparencyTraceThreshold
   for (let a = 0; a < 3; a++) words[at + field.translation + a] = -origin[a]
   ints[at + field.coverageBase] = atlas.coverageBase
   ints[at + field.flags] =
     (atlas.textured ? GDF_VIEW_FLAG.atlasTexture : 0) |
-    (settings.globalDistanceFieldSimpleCoverageBasedExpand ? GDF_VIEW_FLAG.simpleCoverage : 0)
+    (settings.worldFieldSimpleCoverageBasedExpand ? GDF_VIEW_FLAG.simpleCoverage : 0)
 }
 
 /** What the reads bind of the field's resources: the table they read, the atlas as a buffer (the coverage atlas
@@ -134,28 +134,28 @@ export type ReadResources = Pick<
 /** What the reads bind while the field has no resources: a table, atlases and a mip of one texel, which a
  *  view block that holds no clipmap never has them read. */
 export function createNoGlobalField(device: GPUDevice): ReadResources & { destroy(): void } {
-  const table = standInTexture(device, 'Trillion3D no global distance field, table', 'r32uint', {
+  const table = standInTexture(device, 'Trillion3D no world field, table', 'r32uint', {
     dimension: '3d',
   })
-  const mip = standInTexture(device, 'Trillion3D no global distance field, mip', 'r32float', {
+  const mip = standInTexture(device, 'Trillion3D no world field, mip', 'r32float', {
     dimension: '3d',
   })
   const atlas = standInBuffer(
     device,
-    'Trillion3D no global distance field, atlas',
+    'Trillion3D no world field, atlas',
     16,
     GPUBufferUsage.STORAGE,
   )
   const atlasTexture = standInTexture(
     device,
-    'Trillion3D no global distance field, atlas texture',
+    'Trillion3D no world field, atlas texture',
     'r8unorm',
     {
       dimension: '3d',
     },
   )
   const atlasSampler = device.createSampler({
-    label: 'Trillion3D no global distance field, sampler',
+    label: 'Trillion3D no world field, sampler',
   })
   const held = [table, mip, atlas, atlasTexture]
   return {
@@ -181,7 +181,7 @@ export function createNoFieldRead(device: GPUDevice): GlobalFieldRead & { destro
   const none = createNoGlobalField(device)
   const view = standInBuffer(
     device,
-    'Trillion3D no global distance field, view',
+    'Trillion3D no world field, view',
     GDF_VIEW.words * 4,
     GPUBufferUsage.UNIFORM,
   )
@@ -195,7 +195,7 @@ export function createNoFieldRead(device: GPUDevice): GlobalFieldRead & { destro
 /** The layout entries of the reads' bindings from `first`: the view block, the page table (load), the
  *  atlas as a buffer, the coarse mip (filtered by the sampler where `filterableMip`, a device with
  *  `float32-filterable` (`hasFloat32Filterable`), else read by load), the atlas as a texture and the sampler of both.
- *  The program's WGSL is made with the same `filterableMip` (`globalDistanceFieldReadWgsl`). */
+ *  The program's WGSL is made with the same `filterableMip` (`worldFieldReadWgsl`). */
 export const globalReadLayoutEntries = (
   first: number,
   filterableMip: boolean,

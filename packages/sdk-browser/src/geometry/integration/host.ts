@@ -22,22 +22,22 @@ export type ArrivalPlan = {
 const counters = { plans: 0, offThread: 0, planMs: 0 }
 /** Fallback: the same task, the same function, run on the main thread. */
 const inline = createPageIntegrationRunner()
-/** The addresses whose card each lane keeps, asked in the lane's order (`askedLast`): one it let go
- *  since is refused, and sent its card again. A lane made since — its idle hold let the last go
- *  (`createWorkerLatch`), or a release — keeps none: its table is its own (`cardsOf`). */
+/** The addresses whose imprint each lane keeps, asked in the lane's order (`askedLast`): one it let go
+ *  since is refused, and sent its imprint again. A lane made since — its idle hold let the last go
+ *  (`createWorkerLatch`), or a release — keeps none: its table is its own (`imprintsOf`). */
 const laneKnown = new WeakMap<object, Map<string, true>>()
-/** The lane keeps cards of page ranks a compaction renumbered: its next request tells it to let
- *  go of them all (`forgetPageIntegrationCards`). */
+/** The lane keeps imprints of page ranks a compaction renumbered: its next request tells it to let
+ *  go of them all (`forgetPageIntegrationImprints`). */
 let laneForgets = false
 /** The integration lane, serving once its startup probe succeeded (`createWorkerLatch`): until
  *  it answered, and always if it does not, the plan is made on the main thread. */
 const lane = createWorkerLatch(createPageIntegrationLane, (made) => made.start())
 
-/** The addresses whose card `open` keeps (`laneKnown`): none at its first request. */
-function cardsOf(open: object) {
-  let cards = laneKnown.get(open)
-  if (!cards) laneKnown.set(open, (cards = new Map()))
-  return cards
+/** The addresses whose imprint `open` keeps (`laneKnown`): none at its first request. */
+function imprintsOf(open: object) {
+  let imprints = laneKnown.get(open)
+  if (!imprints) laneKnown.set(open, (imprints = new Map()))
+  return imprints
 }
 
 const read = (answer: PageIntegrationAnswer, offThread: boolean): ArrivalPlan | undefined => {
@@ -96,13 +96,13 @@ export function planArrival(
 ): ArrivalPlan | undefined | Promise<ArrivalPlan | undefined> {
   const open = lane.open()
   if (!open) return planArrivalHere(url, words, specs)
-  const cards = cardsOf(open)
+  const imprints = imprintsOf(open)
   // Without a record, and without a record already known to the lane, there is nothing to
   // plan: the inline fallback says so at once rather than sending a message for a refusal.
-  if (!specs && !cards.has(url)) return planArrivalHere(url, words, specs)
-  const send = !cards.has(url)
-  // Sent its card, or known: asked last, as the lane's runner marks it.
-  askedLast(cards, url, true, PAGE_SPECS_KEPT)
+  if (!specs && !imprints.has(url)) return planArrivalHere(url, words, specs)
+  const send = !imprints.has(url)
+  // Sent its imprint, or known: asked last, as the lane's runner marks it.
+  askedLast(imprints, url, true, PAGE_SPECS_KEPT)
   const forget = laneForgets
   laneForgets = false
   const sent = open.submit(
@@ -116,7 +116,7 @@ export function planArrival(
     // with their owner, and the main thread can make the same plan.
     if (!answer.ok) {
       if (!open.alive) laneKnown.delete(open)
-      else cards.delete(url)
+      else imprints.delete(url)
       return planArrivalHere(url, words, specs)
     }
     return read(answer, true)
@@ -130,10 +130,10 @@ export function pageIntegrationStats() {
   return { offThread: counters.offThread, planMs: counters.planMs }
 }
 
-/** Every card the main thread's runner and the lane keep let go — the lane at its next request —:
+/** Every imprint the main thread's runner and the lane keep let go — the lane at its next request —:
  *  the page ranks they name were renumbered (`../../placement/ranks/compactCatalogue.ts`), and each
- *  address is sent its card again at its next arrival. A compaction is rare: a card a request. */
-export function forgetPageIntegrationCards() {
+ *  address is sent its imprint again at its next arrival. A compaction is rare: a imprint a request. */
+export function forgetPageIntegrationImprints() {
   if (lane.held) laneKnown.delete(lane.held)
   laneForgets = true
   inline.forget()

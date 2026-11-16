@@ -14,7 +14,7 @@ import {
   HAIR_SAMPLE_OFFSET_STEPS,
   HAIR_SAMPLE_OFFSETS,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   type HairSampleCount,
 } from './visibilityMath.ts'
 import {
@@ -361,7 +361,7 @@ export function clearWgsl(samples: HairSampleCount, wide: boolean) {
 @group(0) @binding(2) var<storage,read> tiles:array<u32>;
 @group(0) @binding(3) var<storage,read_write> samples:${wide ? 'array<vec2u>' : 'array<u32>'};
 @group(0) @binding(4) var<uniform> band:HairBand;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairClearSamples(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairClearSamples(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
  let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  let pixel=at.pixel;
  if(!at.ok||pixel.y<band.first||pixel.y>=band.end){return;}

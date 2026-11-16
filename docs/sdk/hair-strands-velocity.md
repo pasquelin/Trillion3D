@@ -19,5 +19,5 @@ const world = createWorld('viewer', {
 })
 ```
 
-The surfaces the strands cover wholly are in those strands' lighting channels (the union of the
+The surfaces the strands cover wholly are in those strands' light groups (the union of the
 pixel samples' channels), so a pass reading a surface's channels finds the strands'.

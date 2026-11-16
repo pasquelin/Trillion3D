@@ -4,7 +4,7 @@ import type { LoadedModel } from '../../../session/world/models/loadedModel.ts'
 import { sourceRecord } from '../../../session/world/models/modelInstances.ts'
 import type { TerrainLayer } from '../layers.ts'
 
-/** One kind of grass a terrain's grass grows (the reference's `FGrassVariety`). */
+/** One kind of grass a terrain's grass grows (the reference's). */
 export type GrassVariety = {
   /** The compiled model each copy draws (`GrassMesh`): copies of it, a model's instances a part of
    *  the terrain each (`object.instances`). */
@@ -12,7 +12,7 @@ export type GrassVariety = {
   /** Copies per 100 m² — a square 10 m a side, the reference's "instances per 10 square metres" —
    *  where the layer weighs 1, 0 to 1000 (`GrassDensity`). @defaultValue 400 */
   density?: number
-  /** Copies on a jittered grid (`bUseGrid`); `false`, on the points of a Halton sequence.
+  /** Copies on a jittered grid; `false`, on the points of a Halton sequence.
    *  @defaultValue true */
   useGrid?: boolean
   /** How far a copy may stand off its grid point, 0 to 1 of half a cell, held below 0.99
@@ -42,11 +42,11 @@ export type GrassVariety = {
   /** Each copy's up along the normal of the triangle it stands on (`AlignToSurface`).
    *  @defaultValue true */
   alignToSurface?: boolean
-  /** Whether its copies cast shadows (`bCastDynamicShadow`). @defaultValue true */
+  /** Whether its copies cast shadows. @defaultValue true */
   castShadow?: boolean
 }
 
-/** What `terrain.grass` grows on a terrain (the reference's `ULandscapeGrassType`, which a
+/** What `terrain.grass` grows on a terrain (the reference's, which a
  *  landscape material's grass output feeds from a layer's weight). */
 export type TerrainGrassOptions = {
   /** The painted layer whose weight grows it, by its name or its rank (`TerrainOptions.layers`). */
@@ -57,7 +57,7 @@ export type TerrainGrassOptions = {
    *  component by its grass type's name. Left out, the layer's name. */
   name?: string
   /** Whether its density follows the world's (`world.foliage.grassDensityScale`, the reference's
-   *  `bEnableDensityScaling` and `grass.DensityScale`): a new density grows it again.
+   * and `grass.DensityScale`): a new density grows it again.
    *  @defaultValue true */
   enableDensityScaling?: boolean
 }

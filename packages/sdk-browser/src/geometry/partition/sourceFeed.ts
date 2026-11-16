@@ -1,7 +1,7 @@
 /**
  * WHAT A WORLD HANDS ITS SESSIONS OF ITS STREAMING SOURCES AND LISTENERS (`PartitionFeed`): one
  * object a world holds from its making (`session/world/worldParts.ts`), empty until a page asks its
- * partition (`world.partition()`, `modules/worldPartition/partitionCode.ts`), which fills it; every session the world
+ * partition (`world.partition()`, `modules/worldGrid/partitionCode.ts`), which fills it; every session the world
  * opens reads it at each frame (`scene/drive/partitionFrame.ts`). Types alone: the core holds the
  * empty object, never the code that fills or reads it.
  */
@@ -50,7 +50,7 @@ export type SourceView = {
 /**
  * What a world hands its sessions (`MeasuredWorldOptions.partition`): the page's sources and what
  * hears the cells, filled by the world's partition (`world.partition()`) — absent members cost a
- * frame nothing —, the world partition module's word on the HLOD actors, and the word the session
+ * frame nothing —, the world grid module's word on the HLOD actors, and the word the session
  * that draws gives back.
  */
 export type PartitionFeed = {
@@ -69,12 +69,12 @@ export type PartitionFeed = {
   /** What the session that draws told of its cells said again to `tell` alone, set by its frames;
    *  nothing once that session is gone. */
   replay?: (tell: CellTold) => void
-  /** The world partition module's word on the HLOD actors (its part `hlod`), written by its life
+  /** The world grid module's word on the HLOD actors (its part `hlod`), written by its life
    *  alone (`createPartitionLife`) and read by its one reader (`partitionStreaming`): `false`, no
    *  HLOD cell is held, read or drawn whatever `hlodEnabled` says; absent or `true`, the setting
    *  decides. */
   hlod?: boolean
-  /** Whether the world partition module runs, written by its life alone (`createPartitionLife`)
+  /** Whether the world grid module runs, written by its life alone (`createPartitionLife`)
    *  and read by the refusal of the page's calls on it (`refusePartitionOff`), allocation-free:
    *  `false`, the module is off; absent or `true`, it runs. */
   running?: boolean

@@ -20,7 +20,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
     gpu: {},
     run: { frame: 5 },
     lights: {
-      vsm: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
+      pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
       store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },
     },
     diag: { engineDiagnostic() {} },

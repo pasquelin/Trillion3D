@@ -2,7 +2,7 @@ import type { FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { VIEW_ROLES } from './names.ts'
 
 /** What a view is to the engine (`WhyImage.role`, `VIEW_ROLES`): the world's main view, a view
- *  the page added (`world.addView`), the engine's own views — a planar reflection, the custom
+ *  the page added (`world.addView`), the engine's own views — a planar reflection, the marked
  *  depth, a face of the sky meshes' cube —, or a view drawn aside, a capture. */
 export type WhyViewRole = (typeof VIEW_ROLES)[number]
 

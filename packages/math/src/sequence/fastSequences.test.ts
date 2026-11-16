@@ -1,5 +1,5 @@
 // The marked list, the heap and the span allocator, read each frame by the residency, the surface
-// cache and the distance fields, keep V8's fast properties: their counts are data fields kept up to
+// atlas and the distance fields, keep V8's fast properties: their counts are data fields kept up to
 // date, never accessors, which made each a dictionary, every call on it a lookup by name.
 import test from 'node:test'
 import assert from 'node:assert/strict'

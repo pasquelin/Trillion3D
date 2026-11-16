@@ -3,7 +3,7 @@ import { defineModule } from '../descriptor.ts'
 /**
  * The ambient occlusion module: the screen-space occlusion of the ambient light — the disc search,
  * the horizon search and the ray-traced occlusion, one byte a pixel the lit passes multiply the
- * emission, the sky light's diffuse and, where asked, the screen probes' light by —, drawn by code
+ * emission, the sky light's diffuse and, where asked, the view probes' light by —, drawn by code
  * fetched the first time an image that may draw it wants it. On unless a source switches it off,
  * so a page that says nothing draws its occlusion as it always did. A switch over the occlusion's
  * settings (`ambientOcclusion…`, `rayTracedAmbientOcclusion…`), never in their place: while it

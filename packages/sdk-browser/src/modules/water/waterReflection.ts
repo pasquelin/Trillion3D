@@ -1,7 +1,7 @@
 import {
-  readSingleLayerWaterSetting,
-  type SingleLayerWaterOptions,
-} from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
+  readThinWaterSetting,
+  type ThinWaterOptions,
+} from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WaterFrontSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { waterRuns } from './waterRuns.ts'
@@ -10,16 +10,16 @@ import { waterRuns } from './waterRuns.ts'
  *  (`waterRuns`) and its technique is `'enabled'` or `'screenSpace'` (`'captures'` and `'disabled'`
  *  trace nothing). */
 export const waterTraces = (rt: Pick<WebgpuPagesRuntime, 'context'>) => {
-  const technique = readSingleLayerWaterSetting(rt, 'singleLayerWaterReflection')
+  const technique = readThinWaterSetting(rt, 'thinWaterReflection')
   return waterRuns(rt) && technique !== 'disabled' && technique !== 'captures'
 }
 
 /** The front layer's trace as the water's settings make it, written into one object that each ask rewrites (the reader copies what it keeps). The technique `'enabled'` traces blocks of
- *  `singleLayerWaterReflectionDownsample` pixels a side — of one row with `singleLayerWaterReflectionCheckerboard`—,
- *  its reconstruction as `singleLayerWaterReflectionReconstruction` says, its temporal and bilateral passes as
- *  `singleLayerWaterReflectionDenoising` says. The technique `'screenSpace'` is the screen's march alone, at the
+ *  `thinWaterReflectionDownsample` pixels a side — of one row with `thinWaterReflectionCheckerboard`—,
+ *  its reconstruction as `thinWaterReflectionReconstruction` says, its temporal and bilateral passes as
+ *  `thinWaterReflectionDenoising` says. The technique `'screenSpace'` is the screen's march alone, at the
  *  full resolution: no scene ray, no far screen trace, no reconstruction nor bilateral pass, its temporal pass the
- *  one `singleLayerWaterReflectionTemporal` runs. */
+ *  one `thinWaterReflectionTemporal` runs. */
 const front: { -readonly [K in keyof WaterFrontSettings]: WaterFrontSettings[K] } & {
   block: [number, number]
 } = {
@@ -30,16 +30,16 @@ const front: { -readonly [K in keyof WaterFrontSettings]: WaterFrontSettings[K] 
   sceneTraces: true,
   distantTraces: true,
 }
-const waterFront = (rt: { context: SingleLayerWaterOptions }): WaterFrontSettings => {
-  const read = (field: Parameters<typeof readSingleLayerWaterSetting>[1]) =>
-    readSingleLayerWaterSetting(rt, field)
-  const screen = read('singleLayerWaterReflection') === 'screenSpace'
-  const side = screen ? 1 : (read('singleLayerWaterReflectionDownsample') as number)
-  const denoising = read('singleLayerWaterReflectionDenoising') as boolean
+const waterFront = (rt: { context: ThinWaterOptions }): WaterFrontSettings => {
+  const read = (field: Parameters<typeof readThinWaterSetting>[1]) =>
+    readThinWaterSetting(rt, field)
+  const screen = read('thinWaterReflection') === 'screenSpace'
+  const side = screen ? 1 : (read('thinWaterReflectionDownsample') as number)
+  const denoising = read('thinWaterReflectionDenoising') as boolean
   front.block[0] = side
-  front.block[1] = !screen && read('singleLayerWaterReflectionCheckerboard') ? 1 : side
-  front.reconstruction = !screen && (read('singleLayerWaterReflectionReconstruction') as boolean)
-  front.temporal = screen ? (read('singleLayerWaterReflectionTemporal') as boolean) : denoising
+  front.block[1] = !screen && read('thinWaterReflectionCheckerboard') ? 1 : side
+  front.reconstruction = !screen && (read('thinWaterReflectionReconstruction') as boolean)
+  front.temporal = screen ? (read('thinWaterReflectionTemporal') as boolean) : denoising
   front.bilateral = !screen && denoising
   front.sceneTraces = !screen
   front.distantTraces = !screen
@@ -47,11 +47,11 @@ const waterFront = (rt: { context: SingleLayerWaterOptions }): WaterFrontSetting
 }
 
 /**
- * WHAT THE SCENE'S WATER ASKS OF THE FRONT LAYER, or nothing: the plan holds a single-layer water whose
+ * WHAT THE SCENE'S WATER ASKS OF THE FRONT LAYER, or nothing: the plan holds a thin water whose
  * settings trace the scene (`waterTraces`). This is the water's gate on the reflections' indirect light: the
  * trace answers the nearest covering transparent surface as the opaque one, where the level traces, whatever
  * `reflectionFrontLayer` says (`resolveReflections`), in blocks of the side
- * `singleLayerWaterReflectionDownsample` says, its reconstruction and denoising on as the water's settings leave
+ * `thinWaterReflectionDownsample` says, its reconstruction and denoising on as the water's settings leave
  * them, and the water's fragment reads the radiance it wrote (`surfaceReflection`). Read by the front
  * pass and the trace's frame; the compile of the front stage asks `waterTraces` of the items it is made for.
  * `joining`: layers about to join hold a water surface (`prepareJoiningStages`) — the plan holds it

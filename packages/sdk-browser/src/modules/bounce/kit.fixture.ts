@@ -1,7 +1,7 @@
 // The bounce's kit: what the tests, fixtures, proofs and bench outside its folder read of it beyond
-// its door (`./engine.ts`) — the program texts of the probes' pool, the radiance cache, the screen
-// probes, the irradiance field, the reservoir gather and the translucency volume, their kernels,
-// groups and stores, the radiance cache's hit lighting, the pool's fixture, and the family's code
+// its door (`./engine.ts`) — the program texts of the probes' pool, the probe cache, the view
+// probes, the diffuse grid, the resampled gather and the translucent light volume, their kernels,
+// groups and stores, the probe cache's hit shading, the pool's fixture, and the family's code
 // the pass slots run (`bounceSlotCode`), and the family's whole code as its loader imports it
 // (`loadBounceCode`), for a test that serves it (`servedFamily`).
 export { passSlot as bounceSlotCode } from './bounceCode.ts'
@@ -37,30 +37,30 @@ export {
   cacheLitWordOf,
   cacheTracedKernelOf,
   cacheTraceSliceOf,
-} from './cache/cacheHitLit.ts'
+} from './cache/cacheHitShaded.ts'
 export {
   cacheLitCompactLayout,
   cacheLitDirectLayout,
   cacheLitFinishLayout,
   cacheLitMaker,
   cacheLitSceneLayout,
-} from './cache/cacheHitLitKernels.ts'
+} from './cache/cacheHitShadedKernels.ts'
 export {
   cacheLitCompactProgram,
   cacheLitDirectProgram,
   cacheLitFinishProgram,
-} from './cache/cacheHitLitWgsl.ts'
+} from './cache/cacheHitShadedWgsl.ts'
 export { tracedCacheKernels } from './cache/cacheKernels.ts'
 export type { CacheKernels } from './cache/cacheKernels.ts'
 export { CACHE_LIT_FRONT, CACHE_LIT_MARK, CACHE_LIT_TWO_SIDED } from './cache/cacheLitMark.ts'
 export {
-  admitHitLit,
+  admitHitShaded,
   cacheLitKernelsStep,
   cacheLitUndecided,
-  followHitLit,
+  followHitShaded,
   litWordMoved,
-  refuseHitLit,
-  traceLitOrCards,
+  refuseHitShaded,
+  traceLitOrImprints,
 } from './cache/cacheLitState.ts'
 export type { CacheLitHolder } from './cache/cacheLitState.ts'
 export type { CacheStorage, TraceAtlas } from './cache/cacheStorage.ts'
@@ -78,31 +78,31 @@ export {
   traceAtlasFor,
 } from './cache/frameAtlases.ts'
 export type { FrameAtlases } from './cache/frameAtlases.ts'
-export { createRadianceCache, tracedOf } from './cache/radianceCache.ts'
+export { createProbeCache, tracedOf } from './cache/probeCache.ts'
 export {
   irradianceEntries,
   irradianceProgram,
   occlusionEntries,
   occlusionProgram,
-} from './irradianceField/mapsWgsl.ts'
+} from './diffuseGrid/mapsWgsl.ts'
 export {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
   GBUFFER_OFFSETS_PROGRAM,
-} from './irradianceField/offsetsWgsl.ts'
+} from './diffuseGrid/offsetsWgsl.ts'
 export { CITY_REACH, cityPool, markedCells, queueFor, simulatedPool } from './pool/pool.fixture.ts'
 export { MARK_HAIR_SHADER } from './pool/poolMarkHairWgsl.ts'
 export { POOL_FINISH_SHADER, POOL_SHADER } from './pool/poolWgsl.ts'
 export { createGpuBounceProbes } from './probes/probes.ts'
-export { imageProgram } from './reservoirGather/imageWgsl.ts'
-export { resampleProgram } from './reservoirGather/resampleWgsl.ts'
-export { reservoirTraceProgram } from './reservoirGather/traceWgsl.ts'
-export { resetYoungTiles } from './screen/encode.ts'
-export { placeScreenProbes, traceScreenProbes } from './screen/frame.ts'
-export { SP_QUANTIZE } from './screen/gatherWgsl.ts'
-export { passRanks } from './screen/groupParts.ts'
-export type { ScreenProbeInputs } from './screen/groupParts.ts'
-export { createScreenProbeGroups } from './screen/groups.ts'
+export { imageProgram } from './resampledGather/imageWgsl.ts'
+export { resampleProgram } from './resampledGather/resampleWgsl.ts'
+export { reservoirTraceProgram } from './resampledGather/traceWgsl.ts'
+export { resetYoungTiles } from './viewProbes/encode.ts'
+export { placeViewProbes, traceViewProbes } from './viewProbes/frame.ts'
+export { SP_QUANTIZE } from './viewProbes/gatherWgsl.ts'
+export { passRanks } from './viewProbes/groupParts.ts'
+export type { ViewProbeInputs } from './viewProbes/groupParts.ts'
+export { createViewProbeGroups } from './viewProbes/groups.ts'
 export {
   probeLitCompactLayout,
   probeLitDirectLayout,
@@ -111,14 +111,14 @@ export {
   probeLitKey,
   probeLitMaker,
   probeLitSceneLayout,
-} from './screen/hitLitKernels.ts'
+} from './viewProbes/hitShadedKernels.ts'
 export {
   probeLitCompactProgram,
   probeLitDirectProgram,
   probeLitFinishProgram,
-} from './screen/hitLitWgsl.ts'
-export { IMAGE_READS } from './screen/imageReads.fixture.ts'
-export { raysEntries, raysShader } from './screen/importanceWgsl.ts'
+} from './viewProbes/hitShadedWgsl.ts'
+export { IMAGE_READS } from './viewProbes/imageReads.fixture.ts'
+export { raysEntries, raysShader } from './viewProbes/importanceWgsl.ts'
 export {
   CLASSIFIED_POINTS,
   INTEGRATE_BINDINGS,
@@ -126,69 +126,69 @@ export {
   integrateShader,
   TILE_OVERFLOW_BINDINGS,
   tileShader,
-} from './screen/integratePassWgsl.ts'
-export { SP_DIFFUSE_METHOD, SP_ROUGH_LERP, spIntegrate } from './screen/integrateWgsl.ts'
-export { screenProbeKernelsOf } from './screen/kernelStore.ts'
+} from './viewProbes/integratePassWgsl.ts'
+export { SP_DIFFUSE_METHOD, SP_ROUGH_LERP, spIntegrate } from './viewProbes/integrateWgsl.ts'
+export { viewProbeKernelsOf } from './viewProbes/kernelStore.ts'
 export {
   kernelShapeOf,
   mipLevelOf,
   occlusionSource,
   raysKey,
-  screenProbeSources,
+  viewProbeSources,
   shapeKey,
   tracedSceneKernel,
-} from './screen/kernels.ts'
-export type { ScreenProbeKernels } from './screen/kernels.ts'
-export { meshStageKernel } from './screen/meshStageKernel.ts'
-export { screenProbeFlags } from './screen/modeFlags.ts'
+} from './viewProbes/kernels.ts'
+export type { ViewProbeKernels } from './viewProbes/kernels.ts'
+export { meshStageKernel } from './viewProbes/meshStageKernel.ts'
+export { viewProbeFlags } from './viewProbes/modeFlags.ts'
 export {
   OCCLUSION_TRIANGLES_OVERFLOW_BINDING,
   occlusionTrianglesEntries,
   occlusionTrianglesProgram,
-} from './screen/occlusionTrianglesWgsl.ts'
+} from './viewProbes/occlusionTrianglesWgsl.ts'
 export {
   OCCLUSION_OVERFLOW_BINDING,
   occlusionShader,
   SP_OCCLUSION_CELLS,
-} from './screen/occlusionWgsl.ts'
-export { createScreenProbeParams, probeHistoryMost } from './screen/params.ts'
-export { placeShader } from './screen/placeWgsl.ts'
-export { probeFilterShader } from './screen/probeFilterWgsl.ts'
-export { PROBE_TILE_SIDE } from './screen/probeTileWgsl.ts'
-export { spProbeRecords, spProbeWord, spSurface, spWeights } from './screen/probesWgsl.ts'
+} from './viewProbes/occlusionWgsl.ts'
+export { createViewProbeParams, probeHistoryMost } from './viewProbes/params.ts'
+export { placeShader } from './viewProbes/placeWgsl.ts'
+export { probeFilterShader } from './viewProbes/probeFilterWgsl.ts'
+export { PROBE_TILE_SIDE } from './viewProbes/probeTileWgsl.ts'
+export { spProbeRecords, spProbeWord, spSurface, spWeights } from './viewProbes/probesWgsl.ts'
 export {
-  createScreenProbeResources,
-  screenProbeBytes,
+  createViewProbeResources,
+  viewProbeBytes,
   youngWordsBytes,
-} from './screen/resources.ts'
-export type { ScreenProbeResources } from './screen/resources.ts'
-export { screenDataShader } from './screen/screenDataWgsl.ts'
-export { groupSpan, spatialFilterShader } from './screen/spatialWgsl.ts'
-export { screenStageShader } from './screen/stageShader.ts'
-export { stochasticShader } from './screen/stochasticWgsl.ts'
-export { temporalEntries, temporalShader } from './screen/temporalWgsl.ts'
-export { traceMeshShader } from './screen/traceMeshWgsl.ts'
+} from './viewProbes/resources.ts'
+export type { ViewProbeResources } from './viewProbes/resources.ts'
+export { screenDataShader } from './viewProbes/screenDataWgsl.ts'
+export { groupSpan, spatialFilterShader } from './viewProbes/spatialWgsl.ts'
+export { screenStageShader } from './viewProbes/stageShader.ts'
+export { stochasticShader } from './viewProbes/stochasticWgsl.ts'
+export { temporalEntries, temporalShader } from './viewProbes/temporalWgsl.ts'
+export { traceMeshShader } from './viewProbes/traceMeshWgsl.ts'
 export {
   TRACE_SCENE_BINDINGS,
   TRACE_SCENE_HIT,
   traceMeshSceneEntries,
   traceSceneEntries,
   traceSceneShader,
-} from './screen/traceSceneWgsl.ts'
+} from './viewProbes/traceSceneWgsl.ts'
 export {
   traceTracedEntries,
   traceTracedSceneEntries,
   traceTracedShader,
-} from './screen/traceTracedWgsl.ts'
-export { traceScreenShader } from './screen/traceWgsl.ts'
-export { admitYoungWords, ensureScreenProbeView } from './screen/view.ts'
+} from './viewProbes/traceTracedWgsl.ts'
+export { traceScreenShader } from './viewProbes/traceWgsl.ts'
+export { admitYoungWords, ensureViewProbeView } from './viewProbes/view.ts'
 export {
   YOUNG_BINDINGS,
   YOUNG_COPY_BINDINGS,
   youngCopyShader,
   youngShader,
-} from './screen/youngWgsl.ts'
-export { filterGiProgram } from './translucencyGi/filterWgsl.ts'
-export { integrateGiProgram } from './translucencyGi/integrateWgsl.ts'
-export { MARK_GI_PROGRAM } from './translucencyGi/markWgsl.ts'
-export { traceGiEntries, traceGiProgram } from './translucencyGi/traceWgsl.ts'
+} from './viewProbes/youngWgsl.ts'
+export { filterGiProgram } from './translucentBounce/filterWgsl.ts'
+export { integrateGiProgram } from './translucentBounce/integrateWgsl.ts'
+export { MARK_GI_PROGRAM } from './translucentBounce/markWgsl.ts'
+export { traceGiEntries, traceGiProgram } from './translucentBounce/traceWgsl.ts'

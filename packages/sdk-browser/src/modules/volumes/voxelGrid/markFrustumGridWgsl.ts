@@ -40,7 +40,7 @@ fn vgSphereMeetsCell(centre:vec3f,radius:f32,cell:vec3f)->bool{
 }
 
 @compute @workgroup_size(4,4,4)
-fn markTopLevelGridVoxelsForFrustumGrid(@builtin(global_invocation_id) id:vec3u){
+fn markHighGridCellsForViewGrid(@builtin(global_invocation_id) id:vec3u){
  if(any(vec3i(id)>=params.resolution)){return;}
  let index=vgLinearIndex(id,params.resolution);
  var cells=topLevel[index]&7u;

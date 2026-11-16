@@ -1,13 +1,13 @@
 // What a held frame publishes of its cull and shadows: a cut page waiting for its bytes forbids
-// holding, and the shadow counters keep the virtual shadow maps' public names (`holdMetrics.test.ts`).
+// holding, and the shadow counters keep the paged shadow maps' public names (`holdMetrics.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { holdWebgpuFrame } from './hold.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { drawFinalImage } from './hold.fixture.ts'
 import { heldFrame } from './holdMetrics.fixture.ts'
-import { VSM_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
-import { VSM_PROJECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import { PAGED_SHADOW_PROJECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
 test('a cut page waiting for its bytes forbids holding the frame', () => {
   const { rt, device } = heldFrame()
@@ -22,11 +22,11 @@ test('a cut page waiting for its bytes forbids holding the frame', () => {
   assert.equal(holdWebgpuFrame(rt, device), true)
 })
 
-test("the shadow counters of a frame are the virtual shadow maps', under their public names", () => {
+test("the shadow counters of a frame are the paged shadow maps', under their public names", () => {
   const { rt, timing } = heldFrame()
   const lights = rt.lights as unknown as Record<string, unknown>
-  assert.equal(metricsOf(rt).shadowVsmLights, null, 'no virtual shadow maps yet')
-  lights.vsm = {
+  assert.equal(metricsOf(rt).shadowPagedMapLights, null, 'no paged shadow maps yet')
+  lights.pagedShadow = {
     res: { bytes: 4096 },
     countersOn: true,
     overflow: { recent: () => 0 },
@@ -46,32 +46,32 @@ test("the shadow counters of a frame are the virtual shadow maps', under their p
     },
   }
   const passes: { name: string; gpuMs: number | null }[] = [
-    { name: `${VSM_PASS_PREFIX}markPagesFromPixels`, gpuMs: 0.25 },
-    { name: `${VSM_PASS_PREFIX}render.raster`, gpuMs: 1 },
-    { name: `${VSM_PASS_PREFIX}render.cull`, gpuMs: 0.5 },
-    { name: VSM_PROJECTION_PASS, gpuMs: null },
+    { name: `${PAGED_SHADOW_PASS_PREFIX}markPagesFromPixels`, gpuMs: 0.25 },
+    { name: `${PAGED_SHADOW_PASS_PREFIX}render.raster`, gpuMs: 1 },
+    { name: `${PAGED_SHADOW_PASS_PREFIX}render.cull`, gpuMs: 0.5 },
+    { name: PAGED_SHADOW_PROJECTION_PASS, gpuMs: null },
   ]
   timing.lastGpuPassMs = { ...timing.lastGpuPassMs, passes }
-  // The stage times are named per stage (`vsmFrameMetrics`), a record the metrics type leaves open.
+  // The stage times are named per stage (`pagedShadowFrameMetrics`), a record the metrics type leaves open.
   const metrics = metricsOf(rt) as ReturnType<typeof metricsOf> & Record<string, number | null>
   assert.deepEqual(
     [
-      metrics.shadowVsmLights,
-      metrics.shadowVsmMaps,
-      metrics.shadowVsmPagesRequested,
-      metrics.shadowVsmPagesAllocated,
-      metrics.shadowVsmPagesCached,
-      metrics.shadowVsmPagesRendered,
-      metrics.shadowVsmPagesEmpty,
-      metrics.shadowVsmPagesWpoConsidered,
-      metrics.shadowVsmFreePages,
-      metrics.shadowVsmLodBias,
-      metrics.shadowVsmProjectionPasses,
+      metrics.shadowPagedMapLights,
+      metrics.shadowPagedMapMaps,
+      metrics.shadowPagedMapPagesRequested,
+      metrics.shadowPagedMapPagesAllocated,
+      metrics.shadowPagedMapPagesCached,
+      metrics.shadowPagedMapPagesRendered,
+      metrics.shadowPagedMapPagesEmpty,
+      metrics.shadowPagedMapPagesWpoConsidered,
+      metrics.shadowPagedMapFreePages,
+      metrics.shadowPagedMapLodBias,
+      metrics.shadowPagedMapProjectionPasses,
     ],
     [2, 17, 211, 64, 147, 6, 12, 3, 4032, 0, 2],
   )
   assert.deepEqual(
-    [metrics.shadowVsmMarkingMs, metrics.shadowVsmRenderMs, metrics.shadowVsmProjectionMs],
+    [metrics.shadowPagedMapMarkingMs, metrics.shadowPagedMapRenderMs, metrics.shadowPagedMapProjectionMs],
     [0.25, 1.5, null],
     'stage times summed per stage; an untimed pass says nothing',
   )

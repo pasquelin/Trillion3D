@@ -7,19 +7,19 @@ import {
   probeQueueShapeFor,
   probeQueueShapeOf,
 } from './contracts.ts'
-import { DEFAULT_SCREEN_PROBE_LEVEL, SCREEN_PROBE_LEVEL_KNOBS } from './screenProbeLevels.ts'
-import { screenProbeSettings } from './screenProbeOptions.fixture.ts'
+import { DEFAULT_VIEW_PROBE_LEVEL, VIEW_PROBE_LEVEL_KNOBS } from './viewProbeLevels.ts'
+import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
 import { REFLECTION_RULES, resolveReflections } from '../contracts/reflectionOptions.ts'
 import { resolveSettings, type SettingRule } from '../contracts/settingRules.ts'
 
 /** The probes a frame queues for `budget`, at the temporary atlas's factor the settings default to. */
 const probeQueueFor = (budget: number) =>
-  queueFor(budget, screenProbeSettings().cache.temporaryAtlasDownsample)
+  queueFor(budget, viewProbeSettings().cache.temporaryAtlasDownsample)
 
 test('the temporary atlas’s factor defaults to 6, and the settings carry the one a host names', () => {
-  assert.equal(screenProbeSettings().cache.temporaryAtlasDownsample, 6)
+  assert.equal(viewProbeSettings().cache.temporaryAtlasDownsample, 6)
   assert.equal(
-    screenProbeSettings({ screenProbeRadianceCacheTemporaryAtlasDownsampleFactor: 12 }).cache
+    viewProbeSettings({ viewProbeProbeCacheTemporaryAtlasDownsampleFactor: 12 }).cache
       .temporaryAtlasDownsample,
     12,
   )
@@ -66,24 +66,24 @@ test('a pool of its own is a row a power of two wide of as many rows as hold the
 })
 
 test('the update speed scales the budget the levels hold, within its range', () => {
-  const budget = (options: object) => screenProbeSettings(options).cache.budget
+  const budget = (options: object) => viewProbeSettings(options).cache.budget
   // The levels' own rows, at the default update speed: 100, 150 and 350 probes.
   assert.equal(
     budget({}),
-    SCREEN_PROBE_LEVEL_KNOBS[DEFAULT_SCREEN_PROBE_LEVEL as 'ultra'].radianceProbeBudget,
+    VIEW_PROBE_LEVEL_KNOBS[DEFAULT_VIEW_PROBE_LEVEL as 'ultra'].radianceProbeBudget,
   )
-  assert.equal(budget({ screenProbes: 'cinematic' }), 350)
+  assert.equal(budget({ viewProbes: 'cinematic' }), 350)
   // The fastest update speed on the greatest row is the greatest budget, and it is not held back: 1 400 maps name 5 600 probes, a block of
   // 43 rows of 128 (the side of 74 probes, floored, laid in rows of the next power of two).
-  const greatest = budget({ screenProbes: 'cinematic', screenProbeUpdateSpeed: 4 })
+  const greatest = budget({ viewProbes: 'cinematic', viewProbeUpdateSpeed: 4 })
   assert.equal(greatest, 1400)
   assert.equal(probeQueueFor(greatest), 128 * 43)
-  assert.equal(budget({ screenProbes: 'cinematic', screenProbeUpdateSpeed: 100 }), greatest)
+  assert.equal(budget({ viewProbes: 'cinematic', viewProbeUpdateSpeed: 100 }), greatest)
 })
 
-/** The reflections' settings the options give, over the screen probes' the options give too. */
+/** The reflections' settings the options give, over the view probes' the options give too. */
 const reflections = (options: object) =>
-  resolveReflections(resolveSettings(REFLECTION_RULES, options), screenProbeSettings(options))
+  resolveReflections(resolveSettings(REFLECTION_RULES, options), viewProbeSettings(options))
 
 test('the reflections trace with the reference’s budgets: 50 screen iterations, a far trace of 16 steps and 2 000 m, the scene marched through the field', () => {
   const values = resolveSettings(REFLECTION_RULES, {})
@@ -91,13 +91,13 @@ test('the reflections trace with the reference’s budgets: 50 screen iterations
   assert.equal(values.reflectionDistantScreenSteps, 16)
   assert.equal(values.reflectionDistantScreenDistance, 2000)
   assert.equal(values.reflectionDistantScreenTraces, true)
-  // The scene trace is the screen probes' switch, and marches the field wherever the level traces.
+  // The scene trace is the view probes' switch, and marches the field wherever the level traces.
   const settings = reflections({})
   assert.deepEqual([settings.sceneTraces, settings.marchesField], [true, true])
   assert.deepEqual(
     [
-      reflections({ screenProbeSceneTraces: false }).sceneTraces,
-      reflections({ screenProbeSceneTraces: false }).marchesField,
+      reflections({ viewProbeSceneTraces: false }).sceneTraces,
+      reflections({ viewProbeSceneTraces: false }).marchesField,
     ],
     [false, false],
   )
@@ -155,10 +155,10 @@ test('the reflections have the reference’s levels: off, then the rows medium, 
     'a ray every pixel: the reference’s default row',
   )
   assert.deepEqual(rows({ reflectionQuality: 'medium' }), ['medium', true, 2, 3, 1])
-  // The medium level is the screen's reflections alone: no scene march, no far trace, no radiance cache.
+  // The medium level is the screen's reflections alone: no scene march, no far trace, no probe cache.
   const medium = reflections({ reflectionQuality: 'medium' })
   assert.deepEqual(
-    [medium.screenTraces, medium.sceneTraces, medium.distantTraces, medium.radianceCache],
+    [medium.screenTraces, medium.sceneTraces, medium.distantTraces, medium.probeCache],
     [true, false, false, false],
   )
   assert.equal(medium.marchesField, false)
@@ -186,7 +186,7 @@ test('the reflections have the reference’s levels: off, then the rows medium, 
   assert.equal(front({ reflectionQuality: 'cinematic' }), true)
   assert.equal(front({ reflectionQuality: 'cinematic', reflectionFrontLayer: false }), true)
   assert.equal(front({ reflectionQuality: 'off', reflectionFrontLayer: true }), false)
-  // The far trace needs the screen trace, the radiance cache on or off: the rays that read the
+  // The far trace needs the screen trace, the probe cache on or off: the rays that read the
   // cache cast none, which the trace tells ray by ray; the lit image of a scene hit needs the
   // screen trace unless asked for always.
   assert.equal(reflections({}).distantTraces, true, 'a mirror’s ray never reads the cache')

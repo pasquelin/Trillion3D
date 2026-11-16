@@ -1,11 +1,11 @@
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
-import { vsmConsumerWgsl } from '../../../lighting/direct/vsmConsumerWgsl.ts'
+import { pagedShadowConsumerWgsl } from '../../../lighting/direct/pagedShadowConsumerWgsl.ts'
 import { directLightWgsl } from '../../../lighting/direct/lightWgsl.ts'
 import { VOLUME_LAMP_WGSL } from '../../../lighting/direct/lampSeenWgsl.ts'
 import { lightStrengthWgsl } from '../../../lighting/direct/lightStrengthWgsl.ts'
 import { TILE_SLICE_WGSL } from '../../../lighting/direct/lightingWgsl.ts'
-import { vsmFragmentSampleWgsl } from '../../../lighting/direct/shadowTraceWgsl.ts'
-import { VSM_TRACE_KINDS_SUN } from '../../../lighting/shadows/vsm/trace/traceWgsl.ts'
+import { pagedShadowFragmentSampleWgsl } from '../../../lighting/direct/shadowTraceWgsl.ts'
+import { PAGED_SHADOW_TRACE_KINDS_SUN } from '../../../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
 import { cloudShadowReadWgsl } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { VIEW_SLOT } from '../../../lighting/atmosphere/layout.ts'
 import { skyLightDiffuseWgsl } from '../skyLight/read.ts'
@@ -30,7 +30,7 @@ import {
  *   the cloud starts at, and steps one sample at a time over empty air (the table's texels must
  *   not show through a variable step).
  * - The sun's opaque shadow: the light of the first light at a sample is its share the shadow maps
- *   let through, read as a blend reads them (\`vsmSampleFactor\`: one sample of the sun's map at the
+ *   let through, read as a blend reads them (\`pagedShadowSampleFactor\`: one sample of the sun's map at the
  *   sample's point, no ray start, no bias), where the sun's channel is given.
  * - The lamps: the lamps of the view's light grid cell of the sample, each with the light a point of
  *   a medium sees of it (\`volumeLamp\`: a lamp's range, inverse square and cone, a rectangle's form
@@ -99,7 +99,7 @@ const OPAQUE_SHADOW = `
 fn cloudOpaqueShadow(rel:vec3f)->f32{
  let channel=cloudTrace.options.w;
  if(channel==0xFFFFFFFFu){return 1.0;}
- return vsmSampleFactor(channel,cloudOrigin+rel*CLOUD_CM_TO_M);
+ return pagedShadowSampleFactor(channel,cloudOrigin+rel*CLOUD_CM_TO_M);
 }`
 const NO_OPAQUE_SHADOW = 'fn cloudOpaqueShadow(rel:vec3f)->f32{return 1.0;}'
 
@@ -188,10 +188,10 @@ const emptySpaceOf = (p: CloudTraceKey) =>
 export const cloudTraceExtraWgsl = (p: CloudTraceKey) => {
   const uses: WgslDecl[] = [CLOUD_POINT_WGSL]
   if (p.opaqueShadow) {
-    const vsm = B.vsm
+    const pagedShadow = B.pagedShadow
     uses.push(
-      vsmConsumerWgsl(vsm, G),
-      vsmFragmentSampleWgsl(vsm.pool, B.vsmView, VSM_TRACE_KINDS_SUN, G),
+      pagedShadowConsumerWgsl(pagedShadow, G),
+      pagedShadowFragmentSampleWgsl(pagedShadow.pool, B.pagedShadowView, PAGED_SHADOW_TRACE_KINDS_SUN, G),
     )
   }
   if (p.localLights)

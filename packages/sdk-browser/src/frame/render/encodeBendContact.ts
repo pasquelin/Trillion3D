@@ -125,7 +125,7 @@ function writeWhole(into: Marched, width: number, height: number) {
  *  written into the spare record and slid into its place among the local lights by distance, the
  *  first of equals kept first: nothing made. */
 function marchedLights(
-  plan: NonNullable<NonNullable<NonNullable<WebgpuPagesRuntime['lights']>['vsm']>['plan']>,
+  plan: NonNullable<NonNullable<NonNullable<WebgpuPagesRuntime['lights']>['pagedShadow']>['plan']>,
   store: LightStore,
   cam: EngineCamera,
   width: number,
@@ -277,7 +277,7 @@ export function encodeBendContactShadows(
   const { gpu } = rt
   const store = rt.lights?.store
   const flags = gpu?.surfaces?.views()[FLAGS_VIEW]
-  const plan = rt.lights?.vsm?.plan
+  const plan = rt.lights?.pagedShadow?.plan
   // The shadows' code marches them; a plan is its own, so none while it is absent.
   const code = shadowsCode()
   if (

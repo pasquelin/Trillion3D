@@ -1,15 +1,15 @@
-// The words that carry an object's lighting channels and marks, each in the bits above the ones below it and none in another's: the
+// The words that carry an object's light groups and marks, each in the bits above the ones below it and none in another's: the
 // placement's switches, the page's marks, the surface flags, the translucent items' flags and the triangle word the blend stage hands
 // its fragments, and what an item's flags and a triangle word leave for the next fact. One test over all the carriers: a shift moved
 // without the others breaks it, naming the carriers that now overlap.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ALL_LIGHTING_CHANNELS_MASK,
-  LIGHTING_CHANNEL_COUNT,
-  storedLightingChannels,
-} from '../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
-import { LIGHTING_CHANNELS_WGSL } from '../lighting/lightingChannelsWgsl.ts'
+  ALL_LIGHT_GROUPS_MASK,
+  LIGHT_GROUP_COUNT,
+  storedLightGroups,
+} from '../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import { LIGHT_GROUPS_WGSL } from '../lighting/lightGroupsWgsl.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { lightChannelsOf } from '../lighting/direct/lightReachWgsl.ts'
@@ -58,15 +58,15 @@ import {
   TRI_CHANNELS_BITS,
   TRI_CHANNELS_SHIFT,
   TRI_HOLDOUT_SHIFT,
-  TRI_LIGHTING_CHANNELS_SHIFT,
+  TRI_LIGHT_GROUPS_SHIFT,
   TRI_RESPONSIVE_SHIFT,
 } from '../blend/vertexReadsWgsl.ts'
 import { RESPONSIVE_BITS } from './types.ts'
 import { VIS_TRIANGLE_BITS } from './visWords.ts'
 
 const bits = (count: number, shift: number) => (2 ** count - 1) * 2 ** shift
-/** The lighting channels sit right above the contact shadow's bit in the surface flags. */
-const LIGHTING_CHANNELS_SURFACE_SHIFT = Math.log2(NO_CONTACT_SHADOW_SURFACE_FLAG) + 1
+/** The light groups sit right above the contact shadow's bit in the surface flags. */
+const LIGHT_GROUPS_SURFACE_SHIFT = Math.log2(NO_CONTACT_SHADOW_SURFACE_FLAG) + 1
 
 /** That no two of `fields` (by name, the mask of each) share a bit and each lies in 32 bits. */
 function disjoint(carrier: string, fields: Record<string, number>) {
@@ -116,7 +116,7 @@ test('the surface flags: the marks of the page sit apart from the model, the spe
     distanceField: DISTANCE_FIELD_REPRESENTATION_FLAG,
     specular: SPECULAR_FLAG_MASK,
     noContact: NO_CONTACT_SHADOW_SURFACE_FLAG,
-    channels: bits(LIGHTING_CHANNEL_COUNT, LIGHTING_CHANNELS_SURFACE_SHIFT),
+    channels: bits(LIGHT_GROUP_COUNT, LIGHT_GROUPS_SURFACE_SHIFT),
     firstPerson: FIRST_PERSON_SURFACE_FLAG,
     pixelModel: PIXEL_MODEL_MASK * 2 ** PIXEL_MODEL_SHIFT,
     holdout: HOLDOUT_SURFACE_FLAG,
@@ -128,16 +128,16 @@ test('a translucent item’s flags, each above the one below, the HLOD index las
     row: ITEM_FLAG_BITS,
     responsive: bits(RESPONSIVE_BITS, ITEM_RESPONSIVE_SHIFT),
     holdout: ITEM_HOLDOUT,
-    channels: bits(LIGHTING_CHANNEL_COUNT, ITEM_CHANNELS_SHIFT),
+    channels: bits(LIGHT_GROUP_COUNT, ITEM_CHANNELS_SHIFT),
     hlod: ITEM_HLOD.mask * 2 ** ITEM_HLOD.shift,
   })
 })
 
-test('the triangle word: the rank, the maps’ channels, the lighting channels, the responsiveness, the holdout bit', () => {
+test('the triangle word: the rank, the maps’ channels, the light groups, the responsiveness, the holdout bit', () => {
   disjoint('triangle word', {
     rank: bits(VIS_TRIANGLE_BITS, 0),
     mapChannels: bits(TRI_CHANNELS_BITS, TRI_CHANNELS_SHIFT),
-    lightingChannels: bits(LIGHTING_CHANNEL_COUNT, TRI_LIGHTING_CHANNELS_SHIFT),
+    lightGroups: bits(LIGHT_GROUP_COUNT, TRI_LIGHT_GROUPS_SHIFT),
     responsive: bits(RESPONSIVE_BITS, TRI_RESPONSIVE_SHIFT),
     holdout: 2 ** TRI_HOLDOUT_SHIFT,
   })
@@ -145,7 +145,7 @@ test('the triangle word: the rank, the maps’ channels, the lighting channels, 
 
 test('every carrier decodes its stored bits to the same mask: the one `storedToChannels`, each carrier shifting alone', () => {
   const { storedToChannels } = shaderRun<{ storedToChannels: (stored: number) => number }>(
-    wgslModule(LIGHTING_CHANNELS_WGSL),
+    wgslModule(LIGHT_GROUPS_WGSL),
     ['storedToChannels'],
     {},
   )
@@ -159,10 +159,10 @@ test('every carrier decodes its stored bits to the same mask: the one `storedToC
     ['lightChannelsOf'],
     {},
   )
-  for (let mask = 0; mask <= ALL_LIGHTING_CHANNELS_MASK; mask++) {
-    const stored = storedLightingChannels(mask)
+  for (let mask = 0; mask <= ALL_LIGHT_GROUPS_MASK; mask++) {
+    const stored = storedLightGroups(mask)
     assert.equal(storedToChannels(stored), mask, `stored ${stored}`)
-    assert.equal(ofFlags(stored * 2 ** LIGHTING_CHANNELS_SURFACE_SHIFT + SURFACE_MODEL_MASK), mask)
+    assert.equal(ofFlags(stored * 2 ** LIGHT_GROUPS_SURFACE_SHIFT + SURFACE_MODEL_MASK), mask)
     const word = (stored << LIGHT_CHANNELS_SHIFT) + (LIGHT_SHADOWED.dynamic << LIGHT_SHADOWED_SHIFT)
     assert.equal(ofLight({ params: [kindLane(word), 0, 0, 0] }), mask)
   }

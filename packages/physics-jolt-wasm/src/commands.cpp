@@ -29,7 +29,7 @@ bool namesBody(uint32_t op) {
 /** Adds in one batch past which the broad phase is rebuilt after it. */
 constexpr uint32_t BULK_ADDS = 256;
 
-/// A dynamic body's mass modifiers, as Unreal's `BodyInstance` gives them (`BodyUtils.cpp`
+/// A dynamic body's mass modifiers, as Unreal's `BodyInstance` gives them (
 /// ApplyMassPropertiesModifiers): its inertia as if its shape were stretched by `scale` along the
 /// body's axes at the same mass (Chaos `ScaleInertia`, mass not scaled); then its centre of mass
 /// moved by `offset`, the body's frame, and its inertia taken about it by the parallel-axis theorem

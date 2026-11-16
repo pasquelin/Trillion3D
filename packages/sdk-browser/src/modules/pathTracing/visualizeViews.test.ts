@@ -101,12 +101,12 @@ test('the view’s flags say what the trace keeps: the field of the views only i
   assert.equal(capture('TriangleID'), PT_CAPTURE.triangle)
   assert.equal(capture('InstanceID'), PT_CAPTURE.instance)
   assert.equal(capture('ClusterID'), PT_CAPTURE.cluster)
-  assert.equal(capture('LightingChannelMask'), PT_CAPTURE.channels)
+  assert.equal(capture('LightGroupMask'), PT_CAPTURE.channels)
   assert.equal(capture('Roughness'), PT_CAPTURE.none)
   assert.deepEqual(Object.keys(PT_CAPTURED_VIEW).sort(), [
     'ClusterID',
     'InstanceID',
-    'LightingChannelMask',
+    'LightGroupMask',
     'TriangleID',
   ])
   const without = viewFlagsOf(

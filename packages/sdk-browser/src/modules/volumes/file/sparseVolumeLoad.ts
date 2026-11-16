@@ -53,7 +53,7 @@ function parsedVolumes(bytes: Uint8Array, { volumes }: SparseVolumesSection): Sp
 /**
  * THE VOLUMES OF A CACHE (`sparseVolumes.bin`, the manifest's `sparseVolumes` section): the file read
  * once beside the manifest (`readSidecar`) at the first call of the reader, which the frame makes
- * only while a heterogeneous volume its module draws is declared, and again after `forget`. A cache
+ * only while a density volume its module draws is declared, and again after `forget`. A cache
  * whose scene cites no volume has neither the section nor the file: no reader, and nothing is read.
  */
 export function sparseVolumesReader(

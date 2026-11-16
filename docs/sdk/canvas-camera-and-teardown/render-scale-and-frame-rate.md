@@ -19,7 +19,7 @@ temporal antialiasing rebuilds the image.
   the frames are begun 30 a second's interval apart at the least, as the aim begins them below —
   never a faster fraction of it the pace's costs allow, which held the frames' submits and ran the
   device back to back —; a step down begins the pace again at that interval, the costs of the
-  scale it left dropped. Each step restarts what is kept at the drawn size — the screen probes'
+  scale it left dropped. Each step restarts what is kept at the drawn size — the view probes'
   history: the indirect light gathers again from its first image, a few images of grain —; the
   temporal antialiasing's history, kept at the display's size, reprojects through it. The panel's
   budget is 30 a second's interval while the guard holds the scale down. It never acts where the

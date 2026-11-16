@@ -7,7 +7,7 @@ import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
-import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
+import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 import { skyLightReadOf, skyLightStateOf } from '../../../frame/render/skyLightState.ts'
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
@@ -33,7 +33,7 @@ import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
 import {
   sceneRaysOf,
   type SceneRays,
-} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+} from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import {
   encodeSkyLightDenoise,
   skyLightImageWeight,
@@ -106,7 +106,7 @@ function skyLightTracedPlan(rt: WebgpuPagesRuntime): SkyLightTracedPlan | undefi
   const settings = skyLightTracedSettings(rt)
   if (!device || !hdrView || !skyLightTracedWanted(rt, settings)) return undefined
   const lightView = reflectionLightView(rt)
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
+  const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   if (!lightView || !rays || !rt.gpu.reflection || !rt.gpu.surfaces || !rt.vis.gpuHiz?.depth())
     return undefined
   // The pixel's shading model is read from the light buffer and the toon buffer the lit passes read this image.

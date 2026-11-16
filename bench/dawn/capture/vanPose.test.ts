@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { f64WordsInto } from '../../../packages/math/src/float/bits.ts'
-import type { MeshDistanceField } from '../../../packages/sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../packages/sdk-core/src/lighting/distanceFieldFile.ts'
 import {
   OBJECT_BOUNDS_STRIDE,
   OBJECT_DATA_STRIDE,
@@ -119,7 +119,7 @@ test("a placement's records read back where the engine writes them: centre, volu
     max: [1, 2, 1],
     mostlyTwoSided: false,
     mips: [{ indirectionSize: [4, 4, 4] }],
-  } as unknown as MeshDistanceField
+  } as unknown as MeshField
   const source = { world: worldOf([3.5, 0, -41.23], 1), field, asset: 5, instance: 33, flags: 16 }
   const boundsBytes = OBJECT_BOUNDS_STRIDE * 16,
     dataBytes = OBJECT_DATA_STRIDE * 16
@@ -137,7 +137,7 @@ test("a placement's records read back where the engine writes them: centre, volu
   assert.deepEqual([volume.instance, volume.asset], [33, 5])
 })
 
-test("the probe's words: each sample's eleven, then the root's mesh cards", () => {
+test("the probe's words: each sample's eleven, then the root's mesh imprints", () => {
   const words = new Uint32Array(PROBE_BYTES / 4)
   const floats = new Float32Array(words.buffer)
   const at = 2 * 11
@@ -150,7 +150,7 @@ test("the probe's words: each sample's eleven, then the root's mesh cards", () =
   words.set([41, 51], tail)
   floats.set([350, 0, -4000], tail + 2)
   words.set([7, 6], tail + 5)
-  const { samples, cards } = probeOf(words.buffer, PROBE_OFFSETS)
+  const { samples, imprints } = probeOf(words.buffer, PROBE_OFFSETS)
   assert.deepEqual(samples[2], {
     s: -15,
     distance: -15,
@@ -159,20 +159,20 @@ test("the probe's words: each sample's eleven, then the root's mesh cards", () =
     toward: 12.5,
     weight: 0.75,
     instance: 33,
-    card: 210,
+    imprint: 210,
     away: -1,
   })
-  assert.deepEqual(cards, {
+  assert.deepEqual(imprints, {
     placement: 41,
-    meshCards: 51,
+    meshImprints: 51,
     origin: [350, 0, -4000],
     first: 7,
     count: 6,
-    cardCentre: [0, 0, 0],
+    imprintCentre: [0, 0, 0],
   })
 })
 
-/** A read of a root moving half a metre an image along −z, the raster and the cards level with
+/** A read of a root moving half a metre an image along −z, the raster and the imprints level with
  *  (e), the field's records and its surface one image behind. */
 function lagging(): { cpu: CpuPose; gpu: GpuPose } {
   const world = worldOf([3.5, 0, -40])
@@ -198,7 +198,7 @@ function lagging(): { cpu: CpuPose; gpu: GpuPose } {
         now: [350, 100, -4000],
       },
     ],
-    cache: { id: 41, world: [3.5, 0, -40], meshCards: 51, localToWorld: worldOf([350, 0, -4000]) },
+    cache: { id: 41, world: [3.5, 0, -40], meshImprints: 51, localToWorld: worldOf([350, 0, -4000]) },
     line: { origin: [350, 100, -3800], normal: [0, 0, 1] },
   }
   const centre = [350, 100, -3950]
@@ -226,16 +226,16 @@ function lagging(): { cpu: CpuPose; gpu: GpuPose } {
         toward: Math.max(s - 50, 0),
         weight: 1,
         instance: 33,
-        card: 210,
+        imprint: 210,
         away: s < 50 ? 0.01 : -1,
       })),
-      cards: {
+      imprints: {
         placement: 41,
-        meshCards: 51,
+        meshImprints: 51,
         origin: [350, 0, -4000],
         first: 7,
         count: 6,
-        cardCentre: [0, 0, 0],
+        imprintCentre: [0, 0, 0],
       },
     },
     refused: null,
@@ -257,11 +257,11 @@ test('the report says each stage in images of the motion: level +0.00, one image
     /at \(350\.00, 0\.00, -4000\.00\) cm, worldAt 77/,
   )
   const level = ["roots' double world", 'worlds table, origin', 'worlds table, matrix']
-  for (const stage of [...level, 'mesh cards 51'])
+  for (const stage of [...level, 'mesh imprints 51'])
     assert.match(line(stage), /Δ \(0\.00, 0\.00, 0\.00\) cm = \+0\.00 images/, stage)
   for (const stage of ['world as taken', 'box as taken', 'bounds centre', 'volume centre'])
     assert.match(line(stage), /Δ \(0\.00, 0\.00, 50\.00\) cm = -1\.00 images/, stage)
-  assert.match(line('gpu instance 33'), /placement 41 \(cpu 41\), mesh cards 51 \(cpu 51\)/)
+  assert.match(line('gpu instance 33'), /placement 41 \(cpu 41\), mesh imprints 51 \(cpu 51\)/)
   assert.match(line('(c) along'), /the field's surface at 50\.0 cm = -1\.00 images$/)
   assert.equal(lines.filter((l) => / \| (-1\.0|0\.0)$/.test(l)).length, PROBE_OFFSETS.length)
   assert.match(

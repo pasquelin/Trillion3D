@@ -1,5 +1,5 @@
 /**
- * THE SOFTWARE TRACE OF THE SAMPLES' RAYS: the rays the screen left (the second compacted list), marched through the global distance field
+ * THE SOFTWARE TRACE OF THE SAMPLES' RAYS: the rays the screen left (the second compacted list), marched through the world field
  * (`gdfTrace`, the engine's one, over the reads of `globalReadWgsl.ts`) from where the screen left them (the ray word's distance) to the light less a centimetre,
  * the field's surface expanded by half a voxel at each end and the march dithered by the sample's own place. A ray that meets the field shadows its sample
  * (`visible` false); the others are left as the screen found them. One thread a ray of the list. Lengths in the field's unit, the centimetre.
@@ -8,7 +8,7 @@
  */
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { globalDistanceFieldTraceWgsl } from '../../lighting/distanceField/globalTraceWgsl.ts'
+import { worldFieldTraceWgsl } from '../../lighting/distanceField/globalTraceWgsl.ts'
 import { WORLD_AT_WGSL } from '../../lighting/deferred/worldAtWgsl.ts'
 import { LIGHTS_BINDING_WGSL } from '../../lighting/deferred/lightPassWgsl.ts'
 import {
@@ -73,7 +73,7 @@ fn ${SOFTWARE_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
       WORLD_AT_WGSL,
       reflectionBindingsWgsl(REFLECTION_GROUP),
       reflectionLightViewWgsl(REFLECTION_GROUP),
-      globalDistanceFieldTraceWgsl(0, SOFTWARE_FIELD_BINDING, filterableMip),
+      worldFieldTraceWgsl(0, SOFTWARE_FIELD_BINDING, filterableMip),
       lightSampleIndex,
       lightSampleRayDistance,
       lightSampleRayUv,

@@ -16,9 +16,9 @@ export const SUN_LIGHT_MEANINGS: Readonly<Record<keyof typeof SUN_LIGHT_RULES, s
   shadowDistance:
     "Distance in metres the sun's classic shadow cascades reach (shadowVirtualEnable off), times the view's shadowDistanceScale; 0 draws none. A level's sun reaches 200, the directional light component 400.",
   castShadow: 'Whether the sun casts shadows.',
-  distanceFieldShadows:
+  fieldShadowCascade:
     "Whether the sun's distance-field cascade follows its near shadows, where the scene's meshes have distance fields; off for a level's sun, on for the component.",
-  distanceFieldShadowDistance:
+  fieldShadowDistance:
     'Distance in metres the distance-field cascade ends at; a level sets 300, the component 512.',
   shadowsAir:
     "Whether the sun's shadow also shades the air: the haze and the sky's march read it along their rays; on for a level's sun, off for the component.",

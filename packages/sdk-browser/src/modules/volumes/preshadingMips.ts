@@ -9,7 +9,7 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
- * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`, `HeterogeneousVolumesPreshadingPipeline.usf:78-102`): each voxel of a level is the level
+ * @internal THE COARSER LEVELS OF A BAKED TEXTURE (`GenerateMips3D`): each voxel of a level is the level
  * above sampled, trilinear and clamped, at the voxel's centre. The reference writes the kernel and its pass but never runs it (its baked textures hold
  * one level, so the level the setting asks for is read from the first): here the levels are made, the setting is read.
  * Bindings: 0 the level above, 1 the sampler, 2 the level written.
@@ -31,7 +31,7 @@ fn hvGenerateMips3D(@builtin(global_invocation_id) id:vec3u){
 
 /** The pipeline and the sampler of the pass, prepared once a device. */
 const passOf = oncePerDevice((device: GPUDevice) => ({
-  stage: layoutStagesOf(device, 'Trillion3D heterogeneous volume preshading mips')(
+  stage: layoutStagesOf(device, 'Trillion3D density volume preshading mips')(
     'mips',
     device.createShaderModule({ code: HV_PRESHADING_MIPS_WGSL }),
     'hvGenerateMips3D',
@@ -51,7 +51,7 @@ const passOf = oncePerDevice((device: GPUDevice) => ({
   }),
 }))
 
-/** @internal The size of a level of a texture of `size` voxels (`GenerateMips3D`, `PreshadingPipeline.cpp:1267`), and the workgroups that cover it. */
+/** @internal The size of a level of a texture of `size` voxels (`GenerateMips3D`), and the workgroups that cover it. */
 export function mipDispatchOf(size: readonly [number, number, number], level: number) {
   const resolution = size.map((side) => Math.max(side >> level, 1)) as [number, number, number]
   return {
@@ -75,7 +75,7 @@ export function encodePreshadingMips(
     const view = (mip: number) =>
       texture.createView({ dimension: '3d', baseMipLevel: mip, mipLevelCount: 1 })
     const pass = encoder.beginComputePass({
-      label: 'Trillion3D heterogeneous volume preshading mips',
+      label: 'Trillion3D density volume preshading mips',
     })
     pass.setPipeline(pipeline)
     pass.setBindGroup(

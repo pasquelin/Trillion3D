@@ -4,7 +4,7 @@ import { heldCompiles, pipelinesCompiling } from '../../lighting/deferred/compil
 import { unsettledReasons } from '../../frame/loop/unsettled.ts'
 import { everyImageTerms } from '../../frame/loop/everyImage.ts'
 import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
-import { surfaceCacheWhy } from '../../lighting/surfaceCache/frame.ts'
+import { surfaceAtlasWhy } from '../../lighting/surfaceAtlas/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   DEVICE_ANSWER,
@@ -22,7 +22,7 @@ import { nameAt } from './naming.ts'
  * still unsettled by name (`unsettled`, the decision's own mask), every term that draws the view
  * again (`everyImage`, `everyImageTerms`), the compiles in flight, the temporal pass running, the
  * hold witness (`stable`, the revisions it kept and compared, the signature of the last frame),
- * the surface cache and the lobes. A still view that never holds names the term that keeps
+ * the surface atlas and the lobes. A still view that never holds names the term that keeps
  * moving; a session without traces reads nothing.
  */
 export function traceDrawnFrame(
@@ -45,7 +45,7 @@ export function traceDrawnFrame(
     reasons: unsettledReasons(unsettled),
     taaRuns: taaRuns(rt),
     everyImage: everyImageTerms(rt),
-    surfaceCache: surfaceCacheWhy(rt),
+    surfaceAtlas: surfaceAtlasWhy(rt),
     compiling: pipelinesCompiling(rt.gpu.device),
     lobes: { blended: blendState.lobed, held: lobesHeld(rt) },
   }))

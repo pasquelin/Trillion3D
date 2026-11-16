@@ -29,7 +29,7 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   rotator: 'Turns `coordinate` about (centerX, centerY) at `speed` radians per second.',
   worldPosition: 'The world position of the point shaded.',
   cameraPosition: 'The position of the camera.',
-  objectPosition: 'The position of the object (of the light, in a light function).',
+  objectPosition: 'The position of the object (of the light, in a light pattern).',
   perInstanceRandom:
     "The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and the same at every image and in every pass, opaque or translucent — held to one of 16 384 parts, at its middle (the reference's `PerInstanceRandom`); 0 on any other object.",
   perInstanceFadeAmount:
@@ -40,7 +40,7 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
     'The colour painted on the vertices, interpolated: its outputs are rgb, r, g, b and a.',
   cameraVector: 'The unit vector from the point shaded to the camera, in the world.',
   sceneTexture:
-    "The scene texture `id` — `sceneColor`, `sceneDepth`, `customDepth`, `customStencil` or `postProcessInput0` (the image so far) — read at `uv` (the pixel's place in the image, 0 to 1, where not wired), `filtered` with bilinear weights; its outputs are rgba, r, g, b and a. The depths are in metres along the view axis, the stencil the value written by the object. Only a post-process material has scene textures.",
+    "The scene texture `id` — `sceneColor`, `sceneDepth`, `markedDepth`, `customStencil` or `postProcessInput0` (the image so far) — read at `uv` (the pixel's place in the image, 0 to 1, where not wired), `filtered` with bilinear weights; its outputs are rgba, r, g, b and a. The depths are in metres along the view axis, the stencil the value written by the object. Only a post-process material has scene textures.",
   sceneTextureSize: 'The size in pixels of the scene texture `id` (`inverse`: one over it).',
   noise:
     'A noise of `position` (the world position where not wired), the sum of `levels` noises each `levelScale` times finer and weaker than the one before, mapped from 0 to 1 to `outputMin` to `outputMax`. `filterWidth` (0) fades the levels finer than it away.',

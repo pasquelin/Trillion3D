@@ -50,7 +50,7 @@ type DagCluster = {
   transparent?: boolean
   /** A blended cluster that casts into the shadow maps (`PageRec.frosted`). */
   frosted?: boolean
-  /** A blended cluster the cards draw (`PageRec.carded`). */
+  /** A blended cluster the imprints draw (`PageRec.carded`). */
   carded?: boolean
 }
 export type DagRoot = {

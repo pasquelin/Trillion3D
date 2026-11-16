@@ -1,5 +1,5 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { globalDistanceFieldReadWgsl } from '../globalReadWgsl.ts'
+import { worldFieldReadWgsl } from '../globalReadWgsl.ts'
 import { DFAO_COMMON_WGSL } from './commonWgsl.ts'
 import { DFAO_GRID_WGSL, DFAO_VISIBILITY_WRITE_WGSL } from './gridWgsl.ts'
 import { DFAO_BINDING as B } from './layout.ts'
@@ -8,7 +8,7 @@ import { DFAO_BINDING as B } from './layout.ts'
 export const CONE_GLOBAL_GROUP = 8
 
 /**
- * THE CONES AGAINST THE GLOBAL DISTANCE FIELD (`dfaoConeGlobal`), a thread a cone-grid cell, at the cell's position carried
+ * THE CONES AGAINST THE WORLD FIELD (`dfaoConeGlobal`), a thread a cone-grid cell, at the cell's position carried
  * to the field's translated space (`gdfTranslated`): the nine cones of its
  * surface's hemisphere, each stepped through the field of the finest clipmap that holds the surface further than
  * the occlusion distance from its edge.
@@ -70,6 +70,6 @@ fn dfaoConeGlobal(@builtin(global_invocation_id) id:vec3u){
       DFAO_COMMON_WGSL,
       DFAO_GRID_WGSL,
       DFAO_VISIBILITY_WRITE_WGSL,
-      globalDistanceFieldReadWgsl(0, B.field, filterableMip),
+      worldFieldReadWgsl(0, B.field, filterableMip),
     ],
   )

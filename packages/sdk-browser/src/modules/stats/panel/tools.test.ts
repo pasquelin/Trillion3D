@@ -71,7 +71,7 @@ test("the view lists its modes in groups: the render first on its own, then each
     'a-view-to-come',
     'materials',
     'visibility',
-    'virtual-shadow-map-ray-count',
+    'paged-shadow-map-ray-count',
     'frame-difference',
   ]
   view.dispatch('pointerdown')
@@ -81,7 +81,7 @@ test("the view lists its modes in groups: the render first on its own, then each
     ['Materials', ['materials']],
     ['Lighting', ['lighting']],
     ['Temporal antialiasing', ['taa-input', 'frame-difference']],
-    ['Shadow maps', ['virtual-shadow-map-ray-count']],
+    ['Shadow maps', ['paged-shadow-map-ray-count']],
     ['Other', ['a-view-to-come']],
   ])
   assert.match(view.children[1].title, /^What the cut drew/, "a group's hint is its title")

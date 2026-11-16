@@ -3,7 +3,7 @@ import { forgetCapturedImage } from '../backend/state/capture.ts'
 import { keepShownDisplay } from '../io/displayRead.ts'
 import { ledgerRoom, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { invalidateOccluderHistory } from '../io/drops.ts'
-import { makeVsmMask } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
+import { makePagedShadowMask } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import type { FrameSize } from '../backend/state/renderScale.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -171,7 +171,7 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   releaseSet(old.gpu, old.vis)
   forgetCapturedImage(rt.capture)
   // The shadows' mask is a frame target: made with them, as a grant makes it.
-  makeVsmMask(rt, device)
+  makePagedShadowMask(rt, device)
   if (resized) {
     invalidateOccluderHistory(run)
     run.gate.resourcesChanged(CAUSE.targetsResized)

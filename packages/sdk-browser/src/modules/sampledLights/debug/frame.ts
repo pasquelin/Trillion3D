@@ -330,7 +330,7 @@ const tileScale: [number, number] = [1, 1]
 
 /** The trace stats' row heads, and where each row's count is read in the counts (none: 0). */
 const TRACE_ROWS = [
-  'VSM',
+  'PAGED_SHADOW',
   'Screen',
   'World',
   'World Mtrl Retrace',

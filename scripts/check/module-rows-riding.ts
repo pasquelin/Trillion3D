@@ -21,15 +21,15 @@ export const RIDING_MODULES = [
     ],
     held: true,
   },
-  // The light functions, the atlas the lamps' function materials are drawn into: their pass drawn
+  // The light patterns, the atlas the lamps' function materials are drawn into: their pass drawn
   // inside the lights' step, their code riding with the renderer. Their doors the renderer's
-  // (`engine.ts`), which the fog's sun function and the surface cache read too, and the world's
+  // (`engine.ts`), which the fog's sun function and the surface atlas read too, and the world's
   // word on their images (`world/`).
   {
-    name: 'lightFunctions',
+    name: 'lightPatterns',
     folders: [
-      'packages/sdk-browser/src/modules/lightFunctions/',
-      'packages/sdk-core/src/modules/lightFunctions/',
+      'packages/sdk-browser/src/modules/lightPatterns/',
+      'packages/sdk-core/src/modules/lightPatterns/',
     ],
     held: true,
   },
@@ -61,11 +61,11 @@ export const RIDING_MODULES = [
     ],
     held: true,
   },
-  // The baked light — the volumetric lightmap a baked scene carries —: no pass of the slots, its
-  // code riding with the renderer, whose lit image, capsule shadows, fog and strands read it. Its
+  // The baked light — the baked light volume a baked scene carries —: no pass of the slots, its
+  // code riding with the renderer, whose lit image, body shadows, fog and strands read it. Its
   // doors the renderer's (`engine.ts`), a session's reader of the cache's file (`file/`) and the
   // world's word on its images (`world/`); the sweep of every WGSL text reads its samples' text
-  // through the kit. The read side stays in `lighting/volumetricLightmap/`.
+  // through the kit. The read side stays in `lighting/bakedLightVolume/`.
   {
     name: 'bakedLight',
     folders: [

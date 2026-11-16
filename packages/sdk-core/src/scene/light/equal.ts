@@ -12,7 +12,7 @@ import {
   fogScatteringOf,
   forwardShadingPriorityOf,
   intensityOf,
-  lightingChannelMaskOf,
+  lightGroupMaskOf,
   inverseSquaredOf,
   innerConeAngleOf,
   lightUnitsOf,
@@ -27,10 +27,10 @@ import {
 import { sameSceneFog } from '../core/fog.ts'
 import { sameSceneAtmosphere } from '../core/atmosphere.ts'
 import {
-  lightFunctionDisabledOf,
-  lightFunctionFadeOf,
-  lightFunctionScaleOf,
-} from './lightFunction.ts'
+  lightPatternDisabledOf,
+  lightPatternFadeOf,
+  lightPatternScaleOf,
+} from './lightPattern.ts'
 import { sameLightShafts } from './lightShafts.ts'
 import { sameLightCloudShadow } from './lightCloudShadow.ts'
 import { sameLightShadow } from './lightShadow.ts'
@@ -95,7 +95,7 @@ function sameKindAndShares(a: SceneLight, b: SceneLight) {
     lightUnitsOf(a) === lightUnitsOf(b) &&
     fogScatteringOf(a) === fogScatteringOf(b) &&
     transmitsOf(a) === transmitsOf(b) &&
-    lightingChannelMaskOf(a) === lightingChannelMaskOf(b) &&
+    lightGroupMaskOf(a) === lightGroupMaskOf(b) &&
     mobilityOf(a) === mobilityOf(b) &&
     diffuseShareOf(a) === diffuseShareOf(b) &&
     specularShareOf(a) === specularShareOf(b) &&
@@ -123,7 +123,7 @@ function sameShadowing(a: SceneLight, b: SceneLight) {
   )
 }
 
-/** Two lights that ask the same of the air, the shafts, the clouds and the light function. */
+/** Two lights that ask the same of the air, the shafts, the clouds and the light pattern. */
 function sameAirAndFunction(a: SceneLight, b: SceneLight) {
   return (
     a.atmosphereSun === b.atmosphereSun &&
@@ -132,11 +132,11 @@ function sameAirAndFunction(a: SceneLight, b: SceneLight) {
     sameLightCloudShadow(a, b) &&
     atmosphereSunIndexOf(a) === atmosphereSunIndexOf(b) &&
     forwardShadingPriorityOf(a) === forwardShadingPriorityOf(b) &&
-    a.lightFunction === b.lightFunction &&
-    lightFunctionFadeOf(a) === lightFunctionFadeOf(b) &&
-    lightFunctionDisabledOf(a) === lightFunctionDisabledOf(b) &&
-    (a.lightFunctionConeAngle ?? 0) === (b.lightFunctionConeAngle ?? 0) &&
-    sameVector(lightFunctionScaleOf(a), lightFunctionScaleOf(b))
+    a.lightPattern === b.lightPattern &&
+    lightPatternFadeOf(a) === lightPatternFadeOf(b) &&
+    lightPatternDisabledOf(a) === lightPatternDisabledOf(b) &&
+    (a.lightPatternConeAngle ?? 0) === (b.lightPatternConeAngle ?? 0) &&
+    sameVector(lightPatternScaleOf(a), lightPatternScaleOf(b))
   )
 }
 

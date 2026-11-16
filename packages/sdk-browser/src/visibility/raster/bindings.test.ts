@@ -8,9 +8,9 @@ import {
   seedSource,
   splitSource,
   createShadowPrograms,
-  VSM_TESS_DICE_TESS_GROUP,
-  vsmTessDiceWgsl,
-  vsmTessSource,
+  PAGED_SHADOW_TESS_DICE_TESS_GROUP,
+  pagedShadowTessDiceWgsl,
+  pagedShadowTessSource,
 } from '../../modules/displacement/kit.fixture.ts'
 import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
 import { diceWpo, shadowSplitWpo, tessellationWpo } from '../shader/wpoSets.ts'
@@ -19,7 +19,7 @@ import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
-import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
 import {
   noteFirstImage,
@@ -85,7 +85,7 @@ test('the splitting of the patches follows the project switch: the plane’s tes
 test('the shadow maps’ programs declare the tessellation’s group as their layout lists it, and their pipelines stay within the eight storage buffers', async () => {
   const layout = SUNS_LAYOUT
   // The one module of the seeding, the resume and the splitting, over the offsets of a session.
-  const code = vsmTessSource(layout, shadowSplitWpo(offsetting(false)))
+  const code = pagedShadowTessSource(layout, shadowSplitWpo(offsetting(false)))
   assert.deepEqual(
     wgslBindingNumbers(code),
     tessLayoutEntries('shadowSplit')
@@ -94,9 +94,9 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
     'the patches’ module declares the shadowSplit group',
   )
   // The dicing declares the tessellation’s group as its layout lists it, in the group it binds it in.
-  const dicing = vsmTessDiceWgsl(layout)
+  const dicing = pagedShadowTessDiceWgsl(layout)
   assert.deepEqual(
-    wgslBindingNumbers(dicing, VSM_TESS_DICE_TESS_GROUP),
+    wgslBindingNumbers(dicing, PAGED_SHADOW_TESS_DICE_TESS_GROUP),
     tessLayoutEntries('shadowDice')
       .map((entry) => entry.binding)
       .sort((a, b) => a - b),
@@ -111,18 +111,18 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
   assert.deepEqual(
     f.computePipelines
       .flatMap((p) => p.compute.entryPoint ?? [])
-      .filter((entry) => /^(tess|vsmTess)/.test(entry))
+      .filter((entry) => /^(tess|pagedShadowTess)/.test(entry))
       .sort(),
     [
       'tessPlan',
-      'vsmTessDice0',
-      'vsmTessDice1',
-      'vsmTessResume',
-      'vsmTessSeed',
-      'vsmTessSeedArgs',
-      'vsmTessShadowArgs',
-      'vsmTessSplit',
-      'vsmTessWindowFill',
+      'pagedShadowTessDice0',
+      'pagedShadowTessDice1',
+      'pagedShadowTessResume',
+      'pagedShadowTessSeed',
+      'pagedShadowTessSeedArgs',
+      'pagedShadowTessShadowArgs',
+      'pagedShadowTessSplit',
+      'pagedShadowTessWindowFill',
     ],
   )
   // No displaced surface is given the hardware path: no render pipeline draws the patches.
@@ -140,33 +140,33 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
       (c) => c.limit === 'maxStorageBuffersPerShaderStage' && c.kind.endsWith('Compute'),
     )?.count
   }
-  assert.deepEqual([storage('vsmTessDice0'), storage('vsmTessDice1')], [8, 8])
-  assert.ok(storage('vsmTessWindowFill')! <= 8)
+  assert.deepEqual([storage('pagedShadowTessDice0'), storage('pagedShadowTessDice1')], [8, 8])
+  assert.ok(storage('pagedShadowTessWindowFill')! <= 8)
   // It cuts a masked row out at the vertices of its micro-triangles, with the colour atlas of the page
   // group, whatever the device grants.
   assert.ok(dicing.includes('dicedKept(') && dicing.includes('colorPages'))
 })
 
 test('the shadow maps’ tessellation waits for its pipelines, then takes the kinds of light the settings ask', async () => {
-  const { raster, vsm, ask, rtOf } = shadowTessellationRig()
+  const { raster, pagedShadow, ask, rtOf } = shadowTessellationRig()
   // Its pipelines asked, the maps are drawn flat and the frame is not drawn as far as the cache goes,
   // to draw them again.
   assert.equal(ask({}), undefined)
-  assert.equal(vsm.renderedStamp, 0)
+  assert.equal(pagedShadow.renderedStamp, 0)
   await new Promise((done) => setTimeout(done, 0))
   // Ready: both kinds of light take it by default, one alone when the other's setting is off.
-  vsm.renderedStamp = 7
+  pagedShadow.renderedStamp = 7
   assert.equal(ask({})?.kinds, 3)
   assert.equal(ask({ tessellationShadowsLocal: false })?.kinds, 1)
   assert.equal(ask({ tessellationShadowsDirectional: false })?.kinds, 2)
-  assert.equal(vsm.renderedStamp, 7, 'drawn whole')
+  assert.equal(pagedShadow.renderedStamp, 7, 'drawn whole')
   // Both off, or the tessellation off: nothing is asked and nothing waits.
   for (const context of [
     { tessellationShadowsDirectional: false, tessellationShadowsLocal: false },
     { tessellation: false },
   ])
     assert.equal(ask(context), undefined, JSON.stringify(context))
-  assert.equal(vsm.renderedStamp, 7, 'nothing waits')
+  assert.equal(pagedShadow.renderedStamp, 7, 'nothing waits')
   // The patches' factors take the one scale of the shadows' level of detail (`shadowLodScale`).
   const { shadow } = raster.tessellation!
   const prepare = shadow.prepare
@@ -182,12 +182,12 @@ test('the shadow maps’ tessellation waits for its pipelines, then takes the ki
 })
 
 test('after the session’s first image the chain’s programs are swapped in: no frame held, the casters flat until they landed, told once', async () => {
-  const { device, vsm, ask, landings } = shadowTessellationRig()
+  const { device, pagedShadow, ask, landings } = shadowTessellationRig()
   // What the rig made asked of the device — the raster's, the maps' — landed before the first image.
   await pipelinesSettled(device, true)
   noteFirstImage(device)
   assert.equal(ask({}), undefined, 'flat while they compile')
-  assert.equal(vsm.renderedStamp, 0, 'the pages not kept as cached')
+  assert.equal(pagedShadow.renderedStamp, 0, 'the pages not kept as cached')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   await swapsSettled(device)
   assert.deepEqual(landings, [CAUSE.programLanded], 'their landing told once')

@@ -8,7 +8,7 @@
  * view (`lighting/reflections/traceState.ts`). Their code — the trace's kernels, its encode and
  * groups, its stages, the traced translucency — is the `reflections` family's
  * (`./reflectionsCode.ts`), fetched by the first image of a session where the module runs. The read
- * side the lighting, the screen probes, the forward programs and the debug views bind whatever the
+ * side the lighting, the view probes, the forward programs and the debug views bind whatever the
  * trace does is no part of it (`lighting/reflections/`). The module's word on the world's images is
  * the world door's (`./world/engine.ts`). Tests read the rest through the kit (`./kit.fixture.ts`).
  */

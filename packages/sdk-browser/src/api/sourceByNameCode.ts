@@ -8,7 +8,7 @@ const FIELDS = Object.keys(STREAMING_SOURCE_RULES).filter(
   (field) => field !== 'name',
 ) as (keyof PartitionSourceFields)[]
 
-/** `source` as a source `WorldPartition.addSource` gave, refused by name otherwise. */
+/** `source` as a source `WorldGrid.addSource` gave, refused by name otherwise. */
 function sourceOf(source: unknown): Record<string, unknown> {
   if (!(source as { isPartitionSource?: boolean } | null)?.isPartitionSource)
     return refusal('partitionSource')(

@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { gpuLineColor, gpuLineSink } from '../surfaceCache/sceneDebug/gpuLines.ts'
+import { gpuLineColor, gpuLineSink } from '../surfaceAtlas/sceneDebug/gpuLines.ts'
 import { TV_FRAME_WGSL, TV_SH_WGSL, TV_TEXEL_WGSL } from './frameWgsl.ts'
 import { TRANSLUCENCY_CASCADES, TRANSLUCENCY_WORKGROUP } from './layout.ts'
 
@@ -37,7 +37,7 @@ const FRAME = (binding: number) =>
   `@group(0) @binding(${binding}) var<uniform> tv:TranslucencyFrame;`
 
 /**
- * THE CELLS COUNTED (`translucencyVolumeDebug`): a thread a cell of the cube, for both cascades, tests the cell's box against the five planes of
+ * THE CELLS COUNTED (`translucentLightVolumeDebug`): a thread a cell of the cube, for both cascades, tests the cell's box against the five planes of
  * the camera's frustum — inward planes relative to the eye, the cell out when it lies wholly on their outer side — and adds one to the cascade's
  * count of cells in view; where the cells are marked (`cull.marked`), a cell the dilated marks hold adds one to its cascade's count of cells marked.
  *
@@ -75,7 +75,7 @@ fn tvDebugCull(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) 
 )
 
 /**
- * THE MARKED CELLS' BOXES (`translucencyVolumeDebug`): a thread a cell of the cube, for both cascades, appends the twelve edges of the cell's box
+ * THE MARKED CELLS' BOXES (`translucentLightVolumeDebug`): a thread a cell of the cube, for both cascades, appends the twelve edges of the cell's box
  * where the dilated marks hold it, green in the inner cascade and yellow in the outer one (`gpuLineSink`).
  */
 export const TV_DEBUG_BOXES_WGSL = wgslProgram(
@@ -116,7 +116,7 @@ const CUBE_CORNERS = [
 export const DEBUG_CUBE_VERTICES = CUBE_CORNERS.length
 
 /**
- * THE SPHERES OF THE CELLS (`translucencyVolumeVisualize`): one instance a cell of the cascade `viewer.cascade`, a cube round the cell's centre of
+ * THE SPHERES OF THE CELLS (`translucentLightVolumeVisualize`): one instance a cell of the cascade `viewer.cascade`, a cube round the cell's centre of
  * the sphere's radius; the fragment stage casts the ray from the eye through the cube's point and keeps the pixels the ray meets the sphere at, lit
  * by the cell's light as a surface of the sphere's normal there would read it (`tvIrradiance`, the volume's units, which already hold the
  * pre-exposure). The pixel's depth is the cube's own, tested against and written to the scene's depth by the pass

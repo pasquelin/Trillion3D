@@ -1,4 +1,4 @@
-// The atlases of a frame the radiance cache keeps while their extent holds the queue's block.
+// The atlases of a frame the probe cache keeps while their extent holds the queue's block.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -162,10 +162,10 @@ test('a marks texture over the budget even with the plain atlas credited keeps t
   assert.equal(traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT), plain)
 })
 
-test('a plain trace uses the marked atlas held: no atlas made again when the trace goes from lit to cards and back', () => {
+test('a plain trace uses the marked atlas held: no atlas made again when the trace goes from lit to imprints and back', () => {
   const { state } = emptyAtlases()
   const marked = traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT, true)!
-  assert.equal(traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT), marked, 'cards')
+  assert.equal(traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT), marked, 'imprints')
   assert.equal(state.traceAtlas, marked)
   assert.equal(traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT, true), marked, 'lit again')
 })
@@ -190,7 +190,7 @@ test('a refused swap leaves the count of the atlas held to its own asks', () => 
   assert.equal(state.traceAtlas, plain)
 })
 
-test('the marks texture is given back when the hit lighting is off, a plain atlas is kept', () => {
+test('the marks texture is given back when the hit shading is off, a plain atlas is kept', () => {
   const { state } = emptyAtlases()
   const plain = traceAtlasFor(state, 1000, WORD_LIGHT_FORMAT)!
   dropMarks(state)

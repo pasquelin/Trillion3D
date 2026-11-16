@@ -18,7 +18,7 @@ type LevelBlocks = { readonly offset: number; readonly rowBytes: number }
  * THE BC6H BLOCKS OF A WORKING TEXTURE whose pool holds BC6H blocks (`BC6H_POOL`,
  * `../texture/bc6hEncoder.ts`): a page's half floats or floats worn as a colour map in a session
  * whose half-float pool its compiled chains keep in BC6H, as Unreal fills such a pool with a texture
- * of another format (`VirtualTextureAdapter.usf`) — no pool of texels opened beside it, no chain
+ * of another format — no pool of texels opened beside it, no chain
  * taken off its blocks, nothing refused. The working texture keeps its half floats and its mips
  * (`scratch.ts`); after each reduction every level is encoded into one buffer (`encode`,
  * `bc6hWgsl.ts`), each level's rows of blocks 256 bytes apart, and a tile or a tail goes into the pool

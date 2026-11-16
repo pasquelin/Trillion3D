@@ -1,4 +1,4 @@
-// The local fog volumes culled by tile (`./fog/localTiling.ts`, `../modules/fog/localCullWgsl.ts`): the view's tiling,
+// The fog spheres culled by tile (`./fog/localTiling.ts`, `../modules/fog/localCullWgsl.ts`): the view's tiling,
 // the tile a pixel and a point lie in, the list each tile keeps — the frustum's cull and the depth pyramid's —
 // and that walking a tile's list reads what walking every volume of the view reads
 // (`fogLocalRun.fixture.ts`, `fogLocalCull.fixture.ts`).

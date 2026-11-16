@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { DISTORTION_FUDGE, DISTORTION_SCALE } from '../distortionFudge.ts'
 import { DISTORTION_BINDINGS, DISTORTION_GROUP } from '../stagePipelines.ts'
-import { VSM_CM_PER_UNIT } from '../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_CM_PER_UNIT } from '../../lighting/shadows/pagedShadow/constants.ts'
 
 /**
  * The distortion of a refracting fragment, in the blend module (`transmitWgsl.ts`): its
@@ -26,7 +26,7 @@ export const DISTORTION_WGSL = wgslBlock(
 @group(${DISTORTION_GROUP}) @binding(${DISTORTION_BINDINGS.scene}) var distortionScene:texture_2d<f32>;
 @group(${DISTORTION_GROUP}) @binding(${DISTORTION_BINDINGS.sampler}) var distortionSampler:sampler;
 const DISTORTION_FUDGE=${DISTORTION_FUDGE};
-const DISTORTION_CENTIMETRES=${VSM_CM_PER_UNIT}.0;
+const DISTORTION_CENTIMETRES=${PAGED_SHADOW_CM_PER_UNIT}.0;
 fn distortionOffset(ior:f32,N:vec3f,P:vec3f,pixel:vec2f)->vec4f{
  let size=view.viewport.xy;
  let texel=1.0/size;

@@ -53,7 +53,7 @@ test('the light source of a blended layer, every combination of mode, blending, 
   const record = new Uint32Array(MATERIAL_RECORD_WORDS),
     noLayers = { mapLayer: new Map(), dataLayer: new Map() }
   const text = /fn blendLightsOf[\s\S]*?\n}\n/.exec(
-    blendShader({}, { translucencyVolume: true }),
+    blendShader({}, { translucentLightVolume: true }),
   )![0]
   // The code the model word names the unlit shading model by, as the fragment's test reads it.
   const unlitCode = Number(/fn shadingUnlitOfModel[^\n]*==(\d+)u/.exec(blendShader({}))![1])

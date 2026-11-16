@@ -11,7 +11,7 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { trackSettings } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 import type { SceneLight } from '../../../sdk-core/src/scene/light/contracts.ts'
-import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 // The device first: the kit's device loads the SDK module before any engine module.
 import { forgetLogs, gridDevice, type GridDevice } from './restGridPool.fixture.ts'
@@ -99,7 +99,7 @@ export async function openGrid(scene: GridScene, options: GridOptions = {}) {
     ...{ viewport: [...MAIN_SIZE] as [number, number], renderScale: 1 },
     ...(options.temporal === false && { temporalAntialiasing: false }),
     sceneLights: lights,
-    sceneReflectionCapture: createSceneReflectionCaptureStore(),
+    sceneCubeCapture: createSceneCubeCaptureStore(),
     ...{ why: record, worldImageClock: true, diagnosticDetail: 'summary' as const },
     onDiagnostic: (event: EngineDiagnostic) => void (said.length < 64 && said.push(event)),
     worldClock: clock.world,

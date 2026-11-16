@@ -78,7 +78,7 @@ export interface PlacedTriangles {
   readonly translucent: Uint8Array
   readonly noShadow: Uint8Array
   /** The object a hit on the triangle is told by: the rank of its placement; for an HLOD actor's, the rank among the
-   *  roots the surface cache follows of the stand-in that places the cell's cards, `NO_INDEX` for none. */
+   *  roots the surface atlas follows of the stand-in that places the cell's imprints, `NO_INDEX` for none. */
   readonly object: Uint32Array
   /** Whether the triangle is an HLOD actor's. */
   readonly actor: Uint8Array
@@ -89,7 +89,7 @@ export interface PlacedTriangles {
 
 /** Every triangle of every placement of `roots` that has a record in `file`, in the world; for a placement of the
  *  world DAG, those of the actors of the cells `world` draws in its instance (the world DAG's placements, in order),
- *  told by the stand-in among `followed` — the roots the surface cache follows, the cut's `roots` first — that stands for
+ *  told by the stand-in among `followed` — the roots the surface atlas follows, the cut's `roots` first — that stands for
  *  the cell in that instance.
  *  A parked or hidden root holds none, as the cut's tables name it no root. */
 export function placeTriangles(

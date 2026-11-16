@@ -1,8 +1,8 @@
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
-import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { reflectionHitWords, type ReflectionGrids } from '../../../lighting/reflections/grids.ts'
 import { rayFogBindEntries } from '../../../lighting/rays/view/rayFog.ts'
 import {
@@ -39,7 +39,7 @@ type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GP
 /**
  * The groups of the scene stage over the image's scene trace `rays` (`SceneRays`): group 0 of each surface, the scene stage's own
  * (`hardwareSceneLayout`) — the surface's pixels, its rays, the lights, the fog's cubemap, the surfaces' vectors and the last image's depth, the fresh grid, the
- * rays missed and what a hit reads of the surface cache —, and the scene trace's
+ * rays missed and what a hit reads of the surface atlas —, and the scene trace's
  * (`hardwareTraceLayout`): the surfaces' made again only when a resource they name is not the one they were made over, the scene trace's
  * by its own binder (`sceneTraceGroupBinder`), which keeps it while its layout and buffers stay. `lit`: whether the stage keeps the key of a hit's
  * material; `grid`, the grid the image uses: both size the hits' buffers.
@@ -122,7 +122,7 @@ export function hardwareTraceGroups(
           traceOut: own.fresh,
           pendingIn: { buffer: own.refined },
         }),
-        ...surfaceHitCardsEntries(REFLECTION_HIT_BINDINGS, hit),
+        ...surfaceHitImprintsEntries(REFLECTION_HIT_BINDINGS, hit),
         ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
         {
           binding: REFLECTION_TRACE_BINDINGS.hits,

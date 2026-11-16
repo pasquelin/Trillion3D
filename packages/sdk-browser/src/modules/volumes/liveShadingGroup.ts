@@ -5,10 +5,10 @@ import { fogReadBindEntries } from '../../lighting/fog/read.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { velocityTargetOf } from '../../post/taa/volumeVelocity.ts'
 import { type VolumeHoldout } from '../../post/volumeHoldout.ts'
-import { vsmOrStandIns } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
+import { pagedShadowOrStandIns } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { HV_BINDING, HV_FOG_BINDINGS, svtBindings } from './liveShadingProgram.ts'
 import { type BeerBind } from './beerShadowMapGpu.ts'
-import { HV_AVSM_PARAMS_BYTES } from './liveShadingAvsmWgsl.ts'
+import { HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './liveShadingAdaptiveVolumeShadowWgsl.ts'
 import { type SparseVolumeFrameGpu } from './sparseVolumeGpu.ts'
 import { bufferOf, type Program, type State } from './liveShadingState.ts'
 
@@ -18,7 +18,7 @@ export interface VolumeGroupInputs {
   rt: WebgpuPagesRuntime
   held: State
   program: Program
-  vsm: ReturnType<typeof vsmOrStandIns>
+  pagedShadow: ReturnType<typeof pagedShadowOrStandIns>
   slotsBuffer: GPUBuffer
   valuesBuffer: GPUBuffer
   cache: GPUTexture
@@ -41,7 +41,7 @@ export type Textures = {
   baked?: readonly [GPUTexture, GPUTexture, GPUTexture]
   /** The buffer of the hierarchy of boxes the march of a program with boxes walks, and the lists and parameters a program that builds the adaptive map writes. */
   boxes?: GPUBuffer
-  avsm?: { list: GPUBuffer; params: GPUBuffer }
+  adaptiveVolumeShadow?: { list: GPUBuffer; params: GPUBuffer }
 }
 
 /** The bindings of the extra buffers of a program's variant: the stand-in where the hierarchy or the adaptive map's lists are not there this image. */
@@ -51,37 +51,37 @@ function variantEntries(c: VolumeGroupInputs, textures: Textures): GPUBindGroupE
     const stand = bufferOf(held, device, 'boxes stand-in', 256, GPUBufferUsage.STORAGE)
     return [{ binding: HV_BINDING.boxes, resource: { buffer: textures.boxes ?? stand } }]
   }
-  if (program.variant === 'avsm') {
+  if (program.variant === 'adaptiveVolumeShadow') {
     const list =
-      textures.avsm?.list ??
-      bufferOf(held, device, 'avsm list stand-in', 256, GPUBufferUsage.STORAGE)
+      textures.adaptiveVolumeShadow?.list ??
+      bufferOf(held, device, 'adaptive volume shadow map list stand-in', 256, GPUBufferUsage.STORAGE)
     const params =
-      textures.avsm?.params ??
+      textures.adaptiveVolumeShadow?.params ??
       bufferOf(
         held,
         device,
-        'avsm parameters stand-in',
-        HV_AVSM_PARAMS_BYTES,
+        'adaptive volume shadow map parameters stand-in',
+        HV_ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES,
         GPUBufferUsage.UNIFORM,
       )
     return [
-      { binding: HV_BINDING.avsmList, resource: { buffer: list } },
-      { binding: HV_BINDING.avsmParams, resource: { buffer: params } },
+      { binding: HV_BINDING.adaptiveVolumeShadowList, resource: { buffer: list } },
+      { binding: HV_BINDING.adaptiveVolumeShadowParams, resource: { buffer: params } },
     ]
   }
   return []
 }
 
-/** The bindings of the lights' shadows (the virtual shadow maps) and the engine's noise: what every pass reads of the scene. */
+/** The bindings of the lights' shadows (the paged shadow maps) and the engine's noise: what every pass reads of the scene. */
 function sceneEntries(c: VolumeGroupInputs): GPUBindGroupEntry[] {
-  const { rt, vsm, device } = c
+  const { rt, pagedShadow, device } = c
   return [
     { binding: HV_BINDING.lights, resource: { buffer: rt.lights.buffer! } },
-    { binding: HV_BINDING.pageTable, resource: { buffer: vsm.pageTable } },
-    { binding: HV_BINDING.projectionData, resource: { buffer: vsm.projectionData } },
-    { binding: HV_BINDING.shadowUniforms, resource: { buffer: vsm.uniforms } },
-    { binding: HV_BINDING.shadowPool, resource: { buffer: vsm.pool } },
-    { binding: HV_BINDING.shadowView, resource: { buffer: vsm.view } },
+    { binding: HV_BINDING.pageTable, resource: { buffer: pagedShadow.pageTable } },
+    { binding: HV_BINDING.projectionData, resource: { buffer: pagedShadow.projectionData } },
+    { binding: HV_BINDING.shadowUniforms, resource: { buffer: pagedShadow.uniforms } },
+    { binding: HV_BINDING.shadowPool, resource: { buffer: pagedShadow.pool } },
+    { binding: HV_BINDING.shadowView, resource: { buffer: pagedShadow.view } },
     { binding: HV_BINDING.blueNoise, resource: noiseViewOn(device) },
   ]
 }
@@ -115,7 +115,7 @@ function graphEntries(c: VolumeGroupInputs): GPUBindGroupEntry[] {
   ]
 }
 
-/** The bindings of what a pass writes or reads besides the images: the beer map, the velocity, the translucency volume, the occlusion, the existence mask, the holdout. */
+/** The bindings of what a pass writes or reads besides the images: the beer map, the velocity, the translucent light volume, the occlusion, the existence mask, the holdout. */
 function sideEntries(
   c: VolumeGroupInputs,
   beer: BeerBind,
@@ -163,7 +163,7 @@ export function volumeGroup(
   const { rt, held, cache, device, fogRead } = c
   const view = { baseMipLevel: 0, mipLevelCount: 1 }
   return device.createBindGroup({
-    label: 'Trillion3D heterogeneous volume',
+    label: 'Trillion3D density volume',
     layout: c.program.layout,
     entries: [
       ...sceneEntries(c),

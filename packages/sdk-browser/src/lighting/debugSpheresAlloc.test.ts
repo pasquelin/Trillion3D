@@ -1,4 +1,4 @@
-// The pass of a debug sphere draw (the lightmap's samples, the translucency volume's cells) begins
+// The pass of a debug sphere draw (the lightmap's samples, the translucent light volume's cells) begins
 // over its kept descriptor and creates nothing (`createSpheresPass`, `beginSpheresPass`), and lets its
 // views go once begun — measured as the optimiser compiles it, escape analysis off, on a process of
 // its own (`heapGrowth.fixture.ts`, imported first).

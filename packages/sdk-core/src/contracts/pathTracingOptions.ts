@@ -28,7 +28,7 @@ export const PATH_TRACING_VISUALIZE_MODES = [
   'Anisotropy',
   'IOR',
   'ShadingModel',
-  'LightingChannelMask',
+  'LightGroupMask',
   'WorldPosition',
   'PrimaryRays',
   'WorldTangent',
@@ -113,8 +113,8 @@ export const PATH_TRACING_VISUALIZE_MODES = [
  *
  * Each default is the reference's (the cvar, or the post process volume's value where the cvar defers to it).
  *
- * Current limits: a hit's material is read back from the lit image where the surface shows, else from the surface cache's cards (no per-hit
- * material evaluation yet); no glass, subsurface, cloth or hair lobes; no capsule lights, light profiles, light functions or rectangle light textures;
+ * Current limits: a hit's material is read back from the lit image where the surface shows, else from the surface atlas's imprints (no per-hit
+ * material evaluation yet); no glass, subsurface, cloth or hair lobes; no capsule lights, light profiles, light patterns or rectangle light textures;
  * the clouds are traced only where the device binds the sampled textures their material and map take beside the finish's own.
  *
  * The denoiser: a prepass keeps each pixel's running mean and variance (`pathTracingDenoiserVarianceType` 0 a variance per colour channel, 1 one
@@ -301,14 +301,14 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
     /** Draws a field of what each pixel sees in place of the lit image (default none, the lit
      *  image): a normal or the tangent, a colour, the transparency (its colour, or the count of
      *  translucent surfaces the ray goes through), the roughness, the anisotropy, the index of
-     *  refraction, the shading model, the lighting channels, the position, the light grid’s count,
+     *  refraction, the shading model, the light groups, the position, the light grid’s count,
      *  axis, list or singular cells, the lights a volume sees, which side of the surface is hit,
      *  the fuzz, the subsurface colour, radius, weight or phase, the opacity, or a colour by the
      *  triangle, the instance or the cluster; PrimaryRays is the path tracer itself with no air,
      *  cloud, denoiser or adaptive sampling. Takes one of 'none', 'Radiance', 'WorldNormal',
      *  'WorldSmoothNormal', 'WorldGeoNormal', 'BaseColor', 'DiffuseColor', 'SpecularColor',
      *  'TransparencyColor', 'Metallic', 'Specular', 'Roughness', 'Anisotropy', 'IOR',
-     *  'ShadingModel', 'LightingChannelMask', 'WorldPosition', 'PrimaryRays', 'WorldTangent',
+     *  'ShadingModel', 'LightGroupMask', 'WorldPosition', 'PrimaryRays', 'WorldTangent',
      *  'LightGridCount', 'LightGridAxis', 'LightGridListHash', 'LightGridSingular',
      *  'VolumeLightCount', 'HitKind', 'TransparencyCount', 'SSSColor', 'SSSRadius', 'SSSWeight',
      *  'SSSPhase', 'FuzzColor', 'FuzzRoughness', 'FuzzAmount', 'BSDFOpacity', 'BackfacingNormal',

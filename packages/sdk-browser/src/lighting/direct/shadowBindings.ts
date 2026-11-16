@@ -1,43 +1,43 @@
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
-import { VSM_FORWARD_LAYOUT, vsmPoolLoadOf } from '../shadows/vsm/resources.ts'
+import { PAGED_SHADOW_FORWARD_LAYOUT, pagedShadowPoolLoadOf } from '../shadows/pagedShadow/resources.ts'
 
-/** Where a blend pass binds the virtual shadow maps its fragments' trace samples: the page table,
+/** Where a blend pass binds the paged shadow maps its fragments' trace samples: the page table,
  *  the projection data, the uniforms and the pool's first slice, one buffer
- *  (`VSM_FORWARD_LAYOUT`). */
-export interface VsmConsumerBindings {
+ *  (`PAGED_SHADOW_FORWARD_LAYOUT`). */
+export interface PagedShadowConsumerBindings {
   pageTable: number
   projectionData: number
   uniforms: number
   pool: number
 }
 /** The bindings as a block name reads them, in their declared order. */
-export const vsmBindingsLabel = (b: VsmConsumerBindings) =>
+export const pagedShadowBindingsLabel = (b: PagedShadowConsumerBindings) =>
   `${b.pageTable}, ${b.projectionData}, ${b.uniforms}, ${b.pool}`
 
 /** Where a blend pass binds what its fragments trace with past the maps: the projection's
- *  view uniform (`VsmProjectionView`) and its blue noise. Their screen ray marches the depth pyramid
+ *  view uniform (`PagedShadowProjectionView`) and its blue noise. Their screen ray marches the depth pyramid
  *  their reflection group holds (`REFLECTION_GROUP`): the very pyramid the projection marches. */
-export interface VsmTraceBindings {
+export interface PagedShadowTraceBindings {
   view: number
   noise: number
   /** The blue noise is a read-only storage texture, read by load, not a sampled texture
    *  (`blueNoiseWgsl`). */
   loadOnly?: boolean
 }
-export const vsmTraceBindingsLabel = (t: VsmTraceBindings) => `${t.view} ${t.noise} ${!!t.loadOnly}`
+export const pagedShadowTraceBindingsLabel = (t: PagedShadowTraceBindings) => `${t.view} ${t.noise} ${!!t.loadOnly}`
 
-/** The pool's first slice at `binding` of group `group`, read as the VSM passes read it
- *  (`vsmPoolLoadOf`): the same words, compiled for the layout every pool shares
- *  (`VSM_FORWARD_LAYOUT`). */
+/** The pool's first slice at `binding` of group `group`, read as the paged shadow map passes read it
+ *  (`pagedShadowPoolLoadOf`): the same words, compiled for the layout every pool shares
+ *  (`PAGED_SHADOW_FORWARD_LAYOUT`). */
 export const forwardPool = (binding: number, group = 0) =>
-  vsmPoolLoadOf(group, [{ resource: 'pagePool', binding, slices: 1 }], VSM_FORWARD_LAYOUT)
+  pagedShadowPoolLoadOf(group, [{ resource: 'pagePool', binding, slices: 1 }], PAGED_SHADOW_FORWARD_LAYOUT)
 
 /** Where the opaque lit passes bind what the local lights' mask is read with: the shadowed lights' grid a
- *  light's lane is found in (`vsmMaskLaneOf`), and the maps a light with no lane is read from
- *  (`vsmSampleMapLocal`): the shadow data and the projection's view (`DEFERRED_BINDINGS`). */
-export interface VsmMaskReadBindings {
+ *  light's lane is found in (`pagedShadowMaskLaneOf`), and the maps a light with no lane is read from
+ *  (`pagedShadowSampleMapLocal`): the shadow data and the projection's view (`DEFERRED_BINDINGS`). */
+export interface PagedShadowMaskReadBindings {
   lightGrid: number
-  vsm: VsmConsumerBindings
+  pagedShadow: PagedShadowConsumerBindings
   view: number
 }
 
@@ -45,16 +45,16 @@ export interface VsmMaskReadBindings {
  *  the maps the lights past the mask's lanes are read from (`DEFERRED_BINDINGS`). The projection traced
  *  the lights the masks hold. */
 export const CONTRACT_SHADOW_BINDINGS = {
-  vsmMask: DEFERRED_BINDINGS.vsmMask,
-  vsmSunMask: DEFERRED_BINDINGS.vsmSunMask,
+  pagedShadowMask: DEFERRED_BINDINGS.pagedShadowMask,
+  pagedShadowSunMask: DEFERRED_BINDINGS.pagedShadowSunMask,
   fallback: {
-    lightGrid: DEFERRED_BINDINGS.vsmLightGrid,
-    vsm: {
-      pageTable: DEFERRED_BINDINGS.vsmPageTable,
-      projectionData: DEFERRED_BINDINGS.vsmProjectionData,
-      uniforms: DEFERRED_BINDINGS.vsmUniforms,
-      pool: DEFERRED_BINDINGS.vsmPool,
+    lightGrid: DEFERRED_BINDINGS.pagedShadowLightGrid,
+    pagedShadow: {
+      pageTable: DEFERRED_BINDINGS.pagedShadowPageTable,
+      projectionData: DEFERRED_BINDINGS.pagedShadowProjectionData,
+      uniforms: DEFERRED_BINDINGS.pagedShadowUniforms,
+      pool: DEFERRED_BINDINGS.pagedShadowPool,
     },
-    view: DEFERRED_BINDINGS.vsmView,
-  } satisfies VsmMaskReadBindings,
+    view: DEFERRED_BINDINGS.pagedShadowView,
+  } satisfies PagedShadowMaskReadBindings,
 }

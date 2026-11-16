@@ -6,8 +6,8 @@ import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightS
 import { CENTIMETRES_PER_METRE as CM } from '../../../../../../sdk-core/src/page/format.ts'
 import { putVec4 } from '../../../../gpu/core/fieldLayout.ts'
 import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layout.ts'
-import { createSunCascades, sunCascadesOf } from '../../vsm/frame/classicSunCascades.ts'
-import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import { createSunCascades, sunCascadesOf } from '../../pagedShadow/frame/classicSunCascades.ts'
+import type { PagedShadowFrame } from '../../pagedShadow/frame/pagedShadowProject.ts'
 import {
   viewCascadesAt,
   writeFieldReach,
@@ -88,7 +88,7 @@ export interface CascadeSun {
   /** The tangent that widens the sun's rays, from its full angle held to the bounds. */
   tanLight: number
   toLight: [number, number, number]
-  /** The light's own reach of a ray (`distanceFieldShadowTraceDistance`, metres) and start offset (`distanceFieldShadowRayStartOffsetDepthScale`). */
+  /** The light's own reach of a ray (`fieldShadowTraceDistance`, metres) and start offset (`fieldShadowRayStartOffsetDepthScale`). */
   traceDistance: number
   startOffset: number
   /** The depth, centimetres, from which the sun's shadow fades out to its cascade's end (`shadowFadeoutOf`). */
@@ -131,7 +131,7 @@ const SHORTEST_SQ = 1e-12
 /** The frame's suns that have the cascade (the first `DFSH_MAX_LIGHTS`), written into `into`: each light of the classic shadows with a distance-field reach past its last
  *  cascade, its block its place among them; how many. Asked at each image, it makes nothing. */
 export function cascadeSuns(
-  frame: VsmFrame,
+  frame: PagedShadowFrame,
   shadows: ShadowValues,
   suns: number,
   tan: readonly [number, number],
@@ -161,8 +161,8 @@ export function cascadeSuns(
       Math.min(MAX_ANGLE * DEG2RAD, Math.max(MIN_ANGLE * DEG2RAD, 2 * (light.angularRadius ?? 0))),
     )
     for (let c = 0; c < 3; c++) entry.toLight[c] = -direction[c]
-    entry.traceDistance = own.distanceFieldShadowTraceDistance
-    entry.startOffset = own.distanceFieldShadowRayStartOffsetDepthScale
+    entry.traceDistance = own.fieldShadowTraceDistance
+    entry.startOffset = own.fieldShadowRayStartOffsetDepthScale
     entry.fadeNear = shadowFadeoutOf(sunCascades, viewCascades, cascadeInput, fadeout)[0]
   }
   return count

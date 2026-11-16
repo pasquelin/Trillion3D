@@ -58,7 +58,7 @@ function twoPlacements() {
       clocks: WORLD_TIME,
     }),
     ...tallies,
-    cardClasses: createPresentClasses(),
+    imprintClasses: createPresentClasses(),
     displacedClasses: createPresentClasses(),
     onResidenceChange() {},
   })

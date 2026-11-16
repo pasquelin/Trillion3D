@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
 
 /**
- * THE SKY LIGHT'S TERM IN THE LOCAL FOG VOLUMES, written once an image by the GPU into the block of the
+ * THE SKY LIGHT'S TERM IN THE FOG SPHERES, written once an image by the GPU into the block of the
  * light buffer (`localFogSky`, one thread): the sky light's diffuse light along a direction `n` of the
  * scene, for the first three harmonics (`skyLightDiffuseSimple`), is `max(0, a · n + b)` for each colour
  * channel — the harmonic's value is affine in the direction —, `a` its three coefficients turned into the

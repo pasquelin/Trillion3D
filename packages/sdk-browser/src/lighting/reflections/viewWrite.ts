@@ -60,15 +60,15 @@ export type ReflectionFrame = {
   layersOwn?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
-  /** The centimetres a texel of a card may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface cache's
+  /** The centimetres a texel of a imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
-  cardDepthBias?: number
-  /** Whether the hit lighting does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
+  imprintDepthBias?: number
+  /** Whether the hit shading does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
   hitUnlit?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
   firstPerson?: ArrayLike<number>
-  /** The metres from the eye along an axis a ray through the fields can meet a surface the cards light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
+  /** The metres from the eye along an axis a ray through the fields can meet a surface the imprints light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
   fieldReach?: number
   /** The half voxel of the global field's finest clipmap, metres, and the half voxel of the clipmap that holds a point at most per metre of its distance
    *  from the eye (`fieldBandOf`, `ReflectionView.fieldVoxel`, `fieldSlope`): the meshes' fields stage traces a ray through the band they make over its
@@ -79,7 +79,7 @@ export type ReflectionFrame = {
   /** The pre-exposure this image's light is written multiplied by: the ceiling of a ray's radiance, in the display's white, is divided by it,
    *  and the lit image that is held keeps it, the next image dividing the light it reads by it (1 when absent). */
   preExposure?: number
-  /** The exposure the CPU knows for this image (`PreExposure.exposure`, this view's own): the hit lighting's lights are strengthened under it (`ReflectionView.radiance.z`, 1 when absent). */
+  /** The exposure the CPU knows for this image (`PreExposure.exposure`, this view's own): the hit shading's lights are strengthened under it (`ReflectionView.radiance.z`, 1 when absent). */
   exposure?: number
 }
 
@@ -130,7 +130,7 @@ function putLane(
 function putTraceLanes(
   staged: Float32Array,
   t: ReflectionSettings,
-  cardDepthBias: number,
+  imprintDepthBias: number,
   preExposure: number,
 ) {
   putLane(
@@ -181,27 +181,27 @@ function putTraceLanes(
     t.hardwareBias,
     t.hardwareNormalBias,
     t.hardwarePullbackBias,
-    cardDepthBias,
+    imprintDepthBias,
   )
   putLane(
     staged,
     'cache',
-    t.radianceCacheMinRoughness,
-    t.radianceCacheMaxRoughness,
-    t.radianceCacheFade,
-    t.radianceCacheRadiusScale,
+    t.probeCacheMinRoughness,
+    t.probeCacheMaxRoughness,
+    t.probeCacheFade,
+    t.probeCacheRadiusScale,
   )
   putLane(
     staged,
     'cacheTrace',
-    t.radianceCacheMaxDistance,
-    t.radianceCacheMinDistance,
-    t.radianceCacheStochastic ? 1 : 0,
+    t.probeCacheMaxDistance,
+    t.probeCacheMinDistance,
+    t.probeCacheStochastic ? 1 : 0,
     0,
   )
 }
 
-/** @internal `ReflectionView.translucent.z`: the hit lighting runs (`HIT_LIGHT.on`) and lights every hit (`HIT_LIGHT.forced`). */
+/** @internal `ReflectionView.translucent.z`: the hit shading runs (`HIT_LIGHT.on`) and lights every hit (`HIT_LIGHT.forced`). */
 export const hitLightFlags = (hit: ReflectionSettings['hit']) =>
   (hit.on ? HIT_LIGHT.on : 0) | (hit.forced ? HIT_LIGHT.forced : 0)
 
@@ -217,7 +217,7 @@ function createTraceWriter(staged: Float32Array) {
   return (
     trace: ReflectionSettings,
     size: readonly [number, number],
-    cardDepthBias: number,
+    imprintDepthBias: number,
     preExposure: number,
     hitUnlit: boolean,
   ) => {
@@ -253,7 +253,7 @@ function createTraceWriter(staged: Float32Array) {
     translucent[1] = trace.translucencyCache ? 1 : 0
     translucent[2] = hitUnlit ? 0 : hitLightFlags(trace.hit)
     translucent[3] = hitLightWord(trace.hit)
-    putTraceLanes(staged, trace, cardDepthBias, preExposure)
+    putTraceLanes(staged, trace, imprintDepthBias, preExposure)
   }
 }
 
@@ -306,7 +306,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     writeTrace(
       trace,
       frame.size,
-      frame.cardDepthBias ?? 0,
+      frame.imprintDepthBias ?? 0,
       frame.preExposure ?? 1,
       frame.hitUnlit ?? false,
     )

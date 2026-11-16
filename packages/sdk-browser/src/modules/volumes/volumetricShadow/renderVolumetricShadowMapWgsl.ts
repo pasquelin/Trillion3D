@@ -3,11 +3,11 @@ import { luminance } from '../../../../../math/src/wgsl/color.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { VG_EVAL_WGSL } from '../voxelGrid/gridEvalWgsl.ts'
 import { HV_INTERSECT_AABB } from '../intersectAabbWgsl.ts'
-import { AVSM_LIST_EDIT_WGSL } from './avsmListEditWgsl.ts'
-import { AVSM_WGSL } from './avsmWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_LIST_EDIT_WGSL } from './adaptiveVolumeShadowListEditWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_WGSL } from './adaptiveVolumeShadowWgsl.ts'
 
-/** The bytes of the render's parameters (`AvsmRenderParams`). */
-export const AVSM_RENDER_PARAMS_BYTES = 480
+/** The bytes of the render's parameters (`AdaptiveVolumeShadowRenderParams`). */
+export const ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES = 480
 
 /**
  * THE VOLUMETRIC SHADOW MAP OF A LIGHT, OR OF THE CAMERA, FROM THE VOXEL GRIDS: for each texel of a face, the ray from its near plane to its
@@ -22,9 +22,9 @@ export const AVSM_RENDER_PARAMS_BYTES = 480
  * 6 its extinction cells (all read-only storage), 7 the linked lists (storage), 8 the debug strip (a storage texture), 9 the blue noise.
  * The face `params.debugTweak` also writes its transmittance to the strip.
  */
-export const avsmRenderProgram = (format: 'rgba16float' | 'rgba32float') =>
+export const adaptiveVolumeShadowRenderProgram = (format: 'rgba16float' | 'rgba32float') =>
   wgslProgram(
-    `struct AvsmRenderParams{
+    `struct AdaptiveVolumeShadowRenderParams{
  resolution:vec2i,
  maxSampleCount:i32,
  jitter:i32,
@@ -41,18 +41,18 @@ export const avsmRenderProgram = (format: 'rgba16float' | 'rgba32float') =>
  distanceFrom:vec4f,
  shadowToWorld:array<mat4x4f,6>,
 }
-@group(0) @binding(0) var<uniform> params:AvsmRenderParams;
+@group(0) @binding(0) var<uniform> params:AdaptiveVolumeShadowRenderParams;
 @group(0) @binding(1) var<uniform> gridParams:VgGridParams;
 @group(0) @binding(2) var<storage,read> gridOrthoTop:array<u32>;
 @group(0) @binding(3) var<storage,read> gridIndirection:array<u32>;
 @group(0) @binding(4) var<storage,read> gridExtinction:array<vec2u>;
 @group(0) @binding(5) var<storage,read> gridFrustumTop:array<u32>;
 @group(0) @binding(6) var<storage,read> gridFrustumExtinction:array<vec2u>;
-@group(0) @binding(7) var<storage,read_write> avsmList:array<vec2u>;
+@group(0) @binding(7) var<storage,read_write> adaptiveVolumeShadowList:array<vec2u>;
 @group(0) @binding(8) var debugMap:texture_storage_2d<${format},write>;
 
 /** The step along the ray: the shadow step where it is set, else the smallest distance across a voxel of the ortho grid; 0.01 at least. */
-fn avsmStepSize(direction:vec3f,extent:vec3f)->f32{
+fn adaptiveVolumeShadowStepSize(direction:vec3f,extent:vec3f)->f32{
  var size=params.stepSize;
  if(size<=0.0){
   let voxel=extent/vec3f(max(gridParams.orthoResolution,vec3i(1)));
@@ -67,7 +67,7 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
  let pixel=id.xy;
  if(any(vec2i(pixel)>=params.resolution)){return;}
  let face=id.z;
- let linear=avsmLinearIndex(face,pixel,params.resolution);
+ let linear=adaptiveVolumeShadowLinearIndex(face,pixel,params.resolution);
 
  // The ray of the texel, from its near plane to its far plane.
  let uv=(vec2f(pixel)+params.temporalJitter.xy)/vec2f(params.resolution);
@@ -96,21 +96,21 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
   let jitter=select(0.0,blueNoiseScalar(pixel,params.frameIndexMod8),params.jitter!=0);
   let extent=(boundsMax-boundsMin)*0.5;
   // The step, lengthened where the bounds' diagonal would take more than the most steps.
-  var step=avsmStepSize(direction,extent);
+  var step=adaptiveVolumeShadowStepSize(direction,extent);
   let diagonal=length(2.0*extent);
   if(u32(max(diagonal/step,1.0))>u32(params.maxStepCount)){step=diagonal/f32(params.maxStepCount);}
   let stepCount=max(u32(ceil(abs(hit.y-hit.x)/step)),1u);
 
   var expectedExtinction=vec3f(0.0);
   var expectedTransmittance=vec3f(1.0);
-  var prevElement=i32(AVSM_NULL_PTR);
+  var prevElement=i32(ADAPTIVE_VOLUME_SHADOW_NULL);
   var element=0;
   for(var stepIndex=0u;stepIndex<stepCount;stepIndex++){
    hitT=min(hit.x+step*(jitter+f32(stepIndex)),hit.y);
    let extinction=vgEvalExtinction(origin+direction*hitT);
    transmittance*=exp(-extinction*step);
    if(element==0){
-    avsmAddSample(avsmSample(measured+hitT,luminance(transmittance)),pixelIndex,&prevElement,&element);
+    adaptiveVolumeShadowAddSample(adaptiveVolumeShadowSample(measured+hitT,luminance(transmittance)),pixelIndex,&prevElement,&element);
     expectedExtinction=extinction;
     expectedTransmittance=transmittance;
    }else{
@@ -119,7 +119,7 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
     let absoluteError=length(transmittance-expectedTransmittance);
     let relativeError=length((transmittance-expectedTransmittance)/expectedTransmittance);
     if(absoluteError>params.absoluteError&&relativeError>params.relativeError){
-     avsmAddOrReplaceSample(avsmSample(measured+hitT,luminance(transmittance)),pixelIndex,maxCount,compress,&prevElement,&element);
+     adaptiveVolumeShadowAddOrReplaceSample(adaptiveVolumeShadowSample(measured+hitT,luminance(transmittance)),pixelIndex,maxCount,compress,&prevElement,&element);
      expectedExtinction=extinction;
      expectedTransmittance=transmittance;
     }
@@ -127,24 +127,24 @@ fn renderVolumetricShadowMap(@builtin(global_invocation_id) id:vec3u){
    if(all(transmittance<vec3f(1.0e-7))){transmittance=vec3f(0.0);break;}
   }
   // Stitch up the previous entry and end the list with the transmittance at the end of the march.
-  if(prevElement!=i32(AVSM_NULL_PTR)){
-   avsmList[pixelIndex+prevElement]=avsmListSetNext(avsmList[pixelIndex+prevElement],u32(element));
+  if(prevElement!=i32(ADAPTIVE_VOLUME_SHADOW_NULL)){
+   adaptiveVolumeShadowList[pixelIndex+prevElement]=adaptiveVolumeShadowListSetNext(adaptiveVolumeShadowList[pixelIndex+prevElement],u32(element));
   }
-  var last=avsmListSetSample(vec2u(0u),avsmSample(measured+hitT,luminance(transmittance)));
-  last=avsmListSetPrev(last,u32(prevElement));
-  avsmList[pixelIndex+element]=avsmListSetNext(last,AVSM_NULL_PTR);
+  var last=adaptiveVolumeShadowListSetSample(vec2u(0u),adaptiveVolumeShadowSample(measured+hitT,luminance(transmittance)));
+  last=adaptiveVolumeShadowListSetPrev(last,u32(prevElement));
+  adaptiveVolumeShadowList[pixelIndex+element]=adaptiveVolumeShadowListSetNext(last,ADAPTIVE_VOLUME_SHADOW_NULL);
  }else{
-  var only=avsmListSetSample(vec2u(0u),avsmSample(0.0,luminance(transmittance)));
-  only=avsmListSetPrev(only,AVSM_NULL_PTR);
-  avsmList[pixelIndex]=avsmListSetNext(only,AVSM_NULL_PTR);
+  var only=adaptiveVolumeShadowListSetSample(vec2u(0u),adaptiveVolumeShadowSample(0.0,luminance(transmittance)));
+  only=adaptiveVolumeShadowListSetPrev(only,ADAPTIVE_VOLUME_SHADOW_NULL);
+  adaptiveVolumeShadowList[pixelIndex]=adaptiveVolumeShadowListSetNext(only,ADAPTIVE_VOLUME_SHADOW_NULL);
  }
  if(i32(face)==params.debugTweak){
   textureStore(debugMap,vec2i(pixel),vec4f(transmittance,1.0));
  }
 }`,
     [
-      AVSM_WGSL,
-      AVSM_LIST_EDIT_WGSL,
+      ADAPTIVE_VOLUME_SHADOW_WGSL,
+      ADAPTIVE_VOLUME_SHADOW_LIST_EDIT_WGSL,
       VG_EVAL_WGSL,
       HV_INTERSECT_AABB,
       luminance,

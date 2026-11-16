@@ -7,7 +7,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 /**
  * AN AUDIO VOLUME'S REVERB, as the reference editor's plate reverb splits it: early reflections, then
  * the late tail. The early reflections are a feedback delay network of four lines (as
- * `FEarlyReflectionsFast`) whose lengths the engine takes from the volume's own box — its three
+ *) whose lengths the engine takes from the volume's own box — its three
  * sizes and their mean, over the speed of sound —, mixed by a Householder matrix, each line
  * through a low-pass of `gainHF`; the tail a convolution with an impulse response drawn off the
  * frame from `decayTime`, `decayHFRatio`, `density`, `diffusion` and `airAbsorptionGainHF`

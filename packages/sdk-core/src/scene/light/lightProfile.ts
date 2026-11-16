@@ -2,7 +2,7 @@ import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { addScaledVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
 import type { SceneLight } from './contracts.ts'
-import { bad } from './lightFunction.ts'
+import { bad } from './lightPattern.ts'
 import { unused } from './validateBasics.ts'
 import {
   LIGHT_PROFILE_DEFAULTS,

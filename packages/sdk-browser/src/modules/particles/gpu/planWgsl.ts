@@ -1,6 +1,6 @@
 // The plan of an arena's round (`stepEncode.ts`): before its sets' steps, each set's pools' windows
 // laid one after the other in workgroups, as Niagara lays the instances of the emitters one dispatch
-// steps (`NiagaraEmitterInstanceShader.usf`, the instance offsets of a dispatch).
+// steps (the instance offsets of a dispatch).
 import { GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { LANE_SCAN_WGSL } from '../../../gpu/core/laneScanWgsl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'

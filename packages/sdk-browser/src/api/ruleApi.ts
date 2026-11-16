@@ -101,10 +101,10 @@ export interface ExplorerRuleApi {
    *  reads it, whether its trace layers hold the transparent surfaces, how the transparent
    *  clusters are tested against it; read by the next image. */
   setHiz: FamilyWriter<'hiz'>
-  /** Writes the light functions' setting `field` (`lightFunctionOptions.ts`): whether the atlas is
+  /** Writes the light patterns' setting `field` (`lightPatternOptions.ts`): whether the atlas is
    *  made, its slots and their size, the most lights that read it, its format, and which
    *  consumers read it; read by the next image. */
-  setLightFunction: FamilyWriter<'lightFunction'>
+  setLightPattern: FamilyWriter<'lightPattern'>
   /** Writes the light profiles' atlas setting `field` (`lightProfileOptions.ts`): the texels a side of a
    *  slice and the most profiles it holds; read by the next image. */
   setLightProfile: FamilyWriter<'lightProfile'>
@@ -124,22 +124,22 @@ export interface ExplorerRuleApi {
   /** Writes the simple lights' setting `field` (`simpleLightOptions.ts`): whether the lights the host hands to an image are taken, whether
    *  the hair strands are lit by them, and which of them the sampled lighting takes (`sampledSimpleLights`); read by the next image. */
   setSimpleLight: FamilyWriter<'simpleLight'>
-  /** Writes the volumetric lightmap's setting `field` (`volumetricLightmapOptions.ts`): whether the
+  /** Writes the baked light volume's setting `field` (`bakedLightVolumeOptions.ts`): whether the
    *  precomputed light is read; read by the next image. */
-  setVolumetricLightmap: FamilyWriter<'volumetricLightmap'>
-  /** Writes the global distance field's setting `field` (`globalDistanceFieldOptions.ts`): whether the
+  setBakedLightVolume: FamilyWriter<'bakedLightVolume'>
+  /** Writes the world field's setting `field` (`worldFieldOptions.ts`): whether the
    *  clipmaps are made and updated, their number, extent, resolution and update rhythm, the culling
    *  and the streaming of the meshes' distance fields into their atlas; read by the next image. */
-  setGlobalDistanceField: FamilyWriter<'globalDistanceField'>
-  /** Writes the surface cache's setting `field` (`surfaceCacheOptions.ts`): the atlas the cards' captured surface is
-   *  kept in and its size, the resolution each card is kept at, the captures an image makes and the share that
-   *  captures pages again, the sharing of captures between cards, the dilation of a page and the feedback of the rays
+  setWorldField: FamilyWriter<'worldField'>
+  /** Writes the surface atlas's setting `field` (`surfaceAtlasOptions.ts`): the atlas the imprints' captured surface is
+   *  kept in and its size, the resolution each imprint is kept at, the captures an image makes and the share that
+   *  captures pages again, the sharing of captures between imprints, the dilation of a page and the feedback of the rays
    *  that read it; read by the next image. */
-  setSurfaceCache: FamilyWriter<'surfaceCache'>
-  /** Writes the distance-field occlusion's setting `field` (`distanceFieldOcclusionOptions.ts`): whether the sky
+  setSurfaceAtlas: FamilyWriter<'surfaceAtlas'>
+  /** Writes the field-sky occlusion's setting `field` (`fieldSkyOcclusionOptions.ts`): whether the sky
    *  light is occluded by the distance fields and how it is traced, filtered over time and applied; read by the next
    *  image. */
-  setDistanceFieldOcclusion: FamilyWriter<'distanceFieldOcclusion'>
+  setFieldSkyOcclusion: FamilyWriter<'fieldSkyOcclusion'>
   /** Writes the sun's shadow setting `field` (`shadowOptions.ts`): the scale of every sun's
    *  shadow distance, whether it has a near edge and the far-shadow test (which reaches no cluster
    *  geometry), and which subjects that test reaches; read by the next frame's shadow planning. */
@@ -169,9 +169,9 @@ export interface ExplorerRuleApi {
    *  correction, the display's gamma and the tone table's size and shaper; read by the next
    *  image's baking of the table. */
   setColorGrading: FamilyWriter<'colorGrading'>
-  /** Writes the indirect light's setting `field` (`screenProbeOptions.ts`): the screen probes'
-   *  level, their rays, filters, history and short-range occlusion; read by the next image's
-   *  screen probes. */
+  /** Writes the indirect light's setting `field` (`viewProbeOptions.ts`): the view probes'
+   *  level, their rays, filters, history and near occlusion; read by the next image's
+   *  view probes. */
   setIndirectLight: FamilyWriter<'indirectLight'>
   /** Writes the reflections' trace setting `field` (`reflectionOptions.ts`): the iterations of a
    *  reflected ray's march of the screen, the far screen trace and the denoiser; read by the next
@@ -191,21 +191,21 @@ export interface ExplorerRuleApi {
   setPathTracing: FamilyWriter<'pathTracing'>
   /** Writes the closures' setting `field` (`closureOptions.ts`): the most closures a material keeps a pixel and whether a view counts them from its materials — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setClosures: FamilyWriter<'closures'>
-  /** Writes the meshes' fields trace's setting `field` (`meshDistanceFieldTraceOptions.ts`): whether the rays march the meshes' own distance fields, which of them do, how far and the view grid the
+  /** Writes the meshes' fields trace's setting `field` (`meshFieldTraceOptions.ts`): whether the rays march the meshes' own distance fields, which of them do, how far and the view grid the
    *  meshes are culled to — one `null` gives it back to it, one left out stays —; one a setting does not take is refused. */
-  setMeshDistanceFieldTrace: FamilyWriter<'meshDistanceFieldTrace'>
+  setMeshFieldTrace: FamilyWriter<'meshFieldTrace'>
   /** Writes the screen-space ambient occlusion's setting `field` (`ambientOcclusionOptions.ts`): the
    *  master switch, the intensity, radius, fade, power, bias, the quality and the resolutions it
-   *  follows, and whether it occludes the screen probes' light; read by the next image's
+   *  follows, and whether it occludes the view probes' light; read by the next image's
    *  occlusion passes. */
   setAmbientOcclusion: FamilyWriter<'ambientOcclusion'>
   /** Writes the ambient cubemap's setting `field` (`ambientCubemapOptions.ts`): the tint of the cube's light, a linear colour of three
    *  channels, and the intensity that multiplies it; read by the next image's indirect light. The cube itself is a world option
    *  (`ambientCubemap`), given at the opening and changed by `setAmbientCubemapCube`. */
   setAmbientCubemap: FamilyWriter<'ambientCubemap'>
-  /** Writes the reflection captures' setting `field` (`reflectionCaptureOptions.ts`): whether they light the surfaces, the side of their cubes, the
-   *  supersampling and near plane of their faces, the light functions, and the diffuse light of their small mips. */
-  setReflectionCapture: FamilyWriter<'reflectionCapture'>
+  /** Writes the cube captures' setting `field` (`cubeCaptureOptions.ts`): whether they light the surfaces, the side of their cubes, the
+   *  supersampling and near plane of their faces, the light patterns, and the diffuse light of their small mips. */
+  setCubeCapture: FamilyWriter<'cubeCapture'>
   /** Writes the ambient cubemap's cube (`ambientCubemapOptions.ts`): `{ size, texels }`, the side of a face in texels (a power of two from
    *  16 to 1024) and the six faces' linear colours; `undefined` or `null` takes the light away. One that is not a cube is refused; the
    *  next image filters the new cube's mip chain over the images it takes (the images drawn meanwhile are drawn again and light nothing
@@ -217,31 +217,31 @@ export interface ExplorerRuleApi {
    *  jitter, history weight, depth distribution, emissive, conservative depth, distance bias,
    *  sample jitter and grid offset it is read with; read by the next frame's fog volume. */
   setVolumetricFog: FamilyWriter<'volumetricFog'>
-  /** Writes the translucency lighting volume's setting `field` (`translucencyVolumeOptions.ts`): whether
+  /** Writes the translucent light volume's setting `field` (`translucentLightVolumeOptions.ts`): whether
    *  the field of light the see-through surfaces of the volume lighting modes read is made, the cells
    *  of its two cascades and the distances they end at, its blur or its temporal filter and the
    *  noise on the point a surface reads it at; read by the next frame's injection. */
-  setTranslucencyVolume: FamilyWriter<'translucencyVolume'>
-  /** Writes the translucency global illumination volume's setting `field` (`translucencyGiOptions.ts`): whether the grid of
+  setTranslucentLightVolume: FamilyWriter<'translucentLightVolume'>
+  /** Writes the translucency global illumination volume's setting `field` (`translucentBounceOptions.ts`): whether the grid of
    *  indirect light the see-through surfaces read is made, its cells' pixel size and depth distribution, the end distance, the
-   *  cones a cell traces, the spatial and temporal filters and the radiance cache read; read by the next frame's volume. */
-  setTranslucencyGi: FamilyWriter<'translucencyGi'>
+   *  cones a cell traces, the spatial and temporal filters and the probe cache read; read by the next frame's volume. */
+  setTranslucentBounce: FamilyWriter<'translucentBounce'>
   /** Writes the screen-space subsurface scattering's setting `field` (`subsurfaceScatteringOptions.ts`): whether it runs, the scale of every
    *  profile's radius, the half resolution, the sampled scattering's samples, cache and weighing, the separable passes' samples, the
    *  recombine's quality and the checkerboard; read by the next image's scattering. */
   setSubsurfaceScattering: FamilyWriter<'subsurfaceScattering'>
-  /** Writes the single-layer water's setting `field` (`singleLayerWaterOptions.ts`): whether it is drawn, its reflection technique and refraction, the cullings and the passes; read by the next frame's water pass. */
-  setSingleLayerWater: FamilyWriter<'singleLayerWater'>
+  /** Writes the thin water's setting `field` (`thinWaterOptions.ts`): whether it is drawn, its reflection technique and refraction, the cullings and the passes; read by the next frame's water pass. */
+  setThinWater: FamilyWriter<'thinWater'>
   /** Writes the hair strands' setting `field` (`hairStrandsOptions.ts`): whether the strands are drawn and shadowed, their
    *  visibility buffer's samples and merging, the voxel volume's size, pages, allocation, march and shadow terms, and the rays a strand's
    *  pixel casts toward a light; read by the next frame. */
   setHairStrands: FamilyWriter<'hairStrands'>
-  /** Writes the custom depth's setting `field` (`customDepthOptions.ts`): whether it is drawn, keeps its targets and writes the stencil, when in the frame it is drawn, its jitter and its fast clear; read by the next frame. */
-  setCustomDepth: FamilyWriter<'customDepth'>
+  /** Writes the marked depth's setting `field` (`markedDepthOptions.ts`): whether it is drawn, keeps its targets and writes the stencil, when in the frame it is drawn, its jitter and its fast clear; read by the next frame. */
+  setMarkedDepth: FamilyWriter<'markedDepth'>
   /** Writes the post-process materials' setting `field` (`postProcessMaterialOptions.ts`): whether the materials of the chain's blendables are drawn, all turned off, their stencil test allowed and their blend modes allowed; read by the next frame. */
   setPostProcessMaterial: FamilyWriter<'postProcessMaterial'>
-  /** Writes the heterogeneous volumes' setting `field` (`heterogeneousVolumeOptions.ts`): whether the volumes are drawn, allowed by the device profile, cast shadows and are composited with the translucency; read by the next frame. */
-  setHeterogeneousVolumeRendering: FamilyWriter<'heterogeneousVolumeRendering'>
+  /** Writes the density volumes' setting `field` (`densityVolumeOptions.ts`): whether the volumes are drawn, allowed by the device profile, cast shadows and are composited with the translucency; read by the next frame. */
+  setDensityVolumeRendering: FamilyWriter<'densityVolumeRendering'>
   /** Writes the sampled lighting's setting `field` (`sampledLightsOptions.ts`): whether the view is lit by it, its draw, rays and filters; read by the next image. */
   setSampledLights: FamilyWriter<'sampledLights'>
   /** Writes the sky's quality setting `field` (`sky/quality.ts`): the atmosphere's switches,

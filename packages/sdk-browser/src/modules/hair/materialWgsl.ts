@@ -18,12 +18,12 @@ import {
   HAIR_NODE_OFFSET_BITS,
   HAIR_NODE_OFFSET_MASK,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 
 /**
  * THE MATERIAL OF THE COMPACTED SAMPLES: for each sample of the instance bound in group 0, its
- * material, five words (`packHairSample`, `materialMath.ts`) in `nodeData`. A thread is a stored
+ * material, five words (`packHairPoint`, `materialMath.ts`) in `nodeData`. A thread is a stored
  * sample; it leaves unless its identifier names this instance. The sample's place on its strand is
  * found as the visibility's pixel centre at the sample's depth, in the world, projected onto the
  * segment: `u`, the share of the segment from its first control point, which its tangent is blended by.
@@ -84,7 +84,7 @@ export const SAMPLE_COVERAGE_WGSL = wgslProgram(
 @group(0) @binding(2) var<storage,read> tiles:array<u32>;
 @group(0) @binding(3) var nodeIndex:texture_2d<u32>;
 @group(0) @binding(4) var<storage,read_write> nodeData:array<u32>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairSampleCoverage(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairSampleCoverage(@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u){
  let at=hairListedPixel(flatIndex(block,blocks,1u),local.xy);
  if(!at.ok){return;}
  let pixel=at.pixel;

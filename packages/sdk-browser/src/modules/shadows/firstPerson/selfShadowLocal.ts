@@ -2,7 +2,7 @@ import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowO
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { firstPersonBoundsOf } from '../../../lighting/reflections/firstPersonBounds.ts'
 import { localMaskMerge, type LocalMaskFormat } from '../localMaskMerge.ts'
-import type { VsmProjectionLight } from '../vsm/projection/projectionPass.ts'
+import type { PagedShadowProjectionLight } from '../pagedShadow/projection/projectionPass.ts'
 import { lightAffectsSphere } from './affects.ts'
 import { runSelfShadow, selfShadowRecords as records } from './selfShadowKit.ts'
 import type { SelfShadowRect } from './selfShadowWindow.ts'
@@ -16,7 +16,7 @@ import {
 
 /** One local light to give the first-person objects a self shadow: the light, its rank in the light buffer, and the mask (a view of the format) it is taken into. */
 export interface LocalSelfShadow {
-  light: VsmProjectionLight
+  light: PagedShadowProjectionLight
   rank: number
   target: GPUTextureView
   format: LocalMaskFormat
@@ -24,7 +24,7 @@ export interface LocalSelfShadow {
 
 const merger = localMaskMerge({
   label: 'Trillion3D first person self shadow merge',
-  passLabel: 'vsm.firstPersonSelfShadow.merge',
+  passLabel: 'pagedShadow.firstPersonSelfShadow.merge',
   entry: SELF_SHADOW_MERGE_ENTRY,
   module: (device) =>
     device.createShaderModule({
@@ -45,7 +45,7 @@ const bounds = new Float64Array(4)
 /** Whether any of the local lights `lights` from index `first` reaches the first-person objects' bounds: the lights that take a self shadow (`lightAffectsSphere`). */
 export function localLightsReachFirstPerson(
   rt: WebgpuPagesRuntime,
-  lights: readonly VsmProjectionLight[],
+  lights: readonly PagedShadowProjectionLight[],
   first: number,
 ) {
   if (firstPersonBoundsOf(rt, bounds)[3]! <= 0) return false

@@ -52,7 +52,7 @@ export function cutAtEveryFill(rt: ReturnType<typeof submitting>, device: GPUDev
   const first = rt.timing.frameEncoder!
   commitOnSubmit(first, () => committed.push('geometry and field'))
   const lists = cutAtFill(rt, device, first, true)
-  commitOnSubmit(lists, () => committed.push('lists and cards'))
+  commitOnSubmit(lists, () => committed.push('lists and imprints'))
   const shadows = cutAtFill(rt, device, lists, true)
   commitOnSubmit(shadows, () => committed.push('shadow maps'))
   const last = cutAtFill(rt, device, shadows, true)

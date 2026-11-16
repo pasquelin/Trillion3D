@@ -22,7 +22,7 @@ import { WATER_GROUP, waterFrontOf, waterTableGroup } from '../modules/water/eng
 import { emptyGroup } from './transmission/distortionGroups.ts'
 import { REFLECTION_GROUP } from '../lighting/rays/view/viewLayout.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
-import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
+import { tracesTranslucent } from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
 import { frontStageOf } from './frontStage.ts'
 import { drawnBlendItems } from './drawnItems.ts'
@@ -30,7 +30,7 @@ import { blendFrontLit } from './frontStageWgsl.ts'
 import type { BlendedSurface } from './pipelines.ts'
 import { translucencyPassBit } from './translucencyPasses.ts'
 import { prepareGrantedTranslucency } from '../frame/prepare/translucencyPrograms.ts'
-import { translucencyVolumeAhead } from '../modules/translucencyVolume/engine.ts'
+import { translucentLightVolumeAhead } from '../modules/translucentLightVolume/engine.ts'
 
 /** The front pass's runs (`BlendRuns`), rewritten by each pass — a frame allocates none — and put
  *  back at a session's close (`frameRecord`), so the group a pass drew on names no closed
@@ -93,7 +93,7 @@ const drawnLayers = (layers: readonly BlendedSurface[]) =>
  * What the blended `layers` about to join compile that their own surfaces and the settings name,
  * whatever blend programs will draw them: the programs of the translucency targets that hold them
  * (`prepareGrantedTranslucency`), with the temporal steps that read smaller ones, and the
- * translucency lighting volume's stages where one is lit from it (`translucencyVolumeAhead`, its
+ * translucent light volume's stages where one is lit from it (`translucentLightVolumeAhead`, its
  * code fetched first where it has not come).
  * Started at the join's first step, beside the blend programs built again for them
  * (`prepareBlendGrowth`), and awaited with the stages their first image binds
@@ -110,7 +110,7 @@ export async function prepareLayerStages(
       (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
       0,
     )
-  return Promise.all([prepareGrantedTranslucency(rt, passes), translucencyVolumeAhead(rt, drawn)])
+  return Promise.all([prepareGrantedTranslucency(rt, passes), translucentLightVolumeAhead(rt, drawn)])
 }
 
 /**
@@ -118,7 +118,7 @@ export async function prepareLayerStages(
  * once they joined (`startProgramsAhead`) and that image then asks — the front stages they make the
  * scene's transparents reach (`frontOutputsOf`), the water's cut set too, the depth stage of the
  * translucent object shadows where the programs cast them (`startObjectShadowStage`), and the
- * translucency lighting volume's stages where one is lit from it —, and the programs of the
+ * translucent light volume's stages where one is lit from it —, and the programs of the
  * translucency targets that hold them, which the frame making those targets asks (both started
  * earlier, `prepareLayerStages`), compiled before they join (`layersCompiled`, `growth.ts`) and,
  * for a session's first layers, before their targets are granted: no frame waits, the old class is

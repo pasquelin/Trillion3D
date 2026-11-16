@@ -254,7 +254,7 @@ export type SequenceTrack =
   | ParticlesTrack
 
 /** A sequence as a page writes it: its playback range and settings, and its tracks
- *  (Unreal's Level Sequence and its `FMovieSceneSequencePlaybackSettings`). */
+ * (Unreal's Level Sequence and its). */
 export interface SequenceSpec {
   /** The playback range's first second; 0 by default. */
   start?: number
@@ -274,7 +274,7 @@ export interface SequenceSpec {
 export type SequenceEventListener = (name: string, payload: unknown, time: number) => void
 
 /**
- * A sequence and its player (Unreal's `ULevelSequencePlayer`): a head on the sequence's clock, which
+ * A sequence and its player (Unreal's): a head on the sequence's clock, which
  * the world under whose scene `root` hangs moves by its own frame's seconds — paused with it, on its
  * fixed step, before its clips — while it plays, and which writes every track at the head. Nothing
  * is evaluated while it is paused: a paused sequence leaves its objects to the page.

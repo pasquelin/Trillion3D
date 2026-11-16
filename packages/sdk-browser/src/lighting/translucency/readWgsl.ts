@@ -11,11 +11,11 @@ const volumeFetchText = (
   sampler: string,
 ) => `/** The cascade's ambient light at the point \`uvw\` of its box (0 to 1 along each axis): one filtered sample. */
 fn tvAmbient(cascade:u32,uvw:vec3f)->vec4f{
- return stackedSample(translucencyVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,0u)),${TRANSLUCENCY_SLABS}.0);
+ return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,0u)),${TRANSLUCENCY_SLABS}.0);
 }
 /** The cascade's directional light at the point \`uvw\` of its box: one filtered sample. */
 fn tvDirectional(cascade:u32,uvw:vec3f)->vec3f{
- return stackedSample(translucencyVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,1u)),${TRANSLUCENCY_SLABS}.0).xyz;
+ return stackedSample(translucentLightVolume,${sampler},uvw,uni.volumeRead.x,f32(tvSlab(cascade,1u)),${TRANSLUCENCY_SLABS}.0).xyz;
 }`
 
 /** The noise moving the point a pixel reads the volume at. */
@@ -46,14 +46,14 @@ const VOLUME_SAMPLES_TEXT = ` if(uni.volumeRead.x==0.0){return vec3f(0.0);}
 /** The light a surface gives back of the two cascades. */
 const VOLUME_LIGHT_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\` and metalness \`metal\`, normal \`N\`, drawn at \`pixel\`, gives back of the light the
  *  volume holds: nothing where the volume is not made this image. \`mode\` is the surface's lighting mode. */
-fn translucencyVolumeLight(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f)->vec3f{
+fn translucentLightVolumeLight(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f)->vec3f{
 ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exposure; the surface's colour is multiplied by it again when written.
  let diffuse=rgb*(1.0-metal)/uni.preExposure;
  return diffuse*tvIrradiance(ambient.rgb,directional,N,mode==TL_NON_DIRECTIONAL);
 }`
 
 /**
- * THE LIGHT A SURFACE TAKES FROM THE VOLUME (`translucencyVolumeLight`), in the fragment stage of a see-through
+ * THE LIGHT A SURFACE TAKES FROM THE VOLUME (`translucentLightVolumeLight`), in the fragment stage of a see-through
  * surface whose material is lit from it (`TRANSLUCENCY_LIGHTING_CODE`: `volume`, `volumetric` or
  * `volumetricNonDirectional`). The program names the volume's texture (`binding`, group 0: a sampled 3D
  * texture of half floats, `layout.ts`) and the trilinear sampler it is read through (`sampler`, the name the program declares it by) and the view's fields that say where the cascades lie (`BlendView`: `volumeCorner`,
@@ -61,7 +61,7 @@ ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exp
  * noise on the point read and the image's number).
  *
  * The point read is the surface's, moved by a noise of the pixel and the image, in cells, where the settings ask
- * (`translucencyVolumePositionOffsetRadius`: it breaks up the cells' squares, which the temporal pass averages). Each cascade is read
+ * (`translucentLightVolumePositionOffsetRadius`: it breaks up the cells' squares, which the temporal pass averages). Each cascade is read
  * trilinearly, a filtered sample of its ambient light and, unless the surface takes the constant band alone, one of its directional light
  * (`stackedSample`); both cascades are always read and blended: the point's place in the inner cascade says how much of it counts: one
  * inside it, going to zero at its edge over a sixth of its size, the rest the outer cascade's. That is two samples a pixel, four where the
@@ -72,9 +72,9 @@ ${VOLUME_SAMPLES_TEXT} // The light is written multiplied by the image's pre-exp
  * divided by the pre-exposure the volume was written multiplied by (the colour the fragment writes is multiplied
  * by it again, `preExposedClipped`).
  */
-export const translucencyVolumeReadWgsl = (binding: number, sampler: string) =>
+export const translucentLightVolumeReadWgsl = (binding: number, sampler: string) =>
   wgslBlock(
-    `translucencyVolumeReadWgsl(${binding}, ${sampler})`,
+    `translucentLightVolumeReadWgsl(${binding}, ${sampler})`,
     [
       TV_SH_WGSL,
       TV_TEXEL_WGSL,
@@ -83,20 +83,20 @@ export const translucencyVolumeReadWgsl = (binding: number, sampler: string) =>
       translucencyLightingOf,
       blueNoiseWgsl(0, BLEND_TRACE_BINDINGS.noise, BLEND_TRACE_BINDINGS.loadOnly),
     ],
-    `@group(0) @binding(${binding}) var translucencyVolume:texture_3d<f32>;
+    `@group(0) @binding(${binding}) var translucentLightVolume:texture_3d<f32>;
 ${volumeFetchText(sampler)}
 ${VOLUME_OFFSET_TEXT}
 ${VOLUME_LIGHT_TEXT}`,
   )
 
-/** The light a surface gives back of the two cascades, less the sun's part where its own object shadows it (`translucencyVolumeLightSelf`): the record is the item's
+/** The light a surface gives back of the two cascades, less the sun's part where its own object shadows it (`translucentLightVolumeLightSelf`): the record is the item's
  *  (one more than its first texel in the packed table, 0 for none, `selfShadowRecordOf`), `V` the direction to the eye, `subsurface` the surface's subsurface colour and `thin` whether
  *  the pixel's shading model is the thin subsurface one (the backscattering is that model's alone). */
 const VOLUME_SELF_TEXT = `/** What a surface at \`P\`, of diffuse colour \`rgb\`, metalness \`metal\`, normal \`N\` and subsurface colour \`subsurface\`, seen along \`V\`, of the thin subsurface model where \`thin\`, gives back of the light the volume holds
  *  once the sun's part is taken through the shadow its own object casts: the volume's light less the sun's light the density between the sun and the point removes (the
  *  alpha of the ambient light is the share of the sun that reached the cell), the point moved by the same noise, plus, for a subsurface surface, the sun's light
  *  scattered toward a viewer who looks at it, squared shadowing, a lobe of the material's exponent and the energy of a tighter lobe. */
-fn translucencyVolumeLightSelf(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f,V:vec3f,subsurface:vec3f,thin:bool,record:u32)->vec3f{
+fn translucentLightVolumeLightSelf(rgb:vec3f,metal:f32,N:vec3f,P:vec3f,mode:u32,pixel:vec2f,V:vec3f,subsurface:vec3f,thin:bool,record:u32)->vec3f{
 ${VOLUME_SAMPLES_TEXT} let diffuse=rgb*(1.0-metal)/uni.preExposure;
  let volume=tvIrradiance(ambient.rgb,directional,N,mode==TL_NON_DIRECTIONAL);
  if(record==0u){return diffuse*volume;}
@@ -115,13 +115,13 @@ ${VOLUME_SAMPLES_TEXT} let diffuse=rgb*(1.0-metal)/uni.preExposure;
 }`
 
 /**
- * THE VOLUME READ OF A PROGRAM THAT READS ITS OBJECT'S SHADOW: the plain read (`translucencyVolumeReadWgsl`, whose `translucencyVolumeLight` stays for the layers the
- * programs light without a shadow) and `translucencyVolumeLightSelf` beside it, with `self` the declaration of the records and the filter
+ * THE VOLUME READ OF A PROGRAM THAT READS ITS OBJECT'S SHADOW: the plain read (`translucentLightVolumeReadWgsl`, whose `translucentLightVolumeLight` stays for the layers the
+ * programs light without a shadow) and `translucentLightVolumeLightSelf` beside it, with `self` the declaration of the records and the filter
  * (`blend/objectShadow/objectShadowSelfWgsl.ts`). A program made without it holds none of this text.
  */
-export const translucencyVolumeSelfReadWgsl = (binding: number, sampler: string, self: WgslDecl) =>
+export const translucentLightVolumeSelfReadWgsl = (binding: number, sampler: string, self: WgslDecl) =>
   wgslBlock(
-    `translucencyVolumeSelfReadWgsl(${binding}, ${sampler})`,
-    [translucencyVolumeReadWgsl(binding, sampler), pixelModelOf, self],
+    `translucentLightVolumeSelfReadWgsl(${binding}, ${sampler})`,
+    [translucentLightVolumeReadWgsl(binding, sampler), pixelModelOf, self],
     VOLUME_SELF_TEXT,
   )

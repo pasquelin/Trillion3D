@@ -34,7 +34,7 @@ export function recorder(
     skyPlanned?: boolean
     bounceGrid?: GPUBuffer
     perLight?: PerLightLights
-    vsmMask?: GPUTextureView
+    pagedShadowMask?: GPUTextureView
   }) => {
     lighting.bind(surface, view, view, true, { lights: {} as GPUBuffer, ...direct })
     if (lighting.usesContract) lighting.light(encoder, view)

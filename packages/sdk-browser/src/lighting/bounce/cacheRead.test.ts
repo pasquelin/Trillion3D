@@ -1,4 +1,4 @@
-// The screen probes' read of the radiance cache.
+// The view probes' read of the probe cache.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,7 +6,7 @@ import { ATLAS_CALLS, CORNER_CELLS, cellProbes, oneLevel } from './atlas.fixture
 import { bounceBindingsWgsl } from './gridWgsl.ts'
 import { CACHE_WORDS_WGSL } from './cache/cacheWordsWgsl.ts'
 import { spCacheRead, type CacheGatherScope } from './screen/cacheReadWgsl.ts'
-import { SCREEN_PROBE_FLAGS } from './screen/screenProbeLayout.ts'
+import { VIEW_PROBE_FLAGS } from './screen/viewProbeLayout.ts'
 import { packLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
@@ -168,7 +168,7 @@ test('a ray reads the cache by the eight probes round its point, each at its tri
   // The sky kept apart: half of every probe's rays left the scene, the light is mixed with the sky itself by that share.
   const apart = cacheScene(Array(8).fill(true), 1, 0.5)
   const own = apart.run(0, 16).sample
-  const filled = apart.run(SCREEN_PROBE_FLAGS.cacheSky, 16).sample
+  const filled = apart.run(VIEW_PROBE_FLAGS.cacheSky, 16).sample
   filled.radiance.forEach((c, i) =>
     assert.ok(Math.abs(c - (own.radiance[i] * 0.5 + [2, 3, 4][i] * 0.5)) < 1e-3, `${i}`),
   )
@@ -244,7 +244,7 @@ test('a thread gathering the probes for its own ray (private scope) samples the 
     [partial, 0],
     [all, 0.5],
   ] as const) {
-    const flags = sky ? SCREEN_PROBE_FLAGS.cacheSky : 0
+    const flags = sky ? VIEW_PROBE_FLAGS.cacheSky : 0
     const shared = cacheScene([...valid], 3, sky).run(flags, 8)
     const own = cacheScene([...valid], 3, sky, 'private').run(flags, 8)
     assert.deepEqual(own.sample, shared.sample)
@@ -288,7 +288,7 @@ test('a read stays inside the probe’s square of the final atlas: the border th
       // One probe alone is published, slot zero (the table names it one, zero naming none): every texel read is in its square.
       const scene = cacheScene([true, ...Array(7).fill(false)], mips, 0.5, 'private')
       for (let i = 0; i < 200; i++) {
-        const { slots } = scene.run(SCREEN_PROBE_FLAGS.cacheSky, size, false, 0, direction(i))
+        const { slots } = scene.run(VIEW_PROBE_FLAGS.cacheSky, size, false, 0, direction(i))
         assert.ok(slots.length > 0)
         assert.ok(
           slots.every((slot) => slot === 0),

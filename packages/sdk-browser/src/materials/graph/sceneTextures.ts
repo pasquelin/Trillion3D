@@ -6,7 +6,7 @@ import type { SceneTextureId } from '../../../../sdk-core/src/world/material/pos
 export const SCENE_TEXTURE_NUMBERS: Readonly<Record<SceneTextureId, number>> = {
   sceneColor: 0,
   sceneDepth: 1,
-  customDepth: 13,
+  markedDepth: 13,
   postProcessInput0: 14,
   customStencil: 25,
 }

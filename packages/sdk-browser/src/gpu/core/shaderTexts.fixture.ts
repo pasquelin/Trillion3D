@@ -15,7 +15,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 /** The texts of the passes that light an image, as their pipelines compile them: the lit image's first
  *  pass, the sun's, the local lights' and the indirect light's over the tiles of the class that holds
  *  the most code the key leaves in (the lobed one unless the key says no lobe), and the fog pass. A key's missing cut
- *  is code kept; `skyShadowing`, the indirect pass's program that applies the sky light's distance-field
+ *  is code kept; `skyShadowing`, the indirect pass's program that applies the sky light's field-sky
  *  occlusion. */
 export function litPassShaders(
   bounce: boolean,

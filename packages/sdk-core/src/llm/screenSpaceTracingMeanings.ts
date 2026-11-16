@@ -5,7 +5,7 @@ export const SCREEN_SPACE_TRACING_MEANINGS: Readonly<Record<ScreenSpaceTracingFi
   reflectionMethod:
     "What answers the reflections: scene (the default), the rays traced through the scene; screen, a ray marched through the depth the image drew, which reads the last lit image where it meets a surface; off, nothing, so a surface reflects the captures and the sky light alone. The screen answers where the method is screen and where it is scene but the scene's reflections are not on. true is the default, false is off.",
   globalIlluminationMethod:
-    "What answers the indirect diffuse light: scene (the default), the screen probes and the world's light; screen, cosine rays marched through the depth the image drew, which read the last lit image; off, none. The screen answers only where the method is screen. true is the default, false is off.",
+    "What answers the indirect diffuse light: scene (the default), the view probes and the world's light; screen, cosine rays marched through the depth the image drew, which read the last lit image; off, none. The screen answers only where the method is screen. true is the default, false is off.",
   screenReflectionLevel:
     'The cap of the quality of the screen reflections, from 0 to 4 (3 by default): 0 turns them off; the level they trace at is the lowest of this cap and what screenReflectionQuality reaches (low from 0, medium from 40 and cap 2, high from 60 and cap 3, very high from 80 and cap 4).',
   screenReflectionQuality:

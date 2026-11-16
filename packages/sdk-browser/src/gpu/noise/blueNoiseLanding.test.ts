@@ -94,7 +94,7 @@ const litWorld = (device: GPUDevice) =>
   ({
     lights: {
       store: { count: 0, unlit: false, shadowedSuns: 0, shadowedLocals: 0 },
-      vsm: undefined,
+      pagedShadow: undefined,
     },
     vis: { textures: { counters: { pending: 0, pendingCoarse: 0 } } },
     run: { textureConverging: false },

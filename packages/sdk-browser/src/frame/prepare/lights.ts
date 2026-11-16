@@ -5,14 +5,14 @@ import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import { shadowsArriving, shadowsCode } from '../../modules/shadows/engine.ts'
-import { landShadows, shadowsAsked } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { landShadows, shadowsAsked } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'
 
 /**
  * Fits the direct-lighting contract: per-tile light lists and the shadow raster's page rows group
- * layout (`../../lighting/shadows/casters/pageGroup.ts`); the virtual shadow maps (`../../modules/shadows/vsm/frame/`) make the rest at
+ * layout (`../../lighting/shadows/casters/pageGroup.ts`); the paged shadow maps (`../../modules/shadows/pagedShadow/frame/`) make the rest at
  * the first lit frame. Both are optional — a device without compute, or that refuses the layout,
  * keeps a correct image, the contract lights stay off and the missing capability is declared.
  * Nothing is dropped in silence.
@@ -50,7 +50,7 @@ export async function prepareDirectLights(rt: WebgpuPagesRuntime, device: GPUDev
 
 /**
  * The shadow step's cold work, said apart from every frame: the shadow maps' pipelines for
- * the set its casting lights are first granted (`prepareVsmPipelines`), compiled now for a scene
+ * the set its casting lights are first granted (`preparePagedShadowPipelines`), compiled now for a scene
  * with shadows, and the session then holding them. One that fails here is compiled again, and said,
  * where it is first used. A device that refused the shadow raster's page group makes none: the
  * session lands with no map, as the code's ask lands it (`askShadowPrograms`).
@@ -62,7 +62,7 @@ export async function prepareShadowPipelines(rt: WebgpuPagesRuntime, device: GPU
   if (isCancelled(rt.signal)) return
   let shadowMaps: Promise<void>[] = []
   try {
-    shadowMaps = shadowsCode()?.prepareVsmPipelines(rt, device) ?? []
+    shadowMaps = shadowsCode()?.preparePagedShadowPipelines(rt, device) ?? []
   } catch {
     // A device without compute pipelines makes none; the frame says it where it needs one.
   }

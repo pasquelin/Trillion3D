@@ -16,15 +16,15 @@ import { GRAPH_INSTANCE_WGSL } from '../instanceWgsl.ts'
  * its context given by these declarations, so the bake evaluates the very functions a page draws
  * the graph with — one evaluator, never a second interpretation. Unreal's material baking does the
  * same: the material's own shader rendered into a target in the mesh's texture space
- * (`MaterialBakingModule.cpp`, `ExportMaterialProxy.h`).
+ *.
  *
  * The bake gives each point of a surface as a `BakePoint` — its first two texture sets, its place
  * in the world, its vertex normal and its vertex colour — and reads the outputs as a `BakeShade`,
  * each the output's fallback where the graph does not wire it (`bakeDefault`). What depends on the
  * view or the time is frozen, as Unreal's material baking freezes it: the time at zero (the bake's
- * view family has a zero game time), the camera at the world's origin (`MaterialRenderItem.cpp`'s
+ * view family has a zero game time), the camera at the world's origin ('s
  * `ViewOrigin`, zero) and the view direction the vertex normal
- * (`FExportMaterialCompiler::CameraVector` returns the vertex normal) — the context's
+ * ( returns the vertex normal) — the context's
  * `viewForward` the normal turned back, which the camera vector reads first —, the pixel normal the
  * vertex normal (`PixelNormalWS`), the object's position the world's origin, what a copy of a
  * model's instances carries none — a random number of 0 and no fade (`GRAPH_INSTANCE_WGSL` at its

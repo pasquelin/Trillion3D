@@ -1,9 +1,9 @@
 import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { readLightFunctionSetting as read } from '../../../../../sdk-core/src/contracts/lightFunctionOptions.ts'
+import { readLightPatternSetting as read } from '../../../../../sdk-core/src/contracts/lightPatternOptions.ts'
 import { volumetricFogKnobs } from '../../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
-import { FOG_SUN_LIGHT_FUNCTION_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
+import { FOG_SUN_LIGHT_PATTERN_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { forgetGroup, heldGroup, type HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
@@ -18,26 +18,26 @@ import {
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
 import {
-  lightFunctionDisabledOf,
-  lightFunctionFadeOf,
-} from '../../../../../sdk-core/src/scene/light/lightFunction.ts'
+  lightPatternDisabledOf,
+  lightPatternFadeOf,
+} from '../../../../../sdk-core/src/scene/light/lightPattern.ts'
 import {
   lightAxesOf,
   STANDALONE_LIGHT_BYTES,
   writeStandaloneLight,
-} from '../../../lighting/lightFunction/entries.ts'
-import { lightFunctionsDrawn, wearing } from '../../lightFunctions/engine.ts'
-import { mapLayoutEntries } from '../../../lighting/lightFunction/maps.ts'
+} from '../../../lighting/lightPattern/entries.ts'
+import { lightPatternsDrawn, wearing } from '../../lightPatterns/engine.ts'
+import { mapLayoutEntries } from '../../../lighting/lightPattern/maps.ts'
 import {
   readyMaterial,
   type ReadyMaterial,
-} from '../../../lighting/surfaceCache/lighting/standaloneMask.ts'
+} from '../../../lighting/surfaceAtlas/lighting/standaloneMask.ts'
 import {
   STANDALONE_MASK_GIVEN_BINDING,
   standaloneMaskBytes,
   standaloneMaskMapped,
   type StandaloneMaskProgram,
-} from '../../../lighting/surfaceCache/lighting/standaloneMaskWgsl.ts'
+} from '../../../lighting/surfaceAtlas/lighting/standaloneMaskWgsl.ts'
 import { cellGrid, historyHorizon } from '../../../lighting/fog/layout.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import {
@@ -57,9 +57,9 @@ import { viewState } from '../../../frame/backend/state/viewState.ts'
 import { clockMoves } from '../../../materials/graph/clocks.ts'
 
 /**
- * THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, drawn into a texture of the fog's own where the atlas does not hold it (the setting
- * `lightFunctionFog` off, the atlas not made, a limit that left the sun out): once an image, before the volume is built, when the sun
- * the volume lights wears a light function material and the view draws light functions. The texture is a single grey channel
+ * THE SUN'S LIGHT PATTERN FOR THE VOLUMETRIC FOG, drawn into a texture of the fog's own where the atlas does not hold it (the setting
+ * `lightPatternFog` off, the atlas not made, a limit that left the sun out): once an image, before the volume is built, when the sun
+ * the volume lights wears a light pattern material and the view draws light patterns. The texture is a single grey channel
  * (`SUN_FOG_FORMAT`), its side and the sphere it covers made by `plan.ts`, its texels drawn by the material's own program
  * (`renderWgsl.ts`). The volume's scatter reads it with the view block (`sunFogResources`, `readWgsl.ts`); an image that draws none
  * gives it the stand-in texture and a block that says it is not drawn. A material whose program is compiling or whose maps are not
@@ -79,7 +79,7 @@ interface Program {
   readonly pipeline: PreparedPipeline<GPURenderPipeline>
 }
 
-/** What a view keeps of the sun's light function for the fog: each view reads its own, as its own sun and camera draw it. */
+/** What a view keeps of the sun's light pattern for the fog: each view reads its own, as its own sun and camera draw it. */
 interface SunFog {
   readonly device: GPUDevice
   /** The view block (`SunFogView`), read by the pass that draws the texture and by the volume. */
@@ -122,7 +122,7 @@ interface SunFog {
   settling: number
 }
 
-/** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view, or once the
+/** What each view keeps, made at the first image of a view whose sun wears a light pattern; let go of with the view, or once the
  *  volume took in that its sun wears none (`drawNone`). */
 const states = viewState<SunFog>((state) => {
   if (state.texture) retire(state.device, state.texture)
@@ -130,7 +130,7 @@ const states = viewState<SunFog>((state) => {
   if (state.given) retire(state.device, state.given)
 })
 
-/** What the view of `gpu` keeps of the sun's light function for the fog given back, retired with
+/** What the view of `gpu` keeps of the sun's light pattern for the fog given back, retired with
  *  the image that may still name it — the fog's stop (`../release.ts`) —: whether it held any. The
  *  next image whose sun wears one makes it again. */
 export const releaseSunFogView = (gpu: { viewKey?: object }) => states.release(gpu)
@@ -139,11 +139,11 @@ export const releaseSunFogView = (gpu: { viewKey?: object }) => states.release(g
 const nothingDrawn = oncePerSharedDevice((device) => ({
   view: standInTexture(
     device,
-    'Trillion3D fog sun light function stand-in',
+    'Trillion3D fog sun light pattern stand-in',
     SUN_FOG_FORMAT,
   ).createView(),
   block: device.createBuffer({
-    label: 'Trillion3D fog sun light function not drawn',
+    label: 'Trillion3D fog sun light pattern not drawn',
     size: SUN_FOG_VIEW_FLOATS * 4,
     usage: GPUBufferUsage.UNIFORM,
   }),
@@ -155,7 +155,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const made: SunFog = {
       device,
       viewBuffer: device.createBuffer({
-        label: 'Trillion3D fog sun light function view',
+        label: 'Trillion3D fog sun light pattern view',
         size: SUN_FOG_VIEW_FLOATS * 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       }),
@@ -195,7 +195,7 @@ function programOf(device: GPUDevice, p: StandaloneMaskProgram) {
   const held = programs(device, p.graph ?? plainKey(p.mapped))
   let program = held.made
   if (!program) {
-    const label = `Trillion3D fog sun light function ${p.graph ? 'graph' : plainKey(p.mapped)}`
+    const label = `Trillion3D fog sun light pattern ${p.graph ? 'graph' : plainKey(p.mapped)}`
     const layout = device.createBindGroupLayout({
       entries: [
         computeUniformEntry(
@@ -258,14 +258,14 @@ function cameraOf({ eye, world, projection, perspective }: EngineCamera): SunFog
   return bounds
 }
 
-/** The sun the volume lights, where it wears a light function this view draws (`lightFunctionsDrawn`: the light functions module runs) and the atlas gives the volume none of it. */
+/** The sun the volume lights, where it wears a light pattern this view draws (`lightPatternsDrawn`: the light patterns module runs) and the atlas gives the volume none of it. */
 function sunWithoutAtlas(rt: WebgpuPagesRuntime) {
   const { store } = rt.lights
   const slot = store.forwardDirectionalSlot
-  if (slot < 0 || !lightFunctionsDrawn(rt)) return undefined
-  const frame = rt.lights.lightFunction
+  if (slot < 0 || !lightPatternsDrawn(rt)) return undefined
+  const frame = rt.lights.lightPattern
   const inAtlas =
-    !!frame?.active && read(rt, 'lightFunctionFog') && (frame.plan?.entryOf[slot] ?? 0) > 0
+    !!frame?.active && read(rt, 'lightPatternFog') && (frame.plan?.entryOf[slot] ?? 0) > 0
   if (inAtlas) return undefined
   for (const light of wearing(rt)) if (light.slot === slot) return light
   return undefined
@@ -287,7 +287,7 @@ function fitTexture(state: SunFog, side: number) {
   if (state.texture && state.side === side) return state.view!
   if (state.texture) retire(state.device, state.texture)
   state.texture = state.device.createTexture({
-    label: 'Trillion3D fog sun light function',
+    label: 'Trillion3D fog sun light pattern',
     size: [side, side],
     format: SUN_FOG_FORMAT,
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
@@ -303,7 +303,7 @@ function fitGiven(state: SunFog, bytes: number) {
   state.givenBytes = alignUp(bytes, 16)
   state.held.pipeline = undefined
   return (state.given = state.device.createBuffer({
-    label: 'Trillion3D fog sun light function material',
+    label: 'Trillion3D fog sun light pattern material',
     size: state.givenBytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   }))
@@ -338,8 +338,8 @@ function groupFor(
 }
 
 /**
- * Draws the sun's light function for the volume of this image, where `medium` is the volume it builds: the texture, and the view block
- * the volume reads it by. Nothing is drawn, and the block says so, where there is no volume, the sun wears no light function the view
+ * Draws the sun's light pattern for the volume of this image, where `medium` is the volume it builds: the texture, and the view block
+ * the volume reads it by. Nothing is drawn, and the block says so, where there is no volume, the sun wears no light pattern the view
  * draws, or the atlas holds the sun's for the volume.
  */
 export function encodeSunFogFunction(
@@ -364,7 +364,7 @@ export function encodeSunFogFunction(
     camera,
     axes.forward,
     volumeCells(rt, knobs.cellSize, knobs.sliceCount),
-    read(rt, 'lightFunctionFogSupersample'),
+    read(rt, 'lightPatternFogSupersample'),
     device.limits.maxTextureDimension2D,
   )
   const ready = readyMaterial(rt, material, state.compiled, side)
@@ -394,7 +394,7 @@ function beginImage(state: SunFog) {
   if (state.settling > 0) state.settling--
 }
 
-/** An image of a view whose sun wears no function any more — it lost its function, the light functions module stopped, the atlas
+/** An image of a view whose sun wears no function any more — it lost its function, the light patterns module stopped, the atlas
  *  holds it now, no volume is built —: the texture and the material's block are given back at once; the function the last image
  *  drew going, the volume takes the stand-in in over its history's horizon, the view drawn again till then (`followShown`), and the
  *  view block goes with the rest of the state once it is taken in. */
@@ -427,8 +427,8 @@ function writeNext(
   next.data.fill(0)
   writeStandaloneLight(next.data.buffer, 0, light, 0)
   next.data.set(ready.bytes, STANDALONE_LIGHT_BYTES)
-  fade.distance = lightFunctionFadeOf(light)
-  fade.disabled = lightFunctionDisabledOf(light)
+  fade.distance = lightPatternFadeOf(light)
+  fade.disabled = lightPatternDisabledOf(light)
   writeSunFogView(next.view, slice, axes, side, true, eye, fade)
 }
 
@@ -499,14 +499,14 @@ const attachment: GPURenderPassColorAttachment = {
   clearValue: [1, 1, 1, 1],
 }
 const passDescriptor = frameRecord<GPURenderPassDescriptor>({
-  label: FOG_SUN_LIGHT_FUNCTION_PASS,
+  label: FOG_SUN_LIGHT_PATTERN_PASS,
   colorAttachments: [attachment],
 })
 
-/** What the volume reads the sun's light function by this image (`sunFogResources`), rewritten in place. */
+/** What the volume reads the sun's light pattern by this image (`sunFogResources`), rewritten in place. */
 const resources = frameRecord({} as { view: GPUTextureView; block: GPUBuffer })
 
-/** The texture the volume reads the sun's light function from and its view block: the stand-in and a block that says nothing is drawn, where this image drew none.
+/** The texture the volume reads the sun's light pattern from and its view block: the stand-in and a block that says nothing is drawn, where this image drew none.
  *  The one record, rewritten at each call. */
 export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = states.get(rt.gpu)
@@ -521,7 +521,7 @@ export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return resources
 }
 
-/** Whether the last image left the sun's light function for the volume not ready, its maps not yet read at the detail it shows, drew one
+/** Whether the last image left the sun's light pattern for the volume not ready, its maps not yet read at the detail it shows, drew one
  *  whose graph reads a clock that moved since the view's last image (`clockMoves`: not a paused world's, nor while a reference stands them),
  *  or one the volume still takes in (`settling`), asked by the hold itself: such an image is drawn again, never held. */
 export function sunFogWaiting(rt: WebgpuPagesRuntime) {

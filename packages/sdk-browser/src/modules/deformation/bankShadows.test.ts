@@ -1,6 +1,6 @@
 // A banked crowd's shadows are told of each change of what it draws, once
 // (`updateWebgpuDeformation` → `followReach` → `noteDeformed`: a box in the world's change list,
-// which the next plan of any view stales every cached map by, `vsmPlan.ts`, `castBoxes.ts`). The
+// which the next plan of any view stales every cached map by, `pagedShadowPlan.ts`, `castBoxes.ts`). The
 // change is read against the image before (`BankedRoot.moved`), not against the clock's step
 // before. Red without it: a track that ended while frames were not drawn told nothing, so its
 // shadows kept the pose of the last image drawn; and an image with no step, after a moving one,

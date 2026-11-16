@@ -68,7 +68,7 @@ a quality, a sun's shadow or the lamps that make another key draw meanwhile with
 view last drew with — same air, same kind of trace, its lamps still given —, swapped as the new ones
 land (`cloudDrawnWith`). A still view is not drawn while they compile: once those started have all
 landed, every view is drawn again with them (the cause `cloudPrograms`), the composition behind the
-single-layer water among them — made ahead, never waited for after the first image —, so a still
+thin water among them — made ahead, never waited for after the first image —, so a still
 camera at the waterline takes the clouds the water refracts as it lands. A program refused owes
 nothing; its retry, landing, draws the views again.
 

@@ -121,7 +121,7 @@ export const RAY_TRACING_RECORD_AT = {
 /** The bit of a record's flags that says the primitive's material is double-sided. */
 export const RAY_TRACING_FLAG_TWO_SIDED = 1
 /** The bit of a record's flags that says the primitive's material is alpha-masked: its coverage
- *  cuts holes in the surface. The records only carry the fact; the surface cache's shadow rays do
+ *  cuts holes in the surface. The records only carry the fact; the surface atlas's shadow rays do
  *  not test coverage and take a hit on such a primitive as opaque. */
 export const RAY_TRACING_FLAG_MASKED = 2
 /** The bit of a record's flags that says the primitive's material is translucent (blended or

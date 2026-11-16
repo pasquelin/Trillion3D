@@ -22,7 +22,7 @@ import { poolTail, tailReadsLevels, WHITE_BC4 } from './poolTail.ts'
  *
  * The cache stores every chain in BC (`PREVIEW_STORED_FORMAT`) and bakes it in the other families
  * the cook asked for — every one by default — only where a quality gate kept it; the device says
- * which family it samples — desktop cards BC, mobile ones ASTC or ETC2, some several, a software
+ * which family it samples — desktop imprints BC, mobile ones ASTC or ETC2, some several, a software
  * adapter none. An atlas then has one pool per LANE, the layouts the sidecar names: `lossless`
  * (RGBA8, four bytes a texel — what a chain the session's family does not hold reads, its BC files
  * decoded (`blockDecode.ts`), and what a host image reads), `rgba` (BC7, ASTC or ETC2 RGBA8, one

@@ -47,7 +47,7 @@ export const WATER_TILE_BINDINGS = {
 } as const
 
 /** The bindings of group 0 of the sun shadow's draw over the listed tiles (`waterSunShadow.ts`): the uniform, the
- *  suns' mask the projection wrote (`vsm/projection/waterSunProjection.ts`) and the list. */
+ *  suns' mask the projection wrote (`pagedShadow/projection/waterSunProjection.ts`) and the list. */
 export const WATER_SHADOW_BINDINGS = { params: 0, mask: 1, tiles: 2 } as const
 
 /** The pixels across a tile of the lists (`waterTileKernels`) and the water's surface targets' formats:
@@ -59,7 +59,7 @@ export const WATER_TILE_PIXELS = 8
 export const WATER_NORMALS_FORMAT: GPUTextureFormat = 'rgba16float'
 export const WATER_SPECULAR_FORMAT: GPUTextureFormat = 'rgba8uint'
 
-/** The reflection techniques as the fragment reads them (`singleLayerWaterReflection`'s names). */
+/** The reflection techniques as the fragment reads them (`thinWaterReflection`'s names). */
 export const WATER_REFLECTION_CODE = {
   enabled: 0,
   disabled: 1,
@@ -77,7 +77,7 @@ export const WATER_REFLECTION_CODE = {
  * read (`y`), whether the clouds shade the sun on the water (`z`); `distanceRange`, `fresnelRange` and
  * `depthRange` the refraction culling's, each the two ends of its fade (`x`, `y`; `z` 1 where it is on);
  * `tiles` the tiles across and down the target (`xy`) and its size in pixels (`zw`); `filters` whether the
- * water's own shadow of the sun is left to the projection's (`x`, `singleLayerWaterVsmFiltering`, set for an image that
+ * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
  * layer of the projection's and the distance-field mask the forward sun is (`z`).
  */

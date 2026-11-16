@@ -17,7 +17,7 @@ test('the ceiling of a ray, in the display’s white, is divided by the image’
   assert.equal(ceiling(4), 10)
 })
 
-test('the exposure the hit lighting’s lights are strengthened under travels in the view, each view its own', () => {
+test('the exposure the hit shading’s lights are strengthened under travels in the view, each view its own', () => {
   const exposure = (value?: number) =>
     lanesOf({ settings: reflections({}), exposure: value }).floats('radiance')[2]
   assert.equal(exposure(), 1, 'none: unit')
@@ -70,7 +70,7 @@ test('the sky light’s leaking is one colour, the strength times its tint, with
   assert.deepEqual(
     settings.skylightLeakColor,
     [0.5, 0.25, 0.125],
-    'the colour the screen probes take whole',
+    'the colour the view probes take whole',
   )
   assert.equal(settings.skylightLeakAlbedo, 0.4, 'the albedo, applied by the reflections alone')
   assert.deepEqual(reflections({}).skylightLeakColor, [0, 0, 0], 'none by default')

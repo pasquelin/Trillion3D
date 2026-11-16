@@ -8,7 +8,7 @@ import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
 import { count, direct, edge, plainMean } from './referenceTruth.ts'
-import { card, covered, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
+import { imprint, covered, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 
 /** Runs `point` on worlds it opens and closes, its readings or its error. */
@@ -116,14 +116,14 @@ const flatWall = (open: typeof openWorld) =>
     }
   })()
 
-/** (5) A white card's edges, straight and turned: the light each edge pixel holds against the share
- *  of it the card covers. */
+/** (5) A white imprint's edges, straight and turned: the light each edge pixel holds against the share
+ *  of it the imprint covers. */
 const edges = (open: typeof openWorld) =>
   (async () => {
     const out: Record<string, number | boolean> = {}
     for (const turn of [0, 20]) {
       const [x, width, height] = [0.37, 1.5, 1.2]
-      const lit = await open({ factor: 4 }, card(x, turn, width, height))
+      const lit = await open({ factor: 4 }, imprint(x, turn, width, height))
       flat(lit.world)
       lit.held = await held(lit.world)
       const reference = await image(lit)
@@ -145,7 +145,7 @@ const edges = (open: typeof openWorld) =>
           z,
         ),
       )
-      // The light of a pixel the card covers whole, and each pixel an edge crosses: a pixel that holds a
+      // The light of a pixel the imprint covers whole, and each pixel an edge crosses: a pixel that holds a
       // corner is two edges, which no edge's bound reads.
       const light = (p: number) => srgbToLinear(fromUnorm8(reference[p * 4]!))
       const share = (p: number) => covered(corners, p % W, Math.floor(p / W))

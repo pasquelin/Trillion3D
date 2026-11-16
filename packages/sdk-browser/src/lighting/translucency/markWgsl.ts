@@ -11,8 +11,8 @@ import {
 } from './layout.ts'
 
 /**
- * THE VOLUME'S MARKED CELLS (`translucencyVolumeMarkVoxels`): the see-through surfaces that read the volume mark the cells they will read
- * (`translucencyVolumeMarkWgsl`, in the fragment stage of a pass that draws them once more before the volume is made), and the volume is
+ * THE VOLUME'S MARKED CELLS (`translucentLightVolumeMarkVoxels`): the see-through surfaces that read the volume mark the cells they will read
+ * (`translucentLightVolumeMarkWgsl`, in the fragment stage of a pass that draws them once more before the volume is made), and the volume is
  * lit and filtered over those cells alone. The passes, in this order, each one thread a cell of either cascade (the cascades stacked along
  * the depth, `markExtent`) but the last:
  *
@@ -163,9 +163,9 @@ fn argsMain(){
  * where the inner counts whole, no noise on the point — and marks the eight cells whose centres lie round that place in each cascade it reads
  * (the cells a trilinear fetch takes), those that lie in the cascade, with 255.
  */
-export const translucencyVolumeMarkWgsl = (group: number, frame: number, marks: number) =>
+export const translucentLightVolumeMarkWgsl = (group: number, frame: number, marks: number) =>
   wgslBlock(
-    `translucencyVolumeMarkWgsl(${group},${frame},${marks})`,
+    `translucentLightVolumeMarkWgsl(${group},${frame},${marks})`,
     [TV_FRAME_WGSL],
     `@group(${group}) @binding(${frame}) var<uniform> tv:TranslucencyFrame;
 @group(${group}) @binding(${marks}) var tvMarks:texture_storage_3d<${MARK_FORMAT},write>;

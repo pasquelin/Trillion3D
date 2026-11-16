@@ -1,4 +1,4 @@
-// What a placement's word and its arrival tell the shadows beyond its mobility: the lighting channels
+// What a placement's word and its arrival tell the shadows beyond its mobility: the light groups
 // it carries (`castFlags.ts`), and the arrivals the diff's state per view clears (`mobilityArrivals.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,12 +14,12 @@ import { createShadowMobility, type ShadowMobility } from './mobility.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { PLACEMENT_CHANNELS_SHIFT } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import {
-  ALL_LIGHTING_CHANNELS_MASK,
+  ALL_LIGHT_GROUPS_MASK,
   storedChannelsOf,
-} from '../../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+} from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 
 /** The bits of the word the channels take (`MOBILITY_CHANNELS_SHIFT`). */
-const MOBILITY_CHANNELS = ALL_LIGHTING_CHANNELS_MASK << MOBILITY_CHANNELS_SHIFT
+const MOBILITY_CHANNELS = ALL_LIGHT_GROUPS_MASK << MOBILITY_CHANNELS_SHIFT
 
 /** An image ran the diff's state per view over the arrivals and was submitted: they are told. */
 const tell = (mobility: ShadowMobility) => {
@@ -41,10 +41,10 @@ function mobilityOf(placements: number) {
   return { mobility, write, marked }
 }
 
-// The object's lighting channels reach the word as the object holds them (stored: zero is the
+// The object's light groups reach the word as the object holds them (stored: zero is the
 // default), in the three bits a light's maps read the placement's channels by; a change of them
 // stales the pages the placement is drawn in.
-test('a placement’s lighting channels reach its word, stored, apart from the other bits', () => {
+test('a placement’s light groups reach its word, stored, apart from the other bits', () => {
   const channels = { channel0: false, channel1: true, channel2: true }
   const bits = storedChannelsOf(channels) << PLACEMENT_CHANNELS_SHIFT
   const word = castFlagsOf({}, { evaluate: true, bits } as never)

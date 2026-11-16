@@ -1,13 +1,13 @@
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { BOUNCE_MAX_LEVELS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { TABLE_AT_WGSL } from './atlas.ts'
 import { BOUNCE_GRID, BOUNCE_LEVEL } from './uniform.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /** The levels' uniform's types (`BounceGrid`, `BounceLevel`) and the count of levels the declared uniform holds (a cache uses `counts.y` of them). */
-/** The most the number a level is drawn with by (`cacheCoverage`'s `random`) reaches where a screen probe draws it (`spCacheDither`), and
+/** The most the number a level is drawn with by (`cacheCoverage`'s `random`) reaches where a view probe draws it (`spCacheDither`), and
  *  the number its mark is made at besides nothing (`MARK_PROBES_SHADER`): under one, so that a level whole inside its cube is always read. */
 export const CACHE_DITHER_MOST = 0.99
 
@@ -54,7 +54,7 @@ fn levelEdgeFadeOver(level:u32,P:vec3f,invFade:f32)->f32{
  let inside=saturate(min(among,vec3f(f32(bounce.counts.x)-1.0)-among)*invFade);
  return min(inside.x,min(inside.y,inside.z));
 }
-const LEVEL_INV_FADE:f32=${wgslF32(SCREEN_PROBE_CONSTANTS.radianceInvLevelFadeSize)};
+const LEVEL_INV_FADE:f32=${wgslF32(VIEW_PROBE_CONSTANTS.radianceInvLevelFadeSize)};
 /** A level's share of the answer at \`P\`, its edge fading over the cache's own size. */
 fn levelEdgeFade(level:u32,P:vec3f)->f32{return levelEdgeFadeOver(level,P,LEVEL_INV_FADE);}
 /** Positive remainder of a cell modulo the cube side: the level's toroidal storage. */
@@ -90,7 +90,7 @@ fn bounceRead(level:u32,P:vec3f)->BounceRead{return bounceReadOver(level,P,LEVEL
 )
 
 /**
- * The levels of probes, as the pool and the radiance cache read them. One declaration: every program names `bounce` and the table
+ * The levels of probes, as the pool and the probe cache read them. One declaration: every program names `bounce` and the table
  * (`cellTable`, read by `tableEntry`, `atlas.ts`).
  *
  * Each level is a cube of cells centred on the eye; a cell holds a probe only while the image reads it, from a pool. A probe lives at

@@ -76,7 +76,7 @@ test('a graph’s world position offset is a vector output of zero, read by ever
   assert.equal(heard, 2, 'a write is a change its wearers hear')
 })
 
-test('a graph that wires a water output is single-layer water, which reads the outputs of its volume, its opacity and its refraction', () => {
+test('a graph that wires a water output is thin water, which reads the outputs of its volume, its opacity and its refraction', () => {
   assert.deepEqual(
     WATER_OUTPUTS.map((name) => GRAPH_OUTPUTS[name]),
     [

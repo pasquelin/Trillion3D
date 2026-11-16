@@ -17,9 +17,9 @@ import {
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
 import type { ObjectMobility } from '../../contracts/objectAbi.ts'
-import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
-import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
-import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
+import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
+import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
+import type { ShadowCapsuleBody } from '../../contracts/bodyShadowOptions.ts'
 import { groupBodyOf, type ObjectPhysics, type PhysicsOption } from '../../physics/body/engine.ts'
 import {
   defineBacked,
@@ -209,7 +209,7 @@ export class Object3D extends TransformNode {
    *  through the object's pixels, which then cast no contact shadow, whatever its material.
    *  @defaultValue true */
   declare castContactShadow: boolean
-  /** Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs
+  /** Whether the object enters the scene of the distance fields (the global field, the field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs
    *  a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.
    *  @defaultValue true */
   declare affectDistanceFieldLighting: boolean
@@ -223,18 +223,18 @@ export class Object3D extends TransformNode {
   /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
    *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
   declare castCapsuleIndirectShadow: boolean
-  /** The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1;
+  /** The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1;
    *  0.1 by default. @defaultValue 0.1 */
   declare capsuleIndirectShadowMinVisibility: number
-  /** The spheres and capsules, fitted to the object's bones, that cast its capsule shadows: none by
+  /** The spheres and capsules, fitted to the object's bones, that cast its body shadows: none by
    *  default. The value read is frozen: write a whole list to change it. */
   declare shadowCapsules: readonly ShadowCapsuleBody[]
-  /** The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false):
+  /** The light groups the object is in (`{ channel0, channel1, channel2 }`, each true or false):
    *  a light lights its surfaces, and its shadow holds it, only where the object and the light share a
-   *  channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal
+   *  channel (`SceneLight.lightGroups`). Channel 0 alone by default; no channel at all is legal
    *  and lights the object by no light. The value read is frozen: write a whole set to change it.
    *  @defaultValue {"channel0": true, "channel1": false, "channel2": false} */
-  declare lightingChannels: Readonly<LightingChannels>
+  declare lightGroups: Readonly<LightGroups>
   /** Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is
    *  this object or a node above it), still drawn for every other view; `false` by default.
    *  @defaultValue false */
@@ -243,17 +243,17 @@ export class Object3D extends TransformNode {
    *  other view, those of cameras that name no owner included; `false` by default.
    *  @defaultValue false */
   declare onlyOwnerSee: boolean
-  /** Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a
+  /** Whether the object is drawn into the marked depth of the view (`markedDepth`), whatever stands in front of it, for an outline or a
    *  post-process material to read; `false` by default. @defaultValue false */
-  declare renderCustomDepth: boolean
-  /** The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.
+  declare renderMarkedDepth: boolean
+  /** The value, from 0 to 255, the object's pixels write into the custom stencil (the `markedDepth` mode that writes it, 3); 0 by default.
    *  @defaultValue 0 */
-  declare customDepthStencilValue: number
+  declare markedDepthStencilValue: number
   /** How the object writes its stencil value: `'default'` writes the whole value, 255 or one bit (1, 2, 4, 8, 16, 32, 64, 128) the value under
    *  that mask, on the pixels where the object is in front among the objects that ask; the bits are not merged ignoring the depth;
    *  `'default'` by default. */
-  declare customDepthStencilWriteMask: CustomDepthStencilWriteMask
-  /** Whether the captures of the scene that lights it draw the object: the reflection captures and
+  declare markedDepthStencilWriteMask: MarkedDepthStencilWriteMask
+  /** Whether the captures of the scene that lights it draw the object: the cube captures and
    *  the sky light's captured scene; `true` by default. `false` leaves it out of them, the views
    *  still drawing it. @defaultValue true */
   declare visibleInReflections: boolean
@@ -261,7 +261,7 @@ export class Object3D extends TransformNode {
    *  reflections' walk); `true` by default. `false` leaves it to the distance fields alone.
    *  @defaultValue true */
   declare visibleInRayTracing: boolean
-  /** Whether the object gives the indirect light: its cards in the surface cache, through which it
+  /** Whether the object gives the indirect light: its imprints in the surface atlas, through which it
    *  bounces light and shows in what the rays read of the scene; `true` by default. `false` gives
    *  it none: a ray that meets it there reads it dark. @defaultValue true */
   declare affectIndirectLighting: boolean

@@ -115,8 +115,7 @@ fn cloudAir(there:vec3f,eye:vec3f,dir:vec3f,depthCm:f32)->vec4f{
 /** The ray's luminance, none where the clouds are a hole in the alpha (\`alphaHole\`), with the haze of
  *  the air laid over it, then the fog of the scene where the trace lays it (the late fog off: on the
  *  pixels the ray met cloud on, or on every pixel), at its
- *  mean distance \`meanDepth\` (\`cloudMeanDepth\`) and in the view's pixel \`pixel\`, which finds the local fog
- *  volumes' tile, and its transmittance, the grey of the three channels' mean, nothing under the
+ *  mean distance \`meanDepth\` (\`cloudMeanDepth\`) and in the view's pixel \`pixel\`, which finds the fog spheres' tile, and its transmittance, the grey of the three channels' mean, nothing under the
  *  opacity limit. */
 fn cloudFinish(a:CloudAccum,meanDepth:f32,dir:vec3f,pixel:vec2f)->vec4f{
  let mean=dot(a.transmittance,vec3f(1.0/3.0));

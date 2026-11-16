@@ -13,7 +13,7 @@ import {
   objectShadowCastersOf,
   translucentCastersOf,
 } from '../../../lighting/shadows/perObject/translucentCasters.ts'
-import { volumetricShadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { volumetricShadowsOn } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
 import {
   objectShadowHeldDrawn,

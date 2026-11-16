@@ -56,7 +56,7 @@ export const REFLECTION_PASSES: K.PassModel[] = [
     sources: [
       K.engine('modules/reflections/trace/traceEncode.ts', 'encodeReflectionTrace'),
       K.engine('modules/reflections/sceneTrace.ts', 'reflectionSceneTraceWgsl'),
-      K.engine('lighting/surfaceCache/hitWgsl.ts', 'surfaceHitWgsl'),
+      K.engine('lighting/surfaceAtlas/hitWgsl.ts', 'surfaceHitWgsl'),
       K.engine('modules/reflections/trace/trace.ts', 'reflectionTraceShader'),
     ],
   },

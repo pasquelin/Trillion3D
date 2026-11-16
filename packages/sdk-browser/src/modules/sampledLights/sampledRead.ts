@@ -46,8 +46,8 @@ export function lightsFrontLayer(rt: WebgpuPagesRuntime) {
  *  on, shadows its lights by the maps, and marks them from the samples alone. */
 export const marksPagesFromSamples = (values: SampledLightsSettings) =>
   values.sampledLights &&
-  values.sampledLightsShadowMethod === 'virtualShadowMap' &&
-  values.sampledLightsVsmMarkPages
+  values.sampledLightsShadowMethod === 'pagedShadowMap' &&
+  values.sampledLightsPagedShadowMarkPages
 
 /** Whether the nearest translucent layer is to be drawn before the shadow maps' pages are marked: the
  *  samples of the layer mark them too. */

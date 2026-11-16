@@ -1,16 +1,16 @@
 // A light's sharpening of its classic shadow (`SceneLight.shadowSharpen`) in the reference's order: the filtered visibility sharpened,
-// then squared by the over-blur correction (`ShadowProjectionPixelShader.usf`: the sharpen, then `ApplyPCFOverBlurCorrection`), then
+// then squared by the over-blur correction (: the sharpen, then `ApplyPCFOverBlurCorrection`), then
 // a sun's cascades blended and faded — the shipped chain of every kind run in JavaScript (`shaderRun`), its map reads stubbed to a
 // filter that lets 0.6 of the light through.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
+import { pagedShadowLayout } from '../pagedShadow/layout.ts'
+import { pagedShadowSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import { classicBiasWord } from './classicView.ts'
 
-const program = vsmSunsProjectionWgsl(
-  vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
+const program = pagedShadowSunsProjectionWgsl(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35, classic: true }),
 )
 
 /** A light record of the `kind` (0 point, 1 spot) with the sharpening `sharpen`. */
@@ -36,9 +36,9 @@ const kinds = (lit: number) =>
     classicPoint: (...args: unknown[]) => number
     classicSpot: (...args: unknown[]) => number
     classicSun: (...args: unknown[]) => number
-    vsmClassicShadow: (...args: unknown[]) => number
-  }>(program, ['classicPoint', 'classicSpot', 'classicSun', 'vsmClassicShadow'], {
-    vsmView: {
+    pagedShadowClassicShadow: (...args: unknown[]) => number
+  }>(program, ['classicPoint', 'classicSpot', 'classicSun', 'pagedShadowClassicShadow'], {
+    pagedShadowView: {
       isOrtho: 0,
       classic,
       viewForward: [0, 0, 1],
@@ -54,15 +54,15 @@ const kinds = (lit: number) =>
     classicTransitionVisibility: () => lit,
     classicTap: () => lit,
     classicResidentMip: () => 0,
-    vsmTexelsAtLevel: () => 64,
-    vsmLightMapOn: () => {},
+    pagedShadowTexelsAtLevel: () => 64,
+    pagedShadowLightMapOn: () => {},
     perspectiveDivide: () => [0.5, 0.5, 0.5],
-    vsmMapDepthScale: () => 1,
-    vsmProjectionOf: () => ({ levelsLeft: 0, finestMip: 0 }),
-    vsmDepthPerDistance: () => 1,
-    vsmHandleFromId: () => 0,
-    vsmHandleOffset: () => 0,
-    vsmCubeFace: () => 0,
+    pagedShadowMapDepthScale: () => 1,
+    pagedShadowProjectionOf: () => ({ levelsLeft: 0, finestMip: 0 }),
+    pagedShadowDepthPerDistance: () => 1,
+    pagedShadowHandleFromId: () => 0,
+    pagedShadowHandleOffset: () => 0,
+    pagedShadowCubeFace: () => 0,
   })
 
 const P = [0, 0, 50],
@@ -84,9 +84,9 @@ test('a filter that lets 0.6 through, sharpened at 1, is whole: sharpened first,
 })
 
 test('the shadow of a light is sharpened once: the kind’s answer is the light’s whole', () => {
-  const run = shaderRun<{ vsmClassicShadow: (...args: unknown[]) => number }>(
+  const run = shaderRun<{ pagedShadowClassicShadow: (...args: unknown[]) => number }>(
     program,
-    ['vsmClassicShadow'],
+    ['pagedShadowClassicShadow'],
     { classicSun: () => 0.55, classicSpot: () => 0.55, classicPoint: () => 0.55 },
   )
   for (const [kind, directional] of [
@@ -94,5 +94,5 @@ test('the shadow of a light is sharpened once: the kind’s answer is the light�
     [1, false],
     [0, false],
   ] as const)
-    assert.equal(run.vsmClassicShadow(light(kind, 1), P, n, n, 1, directional), 0.55)
+    assert.equal(run.pagedShadowClassicShadow(light(kind, 1), P, n, n, 1, directional), 0.55)
 })

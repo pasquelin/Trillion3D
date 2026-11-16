@@ -1,13 +1,13 @@
 // The tessellation as the renderer reaches it: the follow of a raster's instance
 // (`visibility/raster/room.ts`), the kernels it binds, which the image's word waits for
-// (`visibility/tessellation/ready.ts`), and the shadow maps' chain over it (`modules/shadows/vsm/frame/
-// vsmProject.ts`), lent by the `displacement` family's code as it loads (`./displacementCode.ts`),
+// (`visibility/tessellation/ready.ts`), and the shadow maps' chain over it (`modules/shadows/paged shadow map/frame/
+// pagedShadowProject.ts`), lent by the `displacement` family's code as it loads (`./displacementCode.ts`),
 // none before. Read side, always loaded: while the code is absent no raster holds an instance and
 // the image tessellates nothing (`tessellationWanted`), its displaced surfaces drawn flat by the
 // ordinary raster and cast flat into the shadow maps — the image of `tessellation` off.
 import type { followTessellation as follow } from './follow.ts'
 import type { createTessellationPrograms } from './programs.ts'
-import type { askShadowChain, vsmShadowTessellation as shadowChain } from './shadows/shadowChain.ts'
+import type { askShadowChain, pagedShadowMapTessellation as shadowChain } from './shadows/shadowChain.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -54,5 +54,5 @@ export const askTessellationShadows = (rt: WebgpuPagesRuntime, device: GPUDevice
 
 /** The shadow maps' tessellation of this frame (`./shadows/shadowChain.ts`): none while the code is
  *  absent, the casters drawn as the flat triangles they are made of. */
-export const vsmShadowTessellation: typeof shadowChain = (rt, device, vsm, pageLayout) =>
-  lent?.shadow(rt, device, vsm, pageLayout)
+export const pagedShadowMapTessellation: typeof shadowChain = (rt, device, pagedShadow, pageLayout) =>
+  lent?.shadow(rt, device, pagedShadow, pageLayout)

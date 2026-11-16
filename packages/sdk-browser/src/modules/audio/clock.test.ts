@@ -1,7 +1,7 @@
 // A sound's time is kept on the audio clock: the world's pause — the listener's or its clock's —
 // holds it where it stands and its pace — the listener's times the clock's dilation — scales it, the
 // `ui` sounds aside; a seek lands on the exact offset; a fade out stops it; a
-// sound reads its world's clock, what a sequencer's track measures a drift on.
+// sound reads its world's clock, what a sequence player's track measures a drift on.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'

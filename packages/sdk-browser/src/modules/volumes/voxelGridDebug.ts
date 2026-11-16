@@ -9,7 +9,7 @@ import { writeViewBuffer } from './liveShadingVolume.ts'
 import { HV_VIEW_BYTES } from './liveShadingView.ts'
 
 /**
- * The image of the volumes replaced by the transmittance through the voxel grids (`RenderTransmittanceWithVoxelGrid`, `HeterogeneousVolumes.cpp:1145`),
+ * The image of the volumes replaced by the transmittance through the voxel grids (`RenderTransmittanceWithVoxelGrid`),
  * found the way `mode` (the debug mode, 1 to 9) names, over the grids the shadows phase built: the image is written in place of the volumes', and
  * composed over the lit image as theirs are.
  */
@@ -49,7 +49,7 @@ export function encodeVoxelGridDebug(c: FrameContext, mode: number) {
     ortho: grids.ortho,
     frustum: grids.frustum,
     stand: bufferOf(held, device, 'grid stand-in', 16, STORAGE),
-    maxTraceDistance: c.settings('heterogeneousVolumesMaxTraceDistance'),
+    maxTraceDistance: c.settings('densityVolumesMaxTraceDistance'),
   })
   c.first = false
   c.ping = 1 - c.ping

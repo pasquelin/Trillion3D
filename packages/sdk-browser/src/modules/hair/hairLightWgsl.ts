@@ -165,7 +165,7 @@ ${channelless ? '' : ' surfaceChannels=strand.channels;\n'}
  * triangle drawn over that grid only), the lights of the sample's cell of the light grid (`sliceLighting`,
  * the engine's one light loop, every light, the suns too) light a pixel the strands make: its point the
  * sample's depth carried into the world, its normal the fibre's direction, its model the hair's
- * (`setPixelModel`) with the sample's colour, roughness, specular and scatter, its lighting channels the
+ * (`setPixelModel`) with the sample's colour, roughness, specular and scatter, its light groups the
  * sample's, its shadows read at the sample's screen pixel in the strands' own masks (group 0 binds them where
  * the opaque program binds its masks: `HAIR_LIGHT_BINDINGS`), and the transmittance toward each light the
  * mask buffers of the voxels or the deep shadows hold (`hairTransmittanceFor`). The result, multiplied by
@@ -201,7 +201,7 @@ export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
  simpleLightsSeen=(directLights.simpleBits&${SIMPLE_HEADER.hair}u)!=0u;
  let record=pixelCell(vec2f(pixel)+vec2f(0.5),z);
  let cell=cellSlice(record);
- vsmMaskAt(coord,record);
+ pagedShadowMaskAt(coord,record);
  ${sampled ? SAMPLED_LIGHT : 'let lit=sliceLighting(base.rgb,base.a,roughness,N,V,P,1.0,cell);'}
  let emitted=lightOut(lit);
  return vec4f(emitted.rgb*coverage,coverage);
@@ -217,7 +217,7 @@ export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
  * `setPixelModel` set), under no occlusion. The result times the coverage and the exposure is the pixel's rgb,
  * its alpha the coverage. Group 0 is the lit program's indirect group. A sample that scatters the scene's light
  * (`HAIR_FLAG.scatterSceneLight`) takes the lit image instead (`hairParams.scatter`, `hairScatterSceneLighting`), none of the sky's. `hairParams.environment` says where its light comes
- * from: 0 the sky light's, 1 the grid of the environment kernels (`hairEnvKernel`), 2 the sky light's with the volumetric lightmap's static light (`hairStaticLightWgsl`) added.
+ * from: 0 the sky light's, 1 the grid of the environment kernels (`hairEnvKernel`), 2 the sky light's with the baked light volume's static light (`hairStaticLightWgsl`) added.
  */
 export const hairSkyPassWgsl = (cubed: boolean) => {
   const cut = { models: true, thin: false, lobes: false, channels: false }
@@ -235,20 +235,20 @@ export const hairSkyPassWgsl = (cubed: boolean) => {
  // scattering, in place of the sky's; where that is off it takes none.
  if(scatter>0.5){
   if(hairParams.scatter==0u){return vec4f(0.0);}
-  let average=sampleHairLut(colour,roughness,dot(N,V));
+  let average=readHairTable(colour,roughness,dot(N,V));
   let scene=textureLoad(hairSceneColor,coord,0).rgb;
   return vec4f(max(average.front*scene,vec3f(0.0))*coverage,coverage);
  }
- // Where the screen probes' pass lit the strands from the radiance cache (\`hairEnvKernel\`), that is their sky light.
+ // Where the view probes' pass lit the strands from the probe cache (\`hairEnvKernel\`), that is their sky light.
  if(hairParams.environment==1u){return textureLoad(hairEnv,vec2i(at),0);}
  // The strands' response to the environment is the fibre's own, with the dual scattering of a mask that holds no hair.
- modelEnvironment=evaluateEnvHair(colour,roughness,specular,scatter,V,N,hairParams.components);
+ modelEnvironment=hairEnvironmentLight(colour,roughness,specular,scatter,V,N,hairParams.components);
  // The sky light's diffuse light under no occlusion, read here and not through 'environmentLighting': the traced sky light's composite lights the surfaces' pixels alone, so the cut
  // it makes of the occluded diffuse ('skyLight.replaced.x') does not reach the strands, which keep their sky light whatever the sky light's way.
  let skyVis=skyLightVisibility(N,1.0,N);
  let skyDiffuse=select(vec3f(0.0),PI*(skyVis.scale*skyLightDiffuse(skyVis.normal)+skyVis.add),skyLightApplied());
  let emitted=lightOut(environmentLightingWith(base.rgb,base.a,N,1.0,skyDiffuse));
- // With the volumetric lightmap's static light (\`hairStaticLightWgsl\`), added to the sky light's.
+ // With the baked light volume's static light (\`hairStaticLightWgsl\`), added to the sky light's.
  let stored=select(vec4f(0.0),textureLoad(hairEnv,vec2i(at),0),hairParams.environment==2u);
  return vec4f(emitted.rgb*coverage+stored.rgb,coverage);
 }`,

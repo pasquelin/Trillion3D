@@ -5,7 +5,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
  * THE PATH TRACER'S PARAMETERS OF A DISPATCH (`ptView`, a uniform read at a dynamic offset: each dispatch of an image has its own block, since the bounce it
  * runs is one of them):
  * - `inverseViewProjection` the image's, which takes a pixel and its depth back to the world, and `viewProjection` its inverse, which takes a world point to the depth the frame stores;
- * - `eye` the eye in the world, in metres (the scene trace works relative to it, the surface cache's cards in the world), and in `w` the pre-exposure the accumulation was started
+ * - `eye` the eye in the world, in metres (the scene trace works relative to it, the surface atlas's imprints in the world), and in `w` the pre-exposure the accumulation was started
  *   with (`BaseExposure`: the light of a path is multiplied by it, and the display divides what it shows by the pre-exposure of the image);
  * - `tile` the first pixel of the tile and its size, `image` the view's size, the samples the pixel gathers at most (`maxSamples`) and the sample this is (`iteration`);
  * - `seeds` the temporal seed of the random sequence, the most bounces a path takes, the way lights are integrated (`pathTracingMISMode`), the sampler type;
@@ -38,7 +38,7 @@ export const PT_VIEW_WGSL = wgslBlock('PT_VIEW_WGSL', [], PT_VIEW.wgsl)
 export const PT_VIEW_FLAG = { emissive: 1, skipTranslucent: 2, keepBackFaces: 4 } as const
 export const PT_CAPTURE_SHIFT = 3
 
-/** The fields the trace writes in place of a hit's row flags, for the views whose value only the trace knows (the hit is then shaded as no class, the shade of the hits passes it by): the hash of the instance and the triangle, of the instance and the cluster, of the instance, and the lighting channels of the instance's object. */
+/** The fields the trace writes in place of a hit's row flags, for the views whose value only the trace knows (the hit is then shaded as no class, the shade of the hits passes it by): the hash of the instance and the triangle, of the instance and the cluster, of the instance, and the light groups of the instance's object. */
 export const PT_CAPTURE = { none: 0, triangle: 1, instance: 2, cluster: 3, channels: 4 } as const
 
 export const PT_VIEW_FLAGS_WGSL = wgslBlock(

@@ -77,15 +77,15 @@ test('the table marks the project switches the sessions read once as they open',
   const fields = DECIDED.map(({ field }) => field)
   for (const field of [
     'cutClipPlane',
-    'localFogVolumeSupport',
+    'fogSphereSupport',
     'shadowTranslucentQuality',
     'shadowTranslucentLocalLights',
     'translucentRectLights',
     'shadowVirtualEnable',
     'reflectionStatistics',
     'cloudShadowOnTranslucent',
-    'singleLayerWaterShadersSupportDistanceFieldShadow',
-    'singleLayerWaterShadersSupportVsmFiltering',
+    'thinWaterShadersSupportFieldShadow',
+    'thinWaterShadersSupportPagedShadowFiltering',
   ])
     assert.ok(fields.includes(field), `${field} is decided when the world opens`)
 })

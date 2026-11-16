@@ -1,5 +1,5 @@
 /**
- * The world partition the scene tables carry (`scene-tables.json`, `partition`;
+ * The world grid the scene tables carry (`scene-tables.json`, `partition`;
  * `packages/asset-compiler-rust/src/compiler/tables/partition.rs`): the nodes that only place a
  * mesh are not in the node table the runtime reads before its first frame, but in the cells of
  * the partition's main grid, streamed by distance to the camera — each cell file under one stream

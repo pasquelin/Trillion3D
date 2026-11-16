@@ -17,8 +17,8 @@ export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
 /** The threads of a workgroup of the meshes' fields stage. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
 
-/** The card interpolation radius a hit of the meshes' fields reads the surface cache over, in centimetres (10). */
-const CARD_INTERPOLATION_RADIUS = 10
+/** The imprint interpolation radius a hit of the meshes' fields reads the surface atlas over, in centimetres (10). */
+const IMPRINT_INTERPOLATION_RADIUS = 10
 
 /** The list of the rays the screen missed as the first compaction reads it: it is the indirect arguments of that dispatch, so read alone. */
 const PENDING_READ = listWgsl({
@@ -80,10 +80,10 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
 }`,
   )
 
-/** How far a ray traces the meshes: the cards' interpolation radius, a point's distance from the
+/** How far a ray traces the meshes: the imprints' interpolation radius, a point's distance from the
  *  camera, the field's band over a surface (`reflectionFieldBand`) and the reach it gives the trace
  *  (`reflectionMeshReach`). */
-const MESH_REACH_TEXT = `const MESH_CARD_RADIUS:f32=${CARD_INTERPOLATION_RADIUS}.0;
+const MESH_REACH_TEXT = `const MESH_IMPRINT_RADIUS:f32=${IMPRINT_INTERPOLATION_RADIUS}.0;
 /** The distance from the camera of the point P (centimetres): its depth under an orthographic view. */
 fn reflectionMeshEyeDistance(P:vec3f,depth:f32)->f32{
  return 100.0*select(depth,length(view.camera.xyz-P),view.camera.w!=0.0);
@@ -106,7 +106,7 @@ fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
 `
 
 /** The meshes' trace kernel (`traceReflectionMeshes`): each ray listed traced from where the
- *  screen stopped knowing it, its hit lit by its mesh's cards and answered, or handed to the scene
+ *  screen stopped knowing it, its hit lit by its mesh's imprints and answered, or handed to the scene
  *  stage. */
 const TRACE_MESHES_TEXT = `@compute @workgroup_size(${THREADS})
 fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
@@ -140,8 +140,8 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   var fade=saturate(4.0*eye/msdf.distances.x-3.0);
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
   if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){
-   let surface=scMeshHit(start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_CARD_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
-   // A surface no card lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
+   let surface=scMeshHit(start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_IMPRINT_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
+   // A surface no imprint lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
    var lit=surface.radiance;
    if(!surface.valid){lit=reflectionUncardedLight(face);}
    let radiance=reflectionClampRay(reflectionFogged(lit,own.P,R*(bias+left))+reflectionSkylightLeak(vec3f(0.0)));
@@ -159,7 +159,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  * the view's grid lists (`msdfTraceCell`, the cell of the pixel and the depth of its surface), from where the screen stopped knowing it (the bias back) to the farthest a ray traces the meshes,
  * not past the longest ray, the surface expanded by the largest distance read (`expandByTime` false). Past that a ray goes on for a hit while it stands in the global field's band over its
  * surface (`reflectionFieldBand`, `reflectionMeshReach`): there the field, its voxels coarser than the gap under what stands on the surface, holds the two as one, and its march slides through
- * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's cards at the point (`scMeshHit`, over the radius of the card
+ * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's imprints at the point (`scMeshHit`, over the radius of the imprint
  * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray. The hit fades out with the pixel's distance from the
  * camera (a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise: the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the

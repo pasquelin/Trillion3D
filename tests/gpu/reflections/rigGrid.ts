@@ -1,11 +1,11 @@
 // The object grid of the reflection rig's clipmap (`rigCache.ts`): for each cell of each page of the field, the faces near it, nearest first, packed as the engine's grid pass does.
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CARD_INTERPOLATION_RANGE_IN_VOXELS as RANGE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_CELL_SIZE as NAMED,
-  GLOBAL_DISTANCE_FIELD_OBJECT_GRID_PAGE_RESOLUTION as CELLS,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE_VOXELS,
-} from '../../../packages/sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_OBJECT_GRID_IMPRINT_INTERPOLATION_RANGE_IN_VOXELS as RANGE_VOXELS,
+  WORLD_FIELD_OBJECT_GRID_CELL_SIZE as NAMED,
+  WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION as CELLS,
+  WORLD_FIELD_PAGE_RESOLUTION as PAGE_VOXELS,
+} from '../../../packages/sdk-core/src/lighting/worldField.ts'
 import { CENTIMETRES, meshesOf, triangleDistance, type RigClipmap } from './rigField.ts'
 import type { RigFace } from './rigRuntime.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
@@ -21,7 +21,7 @@ const cellOffset = (x: number, y: number, z: number) =>
 
 /** The object grid of the rig's clipmap over `faces`: for each cell of each page, the `NAMED` faces nearest to it within its reach, packed as the
  *  grid's pass does (`objectGridWgsl.ts`): the cell's centre is at voxel `page · 7 + 2 · cell` of the clipmap, a voxel being `2 · extent / (7 · pages)` and
- *  the bias of the voxels' centres half of it, the cell's extent `7 / 4` half voxels and its reach 1.44 of it with the cards' range, in half voxels. */
+ *  the bias of the voxels' centres half of it, the cell's extent `7 / 4` half voxels and its reach 1.44 of it with the imprints' range, in half voxels. */
 export function objectGrid({ centre, extent, pages }: RigClipmap, faces: readonly RigFace[]) {
   const voxel = (2 * extent) / (PAGE_VOXELS * pages)
   const half = voxel / 2

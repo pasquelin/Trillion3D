@@ -106,10 +106,9 @@ export const BLEND_BINDINGS = {
    *  and what it draws (`../../blend/expand/expandWgsl.ts`). */
   planInstances: 16,
   /** Each cluster's span in the cache (four words), then, after the spans, the cluster's identity word the diagnostic
-   *  views colour it by: one buffer, the vertex stage's eighth and last storage buffer with the lists of the local fog
-   *  volumes (`fogTiles`). */
+   *  views colour it by: one buffer, the vertex stage's eighth and last storage buffer with the lists of the fog spheres (`fogTiles`). */
   clusterSpans: 17,
-  /** The virtual shadow maps' page table, projection data and uniforms (`BLEND_VSM_BINDINGS`). */
+  /** The paged shadow maps' page table, projection data and uniforms (`BLEND_PAGED_SHADOW_BINDINGS`). */
   shadowData: 18,
   shadowAtlas: 19,
   shadowSampler: 20,
@@ -123,7 +122,7 @@ export const BLEND_BINDINGS = {
    *  the six maps and their factors. They do not depend on the frame, so a draw has no
    *  dynamic offset or a bind group of its own. */
   items: 25,
-  /** The virtual shadow maps' pool (`BLEND_VSM_BINDINGS`). */
+  /** The paged shadow maps' pool (`BLEND_PAGED_SHADOW_BINDINGS`). */
   shadowPool: 27,
   /** The surfaces' records, the opaque resolve's own table (`../../materials/table/materialTable.ts`). */
   material: 28,
@@ -136,28 +135,28 @@ export const BLEND_BINDINGS = {
   fogCubemap: 31,
   fogVolume: 32,
   fogSampler: 33,
-  /** What the light functions are read from (`BLEND_LIGHT_FUNCTION_BINDINGS`): the atlas and its
+  /** What the light patterns are read from (`BLEND_LIGHT_PATTERN_BINDINGS`): the atlas and its
    *  table, one texture of words read by load — a read-only storage texture, as the other load-only
    *  targets: the stage's third storage texture. */
-  lightFunctionAtlas: 34,
-  /** The lists of the local fog volumes over each tile of the view (`BLEND_FOG_BINDINGS`,
+  lightPatternAtlas: 34,
+  /** The lists of the fog spheres over each tile of the view (`BLEND_FOG_BINDINGS`,
    *  `fogTilesWgsl`, `../../lighting/fog/localWgsl.ts`): a read-only storage buffer of words, the fragment stage's
    *  eighth and last of the eight WebGPU guarantees, and read by the vertex stage too (which holds eight). Past the three of the clouds' shade
-   *  (`BLEND_CLOUD_SHADE_BINDINGS`) that follow the light functions'. */
+   *  (`BLEND_CLOUD_SHADE_BINDINGS`) that follow the light patterns'. */
   fogTiles: 38,
   /** The graph frame (`VIS_BINDINGS.frame`), past the clouds' image (`BLEND_CLOUD_FOG_BINDINGS`). */
   frame: 46,
-  /** The translucency lighting volume the surfaces lit from it read (`../../lighting/translucency/readWgsl.ts`): one sampled 3D
+  /** The translucent light volume the surfaces lit from it read (`../../lighting/translucency/readWgsl.ts`): one sampled 3D
    *  texture of half floats, the ambient and the directional light of its two cascades stacked along the depth, read through the
-   *  trilinear sampler of the translucency global illumination volume (`translucencyGiSampler`). It takes the sampled textures the
+   *  trilinear sampler of the translucency global illumination volume (`translucentBounceSampler`). It takes the sampled textures the
    *  forward programs' reflection group no longer binds (`reflectionForwardLayout`: the depth pyramid's two and the lit image). */
-  translucencyVolume: 47,
+  translucentLightVolume: 47,
   /** The translucency global illumination volume the see-through surfaces read their indirect light from
-   *  (`../../lighting/translucencyGi/readWgsl.ts`): one sampled 3D texture, the ambient light and the directional light, signed, stacked in its
+   *  (`../../lighting/translucentBounce/readWgsl.ts`): one sampled 3D texture, the ambient light and the directional light, signed, stacked in its
    *  depth (`rgba16float`, single floats where the lighting data format is), and the trilinear sampler it is read through. It takes the sampled
    *  texture the world's probes' atlas held, which a surface no longer gathers. */
-  translucencyGi: 21,
-  translucencyGiSampler: 22,
+  translucentBounce: 21,
+  translucentBounceSampler: 22,
   /** The light profiles' atlas, a sampled 2D array of half floats, and the sampler it is read through (`BLEND_LIGHT_PROFILE_BINDINGS`): the
    *  sampled texture slot the stacked volume freed, and the next sampler past the opaque flags' binding. */
   lightProfileAtlas: 26,
@@ -195,9 +194,9 @@ export const SMALL_BINDINGS = {
   noise: VIS_BINDINGS.noise,
 }
 
-/** The virtual shadow maps a transparent samples (`vsmConsumerWgsl`): on the records', atlas,
+/** The paged shadow maps a transparent samples (`pagedShadowConsumerWgsl`): on the records', atlas,
  *  sampler and pool numbers. */
-export const BLEND_VSM_BINDINGS = {
+export const BLEND_PAGED_SHADOW_BINDINGS = {
   pageTable: BLEND_BINDINGS.shadowData,
   projectionData: BLEND_BINDINGS.shadowAtlas,
   uniforms: BLEND_BINDINGS.shadowSampler,
@@ -214,24 +213,24 @@ export const BLEND_FOG_BINDINGS = {
   tiles: BLEND_BINDINGS.fogTiles,
   translucent: true,
 }
-/** Where a transparent's fragment reads the light functions (`lightFunctionReadWgsl`), in group 0, and
+/** Where a transparent's fragment reads the light patterns (`lightPatternReadWgsl`), in group 0, and
  *  the eye their fade is measured from. */
-export const BLEND_LIGHT_FUNCTION_BINDINGS = {
+export const BLEND_LIGHT_PATTERN_BINDINGS = {
   group: 0,
-  atlas: BLEND_BINDINGS.lightFunctionAtlas,
+  atlas: BLEND_BINDINGS.lightPatternAtlas,
   eye: 'uni.eye',
   storage: true,
 }
 /** Where a transparent's vertex stage reads the clouds' shade of the forward directional light
- *  (`cloudShadowReadWgsl`, per vertex), in group 0, after the light functions' atlas: the block, the
+ *  (`cloudShadowReadWgsl`, per vertex), in group 0, after the light patterns' atlas: the block, the
  *  one map and the sampler it is read through, read by the vertex stage alone, in every layout
  *  (`blendLayoutEntries`), the stand-in that shades nothing bound where no program reads it
  *  (`../../blend/cloudVertex.ts`). */
 export const BLEND_CLOUD_SHADE_BINDINGS = {
   group: 0,
-  block: BLEND_BINDINGS.lightFunctionAtlas + 1,
-  map0: BLEND_BINDINGS.lightFunctionAtlas + 2,
-  sampler: BLEND_BINDINGS.lightFunctionAtlas + 3,
+  block: BLEND_BINDINGS.lightPatternAtlas + 1,
+  map0: BLEND_BINDINGS.lightPatternAtlas + 2,
+  sampler: BLEND_BINDINGS.lightPatternAtlas + 3,
   perVertex: true,
 } as const
 /** Where a transparent's vertex stage reads the clouds for the surfaces whose material has `cloudFog`
@@ -243,10 +242,10 @@ export const BLEND_CLOUD_SHADE_BINDINGS = {
  *  textures and eight storage buffers are spent. */
 export const BLEND_CLOUD_FOG_BINDINGS = {
   group: 0,
-  block: BLEND_BINDINGS.lightFunctionAtlas + 8,
-  colour: BLEND_BINDINGS.lightFunctionAtlas + 9,
-  depth: BLEND_BINDINGS.lightFunctionAtlas + 10,
-  sampler: BLEND_BINDINGS.lightFunctionAtlas + 11,
+  block: BLEND_BINDINGS.lightPatternAtlas + 8,
+  colour: BLEND_BINDINGS.lightPatternAtlas + 9,
+  depth: BLEND_BINDINGS.lightPatternAtlas + 10,
+  sampler: BLEND_BINDINGS.lightPatternAtlas + 11,
 } as const
 /** Where a transparent's fragment reads the light profiles (`lightProfileOfWgsl`), in group 0. */
 export const BLEND_LIGHT_PROFILE_BINDINGS = {
@@ -264,7 +263,7 @@ export const BLEND_LIGHT_PROFILE_RECT_BINDINGS = {
   rectAtlas: BLEND_RECT_BINDINGS.atlas,
   rectSampler: BLEND_RECT_BINDINGS.sampler,
 } as const
-/** Where a transparent's fragment reads the shadow pool's edge bounds (`../../lighting/shadows/vsm/edgeBoundsWgsl.ts`), in group 0
+/** Where a transparent's fragment reads the shadow pool's edge bounds (`../../lighting/shadows/pagedShadow/edgeBoundsWgsl.ts`), in group 0
  *  past the object shadow's: a read-only storage buffer past the fragment stage's eight, so the layout holds it only on a device that
  *  grants it (`grantsShadowEdges`, `../../blend/groupLayouts.ts`); else the trace reads every tap. */
 export const BLEND_SHADOW_EDGES_BINDING = 56

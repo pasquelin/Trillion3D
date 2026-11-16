@@ -1,5 +1,5 @@
 /**
- * THE GLOBAL FIELD'S PAGE STATISTICS (`pageStats.ts`): two kernels over the field's reads (group 0, `globalDistanceFieldReadWgsl`) and
+ * THE GLOBAL FIELD'S PAGE STATISTICS (`pageStats.ts`): two kernels over the field's reads (group 0, `worldFieldReadWgsl`) and
  * the statistics' words (group 1).
  *
  *   stats    array<atomic<u32>>   0 the pages of the clipmaps in use, 1 those of them holding no surface, 2 the pages composited this image, 3 the free pages
@@ -7,9 +7,9 @@
  */
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION } from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { WORLD_FIELD_PAGE_RESOLUTION } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import { CONTROL } from '../clipmapBlock.ts'
-import { globalDistanceFieldReadWgsl } from '../globalReadWgsl.ts'
+import { worldFieldReadWgsl } from '../globalReadWgsl.ts'
 
 /** The words of the statistics buffer, in the order the kernels write them. */
 export const PAGE_STATS_WORDS = 4
@@ -28,7 +28,7 @@ export const PAGE_STATS_WGSL = wgslProgram(
     STATS_FREE: 3,
     CONTROL_FREE_ALLOCATOR: CONTROL.freeAllocator,
     CONTROL_UPDATED: CONTROL.updated,
-    PAGE_VOXELS: GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION,
+    PAGE_VOXELS: WORLD_FIELD_PAGE_RESOLUTION,
   })}
 @group(1) @binding(0) var<storage,read_write> stats:array<atomic<u32>>;
 @group(1) @binding(1) var<storage,read> control:array<u32>;
@@ -56,5 +56,5 @@ export const PAGE_STATS_WGSL = wgslProgram(
  atomicStore(&stats[STATS_UPDATED],control[CONTROL_UPDATED]);
  atomicStore(&stats[STATS_FREE],control[CONTROL_FREE_ALLOCATOR]);
 }`,
-  [globalDistanceFieldReadWgsl(0, 0, false)],
+  [worldFieldReadWgsl(0, 0, false)],
 )

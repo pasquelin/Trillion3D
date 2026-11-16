@@ -4,7 +4,7 @@
  * fixed, read by the light's validation (`validateRuledNumber`, a number past its rule refused,
  * naming it) and published with the light's fields (`FIELD_RANGES.Light`, the LLM kit's
  * `OBJECT_DEFAULTS_SCHEMA.fields.Light`) — the one source of both. A group's own numbers are its
- * module's (`LIGHT_FUNCTION_RULES`, `BARN_DOOR_RULES`, `LIGHT_PROFILE_RULES`); a bound that depends
+ * module's (`LIGHT_PATTERN_RULES`, `BARN_DOOR_RULES`, `LIGHT_PROFILE_RULES`); a bound that depends
  * on another field (a source's radius under the light's range) stays its validator's.
  */
 import {
@@ -35,7 +35,7 @@ export const LIGHT_NUMBER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable`
      *  off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against
-     *  a surface shadowing itself; the virtual shadow maps place their own. Takes a number from 0
+     *  a surface shadowing itself; the paged shadow maps place their own. Takes a number from 0
      *  to 4. @defaultValue 0.5 */
     shadowBias: numberSetting('shadowBias', DEFAULT_SHADOW_BIAS, [0, 4]),
     /** The factor on the slope depth bias of the light's classic shadow, from 0 to 4

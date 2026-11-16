@@ -10,7 +10,7 @@ import { RAY_WGSL } from '../lightRayWgsl.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../direct/environmentBrdfWgsl.ts'
 import { STANDARD_LIGHTING_WGSL } from '../../standardLighting.ts'
-import { lightFunctionReadWgsl, type LightFunctionBindings } from '../../lightFunction/readWgsl.ts'
+import { lightPatternReadWgsl, type LightPatternBindings } from '../../lightPattern/readWgsl.ts'
 import { lightGridLookupWgsl } from '../lightGrid/lightGridWgsl.ts'
 import { lightProfileOfWgsl } from '../../lightProfile/lightProfileWgsl.ts'
 import type { LightProfileBindings } from '../../lightProfile/lightProfileText.ts'
@@ -19,7 +19,7 @@ import { TRACED_MATERIAL_AT, TRACED_MATERIAL_FLAGS } from '../sceneTrace/materia
 import { LIT_BOUNCE_VECS, TRACED_PATH_OFFSET } from './constants.ts'
 
 /**
- * THE MATERIAL OF A HIT as the hit lighting reads it from the scene trace's table, by the one resolver of every per-hit material read (`stMaterialWordOf`: the placement's words, or an HLOD actor's own): the diffuse colour (the base colour less the metal's), the specular colour, the roughness, the emitted light and the coverage (the opacity of a translucent surface, one for the rest), black and opaque for an actor's record that names no material.
+ * THE MATERIAL OF A HIT as the hit shading reads it from the scene trace's table, by the one resolver of every per-hit material read (`stMaterialWordOf`: the placement's words, or an HLOD actor's own): the diffuse colour (the base colour less the metal's), the specular colour, the roughness, the emitted light and the coverage (the opacity of a translucent surface, one for the rest), black and opaque for an actor's record that names no material.
  * `litMaterialKey` is the key a hit is sorted by: a hash of the words that make the shading of a material diverge (its flags, its base map's slot or graph record, its cutout bits), so that the threads that follow one another shade the same program.
  */
 export const LIT_MATERIAL_WGSL = wgslBlock(
@@ -36,7 +36,7 @@ fn litMaterialOf(placement:u32,record:u32)->LitMaterial{
   stVec3(at+${TRACED_MATERIAL_AT.emissive}u),
   select(1.0,bitcast<f32>(stTable[at+${TRACED_MATERIAL_AT.opacity}u]),(stTable[at+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.translucent}u)!=0u));
 }
-/** Whether the surface a hit met is translucent (the hit lighting meets those only where the path goes through them). */
+/** Whether the surface a hit met is translucent (the hit shading meets those only where the path goes through them). */
 fn litTranslucent(placement:u32,record:u32)->bool{
  let at=stMaterialWordOf(placement,record);
  return at!=NO_INDEX&&(stTable[at+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.translucent}u)!=0u;
@@ -73,9 +73,9 @@ const LIT_ACCUMULATES = wgslFn(
 }`,
 )
 
-/** The sides of the path a host chooses: where the light functions' atlas and the light profiles are read, the expression of the exposure of the image the lights' strength is read under, and the one of the scale the path's light is held under in half floats. */
+/** The sides of the path a host chooses: where the light patterns' atlas and the light profiles are read, the expression of the exposure of the image the lights' strength is read under, and the one of the scale the path's light is held under in half floats. */
 export interface LitPathHost {
-  lightFunction: LightFunctionBindings
+  lightPattern: LightPatternBindings
   lightProfile: LightProfileBindings
   /** The WGSL expression of the eye's position the scene trace's frame is taken off by (a vec3f). */
   eye: string
@@ -124,7 +124,7 @@ fn litPack(rgb:vec3f,w:f32)->vec2u{return vec2u(pack2x16float(rgb.xy),pack2x16fl
  */
 export const litPathWgsl = (host: LitPathHost) =>
   wgslBlock(
-    `LIT_PATH_WGSL(${host.lightFunction.atlas},${host.lightFunction.eye},${host.lightProfile.atlas},${host.lightProfile.sampler},${host.eye},${host.exposure},${host.scale},${host.lightGrid})`,
+    `LIT_PATH_WGSL(${host.lightPattern.atlas},${host.lightPattern.eye},${host.lightProfile.atlas},${host.lightProfile.sampler},${host.eye},${host.exposure},${host.scale},${host.lightGrid})`,
     [
       LIT_VERTEX_WGSL,
       LIT_MATERIAL_WGSL,
@@ -140,7 +140,7 @@ export const litPathWgsl = (host: LitPathHost) =>
       STANDARD_LIGHTING_WGSL,
       ENVIRONMENT_BRDF_WGSL,
       envBrdfF90,
-      lightFunctionReadWgsl(host.lightFunction),
+      lightPatternReadWgsl(host.lightPattern),
       lightProfileOfWgsl(host.lightProfile),
       lightGridLookupWgsl(host.lightGrid),
     ],
@@ -202,7 +202,7 @@ fn litPath(slot:u32,trace:LitStart,found:f32,seed:PtRand){
    let vertex=litVertexAt(slot,v);
    var hit=stTrace(StRay(origin-${host.eye},D,begin,trace.ray.far,retraceFlags));
    // A first retrace that misses the translucent surface the scene stage met leaves the path to what lies behind it, as the stage answers where it does not meet them:
-   // past the translucent primitives, but for the panes the cards hold.
+   // past the translucent primitives, but for the panes the imprints hold.
    if(!hit.hit&&v==0u&&(retraceFlags&ST_MEET_TRANSLUCENT)!=0u){
     retraceFlags=(retraceFlags&~ST_MEET_TRANSLUCENT)|ST_SKIP_TRANSLUCENT|ST_MEET_CARDED;
     hit=stTrace(StRay(origin-${host.eye},D,begin,trace.ray.far,retraceFlags));
@@ -248,7 +248,7 @@ fn litPath(slot:u32,trace:LitStart,found:f32,seed:PtRand){
       let L=litLightCentre(light,P);
       let NdotL=max(dot(N,L),1.0e-4);
       // The light's profile and its function (in grey), at the hit, on the whole of the light's contribution.
-      let given=lightProfileOf(light,P)*dot(lightFunctionOf(light,P),vec3f(1.0/3.0));
+      let given=lightProfileOf(light,P)*dot(lightPatternOf(light,P),vec3f(1.0/3.0));
       direct+=given*irradiance*visible*standardLobe(surface,N,V,normalize(L+V),NdotL,1.0/NdotL);
      }
     }
@@ -310,8 +310,8 @@ fn litPath(slot:u32,trace:LitStart,found:f32,seed:PtRand){
   )
 
 /**
- * THE SECOND PASS OF THE HIT LIGHTING (`litResolve`, which a host's finishing kernel calls for a trace of its sorted list, in the program whose cards are read for their indirect light): to the first pass's radiance it adds
- * the indirect light on the material's colours — the surface cache's indirect light at the hit, read by the host (`litCards`) over the cone of the ray, or the sky light's irradiance at its normal
+ * THE SECOND PASS OF THE HIT SHADING (`litResolve`, which a host's finishing kernel calls for a trace of its sorted list, in the program whose imprints are read for their indirect light): to the first pass's radiance it adds
+ * the indirect light on the material's colours — the surface atlas's indirect light at the hit, read by the host (`litImprints`) over the cone of the ray, or the sky light's irradiance at its normal
  * (`HIT_LIGHT_SKYLIGHT`) — times the diffuse colour plus the rough-diffuse share of the specular one, over π; with the sky light and `HIT_LIGHT_CAPTURES`, the specular share is the top layer's
  * reflectance on the sky light's filtered cube along the reflected ray, with no occlusion (that of an unoccluded hit is one: the saturated power of the facing plus one never falls under it). The sum is the radiance the host takes the way its light goes. The vertices of a path with reflection bounces and refraction stretches are read in turn, each given its indirect light the same way, up to the one that ended the path (a vertex the path passed without light is skipped).
  */
@@ -320,7 +320,7 @@ export const LIT_RESOLVE_WGSL = wgslBlock(
   [LIT_VERTEX_WGSL, SKY_READ_WGSL, octDecode],
   `/** What the host knows of a trace's first hit: its point (metres), normal, object and distance. */
 struct LitHit{P:vec3f,N:vec3f,object:u32,distance:f32,}
-/** What the host reads the cards with (litCards, which it declares): the cone of the ray and the coordinate its sampling noise is drawn at. */
+/** What the host reads the imprints with (litImprints, which it declares): the cone of the ray and the coordinate its sampling noise is drawn at. */
 struct LitLook{cone:f32,coord:vec2u,}
 fn litResolve(slot:u32,R:vec3f,head:LitHit,look:LitLook)->vec3f{
  var radiance=vec3f(0.0);
@@ -366,8 +366,8 @@ fn litResolve(slot:u32,R:vec3f,head:LitHit,look:LitLook)->vec3f{
     radiance+=rough*irradiance;
    }
   }else{
-   let cards=litCards(object,P,N,distance,look);
-   radiance+=(colours.xyz+rough)*select(vec3f(0.0),cards.radiance,cards.valid)*0.3183098861837907;
+   let imprints=litImprints(object,P,N,distance,look);
+   radiance+=(colours.xyz+rough)*select(vec3f(0.0),imprints.radiance,imprints.valid)*0.3183098861837907;
   }
  }
  return radiance;

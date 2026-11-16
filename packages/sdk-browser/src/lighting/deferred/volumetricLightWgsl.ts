@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradianceTerms.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SURFACE_COLOUR_LAYERS, SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
-import { volumetricLightmapWgsl } from '../volumetricLightmap/sampleWgsl.ts'
+import { bakedLightVolumeWgsl } from '../bakedLightVolume/sampleWgsl.ts'
 import {
   COLOURS_BINDING_WGSL,
   DEPTH_BINDING_WGSL,
@@ -14,7 +14,7 @@ import { WORLD_AT_WGSL } from './worldAtWgsl.ts'
 
 /** The entry of the pass. */
 export const VOLUMETRIC_LIGHT_ENTRY = 'volumetricLightMain'
-/** The binding of the lightmap's view block in the pass; its other resources follow it (`volumetricLightmapWgsl`). */
+/** The binding of the lightmap's view block in the pass; its other resources follow it (`bakedLightVolumeWgsl`). */
 export const VOLUMETRIC_LIGHT_FIRST = 70
 /** The format of the light the pass leaves: the irradiance in `rgb`, one in `a` where the pixel was lit. */
 export const VOLUMETRIC_LIGHT_FORMAT: GPUTextureFormat = 'rgba16float'
@@ -28,7 +28,7 @@ const transfer = (k: number) => {
 }
 const terms = IRRADIANCE_TERMS.map((_, k) => transfer(k))
 
-/** The irradiance a lightmap's third-order harmonics `sh` (`vlmSh3`) give a surface of normal `N`: the harmonics dotted with the normal's cosine transfer, never negative. Its host declares the lightmap (`volumetricLightmapWgsl`). */
+/** The irradiance a lightmap's third-order harmonics `sh` (`vlmSh3`) give a surface of normal `N`: the harmonics dotted with the normal's cosine transfer, never negative. Its host declares the lightmap (`bakedLightVolumeWgsl`). */
 export const VOLUMETRIC_IRRADIANCE_WGSL = wgslBlock(
   'VOLUMETRIC_IRRADIANCE_WGSL',
   [],
@@ -44,7 +44,7 @@ fn volumetricIrradiance(sh:VlmSh3,N:vec3f)->vec3f{
 )
 
 /**
- * THE LIGHT THE VOLUMETRIC LIGHTMAP GIVES THE PIXELS, a pass of its own: the lit passes have not a
+ * THE LIGHT THE BAKED LIGHT VOLUME GIVES THE PIXELS, a pass of its own: the lit passes have not a
  * sampled texture to spare for the nine of the lightmap (`sampleWgsl.ts`). A fullscreen draw reads each lit
  * pixel's point and normal, the third-order harmonics of the lightmap at that point
  * (`vlmSh3`), and leaves their irradiance along the normal — the harmonics dotted with the normal's cosine
@@ -62,7 +62,7 @@ export const VOLUMETRIC_LIGHT_WGSL = wgslBlock(
     VIEW_BINDING_WGSL,
     WORLD_AT_WGSL,
     PIXEL_TILE_CLASS_WGSL,
-    volumetricLightmapWgsl(0, VOLUMETRIC_LIGHT_FIRST),
+    bakedLightVolumeWgsl(0, VOLUMETRIC_LIGHT_FIRST),
     VOLUMETRIC_IRRADIANCE_WGSL,
     FULLSCREEN_VERTEX,
   ],

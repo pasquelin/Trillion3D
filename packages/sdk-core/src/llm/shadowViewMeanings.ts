@@ -174,25 +174,25 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
     "Milliseconds (0, the default: off) the shadow raster's GPU time may take: above 0, the dynamic resolution fits it to this budget and raises every shadow map's resolution bias by the share of that fit its cost takes; needs the render scale on 'auto' and a GPU timer, and wins over shadowDynamicResolutionLoadBudget. Off, nothing is counted or run.",
   shadowDynamicResolutionLoadBudget:
     "Estimated load of the shadow raster (0, the default: off), counted in the clusters it draws, past which every shadow map's resolution bias rises, the busier maps more; lower is more aggressive. Ignored while shadowDynamicResolutionTimeBudgetMs is above 0. Off, nothing is counted or run.",
-  shadowDynamicResolutionPerVsmBiasHistoryWeight:
+  shadowDynamicResolutionPerPagedShadowBiasHistoryWeight:
     "Share (0.9, the default; from 0 to 1, a value outside is used as written and the easing then overshoots) of a shadow map's compute bias that the frame before keeps when it is eased, to smooth it over time; used while a time or load budget is on.",
   shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional:
     "Most levels (99999, the default: no cap of its own) the compute throttle adds to the resolution bias of a directional light's maps, within shadowDynamicResolutionMaxResolutionLodBias less the pool's bias; 0 never lowers them.",
   shadowDynamicResolutionMaxComputeResolutionLodBiasLocal:
     "Most levels (99999, the default: no cap of its own) the compute throttle adds to the resolution bias of a point, spot or rectangle light's maps, within shadowDynamicResolutionMaxResolutionLodBias less the pool's bias; 0 never lowers them.",
-  shadowSmrtMaxRayAngleFromLight:
+  shadowMarchMaxRayAngleFromLight:
     "The widest angle, in radians (0.03, the default), a point, spot or rectangle light's ray may span from the light: smaller limits the penumbra's size on the screen, larger adds noise.",
-  shadowSmrtExtrapolateMaxSlopeLocal:
+  shadowMarchExtrapolateMaxSlopeLocal:
     "The steepest depth slope (0.05, the default) the trace extends an occluder's surface with behind a sample, for point, spot and rectangle lights: higher softens penumbra edges and can leak light behind a second occluder; 0 turns the extrapolation off.",
-  shadowSmrtExtrapolateMaxSlopeDirectional:
+  shadowMarchExtrapolateMaxSlopeDirectional:
     "The steepest depth slope (5, the default) the trace extends an occluder's surface with behind a sample, for directional lights: higher softens penumbra edges and can leak light behind a second occluder; 0 turns the extrapolation off.",
-  shadowSmrtTexelDitherScaleLocal:
+  shadowMarchTexelDitherScaleLocal:
     'The dither (2, the default) of the start of a ray of a point, spot or rectangle light, in shadow map texels, which hides aliasing from too little resolution; too high leaks light near occluders; 0 shows the texels.',
-  shadowSmrtTexelDitherScaleDirectional:
+  shadowMarchTexelDitherScaleDirectional:
     "The dither (2, the default) of the start of a ray of a directional light, in texels of the clipmap level at the receiver's distance, which hides aliasing from too little resolution; too high leaks light near occluders; 0 shows the texels.",
-  shadowSmrtMaxSlopeBiasLocal:
+  shadowMarchMaxSlopeBiasLocal:
     'The largest receiver-plane depth slope bias (50, the default) of a ray of a point, spot or rectangle light: low values show artifacts where the shadow resolution is short, high ones worsen light leaks near occluders and sparkles in shadow.',
-  shadowSmrtRayLengthScaleDirectional:
+  shadowMarchRayLengthScaleDirectional:
     "The length of a directional light's ray (1.5, the default), in units of the receiver's distance to the eye: shorter limits the penumbra's size on the screen, longer needs more samples to keep the shadow attached to its contact.",
   shadowDenoise:
     'Whether the shadow masks are denoised in the screen after the projection wrote them and before the lighting reads them (true, the default; an addition of the engine): an edge-aware a-trous filter guided by depth and normal that removes the grain of the soft shadows, which flickers in motion. Pixels whose neighbourhood is wholly lit or wholly shadowed are left as they are. On by default because the grain of one ray a pixel is a visible defect on bright surfaces; it runs over the tiles that hold a penumbra alone. false is the masks as the projection wrote them.',
@@ -218,14 +218,14 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
     "Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0 to 16 (0, the default: no ray, the shadow map read through a soft filter over its 4 by 4 texels around the pixel, sharp and steady, the same every image; 1 or more trace jittered rays a pixel a frame, which the spatial denoise and the temporal antialiasing integrate, and which a still capture, a view without temporal antialiasing or a translucent fragment's own trace raises to at least 8): rays widen the penumbra with the light's size, in proportion to the cost. Every quality level writes 0.",
   shadowSamplesPerRayLocal:
     "Steps each ray of a point, spot or rectangle light's trace takes, from 0 to 64 (4, the default): more catch thinner occluders, in proportion to the cost; 0, one sample. The quality levels write 2, 2 and 4 below the top one and 8 at 'cinematic'.",
-  shadowMaxPhysicalPages:
+  shadowMaxPoolPages:
     "The most pages the shadow pool takes (4096, the default; a value reads as the power of two at or below it, and a device whose binding holds fewer pages draws the largest pool that fits — 4096 pages need a 256 MiB binding, 8192 a 512 MiB one): more space means finer shadows for more memory. The quality levels write 512, 512 and 2048 below the top one and 8192 at 'cinematic'.",
   shadowDistantLightMode:
     'Distant point, spot and rectangle lights: 1 (the default) takes a light whose shadow map fits in one page — its pixel footprint is below the finest threshold — as distant: its map is its last mip alone, always marked, drawn once and then kept, whatever moves, until its turn to be updated (shadowMaxDistantUpdatePerFrame); 2 makes every local light distant; 0 none. A light that moves or changes its shape is drawn again at once.',
   shadowMaxDistantUpdatePerFrame:
     'How many distant lights are drawn again each frame, the ones left longest first (1, the default); a light that was missed is drawn in a later frame. -1 draws all of them every frame; 0 never draws them again once drawn, until they move.',
   shadowVirtualEnable:
-    "Whether the shadows are the virtual shadow maps (true, the default). Off, every light takes a classic shadow map instead: a map of fixed resolution whose pages are all resident, drawn again each image with no marking and no cache, cascaded for a sun (shadowCsmMaxCascades), filtered by a percentage-closer kernel in place of the soft rays. The result is that of the classic atlas; the pages are the virtual maps' pool, one raster for both. Written while the world runs, the maps follow it at the next image; switched off, its programs compile off the image, together: the dense pass over every page, the projection and the atlas's raster; the shadows settle once they have compiled. The translucent surfaces read the shadows as decided when the world opens, which such a write says once.",
+    "Whether the shadows are the paged shadow maps (true, the default). Off, every light takes a classic shadow map instead: a map of fixed resolution whose pages are all resident, drawn again each image with no marking and no cache, cascaded for a sun (shadowCsmMaxCascades), filtered by a percentage-closer kernel in place of the soft rays. The result is that of the classic atlas; the pages are the virtual maps' pool, one raster for both. Written while the world runs, the maps follow it at the next image; switched off, its programs compile off the image, together: the dense pass over every page, the projection and the atlas's raster; the shadows settle once they have compiled. The translucent surfaces read the shadows as decided when the world opens, which such a write says once.",
   shadowCsmMaxCascades:
     "The most cascades a sun's classic shadow is drawn in (10, the default, from 0 to 10; 0 gives a sun no classic shadow). A sun takes its own count of cascades, held to this. Read only with shadowVirtualEnable off.",
   shadowCsmTransitionScale:
@@ -253,15 +253,15 @@ export const SHADOW_VIEW_MEANINGS: Readonly<Record<ShadowViewField, string>> = {
   shadowMaxSlopeScaleDepthBias:
     'The most the slope of a surface to the light adds to the depth bias of a classic shadow, as a number of times its slope bias (1, the default), for every light. Read only with shadowVirtualEnable off.',
   shadowVisualizeLayout:
-    "Where the virtual shadow map views (the diagnostic modes 'virtual-shadow-map-shadow-factor', '…-clipmap-or-mip', '…-virtual-page', '…-cached-page', '…-ray-count', '…-general-debug', '…-dirty-page', '…-gpu-invalidated-page', '…-merged-page' and '…-overdraw') are drawn: 0 (the default) over the whole image, 1 in a thumbnail of a third of the image's width and height at its upper left, 2 over the left half of the image, the right half the image in grey.",
+    "Where the paged shadow map views (the diagnostic modes 'paged-shadow-map-shadow-factor', '…-clipmap-or-mip', '…-virtual-page', '…-cached-page', '…-ray-count', '…-general-debug', '…-dirty-page', '…-gpu-invalidated-page', '…-merged-page' and '…-overdraw') are drawn: 0 (the default) over the whole image, 1 in a thumbnail of a third of the image's width and height at its upper left, 2 over the left half of the image, the right half the image in grey.",
   shadowVisualizeCachedPagesOnly:
     'Whether the cached-page view shows the pages kept from the last image for every light and hides the others (false, the default: the pages to draw again are shown, the kept ones only for the one light named by shadowVisualizeLightName).',
   shadowVisualizeOverdrawScale:
-    "How bright the overdraw view ('virtual-shadow-map-overdraw') shows each draw of a texel, as a percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x scale / 100) on an inferno colour map, so a larger value reaches the bright end with fewer draws.",
+    "How bright the overdraw view ('paged-shadow-map-overdraw') shows each draw of a texel, as a percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x scale / 100) on an inferno colour map, so a larger value reaches the bright end with fewer draws.",
   shadowVisualizeLightName:
-    'Which light the virtual shadow map views show, by its name: the empty string (the default) all the lights that cast, their colours added; else the light whose name is exactly that, or, failing one, the first whose name contains it, shown alone and with the full colours. A name no light bears shows all the lights.',
+    'Which light the paged shadow map views show, by its name: the empty string (the default) all the lights that cast, their colours added; else the light whose name is exactly that, or, failing one, the first whose name contains it, shown alone and with the full colours. A name no light bears shows all the lights.',
   shadowShowStats:
-    "Which sections of the virtual shadow maps' statistics are written over the image: the empty string (the default) none; 'all' or '1' every section; 'basic' the basic ones; else section names separated by commas, case ignored. The 'clusters' section lists at the lower left, for each map that drew clusters, its id, its light and its clusters, a map staying listed 180 images after its last; the counts arrive a few images late.",
+    "Which sections of the paged shadow maps' statistics are written over the image: the empty string (the default) none; 'all' or '1' every section; 'basic' the basic ones; else section names separated by commas, case ignored. The 'clusters' section lists at the lower left, for each map that drew clusters, its id, its light and its clusters, a map staying listed 180 images after its last; the counts arrive a few images late.",
   shadowShowClipmapStats:
     "The index (0 for the first, -1 the default: off) of the sun's shadow clipmap whose statistics are written over the image: for each level the rect of pages it has allocated, its width, height and area, and the total area. Read only with shadowVirtualEnable on; the figures arrive a few images late.",
   shadowCsmCaching:

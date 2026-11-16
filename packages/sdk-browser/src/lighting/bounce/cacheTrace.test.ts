@@ -1,4 +1,4 @@
-// The radiance cache's trace: the tiles of a probe and the dither of the light of a ray.
+// The probe cache's trace: the tiles of a probe and the dither of the light of a ray.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -157,7 +157,7 @@ test('the light of a ray cast through the scene’s triangles is dithered by a h
   assert.deepEqual(hashed, [[5, 6, 3]], 'the place and the turn modulo eight')
 })
 
-test('the march through the global distance field writes the light of a ray as found, and only the trace through the triangles quantises it where it is traced and dithers the mean of a coarser tile where it is spread', () => {
+test('the march through the world field writes the light of a ray as found, and only the trace through the triangles quantises it where it is traced and dithers the mean of a coarser tile where it is spread', () => {
   const lightOf = (program: string, name: 'traceRayLight' | 'traceMeanLight') =>
     shaderRun<{
       traceRayLight: (light: number[], rank: number, local: number[]) => number[]

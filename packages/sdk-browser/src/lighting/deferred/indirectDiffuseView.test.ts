@@ -40,7 +40,7 @@ test('the view exists in its own variant of the indirect pass, with and without 
     assert.doesNotMatch(plain, /vec3f\(0\.18\)/)
     const text = wgslModule(indirectPassWgsl({ ...base, diffuseView: true }))
     assert.match(text, /environmentLighting\(vec3f\(0\.18\),0\.0,/)
-    assert.match(text, /volumetricLightmapLighting\(coord,vec3f\(0\.18\),0\.0,/)
+    assert.match(text, /bakedLightVolumeLighting\(coord,vec3f\(0\.18\),0\.0,/)
     assert.doesNotMatch(text, /indirect\[1\]/, 'no reflection is added')
     assert.equal(/fn indirectDiffuseColour\(/.test(text), bounce)
     if (bounce) {

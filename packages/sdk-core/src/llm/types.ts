@@ -31,7 +31,7 @@ export interface JsonSchemaProperty {
    *  it and converts for its reader, the value kept in this unit; absent, a count, a factor or a
    *  ratio. Every schema a form reads carries it (`OBJECT_DEFAULTS_SCHEMA`, `WORLD_SETTINGS_SCHEMA`,
    *  `SKY_SCHEMA`, `CAMERA_POST_PROCESS_SCHEMA`, `PARTICLE_EMITTER_SCHEMA`, `RAGDOLL_SCHEMA`,
-   *  `SPRING_ARM_SCHEMA`, `SEQUENCE_SCHEMA`, `CINE_CAMERA_SCHEMA`, `STRUCTURED_FIELDS_SCHEMA`); a
+   *  `ARM_CAMERA_SCHEMA`, `SEQUENCE_SCHEMA`, `FILM_CAMERA_SCHEMA`, `STRUCTURED_FIELDS_SCHEMA`); a
    *  tool's parameters, plain JSON Schema, never do. */
   unit?: SettingUnit
   /** Smallest value. */
@@ -144,7 +144,7 @@ export type ObjectDefaultsType =
   | 'CharacterSettings'
   | 'HeadSettings'
   | 'CharacterArmSettings'
-  | 'SpringArmSettings'
+  | 'ArmCameraSettings'
   | 'Bloom'
   | 'DepthOfField'
   | 'MotionBlur'
@@ -204,7 +204,7 @@ export interface MaterialInputs {
 
 /**
  * What a material of one kind reads, its row, as Unreal's material editor greys out the inputs its
- * domain, blend and shading model leave unused (`IsPropertyActive`, `UMaterial::CanEditChange`):
+ * domain, blend and shading model leave unused (`IsPropertyActive`):
  * each field (`parameters`) and map (`maps`) a value of which changes what the engine draws or
  * simulates of what wears it — a word its passes read of its material record or its lobes, or of
  * the surface itself, the triangles it draws, its body's matter, or for a kind of another domain

@@ -1,6 +1,6 @@
 // A camera that keeps its own shape (`Camera.constrainAspectRatio`, Unreal's Constrain Aspect Ratio):
 // its picture drawn at that shape inside the canvas or the view's rectangle, centred, black bars
-// around it — the extents Unreal's `FViewport::CalculateViewExtents` gives —, the main view placed
+// around it — the extents Unreal's gives —, the main view placed
 // there before each frame, a view's picture measured there, and a ray read in it.
 import test from 'node:test'
 import assert from 'node:assert/strict'

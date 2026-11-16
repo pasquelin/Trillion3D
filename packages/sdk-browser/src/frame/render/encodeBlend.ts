@@ -147,9 +147,9 @@ function bindBlendGroups(
 }
 
 /**
- * What the sun's page marking reads of the transparents (`encodeVsmFrame`), drawn before the image's
+ * What the sun's page marking reads of the transparents (`encodePagedShadowFrame`), drawn before the image's
  * lights, on the groups `bindBlend` makes again over the lights once they are made:
- *  - the single-layer water's depth (its pass slot's row, at the `markedLayers` point), where the
+ *  - the thin water's depth (its pass slot's row, at the `markedLayers` point), where the
  *    scene has water drawn (`drawsWaterBeforeMarking`): the marking marks the sun's pages at the
  *    water's surface;
  *  - the transparents' front pass (`encodeFrontPass`), where the translucent surfaces' shadow is traced
@@ -301,7 +301,7 @@ function drawLayers(
  *  shows (none: not drawn) — after the distortion of the opaque scene, so refraction bends only
  *  what lies behind. They go into the translucency target, which the image composes once the depth
  *  of field has read it (`encodeDistortion`, `drawBlendPass`, `drawParticles`, `composeLayers`) —
- *  but for the layers of the pass before it, which the depth of field blurs, and the single-layer water,
+ *  but for the layers of the pass before it, which the depth of field blurs, and the thin water,
  *  shaded over the scene before any of them (its pass slot's row, `inTransparents`): with the depth of field
  *  drawn and layers in both passes (`splitsTranslucency`), the same draws run once for them,
  *  composed onto the lit image at once, then for the others —, and the layers of the pass after the
@@ -328,7 +328,7 @@ export function encodeBlend(
   // reference's under-water translucency view); the others have the water first, then the layers.
   const before = waterViewOf(rt).stage === 'before'
   if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, undefined)
-  // The single-layer water (its pass slot's row), over the scene without it, before the layers that
+  // The thin water (its pass slot's row), over the scene without it, before the layers that
   // refract or blend it: the surface it shaded, none where it drew none — its code absent included.
   const water = contract
     ? encodePoint(rt, 'inTransparents', device, encoder, rt.run.gate.cam).water

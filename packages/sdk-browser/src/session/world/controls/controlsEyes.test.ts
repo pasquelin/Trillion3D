@@ -1,9 +1,9 @@
 // Where the physics streams while the controls change hands inside a frame: around the eyes of the
-// pawn in hand once it has advanced — the character's included —, until then around the eyes last
+// avatar in hand once it has advanced — the character's included —, until then around the eyes last
 // streamed, or the camera where there were none; never around a character not yet set up, at the
 // origin. As the camera is placed only by a controller that advanced (`controlsLoop.ts`), and as
 // Unreal streams around its view target's eyes.
-import './pawnFamily.fixture.ts'
+import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -23,7 +23,7 @@ type Streamed = number[] | 'camera'
 const near = (eyes: Streamed, to: number[], within: number[]) =>
   Array.isArray(eyes) && eyes.every((v, k) => Math.abs(v - to[k]) <= within[k])
 
-test('the streaming keeps the eyes it had through the frame a mixer’s event changes hands in, then has the new pawn’s', (t) => {
+test('the streaming keeps the eyes it had through the frame a mixer’s event changes hands in, then has the new avatar’s', (t) => {
   t.mock.method(performance, 'now', () => 0)
   installRich()
   const camera = new Camera('perspective')
@@ -66,15 +66,15 @@ test('the streaming keeps the eyes it had through the frame a mixer’s event ch
   assert.deepEqual(run(2), ['camera', 'camera'], 'the orbit: around the camera')
   // The character taken: around the camera that frame, then its eyes where the camera stood.
   const [taken, ...walking] = run(3, () => controls.possess('character'))
-  assert.equal(controls.pawn, 'character')
+  assert.equal(controls.avatar, 'character')
   assert.equal(taken, 'camera', 'no eyes before: the camera, never its feet at the origin')
   for (const eyes of walking) assert.ok(near(eyes, [50, 2, 80], [1e-9, 0.05, 1e-9]), `${eyes}`)
-  // A pawn taken while the character falls: the eyes last streamed are held through that frame.
-  const pawn = { body: new Object3D() }
-  pawn.body.position.set(-30, 0, 0)
+  // A avatar taken while the character falls: the eyes last streamed are held through that frame.
+  const avatar = { body: new Object3D() }
+  avatar.body.position.set(-30, 0, 0)
   const last = streamed.at(-1)
-  const [held, ...driven] = run(2, () => controls.possess(pawn))
-  assert.equal(controls.pawn, pawn)
+  const [held, ...driven] = run(2, () => controls.possess(avatar))
+  assert.equal(controls.avatar, avatar)
   assert.deepEqual(held, last, 'the character’s, as they were streamed')
   for (const eyes of driven) assert.ok(near(eyes, [-30, 0, 0], [1e-9, 1e-9, 1e-9]), `${eyes}`)
   // Given back to the orbit, nothing is held: the next character taken streams the camera first.

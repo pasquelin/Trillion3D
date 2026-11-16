@@ -5,7 +5,7 @@
  * - `volumeCompactResetMain`: the list's length set to zero, before the compaction.
  * - `volumeCompactMain`: one thread a sample of the volume; a marked sample takes a place in its group's list, the group takes its place in the volume's list with one atomic (the order is that of the atomics).
  * - `volumeCompactArgsMain`: the length of the list turned into the groups of the dispatch over it.
- * - `volumeTraceMain`: one thread a listed sample; the ray from the voxel's point toward the point of the light the sample picks goes through the global distance field, and a blocked sample is no longer visible.
+ * - `volumeTraceMain`: one thread a listed sample; the ray from the voxel's point toward the point of the light the sample picks goes through the world field, and a blocked sample is no longer visible.
  */
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { COMPACT_THREADS } from './compactWgsl.ts'

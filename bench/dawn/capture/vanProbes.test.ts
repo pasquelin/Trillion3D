@@ -1,4 +1,4 @@
-// The screen probes round the van's face (#1598), their pure parts: the face pixel in the image drawn
+// The view probes round the van's face (#1598), their pure parts: the face pixel in the image drawn
 // and the window of tiles about it, a probe's normal word, a probe's block — a uniform one's, an
 // adaptive one's the tiles list — and the face pixel's texels decoded as the kernel writes them, and
 // the lines they make.
@@ -72,7 +72,7 @@ test("a probe's normal word unfolds to its normal, on either half of the octahed
 
 /** The words of a window of two probes, two rays and two gather texels a side, a sample a tile: the
  *  second probe on the face, two of its rays white and two black, two marked moving, its first march
- *  meeting instance 2100 at 12.5 cm, the cards' light there one, faded to nothing; the first tile's
+ *  meeting instance 2100 at 12.5 cm, the imprints' light there one, faded to nothing; the first tile's
  *  adaptive probe numbered past the atlas, the second's at index 9 on the face; then the face pixel's
  *  texels and the parameters. */
 function windowWords() {

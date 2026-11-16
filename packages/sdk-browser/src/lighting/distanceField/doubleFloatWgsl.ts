@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
- * POSITIONS FAR FROM THE ORIGIN, as a pair of floats: a world position of the global distance field
+ * POSITIONS FAR FROM THE ORIGIN, as a pair of floats: a world position of the world field
  * is its centimetres as a high float and the low float that completes it, the sum written the way
  * a program of the field reads it. The field's passes subtract two such positions, or add the
  * translation that brings one to the clipmap, and only the small difference is taken to a float:

@@ -104,7 +104,7 @@ export const SKY_FACE_AIR: AirBindings = {
   frame: true,
   cloudShadow: true,
 }
-/** The same with the virtual shadow maps the air's lights shade the march with (`skyLightShadowFromOpaque`):
+/** The same with the paged shadow maps the air's lights shade the march with (`skyLightShadowFromOpaque`):
  *  the opaque scene shades the sky of the capture as it shades the haze. */
 export const SKY_FACE_AIR_SHADOWED: AirBindings = { ...SKY_FACE_AIR, shadow: true }
 
@@ -155,7 +155,7 @@ export const fogFaceProgram = (shape: AirShape, depth = false) =>
  let beyond=${depth ? 'fogBeyondAlong(dir*meshReach(pixel),face.eye.xyz,false,vec2f(0.0),false)' : 'fogBeyond(dir,face.eye.xyz)'};
  return vec4f(preExposed(beyond.rgb),beyond.a);
 }`,
-    // The capture holds the scene's fog without the local fog volumes: no program of it holds their code.
+    // The capture holds the scene's fog without the fog spheres: no program of it holds their code.
     [
       SKY_CUBE_WGSL,
       FACE_PRE_EXPOSED,

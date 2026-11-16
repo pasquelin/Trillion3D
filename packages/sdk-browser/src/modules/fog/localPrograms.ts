@@ -10,7 +10,7 @@ import {
 import { FOG_LOCAL_SKY_WGSL } from './localSkyWgsl.ts'
 
 /**
- * THE PROGRAMS OF THE PASSES THAT WRITE FOR THE LOCAL FOG VOLUMES, each declaring the light buffer's
+ * THE PROGRAMS OF THE PASSES THAT WRITE FOR THE FOG SPHERES, each declaring the light buffer's
  * front (`AirBuffer`) as `directLights`, in group 0: the sky light's term into the volumes' block, and
  * the tiles' lists into the buffer made for them.
  */
@@ -21,7 +21,7 @@ export interface LocalFogDiagnostics {
   diagnosticFailure(phase: string, error: unknown): void
 }
 
-/** The pass of a device, made by `create` at the first image that has a local fog volume; the
+/** The pass of a device, made by `create` at the first image that has a fog sphere; the
  *  returned function hands it the diagnostics that hear a refusal to compile it. */
 export function localPassOf<P extends { diag: LocalFogDiagnostics | undefined }>(
   create: (device: GPUDevice) => P,

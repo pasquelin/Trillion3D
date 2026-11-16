@@ -10,7 +10,7 @@ import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { GpuPose } from './vanPoseGpu.ts'
 import type { ProbeRead } from './vanPoseProbe.ts'
 
-/** The centimetres of a metre: the field's and the cards' unit. */
+/** The centimetres of a metre: the field's and the imprints' unit. */
 export const CM = 100
 
 /** The pixel the van is looked for under where none is named: the dark lower part of its back in
@@ -129,7 +129,7 @@ export function surfaceAt(samples: readonly { s: number; distance: number }[]) {
  *  composed — `state.worlds · local`, none where no parent composes it — and its readers' world,
  *  its motion since the read before, metres an image, its records in the field (the tracker's
  *  world, metres, and box centre, centimetres, as the records last took them; the centre its
- *  world puts the field's volume at now), its placement in the surface cache, and the probe's
+ *  world puts the field's volume at now), its placement in the surface atlas, and the probe's
  *  line, centimetres. */
 export interface CpuPose {
   label: string
@@ -151,7 +151,7 @@ export interface CpuPose {
     box: number[]
     now: number[]
   }[]
-  cache: { id: number; world: number[]; meshCards: number; localToWorld: number[] | null } | null
+  cache: { id: number; world: number[]; meshImprints: number; localToWorld: number[] | null } | null
   line: { origin: number[]; normal: number[] }
 }
 
@@ -205,20 +205,20 @@ export function reportLines(cpu: CpuPose, gpu: GpuPose) {
     say(`(b) gpu record ${r.record}, volume centre`, read?.volumeCentre ?? null, r.now)
   }
   const { cache } = cpu
-  const cards = gpu.probe?.cards
+  const imprints = gpu.probe?.imprints
   say(`(d) cpu cache placement ${cache?.id ?? '-'}, world`, cache && times(cache.world, CM))
-  if (cache?.localToWorld && cards) {
-    // The cards' origin in the unit their CPU matrix holds: the one nearer (e) in it.
+  if (cache?.localToWorld && imprints) {
+    // The imprints' origin in the unit their CPU matrix holds: the one nearer (e) in it.
     const t = translation(cache.localToWorld)
     const unit = lengthOf(minus(t, e)) < lengthOf(minus(t, times(e, 1 / CM))) ? 1 : CM
-    say(`(d) gpu mesh cards ${word(cards.meshCards)}, origin`, times(cards.origin, unit), e)
+    say(`(d) gpu mesh imprints ${word(imprints.meshImprints)}, origin`, times(imprints.origin, unit), e)
   }
-  if (cards)
+  if (imprints)
     row(
       `(d) gpu instance ${cpu.records[0]?.instance ?? '-'}`,
-      `placement ${word(cards.placement)} (cpu ${cache?.id ?? '-'}), mesh cards` +
-        ` ${word(cards.meshCards)} (cpu ${cache?.meshCards ?? '-'}), first card ${cards.first}` +
-        ` of ${cards.count} centred at ${fixed(cards.cardCentre, 1)} cm`,
+      `placement ${word(imprints.placement)} (cpu ${cache?.id ?? '-'}), mesh imprints` +
+        ` ${word(imprints.meshImprints)} (cpu ${cache?.meshImprints ?? '-'}), first imprint ${imprints.first}` +
+        ` of ${imprints.count} centred at ${fixed(imprints.imprintCentre, 1)} cm`,
     )
   if (gpu.error) lines.push(`${PREFIX}   the reads' error: ${gpu.error}`)
   if (gpu.refused) lines.push(`${PREFIX}   the probe refused: ${gpu.refused}`)
@@ -236,7 +236,7 @@ const HEADS = [
   'toward: hit cm',
   'weight',
   'instance',
-  'card',
+  'imprint',
 ]
 
 /** The probe's lines: where the field's surface stands on the line, and each sample. */
@@ -262,7 +262,7 @@ function probeLines(cpu: CpuPose, probe: ProbeRead, step: number[] | null) {
           p.toward.toFixed(1),
           p.weight.toFixed(2),
           word(p.instance),
-          word(p.card),
+          word(p.imprint),
         ]) + ` | ${p.away.toFixed(1)}`,
     ),
   ]

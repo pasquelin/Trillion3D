@@ -1,13 +1,13 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
-import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { slotsSettling } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
-import { translucencyVolumeSettling } from '../../lighting/translucency/read.ts'
-import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
+import { translucentLightVolumeSettling } from '../../lighting/translucency/read.ts'
+import { translucentBounceSettling } from '../../lighting/translucentBounce/frame.ts'
 import { texturesVerifying } from '../../modules/virtualTextures/hearing/engine.ts'
 import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
@@ -37,9 +37,9 @@ const LIT_WORK =
   BIT.finishing |
   BIT.bounceProbes |
   BIT.fogVolume |
-  BIT.translucencyVolume |
-  BIT.translucencyGi |
-  BIT.screenProbes |
+  BIT.translucentLightVolume |
+  BIT.translucentBounce |
+  BIT.viewProbes |
   BIT.occlusion
 
 /** The run's own state: loss, capture, frame, cut and budget flags. */
@@ -86,7 +86,7 @@ function loadMask(rt: WebgpuPagesRuntime) {
     lights.mobility?.settling &&
     litByLamps(rt) &&
     shadowsOn(rt) &&
-    lights.vsm?.state.cache.acceptsInvalidations()
+    lights.pagedShadow?.state.cache.acceptsInvalidations()
   )
     mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
@@ -114,7 +114,7 @@ function exposureMask(rt: WebgpuPagesRuntime) {
   } else if (exposureChanged(rt) || finishMoving(rt)) return BIT.finishing
   return 0
 }
-/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the screen probes' and the occlusion's. */
+/** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the view probes' and the occlusion's. */
 function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const { vis, bounce } = rt
   let mask = 0
@@ -122,17 +122,17 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   const probes = litProbes(rt)
   if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
     mask |= BIT.bounceProbes
-  // The translucency volume's own cache closes its series the same way.
+  // The translucent light volume's own cache closes its series the same way.
   if (probes && bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.
   if (rt.gpu.fogVolume?.gpu?.settling) mask |= BIT.fogVolume
-  // The translucency lighting volume's temporal filter blends its history in the same way.
-  if (translucencyVolumeSettling(rt.gpu)) mask |= BIT.translucencyVolume
+  // The translucent light volume's temporal filter blends its history in the same way.
+  if (translucentLightVolumeSettling(rt.gpu)) mask |= BIT.translucentLightVolume
   // The translucency global illumination volume's temporal filter blends its history in the same way.
-  if (translucencyGiSettling(rt.gpu)) mask |= BIT.translucencyGi
-  // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the screen
+  if (translucentBounceSettling(rt.gpu)) mask |= BIT.translucentBounce
+  // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the view
   // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).

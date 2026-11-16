@@ -15,7 +15,7 @@ import { EngineError } from '../contracts/cache.ts'
 export const COLLISION_CHANNELS = [
   'worldStatic',
   'worldDynamic',
-  'pawn',
+  'avatar',
   'visibility',
   'camera',
   'physicsBody',
@@ -100,31 +100,31 @@ export const COLLISION_PROFILES = {
     objectType: 'worldDynamic',
     responses: engineEight('overlap'),
   },
-  /** A dynamic query-only volume that ignores pawns and vehicles, and blocks the rest. */
-  IgnoreOnlyPawn: {
+  /** A dynamic query-only volume that ignores avatars and vehicles, and blocks the rest. */
+  IgnoreOnlyAvatar: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
-    responses: { pawn: 'ignore', vehicle: 'ignore' },
+    responses: { avatar: 'ignore', vehicle: 'ignore' },
   },
-  /** A dynamic query-only volume that overlaps pawns and vehicles and ignores cameras. */
-  OverlapOnlyPawn: {
+  /** A dynamic query-only volume that overlaps avatars and vehicles and ignores cameras. */
+  OverlapOnlyAvatar: {
     enabled: 'queryOnly',
     objectType: 'worldDynamic',
-    responses: { pawn: 'overlap', vehicle: 'overlap', camera: 'ignore' },
+    responses: { avatar: 'overlap', vehicle: 'overlap', camera: 'ignore' },
   },
-  /** A pawn body, in the simulation and the queries, that ignores visibility traces. */
-  Pawn: { enabled: 'queryAndPhysics', objectType: 'pawn', responses: { visibility: 'ignore' } },
-  /** A query-only pawn body that ignores the engine channels but blocks the static world. */
+  /** A avatar body, in the simulation and the queries, that ignores visibility traces. */
+  Avatar: { enabled: 'queryAndPhysics', objectType: 'avatar', responses: { visibility: 'ignore' } },
+  /** A query-only avatar body that ignores the engine channels but blocks the static world. */
   Spectator: {
     enabled: 'queryOnly',
-    objectType: 'pawn',
+    objectType: 'avatar',
     responses: { ...engineEight('ignore'), worldStatic: 'block' },
   },
-  /** A query-only pawn body that ignores pawns, vehicles and visibility traces. */
+  /** A query-only avatar body that ignores avatars, vehicles and visibility traces. */
   CharacterMesh: {
     enabled: 'queryOnly',
-    objectType: 'pawn',
-    responses: { pawn: 'ignore', vehicle: 'ignore', visibility: 'ignore' },
+    objectType: 'avatar',
+    responses: { avatar: 'ignore', vehicle: 'ignore', visibility: 'ignore' },
   },
   /** A dynamic physics body, in the simulation and the queries, that blocks every channel. */
   PhysicsActor: { enabled: 'queryAndPhysics', objectType: 'physicsBody' },
@@ -148,11 +148,11 @@ export const COLLISION_PROFILES = {
     objectType: 'worldDynamic',
     responses: { ...engineEight('overlap'), visibility: 'ignore' },
   },
-  /** A ragdoll's physics body, in the simulation and the queries, ignoring pawns and visibility. */
+  /** A ragdoll's physics body, in the simulation and the queries, ignoring avatars and visibility. */
   Ragdoll: {
     enabled: 'queryAndPhysics',
     objectType: 'physicsBody',
-    responses: { pawn: 'ignore', visibility: 'ignore' },
+    responses: { avatar: 'ignore', visibility: 'ignore' },
   },
   /** A vehicle body, in the simulation and the queries, that blocks every channel. */
   Vehicle: { enabled: 'queryAndPhysics', objectType: 'vehicle' },

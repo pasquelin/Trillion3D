@@ -35,11 +35,11 @@ import {
   VISUALIZE_WGSL,
   volumeHashText,
   volumeSampleText,
-  vsmTraceSamplesWgsl,
+  pagedShadowTraceSamplesWgsl,
 } from '../../modules/sampledLights/kit.fixture.ts'
-import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
-import { vsmSampleMarkingWgsl } from '../../lighting/lightSampling/vsmSampleMarkingWgsl.ts'
-import { injectProgram } from '../../modules/translucencyVolume/kit.fixture.ts'
+import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
+import { pagedShadowSampleMarkingWgsl } from '../../lighting/lightSampling/pagedShadowSampleMarkingWgsl.ts'
+import { injectProgram } from '../../modules/translucentLightVolume/kit.fixture.ts'
 import { hairLightPassWgsl } from '../../modules/hair/kit.fixture.ts'
 
 export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
@@ -63,12 +63,12 @@ export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
   SAMPLED_SOFTWARE_TRACE: softwareTraceWgsl(false),
   // The same with the field's coarse mip read through the hardware's filter (`float32-filterable`).
   SAMPLED_SOFTWARE_TRACE_FILTERED_MIP: softwareTraceWgsl(true),
-  SAMPLED_MAP_TRACE: vsmTraceSamplesWgsl(),
-  SAMPLED_MAP_TRACE_CLASSIC: vsmTraceSamplesWgsl(true),
-  SAMPLED_MAP_TRACE_CLOSURES: vsmTraceSamplesWgsl(false, true),
-  SAMPLED_MAP_TRACE_CLASSIC_CLOSURES: vsmTraceSamplesWgsl(true, true),
-  SAMPLED_MAP_MARKING: vsmSampleMarkingWgsl(SUNS_LAYOUT),
-  SAMPLED_MAP_MARKING_THROTTLED: vsmSampleMarkingWgsl(SUNS_LAYOUT, true),
+  SAMPLED_MAP_TRACE: pagedShadowTraceSamplesWgsl(),
+  SAMPLED_MAP_TRACE_CLASSIC: pagedShadowTraceSamplesWgsl(true),
+  SAMPLED_MAP_TRACE_CLOSURES: pagedShadowTraceSamplesWgsl(false, true),
+  SAMPLED_MAP_TRACE_CLASSIC_CLOSURES: pagedShadowTraceSamplesWgsl(true, true),
+  SAMPLED_MAP_MARKING: pagedShadowSampleMarkingWgsl(SUNS_LAYOUT),
+  SAMPLED_MAP_MARKING_THROTTLED: pagedShadowSampleMarkingWgsl(SUNS_LAYOUT, true),
   SAMPLED_TEMPORAL: temporalWgsl(),
   SAMPLED_SPATIAL: spatialWgsl(),
   // The same for a view whose pixels hold several closures.

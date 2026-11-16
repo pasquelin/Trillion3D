@@ -133,8 +133,8 @@ test('generated inventory and explicit facade files are current', async () => {
   // named by its two indices (ATMOSPHERE_SUN_INDICES, AtmosphereSunIndex), the sun's shadows by
   // their rules, their options and the distance a light names (SHADOW_RULES, ShadowOptions,
   // ShadowDistanceOption, SHADOW_DISTANCE_DEFAULT). The motion blur
-  // (MotionBlur, MotionBlurOptions, ResolvedMotionBlur) and the screen probes' frame metrics
-  // (ScreenProbeFrameMetrics) leave with the barrels of their families. The pool of probes is on
+  // (MotionBlur, MotionBlurOptions, ResolvedMotionBlur) and the view probes' frame metrics
+  // (ViewProbeFrameMetrics) leave with the barrels of their families. The pool of probes is on
   // the GPU, and the four names of its CPU twin with it (createProbePool, ProbePool, ProbeEmit, TableEmit).
   // The cutout review and its sheet (CutoutModel, CutoutReviewOptions, CutoutReviewSummary,
   // reviewCutouts, CUTOUT_SHEET_FILE, CUTOUT_SHEET_VERSION), the HLOD groups (HlodGroup, HlodMatch) and
@@ -142,7 +142,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // lighting names (translucencyLighting, TranslucencyLighting), the lights' shadow options
   // (LIGHT_SHADOW_RULES, LightShadowOptions) and the lights' contact shadow rules, options and parameters
   // (LIGHT_CONTACT_SHADOW_RULES, LightContactShadowOptions, LightContactShadowParameters; ContactShadowView, the view's settings the store folds them with), the metrics of the ambient occlusion, the tone table and
-  // the surface cache (AmbientOcclusionFrameMetrics, ToneTableFrameMetrics, SurfaceCacheFrameMetrics)
+  // the surface atlas (AmbientOcclusionFrameMetrics, ToneTableFrameMetrics, SurfaceAtlasFrameMetrics)
   // are public. The names a public signature hands a caller are public too: the fog's cube map,
   // second layer, sky light scattering and volume (SceneFogCubemap, SceneSecondLayer,
   // SceneSkyLightScattering, SceneVolumetricFog), a displacement (DisplacementWire,
@@ -160,7 +160,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // (ViewCamera, for HostCamera), and the meshes a page draws and the colour a surface declares are
   // named in the engine's words (PageMesh, PageMaterials, SurfaceColour). The shadows' viewpoint
   // (ShadowViewpoint) left with the CPU streaming invalidations. The names the object and light signatures hand a caller are public
-  // too: an object's capsule shadow body (ShadowCapsuleBody), the cubemap a sky light is lit by (SkyLightCubemap) and the options of a
+  // too: an object's body shadow body (ShadowCapsuleBody), the cubemap a sky light is lit by (SkyLightCubemap) and the options of a
   // sparse volume sample (SparseVolumeSampleOptions), with the pin and the wire that signature names (Pin, Wire).
   // The material blend list (Blendables, ChainedBlendable, WeightedBlendable), the packed page
   // address, the shadow and volume grid views, the simple lights' entry and the toon profile's
@@ -189,13 +189,13 @@ test('generated inventory and explicit facade files are current', async () => {
   // A scene written as glTF (`scene.exportGlb`, `scene.exportGltf`) names its results, options and
   // skips (GlbExport, GltfExport, GltfExportOptions, GltfSkipped, GltfSkipReason) and the document
   // it hands (GltfDocument, GltfNode, GltfMesh, GltfPrimitive, GltfAccessor, GltfImage), browser
-  // only. The character's settings name its spring arm and the input a game hands it in place of
+  // only. The character's settings name its arm camera and the input a game hands it in place of
   // the keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The page's `material` checks and costs a graph by the calls it adds to the matter's
   // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions), and
   // the blend a graph is read under, the reference's two composited modes beside the alpha modes
-  // (GraphBlend), browser only. A material's instance, a graph's material functions and parameter
-  // collections are public (GraphInstance, MaterialInstance, MaterialFunction, FunctionData,
+  // (GraphBlend), browser only. A material's instance, a graph's material parts and parameter
+  // collections are public (GraphInstance, MaterialInstance, MaterialPart, FunctionData,
   // FunctionInputOptions, FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue),
   // and a node's preview names its options and its pixels (GraphNodePreviewOptions,
   // GraphNodePreview). The guides an object adds and the transform handles' colours name their
@@ -222,7 +222,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // RagdollPickKind, ragdoll, RagdollCalls, RagdollProblem, RagdollFitOptions,
   // RagdollPartFitOptions; LLM kit: checkRagdollAsset). So is a spline mesh: `object` adds
   // `splineMesh` (SplineCalls, SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
-  // So are the sequencer and the cine camera, browser only: the page's `animation` adds `sequence`
+  // So are the sequence player and the film camera, browser only: the page's `animation` adds `sequence`
   // and `curve` (SequenceCalls), its `camera` adds `cine` (CineCalls), and they name a sequence,
   // its settings, tracks, sections, events, sound voice, mixer, action and view (Sequence,
   // SequenceSpec, SequenceTrack, PropertyBinding, Completion, NumberTrack, BoolTrack, EnumTrack,
@@ -231,8 +231,8 @@ test('generated inventory and explicit facade files are current', async () => {
   // AnimationSection, SequenceMixer, SequenceAction, CameraCutTrack, CameraCutSection,
   // SequenceView, and a particle effect's track: ParticlesTrack, SequenceParticleEffect), a curve's
   // keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation, KeyTangentMode,
-  // KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera, CineCameraOptions,
-  // CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA, CINE_CAMERA_SCHEMA).
+  // KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (FilmCamera, FilmCameraOptions,
+  // CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA, FILM_CAMERA_SCHEMA).
   // A particle emitter names its pool's spec and its modules (ParticlePoolSpec, ParticleShape and
   // its six, ParticleBirth, ParticleFlipbook, ParticleRibbon, ParticleMeshDraw, ParticleOverLife,
   // ParticleKey, ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleVortex,
@@ -248,12 +248,12 @@ test('generated inventory and explicit facade files are current', async () => {
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten). A saved
   // scene's terrain (SavedTerrain), browser only. A joined object's brand (JoinedObject). An IES
   // profile read (LightProfile); the placed nodes the session draws objects of its own for
-  // (PlacedObject, PlanarReflection, ReflectionCapture, LocalFogVolume) and their three *Settings.
+  // (PlacedObject, PlanarReflection, CubeCapture, FogSphere) and their three *Settings.
   // By name: the fields' loader, browser only (fields, Fields), and their types (KnownName,
   // FieldTarget, WorldSettingsByName, SettingField, SettingFieldOption, SettingFieldValue,
   // PhysicsByName, PhysicsFieldInput, PhysicsFieldValue, FieldOwner, FieldOwnerOf, FieldName,
-  // FieldInput, FieldValue). The reference mode (ReferenceMode, ReferenceOptions). headless, Headless.
-  assert.equal(inventory.exports.length, 1428) // + the ragdoll catalogue type (RagdollCatalogue), what of the settings a module is a switch over (ModuleSwitches), + the reference mode (2), Pawn*, SpringArmSettings, SPRING_ARM_SCHEMA, the headless worlds' loader (2), what each vehicle kind never reads (2), a field's unit (SettingUnit), the budget's bounds (PHYSICS_BUDGET_RULES), a saved node set aside (SavedAside), what of a model collides (ModelCollides), ModelImage, a world's partition (21: WorldPartition, PartitionSource*, StreamingGrid, StreamingSource*, PartitionGrid*, StreamingCell*, PartitionFeed, SourceRecord, SourceView, CellTold), the world's clock, MATERIAL_READS, materialBlend and their types (8), VectorNoiseOptions, NoiseFunction, VectorNoiseFunction, a job's graph materials (GraphMaterial, GraphTextureFile), the named types signatures read (namedTypes.ts, 54) and TexelFormat, HELD_EMPTY_VERDICTS, DEVICE_ANSWERS, DeviceAnswer, a ragdoll's catalogue, acts and tuning with the closed lists and types their rows name (66: RAGDOLL_BEHAVIOURS, RAGDOLL_ACTS, RAGDOLL_TUNING, RagdollBehaviour, RagdollActOptions, RagdollTuningPatch among them), a joint's end on a part (JointEnd, JointPart), a clip's events and the glTF animations and warnings beside them (5: ClipEvent, GltfAnimation, GltfBoundClip, CompilerWarning, TablesWarning), the terrain's grass (3), a model's capture options and its surface's queries (6), a guide's hit (GuideIntersection), the world's raycast (WorldRaycast), the named types signatures read since (GraphWrap, PartitionGridField, PartitionSourceField), a ragdoll's staging (10: RAGDOLL_STAGING, stagingValues, RagdollStaged, RagdollStageOptions, RagdollStageWorld, RagdollBodyMeasures, RagdollJointPose, RagdollStagingGroup, RagdollStagingPatch, RagdollStagingValues), withModuleData, the LLM kit's BLOOM_SCHEMA and RAGDOLL_TUNING_DOCS, and the Node entry's partition scheme and graph wires (5: PartitionScheme, FrozenNodeWire, GraphBakeWire, GraphTextureWire, GraphVariantWire), a vehicle's spec by its parts and a wheel's state (11: VehicleAntiRollBar, VehicleChassisSpec, VehicleDifferential, VehicleDrivelineSpec, VehicleLeanSpec, VehicleTrackSpec, VehicleCurve, VehicleVector, VehicleWheelsSpec, WheelSpec, VehicleWheelState), a module as an editor lists it (ModuleInfo, `world.modules.list()`, browser only), and three types public signatures named while no facade exported them (AudioLife, `WorldListener._life`; HomeHole, `PageHomes.holes`; ImageSequences, `world.diagnostic.sequences()`; browser only), and the geometry pool's sizes and counters its `stats()` writes into one record (PageCacheStats, browser only)
+  // FieldInput, FieldValue). The reference mode (ExactMode, ReferenceOptions). headless, Headless.
+  assert.equal(inventory.exports.length, 1428) // + the ragdoll catalogue type (RagdollCatalogue), what of the settings a module is a switch over (ModuleSwitches), + the reference mode (2), Avatar*, ArmCameraSettings, ARM_CAMERA_SCHEMA, the headless worlds' loader (2), what each vehicle kind never reads (2), a field's unit (SettingUnit), the budget's bounds (PHYSICS_BUDGET_RULES), a saved node set aside (SavedAside), what of a model collides (ModelCollides), ModelImage, a world's partition (21: WorldGrid, PartitionSource*, StreamingGrid, StreamingSource*, PartitionGrid*, StreamingCell*, PartitionFeed, SourceRecord, SourceView, CellTold), the world's clock, MATERIAL_READS, materialBlend and their types (8), VectorNoiseOptions, NoiseFunction, VectorNoiseFunction, a job's graph materials (GraphMaterial, GraphTextureFile), the named types signatures read (namedTypes.ts, 54) and TexelFormat, HELD_EMPTY_VERDICTS, DEVICE_ANSWERS, DeviceAnswer, a ragdoll's catalogue, acts and tuning with the closed lists and types their rows name (66: RAGDOLL_BEHAVIOURS, RAGDOLL_ACTS, RAGDOLL_TUNING, RagdollBehaviour, RagdollActOptions, RagdollTuningPatch among them), a joint's end on a part (JointEnd, JointPart), a clip's events and the glTF animations and warnings beside them (5: ClipEvent, GltfAnimation, GltfBoundClip, CompilerWarning, TablesWarning), the terrain's grass (3), a model's capture options and its surface's queries (6), a guide's hit (GuideIntersection), the world's raycast (WorldRaycast), the named types signatures read since (GraphWrap, PartitionGridField, PartitionSourceField), a ragdoll's staging (10: RAGDOLL_STAGING, stagingValues, RagdollStaged, RagdollStageOptions, RagdollStageWorld, RagdollBodyMeasures, RagdollJointPose, RagdollStagingGroup, RagdollStagingPatch, RagdollStagingValues), withModuleData, the LLM kit's BLOOM_SCHEMA and RAGDOLL_TUNING_DOCS, and the Node entry's partition scheme and graph wires (5: PartitionScheme, FrozenNodeWire, GraphBakeWire, GraphTextureWire, GraphVariantWire), a vehicle's spec by its parts and a wheel's state (11: VehicleAntiRollBar, VehicleChassisSpec, VehicleDifferential, VehicleDrivelineSpec, VehicleLeanSpec, VehicleTrackSpec, VehicleCurve, VehicleVector, VehicleWheelsSpec, WheelSpec, VehicleWheelState), a module as an editor lists it (ModuleInfo, `world.modules.list()`, browser only), and three types public signatures named while no facade exported them (AudioLife, `WorldListener._life`; HomeHole, `PageHomes.holes`; ImageSequences, `world.diagnostic.sequences()`; browser only), and the geometry pool's sizes and counters its `stats()` writes into one record (PageCacheStats, browser only)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

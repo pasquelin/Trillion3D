@@ -287,7 +287,7 @@ export function stagesCompiled(chain: readonly (PreparedPipeline<unknown> | unde
 }
 
 /** Whether no pipeline of the classes `keys` of `classes`, nor of their twins of `twins` where given
- *  (`ShadeClasses.cards`), still compiles: each started now where it was not
+ *  (`ShadeClasses.imprints`), still compiles: each started now where it was not
  *  (`PreparedPipeline.start`), every one whatever the first answers, none asked — no frame waits on
  *  them. One the device refused counts as landed: what binds it draws without it, as a class
  *  refused is skipped (`dispatchClasses`). What a wait no frame holds on reads: nothing allocated. */

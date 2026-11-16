@@ -89,8 +89,7 @@ const properties: Record<JobField, JsonSchemaProperty> = {
  * the HLOD (`hlodSchema.ts`), the scene's temporal anti-aliasing (`temporalAntialiasing`), the
  * material options (`responsive`, `materials`) and the voxelized objects (`voxelize`), all in
  * `materialSchema.ts`, the partition's scheme and main grid (`partitionSchema.ts`), the mesh build
- * settings (`meshBuildSchema.ts`), the object settings (`objectSchema.ts`) and the volumetric
- * lightmap's bake (`lightmapBakeSchema.ts`), the hair strands' ending point
+ * settings (`meshBuildSchema.ts`), the object settings (`objectSchema.ts`) and the baked light volume's bake (`lightmapBakeSchema.ts`), the hair strands' ending point
  * (`hairEndingPointSchema.ts`) and the ragdoll (`ragdollOptionSchema.ts`). Built by a call
  * marked pure, as the pieces it reads are: a bundle that never reads the schema drops all of them.
  */

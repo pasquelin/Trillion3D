@@ -17,16 +17,16 @@ import { coerce, constantOf, type Value } from './value.ts'
  *
  * - `svtVolumeUvw(ctx)` is the coordinate of a sample that wires none: the point's place in the
  *   object's local bounds, `(local position - bounds minimum) / bounds size`
- *   (`MaterialExpressions.cpp:22244-22258`);
+ *
  * - `svtCalculateMip(volume, ddx, ddy, bias)` is the level the derivatives ask, plus the bias;
  * - `svtSample(volume, uvw, address, level, attributes)` is the read of one level: the page table,
- *   then the tile, then the voxel of the attribute texture `attributes` (`HLSLMaterialTranslator.cpp:15959-16040`).
+ * then the tile, then the voxel of the attribute texture `attributes`.
  *
  * The sample reads the level below the asked one and the level above it, and blends them by the
  * fraction (`:16138-16150`, `SPARSE_VOLUME_TEXTURE_SOFTWARE_LINEAR_MIP_FILTERING`).
  */
 
-/** The address mode as the read takes it: the codes `SVTADDRESSMODE_*` (`SparseVolumeTextureCommon.ush:14-16`). */
+/** The address mode as the read takes it: the codes `SVTADDRESSMODE_*`. */
 const ADDRESS_CODE = (mode: unknown) => SPARSE_ADDRESS_MODES.indexOf(mode as 'clamp')
 
 /** The volume of a sparse volume node, as the word of its slot: by the parameter's name when it has one. */

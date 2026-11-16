@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { BlendableLocation } from '../../../../sdk-core/src/world/material/postProcessMaterial.ts'
-import { customDepthWritesStencil } from '../../../../sdk-core/src/contracts/customDepthOptions.ts'
-import { readCustomDepthSetting } from '../../../../sdk-core/src/contracts/customDepthOptions.ts'
+import { markedDepthWritesStencil } from '../../../../sdk-core/src/contracts/markedDepthOptions.ts'
+import { readMarkedDepthSetting } from '../../../../sdk-core/src/contracts/markedDepthOptions.ts'
 import { readPostProcessMaterialSetting } from '../../../../sdk-core/src/contracts/postProcessMaterialOptions.ts'
 import { HDR_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
@@ -13,7 +13,7 @@ import type {
   WeightedBlendable,
 } from '../../../../sdk-core/src/world/effect/blendables.ts'
 import { beautyImage } from '../prepare/lit.ts'
-import { customDepthOf } from './encodeCustomDepth.ts'
+import { markedDepthOf } from './encodeMarkedDepth.ts'
 import { frameRecord } from '../frameRecord.ts'
 
 /** The revision an image drawn while the chain compiles keeps: no chain's, which count from 0. */
@@ -55,7 +55,7 @@ export function callOf(
 ): PostCall {
   const { gpu, run } = rt
   const cam = run.gate.cam
-  const custom = customDepthOf(rt)
+  const custom = markedDepthOf(rt)
   return {
     encoder,
     location,
@@ -72,9 +72,9 @@ export function callOf(
     },
     lit: gpu.hdrView!,
     depth: gpu.depthView!,
-    customDepth: custom?.depth,
+    markedDepth: custom?.depth,
     customStencil: custom?.stencil,
-    stencilAllocated: customDepthWritesStencil(readCustomDepthSetting(rt, 'customDepth')),
+    stencilAllocated: markedDepthWritesStencil(readMarkedDepthSetting(rt, 'markedDepth')),
     clocks: run.graphClocks,
     preExposure: preExposureOf(rt).now,
     allowStencil: readPostProcessMaterialSetting(rt, 'postProcessAllowStencilTest'),

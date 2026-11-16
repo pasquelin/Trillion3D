@@ -1,4 +1,4 @@
-import type { DistanceFieldOcclusionSettings } from '../../../../../sdk-core/src/contracts/distanceFieldOcclusionOptions.ts'
+import type { FieldSkyOcclusionSettings } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
@@ -24,7 +24,7 @@ import { ensureDfaoView, type DfaoShape, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
-const LABEL = 'Trillion3D distance-field occlusion'
+const LABEL = 'Trillion3D field-sky occlusion'
 const GRID_PASS: GPUComputePassDescriptor = { label: `${LABEL} grid` }
 const CULL_PASS: GPUComputePassDescriptor = { label: `${LABEL} cull` }
 const OFFSETS_PASS: GPUComputePassDescriptor = { label: `${LABEL} offsets` }
@@ -49,7 +49,7 @@ export const createDfaoState = (): DfaoState => ({ view: undefined, why: undefin
 export interface DfaoInputs extends Omit<DfaoSources, 'vectors'> {
   /** The surfaces' vectors of motion, where the velocity stage drew them (`image.velocity`). */
   vectors?: GPUTextureView
-  settings: DistanceFieldOcclusionSettings
+  settings: FieldSkyOcclusionSettings
   image: DfaoImage
   /** The sky light's occlusion distances (`occlusionDistances`), in centimetres. */
   distances: DfaoScene['distances']
@@ -157,7 +157,7 @@ function encodeCones(
   groups: Record<string, GPUBindGroup>,
   global: boolean,
   traced: boolean,
-  settings: DistanceFieldOcclusionSettings,
+  settings: FieldSkyOcclusionSettings,
 ) {
   const { cones } = occlusionBuffers(view.shape.extent, sized)
   const pass = steps.pass(CONES_PASS)
@@ -329,7 +329,7 @@ function encodeDfaoChain(
 }
 
 /**
- * THE DISTANCE-FIELD OCCLUSION OF AN IMAGE (`encodeDistanceFieldOcclusion`), before the lighting that reads it:
+ * THE FIELD-SKY OCCLUSION OF AN IMAGE (`encodeFieldSkyOcclusion`), before the lighting that reads it:
  * the normals and depths grid; the cones' visibilities set to one; where the meshes' fields are traced, the
  * meshes culled to the view, their tiles listed and the cones traced against them; the cones traced against the global
  * field; the visibilities combined into bent normals; the bent normals upsampled and filtered over time; the image
@@ -337,7 +337,7 @@ function encodeDfaoChain(
  * resolution, or nothing — and states why — where it cannot be drawn: no field to trace, the programs still compiling,
  * or the memory budget.
  */
-export function encodeDistanceFieldOcclusion(
+export function encodeFieldSkyOcclusion(
   state: DfaoState,
   device: GPUDevice,
   encoder: GPUCommandEncoder,

@@ -1,7 +1,7 @@
 // The foliage's quality group (the reference's `sg.FoliageQuality`): its levels write the share of
 // the copies that scale with the density drawn and the grass's density (`foliage.DensityScale`,
 // `grass.DensityScale`: 0, 0.4, 0.8, then 1), the benchmark reading its own row; a model's instances
-// that scale with it (`bEnableDensityScaling`) draw copy `i` only where its random number is not
+// that scale with it draw copy `i` only where its random number is not
 // above the density of their world, as the reference's cluster build keeps an instance, a new
 // density writing those copies again and nothing else (`copyDensity.ts`).
 import test from 'node:test'

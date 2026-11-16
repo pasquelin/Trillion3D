@@ -1,4 +1,4 @@
-// The local fog volumes' culling by tile (`../modules/fog/localCullWgsl.ts`), run as shipped (`shaderRun`): the
+// The fog spheres' culling by tile (`../modules/fog/localCullWgsl.ts`), run as shipped (`shaderRun`): the
 // lists of the tiles it writes from a block of the light buffer, and the depth pyramid of an image it reads.
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { f32Bits } from '../../../math/src/float/bits.ts'

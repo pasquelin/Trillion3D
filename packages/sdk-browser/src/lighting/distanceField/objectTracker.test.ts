@@ -3,7 +3,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import {
   MARK_BITS,
   NO_DISTANCE_FIELD_ROOT,
@@ -12,7 +12,7 @@ import {
 } from '../../visibility/shader/castingMark.ts'
 import type { AtlasState } from './atlasState.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
-import { cardRootVisible, rootVisible } from './objectTable.ts'
+import { imprintRootVisible, rootVisible } from './objectTable.ts'
 import { createObjectTracker } from './objectTracker.ts'
 import { atlas, field, IDENTITY, tracked, type Root } from './objectTracker.fixture.ts'
 
@@ -40,17 +40,17 @@ test('a root that leaves the distance fields’ scene is neither shown nor casti
   assert.deepEqual(seen.tracker.takeUpload(), [0], 'its record is written again')
 })
 
-test('a root left out of the distance fields’ scene keeps its cards where the rays are traced in hardware', () => {
+test('a root left out of the distance fields’ scene keeps its imprints where the rays are traced in hardware', () => {
   const root = {
     mesh: 0,
     world: { elements: new Float64Array(IDENTITY) },
     mark: NO_DISTANCE_FIELD_ROOT,
   }
   assert.deepEqual(
-    [rootVisible(root), cardRootVisible(root, false), cardRootVisible(root, true)],
+    [rootVisible(root), imprintRootVisible(root, false), imprintRootVisible(root, true)],
     [false, false, true],
   )
-  assert.equal(cardRootVisible({ ...root, hidden: true }, true), false, 'a hidden root has none')
+  assert.equal(imprintRootVisible({ ...root, hidden: true }, true), false, 'a hidden root has none')
 })
 
 test('a root whose mark changes has its placement polled again and written with its new flags', () => {
@@ -86,8 +86,8 @@ test('a hidden root still casts, a parked one casts none, and a hidden root that
 })
 
 test('a root cut at run time is placed as the field built for it, once there is one', () => {
-  const built = { ...field, mesh: -1 } as MeshDistanceField
-  let given: MeshDistanceField | undefined
+  const built = { ...field, mesh: -1 } as MeshField
+  let given: MeshField | undefined
   const tracker = createObjectTracker(new Map(), atlas, () => given)
   const root: Root = { runtime: true, world: { elements: new Float64Array(IDENTITY) } }
   const roots = [root]
@@ -108,7 +108,7 @@ test('a compiled mesh keeps its compiled field whatever the run-time resolver sa
   const tracker = createObjectTracker(
     new Map([[0, [field]]]),
     atlas,
-    () => ({ ...field, mesh: -1 }) as MeshDistanceField,
+    () => ({ ...field, mesh: -1 }) as MeshField,
   )
   tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
   assert.equal(tracker.sourceOf(0).field, field)
@@ -116,10 +116,10 @@ test('a compiled mesh keeps its compiled field whatever the run-time resolver sa
 
 /** A fake atlas that numbers the fields it is given and counts the placements it holds of each. */
 function countingAtlas() {
-  const ids = new Map<MeshDistanceField, number>()
+  const ids = new Map<MeshField, number>()
   const held = new Map<number, number>()
   const atlas = {
-    reference(placed: MeshDistanceField) {
+    reference(placed: MeshField) {
       if (!ids.has(placed)) ids.set(placed, ids.size)
       const id = ids.get(placed)!
       held.set(id, (held.get(id) ?? 0) + 1)
@@ -134,7 +134,7 @@ test('a mesh of two tiles is placed as two objects, each with its own field, and
   const tiles = [
     { ...field, tile: 0, max: [0, 1, 1] },
     { ...field, tile: 1, min: [0, -1, -1] },
-  ] as unknown as MeshDistanceField[]
+  ] as unknown as MeshField[]
   const { atlas, ids, held } = countingAtlas()
   const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)
   const roots: Root[] = [{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }]

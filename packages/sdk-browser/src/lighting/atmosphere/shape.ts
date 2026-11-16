@@ -75,8 +75,8 @@ export interface AirShape {
   readonly distantSky: { readonly on: boolean; readonly altitudeKm: number }
   /** Whether the march reads the shadow of the air's lights (`SceneLight.shadowsAir`). */
   readonly shadows: boolean
-  /** Whether the passes that lay the fog over the clouds hold the local fog volumes' code:
-   *  the project switch `localFogVolumeSupport`, read once when the session opens. */
+  /** Whether the passes that lay the fog over the clouds hold the fog spheres' code:
+   *  the project switch `fogSphereSupport`, read once when the session opens. */
   readonly localFog: boolean
 }
 
@@ -92,7 +92,7 @@ function aerialSize(settings: SkyQualityValues) {
   return { width, slices, full }
 }
 
-/** The shape the settings give the air, its fog's passes holding the local fog volumes' code unless
+/** The shape the settings give the air, its fog's passes holding the fog spheres' code unless
  *  `localFog` says the project switch is off. */
 export function airShapeOf(settings: SkyQualityValues, localFog = true): AirShape {
   const aerial = aerialSize(settings)

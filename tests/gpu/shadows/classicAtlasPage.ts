@@ -23,7 +23,7 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { runtimeKeepingEngine, whyRecorder } from '../../kit/device/pagesRuntime.ts'
 import { HELD_WITHIN } from '../../kit/device/sceneImageProof.ts'
-import { VSM_DEFAULT_SHADOWS } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/mapSettings.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../packages/sdk-browser/src/lighting/shadows/pagedShadow/mapSettings.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import {
   heldCompiles,
@@ -131,7 +131,7 @@ const COMPILE_FRAMES = 600
  * images each): a held image is the settled one, the same on both devices. Whether the view held is printed, with the
  * hold's reasons where it did not.
  */
-const DYNAMIC_FRAMES = VSM_DEFAULT_SHADOWS.shadowCacheFramesStaticThreshold
+const DYNAMIC_FRAMES = PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheFramesStaticThreshold
 
 /** A frame of `backend` drawn in an animation frame once no compile is in flight on `device`, `COMPILE_FRAMES` at
  *  most (`step` names the wait that failed): its pixels where `read` (none kept otherwise) and whether the engine held

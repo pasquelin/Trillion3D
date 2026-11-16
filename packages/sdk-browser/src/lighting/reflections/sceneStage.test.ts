@@ -1,4 +1,4 @@
-// The scene stage's march of a ray through the global distance field and the light of the surface it meets read in the surface cache,
+// The scene stage's march of a ray through the world field and the light of the surface it meets read in the surface atlas,
 // shipped WGSL and TypeScript run as JavaScript (`shaderRun`). Split from `wgsl.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ import { REFLECTION_COUNTS } from './constants.ts'
 import { sceneStage, UNCARDED } from '../../modules/reflections/kit.fixture.ts'
 import { origin, ahead } from './rayPoints.fixture.ts'
 
-test('a march that meets a surface answers the light the surface cache gives it, the ray stopped whole, its steps counted', () => {
+test('a march that meets a surface answers the light the surface atlas gives it, the ray stopped whole, its steps counted', () => {
   const walk = sceneStage({ hit: 0.5, steps: 12, bias: 0.05 })
   const found = walk(origin, ahead, [3, 4])
   assert.equal(found.fate, 'hit')
@@ -56,7 +56,7 @@ test('the cone of a hit’s read is the ray’s cone angle through the pixel’s
   }
 })
 
-test('a surface no card of the cache gives any light of is a hit at the march’s distance, lit all the same at its point and the field’s face, never black (kills: reflectionHitAnswer answering black)', () => {
+test('a surface no imprint of the cache gives any light of is a hit at the march’s distance, lit all the same at its point and the field’s face, never black (kills: reflectionHitAnswer answering black)', () => {
   const walk = sceneStage({ hit: 0.5, light: null })
   const dark = walk(origin, ahead)
   assert.equal(dark.fate, 'hit')
@@ -64,10 +64,10 @@ test('a surface no card of the cache gives any light of is a hit at the march’
   assert.ok(Math.abs(dark.answer.distance - 0.5) < 1e-6, `${dark.answer.distance}`)
   // Metres: the hit 0.5 m along +x, the face the field gave it.
   assert.deepEqual(walk.uncarded, [{ at: [0.5, 0, 0], face: [0, 1, 0] }])
-  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'a card’s')
+  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'a imprint’s')
 })
 
-test('a surface no card lights shows the lit image where it holds the point, the screen traced, else the sky light’s diffuse light at its face by the average albedo; none without a sky light (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out)', () => {
+test('a surface no imprint lights shows the lit image where it holds the point, the screen traced, else the sky light’s diffuse light at its face by the average albedo; none without a sky light (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out)', () => {
   const shown = (options: { holds?: number[]; screen?: boolean; sky?: boolean } = {}) => {
     const { holds = [0, 0, 0, 0], screen = true, sky = true } = options
     return shaderRun<{ reflectionUncarded: (at: Vec3, N: Vec3, coord: number[]) => Vec3 }>(
@@ -82,7 +82,7 @@ test('a surface no card lights shows the lit image where it holds the point, the
         skyLit: () => sky,
         // The sky light's diffuse light at the face: what a white surface reflects of it.
         skyLightDiffuse: () => [0.4, 0.8, 1.2],
-        // What a card's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
+        // What a imprint's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
         reflectionSeenFrom: (light: Vec3, held: number[], screened: boolean) =>
           screened ? held.slice(0, 3) : light,
       },
@@ -95,12 +95,12 @@ test('a surface no card lights shows the lit image where it holds the point, the
   assert.deepEqual(shown({ sky: false }), [0, 0, 0], 'no sky light: nothing lights it')
 })
 
-test('what the screen met stays what the screen shows where the field does not hold it or no card lights it', () => {
+test('what the screen met stays what the screen shows where the field does not hold it or no imprint lights it', () => {
   const litHolds = [0.2, 0.4, 0.6, 1]
   const at = (options: Parameters<typeof sceneStage>[0]) =>
     sceneStage({ met: true, litHolds, ...options })(origin, ahead, [0, 0], 10)
   const shown = [0.2, 0.4, 0.6]
-  // The field holds it, within two voxels of where the screen met it, and a card lights it: the scene's answer.
+  // The field holds it, within two voxels of where the screen met it, and a imprint lights it: the scene's answer.
   const vouched = at({ hit: 10.2 })
   assert.deepEqual(vouched.answer.color, [1, 0.5, 0.25])
   assert.equal(vouched.open, false)
@@ -111,7 +111,7 @@ test('what the screen met stays what the screen shows where the field does not h
   // The march passes it and meets the wall behind.
   const beyond = at({ hit: 60 })
   assert.deepEqual([beyond.answer.color, beyond.answer.distance], [shown, 10])
-  // The field holds it, no card lights it.
+  // The field holds it, no imprint lights it.
   const cardless = at({ hit: 10.2, light: null })
   assert.deepEqual([cardless.answer.color, cardless.answer.distance], [shown, 10])
   // The lit image no longer holds the point: the march's answer stands.

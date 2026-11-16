@@ -2,7 +2,7 @@ import { reachedFunctions } from '../../materials/texture/shaderRule.fixture.ts'
 
 /** The bindings of `group` (the first by default) that the entries `points` of `program` reach through the functions they call, by the variable's name: a
  *  layout holds each one of them (a pipeline asks it for every binding its entry uses), and may leave out the others the program
- *  declares — the layers of the surface cache's library a hit does not read. */
+ *  declares — the layers of the surface atlas's library a hit does not read. */
 export function reachedBindings(program: string, points: readonly string[], group = 0) {
   const text = reachedFunctions(program, [...points], {})
   const declared = new RegExp(

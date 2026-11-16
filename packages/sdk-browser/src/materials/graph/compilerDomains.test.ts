@@ -1,5 +1,5 @@
 // A scene whose only graph is worn by a domain other than the surfaces' — a decal, an object
-// voxelised into the fog, a heterogeneous volume, a post-process material, a lamp's light function —:
+// voxelised into the fog, a density volume, a post-process material, a lamp's light pattern —:
 // its preparation waits for the material graph's compiler (`sceneGraphs`, `graphsArriving`), so its
 // first image wears that graph, as a scene whose surfaces wear one does
 // (`compilerSession.test.ts`). No fixture holds the compiler here: the family is the test's own
@@ -7,16 +7,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { lightFunctionIdOf } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
+import { lightPatternIdOf } from '../../../../sdk-core/src/world/material/lightPatternMaterial.ts'
 import { createSceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
 import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
-import { createSceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import { litSession, servedFamily, sunAnd, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
-import { usableGraphSlot } from '../../lighting/lightFunction/graphSlot.ts'
+import { usableGraphSlot } from '../../lighting/lightPattern/graphSlot.ts'
 import { usableDecalProgram } from '../../modules/decals/kit.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
@@ -44,9 +44,9 @@ const DOMAINS: Record<string, () => { context: Partial<EngineContext>; usable?: 
     return { context: { sceneVolumes } }
   },
   volume() {
-    const sceneHeterogeneousVolumes = createSceneHeterogeneousVolumeStore()
-    sceneHeterogeneousVolumes.add({ id: 'cloud', source: 0, graph: constant('volume', 'emissive') })
-    return { context: { sceneHeterogeneousVolumes } }
+    const sceneDensityVolumes = createSceneDensityVolumeStore()
+    sceneDensityVolumes.add({ id: 'cloud', source: 0, graph: constant('volume', 'emissive') })
+    return { context: { sceneDensityVolumes } }
   },
   post() {
     const effects = new EffectChain()
@@ -55,12 +55,12 @@ const DOMAINS: Record<string, () => { context: Partial<EngineContext>; usable?: 
     return { context: { effects }, usable: () => !!usablePostProgram(post) }
   },
   lamp() {
-    const lamp = material.lightFunction({ graph: constant('lightFunction', 'emissive') })
+    const lamp = material.lightPattern({ graph: constant('lightPattern', 'emissive') })
     const sceneLights = sunAnd({
       ...SUN,
       id: 'lamp',
       castsShadow: false,
-      lightFunction: lightFunctionIdOf(lamp),
+      lightPattern: lightPatternIdOf(lamp),
     })
     return { context: { sceneLights }, usable: () => !!usableGraphSlot(lamp) }
   },

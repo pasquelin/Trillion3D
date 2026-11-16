@@ -2,7 +2,7 @@
 // against (`distanceFieldBuild.test.ts`, `distanceFieldGpu.test.ts`) and the build the compiler falls back on where it has no device
 // (`asset-compiler-rust/src/distance_field/build.rs`, `on_cpu`). A mesh of a few triangles takes seconds, a large one minutes: the engine never
 // builds a field this way.
-import type { MeshDistanceField } from './distanceFieldFile.ts'
+import type { MeshField } from './distanceFieldFile.ts'
 import {
   BRICK_VOXELS,
   cellOf,
@@ -47,7 +47,7 @@ export function buildDistanceField(
   positions: ArrayLike<number>,
   indices: ArrayLike<number>,
   options: BuildOptions = {},
-): MeshDistanceField | undefined {
+): MeshField | undefined {
   const plan = planOf(positions, indices, options)
   if (!plan) return undefined
   const { scene, grid, directions } = plan
@@ -63,7 +63,7 @@ export async function buildDistanceFieldOnGpu(
   positions: ArrayLike<number>,
   indices: ArrayLike<number>,
   options: BuildOptions = {},
-): Promise<MeshDistanceField | undefined> {
+): Promise<MeshField | undefined> {
   const prepared = prepareDistanceField(positions, indices, options)
   if (!prepared) return undefined
   const measured = await measureField(kernel, prepared)

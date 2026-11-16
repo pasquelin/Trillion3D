@@ -65,7 +65,7 @@ export const zeroImage = oncePerSharedDeviceKey((device: GPUDevice, format: GPUT
   standInTexture(device, `Trillion3D zero ${format}`, format),
 )
 
-/** The one-cell half-float 3D volume (zero) a program binds where the volume it samples is not made: the translucency lighting volume's and the
+/** The one-cell half-float 3D volume (zero) a program binds where the volume it samples is not made: the translucent light volume's and the
  *  translucency global illumination volume's, which their views say none is made. One for the device. */
 export const clearVolumeView = oncePerSharedDevice((device: GPUDevice) =>
   standInTexture(device, 'Trillion3D volume none', 'rgba16float', { dimension: '3d' }).createView({

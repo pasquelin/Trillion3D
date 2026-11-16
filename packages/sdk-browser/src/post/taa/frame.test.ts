@@ -204,7 +204,7 @@ test("an image that draws flat while its displaced programs are swapped in swaps
   const waters = () =>
     computePipelines.filter(({ compute }) => compute.entryPoint === 'waterVelocity').length
   // The displacement's code arrived after the session's first image, a displaced surface joined,
-  // the image's word off while its set compiles: the single-layer water's texels are still patched.
+  // the image's word off while its set compiles: the thin water's texels are still patched.
   noteFirstImage(device)
   Object.assign(rt.vis.materialTable.displaced, { count: 1 })
   noteTessellating(rt, false)

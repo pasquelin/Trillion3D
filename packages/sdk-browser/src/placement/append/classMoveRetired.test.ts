@@ -1,6 +1,6 @@
 // What reads the blended items beside the transparent pass skips those a class move retired
-// (`classMoveParked.ts`), and reads them again once the move back draws them: the translucency
-// lighting volume's readers, the deformed transparent clusters' rows.
+// (`classMoveParked.ts`), and reads them again once the move back draws them: the translucent
+// light volume's readers, the deformed transparent clusters' rows.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -27,7 +27,7 @@ const litGlass = () =>
     blending: 'normal',
   })
 
-test('a lit glass moved out of the blend pass is no reader of the translucency volume any more, and one again once moved back', async () => {
+test('a lit glass moved out of the blend pass is no reader of the translucent light volume any more, and one again once moved back', async () => {
   const surface = litGlass()
   const { rt } = await movingSession([rowSource(surface)])
   const [item] = rt.blendState.blendGpu

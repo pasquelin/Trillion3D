@@ -1,7 +1,7 @@
-// The pawn family failing to load: the possession is kept, no frame waits for the family nor asks it
+// The avatar family failing to load: the possession is kept, no frame waits for the family nor asks it
 // again — a try that fails is told once, by the family —, a world that no longer needs it waits for
 // nothing, and no rejection is left unhandled. The controls wait on: the next try, which a rebuild
-// starts — the character's kind set again, a pawn possessed, a new camera —, asks one frame once the
+// starts — the character's kind set again, a avatar possessed, a new camera —, asks one frame once the
 // family has come, which makes the controller (`controlsSlot.ts`, `hear`). The family is the
 // engine's own loader on a chunk the test refuses, then gives.
 import test, { type TestContext } from 'node:test'
@@ -16,27 +16,27 @@ import { frameFamilies } from '../../frameFamilies.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 
-/** The pawn family on the engine's loader (`onDemand`), its chunk refused while `chunk.fails`, then
+/** The avatar family on the engine's loader (`onDemand`), its chunk refused while `chunk.fails`, then
  *  the real one: the families' table's for the test, the loader's wait on a mocked timer, each
  *  refusal it tells counted (`told`). */
 function failingFamily(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const chunk = { fails: true },
-    real = families.pawn
+    real = families.avatar
   const family = onDemand(
-    'pawn',
+    'avatar',
     async () => {
       if (chunk.fails) throw new Error('offline')
       return real.load()
     },
     (error) => familyRefusals.emit(error),
   )
-  families.pawn = family
+  families.avatar = family
   const told: unknown[] = []
   const hear = (error: unknown) => void told.push(error)
   familyRefusals.subscribe(hear)
   t.after(() => {
-    families.pawn = real
+    families.avatar = real
     familyRefusals.unsubscribe(hear)
   })
   return { family, chunk, told }
@@ -55,7 +55,7 @@ function counted() {
   return { controls, loop: controlsLoop(controls), asked, view }
 }
 
-test('a pawn family that fails to load keeps the possession, holds no frame, and is asked again by no frame', async (t) => {
+test('a avatar family that fails to load keeps the possession, holds no frame, and is asked again by no frame', async (t) => {
   const unhandled: unknown[] = []
   const heard = (error: unknown) => void unhandled.push(error)
   process.on('unhandledRejection', heard)
@@ -64,7 +64,7 @@ test('a pawn family that fails to load keeps the possession, holds no frame, and
   const get = t.mock.method(family, 'get')
   const { controls, loop, asked } = counted()
   // The options a session draws its frames with, the controls' loop among them.
-  const session: MeasuredWorldOptions = { manifestUrl: '', pawns: loop }
+  const session: MeasuredWorldOptions = { manifestUrl: '', avatars: loop }
   controls.kind = 'character'
   await family.settled()
   // The try failed, told once: nothing to draw anew, no frame asked; the controls wait, no frame does.
@@ -75,11 +75,11 @@ test('a pawn family that fails to load keeps the possession, holds no frame, and
   loop.update(1 / 60)
   loop.update(1 / 60)
   assert.equal(get.mock.callCount(), gets, 'no ask from a frame')
-  // A pawn taken meanwhile is taken at the call, its controller still waited for; given back to the
+  // A avatar taken meanwhile is taken at the call, its controller still waited for; given back to the
   // character, then to none: the controls wait for nothing.
-  const pawn = { body: new Object3D() }
-  controls.possess(pawn)
-  assert.deepEqual([controls.kind, controls.pawn, loop.waiting], ['pawn', pawn, true])
+  const avatar = { body: new Object3D() }
+  controls.possess(avatar)
+  assert.deepEqual([controls.kind, controls.avatar, loop.waiting], ['avatar', avatar, true])
   controls.unpossess()
   controls.kind = 'none'
   assert.deepEqual([controls.kind, loop.waiting], ['none', false])
@@ -111,14 +111,14 @@ async function askedAgain(t: TestContext, ask: (handle: ReturnType<typeof counte
 
 test('asked again by the character set again, the family that came asks one frame, which makes it', async (t) => {
   const { controls } = await askedAgain(t, ({ controls }) => void (controls.kind = 'character'))
-  assert.equal(controls.pawn, 'character')
+  assert.equal(controls.avatar, 'character')
   controls.dispose()
 })
 
-test('asked again by a pawn possessed, the family that came asks one frame, which makes it', async (t) => {
-  const pawn = { body: new Object3D() }
-  const { controls } = await askedAgain(t, ({ controls }) => controls.possess(pawn))
-  assert.deepEqual([controls.kind, controls.pawn], ['pawn', pawn])
+test('asked again by a avatar possessed, the family that came asks one frame, which makes it', async (t) => {
+  const avatar = { body: new Object3D() }
+  const { controls } = await askedAgain(t, ({ controls }) => controls.possess(avatar))
+  assert.deepEqual([controls.kind, controls.avatar], ['avatar', avatar])
   controls.dispose()
 })
 
@@ -127,6 +127,6 @@ test('asked again by a new camera, the family that came asks one frame, which ma
     handle.view.camera = new Camera('perspective')
     handle.controls.follow()
   })
-  assert.equal(controls.pawn, 'character')
+  assert.equal(controls.avatar, 'character')
   controls.dispose()
 })

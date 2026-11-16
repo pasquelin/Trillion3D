@@ -106,19 +106,19 @@ export const VIEW_GPU_KEYS = [
   'kindSettings',
   // The images the passes after the lighting hand on, which `canvasOnly` keeps: the view's own.
   'images',
-  // The velocity stage and the screen probes, whose histories follow the camera of the view that drew
+  // The velocity stage and the view probes, whose histories follow the camera of the view that drew
   // them.
   'velocity',
-  'screenProbes',
+  'viewProbes',
   'subsurface',
   // The fog's volume and its history, which follow the camera of the view that built them.
   'fogVolume',
   'fogSeparate',
-  // The translucency lighting volume and its history, which follow the camera of the view that built them.
-  'translucencyVolume',
+  // The translucent light volume and its history, which follow the camera of the view that built them.
+  'translucentLightVolume',
   // The translucency global illumination volume and its history, which follow the camera of the view that built them.
-  'translucencyGi',
-  // The lists of the local fog volumes, made for the view's tiles.
+  'translucentBounce',
+  // The lists of the fog spheres, made for the view's tiles.
   'localFog',
   // The light shafts' histories, which follow the camera of the view that drew them.
   'lightShafts',
@@ -182,7 +182,7 @@ export interface WebgpuView {
    *  it holds as it was. */
   toneDrawn?: { values: ColorGradingValues; rank: number }
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
-   *  (`../../../modules/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
+   *  (`../../../modules/shadows/pagedShadow/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */
   readonly id: string
   /** What the view is to the engine (`VIEW_ROLE`), set where it is made, and its place among the

@@ -16,7 +16,7 @@ the manifest's `distanceFields` section.
 - A brick of only 0 or only 255 is not stored: its indirection cell holds `0xffffffff`.
 - `distanceFields.bin` also holds one field per HLOD cell whose layer allows one
   (`layers[].allowDistanceField`, [HLOD](hlod.md#hlod)), built from the level-0 triangles of all the
-  cell's actors together, in world space. A cell whose sphere exceeds `meshDistanceFieldMaxObjectRadius` (100 000 cm) is
+  cell's actors together, in world space. A cell whose sphere exceeds `meshFieldMaxObjectRadius` (100 000 cm) is
   left out at run time. Version 2 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
 
 ```json

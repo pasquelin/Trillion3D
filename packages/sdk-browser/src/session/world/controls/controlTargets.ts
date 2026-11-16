@@ -8,7 +8,7 @@ import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 
 /** Where the character's body comes from while the world's physics runs: `body()` is `null`
  *  when it is off, `probe(node)` the sweep of an arm through the bodies under `node` (`null` when
- *  off), `unprobe(node)` that pawn let go of, and `watch` is told each time the physics changes. */
+ *  off), `unprobe(node)` that avatar let go of, and `watch` is told each time the physics changes. */
 export interface CharacterSource {
   body(): CharacterBodyFactory | null
   probe?(node: Object3D): ArmProbe | null
@@ -26,8 +26,8 @@ export const noVehicle = () =>
 /**
  * What the steered controllers of `world.controls` act on, kept by the handle across every
  * controller `kind` makes: the world's physics, the character's body, the vehicle the vehicle
- * controls drive — a pawn's own, and the world's guides an arm draws its markers with, are the
- * pawn family's (`PawnHands.bind`). `bind` hands them to the controller in place, where it has
+ * controls drive — a avatar's own, and the world's guides an arm draws its markers with, are the
+ * avatar family's (`AvatarHands.bind`). `bind` hands them to the controller in place, where it has
  * them; `changed` runs after a write, for the handle to bind and redraw; `driving()` says whether the
  * `'vehicle'` controls are in place, so the vehicle cannot be taken from under them. The vehicle
  * controls drive the page's vehicle through `driven`, what its `drive` throws reported (`report`,

@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // The page's `animation` and `camera`: the core's members as they were, and the sequence, the curve
-// and the cine camera, fetched with the cinematics family on first use.
+// and the film camera, fetched with the cinematics family on first use.
 import { camera } from './cinematicsFamily.ts'
 import { animation } from './animationFamily.ts'
 import { animation as clips } from '../../../sdk-core/src/world/animation/engine.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 
-test('the families keep their members and fetch the sequencer and the cine camera on first use', async () => {
+test('the families keep their members and fetch the sequence player and the film camera on first use', async () => {
   assert.equal(animation.createMixer, clips.createMixer)
   assert.equal(typeof camera.perspective, 'function')
   const target = { x: 0 }

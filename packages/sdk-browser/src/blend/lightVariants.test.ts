@@ -21,10 +21,10 @@ import { functionsOf } from '../materials/texture/shaderRule.fixture.ts'
 import { TRANSLUCENT_SHADOW_DEFAULT } from '../lighting/direct/shadowWgsl.ts'
 import { NO_VERTEX_READS, cloudVertexText } from './cloudVertexText.ts'
 import {
-  VSM_TRACE_KINDS_BOTH,
-  VSM_TRACE_KINDS_SUN,
-  vsmTraceKindsOf,
-} from '../lighting/shadows/vsm/trace/traceWgsl.ts'
+  PAGED_SHADOW_TRACE_KINDS_BOTH,
+  PAGED_SHADOW_TRACE_KINDS_SUN,
+  pagedShadowTraceKindsOf,
+} from '../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
 
 /** The cuts the contract adds beside the code paths, off. */
 const OFF_CUTS = Object.fromEntries(
@@ -156,15 +156,15 @@ test('the translucent layers draw with the program of the frame’s key', async 
       const label = `${translucentRectLights} ${JSON.stringify(key)}`
       assert.equal(loop.includes('isRect(light)'), translucentRectLights && !key.rectless, label)
       assert.equal(loop.includes('shadowFactor('), !key.unshadowed, label)
-      // The read keeps the light kinds the key keeps (`vsmTraceKindsOf`), the local lights only under
+      // The read keeps the light kinds the key keeps (`pagedShadowTraceKindsOf`), the local lights only under
       // `shadowTranslucentLocalLights`; a program left no kind reads no map (`directShadowWgsl`).
       if (key.unshadowed) continue
       const text = code(blendPipelines.lit(key, true)?.at(0))
       const kinds =
-        vsmTraceKindsOf(key) &
-        (TRANSLUCENT_SHADOW_DEFAULT.localShadows ? VSM_TRACE_KINDS_BOTH : VSM_TRACE_KINDS_SUN)
-      if (kinds) assert.ok(text.includes(`override VSM_TRACE_KINDS:u32=${kinds}u`), label)
-      else assert.ok(!text.includes('override VSM_TRACE_KINDS'), label)
+        pagedShadowTraceKindsOf(key) &
+        (TRANSLUCENT_SHADOW_DEFAULT.localShadows ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
+      if (kinds) assert.ok(text.includes(`override PAGED_SHADOW_TRACE_KINDS:u32=${kinds}u`), label)
+      else assert.ok(!text.includes('override PAGED_SHADOW_TRACE_KINDS'), label)
     }
   }
 })
@@ -260,7 +260,7 @@ test('a fragment of the clouds’ shade takes the shade its vertices gave it, fr
     read,
     /fn cloudShadowOnSurface\(rank:u32,P:vec3f\)->f32\{return select\(1\.0,cloudShadeVertex,directLights\.forwardRank==rank\+1u\);\}/,
   )
-  // The block, the one map and the sampler: bound after the light functions' atlas, read by the vertex.
+  // The block, the one map and the sampler: bound after the light patterns' atlas, read by the vertex.
   assert.match(read, /@group\(0\) @binding\(35\) var<uniform> cloudShadowBlock:CloudShadowBlock;/)
   assert.match(read, /@group\(0\) @binding\(36\) var cloudShadowMap0:texture_2d<f32>;/)
   assert.match(read, /@group\(0\) @binding\(37\) var cloudShadowSampler:sampler;/)

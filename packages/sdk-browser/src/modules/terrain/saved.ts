@@ -13,7 +13,7 @@ import type { TerrainState } from './state.ts'
  * itself, as Unreal saves a landscape's heightmap and weightmaps and builds its render data again.
  * Exported, each present component is written at its finest level, as Unreal's glTF exporter
  * writes each landscape component at the landscape's export level, 0 by default
- * (`FGLTFDelayedLandscapeTask`, `ALandscapeProxy::ExportLOD`).
+ * (`FGLTFDelayedLandscapeTask`).
  */
 
 /** The saved form of the terrain `state` holds, its material itself. */

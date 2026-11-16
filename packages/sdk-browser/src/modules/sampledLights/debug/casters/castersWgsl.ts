@@ -15,11 +15,11 @@ import { dagReadLayoutEntries } from '../../../../geometry/dag/shader/bindings.t
 import { SKY_READ_WGSL } from '../../../../lighting/atmosphere/skyReadWgsl.ts'
 import { skyLightReadLayoutEntries, skyLightReadWgsl } from '../../../sky/read/engine.ts'
 import { toneReadEntries } from '../../../../lighting/toneLutRead.ts'
-import { visualizeTonemapReadWgsl } from '../../../../lighting/surfaceCache/sceneDebug/visualizeTonemap.ts'
+import { visualizeTonemapReadWgsl } from '../../../../lighting/surfaceAtlas/sceneDebug/visualizeTonemap.ts'
 import {
   EYE_RAY_HIT_WGSL,
   HARDWARE_HIT,
-} from '../../../../lighting/surfaceCache/sceneDebug/hardware/traceWgsl.ts'
+} from '../../../../lighting/surfaceAtlas/sceneDebug/hardware/traceWgsl.ts'
 import {
   NO_SCENE_MASKS,
   type SceneMaskPrograms,

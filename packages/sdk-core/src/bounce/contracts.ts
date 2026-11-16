@@ -1,8 +1,7 @@
 /**
  * Indirect bounce lighting: published parameters and bounded limits.
  *
- * The world's probes hold a radiance cache: a map of the light by direction in each, traced through the global
- * distance field and read by the screen probes, which light the pixels.
+ * The world's probes hold a probe cache: a map of the light by direction in each, traced through the world field and read by the view probes, which light the pixels.
  */
 
 import { ceilDiv, nextPow2 } from '../../../math/src/scalar/integers.ts'
@@ -35,7 +34,7 @@ export const BOUNCE_SETTINGS = {
 } as const
 
 /** What a cache of probes is shaped by: the levels, their cells, the first level's reach and the pool of probes. `BOUNCE_SETTINGS` is the
- *  shape of the world's probes; a cache of its own shapes itself by its own values (`translucencyGiRadianceCache*`). */
+ *  shape of the world's probes; a cache of its own shapes itself by its own values (`translucentBounceProbeCache*`). */
 export interface BounceShape {
   /** The number of levels of probes. */
   readonly cascadeLevels: number
@@ -71,7 +70,7 @@ export function probePoolOf(requested: number) {
 
 /**
  * The probes one frame queues, first traces included, for a frame budget of `budget` whole maps: the pool over `atlasDownsample` (the factor
- * the temporary atlas their maps are traced into is divided by, `screenProbeRadianceCacheTemporaryAtlasDownsampleFactor`), or four times the
+ * the temporary atlas their maps are traced into is divided by, `viewProbeProbeCacheTemporaryAtlasDownsampleFactor`), or four times the
  * budget — the probes it names where every one is traced at a quarter of a map —, the greater, laid as a block of probes whose rows are a
  * power of two wide, no wider than a row of the pool (`probeRowOf`), so never more than the pool of `pool` probes (the world's, by default).
  * `row` is the probes along a row of that block and `probes` their count.

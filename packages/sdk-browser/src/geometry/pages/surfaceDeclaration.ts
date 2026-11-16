@@ -195,7 +195,7 @@ export type SurfaceDeclaration = {
    *  base colour's are not read —, it is drawn by the sky pass, in the lit image
    *  after the opaque surfaces and before the atmosphere, the fog and the clouds (opaque, tested against the depth and writing none,
    *  in no layer of the translucency), takes no part in the opaque passes (depth, shadow
-   *  casting, occlusion, surface cache), and the sky light's real-time capture shows the meshes that wear one in place
+   *  casting, occlusion, surface atlas), and the sky light's real-time capture shows the meshes that wear one in place
    *  of the atmosphere.
    *  @defaultValue false */
   readonly sky?: boolean

@@ -50,7 +50,7 @@ export interface FrustumGrid {
 /**
  * THE FRUSTUM GRID BUILT (`BuildFrustumVoxelGrid`): the view cut into slices between a near and a far plane, a top-level cell for each block of
  * its bottom level's voxels on the screen and in depth, wide as the shading rate asks. The cells a volume's bounds meet get a bottom level
- * (`markTopLevelGridVoxelsForFrustumGrid`), the volumes are rasterized into them in turn, and a cell whose extinction sums to nothing keeps none. Nothing
+ * (`markHighGridCellsForViewGrid`), the volumes are rasterized into them in turn, and a cell whose extinction sums to nothing keeps none. Nothing
  * where no volume meets the view's frustum.
  */
 export function encodeFrustumGrid(
@@ -120,7 +120,7 @@ export function encodeFrustumGrid(
       }),
     ),
     resolution,
-    label: 'Trillion3D heterogeneous volume grid frustum mark',
+    label: 'Trillion3D density volume grid frustum mark',
   })
   const raster = encodeRasterTiles({
     ...c,

@@ -37,7 +37,7 @@ import {
 } from './objectShadowDepthFold.ts'
 import { copyBufferToTableRows, packedTableSize, writeTableRows } from './objectShadowTable.ts'
 import { objectShadowCastersOf } from '../../lighting/shadows/perObject/translucentCasters.ts'
-import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 
 /**
  * THE RESOURCES OF THE TRANSLUCENT SURFACES' OWN SHADOW (`objectShadowSelfWgsl.ts`), a view's: once the depth pass has drawn the subjects, each item whose object

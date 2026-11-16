@@ -5,8 +5,8 @@
 // it (`prepareGrantedTranslucency`), the grant made once they are: the frame that makes those
 // targets asks them made; the programs a layer that marks its responsiveness reaches are compiled
 // responsive (`joinsResponsive`); the temporal pass's steps that read smaller layers
-// (`prepareTaaReduced`) and the translucency lighting volume's stages a lit glass is lit from
-// (`prepareTranslucencyVolume`) are compiled too. The old class is drawn every image meanwhile,
+// (`prepareTaaReduced`) and the translucent light volume's stages a lit glass is lit from
+// (`prepareTranslucentLightVolume`) are compiled too. The old class is drawn every image meanwhile,
 // and the swap happens in one image, the stage found made. Before, the stage was started at the
 // entry of the image the move landed in and asked by that same image, the next one held on it;
 // then the targets were granted before their compositions were compiled, and the frame that made
@@ -44,7 +44,7 @@ const heldOnPipelines = (rt: WebgpuPagesRuntime) => rt.run.heldEmptyByAnswer.pip
 
 /** The compiles a joining layer names of its own (`prepareLayerStages`), by their module's label:
  *  the programs of the translucency targets — their compositions, the smaller layers' depth,
- *  responsiveness, feedback and upsample, the late composition —, the translucency lighting
+ *  responsiveness, feedback and upsample, the late composition —, the translucent light
  *  volume's stages, and the temporal pass's steps that read smaller layers. */
 const LAYER_NAMED = [
   /translucency (compose|upsample|depth|responsive|feedback|late|volume)/,
@@ -218,11 +218,11 @@ test('the first move into the blend pass of a layer that marks its responsivenes
   among('compiled before the swap', moved.landed, RESPONSIVE_PASS)
 })
 
-test('the first move into the blend pass of a lit glass holds no image: the stages of the translucency lighting volume it is lit from are compiled before it joins', async () => {
+test('the first move into the blend pass of a lit glass holds no image: the stages of the translucent light volume it is lit from are compiled before it joins', async () => {
   const glass = G.standardSurface({ color: 0x00ff00, side: G.DOUBLE_SIDE })
   askedFirst(
     await firstMove(glass),
-    'Trillion3D translucency volume inject',
-    'Trillion3D translucency volume filter',
+    'Trillion3D translucent light volume inject',
+    'Trillion3D translucent light volume filter',
   )
 })

@@ -61,7 +61,7 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
   // The material graph's compiler, fetched as the session's preparation started where its scene wears
   // a graph (`../../session/prepare.ts`), is waited for before any program is asked, where any domain
   // of the scene wears one (`sceneGraphs`): every graph's program, its rasters' first, its decals',
-  // its fog's and volumes', its post-process materials' and its light functions', is compiled for the
+  // its fog's and volumes', its post-process materials' and its light patterns', is compiled for the
   // first image (`graphsArriving`). A session closed meanwhile stops at once, never held till the
   // download ends, and makes nothing after it.
   const arriving = graphsArriving(sceneGraphs(rt), rt)

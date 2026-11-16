@@ -41,7 +41,7 @@ export type ShapedCamera = { readonly constrainAspectRatio: boolean; readonly as
 
 /**
  * The part of `rect`, whole pixels, a picture of `aspect` (its width over its height) is drawn at,
- * centred, the rest black bars, written into `into`: Unreal's `FViewport::CalculateViewExtents` —
+ * centred, the rest black bars, written into `into`: Unreal's —
  * `rect` itself where the two shapes differ by 0.01 or less; else its whole width, bars above and
  * below, for a wider picture, its whole height, bars at the sides, for a narrower one, the other
  * side rounded, one pixel at least. An `aspect` that is no number above 0 shapes nothing.

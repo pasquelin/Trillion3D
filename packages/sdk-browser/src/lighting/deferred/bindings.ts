@@ -15,15 +15,15 @@ export const DEFERRED_BINDINGS = {
   view: 5,
   lights: 6,
   tiles: 7,
-  /** The virtual shadow maps' local lights' mask, a texel a pixel (`vsmLocalFactor`): the opaque lit passes'. */
-  vsmMask: 18,
+  /** The paged shadow maps' local lights' mask, a texel a pixel (`pagedShadowLocalFactor`): the opaque lit passes'. */
+  pagedShadowMask: 18,
   subsurface: 22,
-  /** The suns' mask, a layer a sun (`vsmSunFactor`): a read-only storage texture, for the lit pass has no
+  /** The suns' mask, a layer a sun (`pagedShadowSunFactor`): a read-only storage texture, for the lit pass has no
    *  sampled texture to spare; the opaque lit passes'. */
-  vsmSunMask: 29,
+  pagedShadowSunMask: 29,
   lobes: 32,
   reflection: 33,
-  /** What the screen probes left of the pixels' indirect light (`../bounce/screen/indirectWgsl.ts`): the
+  /** What the view probes left of the pixels' indirect light (`../bounce/viewProbes/indirectWgsl.ts`): the
    *  bounce program's, a sampled texture read by load. */
   screenIndirect: 34,
   /** The screen-space ambient occlusion the image drew (`../../modules/ambientOcclusion/frame.ts`): the opaque lit passes', a sampled
@@ -34,9 +34,9 @@ export const DEFERRED_BINDINGS = {
   fogSampler: 40,
   fogCubemap: 41,
   fogVolume: 42,
-  /** What the light functions are read from (`DEFERRED_LIGHT_FUNCTION_BINDINGS`): the atlas and its
+  /** What the light patterns are read from (`DEFERRED_LIGHT_PATTERN_BINDINGS`): the atlas and its
    *  table, a texture of words read by load — the contract programs'. */
-  lightFunctionAtlas: 43,
+  lightPatternAtlas: 43,
   /** The light shafts' occlusion mask the fog's inscattering is multiplied by
    *  (`../lightShafts/frame.ts`), a sampled texture read through `fogSampler`: the
    *  contract programs'. */
@@ -52,10 +52,10 @@ export const DEFERRED_BINDINGS = {
   cloudShadowMap0: 50,
   cloudShadowMap1: 51,
   cloudShadowSampler: 52,
-  /** The lists of the local fog volumes over each tile of the view (`DEFERRED_FOG_BINDINGS`,
+  /** The lists of the fog spheres over each tile of the view (`DEFERRED_FOG_BINDINGS`,
    *  `fogTilesWgsl`, `../fog/localWgsl.ts`): the contract programs', a read-only storage buffer of words. */
   fogLocalTiles: 54,
-  /** The sky light's distance-field occlusion (`../distanceField/ao/`): the image of bent normals and depths packed in a
+  /** The sky light's field-sky occlusion (`../distanceField/ao/`): the image of bent normals and depths packed in a
    *  read-only storage buffer — the lit pass has no sampled texture to spare —, and the uniform that describes it
    *  (`dfaoReadWgsl`): the opaque lit passes', stand-ins where the image drew none. */
   dfaoBent: 55,
@@ -69,21 +69,21 @@ export const DEFERRED_BINDINGS = {
   /** The volume of the haze the fog pass lays over the surfaces (`../atmosphere/hazeReadWgsl.ts`),
    *  a 3D texture read through `fogSampler`. */
   hazeVolume: 60,
-  /** The light the volumetric lightmap gives each pixel (`volumetricLightWgsl.ts`): the irradiance of its third-order
+  /** The light the baked light volume gives each pixel (`volumetricLightWgsl.ts`): the irradiance of its third-order
    *  harmonics along the pixel's normal, a texture of the lighting that the indirect pass reads by load,
    *  a stand-in where the image drew none. */
   volumetricLight: 61,
-  /** The virtual shadow maps a light with no lane in the mask is read from, one sample of its own map
-   *  (`vsmSampleMapLocal`): the uniforms, the page table, the projection data and the pool's first
+  /** The paged shadow maps a light with no lane in the mask is read from, one sample of its own map
+   *  (`pagedShadowSampleMapLocal`): the uniforms, the page table, the projection data and the pool's first
    *  slice, and the projection's view uniform — the opaque lit passes'. */
-  vsmUniforms: 62,
-  vsmPageTable: 63,
-  vsmProjectionData: 64,
-  vsmPool: 65,
-  vsmView: 66,
+  pagedShadowUniforms: 62,
+  pagedShadowPageTable: 63,
+  pagedShadowProjectionData: 64,
+  pagedShadowPool: 65,
+  pagedShadowView: 66,
   /** The shadowed lights of each cell of the light grid (`lightGridWgsl.ts`), the projection's: where the
-   *  local lights' mask holds a light's lane (`vsmMaskLaneOf`) — the opaque lit passes'. */
-  vsmLightGrid: 67,
+   *  local lights' mask holds a light's lane (`pagedShadowMaskLaneOf`) — the opaque lit passes'. */
+  pagedShadowLightGrid: 67,
   /** The mask of the shadowed local light a per-light draw lights (`shadowOnePassProjection` false,
    *  `perLightPassWgsl.ts`), a texel a pixel, and the light's record (`perLightRecord.ts`), a uniform
    *  read at a dynamic offset. */
@@ -108,26 +108,26 @@ export const DEFERRED_BINDINGS = {
   /** The ranks of the lights that have a layer in that array, in the order of its layers (`contactBendWgsl`): a uniform of
    *  the same programs. */
   contactBendRanks: 78,
-  /** The short-range global illumination the screen probes left of the pixels (`../bounce/screen/indirectWgsl.ts`): the bounce program's, a read-only storage texture of half floats read by load (the lit pass
+  /** The short-range global illumination the view probes left of the pixels (`../bounce/viewProbes/indirectWgsl.ts`): the bounce program's, a read-only storage texture of half floats read by load (the lit pass
    *  has no sampled texture to spare), a black stand-in where the probes gathered none. */
-  screenShortRangeGi: 76,
-  /** The screen probes' history of every closure a pixel holds, an array of words with a layer for each (`../bounce/screen/indirectWgsl.ts`, `SCREEN_INDIRECT_CLOSURES_WGSL`): the bounce program's of a view of several
+  screenNearBounce: 76,
+  /** The view probes' history of every closure a pixel holds, an array of words with a layer for each (`../bounce/viewProbes/indirectWgsl.ts`, `SCREEN_INDIRECT_CLOSURES_WGSL`): the bounce program's of a view of several
    *  closures (`ContractKey.closures`), read by load; a one-layer stand-in where the probes gathered none. */
   screenIndirectClosures: 89,
   /** The short-range global illumination of every closure, the same: a sampled array of half floats, no fifth storage texture being bound. */
-  screenShortRangeGiClosures: 90,
-  /** The indirect capsule shadows' factors (`../../modules/shadows/capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
+  screenNearBounceClosures: 90,
+  /** The indirect body shadows' factors (`../../modules/shadows/bodyShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
    *  (`capsuleIndirectAt`); the indirect pass's of an image that casts them, a stand-in where it drew none. */
   capsuleIndirect: 79,
   /** The light the sampled lighting leaves for the local lights' pass to add (`../../modules/sampledLights/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */
   sampledLight: 81,
-  /** The shadows the heterogeneous volumes cast, one read-only storage buffer of words (`beerShadowMapPack.ts`): the opaque lit passes' of a
+  /** The shadows the density volumes cast, one read-only storage buffer of words (`beerShadowMapPack.ts`): the opaque lit passes' of a
    *  scene whose volumes cast shadows (`ContractKey.volumeShadow`), a one-word stand-in where the image built none. */
   volumeShadow: 82,
   /** The rectangle lights' pictures (`DEFERRED_LIGHT_PROFILE_BINDINGS`): the atlas and its trilinear sampler, bound beside the light profiles' (`ContractKey.profileless`). */
   rectAtlas: 83,
   rectAtlasSampler: 84,
-  /** The reflection captures' cube array, its sampler and the block of their records (`../reflectionCapture/compositeWgsl.ts`): the opaque indirect pass's when
+  /** The cube captures' cube array, its sampler and the block of their records (`../cubeCapture/compositeWgsl.ts`): the opaque indirect pass's when
    *  captures are made (`ContractKey.captureless`). */
   captureCube: 85,
   captureSampler: 86,
@@ -149,7 +149,7 @@ export const DEFERRED_CONTACT_BEND_BINDINGS = {
   ranks: DEFERRED_BINDINGS.contactBendRanks,
 } as const
 
-/** Where the indirect pass binds the reflection captures' resources, in group 0 (`reflectionCapturesWgsl`). */
+/** Where the indirect pass binds the cube captures' resources, in group 0 (`cubeCapturesWgsl`). */
 export const DEFERRED_CAPTURE_BINDINGS = {
   group: 0,
   cube: DEFERRED_BINDINGS.captureCube,
@@ -175,11 +175,11 @@ export const DEFERRED_CLOUD_SHADOW_BINDINGS = {
   sampler: DEFERRED_BINDINGS.cloudShadowSampler,
 } as const
 
-/** Where the contract programs bind the light functions' resources, and the eye their fade is
- *  measured from (`lightFunctionReadWgsl`). */
-export const DEFERRED_LIGHT_FUNCTION_BINDINGS = {
+/** Where the contract programs bind the light patterns' resources, and the eye their fade is
+ *  measured from (`lightPatternReadWgsl`). */
+export const DEFERRED_LIGHT_PATTERN_BINDINGS = {
   group: 0,
-  atlas: DEFERRED_BINDINGS.lightFunctionAtlas,
+  atlas: DEFERRED_BINDINGS.lightPatternAtlas,
   eye: 'view.display.yzw',
 } as const
 

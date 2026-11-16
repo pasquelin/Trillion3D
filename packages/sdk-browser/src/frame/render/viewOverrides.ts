@@ -36,7 +36,7 @@ export function finishUncomposed(
   composeLateOnto(rt, gpu.device!, encoder, [gpu.hdrView!])
   overrides.readLit?.(encoder, gpu.hdrView!, gpu.targetSize, gpu.allocatedSize, gpu.depthView)
   if (filter) filter.active = false
-  shadowsCode()?.finishVsmFrame(rt, encoder)
+  shadowsCode()?.finishPagedShadowFrame(rt, encoder)
   adoptLitImage(gpu)
   return false
 }

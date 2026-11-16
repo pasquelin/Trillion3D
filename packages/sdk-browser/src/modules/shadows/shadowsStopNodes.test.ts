@@ -1,7 +1,7 @@
 // The shadows module's stop lets go of the scene's nodes the translucent object shadows' casters
 // were found from (`releaseShadows`, `releaseTranslucentCasters`): the session holds none for them
 // after it, and the next read finds them again from the scene. The module running with no light
-// taking a shadow (`shadowQuality` 0) lets go of them too (`planVsmFrame`): nothing reads them then.
+// taking a shadow (`shadowQuality` 0) lets go of them too (`planPagedShadowFrame`): nothing reads them then.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -13,7 +13,7 @@ import {
 import { castingScene, setup } from '../../blend/objectShadow/objectShadowPublish.fixture.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { releaseShadows } from './life.ts'
-import { planVsmFrame } from './vsm/frame/vsmPlan.ts'
+import { planPagedShadowFrame } from './pagedShadow/frame/pagedShadowPlan.ts'
 
 installGpuGlobals()
 
@@ -40,11 +40,11 @@ test("the module running at shadowQuality 0, the plan lets go of the translucent
   Object.assign(s.rt as object, { lights: { store, changes: { settled() {} } } })
   const rt = s.rt as unknown as WebgpuPagesRuntime
   const { node } = translucentCastersOf(rt, false)[0]!
-  planVsmFrame(rt, s.device, undefined as never)
+  planPagedShadowFrame(rt, s.device, undefined as never)
   assert.equal(translucentNodesOf(rt).has(node), false, 'no node held while no light shadows')
   assert.equal(translucentCastersOf(rt, false)[0]?.node, node, 'found again')
   // The shadows on, no light casting: the casters are read by the blends' table, and kept.
   Object.assign(rt.context, { shadowQuality: undefined })
-  planVsmFrame(rt, s.device, undefined as never)
+  planPagedShadowFrame(rt, s.device, undefined as never)
   assert.equal(translucentNodesOf(rt).has(node), true, 'kept while a light may take a shadow')
 })

@@ -189,7 +189,7 @@ test('the sky light’s capture is asked by the main view alone, once a frame', 
   assert.equal(asked, 0, 'nor the capture of an image aside')
 })
 
-test('the first image whose cube is ready is read as the sky, not the stand-in, by the cards and the bounce that follow the capture', () => {
+test('the first image whose cube is ready is read as the sky, not the stand-in, by the imprints and the bounce that follow the capture', () => {
   const { rt, state, capture } = readyLight()
   const { device } = fakeDevice()
   state.capture = undefined
@@ -201,7 +201,7 @@ test('the first image whose cube is ready is read as the sky, not the stand-in, 
   assert.ok(state.params, 'the uniform exists once the capture’s step is done')
   const read = skyLightReadOf(rt)
   assert.equal(read.params, state.params)
-  assert.notEqual(read.params, skyLightStandIn(device).params, 'the cards do not read the stand-in')
+  assert.notEqual(read.params, skyLightStandIn(device).params, 'the imprints do not read the stand-in')
   assert.equal(
     skyLightPending(rt),
     false,
@@ -254,7 +254,7 @@ test('the capture’s clouds read the maps of the image where the capture asks, 
   const { device } = fakeDevice()
   const rt = runtime({})
   const noise = {} as GPUTextureView
-  Object.assign(rt.gpu, { device, deferred: { placeholders: { vsmBlueNoise: noise } } })
+  Object.assign(rt.gpu, { device, deferred: { placeholders: { pagedShadowBlueNoise: noise } } })
   const part = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY).clouds!
   const capture = captureCloudsOf(rt, part, [])
   // No map built: the stand-in that shades nothing, the same set each time it is read.

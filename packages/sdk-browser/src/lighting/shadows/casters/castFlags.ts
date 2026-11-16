@@ -28,7 +28,7 @@ type CastOffsets = Pick<RootOffsetRow, 'evaluate' | 'cache' | 'worn' | 'always' 
 
 /** The bits of the offset a root's surfaces wear (`castFlagsOf`): whether its object evaluates none,
  *  keeps it from invalidating its shadows (`'rigid'`, `'static'`) or wears one that may invalidate
- *  them, whether it evaluates it whatever the distance says, whether its object stops no contact shadow ray, and the lighting channels it is in. */
+ *  them, whether it evaluates it whatever the distance says, whether its object stops no contact shadow ray, and the light groups it is in. */
 const offsetFlagsOf = (offsets?: CastOffsets) => {
   const keeps = offsets?.cache === 'rigid' || offsets?.cache === 'static'
   const invalidates = !!offsets?.worn && !keeps && !!(offsets.evaluate || offsets.always)
@@ -82,7 +82,7 @@ export const resolvedMobility = (root?: CastRoot, wpoMoves = false) =>
  *  wear one (`shadowCacheWpoPrimitives`, decided where the words are written, `rootWords.ts`).
  *  A root that is banked and reads its rest pose this frame (`resting`) deforms nothing now; one
  *  that a deformation moves sets the deforming bit, which caches its pages as dynamic.
- *  The object's lighting channels go with them, stored as the object holds them. */
+ *  The object's light groups go with them, stored as the object holds them. */
 export const castFlagsOf = (
   root?: CastRoot,
   offsets?: CastOffsets,

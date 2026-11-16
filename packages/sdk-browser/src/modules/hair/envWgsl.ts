@@ -32,7 +32,7 @@ const ENV_FORMAT = 'rgba16float'
 
 /** How the strands take the environment's light (`hairEnvironmentIntegration`). */
 export type HairEnvironmentMode = 'sh' | 'adhoc' | 'uniform'
-/** Where the light along a direction is gathered from: the radiance cache the screen probes read (a stage of their pass), or the sky light (a pass of its own, the world lit by no probe). */
+/** Where the light along a direction is gathered from: the probe cache the view probes read (a stage of their pass), or the sky light (a pass of its own, the world lit by no probe). */
 export type HairEnvironmentGather = 'cache' | 'sky'
 
 /** The bindings of the environment kernel's own group (group 2): the samples, the table of the fibre's scattering and
@@ -94,7 +94,7 @@ fn hairCountVoxel(node:VoxelNode,p0:vec3f,p1:vec3f,distance:f32)->Traversal{
 fn hairTransmittanceOnly(count:f32,visibility:f32,colour:vec3f,roughness:f32,sinLight:f32)->vec3f{
  // The first strand counts for nothing: the power starts at zero for hair facing the light.
  let shifted=max(0.0,count-1.0);
- return pow(sampleHairLut(colour,roughness,sinLight).front,vec3f(shifted))*visibility;
+ return pow(readHairTable(colour,roughness,sinLight).front,vec3f(shifted))*visibility;
 }
 `
 
@@ -228,7 +228,7 @@ const voxelDeclarations = `
 
 /**
  * THE STRANDS' LIGHT FROM THE ENVIRONMENT, one kernel a sample for the integration `mode` and the gather `gather` (`HairEnvironmentMode`, `HairEnvironmentGather`): the light along the
- * directions the integration picks is gathered from the radiance cache the screen probes read (a stage of their pass) or from the sky light (a pass of its own where
+ * directions the integration picks is gathered from the probe cache the view probes read (a stage of their pass) or from the sky light (a pass of its own where
  * the world is lit by no probe), weighed as the integration says, multiplied by the pre-exposure and by the share of the pixel the sample covers; none for a sample that
  * scatters the scene's light. The result is written to the grid of the samples, where the sky pass of the strands reads it in place of the sky light's.
  */

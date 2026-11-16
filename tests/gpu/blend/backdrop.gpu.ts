@@ -1,4 +1,4 @@
-// The sky module's backdrop (`scene.sky = { backdrop: { map } }`), as Unreal's HDRI Backdrop: a
+// The sky module's backdrop (`scene.sky = { backdrop: { map } }`), as Unreal's Sky Picture: a
 // picture drawn at infinity where no surface is — behind a box beside the eye and one a thousand
 // kilometres off alike —, its light past white as it is, turned by its rotation, followed when the
 // page rewrites rows of it, and the sky light's sky: a matte box leans to the colour it shows.

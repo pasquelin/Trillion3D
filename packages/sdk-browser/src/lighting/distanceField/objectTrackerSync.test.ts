@@ -2,7 +2,7 @@
 // one, and what a frame takes of the tracker: the records to write, the regions named, one source.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_FLAGS as F } from './layout.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { atlas, field, IDENTITY, tracked, type Root } from './objectTracker.fixture.ts'
@@ -190,7 +190,7 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
   const tiles = [
     { ...field, tile: 0 },
     { ...field, tile: 1 },
-  ] as unknown as MeshDistanceField[]
+  ] as unknown as MeshField[]
   const elements = new Float64Array(IDENTITY)
   const drawDistance = { min: 1, max: 2 }
   const tracker = createObjectTracker(new Map([[0, tiles]]), atlas)

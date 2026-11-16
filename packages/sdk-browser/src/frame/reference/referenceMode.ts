@@ -41,7 +41,7 @@ export type ReferenceOptions =
 /** What the reference mode of an open session draws: the samples a pixel gets, the bounds of a hold,
  *  every approximation it names, and what the last capture drew. Read only: what the mode draws is
  *  decided when the session opens. */
-export interface ReferenceMode {
+export interface ExactMode {
   /** Samples per pixel and axis. */
   readonly factor: number
   /** Samples per pixel, `factor²`. */
@@ -67,10 +67,10 @@ export interface ReferenceMode {
 }
 
 /** A mode and what its captures record into it. */
-export interface ReferenceModeKeep {
-  readonly mode: ReferenceMode
-  /** Records what a capture drew (`ReferenceMode.last`). */
-  keep(record: NonNullable<ReferenceMode['last']>): void
+export interface ExactModeKeep {
+  readonly mode: ExactMode
+  /** Records what a capture drew (`ExactMode.last`). */
+  keep(record: NonNullable<ExactMode['last']>): void
 }
 
 /** A whole number from 1 up (a power of two when `twos`), the default where none is asked; any
@@ -94,11 +94,11 @@ function seconds(asked: number | undefined, fallback: number, name: string) {
 }
 
 /** The mode `asked` describes, read only, and the keep its captures record by. */
-function createReferenceMode(asked: Exclude<ReferenceOptions, false>): ReferenceModeKeep {
+function createExactMode(asked: Exclude<ReferenceOptions, false>): ExactModeKeep {
   const given = typeof asked === 'object' ? asked : {}
   const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', true)
-  let last: ReferenceMode['last'] = null
-  const mode: ReferenceMode = Object.freeze({
+  let last: ExactMode['last'] = null
+  const mode: ExactMode = Object.freeze({
     factor,
     samples: factor * factor,
     holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames'),
@@ -121,12 +121,12 @@ function createReferenceMode(asked: Exclude<ReferenceOptions, false>): Reference
  *  session may be interactive: the capture holds the loop while it draws. */
 export function referenceOptions(options: MeasuredWorldOptions): {
   options: MeasuredWorldOptions
-  reference: ReferenceModeKeep | null
+  reference: ExactModeKeep | null
 } {
   const asked = options.reference
   if (!asked) return { options, reference: null }
   return {
     options: { ...options, renderScale: 1, temporalAntialiasing: false },
-    reference: createReferenceMode(asked),
+    reference: createExactMode(asked),
   }
 }

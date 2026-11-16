@@ -107,7 +107,7 @@ const VIEW_GROUP_ORDER: Readonly<Record<ViewGroup, number>> = {
   lighting: 3,
   temporal: 4,
   shadowMaps: 5,
-  surfaceCache: 6,
+  surfaceAtlas: 6,
   probes: 7,
   sampledLights: 8,
   hair: 9,

@@ -1,8 +1,8 @@
 # Simple lights
 
 A simple light is host-supplied per image, not held by the scene (particles, effects): a point light
-with no shadow, light function, profile or source size, in all channels. It lights opaque and
-see-through surfaces, the volumetric fog and, with `affectsTranslucency`, the translucency lighting
+with no shadow, light pattern, profile or source size, in all channels. It lights opaque and
+see-through surfaces, the volumetric fog and, with `affectsTranslucency`, the translucent light
 volume; no shadow map, bounce or ray traced pass.
 
 `world.setSimpleLights(entries)` replaces the list; entry:
@@ -18,7 +18,7 @@ volume; no shadow map, bounce or ray traced pass.
   history identity; none = no history; unique per list.
 
 Radius and colour both nothing: dropped. An equal list changes nothing; a list changing every image
-invalidates no cache, shadow map or reflection capture.
+invalidates no cache, shadow map or cube capture.
 
 `world.simpleLight` (also `createWorld` options), reference defaults:
 

@@ -10,7 +10,7 @@ import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
-import { vsmWriteDepthFromDeviceZ } from '../../../lighting/shadows/vsm/constants.ts'
+import { pagedShadowWriteDepthFromDeviceZ } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   BEND_MAX_DISPATCHES,
   BEND_WAVE,
@@ -188,7 +188,7 @@ function writeBendParams(
       settings.fadeStart,
       fadeScale,
     )
-    vsmWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
+    pagedShadowWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
   }
 }
 

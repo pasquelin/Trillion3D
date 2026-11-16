@@ -9,12 +9,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
-import { withoutCutLines } from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
+import { withoutCutLines } from '../../../lighting/shadows/pagedShadow/render/cutLines.fixture.ts'
 import { dagSelectionShader } from './shader.ts'
 import { dagBindEntries } from './bindings.ts'
 import {
-  vsmCandidatesEntries,
-  vsmRenderCandidatesWgsl,
+  pagedShadowCandidatesEntries,
+  pagedShadowRenderCandidatesWgsl,
 } from '../../../modules/shadows/kit.fixture.ts'
 import { SCENE_CULL_WGSL } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { TREE_LEAVES_WGSL, treeLeavesWgsl } from '../../../placement/tree/treeLeavesWgsl.ts'
@@ -30,10 +30,10 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
     'the camera’s cut',
   )
   // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
-  // weighs only while it deforms (`VSM_RENDER_CAND_TIGHT`, `VSM_RENDER_CAND_DEFORMING`), the box read
+  // weighs only while it deforms (`PAGED_SHADOW_RENDER_CAND_TIGHT`, `PAGED_SHADOW_RENDER_CAND_DEFORMING`), the box read
   // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
   assert.equal(
-    textsDigest([vsmRenderCandidatesWgsl()]),
+    textsDigest([pagedShadowRenderCandidatesWgsl()]),
     '4090a0eb7fa9501d71c3bca10ba2fca63cbdda985fed8d579ee29871648e945a',
     'the casters’ candidates',
   )
@@ -52,7 +52,7 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
 test('their layouts are develop’s: the cut’s fourteen bindings, the candidates’ eight', () => {
   const at = (entries: GPUBindGroupLayoutEntry[]) => entries.map(({ binding }) => binding)
   assert.deepEqual(at(dagBindEntries()), [...Array(14).keys()])
-  assert.deepEqual(at(vsmCandidatesEntries()), [...Array(8).keys()])
+  assert.deepEqual(at(pagedShadowCandidatesEntries()), [...Array(8).keys()])
 })
 
 test('the copies’ variants are other texts, which name the copies’ cull point', () => {
@@ -61,8 +61,8 @@ test('the copies’ variants are other texts, which name the copies’ cull poin
     assert.match(dagSelectionShader(clip, true), /copyCullPoint\(w\)/)
     assert.doesNotMatch(dagSelectionShader(clip), /copyCullPoint|copyRecords/)
   }
-  assert.match(vsmRenderCandidatesWgsl(true), /copyCullCentre\(w,pose,object\.xyz\)/)
-  assert.doesNotMatch(vsmRenderCandidatesWgsl(), /copyCullPoint|copyRecords/)
+  assert.match(pagedShadowRenderCandidatesWgsl(true), /copyCullCentre\(w,pose,object\.xyz\)/)
+  assert.doesNotMatch(pagedShadowRenderCandidatesWgsl(), /copyCullPoint|copyRecords/)
   assert.match(treeLeavesWgsl(true), /leafWithCullPoint\(w,world,carriedBox\(world,lo,hi\)\)/)
   assert.doesNotMatch(TREE_LEAVES_WGSL, /copyCullPoint|copyRecords/)
   // The groups' test by their farthest distance is the same text in both: the leaves hold the

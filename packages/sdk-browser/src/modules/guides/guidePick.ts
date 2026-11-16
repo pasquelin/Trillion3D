@@ -221,7 +221,7 @@ function pickLayer(
 
 /**
  * THE GUIDE UNDER THE POINTER, picked as it is drawn in `view` — the pointer's place in it, the ray
- * through it —, as Unreal reads its hit proxies (`FViewport::GetHitProxy`): of the guides of
+ * through it —, as Unreal reads its hit proxies: of the guides of
  * `guides` that view draws — shown, every view's or its camera's own —, those `ask.only` lists or
  * every one, the foreground's first, which no part of the scene hides, then the scene's. On each
  * layer, the ray against the triangles of the faces, and the lines and dots as wide as they are

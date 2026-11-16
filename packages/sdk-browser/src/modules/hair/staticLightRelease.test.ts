@@ -1,4 +1,4 @@
-// The strands' static light (`encodeHairStaticLight`) binds the volumetric lightmap in a group its
+// The strands' static light (`encodeHairStaticLight`) binds the baked light volume in a group its
 // environment keeps (`staticLightBinds`); an image that binds none — the baked light stopped, its
 // lightmap let go — forgets the group and what it named, where the identity kept the freed lightmap
 // reached while the view's environment lived.

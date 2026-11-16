@@ -62,7 +62,7 @@ export const MATERIAL_TRANSLUCENT_SHADOW_RULES = /* @__PURE__ */ (() =>
      *  number of at least 0. @defaultValue 100 */
     translucentShadowStartOffset: nonNegative('translucentShadowStartOffset', 100),
     /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights
-     *  from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.
+     *  from the translucent light volume; 2 by default; none (`undefined`) is drawn at the default.
      *  Takes a finite number of at least 0. @defaultValue 2 */
     translucentSelfShadowDensityScale: nonNegative('translucentSelfShadowDensityScale', 2),
     /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by

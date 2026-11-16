@@ -1,6 +1,6 @@
 // The shadow masks an engine's last frame left, word for word: the suns' and the one-pass projection's local lights', read by
 // a kernel (the masks hold no copy). What the classic atlas proof counts its rays in (`classicAtlasPage.ts`), what the
-// animated caster proof compares between its worlds (`../vsm/animatedCasterPage.ts`) and what the edge proof reads of each
+// animated caster proof compares between its worlds (`../pagedShadow/animatedCasterPage.ts`) and what the edge proof reads of each
 // scene (`../lighting/shadowEdgePage.ts`).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
@@ -39,7 +39,7 @@ export async function masksOf(
   device: GPUDevice,
   runtime: WebgpuPagesRuntime | undefined,
 ): Promise<Masks> {
-  const mask = runtime?.lights.vsm?.mask
+  const mask = runtime?.lights.pagedShadow?.mask
   if (!mask?.locals) throw new Error('no local lights’ mask: the lamps drew no shadow')
   const channels = MASK_CHANNELS[mask.localFormat]
   const [suns, locals] = [

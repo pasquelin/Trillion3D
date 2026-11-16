@@ -126,7 +126,7 @@ export const SKY_SCHEMA = /* @__PURE__ */ (() =>
      *  shafts' occlusion and the shadows on the clouds (`SUN_LEVEL_FIELDS`). */
     sun: withUnits(sunProperties(), SKY_UNITS.sun),
     /** The sky light part's fields: the light the sky casts on the world, its source and capture,
-     *  its colour below the horizon, its distance-field occlusion, the clouds' occlusion of it and
+     *  its colour below the horizon, its field-sky occlusion, the clouds' occlusion of it and
      *  what its ray-traced lighting reads. */
     skyLight: withUnits(ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS), SKY_UNITS.skyLight),
     /** The height fog part's fields, with its sun lobe (`directional`), its second layer

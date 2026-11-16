@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // When a move of an action's clock tells what it passed, as Unreal's
-// `UAnimInstance::DispatchQueuedAnimEvents` dispatches a tick's notifies once the tick advanced:
+// dispatches a tick's notifies once the tick advanced:
 // all of it once the update ended, so a listener's stop or restart finds the move whole; a page's
 // stop tells the windows it closes before it returns, a seek and a stop of all once the actions
 // stand where the page put them, so a listener's seek, stop or play holds and a listener that lets

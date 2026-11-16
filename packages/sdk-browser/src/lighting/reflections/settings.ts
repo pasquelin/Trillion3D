@@ -1,8 +1,8 @@
 import {
-  resolveScreenProbes,
-  SCREEN_PROBE_RULES,
-  type ScreenProbeOptions,
-} from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+  resolveViewProbes,
+  VIEW_PROBE_RULES,
+  type ViewProbeOptions,
+} from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import {
   REFLECTION_RULES,
   resolveReflections,
@@ -29,12 +29,12 @@ const sameWater = (a: WaterFrontSettings | undefined, b: WaterFrontSettings | un
 /** What the reflections' settings are read from: a context that holds them as options, and the
  *  traced reflections module's word (`reflectionsRun`). */
 type ReflectionReadOptions = ReflectionOptions &
-  ScreenProbeOptions &
+  ViewProbeOptions &
   Parameters<typeof reflectionsRun>[0]
 
 /**
  * THE ONE READER OF THE REFLECTIONS' SETTINGS (`reflectionOptions.ts`): from a context that holds them as options
- * — the reflections' own and the screen probes' they share (the scene trace's switch, the bias, the longest
+ * — the reflections' own and the view probes' they share (the scene trace's switch, the bias, the longest
  * ray) —, each image asks and gets the settings of the last image back while no value moved:
  * nothing is resolved, nothing allocated. The traced reflections module is a switch over
  * `reflectionQuality` read here and nowhere else: while it is off (`reflectionsRun`) the settings
@@ -51,7 +51,7 @@ type ReflectionReadOptions = ReflectionOptions &
  */
 export function createReflectionSettingsReader(traceReady?: () => boolean) {
   const own = settingsWatch(REFLECTION_RULES)
-  const probes = settingsWatch(SCREEN_PROBE_RULES)
+  const probes = settingsWatch(VIEW_PROBE_RULES)
   let held: ReflectionSettings | undefined, heldWater: WaterFrontSettings | undefined
   let heldRuns = true
   return (options: ReflectionReadOptions, water?: WaterFrontSettings) => {
@@ -61,7 +61,7 @@ export function createReflectionSettingsReader(traceReady?: () => boolean) {
     if (!held || own.moved || probes.moved || runs !== heldRuns || !sameWater(water, heldWater)) {
       heldRuns = runs
       const read = runs ? values : { ...values, reflectionQuality: 'off' as const }
-      held = resolveReflections(read, resolveScreenProbes(shared), water)
+      held = resolveReflections(read, resolveViewProbes(shared), water)
       // A copy: the caller may write the one it hands in again.
       heldWater = water && { ...water, block: [water.block[0], water.block[1]] }
     }

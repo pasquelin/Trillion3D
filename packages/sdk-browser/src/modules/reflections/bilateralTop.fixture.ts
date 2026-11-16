@@ -47,7 +47,7 @@ export const filtered = (f: Field) => {
       reach: [0, 0, 0, 10000],
       // A perspective whose pixel is a millimetre wide a metre away.
       slab: [0.001, 0, 0, 1],
-      // No hit lighting: a true mirror's ray carries no noise of the image.
+      // No hit shading: a true mirror's ray carries no noise of the image.
       translucent: [0, 0, 0, 0],
     },
     reflectionDone: () => true,

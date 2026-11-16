@@ -35,7 +35,7 @@ fn vgResolutionOf(word:u32)->u32{return word&7u;}
 /** The greatest extinction of the bottom-level cells of each top-level cell; zero where none is allocated. Through the
  *  indirection grid a cell holds up to a cube of indirection cells, each its own allocated bottom level. */
 @compute @workgroup_size(4,4,4)
-fn buildMajorantVoxelGrid(@builtin(global_invocation_id) id:vec3u){
+fn buildMaxDensityGrid(@builtin(global_invocation_id) id:vec3u){
  if(any(vec3i(id)>=params.resolution)){return;}
  var majorant=0.0;
  let index=vgLinearIndex(id,params.resolution);

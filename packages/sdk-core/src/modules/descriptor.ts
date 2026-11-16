@@ -51,7 +51,7 @@ export interface ModuleDescriptor<Name extends string = string> {
   /** The settings it is a switch over, each with its value that draws what the module off draws:
    *  all of them at those values, the module running draws nothing of its own, as it draws none
    *  while off — `shadowQuality: 0` for the shadows. Where what it draws is one part's, the
-   *  setting is that part's (`hlodEnabled`, the world partition's `hlod`); a setting that is the
+   *  setting is that part's (`hlodEnabled`, the world grid's `hlod`); a setting that is the
    *  page's word on the module (`pathTracing`, `sampledLights`) is named all the same. What an
    *  editor reads to show the module beside its settings, naming none of them itself; the
    *  module's word stays its one switch. None by default: a module no setting turns off. */

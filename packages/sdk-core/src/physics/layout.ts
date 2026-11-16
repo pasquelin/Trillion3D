@@ -106,9 +106,9 @@ export const FILTER_AT = {
 /**
  * The four filters the module knows from its start, so a page needs no FILTER for them: static
  * ground that blocks everything (`BlockAll`), a moving physics body (`PhysicsActor`), and debris
- * that meets the static ground alone, and the pawn the character is (`Pawn`). The page's own filters are numbered after them.
+ * that meets the static ground alone, and the avatar the character is (`Avatar`). The page's own filters are numbered after them.
  */
-export const BUILT_IN_FILTER = { static: 0, moving: 1, decorative: 2, pawn: 3 } as const
+export const BUILT_IN_FILTER = { static: 0, moving: 1, decorative: 2, avatar: 3 } as const
 /** Filters the module holds: the object layers Jolt names (16 bits). */
 export const MAX_FILTERS = 0x10000
 /** The bits of a FILTER's switches. */
@@ -144,7 +144,7 @@ export const PART_WORDS = 11
  * ray, or a sphere (radius `a`), box (half extents `a, b, c`) or capsule (half height `a`, radius
  * `b`) swept along `travel`, through the body whose engine id is `ignored` (`NO_INDEX`,
  * `../../../math/src/constants.ts`: none) or, where `ignored set` is not 0, through every body of
- * that ignore set (`jolt_ignore_set`: a pawn's bodies, as Unreal's `FCollisionQueryParams` ignores
+ * that ignore set (`jolt_ignore_set`: a avatar's bodies, as Unreal's ignores
  * an actor's components), `ignored` then unread; a buffer of zeros is no set. What stops it is
  * `stop` (`CAST_STOP`): by `channel`, what blocks its channel as it answers channels
  * (`FILTER_WORDS`); by `objectTypes`, the bodies whose channel is among the object types (a mask of

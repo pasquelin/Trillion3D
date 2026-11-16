@@ -66,7 +66,7 @@ export interface Scene {
   /** The volume's view block in the light buffer (`directLights.fogView`, `FOG_VIEW_SLOT`): the
    *  `vec4f` slots a surface reads its cell from; zero where none. */
   fogView?: number[][]
-  /** The local fog volumes' block in the light buffer (`directLights.localFog`, `LOCAL_FOG_SLOT`): zero
+  /** The fog spheres' block in the light buffer (`directLights.localFog`, `LOCAL_FOG_SLOT`): zero
    *  where none. */
   localFog?: number[][]
   /** The words of the tiles' lists (`localFogTiles`, a binding of its own): none where the view is not tiled. */
@@ -119,7 +119,7 @@ export function fogRun<T>(fog: SceneFog | undefined, names: string[], scene: Sce
 }
 
 /** The WGSL `fogged` of `rgb` at `P` seen from `eye` (`fogRun`), in the pixel `pixel` (the view's corner
- *  by default: the fog this runs on holds no local fog volume). */
+ *  by default: the fog this runs on holds no fog sphere). */
 export function wgslFogged(
   fog: SceneFog | undefined,
   rgb: V3,
@@ -165,7 +165,7 @@ export const HEIGHT: ResolvedHeightFog = {
   horizontalLimit: 0,
   inMainView: true,
   inSkyCapture: true,
-  inReflectionCaptures: true,
+  inCubeCaptures: true,
   holdout: false,
   skyLightScattering: { strength: 0, roughness: 0.15 },
 }

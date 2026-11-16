@@ -1,14 +1,14 @@
 import { disposePlanarReflections } from '../../modules/planarReflections/engine.ts'
 import { disposeTiming } from '../prepare/timing.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
-import { disposeCustomDepth } from '../render/encodeCustomDepth.ts'
+import { disposeMarkedDepth } from '../render/encodeMarkedDepth.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
-import { releaseLightFunctions } from '../../modules/lightFunctions/engine.ts'
+import { releaseLightPatterns } from '../../modules/lightPatterns/engine.ts'
 import { releaseRectLightAtlas } from '../../modules/rectLightPictures/engine.ts'
 import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
 import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
-import { disposeVsmVisualizeView } from '../../lighting/shadows/vsm/debug/visualizeHeld.ts'
+import { disposePagedShadowVisualizeView } from '../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { releaseLightShapes } from '../../lighting/lightShape/frame.ts'
 import { releaseToonTables } from '../../lighting/toon/buffer.ts'
@@ -34,9 +34,9 @@ import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metri
 import { releaseSlotsHeld, slotMetric } from '../slots/run.ts'
 import { SLOT_METRIC_KEYS } from '../slots/passSlot.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
-import { vsmFrameMetrics } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
-import { releaseEngineVsm } from '../../lighting/shadows/vsm/frame/vsmRelease.ts'
-import { disposeDenoise } from '../../lighting/shadows/vsm/denoise/denoiseHeld.ts'
+import { pagedShadowFrameMetrics } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
+import { releaseEnginePagedShadow } from '../../lighting/shadows/pagedShadow/frame/pagedShadowRelease.ts'
+import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeViewPasses, releaseWebgpuView, useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
@@ -50,12 +50,12 @@ import {
 } from '../../gpu/core/frameRetire.ts'
 import { bounceState } from '../backend/state/bounce.ts'
 import { viewTargetBytes } from '../backend/state/gpu.ts'
-import { releaseScreenProbes } from '../../lighting/bounce/screen/settingsOf.ts'
+import { releaseViewProbes } from '../../lighting/bounce/screen/settingsOf.ts'
 import { disposeDistanceFields } from '../../lighting/distanceField/frame.ts'
-import { disposeSurfaceCache, surfaceCacheMetrics } from '../../lighting/surfaceCache/frame.ts'
+import { disposeSurfaceAtlas, surfaceAtlasMetrics } from '../../lighting/surfaceAtlas/frame.ts'
 import {
-  disposeVolumetricLightmap,
-  disposeVolumetricLightmapVisualize,
+  disposeBakedLightVolume,
+  disposeBakedLightVolumeVisualize,
 } from '../../modules/bakedLight/engine.ts'
 import { releaseUnlitLights } from '../render/captureLights.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
@@ -97,7 +97,7 @@ export function metricsOf(rt: WebgpuPagesRuntime, held: PublishedMetrics[] = [])
   writePoolMetrics(rt, out)
   writeLightMetrics(rt, steps, out)
   if (tiles) writeTileMetrics(tiles.poolMetrics(), out)
-  vsmFrameMetrics(rt, rt.timing.lastGpuPassMs, out)
+  pagedShadowFrameMetrics(rt, rt.timing.lastGpuPassMs, out)
   writeTransparentMetrics(rt, out)
   return { ...out }
 }
@@ -238,7 +238,7 @@ function writeGpuTimes({ run, vis, timing }: WebgpuPagesRuntime, out: PublishedM
 }
 
 /** The draw calls, the voxel trace's steps, the lights, and what the lit image's passes publish of
- *  themselves: the bounce's, the surface cache's, the reflections', the ambient occlusion's and the
+ *  themselves: the bounce's, the surface atlas's, the reflections', the ambient occlusion's and the
  *  tone table's, and the direct light's times. The steps are the GPU's last sampled counts: `null`
  *  when it counted nothing, never an unmeasured 0. */
 function writeLightMetrics(
@@ -252,7 +252,7 @@ function writeLightMetrics(
   out.voxelStepsMax = steps?.max ?? null
   out.lightsActive = lights.lightsActive
   out.bounce = bounceState(rt.bounce)
-  out.surfaceCache = surfaceCacheMetrics(rt)
+  out.surfaceAtlas = surfaceAtlasMetrics(rt)
   out.reflections = gpu.reflection?.census.metrics() ?? null
   // The pass slots' metrics, in the contract's key order, each as its code reads it, or as its row
   // reads it while the code is absent (`slotMetric`).
@@ -296,9 +296,9 @@ function disposeCut(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     (rt) => (rt.rays?.dispose(), (rt.rays = undefined)),
     disposeDistanceFields,
-    disposeSurfaceCache,
-    disposeVolumetricLightmapVisualize,
-    disposeVolumetricLightmap,
+    disposeSurfaceAtlas,
+    disposeBakedLightVolumeVisualize,
+    disposeBakedLightVolume,
     disposeTiming,
     ({ vis }) => (vis.pooledDeformation?.table.destroy(), (vis.pooledDeformation = undefined)),
     ({ vis }) => (vis.deformedEntries?.table?.destroy(), (vis.deformedEntries = undefined)),
@@ -344,22 +344,22 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
   runAllOn(rt, [
     ({ gpu }) => disposeImagePasses(gpu),
     ({ lights }) => lights.tiles?.dispose(),
-    releaseEngineVsm,
+    releaseEnginePagedShadow,
     // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
     ({ gpu }) => gpu.device && disposeDenoise(gpu.device),
     ({ lights }) => releaseShadowCasters(lights),
     // The probes and the bounce's own caches are its code's, given back with it (`releaseSlotsHeld`).
-    ({ bounce }) => releaseScreenProbes(bounce),
+    ({ bounce }) => releaseViewProbes(bounce),
     (rt) => rt.compose?.gpu?.dispose(),
     disposeRootWorlds,
     disposeRootBoxes,
     disposeHzbOcclusion,
     disposeTreeLeaves,
     releaseUnlitLights,
-    releaseLightFunctions,
+    releaseLightPatterns,
     releaseLightProfiles,
     releaseRectLightAtlas,
-    disposeVsmVisualizeView,
+    disposePagedShadowVisualizeView,
     disposeOitDebug,
     disposeMeshEdges,
     releaseAmbientCubemap,
@@ -370,7 +370,7 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
   ])
 }
 
-/** Releases the resources of `view` and frees at once what its passes retired (its temporal history, its screen probes): the view's
+/** Releases the resources of `view` and frees at once what its passes retired (its temporal history, its view probes): the view's
  *  last image was submitted or read, and no image being encoded names them, so they wait for no later frame's submit — which a page
  *  that draws no more never makes. */
 export function releaseViewNow(rt: WebgpuPagesRuntime, view: WebgpuView) {
@@ -398,7 +398,7 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       // The sky meshes' cube, before the persistent views below release its faces' views whole:
       // the sky's release after them (`releaseSky`) would give those views up a second time.
       (rt) => skyCode()?.disposeSkyMeshes(rt),
-      disposeCustomDepth,
+      disposeMarkedDepth,
       // Released without a walk of the retire list each: the last step frees what they retired.
       (rt) =>
         runAll(rt.views.persistent.splice(0).map((view) => () => releaseWebgpuView(rt, view))),

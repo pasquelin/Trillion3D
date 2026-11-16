@@ -10,13 +10,13 @@ import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import type { engineWorld } from './engineWorldCore.fixture.ts'
 
 /**
- * The one family still asked behind the first image, by name: the surface cache's — its kernels, the
- * capture of its cards and the reflections' radiance cache that reads the bounce's —, made by its state
+ * The one family still asked behind the first image, by name: the surface atlas's — its kernels, the
+ * capture of its imprints and the reflections' probe cache that reads the bounce's —, made by its state
  * at the first image that asks the cache and keyed by what that state holds (its atlas formats, its
  * lights' count). Each is started, never waited for: its pass is skipped until it lands. Asking them
  * ahead is a lot of its own.
  */
-export const BEHIND = /^Trillion3D (surface cache|card capture|reflection radiance cache) /
+export const BEHIND = /^Trillion3D (surface atlas|imprint capture|reflection probe cache) /
 
 /** The kernels that compose a moved parent's children, by name
  *  (`../../placement/compose/gpuComposeFrame.ts`, `composeKernels`). */
@@ -78,9 +78,9 @@ export function ledgerOf(
       const { label, compute, fragment, vertex } = descriptor as GPUComputePipelineDescriptor &
         GPURenderPipelineDescriptor
       const stage = compute ?? fragment ?? vertex
-      // The resolve classes the cards' capture shades with (`ShadeClasses.cards`), named apart: asked
+      // The resolve classes the imprints' capture shades with (`ShadeClasses.imprints`), named apart: asked
       // ahead, they are not of the cache's own family (`BEHIND`).
-      const capture = compute?.constants?.CARD_VIEWS ? 'card classes ' : ''
+      const capture = compute?.constants?.IMPRINT_VIEWS ? 'imprint classes ' : ''
       const name = `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`
       asked.push({ frame: at.frame, name, held: pipelinesCompiling(session.handle) })
       const landed = answer(name) ?? pause(ANSWER_MS)

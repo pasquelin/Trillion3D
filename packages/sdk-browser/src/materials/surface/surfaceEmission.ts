@@ -67,8 +67,8 @@ export function surfaceEmitsOrOccludes(
 /**
  * Whether a surface gives light to the scene it lies in: an emission factor above zero, the one a map
  * is scaled by, or a graph that wires an emission. What the bounce lights a world with that holds no
- * lamp and no sky light (`../../frame/prepare/lit.ts`, `bounceHasLight`), and a placement whose cards the surface cache keeps
- * however small (`../../lighting/surfaceCache/placements.ts`).
+ * lamp and no sky light (`../../frame/prepare/lit.ts`, `bounceHasLight`), and a placement whose imprints the surface atlas keeps
+ * however small (`../../lighting/surfaceAtlas/placements.ts`).
  */
 export function surfaceEmitsLight(mat: {
   readonly emissive: readonly number[]

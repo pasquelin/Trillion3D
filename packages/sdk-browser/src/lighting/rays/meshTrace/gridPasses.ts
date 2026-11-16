@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
-import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import {
   computeUniformEntry,
   layoutsOf,
@@ -267,7 +267,7 @@ export interface MeshGridInputs {
   depth: HizDepth
   objects: MeshGridObjects
   image: MeshGridImage
-  settings: MeshDistanceFieldTraceSettings
+  settings: MeshFieldTraceSettings
   /** The farthest from the camera a mesh is traced at and how far a ray traces the meshes, in centimetres (the settings', or the
    *  orthographic view's own), and the view's scene detail. */
   endDistance: number
@@ -450,7 +450,7 @@ export function encodeMeshGrid(
 ): MeshGridLists | undefined {
   const { objects, image, settings } = inputs
   if (objects.count === 0) return undefined
-  // One cull per view and image, whose settings no page can write while it is encoded: the stage that comes second (the screen probes' and the reflections') reads the lists the first encoded.
+  // One cull per view and image, whose settings no page can write while it is encoded: the stage that comes second (the view probes' and the reflections') reads the lists the first encoded.
   const key = gridKey(inputs)
   if (held.encoded?.encoder === encoder && sameValues(held.encoded.key, key))
     return held.encoded.lists

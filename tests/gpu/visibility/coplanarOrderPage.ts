@@ -2,8 +2,8 @@
 // placed red, the later green, unlit —, square-on or oblique, two triangles each (the hardware raster draws them) or finely cut
 // (the software raster's), on the device's 64-bit atomic path or without it (`trillion3dGpuFeaturesOff`), each sheet given its
 // `renderOrder`. At two sub-pixel offsets of the camera, the image is read with each sheet alone and with both: over the pixels
-// both cover, which one the image shows. Then `world.raycast` at an 8 × 8 grid of the overlap, and the cards' atlas
-// (`surface-cache-albedo`) over two captures: what each names.
+// both cover, which one the image shows. Then `world.raycast` at an 8 × 8 grid of the overlap, and the imprints' atlas
+// (`surface-atlas-albedo`) over two captures: what each names.
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -163,7 +163,7 @@ export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
             : String(hit?.object.name ?? 'none'),
       )
     }
-    world.diagnostic.mode = 'surface-cache-albedo'
+    world.diagnostic.mode = 'surface-atlas-albedo'
     const atlas: number[][] = []
     for (let k = 0; k < 2; k++) {
       atlas.push([...classes(await held(world))])

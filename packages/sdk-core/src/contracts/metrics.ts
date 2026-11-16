@@ -275,17 +275,17 @@ export interface FrameMetrics
   /** The label of the last of them, `null` while none was asked. */
   lastProgramAskedLate?: string | null
   /** The images of the session's views submitted in parts since it opened: an image that fills — its
-   *  global distance field composited whole, its shadow maps drawn into a cache that holds no frame
+   *  world field composited whole, its shadow maps drawn into a cache that holds no frame
    *  of its view's (each view's first, a mirror's and a second pane's too) — is cut at its fills, so
    *  that no command buffer holds the GPU past the system's watchdog, each part a submit of its own.
    *  A world that has composited its field and drawn its shadows once in each of its views cuts none
    *  until its field is composited whole again or its shadows' cache begins again, wholly or for one
    *  view (each image whose shadow raster waits on its tessellation's programs; a view's sun maps
-   *  drawn anew once other views' images left them unasked, a reflection capture's faces the main
+   *  drawn anew once other views' images left them unasked, a cube capture's faces the main
    *  view's) — every image that composites a clipmap under a debug setting that composites it whole
    *  at each turn
-   *  (`globalDistanceFieldPartialUpdates` off, `globalDistanceFieldForceFullUpdate`,
-   *  `globalDistanceFieldForceRecacheOnStreaming`). */
+   *  (`worldFieldPartialUpdates` off, `worldFieldForceFullUpdate`,
+   *  `worldFieldForceRecacheOnStreaming`). */
   imagesCut?: number | null
   /** The parts the queue took of those images, each a submit: `imageCutParts - imagesCut` is the
    *  submits the cuts added. */

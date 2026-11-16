@@ -20,7 +20,7 @@ const fakePass = () => ({
 const fakeEncoder = () =>
   ({
     beginComputePass: (d: { label: string }) => (
-      calls.push(d.label.replace('Trillion3D heterogeneous volume grid ', '')),
+      calls.push(d.label.replace('Trillion3D density volume grid ', '')),
       fakePass()
     ),
     clearBuffer: (b: { label: string }) => calls.push(`clear ${b.label}`),

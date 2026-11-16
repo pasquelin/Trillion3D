@@ -1,6 +1,6 @@
 // What no frame waits for is started by the one list a frame entry and prepare's end run
 // (`startProgramsAhead`), once the asks the first image waits for were issued: each starter of the
-// list is reached, in a scene where each has something to start — the cards' classes, the
+// list is reached, in a scene where each has something to start — the imprints' classes, the
 // displaced classes, the lobed lit program, the front stage, the object shadows' depth stage, the
 // sorted translucency's combination and the temporal pass's smaller translucency steps —, and none
 // holds a frame (the water's subgroup tile list is its code's, started once its programs landed:
@@ -37,7 +37,7 @@ function aheadScene() {
     ask: () => void started.push(`${name} asked`),
   })
   const classes = {
-    cards: () => ({ of: (key: number) => stage(`card ${key}`) }),
+    imprints: () => ({ of: (key: number) => stage(`imprint ${key}`) }),
     withEmissiveAo: () => classes,
     displaced: (key: number) => stage(`displaced ${key}`),
   }
@@ -67,12 +67,12 @@ function aheadScene() {
     frontLit: false,
     frontOutputs: 1,
   })
-  Object.assign(rt.context, { meshCards: [{}], tessellation: true })
+  Object.assign(rt.context, { meshImprints: [{}], tessellation: true })
   return { gpu, rt, started }
 }
 
 /** What the list starts in `aheadScene`. */
-const EVERY = ['card 5', 'displaced 4', 'lobed', 'front 1', 'object shadow', 'taa reduced']
+const EVERY = ['imprint 5', 'displaced 4', 'lobed', 'front 1', 'object shadow', 'taa reduced']
 
 test('a frame entry starts every program the list names, each where the scene reaches it, none held', () => {
   const { gpu, rt, started } = aheadScene()

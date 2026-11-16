@@ -2,7 +2,7 @@
 import { grown, SAMPLES } from '../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DISTANCE_FIELD_OCCLUSION_RULES } from './distanceFieldOcclusionOptions.ts'
+import { FIELD_SKY_OCCLUSION_RULES } from './fieldSkyOcclusionOptions.ts'
 import { resolveSettingsInto, settingsDiffer, settingsRecord } from './settingRules.ts'
 
 // A reading of a group's settings into the record a frame keeps, and its comparison with the one a
@@ -10,7 +10,7 @@ import { resolveSettingsInto, settingsDiffer, settingsRecord } from './settingRu
 // held in order, where a walk of their pairs made an iterator, and one a pair it took apart.
 
 test('a group’s settings are read in place and compared allocating nothing', () => {
-  const rules = DISTANCE_FIELD_OCCLUSION_RULES
+  const rules = FIELD_SKY_OCCLUSION_RULES
   const options = {}
   const now = resolveSettingsInto(rules, options, settingsRecord(rules))
   const used = resolveSettingsInto(rules, options, settingsRecord(rules))

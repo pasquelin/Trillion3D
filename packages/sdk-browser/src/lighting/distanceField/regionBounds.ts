@@ -2,11 +2,11 @@ import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import {
   clipmapExtent,
   clipmapResolution,
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  WORLD_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
+  WORLD_FIELD_PAGE_RESOLUTION as PAGE,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 
 /**
  * THE BOXES OF THE CLIPMAPS' UPDATES (`updateRegions.ts`), in centimetres: where a clipmap stands
@@ -19,7 +19,7 @@ import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contr
 export type Vec3 = [number, number, number]
 
 /** The regions reaching a clipmap that it composites partially: at this many it is composited
- *  whole (Unreal: `NumCulledPrimitiveModifiedBounds < 1024`, `GlobalDistanceField.cpp`), and a
+ * whole (Unreal: `NumCulledPrimitiveModifiedBounds < 1024`), and a
  *  clipmap holds no more between its updates. */
 export const MAX_PARTIAL_REGIONS = 1024
 
@@ -167,16 +167,16 @@ export interface Placed {
 }
 
 /** The size of a page of clipmap `index`, centimetres. */
-export const pageSizeOf = (settings: GlobalDistanceFieldSettings, index: number) =>
+export const pageSizeOf = (settings: WorldFieldSettings, index: number) =>
   PAGE * ((2 * clipmapExtent(settings, index)) / clipmapResolution(settings))
 
 /** Where clipmap `index` stands when the camera is at `origin`: its centre the nearest whole page. */
-export const placeAt = (settings: GlobalDistanceFieldSettings, index: number, origin: Vec3) =>
+export const placeAt = (settings: WorldFieldSettings, index: number, origin: Vec3) =>
   placedAt(settings, index, origin.map((c) => Math.round(c / pageSizeOf(settings, index))) as Vec3)
 
 /** Where clipmap `index` stands centred on the page `pages`. */
 export function placedAt(
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   index: number,
   pages: Vec3,
 ): Placed {

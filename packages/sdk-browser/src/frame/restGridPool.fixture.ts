@@ -1,5 +1,5 @@
 // THE REST GRID'S DEVICE: the kit's fake device, its shadow page pool answering through a double of
-// the pool's status kernel (`vsmPoolFeedback`, `../modules/shadows/vsm/physicalPagesWgsl.ts`). The
+// the pool's status kernel (`pagedShadowPoolFeedback`, `../modules/shadows/pagedShadow/poolPagesWgsl.ts`). The
 // kit runs none of the pool's kernels: left alone, the status it reads back is a zeroed buffer,
 // which says no page free at bias 0 at every frame — a full pool — and the resolution bias climbs
 // at each readback until its float step stalls, each move a cause of every view's shadow settle:
@@ -12,7 +12,7 @@ import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { plant } from '../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { SHADOW_LIMITS, packedOf } from './backend/testScenes.fixture.ts'
-import { VSM_FEEDBACK_POOL } from '../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_FEEDBACK_POOL } from '../lighting/shadows/pagedShadow/constants.ts'
 import type { WebgpuPagesRuntime } from './backend/runtime.ts'
 import type { GridRow } from './restGridRows.fixture.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
@@ -56,20 +56,20 @@ export function gridDevice(scene: GridScene, asks: PoolAsks = FEW_PAGES) {
     biases: number[] = []
   const answer = () => {
     for (const world of worlds) {
-      const vsm = world.rt.lights.vsm
-      if (!vsm) continue
-      const { poolPages, pressureBias } = vsm.state.cache
+      const pagedShadow = world.rt.lights.pagedShadow
+      if (!pagedShadow) continue
+      const { poolPages, pressureBias } = pagedShadow.state.cache
       if (world === worlds[0]) biases.push(pressureBias)
       const message = new Uint32Array(3)
-      message[0] = VSM_FEEDBACK_POOL
+      message[0] = PAGED_SHADOW_FEEDBACK_POOL
       message[1] = (poolPages - asks(world, pressureBias, poolPages)) >>> 0
       new Float32Array(message.buffer, 8, 1)[0] = pressureBias
-      plant(vsm.res.feedback, 0, message)
+      plant(pagedShadow.res.feedback, 0, message)
     }
   }
   const gpu = fakeDevice({
     ...{ ...BACKEND, packed: packedOf(scene), limits: SHADOW_LIMITS },
-    kernel: (entryPoint) => (entryPoint === 'vsmPoolFeedback' ? answer : undefined),
+    kernel: (entryPoint) => (entryPoint === 'pagedShadowPoolFeedback' ? answer : undefined),
   })
   return { gpu, biases, watch: (world: PoolWorld) => void worlds.push(world) }
 }

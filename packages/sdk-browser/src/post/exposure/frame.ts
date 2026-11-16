@@ -39,7 +39,7 @@ export const exposureSettings = (rt: Pick<WebgpuPagesRuntime, 'context'>) => (
 )
 
 /** The pre-exposure the cached lighting is kept multiplied by (`cachedLightingPreExposure`): the sky light's
- *  capture and the surface cache's pages hold their light under it. */
+ *  capture and the surface atlas's pages hold their light under it. */
 export const cachedLightingPreExposureOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   cachedPreExposure(exposureSettings(rt).cachedLightingPreExposure)
 

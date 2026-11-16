@@ -10,9 +10,9 @@ import { displacementOn } from '../../modules/displacement/engine.ts'
 /**
  * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
  * not created while the pipeline states it will draw with still precache. A source joining the
- * session (`joinCatalogued`) has no placement, no caster and no card — it is in no table of the
- * visibility, the shadow maps or the surface cache — until the pipelines of the classes its pages
- * are shaded by are compiled, the image's and the cards' (`compiledClasses`); then it enters, by
+ * session (`joinCatalogued`) has no placement, no caster and no imprint — it is in no table of the
+ * visibility, the shadow maps or the surface atlas — until the pipelines of the classes its pages
+ * are shaded by are compiled, the image's and the imprints' (`compiledClasses`); then it enters, by
  * the usual way in, and the view is drawn with it. The frames are not held meanwhile: the object
  * does not exist for them, and a mesh that wore something else draws as it did until its new row
  * draws (`../../session/world/seats.ts`, `handOver`).
@@ -36,17 +36,17 @@ import { displacementOn } from '../../modules/displacement/engine.ts'
  * once by the frames (`takeRefusals`).
  */
 export async function compiledClasses(
-  classes: Pick<ShadeClasses, 'of' | 'cards' | 'displaced'> | undefined,
+  classes: Pick<ShadeClasses, 'of' | 'imprints' | 'displaced'> | undefined,
   keys: readonly number[],
-  withCards: boolean,
+  withImprints: boolean,
   displaced: readonly number[] = [],
 ) {
   if (!classes) return
-  const cards = withCards ? classes.cards() : undefined
+  const imprints = withImprints ? classes.imprints() : undefined
   await Promise.allSettled([
     ...keys.flatMap((key) => [
       classes.of(key).prepare(),
-      ...(cards ? [cards.of(key).prepare()] : []),
+      ...(imprints ? [imprints.of(key).prepare()] : []),
     ]),
     ...displaced.map((key) => classes.displaced(key).prepare()),
   ])
@@ -103,7 +103,7 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
     // for them (`sessionClasses`).
     const own = displacementOn(rt) ? [...joining.displaced] : []
     const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt), own)
-    await compiledClasses(classes, keys, !!rt.surfaceCache, displaced)
+    await compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced)
     if (!vis.materialTable.holdEnds(joining.surfaces)) return
   }
 }

@@ -1,14 +1,14 @@
 /**
  * THE SHADOW CHANGES, ON THE GPU: the list the diff of the instances' boxes appends to
  * (`castDiffWgsl.ts`) and the shadow maps' invalidation reads
- * (`../../../modules/shadows/vsm/invalidation/castInvalidation.ts`). Each record is a world oriented box, as the reference
+ * (`../../../modules/shadows/pagedShadow/invalidation/castInvalidation.ts`). Each record is a world oriented box, as the reference
  * invalidates an instance by its oriented bounds: its centre and a sign, then its three half axes
  * and the views it stales, sixteen words — the sign `-1` for a box of casters already moving, which the static slice
  * never held, else `1`. A placement that moved, was added or removed, started or stopped casting,
  * or turned static appends the box it leaves and the box it enters; a change no placement says —
  * geometry rewritten in place, a light, residency, a surface — is no record of the list: the CPU
  * writes its box into a buffer of its own, which the invalidation reads after the list
- * (`../../../modules/shadows/vsm/invalidation/castBoxes.ts`). The CPU reads no record: it keeps the list large enough for
+ * (`../../../modules/shadows/pagedShadow/invalidation/castBoxes.ts`). The CPU reads no record: it keeps the list large enough for
  * what the passes it encodes may append.
  *
  * Layout: a header of four words — the records asked so far, then a flag set for good once one was
@@ -40,7 +40,7 @@ export const CAST_SEEN = 1,
 /** The bit of a record's facts (its fourth vector's second word, beside its placement's offset facts,
  *  which never hold it) that says the box is a mover's trail: the places it passed while cached as
  *  dynamic, staled for the pages that kept their dynamic layer as it passed (`castDiffWgsl.ts`,
- *  `vsmStaleBoxPages`). */
+ *  `pagedShadowStaleBoxPages`). */
 export const CAST_TRAIL = 1
 /** The words of a placement's state that hold its swept box: its minimum, then its maximum. */
 export const CAST_SWEPT_MIN = 17,

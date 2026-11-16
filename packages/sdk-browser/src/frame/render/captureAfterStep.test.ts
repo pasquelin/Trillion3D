@@ -25,15 +25,15 @@ import { captureHdrViews, type HdrViewsJob } from '../io/hdrCapture.ts'
 import { captureImage } from '../io/hostApi.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
 import { flushWebgpuPages } from './flush.ts'
-import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
+import { heldCubeCaptures, cubeCaptureHosts } from './cubeCaptureState.ts'
 import { renderWebgpuPages } from './render.ts'
 
 // The effects' code, which a view's frame draws with, arrived.
 await families.effects.load()
-// The reflection captures' code, whose look and start the image's submit calls, arrived.
-await families.reflectionCaptures.load()
+// The cube captures' code, whose look and start the image's submit calls, arrived.
+await families.cubeCaptures.load()
 
-/** A reflection capture's job, its views' every surface rough, of no camera: the slot is read. */
+/** A cube capture's job, its views' every surface rough, of no camera: the slot is read. */
 const ROUGH: HdrViewsJob = {
   size: 8,
   cameras: [],
@@ -43,7 +43,7 @@ const ROUGH: HdrViewsJob = {
 
 const SIZE = { width: 16, height: 16 }
 
-/** The quad drawn, with one reflection capture always due whose run draws through the engine
+/** The quad drawn, with one cube capture always due whose run draws through the engine
  *  (`captureHdrViews`): its looks and runs counted, its drawing kept, the views it is asked to draw
  *  again for a capture due (`captureDue`) written down. */
 async function quadWithCapture() {
@@ -59,7 +59,7 @@ async function quadWithCapture() {
     },
   })
   Object.assign(rt.context, {
-    sceneReflectionCapture: { count: 1, revision: 1, values: [], recaptures: 0 },
+    sceneCubeCapture: { count: 1, revision: 1, values: [], recaptures: 0 },
   })
   const captures = {
     due: () => {
@@ -73,8 +73,8 @@ async function quadWithCapture() {
     recapture() {},
     dispose() {},
   }
-  heldReflectionCaptures.set(rt, captures as never)
-  reflectionCaptureHosts.set(rt, { captureHdrViews: (job) => captureHdrViews(rt, job) })
+  heldCubeCaptures.set(rt, captures as never)
+  cubeCaptureHosts.set(rt, { captureHdrViews: (job) => captureHdrViews(rt, job) })
   return { rt, seen }
 }
 
@@ -122,11 +122,11 @@ test('two images sent in one step start the capture they found due once, nothing
   assert.deepEqual(seen.due, [], 'no capture waits for the slot: no view drawn for it')
 })
 
-/** The quad's reflection capture due once, its run writing in `order` once it applied what it
+/** The quad's cube capture due once, its run writing in `order` once it applied what it
  *  drew — after the slot is let go, as its cube is filtered and its records written. */
 async function quadAppliesOnce(order: string[]) {
   const { rt, seen } = await quadWithCapture()
-  Object.assign(heldReflectionCaptures.get(rt)!, {
+  Object.assign(heldCubeCaptures.get(rt)!, {
     due: () => seen.runs === 0,
     run: async (host: { captureHdrViews: (job: HdrViewsJob) => Promise<void> }) => {
       seen.runs++

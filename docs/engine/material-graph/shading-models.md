@@ -31,7 +31,7 @@ edge-clamped.
 - Diffuse colour not darkened by lobe; direct lights not compensated.
 - `f90` = `clamp(50 · f0.g)` (`envBrdfF90`) for opaque composite, `clamp(50 · max f0)` (`slabF90`)
   for slab's.
-- Only single-layer water reflection is weighed by preintegrated environment BRDF `f0 · A + f90 · B`
+- Only thin water reflection is weighed by preintegrated environment BRDF `f0 · A + f90 · B`
   from a 128 × 32 table (`A` under Fresnel 1, `B` under its fifth power, 128 stratified samples per
   texel, `LIGHT_BUFFER_AT.envBrdf`).
 - Rectangles' fitted lobe (`ltcTable.ts`) keeps own split-sum (`rectLtc`).
@@ -72,9 +72,9 @@ its subsurface colour, hair is its response to environment. Hair reflects nothin
 and caustic normals' octahedral differences halved (`*0.5 + 128/255`), coat bottom-normal difference
 quartered (`*0.25 + 128/255`, `clearCoatNormal`, `uni.clearCoatNormal`: pixel normal then coat's,
 `coatBase`; `MODEL_SWITCH.clearCoatNormal`, `sphereNoNewton`). Skin shadow, as thin transmission's,
-is shadow maps' own with the light a subsurface receiver lets through (`vsmSubsurfaceShadow`,
+is shadow maps' own with the light a subsurface receiver lets through (`pagedShadowSubsurfaceShadow`,
 `docs/SHADOWS.md`); subsurface profile, hair, eye read from any side, not back-face culled
-(`vsmSubsurfaceModel`).
+(`pagedShadowSubsurfaceModel`).
 
 Subsurface-profile pixel takes light term of `profileModelWgsl.ts` instead of plain lobes: Burley
 diffuse (`profileBurley`) and specular of two GGX lobes (`profileSpecular`, from profile dual

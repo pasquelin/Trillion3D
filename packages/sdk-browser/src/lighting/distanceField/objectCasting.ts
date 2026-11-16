@@ -8,7 +8,7 @@ import { OBJECT_FLAGS } from './layout.ts'
 /**
  * How a root casts, as an object's flags: it casts a shadow unless its mark says it casts none. An
  * object that stands for a first-person one (`WORLD_SPACE_ROOT`) casts into the first-person clipmaps
- * alone, not the suns' distance-field lists of the cards (`dfshCasts`). A root that leaves their scene
+ * alone, not the suns' distance-field lists of the imprints (`dfshCasts`). A root that leaves their scene
  * (`NO_DISTANCE_FIELD_ROOT`) casts none. A parked root is out of the scene and casts none; a hidden one still
  * casts.
  */

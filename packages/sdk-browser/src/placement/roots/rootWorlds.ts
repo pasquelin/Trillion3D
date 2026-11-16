@@ -63,7 +63,7 @@ function createRootWorlds() {
     /** Every root is sent at the next send; the table's age it last sent them at. */
     whole: true,
     /** How many times a root's world was noted moved (`noteRootWorld`), in all: the diagnostic
-     *  `shadowVsmRootsNoted`. */
+     *  `shadowPagedMapRootsNoted`. */
     noted: 0,
     worldWords: new Uint32Array(0),
     localWords: new Uint32Array(0),

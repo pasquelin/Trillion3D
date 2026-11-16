@@ -80,7 +80,7 @@ test("the view distance's levels write the objects' draw distance scale, and the
   assert.equal(settings.get('cutViewDistanceScale'), 3, 'the page, over the preset')
 })
 
-test("the indirect light's levels write the screen probes' level, the medium one the irradiance field and its rows, and the page's holds", () => {
+test("the indirect light's levels write the view probes' level, the medium one the diffuse grid and its rows, and the page's holds", () => {
   const { settings, quality: q } = quality()
   const levels = {
     smooth: 'off',
@@ -91,33 +91,33 @@ test("the indirect light's levels write the screen probes' level, the medium one
   }
   for (const [preset, level] of Object.entries(levels)) {
     q.preset = preset as keyof typeof levels
-    assert.equal(settings.get('screenProbes'), level, preset)
+    assert.equal(settings.get('viewProbes'), level, preset)
     // The lowest level has no diffuse global illumination at all: the bounce is written off with it, and with it alone.
     assert.equal(settings.get('bounce'), preset === 'smooth' ? false : true, `${preset} bounce`)
-    // The reference's medium global illumination alone gathers by the irradiance field (`BaseScalability.ini` `GlobalIlluminationQuality@1`: `r.FinalGatherMethod=0`), with its
-    // short-range occlusion row and its smaller surface cache; every other level keeps the screen probes and the cache's own rows.
+    // The reference's medium global illumination alone gathers by the diffuse grid (`BaseScalability.ini` `GlobalIlluminationQuality@1`:), with its
+    // near occlusion row and its smaller surface atlas; every other level keeps the view probes and the cache's own rows.
     const medium = preset === 'balanced'
     assert.deepEqual(
       [
         settings.get('finalGatherMethod'),
-        settings.get('screenProbeOcclusionSlices'),
-        settings.get('screenProbeShortRangeAODownsampleFactor'),
-        settings.get('screenProbeOcclusionFoliageStrength'),
-        settings.get('surfaceCacheAtlasSize') === 2048,
+        settings.get('viewProbeOcclusionSlices'),
+        settings.get('viewProbeNearOcclusionDownsampleFactor'),
+        settings.get('viewProbeOcclusionFoliageStrength'),
+        settings.get('surfaceAtlasAtlasSize') === 2048,
       ],
-      medium ? ['irradianceField', 1, 1, 1, true] : ['screenProbes', -1, -1, -1, false],
+      medium ? ['diffuseGrid', 1, 1, 1, true] : ['viewProbes', -1, -1, -1, false],
       `${preset} medium row`,
     )
   }
   // The probes' other settings are no level's: the page's value holds through a group given back.
-  settings.set('screenProbeSceneTraces', false, 'page')
+  settings.set('viewProbeSceneTraces', false, 'page')
   q.set('indirectLight', 'smooth')
-  assert.equal(settings.get('screenProbes'), 'off')
+  assert.equal(settings.get('viewProbes'), 'off')
   q.set('indirectLight', 'preset')
-  assert.equal(settings.get('screenProbeSceneTraces'), false)
-  settings.set('screenProbes', 'cinematic', 'page')
+  assert.equal(settings.get('viewProbeSceneTraces'), false)
+  settings.set('viewProbes', 'cinematic', 'page')
   q.preset = 'smooth'
-  assert.equal(settings.get('screenProbes'), 'cinematic', 'the page, over the preset')
+  assert.equal(settings.get('viewProbes'), 'cinematic', 'the page, over the preset')
 })
 
 test("the image effects' levels write the motion blur's quality and gather, the tonemapper's quality and the fringe's, the page's holds", () => {

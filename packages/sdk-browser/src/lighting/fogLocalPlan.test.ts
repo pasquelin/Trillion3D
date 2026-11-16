@@ -1,4 +1,4 @@
-// The plan of the local fog volumes of a view (`../modules/fog/localPlan.ts`): the order they are drawn in, the most a
+// The plan of the fog spheres of a view (`../modules/fog/localPlan.ts`): the order they are drawn in, the most a
 // view draws, what is written of each into the block of the light buffer — none dropped for lying
 // outside the view, the culling pass lists them by tile (`fogLocalTiles.test.ts`) —, the view and
 // the tiling the block says, and the sky light's rows (`fogLocalRun.fixture.ts`).
@@ -58,15 +58,15 @@ test('the settings of the volumes are held to the ranges the engines that fixed 
   })
   assert.deepEqual(
     held({
-      localFogVolumeStartDistance: 0.01,
-      localFogVolumeMaxVolumeDensity: -3,
-      localFogVolumeMaxCount: 1000,
-      localFogVolumeTileSize: 3000,
+      fogSphereStartDistance: 0.01,
+      fogSphereMaxVolumeDensity: -3,
+      fogSphereMaxCount: 1000,
+      fogSphereTileSize: 3000,
     }),
     { startDistance: 0.1, maxVolumeDensity: 0, maxCount: 256, tileSize: 512 },
   )
-  assert.equal(held({ localFogVolumeMaxCount: 0 }).maxCount, 1)
-  assert.equal(held({ localFogVolumeTileSize: 0 }).tileSize, 8)
+  assert.equal(held({ fogSphereMaxCount: 0 }).maxCount, 1)
+  assert.equal(held({ fogSphereTileSize: 0 }).tileSize, 8)
 })
 
 test('what the plan writes: the header, the sun, and each volume relative to the eye with its radius, height axis and numbers', () => {

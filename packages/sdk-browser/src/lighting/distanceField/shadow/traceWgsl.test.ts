@@ -39,7 +39,7 @@ function traced(steps: number, two = false, bias = 0) {
     ) => number
   }>(wgslModule(dfshTraceObjectWgsl()), ['dfshTraceCone'], {
     dfsh: { trace: [0, 0, steps, 0], range: [0, 0, 1, 0] },
-    loadDfObjectData: () => object,
+    loadFieldObjectData: () => object,
     dfshWorld: (p: number[]) => p,
     dfWorldToVolume: (_: unknown, world: number[]) => world.map((x) => x / 100),
     dfAssetMip: () => ({ numMips: 1, scaleBias: [1, 0] }),
@@ -94,7 +94,7 @@ function reached(at: number[], half: number, side = 8) {
     ['dfshTileHit'],
     {
       dfsh: { tiles: [side, 0, 0, 0], expand: [0, 0, 0, 0], toShadow },
-      loadDfObjectData: () => ({ extent: [1, 1, 1] }),
+      loadFieldObjectData: () => ({ extent: [1, 1, 1] }),
       dfshObjectPoint: (_: number, local: number[]) => local.map((x, k) => at[k] + x * half),
     },
   )

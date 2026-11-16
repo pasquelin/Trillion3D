@@ -9,7 +9,7 @@ export const BC6H_ENCODE_ENTRY = 'encodeBc6hBlocks'
 
 /**
  * THE BC6H BLOCKS OF A LEVEL, encoded on the GPU as Unreal adapts a texture of another format into a
- * BC6H pool (`VirtualTextureAdapter.usf`, `CompressBC6HBlock` of `BCCompressionCommon.ush`): mode 11
+ * BC6H pool (`CompressBC6HBlock` of): mode 11
  * alone — one region, ten-bit endpoints, four-bit indices —, the endpoints the block's least and most
  * light, quantised from their half-float bits, each texel's index its place along the line between
  * them, measured in half-float bits too, the first texel's index held under eight by a swap of the

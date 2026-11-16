@@ -4,7 +4,7 @@
 // its parent's frame by its joint's motors, as `DriveToPoseUsingMotors` drives one — each the
 // strength of its muscle, a share of what its subtree weighs —, and held toward its target in the
 // world by its velocities (the world-space drive of Unreal's physical animation, its
-// `bIsLocalSimulation` off): a hit moves it, the hold brings it back.
+// off): a hit moves it, the hold brings it back.
 #include "ragdollArms.h"
 #include "ragdollStep.h"
 

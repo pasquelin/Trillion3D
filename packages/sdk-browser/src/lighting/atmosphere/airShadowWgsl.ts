@@ -2,13 +2,13 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { DIRECT_LIGHT_WGSL } from '../direct/lightWgsl.ts'
 import { directShadowWgsl } from '../direct/shadowWgsl.ts'
-import { VSM_TRACE_KINDS_SUN } from '../shadows/vsm/trace/traceWgsl.ts'
+import { PAGED_SHADOW_TRACE_KINDS_SUN } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import { AIR_BINDING } from './binding.ts'
 
 /**
  * THE SHADE OF THE AIR'S LIGHTS ON THE AIR: where a light of the air asks for it
  * (`SceneLight.shadowsAir`), a step of a march reads the light's shadow at the step's place — one
- * sample of the light's virtual shadow map, as the fog's volume reads the sun's (`directShadowWgsl`)
+ * sample of the light's paged shadow map, as the fog's volume reads the sun's (`directShadowWgsl`)
  * — and the light it scatters into the ray is that share of what it would be. A mountain's shadow
  * reaches into the haze, a column of light shows between two peaks.
  *
@@ -17,7 +17,7 @@ import { AIR_BINDING } from './binding.ts'
  * in `lightFlags`. A light with no shadow, or beyond the maps, gives its full light.
  */
 const SHADOW = directShadowWgsl({
-  vsm: {
+  pagedShadow: {
     pageTable: AIR_BINDING.pageTable,
     projectionData: AIR_BINDING.projectionData,
     uniforms: AIR_BINDING.shadowUniforms,
@@ -26,7 +26,7 @@ const SHADOW = directShadowWgsl({
   trace: { view: AIR_BINDING.shadowView, noise: 0 },
   quality: 0,
   localShadows: false,
-  kinds: VSM_TRACE_KINDS_SUN,
+  kinds: PAGED_SHADOW_TRACE_KINDS_SUN,
 })
 
 export const AIR_SHADOW_WGSL = wgslBlock(

@@ -6,12 +6,12 @@
 //   (a) the world the raster drew it at: the roots' double worlds and the cut's worlds table;
 //   (b) the global field's records of it: the tracker's world and box as the records took them,
 //       the bounds and data records read back (`objectRecords.ts`);
-//   (d) its placement in the surface cache: the CPU's matrix, the mesh cards the GPU reads for
-//       the field's instance of it (`hitInstances.ts`, `scMeshCards`);
+//   (d) its placement in the surface atlas: the CPU's matrix, the mesh imprints the GPU reads for
+//       the field's instance of it (`hitInstances.ts`, `scMeshImprints`);
 //   (c) along the normal of the face the pixel's ray entered, from inside the root to past an
 //       image of its motion: the field's distance, the object grid's cell, a march toward the
-//       face and the cards' weight at its hit, a march away from it (`vanPoseProbe.ts`);
-//   (s) the screen probes about the face's pixel: their records, rays, gather and marches, the
+//       face and the imprints' weight at its hit, a march away from it (`vanPoseProbe.ts`);
+//   (s) the view probes about the face's pixel: their records, rays, gather and marches, the
 //       face pixel's integration and history (`vanProbes.ts`).
 // Each position is said as its offset from (e), and in images of the root's own motion: a stage
 // one image behind reads −1.00 (`vanPoseReport.ts`). The engine's frame is left as it is: a held
@@ -19,7 +19,7 @@
 // after it, in a scope of their own and uncounted (`vanPoseGpu.ts`).
 import { NO_INDEX } from '../../../packages/math/src/constants.ts'
 import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
-import type * as CaptureState from '../../../packages/sdk-browser/src/frame/render/reflectionCaptureState.ts'
+import type * as CaptureState from '../../../packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { TrackedObject } from '../../../packages/sdk-browser/src/lighting/distanceField/objectTable.ts'
 import { hookAfter, type Proto } from '../page/hook.ts'
@@ -45,13 +45,13 @@ export const watched = {
 }
 
 /** Watches what the instrument reads, before the page of the engine's tree `root` opens: the
- *  runtime its engine registers for its captures (`reflectionCaptureHosts`), and the cut's worlds
+ *  runtime its engine registers for its captures (`cubeCaptureHosts`), and the cut's worlds
  *  tables, which no handle of the runtime names but by a view. Once a process. */
 export async function armInstrument(root: string) {
   if (watched.armed) return
   watched.armed = true
-  const path = 'packages/sdk-browser/src/frame/render/reflectionCaptureState.ts'
-  const hosts = (await engineModule<typeof CaptureState>(root, path)).reflectionCaptureHosts
+  const path = 'packages/sdk-browser/src/frame/render/cubeCaptureState.ts'
+  const hosts = (await engineModule<typeof CaptureState>(root, path)).cubeCaptureHosts
   const set = hosts.set.bind(hosts)
   hosts.set = (rt, host) => ((watched.runtime = rt), set(rt, host))
   const g = globalThis as unknown as Record<string, { prototype: Proto } | undefined>
@@ -66,22 +66,22 @@ export async function armInstrument(root: string) {
   })
 }
 
-/** The root's placement in the surface cache and its mesh cards' matrix, none where it has none. */
+/** The root's placement in the surface atlas and its mesh imprints' matrix, none where it has none. */
 function cacheOf(rt: WebgpuPagesRuntime, lock: Lock) {
-  const surface = rt.surfaceCache
+  const surface = rt.surfaceAtlas
   if (!surface) return null
   const holds = (id: number) => surface.placements.rootsOf(id).includes(lock.root)
   if (lock.cache === null || !holds(lock.cache))
     lock.cache = [...surface.cache.placements.keys()].find(holds) ?? null
   const placement = lock.cache === null ? undefined : surface.cache.placements.get(lock.cache)
   if (!placement) return null
-  const { meshCards } = surface.cache
-  const cards = placement.meshCards >= 0 && meshCards.has(placement.meshCards)
+  const { meshImprints } = surface.cache
+  const imprints = placement.meshImprints >= 0 && meshImprints.has(placement.meshImprints)
   return {
     id: placement.id,
     world: [12, 13, 14].map((k) => placement.world[k]),
-    meshCards: placement.meshCards,
-    localToWorld: cards ? Array.from(meshCards.at(placement.meshCards).localToWorld) : null,
+    meshImprints: placement.meshImprints,
+    localToWorld: imprints ? Array.from(meshImprints.at(placement.meshImprints).localToWorld) : null,
   }
 }
 
@@ -190,7 +190,7 @@ export async function openInstrument(ask: InstrumentAsk, root: string, rig: Inst
       ...cpu.line,
       instance: records[0].p.instance,
     })
-    // The screen probes about the face, read after the stages, said after them (`vanProbes.ts`).
+    // The view probes about the face, read after the stages, said after them (`vanProbes.ts`).
     const seen = { camera: rig.world.camera, canvas: rig.canvas() }
     const probes = faceProbes(io, engine, rt, screen, seen, cpu.line)
     pending.push(

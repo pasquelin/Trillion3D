@@ -69,7 +69,7 @@ export const translucencyLighting = Object.freeze({
    *  and the most expensive; what a transmissive or thin see-through surface imported from a scene file is
    *  given. */
   forward: 'forward',
-  /** The light is read from the translucency lighting volume, a blurred field of the light around
+  /** The light is read from the translucent light volume, a blurred field of the light around
    *  the camera: the surface's normal weighs it, so a pane has a lit side and a dark one; the
    *  surface's reflection stays, the lights' highlights go. Cheap per pixel; the volume reaches a
    *  limited distance. What a blended surface imported from a scene file is given, unless it transmits. */
@@ -87,7 +87,7 @@ export const DEFAULT_TRANSLUCENCY_LIGHTING = translucencyLighting.volumetricNonD
 
 /** The lighting a scene file's material is given: a surface that transmits (a transmission, a thin
  *  translucent one) is lit light by light in its own fragment, any other blended one is read, as a
- *  surface, from the translucency lighting volume. */
+ *  surface, from the translucent light volume. */
 export const importedTranslucencyLighting = (transmits: boolean) =>
   transmits ? translucencyLighting.forward : translucencyLighting.volume
 

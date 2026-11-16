@@ -1,4 +1,4 @@
-// The playing sequences a world's frame moves before its clips: the one hook the sequencer, fetched
+// The playing sequences a world's frame moves before its clips: the one hook the sequence player, fetched
 // with the cinematics family on first use, needs in the core. A sequence joins while it plays and
 // leaves when it stops; a frame with none walks an empty set.
 import { rootHeldList } from './rootHeld.ts'

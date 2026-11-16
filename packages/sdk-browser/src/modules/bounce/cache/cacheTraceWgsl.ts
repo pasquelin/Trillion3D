@@ -35,8 +35,8 @@ import {
   CACHE_LIT_MARKS_FORMAT,
   CACHE_TILE_SIDE,
   CACHE_TRACE_ATLAS_TILES,
-  RADIANCE_CACHE_FLAGS,
-  RADIANCE_CACHE_PARAMS,
+  PROBE_CACHE_FLAGS,
+  PROBE_CACHE_PARAMS,
   radianceRawFormat,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
@@ -46,12 +46,12 @@ const traceDeclarations = (
   out: string,
   light: LightAtlasFormat,
   marks = false,
-) => `${RADIANCE_CACHE_PARAMS.wgsl}
+) => `${PROBE_CACHE_PARAMS.wgsl}
 @group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
 @group(0) @binding(${B.queue}) var<storage,read> probeQueue:array<u32>;
-@group(0) @binding(${B.params}) var<uniform> cache:RadianceCacheParams;
+@group(0) @binding(${B.params}) var<uniform> cache:ProbeCacheParams;
 @group(0) @binding(${B.raw}) var ${out}:texture_storage_2d<${radianceRawFormat(light)},write>;
-${marks ? `@group(0) @binding(${CACHE_LIT_BINDINGS.marks}) var marksOut:texture_storage_2d<${CACHE_LIT_MARKS_FORMAT},write>;\n` : ''}${wgslConsts({ CACHE_TILE_SIDE, CACHE_FLAG_SKY: RADIANCE_CACHE_FLAGS.sky, CACHE_FLAG_TRACED: RADIANCE_CACHE_FLAGS.traced, CACHE_FLAG_LEAK: RADIANCE_CACHE_FLAGS.leak })}`
+${marks ? `@group(0) @binding(${CACHE_LIT_BINDINGS.marks}) var marksOut:texture_storage_2d<${CACHE_LIT_MARKS_FORMAT},write>;\n` : ''}${wgslConsts({ CACHE_TILE_SIDE, CACHE_FLAG_SKY: PROBE_CACHE_FLAGS.sky, CACHE_FLAG_TRACED: PROBE_CACHE_FLAGS.traced, CACHE_FLAG_LEAK: PROBE_CACHE_FLAGS.leak })}`
 
 /** The words of a raw texel: the light's, the distance word. */
 export const cacheRawWord = (light: LightAtlasFormat) =>
@@ -67,14 +67,14 @@ export const cacheRawWord = (light: LightAtlasFormat) =>
         'fn cacheRawWord(light:vec3f,word:u32)->vec4u{return vec4u(lightPack(light),word);}',
       )
 
-/** The light of a ray as the march through the global distance field writes it: as found, the raw texel's word rounding it to the format. */
+/** The light of a ray as the march through the world field writes it: as found, the raw texel's word rounding it to the format. */
 const marchRayLight = wgslFn(
   'traceRayLight',
   [],
   'fn traceRayLight(light:vec3f,rank:u32,local:vec2u)->vec3f{return light;}',
 )
 
-/** The mean of the rays of a coarser tile, as the march through the global distance field writes it: as found. */
+/** The mean of the rays of a coarser tile, as the march through the world field writes it: as found. */
 const marchMeanLight = wgslFn(
   'traceMeanLight',
   [],
@@ -157,10 +157,10 @@ export const CACHE_SKY_LEAK_WGSL = wgslBlock(
 fn cacheLeaks()->bool{return (cache.flags&(CACHE_FLAG_TRACED|CACHE_FLAG_LEAK))==(CACHE_FLAG_TRACED|CACHE_FLAG_LEAK);}`,
 )
 
-/** The ray of a thread: its direction from the texel of its tile's level, cast as the probes' own rays are, the light of its hit, with its words; with `hitLit` a hit marked for the hit lighting's passes brings no light here, nor the sky light that leaks onto it. */
-const traceRayWgsl = (hitLit: boolean) =>
+/** The ray of a thread: its direction from the texel of its tile's level, cast as the probes' own rays are, the light of its hit, with its words; with `hitShaded` a hit marked for the hit shading's passes brings no light here, nor the sky light that leaks onto it. */
+const traceRayWgsl = (hitShaded: boolean) =>
   wgslBlock(
-    `TRACE_RAY_WGSL(${hitLit})`,
+    `TRACE_RAY_WGSL(${hitShaded})`,
     [CACHE_WORDS_WGSL, QUEUED_PROBE_WGSL, CACHE_SKY_LEAK_WGSL],
     `struct TileRay{seen:vec3f,word:u32,}
 fn traceTileRay(queued:QueuedProbe,trace:u32,texel:vec2u,rank:u32,local:vec2u)->TileRay{
@@ -169,8 +169,8 @@ fn traceTileRay(queued:QueuedProbe,trace:u32,texel:vec2u,rank:u32,local:vec2u)->
  let ray=probeRay(queuedPosition(queued),d,begin,bounce.reach.x,f32(trace),cacheNoiseOrigin(queued.cell,queued.level+(queued.rank<<8u))+texel);
  let apart=(cache.flags&CACHE_FLAG_SKY)!=0u;
  let lit=select(ray.lighting+ray.open*skyProbeRadiance(d),ray.lighting,apart);
- // The rays cast through the triangles of a cache that makes irradiance maps add the sky light that leaks onto what they met (GetSkylightLeaking, RadianceCacheHardwareRayTracing.usf:306-309).
- let leaks=cacheLeaks()${hitLit ? '&&probeMark.x==0u' : ''};
+ // The rays cast through the triangles of a cache that makes irradiance maps add the sky light that leaks onto what they met (GetSkylightLeaking, ProbeCacheHardwareRayTracing.usf:306-309).
+ let leaks=cacheLeaks()${hitShaded ? '&&probeMark.x==0u' : ''};
  let light=lit+select(vec3f(0.0),cacheSkyLeak(d,ray.distance),leaks);
  let seen=traceRayLight(light*bounce.reach.z,rank,local);
  let word=cacheDepthWord(ray.distance,ray.open==0.0,select(0.0,ray.open,apart),ray.front,ray.twoSided);
@@ -234,7 +234,7 @@ fn spreadTile(base:vec2u,at:vec2u,local:vec2u,trace:u32,lane:u32,seen:vec3f,word
  * THE TRACE OF THE TILES of the probes' maps (`generateTiles`): a workgroup a tile, a thread a ray. A ray leaves its probe's
  * centre along the direction of its texel of the tile's level (`equalAreaDecode` over the level's side), from the nearest a
  * probe's ray starts at (`cacheMinTrace`: the diagonal of the probe's cell, so that no ray finds what the probe stands in), and is
- * cast as the probes' own rays are (`probeRay`: the light of the first surface it meets the surface cache's, nothing where it starts
+ * cast as the probes' own rays are (`probeRay`: the light of the first surface it meets the surface atlas's, nothing where it starts
  * inside a surface, the sky for what leaves the scene), as far as the reach of the probes.
  * The light it finds and the distance it went — from the probe —, with whether it met a surface and which side of it, are the texel's words of the
  * raw atlas (`cacheDepthWord`; with the sky kept apart, the light is the surfaces' alone and the word holds the share that left the scene): a
@@ -244,22 +244,22 @@ fn spreadTile(base:vec2u,at:vec2u,local:vec2u,trace:u32,lane:u32,seen:vec3f,word
  * The light is written multiplied by the pre-exposure the cache keeps it under (`bounce.reach.z`; a read divides it out, `bounce.reach.w`), so that
  * the format's range holds what the exposure range asks of it.
  *
- * Marched through the global distance field (`CACHE_TRACE_PROGRAM`) the rays are written to the raw atlas by the probe's slot, as found, the
+ * Marched through the world field (`CACHE_TRACE_PROGRAM`) the rays are written to the raw atlas by the probe's slot, as found, the
  * raw texel's word rounding the light to its format. Cast through the scene's triangles, where the scene has acceleration structures
  * (`CACHE_TRACED_PROGRAM`, `./probeRayTracedWgsl.ts`: the cut's tables beside the cache's, the scene trace in group 1), each is written to the
  * trace atlas at the place of its tile in the list (`traceAtlasAt`), quantised as that atlas keeps it, dithered by a hash of that place and
  * the image's turn; `CACHE_SPLAT_PROGRAM` then spreads the trace atlas into the raw atlas by slot.
  */
-const traceProgram = (ray: WgslDecl, traced: boolean, light: LightAtlasFormat, hitLit = false) =>
+const traceProgram = (ray: WgslDecl, traced: boolean, light: LightAtlasFormat, hitShaded = false) =>
   wgslProgram(
-    `${traceDeclarations(traced ? 'traceOut' : 'rawOut', light, hitLit)}
+    `${traceDeclarations(traced ? 'traceOut' : 'rawOut', light, hitShaded)}
 ${tileKernel(
   'traceTiles',
   traced
     ? ` if(inside){
   let ray=traceTileRay(queued,trace,at*CACHE_TILE_SIDE+local,rank,local);
   textureStore(traceOut,traceAtlasAt(rank,local),cacheRawWord(ray.seen,ray.word));${
-    hitLit
+    hitShaded
       ? `
   textureStore(marksOut,traceAtlasAt(rank,local),vec4u(probeMark,tile.x,tile.y));`
       : ''
@@ -279,29 +279,29 @@ ${tileKernel(
       CACHE_WORDS_WGSL,
       cacheTileList(B.tiles, false),
       cacheRawWord(light),
-      traceRayWgsl(hitLit),
+      traceRayWgsl(hitShaded),
       ...(traced
         ? [TRACE_ATLAS_AT_WGSL, atlasRayLight(light)]
         : [marchRayLight, marchMeanLight, tileSpreadWgsl(light)]),
     ],
   )
 
-/** The trace marched through the global field, the surface cache's final light read in the format `light`, the field's coarse mip read through the hardware's
+/** The trace marched through the global field, the surface atlas's final light read in the format `light`, the field's coarse mip read through the hardware's
  *  filter where `filterableMip`, as in the layout (`cacheTraceEntries`). */
 export const cacheTraceProgramOf = (light: LightAtlasFormat, filterableMip: boolean) =>
   traceProgram(probeRayWgsl(CACHE_TRACE_HIT, light, filterableMip), false, light)
 
-/** The trace cast through the scene's triangles, the surface cache's final light read in the format `light`; with `hitLit` the hits are marked in a second texture for the hit lighting's passes (`cacheHitLitWgsl.ts`) in place of being lit from the cards. */
+/** The trace cast through the scene's triangles, the surface atlas's final light read in the format `light`; with `hitShaded` the hits are marked in a second texture for the hit shading's passes (`cacheHitShadedWgsl.ts`) in place of being lit from the imprints. */
 export const cacheTracedProgramOf = (
   light: LightAtlasFormat,
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
-  hitLit = false,
+  hitShaded = false,
 ) =>
   traceProgram(
-    probeRayTracedWgsl(CACHE_TRACED_HIT, CACHE_TRACED_SCENE, light, programs, hitLit),
+    probeRayTracedWgsl(CACHE_TRACED_HIT, CACHE_TRACED_SCENE, light, programs, hitShaded),
     true,
     light,
-    hitLit,
+    hitShaded,
   )
 
 /**
@@ -312,12 +312,12 @@ export const cacheTracedProgramOf = (
  */
 export const cacheSplatProgramOf = (light: LightAtlasFormat) =>
   wgslProgram(
-    `${RADIANCE_CACHE_PARAMS.wgsl}
+    `${PROBE_CACHE_PARAMS.wgsl}
 @group(0) @binding(${S.queue}) var<storage,read> probeQueue:array<u32>;
-@group(0) @binding(${S.params}) var<uniform> cache:RadianceCacheParams;
+@group(0) @binding(${S.params}) var<uniform> cache:ProbeCacheParams;
 @group(0) @binding(${S.trace}) var traceAtlas:texture_2d<u32>;
 @group(0) @binding(${S.raw}) var rawOut:texture_storage_2d<${radianceRawFormat(light)},write>;
-${wgslConsts({ CACHE_TILE_SIDE, CACHE_FLAG_TRACED: RADIANCE_CACHE_FLAGS.traced })}
+${wgslConsts({ CACHE_TILE_SIDE, CACHE_FLAG_TRACED: PROBE_CACHE_FLAGS.traced })}
 ${tileKernel(
   'spreadTiles',
   ` let taken=textureLoad(traceAtlas,vec2i(traceAtlasAt(rank,local)),0).${rawChannels(light)};

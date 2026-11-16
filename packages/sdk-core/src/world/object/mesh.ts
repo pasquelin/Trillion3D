@@ -55,7 +55,7 @@ export class Mesh<M extends object = Material> extends Object3D {
    *  point — the numbers buoyancy reads. Unset, a mesh that lies flat on the world's
    *  water at its level is carried by it, and set to it; `null`, never. */
   declare waves?: WaterSurface | null
-  /** What the camera's test against the water reads of this mesh when its material is single-layer water: its underwater material,
+  /** What the camera's test against the water reads of this mesh when its material is thin water: its underwater material,
    *  its overlap priority and its depth (`../../fluids/waterBody.ts`, all defaults when unset). */
   declare waterBody?: WaterBodyOptions | null
   declare private _physics?: ObjectPhysics | null

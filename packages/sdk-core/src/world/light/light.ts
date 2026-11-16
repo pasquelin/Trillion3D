@@ -14,7 +14,7 @@ import {
   takeTint,
   tintOf,
 } from './lightAirSettings.ts'
-import * as lightFunction from './lightFunctionSettings.ts'
+import * as lightPattern from './lightPatternSettings.ts'
 import * as lightShaft from './lightShaftSettings.ts'
 import * as lightCloudShadow from './lightCloudShadowSettings.ts'
 import * as lightShadow from './lightShadowSettings.ts'
@@ -29,7 +29,7 @@ import {
 import { copyLamp, defineLampSettings, takeLamp } from './lightLampSettings.ts'
 import { lightFlag } from './lightFlags.ts'
 import { lightMobility } from './lightMobility.ts'
-import { defineLightingChannels } from './lightChannels.ts'
+import { defineLightGroups } from './lightChannels.ts'
 import {
   copySource,
   defineSourceSettings,
@@ -40,7 +40,7 @@ import {
 } from './lightSourceSettings.ts'
 import type { Texture } from '../texture/texture.ts'
 import type { LightProfile } from './lightProfile.ts'
-import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
+import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import { checkerOf, checkOptions, defineStore, storeOf } from '../fields/fieldCheck.ts'
 
 export type { LightParameters }
@@ -188,7 +188,7 @@ export class Light extends Object3D {
    *  @defaultValue false */
   declare castHairDeepShadow: boolean
   /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`):
-   *  more pushes the shadow off its casters, against a surface shadowing itself; the virtual shadow maps place their own. A write reaches
+   *  more pushes the shadow off its casters, against a surface shadowing itself; the paged shadow maps place their own. A write reaches
    *  the world at once. @defaultValue 0.5 */
   declare shadowBias: number
   /** The factor on the slope depth bias of the light's classic shadow, from 0 to 4 (`SceneLight.shadowSlopeBias`): the bias a surface
@@ -208,11 +208,11 @@ export class Light extends Object3D {
    *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0
    *  @unit metres */
   declare maxDistanceFadeRange: number
-  /** The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false):
+  /** The light groups the light is in (`{ channel0, channel1, channel2 }`, each true or false):
    *  it lights the surfaces of an object, and its shadow holds the object, only where the two share a
-   *  channel (`Object3D.lightingChannels`). Channel 0 alone by default; written whole, it reaches the
+   *  channel (`Object3D.lightGroups`). Channel 0 alone by default; written whole, it reaches the
    *  world at once. @defaultValue {"channel0": true, "channel1": false, "channel2": false} */
-  declare lightingChannels: Readonly<LightingChannels>
+  declare lightGroups: Readonly<LightGroups>
   /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a
    *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
    *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile
@@ -268,7 +268,7 @@ export class Light extends Object3D {
     takeSwitches(this, p)
     takeLamp(this, p)
     takeTint(this, p.sunDiskTint)
-    lightFunction.take(this, p)
+    lightPattern.take(this, p)
     lightShaft.take(this, p)
     lightCloudShadow.take(this, p)
     lightShadow.take(this, p)
@@ -279,8 +279,8 @@ export class Light extends Object3D {
     castTranslucentShadows.take(this, p.castTranslucentShadows)
     lightMobility.take(this, p.mobility)
     // Checked with every option above (`checkOptions`): held through the fields' stores.
-    if (p.lightingChannels)
-      storeOf(this, 'lightingChannels')!.call(this, p.lightingChannels as never)
+    if (p.lightGroups)
+      storeOf(this, 'lightGroups')!.call(this, p.lightGroups as never)
     if (p.atmosphereSunIndex !== undefined) this.setSunIndex(p.atmosphereSunIndex)
     if (p.position) this.position.set(...readVec3(p.position))
     else if (AIMED.has(kind)) this.position.set(0, 1, 0)
@@ -356,7 +356,7 @@ export class Light extends Object3D {
    *  reference to it, and a write reaches nothing. */
   protected override linked(inWorld: boolean) {
     const heard = (this._heard ??= () => this._link?.content(this))
-    lightFunction.hear(this, inWorld)
+    lightPattern.hear(this, inWorld)
     hearPicture(this, inWorld)
     for (const value of [this.color, this.groundColor, this.target.position])
       if (inWorld) listen(value, heard)
@@ -382,7 +382,7 @@ export class Light extends Object3D {
     copySwitches(this, source)
     copyLamp(this, source)
     copyTint(this, source)
-    lightFunction.copy(this, source)
+    lightPattern.copy(this, source)
     lightShaft.copy(this, source)
     lightCloudShadow.copy(this, source)
     lightShadow.copy(this, source)
@@ -420,8 +420,8 @@ defineLampSettings(Light.prototype)
 atmosphereSun.define(Light.prototype)
 castTranslucentShadows.define(Light.prototype)
 lightMobility.define(Light.prototype)
-defineLightingChannels(Light.prototype)
-lightFunction.define(Light.prototype)
+defineLightGroups(Light.prototype)
+lightPattern.define(Light.prototype)
 lightShaft.define(Light.prototype)
 lightCloudShadow.define(Light.prototype)
 lightShadow.define(Light.prototype)

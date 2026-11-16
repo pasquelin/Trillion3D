@@ -22,7 +22,7 @@ const DIMENSIONS = {
   gate: ['none', 'shut', 'open'],
   sampledLights: [false, true],
   sampledLightsFrontLayer: [false, true],
-  sampledLightsShadowMethod: ['rayTracing', 'virtualShadowMap'],
+  sampledLightsShadowMethod: ['rayTracing', 'pagedShadowMap'],
   sampledLightsVolume: [false, true],
   sampledLightsVisualize: [0, 4],
 } as const
@@ -45,7 +45,7 @@ test('the row wants every image the arrived code draws in', async () => {
   const served = servedFamily('sampledLights', loadSampledLightsCode)
   served.open()
   const gate = createSampledLightsGate()
-  const session = litSession({ sampledLightsDirectional: true, sampledLightsVsmMarkPages: true })
+  const session = litSession({ sampledLightsDirectional: true, sampledLightsPagedShadowMarkPages: true })
   // The settings written by name, as the page writes them on the context: each combination's values
   // are its dimensions' own, which the context's typed fields do not all list.
   const context = session.rt.context as unknown as Record<string, unknown>

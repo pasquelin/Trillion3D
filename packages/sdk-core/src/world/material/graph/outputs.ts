@@ -48,7 +48,7 @@ export const GRAPH_OUTPUTS = {
  * `normal` output is the fibre's direction, `metallic` the scatter amount) and the eye (`eye`: the
  * iris mask and distance are the `clearCoat` and `clearCoatRoughness` outputs, the iris normal the
  * `tangent` output in the world's axes, a dielectric whose metalness is not read): a pixel of any other
- * (`subsurfaceProfile`, `singleLayerWater`, `thinTranslucent`) is lit as `defaultLit`.
+ * (`subsurfaceProfile`, `thinWater`, `thinTranslucent`) is lit as `defaultLit`.
  */
 export const GRAPH_SHADING_MODELS = {
   unlit: 0,
@@ -61,7 +61,7 @@ export const GRAPH_SHADING_MODELS = {
   hair: 7,
   cloth: 8,
   eye: 9,
-  singleLayerWater: 10,
+  thinWater: 10,
   thinTranslucent: 11,
 } as const
 
@@ -76,20 +76,20 @@ export type GraphOutput = keyof typeof GRAPH_OUTPUTS
  *  `'alphaComposite'` (`decalOutputActive`). */
 export type GraphBlend = AlphaMode | 'alphaComposite' | 'alphaHoldout'
 
-/** The outputs each domain reads: a surface all of them; a light function its emission alone; a
+/** The outputs each domain reads: a surface all of them; a light pattern its emission alone; a
  *  volume its albedo (`baseColor`), its extinction (`subsurfaceColor`) and its
  *  emission; a post-process material the colour of its pixel (`emissive`) and, where it outputs alpha,
  *  its `opacity`; a decal what it lays over a surface (`DECAL_OUTPUTS`). A wire to any other output
  *  is refused. */
 export const DOMAIN_OUTPUTS: Record<MaterialDomain, readonly GraphOutput[]> = {
   surface: Object.keys(GRAPH_OUTPUTS) as GraphOutput[],
-  lightFunction: ['emissive'],
+  lightPattern: ['emissive'],
   volume: ['baseColor', 'subsurfaceColor', 'emissive'],
   postProcess: ['emissive', 'opacity'],
   deferredDecal: DECAL_OUTPUTS,
 }
 
-/** Whether `domain` accepts a graph (`'surface'`, `'lightFunction'`, `'volume'`, `'postProcess'` or
+/** Whether `domain` accepts a graph (`'surface'`, `'lightPattern'`, `'volume'`, `'postProcess'` or
  *  `'deferredDecal'`). */
 export const isGraphDomain = (value: unknown): value is MaterialDomain =>
   (MATERIAL_DOMAINS as readonly unknown[]).includes(value)
@@ -120,7 +120,7 @@ const UNLIT_OUTPUTS: readonly GraphOutput[] = [
   'displacement',
 ]
 
-/** The outputs of the single-layer water's volume, per centimetre for the two coefficients: a surface
+/** The outputs of the thin water's volume, per centimetre for the two coefficients: a surface
  *  whose graph wires any of them is a body of water (`isWaterGraph`). */
 export const WATER_OUTPUTS = [
   'scatteringCoefficients',
@@ -129,7 +129,7 @@ export const WATER_OUTPUTS = [
   'colorScaleBehindWater',
 ] as const satisfies readonly GraphOutput[]
 
-/** Whether a graph's wired outputs make its surface single-layer water: it wires one of the water outputs. */
+/** Whether a graph's wired outputs make its surface thin water: it wires one of the water outputs. */
 export const isWaterGraph = (outputs: Partial<Record<GraphOutput, unknown>> | undefined) =>
   !!outputs && WATER_OUTPUTS.some((name) => outputs[name] !== undefined)
 
@@ -171,7 +171,7 @@ export interface GraphReading {
   readonly translucent?: boolean
   /** Whether the graph wires the shading model: an opaque lit surface then reads its opacity. */
   readonly models?: boolean
-  /** Whether the surface is single-layer water: it reads the water outputs, its refraction and, as the
+  /** Whether the surface is thin water: it reads the water outputs, its refraction and, as the
    *  coverage of its base material over the water, its opacity. */
   readonly water?: boolean
   /** Whether the surface is thin translucent: it reads the thin translucent outputs and its opacity. */
@@ -219,7 +219,7 @@ function surfaceOutputActive(
   // tessellation pushes a surface's points by (the dicing draws them).
   if (OPAQUE_PASS_OUTPUTS.includes(name)) return !translucent && blend !== 'blend'
   // The shading model a pixel picks: the opaque passes shade by it and the transparent pass lights and reflects by it (unlit, hair,
-  // the models the translucency lighting volume lights).
+  // the models the translucent light volume lights).
   if (name === 'shadingModel') return translucent || blend !== 'blend'
   if (name === 'refraction') return translucent || water
   // The opacity of an opaque lit surface is read where its shading model may be another than the

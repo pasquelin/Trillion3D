@@ -23,5 +23,5 @@ test('the schema lists every output with its type and fallback, and what each do
   assert.equal(MATERIAL_GRAPH_SCHEMA.outputs, GRAPH_OUTPUTS)
   assert.deepEqual(MATERIAL_GRAPH_SCHEMA.outputs.baseColor, { type: 'f3', fallback: [0, 0, 0] })
   assert.equal(MATERIAL_GRAPH_SCHEMA.domains, DOMAIN_OUTPUTS)
-  assert.deepEqual(MATERIAL_GRAPH_SCHEMA.domains.lightFunction, ['emissive'])
+  assert.deepEqual(MATERIAL_GRAPH_SCHEMA.domains.lightPattern, ['emissive'])
 })

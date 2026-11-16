@@ -10,7 +10,7 @@ export type HalvedPool = 'geometry' | 'texture' | 'shadow' | 'oit'
  * THE ONE out-of-memory rule of the GPU pools (#483 rule 5): the refused pool is drawn again, by its
  * own rule `draw`, at half the bytes it would have held — the geometry and texture pools
  * (`../../geometry/residency/poolGrants.ts`), the shadow page pool
- * (`../../modules/shadows/vsm/frame/vsmGrant.ts`). At its floor — where half draws no smaller pool: the
+ * (`../../modules/shadows/pagedShadow/frame/pagedShadowGrant.ts`). At its floor — where half draws no smaller pool: the
  * root cover of the geometry, the tails of each texture lane, the eighth of the shadow pages —
  * undefined.
  */

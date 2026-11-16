@@ -18,9 +18,9 @@ import type { ShadowValues } from './shadowOptions.ts'
  *
  * The distance-field cascade is no longer traced on the view (the shadow maps draw every cluster at
  * any distance); it only counts for the edge. It is counted where the view's `shadowFarField` and
- * `distanceFieldShadowing` are on and its `distanceFieldShadowQuality` is above 0, the light's
- * `distanceFieldShadows` is, the scene has distance fields, and the light's
- * `distanceFieldShadowDistance` times the view's `distanceFieldDistanceScale` is past the near
+ * `distanceFieldShadowing` are on and its `fieldShadowQuality` is above 0, the light's
+ * `fieldShadowCascade` is, the scene has distance fields, and the light's
+ * `fieldShadowDistance` times the view's `distanceFieldDistanceScale` is past the near
  * levels' (or above 0, where there is none).
  */
 
@@ -57,13 +57,13 @@ export function sunCascades(
   const reach = view.shadowNearLevels > 0 ? light.shadowDistance * view.shadowDistanceScale : 0
   const nearCount = reach > 0 ? Math.min(light.shadowCascades, view.shadowNearLevels) : 0
   const fieldReach =
-    distanceFields && light.distanceFieldShadows
-      ? light.distanceFieldShadowDistance * view.distanceFieldDistanceScale
+    distanceFields && light.fieldShadowCascade
+      ? light.fieldShadowDistance * view.distanceFieldDistanceScale
       : 0
   const hasField =
     view.shadowFarField &&
     view.distanceFieldShadowing &&
-    view.distanceFieldShadowQuality > 0 &&
+    view.fieldShadowQuality > 0 &&
     (nearCount > 0 ? fieldReach > reach : fieldReach > 0)
   const total = nearCount + (hasField ? 1 : 0)
   const overlap = light.shadowCascadeTransition * view.shadowOverlapScale

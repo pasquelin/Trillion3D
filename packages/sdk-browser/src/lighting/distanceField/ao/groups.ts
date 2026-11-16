@@ -75,7 +75,7 @@ const groupMaker =
   (device: GPUDevice, programs: DfaoPrograms, view: DfaoView): GroupOf =>
   (name, ...entries) =>
     device.createBindGroup({
-      label: `Trillion3D distance-field occlusion ${name}`,
+      label: `Trillion3D field-sky occlusion ${name}`,
       layout: programs.layouts[name],
       entries: [{ binding: B.params, resource: wholeBuffer(view.params) }, ...entries.flat()],
     })

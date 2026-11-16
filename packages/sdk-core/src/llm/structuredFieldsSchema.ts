@@ -1,5 +1,5 @@
 import { ANGULAR_DAMPING, LINEAR_DAMPING, BODY_INSTANCE_DEFAULTS } from '../physics/llm.ts'
-import { CUSTOM_DEPTH_STENCIL_WRITE_MASKS } from '../contracts/customDepthAbi.ts'
+import { MARKED_DEPTH_STENCIL_WRITE_MASKS } from '../contracts/markedDepthAbi.ts'
 import { collisionProperty, shapeProperty } from './bodyCollisionSchema.ts'
 import { num, numberTuple } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
@@ -68,30 +68,30 @@ const shadowShape = (): JsonSchemaProperty => ({
   required: ['bone', 'kind', 'center', 'radius'],
 })
 
-/** An object's structured fields: its stencil mask, its shadow body. Its lighting channels, a set of
+/** An object's structured fields: its stencil mask, its shadow body. Its light groups, a set of
  *  switches its declaration types, are its fields' (`OBJECT_DEFAULTS_SCHEMA.fields`). */
 const objectFields = (): Record<
-  'customDepthStencilWriteMask' | 'shadowCapsules',
+  'markedDepthStencilWriteMask' | 'shadowCapsules',
   JsonSchemaProperty
 > => ({
-  customDepthStencilWriteMask: {
+  markedDepthStencilWriteMask: {
     anyOf: [
       { type: 'string', enum: ['default'], description: 'The whole stencil value.' },
       {
         type: 'integer',
-        enum: CUSTOM_DEPTH_STENCIL_WRITE_MASKS.filter((mask) => mask !== 'default'),
+        enum: MARKED_DEPTH_STENCIL_WRITE_MASKS.filter((mask) => mask !== 'default'),
         description: 'The value under this mask: 255, or one bit.',
       },
     ],
     default: 'default',
     description:
-      "How the object's pixels write `customDepthStencilValue` into the custom stencil, where it is in front among the objects that ask.",
+      "How the object's pixels write `markedDepthStencilValue` into the custom stencil, where it is in front among the objects that ask.",
   },
   shadowCapsules: {
     type: 'array',
     items: shadowShape(),
     description:
-      'The spheres and capsules, fitted to the bones, that cast the capsule shadows of a skinned object; none by default. Written whole.',
+      'The spheres and capsules, fitted to the bones, that cast the body shadows of a skinned object; none by default. Written whole.',
   },
 })
 

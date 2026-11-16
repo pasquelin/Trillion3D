@@ -21,8 +21,8 @@ import {
  *
  * THE METHODS. `reflectionMethod` and `globalIlluminationMethod` name what answers the view's reflections
  * and its indirect diffuse light: `'scene'` (the default) the rays traced through the scene (the reflection
- * trace, the screen probes), `'screen'` the screen-space trace of this file, `'off'` nothing — a reflection
- * method of `'off'` leaves the surfaces the reflection captures and the sky light alone. The scene's method
+ * trace, the view probes), `'screen'` the screen-space trace of this file, `'off'` nothing — a reflection
+ * method of `'off'` leaves the surfaces the cube captures and the sky light alone. The scene's method
  * answers where it is on; the screen-space one answers where the method names it and the scene's does not
  * (`resolveScreenSpaceMethod`): the reflections fall back to the screen from any method but `'off'`, the
  * indirect light only where the method is `'screen'`.
@@ -70,7 +70,7 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
      *  it meets a surface; off, nothing, so a surface reflects the captures and the sky light
      *  alone. Takes one of 'off', 'scene', 'screen', true or false. @defaultValue "scene" */
     reflectionMethod: choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
-    /** What answers the indirect diffuse light: scene (the default), the screen probes and the
+    /** What answers the indirect diffuse light: scene (the default), the view probes and the
      *  world's light; screen, cosine rays marched through the depth the image drew, which read the
      *  last lit image; off, none. Takes one of 'off', 'scene', 'screen', true or false.
      *  @defaultValue "scene" */

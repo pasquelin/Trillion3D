@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { pixelToNdc, transformHomogeneousPoint } from '../../../../math/src/wgsl/projection.ts'
 import { FLAT_INDEX_WGSL } from '../../gpu/dispatch/grid.ts'
-import { HAIR_AABB_PRECISION_SCALE } from './boundsWgsl.ts'
+import { HAIR_BOUNDS_QUANTUM_SCALE } from './boundsWgsl.ts'
 import { HAIR_DEEP_SHADOW_MAX_SLOTS, HAIR_DEEP_SHADOW_TILE_BINS } from './deepShadowMath.ts'
 import { HAIR_MACRO_GROUP_SHIFT } from './materialMath.ts'
 import { HAIR_RIBBON_WGSL, HAIR_VIEW_WGSL, HAIR_VIEW_WORDS } from './ribbonWgsl.ts'
@@ -54,7 +54,7 @@ struct DeepViewInfo{toClipScaledBiased:mat4x4f,toClip:mat4x4f,atlasScaleBias:vec
 @group(0) @binding(3) var<storage,read> macroAabb:array<i32>;
 @group(0) @binding(4) var<storage,read_write> viewInfos:array<DeepViewInfo>;
 @group(0) @binding(5) var<storage,read_write> viewBlocks:array<u32>;
-const PRECISION=${HAIR_AABB_PRECISION_SCALE}.0;
+const PRECISION=${HAIR_BOUNDS_QUANTUM_SCALE}.0;
 const BINS=${BINS}u;
 const SLOTS=${SLOTS}u;
 var<workgroup> binCounts:array<atomic<u32>,${BINS}>;
@@ -364,7 +364,7 @@ fn sampleSoft(position:vec3f,atlas:f32,bias:f32,layers:vec4f,apertureDegrees:f32
  * the world (the visibility's pixel centre at its depth) is carried into the slot's view, into the atlas's texels
  * by the tile's scale and bias, and the hair count is read by the kernel `kernelType` (0 and 4 none: a count of
  * nothing, 1 the 2x2 filter, 2 the wide one, 3 the soft one), less a bias of the first layer's depth times
- * `depthBiasScale`, times `densityScale`; the visibility is 1. A sample whose lighting channels the light
+ * `depthBiasScale`, times `densityScale`; the visibility is 1. A sample whose light groups the light
  * does not share gets nothing (the reference first leaves out a pixel the opaque surfaces' shadow of the light
  * wholly took; that light is nil at the sample whatever the mask, so the test is not made). The word is the voxel transmittance's (`packMask`).
  */

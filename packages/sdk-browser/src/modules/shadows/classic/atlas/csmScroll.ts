@@ -16,7 +16,7 @@ export type CascadeCacheMode =
   /** The cache is drawn again with the static casters, then copied, then the movable casters drawn. */
   | 'refresh'
 
-/** The settings that choose the mode (`r.Shadow.CSMCaching` as `enabled`, `r.Shadow.CSMScrollingOverlapAreaThrottle`, `r.Shadow.MaxCSMScrollingStaticShadowSubjects`). */
+/** The settings that choose the mode ( as `enabled`). */
 export interface CascadeCacheSettings {
   readonly enabled: boolean
   readonly overlapAreaThrottle: number

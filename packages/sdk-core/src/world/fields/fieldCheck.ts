@@ -9,7 +9,7 @@
  * colour's channels'; a set of switches is checked as its member checks it (`isSwitchSet`); a value
  * none of its field's is refused with a `TypeError` naming the field and what it takes, before
  * anything is written or made — as Unreal refuses a name its enum holds none of
- * (`FEnumProperty::ImportText_Internal`), never clamped. A colour is read once, into one held aside
+ *never clamped. A colour is read once, into one held aside
  * (`checkedColour`). In the CDN core, beside the makers that read it; the names a write by name
  * refuses and its writes are the fields family's (`fieldWrite.ts`).
  */
@@ -73,7 +73,7 @@ function isColour(value: unknown) {
 }
 
 /** Whether `value` is one a field of kind `kind` takes: a set of switches as its member checks it
- *  (`isSwitchSet`, an object's `lightingChannels`). */
+ *  (`isSwitchSet`, an object's `lightGroups`). */
 function fits(kind: Kind, value: unknown): boolean {
   if (kind === 'color') return isColour(value)
   if (typeof kind === 'string')
@@ -251,8 +251,8 @@ const ownerType = (owner: object): FieldOwner | undefined =>
 /**
  * Checks each key of an animation of `owner`'s field `field` — every `stride`-th of `values` from
  * `at` — as a write of the field checks it, with its very error, once, when the animation is bound:
- * what lets each of its frames write the field's store unchecked (`storeOf`), as Unreal's sequencer
- * and anim graph set a property without its editor's metadata. A field no write by name takes is
+ * what lets each of its frames write the field's store unchecked (`storeOf`), as Unreal's sequence player
+ * and animation graph set a property without its editor's metadata. A field no write by name takes is
  * the animation's own to read.
  */
 export function checkKeys(

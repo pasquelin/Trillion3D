@@ -1,13 +1,13 @@
 // The distance fields' objects are listed for a view by their draw distances as the cut culls
 // them: at the view distance's scale (the reference's `MaxCullDistance * ViewDistanceScale`,
-// `DistanceFieldObjectManagement.cpp`), and a copy of a model's instances that fades at its whole
+//), and a copy of a model's instances that fades at its whole
 // copy's centre (`copyCullWgsl.ts`), its bounds centred there and grown to hold its mesh; an
 // instance's distances only while the host keeps their cull on (`cutDrawDistanceCulling`). The
 // shadows, the occlusion and the meshes' trace of a copy then last as long as the copy is drawn,
 // every mesh of it at one point.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE } from './layout.ts'
 import { recordWords, writeObjectRecord, type ObjectSource } from './objectRecords.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
@@ -21,7 +21,7 @@ const field = {
   max: [1, 4, 1],
   mostlyTwoSided: false,
   mips: [{ indirectionSize: [8, 8, 8] }],
-} as unknown as MeshDistanceField
+} as unknown as MeshField
 const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, -30, 1]
 
 /** The records of `source`, as floats. */
