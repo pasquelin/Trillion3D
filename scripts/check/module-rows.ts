@@ -182,7 +182,7 @@ export const MODULES = [
   // them (`skyAo/`) and the instruments' debug lines (`debugLines/`).
   {
     name: 'hair',
-    folders: ['packages/sdk-browser/src/hair/', 'packages/sdk-core/src/hair/'],
+    folders: ['packages/sdk-browser/src/modules/hair/', 'packages/sdk-core/src/hair/'],
     held: true,
   },
 ] as const satisfies readonly BorderedModule[]

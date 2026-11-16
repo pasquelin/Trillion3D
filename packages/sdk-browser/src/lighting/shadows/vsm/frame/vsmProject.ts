@@ -60,7 +60,7 @@ import {
   type MaskContributor,
   type MaskDenoise,
 } from './maskContributors.ts'
-import { hairSurfaceShadow } from '../../../../hair/engine.ts'
+import { hairSurfaceShadow } from '../../../../modules/hair/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import { followVsmDescentPeak, noteVsmRequestSet } from '../traversal/requests.ts'
 import {

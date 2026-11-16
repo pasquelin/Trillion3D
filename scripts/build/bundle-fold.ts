@@ -51,7 +51,7 @@ export const FAMILY_MODULES = {
   subsurface: ['sdk-browser/src/modules/subsurface/subsurfaceCode.js'],
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
   water: ['sdk-browser/src/modules/water/passes/waterCode.js'],
-  hair: ['sdk-browser/src/hair/hairCode.js'],
+  hair: ['sdk-browser/src/modules/hair/hairCode.js'],
   debugViews: ['sdk-browser/src/diagnostic/views/debugViewsCode.js'],
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/modules/audio/audioCode.js'],

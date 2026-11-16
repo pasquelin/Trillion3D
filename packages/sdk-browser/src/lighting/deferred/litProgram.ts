@@ -334,10 +334,10 @@ function litCalls(p: LitState) {
   }
 }
 
-/** The calls of a lit program the pass that lights the strands' samples reads (`../../hair/hairLightPass.ts`). */
+/** The calls of a lit program the pass that lights the strands' samples reads (`../../modules/hair/hairLightPass.ts`). */
 function hairCalls(p: LitState) {
   return {
-    /** What the pass that lights the strands' samples is made over (`../../hair/hairLightPass.ts`): the layouts of its group 0 —
+    /** What the pass that lights the strands' samples is made over (`../../modules/hair/hairLightPass.ts`): the layouts of its group 0 —
      *  the local lights' with the clouds' shade for the lights, the indirect pass's for the sky light —, and what its
      *  program is made from. Its groups follow the last `bind` (`hairGroup`, `hairSkyGroup`). */
     hair: {
