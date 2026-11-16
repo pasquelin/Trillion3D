@@ -204,9 +204,9 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  *   image (`z`, 1 or 0: the history update's box then takes another surface's sample toward the
  *   kernel's centre, by the share of the pixel its own surface cannot cover, `otherSurface`,
  *   `boxedTowardCentre`, `resolveWgsl.ts`), and the whole histories beyond one a still pixel's
- *   history may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`), on every image.
- *   The first three 0 on an image the velocity stage found still (`Velocity.still`): every pass then
- *   reads the dilated vector alone.
+ *   history may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`). All 0 on an
+ *   image the velocity stage found still (`Velocity.still`): every pass then reads the dilated vector
+ *   alone, and every history weighs one whole history at most.
  */
 export const TAA_VIEW_WGSL = wgslBlock('TAA_VIEW_WGSL', [], TAA_VIEW.wgsl)
 

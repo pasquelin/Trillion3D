@@ -40,8 +40,9 @@ test('a still image tells its view settled once still as many images in a row as
   const settledOf = (uniform: Float32Array | null) =>
     new Uint32Array(uniform!.buffer, uniform!.byteOffset)[TAA_VIEW.at.draws + 2]
   selection.posesMoving = false
-  // The view forgets at the reach its still images give it (`taaForgettingImages`): 231 images here.
-  const words = Array.from({ length: 300 }, () => settledOf(frame(true)))
+  // A still image weighs one whole history: the view forgets as a history of one does
+  // (`taaForgettingImages`).
+  const words = Array.from({ length: 200 }, () => settledOf(frame(true)))
   const forgotten = taaForgettingImages(temporal.frame, 64, 64)
   assert.ok(forgotten + 2 < words.length, `${forgotten} images to forget`)
   assert.ok(
