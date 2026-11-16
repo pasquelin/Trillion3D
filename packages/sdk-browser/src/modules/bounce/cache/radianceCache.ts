@@ -3,7 +3,7 @@ import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceL
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { ledgerAdmitted } from '../../../gpu/core/deviceLedger.ts'
 import { refusalNow } from '../../../gpu/core/refusal.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import {
   dropMarks,
   dropTemp,
@@ -202,9 +202,13 @@ function kernelsFor(state: CacheState, light: LightAtlasFormat) {
   return undefined
 }
 
-/** The maps of `old` destroyed once the image that names them is submitted. */
-const giveBack = (device: GPUDevice, old: CacheStorage) =>
-  retire(device, { destroy: () => destroyCacheStorage(old) })
+/** The maps of `old` retired whole with their bytes (`retireDisposable`): destroyed once the image that names them is submitted,
+ *  given back to the budget's admissions at once. */
+const giveBack = (state: CacheState, old: CacheStorage) =>
+  retireDisposable(state.device, {
+    bytes: cacheBytes(old.shape, state.wiring.slots),
+    dispose: () => destroyCacheStorage(old),
+  })
 
 /** The storage for maps of the shape `shape`: the one held unless `remake` asks for new maps, else made — where the device's budget
  *  leaves room, the maps held and the atlases of their frames counted as given back. */
@@ -222,7 +226,7 @@ function ensure(state: CacheState, shape: CacheShape, remake = false) {
       extent: cacheExtent(cacheFinalSide(shape.resolution, shape.mipmaps), wiring.slots),
     },
   ])
-  if (tooWide && old) giveBack(device, old)
+  if (tooWide && old) giveBack(state, old)
   const { value, why } = tooWide
     ? { value: undefined, why: tooWide }
     : ledgerAdmitted(device, {
@@ -232,7 +236,7 @@ function ensure(state: CacheState, shape: CacheShape, remake = false) {
             (state.temp?.bytes ?? 0) +
             (state.traceAtlas?.bytes ?? 0),
           dispose: () => {
-            giveBack(device, old)
+            giveBack(state, old)
             dropTemp(state)
           },
         },
@@ -256,7 +260,7 @@ function ensure(state: CacheState, shape: CacheShape, remake = false) {
 /** The maps given back: destroyed once the image that names them is submitted. */
 function release(state: CacheState) {
   dropTemp(state)
-  if (state.storage) giveBack(state.device, state.storage)
+  if (state.storage) giveBack(state, state.storage)
   releaseHitLit(state)
   state.litWord = undefined
   state.litWanted = false
