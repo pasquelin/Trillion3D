@@ -221,6 +221,22 @@ test('on after the first image: its programs swapped in, no frame held, the ligh
   assert.equal(landings(), 2, 'nothing more told')
 })
 
+// Caught: each reader of a frame resolving the lightmap again — the gate, the programs, the cells
+// near the eye (`update`), four times an image.
+test('the lightmap is resolved once a frame for every pass that reads it, anew after a stop', async (t) => {
+  const world = bakedWorld(t)
+  const session = await world.open()
+  await settleImages(session)
+  const { rt } = session
+  const device = rt.gpu.device!
+  const made = rt.volumetricLightmap!.gpu!
+  const update = t.mock.method(made, 'update')
+  for (let read = 0; read < 3; read++) assert.equal(volumetricLightmapOf(rt, device), made)
+  assert.equal(update.mock.callCount(), 1, 'its cells followed once')
+  world.modules.page.set('bakedLight', false)
+  assert.equal(volumetricLightmapOf(rt, device), undefined, 'none read once stopped, same frame')
+})
+
 test("the lightmap never leaves the image when the shadows' code arrives after the first image", async (t) => {
   const served = servedFamily('shadows', loadShadowsCode)
   t.after(served.restore)

@@ -42,16 +42,47 @@ export interface VolumetricLightmapFrameState {
 
 type Rt = WebgpuPagesRuntime
 
-/** The settings of each runtime, resolved once for a frame (`run.frame`). */
-const resolved = new WeakMap<object, { frame: number; settings: VolumetricLightmapValues }>()
+/** What each runtime's frame (`run.frame`) resolved once: the settings, and the lightmap its passes read
+ *  (`volumetricLightmapOf`), forgotten by a stop or a close (`forgetLightmapRead`). */
+interface Resolved {
+  frame: number
+  settings: VolumetricLightmapValues
+  readFrame: number
+  lightmap: VolumetricLightmapGpu | undefined
+}
+const resolved = new WeakMap<object, Resolved>()
+
+/** `rt`'s record of what its frame resolved, made at its first ask. */
+function resolvedOf(rt: Rt) {
+  let record = resolved.get(rt)
+  if (!record)
+    resolved.set(
+      rt,
+      (record = {
+        frame: -1,
+        settings: {} as VolumetricLightmapValues,
+        readFrame: -1,
+        lightmap: undefined,
+      }),
+    )
+  return record
+}
+
+/** The lightmap `rt`'s frame read let go (a stop, a close): read anew at the next ask, and its
+ *  resources and data no longer held by the record. */
+function forgetLightmapRead(rt: Rt) {
+  const record = resolved.get(rt)
+  if (!record) return
+  record.readFrame = -1
+  record.lightmap = undefined
+}
 
 /** One setting read as written now, outside any frame: never the frame's reading (`settingsOf`). */
 const readNow = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
 
 /** The lightmap's settings as `rt`'s frame reads them, resolved once for it. */
 function settingsOf(rt: Rt) {
-  let held = resolved.get(rt)
-  if (!held) resolved.set(rt, (held = { frame: -1, settings: {} as VolumetricLightmapValues }))
+  const held = resolvedOf(rt)
   if (held.frame !== rt.run.frame) {
     resolveSettingsInto(VOLUMETRIC_LIGHTMAP_RULES, rt.context, held.settings)
     held.frame = rt.run.frame
@@ -122,8 +153,20 @@ function lightmapProgramsReady(rt: Rt, device: GPUDevice, held: VolumetricLightm
 
 /** The lightmap on the GPU where the baked light module runs, the session has one, the `volumetricLightmap` setting is on,
  *  the device made its textures and the programs that read it are compiled (`lightmapProgramsReady`); none otherwise. A
- *  session that holds none while the module runs again asks its file. */
+ *  session that holds none while the module runs again asks its file. Resolved once a frame (`run.frame`) for every pass
+ *  that reads it — the lighting's gather, the capsule shadows, the fog's static term, the strands' static light —, read
+ *  anew after a stop or a close (`forgetLightmapRead`). */
 export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
+  const record = resolvedOf(rt)
+  if (record.readFrame !== rt.run.frame) {
+    record.lightmap = lightmapNow(rt, device)
+    record.readFrame = rt.run.frame
+  }
+  return record.lightmap
+}
+
+/** The lightmap `volumetricLightmapOf` answers, resolved now: the gate, the programs, the cells near the eye loaded. */
+function lightmapNow(rt: Rt, device: GPUDevice) {
   const { context } = rt
   if (!bakedLightRuns(context)) return undefined
   const data = context.volumetricLightmapData
@@ -140,9 +183,10 @@ export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
 }
 
 /** Frees the lightmap of `rt`. */
-export function disposeVolumetricLightmap(rt: Pick<Rt, 'volumetricLightmap'>) {
+export function disposeVolumetricLightmap(rt: Rt) {
   rt.volumetricLightmap?.gpu?.dispose()
   rt.volumetricLightmap = undefined
+  forgetLightmapRead(rt)
 }
 
 /** The baked light module stopped: the lightmap read let go — the reader forgotten, a read under way aborted, the layers
@@ -159,6 +203,7 @@ function stopBakedLight(rt: Rt) {
   context.readVolumetricLightmapCell = undefined
   const made = rt.volumetricLightmap?.gpu
   rt.volumetricLightmap = undefined
+  forgetLightmapRead(rt)
   // A device lost meanwhile names nothing any more: what was made goes at once, its cells' reads
   // under way aborted with it, and the spheres' block too.
   const { device } = gpu
