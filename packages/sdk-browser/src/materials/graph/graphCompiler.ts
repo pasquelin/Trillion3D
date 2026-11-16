@@ -4,6 +4,7 @@ import { families } from '../../session/host/families.ts'
 import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 
 /**
  * THE ONE DOOR TO THE MATERIAL GRAPH'S COMPILER for the passes that compile a graph they draw: a
@@ -19,7 +20,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
  * graph's: nothing is kept nor named of the graph, drawn meanwhile as one with no graph is, and the
  * round that lands compiles it. The surfaces wait for the round under way where they are first read
  * — the preparation (`graphsArriving`, `../../frame/prepare/preparePages.ts`), an object joining
- * (`../../placement/append/classGate.ts`) —; a surface read while it is absent has no program
+ * (`../../placement/append/webgpuAppend.ts`, `joinWebgpuSource`) —; a surface read while it is absent has no program
  * (`programOf`), its record and rows held where it wore one, written again once it arrived
  * (`../table/materialHold.ts`, `compilerHolds`); the other domains draw without their graph
  * meanwhile; its arrival draws the view again (`askGraphCompiler`). A compile reached while it is
@@ -61,6 +62,14 @@ export function graphsArriving(graphs: Iterable<MaterialGraph | undefined>) {
         ? families.materialGraph.settled()
         : undefined
   return undefined
+}
+
+/** The graphs the surfaces of `draws` wear, one declaration or each of a list: what a session's
+ *  preparation, and a source joining it, fetch the compiler for before they read them. */
+export function* drawnGraphs(draws: readonly Pick<DrawSource, 'declaration'>[]) {
+  for (const { declaration } of draws)
+    if (Array.isArray(declaration)) for (const surface of declaration) yield surface.graph
+    else yield declaration.graph
 }
 
 /** The runtimes told of the compiler's arrival: one telling each, whatever asks it after. */

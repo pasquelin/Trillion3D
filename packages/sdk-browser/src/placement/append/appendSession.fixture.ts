@@ -20,6 +20,7 @@ import { addWebgpuPlacements } from './webgpuAppend.ts'
 import { startGrownCut } from '../growth/grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import type { Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 
@@ -100,11 +101,11 @@ export async function session(
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0
   /** `count` placements of a new mesh joined, of the primitive `brings` (the held one by default),
-   *  of the session's geometry or, `own`, of a geometry of its own. */
-  const join = async (count: number, brings?: Primitive, own = false) => {
+   *  of the session's geometry or, `own`, of a geometry of its own, wearing `wears` where given. */
+  const join = async (count: number, brings?: Primitive, own = false, wears?: PageSurface) => {
     const added = G.mesh(
       own ? triangleGeometry() : geometry,
-      G.basicSurface({ color: 0x00ff00 + ++made, side: G.DOUBLE_SIDE }),
+      wears ?? G.basicSurface({ color: 0x00ff00 + ++made, side: G.DOUBLE_SIDE }),
     )
     const rows = rowsOf(count)
     const ranks = { meshes: brings?.mesh ?? 7, primitives: 0, placements: rows }
