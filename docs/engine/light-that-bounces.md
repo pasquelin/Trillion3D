@@ -243,8 +243,10 @@ The memory of the light, in ten lines (#1598):
   one with no images or a mover's word. No hit is weighed against the history's: a texel's nearest
   hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant
   it ranged past a quarter of its distance from image to image, which dropped a still direction's
-  history every few images. A probe on a mover itself (its own speed) marks nothing and
-  keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. A texel no ray fell
+  history every few images. A probe on a mover itself (its own speed) reads its history whatever
+  the marks and keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. It
+  writes every direction a mover's, so the image it stops its history is dropped: kept as a still
+  one's, a stopped block's own lit face took 7 to 10 images to settle (#1598). A texel no ray fell
   in keeps its history's light and hit; one with neither knows nothing. The importance sampling
   reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
   largest pdf (`SP_MOVER_FIRST`) and is traced first. Cost: one pass over the probes' texels, four

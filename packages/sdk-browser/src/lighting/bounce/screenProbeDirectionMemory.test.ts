@@ -157,15 +157,19 @@ test('a direction no mover touches averages as many images as a pixel’s histor
   assert.ok(variance > 0.8 * expected && variance < 1.25 * expected, `${variance} for ${expected}`)
 })
 
-test('a probe on a mover keeps no mark: its directions follow their hits alone, seven images at most', () => {
-  const held = (images: number): Texels => new Map([['0,0', [0, 0, 0, HIT + images]]])
-  const moving = (images: number) =>
-    image(() => [1, 1, 1, -CODE], held(images), { speed: 0.03 }).history.get('0,0')!
-  const word = moving(6)
-  assert.ok(word[3]! > 0, 'no mark')
-  assert.equal(word[3]! & 15, 7, 'seven images')
-  assert.ok(Math.abs(word[0]! - 1 / 7) < 1e-12, 'the new light at a seventh')
-  assert.equal(moving(7)[3]! & 15, 7, 'held to seven')
+test('a probe on a mover reads its marked history, seven images at most, marks every direction, and drops it all where it stops', () => {
+  const held = (images: number): Texels => new Map([['0,0', [0, 0, 0, -(HIT + images)]]])
+  const moving = (images: number, fresh: number) =>
+    image(() => [1, 1, 1, fresh], held(images), { speed: 0.03 }).history.get('0,0')!
+  for (const fresh of [-CODE, CODE]) {
+    const word = moving(6, fresh)
+    assert.ok(word[3]! < 0, `a mover's, its ray ${fresh < 0 ? 'moving' : 'still'} against it`)
+    assert.equal(-word[3]! & 15, 7, 'seven images')
+    assert.ok(Math.abs(word[0]! - 1 / 7) < 1e-12, 'the new light at a seventh')
+  }
+  assert.equal(-moving(7, CODE)[3]! & 15, 7, 'held to seven')
+  const stopped = image(() => [0.5, 0.5, 0.5, CODE], new Map([['0,0', moving(6, CODE)]]))
+  assert.deepEqual(stopped.filtered.get('0,0'), [0.5, 0.5, 0.5, CODE], 'stopped: its light alone')
 })
 
 test('a texel no ray fell in keeps its history’s hit and mixes its none in; with no history it knows nothing', () => {

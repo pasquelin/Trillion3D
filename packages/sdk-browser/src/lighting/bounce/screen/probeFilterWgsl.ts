@@ -80,8 +80,10 @@ fn spWordMover(word:f32)->bool{return word<0.0;}`,
  * composite's noise lands in it, over a texel of the octahedron's breadth, and on any surface seen aslant it ranged
  * past a quarter of its distance from image to image — a still direction lost its history at every few images and
  * a still wall boiled. What moves is told by the marks. The marks are a still probe's (its surface's speed none); a
- * probe on a mover sees the still world move against it at every ray: it keeps no mark, `SP_MOVING_IMAGES` images
- * at most.
+ * probe on a mover sees the still world move against it at every ray: it reads its history whatever the marks,
+ * `SP_MOVING_IMAGES` images at most, and marks every direction it writes a mover's — the light it kept was seen from
+ * the places it went through, so the image it stops its history is dropped (#1598: kept as a still one's, the stopped
+ * block's own lit face took seven to ten images to settle).
  * The new light enters at the engine's accumulation share of the images the history holds, the weighed mean of the
  * neighbours read (`accumulationShare`), held to the pixels' longest (`sp.counts.x`,
  * `screenProbeMaxFramesAccumulated`): a still direction averages as many images as a pixel's history did. A texel
@@ -194,7 +196,7 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
  let probe=spFilterProbes[(atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x];
  let code=abs(fresh.w);
  let hit=floor(code*0.5);
- // A probe whose surface does not move marks a direction a mover met; one on a mover keeps none.
+ // A probe whose surface does not move drops a direction a mover met; one on a mover reads its history whatever the marks.
  let marks=probe.speed==0.0;
  let mover=marks&&fresh.w<0.0;
  var out=vec4f(fresh.rgb,code);
@@ -213,7 +215,8 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   }
  }
  textureStore(filtered,vec2i(id),out);
- textureStore(historyOut,vec2i(id),vec4f(light,spHistoryWord(kept,images,mover)));
+ // A probe on a mover writes every direction a mover's: its history is dropped the image it stops.
+ textureStore(historyOut,vec2i(id),vec4f(light,spHistoryWord(kept,images,mover||!marks)));
 }
 @compute @workgroup_size(8,8)
 fn probeFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_index) lane:u32){

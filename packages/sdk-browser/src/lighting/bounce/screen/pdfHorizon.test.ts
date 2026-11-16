@@ -108,7 +108,7 @@ test('the rays give a texel whose ray no pixel asks no probability, whatever its
     rays,
     /if\(live\)\{ray=equalAreaDecode\(\(vec2f\(t\)\+blueNoiseVec2\(spProbeTile\(index,probePixels\[index\]\),sp\.mode\.w\)\)\/f32\(SP_TRACE\)\);\}/,
   )
-  assert.match(rays, /pdf=spRayPdf\(index,t,ray,lit,share,kept\.mover\);/)
+  assert.match(rays, /pdf=spRayPdf\(index,t,ray,lit,share,kept\.mover&&probe\.speed==0\.0\);/)
   assert.match(data, /let ball=spPdfBallWords\(centre,partial\[0\]\[0\],totals\[14\]>0\.0\);/)
   assert.match(
     data,
