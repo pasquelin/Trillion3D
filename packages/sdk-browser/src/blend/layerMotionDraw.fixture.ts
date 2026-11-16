@@ -29,7 +29,6 @@ import {
   heldLayerMotion,
   layerMotionThisImage,
 } from './layerMotionHeld.ts'
-import { viewKey } from '../frame/backend/state/viewKey.ts'
 import { BLEND_LAYER_MOTION_PASS, TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import type { DrawViews } from './expand/expansionViews.ts'
 import type { RankedPipelines } from './stagePipelines.ts'
@@ -190,7 +189,7 @@ export function layerMotionScene(
       const result = {
         motionPasses: offsets(BLEND_LAYER_MOTION_PASS),
         colourPasses: offsets(TRANSPARENTS_PASS),
-        view: held(heldLayerMotion.get(viewKey(rt.gpu))?.view),
+        view: held(heldLayerMotion.get(rt.gpu)?.view),
         written: viewWrites(writes),
         followed: layerMotionThisImage(rt) !== undefined,
       }
