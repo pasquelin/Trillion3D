@@ -74,7 +74,6 @@ import { atlasCompression } from './compress.ts'
 import { createCaptureKernels, type CaptureKernels, type CaptureSettings } from './copy.ts'
 import { createAtlasViewer, type AtlasViewer } from './debug.ts'
 import { ATLAS_VIEWS } from './debugWgsl.ts'
-import { sceneDebugAsked } from './sceneDebug/views.ts'
 import { createSurfaceFeedback, type SurfaceFeedback } from './feedbackBuffer.ts'
 import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
 import {
@@ -96,7 +95,7 @@ import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
 import { landedSoFar, surfacesChanged } from './surfacesChanged.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
-import { instrumentsRuns } from '../../modules/instruments/world/engine.ts'
+import { surfaceCacheViewsAsked } from '../../modules/instruments/engine.ts'
 
 /**
  * THE SURFACE CACHE IN THE FRAME. A session whose cache carries the meshes' cards
@@ -314,14 +313,6 @@ export function surfaceHitReads(
   return into
 }
 
-/** Whether the debug views' row draws the cache's tables and boxes over the image (`sceneDebugAsked`): none while the
- *  instruments module is off (`instrumentsRuns`), which draws no debug view, so the cache neither keeps its atlases nor
- *  draws the image again for them. */
-const sceneViewsShown = (
-  rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>,
-  settings: SurfaceCacheSettings,
-) => instrumentsRuns(rt.context) && sceneDebugAsked(settings, rt.run.diagnostic)
-
 /** Whether the cache has work left or an atlas view is shown: a frame that is still is not held. The view
  *  follows the cache's own clocks — the age of a page —, which an image advances. */
 export const surfaceCacheBusy = (
@@ -329,7 +320,7 @@ export const surfaceCacheBusy = (
 ) =>
   !!rt.surfaceCache?.busy ||
   atlasViewOf(rt.run.diagnostic) !== undefined ||
-  (!!rt.surfaceCache && sceneViewsShown(rt, rt.surfaceCache.settings))
+  (!!rt.surfaceCache && surfaceCacheViewsAsked(rt, rt.surfaceCache.settings))
 
 /** What keeps the cache busy, term by term (`closeImage`, `updateImage`), for a trace: the capture's programs, the requests the last
  *  image left (mesh cards to add, locked cards to update, high-resolution pages to add), the cards' asks and what they are owed, the pages it asked again, and the diagnostic
@@ -640,7 +631,8 @@ export function encodeSurfaceCache(
   const state = stateOf(rt, device)
   if (!state) return
   resolveSurfaceCacheSettings(rt.context, screenProbeSettingsOf(rt).level, state.settings)
-  const shown = atlasViewOf(rt.run.diagnostic) !== undefined || sceneViewsShown(rt, state.settings)
+  const shown =
+    atlasViewOf(rt.run.diagnostic) !== undefined || surfaceCacheViewsAsked(rt, state.settings)
   if (!state.demanded && !shown) {
     if (state.atlases) release(state)
     return

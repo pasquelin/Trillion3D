@@ -23,9 +23,11 @@ import { oitDebugAsked } from '../../blend/oit/oitDebug.ts'
 import { instrumentsRuns } from './world/gate.ts'
 import { showsClusterStats } from '../../lighting/shadows/vsm/throttleRules.ts'
 import { readScreenProbeSetting } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { SurfaceCacheSettings } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import {
   PROBE_DEBUG_FIELDS,
   probeDebugAsked,
+  probeSceneTraced,
   type ProbeDebugValues,
 } from '../../lighting/surfaceCache/sceneDebug/probeTables.ts'
 import {
@@ -33,6 +35,41 @@ import {
   sceneDebugAsked,
   type SceneDebugSettings,
 } from '../../lighting/surfaceCache/sceneDebug/views.ts'
+
+/** Whether the session's views may draw a debug view over the image: the instruments module runs
+ *  (`instrumentsRuns`, its world's word). The one gate of every reader that works for the views
+ *  alone — the row (`debugViewsWanted`), its code's encode and submit (`./debugViewsCode.ts`), the
+ *  surface cache's redraw and keep for its views (`surfaceCacheViewsAsked`), the scene view's keep
+ *  of the scene trace (`sceneVisualizeTraced`) and the eye's mark (`eyeMarkAsked`): off, none of
+ *  them wants anything, whatever the mode and the settings say. Allocation-free. */
+export const debugViewsDrawn = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
+  instrumentsRuns(rt.context)
+
+/** Whether the debug views draw the surface cache's tables and boxes over the image, by the
+ *  cache's own `settings` (`sceneDebugAsked`): what keeps the cache drawn again and its atlases
+ *  kept for them (`lighting/surfaceCache/frame.ts`). */
+export const surfaceCacheViewsAsked = (
+  rt: Pick<WebgpuPagesRuntime, 'context' | 'run'>,
+  settings: SurfaceCacheSettings,
+) => debugViewsDrawn(rt) && sceneDebugAsked(settings, rt.run.diagnostic)
+
+/** Whether the scene view is shown with the world's probes as its far light
+ *  (`visualizeSceneTraceRadianceCache`): the probes round the eye are then asked for
+ *  (`lighting/surfaceCache/sceneDebug/eyeMarker.ts`). */
+export const eyeMarkAsked = (rt: WebgpuPagesRuntime) =>
+  debugViewsDrawn(rt) &&
+  rt.run.diagnostic === 'scene-visualization' &&
+  probeValuesOf(rt).visualizeSceneTraceRadianceCache
+
+/** Whether this image's scene view traces its rays through the scene's triangles
+ *  (`visualizeHardwareRayTracing`, `probeSceneTraced`): the main view shows it, in a mode that
+ *  draws the scene. The lighting then keeps the scene trace for the image (`sceneRaysOf`) as it
+ *  does for the probes' rays (`lighting/surfaceCache/lighting/frame.ts`). Allocation-free: asked at
+ *  every lit image, whatever the world says. */
+export const sceneVisualizeTraced = (rt: WebgpuPagesRuntime) =>
+  rt.views.active === rt.views.main &&
+  debugViewsDrawn(rt) &&
+  probeSceneTraced(probeValuesOf(rt), rt.run.diagnostic)
 
 /** The shadow casters view (`virtual-shadow-map-shadow-casters`): the boxes and the false colour
  *  of the placements the shadows keep (`lighting/shadows/vsm/debug/casterBounds.ts`). */
@@ -137,10 +174,10 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
  * views. A SUPERSET of what the code draws: each view draws only where its own further conditions
  * hold — a display, the resources it reads made, its programs compiled —, and gives back what it
  * holds where it is not asked, which a code absent never made. None while the instruments module
- * is off (`instrumentsRuns`), whatever the mode and the settings say. Allocation-free.
+ * is off (`debugViewsDrawn`), whatever the mode and the settings say. Allocation-free.
  */
 export function debugViewsWanted(rt: WebgpuPagesRuntime) {
-  if (!instrumentsRuns(rt.context)) return false
+  if (!debugViewsDrawn(rt)) return false
   return (
     shadowCastersAsked(rt) ||
     clipmapVirtualSpaceAsked(rt) ||

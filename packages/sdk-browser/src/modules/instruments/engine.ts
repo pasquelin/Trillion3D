@@ -15,12 +15,15 @@ export {
   clipmapVirtualSpaceAsked,
   cloudShadowMapAsked,
   cloudSkyMapAsked,
+  eyeMarkAsked,
   globalFieldStatsAsked,
   lightGridMode,
   lightProfileAtlasAsked,
   rectLightAtlasAsked,
+  sceneVisualizeTraced,
   shadowCastersAsked,
   shownClipmapStats,
+  surfaceCacheViewsAsked,
   translucencyVolumeTableAsked,
 } from './wanted.ts'
 

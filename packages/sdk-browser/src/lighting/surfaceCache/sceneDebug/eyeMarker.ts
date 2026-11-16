@@ -5,8 +5,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { PoolMarker } from '../../bounce/pool/marks.ts'
 import { markPoint } from '../../bounce/pool/poolMarkWgsl.ts'
-import { screenProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
-import { instrumentsRuns } from '../../../modules/instruments/world/engine.ts'
+import { eyeMarkAsked } from '../../../modules/instruments/engine.ts'
 
 const GRID = 0
 const MARKS = 1
@@ -41,13 +40,6 @@ const kernel = oncePerDevice((device: GPUDevice) => {
   return { layout, stages }
 })
 
-/** @internal Whether the scene view is shown with the world's probes as the far light: the probes round the eye are then
- *  asked for. Never while the instruments module is off (`instrumentsRuns`): the debug views' row then draws no scene view. */
-export const eyeMarkAsked = (rt: WebgpuPagesRuntime) =>
-  instrumentsRuns(rt.context) &&
-  rt.run.diagnostic === 'scene-visualization' &&
-  screenProbeSettingsOf(rt).values.visualizeSceneTraceRadianceCache
-
 /**
  * THE MARK OF THE CELLS ROUND THE EYE (`PoolMarker`), while the scene view reads the world's probes as its far light
  * (`visualizeSceneTraceRadianceCache`): so that the probes the view interpolates exist even where no surface of the image stands near
@@ -58,7 +50,12 @@ export function eyeMarker(rt: WebgpuPagesRuntime): PoolMarker {
   return {
     mark(pass, grid, marks) {
       const device = rt.gpu.device
-      if (!device || !eyeMarkAsked(rt)) return
+      if (!device || !eyeMarkAsked(rt)) {
+        // Not asked: the group and the pool's buffers it names are let go, made again at the
+        // next ask — never kept for a view that no longer shows, nor for buffers the pool replaced.
+        held = undefined
+        return
+      }
       const made = kernel(device)
       if (!made.stages.ready) return
       if (held?.grid !== grid || held.marks !== marks)

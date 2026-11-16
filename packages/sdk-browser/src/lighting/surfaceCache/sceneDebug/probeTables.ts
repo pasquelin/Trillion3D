@@ -1,6 +1,10 @@
 import type { ScreenProbeValues } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
-import { VISUALIZE_MODE, VISUALIZE_SCENE_ALIASES } from '../visualizeModes.ts'
+import {
+  VISUALIZE_HISTORY_MODES,
+  VISUALIZE_MODE,
+  VISUALIZE_SCENE_ALIASES,
+} from '../visualizeModes.ts'
 import type { PoolStats } from '../../bounce/pool/marks.ts'
 import {
   INTEGRATE_TILE_COUNTS_AT,
@@ -161,6 +165,19 @@ const asked = {} as Omit<ProbeDebug, 'cursor'>
  *  row wants (`../../../modules/instruments/wanted.ts`), each image. */
 export const probeDebugAsked = (values: ProbeDebugValues, mode: DiagnosticMode) =>
   probeDebugShown(fillProbeDebug(asked, values, mode))
+
+/** Whether the scene view is shown by `values` or the mode `mode` in a mode that draws the scene
+ *  (no history mode), traced through the scene's triangles (`visualizeHardwareRayTracing`), read
+ *  without making a record: what keeps the scene trace for the image
+ *  (`../../../modules/instruments/wanted.ts`, `sceneVisualizeTraced`), each lit image. */
+export function probeSceneTraced(values: ProbeDebugValues, mode: DiagnosticMode) {
+  const view = fillProbeDebug(asked, values, mode)
+  return (
+    view.sceneVisualization &&
+    view.sceneHardware &&
+    !VISUALIZE_HISTORY_MODES.includes(view.sceneMode)
+  )
+}
 
 /** The words the probes' readback holds: the count of adaptive probes, then the integration's tile buffer from the arguments of each mode to its counts. */
 export const PROBE_COUNTER_WORDS = 1 + INTEGRATE_TILE_COUNTS_AT + INTEGRATE_TILE_MODE_COUNT
