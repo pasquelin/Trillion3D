@@ -109,8 +109,10 @@ const GUARD = /unreal\|epic/i
 
 export const ALLOWED: readonly Allowed[] = [
   // The rename that takes those names out spells each one it replaces: its map, its tests and the
-  // patterns that find the engine's citations.
+  // patterns that find the engine's citations, and the delta it writes of the public names it
+  // replaced, old beside new, for the site and the editor.
   { file: 'scripts/rename/own-names-map.json' },
+  { file: 'scripts/rename/public-delta.md' },
   { file: 'scripts/rename/rename-own-names.test.ts' },
   { file: 'scripts/rename/rename-regions.ts' },
   { file: 'scripts/rename/rename-text.ts' },

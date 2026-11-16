@@ -1189,6 +1189,9 @@
   "packages/sdk-browser/src/api/ragdollFamily.ts": {
     "Unreal": 5
   },
+  "packages/sdk-browser/src/api/runtimeMaterials.ts": {
+    "material function": 1
+  },
   "packages/sdk-browser/src/api/terrainFamily.ts": {
     "the reference": 2
   },
@@ -5468,38 +5471,6 @@
   },
   "scripts/release/asset-license-audit.ts": {
     "Epic": 1
-  },
-  "scripts/rename/public-delta.md": {
-    "blend space": 2,
-    "capsule shadow": 3,
-    "cine camera": 3,
-    "custom depth": 6,
-    "global distance field": 33,
-    "heterogeneous volume": 102,
-    "hit lighting": 8,
-    "light function": 14,
-    "lighting channel": 2,
-    "local fog volume": 11,
-    "material function": 1,
-    "mesh card": 4,
-    "mesh distance field": 28,
-    "pawn": 5,
-    "radiance cache": 45,
-    "reflection capture": 13,
-    "screen probe": 136,
-    "short range AO": 7,
-    "short range GI": 4,
-    "short range occlusion": 1,
-    "single layer water": 31,
-    "SMRT": 8,
-    "spring arm": 2,
-    "surface cache": 119,
-    "translucency GI": 32,
-    "translucency volume": 25,
-    "virtual shadow map": 14,
-    "volumetric lightmap": 7,
-    "VSM": 4,
-    "world partition": 2
   },
   "scripts/sdkApi/declared-parts.ts": {
     "Unreal": 3
