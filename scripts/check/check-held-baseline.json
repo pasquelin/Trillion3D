@@ -90,7 +90,7 @@
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmDense.ts:locals": "Dense local entries the module makes each frame of numbers, the light's key (a string or a number) and fresh bias numbers: no session object.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmDense.ts:suns": "Dense sun entries the module makes each frame of numbers, their cascade settings and biases copied as fresh number records (`sunCascadesOf`).",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmLightMaps.ts:casting": "Records of a light kind (text) and a map count, rewritten each frame: no session object.",
-  "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmProject.ts:classicScratch": "Holds the module's own suns list, two numbers and the shadow settings record that `vsmFarShadow.ts` stamps in place, a module object: never a session's.",
+  "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmProject.ts:classicScratch": "Holds the module's own suns list, two numbers and the shadow settings record that `vsmMapSettings.ts` stamps in place, a module object: never a session's.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmProject.ts:classicSuns": "Records of a map id and the cascade settings copied as fresh numbers (`sunCascadesOf`), made by the module each frame.",
   "packages/sdk-browser/src/lighting/shadows/vsm/frame/vsmProject.ts:contributors": "Holds only the module's one contributor constant (`vsmObjectShadow.ts`), whose frame is a frame record of its own (`given`).",
   "packages/sdk-browser/src/lighting/shadows/vsm/frameUploads.ts:touchedIds": "The module's own Int32Array of map ids, grown to the most ids a frame touches: numbers only.",

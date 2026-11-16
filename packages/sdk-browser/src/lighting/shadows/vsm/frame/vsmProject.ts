@@ -101,7 +101,7 @@ import type { SunCascadeSettings, Written } from '../../classic/cascadeSplits.ts
 import { encodeFieldShadowSuns } from '../../classic/fieldShadow/fieldShadow.ts'
 import { idleFieldShadow, releaseFieldShadow } from '../../classic/fieldShadow/fieldShadowKit.ts'
 import { vsmRasterHeld, vsmRasterScene } from './vsmRasterScene.ts'
-import { vsmMapSettings } from './vsmFarShadow.ts'
+import { vsmMapSettings } from './vsmMapSettings.ts'
 import { vsmTraceKey } from './vsmProjectionHold.ts'
 import { encodeVsmRender } from '../render/renderPass.ts'
 import { vsmSortedExtraRecords } from '../render/renderLists.ts'

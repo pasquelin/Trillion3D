@@ -50,7 +50,7 @@ import { planVsmFrame } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { encodeVsmFrame } from '../../lighting/shadows/vsm/frame/vsmEncode.ts'
 import { lightGridCull } from '../../lighting/tiles/cullView.ts'
 import { drawLights, lightDrawViewOf } from '../../lighting/lightDrawRange.ts'
-import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import {
   encodeLightFunctions,
   lightFunctionResources,
