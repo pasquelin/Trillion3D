@@ -201,7 +201,9 @@ export function cloudShadowSetOf(
   ao: GPUTextureView,
 ) {
   const { sets, frames } = parts.held
-  const [latest, older] = sets
+  // Read by index: a destructuring walked an iterator, made at each image.
+  const latest = sets[0],
+    older = sets[1]
   if (older && older.maps[0] === map0 && older.maps[1] === map1 && older.ao === ao) {
     sets[0] = older
     sets[1] = latest
