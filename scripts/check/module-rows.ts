@@ -263,9 +263,9 @@ export const MODULES = [
   // the pump that serves them and the barrier's convergence —: no pass of the slots, its code riding
   // with the renderer, which every textured scene's first image streams through. Its doors the
   // renderer's (`engine.ts`: the seat's parts), the flush's (`barrier/`), the image's hearing
-  // (`hearing/`), the session's following of its word (`session/`) and the world's word on its
-  // images (`world/`); tests and GPU proofs read the reduction's texts and stage and the barrier's
-  // rule through the kit. The read side stays in `materials/virtual/`.
+  // (`hearing/`), the readers of its word (`session/`), the session's follow of a turn (`follow/`)
+  // and the world's word on its images (`world/`); tests and GPU proofs read the reduction's texts
+  // and stage and the barrier's rule through the kit. The read side stays in `materials/virtual/`.
   {
     name: 'virtualTextures',
     folders: [
