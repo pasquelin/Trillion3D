@@ -1,0 +1,72 @@
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { REFLECTION_SIDE } from './constants.ts'
+import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
+import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
+import { YCOCG_WGSL } from '../../post/taa/ycocgWgsl.ts'
+
+/** The border of the resolved pixels a tile of the accumulation stages around its own, the
+ *  neighbourhood's reach (a 5 × 5 window's half), and the side of what it stages. */
+export const TEMPORAL_BORDER = 2
+const SHARED = REFLECTION_SIDE + 2 * TEMPORAL_BORDER
+
+/**
+ * THE NEIGHBOURHOOD of the temporal accumulation (`REFLECTION_TEMPORAL_WGSL`): the tile's resolved pixels (`temporalIn`,
+ * `resolveWgsl.ts`) and a border of two staged once in workgroup memory, denoised and in YCoCg, as halves (two `pack2x16float`
+ * words), corners and pixels past the viewport left out; a pixel's window, 5 × 5 but its corners, its own resolved value weighing
+ * one, gives their mean, the centre, and `clampScale` standard deviations, the extent, and the least and the most of the 3 × 3 round
+ * it, its own included.
+ */
+export const REFLECTION_TEMPORAL_WINDOW_WGSL = wgslBlock(
+  'REFLECTION_TEMPORAL_WINDOW_WGSL',
+  [REFLECTION_SURFACES_WGSL, REFLECTION_TEXEL_WGSL, YCOCG_WGSL],
+  `@group(0) @binding(${B.temporalIn}) var temporalIn:texture_2d<u32>;
+/** The tile's resolved pixels and their border, denoised, in YCoCg, their weight in \`w\`, as halves. */
+var<workgroup> temporalShared:array<vec2u,${SHARED * SHARED}>;
+fn temporalShare(s:vec2i)->vec4f{
+ let p=temporalShared[u32(s.y)*${SHARED}u+u32(s.x)];
+ return vec4f(unpack2x16float(p.x),unpack2x16float(p.y));
+}
+/** Stages the resolved pixels of the tile at pixel \`origin\` and their border, thread \`lane\`'s share,
+ *  a fixed count of turns: the window's corners and the pixels past the viewport weigh nothing. */
+fn temporalStage(origin:vec2i,lane:u32){
+ let size=vec2i(reflectionViewport());
+ for(var turn=0u;turn<${ceilDiv(SHARED * SHARED, REFLECTION_SIDE * REFLECTION_SIDE)}u;turn++){
+  let i=lane+turn*${REFLECTION_SIDE * REFLECTION_SIDE}u;
+  if(i<${SHARED * SHARED}u){
+   let s=vec2i(i32(i%${SHARED}u),i32(i/${SHARED}u));
+   let at=origin+s-vec2i(${TEMPORAL_BORDER});
+   let corner=(s.x==0||s.x==${SHARED - 1})&&(s.y==0||s.y==${SHARED - 1});
+   var v=vec4f(0.0);
+   if(!corner&&all(at>=vec2i(0))&&all(at<size)){
+    let t=textureLoad(temporalIn,at,0).xy;
+    if(freshValid(t)){v=vec4f(toYcocg(reflectionDenoised(texelRadiance(t))),1.0);}
+   }
+   temporalShared[i]=vec2u(pack2x16float(v.xy),pack2x16float(v.zw));
+  }
+ }
+}
+/** A window of the neighbourhood around the pixel of the tile \`local\` whose own
+ *  value is \`centre\`: its mean, the centre, its extent, and the least and the most of the 3 × 3 round it that hold a value, its own
+ *  included (\`low\`, \`high\`), in YCoCg. */
+struct TemporalWindow{centre:vec3f,extent:vec3f,low:vec3f,high:vec3f,}
+fn temporalWindow(local:vec2u,centre:vec3f)->TemporalWindow{
+ var sum=centre;
+ var square=centre*centre;
+ var n=1.0;
+ var low=centre;
+ var high=centre;
+ for(var k=0;k<25;k++){
+  let o=vec2i(k%5-2,k/5-2);
+  if((abs(o.x)==2&&abs(o.y)==2)||all(o==vec2i(0))){continue;}
+  let v=temporalShare(vec2i(local)+vec2i(${TEMPORAL_BORDER})+o);
+  sum+=v.xyz;
+  square+=v.xyz*v.xyz;
+  n+=v.w;
+  if(all(abs(o)<=vec2i(1))&&v.w>0.5){low=min(low,v.xyz);high=max(high,v.xyz);}
+ }
+ let m=sum/n;
+ return TemporalWindow(m,reflectionView.denoise.y*sqrt(max(square/n-m*m,vec3f(0.0))),low,high);
+}`,
+)
