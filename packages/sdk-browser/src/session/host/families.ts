@@ -304,12 +304,10 @@ export const families = {
   splineMesh: family('spline meshes', () => import('../../api/splineMeshCode.ts')),
   /** The fields by name (`../../api/fieldsCode.ts`): the reflection data of the objects' and the
    *  world's fields — the tables of their names, kinds and bounds — and their checks, behind
-   *  `fields()`, which loads it once (`../../api/fieldsFamily.ts`), as Unreal keeps a property's
-   *  editor metadata out of a shipping build. */
+   *  `fields()`, which loads it once (`../../api/fieldsFamily.ts`). */
   fields: family('fields', () => import('../../api/fieldsCode.ts')),
   /** The headless worlds (`../../api/headlessCode.ts`): a world that draws and simulates nothing,
-   *  behind `headless()`, which loads it once (`../../api/headlessFamily.ts`), as Unreal keeps its
-   *  automation out of a shipping build. */
+   *  behind `headless()`, which loads it once (`../../api/headlessFamily.ts`). */
   headless: family('headless worlds', () => import('../../api/headlessCode.ts')),
   /** A world's partition (`../../modules/worldGrid/partitionCode.ts`): its streaming sources, its grids' loading
    *  ranges, its cells' events and the streaming's completion, behind `world.partition()`. */

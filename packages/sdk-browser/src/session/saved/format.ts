@@ -34,8 +34,7 @@ const READ_VERSIONS: readonly number[] = [2, 3, 4, 5, 6, SCENE_FORMAT_VERSION]
 /**
  * A terrain (`terrain.create`), saved as what makes it again: its options — its material by its
  * rank in `materials` — and what was written into it since, each list row by row along x; never
- * its meshes, keepers and collision, which it makes for itself. Unreal saves a landscape's
- * heightmap and weightmaps, never the render data it builds from them.
+ * its meshes, keepers and collision, which it makes for itself.
  */
 export interface SavedTerrain {
   /** The components along x and z, the grid of the terrain. */

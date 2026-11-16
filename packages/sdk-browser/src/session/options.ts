@@ -177,9 +177,7 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** Test setting: the noise's image index and the temporal antialiasing's sample no longer advance, so every image is drawn on the same phase of the sequences and two views of one pose
    *  compare. Everything else keeps running. Off by default. */
   freezeTemporalSequences?: boolean
-  /** Test setting, set by a world on the reference's fixed time step (`WorldOptions.fixedTimeStep`), whose frames
-   *  (`realClock`) then live this many milliseconds each: the updates the engine steps by its own image clock read
-   *  that clock instead. Unset by default: the wall clock. */
+  /** Unset by default: the wall clock. */
   fixedTimeStep?: number
   /** Time every step of the frame and publish `explorer.stageProfile()`. Off by default. */
   stageProfile?: boolean
