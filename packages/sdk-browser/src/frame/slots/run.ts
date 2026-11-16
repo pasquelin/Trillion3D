@@ -88,6 +88,22 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
   families[PASS_SLOTS[at].family].waitArrival(rt, tellLanded)
 }
 
+/** The programs the next image binds of each row whose code arrived, asked by that code
+ *  (`PassSlotCode.ask`): at each frame's entry (`askPassSlots`), and once more at the preparation's
+ *  end for a code that arrived after its last entry's ask (`finishPreparation`), so its programs are
+ *  made for the first image too. Whether a code that arrived asks any: none where no row's code has,
+ *  so a preparation that asked none waits for nothing more. */
+export function askSlotPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  let asks = false
+  for (const slot of PASS_SLOTS) {
+    const code = slotCode(slot)
+    if (!code?.ask) continue
+    code.ask(rt, device)
+    asks = true
+  }
+  return asks
+}
+
 /**
  * The code of each row the image wants (`PassSlot.wanted`) and that has not arrived, asked: its
  * family fetched; a row whose code arrived asks the programs its next image binds
@@ -104,9 +120,9 @@ function tellArrival(rt: WebgpuPagesRuntime, at: number) {
  * last ask of a frame's entry (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
+  askSlotPrograms(rt, device)
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at]
-    slotCode(slot)?.ask?.(rt, device)
     if (!wantedAbsent(slot, rt)) continue
     const family = families[slot.family]
     if (!preparing) tellArrival(rt, at)
