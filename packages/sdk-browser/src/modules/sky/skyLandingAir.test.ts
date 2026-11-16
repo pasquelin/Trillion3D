@@ -9,10 +9,15 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { airRequests } from '../../frame/render/airState.ts'
 import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { createSkyGate } from './world/engine.ts'
-import { programsHeld, start, untilShown, type Session } from './skyLanding.fixture.ts'
+import {
+  programsHeld,
+  skySession,
+  start,
+  untilShown,
+  type Session,
+} from './skyLanding.fixture.ts'
 
 /** The labels of the air's variants the sky wants: the haze apart, the haze around the capture. */
 const VARIANTS = /air haze apart|air capture haze/
@@ -22,10 +27,7 @@ const airBuilt = ({ gpu }: Session) =>
   gpu.commands.filter((command) => command === 'compute Trillion3D air').length
 
 test("over an atmosphere, the air's variants the sky wants hold no frame while it is not shown: the images keep their air, the sky lands once they compiled", async () => {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
-  served.open()
-  const gate = createSkyGate()
-  const session = litSession({ skyGate: gate })
+  const { served, gate, session } = skySession()
   const { rt } = session
   rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
   // The variants alone held: every other part of the sky lands meanwhile.

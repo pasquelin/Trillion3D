@@ -90,10 +90,13 @@ export async function untilShown(session: Session, most = 200) {
   }
 }
 
+/** The sky's family served by the test, behind its gate: the engine's own code. */
+export const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
+
 /** The sky's family served and open, a world's gate on the sky, and the lit quad's session opened
  *  under it, not prepared. */
 export function skySession() {
-  const served = servedFamily('sky', () => import('./skyCode.ts'))
+  const served = servedSky()
   served.open()
   const gate = createSkyGate()
   const session = litSession({ skyGate: gate })
