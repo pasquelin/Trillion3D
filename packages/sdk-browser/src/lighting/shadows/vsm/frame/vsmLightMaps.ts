@@ -75,7 +75,10 @@ export const vsmSunOccluders = (shadows: Pick<ShadowValues, 'shadowRayCountDirec
  *  (`shadowOnePassProjectionMaxLightsPerPixel`) or a layer for each shadowed local light, up to `PER_LIGHT_MASK_LAYERS`. The
  *  rays and the lights a pixel keeps are those of the settings the maps are planned and projected with (`planMapSettings`:
  *  a set held for a move keeps its own), so a hold remakes no mask at each frame. */
-export function maskNeedsFor(rt: WebgpuPagesRuntime, lights: readonly VsmFrameLight[]): VsmMaskNeeds {
+export function maskNeedsFor(
+  rt: WebgpuPagesRuntime,
+  lights: readonly VsmFrameLight[],
+): VsmMaskNeeds {
   const { shadows } = planMapSettings(rt)
   let suns = 0,
     locals = 0

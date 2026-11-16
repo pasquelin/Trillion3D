@@ -28,7 +28,15 @@ test("the debug views' panels and the custom depth's rule are retired with the i
   // An image drawn into the custom depth makes its rule; its pipeline still compiles, so no tile is
   // drawn and the tiles, nodes and targets are never read.
   const targets = {} as Parameters<typeof depth.encode>[4]
-  depth.encode(device, device.createCommandEncoder(), {} as HairTiles, {} as HairNodes, targets, [4, 4], 0.5)
+  depth.encode(
+    device,
+    device.createCommandEncoder(),
+    {} as HairTiles,
+    {} as HairNodes,
+    targets,
+    [4, 4],
+    0.5,
+  )
   // An image being encoded, which may name all of them.
   openEncoder(device, () => device.createCommandEncoder())
   panels.dispose()
@@ -36,8 +44,14 @@ test("the debug views' panels and the custom depth's rule are retired with the i
   assert.equal(gpu.destroyed.length, 0, 'none destroyed while an image may name it')
   destroyAllRetired(device)
   const labels = gpu.destroyed.map(({ label }) => label ?? '')
-  assert.ok(labels.some((label) => label.endsWith('debug panels atlas')), 'the panels given back')
-  assert.ok(labels.some((label) => label.endsWith('rule')), "the custom depth's rule given back")
+  assert.ok(
+    labels.some((label) => label.endsWith('debug panels atlas')),
+    'the panels given back',
+  )
+  assert.ok(
+    labels.some((label) => label.endsWith('rule')),
+    "the custom depth's rule given back",
+  )
 })
 
 test("the curve raster's parameters are retired with the image that may name them", async () => {
@@ -45,10 +59,18 @@ test("the curve raster's parameters are retired with the image that may name the
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
   // One strand of three points along y, an instance of its groom, drawn into an image of 8 × 8.
-  const strands = parseHairStrands(hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]))
+  const strands = parseHairStrands(
+    hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
+  )
   const scene = createHairScene(device, strands)
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-  const source = { scene, viewProjection: identity, projection: identity, perspective: true, eye: [0, 0, 5] }
+  const source = {
+    scene,
+    viewProjection: identity,
+    projection: identity,
+    perspective: true,
+    eye: [0, 0, 5],
+  }
   const common = renderCurveCommon(8, 8, 1, 1, 0, 1024)
   const curves = createRenderCurve(device)
   // The first image asks the stages' pipelines; the one after they landed makes the parameters.

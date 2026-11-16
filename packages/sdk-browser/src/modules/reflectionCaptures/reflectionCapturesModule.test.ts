@@ -186,7 +186,7 @@ test("off, a page's ask to capture again draws nothing; on, the main view once",
   assert.deepEqual(broken, [CAUSE.reflectionRecapture], 'on: the main view drawn once')
 })
 
-test("their setting turned off, the look at an image gives the captures back through the retire list, never destroyed under an image", () => {
+test('their setting turned off, the look at an image gives the captures back through the retire list, never destroyed under an image', () => {
   installGpuGlobals()
   const { device, destroyed } = fakeDevice()
   const store = createSceneReflectionCaptureStore()

@@ -1,7 +1,4 @@
-import {
-  sampledMarkingFrontSamples,
-  sampledMarkingSamples,
-} from '../../../sampledLights/engine.ts'
+import { sampledMarkingFrontSamples, sampledMarkingSamples } from '../../../sampledLights/engine.ts'
 import { vsmViewToShifted } from '../froxel/froxelView.ts'
 import { VSM_POOL_SLICES } from '../../../../lighting/shadows/vsm/constants.ts'
 import { vsmLightGridFor, vsmProjectionReserve } from '../projection/projectionStore.ts'

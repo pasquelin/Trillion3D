@@ -15,7 +15,10 @@ import { directLightWgsl } from '../../../lighting/direct/lightWgsl.ts'
 import { TOON_TABLES_NONE_WGSL } from '../../../lighting/toon/tablesWgsl.ts'
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
 import { REFLECTION_CLASSIFY_WGSL, CLASSIFY_TILE_STATEMENTS } from '../tiles.ts'
-import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../../../lighting/rays/view/viewLayout.ts'
+import {
+  REFLECTION_GROUP,
+  reflectionLightViewWgsl,
+} from '../../../lighting/rays/view/viewLayout.ts'
 import {
   REFLECTION_LAYER_WGSL,
   REFLECTION_TRACE_BINDINGS as B,

@@ -22,11 +22,7 @@ import {
 import type { ObjectShadowFrame } from './objectShadowFrame.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { objectShadowDrawLayout } from '../../../blend/objectShadow/objectShadowStage.ts'
-import {
-  WATER_GROUP,
-  waterExclusionRevision,
-  waterTableGroup,
-} from '../../water/engine.ts'
+import { WATER_GROUP, waterExclusionRevision, waterTableGroup } from '../../water/engine.ts'
 import { objectShadowClipMatrix } from '../../../blend/objectShadow/objectShadowClip.ts'
 import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead } from '../../../blend/objectShadow/objectShadowSelf.ts'

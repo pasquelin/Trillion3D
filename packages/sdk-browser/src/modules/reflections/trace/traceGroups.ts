@@ -81,7 +81,10 @@ type SceneEntries = { all: GPUBindGroupEntry[]; meshes: GPUBindGroupEntry[] }
 /** A surface's groups, the classification's and each kernel's, for each parity of the history's turn
  *  about: what a view's trace groups hold of each surface (`TraceGroups`,
  *  `../../../lighting/reflections/traceState.ts`). */
-export type SurfaceGroups = Record<Kernel | 'classify' | 'meshCompact' | 'meshTrace', GPUBindGroup[]>
+export type SurfaceGroups = Record<
+  Kernel | 'classify' | 'meshCompact' | 'meshTrace',
+  GPUBindGroup[]
+>
 
 /** What a view's trace holds: the target the opaque last pass writes, the opaque surface's resolved pixels (the front surface's are its own once it reflects), the opaque surface's grids, the counters its rays add to
  *  (`../../../lighting/reflections/census.ts`, none where nothing is counted), the transparents' front layer and its groups. */

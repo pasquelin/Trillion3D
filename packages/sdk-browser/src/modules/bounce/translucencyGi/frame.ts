@@ -29,7 +29,11 @@ import {
   type TranslucencyGiGridInto,
 } from '../../../lighting/translucencyGi/layout.ts'
 import { trianglesStageOf } from './trianglesStage.ts'
-import { createGiResources, giveBack, resourcesKey } from '../../../lighting/translucencyGi/resources.ts'
+import {
+  createGiResources,
+  giveBack,
+  resourcesKey,
+} from '../../../lighting/translucencyGi/resources.ts'
 import { idleExpired } from '../probes/hold.ts'
 import {
   translucencyGiEndDistanceOf,

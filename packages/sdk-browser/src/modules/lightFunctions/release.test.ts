@@ -43,13 +43,15 @@ async function drawnAtlas(gpu: ReturnType<typeof fakeDevice>) {
 }
 
 /** The labels of what the atlas holds: its texture and its parameters. */
-const HELD_LABELS = new Set(['Trillion3D light function atlas', 'Trillion3D light function parameters'])
+const HELD_LABELS = new Set([
+  'Trillion3D light function atlas',
+  'Trillion3D light function parameters',
+])
 
 /** The atlas's textures and parameters the device made and has not destroyed. */
 const held = (gpu: ReturnType<typeof fakeDevice>) =>
   [...gpu.textures, ...gpu.buffers].filter(
-    (made) =>
-      HELD_LABELS.has(made.label ?? '') && !gpu.destroyed.includes(made),
+    (made) => HELD_LABELS.has(made.label ?? '') && !gpu.destroyed.includes(made),
   ).length
 
 test("the session's close gives the light functions' atlas back, retired then destroyed", async () => {

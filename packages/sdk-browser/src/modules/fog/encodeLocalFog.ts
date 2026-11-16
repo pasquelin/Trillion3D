@@ -13,7 +13,11 @@ import { storageBufferCap } from '../../session/memory/pools.ts'
 import { litImageShown } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { fogSettingsOf } from '../../frame/render/fogSettings.ts'
-import { localFogGpuOf, releaseLocalFogTiles, useLocalFogTiles } from '../../frame/render/localFogGpu.ts'
+import {
+  localFogGpuOf,
+  releaseLocalFogTiles,
+  useLocalFogTiles,
+} from '../../frame/render/localFogGpu.ts'
 import { publishLocalFog } from './localFogView.ts'
 import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
 

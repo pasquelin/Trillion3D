@@ -1,7 +1,11 @@
 // The sun's and the local lights' offset thresholds, depth cull ranges and receiver cover.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_MAP_COVERAGE, VSM_MAP_UNCACHED, VSM_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_MAP_COVERAGE,
+  VSM_MAP_UNCACHED,
+  VSM_NEXT_KEEPS_PAGES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { type VsmClipmap } from './clipmap.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { vsmCacheKey } from './lightCache.ts'

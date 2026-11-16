@@ -103,12 +103,7 @@ export function encodeClusterStats(
   const { gpu } = rt
   const vsm = rt.lights?.vsm
   const feedback = vsm?.res.throttle?.feedback[vsmFrameParity(vsm.res)]
-  if (
-    !vsm?.plan ||
-    !feedback ||
-    !gpu.displayView ||
-    !vsmCountsClusters(rt, vsm.state.maps.shadows)
-  )
+  if (!vsm?.plan || !feedback || !gpu.displayView || !vsmCountsClusters(rt, vsm.state.maps.shadows))
     return void disposeClusterStats(rt)
   const mapSlots = vsm.res.throttle!.mapSlots
   let state = states.get(rt)

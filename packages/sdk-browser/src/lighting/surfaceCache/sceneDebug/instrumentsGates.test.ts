@@ -30,7 +30,7 @@ function runtime(
   } as unknown as WebgpuPagesRuntime
 }
 
-test("the surface cache draws again and keeps its atlases for its views only while the module runs", () => {
+test('the surface cache draws again and keeps its atlases for its views only while the module runs', () => {
   const gate = createInstrumentsGate()
   const rt = runtime(gate, 'beauty', {}, { surfaceCacheViewCards: true })
   assert.equal(surfaceCacheBusy(rt), true, 'its cards view asked')

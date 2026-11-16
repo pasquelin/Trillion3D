@@ -1,5 +1,9 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { isPending, isReady, REFLECTION_HIT_GROUP } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import {
+  isPending,
+  isReady,
+  REFLECTION_HIT_GROUP,
+} from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'

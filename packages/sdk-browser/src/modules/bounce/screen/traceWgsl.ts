@@ -21,9 +21,15 @@ import { SCREEN_MARCH_WGSL } from '../../../visibility/hiz/gpu/screenMarch.ts'
 import { SCREEN_MARCH_END_WGSL } from '../../../visibility/hiz/gpu/screenMarchBase.ts'
 import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { screenTraceDepthThresholdScale } from '../../../lighting/distanceField/representationWgsl.ts'
-import { castFunctionWgsl, SS_FURTHEST_WGSL } from '../../../lighting/screenSpaceTracing/rayCastWgsl.ts'
+import {
+  castFunctionWgsl,
+  SS_FURTHEST_WGSL,
+} from '../../../lighting/screenSpaceTracing/rayCastWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'
-import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
+import {
+  REFLECTION_DEPTH_BINDING,
+  REFLECTION_GROUP,
+} from '../../../lighting/rays/view/viewLayout.ts'
 import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
@@ -34,7 +40,10 @@ import {
   bindingTable,
 } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { STILL_PAST_WGSL, spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
-import { SP_THIN_FEATURE, SP_FIXED_TOLERANCE } from '../../../lighting/bounce/screen/traceFeatureWgsl.ts'
+import {
+  SP_THIN_FEATURE,
+  SP_FIXED_TOLERANCE,
+} from '../../../lighting/bounce/screen/traceFeatureWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
  *  was lit at) and the surfaces' vectors, the radiance and ends written, the list the rays the screen left are

@@ -35,11 +35,7 @@ import {
   hairSkyPipeline,
 } from './hairLightPass.ts'
 import { HAIR_LIGHT_NO_SLOT, HAIR_LIGHT_PARAM_WORDS } from './hairLightWgsl.ts'
-import {
-  encodeHairSamples,
-  sampledHairLit,
-  type SampledHair,
-} from '../sampledLights/engine.ts'
+import { encodeHairSamples, sampledHairLit, type SampledHair } from '../sampledLights/engine.ts'
 import {
   encodeHairEnvironment,
   encodeHairStaticLight,

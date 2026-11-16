@@ -87,19 +87,12 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
     // with the renderer and their family by the first image of a session whose cache carries
     // strands while their module runs; their file's reader and parser, the session's.
     name: 'the hair strands',
-    under: [
-      'sdk-browser/src/modules/hair/',
-      'sdk-core/src/hair/',
-      'sdk-core/src/modules/hair/',
-    ],
+    under: ['sdk-browser/src/modules/hair/', 'sdk-core/src/hair/', 'sdk-core/src/modules/hair/'],
     // The module's price, which the core reads through its light doors
     // (`modules/hair/world/engine.ts`, `sdk-core/src/modules/hair/engine.ts`): the world's gate on
     // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
     // lists.
-    held: [
-      'sdk-browser/src/modules/hair/world/gate.js',
-      'sdk-core/src/modules/hair/descriptor.js',
-    ],
+    held: ['sdk-browser/src/modules/hair/world/gate.js', 'sdk-core/src/modules/hair/descriptor.js'],
   },
   {
     // The displaced relief: its row, the tessellation's instance, programs, kernels and patterns'
@@ -151,7 +144,10 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
     // the renderer and their family by the first image of a session whose blend programs collect the
     // layers a pixel sorts, while their module runs.
     name: 'the sorted translucency',
-    under: ['sdk-browser/src/modules/sortedTranslucency/', 'sdk-core/src/modules/sortedTranslucency/'],
+    under: [
+      'sdk-browser/src/modules/sortedTranslucency/',
+      'sdk-core/src/modules/sortedTranslucency/',
+    ],
     // The module's price, which the core reads through its light doors
     // (`modules/sortedTranslucency/world/engine.ts`, `sdk-core/src/modules/sortedTranslucency/engine.ts`):
     // the world's gate on its images and its one reading, which its life

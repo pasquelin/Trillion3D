@@ -9,7 +9,11 @@ import { reservedNames, unbalanced, unresolvedNames } from '../../gpu/core/wgslN
 import { litPassShaders } from '../../gpu/core/shaderTexts.fixture.ts'
 import { createScreenReflection, reflectionBytes } from '../../lighting/reflections/gpu.ts'
 import { closureSideBytes } from '../../lighting/reflections/closureSides.ts'
-import { CLOSURE_FLAGS_ENTRY, closureFlagsWgsl, encodeClosureFlags } from '../../lighting/reflections/closureFlags.ts'
+import {
+  CLOSURE_FLAGS_ENTRY,
+  closureFlagsWgsl,
+  encodeClosureFlags,
+} from '../../lighting/reflections/closureFlags.ts'
 import {
   NO_LOCAL_LIGHT_WGSL,
   REFLECTION_TARGET,

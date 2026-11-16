@@ -83,4 +83,3 @@ export function sessionOf(device: GPUDevice, gate: SlotGate, pages: object[]) {
 
 /** The turn told to the session (`followDeformationGate`), whether it may change the image. */
 export const follow = (rt: object) => followDeformationGate(rt as never)
-

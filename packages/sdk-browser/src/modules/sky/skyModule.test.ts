@@ -7,12 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import {
-  draw,
-  litSession,
-  servedFamily,
-  settleImages,
-} from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { SKY_SLOT, skyAhead } from './engine.ts'

@@ -13,7 +13,10 @@ import { VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
 import { filterableWorld, orthoMap } from '../filterableWorld.fixture.ts'
 import { MAPS, OFF, ON } from '../prefiltered.fixture.ts'
 import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from '../../../../lighting/shadows/vsm/prefilteredConstants.ts'
+import {
+  VSM_MAP_LEVEL_INDEX_SHIFT,
+  VSM_MAP_PREFILTERED_DISTANT,
+} from '../../../../lighting/shadows/vsm/prefilteredConstants.ts'
 import { vsmSunsEntryWgsl } from './projectionEntryWgsl.ts'
 import { pipelinesFor } from './projectionPipelines.ts'
 import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl.ts'

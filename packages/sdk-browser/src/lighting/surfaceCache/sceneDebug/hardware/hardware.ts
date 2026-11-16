@@ -226,7 +226,21 @@ function hardwareGroups(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   kept: HardwareKept,
-  { parameters, tiles, work, textures, deferred, lights, tone, rays, lists, trace, answer, hit, reads }: HardwareBinds,
+  {
+    parameters,
+    tiles,
+    work,
+    textures,
+    deferred,
+    lights,
+    tone,
+    rays,
+    lists,
+    trace,
+    answer,
+    hit,
+    reads,
+  }: HardwareBinds,
 ) {
   const bind = (group: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ label: LABEL, layout: group, entries })
@@ -326,7 +340,12 @@ function encodeSceneHardware(
   const draws = [rect.width, rect.height] as const
   const textures = target.texturesOf(draws, true)
   const parameters = hardwareParameters(kept, call, draws, rays, fog, tone.baked)
-  const tiles = (kept.tiles = sizedBuffer(device, kept.tiles, 'tiles', hardwareTileWords(draws) * 4))
+  const tiles = (kept.tiles = sizedBuffer(
+    device,
+    kept.tiles,
+    'tiles',
+    hardwareTileWords(draws) * 4,
+  ))
   const work = (kept.work = sizedBuffer(device, kept.work, 'rays', hardwareRayWords(draws) * 4))
   encoder.clearBuffer(tiles, 0, 4)
   encoder.clearBuffer(work, 0, 4)

@@ -2,11 +2,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  CITY_REACH,
-  cityPool,
-  queueFor,
-} from '../../modules/bounce/kit.fixture.ts'
+import { CITY_REACH, cityPool, queueFor } from '../../modules/bounce/kit.fixture.ts'
 
 test('the probes that hold nothing fill before any refresh: every new probe in the first bucket, whatever its level or distance', () => {
   const eye = [100, 5, 100]

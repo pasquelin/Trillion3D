@@ -26,7 +26,10 @@ test("the clouds' sky occlusion filter holds no frame and holds the sky hidden u
     session.backend.render(cameraAt(at, 5))
     await turn()
     assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the filter')
-    assert.equal(session.waitedFor().some((label) => FILTER.test(label)), false)
+    assert.equal(
+      session.waitedFor().some((label) => FILTER.test(label)),
+      false,
+    )
     assert.equal(skyShown(rt), false, 'hidden while the filter compiles')
   }
   try {
@@ -34,7 +37,8 @@ test("the clouds' sky occlusion filter holds no frame and holds the sky hidden u
     await draw(session.backend, 2)
     hold()
     start(session, gate, { skyLight: { cloudAmbientOcclusion: true }, clouds: true })
-    for (let at = 0; at < 200 && !skyLightReady(skyLightStateOf(rt)); at++) await image(0.2 + at * 0.01)
+    for (let at = 0; at < 200 && !skyLightReady(skyLightStateOf(rt)); at++)
+      await image(0.2 + at * 0.01)
     assert.ok(skyLightReady(skyLightStateOf(rt)), "the sky light's cube whole meanwhile")
     for (let at = 0; at < 3; at++) await image(0.1)
     land()

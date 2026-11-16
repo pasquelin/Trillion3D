@@ -37,7 +37,9 @@ export function reflectionsTraced(rt: WebgpuPagesRuntime) {
 }
 
 /** The traced translucency's settings of the image, resolved with the reflections', when the view is the main one of a perspective camera lit by the contract's lighting and the scene is traced through its triangles. */
-export function tracedTranslucencyValuesOf(rt: WebgpuPagesRuntime): TracedTranslucencyValues | undefined {
+export function tracedTranslucencyValuesOf(
+  rt: WebgpuPagesRuntime,
+): TracedTranslucencyValues | undefined {
   const reflection = rt.gpu.reflection
   if (
     !reflection ||

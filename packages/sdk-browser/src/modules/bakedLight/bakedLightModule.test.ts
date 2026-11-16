@@ -235,7 +235,10 @@ test("the lightmap never leaves the image when the shadows' code arrives after t
 })
 
 test('the start asks no image of a session whose scene baked no lightmap', async (t) => {
-  const world = bakedWorld(t, { volumetricLightmapFile: undefined, volumetricLightmapData: undefined })
+  const world = bakedWorld(t, {
+    volumetricLightmapFile: undefined,
+    volumetricLightmapData: undefined,
+  })
   const session = await world.open()
   await settleImages(session)
   world.modules.page.set('bakedLight', false)

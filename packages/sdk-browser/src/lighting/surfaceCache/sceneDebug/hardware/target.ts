@@ -143,8 +143,12 @@ export function createHardwareTarget(device: GPUDevice) {
       return !!blitOf(device).draw.get()
     },
     /** Lays the radiance over `rect` of `target`, by the uniform `parameters` (`blitRadiance`). */
-    blit: (encoder: GPUCommandEncoder, target: GPUTextureView, rect: TileRect, parameters: GPUBuffer) =>
-      blitRadiance(device, radiance, encoder, target, rect, parameters),
+    blit: (
+      encoder: GPUCommandEncoder,
+      target: GPUTextureView,
+      rect: TileRect,
+      parameters: GPUBuffer,
+    ) => blitRadiance(device, radiance, encoder, target, rect, parameters),
     dispose() {
       free()
       for (const buffer of params) buffer.destroy()

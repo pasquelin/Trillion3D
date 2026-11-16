@@ -13,11 +13,7 @@ import {
 } from '../../../../sdk-core/src/scene/light/contactShadowView.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import {
-  shadowsCode,
-  type BendSettings,
-  type ShadowsCode,
-} from '../../modules/shadows/engine.ts'
+import { shadowsCode, type BendSettings, type ShadowsCode } from '../../modules/shadows/engine.ts'
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
 import {
   bendTargetFor,

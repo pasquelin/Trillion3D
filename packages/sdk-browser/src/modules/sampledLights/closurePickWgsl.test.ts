@@ -6,7 +6,10 @@ import { closureOffsetsOf } from '../../materials/surface/closureOffsets.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
 import { STOCHASTIC_CLOSURES_WORD, closureStatements } from './closurePickWgsl.ts'
-import { SAMPLED_PARAMS_WORDS, writeSampledParams } from '../../lighting/lightSampling/paramsWgsl.ts'
+import {
+  SAMPLED_PARAMS_WORDS,
+  writeSampledParams,
+} from '../../lighting/lightSampling/paramsWgsl.ts'
 import { samplingWgsl } from './samplingWgsl.ts'
 import { shadingWgsl } from './shadingWgsl.ts'
 import { spatialWgsl } from './spatialWgsl.ts'

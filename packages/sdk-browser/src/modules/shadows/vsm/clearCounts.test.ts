@@ -9,7 +9,11 @@ import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { VSM_COUNT_CLEARED, VSM_COUNT_CLEARED_UNCACHED, VSM_STATS_WORDS } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_COUNT_CLEARED,
+  VSM_COUNT_CLEARED_UNCACHED,
+  VSM_STATS_WORDS,
+} from '../../../lighting/shadows/vsm/constants.ts'
 
 const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 7 })
 const LIST = vsmPhysicalPageKernels(LAYOUT, { stats: true }).listClears.code

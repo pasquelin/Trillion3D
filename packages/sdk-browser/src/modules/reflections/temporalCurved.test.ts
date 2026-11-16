@@ -7,7 +7,11 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
-import { clipOf, lastViewAt, viewProjectionAt } from '../../lighting/reflections/lastView.fixture.ts'
+import {
+  clipOf,
+  lastViewAt,
+  viewProjectionAt,
+} from '../../lighting/reflections/lastView.fixture.ts'
 
 type Curved = { past: number[]; valid: boolean; images: number }
 type Mirror = { bend: number[]; normal: number[] }

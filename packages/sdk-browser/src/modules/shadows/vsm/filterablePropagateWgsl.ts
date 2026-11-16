@@ -5,10 +5,17 @@
 import { VSM_COVER_GATHER_WGSL } from './pageGatherWgsl.ts'
 import type { VsmBindingSpec } from '../../../lighting/shadows/vsm/resources.ts'
 import { type VsmPmKernel, vsmPmKernel } from './physicalPagesWgsl.ts'
-import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from '../../../lighting/shadows/vsm/markingWgsl.ts'
+import {
+  VSM_PER_PAGE_DISPATCH_WGSL,
+  VSM_PER_PAGE_GROUP_XY,
+} from '../../../lighting/shadows/vsm/markingWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
 import { VSM_MIP_MASK_WGSL } from './pageManagementWgsl.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_HANDLE_WGSL,
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_TABLE_ORIGIN_WGSL,
+} from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { VSM_PREFILTERED_WGSL } from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_COARSER_LEVEL_CELL_WGSL,

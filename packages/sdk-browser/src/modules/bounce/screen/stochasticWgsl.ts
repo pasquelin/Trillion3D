@@ -7,7 +7,10 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_INTEGRATE_CELLS } from './integratePassWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** The bindings of the pass that picks, for each pixel, the texel of the downsampled integration it reads: the image's normals and flags, the offsets written, the blue noise. */
 export const STOCHASTIC_BINDINGS = bindingTable({

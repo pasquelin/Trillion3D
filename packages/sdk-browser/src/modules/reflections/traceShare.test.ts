@@ -6,7 +6,10 @@ import { SUBSURFACE_FLAG } from '../../materials/surface/subsurface.ts'
 import { PIXEL_MODEL, PIXEL_MODEL_SHIFT } from '../../materials/surface/pixelModel.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { REFLECTION_PIXEL_TRACES_WGSL, REFLECTION_REACH_WGSL } from '../../lighting/reflections/reach.ts'
+import {
+  REFLECTION_PIXEL_TRACES_WGSL,
+  REFLECTION_REACH_WGSL,
+} from '../../lighting/reflections/reach.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../lighting/reflections/surfacesWgsl.ts'
 import { REFLECTION_TOP_LOBE_WGSL } from '../../lighting/reflections/weight.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'

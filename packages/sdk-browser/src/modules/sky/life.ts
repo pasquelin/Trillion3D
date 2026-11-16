@@ -12,10 +12,7 @@ import { skyRuns } from './world/gate.ts'
 import { disposeCloudView } from './clouds/viewTargets.ts'
 import { applySkyToRuntime, disposeSkyModule, skyStateOf } from './frame/encodeCloudsSky.ts'
 import { releaseSkyMeshes } from './frame/encodeSkyMeshes.ts'
-import {
-  releaseSkyLightTraced,
-  skyLightViewOf,
-} from './skyLightTraced/skyLightTracedState.ts'
+import { releaseSkyLightTraced, skyLightViewOf } from './skyLightTraced/skyLightTracedState.ts'
 
 /**
  * The code's ask at each frame's entry (`PassSlotCode.ask`): the word the session `rt` was last

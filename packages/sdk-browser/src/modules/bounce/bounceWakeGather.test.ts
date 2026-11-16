@@ -11,7 +11,7 @@ import { setWebgpuBounce } from '../../frame/prepare/bounce.ts'
 import { IMAGE_ENTRIES } from './reservoirGather/imageWgsl.ts'
 import { bouncedWorld, held, startWaking, untilRigged } from './bouncedWorld.fixture.ts'
 
-test("the reservoirs gathering: drawn as off while their kernels compile, the probes standing, then bounced", async (t) => {
+test('the reservoirs gathering: drawn as off while their kernels compile, the probes standing, then bounced', async (t) => {
   const world = bouncedWorld(t, {
     finalGatherMethod: 'reservoirs',
     screenProbeSceneTraces: true,
@@ -65,6 +65,6 @@ test("a session left waking with nothing owed — the host's word off — keeps 
   setWebgpuBounce(session.rt, false)
   await settleImages(session, 2)
   assert.equal(bounce.waking, true, 'left waking')
-  assert.equal(bounce.irradianceField?.key, undefined, "no field cache kept for it")
+  assert.equal(bounce.irradianceField?.key, undefined, 'no field cache kept for it')
   land()
 })

@@ -40,7 +40,10 @@ import {
   type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { CAPSULE_SHAPE_FLOATS, LIGHT_DIRECTION_WORDS } from '../../../lighting/capsuleShadows/shapes.ts'
+import {
+  CAPSULE_SHAPE_FLOATS,
+  LIGHT_DIRECTION_WORDS,
+} from '../../../lighting/capsuleShadows/shapes.ts'
 import {
   BLOCK_BYTES,
   CAPSULE_SLOTS,
@@ -554,7 +557,10 @@ function directionsReady(device: GPUDevice, programs: DirectionPrograms, sources
  *  landing before it is asked. */
 export function indirectProgramsReady(
   device: GPUDevice,
-  programs: Pick<ReturnType<typeof capsulePrograms>, 'shadow' | 'upsample' | 'composeSun' | 'directions'>,
+  programs: Pick<
+    ReturnType<typeof capsulePrograms>,
+    'shadow' | 'upsample' | 'composeSun' | 'directions'
+  >,
   key: CapsuleProgramKey,
   output: CapsuleOutput | undefined,
   job: { readonly data: Pick<CapsuleData, 'derive'>; readonly sources: CapsuleSources },

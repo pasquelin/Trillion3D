@@ -14,10 +14,17 @@ import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
  * map (`vsmCachesAsStatic`). The one entry that builds them is
  * the shadow changes' (`invalidation/castInvalidationWgsl.ts`), from the list's records.
  */
-import { MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES } from '../../../lighting/shadows/mobilityBits.ts'
+import {
+  MOBILITY_OFFSET_ALWAYS,
+  MOBILITY_OFFSET_INVALIDATES,
+} from '../../../lighting/shadows/mobilityBits.ts'
 import { VSM_BOX_CULL_WGSL, VSM_OFFSET_GROWS_WGSL } from './invalidation/boxCullWgsl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../lighting/shadows/vsm/constants.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_HANDLE_WGSL,
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_TABLE_ORIGIN_WGSL,
+} from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import {
   VSM_PROJECTION_DATA_READ_WGSL,
   VSM_PROJECTION_DATA_WGSL,

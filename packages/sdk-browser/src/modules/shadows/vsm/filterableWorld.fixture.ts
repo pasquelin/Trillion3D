@@ -8,7 +8,11 @@ import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { VSM_PROJECTION_RECORD_WORD as RECORD } from '../../../lighting/shadows/vsm/projection/projectionData.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
-import { VSM_LEVEL0_PAGES, VSM_LEVEL0_TEXELS, VSM_PAGE_TEXELS } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_LEVEL0_PAGES,
+  VSM_LEVEL0_TEXELS,
+  VSM_PAGE_TEXELS,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { vsmFilterableKernels } from './filterableWgsl.ts'
 import { vsmLayout, type VsmResourceOptions } from '../../../lighting/shadows/vsm/layout.ts'
 import {

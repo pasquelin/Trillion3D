@@ -6,7 +6,10 @@ import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../../gpu/core/writeChanged.ts'
-import { SCREEN_PROBE_PARAMS as P, type ScreenProbeGeometry } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_PARAMS as P,
+  type ScreenProbeGeometry,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { type ScreenProbeImage, screenProbeFlags } from './modeFlags.ts'
 
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */

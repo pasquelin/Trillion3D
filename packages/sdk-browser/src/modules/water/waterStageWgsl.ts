@@ -3,7 +3,11 @@ import { FLAG_DIAGNOSTIC_VIEW, FLAG_UNLIT_VIEW } from '../../visibility/types.ts
 import { declaredLightingSplitWgsl } from '../../lighting/direct/declaredLightingWgsl.ts'
 import { translucentMarksFrom } from '../../lighting/direct/shadowWgsl.ts'
 import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
-import { DEFAULT_TRANSLUCENT_SCENE, translucentLitKey, type TranslucentScene } from '../../blend/shader.ts'
+import {
+  DEFAULT_TRANSLUCENT_SCENE,
+  translucentLitKey,
+  type TranslucentScene,
+} from '../../blend/shader.ts'
 import {
   stageImports,
   stageLabel,
@@ -22,7 +26,11 @@ import { BLEND_FRAGMENT_KEPT_WGSL } from '../../blend/frontStageWgsl.ts'
 import { GRAPH_FLAG } from '../../blend/graphWgsl.ts'
 import type { SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
 import { BLEND_PRE_EXPOSED_WGSL } from '../../blend/viewLayout.ts'
-import { NO_VERTEX_READS, type CloudVertexText, type VertexReads } from '../../blend/cloudVertexText.ts'
+import {
+  NO_VERTEX_READS,
+  type CloudVertexText,
+  type VertexReads,
+} from '../../blend/cloudVertexText.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../lighting/direct/environmentBrdfWgsl.ts'
 import { envBrdfF90 } from '../../../../math/src/wgsl/lighting.ts'

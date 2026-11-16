@@ -10,7 +10,10 @@ import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmRenderCullWgsl } from './renderCullWgsl.ts'
-import { VSM_RENDER_COUNT_WORDS, vsmFeedbackWords } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  VSM_RENDER_COUNT_WORDS,
+  vsmFeedbackWords,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /** A deforming caster's record word: its pages invalidated as it draws them (`vsmRecordDeforms`). */
 const DEFORMS = 1 << 28

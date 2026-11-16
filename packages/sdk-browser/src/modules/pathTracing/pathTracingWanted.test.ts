@@ -54,8 +54,7 @@ test("the path tracer's row wants every image its code traces in", async (t) => 
     const drawing: Combination[] = []
     const alone = floorWorld(t)
     await running(alone.world, () => true)
-    for (const setting of [false, true])
-      if (await traces(alone, setting)) drawing.push({ setting })
+    for (const setting of [false, true]) if (await traces(alone, setting)) drawing.push({ setting })
     const gate = createPathTracingGate()
     const worlds = floorWorld(t, { pathTracingGate: gate })
     await running(worlds.world, () => true)

@@ -10,7 +10,11 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { writeClipDepth } from '../../gpu/core/selectionProjection.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { sliceParams } from '../../lighting/fog/layout.ts'
-import { VOLUME_HASH_TILE, VOLUME_HASH_WORDS, VOLUME_PARAMS_WORDS } from '../../lighting/lightSampling/volumeWgsl.ts'
+import {
+  VOLUME_HASH_TILE,
+  VOLUME_HASH_WORDS,
+  VOLUME_PARAMS_WORDS,
+} from '../../lighting/lightSampling/volumeWgsl.ts'
 import {
   sampledMinSampleWeightEstimate,
   sampledSamplesPerVoxel3d,

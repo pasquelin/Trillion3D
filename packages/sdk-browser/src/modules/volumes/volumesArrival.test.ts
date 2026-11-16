@@ -31,7 +31,11 @@ test('a session that holds a volume ends its preparation once their code arrived
     served.open()
     await preparing
     await draw(session.backend, 1)
-    assert.deepEqual(points.slice(0, 3), IMAGE_POINTS, "the first image calls it at each point, in the frame's order")
+    assert.deepEqual(
+      points.slice(0, 3),
+      IMAGE_POINTS,
+      "the first image calls it at each point, in the frame's order",
+    )
     assert.equal(points.length % 3, 0, 'every image at each of its points')
     assert.equal(session.viewHeld(), true, 'the view holds its volumes')
     assert.equal(session.file.reads(), 1, 'their file asked once')
@@ -54,7 +58,11 @@ test('a volume declared later is drawn without its code, never held, and a read 
     const drawn = session.drawnImages()
     // Rendered, never flushed: a page's read waits for the code a view wants.
     await readWaitsForCode(session, served, CODE, () =>
-      assert.deepEqual([points.length, session.viewHeld()], [0, false], 'drawn without it meanwhile'),
+      assert.deepEqual(
+        [points.length, session.viewHeld()],
+        [0, false],
+        'drawn without it meanwhile',
+      ),
     )
     assert.ok(session.drawnImages() > drawn, 'the images went on')
     await draw(session.backend, 3)

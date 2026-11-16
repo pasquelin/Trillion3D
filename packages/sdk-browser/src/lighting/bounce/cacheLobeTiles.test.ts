@@ -3,9 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  CACHE_TILES_PROGRAM,
-} from '../../modules/bounce/kit.fixture.ts'
+import { CACHE_TILES_PROGRAM } from '../../modules/bounce/kit.fixture.ts'
 import { CACHE_PDF_UNITS, CACHE_PDF_WORDS } from './cache/cacheLayout.ts'
 
 const WORDS = CACHE_PDF_WORDS

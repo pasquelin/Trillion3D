@@ -16,7 +16,10 @@ import {
 } from '../../../../gpu/core/refusal.ts'
 import { noteShadowPressure } from '../../../../lighting/shadows/casters/memoryGrant.ts'
 import { createEngineVsm, type EngineVsm } from './engineVsm.ts'
-import { destroyEngineVsm, releaseEngineVsm } from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
+import {
+  destroyEngineVsm,
+  releaseEngineVsm,
+} from '../../../../lighting/shadows/vsm/frame/vsmRelease.ts'
 import {
   askedOfSet,
   engineVsmOptions,

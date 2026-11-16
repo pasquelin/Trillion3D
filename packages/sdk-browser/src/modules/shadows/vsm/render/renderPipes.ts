@@ -10,7 +10,10 @@ import {
 } from '../../../../materials/graph/graphRasters.ts'
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo, voxelWpo } from '../../../../visibility/shader/wpoSets.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  preparedPipeline,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'
 import { COMPUTE, computeBufferEntry } from '../../../../gpu/core/computeBindings.ts'

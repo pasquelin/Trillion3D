@@ -45,11 +45,7 @@ import {
   closureStateWgsl,
   closureStatements,
 } from './closurePickWgsl.ts'
-import {
-  samplingBindingsOf,
-  TILES_BINDING_WGSL,
-  sampledClassOf,
-} from './samplingWgsl.ts'
+import { samplingBindingsOf, TILES_BINDING_WGSL, sampledClassOf } from './samplingWgsl.ts'
 import { JITTER_WGSL } from '../../lighting/lightSampling/jitterWgsl.ts'
 
 const B = SAMPLED_BINDINGS

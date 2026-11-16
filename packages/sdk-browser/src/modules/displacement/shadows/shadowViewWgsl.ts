@@ -8,7 +8,10 @@ import {
   VSM_RENDER_RECORD_WGSL,
   VSM_VIEW_LENS_WGSL,
 } from '../../shadows/vsm/engine.ts'
-import { VSM_PROJECTION_RECORD_WGSL, vsmShiftedToClip } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import {
+  VSM_PROJECTION_RECORD_WGSL,
+  vsmShiftedToClip,
+} from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /**
  * THE VIEW OF A SHADOW MAP WINDOW, for the patches of a displaced surface (`TessView`): a record of

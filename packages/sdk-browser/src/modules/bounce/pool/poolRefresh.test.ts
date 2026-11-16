@@ -4,7 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { poolAt } from './pool.fixture.ts'
-import { POOL_COST, POOL_PRIORITY_BUCKETS, POOL_WORK } from '../../../lighting/bounce/pool/poolLayout.ts'
+import {
+  POOL_COST,
+  POOL_PRIORITY_BUCKETS,
+  POOL_WORK,
+} from '../../../lighting/bounce/pool/poolLayout.ts'
 
 /** The frames a probe nothing reads is kept: the default of the screen probes' settings. */
 const { framesToKeepProbes: KEPT } = screenProbeSettings().cache

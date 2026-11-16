@@ -19,7 +19,11 @@ import {
   hardwareMaskedTraceLayout,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 import type { LitListKernels } from '../../../lighting/rays/hit/listPasses.ts'
-import { litCompactLayout, litCompactModule, litListStages } from '../../../lighting/reflections/hitLighting/kernels.ts'
+import {
+  litCompactLayout,
+  litCompactModule,
+  litListStages,
+} from '../../../lighting/reflections/hitLighting/kernels.ts'
 
 /** The reflections' compaction (`litCompact`): its code and layout never change, a device compiles it once. */
 const reflectionCompact = oncePerDevice((device: GPUDevice) =>

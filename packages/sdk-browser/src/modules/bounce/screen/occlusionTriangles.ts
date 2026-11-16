@@ -13,7 +13,10 @@ import {
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
-import { sceneRaysOf, type SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import type { GroupParts } from './groupParts.ts'
 import { kernelShapeOf } from './kernels.ts'
 import {

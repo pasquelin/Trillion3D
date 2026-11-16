@@ -2,7 +2,10 @@
  * WHAT A FRAME SET'S PLAN HOLDS FROM FRAME TO FRAME (`frameSetup.ts`): its cache, its upload
  * images and the id allocator.
  */
-import { VSM_PROJECTION_RECORD_BYTES, VSM_UNIFORMS_BYTES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_PROJECTION_RECORD_BYTES,
+  VSM_UNIFORMS_BYTES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmResources } from '../../../lighting/shadows/vsm/resources.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import { VSM_NEXT_MAP_BYTES, VsmMapIds } from './mapIds.ts'

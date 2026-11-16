@@ -13,7 +13,10 @@ import { readRasterSetting } from '../../../../../../sdk-core/src/contracts/rast
 import { softwareEdgePixels } from '../../../../visibility/raster/contract.ts'
 import { casterDrawDistance, vsmCandidatesCopies } from './vsmFarShadow.ts'
 import { shadowSelectionPixelError } from './shadowLodScale.ts'
-import { encodeCasterDecode, type CasterFeed } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import {
+  encodeCasterDecode,
+  type CasterFeed,
+} from '../../../../lighting/shadows/casters/casterFeed.ts'
 import { castersFilter } from '../../../../frame/render/cutViewSet.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import {

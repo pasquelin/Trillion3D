@@ -17,7 +17,7 @@ import { defineModule } from '../descriptor.ts'
 export const AUTO_EXPOSURE_MODULE = defineModule({
   name: 'autoExposure',
   summary:
-    "The automatic exposure: the image measured on the GPU each frame and the exposure adapted toward the brightness it asks, as an eye adapts; off, the exposure is held as the manual method holds it.",
+    'The automatic exposure: the image measured on the GPU each frame and the exposure adapted toward the brightness it asks, as an eye adapts; off, the exposure is held as the manual method holds it.',
   enabledByDefault: true,
   requires: [],
   parts: [],

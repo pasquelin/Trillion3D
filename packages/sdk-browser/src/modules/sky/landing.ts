@@ -19,7 +19,8 @@ import { landSky } from './shown.ts'
 function captureSettled(rt: WebgpuPagesRuntime) {
   const state = skyLightStateOf(rt),
     { source } = state
-  if (!source || !skyLightGetsCube(source.part, !!source.backdrop) || skyLightReady(state)) return true
+  if (!source || !skyLightGetsCube(source.part, !!source.backdrop) || skyLightReady(state))
+    return true
   return state.capture?.refused === true
 }
 

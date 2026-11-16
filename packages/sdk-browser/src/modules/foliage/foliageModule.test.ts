@@ -37,7 +37,12 @@ function foliageWorld(t: TestContext, scene: object) {
   const settings = createWorldSettings()
   const held = new Set<LoadedModel>()
   const offBy = () => modules.page.state('foliage').by
-  const life = createFoliageLife(settings, () => held, () => false, offBy)
+  const life = createFoliageLife(
+    settings,
+    () => held,
+    () => false,
+    offBy,
+  )
   const modules = createWorldModules({ canvas: {} as never, changed: () => {}, foliage: life })
   t.after(() => modules.dispose())
   const parts = { switches: { settings } } as unknown as WorldParts
@@ -55,12 +60,15 @@ test('the foliage module is on by default, with no part; the foliage’s setting
 test('a call that needs the foliage is refused while it is off, naming how to switch it on', () => {
   assert.doesNotThrow(() => refuseModuleOff('model.surface()', 'foliage', undefined), 'no world')
   const off = { state: () => ({ enabled: false, by: 'page' as const, parts: {} }) }
-  assert.throws(() => refuseModuleOff('model.surface()', 'foliage', off), (error: unknown) => {
-    const { code, message } = error as { code: string; message: string }
-    assert.equal(code, 'MODULE_OFF')
-    assert.match(message, /world\.modules\.set\('foliage', true\)/)
-    return true
-  })
+  assert.throws(
+    () => refuseModuleOff('model.surface()', 'foliage', off),
+    (error: unknown) => {
+      const { code, message } = error as { code: string; message: string }
+      assert.equal(code, 'MODULE_OFF')
+      assert.match(message, /world\.modules\.set\('foliage', true\)/)
+      return true
+    },
+  )
 })
 
 test('off, the copies that scale with the density are drawn none and written again; on, drawn at the density; the others whatever it says', (t) => {

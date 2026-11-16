@@ -21,10 +21,8 @@ export function quietPage(t: TestContext) {
 }
 
 /** A world `createWorld` makes on `gpu`'s device, its page leading it, with `options` over those. */
-export const pageWorld = (
-  gpu: ReturnType<typeof fakeDevice>,
-  options: WorldOptions = {},
-) => createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device, ...options })
+export const pageWorld = (gpu: ReturnType<typeof fakeDevice>, options: WorldOptions = {}) =>
+  createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device, ...options })
 
 /** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
 export function drawingWorld(t: TestContext) {

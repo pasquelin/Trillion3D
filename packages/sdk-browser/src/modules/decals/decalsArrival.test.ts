@@ -52,7 +52,11 @@ test('a decal added once the frames run is drawn without its code, never held, a
     session.backend.refreshFogVolumes()
     const drawn = session.drawnImages()
     await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(decalPasses(session).laid, 0, 'drawn without the decal while its code is on its way'),
+      assert.equal(
+        decalPasses(session).laid,
+        0,
+        'drawn without the decal while its code is on its way',
+      ),
     )
     assert.ok(served.asked() > 0, 'its code asked')
     assert.ok(session.drawnImages() > drawn, 'the frames went on')

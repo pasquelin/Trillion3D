@@ -230,7 +230,21 @@ function sceneImageOf(
     finals.set(light, { texture, view: texture.createView() })
   }
   const compressed = !!rt.surfaceCache?.atlases?.compressed
-  return { ...image, rt, tone, lights, source, light, reads, cache, farSky, settings, fog, fogRead, compressed }
+  return {
+    ...image,
+    rt,
+    tone,
+    lights,
+    source,
+    light,
+    reads,
+    cache,
+    farSky,
+    settings,
+    fog,
+    fogRead,
+    compressed,
+  }
 }
 
 /** The labels of draw `each`'s mode, at the foot of its tile `rect`. */
@@ -346,7 +360,13 @@ function rasterTile(
 
 /** Draws number `at` of the image, `each`: its labels, then the dedicated reflection rays, the
  *  trace through the scene's triangles or the march of the field. */
-function drawSceneTile(device: GPUDevice, kept: SceneKept, image: SceneImage, each: SceneDraw, at: number) {
+function drawSceneTile(
+  device: GPUDevice,
+  kept: SceneKept,
+  image: SceneImage,
+  each: SceneDraw,
+  at: number,
+) {
   const { rt, encoder, targetView, size, view } = image
   const rect = tileRectOf(size, each.tile, each.perRow)
   const tiled = each.tile >= 0
@@ -356,7 +376,19 @@ function drawSceneTile(device: GPUDevice, kept: SceneKept, image: SceneImage, ea
     image.pass?.end()
     image.pass = undefined
     const { target, hardwareWords } = kept
-    encodeDedicatedRays(rt, device, encoder, target, hardwareWords, targetView, size, view, at, rect, tiled)
+    encodeDedicatedRays(
+      rt,
+      device,
+      encoder,
+      target,
+      hardwareWords,
+      targetView,
+      size,
+      view,
+      at,
+      rect,
+      tiled,
+    )
     return
   }
   if (!visualizeTracesScene(each.mode)) return
@@ -368,7 +400,9 @@ function drawSceneTile(device: GPUDevice, kept: SceneKept, image: SceneImage, ea
   if (view.sceneHardware) {
     image.pass?.end()
     image.pass = undefined
-    if (kept.hardware.encode(rt, encoder, targetView, size, view, at, each.mode, rect, tiled, reach))
+    if (
+      kept.hardware.encode(rt, encoder, targetView, size, view, at, each.mode, rect, tiled, reach)
+    )
       return
   }
   rasterTile(device, kept, image, { at, mode: each.mode, rect, tiled, reach })

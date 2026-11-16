@@ -34,10 +34,7 @@ import {
   widenedField,
   type PlanarPlane,
 } from './mirror.ts'
-import {
-  createPlanarPipelines,
-  type PlanarPipelines,
-} from './pipelines.ts'
+import { createPlanarPipelines, type PlanarPipelines } from './pipelines.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 import { planarReflectionsRun } from './world/gate.ts'

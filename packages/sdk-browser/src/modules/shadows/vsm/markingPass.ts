@@ -25,7 +25,11 @@
  * the two in turn), the pixel pass's view group again only when a resource of the view moved.
  */
 import { LIGHT_KIND } from '../../../../../sdk-core/src/scene/light/contracts.ts'
-import { VSM_GROUP_WIDTH, VSM_MIPS, vsmWriteDepthFromDeviceZ } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_GROUP_WIDTH,
+  VSM_MIPS,
+  vsmWriteDepthFromDeviceZ,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import { copyMatrix4, negateColumnMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { writeSplitDouble } from '../../../../../math/src/float/splitDouble.ts'

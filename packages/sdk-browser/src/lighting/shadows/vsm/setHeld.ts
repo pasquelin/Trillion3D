@@ -62,7 +62,11 @@ const waterHeldBytes = (held: VsmWaterProjectionState | undefined) =>
 const perLightHeldBytes = (held: VsmPerLightState | undefined) => held?.records?.size ?? 0
 
 /** Every buffer the state holds. */
-export const buffersOf = (held: VsmThrottleState) => [...held.feedback, ...held.throttle, held.params]
+export const buffersOf = (held: VsmThrottleState) => [
+  ...held.feedback,
+  ...held.throttle,
+  held.params,
+]
 
 /** Bytes the throttle's buffers of `res` hold. */
 export const vsmThrottleBytes = (res: VsmResources) =>

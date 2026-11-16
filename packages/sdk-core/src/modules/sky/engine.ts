@@ -10,12 +10,7 @@ export { CLOUD_RULES } from './clouds.ts'
 export type { CloudPart } from './clouds.ts'
 export { CLOUD_SHADOW_LIGHT_RULES, resolveCloudShadowLight } from './cloudShadow.ts'
 export type { CloudSkyOcclusionLight } from './cloudSkyOcclusion.ts'
-export {
-  SKY_MODULE,
-  checkSkyOption,
-  namesOtherFogLaw,
-  resolveSky,
-} from './descriptor.ts'
+export { SKY_MODULE, checkSkyOption, namesOtherFogLaw, resolveSky } from './descriptor.ts'
 export type { ResolvedSky } from './descriptor.ts'
 export { DEFAULT_SKY_QUALITY, SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from './quality.ts'
 export type { SkyQualityField, SkyQualityOptions, SkyQualityValues } from './quality.ts'

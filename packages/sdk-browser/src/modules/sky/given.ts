@@ -28,7 +28,11 @@ const given = new WeakMap<WebgpuPagesRuntime, GivenSky>()
  * it arrived (`PassSlotCode.ask`): after the first image, its parts shown together once every one
  * is ready (`skyShown`), their programs asked off the frame meanwhile.
  */
-export function giveSky(rt: WebgpuPagesRuntime, sky: ResolvedSky | undefined, scene: SceneCaptureHost) {
+export function giveSky(
+  rt: WebgpuPagesRuntime,
+  sky: ResolvedSky | undefined,
+  scene: SceneCaptureHost,
+) {
   const kept = given.get(rt)
   if (kept) {
     kept.sky = sky

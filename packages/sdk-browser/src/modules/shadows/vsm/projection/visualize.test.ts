@@ -9,7 +9,10 @@ import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { cachedPageLegend, viewTitle } from '../debug/visualizeView.ts'
 import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from './projectionWgsl.ts'
 import { visualizedLight, vsmVisualizeRequest } from './visualizePass.ts'
-import { vsmIntToColor, vsmVirtualPageColor } from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
+import {
+  vsmIntToColor,
+  vsmVirtualPageColor,
+} from '../../../../lighting/shadows/vsm/debug/pageColorWgsl.ts'
 import {
   modeConstant,
   VSM_VISUALIZE_OUTPUT_WGSL,

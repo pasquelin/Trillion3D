@@ -1,5 +1,9 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { isPending, isReady, REFLECTION_HIT_GROUP } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import {
+  isPending,
+  isReady,
+  REFLECTION_HIT_GROUP,
+} from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
@@ -10,7 +14,11 @@ import {
   type HitLightingSettings,
 } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
 import { rayFogBindEntries } from '../../../lighting/rays/view/rayFog.ts'
-import { litFits, reflectionHitWords, type ReflectionGrids } from '../../../lighting/reflections/grids.ts'
+import {
+  litFits,
+  reflectionHitWords,
+  type ReflectionGrids,
+} from '../../../lighting/reflections/grids.ts'
 import {
   hardwareFinishLayout,
   hardwareFinishSceneLayout,
@@ -22,9 +30,15 @@ import {
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 import type { TraceInputs, TraceResources } from '../trace/traceGroups.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
-import { litCompactLayout, litListGroups } from '../../../lighting/reflections/hitLighting/kernels.ts'
+import {
+  litCompactLayout,
+  litListGroups,
+} from '../../../lighting/reflections/hitLighting/kernels.ts'
 import { hitLightingMaker } from './traceKernels.ts'
-import { LIT_COMPACT_BINDINGS as C, LIT_PATH_HOST } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
+import {
+  LIT_COMPACT_BINDINGS as C,
+  LIT_PATH_HOST,
+} from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import type { LightGridHolder } from '../../../lighting/rays/lightGrid/lightGridFrame.ts'
 import type { LightGridTable } from '../../../lighting/rays/lightGrid/lightGridLights.ts'
 import { lightProfileBindEntries } from '../../../lighting/lightProfile/profileBindings.ts'

@@ -38,7 +38,6 @@ const image = frameRecord<DfaoImage>({
   velocity: false,
 })
 
-
 /** The image described to the occlusion, from the camera and the frame's targets. */
 function describe(
   rt: WebgpuPagesRuntime,
@@ -54,7 +53,6 @@ function describe(
   image.velocity = velocity
   return image
 }
-
 
 /**
  * THE SKY LIGHT'S DISTANCE-FIELD OCCLUSION OF THE IMAGE, drawn where its gate holds (`skyOcclusionGate`) and no

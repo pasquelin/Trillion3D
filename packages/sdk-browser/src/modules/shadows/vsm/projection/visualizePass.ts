@@ -23,7 +23,11 @@ import {
   preparedComputePipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
-import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  vsmBindGroupLayoutEntries,
+  vsmSpecGroup,
+  type VsmResources,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { sharedEntries } from './projectionPipelines.ts'
 import { VSM_PROJECTION_BINDING, vsmProjectionGroups } from './projectionWgsl.ts'

@@ -225,7 +225,13 @@ test("a pass that cuts a water surface by the table makes the session's table al
   const { device } = fakeDevice()
   // A session whose plan holds no water body yet: the table is packed empty, and no target of the water is asked.
   const rt = {
-    blendState: { waterItems: [], waterRanks: [], planPass: 0, waterTargets: undefined, waterTable: undefined },
+    blendState: {
+      waterItems: [],
+      waterRanks: [],
+      planPass: 0,
+      waterTargets: undefined,
+      waterTable: undefined,
+    },
     run: { frame: 1 },
   } as unknown as WebgpuPagesRuntime
   const group = waterTableGroup(rt, device)

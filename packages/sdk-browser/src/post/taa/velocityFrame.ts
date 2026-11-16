@@ -3,10 +3,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
-import {
-  tessellationDrawable,
-  tessellationWanted,
-} from '../../visibility/tessellation/wanted.ts'
+import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
@@ -83,8 +80,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  page that draws none compiles none of it, and one that draws them has it made for the image that
  *  patches them. */
 export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (drawsVelocity(rt))
-    askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
+  if (drawsVelocity(rt)) askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
 }
 
 /**

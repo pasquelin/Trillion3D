@@ -54,7 +54,11 @@ test('a pass slot’s code refused: the views waiting for it are drawn again at 
 
 test('the compiler refused: a runtime that asked it is drawn again at its pause’s end, one that did not is not', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const served = servedFamily('materialGraph', () => import('../../materials/graph/graphCode.ts'), HTTP_ATTEMPTS)
+  const served = servedFamily(
+    'materialGraph',
+    () => import('../../materials/graph/graphCode.ts'),
+    HTTP_ATTEMPTS,
+  )
   served.open()
   const device = {} as GPUDevice
   const before = stillClock(1000)

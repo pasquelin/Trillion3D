@@ -12,7 +12,11 @@ import { translucencyGiView } from '../../../lighting/translucencyGi/frame.ts'
 import { createGiResources } from '../../../lighting/translucencyGi/resources.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeGiFrame, type GiCacheRead, type TranslucencyGiState } from './gpu.ts'
-import { TRANSLUCENCY_GI_FRAME, translucencyGiAmbientFormat, translucencyGiGrid } from '../../../lighting/translucencyGi/layout.ts'
+import {
+  TRANSLUCENCY_GI_FRAME,
+  translucencyGiAmbientFormat,
+  translucencyGiGrid,
+} from '../../../lighting/translucencyGi/layout.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 
 const values = resolveSettings(TRANSLUCENCY_GI_RULES, {})

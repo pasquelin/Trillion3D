@@ -87,7 +87,11 @@ test('after the session’s first image the volume’s stages are started, no fr
   const { device } = session()
   noteFirstImage(device)
   const stages = askVolumeStages(device, refused)
-  assert.equal(pipelinesCompiling(device), false, 'no frame waits for the injection and the filters')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'no frame waits for the injection and the filters',
+  )
   let told = 0
   const gate = { resourcesChanged: () => void told++ }
   assert.equal(compiledOrSwapped(device, stages.programs, gate, CAUSE.programLanded), false)

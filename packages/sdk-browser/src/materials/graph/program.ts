@@ -156,4 +156,3 @@ ${functions.map((f) => outputText(f, suffix)).join('\n')}${ask ? `\n${askText(as
   const instance = functions.some((f) => f.uses.instance)
   return wgslBlock(`materialGraph(${hash}${suffix})`, dependencies({ ...parts, instance }), text)
 }
-

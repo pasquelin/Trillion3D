@@ -54,7 +54,11 @@ test("a view's mask of the field shadow on the water, alone held: given back thr
   const session = sessionOf()
   const mask = madeOn(session, 'field water mask')
   const held = fieldViewOf(session.beside.gpu, session.device)
-  held.waterMask = { device: session.device, texture: mask.texture, view: mask.texture.createView() }
+  held.waterMask = {
+    device: session.device,
+    texture: mask.texture,
+    view: mask.texture.createView(),
+  }
   assert.equal(releaseWater(session.rt), true, 'it held one')
   assert.equal(mask.destroyed(), false, 'kept while an image may still name it')
   destroyRetired(session.device)

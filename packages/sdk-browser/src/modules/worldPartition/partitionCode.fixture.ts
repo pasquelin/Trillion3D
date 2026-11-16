@@ -15,7 +15,12 @@ export function worldOf(models: LoadedModel[] = []) {
   const feed: PartitionFeed = { revision: 0 }
   const runtime = { explorer: null as object | null, models }
   const counted = { asked: 0 }
-  const parts = { partition: feed, invalidate: () => void counted.asked++, runtime, modules: RUNNING }
+  const parts = {
+    partition: feed,
+    invalidate: () => void counted.asked++,
+    runtime,
+    modules: RUNNING,
+  }
   return { partition: partitionOf(parts as unknown as WorldParts), feed, runtime, counted }
 }
 export const node = () => new Object3D()

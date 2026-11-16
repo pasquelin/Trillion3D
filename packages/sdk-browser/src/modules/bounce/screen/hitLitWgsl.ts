@@ -15,7 +15,11 @@ import { lightFunctionLayoutEntry } from '../../../lighting/lightFunction/bindin
 import { lightProfileLayoutEntries } from '../../../lighting/lightProfile/profileBindings.ts'
 import { hitLightModeWgsl, LIT_SINGLE_VECS } from '../../../lighting/rays/hit/constants.ts'
 import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../../lighting/rays/hit/pathWgsl.ts'
-import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../../lighting/rays/hit/hostWgsl.ts'
+import {
+  litDirectHostWgsl,
+  litListWgsl,
+  litPathHostOf,
+} from '../../../lighting/rays/hit/hostWgsl.ts'
 import { LIT_THREADS } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import { rayFogLayoutEntries } from '../../../lighting/rays/view/rayFog.ts'
 import {
@@ -26,11 +30,18 @@ import {
 import { sceneTraceAvoidWgsl } from '../../../lighting/rays/sceneTrace/avoidWgsl.ts'
 import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
 import { VISUALIZE_MODE } from '../../../lighting/surfaceCache/visualizeModes.ts'
-import { BOUNCE_CM_WGSL, tracedCardLightWgsl, tracedLitCardsWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
+import {
+  BOUNCE_CM_WGSL,
+  tracedCardLightWgsl,
+  tracedLitCardsWgsl,
+} from '../../../lighting/bounce/tracedHitWgsl.ts'
 import { SP_RAY_CONE, SP_FAR_PENDING, spListedRays } from './traceSceneWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { rayFogWgsl } from '../../../lighting/bounce/screen/rayFogWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { spProbeRecords } from './probesWgsl.ts'
 import { SP_LIT_MARK, SP_TRACED_START } from './traceTracedWgsl.ts'
 import {

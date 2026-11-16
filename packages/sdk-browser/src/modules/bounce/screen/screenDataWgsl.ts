@@ -5,7 +5,11 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistory } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spProbes, spSurface } from './probesWgsl.ts'
-import { PDF_LOBE_WORDS, PROBE_PIXEL_BINDINGS, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  PDF_LOBE_WORDS,
+  PROBE_PIXEL_BINDINGS,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** The screen data's bindings: the probes' records and pixels, the image's normals and flags, the last
  *  image's shading, and what it writes — nine coefficients of the directions the probe's pixels face, a

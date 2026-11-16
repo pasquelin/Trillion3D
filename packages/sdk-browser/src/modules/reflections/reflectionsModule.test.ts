@@ -97,7 +97,11 @@ test('on: the kernels made for the first image and the grids kept; off: all give
   // Retired, and destroyed at once by the runner outside any frame (`releasePassSlot`).
   assert.equal(held(session).grids, 0, 'all given back')
   await draw(session.backend, 3)
-  assert.deepEqual([held(session).grids, held(session).traces], [0, false], 'off: none traced, none held')
+  assert.deepEqual(
+    [held(session).grids, held(session).traces],
+    [0, false],
+    'off: none traced, none held',
+  )
   world.modules.page.set('reflections', true)
   await until(session, () => held(session).grids > 0)
   assert.deepEqual([held(session).grids > 0, held(session).traces], [true, true], 'back on')
@@ -220,7 +224,10 @@ test("turned on after the first image: drawn as `reflectionQuality: 'off'` until
     image()
   }
   assert.deepEqual(waited, [], 'no frame waited for the code nor the kernels')
-  assert.ok(drawn.some(([ready]) => !ready), 'images drawn before the code and the kernels landed')
+  assert.ok(
+    drawn.some(([ready]) => !ready),
+    'images drawn before the code and the kernels landed',
+  )
   const wrong = drawn.filter(([ready, traced]) => ready !== traced)
   assert.deepEqual(wrong, [], "drawn as 'off' until both landed, traced from the image after")
   assert.equal(drawn.at(-1)?.[1], true, 'then traced')

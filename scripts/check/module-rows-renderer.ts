@@ -42,7 +42,10 @@ export const RENDERER_MODULES = [
   // them (`world/`) and a session's reader of their file (`file/`).
   {
     name: 'volumes',
-    folders: ['packages/sdk-browser/src/modules/volumes/', 'packages/sdk-core/src/modules/volumes/'],
+    folders: [
+      'packages/sdk-browser/src/modules/volumes/',
+      'packages/sdk-core/src/modules/volumes/',
+    ],
     held: true,
   },
   // The decals, behind the renderer's pass slots too: their code the `decals` family; their doors

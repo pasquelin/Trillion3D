@@ -133,10 +133,7 @@ export function encodeVsmVisualizeView(
   ])
   new Float32Array(words.buffer)[7] = request.overdrawScale
   device.queue.writeBuffer(state.params, 0, words)
-  encoder.copyTextureToTexture({ texture: gpu.displayTexture }, { texture: copy }, [
-    width,
-    height,
-  ])
+  encoder.copyTextureToTexture({ texture: gpu.displayTexture }, { texture: copy }, [width, height])
   drawScreenPass(encoder, PASS, state.pipeline.get()!, gpu.displayView, [
     screenPassGroup(device, state.pipeline.get()!, [
       { buffer: state.params },

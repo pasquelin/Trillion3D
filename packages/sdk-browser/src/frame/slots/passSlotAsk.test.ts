@@ -17,7 +17,12 @@ test("a row's code arriving after the preparation's last ask has its programs as
     ask(_rt, device) {
       if (program.asked++) return
       const landing = new Promise<void>((land) => setTimeout(land, 5))
-      track(device, landing.then(() => void (program.landed = true)), true, 'a row program')
+      track(
+        device,
+        landing.then(() => void (program.landed = true)),
+        true,
+        'a row program',
+      )
     },
   }
   const asks = t.mock.method(AMBIENT_OCCLUSION_SLOT, 'wanted')

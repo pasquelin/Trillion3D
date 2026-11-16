@@ -7,7 +7,10 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
 import { sceneMaskWgsl } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
-import { surfaceHitCardsWgsl, type SurfaceHitBindings } from '../../lighting/surfaceCache/hitWgsl.ts'
+import {
+  surfaceHitCardsWgsl,
+  type SurfaceHitBindings,
+} from '../../lighting/surfaceCache/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { REFLECTION_FATE_WGSL } from '../../lighting/reflections/censusWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../lighting/reflections/constantsWgsl.ts'

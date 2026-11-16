@@ -30,8 +30,7 @@ function graphSession() {
   /** The surface its pages wear. */
   const surface = (): PageSurface => session.rt.setup.allPages[0].material
   /** The program the rows of that surface wear, by id; none where they wear none. */
-  const rows = () =>
-    session.rt.vis.materialTable.surface(surface(), session.rt.vis).row.graph?.id
+  const rows = () => session.rt.vis.materialTable.surface(surface(), session.rt.vis).row.graph?.id
   return { session, surface, rows }
 }
 

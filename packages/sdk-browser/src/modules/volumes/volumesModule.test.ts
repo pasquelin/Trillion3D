@@ -108,11 +108,19 @@ test('off, a session gives back all it holds of its volumes and makes none; on a
     assert.deepEqual([session.viewHeld(), session.file.forgets()], [false, 1], 'its file let go')
     assert.equal(session.backend.releasePassSlot('volumes'), false, 'nothing left')
     await draw(session.backend, 2)
-    assert.deepEqual([session.viewHeld(), session.file.reads()], [false, 1], 'nothing made while off')
+    assert.deepEqual(
+      [session.viewHeld(), session.file.reads()],
+      [false, 1],
+      'nothing made while off',
+    )
     assert.equal(session.store.count, 1, 'the volume still declared')
     session.gate.drawn = true
     await draw(session.backend, 2)
-    assert.deepEqual([session.viewHeld(), session.file.reads()], [true, 2], 'drawn again, read again')
+    assert.deepEqual(
+      [session.viewHeld(), session.file.reads()],
+      [true, 2],
+      'drawn again, read again',
+    )
   } finally {
     session.close()
     served.restore()

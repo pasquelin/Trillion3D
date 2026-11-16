@@ -2,7 +2,12 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { BOUNCE_ATLAS_FORMAT, TABLE_LANES, TABLE_LAYER, TABLE_WIDTH } from '../../../lighting/bounce/atlas.ts'
+import {
+  BOUNCE_ATLAS_FORMAT,
+  TABLE_LANES,
+  TABLE_LAYER,
+  TABLE_WIDTH,
+} from '../../../lighting/bounce/atlas.ts'
 import { BOUNCE_CELLS_WGSL, BOUNCE_GRID_STRUCTS_WGSL } from '../../../lighting/bounce/gridWgsl.ts'
 import { PROBE_QUEUE_WORDS, QUEUE_WORD_WGSL } from '../probes/probeQueueWgsl.ts'
 import { BOUNCE_GRID } from '../../../lighting/bounce/uniform.ts'

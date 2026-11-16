@@ -16,7 +16,9 @@ test("a capture holds the sky past the sky light's distance only once the sky is
   const store = { count: 1, revision: 0, recaptures: 0, values: [] }
   Object.assign(rt.context, { sceneReflectionCapture: store })
   const told: (number | undefined)[] = []
-  const captures = { due: ({ skyDistance }: { skyDistance?: number }) => void told.push(skyDistance) }
+  const captures = {
+    due: ({ skyDistance }: { skyDistance?: number }) => void told.push(skyDistance),
+  }
   heldReflectionCaptures.set(rt, captures as never)
   reflectionCapturesSubmitted(rt)
   landSky(rt)

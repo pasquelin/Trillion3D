@@ -14,11 +14,7 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import {
-  controlsLoop,
-  controlsPawnSwitch,
-  worldControlsHandle,
-} from './controls/controlsHandle.ts'
+import { controlsLoop, controlsPawnSwitch, worldControlsHandle } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'

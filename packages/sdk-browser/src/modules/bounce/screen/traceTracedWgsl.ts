@@ -30,7 +30,10 @@ import {
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { rayFogWgsl } from '../../../lighting/bounce/screen/rayFogWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import { SP_FAR_PENDING, SP_RAY_CONE, spListedRays } from './traceSceneWgsl.ts'
 import { spRays } from './traceWgsl.ts'
 

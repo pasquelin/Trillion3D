@@ -4,7 +4,10 @@ import { retire } from '../../../gpu/core/frameRetire.ts'
 import { arrayView } from '../../../gpu/core/textureViews.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ObjectShadowSubject } from './objectShadowSubjects.ts'
-import { TRANSLUCENT_SHADOW_FORMAT, TRANSLUCENT_SHADOW_TARGETS } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
+import {
+  TRANSLUCENT_SHADOW_FORMAT,
+  TRANSLUCENT_SHADOW_TARGETS,
+} from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
 import {
   packTranslucentShadows,
   sortByArea,

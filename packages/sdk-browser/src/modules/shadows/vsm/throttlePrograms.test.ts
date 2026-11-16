@@ -8,7 +8,10 @@ import { type VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
 import { vsmPixelPageMarkingWgsl } from '../../../lighting/shadows/vsm/markingWgsl.ts'
 import { vsmProjectionSampleWgsl } from '../../../lighting/shadows/vsm/projection/projectionSampleWgsl.ts'
 import { vsmRenderCullWgsl } from './render/renderCullWgsl.ts'
-import { VSM_RENDER_COUNT_WORDS, vsmFeedbackWords } from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  VSM_RENDER_COUNT_WORDS,
+  vsmFeedbackWords,
+} from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { close } from './throttle.fixture.ts'
 import { SUNS_LAYOUT } from '../../../lighting/shadows/vsm/layout.fixture.ts'
 

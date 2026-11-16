@@ -110,8 +110,7 @@ export function litSession(
   } as EngineContext
   const rt = createWebgpuPagesRuntime(made)
   const backend = webgpuPagesEngine(made, rt)
-  const passes = (label: string) =>
-    gpu.commands.filter((command) => command.includes(label)).length
+  const passes = (label: string) => gpu.commands.filter((command) => command.includes(label)).length
   return {
     rt,
     gpu,
@@ -136,7 +135,10 @@ export async function draw(backend: ReturnType<typeof litSession>['backend'], co
 
 /** `count` images of `session` drawn, a turn of the event loop after each: what its reads and
  *  compiles under way settle in. */
-export async function settleImages(session: Pick<ReturnType<typeof litSession>, 'backend'>, count = 4) {
+export async function settleImages(
+  session: Pick<ReturnType<typeof litSession>, 'backend'>,
+  count = 4,
+) {
   for (let image = 0; image < count; image++) {
     await draw(session.backend, 1)
     await turn()

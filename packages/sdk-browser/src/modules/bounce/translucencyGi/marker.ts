@@ -7,7 +7,10 @@ import type { TranslucencyGiState } from './gpu.ts'
 import { reflectionGroupOf } from './image.ts'
 import { translucencyGiKernels } from './kernels.ts'
 import { TRANSLUCENCY_GI_GROUP } from '../../../lighting/translucencyGi/layout.ts'
-import { translucencyCacheLight, translucencyGiSettings } from '../../../lighting/translucencyGi/settings.ts'
+import {
+  translucencyCacheLight,
+  translucencyGiSettings,
+} from '../../../lighting/translucencyGi/settings.ts'
 import { MARK_GI_BINDING } from './markWgsl.ts'
 
 /**

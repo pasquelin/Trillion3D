@@ -45,7 +45,10 @@ test("over an atmosphere, the air's variants the sky wants hold no frame while i
       await turn()
       assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the variants')
       assert.equal(airBuilt(session), air + 1, 'with its air')
-      assert.equal(session.waitedFor().some((label) => VARIANTS.test(label)), false)
+      assert.equal(
+        session.waitedFor().some((label) => VARIANTS.test(label)),
+        false,
+      )
     }
     assert.equal(othersReady(), true, "the sky light's cube whole and the clouds' shade built")
     // Rendered, not flushed: a page's read waits for the variants swapped in.

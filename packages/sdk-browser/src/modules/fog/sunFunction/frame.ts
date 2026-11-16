@@ -109,7 +109,11 @@ interface SunFog {
   animated: number
   /** What the last image drew the function with — its material, the material's version, the pipeline —, none where it drew none
    *  (`followShown`). */
-  shown?: { readonly material: Material; readonly version: number; readonly pipeline: GPURenderPipeline }
+  shown?: {
+    readonly material: Material
+    readonly version: number
+    readonly pipeline: GPURenderPipeline
+  }
   /** The images after this one the volume still takes a change of the function in over (`followShown`): each is drawn
    *  (`sunFogWaiting`). */
   settling: number

@@ -7,7 +7,10 @@
  * `all` bins of that frame (`VsmPerPageBins.all`) and, for a set that asks it, the directional-only ones
  * (`VsmPerPageBins.directionalOnly`), one uniform slot per bin, the device's `uniformStride` apart.
  */
-import { binSets, VSM_PER_PAGE_BIN_COUNT } from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
+import {
+  binSets,
+  VSM_PER_PAGE_BIN_COUNT,
+} from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
 import {
   VSM_PER_PAGE_BIN_WORDS,
   vsmDispatchPerPageBin,

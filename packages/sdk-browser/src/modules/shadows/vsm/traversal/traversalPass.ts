@@ -56,7 +56,10 @@ import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
-import { VSM_LIGHT_WORDS, VSM_RENDER_LIGHT_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_LIGHT_WORDS,
+  VSM_RENDER_LIGHT_BYTES,
+} from '../../../../lighting/shadows/vsm/constants.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../render/renderParams.ts'

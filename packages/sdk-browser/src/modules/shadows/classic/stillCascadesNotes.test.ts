@@ -4,7 +4,10 @@
 // canvas copied in for a masked caster draws the sun whole on the next plan.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { noteShadowMoves, vsmMapSettings } from '../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import {
+  noteShadowMoves,
+  vsmMapSettings,
+} from '../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { classicSunMoved } from './stillCascades.ts'
 import { PROJECTION, VIEW } from '../vsm/clipmap.fixture.ts'
 import { picture, sourcesOver } from '../../../materials/virtual/sources/sources.fixture.ts'

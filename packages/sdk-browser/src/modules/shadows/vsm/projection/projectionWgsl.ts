@@ -30,7 +30,10 @@
  * normal bias, the light's direction its normal (`vsmStrandReceiverOf`).
  */
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
-import { vsmSubsurfaceModel, vsmTransmitsShadow } from '../../../../lighting/shadows/vsm/subsurfaceModelWgsl.ts'
+import {
+  vsmSubsurfaceModel,
+  vsmTransmitsShadow,
+} from '../../../../lighting/shadows/vsm/subsurfaceModelWgsl.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLobes.ts'
 import { LOBE_AXIS_WGSL } from '../../../../lighting/lobeAxisWgsl.ts'
 import { subsurfaceDensity } from '../../../../lighting/subsurfaceDensity.ts'
@@ -55,10 +58,17 @@ import type { WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl, zOrderDecode } from '../../../../../../math/src/wgsl/integer.ts'
 import { unprojectPoint, uvToNdc } from '../../../../../../math/src/wgsl/projection.ts'
 import { blueNoiseWgsl } from '../../../../gpu/noise/blueNoiseWgsl.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_CONSTANTS_WGSL,
+  VSM_PROJECTION_GROUP_SIZE,
+} from '../../../../lighting/shadows/vsm/constants.ts'
 import { VSM_PROJECTION_VIEW_STRUCT } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
-import { vsmBindingsWgsl, type VsmBindingSpec, vsmPoolLoadOf } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  vsmBindingsWgsl,
+  type VsmBindingSpec,
+  vsmPoolLoadOf,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   VSM_TRACE_KINDS_LOCAL,
   VSM_TRACE_KINDS_SUN,
@@ -69,12 +79,20 @@ import { vsmReceiverTraceWgsl } from '../../../../lighting/shadows/vsm/trace/rec
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { localLightReaches } from '../../../../lighting/direct/lightReachWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../../lighting/direct/lightWgsl.ts'
-import { TILE_SLICE_WGSL, pixelCellWgsl, tileSliceWgsl } from '../../../../lighting/direct/lightingWgsl.ts'
+import {
+  TILE_SLICE_WGSL,
+  pixelCellWgsl,
+  tileSliceWgsl,
+} from '../../../../lighting/direct/lightingWgsl.ts'
 import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
 import { VIEW_WGSL } from '../../../../lighting/deferred/worldAtWgsl.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { VSM_OVERFLOW_WGSL } from '../overflowWgsl.ts'
-import { ONE_PASS_MASK_WGSL, type onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import {
+  ONE_PASS_MASK_WGSL,
+  type onePassMaskFormat,
+  VSM_SUN_MASK_FORMAT,
+} from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 
 /** The projection's groups along `pixels`. */
 export const vsmProjectionGroups = (pixels: number) => ceilDiv(pixels, VSM_PROJECTION_GROUP_SIZE)

@@ -23,7 +23,7 @@ function failuresOf(session: Session) {
   return () => failures.filter((code) => code === 'bounce-unavailable').length
 }
 
-test("a round refused, the next served: its code forgets the refusal, rigs the probes, and the session bounces", async (t) => {
+test('a round refused, the next served: its code forgets the refusal, rigs the probes, and the session bounces', async (t) => {
   const before = stillClock(1000)
   try {
     const world = bouncedWorld(t, {}, HTTP_ATTEMPTS)
@@ -32,7 +32,11 @@ test("a round refused, the next served: its code forgets the refusal, rigs the p
     await session.backend.prepare()
     await draw(session.backend, 1)
     assert.equal(world.served.refusals(), 1, 'its round refused')
-    assert.match(session.rt.bounce.reason ?? '', /code could not be loaded/, 'the refusal is the reason')
+    assert.match(
+      session.rt.bounce.reason ?? '',
+      /code could not be loaded/,
+      'the refusal is the reason',
+    )
     const after = stillClock(1000 + RETRY_AFTER_CAP_MS)
     try {
       // The first entry after the pause asks the next round.

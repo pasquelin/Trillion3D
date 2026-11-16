@@ -5,7 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from '../../../lighting/shadows/vsm/markingWgsl.ts'
+import {
+  VSM_PER_PAGE_DISPATCH_WGSL,
+  VSM_PER_PAGE_GROUP_XY,
+} from '../../../lighting/shadows/vsm/markingWgsl.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { uniformSlots } from '../../../session/memory/pools.ts'
 import {

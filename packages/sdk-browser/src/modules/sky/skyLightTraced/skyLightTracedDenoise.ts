@@ -3,7 +3,10 @@ import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DIFFUSE_TARGETED_SAMPLES } from '../../../lighting/denoise/diffuseDenoiseWgsl.ts'
 import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
-import { diffuseDenoiseReady, encodeDiffuseDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
+import {
+  diffuseDenoiseReady,
+  encodeDiffuseDenoise,
+} from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import {
   releaseSkyLightDenoise,
   skyLightDenoisedOf,

@@ -5,8 +5,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VSM_MAP_UNCACHED, VSM_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
-import { vsmClipmapConfig, vsmFirstPersonClipmapConfig } from '../../../lighting/shadows/vsm/mapSettings.ts'
-import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from '../../../lighting/shadows/vsm/prefilteredConstants.ts'
+import {
+  vsmClipmapConfig,
+  vsmFirstPersonClipmapConfig,
+} from '../../../lighting/shadows/vsm/mapSettings.ts'
+import {
+  VSM_MAP_LEVEL_INDEX_SHIFT,
+  VSM_MAP_PREFILTERED_DISTANT,
+} from '../../../lighting/shadows/vsm/prefilteredConstants.ts'
 import {
   clipDepth,
   cullingEnd,

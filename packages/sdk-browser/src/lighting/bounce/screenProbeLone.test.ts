@@ -6,9 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  integrateShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { integrateShader } from '../../modules/bounce/kit.fixture.ts'
 
 const code = integrateShader(1, 1, 0, [4, 2], false, false, 1, true)
 

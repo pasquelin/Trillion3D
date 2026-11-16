@@ -13,7 +13,11 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import type { VsmPerPageBin } from './markingPass.ts'
 import { VsmPerPageDispatcher, vsmPerPageDispatchEntries } from './perPageDispatch.ts'
-import { ARGS_INIT, ARGS_INIT_BYTES, SLOT_COUNT } from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
+import {
+  ARGS_INIT,
+  ARGS_INIT_BYTES,
+  SLOT_COUNT,
+} from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
 import {
   VSM_PM_GROUP_PARAMS,
   VSM_PM_GROUP_PER_PAGE,
@@ -22,7 +26,10 @@ import {
   type VsmPmKernel,
   vsmPhysicalPageKernels,
 } from './physicalPagesWgsl.ts'
-import { type VsmResources, vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
+import {
+  type VsmResources,
+  vsmBindGroupLayoutEntries,
+} from '../../../lighting/shadows/vsm/resources.ts'
 import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'

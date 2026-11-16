@@ -36,8 +36,7 @@ function fillPrograms(
   if (kernels) for (const kernel of kernels) into.push(kernel)
   const classes = rt.vis.shadeClasses
   if (classes)
-    for (const key of presentClassKeys(rt.vis.displacedClasses))
-      into.push(classes.displaced(key))
+    for (const key of presentClassKeys(rt.vis.displacedClasses)) into.push(classes.displaced(key))
   const shadows = tessellationShadowPrograms(rt, device)
   if (shadows) for (const program of shadows) into.push(program)
   const velocity = displacedVelocityProgram(rt, device)

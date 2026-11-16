@@ -13,10 +13,17 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { inverse3 } from '../../../../../math/src/wgsl/matrix.ts'
 import { FLAT_INDEX_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { VSM_CONSTANTS_WGSL, VSM_PAGE_TEXELS, VSM_PROJECTION_RECORD_BYTES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_CONSTANTS_WGSL,
+  VSM_PAGE_TEXELS,
+  VSM_PROJECTION_RECORD_BYTES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VSM_FILTER_BYTE_WGSL, vsmFilterableBytesWgsl } from './filterableBytesWgsl.ts'
 import { propagateFilterable } from './filterablePropagateWgsl.ts'
-import { VSM_HISTORY_WGSL, VSM_PREFILTERED_WGSL } from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
+import {
+  VSM_HISTORY_WGSL,
+  VSM_PREFILTERED_WGSL,
+} from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_HANDLE_WGSL,
   VSM_PAGE_ADDRESS_WGSL,

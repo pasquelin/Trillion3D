@@ -102,7 +102,11 @@ test('on: the layers sorted; off: all it holds given back, none sorted, the prog
   const sorted = session.collected()
   await until(session, () => !session.collects())
   assert.equal(session.collects(), false, 'built again without the stage that collects')
-  assert.deepEqual([session.collected(), session.alive()], [sorted, 0], 'off: none sorted, none held')
+  assert.deepEqual(
+    [session.collected(), session.alive()],
+    [sorted, 0],
+    'off: none sorted, none held',
+  )
   world.modules.page.set('sortedTranslucency', true)
   await until(session, () => session.collected() > sorted)
   assert.ok(session.collected() > sorted, 'back on: sorted again')

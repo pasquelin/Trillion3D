@@ -31,7 +31,10 @@ import {
   type VsmResources,
 } from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { encodeKeptTables, type VsmOcclusionResources } from '../../../../lighting/shadows/vsm/occlusion/occlusionResources.ts'
+import {
+  encodeKeptTables,
+  type VsmOcclusionResources,
+} from '../../../../lighting/shadows/vsm/occlusion/occlusionResources.ts'
 import {
   PYRAMID_BUILD_SPECS,
   PYRAMID_SELECT_SPECS,

@@ -5,7 +5,11 @@ import { octWrapBorder } from '../../../../../math/src/wgsl/octahedral.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_QUANTIZE } from './gatherWgsl.ts'
 import { spProbes } from './probesWgsl.ts'
-import { SCREEN_PROBE_FORMATS as F, bindingTable, gatherMipSide } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+  gatherMipSide,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** The border fix-up's bindings: the probes' records, the filtered radiance read and its finest level with the border written. */
 export const FIXUP_BINDINGS = bindingTable({

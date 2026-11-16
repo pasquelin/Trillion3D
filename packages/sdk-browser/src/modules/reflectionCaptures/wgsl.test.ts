@@ -14,8 +14,14 @@ import {
   CAPTURE_DIFFUSE_CODE,
   CAPTURE_DIFFUSE_ENTRIES,
 } from './captureWgsl.ts'
-import { reflectionCapturesWgsl, reflectionCaptureLayoutEntries } from '../../lighting/reflectionCapture/compositeWgsl.ts'
-import { CAPTURE_RECORD_WORDS, MAX_REFLECTION_CAPTURES } from '../../lighting/reflectionCapture/layout.ts'
+import {
+  reflectionCapturesWgsl,
+  reflectionCaptureLayoutEntries,
+} from '../../lighting/reflectionCapture/compositeWgsl.ts'
+import {
+  CAPTURE_RECORD_WORDS,
+  MAX_REFLECTION_CAPTURES,
+} from '../../lighting/reflectionCapture/layout.ts'
 
 const RESERVED = [
   'target',

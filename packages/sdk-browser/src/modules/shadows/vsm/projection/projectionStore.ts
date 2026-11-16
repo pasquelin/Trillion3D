@@ -5,7 +5,11 @@
 import { heldGroup, type HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { blueNoiseNow } from '../../../../gpu/noise/blueNoiseTextures.ts'
 import { VSM_PROJECTION_VIEW_BYTES } from '../../../../lighting/shadows/vsm/projection/projectionView.ts'
-import { vsmFrameSetHeld, type VsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  vsmFrameSetHeld,
+  type VsmPerFrameSet,
+  type VsmResources,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import type { ViewWords } from './projectionViewWrite.ts'
 import type { PerLightLights } from './perLightPass.ts'
 import type { VsmVisualizeRequest } from './visualizePass.ts'

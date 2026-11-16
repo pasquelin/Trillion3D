@@ -46,7 +46,11 @@ test("the virtual textures' word turns their world's gate and tells the world; a
   const gate = createVirtualTexturesGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, virtualTextures: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    virtualTextures: life,
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('virtualTextures')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])
@@ -60,7 +64,10 @@ test("the virtual textures' word turns their world's gate and tells the world; a
 
 test('off, a textured scene asks the programs of a scene that wears none; on or with no world, those that write the feedback', () => {
   const gate = createVirtualTexturesGate()
-  assert.deepEqual([texturesStream(runtime(undefined)), wantsFeedback(runtime(undefined))], [true, true])
+  assert.deepEqual(
+    [texturesStream(runtime(undefined)), wantsFeedback(runtime(undefined))],
+    [true, true],
+  )
   assert.deepEqual([texturesStream(runtime(gate)), wantsFeedback(runtime(gate))], [true, true])
   gate.drawn = false
   assert.deepEqual([texturesStream(runtime(gate)), wantsFeedback(runtime(gate))], [false, false])
@@ -73,7 +80,11 @@ test('the stop has the session let go of what its seat asked, and answers whethe
   assert.equal(followVirtualTextures(runtime(off, false, true)), true, 'a target to give back')
   const kept = runtime(off, false, true)
   Object.assign(kept.context, { feedbackTargetAB: true })
-  assert.equal(followVirtualTextures(kept), false, 'a target the feedback A/B keeps: none to give back')
+  assert.equal(
+    followVirtualTextures(kept),
+    false,
+    'a target the feedback A/B keeps: none to give back',
+  )
   let rested = false
   const on = runtime({ drawn: true })
   on.vis.textures = { rest: () => (rested = true) } as never
@@ -81,7 +92,11 @@ test('the stop has the session let go of what its seat asked, and answers whethe
   assert.equal(rested, false, 'the start lets go of nothing')
   const bare = runtime({ drawn: true })
   Object.assign(bare.vis, { mapLayer: new Map() })
-  assert.equal(followVirtualTextures(bare), false, 'a scene that wears no texture: nothing to draw again')
+  assert.equal(
+    followVirtualTextures(bare),
+    false,
+    'a scene that wears no texture: nothing to draw again',
+  )
 })
 
 test("a world's word on the virtual textures has its open session follow it, no other module's release", (t) => {

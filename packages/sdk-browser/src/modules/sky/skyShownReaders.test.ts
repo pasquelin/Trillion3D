@@ -56,5 +56,9 @@ test("the sky's capture reads the sky light and the clouds' shade whether or not
   const part = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY).clouds!
   const capture = captureCloudsOf(rt, part, [])
   assert.equal(capture.cloudShadow, shade, 'the maps built, not the stand-in')
-  assert.equal(capture.skyLight.cube, state.capture!.read()!.cube, "the light's cube, not the stand-in")
+  assert.equal(
+    capture.skyLight.cube,
+    state.capture!.read()!.cube,
+    "the light's cube, not the stand-in",
+  )
 })

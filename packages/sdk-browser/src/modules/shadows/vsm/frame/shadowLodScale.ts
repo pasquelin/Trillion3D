@@ -50,8 +50,7 @@ export function shadowLodScale(rt: ShadowLodRuntime, shadows: ShadowLodSettings)
   const last = held.get(rt)
   if (last && frame !== undefined && last.frame === frame) return last.scale
   const step = levelAt(STEP_EDGES, 1 / rt.services.residency.qualityScale, 1, last?.step ?? -1)
-  const scale =
-    2 ** -shadows.shadowGeometryLodBias * 2 ** (-step / QUALITY_STEPS_PER_OCTAVE)
+  const scale = 2 ** -shadows.shadowGeometryLodBias * 2 ** (-step / QUALITY_STEPS_PER_OCTAVE)
   if (!last) held.set(rt, { frame, step, scale })
   else {
     last.frame = frame

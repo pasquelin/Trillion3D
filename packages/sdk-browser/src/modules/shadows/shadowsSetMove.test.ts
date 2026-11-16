@@ -163,13 +163,21 @@ test('a move is one record: the set held, the settings it is planned with, what 
   const move = setMoveOf(rt.lights)
   assert.ok(move, 'the move under way')
   assert.equal(move.from, held)
-  assert.equal(held.state.maps, move.maps, 'the set held planned with the settings the record holds')
+  assert.equal(
+    held.state.maps,
+    move.maps,
+    'the set held planned with the settings the record holds',
+  )
   assert.equal(move.asked.occlusion, false, 'what the next set is asked')
   assert.equal(move.landed, false)
   land()
   for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
   assert.equal(move.landed, true, 'landed')
-  assert.equal(planMapSettings(rt).shadows.shadowQuality, 5, 'the session plans with its own from then')
+  assert.equal(
+    planMapSettings(rt).shadows.shadowQuality,
+    5,
+    'the session plans with its own from then',
+  )
   await draw(session.backend, 2)
   assert.equal(setMoveOf(rt.lights), undefined, 'forgotten once the next set swapped in')
 })

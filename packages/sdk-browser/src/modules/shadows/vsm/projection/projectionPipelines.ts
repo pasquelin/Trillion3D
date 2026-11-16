@@ -14,7 +14,10 @@ import {
 } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { preparedComputePipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  preparedComputePipeline,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import { preparedPipelines } from '../../../../gpu/core/preparedPipelines.ts'
 import {
   VSM_PROJECTION_BINDING,
@@ -22,10 +25,17 @@ import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
 } from './projectionWgsl.ts'
-import { onePassMaskFormat, VSM_SUN_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import {
+  onePassMaskFormat,
+  VSM_SUN_MASK_FORMAT,
+} from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { SUBSURFACE_FORMAT } from '../../../../materials/surface/subsurface.ts'
 import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLobes.ts'
-import { vsmBindGroupLayoutEntries, vsmSpecGroup, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  vsmBindGroupLayoutEntries,
+  vsmSpecGroup,
+  type VsmResources,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import type { VsmInputType } from '../../../../lighting/shadows/vsm/inputType.ts'
 import type { PerLightPipelines } from './perLightPipelines.ts'

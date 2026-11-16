@@ -38,7 +38,10 @@ import type { onePassMaskFormat } from '../../../../lighting/shadows/vsm/project
 import { vsmProjectionReserve, type VsmProjectionState } from './projectionStore.ts'
 import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { writeVsmProjectionView } from './projectionViewWrite.ts'
-import { registeredToonProfiles, toonShadowExtinctions } from '../../../../lighting/toon/registry.ts'
+import {
+  registeredToonProfiles,
+  toonShadowExtinctions,
+} from '../../../../lighting/toon/registry.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
 import type { VsmVisualizeRequest } from './visualizePass.ts'
 

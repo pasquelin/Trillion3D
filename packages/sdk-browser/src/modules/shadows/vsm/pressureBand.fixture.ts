@@ -1,7 +1,10 @@
 // THE BAND'S MODEL (`pressureBand.test.ts`): views of a page planned frame after frame at the bias
 // each frame starts with, their pool feedbacks landing after, each tagged with its view, and the
 // images each settle asks (`VsmCacheManager.readPoolFeedback`, `noteBias`).
-import { VSM_POOL_PAGES, VSM_PRESSURE_CALM_FRAMES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_POOL_PAGES,
+  VSM_PRESSURE_CALM_FRAMES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { VsmCacheManager } from './cacheManager.ts'
 import type { VsmFramePlan } from './frameSetup.ts'
 import { VSM_DEFAULT_SHADOWS } from '../../../lighting/shadows/vsm/mapSettings.ts'

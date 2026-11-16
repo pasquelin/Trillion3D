@@ -327,18 +327,11 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
     failed.abort(error)
     throw error
   })
-  const context = engineContext(
-    session,
-    inputs,
-    lights,
-    distanceFields,
-    meshCards,
-    {
-      volumetricLightmapFile: file,
-      volumetricLightmapData: read?.data,
-      readVolumetricLightmapCell: read?.readCell,
-    },
-  )
+  const context = engineContext(session, inputs, lights, distanceFields, meshCards, {
+    volumetricLightmapFile: file,
+    volumetricLightmapData: read?.data,
+    readVolumetricLightmapCell: read?.readCell,
+  })
   const engine = inputs.factory(context)
   await prepareEngine(session, engine)
   if (preload !== 'all') indices.clear()

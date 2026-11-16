@@ -3,10 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import {
-  cacheFilterProgram,
-  cacheFixupProgram,
-} from '../../modules/bounce/kit.fixture.ts'
+import { cacheFilterProgram, cacheFixupProgram } from '../../modules/bounce/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { octWrapBorder } from '../../../../math/src/wgsl/octahedral.ts'
 import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'

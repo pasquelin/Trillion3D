@@ -17,7 +17,11 @@
  * `vsmMask.ts`'s.
  */
 import { createStatsAccumulator, type VsmStatsAccumulator } from '../statsAccumulate.ts'
-import { createVsmResources, type VsmResources, vsmNinthStorage } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  createVsmResources,
+  type VsmResources,
+  vsmNinthStorage,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import { constructGpuResources } from '../../../../gpu/core/deviceLedger.ts'
 import type { VsmCastBoxes } from '../invalidation/castBoxes.ts'
 import type { CastDiffAsk } from '../../../../lighting/shadows/casters/castDiff.ts'
@@ -28,7 +32,11 @@ import { createVsmProjectionHold } from './vsmProjectionHold.ts'
 import { VsmFeedbackReadback } from '../../../../lighting/shadows/vsm/feedbackReadback.ts'
 import { VsmOverflowLog } from '../overflowLog.ts'
 import { createVsmMarking, type VsmMarking } from '../markingPass.ts'
-import { DIRECTIONAL_IDS_BYTES, LIGHT_SLOTS, STATS_READBACKS } from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
+import {
+  DIRECTIONAL_IDS_BYTES,
+  LIGHT_SLOTS,
+  STATS_READBACKS,
+} from '../../../../lighting/shadows/vsm/bytes/passStateBytes.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import {
   createVsmViewSettles,
@@ -51,7 +59,11 @@ import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmRasterHeld } from './vsmRasterScene.ts'
 import type { VsmMask } from '../../../../lighting/shadows/vsm/frame/vsmMask.ts'
 import { sunMapsOf } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
-import { createVsmEngineStats, resetVsmEngineStats, type VsmEngineStats } from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'
+import {
+  createVsmEngineStats,
+  resetVsmEngineStats,
+  type VsmEngineStats,
+} from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'
 
 /** What the engine keeps of the virtual shadow maps between frames. */
 export interface EngineVsm {

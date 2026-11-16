@@ -6,10 +6,7 @@ import {
   vsmPerFrameSet,
   type VsmResources,
 } from '../../../lighting/shadows/vsm/resources.ts'
-import {
-  createTessellationGroups,
-  type TessInput,
-} from '../groups.ts'
+import { createTessellationGroups, type TessInput } from '../groups.ts'
 import {
   DISPATCH_RESUME,
   DISPATCH_SEED,
@@ -357,8 +354,7 @@ const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain
  *  (`vsmShadowTessellation`). */
 export function shadowChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const ctx = rt.lights.vsm?.res.render
-  if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters)
-    return undefined
+  if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters) return undefined
   let chain = chains.get(ctx)
   if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
   return chain.programs.all

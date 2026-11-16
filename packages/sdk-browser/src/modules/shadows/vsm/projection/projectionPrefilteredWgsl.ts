@@ -20,7 +20,10 @@ import {
 import { VSM_TRACE_RESULT_WGSL } from '../../../../lighting/shadows/vsm/trace/traceCommonWgsl.ts'
 import { VSM_ORTHO_OCCLUDER_WGSL } from '../../../../lighting/shadows/vsm/trace/traceRayWgsl.ts'
 import { vsmProjectionSampleWgsl } from '../../../../lighting/shadows/vsm/projection/projectionSampleWgsl.ts'
-import { VSM_PROJECTION_DATA_READ_WGSL, VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
+import {
+  VSM_PROJECTION_DATA_READ_WGSL,
+  VSM_PROJECTION_DATA_WGSL,
+} from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /** A factor at most this is a receiver shadowed whole, no more traced. */
 const SHADOWED_WHOLE = 0.0001

@@ -54,7 +54,10 @@ import {
   vsmShadowMatrices,
   type VsmProjectionDataValues,
 } from '../../../lighting/shadows/vsm/projection/projectionData.ts'
-import { VSM_MAP_LEVEL_INDEX_SHIFT, VSM_MAP_PREFILTERED_DISTANT } from '../../../lighting/shadows/vsm/prefilteredConstants.ts'
+import {
+  VSM_MAP_LEVEL_INDEX_SHIFT,
+  VSM_MAP_PREFILTERED_DISTANT,
+} from '../../../lighting/shadows/vsm/prefilteredConstants.ts'
 import { viewOrigin } from './viewOrigin.ts'
 import { classicSunMoved } from '../classic/stillCascades.ts'
 import type { VsmCacheManager } from './cacheManager.ts'

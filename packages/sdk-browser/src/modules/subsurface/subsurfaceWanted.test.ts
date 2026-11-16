@@ -49,7 +49,9 @@ function runtimeOf(device: GPUDevice, has: Combination) {
       gate: { temporalRevision: 0 },
     },
     lights: { store: { unlit: !has('lit') } },
-    layout: { clusters: { surfaces: { list: () => (has('clusters') ? [SHEET] : []) }, infoEpoch: 0 } },
+    layout: {
+      clusters: { surfaces: { list: () => (has('clusters') ? [SHEET] : []) }, infoEpoch: 0 },
+    },
   } as unknown as WebgpuPagesRuntime
 }
 
@@ -58,7 +60,8 @@ const combinationOf =
   (set: number): Combination =>
   (dimension) =>
     (set & (1 << DIMENSIONS.indexOf(dimension))) !== 0
-const nameOf = (has: Combination) => DIMENSIONS.map((d) => `${d} ${has(d) ? 'yes' : 'no'}`).join(', ')
+const nameOf = (has: Combination) =>
+  DIMENSIONS.map((d) => `${d} ${has(d) ? 'yes' : 'no'}`).join(', ')
 
 /**
  * T4'S ORACLE: for each combination, whether the code, run as the renderer runs it — the settings read at the head of the lit image

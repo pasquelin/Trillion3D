@@ -16,7 +16,9 @@ export interface NoCache {
 
 /** A stand-in made for the device that asks it, `make` making it — its view and what to destroy —,
  *  made again for another device or another `key`: `take` lets it go and answers what it made. */
-function heldStandIn<V, K>(make: (device: GPUDevice, key: K) => { view: V; made: { destroy(): void }[] }) {
+function heldStandIn<V, K>(
+  make: (device: GPUDevice, key: K) => { view: V; made: { destroy(): void }[] },
+) {
   let held: { device: GPUDevice; key: K; view: V; made: { destroy(): void }[] } | undefined
   const take = () => {
     const made = held?.made ?? []
@@ -73,7 +75,9 @@ function noCacheOf(device: GPUDevice, light: LightAtlasFormat) {
  *  device when first asked, given back by `dispose`, or let go by `detach`. */
 export function createStandIns() {
   const vectors = heldStandIn(texelOf('Trillion3D empty surface vectors', VECTOR_FORMAT))
-  const poses = heldStandIn(texelOf('Trillion3D empty poses', 'rgba32uint', { dimension: '2d-array' }))
+  const poses = heldStandIn(
+    texelOf('Trillion3D empty poses', 'rgba32uint', { dimension: '2d-array' }),
+  )
   const cache = heldStandIn(noCacheOf)
   /** The stand-ins made let go, each made anew at its next ask: answers what destroys those let
    *  go, for a caller whose image may still name them to retire (`ScreenProbeStore.release`); none

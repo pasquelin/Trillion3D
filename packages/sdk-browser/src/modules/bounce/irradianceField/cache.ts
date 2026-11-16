@@ -8,7 +8,10 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { indirectSourceOf } from '../../../lighting/bounce/screen/cast.ts'
 import { waterFrontOf } from '../../water/engine.ts'
-import { dropIrradianceField, type IrradianceFieldHold } from '../../../lighting/bounce/irradianceFieldHold.ts'
+import {
+  dropIrradianceField,
+  type IrradianceFieldHold,
+} from '../../../lighting/bounce/irradianceFieldHold.ts'
 import { createMarkSurface, type MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
 import { encodeHeldProbes, idleExpired, startHeldProbes, type ProbeFrame } from '../probes/hold.ts'
 import { screenProbeSettingsOf } from '../../../lighting/bounce/screen/settingsOf.ts'

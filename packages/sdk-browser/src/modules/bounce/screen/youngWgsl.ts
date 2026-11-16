@@ -18,9 +18,17 @@ import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { SURFACE_EMISSIVE_AO_WGSL } from '../../../materials/surface/surfaceEmission.ts'
 import { REFLECTION_DISC_WGSL } from '../../../lighting/reflections/resolveWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
-import { SP_BENT_WGSL, spHistoryDepth, spHistoryShading } from '../../../lighting/bounce/screen/historyWgsl.ts'
+import {
+  SP_BENT_WGSL,
+  spHistoryDepth,
+  spHistoryShading,
+} from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { BOUNCED_OCCLUSION } from '../../../lighting/bounce/screen/indirectWgsl.ts'
-import { PIXEL_TILE_SIDE, SCREEN_PROBE_FORMATS as F, bindingTable } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  PIXEL_TILE_SIDE,
+  SCREEN_PROBE_FORMATS as F,
+  bindingTable,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /** The young history's filter's bindings: the uniform, what the temporal pass wrote this image (the words, the shading and the depths), the
  *  filtered words written (`filtered`) and the history's words set aside (`aside`, the history's other turn, free once the temporal pass read

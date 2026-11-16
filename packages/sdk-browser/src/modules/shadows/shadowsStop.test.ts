@@ -54,7 +54,7 @@ test('the stop gives back every buffer and texture the shadows made; the start m
   assert.ok(rt.lights.vsm && shadowsLanded(rt.lights), 'the session shadows again')
 })
 
-test("a stop gives back the capsule shadows an object cast: their view and the indirect factors the lighting read", async (t) => {
+test('a stop gives back the capsule shadows an object cast: their view and the indirect factors the lighting read', async (t) => {
   const world = shadowedWorld(t)
   const session = world.open()
   world.served.open()

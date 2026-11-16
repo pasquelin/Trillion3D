@@ -17,7 +17,11 @@ import { sequentialEntries } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerSharedDevice } from '../../../../gpu/core/deviceTenure.ts'
 import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { vsmBufferGroup, type VsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
-import { vsmBindGroupEntries, vsmPerFrameSet, type VsmResources } from '../../../../lighting/shadows/vsm/resources.ts'
+import {
+  vsmBindGroupEntries,
+  vsmPerFrameSet,
+  type VsmResources,
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import type { VsmShadowTessellation } from '../../../displacement/shadows/engine.ts'
 import { vsmRenderCullSpecs } from './renderCullWgsl.ts'
 import { vsmRenderBinSpecs } from './renderBinWgsl.ts'

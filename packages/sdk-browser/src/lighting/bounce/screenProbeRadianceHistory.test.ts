@@ -5,10 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { historyReads } from './probeHistory.fixture.ts'
-import {
-  probeFilterShader,
-  probeHistoryMost,
-} from '../../modules/bounce/kit.fixture.ts'
+import { probeFilterShader, probeHistoryMost } from '../../modules/bounce/kit.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 
 type History = { radiance: number[]; found: number; held: number }

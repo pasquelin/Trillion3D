@@ -1,10 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type {
-  RayTracedAmbientOcclusionSettings,
-} from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
-import {
-  RAY_TRACED_SHADOW_RULES,
-} from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
+import type { RayTracedAmbientOcclusionSettings } from '../../../../../sdk-core/src/contracts/rayTracedAmbientOcclusionOptions.ts'
+import { RAY_TRACED_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 import { contextReader } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { dagReadGroupEntries, dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'

@@ -40,7 +40,11 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import { chainReady, fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import {
+  chainReady,
+  fullscreenDescriptor,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
 import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'

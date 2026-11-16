@@ -18,6 +18,5 @@ export function* sceneGraphs(rt: WebgpuPagesRuntime) {
   for (const object of context.sceneVolumes?.values ?? NONE) yield object.graph
   for (const volume of context.sceneHeterogeneousVolumes?.values ?? NONE) yield volume.graph
   for (const { material } of context.effects?.blendables.entries ?? NONE) yield material.graph
-  for (const { material } of wearing(rt))
-    yield material.graph
+  for (const { material } of wearing(rt)) yield material.graph
 }

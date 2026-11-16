@@ -145,7 +145,8 @@ export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // The sorted translucency's buffers of the extent swapped in, asked with the set, kept for it till
   // then, made first; refused, or fewer than the image sorts, the set is, and those in place stay
   // (#1576): never swapped into an image that waits or sums fragments.
-  const oit = sortedTranslucencyCode()?.oitReadyFor(rt, device, aside.set.gpu.translucency) ?? 'ready'
+  const oit =
+    sortedTranslucencyCode()?.oitReadyFor(rt, device, aside.set.gpu.translucency) ?? 'ready'
   if (oit === 'refused') {
     destroyAside(aside)
     aside.refused?.(aside)

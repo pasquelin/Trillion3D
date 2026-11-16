@@ -15,7 +15,10 @@ import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { NO_RASTERS, type GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import { shadowMasks } from '../../../../visibility/shader/maskSets.ts'
 import { shadowWpo } from '../../../../visibility/shader/wpoSets.ts'
-import { preparedPipeline, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  preparedPipeline,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import { vsmComputePipe, type VsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
 import {
   VSM_RENDER_RASTER_SHARED_SPECS,
@@ -38,7 +41,10 @@ import {
   type VsmPerFrameSet,
   type VsmResources,
 } from '../../../../lighting/shadows/vsm/resources.ts'
-import { atlasTileAt, type AtlasPlan } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
+import {
+  atlasTileAt,
+  type AtlasPlan,
+} from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
 import {
   ATLAS_COPY_ATLAS_BINDING,
   ATLAS_COPY_GROUPS_ACROSS,

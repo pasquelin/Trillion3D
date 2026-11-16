@@ -393,13 +393,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  screenProbeTemporalFilterProbesHistoryWeight. @defaultValue false */
     screenProbeTemporalFilterProbes: flag('screenProbeTemporalFilterProbes', false),
     /** The share of its radiance history a settled temporal filter of the probes keeps (0.5 by
-     *  default), where the last image's probes were found round the probe: the history holds
-     *  1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the
-     *  images it holds; 0 is the new radiance alone, 1 or more the longest history the filter
-     *  counts (2048 images); used only with screenProbeTemporalFilterProbes. Changed meaning
-     *  (#1598): a weight was the history's share at every image, the new radiance's the rest, and
-     *  1 or more kept the history alone; it now gives the images counted, 1 / (1 − weight) — 0.5,
-     *  the default, the same two. @defaultValue 0.5 */
+     *  default), where the last image's probes were found round the probe: the history holds 1 / (1
+     *  − weight) images at most, rounded (two by default), and a younger one weighs the images it
+     *  holds; 0 is the new radiance alone, 1 or more the longest history the filter counts; used
+     *  only with screenProbeTemporalFilterProbes. @defaultValue 0.5 */
     screenProbeTemporalFilterProbesHistoryWeight: number(
       'screenProbeTemporalFilterProbesHistoryWeight',
       0.5,
@@ -649,9 +646,9 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       'screenProbeHistoryDistanceThresholdForFoliage',
       0.03,
     ),
-    /** The angle, in degrees, past which a history texel's normal is another surface's: its
-     *  history is dropped, so a moving object leaves no streak of light on the ground under it.
-     *  Takes a number from 0 to 180. @defaultValue 45 */
+    /** The angle, in degrees, past which a history texel's normal is another surface's: its history
+     *  is dropped, so a moving object leaves no streak of light on the ground under it. Takes a
+     *  number from 0 to 180. @defaultValue 45 */
     screenProbeNormalThreshold: number('screenProbeNormalThreshold', 45, [0, 180]),
     /** The speed difference, over the probe's depth (a metre at least), from which the end of a ray
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */

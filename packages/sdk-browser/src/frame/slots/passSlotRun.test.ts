@@ -12,13 +12,7 @@ import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
-import {
-  askPassSlots,
-  encodePoint,
-  fillSlotResources,
-  slotMetric,
-  slotsSettling,
-} from './run.ts'
+import { askPassSlots, encodePoint, fillSlotResources, slotMetric, slotsSettling } from './run.ts'
 import { servedOcclusion, turn } from './passSlot.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'

@@ -7,10 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { packLight, unpackLight } from '../../gpu/core/smallFloatWgsl.ts'
 import { SP_ASIDE, SP_BENT_WGSL, spHistory } from './screen/historyWgsl.ts'
-import {
-  youngCopyShader,
-  youngShader,
-} from '../../modules/bounce/kit.fixture.ts'
+import { youngCopyShader, youngShader } from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST } from './temporalPixel.fixture.ts'
 
 /** A pixel of the field: its light, its occlusion's amount (the open sky straight up), its counts (the light's, the occlusion's), the

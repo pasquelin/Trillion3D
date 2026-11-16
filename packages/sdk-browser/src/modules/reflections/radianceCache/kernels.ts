@@ -8,10 +8,19 @@ import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { rayFogLayoutEntries } from '../../../lighting/rays/view/rayFog.ts'
-import { REFLECTION_GRID_FORMAT, REFLECTION_RAY_FORMAT } from '../../../lighting/reflections/grids.ts'
+import {
+  REFLECTION_GRID_FORMAT,
+  REFLECTION_RAY_FORMAT,
+} from '../../../lighting/reflections/grids.ts'
 import { BLUE_NOISE_FORMAT } from '../../../gpu/noise/blueNoiseTextures.ts'
-import { REFLECTION_FOG_BINDINGS, REFLECTION_TRACE_BINDINGS as B } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { radianceCacheEntries, radianceCacheProgram } from '../../../lighting/reflections/radianceCache/wgsl.ts'
+import {
+  REFLECTION_FOG_BINDINGS,
+  REFLECTION_TRACE_BINDINGS as B,
+} from '../../../lighting/reflections/trace/traceBindings.ts'
+import {
+  radianceCacheEntries,
+  radianceCacheProgram,
+} from '../../../lighting/reflections/radianceCache/wgsl.ts'
 
 /** The kernels' group 0: the opaque surface's pixels, its rays (read and written as storage) and tracing tiles, the lights and the blue noise, the fog's cubemap
  *  and the fresh grid the cache's light is written to, then the radiance cache's resources. */

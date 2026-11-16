@@ -6,7 +6,10 @@ import { SURFACE_MODEL_MASK, MODEL_FLAG } from '../../../materials/surface/surfa
 import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 import { CACHE_DITHER_MOST } from '../../../lighting/bounce/gridWgsl.ts'
-import { PDF_LOBE_WORDS, SCREEN_PROBE_FORMATS as F } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  PDF_LOBE_WORDS,
+  SCREEN_PROBE_FORMATS as F,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 
 /**
  * THE WAY FROM A PIXEL TO A PROBE ON SCREEN (#1598): whether a probe stands on the pixel's surface as the image shows it, which the

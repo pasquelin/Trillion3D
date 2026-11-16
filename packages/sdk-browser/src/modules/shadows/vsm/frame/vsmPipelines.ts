@@ -26,15 +26,25 @@ import { vsmDescentPipes } from '../traversal/traversalPass.ts'
 import { vsmThrottleStages } from '../throttle.ts'
 import { vsmCountsClusters, vsmThrottled } from '../../../../lighting/shadows/vsm/throttleRules.ts'
 import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
-import { type CompiledTiers, vsmRenderTiersDrawn, vsmViewsLaid } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  type CompiledTiers,
+  vsmRenderTiersDrawn,
+  vsmViewsLaid,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
 import { chainReady, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { marksWater, viewMarkingOf } from './vsmFrontLayer.ts'
 import { vsmProjectionStages } from '../projection/projectionPipelines.ts'
 import { onePassMaskFormat } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
-import { vsmFirstSetLayout, vsmReserveSetLayout } from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
+import {
+  castingLights,
+  frameLights,
+} from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
+import {
+  vsmFirstSetLayout,
+  vsmReserveSetLayout,
+} from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
 import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
 import { compileOf } from '../../../../lighting/shadows/vsm/passKit.ts'

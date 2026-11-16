@@ -74,7 +74,11 @@ test('a session whose scene holds a displaced surface waits at its preparation f
     served.open()
     await preparing
     await draw(session.backend, 1)
-    assert.equal(held()?.asked.candidate, 1024, 'the instance made at the capacity the settings name')
+    assert.equal(
+      held()?.asked.candidate,
+      1024,
+      'the instance made at the capacity the settings name',
+    )
   } finally {
     session.close()
     served.restore()

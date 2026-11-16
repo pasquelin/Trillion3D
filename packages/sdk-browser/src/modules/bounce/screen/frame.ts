@@ -1,4 +1,8 @@
-import { meshStageOf, meshTraceSettingsOf, wantsMeshStage } from '../../../lighting/bounce/screen/meshStage.ts'
+import {
+  meshStageOf,
+  meshTraceSettingsOf,
+  wantsMeshStage,
+} from '../../../lighting/bounce/screen/meshStage.ts'
 import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
 import { INDIRECT_DIFFUSE_LIGHT_VIEW, lightViewCode } from '../../../visibility/shader/shadeMode.ts'
@@ -56,7 +60,11 @@ import {
   reservoirOcclusionSettings,
   reservoirSearchesOcclusion,
 } from './occlusionOnly.ts'
-import { followHistory, imagesToForget, probeInputsReady } from '../../../lighting/bounce/screen/historyReady.ts'
+import {
+  followHistory,
+  imagesToForget,
+  probeInputsReady,
+} from '../../../lighting/bounce/screen/historyReady.ts'
 import {
   encodeProbePlacement,
   encodeProbeTrace,
@@ -68,7 +76,10 @@ import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
 import type { ScreenProbeStore } from '../../../lighting/bounce/screen/store.ts'
 import { screenProbeKernelsOf, type ScreenProbeKernelStore } from './kernelStore.ts'
 import { screenProbeStoreOf } from '../../../lighting/bounce/screen/storeOf.ts'
-import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from '../../../lighting/bounce/screen/screenProbeLayout.ts'
+import {
+  SCREEN_CLOSURES_GATHERED,
+  type ScreenProbeGeometry,
+} from '../../../lighting/bounce/screen/screenProbeLayout.ts'
 import {
   admitYoungWords,
   ensureScreenProbeView,
@@ -793,7 +804,8 @@ export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   if (source !== 'field' && source !== 'reservoirs') return true
   const width = rt.gpu.targetSize[0]
-  const occlusion = source === 'field' ? fieldOcclusionOf(settings) : reservoirOcclusionOf(settings, width)
+  const occlusion =
+    source === 'field' ? fieldOcclusionOf(settings) : reservoirOcclusionOf(settings, width)
   return !occlusion || !!kernels.occlusionFor(device, occlusion) || store.reason !== null
 }
 

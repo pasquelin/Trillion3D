@@ -47,14 +47,22 @@ const runtime = (gate: { drawn: boolean }) =>
 test('the light functions module is on by default, with no part; their settings are no module’s', () => {
   const { name, enabledByDefault, requires, parts } = LIGHT_FUNCTIONS_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['lightFunctions', true, [], []])
-  assert.equal(MODULE_SETTING_FAMILIES.lightFunction, undefined, 'the cache’s masks read its format')
+  assert.equal(
+    MODULE_SETTING_FAMILIES.lightFunction,
+    undefined,
+    'the cache’s masks read its format',
+  )
 })
 
 test("the light functions' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {
   const gate = createLightFunctionsGate()
   const told: boolean[] = []
   const life = createSlotLife(gate, (drawn) => void told.push(drawn))
-  const modules = createWorldModules({ canvas: {} as never, changed: () => {}, lightFunctions: life })
+  const modules = createWorldModules({
+    canvas: {} as never,
+    changed: () => {},
+    lightFunctions: life,
+  })
   t.after(() => modules.dispose())
   const { enabled, by } = modules.page.state('lightFunctions')
   assert.deepEqual([enabled, by, gate.drawn, told], [true, 'default', true, []])

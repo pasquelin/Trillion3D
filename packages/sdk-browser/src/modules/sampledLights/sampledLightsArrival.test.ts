@@ -158,7 +158,11 @@ test('a stop gives back every history it holds, and the first image after a star
     session.gate.drawn = true
     backend.passSlotStarted()
     backend.render(cameraAt(0.3, 5))
-    assert.equal(heldDirectLightResources().sampled, false, 'the first image after: no light of before')
+    assert.equal(
+      heldDirectLightResources().sampled,
+      false,
+      'the first image after: no light of before',
+    )
     // That image asked again the programs the stop let go with the view's records — the light
     // power's pass among them —, drawing without them, never held: images are drawn, a millisecond
     // apart so what they asked lands, until one lights the view with its histories made again, or

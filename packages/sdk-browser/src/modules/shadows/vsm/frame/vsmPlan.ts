@@ -41,7 +41,10 @@ import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shad
 import { grantEngineVsm } from './vsmGrant.ts'
 import { followDepthOfField } from './vsmDof.ts'
 import { growEngineVsm } from './vsmRegrow.ts'
-import { castingLights, frameLights } from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
+import {
+  castingLights,
+  frameLights,
+} from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
 import { framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'

@@ -128,7 +128,11 @@ export interface SampledLent {
     cascades: readonly Cascade[],
     dim: number,
   ): SampledVolumeBinding | undefined
-  hairReady(rt: WebgpuPagesRuntime, device: GPUDevice, voxel: HairVoxelSettings | undefined): boolean
+  hairReady(
+    rt: WebgpuPagesRuntime,
+    device: GPUDevice,
+    voxel: HairVoxelSettings | undefined,
+  ): boolean
   encodeHair(
     rt: WebgpuPagesRuntime,
     device: GPUDevice,

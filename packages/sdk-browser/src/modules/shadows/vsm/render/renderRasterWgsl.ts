@@ -64,7 +64,10 @@ import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/gr
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
 import { wpoGraphWgsl } from '../../../../visibility/shader/wpoGraphWgsl.ts'
 import { VSM_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
-import { VSM_RENDER_WINDOW_PAGES, VSM_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
+import {
+  VSM_RENDER_WINDOW_PAGES,
+  VSM_RENDER_WINDOW_PAGES_SOFTWARE,
+} from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
 
 /** Group 1 of the raster: projection data (vertex) at 1, the pool (fragment, atomic) from 2, the
  *  page table (fragment) after it, the uniforms (both stages) last. */

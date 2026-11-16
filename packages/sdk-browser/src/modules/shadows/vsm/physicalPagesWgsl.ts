@@ -29,12 +29,22 @@ import {
   VSM_COUNT_STATIC_KEPT,
   VSM_COUNT_WPO_CONSIDERED,
 } from '../../../lighting/shadows/vsm/constants.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_HANDLE_WGSL,
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_TABLE_ORIGIN_WGSL,
+} from '../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_READ_WGSL } from '../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
-import { VSM_PREFILTERED_WGSL, prefilteredDeps } from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
+import {
+  VSM_PREFILTERED_WGSL,
+  prefilteredDeps,
+} from '../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import { type VsmBindingSpec, vsmBindingsWgsl } from '../../../lighting/shadows/vsm/resources.ts'
 import { vsmPerPageDispatchWgsl } from './perPageDispatch.ts'
-import { VSM_PER_PAGE_DISPATCH_WGSL, VSM_PER_PAGE_GROUP_XY } from '../../../lighting/shadows/vsm/markingWgsl.ts'
+import {
+  VSM_PER_PAGE_DISPATCH_WGSL,
+  VSM_PER_PAGE_GROUP_XY,
+} from '../../../lighting/shadows/vsm/markingWgsl.ts'
 import { VSM_FREE_PAGES_WGSL, VSM_PAGE_LISTS_WGSL } from './freePagesWgsl.ts'
 import { VSM_EDGE_BOUNDS_WGSL } from '../../../lighting/shadows/vsm/edgeBoundsWgsl.ts'
 import { VSM_CLEAR_ARGS_EMPTY } from '../../../lighting/shadows/vsm/bytes/passStateBytes.ts'

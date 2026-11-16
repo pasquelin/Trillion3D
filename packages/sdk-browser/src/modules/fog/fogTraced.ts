@@ -2,11 +2,7 @@ import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/vol
 import { shadowsFogOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { FOG_TRACED_WORD_BITS } from '../../lighting/fog/layout.ts'
-import {
-  FOG_TRACED_HOLD,
-  fogTracedMaker,
-  type FogTracedKernel,
-} from './tracedPass.ts'
+import { FOG_TRACED_HOLD, fogTracedMaker, type FogTracedKernel } from './tracedPass.ts'
 import { isPending, isReady } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { rayTracedSamples } from '../../lighting/shadows/rayTraced/rayTracedLights.ts'
 import {

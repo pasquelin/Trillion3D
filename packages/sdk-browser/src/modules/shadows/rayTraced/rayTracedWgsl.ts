@@ -6,14 +6,20 @@ import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import { PIXEL_MODEL, pixelModelOf } from '../../../materials/surface/pixelModel.ts'
 import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { channelsOfFlags } from '../../../materials/surface/surfaceChannels.ts'
-import { SHADOW_HIT_INVALID, SHADOW_HIT_MISS } from '../../../lighting/denoise/shadowDenoiseCommonWgsl.ts'
+import {
+  SHADOW_HIT_INVALID,
+  SHADOW_HIT_MISS,
+} from '../../../lighting/denoise/shadowDenoiseCommonWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
 import { lightChannelsOf } from '../../../lighting/direct/lightReachWgsl.ts'
 import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
 import { PT_RANDOM_WGSL } from '../../../lighting/randomWgsl.ts'
 import { RAY_WGSL } from '../../../lighting/rays/lightRayWgsl.ts'
 import { RAY_ORIGIN_WGSL } from '../../../lighting/rays/rayOriginWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'

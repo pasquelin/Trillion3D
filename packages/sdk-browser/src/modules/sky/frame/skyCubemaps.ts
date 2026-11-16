@@ -1,4 +1,7 @@
-import { skyLightSource, type SkyLightPart } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
+import {
+  skyLightSource,
+  type SkyLightPart,
+} from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { SkyLightCubemap } from '../../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import {

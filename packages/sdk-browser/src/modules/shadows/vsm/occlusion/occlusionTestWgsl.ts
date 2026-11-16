@@ -35,7 +35,11 @@ import {
   VSM_KEPT_RECTS_WIDTH,
   VSM_STALE_RECT_INDEX_WGSL,
 } from '../../../../lighting/shadows/vsm/constants.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import {
+  VSM_HANDLE_WGSL,
+  VSM_PAGE_ADDRESS_WGSL,
+  VSM_TABLE_ORIGIN_WGSL,
+} from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
 import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /** The cull's occlusion group. */

@@ -9,7 +9,10 @@
  * of the clipmap's level arithmetic (`clipmap.ts`); the projection data handed to the GPU is in
  * metres (see `clipmap.ts`).
  */
-import { VSM_SUN_DEPTH_KEEP, VSM_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/vsm/constants.ts'
+import {
+  VSM_SUN_DEPTH_KEEP,
+  VSM_NEXT_KEEPS_PAGES,
+} from '../../../lighting/shadows/vsm/constants.ts'
 import { copyInto, sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import {
   LIGHT_SHADOW_FIELDS,

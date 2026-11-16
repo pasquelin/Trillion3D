@@ -32,7 +32,10 @@ import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskH
 import { createSkyTable, type SkyTable } from '../../../lighting/skyTable/skyTable.ts'
 import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
 import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
-import { sceneRaysOf, type SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import {
+  sceneRaysOf,
+  type SceneRays,
+} from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 import {
   encodeSkyLightDenoise,
   skyLightImageWeight,
