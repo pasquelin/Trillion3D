@@ -69,7 +69,6 @@ const imageMedium = frameRecord({ medium: undefined as ReturnType<typeof fogVolu
  *  it as resolved (`imageFogMedium`). */
 export function resolveImageFogMedium(rt: WebgpuPagesRuntime) {
   imageMedium.medium = fogVolumeMedium(rt)
-  return imageMedium.medium
 }
 
 /** The medium the image's pre-light step resolved (`resolveImageFogMedium`): what the passes of the

@@ -11,7 +11,6 @@ import { servedFamily, servedOcclusion } from './passSlot.fixture.ts'
 
 /** A row's stand-in code turning `bits` on for the runtime it is asked of, none for another. */
 const standIn = (rt: WebgpuPagesRuntime, bits: number): PassSlotCode => ({
-  encode() {},
   switches: (asked) => (asked === rt ? bits : 0),
 })
 
