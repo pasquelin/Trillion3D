@@ -36,6 +36,11 @@ export function createGpuPeriodicReadback(
     get ready() {
       return ready
     },
+    /** The bytes its staging buffers hold (the ring's count): what a retire of its owner whole
+     *  declares of it (`retireDisposable`). */
+    get bytes() {
+      return ring.bytes
+    },
     /** True when the interval has elapsed and no sample is still in flight. */
     due(frame: number) {
       return (

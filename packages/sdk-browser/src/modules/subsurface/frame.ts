@@ -9,7 +9,7 @@ import {
 import { viewState } from '../../frame/backend/state/viewState.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
-import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import type { Velocity } from '../../post/taa/velocity.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import {
@@ -110,8 +110,7 @@ function createSubsurfaceScattering(device: GPUDevice): SubsurfaceScattering {
     dispose() {
       state.view?.dispose()
       retireDisposable(device, state.table)
-      const pixel = state.pixel
-      if (pixel) retire(device, { destroy: pixel.dispose })
+      retireDisposable(device, state.pixel)
       state.view = state.table = state.pixel = undefined
       state.groups = undefined
       state.valid = false
