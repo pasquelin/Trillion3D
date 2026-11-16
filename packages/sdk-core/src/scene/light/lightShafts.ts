@@ -1,5 +1,5 @@
 import { EngineError } from '../../contracts/cache.ts'
-import { LIGHT_SHAFT_LIGHT_RULES, resolveLightShaftLight } from '../../modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES, resolveLightShaftLight } from './lightShaftRules.ts'
 import type { SceneLight } from './contracts.ts'
 import { ruledLightFields } from './ruledFields.ts'
 

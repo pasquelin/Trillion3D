@@ -30,7 +30,7 @@ import {
 } from './atmosphereMeanings.ts'
 import { SUN_LEVEL_FIELDS, SUN_LIGHT_RULES } from '../modules/sky/sunPart.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
-import { LIGHT_SHAFT_LIGHT_RULES } from '../modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../scene/light/lightShaftRules.ts'
 import type { SettingRule } from '../contracts/settingRules.ts'
 import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
 import { CLOUD_RULES } from '../modules/sky/clouds.ts'

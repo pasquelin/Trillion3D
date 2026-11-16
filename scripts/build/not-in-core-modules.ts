@@ -45,7 +45,6 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-core/src/modules/sky/qualityLight.js',
       'sdk-core/src/modules/sky/qualityRanges.js',
       'sdk-core/src/modules/sky/qualityPresets.js',
-      'sdk-core/src/modules/sky/lightShafts.js',
       'sdk-core/src/modules/sky/cloudShadow.js',
     ],
   },

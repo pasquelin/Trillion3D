@@ -1,7 +1,7 @@
-import { LIGHT_SHAFT_LIGHT_RULES } from '../modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../scene/light/lightShaftRules.ts'
 import { ruleProperties } from './settingProperties.ts'
 
-/** What each light shaft setting of a light means (`../modules/sky/lightShafts.ts`). */
+/** What each light shaft setting of a light means (`../scene/light/lightShaftRules.ts`). */
 const LIGHT_SHAFT_MEANINGS: Readonly<Record<keyof typeof LIGHT_SHAFT_LIGHT_RULES, string>> = {
   shaftOcclusion:
     "Directional only: whether this light darkens the fog's inscattering where the scene hides it (light shafts).",

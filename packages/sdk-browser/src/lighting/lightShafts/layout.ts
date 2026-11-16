@@ -5,7 +5,7 @@ import {
   LIGHT_SHAFT_LIGHT_DISTANCE,
   lightShaftDirection,
   type LightShaftLight,
-} from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+} from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { ImageSize, Size } from '../../modules/sky/clouds/reconstructLayout.ts'
 
 /**

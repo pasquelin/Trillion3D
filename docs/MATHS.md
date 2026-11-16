@@ -76,7 +76,7 @@ Declared exceptions, each held to bits the rule would change:
   `camera/controls/math.ts`, `toward` of `geometry/partition/sourceShape.ts` (`length2`), `axisFor`
   of `geometry/partition/sourceRank.ts` (reciprocal of a plain root over a floor), the tint step of
   `lighting/whiteBalance.ts` (all under `packages/sdk-browser/src/`), and
-  `packages/sdk-core/src/modules/sky/lightShafts.ts` (plain root, input kept when not positive).
+  `packages/sdk-core/src/scene/light/lightShaftRules.ts` (plain root, input kept when not positive).
 
 ### Declared variants
 
