@@ -691,10 +691,9 @@ trees are named in place: `world/animation/`, `world/sequence/` and `world/camer
 doors ahead of their descriptor: their passes, `sdk-browser/src/hair/`, and their file's reader,
 `sdk-core/src/hair/` (`hairStrandsFile.ts`, which the passes read inside the module). Their doors
 follow the bundles that read them, so that no door moves a file into a bundle that did not hold it
-and none closes a ring: the renderer's, `engine.ts` — their passes, lighting and composition
-(`encodeHairStrands`, `encodeHairLighting`, `composeHairStrands`), their shadow over the surfaces
-(`encodeHairSurfaceShadow`), their debug view and what a view parked and a session closed give
-back —; the passes' that read a drawn view of them — the shadow maps' marking and projection, the
+and none closes a ring: the renderer's, `engine.ts` — their row of the pass slots (`HAIR_SLOT`,
+its rule `hairWanted`) and their shadow over the surfaces as the shadow maps' projection calls it
+(`hairSurfaceShadow`, lent by their code as it loads) —; the passes' that read a drawn view of them — the shadow maps' marking and projection, the
 light that bounces, the sky light's trace, the sampled lighting —, `view/engine.ts`: their tiles,
 samples, view block, nodes' bindings, voxels' resources and texts, and the types of a view; the
 words of their visibility, `visibility/engine.ts`, which the temporal pass's velocity reads too; a
@@ -715,6 +714,25 @@ shadow maps' passes over the strands (`lighting/shadows/vsm/markingPass.ts`,
 sky light's trace (`lighting/skyLightTraced/`), the sampled lighting's (`modules/sampledLights/hair*.ts`),
 the temporal pass's velocity of the strands (`post/taa/velocity.ts`, `surfaceVelocityWgsl.ts`) and
 the settings' contracts (`sdk-core/src/contracts/hairStrands*.ts`).
+
+Their passes are drawn behind a row of the renderer's pass slots, ahead of their module: their code
+is the `hair` family (`hair/hairCode.ts`) — their scene, views, visibility, lighting, composition,
+shadow over the surfaces and debug views, and their programs —, fetched by the first image of a
+session whose cache carries strands (`EngineContext.hairStrandsFile`) while they are on
+(`hairStrands`; `hairWanted`, the one rule of the row and the code), so the renderer's chunk holds
+none of it (`scripts/build/not-in-renderer.ts`) but the row, its rule, the lent call and the read
+side above. Their visibility is encoded once the tone table is baked (`afterToneTable`), their light
+once the sky lit by rays is added (`afterSkyTraced`), their composition before the translucent
+layers or after them as `hairStrandsComposition` says (`beforeLayers`, `afterLayers`) and their debug
+views over the composed image (`overImage`, under the sampled lighting's), where the renderer called
+them before they moved; a quiet view is drawn again while a debug view shows them (the row's
+`hairDebug` term, the code's `drawsAgain`). While the code is absent no strand is drawn, shadowed
+nor laid, and nothing of them is read: the image is the one drawn while their file is still read.
+What the code holds is given back through the pass slots: a view parked or let go gives back its
+share (`releaseHairView`), and the stop (`Engine.releasePassSlot`) and a session's close give back
+every view's and the scene's (`releaseHairStrands`), retired with the image that may still name
+them. The temporal pass compiles its three programs of the strands' velocity on every page, as it
+did: the frame census pins them, so they are not moved behind the row.
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
