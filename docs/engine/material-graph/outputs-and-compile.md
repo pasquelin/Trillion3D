@@ -82,7 +82,8 @@ yet, and what is kept is only ever a compile's answer.
   in any domain — its surfaces, decals, fog objects, heterogeneous volumes, post-process materials,
   lights' functions (`sceneGraphs.ts`) — and waits for that round before its first frame asks a
   program (`graphsArriving`), so its first image wears every graph; an object joining waits for it
-  before it reads any program, its blend programs' included (`joinWebgpuSource`).
+  before it reads any program, its blend programs' included (`joinWebgpuSource`), and so do a world
+  DAG's roots whose actors wear a graph a page wrote on the scene's materials (`addWebgpuWorldRoots`).
 - A surface read while it is absent — first read, or written in place — is read at once as one with
   no graph, every other value it brings taken (`awaitCompiler`): before the compiler first arrived no
   surface ever wore a compiled graph. Its record is written again at the first follow after it
