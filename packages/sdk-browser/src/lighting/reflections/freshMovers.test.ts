@@ -100,6 +100,8 @@ function resolvedOver(coord: number[], moving: number[][], scope: object) {
       reflectionRayDepth: () => 1,
       reflectionDenoised: (c: number[]) => c,
       reflectionLinear: (c: number[]) => c,
+      // No movers' list this image: no ray is asked whether it went through a place a mover left (`resolveLeft.test.ts`).
+      reflectionMoversListed: () => false,
       freshIn: {},
       textureLoad: (_: object, g: number[]) => {
         const mover = moving.some(([x, y]) => x === g[0] && y === g[1])

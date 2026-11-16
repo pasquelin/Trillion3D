@@ -66,7 +66,9 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${TEMPORAL_BORDER}));
- if(mine.w<0.5){return temporalHeld(coord,layer);}
+ // Whether the rays round the pixel went through a place a mover left (\`temporalLeftAround\`), read where the list is this image's alone.
+ let left=reflectionMoversListed()&&temporalLeftAround(local);
+ if(mine.w<0.5){return temporalHeld(coord,layer,left);}
  var lighting=fromYcocg(mine.xyz);
  // The fresh second moment: the resolved luminance squared, in the denoiser's space; a restart's carries its rays' spread too (below).
  var moment=luminance(lighting)*luminance(lighting);
@@ -149,15 +151,15 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let past=stillPast(camera)-own.xy;
    fromSurface=temporalHistory(ndcToPixel(past,size),ndcToPixel(past-jitterMoved,size),expect);
   }
-  // A history that reflected what moves by itself holds it where it stood: on an image what it reflected may have moved
-  // (\`temporalMoverMoved\`), the surface's, which follows the surface, never stands for it; the hit's only where this image's light still
-  // holds a mover. Where the mover's reflection left the pixel, neither is kept: no trail of it. On an image where it did not move — it
-  // stopped, it stands, another mover elsewhere moved —, both are kept, their mark with them: the light it left while it stood is told so
-  // when it leaves, however long it stood. A history no mark tells is kept, held to the neighbourhood's box like any other: a lobe whose
-  // tail grazed a mover's place took a small share of its light, which the box and the law take out, where a restart showed a young
-  // history's grain over a band of the plate at every place a mover left.
+  // A history that reflected what moves by itself holds it where it stood: on an image what it reflected may have moved — a ray round the
+  // pixel went through a place a mover left (\`temporalMoverMoved\`) —, the surface's, which follows the surface, never stands for it; the
+  // hit's only where this image's light still holds a mover. Where the mover's reflection left the pixel, neither is kept: no trail of it.
+  // On an image where it did not move — it stopped, it stands, another mover elsewhere moved —, both are kept, their mark with them: the
+  // light it left while it stood is told so when it leaves, however long it stood. A history no mark tells is kept, held to the
+  // neighbourhood's box like any other: no ray it weighed ever met a mover, and a restart showed a young history's grain over a band of
+  // the plate at every place a mover left.
   if(fromSurface.mover||fromHit.mover){
-   let moved=temporalMoverMoved(P,reflect(-V,top.xyz),top.w);
+   let moved=temporalMoverMoved(left);
    if(fromSurface.mover&&moved){fromSurface.valid=false;}
    if(fromHit.mover&&!moverHit&&moved){fromHit.valid=false;}
   }

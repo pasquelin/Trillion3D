@@ -25,7 +25,9 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   (`reflectionMover`, `rayLightWgsl.ts`), the meshes' fields stage's where its hit lies in the box of a placement that moved
  *   (`reflectionMoverHolds`, `moversWgsl.ts`), the resolve's where any texel it weighs for the pixel is — the light a pixel borrows from its
  *   neighbours' rays is theirs, not its own ray's, and the accumulation drops a history that reflected a mover where the mover's light
- *   left it (`temporalPixel`); a traced texel's ray
+ *   left it (`temporalPixel`); in the red half's sign bit, a resolved pixel's alone, whether a ray it weighs went through a place a mover
+ *   left this image (`resolvedLeft`, `reflectionThroughLeft`), which the accumulation reads round each pixel (`temporalLeftAround`); a
+ *   traced texel's ray
  *   beside it, in the layers of `REFLECTION_RAY_FORMAT`: the depth of the block's pixel the ray generation picked and the ray's direction and its cone angle
  *   (`surfaceRays`, `surfacesWgsl.ts`);
  * - a HISTORY texel, four words (`REFLECTION_HISTORY_FORMAT`), the temporal accumulation's
@@ -65,13 +67,16 @@ export const REFLECTION_TEXEL_WGSL = wgslBlock(
   ],
   `/** The bit of \`y\` that tells a fresh texel's light is a mover's (\`freshMoves\`): the blue half's sign, which no light sets. */
 const REFLECTION_FRESH_MOVER:u32=0x8000u;
-fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x),unpack2x16float(t.y&~REFLECTION_FRESH_MOVER).x);}
-/** A texel's words: the radiance \`r\`, held from zero to the halves' range, the blue's sign bit clear whatever zero the hold gives,
- *  and the high half \`high\`. */
+/** The bit of \`x\` that tells a resolved pixel weighed a ray that went through a place a mover left (\`resolvedLeft\`): the red half's sign. */
+const REFLECTION_RESOLVED_LEFT:u32=0x8000u;
+fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x&~REFLECTION_RESOLVED_LEFT),unpack2x16float(t.y&~REFLECTION_FRESH_MOVER).x);}
+/** A texel's words: the radiance \`r\`, held from zero to the halves' range, the red's and the blue's sign bits clear whatever zero the
+ *  hold gives, and the high half \`high\`. */
 fn texelWords(r:vec3f,high:u32)->vec4u{
  let c=clamp(r,vec3f(0.0),vec3f(HALF_MAX));
- return vec4u(pack2x16float(c.xy),(lowHalf(pack2x16float(vec2f(c.z,0.0)))&~REFLECTION_FRESH_MOVER)|(high<<16u),0u,0u);
+ return vec4u(pack2x16float(c.xy)&~REFLECTION_RESOLVED_LEFT,(lowHalf(pack2x16float(vec2f(c.z,0.0)))&~REFLECTION_FRESH_MOVER)|(high<<16u),0u,0u);
 }
+fn resolvedLeft(t:vec2u)->bool{return (t.x&REFLECTION_RESOLVED_LEFT)!=0u;}
 fn texelHalf(x:f32)->u32{return lowHalf(pack2x16float(vec2f(min(x,HALF_MAX),0.0)));}
 fn texelHalfOf(w:u32)->f32{return unpack2x16float(lowHalf(w)).x;}
 const REFLECTION_FRESH_VALID:u32=0x8000u;

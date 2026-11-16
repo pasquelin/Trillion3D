@@ -127,8 +127,8 @@ export const REFLECTION_TRACE_BINDINGS = {
   emptyResolved: 75,
   emptyHistory: 76,
   // The movers' list of the image (`../../movers/moverList.ts`), a uniform: the boxes the placements that moved stand in now and stood in the
-  // image before, which the accumulation tells a marked history's mover moved by (`temporalMoverMoved`) and the meshes' fields stage a mover's light
-  // by (`reflectionMoverHolds`).
+  // image before, which the resolve tells a ray that went through a place a mover left by (`reflectionThroughLeft`), the accumulation reading
+  // it round each pixel (`temporalMoverMoved`), and the meshes' fields stage a mover's light by (`reflectionMoverHolds`).
   movers: 77,
 } as const
 
@@ -336,8 +336,14 @@ function answerLayouts(layout: LayoutOf) {
   const history = computeStorageTextureEntry(B.historyOut, REFLECTION_HISTORY_FORMAT)
   const clear = [storageEntry(B.resolvedOut), history]
   return {
-    // The resolve decodes the pixel's lobes, a cloth's sheen read from the lights' tables (`setClothLobes`).
-    resolve: layout([...field(), sampledEntry(B.freshIn), storageEntry(B.resolvedOut)]),
+    // The resolve decodes the pixel's lobes, a cloth's sheen read from the lights' tables (`setClothLobes`), and tells a pixel whose rays
+    // went through a place a mover left by the movers' list (`reflectionThroughLeft`).
+    resolve: layout([
+      ...field(),
+      sampledEntry(B.freshIn),
+      storageEntry(B.resolvedOut),
+      computeUniformEntry(B.movers),
+    ]),
     // The accumulation reads the rays round a pixel whose history restarts (`temporalRaysSpread`).
     temporal: layout([
       sampledEntry(B.freshIn),
