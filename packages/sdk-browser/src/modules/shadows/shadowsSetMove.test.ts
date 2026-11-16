@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { vsmAsked } from '../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
+import { maskNeedsFor, vsmAsked } from '../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { heard, shadowed, shadowsHeld, type Session } from './shadowedWorld.fixture.ts'
 import {
   heldImages,
@@ -128,4 +128,26 @@ test("the overdraw view asked: the set held, which has no counts, stays until th
   await landed(session, land, causes)
   assert.notEqual(rt.lights.vsm, held)
   assert.equal(rt.lights.vsm?.res.layout.overdraw, true, 'the counting set swapped in')
+})
+
+test("the masks of the set held follow the settings of its last plan: none made again at each image, its suns' occluders kept", async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  const { rt, gpu } = session
+  hold()
+  Object.assign(rt.context, MOVED, {
+    shadowRayCountDirectional: 2,
+    shadowOnePassProjectionMaxLightsPerPixel: 8,
+  })
+  const causes = heard(session)
+  const masks = () =>
+    gpu.textures.filter((made: { label?: string }) => made.label?.startsWith('vsm.engine.')).length
+  await heldImages(session, held, 1)
+  const made = masks()
+  await heldImages(session, held, 2)
+  assert.equal(masks(), made, 'no mask made again while the set held stays')
+  const needs = maskNeedsFor(rt, [])
+  assert.equal(needs.occluders, true, "the suns' occluders of its last plan, which traced no ray")
+  assert.equal(needs.localLights, 16, 'the lights a pixel keeps of its last plan')
+  await landed(session, land, causes)
+  assert.equal(maskNeedsFor(rt, []).occluders, false, 'the settings asked, once swapped')
 })
