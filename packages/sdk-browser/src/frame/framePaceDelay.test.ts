@@ -1,4 +1,4 @@
-// The pace's delay (`framePaceJudge.ts` `turned`) on the pace alone: kept while the costs as filed stay
+// The pace's delay (`framePaceTurn.ts` `turned`) on the pace alone: kept while the costs as filed stay
 // within its band, turned once where the cost crosses one of the law's bounds — on the grid's drift,
 // and on a drift drawn at random whose costs sway from image to image about it.
 import test from 'node:test'

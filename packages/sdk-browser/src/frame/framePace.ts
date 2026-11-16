@@ -2,7 +2,6 @@ import { PAUSE_MS } from './refreshClock.ts'
 import {
   clearRing,
   createRing,
-  measure,
   push,
   slide,
   spansSample,
@@ -11,8 +10,9 @@ import {
 } from './framePaceWindow.ts'
 import { type Trend } from './framePaceTrend.ts'
 import { straddles } from './framePaceStraddle.ts'
-import { choose, FRAME_MARGIN_MS, type Schedule } from './framePaceLaw.ts'
-import { repace, slowest, take, vsyncOf } from './framePaceJudge.ts'
+import { type Schedule } from './framePaceLaw.ts'
+import { forgetRefusal, repace, takeHeld } from './framePaceJudge.ts'
+import { vsyncOf } from './framePaceTurn.ts'
 
 /**
  * THE LOOP'S AUTOMATIC FRAME PACE: frames begun `spacing` whole refreshes apart, its cadence — 1,
@@ -25,7 +25,8 @@ import { repace, slowest, take, vsyncOf } from './framePaceJudge.ts'
  * frame's tick —, so it is shown after the one before by the very refreshes its frame began after
  * the one before — the time the world stepped (`frameGrid.ts`): every image shows the world at the
  * time it is displayed. An image that misses its refresh moves the phase of those after it by the
- * refreshes it is late (`framePaceFlight.ts` `behind`): one miss, one longer interval, then the cadence again.
+ * refreshes it is late (`framePaceFlight.ts` `behind`): one miss, one longer interval, then the
+ * cadence again.
  *
  * WebGPU runs a device's work in the order it is submitted: an image put on the canvas after the
  * next frame's work is shown once that work ends. Every image's device time fits the cadence, so
@@ -33,9 +34,9 @@ import { repace, slowest, take, vsyncOf } from './framePaceJudge.ts'
  * of one beside the GPU of the other. The pace decides two things apart: the delay, on the costs as
  * filed, turned only where they pass a bound by their noise (`turned`); and the schedule at that
  * delay, the least cadence that holds the costs to come (`within`), kept while it holds them with
- * no margin but its images' presents (`holds`). A faster cadence whose frames came late is refused
- * till the costs read lower than they did as it failed (`refused`): never tried again on the same
- * evidence.
+ * no margin but its images' presents (`holds`). A schedule whose frames came late though the costs
+ * read that it held is refused for a wait that doubles while it fails (`refused`): tried again on a
+ * window of costs read after it failed, never stuck a cadence low on the costs of a passing load.
  *
  * How the pace judges its window at each frame: `framePaceJudge.ts`; the main images on the
  * device and the refreshes they miss: `framePaceFlight.ts`.
@@ -58,12 +59,18 @@ export function createFramePace() {
     /** Whether the main view's image is the only one the loop draws: no view drawn beside it
      *  (`framePaceStraddle.ts`). */
     alone: true,
-    /** The cadence refused, refreshes, 0 for none: a faster one whose frames came late though the
-     *  costs read that it held (`repace`) — the reading misses some of the device's work. No
-     *  cadence of as few refreshes is taken (`take`) till the costs' mean reads under its own then,
-     *  `refusedAt` ms, by their noise: a try that failed is not tried again on the same evidence. */
-    refused: 0,
+    /** The schedule refused last, spacing 0 for none: one whose frames came late though the
+     *  costs read that it held (`framePaceJudge.ts` `refuse`). Neither it nor one as tight is
+     *  taken before `retryAt` ms, its wait `wait` ms — a window, twice the last while the refusal
+     *  stands —; it is forgotten once the costs' mean reads under `refusedAt`, its own as it
+     *  failed, by their noise, or once a schedule as tight held a whole window. */
+    refused: { spacing: 0, late: false } as Schedule,
     refusedAt: Infinity,
+    retryAt: -Infinity,
+    wait: 0,
+    /** When the pace last took another schedule, ms: the frames late at it are those drawn since
+     *  (`framePaceWindow.ts` `lateSince`). */
+    changedAt: -Infinity,
     /** The refreshes the next frame begins after the last: the spacing's whole numbers in turn. */
     interval: 1,
     /** Whether the images go on the canvas a refresh later (`framePaceLaw.ts` `delayOf`). */
@@ -122,9 +129,14 @@ export const wantsCosts = (p: FramePace) => paced(p) || spansSample(p.frames)
  *  kept in its band. A rise its costs would show half a second apart shows its images late before
  *  it is read. Or a loop timed on time at every refresh (`steady`) begins to pace: up to its first
  *  paced cost, as one that timed none times its first image at once — a step read no later than the
- *  timer's last sample allows. */
+ *  timer's last sample allows. Or the pace opens (`opens`). */
 export const timesEvery = (p: FramePace) =>
-  (p.dense && (p.spacing > 1 || p.late)) || (paced(p) && p.steady.count > 0)
+  (p.dense && (p.spacing > 1 || p.late)) || (paced(p) && (p.steady.count > 0 || opens(p)))
+
+/** Whether the pace opens: at every refresh, a frame of its window late, the window short of the
+ *  sample time — its first costs read at once, the schedule they hold taken on them
+ *  (`framePaceJudge.ts` `opening`). */
+const opens = (p: FramePace) => p.spacing === 1 && !p.late && !spansSample(p.frames)
 
 /** The refreshes after its start the loop's image waits to be put on the canvas, 0 for with its own
  *  submit: `ceil(spacing) − 1`, the last refresh before the next frame can begin, so that each
@@ -153,11 +165,7 @@ export function resetPace(p: FramePace) {
 export function refreshPace(p: FramePace, period: number) {
   restart(p)
   if (!p.costs.count) return
-  measure(p.costs, 0, p.reading)
-  if (p.reading.work <= period) return
-  const most = slowest(period)
-  const fit = choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, most, p.fit, vsyncOf(p, period))
-  take(p, fit, most, period)
+  takeHeld(p, period, -Infinity)
   p.interval = nextInterval(p)
 }
 
@@ -170,8 +178,8 @@ function restart(p: FramePace) {
   p.trend.falls = p.trend.stepped = false
   p.stirred = -Infinity
   p.dense = false
-  p.refused = 0
-  p.refusedAt = Infinity
+  forgetRefusal(p)
+  p.changedAt = -Infinity
   clearRing(p.frames)
   clearRing(p.steady)
 }
