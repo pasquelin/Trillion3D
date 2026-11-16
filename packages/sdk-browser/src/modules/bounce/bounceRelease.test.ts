@@ -39,3 +39,10 @@ test("the stop gives back the meshes' grid the probes culled the meshes to; the 
   screen.dispose()
   assert.equal(destroyed, 2, "the store's close destroys it")
 })
+
+test('the stop leaves no count of the probes it gave back: the metrics say none until an image casts them again', () => {
+  const { rt, screen } = stoppedSession()
+  screen.metrics = { probes: 64 } as never
+  releaseBounce(rt)
+  assert.equal(screen.metrics, undefined)
+})
