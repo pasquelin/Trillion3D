@@ -970,20 +970,7 @@ export function createWorldModules(host: ModulesHost) {
      *  word a call made at every pointer move reads before the words are asked to refuse it
      *  (the foliage's queries at once, `worldSceneMethods`). */
     runs: manager.runs,
-    /** The world the stats module watches, once the world is made. */
-    bind(world: StatsSource) {
-      context.world = world
-    },
-    /** The life of the world's physics, which the physics module starts and stops, bound once the
-     *  physics is made and before any word on the module; returns the physics' switch
-     *  (`world.physics.enabled`): the page's word on its module, as `world.modules.set` writes
-     *  it. */
-    bindPhysics(life: PhysicsLife) {
-      context.lives.physics = life
-      return (on: boolean) => page.set('physics', on)
-    },
-    /** The world's controls bound to the pawn module's word on them, before any word on it. */
-    bindPawn: (controls: PawnSwitch) => context.lives.pawn.bind(controls),
+    ...worldBindings(context, page),
     /** The world's terrains, which its terrain family holds each terrain and grass in, and the
      *  terrain module builds and releases (`WorldTerrains`). */
     terrains: context.terrains,
@@ -1002,6 +989,28 @@ export function createWorldModules(host: ModulesHost) {
       manager.dispose()
       host.animation?.dispose()
     },
+  }
+}
+
+/** What the world binds to its modules once its parts are made (`createWorldModules`): the world
+ *  the stats module watches, the physics' life and the pawn's controls, each before any word on its
+ *  module. */
+function worldBindings(context: Context, page: ReturnType<typeof pageWords>) {
+  return {
+    /** The world the stats module watches, once the world is made. */
+    bind(world: StatsSource) {
+      context.world = world
+    },
+    /** The life of the world's physics, which the physics module starts and stops, bound once the
+     *  physics is made and before any word on the module; returns the physics' switch
+     *  (`world.physics.enabled`): the page's word on its module, as `world.modules.set` writes
+     *  it. */
+    bindPhysics(life: PhysicsLife) {
+      context.lives.physics = life
+      return (on: boolean) => page.set('physics', on)
+    },
+    /** The world's controls bound to the pawn module's word on them, before any word on it. */
+    bindPawn: (controls: PawnSwitch) => context.lives.pawn.bind(controls),
   }
 }
 
