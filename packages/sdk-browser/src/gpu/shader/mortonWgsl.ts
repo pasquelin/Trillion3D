@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 /** The Morton code of a voxel's three coordinates, ten bits each, and back (`mortonEncode3`,
  *  `mortonDecode3`): the order the strands' voxel mips and the volumes' voxel grid walk. */
 export const MORTON = wgslBlock(
-  'HAIR_VOXEL_MORTON_WGSL',
+  'VOXEL_MORTON_WGSL',
   [],
   `fn mortonCode3(x:u32)->u32{
  var v=x&0x3ffu;
