@@ -97,6 +97,9 @@ test('a frame drawn into the display colour holds its submit for the last imageâ
   assert.ok(holdsImage(rt), 'held')
   takes.length = 0
   assert.equal(tick(2, true).length, 1, 'the owed image at refresh 2')
+  // The device ran the image of refresh 0 by its refresh 3: its answer lands, else the loop reads a
+  // miss there and moves the next slot a refresh on (`../framePaceFlight.ts` `behind`).
+  await new Promise((done) => setImmediate(done))
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
 })
 
