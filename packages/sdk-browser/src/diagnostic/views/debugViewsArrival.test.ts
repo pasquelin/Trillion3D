@@ -27,20 +27,21 @@ import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/f
 
 /** The round of their code on the compile ledger (`askPassSlots`). */
 const CODE = 'debugViews code'
-/** The view the tests ask: its legend is drawn whatever the scene. */
+/** The view the tests ask: its false colour paints the image the lit quad draws. */
 const VIEW = 'virtual-shadow-map-shadow-casters'
-/** What the debug views' lines draw with: the render pass, and the buffers it makes. */
+/** The buffers the debug views' text is drawn with (the lines pass). */
 const LINES = 'debug lines'
-/** The uniform the shadow casters' false colour draws with (`casterColor.ts`). */
+/** The shadow casters' false colour (`casterColor.ts`): its pass and its uniform, the debug views'
+ *  own label. */
 const COLOURS = 'Trillion3D shadow caster colours'
 
 /** The debug views' code, loaded as its family loads it (`session/host/families.ts`). */
 const loadCode = () => import('./debugViewsCode.ts')
 
-/** A lit session, the passes of the debug views' lines it drew counted. */
+/** A lit session, the passes of the shadow casters' false colour it drew counted. */
 function viewSession() {
   const session = litSession()
-  return { ...session, lines: () => session.passes(`render Trillion3D hair strands ${LINES}`) }
+  return { ...session, views: () => session.passes(`render ${COLOURS}`) }
 }
 
 /** Draws `count` images, flushed, until `done`: the views' pipelines compile off the frame.
@@ -50,9 +51,9 @@ async function drawnUntil(session: ReturnType<typeof viewSession>, done: () => b
   return done()
 }
 
-/** Draws images until the lines are drawn (`drawnUntil`). */
-const drawnUntilLines = (session: ReturnType<typeof viewSession>) =>
-  drawnUntil(session, () => session.lines() > 0)
+/** Draws images until the view is drawn (`drawnUntil`). */
+const drawnUntilViews = (session: ReturnType<typeof viewSession>) =>
+  drawnUntil(session, () => session.views() > 0)
 
 test('a session that asks no debug view runs its frames and never loads their code', async () => {
   const served = servedFamily('debugViews', loadCode)
@@ -63,7 +64,7 @@ test('a session that asks no debug view runs its frames and never loads their co
     await draw(session.backend, 3)
     assert.equal(served.tries(), 0, 'its family never loaded')
     assert.equal(served.demand.arrived, false)
-    assert.equal(session.lines(), 0)
+    assert.equal(session.views(), 0)
     assert.ok(session.drawnImages() > 0, 'the view is drawn')
   } finally {
     session.close()
@@ -79,7 +80,7 @@ test('a session opened asking a debug view ends its preparation once their code 
     const { preparing } = await preparationWaiting(session, CODE)
     served.open()
     await preparing
-    assert.ok(await drawnUntilLines(session), 'the view drawn')
+    assert.ok(await drawnUntilViews(session), 'the view drawn')
   } finally {
     session.close()
     served.restore()
@@ -95,10 +96,10 @@ test('a view that comes to ask one draws on without the code, never held, and a 
     assert.equal(served.tries(), 0, 'none asked: nothing fetched')
     session.backend.setDiagnostic(VIEW)
     await readWaitsForCode(session, served, CODE, () =>
-      assert.equal(session.lines(), 0, 'drawn without it while its code is on its way'),
+      assert.equal(session.views(), 0, 'drawn without it while its code is on its way'),
     )
     assert.ok(served.asked() > 0, 'its code asked')
-    assert.ok(await drawnUntilLines(session), 'the view drawn once its code arrived')
+    assert.ok(await drawnUntilViews(session), 'the view drawn once its code arrived')
   } finally {
     session.close()
     served.restore()
@@ -117,7 +118,7 @@ test('a code refused keeps the view drawing without it, the refusal told once fo
     assert.equal(served.tries(), HTTP_ATTEMPTS, 'no round asked while its pause runs')
     assert.equal(served.refusals(), 1, 'told once for its round, not at each frame')
     assert.equal(session.waitedFor().includes(CODE), false, 'no frame waits')
-    assert.equal(session.lines(), 0)
+    assert.equal(session.views(), 0)
     assert.ok(session.drawnImages() > drawn, 'the view draws on after the refusal')
   } finally {
     before()
@@ -137,7 +138,7 @@ test('the release gives back what the views hold of the session, retired, holds 
   try {
     await session.backend.prepare()
     session.backend.setDiagnostic(VIEW)
-    const drawn = () => session.lines() > 0 && colours().length > 0
+    const drawn = () => session.views() > 0 && colours().length > 0
     assert.ok(await drawnUntil(session, drawn), 'the view drawn, its false colour with it')
     const lines = buffers.filter((buffer) => buffer.label?.includes(LINES))
     const [colour] = colours()
