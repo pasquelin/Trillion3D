@@ -108,10 +108,10 @@ export function presentAtSlot(
   return put
 }
 
-/** The first main image waiting for its slot put on the canvas as a capture takes the slot, no tick
- *  reaching it while the capture holds the frames (`../io/captureAside.ts`): the one owed, the frame
- *  held behind it sent, that frame's image left for its own slot (`presentDue`); else the one due.
- *  One image: a second put on in the same task would leave the first never seen. */
+/** The first main image waiting for its slot put on the canvas as a capture takes the slot
+ *  (`../io/captureAside.ts`): the one owed, the frame held behind it sent, that frame's image left
+ *  for its own slot (`presentDue`), which the ticks the capture holds reach (`presentWhileHeld`);
+ *  else the one due. One image: a second put on in the same task would leave the first never seen. */
 export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
   if (!owed || !Number.isFinite(owed.due)) {
@@ -120,6 +120,20 @@ export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   }
   release(rt, owed)
   rt.views.main.scale.flight.begun = NaN
+}
+
+/** `presentAtSlot` at a tick left out at `at` (`presentWhileHeld`), made once. */
+const presentLeftOut = (rt: WebgpuPagesRuntime, at: number) =>
+  presentAtSlot(rt, at, true, true, true)
+
+/** A tick the loop reads at `at` while a capture holds its frames (`interactiveFrame.ts`
+ *  `skipsWebgpuFrame`): the main view's image owed or due at its slot goes on the canvas once due,
+ *  as at a tick left out (`presentAtSlot`), judged in the main view's state while the capture draws
+ *  its own. Left for the first tick after the capture, the canvas showed the image before it the
+ *  capture's whole length (`presentFirstWaiting`). */
+export function presentWhileHeld(rt: WebgpuPagesRuntime, at: number) {
+  if (rt.views.active === rt.views.main) presentLeftOut(rt, at)
+  else onView(rt, rt.views.main, presentLeftOut, at)
 }
 
 /**

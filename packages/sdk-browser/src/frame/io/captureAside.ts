@@ -63,8 +63,9 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
  * capture slot is taken as it is called, before its first await (`capturing`), and let go once the
  * view is released, whatever `work` did (`captureSlotFreed`). The image the loop owes the canvas
  * goes on it as the slot is taken, the frame held behind it sent; the image that frame drew, at its
- * own slot, which the loop's ticks reach while the capture holds the frames (`presentFirstWaiting`):
- * no image drawn waits out the capture, and none is put on the canvas over another unseen.
+ * own slot, which the loop's ticks reach while the capture holds the frames (`presentFirstWaiting`,
+ * `presentWhileHeld`): no image drawn waits out the capture, and none is put on the canvas over
+ * another unseen.
  */
 export async function captureAside<T>(
   rt: WebgpuPagesRuntime,
