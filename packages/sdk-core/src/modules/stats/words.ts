@@ -1423,143 +1423,143 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Any pass of the paged shadow maps: render, clear, projection and merge of the shadow pages; rises with the shadowed lights and the pages they need.',
   ),
   // The members of the families of passes (`passLabels.ts`), each its own words.
-  'pass.paged shadow map castDiff': word(
+  'pass.pagedShadow castDiff': word(
     'paged shadow map caster changes',
     'Finds the shadow casters that moved, appeared or left since the last image, so only their pages are drawn again; rises with the casters.',
   ),
-  'pass.paged shadow map marking': word(
+  'pass.pagedShadow marking': word(
     'paged shadow map page marking',
     'Marks the shadow pages the visible pixels need, light by light; rises with the render size and the shadowed lights.',
   ),
-  'pass.paged shadow map pageMapping': word(
+  'pass.pagedShadow pageMapping': word(
     'paged shadow map page mapping',
     'Gives each marked shadow page a place in the page pool, keeping the cached ones; rises with the pages marked.',
   ),
-  'pass.paged shadow map afterRaster': word(
+  'pass.pagedShadow afterRaster': word(
     'paged shadow map after raster',
     'Updates the page tables once the pages are drawn: what is cached, what is drawn; rises with the pages.',
   ),
-  'pass.paged shadow map filterable': word(
+  'pass.pagedShadow filterable': word(
     'paged shadow map filterable pages',
     'Prepares the drawn pages for filtered reads by the soft shadows; rises with the pages drawn.',
   ),
-  'pass.paged shadow map invalidateCastPages': word(
+  'pass.pagedShadow invalidateCastPages': word(
     'paged shadow map page invalidation',
     'Marks the cached pages that the moved casters touch as stale, so they are drawn again; rises with the moving casters.',
   ),
-  'pass.paged shadow map occlusion build': word(
+  'pass.pagedShadow occlusion build': word(
     'paged shadow map occlusion pyramid',
     'Builds the depth pyramid of the drawn pages that the second cull tests the casters against; rises with the pages.',
   ),
-  'pass.paged shadow map projection': word(
+  'pass.pagedShadow projection': word(
     'paged shadow map projection',
     'Projects the shadow pages onto the image: the shadow mask of each light; rises with the render size and the shadowed lights.',
   ),
-  'pass.paged shadow map projection hair': word(
+  'pass.pagedShadow projection hair': word(
     'paged shadow map hair projection',
     'Projects the shadow pages onto the hair strands; rises with the strands on screen.',
   ),
-  'pass.paged shadow map projection perLight clear': word(
+  'pass.pagedShadow projection perLight clear': word(
     'paged shadow map per-light mask clear',
     'Clears the per-light shadow masks before they are projected; rises with the render size and the lights.',
   ),
-  'pass.paged shadow map projection perLight project': word(
+  'pass.pagedShadow projection perLight project': word(
     'paged shadow map per-light projection',
     "Projects each light's shadow pages into its own mask; rises with the render size and the shadowed lights.",
   ),
-  'pass.paged shadow map accumulateStats': word(
+  'pass.pagedShadow accumulateStats': word(
     'paged shadow map page statistics',
     'Adds up the shadow pages requested, allocated and cached for the instruments; a small fixed cost.',
   ),
-  'pass.paged shadow map visualize': word(
+  'pass.pagedShadow visualize': word(
     'paged shadow map page view',
     "Draws the paged shadow maps' debug view of the pages; only while that view is shown.",
   ),
-  'pass.paged shadow map render cull': word(
+  'pass.pagedShadow render cull': word(
     'paged shadow map cull',
     'Culls the casters against the marked pages before they are drawn into them; rises with the casters and the pages.',
   ),
-  'pass.paged shadow map render raster': word(
+  'pass.pagedShadow render raster': word(
     'paged shadow map raster',
     'Draws the casters into the marked shadow pages with the hardware raster; rises with the triangles drawn.',
   ),
-  'pass.paged shadow map render software': word(
+  'pass.pagedShadow render software': word(
     'paged shadow map software raster',
     'Draws the small triangles of the casters into the pages with the compute raster; rises with the small triangles.',
   ),
-  'pass.paged shadow map render cullSecond': word(
+  'pass.pagedShadow render cullSecond': word(
     'paged shadow map second cull',
     'Culls again the casters the first pass left out, tested against the occlusion pyramid; rises with the casters.',
   ),
-  'pass.paged shadow map render rasterSecond': word(
+  'pass.pagedShadow render rasterSecond': word(
     'paged shadow map second raster',
     'Draws the casters the second cull kept, with the hardware raster; rises with their triangles.',
   ),
-  'pass.paged shadow map render softwareSecond': word(
+  'pass.pagedShadow render softwareSecond': word(
     'paged shadow map second software raster',
     'Draws the small triangles the second cull kept, with the compute raster; rises with them.',
   ),
-  'pass.paged shadow map render atlas clear': word(
+  'pass.pagedShadow render atlas clear': word(
     'shadow atlas clear',
     "Clears the classic shadow atlas's layers before the casters are drawn into them; rises with the atlas size.",
   ),
-  'pass.paged shadow map render atlas raster': word(
+  'pass.pagedShadow render atlas raster': word(
     'shadow atlas raster',
     'Draws the casters into the classic shadow atlas, a layer at a time; rises with the triangles drawn.',
   ),
-  'pass.paged shadow map render atlas raster sort': word(
+  'pass.pagedShadow render atlas raster sort': word(
     'shadow atlas sort',
     "Sorts the casters' draws by atlas tile before the atlas is drawn; rises with the draws.",
   ),
-  'pass.paged shadow map render atlas raster out': word(
+  'pass.pagedShadow render atlas raster out': word(
     'shadow atlas copy',
     "Copies the classic shadow atlas's tiles into the page pool, after the raster or once after the last; rises with the tiles.",
   ),
-  'pass.paged shadow map render atlas rasterSecond': word(
+  'pass.pagedShadow render atlas rasterSecond': word(
     'shadow atlas second raster',
     "Draws into the classic shadow atlas the casters the occlusion's second cull kept; rises with their triangles.",
   ),
-  'pass.paged shadow map render atlas rasterSecond sort': word(
+  'pass.pagedShadow render atlas rasterSecond sort': word(
     'shadow atlas second sort',
     "Sorts the second cull's draws by atlas tile before they are drawn; rises with the draws.",
   ),
-  'pass.paged shadow map render atlas rasterSecond out': word(
+  'pass.pagedShadow render atlas rasterSecond out': word(
     'shadow atlas second copy',
     "Copies the classic shadow atlas's tiles into the page pool after the second raster; rises with the tiles.",
   ),
-  'pass.paged shadow map denoise': word(
+  'pass.pagedShadow denoise': word(
     'paged shadow map denoise',
     "Filters the shadow masks' noise, guided by the depth and the normals; rises with the render size and the soft shadows.",
   ),
-  'pass.paged shadow map denoise tiles': word(
+  'pass.pagedShadow denoise tiles': word(
     'paged shadow map denoise tiles',
     'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters; rises with the penumbras on screen.',
   ),
-  'pass.paged shadow map firstPersonSelfShadow': word(
+  'pass.pagedShadow firstPersonSelfShadow': word(
     'first-person self shadow',
     "Traces the first-person body's shadow on itself; only with a first-person view.",
   ),
-  'pass.paged shadow map firstPersonSelfShadow merge': word(
+  'pass.pagedShadow firstPersonSelfShadow merge': word(
     'first-person shadow merge',
     "Merges the first-person self shadow into the local lights' masks; only with a first-person view.",
   ),
-  'pass.paged shadow map rayTracedShadow': word(
+  'pass.pagedShadow rayTracedShadow': word(
     'ray-traced shadows',
     'Traces the shadows of the lights asked to be ray traced against the distance fields; rises with the render size and those lights.',
   ),
-  'pass.paged shadow map rayTracedShadow merge': word(
+  'pass.pagedShadow rayTracedShadow merge': word(
     'ray-traced shadow merge',
     "Merges the ray-traced shadows into the local lights' masks; rises with the render size.",
   ),
-  'pass.paged shadow map descent flags growth': word(
+  'pass.pagedShadow descent flags growth': word(
     'paged shadow map descent flags growth',
     "Copies the shadow descent's flag table into a larger one when the casters outgrow it; once a growth.",
   ),
-  'pass.paged shadow map growTables': word(
+  'pass.pagedShadow growTables': word(
     'paged shadow map tables growth',
     "Copies the previous frame's shadow tables into larger ones when the lights or the pages outgrow them; once a growth.",
   ),
-  'pass.paged shadow map throttle carry': word(
+  'pass.pagedShadow throttle carry': word(
     'paged shadow map throttle carry',
     "Copies the shadow throttle's feedback and history into its grown buffers, so the pages keep their history; once a growth.",
   ),

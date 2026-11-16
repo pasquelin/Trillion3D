@@ -10,7 +10,7 @@ const SOURCES: [string, string][] = [
   ],
   [
     'b/raster.ts',
-    "import { SHADER } from './rasterWgsl.ts'\nclass Raster {\n  encode(encoder, k) {\n    encoder.beginRenderPass({ label: `paged shadow map.render.raster ${k}` })\n  }\n}\n",
+    "import { SHADER } from './rasterWgsl.ts'\nclass Raster {\n  encode(encoder, k) {\n    encoder.beginRenderPass({ label: `pagedShadow.render.raster ${k}` })\n  }\n}\n",
   ],
 ]
 
@@ -29,7 +29,7 @@ const BUILT: [string, string][] = [
   ['src/labels.ts', "export const PAGED_SHADOW_PASS_PREFIX = 'paged shadow map.'\n"],
   [
     'src/pagedShadow/perLight.ts',
-    "export function perLight(device) {\n  device.createBindGroupLayout({\n    label: 'paged shadow map.projection.perLight',\n  })\n}\n",
+    "export function perLight(device) {\n  device.createBindGroupLayout({\n    label: 'pagedShadow.projection.perLight',\n  })\n}\n",
   ],
   [
     'src/pagedShadow/pipelines.ts',
@@ -48,9 +48,9 @@ test('a label built on a prefix constant leads past a mere mention to the run th
 })
 
 test('a batch label with a number finds its templated label, a name nothing holds finds nothing', () => {
-  const found = findPassSources(SOURCES, ['paged shadow map.render.raster *', 'no such pass'])
-  assert.equal(found.get('paged shadow map.render.raster *')?.file, 'b/raster.ts')
-  assert.equal(found.get('paged shadow map.render.raster *')?.fn, 'encode')
+  const found = findPassSources(SOURCES, ['pagedShadow.render.raster *', 'no such pass'])
+  assert.equal(found.get('pagedShadow.render.raster *')?.file, 'b/raster.ts')
+  assert.equal(found.get('pagedShadow.render.raster *')?.fn, 'encode')
   assert.equal(found.has('no such pass'), false)
-  assert.equal(labelStem('Trillion3D paged shadow map.render.raster 12'), 'pagedShadow.render.raster')
+  assert.equal(labelStem('Trillion3D pagedShadow.render.raster 12'), 'pagedShadow.render.raster')
 })

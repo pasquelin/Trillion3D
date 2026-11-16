@@ -165,7 +165,7 @@ test('the frame opens the marking pass: the stats cleared before it, the address
     'encoder.clearBuffer(res.stats)',
     'const marking = steps.pass(MARKING_PASS)',
     'encodePagedShadowPageCarry(marking, res, pmFrame)',
-    'paged shadow map.marking.encode(marking, markingFrame)',
+    'pagedShadow.marking.encode(marking, markingFrame)',
     'encodePagedShadowPageMapping(steps, res, pmFrame)',
   ].map(at)
   assert.ok(

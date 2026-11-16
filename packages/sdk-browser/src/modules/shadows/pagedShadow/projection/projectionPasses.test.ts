@@ -96,7 +96,7 @@ test('the local lights’ pass walks its own list, no vote and no barrier tying 
     )
 })
 
-test('nine lights: one paged shadow map.projection pass, each light at its offset of the view', async () => {
+test('nine lights: one pagedShadow.projection pass, each light at its offset of the view', async () => {
   const { project, res, computePasses, upload: uploaded, device } = projectionKit()
   const lights: PagedShadowProjectionLight[] = Array.from({ length: 9 }, (_, k) => ({
     type: 'point',
