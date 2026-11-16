@@ -205,7 +205,9 @@ interface Staged {
 /** What a view keeps (the images of one view, however many views share a device): the two textures the passes hand a sample to each other in, a texture the passes only bind as the scene colour (none writes it), the surface of the last images, a light's history (two textures, the one last written, the last image it ran in, the rect it was written over), the parameters of the image's passes (a buffer each) and their bind groups. All are made at the size the view's targets are allocated at. */
 interface State {
   device: GPUDevice
-  size: string
+  /** The allocated size the textures were made at, compared by number at each image (`stateFor`). */
+  width: number
+  height: number
   work: [Texel, Texel]
   /** The rejection pre-convolution's result, made at the first occlusion run (the shadows have none). */
   rejection?: Texel
@@ -280,18 +282,22 @@ const weightOf = (device: GPUDevice, held: Texel, size: readonly [number, number
     DIFFUSE_WEIGHT_FORMAT,
   ))
 
-/** The state of a view at the size its targets are allocated at, made again where that changed (the old one retired). */
-function stateFor(gpu: WebgpuPagesRuntime['gpu'], device: GPUDevice): State {
+/** The state of a view at the size its targets are allocated at, made again where that changed (the old one retired).
+ *  @internal Read by shadowDenoiseRelease.test.ts. */
+export function stateFor(
+  gpu: Pick<WebgpuPagesRuntime['gpu'], 'allocatedSize' | 'viewKey'>,
+  device: GPUDevice,
+): State {
   const size = gpu.allocatedSize
-  const key = size.join('x')
   const held = states.get(viewKey(gpu))
-  if (held?.size === key && held.device === device) return held
+  if (held?.width === size[0] && held.height === size[1] && held.device === device) return held
   // A resize remakes the textures only: the view uniform beside them (size independent) goes with the view or a replaced device.
   if (held && held.device !== device) releaseShadowDenoise(gpu, true)
   else releaseDenoiseState(gpu)
   const made: State = {
     device,
-    size: key,
+    width: size[0],
+    height: size[1],
     work: [
       texel(device, 'Trillion3D shadow denoise work 0', size),
       texel(device, 'Trillion3D shadow denoise work 1', size),
