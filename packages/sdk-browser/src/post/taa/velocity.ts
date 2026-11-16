@@ -44,7 +44,11 @@ const PASS: GPUComputePassDescriptor = { label: VELOCITY_PASS }
 const velocityPrograms = oncePerDeviceKey((device: GPUDevice, offsets: WpoSet['programs']) =>
   makeProgram(device, velocityWpo(offsets)),
 )
-const velocityProgram = (device: GPUDevice, wpo: WpoSet) => velocityPrograms(device, wpo.programs)
+/** The stage's programs of `device` and `wpo` (`velocityPrograms`): the flat one, the one for images
+ *  that draw displaced surfaces, which the image's tessellation waits for
+ *  (`../../visibility/tessellation/ready.ts`), the single-layer water's patch and the strands'. */
+export const velocityProgram = (device: GPUDevice, wpo: WpoSet) =>
+  velocityPrograms(device, wpo.programs)
 
 function makeProgram(device: GPUDevice, wpo: WpoSet) {
   const layout = device.createBindGroupLayout({
@@ -121,15 +125,6 @@ function hairPrograms(device: GPUDevice, layout: GPUBindGroupLayout, module: GPU
   }
 }
 
-/** The stage's programs of `device` and `wpo` for the surfaces: the flat one, the one for images
- *  that draw displaced surfaces, which the image's tessellation waits for
- *  (`../../visibility/tessellation/ready.ts`), and the single-layer water's patch. */
-export const surfaceVelocityPrograms = (
-  device: GPUDevice,
-  wpo = NO_WPO,
-): Pick<ReturnType<typeof velocityProgram>, 'flat' | 'displaced' | 'water'> =>
-  velocityProgram(device, wpo)
-
 /** Asks the stage's program of `device` — the one for images that draw displaced surfaces where
  *  `displaced` — compiled off the thread. */
 export const askVelocityProgram = (device: GPUDevice, displaced: boolean, wpo = NO_WPO) => {
@@ -194,6 +189,29 @@ export interface HairVelocityInputs {
   readonly nodes: GPUBuffer
 }
 
+/** The strands' resources their group names (`hairPatch`), a field each of `HairVelocityInputs`:
+ *  the one list every step of the copy below reads. */
+const HAIR_NAMED = ['depth', 'coverageMap', 'nodeIndex', 'nodes'] as const
+
+/** What the strands' group was made for, copied from the caller's record (`rememberHair`). */
+type HairNamed = { -readonly [K in (typeof HAIR_NAMED)[number]]?: HairVelocityInputs[K] }
+
+/** Whether `hair` names resources other than the ones `over` holds. Allocation-free. */
+function hairMoved(over: HairNamed, hair: HairVelocityInputs) {
+  for (let k = 0; k < HAIR_NAMED.length; k++)
+    if (over[HAIR_NAMED[k]!] !== hair[HAIR_NAMED[k]!]) return true
+  return false
+}
+
+/** `over` holds the resources `hair` names, none without it (`forgetHair`). Allocation-free. */
+function rememberHair(over: HairNamed, hair?: HairVelocityInputs) {
+  const into = over as Record<string, unknown>
+  for (let k = 0; k < HAIR_NAMED.length; k++) into[HAIR_NAMED[k]!] = hair?.[HAIR_NAMED[k]!]
+}
+
+/** `over` holds no resource. */
+const forgetHair = (over: HairNamed) => rememberHair(over)
+
 /** A patch pass (the water's, the hair strands') over the `last` render grid: the stage's `group`, then the patch's own. */
 function dispatchPatch(
   steps: ComputeRun,
@@ -217,18 +235,7 @@ function dispatchPatch(
 function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof velocityProgram>) {
   let rule: UniformBlock | undefined
   let samples: GPUBindGroup | undefined
-  const over: {
-    depth?: GPUTextureView
-    coverageMap?: GPUTextureView
-    nodeIndex?: GPUTextureView
-    nodes?: GPUBuffer
-  } = {}
-  const moved = (hair: HairVelocityInputs) =>
-    !samples ||
-    over.depth !== hair.depth ||
-    over.coverageMap !== hair.coverageMap ||
-    over.nodeIndex !== hair.nodeIndex ||
-    over.nodes !== hair.nodes
+  const over: HairNamed = {}
   return {
     encode(
       steps: ComputeRun,
@@ -241,7 +248,7 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
       rule.words.f[0] = hair.coverageThreshold
       rule.words.f[1] = hair.threshold / (2 * Math.max(last[0]!, last[1]!))
       rule.send()
-      if (moved(hair)) {
+      if (!samples || hairMoved(over, hair)) {
         samples = device.createBindGroup({
           layout: programs.layout,
           entries: [
@@ -252,16 +259,13 @@ function hairPatch(device: GPUDevice, { hair: programsOf }: ReturnType<typeof ve
             { binding: HAIR_VELOCITY_BINDINGS.nodes, resource: { buffer: hair.nodes } },
           ],
         })
-        over.depth = hair.depth
-        over.coverageMap = hair.coverageMap
-        over.nodeIndex = hair.nodeIndex
-        over.nodes = hair.nodes
+        rememberHair(over, hair)
       }
       dispatchPatch(steps, programs[hair.type].get(), group, samples!, last)
     },
     forget() {
-      samples = over.depth = over.coverageMap = over.nodeIndex = undefined
-      over.nodes = undefined
+      samples = undefined
+      forgetHair(over)
     },
     destroy: () => rule?.buffer.destroy(),
   }
