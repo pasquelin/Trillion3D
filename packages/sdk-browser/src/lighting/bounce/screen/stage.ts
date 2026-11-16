@@ -1,6 +1,6 @@
 import type { WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
-import { reflectionLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import type { CastKernels, KernelShape } from './kernels.ts'
 import { screenStageShader } from './stageShader.ts'
 

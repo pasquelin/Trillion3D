@@ -24,7 +24,7 @@ import {
   numClipmaps,
 } from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { reflectionLayout } from '../reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import type { TraceLayouts } from './traceGroups.ts'
 

@@ -13,7 +13,7 @@ import {
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
-import { reflectionSceneLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionSceneLayout } from '../../rays/view/layouts.ts'
 import {
   encodeMeshGrid,
   type MeshGridHeld,

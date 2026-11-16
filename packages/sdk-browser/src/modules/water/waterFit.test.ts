@@ -18,7 +18,7 @@ import {
   grantsTranslucentReflection,
   translucentReflectionLight,
 } from '../../gpu/core/translucentReflection.ts'
-import { reflectionForwardEntries } from '../../lighting/reflections/reflectionPipelines.ts'
+import { reflectionForwardEntries } from '../../lighting/reflections/forwardLayout.ts'
 import { createWaterPipelines, waterGroupEntries } from './waterPipelines.ts'
 import { waterBlendEntries } from './waterBlendGroups.ts'
 import { waterWgsl } from './waterStageWgsl.ts'

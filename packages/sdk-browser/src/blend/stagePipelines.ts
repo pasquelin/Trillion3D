@@ -1,5 +1,5 @@
 import { gpuCapsOf } from '../gpu/core/gpuCaps.ts'
-import { reflectionForwardLayout } from '../lighting/reflections/reflectionPipelines.ts'
+import { reflectionForwardLayout } from '../lighting/reflections/forwardLayout.ts'
 import { REFLECTION_LIGHT_VIEW_BINDING } from '../lighting/rays/view/viewLayout.ts'
 import type { FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../camera/depthConvention.ts'

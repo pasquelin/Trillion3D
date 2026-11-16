@@ -8,7 +8,7 @@ import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { reflectionLayout } from '../../reflections/reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionGroupOf } from '../../translucencyGi/image.ts'
 import type { GpuBounceProbes } from '../probes/probes.ts'
 import {

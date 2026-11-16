@@ -1,7 +1,7 @@
 import { feedbackConstants } from '../../materials/virtual/requestWgsl.ts'
 import { blendLightingConstant } from '../../materials/surface/blendLightSource.ts'
 import { blendModeConstant } from '../../materials/surface/materialBlending.ts'
-import { reflectionForwardLayout } from '../../lighting/reflections/reflectionPipelines.ts'
+import { reflectionForwardLayout } from '../../lighting/reflections/forwardLayout.ts'
 import { FEEDBACK_FORMAT } from '../../scene/targetFormats.ts'
 import {
   blendingOf,

@@ -9,7 +9,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   traceLayouts,
 } from './traceBindings.ts'
-import { reflectionLayout } from '../reflectionPipelines.ts'
+import { reflectionLayout } from '../../rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { REFLECTION_DEPTH_FORMAT } from '../grids.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
