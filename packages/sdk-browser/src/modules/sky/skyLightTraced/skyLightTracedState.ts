@@ -132,18 +132,13 @@ export function releaseSkyLightTraced(gpu: { viewKey?: object }, replaced = fals
   const held = views.get(key)
   if (!held) return
   releaseSkyLightDenoise(gpu, held)
-  retire(
-    held.device,
-    {
-      destroy() {
-        held.light.destroy()
-        held.open.destroy()
-        held.rays.destroy()
-        held.table?.destroy()
-      },
-    },
-    replaced,
-  )
+  // Each retired with its bytes: the image being encoded may still name it.
+  const { device, table } = held
+  retire(device, held.light, replaced)
+  retire(device, held.open, replaced)
+  retire(device, held.rays, replaced)
+  if (table)
+    for (const made of [table.radiance, table.pdf, table.build]) retire(device, made, replaced)
   views.delete(key)
   skyLightRuns.release(key, replaced)
 }

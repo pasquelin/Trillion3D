@@ -16,7 +16,7 @@ import { idleTooLong } from '../../gpu/core/idleKeep.ts'
 import { createRuns, namedGroups, type Runs } from '../../gpu/core/encoderUniforms.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { commitOnSubmit, retire } from '../../gpu/core/frameRetire.ts'
+import { commitOnSubmit, retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { chainReady } from '../deferred/fullscreen.ts'
 import type { SelfShadowRect } from '../../modules/shadows/engine.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
@@ -377,16 +377,10 @@ function releaseDenoiseState(gpu: { viewKey?: object }, replaced = false) {
     old.blank.texture,
     ...[...old.histories.values()].flatMap((h) => h.pair.flatMap(texturesOf)),
   ]
-  retire(
-    old.device,
-    {
-      destroy: () => {
-        for (const t of textures) t.destroy()
-        old.meta.destroy()
-      },
-    },
-    replaced,
-  )
+  // Each retired with its bytes: the image being encoded may still name it.
+  for (const texture of textures) retire(old.device, texture, replaced)
+  const { meta } = old
+  retireDisposable(old.device, { bytes: meta.bytes, dispose: () => meta.destroy() }, replaced)
   for (const light of old.lights.values()) light.uniforms.release(old.device, replaced)
 }
 
