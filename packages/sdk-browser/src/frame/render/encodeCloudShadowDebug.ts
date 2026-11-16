@@ -3,15 +3,16 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createTextOverlay } from '../../diagnostic/see/textOverlay.ts'
-import { DEBUG_COLORS } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import type { CloudSkyMapFrame } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import { createGpuLines, type GpuLines } from '../../lighting/surfaceCache/sceneDebug/gpuLines.ts'
 import {
   CLOUD_SHADOW_DEBUG_GROUP,
   CLOUD_SHADOW_DEBUG_WGSL,
-} from '../../modules/sky/clouds/shadowDebugWgsl.ts'
+} from '../../modules/sky/clouds/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { cloudShadowOf, cloudShadowSourceOf } from './encodeCloudShadow.ts'
+import { cloudShadowOf } from './encodeCloudShadow.ts'
+import { cloudShadowMapAsked, cloudSkyMapAsked } from '../../modules/instruments/engine.ts'
 
 /**
  * THE CLOUD MAPS OVER THE IMAGE (`cloudShadowMapDebug`, `cloudSkyAODebug`): the first light's shadow map and the sky occlusion map each drawn as their frustum (orange, blue) and, for every
@@ -33,12 +34,12 @@ const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 const words = new Float32Array(24)
 const scratch = new Float64Array(16)
 
-/** Gives the lines of a runtime back. */
+/** Gives the lines of a runtime back; whether it held them. */
 export function disposeCloudShadowDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  state?.text.dispose()
+  state?.text.dispose(rt.gpu.device)
   state?.lines.dispose()
-  states.delete(rt)
+  return states.delete(rt)
 }
 
 /** @internal The matrix from clip space to the world, scene metres, of a map whose own goes to centimetres from `camera`: scaled to metres, then moved to the camera. */
@@ -91,11 +92,10 @@ export function encodeCloudShadowDebug(
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  const quality = cloudShadowSourceOf(rt)?.part.quality
   const set = cloudShadowOf(rt)
-  const shadow = quality?.cloudShadowMapDebug ? set?.frames?.[0] : undefined
-  const sky = quality?.cloudSkyAODebug ? set?.skyFrame : undefined
-  if (!shadow && !sky) return disposeCloudShadowDebug(rt)
+  const shadow = cloudShadowMapAsked(rt) ? set?.frames?.[0] : undefined
+  const sky = cloudSkyMapAsked(rt) ? set?.skyFrame : undefined
+  if (!shadow && !sky) return void disposeCloudShadowDebug(rt)
   if (!set || !gpu.displayView) return
   let state = states.get(rt)
   if (!state)

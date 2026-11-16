@@ -1,3 +1,4 @@
+import '../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../scene/host/graph/graph.fixture.ts'
@@ -9,17 +10,23 @@ import { CLOUD_FOG_MODEL_BIT, FOG_FREE_MODEL_BIT } from '../materials/surface/su
 import { SHADE_SHADER } from '../visibility/shader/shadeWgsl.ts'
 import { BLEND_SHADER, DIRECT_LIGHTING_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { surfaceWritten } from '../geometry/pages/surfaceWrites.ts'
-import { FOG_PROGRAMS, fogGraphProgram } from './fog/programs.ts'
+import {
+  FOG_PROGRAMS,
+  fogGraphProgram,
+  createGraphValues,
+  voxelGraphSet,
+  createFogVolumeResources,
+  FOG_VOXEL_FRAME,
+  FOG_VOXEL_OBJECT,
+  writeVoxelObjects,
+  createVoxelBuffers,
+} from '../modules/fog/kit.fixture.ts'
 import { FOG_VOLUME_FLAG } from './fog/frame.ts'
 import { CAM, frameScope, image } from './fogVolumeRun.fixture.ts'
-import { createGraphValues, voxelGraphSet } from './fog/voxelGraph.ts'
-import { createFogVolumeResources } from './fog/resources.ts'
 import { takeGraphRefusals } from '../materials/graph/kept.ts'
 import { graphSlotOf, writeGraphSlot, type GraphSlot } from './lightFunction/graphSlot.ts'
 import { WORLD_TIME } from '../materials/graph/clocks.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { FOG_VOXEL_FRAME, FOG_VOXEL_OBJECT, writeVoxelObjects } from './fog/voxelLayout.ts'
-import { createVoxelBuffers } from './fog/voxelGpu.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../sdk-core/src/world/texture/texture.ts'
@@ -141,12 +148,12 @@ test('the objects of a volume write their graph word, and their values one block
   // parameters and the one of its texture words.
   assert.deepEqual([...words.slice(at(1), at(1) + 2)], [1, 0])
   assert.deepEqual([...words.slice(at(2), at(2) + 2)], [1, 2])
-  assert.deepEqual([...new Float32Array(values.words.buffer, 0, 3)], [0.5, 0.25, 1])
+  assert.deepEqual([...new Float32Array(values.all.buffer, 0, 3)], [0.5, 0.25, 1])
   a.graph!.set('albedo', [0.1, 0.2, 0.3, 1])
   values.reset()
   values.add(a, set, () => undefined)
   assert.deepEqual(
-    [...new Float32Array(values.words.buffer, 0, 3)].map((x) => +x.toFixed(2)),
+    [...new Float32Array(values.all.buffer, 0, 3)].map((x) => +x.toFixed(2)),
     [0.1, 0.2, 0.3],
   )
 })

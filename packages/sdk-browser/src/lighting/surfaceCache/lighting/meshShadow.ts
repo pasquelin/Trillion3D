@@ -1,7 +1,7 @@
 import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import type { HeldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { vsmMapSettings } from '../../shadows/vsm/frame/vsmFarShadow.ts'
+import { vsmMapSettings } from '../../shadows/vsm/frame/vsmMapSettings.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { createVolumeBounds } from '../../distanceField/shadow/bounds.ts'
 import {

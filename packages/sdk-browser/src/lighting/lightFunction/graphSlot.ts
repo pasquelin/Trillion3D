@@ -3,9 +3,10 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
-import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld, compilerAbsent } from '../../materials/graph/graphCompiler.ts'
 import { timeReadOf, type GraphClocks } from '../../materials/graph/clocks.ts'
-import { fallbackOf } from '../../materials/graph/program.ts'
+import { fallbackOf } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL, tileDeclarations } from '../../materials/virtual/wgsl.ts'
@@ -45,7 +46,7 @@ function compiledSlotOf(
     graph,
     key,
     () => {
-      const compiled = compileGraph(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
+      const compiled = compileHeld(graph, { sample: SHADOW_COLOR_SAMPLE_WGSL, derivatives })
       return {
         compiled,
         bytes: HEAD_BYTES + compiled.slots.bytes,
@@ -69,10 +70,17 @@ const graphStandaloneOf = (material: Material) =>
 const usable = (slot: GraphSlot | GraphRefusal | undefined) =>
   slot && !isRefusal(slot) ? slot : undefined
 
-/** The compiled slot of `material`, none where it has no graph or its graph is refused. */
+/** Whether `material`'s graph waits for the material graph's compiler, absent (`compilerAbsent`):
+ *  none of its slots is compiled (`compileKept`), nor drawn, until it arrived — what tells a slot
+ *  drawn later from one drawn from its parameters. */
+export const graphWaits = (material: Material) => !!material.graph && compilerAbsent()
+
+/** The compiled slot of `material`, none where it has no graph, its graph is refused or waits for
+ *  the compiler (`compileKept`). */
 export const usableGraphSlot = (material: Material) => usable(graphSlotOf(material))
 
-/** The compiled slot of `material` for the pass apart from the atlas, none where it has no graph or its graph is refused. */
+/** The compiled slot of `material` for the pass apart from the atlas, none where it has no graph,
+ *  its graph is refused or waits for the compiler (`compileKept`). */
 export const usableGraphStandalone = (material: Material) => usable(graphStandaloneOf(material))
 
 /** The textures a material's slot reads: those of its graph, else its emissive map. */

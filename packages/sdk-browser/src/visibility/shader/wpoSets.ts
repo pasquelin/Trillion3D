@@ -75,7 +75,7 @@ export const tessellationWpo = (rasters: GraphRasters) =>
     sampler: TESS_BINDINGS.sampler,
   })
 
-/** The offsets the shadow maps' splitting holds (`../../lighting/shadows/vsm/tessellation/`): those
+/** The offsets the shadow maps' splitting holds (`../../modules/displacement/shadows/`): those
  *  that read no texture, its stage having no room for the colour atlas's page table. */
 export const shadowSplitWpo = (rasters: GraphRasters) =>
   offsetsOn(
@@ -87,7 +87,7 @@ export const shadowSplitWpo = (rasters: GraphRasters) =>
  *  corners as the seeding and the splitting place. */
 export const diceWpo = (rasters: GraphRasters) => offsetsOn(rasters.offsets, TESS_WHERE)
 
-/** The offsets the shadow maps' dicing of the patches holds (`../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts`), at the page
+/** The offsets the shadow maps' dicing of the patches holds (`../../modules/displacement/shadows/shadowDiceWgsl.ts`), at the page
  *  group's numbers: the very offsets their seeding and splitting place the corners by (`shadowSplitWpo`, those that read no texture), so
  *  that a patch is drawn where it was judged. */
 export const patchWpo = (rasters: GraphRasters) =>

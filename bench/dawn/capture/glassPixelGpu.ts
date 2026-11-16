@@ -7,14 +7,14 @@
 // the other parity's group, whose history read is the one the image wrote, writes that texel. No
 // engine resource is written: the history the image wrote stays for the next image.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type * as Trace from '../../../packages/sdk-browser/src/lighting/reflections/trace/trace.ts'
+import type * as Trace from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import type * as Constants from '../../../packages/sdk-browser/src/lighting/reflections/constants.ts'
-import type * as Image from '../../../packages/sdk-browser/src/lighting/translucencyGi/image.ts'
+import type * as Image from '../../../packages/sdk-browser/src/modules/bounce/translucencyGi/kit.fixture.ts'
 import type * as Bindings from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import type * as Filterable from '../../../packages/sdk-browser/src/gpu/core/float32Filterable.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type * as Reproject from '../../../packages/sdk-browser/src/post/taa/reprojectHelpersWgsl.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { engineModule } from './vanPoseProbe.ts'
 import { AT, noteGates, SURFACE_WORDS } from './glassPixelReport.ts'
 import { readStaging } from './stagingRead.ts'
@@ -28,9 +28,9 @@ export const SURFACES = ['opaque', 'front'] as const
 export async function loadGlassEngine(root: string) {
   const at = <T>(path: string) => engineModule<T>(root, `packages/sdk-browser/src/${path}`)
   const [trace, constants, image, bindings, filterable, slot, reproject] = await Promise.all([
-    at<typeof Trace>('lighting/reflections/trace/trace.ts'),
+    at<typeof Trace>('modules/reflections/kit.fixture.ts'),
     at<typeof Constants>('lighting/reflections/constants.ts'),
-    at<typeof Image>('lighting/translucencyGi/image.ts'),
+    at<typeof Image>('modules/bounce/translucencyGi/kit.fixture.ts'),
     at<typeof Bindings>('gpu/core/computeBindings.ts'),
     at<typeof Filterable>('gpu/core/float32Filterable.ts'),
     at<typeof Slot>('frame/loop/slot.ts'),
@@ -167,7 +167,7 @@ export interface GlassWords {
 
 /** The groups a read dispatches over: the image's reflection resources and its reflection group. */
 type Reflection = NonNullable<WebgpuPagesRuntime['gpu']['reflection']>
-type Groups = NonNullable<Reflection['trace']['groups']>
+type Groups = NonNullable<Reflection['traced']['trace']['groups']>
 
 /** Encodes, for each surface of `surfaces`, the replay over its group of the image's `parity` and the read of the texel the image wrote
  *  over the other's, into `out`, the reflection group `group` beside them: the asks' buffers it made. */
@@ -213,7 +213,7 @@ function encodeGlass(
 /** Reads the render pixel `coord` (its tile at `origin`) of each surface the image traced, from what the image left, in one submit after
  *  its work, uncounted: encoded and submitted before it returns, ahead of the next frame, its words landing after. */
 export async function readGlass(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: GlassEngine,
   rt: WebgpuPagesRuntime,
   coord: readonly number[],
@@ -221,7 +221,7 @@ export async function readGlass(
 ): Promise<GlassWords> {
   const { device } = io
   const reflection = rt.gpu.reflection
-  const groups = reflection?.trace.groups
+  const groups = reflection?.traced.trace.groups
   const group = engine.image.reflectionGroupOf(rt)
   if (!reflection || !groups || !group)
     return { words: null, missing: [], error: 'the image left no reflection groups' }
@@ -237,7 +237,7 @@ export async function readGlass(
   const staging = device.createBuffer({ size: bytes, usage: usage.COPY_DST | usage.MAP_READ })
   // The front surface where this image's trace answered it alone (`ReflectionFrame.front`).
   const surfaces = reflection.frame.front ? [0, 1] : [0]
-  const over = { groups, group, parity: reflection.trace.parity, surfaces }
+  const over = { groups, group, parity: reflection.traced.trace.parity, surfaces }
   let asks: GPUBuffer[] = []
   let scope!: Promise<GPUError | null>
   io.gpu.quiet(() => {

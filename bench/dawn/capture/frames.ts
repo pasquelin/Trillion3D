@@ -6,12 +6,12 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
-import type { BenchGpu, Counts } from '../machine/device.ts'
+import type { CaptureGpu, Counts } from './captureGpu.ts'
 import type { BenchBrowser } from '../page/dom.ts'
-import type { FrameGpu } from '../passes/passSpans.ts'
+import type { FrameGpu } from './frameGpu.ts'
 import { watchedOf } from '../page/watched.ts'
 import { answerActivity, settleAnswers } from '../../kit/answers.ts'
-import { settleDevice } from '../machine/deviceAnswers.ts'
+import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
@@ -57,7 +57,7 @@ type FrameRun = FrameRecord[] & { time: TimeWindow | null }
  *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). */
 export type FrameRig = {
   browser: BenchBrowser
-  gpu: BenchGpu
+  gpu: CaptureGpu
   world: World
   between?: () => void
 }

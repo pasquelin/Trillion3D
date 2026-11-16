@@ -5,10 +5,12 @@ import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
-import { createScreenProbeParams } from './screen/params.ts'
-import { screenProbeFlags } from './screen/modeFlags.ts'
+import {
+  createScreenProbeParams,
+  IMAGE_READS,
+  screenProbeFlags,
+} from '../../modules/bounce/kit.fixture.ts'
 import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
-import { IMAGE_READS } from './screen/imageReads.fixture.ts'
 import {
   SCREEN_PROBE_FLAGS,
   SCREEN_PROBE_PARAMS,

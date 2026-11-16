@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { segmentBoxSpan } from '../../../../math/src/wgsl/geometry.ts'
 import { moverListRead } from '../movers/moverListWgsl.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from './trace/traceBindings.ts'
-import { REFLECTION_GROUP, reflectionBindingsWgsl } from './viewLayout.ts'
+import { REFLECTION_GROUP, reflectionBindingsWgsl } from '../rays/view/viewLayout.ts'
 
 /**
  * THE MOVERS' LIST AS THE REFLECTIONS READ IT (#1598), the uniform at `movers` of the trace's group 0 (`moverListRead`, `../movers/`): whether

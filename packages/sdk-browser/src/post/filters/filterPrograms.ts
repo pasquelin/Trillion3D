@@ -45,7 +45,7 @@ function filterLayouts(device: GPUDevice) {
  * (`PreparedPipeline`) at the format it writes, the layouts of their groups, and the bilinear
  * sampler, clamping to the edge, and the engine's zero image they share (`zeroImage`) — the image
  * an unused slot reads.
- * Both the bloom (`../effects/webgpuBloom.ts`) and the local exposure (`../finish/local.ts`)
+ * Both the bloom (`../../modules/effects/webgpuBloom.ts`) and the local exposure (`../finish/local.ts`)
  * filter through them, asking, preparing and waiting for their pipelines by `FilterPairs`.
  */
 export const filterPrograms = oncePerDevice((device: GPUDevice) => {

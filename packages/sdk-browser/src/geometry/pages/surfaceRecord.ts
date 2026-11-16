@@ -14,7 +14,7 @@
  * as the physical model at the roughness of its exponent, the others unlit
  * (`../../materials/surface/surfaceModel.ts`); a field a family does not read is left at its silent value.
  */
-import { holdSubsurfaceProfile } from '../../lighting/subsurface/registry.ts'
+import { holdSubsurfaceProfile } from '../../lighting/subsurfaceProfile/registry.ts'
 import { holdToonProfile } from '../../lighting/toon/registry.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { Color } from '../../../../sdk-core/src/world/math/color.ts'

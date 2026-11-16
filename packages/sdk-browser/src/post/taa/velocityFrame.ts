@@ -3,8 +3,10 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
 import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
-import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
-import { motionWanted } from '../effects/stagePlan.ts'
+import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
+import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { motionWanted } from '../../modules/effects/engine.ts'
 import {
   cameraSeen,
   NEVER_SEEN,
@@ -14,7 +16,12 @@ import {
 import { cameraStood, dropTaaHistory, followViewCut, standCamera } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
-import { askVelocityProgram, createVelocity } from './velocity.ts'
+import {
+  askHairVelocityProgram,
+  askVelocityProgram,
+  createVelocity,
+  surfaceVelocityPrograms,
+} from './velocity.ts'
 import { executionOf } from './waveOps.ts'
 import { reducedResurrects } from './reducedReach.ts'
 import { writeTaaView } from './view.ts'
@@ -42,13 +49,38 @@ export const velocityOf = (
   wpo?: WpoSet,
 ) => (gpu.velocity ??= createVelocity(device, wpo))
 
-/** Asks the stage's program, off the frame, once a pass reads the vectors — the temporal pass, once
- *  rigged, or another —: the frame is held on it, never compiling it. An image that draws displaced
- *  surfaces (`tessellationWanted`) asks the program that solves their flat points; any other asks
- *  none of it. */
+/** Whether the image draws the stage: a pass reads the vectors — the temporal pass, once rigged,
+ *  or another. */
+const drawsVelocity = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal || readsVelocity(rt)
+
+/** The stage's program for images that draw displaced surfaces, where the image draws the stage:
+ *  one of the programs the image's tessellation waits for (`followTessellationReady`); none else. */
+export const displacedVelocityProgram = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  drawsVelocity(rt)
+    ? surfaceVelocityPrograms(device, velocityWpo(rt.vis.rasters.offsets)).displaced
+    : undefined
+
+/** Asks the stage's program, off the frame, once the image draws the stage (`drawsVelocity`): the
+ *  frame is held on it, never compiling it. An image that draws displaced surfaces
+ *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one,
+ *  swapped in, no frame held, where the image may tessellate but draws flat while its displaced
+ *  programs are swapped in (`tessellationDrawable`): the image's word holds no frame. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (rt.gpu.temporal || readsVelocity(rt))
-    askVelocityProgram(device, tessellationWanted(rt), velocityWpo(rt.vis.rasters.offsets))
+  if (!drawsVelocity(rt)) return
+  const wpo = velocityWpo(rt.vis.rasters.offsets)
+  if (tessellationDrawable(rt) && !tessellationWanted(rt)) {
+    const { flat } = surfaceVelocityPrograms(device, wpo)
+    compiledOrSwapped(device, flat, rt.run.gate, CAUSE.programLanded)
+  } else askVelocityProgram(device, tessellationWanted(rt), wpo)
+}
+
+/** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the
+ *  stage's own is asked (`askVelocity`), off the frame: called by the strands' code at each frame's
+ *  entry where the image may draw strands (`PassSlotCode.ask`, `modules/hair/hairCode.ts`), so a
+ *  page that draws none compiles none of it, and one that draws them has it made for the image that
+ *  patches them. */
+export function askStrandsVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (drawsVelocity(rt)) askHairVelocityProgram(device, velocityWpo(rt.vis.rasters.offsets))
 }
 
 /**

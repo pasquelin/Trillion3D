@@ -1,5 +1,5 @@
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
-import { oitLanding } from '../../blend/oit/oitPass.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { blendWorldLanding } from '../../blend/growth.ts'
 import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -16,4 +16,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  *  and captures', the sky light's capture) never enter the ledger: a barrier does not wait for them.
  *  None once each landed or was refused: a refused grant settles, a failed compile is no longer awaited. */
 export const barrierAnswer = (rt: WebgpuPagesRuntime) =>
-  deviceAnswer(rt) ?? oitLanding(rt) ?? blendWorldLanding(rt) ?? swapsSettled(rt.gpu.device)
+  deviceAnswer(rt) ??
+  sortedTranslucencyCode()?.oitLanding(rt) ??
+  blendWorldLanding(rt) ??
+  swapsSettled(rt.gpu.device)

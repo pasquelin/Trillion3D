@@ -3,22 +3,15 @@
 // did owe them broke the main view at each hand-in, whose histories began again: the world never held.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawnQuad } from '../backend/drawnQuad.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import {
-  removeWebgpuView,
-  renderWebgpuView,
-  resizeWebgpuView,
-} from '../backend/state/persistentView.ts'
 import { camera, quadScene } from '../backend/testScenes.fixture.ts'
 import { flushWebgpuPages } from './flush.ts'
-import { renderSkyMeshes, skyMeshesOf } from './encodeSkyMeshes.ts'
+import { renderSkyMeshes, skyMeshesOf } from '../../modules/sky/kit.fixture.ts'
 import { setSkyLightSource, skyLightStateOf } from './skyLightState.ts'
-
-const VIEWS = { render: renderWebgpuView, resize: resizeWebgpuView, remove: removeWebgpuView }
 
 /** The quad, a sky surface, drawn under a real-time sky light; `frames` draws that many images of its faces. */
 async function skyQuad() {
@@ -35,7 +28,7 @@ async function skyQuad() {
   const view = camera()
   const frames = async (count: number) => {
     for (let k = 0; k < count; k++) {
-      renderSkyMeshes(rt, view, VIEWS)
+      renderSkyMeshes(rt, view)
       await flushWebgpuPages(rt, { image: false })
     }
   }

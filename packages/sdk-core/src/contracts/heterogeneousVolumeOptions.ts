@@ -11,7 +11,7 @@ import {
 
 /**
  * The run-time settings that gate the heterogeneous volumes (`../scene/heterogeneousVolume/`):
- * volumes of a sparse texture (`packages/sdk-browser/src/lighting/heterogeneousVolumes/`) whose
+ * volumes of a sparse texture (`packages/sdk-browser/src/modules/volumes/`) whose
  * medium is read by the sample. Run-time settings, as `./settingRules.ts` says; the quality levels
  * write none of them. Each default is the reference's (`HeterogeneousVolumes.cpp:19-48`).
  *

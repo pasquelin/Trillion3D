@@ -2,6 +2,7 @@
 // a graph built again to the same text — an edit undone, a node wired to nothing — is the program
 // it was, whatever its values, its rows in their class. Where the graph was compared by its object,
 // such a write parked a generation and joined a new one for nothing.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

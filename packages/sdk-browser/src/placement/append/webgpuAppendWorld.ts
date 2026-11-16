@@ -23,6 +23,7 @@ import { appendSurfaceTextures, closed, joinCatalogued } from './webgpuAppend.ts
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /** The session draws the world DAG `hold` holds, once its model's sources joined: `undefined` once
  *  its root waits to join the cut — or when there is nothing to draw: no DAG, no actor's surface
@@ -35,6 +36,17 @@ export async function addWebgpuWorldRoots(
   if (shut(rt)) return CLOSED
   const dag = hold.dag
   if (!dag || context.worldRoots) return undefined
+  // Its actors wear the scene's own materials, which carry no graph as built but one a page wrote on
+  // them since: the material graph's compiler waited for before any of their programs is read, as a
+  // source's join waits for it (`graphsArriving`).
+  const arriving = graphsArriving(
+    hold.surfaces.map((surface) => surface.graph),
+    rt,
+  )
+  if (arriving) {
+    await arriving
+    if (closed(rt)) return CLOSED
+  }
   const roots = [...layout.selectionRoots, ...(rt.growth?.roots ?? [])]
   if (!worldFits(dag, roots, worldInstances(hold)))
     return 'the world DAG would pass the pages a key names'

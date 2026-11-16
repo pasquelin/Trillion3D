@@ -19,7 +19,7 @@ import {
 } from '../../blend/translucency.ts'
 import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
 import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
-import { disposeOit } from '../../blend/oit/oitResources.ts'
+import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { readFilmSetting } from '../../../../sdk-core/src/contracts/filmOptions.ts'
@@ -27,6 +27,7 @@ import { translucencyDepthPipelines } from '../../blend/translucencyDepth.ts'
 import { upsampleResponsivePipelines } from '../../blend/translucencyResponsive.ts'
 import { translucencyFits } from '../../blend/translucencyScale.ts'
 import { createScreenReflection } from '../../lighting/reflections/gpu.ts'
+import { reflectionsTraceReady } from '../../modules/reflections/engine.ts'
 import { dropAside, releaseSet } from './targetsSet.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -99,7 +100,7 @@ export function releaseTargets(rt: WebgpuPagesRuntime, keepHistory = false) {
   keepShownDisplay(rt, keepHistory)
   releaseSet(gpu, vis)
   // The targets go, and with them the buffers the sorted layers were collected in, given back whole only here.
-  if (gpu.device) disposeOit(gpu.device, gpu)
+  if (gpu.device) sortedTranslucencyCode()?.disposeOit(gpu.device, gpu)
   forgetCapturedImage(capture)
   if (!keepHistory) gpu.temporal?.release()
 }
@@ -249,6 +250,9 @@ function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: Frame
     sceneBlends(rt),
     rt.setup.reflectionStatistics,
     closuresHeld(viewClosureMax(rt)),
+    // Its settings trace once the session holds the trace's code and kernels and the front stage
+    // its front layer is drawn with: the image of the traced reflections module off until all landed.
+    () => reflectionsTraceReady(rt),
   )
 }
 

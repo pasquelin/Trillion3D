@@ -11,10 +11,10 @@ import { blendBindEntries } from '../gpu/bind/blendBindEntries.ts'
 import { blendLayoutsFor, holdsShadowEdges } from './groupLayouts.ts'
 import { blendShader } from './shader.ts'
 import { reflectedGroups } from './stagePipelines.ts'
-import { waterGroupLayout } from './water/waterPipelines.ts'
-import { waterTableLayout } from './water/waterExclusionTable.ts'
+import { waterTableLayout } from '../modules/water/engine.ts'
+import { waterGroupLayout } from '../modules/water/kit.fixture.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
-import { oitLayouts } from './oit/oitResources.ts'
+import { oitLayouts } from './oit/oitDevice.ts'
 
 /** A device granting `storage` storage buffers a shader stage. */
 const deviceOf = (storage: number) =>

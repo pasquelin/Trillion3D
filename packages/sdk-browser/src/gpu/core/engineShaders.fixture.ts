@@ -1,5 +1,7 @@
-import { DEFORMATION_COMPUTE_WGSL } from '../../deformation/computeWgsl.ts'
-import { ANIMATION_BANK_WGSL } from '../../deformation/bankWgsl.ts'
+import {
+  ANIMATION_BANK_WGSL,
+  DEFORMATION_COMPUTE_WGSL,
+} from '../../modules/deformation/kit.fixture.ts'
 import {
   OCCLUSION_BOX_WGSL,
   OCCLUSION_VERDICT_WGSL,
@@ -7,15 +9,21 @@ import {
 } from '../../visibility/hardwareOcclusion/hardwareOcclusionWgsl.ts'
 import { PAGE_STATS_WGSL } from '../../lighting/distanceField/debug/pageStatsWgsl.ts'
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
-import { BENCHMARK_WGSL } from '../benchmark/benchmarkWgsl.ts'
+import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
 import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
 import { dagSelectionShader } from '../../geometry/dag/shader/shader.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { HIZ_IMAGE_LEVEL0, HIZ_SHADER, hizBuildShader } from '../../visibility/hiz/gpu/shader.ts'
 import { hizWorkSource } from '../../visibility/hiz/gpu/workDepthSource.ts'
-import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
+import {
+  closureClassifyWgsl,
+  reflectionTraceShader,
+} from '../../modules/reflections/kit.fixture.ts'
 import { blendFrontShader, blendFrontSplitShader } from '../../blend/frontStageWgsl.ts'
-import { OIT_COMBINE_DUAL_WGSL, OIT_COMBINE_WGSL } from '../../blend/oit/oitWgsl.ts'
+import {
+  OIT_COMBINE_DUAL_WGSL,
+  OIT_COMBINE_WGSL,
+} from '../../modules/sortedTranslucency/kit.fixture.ts'
 import { blendRadianceMarkShader } from '../../blend/radianceMarkWgsl.ts'
 import { blendObjectShadowShader } from '../../blend/objectShadow/objectShadowWgsl.ts'
 import {
@@ -29,10 +37,12 @@ import { measureSource } from '../../geometry/dag/info/measureWgsl.ts'
 import { depthExportShader, exportSource } from '../../visibility/raster/exportWgsl.ts'
 import { depthSeedSource } from '../../visibility/raster/depthSeedWgsl.ts'
 import { REWRITE_CODE } from '../../lighting/deferred/surfaceRewriteWgsl.ts'
-import { diceSource } from '../../visibility/tessellation/diceWgsl.ts'
-import { planSource } from '../../visibility/tessellation/planWgsl.ts'
-import { seedSource } from '../../visibility/tessellation/seedWgsl.ts'
-import { splitSource } from '../../visibility/tessellation/splitWgsl.ts'
+import {
+  diceSource,
+  planSource,
+  seedSource,
+  splitSource,
+} from '../../modules/displacement/kit.fixture.ts'
 import { POST_SHADERS } from './engineShaders.post.fixture.ts'
 import { COMPOSE_SHADERS } from './engineShaders.compose.fixture.ts'
 import { SURFACE_CACHE_SHADERS } from './engineShaders.surfaceCache.fixture.ts'
@@ -45,15 +55,14 @@ import { SKY_SHADERS } from './engineShaders.sky.fixture.ts'
 import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fixture.ts'
 import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
+import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
-import { closureClassifyWgsl } from '../../lighting/reflections/trace/closureClassify.ts'
-import { SCREEN_PROBE_SHADERS } from './engineShaders.screenProbes.fixture.ts'
 import { vsmVariants } from './engineShaders.vsm.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
 import { HETEROGENEOUS_VOLUME_SHADERS } from './engineShaders.heterogeneousVolumes.fixture.ts'
 import { CAPSULE_SHADOW_SHADERS } from './engineShaders.capsuleShadows.fixture.ts'
-import { PATH_TRACING_SHADERS } from './engineShaders.pathTracing.fixture.ts'
+import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
 import { copyShaders } from './engineShaders.copies.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
@@ -67,31 +76,21 @@ import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
 import { PREVIEW_SHADERS } from './engineShaders.preview.fixture.ts'
 import { BLEND_SHADER } from './shaderTexts.fixture.ts'
-import { waterCopyShader, waterMaskShader } from '../../blend/water/waterPassWgsl.ts'
+import {
+  SUN_SHADOW_WGSL,
+  waterCopyShader,
+  waterMaskShader,
+  waterTileKernels,
+} from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { SUN_SHADOW_WGSL } from '../../blend/water/waterSunShadow.ts'
-import { waterTileKernels } from '../../blend/water/waterTileWgsl.ts'
-import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { cacheFixupProgram } from '../../lighting/bounce/cache/cacheFixupWgsl.ts'
-import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gatherWgsl.ts'
-import {
-  irradianceProgram,
-  occlusionProgram,
-} from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
-import { CACHE_TILES_PROGRAM } from '../../lighting/bounce/cache/cacheTilesWgsl.ts'
-import {
-  cacheSplatProgramOf,
-  cacheTraceProgramOf,
-} from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
-import { POOL_FINISH_SHADER, POOL_SHADER } from '../../lighting/bounce/pool/poolWgsl.ts'
-import { MARK_IMAGE_SHADER, MARK_PROBES_SHADER } from '../../lighting/bounce/pool/poolMarkWgsl.ts'
+import { BOUNCE_SHADERS } from './engineShaders.bounce.fixture.ts'
 import {
   DIAGNOSTIC_SHADE_WGSL,
   diagnosticVisWgsl,
 } from '../../diagnostic/experiments/gpuGeometry.ts'
-import { OUTLINE_WGSL } from '../../post/effects/outline/outlineWgsl.ts'
+import { OUTLINE_WGSL } from '../../modules/effects/outline/kit.fixture.ts'
 import { FRAME_DIFFERENCE_WGSL } from '../../diagnostic/see/frameDifferenceWgsl.ts'
-import { GUIDE_WGSL } from '../../guides/guideShaders.ts'
+import { GUIDE_WGSL } from '../../modules/guides/kit.fixture.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'
 import { MATERIAL_MIP_WGSL, materialFloatMipWgsl } from '../../materials/texture/mipsWgsl.ts'
@@ -104,20 +103,13 @@ import { BLEND_EXPAND_SHADER } from '../../blend/expand/expandWgsl.ts'
 import { BLEND_ORDER_SHADER } from '../../blend/order/orderWgsl.ts'
 import { BLEND_VERDICT_SHADER } from '../../blend/verdict/verdictWgsl.ts'
 import { DISPLAY_FILTER_SHADER } from '../../blend/display/displayFilterWgsl.ts'
-import { GATHER_WGSL, REDUCE_WGSL } from '../../materials/virtual/reduceWgsl.ts'
+import { GATHER_WGSL, REDUCE_WGSL } from '../../modules/virtualTextures/kit.fixture.ts'
 import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from '../../geometry/pages/install/transcodeWgsl.ts'
 import { TILE_SORT_WGSL } from '../../materials/virtual/evictSortWgsl.ts'
 import { TRANSPARENT_COMPACT_SHADER } from '../../blend/transparent/shader.ts'
 import { PARTICLE_SHADERS } from './engineShaders.particles.fixture.ts'
 import { surfaceGraphProgram } from './engineShaders.surfaceGraph.fixture.ts'
 import { maskGraphSets } from './engineShaders.mask.fixture.ts'
-import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
-
-const CACHE_FILTER_PROGRAM = cacheFilterProgram(WORD_LIGHT_FORMAT)
-const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)
-const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)
-const CACHE_TRACE_FILTERED_MIP_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, true)
-const CACHE_SPLAT_PROGRAM = cacheSplatProgramOf(WORD_LIGHT_FORMAT)
 
 /**
  * Every WGSL text the engine hands to `createShaderModule`, by its module's name, each variant a
@@ -132,7 +124,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   DEFORMATION_COMPUTE_WGSL,
   ANIMATION_BANK_WGSL,
   PRESENT_AT_SHADER,
-  // The hardware benchmark's programs (`../benchmark/gpuBenchmark.ts`).
+  // The hardware benchmark's programs (`../../modules/benchmark/gpu/gpuBenchmark.ts`).
   BENCHMARK_WGSL,
   TRANSPARENT_OCCLUSION: transparentOcclusionShader(),
   DAG_SELECTION_SHADER,
@@ -186,20 +178,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...SURFACE_CACHE_SHADERS,
   ...SCENE_TRACE_SHADERS,
   ...LIGHT_FORMAT_SHADERS,
-  POOL_SHADER,
-  POOL_FINISH_SHADER,
-  MARK_IMAGE_SHADER,
-  MARK_PROBES_SHADER,
-  CACHE_TILES_PROGRAM,
-  CACHE_TRACE_PROGRAM,
-  CACHE_TRACE_FILTERED_MIP_PROGRAM,
-  CACHE_SPLAT_PROGRAM,
-  CACHE_FILTER_PROGRAM,
-  CACHE_FIXUP_PROGRAM,
-  FIELD_IRRADIANCE_MAPS: irradianceProgram(8),
-  FIELD_OCCLUSION_MAPS: occlusionProgram(16, undefined, false),
-  FIELD_OCCLUSION_MAPS_FILTERED_MIP: occlusionProgram(16, undefined, true),
-  FIELD_GATHER: fieldGatherProgram(),
+  ...BOUNCE_SHADERS,
   OCCLUSION_BOX_WGSL,
   OCCLUSION_VERDICT_WGSL,
   SMALL_DEPTH_WGSL,
@@ -222,9 +201,13 @@ export const ENGINE_SHADERS: Record<string, string> = {
   CLOSURE_TILES: closureTilesWgsl(),
   // The flags of a closure past the first, read by its traced reflections (`lighting/reflections/closureFlags.ts`).
   CLOSURE_FLAGS: closureFlagsWgsl(),
-  // The classification of the tiles of a closure past the first over its overflow tiles (`lighting/reflections/trace/closureClassify.ts`).
+  // The classification of the tiles of a closure past the first over its overflow tiles (`modules/reflections/trace/closureClassify.ts`).
   CLOSURE_CLASSIFY: closureClassifyWgsl(),
-  ...SCREEN_PROBE_SHADERS,
+  // The screen probes' integration of the overflow tiles of the closures past the first: their
+  // classification and their integration (`tileShader`, `integrateShader`,
+  // `modules/bounce/screen/integratePassWgsl.ts`).
+  SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
+  SCREEN_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
   MATERIAL_MIP_WGSL,
   // The mips and the turn of a page's half floats and floats (`materials/texture/mipsWgsl.ts`).
   MATERIAL_HALF_MIP_WGSL: materialFloatMipWgsl('rgba16float'),

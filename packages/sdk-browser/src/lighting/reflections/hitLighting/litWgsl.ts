@@ -6,9 +6,13 @@ import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { reflectionHitWords } from '../grids.ts'
 import { REFLECTION_TRACE_BINDINGS as B } from '../trace/traceBindings.ts'
 import { REFLECTION_REACH_WGSL } from '../reach.ts'
-import { LIT_BOUNCE_VECS, REFLECTION_HIT_LIT, REFLECTION_HIT_MATERIAL_WORD } from './constants.ts'
-import { litDirectHostWgsl, litListWgsl, litPathHostOf } from './hostWgsl.ts'
-import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from './pathWgsl.ts'
+import {
+  LIT_BOUNCE_VECS,
+  REFLECTION_HIT_LIT,
+  REFLECTION_HIT_MATERIAL_WORD,
+} from '../../rays/hit/constants.ts'
+import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../rays/hit/hostWgsl.ts'
+import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../rays/hit/pathWgsl.ts'
 
 /** The threads of a workgroup of the hit lighting's passes. */
 export const LIT_THREADS = 64

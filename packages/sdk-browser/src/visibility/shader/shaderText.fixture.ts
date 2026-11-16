@@ -1,6 +1,6 @@
 /**
  * Runs a function of a shader (`lineWgsl.ts`: `lineClip`, `lineDash`; `spriteWgsl.ts`: `spriteAt`;
- * `../../guides/guideShaders.ts`: `guideCorner`) on the CPU: a small reader of the statements and
+ * `../../modules/guides/guideShaders.ts`: `guideCorner`) on the CPU: a small reader of the statements and
  * expressions they use — declarations, compound assignments, one guarded return or assignment,
  * arithmetic on scalars, vectors and column-major matrices, column indexing, swizzles, comparisons
  * and `select` axis by axis, `length`, `normalize`, `floor`, `cos`, `sin`, `min`, `max`, `abs`,

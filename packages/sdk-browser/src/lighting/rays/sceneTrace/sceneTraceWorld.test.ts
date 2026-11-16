@@ -9,7 +9,7 @@ import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { sceneTraceWords, type TracedWorld } from './sceneTraceResources.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
-import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
+import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import {
   CULLING,
   WORLD,

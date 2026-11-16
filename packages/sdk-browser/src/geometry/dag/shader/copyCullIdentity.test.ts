@@ -13,9 +13,9 @@ import { dagSelectionShader } from './shader.ts'
 import { DAG_COPIES_BINDING, dagBindEntries } from './bindings.ts'
 import {
   VSM_RENDER_COPIES_BINDING,
+  vsmCandidatesEntries,
   vsmRenderCandidatesWgsl,
-} from '../../../lighting/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { vsmCandidatesEntries } from '../../../lighting/shadows/vsm/render/renderParams.ts'
+} from '../../../modules/shadows/kit.fixture.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_COPY_AT_WGSL } from '../../../lighting/rays/sceneTrace/sceneCopyWgsl.ts'
 import {

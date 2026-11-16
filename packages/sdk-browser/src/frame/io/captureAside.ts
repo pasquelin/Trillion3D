@@ -23,6 +23,7 @@ import { readCutSetting } from '../../../../sdk-core/src/contracts/cutOptions.ts
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { growthInFlight } from '../../placement/growth/growthOf.ts'
 import { captureSlotFreed, captureSlotTaken, drawingAside } from './captureSlot.ts'
+import { passSlotsArrived } from '../slots/run.ts'
 
 /** Targets asked of the device, or pools funded again beside them, while a capture draws:
  *  it waits for them and draws again, never reading pages a funding moved. */
@@ -54,15 +55,17 @@ export const captureImages = (rt: WebgpuPagesRuntime) =>
 
 /**
  * Runs `work` in a view of its own at `width × height`, once the device has answered for what the
- * scene asked and the residency and the queue are settled. The capture renders there, into
+ * scene asked and the residency and the queue are settled, and the code of the pass slots' rows its
+ * view wants has arrived or been refused (`passSlotsArrived`). The capture renders there, into
  * targets of its own: the main view keeps its targets, its cut and its temporal and occlusion
  * history, and the canvas keeps showing it. The view is released after, whatever `work` did.
  * `overrides` are what its passes turn off or force (`../backend/state/viewOverrides.ts`). The
  * capture slot is taken as it is called, before its first await (`capturing`), and let go once the
  * view is released, whatever `work` did (`captureSlotFreed`). The image the loop owes the canvas
  * goes on it as the slot is taken, the frame held behind it sent; the image that frame drew, at its
- * own slot, which the loop's ticks reach while the capture holds the frames (`presentFirstWaiting`):
- * no image drawn waits out the capture, and none is put on the canvas over another unseen.
+ * own slot, which the loop's ticks reach while the capture holds the frames (`presentFirstWaiting`,
+ * `presentWhileHeld`): no image drawn waits out the capture, and none is put on the canvas over
+ * another unseen.
  */
 export async function captureAside<T>(
   rt: WebgpuPagesRuntime,
@@ -75,7 +78,7 @@ export async function captureAside<T>(
   // once: one image in this task (`presentFirstWaiting`).
   presentFirstWaiting(rt)
   // The capture asks no shadow memory of its own: the frames make the virtual shadow maps they
-  // draw (`../../lighting/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
+  // draw (`../../modules/shadows/vsm/frame/vsmEncode.ts`), and the capture waits for them to settle
   // (`shadowsUnsettled`).
   capture.capturing = true
   // What the engine is asked meanwhile waits for it (`captureDrawing`), never refused.
@@ -98,6 +101,10 @@ export async function captureAside<T>(
     rt.context.signal?.throwIfAborted()
     useWebgpuView(rt, view)
     drawn = true
+    // The code of the pass slots' rows its view wants, known at its call, arrived — or refused for
+    // good, told —, before its first image: its images are drawn with them from the first.
+    await passSlotsArrived(rt)
+    rt.context.signal?.throwIfAborted()
     return await work()
   } finally {
     // Drawn, the view is released, even after a dispose switched back; never drawn, it made nothing.

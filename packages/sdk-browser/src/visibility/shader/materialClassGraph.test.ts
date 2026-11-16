@@ -1,5 +1,6 @@
 // The resolve classes of a material graph: values read from the material table, features in the
 // class key, and a wired lobe in the lobe record.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FEATURE_CLASS_KEYS } from './materialClass.ts'

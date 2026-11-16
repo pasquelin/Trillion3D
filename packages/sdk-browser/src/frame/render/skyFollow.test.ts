@@ -4,26 +4,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import {
   DEFAULT_SKY_QUALITY,
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
-} from '../../../../sdk-core/src/modules/sky/quality.ts'
-import {
   skyLightColor,
   skyLightSource,
   type SkyLightPart,
-} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { capturedClouds } from '../../modules/sky/skyLight/captureClouds.ts'
-import type { SkyLightInputs } from '../../modules/sky/skyLight/captureInputs.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
+import {
+  capturedClouds,
+  applySkyToRuntime,
+  followSkyModule,
+  skyStateOf,
+  captureCloudsOf,
+  encodeSkyCapture,
+  writeAirlessFrame,
+} from '../../modules/sky/kit.fixture.ts'
+import type { SkyLightInputs } from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { applySkyToRuntime, followSkyModule, skyStateOf } from './encodeCloudsSky.ts'
-import { captureCloudsOf } from './captureCloudsState.ts'
-import { encodeSkyCapture, writeSkyLightParams } from './encodeSkyLight.ts'
+import { writeSkyLightParams } from './skyLightParams.ts'
 import { capturePreExposure, skyLightFogOf } from './skyLightFog.ts'
-import { skyLightStandIn } from '../../modules/sky/skyLight/standIn.ts'
-import { writeAirlessFrame } from './airlessFrame.ts'
+import { skyLightStandIn } from '../../modules/sky/read/engine.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { skyLightPending, skyLightReadOf, skyLightStateOf } from './skyLightState.ts'

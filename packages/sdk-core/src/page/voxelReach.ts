@@ -6,11 +6,12 @@ import { length3 } from '../../../math/src/vector/vector.ts'
 
 /**
  * THE BALLS A SKIN'S BRICKS ARE HELD IN: a brick of voxels a joint carries moves its box's corners
- * rigidly by that joint (`sdk-browser/src/deformation/deformWgsl.ts`, `deformVertex`), so the
- * joint's ball (`Primitive.deformation.joints`, the compiler's, over the vertices the pages decode)
- * must hold them too, or the reach the runtime grows a deformed cluster by (`paletteReach`) misses
- * the brick. Measured where a brick becomes a page of a primitive (`voxelJoin.ts`): the one place
- * that knows which primitive draws it — a far group's bricks are its mesh's first primitive's.
+ * rigidly by that joint (`sdk-browser/src/modules/deformation/deformWgsl.ts`, `deformVertex`), so
+ * the joint's ball (`Primitive.deformation.joints`, the compiler's, over the vertices the pages
+ * decode) must hold them too, or the reach the runtime grows a deformed cluster by (`paletteReach`)
+ * misses the brick. Measured where a brick becomes a page of a primitive (`voxelJoin.ts`): the one
+ * place that knows which primitive draws it — a far group's bricks are its mesh's first
+ * primitive's.
  *
  * Cost: eight corners a brick a joint carries, once, as the cache's voxels are joined; never per
  * frame.

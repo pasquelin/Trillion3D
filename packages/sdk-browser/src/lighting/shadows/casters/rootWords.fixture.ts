@@ -6,7 +6,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { replayWrites, type FakeWrite } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createShadowMobility } from './mobility.ts'
 import { uploadRootWords } from './rootWords.ts'
-import { ROOT_SECTION } from './rootWordsWgsl.ts'
+import { ROOT_SECTION } from './rowBuffers.ts'
 
 /** The room a buffer of words holds for placements: each section's length, its stride, past which
  *  lies their count. */

@@ -9,7 +9,7 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { blendLayoutsFor } from './groupLayouts.ts'
 import { blendGroupsOf } from './identity.ts'
-import { oitProgramsWanted } from './oit/oitResources.ts'
+import { oitProgramsWanted } from './oit/oitDevice.ts'
 import { sharedBlendGroup } from './draw.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 

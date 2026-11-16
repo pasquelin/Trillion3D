@@ -38,7 +38,7 @@ const BOX_CULLED = 0,
  * (`centreRect`, `coversCentre`), and the pyramid's verdict on a rectangle at a depth
  * (`footprintLevel`, `pyramidShows`). The host declares the pyramid and its levels uniform
  * (`hizPyramid`, `hizLevels`): the cut's boxes (`DAG_OCCLUSION_WGSL`) and the tessellation's patches
- * (`../../../visibility/tessellation/splitWgsl.ts`) read them through the one test.
+ * (`../../../modules/displacement/splitWgsl.ts`) read them through the one test.
  */
 export const PYRAMID_BOX_WGSL = wgslBlock(
   'PYRAMID_BOX_WGSL',

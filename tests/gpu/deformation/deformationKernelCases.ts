@@ -13,8 +13,8 @@ import {
   KIND_WAVE,
   RECORD_HEAD,
   recordLayout,
-} from '../../../packages/sdk-browser/src/deformation/layout.ts'
-import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/deformation/vertexWords.ts'
+} from '../../../packages/sdk-browser/src/modules/deformation/kit.fixture.ts'
+import { DEFORM_VERTEX_WORDS } from '../../../packages/sdk-browser/src/visibility/shader/deformedVertexWords.ts'
 import {
   FLAG_CLUSTER_PAGE,
   FLAG_DYNAMIC,

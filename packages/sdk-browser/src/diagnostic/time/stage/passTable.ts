@@ -12,7 +12,7 @@ import {
   VSM_PASSES,
 } from './passLabels.ts'
 import { MIPS_PASSES } from '../../../materials/texture/mipsPass.ts'
-import { DEFORMATION_PASSES } from '../../../deformation/pass.ts'
+import { DEFORMATION_PASSES } from '../../../modules/deformation/labels/engine.ts'
 
 /** A pass's row: its stage, that stage's index in `WEBGPU_STAGES`, and its block. */
 type PassRow = {

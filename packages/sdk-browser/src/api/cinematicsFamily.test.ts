@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // and the cine camera, fetched with the cinematics family on first use.
 import { camera } from './cinematicsFamily.ts'
 import { animation } from './animationFamily.ts'
-import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
+import { animation as clips } from '../../../sdk-core/src/world/animation/engine.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
 

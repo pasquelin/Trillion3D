@@ -186,3 +186,13 @@ export const between = [2600, 0, 0]
 export const noBudget = { admits: () => true, spend() {} }
 /** The address of the cell file `name`. */
 export const cellUrl = (name: string) => `${BASE}${name}`
+
+/** A partition whose main grid reaches 1 000 and HLOD 0 grid 3 500, both cell files held, and the
+ *  eye it is seen from at x = 2 000, looking ahead: both cells, 1 997 and 3 000 away, lie in the
+ *  HLOD 0 grid's range and in no main range. */
+export async function beyondMainReach() {
+  const { cells, bytes } = await sizedWhole(world(0, null, [], [1000, 3500, 7000]))
+  const { port, held } = io(bytes)
+  for (const name of ['near.json', 'far.json']) held.add(cellUrl(name))
+  return { cells, port, at: [2000, 0, 0], ahead: [0, 0, -1] }
+}

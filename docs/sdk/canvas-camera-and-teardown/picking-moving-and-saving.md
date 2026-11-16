@@ -88,7 +88,11 @@ mesh's triangles. A mesh's surface is its collision cut, within its measured tol
 drawn; a regular grid's, the grid as drawn; a node drawing through a skin places none. The nodes
 stand where the file put them. Its code is a family of its own (`modelSurface`), fetched by the
 first call; a model compiled with no cook, or cooked before its tiles held their surfaces (physics
-cook stage 13), is refused (`MODEL_SURFACE`).
+cook stage 13), is refused (`MODEL_SURFACE`). The surfaces and the queries at once below are the
+foliage module's ([Engine modules](../modules.md), `foliage`, on by default): while a world's
+foliage is off, `model.surface()` of a model under its scene, `world.raycastNow` and
+`world.overlapNow` are refused (`MODULE_OFF`), nothing fetched, and the surfaces its models held
+are let go — read them again once it runs.
 
 Then, at once, against every surface held:
 
@@ -186,6 +190,12 @@ step.
   it lands, `handles` is an empty group, nothing is drawn nor taken, and what the page sets
   (`attach`, a mode, a space, a size) is kept and drawn once it has, a frame or so later. A
   control made after it landed has its body at once.
+- The handles are the guides module's part `transform` ([modules](../modules.md)):
+  `world.modules.set('guides', { transform: false })`, or the guides module off, lets each
+  control's body go — its handles off the image and the pointer, a drag under way ended with
+  `dragEnd`, its listeners off the canvas — and fetches none; the control is still made and set as
+  above, and back on, its handles are built again on the object, in the mode, space and size it
+  holds then. The other guides draw on while the part alone is off.
 
 ## Saving a scene
 
@@ -202,7 +212,10 @@ JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 
 `await scene.fromJSON(json, camera)` replaces content (`helper` marks kept), reloads models and
 makes each terrain again in the scene's world (a scene of no world holding one is refused,
-`UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`).
+`UNSUPPORTED_SCENE_UPDATE`); its reader is a family fetched by the first read (`sceneRead`). A
+terrain of the content replaced leaves its world as `terrain.dispose()` makes it, where models,
+bodies and sounds are only taken out: a page that kept it and adds it again holds a disposed
+terrain, so it makes a new one (`terrain.create`).
 Versions 2 to 7 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
 before anything is removed. A node's body its `physics` refuses — a shape of a type the engine
 makes none of, a group's body of no shape — is said on the console naming the node and left out:
@@ -221,6 +234,9 @@ Calls during a read run in order, each replacing the last.
 placed where the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
 `Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the file's
 bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
+The export is the glTF export module's ([Engine modules](../modules.md), `gltfExport`, on by
+default): while the world's module is off, `exportGlb` and `exportGltf` of its scene are refused
+(`MODULE_OFF`), nothing fetched.
 `animations` (none unset) writes clips as the file's animations, each track on the node the mixer
 that plays it binds it to — `{ clip, root }` under its mixer's root (two models' `hip` apart), a
 clip alone under `root` —, each clip as long as its `duration` and its events in its animation's

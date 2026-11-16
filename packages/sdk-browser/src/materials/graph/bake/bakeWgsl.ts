@@ -6,7 +6,7 @@ import {
   type GraphOutput,
 } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { NOISE_WGSL, VECTOR_NOISE_WGSL } from '../noiseWgsl.ts'
-import { GRAPH_CONTEXT, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../program.ts'
+import { GRAPH_CONTEXT, NEIGHBOURS_WGSL, sampleLevelWgsl } from '../programText.ts'
 import { GRAPH_INSTANCE_WGSL } from '../instanceWgsl.ts'
 
 /**

@@ -1,4 +1,4 @@
-import type { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
+import type { SKY_LIGHT_RULES } from '../modules/sky/engine.ts'
 
 /** What each setting of the sky module's sky light means (`../modules/sky/skyLight.ts`): the light
  *  that captures the sky into a cube for the reflections and the diffuse light, with the defaults

@@ -8,9 +8,9 @@ import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geom
 import type { MeasuredWorldOptions } from '../../options.ts'
 import type { Engine } from '../../engine/types.ts'
 import type { PageStreaming } from '../../../geometry/streaming/pageStreamer.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { Mixer } from '../../../../../sdk-core/src/world/animation/mixer.ts'
-import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { Mixer } from '../../../../../sdk-core/src/world/animation/index.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
 
 test('a frame after a pause spans one interval the loop ran, a late one its own', (t) => {
   let now = 1000

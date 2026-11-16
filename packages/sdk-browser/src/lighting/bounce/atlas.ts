@@ -6,7 +6,7 @@ import { computeStorageTextureEntry, computeTextureEntry } from '../../gpu/core/
 
 /**
  * THE CELL TABLE: the one float texture that names, for each cell of every level, the slot of the probe that holds it (the pool's,
- * `pool/poolWgsl.ts`) — read with `textureLoad`, written by the pool as a storage texture, not a storage buffer: the lit passes hold their
+ * `../../modules/bounce/pool/poolWgsl.ts`) — read with `textureLoad`, written by the pool as a storage texture, not a storage buffer: the lit passes hold their
  * storage buffers within the eight WebGPU guarantees. `rgba32float` keeps every slot bit for bit; `TABLE_LANES` entries a texel, one
  * entry a cell, in the order of `cellEntry` (`gridWgsl.ts`), the slot + 1 of the probe or zero. One layer. No entry is ever dropped: a
  * size the device cannot hold is refused before anything is made (`limits.ts`).

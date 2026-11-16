@@ -51,7 +51,7 @@ import { VOLUMETRIC_FOG_RULES } from '../contracts/volumetricFogOptions.ts'
 import { VOLUMETRIC_LIGHTMAP_RULES } from '../contracts/volumetricLightmapOptions.ts'
 import { WORLD_STREAMING_RULES } from '../contracts/worldStreamingOptions.ts'
 import { SCREEN_PROBE_RULES } from '../bounce/screenProbeOptions.ts'
-import { SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from '../modules/sky/quality.ts'
+import { SKY_QUALITY_RULES, SKY_QUALITY_RULES_BY_GROUP } from '../modules/sky/engine.ts'
 import type { UnionToIntersection } from './joined.ts'
 import type { QualityGroup } from './renderSettings.ts'
 

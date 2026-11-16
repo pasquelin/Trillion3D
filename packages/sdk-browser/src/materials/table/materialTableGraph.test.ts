@@ -1,4 +1,5 @@
 // A surface that wears a material graph: its values written beside its record, its block given back (`materialTable.test.ts`).
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable } from './materialTable.ts'

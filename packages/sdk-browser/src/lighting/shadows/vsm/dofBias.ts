@@ -1,4 +1,4 @@
-import type { CocModel } from '../../../post/effects/depthOfField/cocModel.ts'
+import type { CocModel } from '../../../modules/effects/depthOfField/engine.ts'
 
 /**
  * THE DEPTH OF FIELD AS THE SHADOW MAPS' RESOLUTION SEES IT: where the image is blurred the maps are

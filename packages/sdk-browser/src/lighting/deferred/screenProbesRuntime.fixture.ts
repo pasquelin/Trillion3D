@@ -4,12 +4,14 @@ import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuViews } from '../../frame/backend/state/view.ts'
 import { createWebgpuTimingState } from '../../frame/backend/state/timing.ts'
+import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
+import type { EngineContext } from '../../session/engine/types.ts'
 import { createWebgpuBlendState } from '../../blend/state.ts'
 import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
 import { createScaleControl } from '../../frame/scale/scaleControl.ts'
 import { createGpuHiz } from '../../visibility/hiz/gpu/factory.ts'
 import { createScreenReflection } from '../reflections/gpu.ts'
-import { placeScreenProbes, traceScreenProbes } from '../bounce/screen/frame.ts'
+import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/kit.fixture.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { gpuHarness } from './contractLighting.fixture.ts'
 
@@ -35,7 +37,7 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       allocatedSize: [64, 64],
       screenProbes: undefined,
     },
-    vis: { gpuHiz: await createGpuHiz(h.device, 64, 64), reflectionPipelines: {} },
+    vis: { gpuHiz: await createGpuHiz(h.device, 64, 64) },
     lights: { buffer: {} as GPUBuffer, store: { unlit: false, count: 1, simple: { count: 0 } } },
     blendState: createWebgpuBlendState(),
     run: {
@@ -44,7 +46,8 @@ export async function probesRuntime(options: Record<string, unknown> = {}) {
       frame: 0,
       gate: { temporalRevision: 0, cam: { eye: [0, 0, 0] } },
     },
-    bounce: { wanted: true, probes: undefined },
+    // The session's own bounce state: the host's word (`asked`) a test writes is read through the image's (`wanted`).
+    bounce: createWebgpuBounceState(true, options as Pick<EngineContext, 'bounceGate'>),
     setup: { viewport: [64, 64] },
     // A cut with no root: the surface cache finds neither compiled nor run-time cards.
     layout: { selectionRoots: [] },

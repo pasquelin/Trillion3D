@@ -14,8 +14,8 @@ import { SKY_PRESET_LEVELS } from './qualityPresets.ts'
 import { cloudSkyOcclusionSide, cloudSkyOcclusionWanted } from './cloudSkyOcclusion.ts'
 import { lowerHemisphereOf, resolveSkyLight, SKY_LIGHT_RULES, skyLightColor } from './skyLight.ts'
 import { resolveSunPart } from './sunPart.ts'
-import { temperatureColour } from './sunColour.ts'
-import { temperatureFactor } from './blackBody.ts'
+import { temperatureColour } from '../../scene/light/temperatureColour.ts'
+import { temperatureFactor } from '../../scene/light/blackBody.ts'
 
 const sky = resolveSky(
   mergeModuleParts(SKY_MODULE, [resolveModuleOption(SKY_MODULE, true) as never]),

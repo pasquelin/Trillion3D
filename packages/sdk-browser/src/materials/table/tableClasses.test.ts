@@ -29,10 +29,10 @@ const blockWith = (more: Partial<GeometryBlock>): GeometryBlock => ({
 
 /**
  * `surface` worn by one page on a geometry of block `block`, its census taken over `l`, and the
- * session's classes as the table asks them (`sessionClasses`), each pipeline still compiling,
- * every start noted by kind and key.
+ * session's classes as the table asks them (`sessionClasses`) under the session's `context`, each
+ * pipeline still compiling, every start noted by kind and key.
  */
-function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers) {
+function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers, context = {}) {
   const attributes = {}
   const census = createShadeCensus(
     [{ material: surface, attributes, transparent: false } as unknown as PageRec],
@@ -52,7 +52,7 @@ function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers) {
     cards: (): unknown => shadeClasses,
   }
   const vis = { shadeClasses, shadeCensus: census }
-  const rt = { vis, context: {} } as unknown as WebgpuPagesRuntime
+  const rt = { vis, context } as unknown as WebgpuPagesRuntime
   return { classes: sessionClasses(rt), started }
 }
 
@@ -147,4 +147,18 @@ test('a class the rows draw under already is not waited on, nor one waited on al
   classes.added(surface, worn, ahead, waits)
   classes.added(surface, worn, ahead, waits)
   assert.equal(waits.keys.length, 1, 'a class waited on once')
+})
+
+test('the displacement module off, a displaced class is waited on and started by none: nothing tessellates', () => {
+  const l = layers()
+  const { surface, worn, ahead } = MOVES.find(({ what }) => what === 'a displacement')!.move(l)
+  const context = { displacementGate: { drawn: false } }
+  const { classes, started } = wornOn(surface, blockWith({}), l, context)
+  const waits = { keys: [] as number[], displaced: [] as number[] }
+  classes.added(surface, worn, ahead, waits)
+  assert.equal(waits.displaced.length, 1, 'the class the rows ahead take, noted')
+  assert.equal(classes.landed(waits), true, 'off: no displaced pipeline waited on')
+  assert.deepEqual(started, [], 'off: none started')
+  context.displacementGate.drawn = true
+  assert.equal(classes.landed(waits), false, 'on: its displaced pipeline waited on')
 })

@@ -6,11 +6,17 @@ import assert from 'node:assert/strict'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { assertProgramAssembles } from '../../gpu/core/wgslNames.fixture.ts'
-import { kernelShapeOf, screenProbeSources, shapeKey } from './screen/kernels.ts'
-import { integrateShader, tileShader } from './screen/integratePassWgsl.ts'
-import { temporalEntries, temporalShader } from './screen/temporalWgsl.ts'
-import { stochasticShader } from './screen/stochasticWgsl.ts'
-import { screenProbeBytes } from './screen/resources.ts'
+import {
+  integrateShader,
+  kernelShapeOf,
+  screenProbeBytes,
+  screenProbeSources,
+  shapeKey,
+  stochasticShader,
+  temporalEntries,
+  temporalShader,
+  tileShader,
+} from '../../modules/bounce/kit.fixture.ts'
 import { integrateTiles, screenProbeGeometry } from './screen/screenProbeLayout.ts'
 
 const twice = screenProbeSettings({

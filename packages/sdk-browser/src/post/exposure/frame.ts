@@ -19,7 +19,7 @@ import {
   resolveExposureCurve,
 } from '../../../../sdk-core/src/contracts/exposureCurve.ts'
 import { createExposureMeter } from './meter.ts'
-import { askExposurePrograms, exposureProgramsReady } from './meterPrograms.ts'
+import { exposureMeasureReady } from '../../modules/autoExposure/meter/engine.ts'
 import type { PreExposure } from './pre.ts'
 import type { MeterInput } from './meterRun.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
@@ -96,25 +96,26 @@ export function localCurvesSet(rt: Pick<WebgpuPagesRuntime, 'context'>) {
 const meterMaskOf = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   rt.context.exposureMeterMask ?? undefined
 
-/** Whether the view's exposure is the meter's measure: the automatic one, by a method that
- *  measures the image. A fixed exposure, a number, and the manual method are held, not measured
- *  (`heldExposureOf`). */
+/** Whether the view's exposure is the meter's measure: the automatic exposure module runs
+ *  (`EngineContext.autoExposureGate`, the world's word read live — on where no world opened the
+ *  session), and the exposure is the automatic one, by a method that measures the image. A fixed
+ *  exposure, a number, and the manual method are held, not measured (`heldExposureOf`); so is the
+ *  automatic one while the module is off — held as the manual method holds it, the module a switch
+ *  over the scene's exposure and `exposureMethod`, never in their place. The one reading of the
+ *  module's word, which its row of the pass slots and its code's asks read through
+ *  `exposureMeasureWanted`, and the frame's exposure directly. Allocation-free. */
 export const exposureMeasured = (rt: Pick<WebgpuPagesRuntime, 'lights' | 'context'>) =>
+  rt.context.autoExposureGate?.drawn !== false &&
   environmentExposure(rt.lights.store?.environment) === 'auto' &&
   exposureSettings(rt).exposureMethod !== 'manual'
 
-/** Asks the meter's programs of `device` off the frame once an image needs them, the frame held
- *  until they landed (`../../frame/loop/framePipelines.ts`): the measure of the view's method,
- *  where the view's exposure is measured and lit. */
-export function askExposure(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (wantsContractLighting(rt)) askMeter(rt, device)
-}
-
-/** The meter's programs, where the view's exposure is measured, lit or not yet (`askGlobalPasses`). */
-export function askMeter(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (exposureMeasured(rt))
-    askExposurePrograms(device, exposureSettings(rt).exposureMethod === 'basic')
-}
+/** Whether the view may measure its exposure, or ask the measure's programs ahead: its exposure is
+ *  measured (`exposureMeasured`), the view is not shown in raw values — whose image the renderer's
+ *  exposure never meters (`encodeExposure`) — and its host did not ask the unlit view; lit or not
+ *  yet, so a lamp added later finds the measure ready. The rule of the automatic exposure's row of
+ *  the pass slots (`AUTO_EXPOSURE_SLOT`) and of its code's asks. Allocation-free. */
+export const exposureMeasureWanted = (rt: WebgpuPagesRuntime) =>
+  !rt.lights.store?.unlitAsked && !showsRaw(rt.run.diagnostic) && exposureMeasured(rt)
 
 /** What the image hands the meter, rewritten by each image: an image allocates none. */
 const meterInput = frameRecord({} as MeterInput)
@@ -155,9 +156,11 @@ export function exposureChanged(rt: WebgpuPagesRuntime) {
  * grid from. Nothing for an unlit view or one
  * the diagnostics show in raw values (`raw`). With no scene, or while the measure's programs are not
  * compiled, the image is shown at the exposure the CPU knows over the pre-exposure
- * (`PreExposure.shown`), which the meter keeps as what it was shown at (`unmeasured`). The meter is made at the first image that
- * needs it. `settings` are the image's (`exposureSettings`), read once for the finishing as well;
- * `pre` its pre-exposure (`preExposureOf`).
+ * (`PreExposure.shown`), which the meter keeps as what it was shown at (`unmeasured`); while the
+ * automatic exposure's code, which makes and runs the measure, is absent, the exposure is held
+ * (`heldExposureOf`, `exposureMeasureLent`, `../../modules/autoExposure/meter/engine.ts`). The
+ * meter is made at the first image that needs it. `settings` are the image's (`exposureSettings`), read once for the finishing as well; `pre`
+ * its pre-exposure (`preExposureOf`).
  */
 export function encodeExposure(
   rt: WebgpuPagesRuntime,
@@ -172,7 +175,7 @@ export function encodeExposure(
 ) {
   const { gpu } = rt
   if (raw || !wantsContractLighting(rt) || !gpu.deferred || size[0] < 1 || size[1] < 1) return
-  const meter = (gpu.exposure ??= createExposureMeter(device))
+  const meter = (gpu.exposure ??= createExposureMeter(device, exposureMeasured(rt)))
   meterInput.image = image
   meterInput.scene = scene
   meterInput.size = size
@@ -187,7 +190,7 @@ export function encodeExposure(
   if (pre.held) meter.hold(encoder, meterInput, pre.held, gpu.deferred.uniform, EXPOSURE_AT)
   // A reference's samples are shown at the exposure their first was, nothing measured (`ViewOverrides.mean`).
   else if (rt.views.active.overrides.mean) meter.show(encoder, gpu.deferred.uniform, EXPOSURE_AT)
-  else if (scene && exposureProgramsReady(device, basic))
+  else if (scene && exposureMeasureReady(device, basic))
     meter.encode(encoder, meterInput, gpu.deferred.uniform, EXPOSURE_AT)
   else meter.unmeasured(encoder, pre.shown)
 }

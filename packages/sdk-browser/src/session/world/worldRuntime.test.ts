@@ -5,90 +5,10 @@
 // switch decided at the open is refused once a session read them, never while one waits before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
-import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
-import { sessionStandIn } from './runtime.fixture.ts'
-import { Scene } from './scene.ts'
-import type { WorldDevice } from './sharedDevice.ts'
-import { createWorldModules } from './worldModules.ts'
-import { worldRuntimeOf } from './worldRuntime.ts'
 import { worldSwitches } from './switches.ts'
-
-/** Turns of the event loop until `done`, a hundred at most. */
-async function until(done: () => boolean) {
-  for (let turn = 0; turn < 100 && !done(); turn++) await new Promise(setImmediate)
-}
-
-/** A world's device the test loses (`lose`: none held, the next asked) and grants again. */
-function regrantedDevice() {
-  let gpuDevice: GPUDevice | undefined = { label: 'first' } as GPUDevice,
-    pending = Promise.resolve(),
-    granted = () => {}
-  const next = { label: 'next' } as GPUDevice
-  const device: WorldDevice = {
-    ready: pending,
-    get pending() {
-      return pending
-    },
-    get gpuDevice() {
-      return gpuDevice
-    },
-    opened() {},
-    dispose() {},
-  }
-  const lose = () => {
-    gpuDevice = undefined
-    pending = new Promise((done) => (granted = () => ((gpuDevice = next), done())))
-  }
-  return { device, next, lose, grant: () => granted() }
-}
-
-/** The frames of a world of nothing: its time, the world's clock's, and the real seconds lived. */
-const FRAMES = { clock: () => 0, real: () => 0, quietClock: undefined, dispatch() {}, last: null }
-
-/** The runtime of a world of nothing on `device`, the models it waits for given by `loading`, and
- *  the device each session it opens is handed, and its options. `switched`: the world's own
- *  switches (`worldSwitches`), what its page writes read by each opening; `failed` hears an
- *  opening that failed. */
-function worldOn(
-  device: WorldDevice,
-  loading: () => Promise<unknown> | undefined,
-  { switched = false, failed = assert.fail as (error: unknown) => void } = {},
-) {
-  const canvas = { width: 1, height: 1 } as HTMLCanvasElement
-  const handed: unknown[] = [],
-    given: MeasuredWorldOptions[] = []
-  // Every setter a session has that the stand-in lacks does nothing: the switches write some.
-  const session = new Proxy(sessionStandIn().session, {
-    get: (target, key) => (key in target || key === 'then' ? Reflect.get(target, key) : () => {}),
-  })
-  const openMeasuredWorld = async (_canvas: unknown, options: MeasuredWorldOptions) => {
-    handed.push(options.gpuDevice?.label ?? 'none')
-    given.push(options)
-    return session
-  }
-  const switches = switched
-    ? worldSwitches({}, () => runtime, FRAMES as never)
-    : {
-        ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
-        ...{ decided: async () => {}, apply() {} },
-      }
-  const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
-    ...{ canvas, device, scene: new Scene(), options: {}, invalidate() {}, step() {} },
-    state: { camera: new Camera('perspective'), animating: false, disposed: false },
-    frames: FRAMES,
-    switches,
-    pools: { geometryPool: 0, texturePool: 0 },
-    diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
-    views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
-    modules: createWorldModules({ canvas, changed: () => {} }),
-    ...{ loading, flying: () => undefined },
-  } as never)
-  return { runtime, switches, handed, given, openMeasuredWorld }
-}
+import { FRAMES, regrantedDevice, until, worldOn } from './worldOpening.fixture.ts'
 
 /** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
  *  it then; the world disposed after. */

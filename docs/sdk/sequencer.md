@@ -2,7 +2,11 @@
 
 Unreal's Level Sequence, its player and its Cine Camera, fetched with the `cinematics` family on
 first use: a page that plays no sequence downloads none of it, and the CDN core holds only the hook
-a world's frame moves a playing sequence by.
+a world's frame moves a playing sequence by. A world moves its sequences while its `animation`
+module and that module's part `cinematics` run ([Modules](modules.md)):
+`world.modules.set('animation', { cinematics: false })` holds each where its head stands, and
+switched back on it goes on from there. `animation.sequence`, `animation.curve` and `camera.cine`
+name no world, so they are made and fetched whatever a world says.
 
 ```ts
 const sequence = await animation.sequence(world.scene, {
@@ -50,7 +54,7 @@ draws.
 | `audio` | `sections`, each a `voice` (an engine `Sound`, `autoplay: false`) started where the head stands in it, sought after a jump or past half a second of drift, silent outside it, paused or backwards; `volume` and `pitch` curves, `easeIn`, `easeOut` | Audio |
 | `animation` | `sections` of clips on a model's `mixer`, each an action held still on `layer` (100) over the model's own animation: `startOffset`, `endOffset`, `firstLoopStartOffset`, `playRate`, `reverse`, `loop`, `easeIn`, `easeOut`, `weight` | Skeletal Animation |
 | `cameraCut` | the shot under the head lent to `view` (`world.camera`), its own camera between shots | Camera Cut |
-| `particles` | an `effect` (`world.particles.add`) cleared before `start`, started from its beginning there, past `end` stopped (`endBehavior` `'inactive'`), cleared (`'clear'`) or left (`'none'`); its age on the world's time (`ageUpdate` `'tick'`) or set by the head (`'desiredAge'`: paused, stepped to the head, restarted on a jump back, so a scrub replays it) | Niagara System |
+| `particles` | an `effect` (`world.particles.add`) cleared before `start`, started from its beginning there, past `end` stopped (`endBehavior` `'inactive'`), cleared (`'clear'`) or left (`'none'`); its age on the world's time (`ageUpdate` `'tick'`) or set by the head (`'desiredAge'`: paused, stepped to the head, restarted on a jump back, so a scrub replays it; emptied under it — the page's `restart`, its pool woken, the particles module started again —, stepped back to the head's age) | Niagara System |
 
 A property track writes only a value that changed. `completion` is what a track leaves once the
 sequence stops or ends: `'restore'` (the default, Unreal's project default) gives back what it found

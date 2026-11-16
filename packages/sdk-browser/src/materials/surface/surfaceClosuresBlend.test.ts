@@ -1,4 +1,5 @@
 // The closure blend operators and the add of slabs: weight, mix, layering and add in the program, and the add's inverse of albedo and F0.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'

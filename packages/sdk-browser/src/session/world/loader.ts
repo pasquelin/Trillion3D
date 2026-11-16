@@ -15,6 +15,9 @@ type Hears = {
   /** Each manifest once read, before its scene: a session running asks what the model will draw
    *  with (`Engine.foreseeManifest`). */
   foreseen?: (metadata: ClusterManifest) => void
+  /** Whether the world's models deform now, the deformation module's word: a manifest read while
+   *  it is off starts none of the deformation's code (`ModelReading.deforms`). */
+  deforms?: () => boolean
 }
 
 /** The scope a model is asked at, and the key the world reads it once by: that scope and its
@@ -99,6 +102,7 @@ export function worldModelLoader(
       onProgress: options.onProgress,
       pageCache,
       onManifest: hears.foreseen,
+      deforms: hears.deforms,
     } as const
     const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: readModel }))
     read.set(key, loading)

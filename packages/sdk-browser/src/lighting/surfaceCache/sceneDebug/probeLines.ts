@@ -8,6 +8,7 @@ import { encodeTileQuads } from './tileQuads.ts'
 import { visualizeTonemapBindings } from './visualizeTonemap.ts'
 import { createReflectionTraces, type ReflectionTraces } from './reflectionTraces.ts'
 import { createProbeTraces, type ProbeTraces } from './traceLines.ts'
+import { retirePart } from './retirePart.ts'
 
 /**
  * THE LINES THE PROBES' VIEWS APPEND over the display image, from the records of the image the screen probes last cast: where the probes stand (`probePlacement.ts`) and the
@@ -99,20 +100,20 @@ export function drawProbeLines(
   if (!(extra || view.reflectionTraces || probed)) {
     state.gpuLines?.dispose()
     state.gpuLines = undefined
-    state.traces?.dispose()
+    retirePart(device, state.traces)
     state.traces = undefined
-    state.reflection?.dispose()
+    retirePart(device, state.reflection)
     state.reflection = undefined
     return undefined
   }
   const lines = (state.gpuLines ??= createGpuLines(device))
   lines.begin(encoder)
   if (!view.traces) {
-    state.traces?.dispose()
+    retirePart(device, state.traces)
     state.traces = undefined
   } else state.traces ??= createProbeTraces(device)
   if (!view.reflectionTraces) {
-    state.reflection?.dispose()
+    retirePart(device, state.reflection)
     state.reflection = undefined
   } else state.reflection ??= createReflectionTraces(device)
   const own = extra?.(lines)

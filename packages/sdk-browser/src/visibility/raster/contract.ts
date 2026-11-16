@@ -29,7 +29,7 @@ export const SUBPIXEL_SAMPLES = 256
 export const MAX_SPAN = 63
 /**
  * The projected edge, in pixels, from which a cluster goes to the hardware raster, the camera's
- * cut (`judgement.ts`) and the shadow views' (`../../lighting/shadows/vsm/frame/vsmRasterScene.ts`)
+ * cut (`judgement.ts`) and the shadow views' (`../../modules/shadows/vsm/frame/vsmRasterScene.ts`)
  * alike: the `hardwareRasterEdgePixels` setting, held to the widest box the triangle setup keeps
  * (`MAX_SPAN` + 1, 64 pixels). Every edge of a software cluster projects under it, so its
  * triangles' boxes stay within the setup's; a setting above it, read as written, sent clusters of

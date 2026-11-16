@@ -27,7 +27,7 @@ function registered(switches: WorldParts['switches']) {
   const world = {} as World
   const parts = { switches, live } as unknown as WorldParts
   const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
-  registerWorld(world, access, { particles: [] })
+  registerWorld(world, access)
   return { world, state }
 }
 

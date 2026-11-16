@@ -17,7 +17,7 @@ import type { Object3D } from '../world/object/object3d.ts'
  * priority, the state it asks of the cells, the grids it targets and its shapes
  * (`FStreamingSourceShape`) —, each setting a rule (`./settingRules.ts`) its handle's member and
  * the options of `addSource` are checked by, the one refusal for both, its default the reference's
- * (`packages/sdk-browser/src/api/partitionCode.ts`, `packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
+ * (`packages/sdk-browser/src/modules/worldPartition/partitionCode.ts`, `packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
  */
 
 /** What a source asks of the cells it reaches: `activated`, loaded and drawn; `loaded`, loaded and

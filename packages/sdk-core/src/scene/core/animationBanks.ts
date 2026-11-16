@@ -23,7 +23,7 @@ import {
   ANIMATION_BANKS_MAGIC,
   ANIMATION_BANKS_VERSION,
 } from '../../contracts/writtenFormats.ts'
-import type { BankClock } from '../../world/animation/bankClock.ts'
+import type { BankClock } from '../../world/animation/engine.ts'
 
 /** One skin's clip, sampled: its joints, its frames, where its inverse binds and its keys start
  *  in the pool, in floats, and the rate its keys are sampled at, in frames a second. */

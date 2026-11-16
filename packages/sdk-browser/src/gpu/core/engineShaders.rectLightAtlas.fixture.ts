@@ -9,7 +9,7 @@ import {
   COPY_WGSL,
   FILTER_WGSL,
   PICTURE_MIP_WGSL,
-} from '../../lighting/rectLightAtlas/passWgsl.ts'
+} from '../../modules/rectLightPictures/kit.fixture.ts'
 
 export const RECT_LIGHT_ATLAS_SHADERS: Record<string, string> = {
   RECT_ATLAS_ADD: ADD_WGSL,

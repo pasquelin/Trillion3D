@@ -1,14 +1,12 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { createGpuPeriodicReadback } from '../../gpu/core/periodicReadback.ts'
-import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
-import { FONT_CELLS } from '../../hair/debugFont.ts'
-import type { PublishedVolume } from './gpu.ts'
+import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
+import { FONT_CELLS } from '../../diagnostic/see/debugFont.ts'
+import type { PublishedVolume } from '../../modules/translucencyVolume/engine.ts'
 import { createGpuLines, type GpuLines } from '../surfaceCache/sceneDebug/gpuLines.ts'
 import {
   DEBUG_BOXES_BINDING,
@@ -19,7 +17,8 @@ import {
   TV_DEBUG_CULL_WGSL,
   debugGroups,
 } from './debugWgsl.ts'
-import { disposeTranslucencyVolumeSpheres } from './debugSpheres.ts'
+import { translucencyVolumeTableAsked } from '../../modules/instruments/engine.ts'
+import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { TRANSLUCENCY_CASCADES } from './layout.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -59,21 +58,17 @@ interface DebugState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, DebugState>()
 
-/** Gives the boxes' and the table's buffers and text back. */
-function disposeBoxesAndTable(rt: WebgpuPagesRuntime) {
-  const state = states.get(rt)
-  if (!state) return
-  state.text.dispose()
-  state.lines.dispose()
-  state.counts.destroy()
-  state.reader.dispose()
-  states.delete(rt)
-}
-
-/** Gives everything the debug views of a runtime hold back: the spheres' and the boxes' and table's. */
+/** Gives the boxes' and the table's buffers and text back, the counts retired with the image that
+ *  may still name them; whether it held them. The spheres, drawn into the lit image, are the
+ *  renderer's own (`debugSpheres.ts`). */
 export function disposeTranslucencyVolumeDebug(rt: WebgpuPagesRuntime) {
-  disposeTranslucencyVolumeSpheres(rt)
-  disposeBoxesAndTable(rt)
+  const state = states.get(rt)
+  if (!state) return false
+  state.text.dispose(rt.gpu.device)
+  state.lines.dispose()
+  retireOrDestroy(rt.gpu.device, state.counts)
+  state.reader.dispose()
+  return states.delete(rt)
 }
 
 /** After the image's submit: the copy of the counts maps. */
@@ -224,8 +219,7 @@ export function encodeTranslucencyVolumeDebug(
   const { gpu } = rt
   const published = gpu.translucencyVolume?.gpu?.published
   const target = gpu.displayView
-  if (!readSetting(TRANSLUCENCY_VOLUME_RULES, rt.context, 'translucencyVolumeDebug'))
-    return disposeBoxesAndTable(rt)
+  if (!translucencyVolumeTableAsked(rt)) return void disposeTranslucencyVolumeDebug(rt)
   // The volume is not made this image (its pipelines compile, a cascade holds nothing): the view waits, what it holds is kept.
   if (!published?.view || !target) return
   let state = states.get(rt)

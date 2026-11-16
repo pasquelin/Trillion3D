@@ -240,7 +240,7 @@ export type GpuSelection = JoinedObject & {
   readonly placementBoxesBytes: number
   /** The world boxes of the placements and the runs of those new or moved since the last call
    *  (`../../geometry/dag/placement/placementBoxes.ts`, followed by
-   *  `../../lighting/bounce/probes/probeSync.ts`). */
+   *  `../../modules/bounce/probes/probeSync.ts`). */
   placementBoxes(): PlacementBoxes
   /** The extent of those boxes as the last `placementBoxes` left them (`createPlacementBoxes`): a
    *  row marked since is not in it, so a reader asks the boxes first. */

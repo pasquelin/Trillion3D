@@ -27,7 +27,10 @@ import { refusal } from './nameMatch.ts'
  * from the camera's settings (`exposureManual.ts`). A number is a fixed exposure: radiance is
  * multiplied by it as it is, the bias, the curve and the camera ignored — the manual exposure that
  * a camera of EV100 `-log2(number · saturation luminance)` gives. A view lit by no declared lamp
- * has no radiance to expose: it keeps an exposure of 1, whatever it asks.
+ * has no radiance to expose: it keeps an exposure of 1, whatever it asks. The automatic exposure
+ * module (`world.modules`, `autoExposure`, on by default) is a switch over `'auto'` and
+ * `exposureMethod`, never in their place: off, nothing is measured and an automatic exposure is
+ * held as `'manual'` holds it, these settings staying as written; on, they decide.
  */
 
 /** What the exposure option names: a number above zero, `'auto'`. */

@@ -8,7 +8,7 @@
  * level above `max`: each group writes the values of the reference's fifth row for the settings
  * this engine has.
  */
-import { SKY_PRESET_LEVELS } from '../modules/sky/qualityPresets.ts'
+import { SKY_PRESET_LEVELS } from '../modules/sky/engine.ts'
 import { SCREEN_PROBE_PRESET_LEVELS } from '../bounce/screenProbeLevels.ts'
 import { AMBIENT_OCCLUSION_PRESET_LEVELS } from '../contracts/ambientOcclusionOptions.ts'
 import { BLOOM_PRESET_LEVELS } from '../contracts/bloomRules.ts'

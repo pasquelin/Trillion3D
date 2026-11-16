@@ -10,6 +10,14 @@ included, the view draws no occlusion, holds no texture and runs no pass. With
 `ambientOcclusionWithScreenProbes` (off) and `screenProbeShortRangeOcclusion` off (the probes' own), it occludes
 the probes' light alone, at `screenProbeOcclusionIntensity`.
 
+It is a module, `ambientOcclusion`, on by default ([Modules](../modules.md)):
+`world.modules.set('ambientOcclusion', false)` draws it in no view — the ray-traced occlusion
+included —, fetches none of its code and gives back what the views held of it, the lighting
+applying none, the image `ambientOcclusion: false` draws with the ray-traced occlusion off. The module is a switch over the settings
+below, never in their place: while it runs they decide as before, so a quality level or a saved
+scene that turns the occlusion off still turns it off; off, they stay as written and are read again
+when it is back on.
+
 ## The disc search
 
 `ambientOcclusionMethod: 'disc'`, the default. Each pixel searches the depth round it along a few
@@ -142,8 +150,15 @@ A value the page writes holds over the level. Not offered: the reference's fallo
 switch, deprecated distance, depth-bounds test, framebuffer compression.
 
 Frame metrics publish `ambientOcclusion: { method, drawn, bytes, why }`: method run, whether
-drawn, texture bytes, and the reason when the memory budget kept the view from being made. Agents
-use `trillion3d_set_ambient_occlusion`.
+drawn, texture bytes, and the reason when the memory budget kept the view from being made. The
+occlusion's code is fetched by the first image that wants it: a world whose options want it at its
+creation shows its first image with it; one that comes to want it later (a raw view left, the
+switch turned on) keeps drawing without it for the moment its code takes to arrive, then draws it;
+a code that cannot load (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`, told once per try, a try
+at most every ten seconds) leaves the image without it. A read of the image and a capture wait for
+it, but not for one that just failed to load. A world whose images never want it (its switch off, or the bounce on
+with the probes' own occlusion) fetches none. The metric reads the same whether the code was
+fetched or not. Agents use `trillion3d_set_ambient_occlusion`.
 
 ```js
 const world = createWorld({

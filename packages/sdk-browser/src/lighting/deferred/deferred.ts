@@ -6,7 +6,7 @@ import { createContractVariants, type LitPrograms } from './contractVariants.ts'
 import { cutsIn } from './contractCuts.ts'
 import { createDeferredPlaceholders } from './setup.ts'
 import type { ComposedImage, DirectLightResources } from './program.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import { createTileClassification } from './classify.ts'
 import { createSurfaceColourPass, createUnlitPass } from './colourPass.ts'
 import { createComposer, type Composer } from './composer.ts'
@@ -93,6 +93,9 @@ type Statics = {
   /** The volumetric lightmap's light pass, made at the first lit image that has a lightmap
    *  (`lightPass`). */
   volumetricLight(): ReturnType<typeof createVolumetricLightPass>
+  /** Gives back the target that pass left the light in, its pipeline kept, where it was made: the baked
+   *  light module stopped. */
+  releaseVolumetricLight(): void
   release(): void
 }
 
@@ -111,6 +114,7 @@ function lazyPasses(
     },
     fog: () => fogPass,
     volumetricLight: () => (lightmapPass ??= createVolumetricLightPass(device, uniform, failed)),
+    releaseVolumetricLight: () => lightmapPass?.releaseTarget(),
     release() {
       fogPass?.release()
       lightmapPass?.release()
@@ -199,9 +203,8 @@ export async function createDeferredLighting(
     unlit,
     unlitComposer,
     litComposed: litComposer.current,
-    fog: lazy.fog,
-    askFog: lazy.askFog,
-    volumetricLight: lazy.volumetricLight,
+    // The fog pass and the lightmap's light pass, their release the statics' own below.
+    ...lazy,
     release() {
       stopLanded?.()
       classification.dispose()
@@ -344,6 +347,17 @@ function compositionCalls(
   }
 }
 
+/** The volumetric lightmap's light pass as the baked light module reads it
+ *  (`../../modules/bakedLight/frame.ts`). */
+const volumetricLightCalls = (statics: Statics) => ({
+  /** The pass's pipeline, the pass made at the first ask: one of the programs no image reads the
+   *  lightmap without. */
+  volumetricLightProgram: () => statics.volumetricLight().pipeline,
+  /** Gives back the target the lightmap's light is left in, retired with the image that may still
+   *  name it, its pipeline kept: the baked light module stopped. */
+  releaseVolumetricLight: statics.releaseVolumetricLight,
+})
+
 /** The lighting's calls over its parts (`LightingParts`). */
 function lightingOf(parts: LightingParts) {
   const { view, placeholders, tone, variants, statics, litReady, onReady } = parts
@@ -391,6 +405,7 @@ function lightingOf(parts: LightingParts) {
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */
     light: lightPass(state, statics, placeholders, view.buffer),
+    ...volumetricLightCalls(statics),
     /** Replaces the lit image by the shading furnace test (`furnaceWgsl.ts`), `samples` samples of each set at a pixel; nothing where the frame is not lit. Returns the draws made. */
     furnace: furnacePass(state, statics),
     ...fogCalls(state, statics, placeholders),

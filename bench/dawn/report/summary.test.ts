@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COUNTS, type Counts } from '../machine/device.ts'
+import { COUNTS, type Counts } from '../capture/captureGpu.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { benchPasses, droppedPasses, passTotals } from '../passes/benchPasses.ts'
-import type { NotWhole } from '../passes/passSpans.ts'
+import type { NotWhole } from '../capture/frameGpu.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
 import { heldCell, heldEmpty, heldOf, heldText, programsOf } from './reportText.ts'
 

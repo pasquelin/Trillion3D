@@ -11,7 +11,7 @@ import { stampCause } from './record.ts'
 import { openWhy } from './window.ts'
 import { CAUSE, VIEW_ROLE } from './names.ts'
 import { createWorldFrames } from '../../session/world/frames/frames.ts'
-import { animation } from '../../../../sdk-core/src/world/animation/family.ts'
+import { animation } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 
 installGpuGlobals()

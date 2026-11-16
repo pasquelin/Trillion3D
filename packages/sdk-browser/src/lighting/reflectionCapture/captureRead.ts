@@ -1,11 +1,11 @@
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
-import { CUBE_FACES } from '../../modules/sky/skyLight/layout.ts'
+import { CUBE_FACES } from '../../modules/sky/read/engine.ts'
 import type { ReflectionCaptureReadSet } from './compositeWgsl.ts'
 import { CAPTURE_BLOCK_WORDS } from './layout.ts'
 
 /**
- * WHAT THE LIGHTING READS OF THE REFLECTION CAPTURES, held once a device: the captures module (`capture.ts`) holds the set it made (`holdReflectionCaptureRead`), and the
+ * WHAT THE LIGHTING READS OF THE REFLECTION CAPTURES, held once a device: the captures module (`../../modules/reflectionCaptures/capture.ts`) holds the set it made (`holdReflectionCaptureRead`), and the
  * groups that bind the captures read the set held, or a stand-in of no capture — a one-texel cube and a block that counts none — until
  * one is held, so that every group is made whatever the scene holds.
  */

@@ -2,8 +2,9 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../../gpu/core/readbackRing.ts'
 import { createTextOverlay, TEXT_LINE } from '../../../../diagnostic/see/textOverlay.ts'
-import { debugColor } from '../../../../hair/debugLines.ts'
+import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
 import { VSM_MIPS } from '../constants.ts'
+import { shownClipmapStats } from '../../../../modules/instruments/engine.ts'
 
 /** The text's place over the image: from the top, and from the left, as parts of its size. */
 const TOP_MARGIN = 0.35
@@ -76,12 +77,12 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return state
 }
 
-/** Gives the text and the readback of a runtime back. */
-export function disposeClipmapStats(rt: object) {
+/** Gives the text and the readback of a runtime back; whether it held them. */
+export function disposeClipmapStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt as WebgpuPagesRuntime)
-  state?.overlay.dispose()
+  state?.overlay.dispose(rt.gpu.device)
   state?.ring.destroy()
-  states.delete(rt as WebgpuPagesRuntime)
+  return states.delete(rt as WebgpuPagesRuntime)
 }
 
 /** After the frame's submit: the copy of the rects maps, and lands a few frames late. */
@@ -100,9 +101,9 @@ export function encodeClipmapStats(
 ) {
   const { gpu } = rt
   const vsm = rt.lights?.vsm
-  const wanted = vsm?.state.maps.shadows.shadowShowClipmapStats ?? -1
+  const wanted = shownClipmapStats(rt)
   const lane = wanted >= 0 ? vsm?.plan?.projected.filter((l) => l.clipmap)[wanted] : undefined
-  if (!vsm || !lane?.clipmap || !gpu.displayView) return disposeClipmapStats(rt)
+  if (!vsm || !lane?.clipmap || !gpu.displayView) return void disposeClipmapStats(rt)
   const state = stateOf(rt, device)
   const levelCount = lane.clipmap.levels.length
   if (state.firstId !== lane.firstId) {

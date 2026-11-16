@@ -8,7 +8,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { writeDepth, type CameraRecord } from '../truth/depthView.ts'
+import type { CameraRecord } from '../capture/cameraRecord.ts'
+import { writeDepth } from '../truth/depthView.ts'
 import type { TruthRecord } from '../truth/record.ts'
 import { ghostBlock, ghostFails, type GhostRun } from './ghostRun.ts'
 

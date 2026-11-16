@@ -14,7 +14,7 @@ import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { cloudPass, cloudSteps, encodeDepthRange, encodeHaze, encodeTrace } from './viewFrame.ts'
 import type { CloudDepthRange, CloudImages } from './viewTargets.ts'
 import { cloudShownOf } from './cloudShown.ts'
-import { WATER_SPECULAR_FORMAT } from '../../../blend/water/waterLayout.ts'
+import { WATER_SPECULAR_FORMAT } from '../../water/engine.ts'
 
 /**
  * THE SECOND HALF OF AN IMAGE OF A VIEW'S CLOUDS, and the whole of it (`encodeCloudView`): the
@@ -239,7 +239,8 @@ function encodeComposeBehindWater(
  *  the corners of its cells. With `water` (the image is shaded over by single-layer water), the composition behind the
  *  water is made ahead too, and not read here: asked before the session's first image, which waits for it, started after it, no
  *  image waiting on it — compiled by the time a camera needs it, its landing drawing every view again, a still camera at the
- *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). */
+ *  waterline taking the clouds behind the water then (`cloudViewProgramsOf`'s `settled`). With `refusedToo`, a program refused
+ *  counts as one whose compile ended: the sky's landing reads it so (`followSkyLanding`). */
 export function cloudProgramsReady(
   programs: CloudViewFrame['programs'],
   setup: CloudViewFrame['setup'],
@@ -247,23 +248,34 @@ export function cloudProgramsReady(
   hazed: boolean,
   corners: boolean,
   water = false,
+  refusedToo = false,
 ) {
-  const made = (pass: { pipeline: { readonly ready: boolean } }) => pass.pipeline.ready
-  const ready = [
-    made(programs.trace(key)),
-    made(programs.compose(setup, composeKindOf(setup, key))),
-  ]
-  if (key.holdout) ready.push(made(programs.compose(setup, 'holdout')))
-  if (key.emptySpace) ready.push(made(programs.emptySpace(corners)))
-  if (setup.depth === 'range')
-    ready.push(made(programs.depthRange('depth')), made(programs.depthRange('range')))
-  if (setup.depth === 'checkerboard') ready.push(made(programs.depthRange('checkerboard')))
-  if (hazed) ready.push(made(programs.haze))
+  // Each program made (and its compile begun) whatever the ones before answer; nothing allocated.
+  let ready = made(programs.trace(key), refusedToo)
+  ready = made(programs.compose(setup, composeKindOf(setup, key)), refusedToo) && ready
+  if (key.holdout) ready = made(programs.compose(setup, 'holdout'), refusedToo) && ready
+  if (key.emptySpace) ready = made(programs.emptySpace(corners), refusedToo) && ready
+  if (setup.depth === 'range') {
+    ready = made(programs.depthRange('depth'), refusedToo) && ready
+    ready = made(programs.depthRange('range'), refusedToo) && ready
+  }
+  if (setup.depth === 'checkerboard')
+    ready = made(programs.depthRange('checkerboard'), refusedToo) && ready
+  if (hazed) ready = made(programs.haze, refusedToo) && ready
   if (water) programs.compose(setup, 'behindWater')
-  if (setup.mode.reconstructs)
-    ready.push(made(programs.reconstruct(setup, false)!), made(programs.reconstruct(setup, true)!))
-  return ready.every(Boolean)
+  if (setup.mode.reconstructs) {
+    ready = made(programs.reconstruct(setup, false)!, refusedToo) && ready
+    ready = made(programs.reconstruct(setup, true)!, refusedToo) && ready
+  }
+  return ready
 }
+
+/** Whether a program of the view's clouds is compiled — or, with `refusedToo`, its compile ended
+ *  (`PreparedPipeline.ended`: compiled or refused). */
+const made = (
+  pass: { pipeline: { readonly ready: boolean; readonly ended: boolean } },
+  refusedToo: boolean,
+) => (refusedToo ? pass.pipeline.ended : pass.pipeline.ready)
 
 /**
  * One image of the clouds of a view, encoded on `f.encoder` over its lit image: the scene's depth

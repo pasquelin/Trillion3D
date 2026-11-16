@@ -2,7 +2,7 @@
 // a flag, a vector, a colour, a range, an object and a curve over the life, each with its default and
 // its meaning.
 import type { JsonSchemaProperty } from './types.ts'
-import { PARTICLE_FLOORS, PARTICLE_TOPS, type ParticleFloor } from '../fluids/particleBounds.ts'
+import { PARTICLE_FLOORS, PARTICLE_TOPS, type ParticleFloor } from '../modules/particles/llm.ts'
 
 export type Fields = Record<string, JsonSchemaProperty>
 

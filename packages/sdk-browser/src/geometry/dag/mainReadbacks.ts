@@ -2,6 +2,7 @@ import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRi
 import { DAG_READBACK_SLOTS } from './layout.ts'
 import { admitInto, type CutHeld } from './cut/cutBuffers.ts'
 import { chainMain, landMain, type MainCopy } from './dispatchRead.ts'
+import { deviceFace } from '../../gpu/core/sessionHandle.ts'
 
 /**
  * THE MAIN VIEW'S READBACK RING (`../../gpu/core/readbackRing.ts`): `DAG_READBACK_SLOTS` buffers the
@@ -35,7 +36,9 @@ export function createMainReadbacks(cut: CutHeld, bytes: number): ReadbackRing<M
     },
     share: cut.share,
   }
-  const funded = {
+  // A face of the cut's device (`deviceFace`): the ring retires a buffer its destroy finds taken
+  // on that device (`readbackRing.ts`).
+  const funded = deviceFace(cut.device, {
     createBuffer(descriptor: GPUBufferDescriptor) {
       const made = { label: descriptor.label, bytes: descriptor.size },
         build = () => cut.device.createBuffer(descriptor)
@@ -48,7 +51,7 @@ export function createMainReadbacks(cut: CutHeld, bytes: number): ReadbackRing<M
         throw error
       }
     },
-  }
+  })
   const label = 'Trillion3D DAG readback slot',
     count = DAG_READBACK_SLOTS
   ring = createReadbackRing(

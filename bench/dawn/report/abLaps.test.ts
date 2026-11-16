@@ -13,8 +13,8 @@ import {
   type Side,
 } from './abLaps.ts'
 import type { FrameRecord } from '../capture/frames.ts'
-import { COUNTS, type Counts } from '../machine/device.ts'
-import type { NotWhole } from '../passes/passSpans.ts'
+import { COUNTS, type Counts } from '../capture/captureGpu.ts'
+import type { NotWhole } from '../capture/frameGpu.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 

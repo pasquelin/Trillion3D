@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { hueToRgb } from '../../../../../math/src/wgsl/color.ts'
 import { SCREEN_PASS_VERTEX } from '../../../diagnostic/see/screenPass.ts'
-import { DIGIT_GLYPH_BITS, FONT_CELLS } from '../../../hair/debugFont.ts'
+import { DIGIT_GLYPH_BITS, FONT_CELLS } from '../../../diagnostic/see/debugFont.ts'
 import { LIGHT_GRID_WGSL } from '../../direct/lightWgsl.ts'
 
 /** The pixels a digit's cell is drawn at, and the pixels from one digit to the next. */

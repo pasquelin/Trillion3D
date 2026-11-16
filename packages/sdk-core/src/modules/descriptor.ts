@@ -1,6 +1,8 @@
 import { EngineError } from '../contracts/cache.ts'
 import { isRecord } from '../contracts/nameMatch.ts'
+import type { DiagnosticMode } from '../diagnostic/views.ts'
 import { type RenderSettingSource } from '../runtime/renderSettings.ts'
+import type { AllFamilyValues, WORLD_SETTING_PLACES } from '../runtime/settingFamilies.ts'
 
 /**
  * The engine's modules: whole features a scene, a quality preset, the page or the editor switch on
@@ -14,6 +16,20 @@ export type ModuleParts = Readonly<Record<string, boolean | ModulePartFields>>
 /** What a source says of one module: `true` on with every part at its default, `false` off, an
  *  object on with those parts switched or set, `undefined` or `null` no word. */
 export type ModuleOption = boolean | null | undefined | ModuleParts
+
+/** The settings of the world's registry by their names, each with its value: every family's
+ *  (`AllFamilyValues`) and the bounce, a switch the registry declares outside the families
+ *  (`WORLD_SETTING_PLACES`). */
+type SwitchedSettings = AllFamilyValues & {
+  readonly [K in keyof typeof WORLD_SETTING_PLACES & 'bounce']: boolean
+}
+
+/** Settings of the world's registry a module is a switch over, each with the value at which it
+ *  turns off what the module draws (`ModuleDescriptor.switches`): a renamed setting, or a value it
+ *  cannot take, fails the type check where the module is declared. */
+export type ModuleSwitches = {
+  readonly [K in keyof SwitchedSettings]?: SwitchedSettings[K]
+}
 
 /** A module, declared once. */
 export interface ModuleDescriptor<Name extends string = string> {
@@ -33,6 +49,20 @@ export interface ModuleDescriptor<Name extends string = string> {
    *  them, a typed array or a plain one, a write that holds the same one again is no change and
    *  another one a change, its elements never read to tell (`./manager.ts`). None by default. */
   readonly data?: readonly string[]
+  /** The settings it is a switch over, each with its value that draws what the module off draws:
+   *  all of them at those values, the module running draws nothing of its own, as it draws none
+   *  while off — `shadowQuality: 0` for the shadows. Where what it draws is one part's, the
+   *  setting is that part's (`hlodEnabled`, the world partition's `hlod`); a setting that is the
+   *  page's word on the module (`pathTracing`, `sampledLights`) is named all the same. What an
+   *  editor reads to show the module beside its settings, naming none of them itself; the
+   *  module's word stays its one switch. None by default: a module no setting turns off. */
+  readonly switches?: ModuleSwitches
+  /** The diagnostic modes (`world.diagnostic.mode`) whose views its own code draws, none of them
+   *  while it is off: what an editor's list of views follows the module by. Declared by the
+   *  instruments, their debug views drawn over the image, each by its mode in `DIAGNOSTICS`; a
+   *  view of another module's is told by its mode's group (`DiagnosticCapability.group`: `hair`,
+   *  `sampledLights`, `volumes`…). None by default. */
+  readonly views?: readonly DiagnosticMode[]
 }
 
 /** What a source decided for a module: off, or on with the parts it switched or set. */
@@ -53,9 +83,9 @@ export interface ModuleState {
 
 /** Freezes `descriptor` after checking that it says what it is (`summary`, not blank), that its
  *  part names are unique, that it does not require itself and that each data field it declares is
- *  in one of its parts. */
+ *  in one of its parts; its switches and views frozen with it, none where it declares none. */
 export function defineModule<const D extends ModuleDescriptor>(descriptor: D): Readonly<D> {
-  const { name, summary, parts, requires, data = [] } = descriptor
+  const { name, summary, parts, requires, data = [], switches = {}, views = [] } = descriptor
   if (typeof summary !== 'string' || !summary.trim())
     throw new TypeError(`Module ${name} has no summary: one sentence saying what it is`)
   if (new Set(parts).size !== parts.length)
@@ -69,6 +99,8 @@ export function defineModule<const D extends ModuleDescriptor>(descriptor: D): R
     requires: Object.freeze([...requires]),
     parts: Object.freeze([...parts]),
     data: Object.freeze([...data]),
+    switches: Object.freeze({ ...switches }),
+    views: Object.freeze([...views]),
   })
 }
 

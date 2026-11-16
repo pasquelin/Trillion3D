@@ -1,6 +1,7 @@
 // What a surface brings to its clusters is kept with its record (`SurfaceSeen.row`,
 // `../../materials/table/materialTable.ts`): a cluster record write reads no atlas slot of its
 // surface's maps, which only its surface's version or an atlas census moves.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'

@@ -2,18 +2,17 @@
 // own code, as Unreal's class default objects are: its kinds, a fresh object of each, and how a field
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
-// (`audio/defaults.ts`), the one its sounds go through; a character's body, head and arm off the
-// tables its controller is made of (`createCharacterCameraControls`); a pawn's spring arm off
-// Unreal's (`SPRING_ARM_DEFAULTS`), which a possessed pawn's arm starts from; each effect pass the
-// fields by name take (`fieldPasses`) made of no option.
+// (`modules/audio/defaults.ts`), the one its sounds go through; a character's body, head and arm
+// off the tables its controller is made of (`createCharacterCameraControls`); a pawn's spring arm
+// off Unreal's (`SPRING_ARM_DEFAULTS`), which a possessed pawn's arm starts from; each effect pass
+// the fields by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { heldParameters } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { camera } from '../../../packages/sdk-core/src/world/camera/index.ts'
 import { Mesh, type Primitive } from '../../../packages/sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { Sound } from '../../../packages/sdk-core/src/world/object/sound.ts'
-import { AudioVolume } from '../../../packages/sdk-core/src/world/object/audioVolume.ts'
+import { AudioVolume, Sound } from '../../../packages/sdk-core/src/modules/audio/engine.ts'
 import { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
@@ -26,24 +25,28 @@ import {
   WORLD_PHYSICS_RULES,
 } from '../../../packages/sdk-browser/src/physics/generators.ts'
 import { worldPhysicsAlone } from '../../../packages/sdk-browser/src/physics/kit.fixture.ts'
-import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
+import { worldOf } from '../../../packages/sdk-browser/src/modules/worldPartition/kit.fixture.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import {
   LISTENER_RULES,
-  MIX_RULES,
   WorldListener,
-} from '../../../packages/sdk-browser/src/audio/listener.ts'
+} from '../../../packages/sdk-browser/src/modules/audio/engine.ts'
+import {
+  audioDefaults as audio,
+  MIX_RULES,
+  reverbDistances,
+} from '../../../packages/sdk-browser/src/modules/audio/generators.ts'
 import {
   WORLD_CLOCK_RULES,
   WorldClock,
 } from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
-import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
-import * as audio from '../../../packages/sdk-browser/src/audio/defaults.ts'
-import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunPart.ts'
-import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/lightShafts.ts'
-import { CLOUD_SHADOW_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/cloudShadow.ts'
+import {
+  SUN_LIGHT_RULES,
+  CLOUD_SHADOW_LIGHT_RULES,
+} from '../../../packages/sdk-core/src/modules/sky/engine.ts'
+import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/scene/light/lightShaftRules.ts'
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldRanges.ts'
 import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
@@ -257,9 +260,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     plain: null,
     kinds: () => [],
     make: () => {
-      const runtime = { models: [], explorer: null }
-      const owner = { partition: { revision: 0 }, invalidate() {}, runtime }
-      const source = partitionOf(owner as never).addSource({ object: new Object3D() })
+      const source = worldOf().partition.addSource({ object: new Object3D() })
       return { object: source, release() {} }
     },
     ranges: [STREAMING_SOURCE_RULES],

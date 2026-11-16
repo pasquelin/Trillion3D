@@ -4,6 +4,7 @@ import type { SkyLightFogUse } from '../../lighting/fog/viewBlock.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { effectiveSkyLightColor, skyLightReady, skyLightStateOf } from './skyLightState.ts'
+import { skyShown } from '../../modules/sky/read/engine.ts'
 
 /** The number the real-time capture is written multiplied by: the cached lighting's pre-exposure, one for
  *  every image and every view (`cachedLightingPreExposureOf`). */
@@ -20,8 +21,9 @@ export interface SkyLightFog extends SkyLightFogUse {
  * The sky light as it lights the height fog `fog` in the view drawn now, none where it does not: the
  * project switch `fogReadsSkyLight` is off, the fog's `skyLightScattering` has no strength, the view
  * has no sky lighting (`ViewOverrides.skyLighting`: the views drawn for a capture have none, which
- * keeps a capture from reading itself), or the capture has no cube ready. Nothing is made, and no
- * state read, for a fog that asks nothing.
+ * keeps a capture from reading itself), the capture has no cube ready, or the sky is not shown
+ * (`skyShown`: the image is of no sky until every part of it lands). Nothing is made, and no state
+ * read, for a fog that asks nothing.
  */
 export function skyLightFogOf(
   rt: WebgpuPagesRuntime,
@@ -33,7 +35,7 @@ export function skyLightFogOf(
     return undefined
   const state = skyLightStateOf(rt)
   const ready = skyLightReady(state)
-  if (!ready) return undefined
+  if (!ready || !skyShown(rt)) return undefined
   return {
     strength,
     roughness,

@@ -181,7 +181,7 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
     writeSubsurfaceDistance(distance: number) {
       writeWord(device, buffer, packed, AT.preExposure + 3, distance)
     },
-    /** How the resolve applies the ambient occlusion this image drew (`../ao/frame.ts`): the mode's code — 0 none, 1 to the
+    /** How the resolve applies the ambient occlusion this image drew (`../../modules/ambientOcclusion/frame.ts`): the mode's code — 0 none, 1 to the
      *  scene's emission and sky light, 2 to the screen probes' light — and the share it applies at. Its two words
      *  alone are written, when they change. */
     writeAmbientOcclusion(mode: number, amount: number) {

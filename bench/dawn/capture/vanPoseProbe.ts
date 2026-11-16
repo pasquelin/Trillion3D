@@ -18,9 +18,9 @@ import type * as Light from '../../../packages/sdk-browser/src/lighting/surfaceC
 import type * as FieldLayout from '../../../packages/sdk-browser/src/lighting/distanceField/layout.ts'
 import type * as Slot from '../../../packages/sdk-browser/src/frame/loop/slot.ts'
 import type * as ScreenLayout from '../../../packages/sdk-browser/src/lighting/bounce/screen/screenProbeLayout.ts'
-import type * as IntegratePass from '../../../packages/sdk-browser/src/lighting/bounce/screen/integratePassWgsl.ts'
-import type * as Reflections from '../../../packages/sdk-browser/src/lighting/reflections/reflectionPipelines.ts'
-import type * as ReflectImage from '../../../packages/sdk-browser/src/lighting/translucencyGi/image.ts'
+import type * as Integrate from '../../../packages/sdk-browser/src/modules/bounce/screen/kit.fixture.ts'
+import type * as Image from '../../../packages/sdk-browser/src/modules/bounce/translucencyGi/kit.fixture.ts'
+import type * as Reflections from '../../../packages/sdk-browser/src/lighting/rays/view/layouts.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
 /** A module of the engine's tree `root` by its repository path: the one its page loaded. */
@@ -45,11 +45,12 @@ export async function loadEngine(root: string) {
       at<typeof Slot>(`${sdk}frame/loop/slot.ts`),
       at<typeof ScreenLayout>(`${sdk}lighting/bounce/screen/screenProbeLayout.ts`),
     ])
-  // The integration's program and the reflection group it reads, for the face pixel's pick (`vanPick.ts`).
-  const [integrate, reflections, reflectImage] = await Promise.all([
-    at<typeof IntegratePass>(`${sdk}lighting/bounce/screen/integratePassWgsl.ts`),
-    at<typeof Reflections>(`${sdk}lighting/reflections/reflectionPipelines.ts`),
-    at<typeof ReflectImage>(`${sdk}lighting/translucencyGi/image.ts`),
+  // The integration's program and the reflection group it reads, for the face pixel's pick
+  // (`vanPick.ts`): each from its part's kit of the bounce module, none of the family's other code.
+  const [integrate, reflectImage, reflections] = await Promise.all([
+    at<typeof Integrate>(`${sdk}modules/bounce/screen/kit.fixture.ts`),
+    at<typeof Image>(`${sdk}modules/bounce/translucencyGi/kit.fixture.ts`),
+    at<typeof Reflections>(`${sdk}lighting/rays/view/layouts.ts`),
   ])
   return {
     assemble,

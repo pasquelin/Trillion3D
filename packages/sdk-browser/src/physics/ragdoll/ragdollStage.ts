@@ -31,6 +31,7 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { topOf } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import type { RagdollHandle } from './ragdoll.ts'
@@ -95,9 +96,7 @@ function gravityOf(world: RagdollStageWorld) {
 function rootOf(model: Object3D) {
   if (!model.parent)
     throw new RangeError(`A ragdoll is staged in the scene its model is in: add it to one.`)
-  let node = model
-  while (node.parent) node = node.parent
-  return node
+  return topOf(model)
 }
 
 /** The roles of a creature's legs: a body with one of them is a creature (`RagdollNeed`

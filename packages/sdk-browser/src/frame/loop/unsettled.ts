@@ -1,15 +1,14 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
-import { ambientOcclusionSettling } from '../../lighting/ao/frame.ts'
-import { skyLightTracedSettling } from '../../lighting/skyLightTraced/skyLightTracedFrame.ts'
-import { screenProbesSettling } from '../../lighting/bounce/screen/frame.ts'
+import { slotsSettling } from '../slots/run.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
-import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
+import { translucencyVolumeSettling } from '../../lighting/translucency/read.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
-import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
+import { texturesVerifying } from '../../modules/virtualTextures/hearing/engine.ts'
 import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
@@ -138,12 +137,11 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   if (translucencyVolumeSettling(rt.gpu)) mask |= BIT.translucencyVolume
   // The translucency global illumination volume's temporal filter blends its history in the same way.
   if (translucencyGiSettling(rt.gpu)) mask |= BIT.translucencyGi
-  // The screen probes' history is built over the frames it holds at most (`screenProbesSettling`).
-  if (screenProbesSettling(rt)) mask |= BIT.screenProbes
-  // The horizon occlusion's history converges over the images it is drawn on (`ambientOcclusionSettling`).
-  if (ambientOcclusionSettling(rt)) mask |= BIT.occlusion
+  // The histories of the pass slots' passes converge over the images they are drawn on — the horizon occlusion's, and the screen
+  // probes', built over the frames they hold at most (`slotsSettling`).
+  mask |= slotsSettling(rt, BIT)
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
-  if (skyLightTracedSettling(rt)) mask |= BIT.occlusion
+  if (skyCode()?.skyLightTracedSettling(rt) === true) mask |= BIT.occlusion
   return mask
 }
 /**

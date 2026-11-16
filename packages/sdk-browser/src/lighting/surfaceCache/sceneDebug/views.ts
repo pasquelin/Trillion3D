@@ -8,20 +8,23 @@ import { CONTEXT_ARGS, CONTEXT_AT } from '../lighting/layout.ts'
  * `surfaceCacheVisualizePrimitiveGroups`) or a diagnostic mode. Pure choices and the words of the tables, no GPU.
  */
 
+/** The settings a debug view reads, by name: what the debug views' row reads of the context
+ *  (`../../../modules/instruments/wanted.ts`). */
+export const SCENE_DEBUG_FIELDS = [
+  'surfaceCacheLightingStats',
+  'surfaceCacheSceneStats',
+  'surfaceCacheVisualizePrimitiveGroups',
+  'surfaceCacheViewCards',
+  'surfaceCacheViewTiles',
+  'surfaceCacheCursorCard',
+  'surfaceCacheCursorCardLayer',
+  'surfaceCacheRadiosityVisualizeProbes',
+  'surfaceCacheRadiosityVisualizeProbeRadius',
+  'surfaceCacheRadiosityVisualizeProbesShowInvalid',
+] as const
+
 /** The settings a debug view reads. */
-export type SceneDebugSettings = Pick<
-  SurfaceCacheSettings,
-  | 'surfaceCacheLightingStats'
-  | 'surfaceCacheSceneStats'
-  | 'surfaceCacheVisualizePrimitiveGroups'
-  | 'surfaceCacheViewCards'
-  | 'surfaceCacheViewTiles'
-  | 'surfaceCacheCursorCard'
-  | 'surfaceCacheCursorCardLayer'
-  | 'surfaceCacheRadiosityVisualizeProbes'
-  | 'surfaceCacheRadiosityVisualizeProbeRadius'
-  | 'surfaceCacheRadiosityVisualizeProbesShowInvalid'
->
+export type SceneDebugSettings = Pick<SurfaceCacheSettings, (typeof SCENE_DEBUG_FIELDS)[number]>
 
 /** What the image shows of the cache: the update whose table is written (0 none, 1 the direct light's, 2 the indirect's, 3 the lights and atlas of the direct light's), the counts of the scene, the boxes of the placements. */
 export interface SceneDebug {
@@ -47,20 +50,25 @@ const MODE_STATS: Partial<Record<DiagnosticMode, 1 | 2 | 3>> = {
   'surface-cache-direct-lighting-stats': 3,
 }
 
+/** `into` holding the views to show: each the setting names or the diagnostic mode `mode` names. */
+function fillSceneDebug(into: SceneDebug, settings: SceneDebugSettings, mode: DiagnosticMode) {
+  into.lightingStats = MODE_STATS[mode] ?? LIGHTING_STATS[settings.surfaceCacheLightingStats] ?? 0
+  into.sceneStats = settings.surfaceCacheSceneStats || mode === 'surface-cache-scene-stats'
+  into.primitiveGroups =
+    settings.surfaceCacheVisualizePrimitiveGroups || mode === 'surface-cache-primitive-groups'
+  into.viewCards = settings.surfaceCacheViewCards
+  into.viewTiles = settings.surfaceCacheViewTiles
+  into.cursorCard = settings.surfaceCacheCursorCard
+  into.cursorCardLayer = settings.surfaceCacheCursorCardLayer
+  into.radiosityProbes = settings.surfaceCacheRadiosityVisualizeProbes
+  into.radiosityProbeRadius = settings.surfaceCacheRadiosityVisualizeProbeRadius
+  into.radiosityProbesShowInvalid = settings.surfaceCacheRadiosityVisualizeProbesShowInvalid
+  return into
+}
+
 /** The views to show: each the setting names or the diagnostic mode `mode` names. */
-export const sceneDebugOf = (settings: SceneDebugSettings, mode: DiagnosticMode): SceneDebug => ({
-  lightingStats: MODE_STATS[mode] ?? LIGHTING_STATS[settings.surfaceCacheLightingStats] ?? 0,
-  sceneStats: settings.surfaceCacheSceneStats || mode === 'surface-cache-scene-stats',
-  primitiveGroups:
-    settings.surfaceCacheVisualizePrimitiveGroups || mode === 'surface-cache-primitive-groups',
-  viewCards: settings.surfaceCacheViewCards,
-  viewTiles: settings.surfaceCacheViewTiles,
-  cursorCard: settings.surfaceCacheCursorCard,
-  cursorCardLayer: settings.surfaceCacheCursorCardLayer,
-  radiosityProbes: settings.surfaceCacheRadiosityVisualizeProbes,
-  radiosityProbeRadius: settings.surfaceCacheRadiosityVisualizeProbeRadius,
-  radiosityProbesShowInvalid: settings.surfaceCacheRadiosityVisualizeProbesShowInvalid,
-})
+export const sceneDebugOf = (settings: SceneDebugSettings, mode: DiagnosticMode): SceneDebug =>
+  fillSceneDebug({} as SceneDebug, settings, mode)
 
 /** Whether any view is shown. */
 export const sceneDebugShown = (view: SceneDebug) =>
@@ -71,6 +79,15 @@ export const sceneDebugShown = (view: SceneDebug) =>
   view.viewTiles ||
   view.cursorCard ||
   view.radiosityProbes
+
+/** The views `sceneDebugAsked` reads, filled again at each ask: none of it leaves the ask. */
+const asked = {} as SceneDebug
+
+/** Whether any view is shown by `settings` or the mode `mode`, read without making a record:
+ *  what the cache is kept up for (`../frame.ts`) and what the debug views' row wants
+ *  (`../../../modules/instruments/wanted.ts`), each image. */
+export const sceneDebugAsked = (settings: SceneDebugSettings, mode: DiagnosticMode) =>
+  sceneDebugShown(fillSceneDebug(asked, settings, mode))
 
 /** The words of the context buffer's header the tables read: everything before the dispatch arguments, then the groups of shadow traces. */
 export const CONTEXT_HEADER_READ_WORDS = CONTEXT_AT.args + 4 * CONTEXT_ARGS.shadowTraces + 1

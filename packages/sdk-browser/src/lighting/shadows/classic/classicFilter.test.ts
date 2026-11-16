@@ -9,7 +9,7 @@ import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { VSM_DEFAULT_SHADOWS } from '../vsm/mapSettings.ts'
 import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../vsm/projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import {
   CLASSIC_VEC4S,
   classicBiasWord,

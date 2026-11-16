@@ -5,6 +5,17 @@ components, each drawn at the level of detail its screen size asks and stitched 
 written in place by region, loaded and let go by distance. Its code is a family of its own
 (`terrain`), fetched by the first `create`: a page that makes no terrain downloads none of it.
 
+The terrain is a module, `terrain`, on by default, its grass a part, `grass`
+([Modules](modules.md)): `world.modules.set('terrain', false)` lets every terrain of the world go —
+its components, meshes, textures, collision, grass copies and frame steps —, each left in the scene
+with its heights and what was written into it, and built again as it was when the module is back
+on. While it is off, `terrain.create` and `terrain.grass` are refused before any code is fetched
+(`MODULE_OFF`), as `terrain.grass` alone is while its part is off
+(`world.modules.set('terrain', { grass: false })`); a saved scene read meanwhile keeps its terrains
+as read, and builds them when the module starts. Until then each is a placeholder node, which the
+terrain replaces at the start: a page that holds it looks the terrain up again after the start
+(by its name, `getObjectByName`).
+
 ```ts
 import { createWorld, terrain } from 'trillion3d'
 
@@ -65,7 +76,7 @@ turn or scale it as any node.
 | `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
 | `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
-| `dispose()`                                                           | Lets every component go and leaves the world; `destroy()` leaves it alike.                            |
+| `dispose()`                                                           | Lets every component go and leaves the world, its grass ending with it; `destroy()` leaves it alike.  |
 
 A write outside the terrain, with values of another length, or with a height or an offset that is no
 finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
@@ -229,8 +240,8 @@ A variety whose model can be copied no more — destroyed, or found to stream by
 cell was read — is told once on the world's notices (`grass-variety-left-out`: `grass`, `variety`,
 `reason`) and left out, its copies let go; the rest of the grass grows on. `meadow.dispose()` lets
 every copy go, those standing and the outgrown ones waiting, and destroys `meadow.node`; a second
-call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass disposes
-itself at the next frame.
+call does nothing. Its terrain disposed or destroyed, or its node destroyed, the grass ends with
+it at once, whether the terrain module runs or not.
 
 ## Costs
 

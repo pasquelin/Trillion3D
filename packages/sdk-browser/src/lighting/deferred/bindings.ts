@@ -26,7 +26,7 @@ export const DEFERRED_BINDINGS = {
   /** What the screen probes left of the pixels' indirect light (`../bounce/screen/indirectWgsl.ts`): the
    *  bounce program's, a sampled texture read by load. */
   screenIndirect: 34,
-  /** The screen-space ambient occlusion the image drew (`../ao/frame.ts`): the opaque lit passes', a sampled
+  /** The screen-space ambient occlusion the image drew (`../../modules/ambientOcclusion/frame.ts`): the opaque lit passes', a sampled
    *  texture of one byte a pixel read by load, a stand-in where the image drew none. */
   ambientOcclusion: 35,
   /** What the fog reads past the light buffer (`DEFERRED_FOG_BINDINGS`): the sampler its cubemap and
@@ -38,7 +38,7 @@ export const DEFERRED_BINDINGS = {
    *  table, a texture of words read by load — the contract programs'. */
   lightFunctionAtlas: 43,
   /** The light shafts' occlusion mask the fog's inscattering is multiplied by
-   *  (`../../modules/sky/lightShafts/frame.ts`), a sampled texture read through `fogSampler`: the
+   *  (`../lightShafts/frame.ts`), a sampled texture read through `fogSampler`: the
    *  contract programs'. */
   fogLightShaft: 44,
   /** The sky light's cubes, their sampler, harmonics and the view's uniform (`DEFERRED_SKY_LIGHT_BINDINGS`). */
@@ -116,10 +116,10 @@ export const DEFERRED_BINDINGS = {
   screenIndirectClosures: 89,
   /** The short-range global illumination of every closure, the same: a sampled array of half floats, no fifth storage texture being bound. */
   screenShortRangeGiClosures: 90,
-  /** The indirect capsule shadows' factors (`../capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
+  /** The indirect capsule shadows' factors (`../../modules/shadows/capsuleShadows/host.ts`): a read-only storage buffer of bytes, one a pixel, 255 for light let through, read by load
    *  (`capsuleIndirectAt`); the indirect pass's of an image that casts them, a stand-in where it drew none. */
   capsuleIndirect: 79,
-  /** The light the sampled lighting leaves for the local lights' pass to add (`../manyLightsSampled/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */
+  /** The light the sampled lighting leaves for the local lights' pass to add (`../../modules/sampledLights/spatialWgsl.ts`, `ContractKey.sampled`): a sampled texture read by load, a stand-in where the image made none. */
   sampledLight: 81,
   /** The shadows the heterogeneous volumes cast, one read-only storage buffer of words (`beerShadowMapPack.ts`): the opaque lit passes' of a
    *  scene whose volumes cast shadows (`ContractKey.volumeShadow`), a one-word stand-in where the image built none. */

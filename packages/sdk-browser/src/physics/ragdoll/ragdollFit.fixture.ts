@@ -1,5 +1,5 @@
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import type { BrowserListOptions, BrowserSource } from '../../compiler/browserCompile.ts'
+import type { BrowserListOptions, BrowserSource } from '../../compiler/engine.ts'
 import { families } from '../../session/host/families.ts'
 
 /** What the compiler's fit was asked, and what it answers: the page's compiler stood in for by

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
-import { vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../../modules/shadows/kit.fixture.ts'
 import { edgeProofText, type EdgeProof } from './edgeProof.fixture.ts'
 import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { edgeWorld, LAYOUT, LOCAL, receiverOn, SUN } from './edgeWorld.fixture.ts'
@@ -211,7 +211,7 @@ test('a window the receiver’s own lift keeps lit is answered lit by the edge t
 
 // An occluder flat a hundredth of a depth unit over a flat receiver's plane, every texel of every tile: the window is in
 // umbra, answered from the bounds without a tap, and its occluder's distance — which the penumbra a sun's disk spreads
-// reads (`../denoise/penumbraWgsl.ts`) — is the taps' own, one unit of the light view's distance (`edgeWorld.fixture.ts`).
+// reads (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`) — is the taps' own, one unit of the light view's distance (`edgeWorld.fixture.ts`).
 test('a window the edge test answers in umbra holds its occluder at the tiles’ farthest depth: the taps’ distance', () => {
   const world = edgeWorld(1558, [0, 0], { still: ['occluder'], moving: ['none'] })
   const [tested, taps, flipped] = MODES.map(

@@ -1,4 +1,4 @@
-// The plan of the local fog volumes of a view (`./fog/localPlan.ts`): the order they are drawn in, the most a
+// The plan of the local fog volumes of a view (`../modules/fog/localPlan.ts`): the order they are drawn in, the most a
 // view draws, what is written of each into the block of the light buffer — none dropped for lying
 // outside the view, the culling pass lists them by tile (`fogLocalTiles.test.ts`) —, the view and
 // the tiling the block says, and the sky light's rows (`fogLocalRun.fixture.ts`).
@@ -7,10 +7,10 @@ import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
 import { localFogLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { LOCAL_FOG_FLAG, LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './fog/localLayout.ts'
-import { LOCAL_SKY_PROGRAM } from './fog/localPrograms.ts'
+import { LOCAL_SKY_PROGRAM } from '../modules/fog/kit.fixture.ts'
 import { localFogTiling } from './fog/localTiling.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from '../modules/sky/skyLight/layout.ts'
+import { HARMONICS_SET_VECTORS, HARMONICS_SETS } from '../modules/sky/kit.fixture.ts'
 import { DEFAULT_SETTINGS } from './fogVolumeRun.fixture.ts'
 import { EYE, VIEW, localSlots, overOf, placed, planSettings } from './fogLocalRun.fixture.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'

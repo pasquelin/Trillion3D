@@ -11,7 +11,7 @@ import {
   WPO_ROW_VELOCITY,
 } from '../types.ts'
 import { VOXEL_BRICK_CORNERS } from '../../../../sdk-core/src/page/voxelPage.ts'
-import { DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from '../../deformation/vertexWords.ts'
+import { DEFORM_VERTEX_WORDS, DEFORMED_FIELD } from './deformedVertexWords.ts'
 import { VOXEL_WGSL } from './voxelWgsl.ts'
 import { PAGE_UV_WGSL, PAGE_VERTEX_WGSL } from './pageWgsl.ts'
 import { LINE_CLIP_WGSL, LINE_DASH_WGSL } from './lineWgsl.ts'

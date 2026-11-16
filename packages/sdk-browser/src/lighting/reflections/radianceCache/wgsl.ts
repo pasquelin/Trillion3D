@@ -19,7 +19,7 @@ import { REFLECTING_PIXEL_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
 import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../trace/traceBindings.ts'
-import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../viewLayout.ts'
+import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../../rays/view/viewLayout.ts'
 
 /** The radiance cache's bindings in group 0, beside the trace's (`REFLECTION_TRACE_BINDINGS`): the screen probes' parameters, the cascades' uniform and
  *  table, the final maps, the raw ones' distances and the sky's share. */

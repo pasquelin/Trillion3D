@@ -1,6 +1,7 @@
 // A material's edit writes its one record (`follow`, `materialTable.ts`): the rows and items that
 // name it hold none of its values, and are written again only where what they read beside the
 // record moved — a flag, a resolve class, a fact the frame derives from its rows' surfaces.
+import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable, materialWord } from './materialTable.ts'

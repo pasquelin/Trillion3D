@@ -1,6 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
-import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { bounceAsked } from '../backend/state/bounce.ts'
+import { keepsBeautyChain, showsRaw } from '../../visibility/shader/shadeMode.ts'
+import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { heldSkyLight } from '../render/skyLightHeld.ts'
 
 /**
@@ -19,6 +20,12 @@ export function wantsContractLighting(rt: WebgpuPagesRuntime) {
 /** Whether the active view draws light: the contract's lighting, and the view's own switch. */
 export const litView = (rt: WebgpuPagesRuntime) =>
   wantsContractLighting(rt) && rt.views.active.overrides.lighting
+
+/** Whether the image shows the lit image as the lighting draws it — a lit view that paints no raw
+ *  values (`showsRaw`) —: what the air and the fog are laid over; the unlit view and the views that
+ *  paint raw values show neither. */
+export const litImageShown = (rt: WebgpuPagesRuntime) =>
+  wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
 
 /** The lamps the world declares, the simple ones counted: a scene with only those is lit and builds its lists. */
 export const lampCount = ({ lights: { store } }: Pick<WebgpuPagesRuntime, 'lights'>) =>
@@ -46,15 +53,18 @@ const skyLightLights = (rt: WebgpuPagesRuntime) => {
 
 /** Whether this image has what the bounce lights it with: a lamp, a sky light that lights it or a surface that gives light (`ShadeCensus.lights`), the
  *  reference's global illumination having no lamp term and lighting from emissive surfaces, or the probes one of them rigged, which stay. With none of them no
- *  probe is rigged, and no pixel would read one; nor where the rig was refused, for good. */
+ *  probe is rigged, and no pixel would read one; nor where the rig was refused (`reason`): for good where the device refused it, until
+ *  a later round of the code arrives where its round was refused (`askBounce`). */
 export const bounceHasLight = (rt: WebgpuPagesRuntime) =>
   !rt.bounce.reason &&
   !lamplessCapture(rt) &&
   (!!rt.bounce.probes || lampCount(rt) > 0 || skyLightLights(rt) || !!rt.vis.shadeCensus?.lights)
 
-/** Whether the probes the host wants are still to rig, in a view that draws light and has what they light it with. */
+/** Whether the probes the host wants are still to rig, in a view that draws light and has what they light it with: the bounce asked while its
+ *  module runs (`bounceAsked`), its code's readiness aside, so a module started after the first image rigs them while its images draw the
+ *  bounce off's (`WebgpuBounceState.waking`). */
 export const bounceRigOwed = (rt: WebgpuPagesRuntime) =>
-  rt.bounce.wanted && !rt.bounce.probes && litView(rt) && bounceHasLight(rt)
+  bounceAsked(rt) && !rt.bounce.probes && litView(rt) && bounceHasLight(rt)
 
 /** The probes this image works, and the lighting reads: those rigged (`bounceHasLight`), the bounce on, in a view that draws light. Probes read and not
  *  worked hold a light that was. */

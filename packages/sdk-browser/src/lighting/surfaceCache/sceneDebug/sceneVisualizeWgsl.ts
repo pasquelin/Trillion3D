@@ -9,18 +9,17 @@ import {
   lightReadDeps,
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
-import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/skyLight/read.ts'
+import { skyLightAfterTone, skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
 import { SKY_READ_WGSL } from '../../atmosphere/skyReadWgsl.ts'
 import { CACHE_WORDS_WGSL } from '../../bounce/cache/cacheWordsWgsl.ts'
 import { bounceBindingsWgsl } from '../../bounce/gridWgsl.ts'
-import { fieldMapReads } from '../../bounce/irradianceField/gatherWgsl.ts'
-import { FIELD_MAP_BORDER } from '../../bounce/irradianceField/mapsWgsl.ts'
+import { FIELD_MAP_BORDER, fieldMapReads } from '../../bounce/irradianceField/gatherWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../../bounce/tracedHitWgsl.ts'
 import { VIEW_RAY_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { surfaceHitBindingsFrom, surfaceHitWgsl, type SurfaceHitBindings } from '../hitWgsl.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { heightFogOverWgsl } from '../../reflections/rayLightWgsl.ts'
-import type { RayFogBindings } from '../../reflections/rayFog.ts'
+import type { RayFogBindings } from '../../rays/view/rayFog.ts'
 import { linearToSrgb } from '../../../../../math/src/wgsl/color.ts'
 import {
   isLayerMode,

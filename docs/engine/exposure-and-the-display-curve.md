@@ -9,7 +9,8 @@ to [0, 1] ([The tone table](the-display-finishing.md#the-display-finishing);
 - `world.toneMapping`: `'filmic'` (default) or `'none'` (light as is) (`TONE_MAPPING_RANK`,
   `packages/sdk-core/src/scene/core/environment.ts`). Film-curve method: `tonemappingMethod`.
 
-**Automatic exposure** (`post/exposure/`). `exposureMethod` of `world.exposureSettings`
+**Automatic exposure** (the meter and the held exposure `post/exposure/`, the measure
+`modules/autoExposure/`). `exposureMethod` of `world.exposureSettings`
 (`packages/sdk-core/src/contracts/exposureOptions.ts`):
 
 - `'histogram'` (default): bins log2 luminance of scene half-size image texels into 64 buckets over
@@ -20,7 +21,7 @@ to [0, 1] ([The tone table](the-display-finishing.md#the-display-finishing);
 - `'basic'`, cheaper:
   - Scene chain (`createSceneChain`; finishing begins on it, `beginFinishScene`): half-size, then
     quarter-size, each 4 × 4 mean; setup
-    (`basicSetup`, `post/exposure/basicWgsl.ts`): quarter-size texel (÷ pre-exposure) as log
+    (`basicSetup`, `modules/autoExposure/basicWgsl.ts`): quarter-size texel (÷ pre-exposure) as log
     luminance, floor 0.0001, −10..20 stops.
   - Four more 4 × 4-mean levels reach 1/64 image per axis; one 256-lane workgroup sums that grid
     (`laneRange`), texel weight = metering mask (min 0.05, 1 with no mask) ×
@@ -28,6 +29,14 @@ to [0, 1] ([The tone table](the-display-finishing.md#the-display-finishing);
 - `'manual'`: measures nothing; camera's exposure, below.
 
 All methods share speeds, transition, range, bias, compensation curve, jumps.
+
+The measure is the automatic exposure module's (`world.modules`, `autoExposure`, on by default;
+[Modules](modules.md)): its code, the `autoExposure` family, is fetched by the first image whose
+exposure is measured, its programs swapped in after the session's first image — the image shown at
+the exposure the CPU knows over its pre-exposure until they land; while the code is absent (its
+round refused or paused), the exposure is held as `'manual'` holds it. Off, nothing is measured whatever
+`'auto'` and `exposureMethod` say: the exposure is held as `'manual'` holds it, to the word, and the
+settings stay as written. The meter, the held exposure and the pre-exposure stay the renderer's.
 
 **One exposure.** CPU reads it once per image: `beginPreExposure` takes held exposure
 (`heldExposureOf`: number or manual) or meter last readback (`gpu/core/readbackRing.ts`, a few
@@ -86,7 +95,7 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   write, `preExposedClipped(rgb)`: term × pre-exposure first, colour then held to 32256. Writers:
   lit-image base pass (`lighting/deferred/colourPassWgsl.ts`), translucent layers
   (`blend/shader.ts`, `blend/transmission/transmitWgsl.ts`), particles
-  (`particles/gpu/particlesWgsl.ts`), clouds (`modules/sky/clouds/traceWgsl.ts`, `composeWgsl.ts`), fog (`lighting/fog/fogPass.ts`), sky (`lighting/atmosphere/skyWgsl.ts`).
+  (`modules/particles/gpu/particlesWgsl.ts`), clouds (`modules/sky/clouds/traceWgsl.ts`, `composeWgsl.ts`), fog (`lighting/fog/fogPass.ts`), sky (`lighting/atmosphere/skyWgsl.ts`).
 - Rescaled by pre-exposure ratio between images: temporal history (`historyRead`), fog volume cells,
   clouds' history (`sampleHistoryLight`), last lit image of reflections and screen probes
   (`ReflectionView.radiance.w`); previous kept (`PreExposure.previous`); temporal pass reads
@@ -106,7 +115,7 @@ Stops added to exposure by scene brightness. Keys by EV100; linear, constant or 
 between, extrapolated each side; baked into 64 half-float samples of `2^compensation` over EV100
 -10 to +20 (`exposureCurveTable`, `meter.ts`). Update reads it at frame mean luminance, before range
 holds it: `ev = log2(mean / 0.18)`, table place `(ev + 10) · 63 / 30` clamped, two neighbours mixed
-(`post/exposure/curveWgsl.ts`), multiplies exposure bias by factor (`meterWgsl.ts`, `adapt`).
+(`modules/autoExposure/curveWgsl.ts`), multiplies exposure bias by factor (`meterWgsl.ts`, `adapt`).
 
 **Film curve** (`lighting/filmCurveWgsl.ts`, constants `filmCurveConstants.ts`): baked
 into the tone table for `'filmic'`. Order: sRGB radiance → film wide gamut, saturated colour widening, blue correction,

@@ -4,7 +4,7 @@
 // the lit cells, and those whose uniform corners lose more than a 256th, more than an eighth, of their weight to it. Said in one line.
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import type { Engine } from './vanPoseProbe.ts'
 import { imageGroupsOf, integrationOf } from './vanPick.ts'
 
@@ -44,7 +44,7 @@ let made: Census | undefined
 
 /** Counts the image's cells (`CENSUS_WGSL`) from what it left, in one submit after its work, uncounted: its line, or why it counted none. */
 export async function readCensus(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
 ): Promise<string> {

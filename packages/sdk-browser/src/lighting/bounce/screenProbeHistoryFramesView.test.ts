@@ -3,8 +3,7 @@
 // given in place of a pixel's words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { IMAGE_READS } from './screen/imageReads.fixture.ts'
-import { screenProbeFlags } from './screen/modeFlags.ts'
+import { IMAGE_READS, screenProbeFlags } from '../../modules/bounce/kit.fixture.ts'
 import { SCREEN_PROBE_FLAGS as F } from './screen/screenProbeLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { DIAGNOSTICS } from '../../../../sdk-core/src/diagnostic/views.ts'

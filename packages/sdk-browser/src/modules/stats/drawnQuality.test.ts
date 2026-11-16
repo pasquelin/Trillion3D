@@ -4,12 +4,12 @@
 // engine's own `world.quality` when the report is made, never at a tick.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
 import {
   QUALITY_GROUPS,
   type QualityGroup,
 } from '../../../../sdk-core/src/runtime/renderSettings.ts'
-import type { QualityBenchmark } from '../../session/world/benchmarkSource.ts'
+import type { QualityBenchmark } from '../benchmark/engine.ts'
 import { quality } from '../../session/world/quality.fixture.ts'
 import { drawnQuality } from './drawnQuality.ts'
 import { mounted } from './panel/mounted.fixture.ts'

@@ -7,7 +7,7 @@ import {
   DEFERRED_SKY_LIGHT_BINDINGS,
 } from './bindings.ts'
 import { cloudShadowLayoutEntries } from '../atmosphere/cloudShadowRead.ts'
-import { skyLightReadLayoutEntries } from '../../modules/sky/skyLight/read.ts'
+import { skyLightReadLayoutEntries } from '../../modules/sky/read/engine.ts'
 import { lightFunctionLayoutEntry } from '../lightFunction/bindings.ts'
 import { lightProfileLayoutEntries } from '../lightProfile/profileBindings.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
@@ -221,7 +221,7 @@ export const oneLightLayoutEntries = (
   ),
 ]
 
-/** The strands' samples' lighting (`../../hair/hairLightWgsl.ts`): the local lights' group and the clouds' shade, which the
+/** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' group and the clouds' shade, which the
  *  suns of a cell are lit with. */
 export const hairLayoutEntries = (
   lobes: boolean,

@@ -1,4 +1,4 @@
-import { disposeWaterTargets } from '../../blend/water/waterTargets.ts'
+import { disposeWaterTargets } from '../../modules/water/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { WebgpuRunState } from '../backend/state/run.ts'
 import { disposeEntryCorners } from '../../blend/transparent/entryCorners.ts'

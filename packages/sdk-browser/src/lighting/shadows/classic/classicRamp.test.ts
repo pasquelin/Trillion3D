@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { F32_SCOPE } from '../../shaderRunF32.fixture.ts'
 import { vsmLayout } from '../vsm/layout.ts'
-import { vsmSunsProjectionWgsl } from '../vsm/projection/projectionWgsl.ts'
+import { vsmSunsProjectionWgsl } from '../../../modules/shadows/kit.fixture.ts'
 import { cascadeBiasInDistance, spotBiasInDistance } from './classicBias.fixture.ts'
 import { classicBiasWord } from './classicView.ts'
 

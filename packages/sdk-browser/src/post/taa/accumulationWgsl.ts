@@ -2,7 +2,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 
 /**
  * The engine's one temporal accumulation law, which every history it keeps reads — the reflections' history
- * (`../../lighting/reflections/temporalWgsl.ts`): a history holding the weight `held` takes a new
+ * (`../../modules/reflections/temporalWgsl.ts`): a history holding the weight `held` takes a new
  * sample of weight `weight` with the share `weight / min(held + weight, most)` — the exact weighted
  * mean of its samples while their weight is below `most`, then an exponential average of that
  * length — and holds `min(held + weight, most)` after it (`accumulationCount`); a sample of weight

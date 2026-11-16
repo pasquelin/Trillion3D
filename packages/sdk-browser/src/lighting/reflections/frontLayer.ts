@@ -17,7 +17,7 @@
  * The nearest of the fragments that do either is kept (its depth, `depth`); a device that holds fewer
  * colour bytes a sample than the lit layer's five targets take draws it in two passes, the base colour
  * in the second at depth equal (`FRONT_SPLIT_OUTPUTS`, `../../blend/frontStage.ts`). The trace answers the
- * front surface as the opaque one (`trace/trace.ts`), on its own grids (`grids`) and history, through the
+ * front surface as the opaque one (`../../modules/reflections/trace/trace.ts`), on its own grids (`grids`) and history, through the
  * view's resolved pixels after the opaque one; its last pass (`bilateralWgsl.ts`) writes its radiance
  * here (`traced`), both lobes' on a shared exponent. A forward fragment whose depth
  * is the front depth, in an image whose trace answered the front (`reflectionView.front.x`), reads its
@@ -31,7 +31,7 @@
  * Cost, for N pixels of the view, F transparent fragments drawn and T front pixels that reflect: the
  * front pass's 4N-byte depth copy, its N-texel clear of the Hi-Z front layer and its F fragments — the
  * base map's read, the material's where they reflect, no lighting —; the trace over the view, T pixels
- * traced, reused and accumulated as the opaque surface's (`trace/trace.ts`), the rest a flag load each; a
+ * traced, reused and accumulated as the opaque surface's (`../../modules/reflections/trace/trace.ts`), the rest a flag load each; a
  * forward fragment of the front layer, a depth texel and an 8-byte load. Worst case of
  * a fragment: a deeper one, the screen march (`reflectionScreenSteps` iterations) and the probes, no scene
  * ray. Floor: the opaque trace's own cost, on the T pixels the reflecting transparents cover.
@@ -221,14 +221,15 @@ function createFrontSurface(device: GPUDevice, width: number, height: number): F
   }
 }
 
-/** `texture` at the view's size, the texel it replaces retired after the frame, and the bytes it adds:
- *  `bytes`, or a texel of its format a pixel past the one it had. */
+/** `texture` at the view's size, the one it replaces retired after the frame, and the bytes it adds:
+ *  `bytes`, or a texel of its format for each pixel it holds past the ones the replaced texture held. */
 function growFront(
   device: GPUDevice,
   size: { width: number; height: number },
   texture: GPUTexture,
   remake: () => GPUTexture,
-  bytes = (size.width * size.height - 1) * texelBytesOf(texture.format),
+  bytes = (size.width * size.height - texture.width * texture.height) *
+    texelBytesOf(texture.format),
 ) {
   if (holds(size, texture)) return { texture, bytes: 0 }
   retire(device, texture)
@@ -250,7 +251,7 @@ function growFrontHeld(
     const n = growFront(device, size, held.normals, () =>
         frontTexture(device, FRONT_OUTPUT.normal.format, attached(), [width, height]),
       ),
-      // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`manyLightsSampled/frontLightWgsl.ts`).
+      // Twice the view tall while the sampled lighting lights the layer: its light lies in the second half (`modules/sampledLights/frontLightWgsl.ts`).
       tracedSize = { width, height: outputs > 2 ? height * 2 : height },
       t = growFront(device, tracedSize, held.traced, () =>
         createFrontTraced(device, [tracedSize.width, tracedSize.height]),
@@ -294,6 +295,39 @@ function growFrontHeld(
       width * height * (2 * texelBytesOf(SURFACE_FORMATS[0]!) + texelBytesOf(SURFACE_FORMATS[3]!)) +
       frontTileBytes(width, height)
   }
+}
+
+/** The traced radiance `held` holds past the view's `size` (`growFrontHeld`, the sampled lighting's half) made a texel again, retired
+ *  with the image that may still name it, its bytes taken off `bytes` (`FrontLayer.releaseLit`). Whether it held it. */
+function releaseFrontLit(
+  device: GPUDevice,
+  size: { width: number; height: number },
+  held: FrontHeld,
+  bytes: { targetBytes: number },
+) {
+  const { traced } = held
+  if (traced.height <= size.height) return false
+  retire(device, traced)
+  held.traced = createFrontTraced(device, [1, 1])
+  held.views.traced = held.traced.createView()
+  const freed = (traced.width * traced.height - 1) * texelBytesOf(FRONT_TRACED_FORMAT)
+  bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
+  return true
+}
+
+/** The front surface's grids `held` holds past a texel (`growFrontHeld`) made a texel again, retired
+ *  with the image that may still name them, their bytes taken off `bytes` — the traced reflections
+ *  module's stop: the next pass that writes the reflecting surface makes them again. Whether it
+ *  held them. */
+function releaseFrontGrids(device: GPUDevice, held: FrontHeld, bytes: { targetBytes: number }) {
+  const { grids } = held
+  const [width, height] = grids.pixels
+  if (width * height <= 1) return false
+  retire(device, grids)
+  held.grids = createReflectionGrids(device, LABEL, [1, 1])
+  const freed = gridBytes(width, height) - gridBytes(1, 1)
+  bytes.targetBytes = Math.max(0, bytes.targetBytes - freed)
+  return true
 }
 
 /** The front pass's attachments: one per output (`FRONT_OUTPUT`), the pass descriptor over the depth copy, and each `FrontOutputs`' attachments in its outputs' order;
@@ -462,6 +496,19 @@ function frontPasses(
     /** The anisotropic and clear-coat lobes of the layer, the target the lit pixel's statements read. */
     get lobesView() {
       return held.views.lobes
+    },
+    /** The sampled lighting's light of the layer given back (its module's stop): the traced radiance,
+     *  twice the view tall while that lighting lights the layer (`growFrontHeld`), made a texel again,
+     *  retired with the image that may still name it and its bytes taken off `bytes` — the next pass
+     *  that writes the lit layer makes it again, read from nothing, so no light of before the stop is
+     *  read after a start. Whether it held it. */
+    releaseLit(bytes: { targetBytes: number }) {
+      return releaseFrontLit(device, size, held, bytes)
+    },
+    /** The front surface's grids given back (the traced reflections module's stop,
+     *  `releaseFrontGrids`), their bytes taken off `bytes`. Whether it held them. */
+    releaseGrids(bytes: { targetBytes: number }) {
+      return releaseFrontGrids(device, held, bytes)
     },
     dispose() {
       destroyHeld(held)

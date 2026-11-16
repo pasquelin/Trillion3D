@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import { SURFACE_COLOUR_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createDeferredLighting } from './deferred.ts'
 import { recorder } from './recorder.fixture.ts'

@@ -2,6 +2,7 @@
 // cluster (`exactPrimitive`, `rootPage`), drawn in the opaque pass or the blended one, wearing a plain
 // surface or one whose graph reads the world's time in a vertex offset, a cutout or a colour; and
 // their lights — a sun, a lamp near the main view, distant lamps each seen by one view alone.
+import '../materials/graph/compilerHeld.fixture.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Group, type Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -95,6 +96,17 @@ function clocked(output: ClockedOutput) {
   return G.standardSurface({ graph: g, maxWorldPositionOffset: 0.3, opacityMaskClipValue: 0.5 })
 }
 
+/** A single-layer water surface: a surface is water only where its graph wires a water output
+ *  (`isWaterGraph`) — the model's name alone draws a plain translucent layer —; a colour and the
+ *  scattering of its volume wired, as the engine's shader texts' water is
+ *  (`../gpu/core/engineShaders.blend.fixture.ts`). */
+function water() {
+  const g = material.graph('surface')
+  g.output('baseColor', g.constant(0.1, 0.3, 0.5))
+  g.output('scatteringCoefficients', g.constant(0.01, 0.02, 0.03))
+  return G.standardSurface({ graph: g, transparent: true, opacity: 0.8 })
+}
+
 /** The members the grid's scenes draw from, by role. */
 export const MEMBERS = {
   /** The floor, facing the main view, under every caster. */
@@ -122,11 +134,7 @@ export const MEMBERS = {
   water: () => ({
     name: 'water',
     corners: [-2, -2, 0.1, 2, -2, 0.1, 0, 2, 0.1],
-    surface: G.standardSurface({
-      shadingModel: 'singleLayerWater',
-      transparent: true,
-      opacity: 0.8,
-    }),
+    surface: water(),
     blend: true,
   }),
   /** A member behind the main view, both its faces drawn, in a page view looking back

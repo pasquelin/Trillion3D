@@ -19,15 +19,19 @@ import { createWhyRecord, stampCause } from './record.ts'
 import { openWhy } from './window.ts'
 import { CAUSE, DRAWN_BECAUSE, WHY_CAUSES } from './names.ts'
 import { worldDiagnostic } from '../../session/world/handles.ts'
-import { applySkyToRuntime, skyStateOf } from '../../frame/render/encodeCloudsSky.ts'
+import { applySkyToRuntime, skyStateOf } from '../../modules/sky/kit.fixture.ts'
 import { SCENE, word } from '../../frame/render/skyFollow.fixture.ts'
-import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { skyAtQuality } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
 import { taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { stochasticPhase } from '../../post/taa/frameState.ts'
+import { families } from '../../session/host/families.ts'
 
 installGpuGlobals()
+// The clouds' drift a quiet view is drawn again for is the sky's code's (`cloudsMoved`), read
+// through its family.
+await families.sky.load()
 
 /** A role's counts with none of any name. */
 const NONE = { verdicts: {}, reasons: {}, terms: {}, causes: {} }

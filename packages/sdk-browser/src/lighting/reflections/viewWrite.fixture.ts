@@ -1,6 +1,6 @@
 // The view uniform's writer over a fake device, for the tests of what each image writes (`viewWrite.test.ts`,
 // `viewLanes.test.ts`).
-import { REFLECTION_VIEW_WORDS } from './viewLayout.ts'
+import { REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { heldImage } from './heldImage.fixture.ts'
 import { createReflectionViewWriter, type ReflectionFrame } from './viewWrite.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'

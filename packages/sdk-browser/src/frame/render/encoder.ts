@@ -1,15 +1,11 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
-import { sampledDebugSubmitted } from '../../lighting/manyLightsSampled/debug/frame.ts'
-import { translucencyVolumeDebugSubmitted } from '../../lighting/translucency/debug.ts'
-import { sceneDebugSubmitted } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
-import { subsurfaceDebugSubmitted } from '../../lighting/subsurface/frame.ts'
+import { slotsSubmitted } from '../slots/run.ts'
 import { oitDebugSubmitted } from '../../blend/oit/oitDebug.ts'
-import { oitSubmitted } from '../../blend/oit/oitResources.ts'
 import {
   cardCaptureDropped,
   cardCaptureSubmitted,
 } from '../../lighting/surfaceCache/capture/cardRequests.ts'
-import { vsmImageDropped, vsmSubmitted } from '../../lighting/shadows/vsm/frame/vsmFrameEnd.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import {
   commitSubmitted,
@@ -29,6 +25,7 @@ import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { imageRan, stepShown } from '../loop/imageDelay.ts'
+import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
  *  (`../../diagnostic/time/gpu/encoder.ts`), never a capture's; `timed` false makes a plain one (a cut no image follows). It is open until its maker submits (`submitPart`, `submitColorCopy`) or drops it (`abandonPart`):
@@ -143,9 +140,11 @@ function takeImage(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEn
 }
 
 /** Whether this image's texture feedback is read back: not a capture's, nor an image without the
- *  target — a scene that wears no texture, the feedback A/B's arm without it. The reduction, its
- *  copy and the readback's mapping all ask it. */
-const feedbackPublished = (rt: WebgpuPagesCore) => !rt.capture.capturing && !!rt.gpu.feedbackView
+ *  target — a scene that wears no texture, the feedback A/B's arm without it —, nor one of a
+ *  session that streams nothing (`texturesStream`), whose programs may still write the target until
+ *  those that write none land. The reduction, its copy and the readback's mapping all ask it. */
+const feedbackPublished = (rt: WebgpuPagesCore) =>
+  !rt.capture.capturing && !!rt.gpu.feedbackView && texturesStream(rt)
 
 /** The image's own command buffer when one is open, a fresh one otherwise. */
 const createRenderEncoder = (rt: WebgpuPagesCore, device: GPUDevice) =>
@@ -224,7 +223,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
-    () => vsmImageDropped(rt),
+    () => shadowsCode()?.vsmImageDropped(rt),
     () => dropHeld(rt, dropped),
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
@@ -245,8 +244,10 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
  *  counts of a sampled image, the transparents' verdict counts (`verdictRead.ts`), the texture
  *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucency volume's own cache's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
- *  (`../../particles/gpu/poolCount.ts`), the reflections' counters
- *  (`../../lighting/reflections/census.ts`) and the shadow pages. */
+ *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
+ *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
+ *  (`slotsSubmitted`), the sampled lighting's debug counts and the debug views' readbacks among
+ *  it. */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.vis.voxelSteps?.submitted()
   rt.vis.gpuRaster?.tessellation?.losses.submitted()
@@ -258,14 +259,10 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
   cardCaptureSubmitted(rt.run)
-  sampledDebugSubmitted(rt)
-  translucencyVolumeDebugSubmitted(rt)
-  subsurfaceDebugSubmitted(rt)
-  sceneDebugSubmitted(rt)
+  slotsSubmitted(rt)
   hzbOcclusionSubmitted(rt)
-  vsmSubmitted(rt)
+  shadowsCode()?.vsmSubmitted(rt)
   oitDebugSubmitted(rt)
-  oitSubmitted(rt.gpu)
   distanceFieldsSubmitted(rt)
 }
 

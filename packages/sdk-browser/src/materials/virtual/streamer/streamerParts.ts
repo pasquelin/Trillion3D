@@ -5,7 +5,7 @@ import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import type { FrameClock } from '../../../geometry/integration/frameBudget.ts'
 import type { WebgpuTileAtlas } from '../atlas/atlasTypes.ts'
 import { createTileSources } from '../sources/sources.ts'
-import type { createTileRequests } from '../requests.ts'
+import type { createTileRequests } from '../../../modules/virtualTextures/engine.ts'
 import { HEADERS_SWITCHED, HEADERS_WRITTEN, samplingHeaders } from '../sampling/samplingHeaders.ts'
 import { textureJournals } from '../../../../../sdk-core/src/texture/writes.ts'
 import type { createTileCounters } from '../counters.ts'
@@ -35,9 +35,6 @@ export type TileStreamerOptions = {
   /** The session's one main-thread clock (`WebgpuPagesRuntime.clock`): a pass is a stage of it,
    *  after the arrivals, and stops where the frame's share or its own ceiling is spent. */
   clock: FrameClock
-  /** The CPU's clock a pass is timed on, apart from `clock`, which a session on a fixed time step
-   *  stands: the engine's (`cpuNow`) unless a test drives it. */
-  now?: () => number
   onFailure: (phase: string, error: unknown) => void
   /** A picture changed size: its tiles were laid out at the old one (`../sources/sources.ts`). */
   onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
@@ -49,6 +46,11 @@ export type TileStreamerOptions = {
   /** How the streamed textures are read (`StreamedFiltering`), read each image: every header is
    *  written again when it moves. */
   filtering: () => StreamedFiltering
+  /** Whether the session streams its textures (the virtual textures module's word,
+   *  `../../../modules/virtualTextures/session/streams.ts`, `texturesStream`), read at each pass and
+   *  warm-up ask: while it does not, a pass serves no tile and a warm-up asks none. Absent, it
+   *  streams. */
+  streams?: () => boolean
 }
 
 /** The colour and data atlases of a streamer; `clock` is read when the feedback reduction stamps. */
@@ -136,7 +138,7 @@ export function createSamplingFollow(
 /**
  * Whether every tile of slot `slot` of the `kind` atlas resides at the level whose side matches
  * `pixels`, those that do not asked for the next pass beside the feedback, within what a pass
- * takes (`../requests.ts`, `ask`): what the warm-up of an HLOD actor not drawn yet asks
+ * takes (`../../../modules/virtualTextures/requests.ts`, `ask`): what the warm-up of an HLOD actor not drawn yet asks
  * (`../../../frame/prepare/hlodWarm.ts`). Read once per image `frame` and level. A retired texture
  * or a level of the tail — always resident (`../tails.ts`) — is warm.
  */

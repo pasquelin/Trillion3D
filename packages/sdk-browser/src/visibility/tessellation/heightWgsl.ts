@@ -2,7 +2,7 @@ import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 
 /**
  * THE HEIGHT OF A DISPLACEMENT WHERE A GRAPH GIVES IT: `diceHeight`, the one read of the height at a
- * point the dicing makes (`diceVertex`, `diceSetupWgsl.ts`), in place of the height map's where the
+ * point the dicing makes (`diceVertex`, `../../modules/displacement/diceSetupWgsl.ts`), in place of the height map's where the
  * row's displacement record names a graph (`DisplacementRecord.map.z`, the material's rank in `.w`):
  * the graph's `displacement` output, evaluated for the surface of that rank at the point's coordinate
  * and footprint (`displacementValue`, `../shader/maskGraphWgsl.ts`). A surface whose record names a

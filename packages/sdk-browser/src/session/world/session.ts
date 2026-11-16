@@ -1,14 +1,10 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
-import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/modules/particles/engine.ts'
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { BeforeFrameInfo } from './frames/frames.ts'
-import type { WorldClock } from './frames/worldClock.ts'
 import type { ViewRect, ViewSight } from './views.ts'
-import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
 import type { ImageWait } from './readiness.ts'
@@ -27,23 +23,34 @@ type Access = {
   views?: () => readonly ViewSight[]
   mainRect?: () => ViewRect | undefined
   /** Its parts (`worldParts.ts`): what the fields family reads and writes a world's settings and
-   *  running physics by name through (`worldPartsOf`). */
+   *  running physics by name through (`worldPartsOf`), and declares the measurement's particle
+   *  pools in (`attachParticles`). */
   parts?: WorldParts
 }
-/** What the world holds for every session it opens (`switches.ts`). */
-type Held = { particles: ParticlePool[] }
-const worlds = new WeakMap<object, Access & Held>()
-/** Each world by its scene: what a saved scene read into it makes its terrains in. */
+const worlds = new WeakMap<object, Access>()
+/** Each world by its scene, until the world is disposed: what a saved scene read into it makes its
+ *  terrains in, and what a ragdoll's fit on a node under it reads the compiler module of. */
 const scenes = new WeakMap<object, object>()
 
-export const registerWorld = (world: object, access: Access, held: Held) => {
-  worlds.set(world, { ...access, particles: held.particles })
+export const registerWorld = (world: object, access: Access) => {
+  worlds.set(world, access)
   const scene = (world as { scene?: object }).scene
   if (scene) scenes.set(scene, world)
 }
 
-/** The world whose scene `scene` is, none for a scene of no world. */
+/** The world whose scene `scene` is, none for a scene of no world or of a world disposed. */
 export const worldOfScene = (scene: object) => scenes.get(scene)
+
+/** The words on its modules of the world whose scene `scene` is (`world.modules`), which a call that
+ *  needs a module is refused by (`refuseModuleOff`): none for a scene of no world or of a world
+ *  disposed. */
+export const moduleWordsOfScene = (scene: object) =>
+  (scenes.get(scene) as World | undefined)?.modules
+
+/** Forgets the world whose scene `scene` is, as that world is disposed: its scene names no world
+ *  from then on (`worldOfScene`), so what reads a node's world takes it as a scene of no world —
+ *  never the modules of a world gone, which read off and could never be switched on. */
+export const forgetScene = (scene: object) => void scenes.delete(scene)
 
 /** `session`, the one drawing a world now; none — a world that draws nothing yet — is refused by
  *  name, a `headless` world's for that reason (`HeadlessParts.refusal`): no object added, no wait,
@@ -71,59 +78,14 @@ export async function readySessionOf(world: object) {
   return sessionOf(world)
 }
 
-/** The hooks of a world a pool is stepped by: its frame hooks and its request for a frame. */
-export interface PoolHooks {
-  /** The world's quality, whose effects level a pool's rate spawns its share at. */
-  quality: { get(group: 'effects'): QualityLevel }
-  /** The world's clock, whose pause stands the pool's (`ParticlePool.held`). */
-  clock: Pick<WorldClock, 'paused' | 'onChange'>
-  beforeFrame(hook: (frame: BeforeFrameInfo) => void): () => void
-  onFrame(hook: () => void): () => void
-  invalidate(): void
-}
-
-/** Steps `pool` on the GPU at every frame a world draws, its time advanced by the world's frames:
- *  the world's own loop draws on while the pool moves, a world its page leads at each `render()`.
- *  `pools` are the world's held pools. Returns the remover. A pool is attached once. A `headless`
- *  world (`worldParts`) draws nothing: its pools step with its ticks, and the code that draws them
- *  is never fetched. */
-export function attachPool(
-  pools: ParticlePool[],
-  world: PoolHooks,
-  pool: ParticlePool,
-  headless: boolean,
-) {
-  if (pools.includes(pool)) throw new Error('PARTICLES_ATTACH: attached already')
-  pools.push(pool)
-  // Started now: the next frame, which draws the pool, waits for it.
-  if (!headless) families.particles.get()
-  const { clock } = world
-  pool.held = clock.paused
-  const stops = [
-    // Paused or resumed, the world's clock stands the pool's or starts it again: no frame pays it.
-    clock.onChange(() => void (pool.held = clock.paused)),
-    world.beforeFrame(({ delta }) => {
-      // Read only where the pool spawns a share of its rate by it.
-      if (pool.spawn.qualityShare) pool.effects = world.quality.get('effects')
-      pool.advance(delta)
-    }),
-    world.onFrame(() => pool.moving && world.invalidate()), // after every hook's emission
-  ]
-  world.invalidate()
-  return () => {
-    for (const stop of stops) stop()
-    const at = pools.indexOf(pool)
-    if (at >= 0) pools.splice(at, 1)
-    world.invalidate() // the next image gives the pool's buffers back
-  }
-}
-
-/** `attachPool` for a made world, the measurement entry's way in: a pool of its own; a headless
- *  world's by its parts, the world holding no such member. */
+/** A pool of its own declared in a made world's particles, the measurement entry's way in
+ *  (`createParticleSet`): attached to the world's frames while its particles module runs, held
+ *  declared while it is off, its frames asked through the world's `invalidate`, which notes
+ *  `CAUSE.invalidate` (`world.diagnostic.why`). Returns the remover. */
 export function attachParticles(world: World, pool: ParticlePool) {
-  const held = worlds.get(world)
-  if (!held) throw new Error('PARTICLES_ATTACH: no world')
-  return attachPool(held.particles, world, pool, !!held.parts?.headless)
+  const particles = worlds.get(world)?.parts?.particles
+  if (!particles) throw new Error('PARTICLES_ATTACH: no world')
+  return particles.declare(pool, world.invalidate)
 }
 
 /** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws

@@ -1,14 +1,16 @@
 import { createCopyMoves, type CopyMoves } from '../../../placement/copyMoves.ts'
 import type { SessionCoplanar } from '../../../placement/coplanar/sessionCoplanar.ts'
 import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
-import type { DeformationCompute } from '../../../deformation/compute.ts'
-import type * as DeformationCode from '../../../deformation/deformationCode.ts'
-import type { DeformedEntries } from '../../../deformation/blendedRows.ts'
-import type { SessionDeformation } from '../../../deformation/session.ts'
+import type {
+  DeformationCode,
+  DeformationCompute,
+  DeformedEntries,
+  SessionDeformation,
+} from '../../../modules/deformation/engine.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import { SHADE_UNIFORM_WORDS } from '../../../visibility/shader/request.ts'
 import type { GpuHiz } from '../../../visibility/hiz/gpu/types.ts'
-import type { ReflectionPipelines } from '../../../lighting/reflections/reflectionStages.ts'
+import type { ReflectionPipelines } from '../../../modules/reflections/engine.ts'
 import type { GpuRaster } from '../../../visibility/raster/raster.ts'
 import { MAX_DRAW_SLOTS } from '../../../visibility/bins/contract.ts'
 import type { BinStages, GpuBins } from '../../../visibility/bins/bins.ts'
@@ -41,11 +43,12 @@ import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geomet
 /** GPU resources of the visibility-buffer path: raster and shade pipelines, their bind groups, the
  *  concatenated geometry, the page table and the material atlases. */
 export interface WebgpuVisState {
-  /** Deformation's code, loaded by a session that deforms (`../../../deformation/prepare.ts`). */
+  /** Deformation's code, loaded by a session that deforms
+   *  (`../../../modules/deformation/prepare.ts`). */
   deformationCode?: typeof DeformationCode
   deformationCompute?: DeformationCompute
   pooledDeformation?: { table: GPUBuffer; count: number }
-  /** The transparent clusters' deformation rows (`../../../deformation/blendedRows.ts`). */
+  /** The transparent clusters' deformation rows (`../../../modules/deformation/blendedRows.ts`). */
   deformedEntries?: DeformedEntries
   /** An opaque cluster has shown a surface as-is: the image's flags are read (`../../../geometry/clusters/infoWrite.ts`). */
   asIsShown: boolean
@@ -79,7 +82,7 @@ export interface WebgpuVisState {
    *  (`timeReadOf`) their clusters wear (`../../../geometry/clusters/clusterResidency.ts`,
    *  `rasterClocksOf`), those one placement of which the maps draw — not parked
    *  (`../../../geometry/clusters/shownPrimitives.ts`): what the shadow maps draw of them moves with,
-   *  read by the distant lights' watch (`../../../lighting/shadows/vsm/frame/distantFollow.ts`). */
+   *  read by the distant lights' watch (`../../../modules/shadows/vsm/frame/distantFollow.ts`). */
   casterClocks: PresentClasses
   /** The clocks the last image's drawn clusters move with (`timeReadOf`), 0 for none: those the graphs of the classes the views draw
    *  read (`drawnClasses`, `readsTime`) and those the casters' raster outputs read (`casterClocks`) — a caster hidden while it casts
@@ -117,7 +120,9 @@ export interface WebgpuVisState {
   /** The keys of the graph classes the path tracer shades its hits with and the resolve may not hold (a blended surface's graph): kept from release while the tracer places them. */
   pathTracedClasses: readonly number[]
   gpuHiz: GpuHiz | undefined
-  /** The reflection's kernels (`../../../lighting/reflections/gpu.ts`), made with the Hi-Z. */
+  /** The reflection's trace kernels, made by the traced reflections' code with the Hi-Z at the
+   *  preparation (`makeReflectionKernels`), else asked by it once it arrived (`askReflectionKernels`,
+   *  `../../../modules/reflections/reflectionStages.ts`): none before. */
   reflectionPipelines: ReflectionPipelines | undefined
   /** The visibility buffer both rasters write and the software raster
    *  (`../../../visibility/raster/raster.ts`). */

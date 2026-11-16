@@ -108,7 +108,7 @@ export const withContactBend = (bindings: LightingBindings, key: ContractKey): L
 export const withVolumeShadow = (bindings: LightingBindings, key: ContractKey): LightingBindings =>
   key.volumeShadow ? { ...bindings, volumeShadow: DEFERRED_BINDINGS.volumeShadow } : bindings
 
-/** The strands' samples' lighting (`../../hair/hairLightWgsl.ts`): the local lights' bindings with the sun's distance-field
+/** The strands' samples' lighting (`../../modules/hair/hairLightWgsl.ts`): the local lights' bindings with the sun's distance-field
  *  shadow and the clouds' shade the suns of the cell are lit with, so that a strand reads what a surface reads; the masks
  *  bound at the shadows' ranks are the strands' own. */
 export const HAIR_LIGHT_BINDINGS: LightingBindings = {

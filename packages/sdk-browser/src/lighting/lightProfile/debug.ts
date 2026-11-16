@@ -1,10 +1,11 @@
 import { readLightProfileSetting } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { lightProfileAtlasAsked } from '../../modules/instruments/engine.ts'
 import {
   LIGHT_PROFILE_BLIT_PASS,
   LIGHT_PROFILE_DEBUG_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
-import { DEBUG_COLORS, debugColor } from '../../hair/debugLines.ts'
+import { DEBUG_COLORS, debugColor } from '../../diagnostic/see/debugLines.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -15,7 +16,10 @@ import {
   type OverlayRow,
 } from '../debugOverlay.ts'
 import { PROFILE_DEBUG_WGSL, profileDebugRect } from './debugWgsl.ts'
-import { PROFILE_ATLAS_FORMAT, type LightProfileDebugFigures } from './profileAtlas.ts'
+import {
+  PROFILE_ATLAS_FORMAT,
+  type LightProfileDebugFigures,
+} from '../../modules/lightProfiles/atlas/engine.ts'
 
 /** The compute pass that draws the atlas, once a device (the blit that lays it over the image is `../overlayBlit.ts`). */
 const program = autoKernel(LIGHT_PROFILE_DEBUG_PASS, PROFILE_DEBUG_WGSL, 'mainCs')
@@ -26,7 +30,7 @@ const overlay = createDebugOverlay({
   program,
 })
 
-/** Gives the debug view's resources back. */
+/** Gives the debug view's resources back; whether it held them. */
 export const disposeLightProfileDebug = overlay.dispose
 
 /** The figures of the atlas as rows of a name, its text and its colour, in the order the reference prints them. */
@@ -67,10 +71,7 @@ export function encodeLightProfileDebug(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  const asked =
-    readLightProfileSetting(rt, 'lightProfileAtlasDebug') ||
-    rt.run.diagnostic === 'light-profile-atlas'
-  if (!asked) return disposeLightProfileDebug(rt)
+  if (!lightProfileAtlasAsked(rt)) return void disposeLightProfileDebug(rt)
   const atlas = rt.lights.lightProfile?.atlas.debugFigures()
   if (!atlas) return
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {

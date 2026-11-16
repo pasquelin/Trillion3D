@@ -3,7 +3,9 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { viewKey } from '../backend/state/viewKey.ts'
-import type { GuideViewer } from '../../guides/guidePass.ts'
+import { guidesGate, type GuideViewer } from '../../modules/guides/engine.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import type { WebgpuGpuState } from '../backend/state/gpu.ts'
 import { frameRecord } from '../frameRecord.ts'
 
 /** The page's camera the drawn view looks through (`ViewCamera.drawnFrom`): whose own guides it
@@ -34,20 +36,37 @@ const drawnJitter = new Float64Array(2)
 /** The drawn view, as the pass reads it, rewritten each image. */
 const viewer: GuideViewer = frameRecord({ camera: undefined, key: {} })
 
+/** The sessions waiting for the guides' code to make their pass ahead (`madeAhead`), each once. */
+const awaitingCode = new WeakSet<WebgpuPagesRuntime>()
+
+/** The guides' code came for `rt`, which asked it with no guide shown: its pass made at once, its
+ *  pipeline started ahead of a show — no image follows the code's arrival in a still view —, for a
+ *  session still open (`askGuidePass`). Captures nothing: the family holds the session weakly. */
+function madeAhead(rt: WebgpuPagesRuntime) {
+  awaitingCode.delete(rt)
+  const device = rt.gpu.device
+  if (device && !rt.run.lost && !rt.context.signal?.aborted) askGuidePass(rt, device)
+}
+
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
  *  holding a guide, shown or not, of any camera: its code fetched then, no frame waiting for it while
  *  every guide is hidden (`frameFamilies` waits for it once one is shown), and its pipeline started
  *  once it arrived, before a camera or a show draws one (`createGuidePrograms`; a world that holds
- *  none fetches none); asked once one is shown, the frames held where it has not landed — the last
- *  resort. A growth of its buffers the memory budget refuses is said by name (`onContentRefused`,
- *  `content-refused`). */
+ *  none fetches none) — made as the code lands where it was asked before it had (`madeAhead`) —;
+ *  asked once one is shown, the frames held where it has not landed — the last resort. None, and
+ *  nothing fetched, while the guides module is off (`guidesGate`). A growth of its buffers the
+ *  memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (!context.guides?.vertexCount) return
+  if (!context.guides?.vertexCount || guidesGate(context.guides)?.drawn === false) return
   // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides ??= families.guides
     .get()
     ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
+  if (!gpu.guides && !awaitingCode.has(rt)) {
+    awaitingCode.add(rt)
+    families.guides.waitArrival(rt, madeAhead)
+  }
   if (gpu.guides && context.guides.visibleInstances(viewerCamera(rt))) gpu.guides.askShown()
 }
 
@@ -78,4 +97,17 @@ export function encodeWebgpuGuides(
     viewer,
   )
   if (drawn) rt.run.gpuDrawCalls++
+}
+
+/** The guides module stopped (`Engine.releaseGuides`): the session's guide pass given back whole —
+ *  its programs, each packing's buffers and uniform, each view's depth of the foreground —, retired
+ *  so an image still being encoded that names them keeps them till it is submitted
+ *  (`../../gpu/core/frameRetire.ts`); made again by the first image that shows a guide once it
+ *  starts. Whether there was one: an image drawn since showed none where none was made. */
+export function releaseGuidePass(gpu: Pick<WebgpuGpuState, 'guides' | 'device'>) {
+  const pass = gpu.guides
+  if (!pass || !gpu.device) return false
+  gpu.guides = undefined
+  retire(gpu.device, { destroy: pass.dispose })
+  return true
 }

@@ -6,8 +6,7 @@ import assert from 'node:assert/strict'
 import { MOBILITY_MOVING, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { shadowRootCount } from './shadowRoots.ts'
-import { shadowRootBytes } from './rootWords.ts'
-import { CAST_STATE_WORDS } from './castChanges.ts'
+import { CAST_STATE_WORDS, shadowRootBytes } from './rowBuffers.ts'
 
 const ROOTS = 1000,
   /** Pages each placement holds. */

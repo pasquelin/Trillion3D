@@ -6,17 +6,14 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../materials/texture/shaderRule.fixture.ts'
 import type { WgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { F32_SCOPE } from '../shaderRunF32.fixture.ts'
-import {
-  PROJECTION_CODE,
-  PROJECTION_SCOPE,
-} from '../shadows/vsm/projection/projectionRun.fixture.ts'
-import { projectionKit } from '../shadows/vsm/projection/projectionKit.fixture.ts'
+import { createProjectionLight, writeProjectionLight } from '../../modules/shadows/kit.fixture.ts'
+import { PROJECTION_CODE, PROJECTION_SCOPE } from '../../modules/shadows/programs/kit.fixture.ts'
+import { projectionKit } from '../../modules/shadows/vsm/kit.fixture.ts'
 import {
   VSM_PROJECTION_HEADER_WORDS,
   VSM_PROJECTION_LIGHT_WORD,
   VSM_PROJECTION_LIGHT_WORDS,
 } from '../shadows/vsm/projection/projectionView.ts'
-import { createProjectionLight, writeProjectionLight } from '../shadows/vsm/frame/vsmPlan.ts'
 import type { LightRecord, V3 } from './lightReach.fixture.ts'
 
 type Reaches = (offset: V3, range: number, cosEdge: number, forward: V3, rect: boolean) => boolean

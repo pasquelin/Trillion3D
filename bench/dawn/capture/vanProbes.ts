@@ -7,7 +7,7 @@
 // stage's fade); then the integration's and the history's texels about the face pixel, and the
 // parameters. One kernel a slot over the view's own resources (`vanProbesReport.ts` decodes them).
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import {
   closeKernel,
   HIT_FIRST,
@@ -209,7 +209,7 @@ export type ScreenRead =
 /** Reads the window `ask` of the screen probes of `rt`'s view from what the image left, in one
  *  submit after its work, uncounted. */
 export async function readScreenProbes(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
   kernel: ScreenKernel,

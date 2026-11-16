@@ -12,7 +12,7 @@ import {
   PER_LIGHT_MASK_FORMAT,
   VSM_SUN_MASK_FORMAT,
 } from '../projection/maskFormat.ts'
-import type { EngineVsm } from './engineVsm.ts'
+import type { EngineVsm } from '../../../../modules/shadows/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.ts'
 
@@ -23,7 +23,7 @@ import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.t
 export interface VsmMaskNeeds {
   suns: number
   /** The suns trace no ray (`vsmSunOccluders`): their array holds past their layers the occluder's distance of each, which the
-   *  penumbra their disk spreads reads (`../denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
+   *  penumbra their disk spreads reads (`../../../../modules/shadows/vsm/denoise/penumbraWgsl.ts`); absent, it holds their shares alone. */
   occluders?: boolean
   onePass: boolean
   localLights: number
@@ -184,7 +184,7 @@ const fitsPerLight = (
 }
 
 /** The masks at the targets' size at least for `needs` at least — `exact` when the plan reserves them
- *  for every casting light (`reserveProjection`, `vsmBeside.ts`), the frame then drawing into as many as
+ *  for every casting light (`reserveProjection`, `../../../../modules/shadows/vsm/frame/vsmPlanSteps.ts`), the frame then drawing into as many as
  *  its own lights take —, made whole or not at all (`constructGpuResources`). Each of its textures that
  *  still serves is kept. Their texels are read at the pixel's own coordinates, so views of other shapes
  *  drawn in turn (`world.addView`) share the largest. */

@@ -20,10 +20,9 @@ import {
 } from '../../../../../bench/oracles/browser/mat4HoistOracle.ts'
 import { linearPartDeterminant } from '../../../../math/src/matrix/matrix4.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { buildTessellationTable } from '../tessellation/table/build.ts'
+import { buildTessellationTable, CHILDREN_WGSL } from '../../modules/displacement/kit.fixture.ts'
 import { TABLE_DATA_WORD } from '../tessellation/contract.ts'
 import { patternIndex } from '../tessellation/patternIndex.fixture.ts'
-import { CHILDREN_WGSL } from '../tessellation/queueWgsl.ts'
 
 // The cluster raster (`clusterWgsl.ts`) computes viewProj*world and the linear determinant once per
 // cluster (per workgroup) instead of recomputing them for every triangle, and transforms each vertex

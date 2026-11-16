@@ -7,7 +7,8 @@
  * (`bProjectIn2D`): the node turned by its yaw alone, the shape's own rotation by its yaw alone, its
  * location's up part dropped — the shape stands at its node's height, its axis on the ground, the
  * way it heads there, the node's forward for one pointing straight up or down. The one pose the
- * partitions' sources (`sourceSet.ts`) and the terrains' (`../../terrain/terrainCode.ts`) read.
+ * partitions' sources (`sourceSet.ts`) and the terrains'
+ * (`../../modules/terrain/terrainCode.ts`) read.
  *
  * Cost: O(1), nothing allocated.
  */

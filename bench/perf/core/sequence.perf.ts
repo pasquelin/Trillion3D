@@ -8,8 +8,8 @@ import {
   LOAD_SECONDS,
   loadSequence,
   looseNode,
-} from '../../../packages/sdk-core/src/world/sequence/sequenceLoad.fixture.ts'
-import type { Sequence } from '../../../packages/sdk-core/src/world/sequence/sequenceTypes.ts'
+} from '../../../packages/sdk-core/src/world/sequence/kit.fixture.ts'
+import type { Sequence } from '../../../packages/sdk-core/src/world/sequence/index.ts'
 
 const FRAME = 1 / 60
 /** Each case: the sequence and how the timed call moves it. */

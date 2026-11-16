@@ -14,7 +14,7 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
  * Probes live on a lattice of the world, the probe of a cell at `cell · spacing`, a multiple of its side; the cube's lowest cell is
  * `floor(eye / spacing) - size / 2`, so the eye's cell sits just above the cube's middle. A cell is
  * stored by its remainder modulo the side, so that sliding by one cell changes only the cells that
- * enter: the others keep their place in every table that names them (`pool/poolWgsl.ts` of the browser engine).
+ * enter: the others keep their place in every table that names them (`modules/bounce/pool/poolWgsl.ts` of the browser engine).
  *
  * Nothing here names a scene: a viewpoint, an extent, published settings.
  */

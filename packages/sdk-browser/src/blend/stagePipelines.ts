@@ -1,6 +1,6 @@
 import { gpuCapsOf } from '../gpu/core/gpuCaps.ts'
-import { reflectionForwardLayout } from '../lighting/reflections/reflectionPipelines.ts'
-import { REFLECTION_LIGHT_VIEW_BINDING } from '../lighting/reflections/viewLayout.ts'
+import { reflectionForwardLayout } from '../lighting/reflections/forwardLayout.ts'
+import { REFLECTION_LIGHT_VIEW_BINDING } from '../lighting/rays/view/viewLayout.ts'
 import type { FrontOutputs } from '../lighting/reflections/frontLayer.ts'
 import { DEPTH_COMPARE_OR_EQUAL } from '../camera/depthConvention.ts'
 import {
@@ -32,7 +32,7 @@ import type { DualPasses } from './pipelines.ts'
 import type { ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import type { VertexReads } from './cloudVertexText.ts'
 import type { TranslucentScene } from './shader.ts'
-import type { WaterPipelines } from './water/waterPipelines.ts'
+import type { WaterPipelines } from '../modules/water/engine.ts'
 import type { BlendVariant } from './variant.ts'
 import type { OitPipelines } from './oit/oitPipelines.ts'
 
@@ -121,9 +121,14 @@ export const DISTORTION_BINDINGS = {
 export const dualSource = (device: GPUDevice) => gpuCapsOf(device).dualSource
 
 /** The front stage's pipelines of what a front pass writes (`frontStage.ts`): its three culls, picked by
- *  a plan rank's cull, whether they are compiled, and their compile asked. */
+ *  a plan rank's cull, whether they are compiled, and their compile asked — swapped in as one by a
+ *  pass that draws on without them (`compiledOrSwapped`: `pending`, `label`, `prepare`). */
 export type FrontStagePipelines = RankedPipelines & {
   readonly ready: boolean
+  /** Whether a compile of a cull is in flight: none compiled nor refused of those asked. */
+  readonly pending: boolean
+  /** The name the compile ledger tracks it under where it is swapped in. */
+  readonly label?: string
   ask(): void
   /** Starts the culls' compiles, no frame waiting for them (`PreparedPipeline.start`). */
   start(): void
@@ -235,7 +240,7 @@ export interface BlendModePipelines extends RankedPipelines {
   front(outputs: FrontOutputs, cut?: boolean): FrontStagePipelines
   /** The radiance mark stage's, every program's the same (`radianceMark.ts`). */
   readonly radianceMark: FrontStagePipelines
-  /** The translucent object shadows' depth stage's, every program's the same (`objectShadow/objectShadowDraw.ts`). */
+  /** The translucent object shadows' depth stage's, every program's the same (`../modules/shadows/perObject/objectShadowDepths.ts`). */
   readonly objectShadow: FrontStagePipelines
   /** Whether that stage is the variant that does not draw the water's surface inside an exclusion volume (its pass binds the volumes' table in the water group). */
   readonly objectShadowCut: boolean

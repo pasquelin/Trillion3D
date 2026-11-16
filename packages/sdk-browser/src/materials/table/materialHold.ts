@@ -12,6 +12,9 @@
  * `../../placement/append/classGate.ts`). An atlas slot the held record reads stays resident while
  * it is held (`keepSlot`): a held record never reads a slot given back, or another texture's taken
  * there since. A slot so kept that the session wears again is the session's (`slotWorn`).
+ *
+ * A graph read while the material graph's compiler is absent holds nothing: the surface is read as
+ * one with no graph and written again once it arrived (`awaitCompiler`).
  */
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { variantPlain } from '../../geometry/pages/surfaceVariant.ts'
@@ -23,6 +26,7 @@ import type { MaterialSurface } from './materialRecord.ts'
 import { classMayMove, readAhead, type Ahead } from './materialSummary.ts'
 import { displacementSlot } from './displacementRecord.ts'
 import { graphNamesSlot } from './graphRecord.ts'
+import { compilerAbsent } from '../graph/graphCompiler.ts'
 import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialState.ts'
 
 /** What the table asks of the session's classes (`./tableClasses.ts`, `sessionClasses`). */
@@ -54,7 +58,24 @@ export const createHolds = () => ({
   /** The surfaces whose rows took the values they were held from since the last
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),
+  /** The records of the surfaces read wearing a graph while the material graph's compiler was absent
+   *  (`awaitCompiler`), their wearers written again once it arrived; a record the collector took
+   *  leaves it, so no surface let go is kept for it. */
+  compiling: new Set<MaterialEntry>(),
 })
+
+/**
+ * Keeps `entry`, the record `mat` reads, among those whose wearers are written again once the
+ * material graph's compiler arrived (`compiling`), where `mat` wears a graph and the compiler is
+ * absent (`compilerAbsent`, which starts its round and has the view drawn again once it arrived) — on
+ * its way, or its round refused, which is no refusal of the graph. Nothing is held: before the compiler first arrived no surface ever wore a
+ * compiled graph, so a surface so read — first read, or written in place — is read now as one with no
+ * graph (`programOf` gives none), every other value it brings taken at once, and written with its
+ * graph by the first `follow` after it arrived.
+ */
+export function awaitCompiler(p: MaterialRecords, mat: MaterialSurface, entry: MaterialEntry) {
+  if (mat.graph && compilerAbsent()) p.compiling.add(entry)
+}
 
 /**
  * Whether the write of a surface whose rows wear `seen` and would carry `ahead` (`readAhead`) may
@@ -215,6 +236,7 @@ export function slotWorn(p: MaterialRecords, kind: 'color' | 'data', slot: numbe
 export function dropHolds(p: MaterialRecords) {
   p.kept.length = 0
   p.released.clear()
+  p.compiling.clear()
   // Each hold ended in the order they were held, each leaving the list.
   while (p.waiting.length) {
     const entry = p.waiting[0]

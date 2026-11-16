@@ -2,28 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rasterOf } from './rasterFrame.fixture.ts'
 import { TESS_PROGRAMS, tessLayoutEntries, type TessProgram } from '../tessellation/bindings.ts'
-import { diceSource } from '../tessellation/diceWgsl.ts'
-import { planSource } from '../tessellation/planWgsl.ts'
-import { seedSource } from '../tessellation/seedWgsl.ts'
-import { splitSource } from '../tessellation/splitWgsl.ts'
+import {
+  diceSource,
+  planSource,
+  seedSource,
+  splitSource,
+  createShadowPrograms,
+  VSM_TESS_DICE_TESS_GROUP,
+  vsmTessDiceWgsl,
+  vsmTessSource,
+} from '../../modules/displacement/kit.fixture.ts'
 import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
 import { diceWpo, shadowSplitWpo, tessellationWpo } from '../shader/wpoSets.ts'
 import { offsetting } from './offsetting.fixture.ts'
 import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
-import { shadowPageLayout } from '../../lighting/shadows/casters/pageGroup.ts'
-import { createShadowPrograms } from '../../lighting/shadows/vsm/tessellation/shadowPrograms.ts'
-import {
-  VSM_TESS_DICE_TESS_GROUP,
-  vsmTessDiceWgsl,
-} from '../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts'
-import { vsmShadowTessellation } from '../../lighting/shadows/vsm/tessellation/shadowChain.ts'
-import { shadowLodScale } from '../../lighting/shadows/vsm/frame/shadowLodScale.ts'
-import { createVsmResources } from '../../lighting/shadows/vsm/resources.ts'
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { vsmTessSource } from '../../lighting/shadows/vsm/tessellation/shadowKernelsWgsl.ts'
+import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
+import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What the tessellation's programs are made of: each one's text, plain and over the offsets of a
  *  session (`offsetting`), and the group its kernels read. */
@@ -68,8 +72,10 @@ test('the splitting of the patches follows the project switch: the plane’s tes
   }
   // The raster hands the switch to the tessellation it holds: its splitting module is made over it.
   for (const clipping of [false, true]) {
-    const { f, device, raster } = rasterOf(true, clipping)
+    const { f, device, raster, askKernels } = rasterOf(true, clipping)
     raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
+    // Its kernels asked as the image's word asks them (`../tessellation/ready.ts`).
+    askKernels()
     const split = f.computePipelines.find((p) => p.compute.entryPoint === 'tessSplit')!
     const code = moduleCode(split.compute.module)
     assert.equal(code.includes('uni.clipRoute!=0u&&boxBehindPlane'), clipping, `held ${clipping}`)
@@ -98,9 +104,10 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
   )
   const { f, device } = rasterOf(true)
   const programs = createShadowPrograms(device, layout)
-  assert.equal(programs.ask(), false, 'compiled off the frame, not ready at once')
+  const gate = { resourcesChanged() {} }
+  assert.equal(programs.ready(gate), false, 'compiled off the frame, not ready at once')
   await new Promise((done) => setTimeout(done, 0))
-  assert.equal(programs.ask(), true)
+  assert.equal(programs.ready(gate), true)
   assert.deepEqual(
     f.computePipelines
       .flatMap((p) => p.compute.entryPoint ?? [])
@@ -141,34 +148,7 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
 })
 
 test('the shadow maps’ tessellation waits for its pipelines, then takes the kinds of light the settings ask', async () => {
-  const { device, raster } = rasterOf(true)
-  raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  const res = createVsmResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
-  const pageLayout = shadowPageLayout(device)
-  const rtOf = (context: object) =>
-    ({
-      context,
-      vis: {
-        gpuRaster: raster,
-        materialTable: { displaced: { count: 1, ints: new Uint32Array(16), version: 1 }, view: {} },
-        graphFrame: { bufferOn: () => ({}) },
-        ...{
-          concatPos: {},
-          concatUv: {},
-          concatNrm: {},
-          pageTable: {},
-          textures: {},
-          mapsSampler: {},
-        },
-      },
-      gpu: { cache: { buffer: {} }, device },
-      // The decoded clusters of the casters the shadow raster draws (`frameGeometry`).
-      lights: { casters: { pages: {} } },
-      run: { selectionUniforms: { pixelError: 1 }, gate: { pixelError: 1 } },
-      services: { residency: { qualityScale: 1 } },
-    }) as unknown as WebgpuPagesRuntime
-  const vsm = { res, renderedStamp: 7 }
-  const ask = (context: object) => vsmShadowTessellation(rtOf(context), device, vsm, pageLayout)
+  const { raster, vsm, ask, rtOf } = shadowTessellationRig()
   // Its pipelines asked, the maps are drawn flat and the frame is not drawn as far as the cache goes,
   // to draw them again.
   assert.equal(ask({}), undefined)
@@ -197,6 +177,19 @@ test('the shadow maps’ tessellation waits for its pipelines, then takes the ki
   }
   const context = { shadowGeometryLodBias: 3 }
   ask(context)
-  assert.deepEqual(scales, [shadowLodScale(rtOf(context))])
+  assert.deepEqual(scales, [shadowLodScale(rtOf(context), context)])
   assert.equal(scales[0], 0.125)
+})
+
+test('after the session’s first image the chain’s programs are swapped in: no frame held, the casters flat until they landed, told once', async () => {
+  const { device, vsm, ask, landings } = shadowTessellationRig()
+  // What the rig made asked of the device — the raster's, the maps' — landed before the first image.
+  await pipelinesSettled(device, true)
+  noteFirstImage(device)
+  assert.equal(ask({}), undefined, 'flat while they compile')
+  assert.equal(vsm.renderedStamp, 0, 'the pages not kept as cached')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
+  await swapsSettled(device)
+  assert.deepEqual(landings, [CAUSE.programLanded], 'their landing told once')
+  assert.equal(ask({})?.kinds, 3, 'then tessellated')
 })

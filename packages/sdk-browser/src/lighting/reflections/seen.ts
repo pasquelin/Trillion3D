@@ -8,7 +8,7 @@ import { reflectionRayWgsl } from './ray.ts'
 import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { reflectionPastWgsl } from './past.ts'
 import { REFLECTION_REACH_WGSL } from './reach.ts'
-import { REFLECTION_DEPTH_BINDING } from './viewLayout.ts'
+import { REFLECTION_DEPTH_BINDING } from '../rays/view/viewLayout.ts'
 import { hasDistanceFieldRepresentation } from '../distanceField/representationWgsl.ts'
 
 const seenText = (lanes: MarchLanes) => `fn reflectionThickness()->f32{

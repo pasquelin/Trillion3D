@@ -1,10 +1,10 @@
+import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
-import { vsmRenderRasterWgsl } from '../../lighting/shadows/vsm/render/renderRasterWgsl.ts'
+import { vsmRenderRasterWgsl, vsmRenderVoxelWgsl } from '../../modules/shadows/kit.fixture.ts'
 import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
-import { vsmRenderVoxelWgsl } from '../../lighting/shadows/vsm/render/renderVoxelWgsl.ts'
 import { visVoxelShader } from '../../visibility/shader/visVoxelWgsl.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { visShader } from '../../visibility/shader/visWgsl.ts'
@@ -23,11 +23,13 @@ import {
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { graphRastersOf, type GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { NO_MASKS } from '../../materials/graph/maskProgram.ts'
-import { seedSource } from '../../visibility/tessellation/seedWgsl.ts'
-import { splitSource } from '../../visibility/tessellation/splitWgsl.ts'
-import { diceSource } from '../../visibility/tessellation/diceWgsl.ts'
-import { vsmTessSource } from '../../lighting/shadows/vsm/tessellation/shadowKernelsWgsl.ts'
-import { vsmTessDiceWgsl } from '../../lighting/shadows/vsm/tessellation/shadowDiceWgsl.ts'
+import {
+  seedSource,
+  splitSource,
+  diceSource,
+  vsmTessSource,
+  vsmTessDiceWgsl,
+} from '../../modules/displacement/kit.fixture.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
 import { surfaceVelocityShader } from '../../post/taa/surfaceVelocityWgsl.ts'
 

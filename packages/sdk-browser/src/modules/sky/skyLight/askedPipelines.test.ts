@@ -11,7 +11,7 @@ import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { noteFirstImage } from '../../../lighting/deferred/compileLedger.ts'
 import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
-import { askedPipelines } from './askedPipelines.ts'
+import { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 import { createSkyLightCapture } from './capture.ts'
 
 /** A program started after the first image, compiling until `landed` or `refused` says, that

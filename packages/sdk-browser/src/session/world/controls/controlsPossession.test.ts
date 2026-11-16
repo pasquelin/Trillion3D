@@ -1,20 +1,20 @@
 // `possess` inside a frame — from a pawn's drive, from the character's landing, from a mixer's event
 // —, `unpossess` with the character in hand, and what a pawn let go or the character taken again is
 // told, as Unreal's `APlayerController::Possess` and `UnPossess` do.
-import '../../../camera/pawn/pawnFamily.fixture.ts'
+import './pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { Mixer } from '../../../../../sdk-core/src/world/animation/mixer.ts'
-import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { Mixer } from '../../../../../sdk-core/src/world/animation/index.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/kit.fixture.ts'
 import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { createWorldFrames } from '../frames/frames.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn } from '../../../camera/pawn/pawn.ts'
+import type { Pawn } from '../../../modules/pawn/engine.ts'
 
 /** The floor fixture's body, told `onLand` as it comes down on the floor; each body made counted. */
 function landingPhysics() {

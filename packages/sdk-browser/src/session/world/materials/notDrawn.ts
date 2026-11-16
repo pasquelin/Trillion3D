@@ -1,6 +1,6 @@
 /**
  * WHAT A WORLD MATERIAL HOLDS THAT NO SURFACE DRAWS, named: parameters the page API takes — a glTF
- * export writes each of them (`../../saved/gltf/materialExtensions.ts`) — that no pass of the
+ * export writes each of them (`../../../modules/gltfExport/materialExtensions.ts`) — that no pass of the
  * engine reads, each with what the engine lacks to draw it. A surface holding one is drawn without
  * it, never refused, and the world says so by name (`createWorldMaterials`), never silently.
  */

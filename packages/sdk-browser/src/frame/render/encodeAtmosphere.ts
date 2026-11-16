@@ -12,7 +12,7 @@ import {
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { airStateOf } from './airState.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
-import { litImageShown } from '../prepare/contractLight.ts'
+import { litImageShown } from '../prepare/lit.ts'
 import { holdoutOn } from '../prepare/alphaHoldout.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { noiseFrame } from './noiseFrame.ts'

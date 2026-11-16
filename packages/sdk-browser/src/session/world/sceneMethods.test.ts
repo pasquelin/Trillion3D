@@ -4,13 +4,13 @@ import { namedMove, worldSceneMethods } from './sceneMethods.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from './scene.ts'
 import { createWorldModules, NO_SKY } from './worldModules.ts'
-import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
+import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
-import { createGuideSet } from '../../guides/guideSet.ts'
+import { createGuideSet } from '../../modules/guides/engine.ts'
 
 test('a move by name asks a frame only when the node moved', () => {
   const scene = new Object3D(),
@@ -147,6 +147,8 @@ test('the queries of the surfaces fetch no code and answer none before a surface
     runtime,
     () => undefined,
     createGuideSet(),
+    createWorldModules({ canvas: {} as never, changed: () => {} }).page,
+    () => true,
   )
   const box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 } }
   assert.equal(families.modelSurface.arrived, false)

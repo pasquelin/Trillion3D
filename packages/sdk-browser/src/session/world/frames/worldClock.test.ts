@@ -6,12 +6,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import { createSequence } from '../../../../../sdk-core/src/world/sequence/sequenceTracks.ts'
-import { linear } from '../../../../../sdk-core/src/world/sequence/sequence.fixture.ts'
-import { ParticleEmitter } from '../../../../../sdk-core/src/fluids/emitter.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { createSequence, linear } from '../../../../../sdk-core/src/world/sequence/kit.fixture.ts'
+import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/kit.fixture.ts'
 import { newGraphClocks, takeGraphClocks } from '../../../materials/graph/clocks.ts'
-import { attachPool } from '../session.ts'
+import { createParticleSet } from '../../../modules/particles/engine.ts'
 import { createWorldFrames, NOT_DRAWN } from './frames.ts'
 
 /** Each frame lives 10 ms of real time. */
@@ -44,7 +43,13 @@ function clocked(t: TestContext) {
   const pool = new ParticleEmitter({ capacity: 64, rate: 30, lifetime: 1, seed: 1 }).pool
   let asked = 0
   const hooks = { quality: { get: () => 'max' as const }, clock, invalidate: () => void asked++ }
-  attachPool([], { ...hooks, beforeFrame: frames.before, onFrame: frames.add }, pool, true)
+  const particles = createParticleSet(
+    [],
+    { ...hooks, beforeFrame: frames.before, onFrame: frames.add, release() {} },
+    true,
+  )
+  particles.life.start()
+  particles.declare(pool)
   const physics = {
     seconds: 0,
     time: (s: number) => void (physics.seconds += s),

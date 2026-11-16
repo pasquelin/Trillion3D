@@ -6,22 +6,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
-import { reflectionSceneLayout } from '../reflections/reflectionPipelines.ts'
-import { REFLECTION_GROUP } from '../reflections/viewLayout.ts'
+import { reflectionSceneLayout } from '../rays/view/layouts.ts'
+import { REFLECTION_GROUP } from '../rays/view/viewLayout.ts'
 import { reachedBindings } from './reachedBindings.fixture.ts'
-import { cacheTracedProgramOf, cacheTraceProgramOf } from './cache/cacheTraceWgsl.ts'
 import {
-  CACHE_TRACED_HIT,
   CACHE_TRACE_HIT,
-  cacheTraceEntries,
+  CACHE_TRACED_HIT,
   cacheTracedLayouts,
-} from './cache/cacheBindings.ts'
-import { traceSceneEntries, traceSceneShader, TRACE_SCENE_HIT } from './screen/traceSceneWgsl.ts'
-import {
+  cacheTracedProgramOf,
+  cacheTraceEntries,
+  cacheTraceProgramOf,
+  TRACE_SCENE_HIT,
+  traceSceneEntries,
+  traceSceneShader,
   traceTracedEntries,
   traceTracedShader,
-  TRACE_TRACED_HIT,
-} from './screen/traceTracedWgsl.ts'
+} from '../../modules/bounce/kit.fixture.ts'
+import { TRACE_TRACED_HIT } from '../rays/sceneTrace/tracedBindings.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 
 const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)

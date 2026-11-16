@@ -21,7 +21,7 @@ const config: KnipConfig = {
         'packages/sdk-browser/src/geometry/work/pageWorker.ts',
         'packages/sdk-browser/src/geometry/integration/pageIntegrationWorker.ts',
         'packages/sdk-browser/src/physics/physicsWorker.ts',
-        'packages/sdk-browser/src/session/world/benchmarkWorker.ts',
+        'packages/sdk-browser/src/modules/benchmark/benchmarkWorker.ts',
         'packages/sdk-browser/src/compiler/compilerHostWorker.ts',
         'packages/sdk-browser/src/compiler/compilerThreadWorker.ts',
         // The public API's source (`scripts/sdkApi/sdk-api-model.ts`, `ENTRIES`): the facade below is

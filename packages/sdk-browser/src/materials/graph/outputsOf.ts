@@ -1,6 +1,6 @@
 import type { GraphOutput } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import type { CompiledGraph } from './compile.ts'
-import { fallbackOf } from './program.ts'
+import { fallbackOf } from './programText.ts'
 
 /**
  * WHAT A PASS TAKES OF A GRAPH'S OUTPUTS, the one rule of every pass that shades a surface with one

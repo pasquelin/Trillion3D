@@ -9,7 +9,7 @@ import { COLOR_SAMPLE_WGSL } from '../virtual/wgsl.ts'
 import { Mat } from '../texture/shaderRunMatrix.fixture.ts'
 import { compileGraph } from './compile.ts'
 import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
-import { VIEW_FORWARD_WGSL } from './program.ts'
+import { VIEW_FORWARD_WGSL } from './programText.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { body, constant, type Graph } from './graphBody.fixture.ts'
 

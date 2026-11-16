@@ -1,6 +1,7 @@
 // The values written to a graph's parameters — a write of its own, a parameter collection's — reach
 // the world's entry in place: no key built, no mesh read again (`materials.ts`, `writeValues`).
 // What a world does with an instance's values is in `graphInstances.test.ts`.
+import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'

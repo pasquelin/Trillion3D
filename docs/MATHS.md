@@ -50,7 +50,7 @@ a call's value would have the optimiser box the root at every length.
   the other carries the proof that no 8-bit pixel moves. A site moved from the plain root gains the
   true length outside the band. Moved sites, under `packages/sdk-browser/src/`:
   `scene/host/prepared/geometry.ts`, `geometry/selection/projection.fixture.ts`,
-  `session/world/lights.ts`, `vsmWorldToLightRotation` (`lighting/shadows/vsm/clipmap.ts`; within
+  `session/world/lights.ts`, `vsmWorldToLightRotation` (`modules/shadows/vsm/clipmap.ts`; within
   about 1e-146 of vertical it follows the direction instead of snapping to world Y,
   `lightRotation.test.ts`).
 
@@ -72,11 +72,11 @@ Declared exceptions, each held to bits the rule would change:
   `packages/math/rust/src/quaternion.rs`); the bend axis of `ik.ts`; `normalized` of
   `packages/sdk-core/src/scene/light/validate.ts`. `writeDividedVector3` (`vector/vector.ts`):
   `length3 || 1` then three quotients (camera axes of `packages/sdk-browser/src/blend/uniforms.ts`).
-  Own forms: `axisOf` of `lighting/ao/params.ts` (`+ 0` per quotient), `yawWalk` of
+  Own forms: `axisOf` of `modules/ambientOcclusion/params.ts` (`+ 0` per quotient), `yawWalk` of
   `camera/controls/math.ts`, `toward` of `geometry/partition/sourceShape.ts` (`length2`), `axisFor`
   of `geometry/partition/sourceRank.ts` (reciprocal of a plain root over a floor), the tint step of
   `lighting/whiteBalance.ts` (all under `packages/sdk-browser/src/`), and
-  `packages/sdk-core/src/modules/sky/lightShafts.ts` (plain root, input kept when not positive).
+  `packages/sdk-core/src/scene/light/lightShaftRules.ts` (plain root, input kept when not positive).
 
 ### Declared variants
 

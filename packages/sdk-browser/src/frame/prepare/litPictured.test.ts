@@ -3,8 +3,8 @@
 // again once the picture is taken back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { holdSkyLight } from '../render/skyLightHeld.ts'
 import { bounceHasLight } from './lit.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -12,6 +12,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 test('a specified cubemap handed the backdrop’s picture in place of its cube lights the world', () => {
   const rt = {
     bounce: {},
+    gpu: {},
     views: { active: { overrides: { skyLighting: true } } },
     lights: { store: { count: 0, simple: { count: 0 } } },
     vis: {},

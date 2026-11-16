@@ -3,7 +3,7 @@ import {
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
   type SkyQualityValues,
-} from '../../../../sdk-core/src/modules/sky/quality.ts'
+} from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { airShapeKey, airShapeOf, type AirShape } from '../../lighting/atmosphere/shape.ts'
 import type { AirShadowMaps } from '../../lighting/atmosphere/bindings.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

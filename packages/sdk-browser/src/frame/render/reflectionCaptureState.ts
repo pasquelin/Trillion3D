@@ -1,5 +1,5 @@
-import type { ReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
-import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
+import type { ReflectionCaptures } from '../../modules/reflectionCaptures/engine.ts'
+import type { SceneCaptureHost } from '../../modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** What draws the scene aside for the captures of a runtime: its engine (`captureHdrViews`). */

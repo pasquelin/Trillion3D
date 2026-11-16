@@ -6,7 +6,7 @@ import { chainWorld } from '../../../../../tests/kit/assert/chainWorld.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { between, cellUrl, io, noBudget, opened, settled, world } from './cells.fixture.ts'
-import { sizedWhole } from './cells.fixture.ts'
+import { beyondMainReach, sizedWhole } from './cells.fixture.ts'
 import { rowCell } from './rowCells.ts'
 
 const row = (rows: PlacementRows, at: number) => [...rows.matrices.subarray(at * 16, at * 16 + 16)]
@@ -268,13 +268,7 @@ test('a view that only loads parks the rows of a scene with no world DAG, they d
 })
 
 test('the HLOD actors switched off with the view still stream the files of the layers on the main grid at once', async () => {
-  // The main grid reaches 1 000, the HLOD 0 grid 3 500: from x = 2 000 both cells, 1 997 and 3 000
-  // away, lie in the HLOD 0 grid's range and in no main range.
-  const { cells, bytes } = await sizedWhole(world(0, null, [], [1000, 3500, 7000]))
-  const { port, held } = io(bytes)
-  ;['near.json', 'far.json'].forEach((name) => held.add(cellUrl(name)))
-  const at = [2000, 0, 0],
-    ahead = [0, 0, -1]
+  const { cells, port, at, ahead } = await beyondMainReach()
   await settled(cells, at, port, noBudget, ahead)
   cells.frame(at, port, noBudget, ahead)
   cells.frame(at, port, noBudget, ahead)

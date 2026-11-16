@@ -64,7 +64,7 @@ export const devicePixels = (logical: number, pixelRatio: number | undefined) =>
  *    the largest one that fits.
  *  - The bindings a stage holds, of every kind: what the adapter offers past WebGPU's defaults is what a stage's optional readers are
  *    granted (`stageStorage.ts`); each stage the engine makes fits every rung of those grants, counted by its units
- *    (`gpu/core/stageLimits.test.ts`, `blend/water/waterFit.test.ts`). */
+ *    (`gpu/core/stageLimits.test.ts`, `modules/water/waterFit.test.ts`). */
 export const WEBGPU_REQUIRED_LIMITS = {
   maxTextureDimension2D: Infinity,
   maxTextureArrayLayers: Infinity,
@@ -75,7 +75,7 @@ export const WEBGPU_REQUIRED_LIMITS = {
   // bind ten in it (`../../gpu/core/vertexTextures.ts`, `grantsVertexTextures`).
   maxStorageBuffersInVertexStage: Infinity,
   // The fragment stage's own count, where the browser has one: the sorted translucency's collect binds ten in it
-  // (`../../blend/oit/oitResources.ts`, `grantsOit`).
+  // (`../../blend/oit/oitDevice.ts`, `grantsOit`).
   maxStorageBuffersInFragmentStage: Infinity,
   maxColorAttachmentBytesPerSample: Infinity,
   // The virtual shadow maps (`../../lighting/shadows/vsm/`): workgroup votes and page lists, mask storage textures.

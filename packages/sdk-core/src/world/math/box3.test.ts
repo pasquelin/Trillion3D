@@ -10,7 +10,7 @@ import { Geometry } from '../geometry/geometry.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { geometry } from '../geometry/index.ts'
 import { Material } from '../material/material.ts'
-import { Skeleton } from '../animation/skeleton.ts'
+import { Skeleton } from '../animation/engine.ts'
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 

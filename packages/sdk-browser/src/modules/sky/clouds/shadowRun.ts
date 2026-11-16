@@ -2,6 +2,7 @@ import { CLOUD_SHADOW_BLOCK } from '../../../lighting/atmosphere/cloudShadowRead
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { createCloudShadowPasses } from './shadow.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { createCloudShadowEncoders, createCloudShadowSlots } from './shadowRunPasses.ts'
 import {
   encodeCloudShadows,
@@ -35,13 +36,18 @@ export type { CloudShadowLightInput, CloudShadowRunInput } from './shadowRunLigh
 
 /**
  * The shadow maps' run: `encode` builds the maps of an image on `encoder` and returns what the
- * lookups read; `dispose` releases the textures.
+ * lookups read; `dispose` releases the textures. Its programs land as
+ * `createCloudShadowPasses` says, `gate` told.
  */
-export function createCloudShadowRun(device: GPUDevice, failed: (error: unknown) => void) {
-  const made = createCloudShadowPasses(device, failed)
+export function createCloudShadowRun(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  gate: LandingGate,
+) {
+  const made = createCloudShadowPasses(device, failed, gate)
   const lookup = postSamplers(device).clamped
   const passes = createCloudShadowEncoders(device, made, lookup)
-  const occlusion = createSkyOcclusionRun(device, passes, lookup, failed)
+  const occlusion = createSkyOcclusionRun(device, passes, lookup, failed, gate)
   const block = uniformBlock(
     device,
     'Trillion3D cloud shadow lookups',
@@ -70,6 +76,13 @@ export function createCloudShadowRun(device: GPUDevice, failed: (error: unknown)
     /** Whether every pipeline is compiled: until then no map is made. */
     get ready() {
       return made.trace.ready && made.filtering.ready && made.blending.ready
+    },
+    /** Whether every pipeline's compile ended, compiled or refused — the sky occlusion's filter's
+     *  too —: a refused one makes no map until its retry lands, and the sky shows without them
+     *  meanwhile (`followSkyLanding`). */
+    get settled() {
+      const { trace, filtering, blending } = made
+      return trace.ended && filtering.ended && blending.ended && occlusion.filtering.ended
     },
     /** The maps of this image on `encoder`, for the lookups. */
     encode: (encoder: GPUCommandEncoder, input: CloudShadowRunInput) =>

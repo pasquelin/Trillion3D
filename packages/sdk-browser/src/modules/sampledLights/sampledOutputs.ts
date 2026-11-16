@@ -1,0 +1,178 @@
+/**
+ * WHAT THE SAMPLED LIGHTING LEAVES OTHER OWNERS, always loaded: its code writes each record here as
+ * it encodes, the owners read it, and a runtime whose code is absent reads none — the lit contract's
+ * cut off (`litLast`), no samples for the shadow maps' marking, no volume for the fog's scatter and
+ * the translucency volume's injection, no draw for the hair strands. Its code, fetched with the
+ * `sampledLights` family (`./sampledLightsCode.ts`), lends what those owners call in their own passes
+ * (`lendSampledLights`) as it loads. Every record is the runtime's, held weakly by it, and forgotten
+ * at the module's stop (`forgetSampled`).
+ */
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
+import type { VsmMarkingFrontSamples, VsmMarkingSamples } from '../shadows/engine.ts'
+import type { Cascade } from '../translucencyVolume/engine.ts'
+import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
+import type { SampledSamples } from './sampledLights.ts'
+import type { SampledVolumeBinding } from './volume.ts'
+
+/** Whether the last lit pass of a runtime was lit with the sampled light: only then do the lit passes
+ *  leave the lights to it (`sampledLightsKey`). None for a runtime whose code is absent, or whose
+ *  sampled lighting was off at its last lit pass. */
+const lit = new WeakMap<WebgpuPagesRuntime, boolean>()
+
+/** Writes whether the lit pass of the image just encoded was lit with the sampled light, `undefined`
+ *  where the sampled lighting was off for it. */
+export function holdLit(rt: WebgpuPagesRuntime, on: boolean | undefined) {
+  if (on === undefined) lit.delete(rt)
+  else lit.set(rt, on)
+}
+
+/** Whether the last lit pass of `rt` was lit with the sampled light. */
+export const litLast = (rt: WebgpuPagesRuntime) => lit.get(rt) === true
+
+/** The samples a samples phase encoded before the shadow maps left, with the image it was encoded for. */
+type Early = {
+  frame: number
+  samples: Pick<SampledSamples, 'geometry' | 'samples' | 'params'>
+}
+
+/** The image whose samples phase was encoded before the shadow maps, per runtime, with what that
+ *  phase left: the surfaces', and the nearest translucent layer's. */
+const early = {
+  surface: new WeakMap<WebgpuPagesRuntime, Early>(),
+  front: new WeakMap<WebgpuPagesRuntime, Early>(),
+}
+
+/** Keeps what the samples phase of `layer`, encoded before the shadow maps, left for image `frame`. */
+export function holdEarlySamples(
+  rt: WebgpuPagesRuntime,
+  layer: keyof typeof early,
+  frame: number,
+  samples: Early['samples'],
+) {
+  early[layer].set(rt, { frame, samples })
+}
+
+/** The image the nearest translucent layer's samples phase was last encoded before the shadow maps
+ *  for, none before. */
+export const earlyFrontFrame = (rt: WebgpuPagesRuntime) => early.front.get(rt)?.frame
+
+/** The samples a marking marks pages from: their texture and parameters, and the workgroups that
+ *  cover them. */
+function markingOf({ geometry, samples, params }: Early['samples']): VsmMarkingSamples {
+  return {
+    texture: samples,
+    params,
+    workgroups: [
+      ceilDiv(geometry.sampleView[0], SAMPLED_GROUP),
+      ceilDiv(geometry.sampleView[1], SAMPLED_GROUP),
+    ],
+  }
+}
+
+/** The samples the shadow maps' marking marks pages from this image, none when the samples phase was
+ *  not encoded before them. */
+export function sampledMarkingSamples(rt: WebgpuPagesRuntime): VsmMarkingSamples | undefined {
+  const held = early.surface.get(rt)
+  if (!held || held.frame !== noiseFrame(rt)) return undefined
+  return markingOf(held.samples)
+}
+
+/** The nearest translucent layer's samples the marking marks pages from this image, with the layer's
+ *  depth they stand on; none when its samples phase was not encoded before the marking. */
+export function sampledMarkingFrontSamples(
+  rt: WebgpuPagesRuntime,
+): VsmMarkingFrontSamples | undefined {
+  const held = early.front.get(rt)
+  const front = rt.gpu.reflection?.front
+  if (!held || !front || held.frame !== noiseFrame(rt)) return undefined
+  return { ...markingOf(held.samples), depth: front.views.depth }
+}
+
+/** The fog's volume each runtime's last image drew its samples into. */
+const fogVolumes = new WeakMap<WebgpuPagesRuntime, SampledVolumeBinding>()
+
+/** Keeps the fog's volume this image drew, `undefined` where it drew none. */
+export function holdVolumeFog(rt: WebgpuPagesRuntime, binding: SampledVolumeBinding | undefined) {
+  if (binding) fogVolumes.set(rt, binding)
+  else fogVolumes.delete(rt)
+}
+
+/** The fog's volume of this image if its samples were drawn: what the fog's scatter and the
+ *  translucency volume's injection read. */
+export function sampledVolumeFog(rt: WebgpuPagesRuntime) {
+  const binding = fogVolumes.get(rt)
+  return binding && binding.drawn === binding.image && binding.image === rt.run.frame
+    ? binding
+    : undefined
+}
+
+/** The draws of the strands' samples the hair's lighting reads, and how many each sample holds. */
+export interface SampledHair {
+  readonly draws: GPUBuffer
+  /** The draws of a sample (4 at most) and whether the directional lights are drawn too: the word
+   *  `HairLightParams` holds. */
+  readonly word: number
+}
+
+/** What the code lends the owners that call it inside their own passes, once it arrived: the
+ *  translucency volume's own cells sampled into its injection's pass, and the hair strands' draws. */
+export interface SampledLent {
+  translucencyCells(
+    rt: WebgpuPagesRuntime,
+    cam: EngineCamera,
+    pass: GPUComputePassEncoder,
+    cascades: readonly Cascade[],
+    dim: number,
+  ): SampledVolumeBinding | undefined
+  hairReady(
+    rt: WebgpuPagesRuntime,
+    device: GPUDevice,
+    voxel: HairVoxelSettings | undefined,
+  ): boolean
+  encodeHair(
+    rt: WebgpuPagesRuntime,
+    device: GPUDevice,
+    encoder: GPUCommandEncoder,
+    nodes: HairNodes,
+    viewBuffer: GPUBuffer,
+    eye: ArrayLike<number>,
+    voxels: { set: HairVoxelSet; settings: HairVoxelSettings } | undefined,
+    fibre: { lut: GPUTextureView; sampler: GPUSampler; components: number },
+  ): SampledHair
+}
+
+/** What the code lent, none before it arrived. */
+let lent: SampledLent | undefined
+
+/** Lends the code's calls (`SampledLent`): told once, by the code as its family loads it. */
+export const lendSampledLights = (code: SampledLent) => void (lent = code)
+
+/** The translucency volume's own cells sampled into `pass` (`SampledLent.translucencyCells`): none
+ *  while the code is absent, the injection then lighting the cells by the walk of their lists. */
+export const sampledTranslucencyCells: SampledLent['translucencyCells'] = (...call) =>
+  lent?.translucencyCells(...call)
+
+/** Whether the strands are lit by the sampled lighting this image (`SampledLent.hairReady`): never
+ *  while the code is absent, the strands then lit by the walk of their cell's lights. */
+export const sampledHairLit: SampledLent['hairReady'] = (rt, device, voxel) =>
+  lent?.hairReady(rt, device, voxel) ?? false
+
+/** The strands' draws (`SampledLent.encodeHair`): encoded only where `sampledHairLit` holds, so
+ *  never while the code is absent. */
+export const encodeHairSamples = (...call: Parameters<SampledLent['encodeHair']>) =>
+  lent?.encodeHair(...call)
+
+/** Forgets every record `rt` holds here (the module's stop); answers whether its last lit pass ran
+ *  the sampled lighting, the image after then drawn again by the walked lights. */
+export function forgetSampled(rt: WebgpuPagesRuntime) {
+  const held = lit.has(rt)
+  lit.delete(rt)
+  early.surface.delete(rt)
+  early.front.delete(rt)
+  fogVolumes.delete(rt)
+  return held
+}

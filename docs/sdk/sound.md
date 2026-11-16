@@ -8,12 +8,32 @@ reference editor's audio engine (`UAudioComponent`, `FSoundAttenuationSettings`,
 `AAudioVolume`) on the Web Audio API.
 
 **Nothing of it runs before a world plays a sound.** The listener and the two node classes are all
-the CDN core holds; the audio family (`audio/audioCode.ts`) is a chunk of its own, fetched by the
-first sound a world plays or the first file `loader.sound` decodes, which also makes the page's one
-`AudioContext`. A browser holds that context until the page is first touched: the engine resumes it
-at the first gesture the browser counts — a key, a mouse press, a touch's release —, listening until
-it really runs, and the sounds asked before then start from where they were asked.
+the CDN core holds; the audio family (`modules/audio/audioCode.ts`) is a chunk of its own, fetched
+by the first sound a world plays, asked at once with the page's audio (`api/pageAudioCode.ts`, one
+round trip for both), a small chunk of its own too, which makes the page's one `AudioContext` and is all the first file `loader.sound`
+decodes fetches. A browser holds that context until the page is first touched: the engine resumes
+it at the first gesture the browser counts — a key, a mouse press, a touch's release —, listening
+until it really runs, and the sounds asked before then start from where they were asked.
 A world whose sounds do not play runs no hook at its frames.
+
+**The `audio` module.** A world's sound is its `audio` module ([Modules](modules.md)), on by
+default. `world.modules.set('audio', false)` silences the world as a headless world is silent:
+each sound playing is kept as a start where it stands (`playing` stays true, `time` reads where
+it stood), at its level, a fade under way going on to its level once back on, every voice
+stops, the world lets go of its sound, and the page's `AudioContext` is closed once what stopped
+faded out, where no other world's sound holds it and no file is being decoded on it; while off
+nothing is fetched or made, the sounds,
+volumes and listener's fields stay as written, and a sound asked to play holds its start
+(`playing` reads true, `time` its offset). Back on, the scene's sounds are heard as if each
+entered the world then: what played at the switch goes on from where it stood — an `autoplay`
+sound too, not from its beginning —, one asked to play while off starts where it was asked, one
+to autoplay that never played starts; what had ended stays ended. A sequence's audio section
+playing across the switch is heard again where its head stands. The sound clock
+(`world.listener.time`, `sound.clock`) reads where it stood while off and goes on from there,
+never back to 0. A world disposed leaves the page's context open, and `loader.sound` makes one
+where none is open. A context made when the audio comes back outside a person's gesture — a word
+written from a timer, a network answer — may start suspended, as the page's first one does: it
+is heard from the next gesture, the sounds asked meanwhile starting from where they were asked.
 
 ```js
 const hum = await loader.sound('generator-hum.ogg');
@@ -50,7 +70,9 @@ played plays there alone.
 
 `object.sound(buffer, options)` makes a `Sound`, a node: added under any node it stands where that
 node stands, and the engine places it at each drawn frame where its node or the listener moved, the
-page copying nothing. Taken off the scene it stops; destroyed, it lets everything go.
+page copying nothing. Taken off the scene it stops — a start it held while its world played
+nothing, its audio module off or the world headless, dropped too —; destroyed, it lets everything
+go.
 
 | Field | Default | What it does |
 | - | - | - |
@@ -70,12 +92,15 @@ page copying nothing. Taken off the scene it stops; destroyed, it lets everythin
 
 A number that is not finite, or out of its field's range (`volume`, `pitch`, `doppler` and
 `occlusionInterval` 0 or more, `priority` 0 to 100), is refused by its name, at the write or in the
-options: the voice never reads it.
+options: the voice never reads it. So is the `level` `fadeIn` and `adjustVolume` take (0 or more,
+`sound.level`), at the call, a start held for later included.
 
 `play(offset = 0)`, `stop()`, `seek(offset)`, `fadeIn(seconds, level = 1, offset = 0)`,
 `fadeOut(seconds, level = 0)` (then stopped), `adjustVolume(seconds, level)` (playing on);
 `playing` and `time` (seconds into the buffer, a loop's wrapped) are read only. A start asked out of
-every world waits for one: the sound plays once it enters. A field written — `volume`, `pitch`,
+every world waits for one: the sound plays once it enters. A start held — out of a world, or while
+the world's audio module is off — takes `adjustVolume`: it starts at the level its own fade starts
+from, brought to the new level over the seconds asked. A field written — `volume`, `pitch`,
 `paused`, `loop`, `soundClass`, `attenuation` — is heard at once, with no frame drawn; a field of the
 attenuation object written in place is heard at the next frame that moves the sound or the
 listener: write a whole object to hear it now.
@@ -174,8 +199,10 @@ Sounds carrying one `SoundConcurrency` object form a group: `maxCount` (16) play
 (`stopFarthestThenOldest`; `preventNew`, `stopOldest`, `stopFarthestThenPreventNew`,
 `stopLowestPriority`, `stopQuietest`, `stopLowestPriorityThenPreventNew`) names who gives way,
 `limitToOwner` counts per node the sounds hang on, `retriggerTime` refuses a start too soon after the
-group's last. Past `listener.maxVoices`, and whenever a sound is out of earshot, the sounds of lowest
-priority times loudness are held virtual: their source stops, their time runs on, and they come back
+group's last start on the page's context — one made again as the audio module starts again counts
+none of the closed one's starts, and a sound that played across the module's stop goes on, no new
+start of its group (it still counts in `maxCount`). Past `listener.maxVoices`, and whenever a sound is out of earshot,
+the sounds of lowest priority times loudness are held virtual: their source stops, their time runs on, and they come back
 where they would be once they rank again.
 
 ## Audio volumes

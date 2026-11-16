@@ -3,8 +3,8 @@
 // as it gives it, a backdrop's intensity as the light's own (`effectiveSkyLightColor`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { setSkyLightSource, type SkyLightSource } from '../render/skyLightState.ts'
 import { followGlobalLighting } from './globalLighting.ts'
 
@@ -102,6 +102,8 @@ function skyFollowed() {
     bounce: { sunColour: 0, skyColour: 0, historyLost: false, skyEpoch: 0 },
     context: {},
     lights: { store: storeOf([]) },
+    // No device: before any first image, the sky shown (`skyShown`).
+    gpu: {},
   }
   let discarded = 0
   const probes = { discard: () => discarded++ }

@@ -4,7 +4,7 @@ import { grantsRectPictures } from '../gpu/core/rectPictures.ts'
 import { objectShadowAtlasRead, type ObjectShadowAtlasRead } from '../gpu/core/objectShadowRead.ts'
 import { grantsVertexTextures } from '../gpu/core/vertexTextures.ts'
 import { grantsStageStorage } from '../gpu/core/stageStorage.ts'
-import { OIT_STORAGE_BUFFERS } from './oit/oitResources.ts'
+import { OIT_STORAGE_BUFFERS } from './oit/oitDevice.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 
 /** The most storage buffers a pipeline drawn over the blend group binds in its fragment stage where the layers are not sorted: the

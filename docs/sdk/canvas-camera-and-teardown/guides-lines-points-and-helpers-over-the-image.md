@@ -59,6 +59,17 @@ brush.setPositions(movedDots) // same count: in place too
   (`guide`), the node of the object `add` drew whose mesh was met (`object`), and the segment, dot
   or triangle (`index`) ([picking](picking-moving-and-saving.md#raycast)). A transform control
   picks its handles so.
-- No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
-  in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
-  image — and uploaded once a change. Text labels not drawn.
+- No guide shown: no pass encoded. A world that holds a guide, hidden or not, has the guides' code
+  fetched and its pass compiled ahead, no image waiting for a hidden one, so a guide shown later is
+  drawn at once; a world that holds none fetches nothing, and `world.raycast` with none shown picks
+  none and fetches nothing. Positions are packed relative to the first guide in double precision,
+  so a far guide keeps detail, in place — arrays grown, never reallocated per image — and uploaded
+  once a change. Text labels not drawn.
+- The guides are a module, on by default ([modules](../modules.md)):
+  `world.modules.set('guides', false)` keeps every guide as the page made it and draws none — no
+  pass, no target, no pipeline, no code fetched, no frame asked for one, none followed, and
+  `world.raycast` meets none —, the guide pass given back; `add`, `lines`, `points` and the
+  handles' calls are taken as when it runs (the ceiling counted, `GUIDE_CEILING` refused), and back
+  on, the guides are drawn as they stand then. Its part `transform` switches the transform
+  controls alone ([transform handles](picking-moving-and-saving.md#transform-handles)); an editor
+  keeps the guides of its own viewport with `world.modules.editor.set('guides', true)`.

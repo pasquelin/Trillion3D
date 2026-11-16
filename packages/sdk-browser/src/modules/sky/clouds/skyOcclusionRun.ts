@@ -1,4 +1,5 @@
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { CloudSkyOcclusionLight } from '../../../../../sdk-core/src/modules/sky/cloudSkyOcclusion.ts'
 import type { CloudSkyMapFrame } from '../../../lighting/atmosphere/cloudShadowRead.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
@@ -27,8 +28,9 @@ import {
  * (`./skyOcclusionWgsl.ts`) into a second texture of the same side. The map the air reads is the
  * second, else the first (`SkyOcclusionMap`).
  *
- * The map is made again when its side or the filter's switch changes, and the passes of the filter
- * are asked when the map is first wanted: a sky light that never asks costs nothing.
+ * The map is made again when its side or the filter's switch changes; the filter's program is
+ * compiled with the run, as the shadow maps' are, and counted with them before the sky shows
+ * (`CloudShadowRun.settled`): its textures are made only where the map is wanted.
  */
 
 /** What an image tells the map beside the sky light: the plan's inputs (`SkyOcclusionPlanInput`),
@@ -55,9 +57,8 @@ interface SkyOcclusionSlot extends CloudShadowTraceSlot {
 /** The traced pixel's scale and offset where nothing halves the trace: one to one. */
 const WHOLE_PIXEL = [1, 1, 0, 0] as const
 
-/** What the run holds: the filter's passes, asked when the map is first wanted, and the slot. */
+/** What the run holds: the slot. */
 interface RunState {
-  passes?: ReturnType<typeof createSkyOcclusionPasses>
   slot?: SkyOcclusionSlot
 }
 
@@ -124,23 +125,27 @@ function filterGroupOf(
 const OCCLUSION_PASS: GPUComputePassDescriptor = { label: 'Trillion3D cloud sky occlusion' }
 
 /** The sky occlusion map's run: `encode` builds the map of an image in the run `steps`, or none while its
- *  pipeline is not compiled; `release` gives its textures back (the sky light no longer asks). */
+ *  filter's pipeline is not compiled (`filtering`, made now as `createSkyOcclusionPasses` says,
+ *  `gate` told at its landing); `release` gives its textures back (the sky light no longer asks). */
 export function createSkyOcclusionRun(
   device: GPUDevice,
   encoders: Pick<ReturnType<typeof createCloudShadowEncoders>, 'trace'>,
   lookup: GPUSampler,
   failed: (error: unknown) => void,
+  gate: LandingGate,
 ) {
   const state: RunState = {}
+  const passes = createSkyOcclusionPasses(device, failed, gate)
   const trace = new Float32Array(CLOUD_SHADOW_LAYOUT.words)
   const filter = new Float32Array(SKY_OCCLUSION_FILTER_LAYOUT.words)
   return {
+    /** The filter's pipeline, compiled with the run. */
+    filtering: passes.filtering,
     encode(
       steps: ComputeRun,
       input: SkyOcclusionInput,
       light: CloudSkyOcclusionLight,
     ): SkyOcclusionMap | undefined {
-      const passes = (state.passes ??= createSkyOcclusionPasses(device, failed))
       if (!passes.filtering.ready) return undefined
       const plan = skyOcclusionPlan(input, light)
       const { side, frame } = plan

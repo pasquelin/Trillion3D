@@ -26,7 +26,7 @@ import { type ContractKey, variantLabel } from '../lighting/deferred/contractCut
 import { SHADOW_RULES } from '../../../sdk-core/src/contracts/shadowOptions.ts'
 import { wgslModule } from '../../../math/src/wgsl/assemble.ts'
 import { type WgslDecl, wgslBlock } from '../../../math/src/wgsl/decl.ts'
-import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../lighting/reflections/viewLayout.ts'
+import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../lighting/rays/view/viewLayout.ts'
 import { forwardIndirectWgsl } from '../lighting/reflections/forward.ts'
 import {
   translucencyVolumeReadWgsl,
@@ -38,7 +38,7 @@ import {
   type ObjectShadowAtlasRead,
 } from '../gpu/core/objectShadowRead.ts'
 import { PROFILE_FOLDED_WGSL, selfShadowText } from './objectShadow/objectShadowSelfWgsl.ts'
-import { withWaterBody } from './water/waterBodyLane.ts'
+import { withWaterBody } from '../modules/water/engine.ts'
 import { BLEND_MAPS_WGSL } from './mapsWgsl.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
@@ -257,7 +257,7 @@ interface BlendShaderOptions {
   oit?: boolean
   /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
   objectShadow?: ObjectShadowAtlasRead
-  /** The single-layer water's stage (`./water/waterStageWgsl.ts`), of a scene that holds some. */
+  /** The single-layer water's stage (`../modules/water/waterStageWgsl.ts`), of a scene that holds some. */
   water?: WgslDecl
   /** Whether the world holds a water exclusion volume (`waterExclusionVolumes`): the vertex stage carries the item's rank for the water's cut (`withWaterBody`); `water` is then the variant. */
   waterExcludes?: boolean

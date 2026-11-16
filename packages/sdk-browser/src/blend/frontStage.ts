@@ -16,7 +16,7 @@ import type { Clipping } from '../gpu/core/clipDistances.ts'
 import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
 import { NO_WPO, type WpoSet } from '../materials/graph/wpoProgram.ts'
 import { emptyLayout } from './transmission/distortionGroups.ts'
-import { waterTableLayout } from './water/waterExclusionTable.ts'
+import { waterTableLayout } from '../modules/water/engine.ts'
 import { PLAIN_VARIANT, type BlendVariant } from './variant.ts'
 
 /** What a front pass of the transparents `items` writes (`FrontOutputs`): nothing past the covering
@@ -37,8 +37,9 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
  * or the water's cut groups: the blend group's four storage textures and the mask would be five, past
  * the four a device at WebGPU's defaults grants a stage. Nothing is described nor compiled
  * before its first ask: prepare's, for what the scene's transparents reach (`prepare`), or a frame's that
- * reaches another (`ask`), off the frame, the frames held until it lands. A scene without a transparent
- * never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
+ * reaches another, swapped in off the frame (`compiledOrSwapped`, `encodeFrontPass`): asked before the
+ * session's first image, the frames held for it, started after it with no frame held, no front pass
+ * drawn until it lands. A scene without a transparent never asks one. A rank of any blending mode draws its cull's. `clipping`, how their modules cut
  * at a view's plane (`../gpu/core/clipDistances.ts`); `graphs`, the programs of the graphs its items
  * wear (`graphWgsl.ts`), `offsets` those of them that move their vertices.
  *
@@ -112,13 +113,17 @@ const frontCulls = (
   write: boolean,
   depth?: typeof EQUAL_DEPTH,
 ) =>
-  stageOfCulls(device, () => {
-    const made = module()
-    const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
-    const layout = radianceMarkBlendLayout(device)
-    const groups = frontGroupsOf(device, outputs, cut)
-    return stageDescriptors(device, made, layout, fragment, write, groups, depth)
-  })
+  stageOfCulls(
+    device,
+    () => {
+      const made = module()
+      const fragment = { module: made, entryPoint, targets: fragmentTargets(written) }
+      const layout = radianceMarkBlendLayout(device)
+      const groups = frontGroupsOf(device, outputs, cut)
+      return stageDescriptors(device, made, layout, fragment, write, groups, depth)
+    },
+    'Trillion3D front stage',
+  )
 
 /** A front stage's module, `make`'s, made once at its first ask: nothing is compiled before. */
 function moduleOf(make: () => GPUShaderModule) {
@@ -130,15 +135,20 @@ function moduleOf(make: () => GPUShaderModule) {
  * The lit layer's stage on a device that draws it in two passes (`FRONT_SPLIT_OUTPUTS`): the first's culls
  * (`surface`, `at`: the covering depth, the surface, its lobes and the lit tiles, its depth tested near or
  * equal and written, as the one pass's), then the base colour's (`base`: tested equal over that depth,
- * none written), compiled as one — ready once both are, asked, started and prepared together. Over the
+ * none written), compiled as one — ready once both are, pending while either is, asked, started and
+ * prepared together. Over the
  * same runs in the same order, the second keeps at each pixel the fragment the first kept: the same image.
  */
 const splitStage = (
   surface: FrontStagePipelines,
   base: FrontStagePipelines,
 ): FrontStagePipelines => ({
+  label: surface.label,
   get ready() {
     return surface.ready && base.ready
+  },
+  get pending() {
+    return surface.pending || base.pending
   },
   ask() {
     surface.ask()

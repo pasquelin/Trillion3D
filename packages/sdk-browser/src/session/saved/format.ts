@@ -13,7 +13,7 @@ import type { LightContactShadowParameters } from '../../../../sdk-core/src/worl
 import type { LightUnits } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import type { TerrainLayer, TerrainPhysicalMaterial } from '../../terrain/layers.ts'
+import type { TerrainLayer, TerrainPhysicalMaterial } from '../../modules/terrain/engine.ts'
 
 /** The name a saved scene carries, and the version of its layout this runtime writes. Version 1
  *  wrote a mesh's `castShadow` as `false` by default, which the engine never read: it is refused.
@@ -60,19 +60,29 @@ export interface SavedTerrain {
   physicalMaterial?: TerrainPhysicalMaterial
   /** Each component's physical material, `null` for none; absent, none names one. */
   componentMaterials?: (TerrainPhysicalMaterial | null)[]
-  /** Metres; absent, infinite. */
-  loadingRange?: number
+  /** Metres; absent, infinite — as is `null`, which JSON wrote of an infinite range in saves made
+   *  before the field was left out. */
+  loadingRange?: number | null
   /** A terrain without collision; absent, it has one. */
   collision?: false
   /** The rank of the terrain's material in `materials`. */
   material: number
 }
 
-/** What a save reads of a terrain (`Terrain._saved`): its saved form, its material itself. */
+/** What a save reads of a terrain (`Terrain._saved`), or of one a saved scene declared while its
+ *  module was off (`DeclaredTerrain._saved`, written back as read): its saved form, its material
+ *  itself; and how it leaves its world (`dispose`). */
 export type SavedTerrainSource = Object3D & {
   readonly isTerrain?: true
+  readonly isDeclaredTerrain?: true
   _saved(): Omit<SavedTerrain, 'material'> & { material: Material }
+  dispose(): void
 }
+
+/** Whether `o` is a terrain, built (`Terrain`) or declared while its module was off
+ *  (`DeclaredTerrain`): saved as one, and ended as one. */
+export const isSavedTerrain = (o: Object3D): o is SavedTerrainSource =>
+  !!((o as SavedTerrainSource).isTerrain || (o as SavedTerrainSource).isDeclaredTerrain)
 
 /** A geometry: the family call that built it, or its vertices when no call can build it again. */
 export interface SavedGeometry {
