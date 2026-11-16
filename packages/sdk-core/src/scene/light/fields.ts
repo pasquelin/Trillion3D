@@ -2,7 +2,7 @@ import { SRGB_LUMINANCE } from '../../../../math/src/color/color.ts'
 import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
-import { temperatureColour } from '../../modules/sky/sunColour.ts'
+import { temperatureColour } from './temperatureColour.ts'
 import {
   DEFAULT_LIGHTING_CHANNELS_MASK,
   lightingChannelMask,
