@@ -1,6 +1,6 @@
 // THE SKY'S CODE, the `sky` family (`session/host/families.ts`): the module's word followed — its
 // sources set, the clouds' material, the sky light's cubes, the backdrop's picture
-// (`applySkyToRuntime`, `skyCubemapsPending`, `disposeSkyModule`, `skyStateOf`) —, the air's asks
+// (`applySkyToRuntime`, `skyCubemapsPending`, `skyStateOf`) —, the air's asks
 // and the clouds' shadow maps encoded before the atmosphere, the sky light's capture after it
 // (`requestSkyAir`, `encodeCloudShadow`, `encodeSkyCapture`), the view's clouds and their drift
 // (`encodeClouds`, `cloudsMoved`), the backdrop in the sky pass
@@ -21,12 +21,7 @@ import { followGivenSky, releaseSky, releaseViewSky } from './life.ts'
 export { backdropInPass } from './backdrop/pass.ts'
 export { encodeCloudShadow } from './clouds/encodeShadowMaps.ts'
 export { cloudsMoved, encodeClouds, requestSkyAir } from './clouds/encodeViewClouds.ts'
-export {
-  applySkyToRuntime,
-  disposeSkyModule,
-  skyCubemapsPending,
-  skyStateOf,
-} from './frame/encodeCloudsSky.ts'
+export { applySkyToRuntime, skyCubemapsPending, skyStateOf } from './frame/encodeCloudsSky.ts'
 export { encodeSkyMeshFace } from './frame/encodeSkyMeshFace.ts'
 export { encodeSkyOcclusion } from './frame/encodeSkyOcclusion.ts'
 export { disposeSkyMeshes, renderSkyMeshes } from './frame/encodeSkyMeshes.ts'
