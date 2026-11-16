@@ -1572,7 +1572,9 @@ renderer calls (`reflectionsCode`, none while the module is off), the code's ask
 the debug view of the reflection rays. The view stays staged whatever the module says: the screen
 probes and the translucency's light read it, and its staging, its lit image and the probes' needs
 read the depth pyramid, never the trace's kernels. Off, the see-through surfaces are drawn by the
-raster too. No call is refused: the settings are declarations, kept as written while it is off and
+raster too, even where the settings ask them traced (`rayTracedTranslucency`, `translucencyType:
+'rayTraced'`): the traced translucency is the module's, and its off image draws none — accepted. No
+call is refused: the settings are declarations, kept as written while it is off and
 read again at its start. The stop gives back at once, through the open session
 (`Engine.releasePassSlot`, the code's `releaseReflections`), every view's trace grids — the tile
 lists, the rays, the history and the hit lighting's state — and the see-through surfaces' images
