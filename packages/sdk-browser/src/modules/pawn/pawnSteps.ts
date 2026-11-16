@@ -1,14 +1,6 @@
 import type { Controller } from '../../session/world/controls/controlsSettings.ts'
 import type { ControlState, ControlsLoop } from '../../session/world/controls/controlsSlot.ts'
-
-/** Whether the body of the pawn in hand left the world it was seen in (`ControlState.seen`): taken
- *  out of the scene, as Unreal's pawn destroyed. */
-function leftWorld(state: ControlState) {
-  const body = state.pawn?.body
-  if (!body) return false
-  if (body._link) state.seen = true
-  return !body._link && state.seen
-}
+import { leftWorld } from './pawnUse.ts'
 
 /**
  * The pawn family's halves of the world's loop (`session/world/controls/controlsLoop.ts`), put in

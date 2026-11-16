@@ -267,6 +267,6 @@ export function worldControlsHandle(
     possessing(state, hands),
   ) as typeof handle & Kept & ReturnType<typeof characterReads> & ReturnType<typeof possessing>
   loops.set(controls, loop)
-  pawnSwitches.set(controls, pawnSwitch(state, rebuild, loop.fit, invalidate))
+  pawnSwitches.set(controls, pawnSwitch(state, rebuild, loop.fit, invalidate, deps.lost))
   return controls
 }
