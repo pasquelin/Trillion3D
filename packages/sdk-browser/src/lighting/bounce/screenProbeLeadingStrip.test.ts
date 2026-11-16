@@ -1,8 +1,10 @@
-// The leading strip of a mover where it stops (#1598, `probeFilterWgsl.ts` run in JavaScript by `shaderRun`): a ray lands in one of four
-// texels, so a quarter of the directions a mover newly covers had no ray the image it came. Kept as a still history, such a texel held the
-// light the mover hid and took the mover's at a tenth an image once it stood. A still probe's texel no ray fell in, beside a texel a mover's
-// ray met this image — its eight neighbours, across the octahedron's folds —, shows none (the spatial filter fills it) and its next ray
-// counts whole; one no mover's ray stands beside keeps its history as before.
+// The texels beside a mover's (#1598, `probeFilterWgsl.ts` run in JavaScript by `shaderRun`, the composite's mark of them laid on by the
+// shipped `spBesideMover`, `probeFilter.fixture.ts`): a ray lands in one of the four texels round its point, so a texel's history holds the
+// light of the directions up to a texel from its centre. A still probe's texel beside one a mover's ray met this image — its eight
+// neighbours, across the octahedron's folds — reads no history. One no ray fell in (a quarter of the directions a mover newly covers: kept,
+// it held the light the mover hid, the mover's leading strip where it stopped) shows none, the spatial filter fills it, its next ray counts
+// whole; one a ray fell in (its ray passed beside the mover: kept, it held the red of a box where the box left, a tenth of it going an
+// image) shows its own ray alone. One no mover's ray stands beside keeps its history as before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LONGEST, memoryImage, type Texel, type Texels } from './probeFilter.fixture.ts'
@@ -59,6 +61,24 @@ test('across the octahedron’s fold: the texel left of (0, 1) is (0, 6)', () =>
   assert.deepEqual(came.filtered.get('0,1'), [0, 0, 0, 0])
   const alone = arrival(settled(), ['0,3'], ['0,1'])
   assert.notDeepEqual(alone.filtered.get('0,1'), [0, 0, 0, 0], '(0, 3) stands two texels off')
+})
+
+test('where a box left, a texel a ray fell in beside one the crossing ray met shows its own ray alone; two texels off it keeps the box’s light', () => {
+  // The box stood along (3, 2) to (5, 2): the probe's history there holds its light, still (the box did not move).
+  const box = ['3,2', '4,2', '5,2']
+  let history: Texels = settled()
+  for (let k = 0; k < 2 * LONGEST; k++) history = standing(history, box).history
+  // The image it leaves: the ray that crossed its place fell in (3, 2), marked; those of (4, 2) and (5, 2) passed beside it, the wall's.
+  const left = arrival(history, ['3,2'], [])
+  assert.deepEqual(left.filtered.get('4,2'), [...wall([4, 2]), CODE], 'its own ray alone')
+  assert.equal(left.history.get('4,2')![3], (CODE / 2) * 16 + 1, 'one image, still')
+  const held = history.get('5,2')!
+  assert.ok(Math.abs(held[0]! - MOVER[0]!) < 0.1, `the box’s light held: ${held}`)
+  const share = 1 / LONGEST
+  const kept = left.filtered.get('5,2')!
+  wall([5, 2]).forEach((c, at) =>
+    assert.ok(Math.abs(kept[at]! - (held[at]! * (1 - share) + c * share)) < 1e-12, `${kept}`),
+  )
 })
 
 test('a texel no ray fell in with no mover’s ray beside it keeps its history and mixes its none in, as before', () => {

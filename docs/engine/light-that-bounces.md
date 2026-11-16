@@ -266,8 +266,11 @@ The memory of the light, in ten lines (#1598):
   writes every direction a mover's, so the image it stops its history is dropped: kept as a still
   one's, a stopped block's own lit face took 7 to 10 images to settle (#1598). A texel no ray fell
   in keeps its history's light and hit; one with neither knows nothing; one beside a texel a
-  mover's ray met this image reads none (`spMoverBeside`): a quarter of the directions a mover
-  newly covers had no ray the image it came. The importance sampling
+  mover's ray met this image reads none, a ray in it or not (the composite's `SP_BESIDE_MOVER` on
+  its code, `spBesideMover`): a ray lands in one of the four texels round its point, so a texel's
+  history holds the light of the directions up to a texel from its centre — a quarter of the
+  directions a mover newly covers had no ray the image it came, and where a box left, the texels
+  round the directions it filled kept its red at a tenth an image. The importance sampling
   reads the same word (`spHistoryLighting`): a direction whose history is a mover's takes the
   largest pdf (`SP_MOVER_FIRST`) and is traced first. Cost: one pass over the probes' texels, four
   history reads a texel, at every level that casts; four reads more a texel in the rays' pass.
