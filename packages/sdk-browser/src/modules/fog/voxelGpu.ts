@@ -96,13 +96,9 @@ function createGraphBuffers(device: GPUDevice) {
   let sent: VoxelGraphSet | undefined
   /** The atlas the image's objects read their textures in (`plan`). */
   let maps: VoxelGraphMaps | undefined
-  const slotOf = (texture: Texture) => maps?.slotOf(texture)
   /** An object's graph word, its values written and the textures its graph reads warmed in the
-   *  atlas: made once, over the image's set and atlas. */
-  const graphOf = (object: ResolvedFogVolume) => {
-    if (object.graph) maps?.warm(object.graph.readTextures())
-    return values.add(object, planned!, slotOf)
-  }
+   *  atlas (`GraphValues.add`): made once, over the image's set and atlas. */
+  const graphOf = (object: ResolvedFogVolume) => values.add(object, planned!, maps)
   return {
     /** The programs the objects written this image wear, none where they wear none that compile. */
     get set() {
