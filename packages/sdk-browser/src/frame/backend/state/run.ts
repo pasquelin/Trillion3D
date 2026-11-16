@@ -1,5 +1,6 @@
 import type { CullView } from '../../render/cutFreeze.ts'
 import type { OwedImage } from '../../loop/slot.ts'
+import type { ImageDelay } from '../../loop/imageDelay.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import type { MeshEdges } from '../../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import type { DiagnosticMode } from '../../../../../sdk-core/src/diagnostic/views.ts'
@@ -200,6 +201,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  held for it (`../../loop/slot.ts`): made at the first image owed so, where the pace puts its
    *  images a refresh later; none on a page that never does, one compare a frame. */
   owed?: OwedImage
+  /** The steps of the main images and the time each took from its step to the canvas and to the
+   *  device's answer (`../../loop/imageDelay.ts`). */
+  delay: ImageDelay
   /** Images submitted whose GPU work the device has not finished: the loop draws no further one
    *  past `DAG_READBACK_SLOTS` of them (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`). */
   gpuFramesInFlight: number
