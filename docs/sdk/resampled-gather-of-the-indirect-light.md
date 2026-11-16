@@ -28,7 +28,7 @@ where it hits. Its hit is kept in a reservoir, then:
   the reservoirs of the last image once, at the image it turns on.
 - When the reservoirs of the chosen reduction do not fit the device's largest storage buffer (a 4K image
   at the default 2), the reduction is raised until they do.
-- Every setting is read again at each image and its default is the reference's.
+- Every setting is read again at each image.
 
 ```js
 // Reservoirs gather the indirect light: a ray every third pixel, one spatial pass, validated every eight images to follow a change of the lighting faster, with a wider contact occlusion.

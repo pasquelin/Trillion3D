@@ -32,12 +32,12 @@ are its parts), the physics the third; `world.modules.list()` names them all ([M
 | `skyLight`   | Sky light captured from air and clouds.                                                                             | `realTimeCapture` on, `mobility: 'movable'`, `lowerHemisphereIsSolidColor` off.                                                                                                                                                                                                                                                                                                                                                     |
 | `heightFog`  | Fog thinning with height ([Height fog part](height-fog-part.md#height-fog-part)); volume = `volumetric`.            | `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m.                                                                                                                                                                                                                                                                                                                                                                            |
 | `clouds`     | One cloud layer ([Clouds part](clouds-part.md#clouds-part)).                                                        | Layer and material defaults. Four sample scales 1 (`viewSamplesScale`, `reflectionSamplesScale`, `shadowSamplesScale`, `reflectionShadowSamplesScale`): a view ray takes 96 samples, a shadow ray 10, capped by sky quality (`cloudViewSamplesMax` 768, `cloudReflectionSamplesMax` 80, `cloudShadowSamplesMax` 80, `cloudReflectionShadowSamplesMax` 24).                                                                          |
-| `backdrop`   | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's Sky Picture). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`.                                                                                                                                                                                                                                                                                                                                                      |
+| `backdrop`   | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky. | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`.                                                                                                                                                                                                                                                                                                                                                      |
 
 **The backdrop.** `backdrop: { map, intensity, rotation, visible }` shows an equirectangular picture
 where no surface is: no mesh, no radius, no parallax, nothing hidden however far, in every view
 (orthographic ones and planar reflections included). Its centre lies ahead of a camera not turned
-(-z), +x to its right, its top straight up: Unreal's long-lat mapping (its -Y). `map` is any picture
+(-z), +x to its right, its top straight up. `map` is any picture
 texture: `texture.image`, `.canvas`, `.video`, or `texture.data` in bytes, half floats or floats.
 Bytes are a picture's colours, decoded from sRGB, as a material's colour map reads them, whatever
 the texture's `colorSpace`; half floats and floats are linear light, past white as it is. A
@@ -46,18 +46,16 @@ first row is its top sets `flipY`. Prefer `'rgba16f'`: the picture is held in ha
 `'rgba32f'` rows are made half floats on the CPU as they go up. `intensity` scales its light,
 `rotation` turns it about the up axis (degrees, counter-clockwise seen from above), `visible: false`
 hides it and its light while keeping the picture on the device, so showing it again sends nothing.
-The sky light reads it as Unreal's would: a real-time sky light (the default) captures it as its
+The sky light reads it: a real-time sky light (the default) captures it as its
 sky, the height fog and the clouds over it as the view shows them, its intensity live from the frame
 it moves in (the fog and the clouds over it caught up as the next cube lands), and follows its turns,
 writes and a video's frames over the frames its capture makes a cube in, the scene's indirect light
 converging on, as under a moving sky — and captures nothing while none of it, the fog, the clouds, the
-sun nor its place moves, however the camera does; a specified cubemap given no `cubemap` takes it as
-its cube, as Unreal's Sky Picture gives its light its cubemap, the intensity live from the frame it
+sun nor its place moves, however the camera does; a specified cubemap given no `cubemap` takes it as its cube, the intensity live from the frame it
 moves in, its writes and a video's frames made again over the frames as a real-time capture's, the
 scene's indirect light converging again on each once its cube shows it whole (a video playing over
 the capture's slices: once it stops), and on none once the picture is taken back; a captured scene sees it as the view does, captured again when it takes another picture, never
-as it turns, scales or plays (a film, `writeRows`): those show at the next capture, as in Unreal,
-where only the light's own setters dirty it. The atmosphere's sky is not drawn behind it; the fog
+as it turns, scales or plays (a film, `writeRows`): those show at the next capture. The atmosphere's sky is not drawn behind it; the fog
 and the clouds lie over it. `needsUpdate`, `writeRows` and a video's frames show at the next image.
 Another picture is shown, and lights, once it is built: the one before stays until then; a picture
 still loading asks no image, its load does, however its texture came by it (`texture.image`, a
@@ -221,11 +219,10 @@ Group settings at `max`:
   `skyLightIntensityScale` 1.
 - `effects`: the atmosphere's eleven settings, the sky and the haze on the surfaces marched.
 - `textures`: nothing; no wired setting.
-- `foliage` (the reference's `sg.FoliageQuality`): `foliageDensityScale` and `grassDensityScale` 1,
-  written 0, 0.4 and 0.8 by the three levels below `max` (`foliage.DensityScale`,
-  `grass.DensityScale`). `world.foliage` reads and writes them: the copies of a model's instances
+- `foliage`: `foliageDensityScale` and `grassDensityScale` 1,
+  written 0, 0.4 and 0.8 by the three levels below `max`. `world.foliage` reads and writes them: the copies of a model's instances
   that scale with the density (`enableDensityScaling`) draw copy `i` where its random number is not
-  above `foliageDensityScale`, as the reference's cluster build keeps an instance — a new density
+  above `foliageDensityScale` — a new density
   writes those copies' rows again, nothing for the others —; a terrain's grass grows at its
   density times `grassDensityScale`. The view distance's group scales the copies' cull distances.
 

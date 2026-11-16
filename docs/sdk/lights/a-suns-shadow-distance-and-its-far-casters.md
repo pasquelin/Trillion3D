@@ -10,7 +10,6 @@ shadow (`shadowVirtualEnable` off) draws its cascades from these settings: `shad
 the one before, fading into the next over `shadowCascadeTransition` of its length.
 
 `farShadowCulling` decides whether the sun has a near edge and the distance-field cascade after it.
-Difference from the reference (UE 5.8): no switch for its far-shadow test, none per object.
 
 The edge lies a little past the distance: the far end of the sun's last near level, plus that
 level's overlap into the next when another follows. Levels are the sun's own settings:
@@ -29,8 +28,7 @@ level's overlap into the next when another follows. Levels are the sun's own set
 A classic shadow (`shadowVirtualEnable` off) fades out as the view's depth crosses the last
 `shadowDistanceFadeoutFraction` of its reach — the far end of its last cascade, or of its distance-field
 cascade where it draws one —, so the sun's light reaches past it unshadowed with no hard line; `0` cuts
-it there. The paged shadow maps' clipmap has no such end and does not read it (as in the reference).
-Difference from the reference: its fade from the dynamic shadow to a baked one, none here.
+it there. The paged shadow maps' clipmap has no such end and does not read it.
 
 ```js
 const sun = light.directional({ intensity: 8, castShadow: true, shadowDistanceFadeoutFraction: 0.3 }) // a longer fade

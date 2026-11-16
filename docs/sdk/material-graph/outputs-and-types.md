@@ -42,8 +42,7 @@ no normal. `pixelNormal` cannot feed `normal`. The decal domain reads `baseColor
 
 A blended surface's `blending` changes what it reads: `'alphaComposite'` what `'normal'` reads (its
 colour taken as already multiplied by its opacity), `'alphaHoldout'` its `opacity`,
-`worldPositionOffset` and `pixelDepthOffset` alone, the others not computed (the reference's
-`EBlendMode`).
+`worldPositionOffset` and `pixelDepthOffset` alone, the others not computed.
 
 A lobe is on where its output is wired (`anisotropy`, `clearCoat`); the material's `anisotropy` and
 `clearcoat` are ignored under a graph.

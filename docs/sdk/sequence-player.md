@@ -1,6 +1,6 @@
 # Sequence player and film camera
 
-Unreal's Level Sequence, its player and its Film Camera, fetched with the `cinematics` family on
+The sequence player and the film camera, fetched with the `cinematics` family on
 first use: a page that plays no sequence downloads none of it, and the CDN core holds only the hook
 a world's frame moves a playing sequence by. A world moves its sequences while its `animation`
 module and that module's part `cinematics` run ([Modules](modules.md)):
@@ -25,15 +25,11 @@ sequence.play()
 
 ## Curves
 
-A number track's `channel` is Unreal's, in seconds where Unreal counts
-ticks. Each key (`CurveKey`) has its own `interpolation` — `'cubic'` (the default), `'linear'` or
+A number track's `channel` counts in seconds. Each key (`CurveKey`) has its own `interpolation` — `'cubic'` (the default), `'linear'` or
 `'constant'` — and a cubic key its tangents, in units per second: `tangentMode` `'auto'` (the
-default: computed through its neighbours, flat at peaks, never overshooting, Unreal's
-`SequenceEditor.AutoTangentNew` 2), `'smartAuto'`, `'user'` or `'break'`, with `arriveTangent` and
+default: computed through its neighbours, flat at peaks, never overshooting), `'smartAuto'`, `'user'` or `'break'`, with `arriveTangent` and
 `leaveTangent`. `weightMode` (`'arrive'`, `'leave'`, `'both'`) gives a tangent's handle the length
-`arriveWeight` or `leaveWeight`, as Unreal's weighted tangents, solved the way Unreal solves them
-(Cardano's formula). A linear key before a cubic key is a cubic segment of its slope, as Unreal's
-`SequenceEditor.LinearCubicInterpolation`. `preInfinity` and `postInfinity` (`'constant'` by default)
+`arriveWeight` or `leaveWeight`, solved by Cardano's formula. A linear key before a cubic key is a cubic segment of its slope. `preInfinity` and `postInfinity` (`'constant'` by default)
 give the keys again a lap away (`'cycle'`), shifted by their rise each lap (`'cycleWithOffset'`),
 run backwards every other lap (`'oscillate'`), the line through the end (`'linear'`), or nothing
 (`'none'`); `defaultValue` is the value of a channel with no key.
@@ -44,20 +40,20 @@ draws.
 
 ## Tracks
 
-| `kind` | Writes | Unreal |
-| - | - | - |
-| `number` | `target` at the dotted `property` (`'intensity'`, `'material.opacity'`), from `channel` | Float, Double |
-| `bool`, `enum` | a value held from key to key (`StepSpec`); an enum only its `values` | Bool, Byte, Enum |
-| `color` | a colour's `r`, `g`, `b` curves, a component without one kept | Color |
-| `transform` | a node's `position`, `rotation` (degrees) and `scale`, three curves each | 3D Transform |
-| `event` | `keys` told once each time the head sweeps over them, `repeaters` at every frame within them; `fireForwards`, `fireBackwards` | Event |
-| `audio` | `sections`, each a `voice` (an engine `Sound`, `autoplay: false`) started where the head stands in it, sought after a jump or past half a second of drift, silent outside it, paused or backwards; `volume` and `pitch` curves, `easeIn`, `easeOut` | Audio |
-| `animation` | `sections` of clips on a model's `mixer`, each an action held still on `layer` (100) over the model's own animation: `startOffset`, `endOffset`, `firstLoopStartOffset`, `playRate`, `reverse`, `loop`, `easeIn`, `easeOut`, `weight` | Skeletal Animation |
-| `cameraCut` | the shot under the head lent to `view` (`world.camera`), its own camera between shots | Camera Cut |
-| `particles` | an `effect` (`world.particles.add`) cleared before `start`, started from its beginning there, past `end` stopped (`endBehavior` `'inactive'`), cleared (`'clear'`) or left (`'none'`); its age on the world's time (`ageUpdate` `'tick'`) or set by the head (`'desiredAge'`: paused, stepped to the head, restarted on a jump back, so a scrub replays it; emptied under it — the page's `restart`, its pool woken, the particles module started again —, stepped back to the head's age) | Niagara System |
+| `kind` | Writes |
+| - | - |
+| `number` | `target` at the dotted `property` (`'intensity'`, `'material.opacity'`), from `channel` |
+| `bool`, `enum` | a value held from key to key (`StepSpec`); an enum only its `values` |
+| `color` | a colour's `r`, `g`, `b` curves, a component without one kept |
+| `transform` | a node's `position`, `rotation` (degrees) and `scale`, three curves each |
+| `event` | `keys` told once each time the head sweeps over them, `repeaters` at every frame within them; `fireForwards`, `fireBackwards` |
+| `audio` | `sections`, each a `voice` (an engine `Sound`, `autoplay: false`) started where the head stands in it, sought after a jump or past half a second of drift, silent outside it, paused or backwards; `volume` and `pitch` curves, `easeIn`, `easeOut` |
+| `animation` | `sections` of clips on a model's `mixer`, each an action held still on `layer` (100) over the model's own animation: `startOffset`, `endOffset`, `firstLoopStartOffset`, `playRate`, `reverse`, `loop`, `easeIn`, `easeOut`, `weight` |
+| `cameraCut` | the shot under the head lent to `view` (`world.camera`), its own camera between shots |
+| `particles` | an `effect` (`world.particles.add`) cleared before `start`, started from its beginning there, past `end` stopped (`endBehavior` `'inactive'`), cleared (`'clear'`) or left (`'none'`); its age on the world's time (`ageUpdate` `'tick'`) or set by the head (`'desiredAge'`: paused, stepped to the head, restarted on a jump back, so a scrub replays it; emptied under it — the page's `restart`, its pool woken, the particles module started again —, stepped back to the head's age) |
 
 A property track writes only a value that changed. `completion` is what a track leaves once the
-sequence stops or ends: `'restore'` (the default, Unreal's project default) gives back what it found
+sequence stops or ends: `'restore'` (the default) gives back what it found
 before its first write — an animation track gives the model its own animation, a camera cut the
 view its own camera —, `'keep'` the last frame. A track whose target, path, key or section the
 engine cannot play — a number track on a property holding no number, a boolean track on one holding
@@ -73,9 +69,8 @@ same frame; a page leading its own loop calls `sequence.update(seconds)`. `play(
 it; `seek(time)` writes a frame and tells no event, `playTo(time)` tells each event it passes. Each
 of them but a pause asks its world a frame, which draws on demand. An event on the head where
 playing starts is told when the head is new there — the first play, after a seek, a stop or a
-rewind from an end, as Unreal's position reset by a jump —, not on from a pause or a `playTo`,
-which told it already. `playRate`, `loopCount` (−1 forever) and `pauseAtEnd` are Unreal's playback
-settings; `onEvent`, `onLoop` and `onFinished` hear it. A paused sequence evaluates nothing.
+rewind from an end —, not on from a pause or a `playTo`,
+which told it already. `playRate`, `loopCount` (−1 forever) and `pauseAtEnd` are the playback settings; `onEvent`, `onLoop` and `onFinished` hear it. A paused sequence evaluates nothing.
 
 A frame reads each channel from the key it last stood at and allocates nothing of its own (what a
 write reaches — a node's transform tree, an `Euler`'s angles — costs what it costs any page write):
@@ -85,18 +80,18 @@ tracks) cost 33 µs a frame on the engine's nodes, 22 µs on nodes heard by nobo
 
 ## Film camera
 
-`await camera.cine(options)` is a perspective camera with a lens and a film, Unreal's Film Camera:
+`await camera.cine(options)` is a perspective camera with a lens and a film:
 `focalLength` (35 mm), `aperture` (f/2.8), `focusDistance` (1000 m), `sensorWidth` and
-`sensorHeight` (23.76 × 13.365 mm, Unreal's 16:9 Digital Film), the lens' `minFocalLength`,
+`sensorHeight` (23.76 × 13.365 mm, a 16:9 film), the lens' `minFocalLength`,
 `maxFocalLength`, `minFStop`, `maxFStop` and `minimumFocusDistance` (mm), `squeezeFactor`,
 `bladeCount` and `cropAspectRatio`. Every field is a property a number track animates; a write holds
 the current values within the lens' limits and sets `fov` to the cropped film's height through the
 lens (a `fov` written sets the focal length that gives it). Its `depthOfField` pass, when it has one,
-takes the lens as Unreal's `UpdateCameraLens` hands it: aperture, widest aperture, blades, focus,
+takes the lens: aperture, widest aperture, blades, focus,
 sensor width and squeeze; `focusMethod` `'disable'` turns the pass off, `'doNotOverride'` leaves it.
-Its `aspect` is the film's shape, as Unreal's `RecalcDerivedData` sets it: `cropAspectRatio` where
+Its `aspect` is the film's shape: `cropAspectRatio` where
 above 0, else the film's width, desqueezed, over its height (`croppedAspectRatio`); and the picture
-keeps that shape by default (`constrainAspectRatio`, on, as Unreal's film camera has it), black bars
+keeps that shape by default (`constrainAspectRatio`, on), black bars
 around it. `{ constrainAspectRatio: false }` lets the picture take the canvas's shape, its height the
 film's: a wider canvas shows more at the sides.
 

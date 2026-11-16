@@ -10,10 +10,8 @@ after it is the one the world would have drawn without it.
 A graph material that joined is compiled before the capture draws it. `capture.graphNode(graph, pin)`
 previews one node of a material graph with no world ([node previews](material-graph/previews.md)).
 `capture.model(world, model, { width, height, direction })` is a compiled model's image taken in the
-world that holds it, its view untouched — the reference's thumbnail of a mesh, with no second world
-and no second load: a camera of its own frames the sphere of the model's box (a field of 30°, the
-sphere 1.15 times as wide filling the narrower side) looking along `direction`, by default the
-reference's thumbnail orbit (11.25° from above, 22.5° from the side of the model's front, −z), and
+world that holds it, its view untouched, with no second world and no second load: a camera of its own frames the sphere of the model's box (a field of 30°, the
+sphere 1.15 times as wide filling the narrower side) looking along `direction`, by default an orbit (11.25° from above, 22.5° from the side of the model's front, −z), and
 shows the model alone (`Camera.showOnly`): lit as the world lights it, every other object left out of
 the image and of its shadows; 256 pixels a side by default, top row first. A model the world does not
 show draws nothing: a page keeps a palette's model out of its own view by its camera's `hidden` list.

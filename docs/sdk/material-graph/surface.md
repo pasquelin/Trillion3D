@@ -40,8 +40,7 @@ g.set('tint', [1, 0.7, 0.5]) // the next image: only a value is written, nothing
   long axis. The material's `anisotropy` gives the same widths.
 - **Refraction.** `refraction` on a translucent surface that transmits
   (`meshPhysical({ transmission: 1, transparent: true })`) is the index of refraction: 1 (default)
-  bends nothing, 0 means the material's `ior`; it beats `ior`. Only the index is read of the
-  reference's three refraction modes.
+  bends nothing, 0 means the material's `ior`; it beats `ior`. 
 - **`normalCurvatureToRoughness`** (boolean, `false`): roughness raised to at least
   `saturate(max(dN/dx·dN/dx, dN/dy·dN/dy)^0.333)` from the vertex normal (not the normal map); a
   clear coat's likewise. `world.shading` fields (also `createWorld` options):

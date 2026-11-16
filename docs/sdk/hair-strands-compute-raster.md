@@ -4,7 +4,7 @@
 in place of the device's rasterizer. It bins the strands' segments into image tiles, then draws each
 tile with a group of threads. Each tile's furthest opaque depth is found first, so a segment behind
 every opaque pixel of a tile is not binned into it. The other settings choose how segments reach
-their pixels; each default is the reference's.
+their pixels.
 
 | Setting | Default | Meaning |
 | - | - | - |

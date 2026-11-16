@@ -1,6 +1,6 @@
 # Decals
 
-A decal is a box projected on the opaque surfaces inside it (Unreal's deferred decal). A mesh that
+A decal is a box projected on the opaque surfaces inside it. A mesh that
 wears `material.deferredDecal(...)` draws no surface of its own: the box of its geometry, placed by
 its pose, is projected along its own `-z`; each pixel of an opaque surface inside the box has the
 decal laid over its base colour, metalness, roughness and normal before it is lit, and the decal's

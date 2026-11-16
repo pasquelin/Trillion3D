@@ -3,7 +3,7 @@
 ```js
 import { material } from 'trillion3d'
 
-const tint = material.function('Tint') // Unreal's Material Part: a named sub-graph
+const tint = material.function('Tint') // a named sub-graph
 const color = tint.functionInput('color', { type: 'f3', value: [1, 1, 1] }) // typed, a preview value
 const amount = tint.functionInput('amount', { type: 'f1', value: [0.5], usePreviewValueAsDefault: true })
 tint.output('result', tint.lerp(color, tint.constant(1, 0.5, 0.2), amount)) // named, in order

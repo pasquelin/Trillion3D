@@ -33,8 +33,7 @@ draw, what came hidden till then, and leaves in the image that draws them: a mes
 rebuilt copy, or a model by its reload, its rebuilt file or another file, is never missing from an
 image, nor drawn beside it, even destroyed right after (`model.destroy()`), and no ray meets it
 meanwhile. What came draws once it joined the session, the pages that cover it loaded: swapped in
-at once where every page of each mesh it draws as itself is resident, else after five frames at
-most — Unreal's HLOD warm-up — drawn coarse first and refined as its pages land, its missing pages
+at once where every page of each mesh it draws as itself is resident, else after five frames at most — drawn coarse first and refined as its pages land, its missing pages
 asked meanwhile. A mesh moved to another parent in that frame is neither, and one brought back while
 it leaves is drawn throughout. A copy the session refuses, whose join fails, whose pages failed for
 good or whose geometry cannot be read — said refused by name (`content-refused`), nothing of it
@@ -89,15 +88,14 @@ the frames, captures and rays going on without it. A node of a placement's file 
 (`model.getObjectByName('Arm').visible = false`) hides what it and its subtree place — its meshes
 and the objects its cells hang under it, shadows and rays included — in that placement alone; a
 node its file hides is drawn in the placement whose page shows it. Each placement owns its nodes'
-state, as an Unreal component owns its own over a read-only asset: a pose a clip, a page, a body or
+state: a pose a clip, a page, a body or
 a ragdoll writes, `castShadow` and every switch (`maxDrawDistance`, `visibleInRayTracing`…) set on
 `model.getObjectByName('Cape')` reach that placement's rows and joint matrices alone; the file's
 graph is never written, its rest every placement's. A pose written before the model joins a world,
 or while it is out of one — a saved pose applied as the model loads —, is drawn once it joins, its
-cells read where it stands, as an Unreal component keeps its relative transform until it
-registers. A placement's own switches (`model.mobility`,
+cells read where it stands. A placement's own switches (`model.mobility`,
 `visibleInReflections`…) reach every row it draws where the node leaves them at their default.
-The HLOD stand-ins draw the placement as it was cooked, as Unreal's HLOD proxies do. Thousands of
+The HLOD stand-ins draw the placement as it was cooked. Thousands of
 copies of a model are one
 object, `object.instances(model, { capacity })`, one row per copy and mesh rather than one
 placement each ([instanced meshes](canvas-camera-and-teardown/instanced-meshes.md)).
@@ -121,7 +119,7 @@ event `completed === total`. A thumbnail or a first image waits on it, or captur
 session closed during the wait (lost device, option it cannot take in place) never rejects it: the
 wait goes on with the reopened one. It answers while the world moves, as at rest: while it draws its
 images of the pose no frame steps nor draws the world — no clip, ragdoll or particle moves, the last
-image stays on screen —, as Unreal's flushes tick nothing, and the world moves on right after; it
+image stays on screen —, and the world moves on right after; it
 waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them (a capture
 waits for that). A page it reads that cannot arrive rejects it with `PAGE_STREAM_FAILED` once the
 page's tries are through (see « Files over HTTP »): `details.key` the page, `details.attempts`,
@@ -149,8 +147,7 @@ asked again once after its `Retry-After` wait (ten seconds at most), or by the r
 `streamingNumRetries` times (3 by default, negative: without end), at once, with no wait but the
 server's `Retry-After`; a page past its last try fails for good, its object invalid. Baked texture
 levels follow the same count, asked again by each frame that wants them. A request that brings
-nothing for 30 s — no answer, then no byte of its body; Unreal's `HttpConnectionTimeout` and
-`HttpActivityTimeout` — fails as the network does (`TimeoutError`); a slow body that keeps coming is
+nothing for 30 s — no answer, then no byte of its body — fails as the network does (`TimeoutError`); a slow body that keeps coming is
 never cut. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
 the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
 (`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
@@ -380,9 +377,7 @@ the wall clock (`SEQUENCES_NOT_FIXED`) and before the session opened.
 
 **Wireframe and mesh edges.** `world.diagnostic.mode = 'wireframe'` draws the edges of every
 triangle the image shows, each in its surface's base colour, over the view's background, no surface
-shaded; the edges a nearer surface hides are left out, as the reference's wireframe of its cluster
-meshes. `world.diagnostic.meshEdges` lays the same edges over whatever view is drawn, as the
-reference's `MeshEdges` over its lit view: `true` in each surface's colour, `{ color, opacity }` one
+shaded; the edges a nearer surface hides are left out. `world.diagnostic.meshEdges` lays the same edges over whatever view is drawn: `true` in each surface's colour, `{ color, opacity }` one
 colour (each surface's own where `color` is left out or `null`) at an opacity from 0 to 1 (out of
 range: `TypeError`, nothing changed), `false` or `null` none; read back as held (`{ color: [r, g, b] | null, opacity }`, the colour linear, as a colour's
 array form), kept for every session the world opens. Both draw in one pass over the clusters the cut
