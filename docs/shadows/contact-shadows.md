@@ -1,8 +1,12 @@
 # Contact shadows
 
 Beside the receiver's screen ray, the lit passes cast a **contact shadow** per light, in the light's term
-(`lighting/contactShadow/contactShadowWgsl.ts`): eight steps through the scene's depth from the pixel
-toward the light. Its length is the light's `contactShadowLength` (a share of the screen's height, or
+(`lighting/contactShadow/contactShadowWgsl.ts`, the march `contactMarchWgsl.ts`): eight reads of the
+scene's depth from the pixel toward the light, no noise, the first place the ray goes behind the depth
+found to a pixel. It meets what it goes behind within twice a step's depth of it and that holds it a
+step further, so a still image shows one steady shadow: a caster thinner along the ray than an eighth
+of it casts none, the far end fades over its last eighth. Its length is the light's
+`contactShadowLength` (a share of the screen's height, or
 metres with `contactShadowLengthInWorldSpace`; 0 casts none), and only a light that casts a shadow
 casts it, while the shadow quality is above 0. It multiplies the light's surface and transmission terms
 by `1 − intensity`: the light's casting intensity where the ray meets a surface that casts contact

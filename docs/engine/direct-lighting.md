@@ -131,9 +131,15 @@ function with no atlas slot, else 0.
 
 ## Contact shadows
 
-(`lighting/contactShadow/`.) Lit passes cast a short ray from each pixel toward each light through
-scene depth: eight steps, first jittered by interleaved gradient noise at the temporal phase, depth
-margin twice a step's depth. Own-texel steps skipped, off-screen hit = miss, first hit decides.
+(`lighting/contactShadow/`, `contactMarchWgsl.ts`.) Lit passes cast a short ray from each pixel toward
+each light through scene depth, with no noise: the same answer in every image. Eight even reads to a
+sixteenth past the ray; where one shows the ray behind the depth and the one before did not, halvings
+down to a pixel find where it first went behind. It meets what it went behind where it is no deeper
+than the margin (twice a step's depth) and that thing still holds it a step further: a ray passing far
+behind an object, or behind one thinner along the ray than a step, meets nothing. Own-texel reads
+never behind, off-screen hit = miss, two crossings weighed at most; the occlusion fades from 15/16 of
+the ray to the reach. Reads per ray: the pixel's depth and up to eight, and per crossing up to six
+halvings and one read past it; the hit's flags.
 
 - Share passing = `1 − intensity`: `contactShadowCastingIntensity` (1) where the hit casts contact
   shadows (all but eyes), `contactShadowNonCastingIntensity` (0) where not.
