@@ -605,8 +605,11 @@ so the GPU is timed on every image, as when a viewer opens Details.
   checkout (`--engine <dir>`, refused with changed engine files unless `--dirty`) or a commit of this
   repository (read out of git, no worktree made) is played from a scratch tree under
   `.mesure/site-play/<stamp>/pages`: every entry of the built site linked, never copied, beside a
-  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts` reads the site's
-  `scripts/docs/build-runtime.ts`; the portal is left out); removed at the end. The site's repository
+  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts`: the pages' entries read
+  in the site's `scripts/docs/build-runtime.ts`, the workers and resources from that engine's own
+  lists, `scripts/build/workers.ts`, `build-bundle.ts` and `built-resources.ts` — an engine older
+  than them is refused —, one flat folder, each worker standalone beside the pages; the portal is
+  left out); removed at the end. The site's repository
   is never written, its `.engine` never repointed. The site must be built (`dist/site`).
 - **The machine.** Refused on battery (`pmset -g batt`; `--on-battery` plays), or when the GPU
   driver's allocation passes its use by more than 24 GB (`ioreg`; `--alloc-gap <GB>|off`): this
