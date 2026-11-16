@@ -48,38 +48,43 @@ export function announcedSidecar<S extends { readonly file: string }>(
   return { section, announced }
 }
 
-/**
- * The reader of a sidecar that waits to be wanted: its file read at the first call and kept, a rejection too (`readSidecar`), then
- * `parse`d. No reader for a cache whose manifest has no such section, and nothing is read.
- */
-function sidecarReader<S extends { readonly file: string }, T>(
-  metadata: ClusterManifest,
-  key: string,
-  assertSection: (section: unknown) => S | undefined,
-  parse: (bytes: Uint8Array<ArrayBuffer>, section: S) => T,
-  base: string,
-  signal: AbortSignal | undefined,
-  meter: ByteMeter,
-): (() => Promise<T>) | undefined {
-  if ((metadata as unknown as Readonly<Record<string, unknown>>)[key] === undefined)
-    return undefined
-  let reading: Promise<T> | undefined
-  return () =>
-    (reading ??= readSidecar(metadata, key, assertSection, base, signal, meter).then((file) =>
-      parse(new Uint8Array(file!.bytes), file!.section),
-    ))
-}
-
-/** A sidecar's reader a module lets go of at its stop (`forgettingSidecarReader`): read at the
- *  first call and kept, a rejection too, until `forget`. */
+/** A read a module lets go of at its stop (`forgettingRead`): made at the first call and kept, a
+ *  rejection too, until `forget`. */
 export type ForgettingReader<T> = (() => Promise<T>) & { forget(): void }
 
 /**
- * The reader of a sidecar its module lets go of when it stops: read as `sidecarReader` reads it —
- * at the first call, kept, a rejection too —, until `forget` lets that read go, its bytes with it,
- * and aborts a download still under way (each read under a signal of its own, which the session's
- * aborts too): the next call reads and verifies the file again, the one read then under way. No
- * reader for a cache whose manifest has no such section, and nothing is read.
+ * A read its module lets go of when it stops: `read` made at the first call, under a signal of its
+ * own that `signal` aborts too, and kept — a rejection too —, until `forget` lets that read go, what
+ * it read with it, and aborts it where it is still under way: the next call reads again, the one read
+ * then under way.
+ */
+export function forgettingRead<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal | undefined,
+): ForgettingReader<T> {
+  const reading = () => {
+    const own = new AbortController()
+    const signals = signalWith(own.signal, signal)
+    let held: Promise<T> | undefined
+    return { read: () => (held ??= read(signals)), own }
+  }
+  let current = reading()
+  return Object.assign(() => current.read(), {
+    forget() {
+      // A read under way stops: its rejection lands where its asker, gone, says nothing.
+      current.own.abort(ABANDONED)
+      // What announced it still does: a read let go is made again.
+      current = reading()
+    },
+  })
+}
+
+/**
+ * The reader of a sidecar its module lets go of when it stops: its file read beside the manifest
+ * (`readSidecar`) and `parse`d at the first call, kept, a rejection too, until `forget` lets that
+ * read go, its bytes with it, and aborts a download still under way (`forgettingRead`): the next
+ * call reads and verifies the file again. No reader for a cache whose manifest has no such section,
+ * and nothing is read.
  */
 export function forgettingSidecarReader<S extends { readonly file: string }, T>(
   metadata: ClusterManifest,
@@ -90,23 +95,15 @@ export function forgettingSidecarReader<S extends { readonly file: string }, T>(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
 ): ForgettingReader<T> | undefined {
-  const reading = () => {
-    const own = new AbortController()
-    const signals = signalWith(own.signal, signal)
-    const read = sidecarReader(metadata, key, assertSection, parse, base, signals, meter)
-    return read && { read, own }
-  }
-  const first = reading()
-  if (!first) return undefined
-  let current = first
-  return Object.assign(() => current.read(), {
-    forget() {
-      // A download under way stops: its rejection lands where its asker, gone, says nothing.
-      current.own.abort(ABANDONED)
-      // The manifest that announced the file still does: a read let go is made again.
-      current = reading()!
-    },
-  })
+  if ((metadata as unknown as Readonly<Record<string, unknown>>)[key] === undefined)
+    return undefined
+  return forgettingRead(
+    (own) =>
+      readSidecar(metadata, key, assertSection, base, own, meter).then((file) =>
+        parse(new Uint8Array(file!.bytes), file!.section),
+      ),
+    signal,
+  )
 }
 
 /** The first `bytes` of the file at `url`, by a Range: a server that answers the whole file gives
