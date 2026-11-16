@@ -4,7 +4,7 @@ import { encodeDepthPyramid, stageReflections } from '../../lighting/reflections
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { flushRadianceCache } from '../../lighting/bounce/cache/cacheFrame.ts'
-import { encodeFieldPixels } from '../../lighting/bounce/irradianceField/cache.ts'
+import { encodeFieldPixels } from '../../modules/bounce/irradianceField/cache.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
 import {
   encodeReservoirGather,

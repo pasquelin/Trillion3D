@@ -9,7 +9,7 @@ import { fieldGatherProgram } from '../../lighting/bounce/irradianceField/gather
 import {
   irradianceProgram,
   occlusionProgram,
-} from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
+} from '../../modules/bounce/irradianceField/mapsWgsl.ts'
 import { CACHE_TILES_PROGRAM } from '../../lighting/bounce/cache/cacheTilesWgsl.ts'
 import {
   cacheSplatProgramOf,
