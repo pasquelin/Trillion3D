@@ -1,5 +1,5 @@
 // The occlusion pyramid of the shadow pool (`occlusionWgsl.ts`): its build, page by page, and
-// its rebuild of the pages drawn since. Split from `../rasterSkips.test.ts` by subject, as the bound
+// its rebuild of the pages drawn since. Split from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` by subject, as the bound
 // on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 
-import { vsmRenderCullWgsl } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 
@@ -16,9 +16,9 @@ import {
   vsmBuildPyramidTopWgsl,
   vsmBuildPyramidWgsl,
   vsmSelectPyramidWgsl,
-} from '../occlusion/occlusionWgsl.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
-import { VSM_DIRTY_SLICES } from '../constants.ts'
+} from './occlusionWgsl.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
+import { VSM_DIRTY_SLICES } from '../../../../lighting/shadows/vsm/constants.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)

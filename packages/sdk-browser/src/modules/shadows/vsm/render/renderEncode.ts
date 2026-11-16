@@ -83,7 +83,7 @@ import {
   prepareVsmPyramid,
   frameParity,
   type VsmOcclusionContext,
-} from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
+} from '../occlusion/occlusionPass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** What the candidates read of the main view's filter while it has none — one word, which

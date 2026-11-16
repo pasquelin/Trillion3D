@@ -43,7 +43,7 @@ import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { writeChangedSlots } from '../../../gpu/core/writeChanged.ts'
 import { VSM_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
-import { keepOcclusionFrame } from './occlusion/occlusionPass.ts'
+import { keepOcclusionFrame } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { VSM_EDGE_ARGS_WORD } from './edgeBoundsWgsl.ts'
 import { keepVsmThrottle } from './throttle.ts'
 import {

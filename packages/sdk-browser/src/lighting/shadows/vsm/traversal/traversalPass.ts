@@ -58,7 +58,7 @@ import {
 } from '../../../../gpu/bind/bindIdentity.ts'
 import { VSM_LIGHT_WORDS, VSM_RENDER_LIGHT_BYTES } from '../constants.ts'
 import type { VsmLayout } from '../layout.ts'
-import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { vsmOcclusionEntries } from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../../../../modules/shadows/vsm/render/renderParams.ts'
 import {
   VSM_DESCENT_ENTRY,

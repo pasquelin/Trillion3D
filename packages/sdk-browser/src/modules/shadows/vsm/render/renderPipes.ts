@@ -22,7 +22,7 @@ import {
 } from '../../../../gpu/bind/bindIdentity.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
 import { vsmComputePipe, vsmProgramPipe } from '../../../../lighting/shadows/vsm/passKit.ts'
-import { vsmOcclusionEntries } from '../../../../lighting/shadows/vsm/occlusion/occlusionPass.ts'
+import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import {
   vsmBindGroupLayoutEntries,
   vsmFrameSetHeld,

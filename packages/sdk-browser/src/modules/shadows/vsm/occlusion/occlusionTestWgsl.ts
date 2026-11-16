@@ -1,5 +1,5 @@
 /**
- * THE OCCLUSION TEST OF A CASTER IN A MAP'S MIP (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`): its screen rect
+ * THE OCCLUSION TEST OF A CASTER IN A MAP'S MIP (`../render/renderCullWgsl.ts`): its screen rect
  * tested, page by page, against the pyramid of the pool through a frame's kept tables
  * (`occlusionResources.ts`) — the previous frame's in the first cull, this frame's in the second.
  *
@@ -29,14 +29,14 @@
  * load: the cull's eight storage buffers are spent.
  */
 import { wgslBlock, type WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
-import { VSM_BOX_VIEW_WGSL, VSM_CASTER_BOX_CULL_WGSL } from '../invalidation/boxCullWgsl.ts'
+import { VSM_BOX_VIEW_WGSL, VSM_CASTER_BOX_CULL_WGSL } from '../../../../lighting/shadows/vsm/invalidation/boxCullWgsl.ts'
 import {
   VSM_CONSTANTS_WGSL,
   VSM_KEPT_RECTS_WIDTH,
   VSM_STALE_RECT_INDEX_WGSL,
-} from '../constants.ts'
-import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../pageTableWgsl.ts'
-import { VSM_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
+} from '../../../../lighting/shadows/vsm/constants.ts'
+import { VSM_HANDLE_WGSL, VSM_PAGE_ADDRESS_WGSL, VSM_TABLE_ORIGIN_WGSL } from '../../../../lighting/shadows/vsm/pageTableWgsl.ts'
+import { VSM_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/vsm/projection/projectionDataWgsl.ts'
 
 /** The cull's occlusion group. */
 const VSM_OCCLUSION_GROUP = 2
@@ -44,7 +44,7 @@ const VSM_OCCLUSION_GROUP = 2
 /**
  * The pyramid read at one page's place (`vsmPageVisibleHzb`) and the group it reads through
  * (`VSM_OCCLUSION_GROUP`): what the cull's tests (`VSM_OCCLUSION_TEST_WGSL`) and the cache
- * invalidation's (`../invalidation/castInvalidationWgsl.ts`) share.
+ * invalidation's (`../../../../lighting/shadows/vsm/invalidation/castInvalidationWgsl.ts`) share.
  */
 const pagesDeclarations = [
   VSM_CONSTANTS_WGSL,

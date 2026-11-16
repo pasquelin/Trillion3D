@@ -147,7 +147,7 @@ import { VSM_RENDER_PARAMS_WGSL } from '../../../../modules/shadows/vsm/render/r
 import { vsmRenderOverlapBlock } from '../../../../modules/shadows/vsm/render/renderOverlapWgsl.ts'
 import { vsmCasterLayerBlock, VSM_RENDER_EDGE_SCALE_WGSL } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
 import { VSM_CASTER_SPHERE_WGSL, VSM_PREV_SHIFT_WGSL } from '../../../../modules/shadows/vsm/render/renderCandidatesWgsl.ts'
-import { VSM_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
+import { VSM_OCCLUSION_TEST_WGSL } from '../../../../modules/shadows/vsm/occlusion/occlusionTestWgsl.ts'
 import { VSM_RENDER_MAP_VIEW_WGSL } from '../../../../modules/shadows/vsm/render/renderViewsWgsl.ts'
 import { descentDrawnText } from './descentDrawnWgsl.ts'
 
