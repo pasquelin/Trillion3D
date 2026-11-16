@@ -7,11 +7,11 @@ import { definePass, definePassFamily, type PassFiling } from './passDeclaration
 /** What every pass of the virtual shadow maps' label opens with (`../../../lighting/shadows/vsm/`): all of them are timed
  *  with the Shadows stage, whatever their chunk or light. */
 export const VSM_PASS_PREFIX = 'vsm.'
-/** The virtual shadow maps' shadow mask denoise (`../../../lighting/shadows/vsm/denoise/`): every pass of its filter, the suns', the local lights' and each per-light layer's, carries this label, so the bench times them as one. */
+/** The virtual shadow maps' shadow mask denoise (`../../../modules/shadows/vsm/denoise/`): every pass of its filter, the suns', the local lights' and each per-light layer's, carries this label, so the bench times them as one. */
 export const VSM_DENOISE_PASS = `${VSM_PASS_PREFIX}denoise`
-/** The denoise's penumbra tile pass (`../../../lighting/shadows/vsm/denoise/`): the tiles the filter has to run over are found and listed, timed apart from the filter under the same family. */
+/** The denoise's penumbra tile pass (`../../../modules/shadows/vsm/denoise/`): the tiles the filter has to run over are found and listed, timed apart from the filter under the same family. */
 export const VSM_DENOISE_TILES_PASS = `${VSM_DENOISE_PASS}.tiles`
-/** The shadow maps' projection pass (`../../../lighting/shadows/vsm/projection/projectionPass.ts`), and its pipelines. */
+/** The shadow maps' projection pass (`../../../modules/shadows/vsm/projection/projectionPass.ts`), and its pipelines. */
 export const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`
 /** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../modules/shadows/vsm/render/`). */
 export const RENDER_LABEL = `${VSM_PASS_PREFIX}render`
