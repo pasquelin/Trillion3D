@@ -1,9 +1,9 @@
 // What the pass's uniform says the layers give the history to follow (`TaaView.layers`,
 // `writeLayers`): the layers' own motion where they drew it, the refraction where a refracting layer's
 // distortion was drawn, that surfaces may move apart (`z`, the history update's box,
-// `otherSurface`) and how far a still pixel's history reaches past one (`w`, `stillReach`), on an
-// image the velocity stage found not still (`Velocity.still`: the camera, a placement, a
-// deformation or the resources moved) — never on a still one, whose vectors are none.
+// `otherSurface`), on an image the velocity stage found not still (`Velocity.still`: the camera, a
+// placement, a deformation or the resources moved) — never on a still one, whose vectors are none —,
+// and on every image how far a still pixel's history reaches past one (`w`, `stillReach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -49,7 +49,7 @@ function layersWord(terms: TaaLayerTerms | undefined) {
   return [...u.subarray(TAA_VIEW.at.layers, TAA_VIEW.at.layers + 4)]
 }
 
-test('on a still image the layers give the history nothing to follow, whatever they drew', () => {
+test('on a still image the layers give the history nothing to follow, whatever they drew, and no reach where none is told', () => {
   assert.deepEqual(layersWord({ motion: true, refracted: true, still: true }), [0, 0, 0, 0])
   assert.deepEqual(layersWord(undefined), [0, 0, 0, 0], 'none told')
 })
@@ -69,9 +69,11 @@ test("the layers' own motion is followed where they drew it, on an image that is
   assert.deepEqual(layersWord({ motion: true, refracted: false, still: false }), [1, 0, 1, 0])
 })
 
-// Mutant, red here: the reach written whatever the image (`moving ?` dropped in `writeLayers`).
-test("a still pixel's history reaches past one whole history on an image where something moves alone (w): a still image's view is held once whole", () => {
+// Mutant, red here: the reach on an image where something moves alone
+// (`s/packed\[T\.layers \+ 3\] = terms\?\.reach \?\? 0/packed[T.layers + 3] = moving ? (terms.reach ?? 0) : 0/`
+// in `view.ts`).
+test("a still pixel's history reaches past one whole history on every image (w), still or not: the hold waits for that reach's forgetting", () => {
   const reaching = { motion: false, refracted: false, reach: 1.5 }
   assert.deepEqual(layersWord({ ...reaching, still: false }), [0, 0, 1, 1.5])
-  assert.deepEqual(layersWord({ ...reaching, still: true }), [0, 0, 0, 0])
+  assert.deepEqual(layersWord({ ...reaching, still: true }), [0, 0, 0, 1.5])
 })

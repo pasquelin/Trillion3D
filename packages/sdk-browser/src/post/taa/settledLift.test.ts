@@ -17,8 +17,8 @@
 // (`select(unheld[r],heldHistory[r],settled[r])` → `unheld[r]`); held whatever (→ `heldHistory[r]`:
 // `staleLift.test.ts` red too); the load not reading the view's word (`&&view.draws.z!=0u` taken
 // out); the pass not telling it (`layerTerms.settled` false), telling it on an image where
-// something moves (`!moving &&` taken out of `writeLayers`), or before the view forgot
-// (`frame.accumulated >=` → `frame.accumulated + 1000 >=`).
+// something moves (`s/layerTerms\.settled = layerTerms\.still && viewSettled/layerTerms.settled = viewSettled/`
+// in `frame.ts`), or before the view forgot (`frame.accumulated >=` → `frame.accumulated + 1000 >=`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -50,7 +50,8 @@ test('a still image tells its view settled once still as many images in a row as
   const settledOf = (uniform: Float32Array | null) =>
     new Uint32Array(uniform!.buffer, uniform!.byteOffset)[TAA_VIEW.at.draws + 2]
   selection.posesMoving = false
-  const words = Array.from({ length: 200 }, () => settledOf(frame(true)))
+  // The view forgets at the reach its still images give it (`taaForgettingImages`): 231 images here.
+  const words = Array.from({ length: 300 }, () => settledOf(frame(true)))
   const forgotten = taaForgettingImages(temporal.frame, 64, 64)
   assert.ok(forgotten + 2 < words.length, `${forgotten} images to forget`)
   assert.ok(

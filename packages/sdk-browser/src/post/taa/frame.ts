@@ -379,12 +379,14 @@ const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
   layerTerms.reach = stillReachOf(frame, render, display, most)
-  layerTerms.settled = viewSettled(frame, render, display, most)
+  // Told on a still image alone (`writeLayers`): an image where something moves begins a run anew.
+  layerTerms.settled = layerTerms.still && viewSettled(frame, render, display, most)
   return layerTerms
 }
 
 /** Keeps what the next image reads of this one: its camera and frame, the number of
- *  still images, and the ranks of the jitter and of the lighting samples. */
+ *  still images — an image that is not still begins the run again, the images its camera stood
+ *  noted (`TaaFrameState.reachFrom`) —, and the ranks of the jitter and of the lighting samples. */
 function keepTaaImage(
   rt: WebgpuPagesRuntime,
   state: TaaFrameState,
@@ -397,6 +399,7 @@ function keepTaaImage(
   keepImage(rt, state, cam, targetSize)
   keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize)
   state.accumulated = still ? state.accumulated + 1 : 1
+  if (!still) state.reachFrom = state.stood
   state.sample = (state.sample + 1) % state.phases
 }
 

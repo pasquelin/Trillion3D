@@ -162,8 +162,8 @@ export const STILL_SLIDE = 1 / 1024
  * `historySampleLaws` of the history's size over the display's): `prevMultiplier`, the history's
  * weight per unit of the image's at blend factor `b`, `(1 − b) / b` (`prevMultiplierH` in 16 bits);
  * `stillReach`, the most whole histories a pixel's history weighs — one, and, on an image whose view
- * stood and where something moves, as far as the view's word allows (`view.layers.w`, the histories
- * beyond one, `stillReachOf`), more where the pixel is still — its `speed` (the update's, twice the
+ * stood, still or not, as far as the view's word allows (`view.layers.w`, the histories beyond one,
+ * `stillReachOf`), more where the pixel is still — its `speed` (the update's, twice the
  * history pixels slid) under `STILL_SLIDE`, no pixel animation (`animated`) — and its history whole,
  * its validity `held` in its last sample; and `safeRcp`.
  */
