@@ -8,9 +8,8 @@ import {
 } from '../../../visibility/tessellation/bindings.ts'
 import { planSource } from '../planWgsl.ts'
 import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
-import { vsmOcclusionEntries } from '../../shadows/vsm/occlusion/occlusionPass.ts'
+import { vsmOcclusionEntries, vsmRenderParamsEntry } from '../../shadows/vsm/engine.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { vsmRenderParamsEntry } from '../../shadows/vsm/render/renderParams.ts'
 import { VSM_TESS_PROJECTION_SPECS, vsmTessArgsSource, vsmTessSource } from './shadowKernelsWgsl.ts'
 import { DICE_LAYERS, VSM_TESS_DICE_SPECS, vsmTessDiceWgsl } from './shadowDiceWgsl.ts'
 import {

@@ -39,7 +39,7 @@ import {
 import { visTriangle } from '../../../visibility/visWords.ts'
 import { vsmBindingsWgsl } from '../../../lighting/shadows/vsm/resources.ts'
 import type { VsmLayout } from '../../../lighting/shadows/vsm/layout.ts'
-import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
+import { VSM_RENDER_PARAMS_WGSL, VSM_RENDER_RECORD_WGSL } from '../../shadows/vsm/engine.ts'
 import { vsmTessRecordWgsl } from './shadowViewWgsl.ts'
 import { vsmPatchSightWgsl } from './shadowSightWgsl.ts'
 import { VSM_WINDOW_STATE_WGSL } from './shadowWindowWgsl.ts'

@@ -12,7 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { frameLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
-import { vsmHairMasks } from '../shadows/vsm/projection/hairProjectionPass.ts'
+import { shadowsCode } from '../shadows/engine.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import { HAIR_NODE_GROUP_SIZE } from './visibilityMath.ts'
@@ -506,7 +506,7 @@ function batchFrameOf(
 ): BatchFrame | undefined {
   const { view, program, light, nodes, scene, environment, lut } = ready
   const { inputs } = view
-  const vsmMasks = rt.lights.vsm && vsmHairMasks(rt.lights.vsm.res)
+  const vsmMasks = rt.lights.vsm && shadowsCode()?.vsmHairMasks(rt.lights.vsm.res)
   const lightGroup = program.hairGroup(vsmMasks ?? NO_MASKS)
   if (!lightGroup) return undefined
   return {
