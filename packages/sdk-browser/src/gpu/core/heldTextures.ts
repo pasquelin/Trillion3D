@@ -151,6 +151,13 @@ export function createHeldTextures<List extends object>(device: GPUDevice) {
     retire(device, textures.allocator)
     textures = undefined
   }
+  /** Destroys them at once: their holder is itself given back after the image that may name them
+   *  (`retireDisposable`), so a second retire would declare their bytes again and hold them one more
+   *  image. */
+  const destroy = () => {
+    textures?.allocator.destroy()
+    textures = undefined
+  }
   return {
     /** How many times the textures were made. */
     get generation() {
@@ -161,6 +168,7 @@ export function createHeldTextures<List extends object>(device: GPUDevice) {
       return textures?.bytes ?? 0
     },
     release,
+    destroy,
     /** The held textures where `keeps` says they are what is asked; else new ones, as `request` makes them from the ones
      *  held — `asked` bytes, named `what` where the budget says no, `make` — and none where the device's budget refuses
      *  them. The volume is an optional allocation, an analytic one its fallback: made under the ledger's tentative
