@@ -1,7 +1,7 @@
 [
   {
     "function": "packages/sdk-browser/src/modules/reflections/sceneTraceHardware.ts::reflectionSceneTraceHardwareWgsl",
-    "lines": 120,
+    "lines": 114,
     "complexity": 7,
     "reason": "A shader assembled in one piece: the functions of the two kernels of the mirror rays through the scene's triangles (the trace that stores the hit, the answer that reads it back) in one program text, sharing the ray's setup and the hit's words; a piece apart would only cut one program's text in two."
   },
@@ -19,7 +19,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/reflectionOptions.ts::REFLECTION_RULES",
-    "lines": 382,
+    "lines": 387,
     "complexity": 1,
     "reason": "A table, one rule a reflection setting, in the order of the reference's settings: no logic to split, only entries."
   },
