@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { engineCamera } from '../../camera/camera.fixture.ts'
 import { cloudShadowOf, cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { word } from '../../frame/render/skyFollow.fixture.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
@@ -83,7 +84,7 @@ const picture = () => texture.data(new Float32Array(4 * 2 * 4), 4, 2, 'rgba32f')
 
 /** What the sky pass would draw of the backdrop this image (`backdropDrawOf`), none where nothing. */
 const backdropDrawn = ({ rt }: Session) =>
-  backdropDrawOf(rt, cameraAt(0.3, 5), new Float64Array(16)) !== undefined
+  backdropDrawOf(rt, engineCamera(cameraAt(0.3, 5)), new Float64Array(16)) !== undefined
 
 /** The resources of the view's ray-traced sky light alive on `session`'s device, by their labels. */
 const traced = (session: Session) =>
