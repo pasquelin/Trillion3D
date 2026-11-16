@@ -1,11 +1,16 @@
 /**
- * The job field `ragdoll` is `true` or none (the
+ * The ragdoll the compiler fits to a skinned model (`RagdollAsset`,
+ * `../physics/ragdoll/ragdollAsset.ts`), written once as rules and read by the job's resolver
+ * (`ragdollOptions.ts`), the options schema and the compiler's Rust
+ * (`scripts/build/shared-rules/ragdoll.ts` prints them into `compiler/tables/ragdoll/abi.rs`):
+ * a physics body of capsules and joints made at
+ * compile time. The job field `ragdoll` is `true` or none (the
  * defaults), `false` (no ragdoll), or an object of the settings below, each left out for its
- * default.
+ * default. Lengths are in metres.
  *
  * - `minBoneSize`: the size, in metres, under which a bone's vertices join its parent's instead of
  *   making a part — the half diagonal of the box around its vertices in its frame, its small
- *   children's added.
+ *   children's added (0.07 keeps the neck, the hands and the feet of an adult).
  * - `minWeldSize`: the size, in metres, under which a bone is passed over, neither a part nor
  *   joined to its parent: a helper with no vertex.
  * - `minVertices`: the fewest vertices a part holds; a bone weighted to fewer joins its parent.
@@ -99,22 +104,22 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The size, in metres, under which a bone's vertices join its parent's instead of making a
      *  part: the half diagonal of the box around its vertices in its frame, its small children's
-     *  added.
+     *  added (default 0.07, which keeps an adult's neck, hands and feet).
      *  Takes a number from 0 to 10. @defaultValue 0.07 */
     minBoneSize: numberSetting('minBoneSize', 0.07, [0, 10]),
     /** The size, in metres, under which a bone is passed over, neither a part nor joined to its
-     *  parent: a helper bone with no vertex. Takes a
+     *  parent: a helper bone with no vertex (default 0.000001). Takes a
      *  number from 0 to 10. @defaultValue 0.000001 */
     minWeldSize: numberSetting('minWeldSize', 0.000001, [0, 10]),
     /** The fewest vertices a part holds; a bone weighted to fewer joins its parent (default 8).
      *  Takes a whole number from 1 to 1000000. @defaultValue 8 */
     minVertices: integerSetting('minVertices', 8, [1, 1000000]),
     /** Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every
-     *  bone weighting it. Takes one of 'dominant', 'any'.
+     *  bone weighting it (default 'dominant'). Takes one of 'dominant', 'any'.
      *  @defaultValue "dominant" */
     vertexWeight: choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
     /** Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes,
-     *  eyes and helper bones still give theirs away.
+     *  eyes and helper bones still give theirs away (default false).
      *  @defaultValue false */
     bodyForAll: flagSetting('bodyForAll', false),
     /** The share of a part's vertices its capsule's radius reaches around its axis, through the

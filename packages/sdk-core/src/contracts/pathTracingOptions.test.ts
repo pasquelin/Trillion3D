@@ -1,3 +1,4 @@
+// The view's path tracer settings: off by default, each read by its rule.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PATH_TRACING_MEANINGS } from '../llm/pathTracingMeanings.ts'

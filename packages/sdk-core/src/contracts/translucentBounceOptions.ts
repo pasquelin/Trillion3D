@@ -21,9 +21,10 @@ import {
  * each of its fragments would make. Each image the cells' light is traced (a cell casts `translucentBounceTracingResolution`² cones: the
  * world field marched, the surface atlas read at the hit, the probe cache read for what the march leaves), filtered
  * in space along the three axes, projected on the two-band harmonics and blended with the volume of the image before. Run-time
- * settings, as `./settingRules.ts` says.
+ * settings, as `./settingRules.ts` says. Distances are metres.
  *
- * The probe
+ * The grid: a cell's depth slice is `log2(depth · translucentBounceGridDistributionLogZScale +
+ * translucentBounceGridDistributionLogZOffset) · translucentBounceGridDistributionZScale`, the slices counting up to the end distance. The probe
  * cache it reads is its own, by default: levels of probes shaped by the `translucentBounceProbeCache*` settings (the first level's reach,
  * the growth of the next, the cells a side, the map of a probe, its levels of detail, the probes traced an image, the pool of probes, the
  * radius the probes' maps are read through), as many levels as cover `translucentBounceEndDistance`, marked by the cells alone at their own
@@ -32,8 +33,49 @@ import {
  * side, the march, the filter and the cache (`TRANSLUCENT_BOUNCE_PRESET_LEVELS`).
  */
 
+/** The formats of the cones' light and of the ambient volume (0 1 2):
+ *  `r11g11b10` the 11-11-10 floats, `rgba16` half floats (more precision, on purpose), `rgba32` single floats. */
 const TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16', 'rgba32'] as const
 
+/** The volume's settings by field, each with its default:
+ *  `translucentBounce`, on — the volume is made at all; off, a surface reads the sky light's irradiance alone;
+ *  `translucentBounceTraceFromVolume`, on — the cells march the world field before they read the probe cache; off, they read the
+ *  cache alone;
+ *  `translucentBounceHardwareRayTracing`, on — with `translucentBounceTraceFromVolume`, the cones are cast through the scene's triangles (where the
+ *  scene has acceleration structures) in place of the march of the distance field;
+ *  `translucentBounceProbeCache`, on — the cells read a probe cache for what the march leaves;
+ *  `translucentBounceShareProbeCacheWithOpaque`, off — that cache is the world's probes' (the view probes') instead of one of the volume's own,
+ *  which costs less and gives less control over the probes' spacing;
+ *  `translucentBounceProbeCacheClipmapBias`, 3 — shared, the cascades the cells' reads and marks go coarser than the cascade that covers them,
+ *  so that the cells that fill the view do not take the probes the surfaces need; the volume's own cache has none;
+ *  `translucentBounceProbeCacheClipmapWorldExtent`, 25 — metres, the reach of the volume's own cache from the eye: half the side of its first level;
+ *  `translucentBounceProbeCacheClipmapDistributionBase`, 2 — the growth of a level's cells over the level before it;
+ *  `translucentBounceProbeCacheGridResolution`, 24 — the cells a side of a level, 1 to 256;
+ *  `translucentBounceProbeCacheProbeResolution`, 8 — the texels a side of a probe's map, 8 to 64;
+ *  `translucentBounceProbeCacheNumMipmaps`, 3 — the levels of detail of the maps, 1 to 3;
+ *  `translucentBounceProbeCacheNumProbesToTraceBudget`, 100 — the probes traced an image, in the cost of a whole map each;
+ *  `translucentBounceProbeCacheProbeAtlasResolutionInProbes`, 128 — the probes along a side of the atlas of the maps, 1 to 255, which sets the pool;
+ *  `translucentBounceProbeCacheReprojectionRadiusScale`, 10 — the multiple of a probe's nearest ray start that the sphere its map is read through is as wide as;
+ *  `translucentBounceLightingDataFormat`, `rgba16` — the format of the cones' light and of the ambient volume the surfaces read
+ *  (`TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS`; `global` follows the shared `lightingDataFormat`; the directional volume is always half floats): the half floats keep more precision than the
+ *  11-11-10 floats (`r11g11b10`), on purpose; a device without the storage textures of the 11-11-10 format keeps half floats;
+ *  `translucentBounceGridPixelSize`, 32 — pixels, the side of a cell across the image (the largest power of two within it is used);
+ *  `translucentBounceGridDistributionLogZScale`, 1 — per metre, the depth slices' logarithm's scale;
+ *  `translucentBounceGridDistributionLogZOffset`, 1 — the logarithm's offset;
+ *  `translucentBounceGridDistributionZScale`, 4 — the slices a doubling of the depth holds;
+ *  `translucentBounceEndDistance`, 80 — metres, the depth of the last slice, scaled by the scene's view distance (`worldFieldTraceViewDistance`) over
+ *  200 metres, the scale held to 0.1 to 1;
+ *  `translucentBounceTracingResolution`, 3 — the cones a cell traces along a side of its octahedron;
+ *  `translucentBounceMaxRayIntensity`, 20 — the most a cone brings back, in the units of the image's exposure;
+ *  `translucentBounceGridCenterOffsetFromDepthBuffer`, 0.5 — cells, how far in front of the depth a cell's trace point is held, negative none;
+ *  `translucentBounceOffsetThresholdToAcceptDepthBufferOffset`, 1 — cells, the nearest the point may lie behind the depth to be moved forward;
+ *  `translucentBounceSpatialFilter`, on — the cones' light is filtered along the three axes;
+ *  `translucentBounceSpatialFilterSampleCount`, 3 — cells either side of the filter's centre;
+ *  `translucentBounceSpatialFilterStandardDeviation`, 5 — cells, the filter's Gaussian;
+ *  `translucentBounceTemporalReprojection`, on — the volume is blended with the image before's, reprojected;
+ *  `translucentBounceTemporalJitter`, on — the point of a cell the light is traced from, and the cone directions, turn from one image to the next;
+ *  `translucentBounceTemporalHistoryWeight`, 0.9 — the share of the history kept;
+ *  `translucentBounceTemporalMaxRayDirections`, 8 — the turns the cone directions take before they come round. */
 export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the translucency global illumination volume is made each image: a grid of cells
@@ -186,8 +228,10 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     /** Whole number from 1; 8 by default. Takes a whole number of at least 1. @defaultValue 8 */
     translucentBounceTemporalMaxRayDirections: count('translucentBounceTemporalMaxRayDirections', 8, 1),
   }))()
-/**
- *  The coarsest
+/** What each quality preset writes over the defaults: the second level (`balanced`) makes
+ *  cells of 128 pixels, marches no distance field from them, filters nothing and shares the world's probes' cache; the third (`fine`) cells of
+ *  64 pixels, no march, and a cache of its own of 70 probes traced an image; the fourth (`max`) is the defaults, cells of 32 pixels with the
+ *  march and the filter; the cinematic one adds a fourth cone a side, maps of 16 texels a probe and 350 probes traced an image. The coarsest
  *  preset makes no volume (its view probes are off), so it writes nothing (`runtime/qualityLevels.ts`). */
 export const TRANSLUCENT_BOUNCE_PRESET_LEVELS = {
   smooth: {},

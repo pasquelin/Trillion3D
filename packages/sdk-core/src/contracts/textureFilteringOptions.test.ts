@@ -1,3 +1,7 @@
+// The texture filtering's two ceilings: the values of each quality level are the texture
+// quality rows (sampler ceiling 1/2/4/8/8, streamed textures' 4/4/8/8/8), the top and cinematic
+// levels write nothing, the resolver takes whole numbers from 1 to 16 only, and a streamed
+// texture's ceiling is a power of two.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../runtime/qualityLevels.ts'
