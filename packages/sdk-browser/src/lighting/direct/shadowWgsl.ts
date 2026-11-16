@@ -31,7 +31,7 @@ import {
  * estimator, the receiver's trace (`pagedShadowReceiverTraceWgsl`). A shadowed light's `params.y` is the rank of
  * its record in the frame's projection (`pagedShadowView.lights`) and two flags (`shadowSliceOf`), −1 without a
  * shadow (`pagedShadowEncode.ts`). The opaque lit passes read the trace the projection passes stored in the
- * frame's masks (`encodeVirtualShadowProjection`) at their own pixel (`pagedShadowMaskPixel`, set by
+ * frame's masks (`encodeOpaqueShadowProjection`) at their own pixel (`pagedShadowMaskPixel`, set by
  * `pagedShadowMaskAt`): a sun its layer of the suns' mask, a local light its lane of the pixel's mask, or,
  * past the lanes the mask keeps, one sample of its own map (`pagedShadowSampleMapLocal`). A translucent surface, which no mask holds, reads its own fragment on
  * the same view and maps, lit forward: by default one sample of the light's map

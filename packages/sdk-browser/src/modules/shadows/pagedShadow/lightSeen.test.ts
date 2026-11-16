@@ -13,10 +13,10 @@ import { PAGED_SHADOW_MAP_UNSEEN } from '../../../lighting/shadows/pagedShadow/c
 import { createPagedShadowFrameState } from './frameState.ts'
 import { pagedShadowCacheKey } from './lightCache.ts'
 import {
-  commitVirtualShadowFrame,
-  finishVirtualShadowFrame,
-  markVirtualShadowRendered,
-  planVirtualShadowFrame,
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
 } from './frameSetup.ts'
 import { pagedShadowLightSeen, pagedShadowSeenPlanes } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
 import { pagedShadowLocalShadowGate, type PagedShadowGateView } from '../../../lighting/shadows/pagedShadow/localGate.ts'
@@ -65,15 +65,15 @@ test('a lamp not visible takes no map and marks no page: its entry waits unrefer
   const seen = lamp([0, 0, -10], 5),
     behind = { ...lamp([0, 0, 20], 5), id: 'behind' }
   const plan = (visible: boolean) => {
-    const frame = planVirtualShadowFrame(
+    const frame = planPagedShadowMaps(
       state,
       [{ light: seen }, { light: behind, visible }],
       camera,
       viewport,
     )
-    commitVirtualShadowFrame(state, frame)
-    markVirtualShadowRendered(frame, frame.lights)
-    finishVirtualShadowFrame(state, frame)
+    commitPagedShadowMaps(state, frame)
+    markPagedShadowMapsRendered(frame, frame.lights)
+    finishPagedShadowMaps(state, frame)
     return frame
   }
   const first = plan(true).lights
@@ -115,10 +115,10 @@ test('a rectangle that casts takes the six faces of a point light’s cube, its 
   let scene = 0
   const plan = (light: SceneLight) => {
     state.maps = { ...PAGED_SHADOW_DEFAULT_MAPS, frame: scene, sceneFrame: scene++ }
-    const frame = planVirtualShadowFrame(state, [{ light }, { light: point }], camera, viewport)
-    commitVirtualShadowFrame(state, frame)
-    markVirtualShadowRendered(frame, frame.lights)
-    finishVirtualShadowFrame(state, frame)
+    const frame = planPagedShadowMaps(state, [{ light }, { light: point }], camera, viewport)
+    commitPagedShadowMaps(state, frame)
+    markPagedShadowMapsRendered(frame, frame.lights)
+    finishPagedShadowMaps(state, frame)
     return frame.lights.find((l) => l.id === light.id)!
   }
   const first = plan(panel)
@@ -261,10 +261,10 @@ test('a spot’s map is as wide as the outer cone the lighting lights it by, wha
         outerConeAngle,
         innerConeAngle,
       } as SceneLight
-      const frame = planVirtualShadowFrame(state, [{ light: spot }], camera, viewport)
-      commitVirtualShadowFrame(state, frame)
-      markVirtualShadowRendered(frame, frame.lights)
-      finishVirtualShadowFrame(state, frame)
+      const frame = planPagedShadowMaps(state, [{ light: spot }], camera, viewport)
+      commitPagedShadowMaps(state, frame)
+      markPagedShadowMapsRendered(frame, frame.lights)
+      finishPagedShadowMaps(state, frame)
       const scale = frame.lights[0].entry.mapCaches[0].projectionData.lightViewToClip[0]
       assert.equal(
         scale,

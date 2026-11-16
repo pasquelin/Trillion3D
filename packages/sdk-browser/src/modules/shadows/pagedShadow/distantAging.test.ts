@@ -39,7 +39,7 @@ const lamp = (id: string, z: number, x = 0) => ({
 type Setup = ReturnType<typeof addPagedShadowLocalLightShadow>
 
 /** The frames of `lights` under the settings `changes`, as the plan sets them up
- *  (`planVirtualShadowFrame`): the world read (`followDistantWorld`) — changed on the frames
+ *  (`planPagedShadowMaps`): the world read (`followDistantWorld`) — changed on the frames
  *  `changed` names, every frame by default —, every light's setup, the turns the plan gives
  *  (`giveDistantTurns`), then the raster marking rendered the lights it draws, those not fully
  *  cached (`rasterLights`): a light no turn drew keeps the stamp of its own last draw. Each frame's
