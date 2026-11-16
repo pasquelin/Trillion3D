@@ -1,6 +1,6 @@
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 /**
- * THE DISPATCHES OF A SCREEN-SPACE SHADOW MARCHED FROM A LIGHT'S PLACE ON THE SCREEN (`../shadows/contactShadow/bendWgsl.ts`): the kernel marches a
+ * THE DISPATCHES OF A SCREEN-SPACE SHADOW MARCHED FROM A LIGHT'S PLACE ON THE SCREEN (`../../modules/shadows/contactShadow/bendWgsl.ts`): the kernel marches a
  * wavefront of `BEND_WAVE` pixels along the line from each pixel toward the light, so its groups are laid in the four quadrants about
  * the light's pixel, each quadrant a rectangle of wavefronts with a corner on the light, cut in two on its longer side where it is not
  * square. At most eight dispatches (two for each quadrant), a few when the light is off the screen and up to six when it is on it.
