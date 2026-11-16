@@ -19,6 +19,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ObjectShadowFrame } from '../../modules/shadows/engine.ts'
 import { writeShadowTile } from '../../lighting/shadows/perObject/transmissionAtlas.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
+import { put4 } from '../../gpu/core/wordViews.ts'
 import { deviceMade } from '../../gpu/core/errorScope.ts'
 import { budgetRefused, ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { outOfMemoryContext } from '../../session/memory/outOfMemory.ts'
@@ -322,20 +323,6 @@ interface ObjectShadowReadInput {
   readonly count: number
   readonly materialRank: (item: number) => number
   readonly materialWords: Float32Array
-}
-
-const put4 = (
-  out: { [index: number]: number },
-  at: number,
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-) => {
-  out[at] = a
-  out[at + 1] = b
-  out[at + 2] = c
-  out[at + 3] = d
 }
 
 /** The copy of subject `k`'s rectangle, made once whatever the records it has (the packed read): sized in the staging buffer and in rows of the atlas region. */
