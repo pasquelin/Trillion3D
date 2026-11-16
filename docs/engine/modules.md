@@ -6,7 +6,8 @@ post effects, the hardware benchmark, the guides, the path tracing, the browser 
 heterogeneous volumes, the decals, the subsurface scattering, the sampled lighting, the
 single-layer water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export. Each
+displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the world
+partition's page control. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -17,7 +18,7 @@ by identity (`data`). `defineModule` freezes it and refuses (`TypeError`) a blan
 named twice, a module that requires itself and data in no field of its parts.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, lightProfiles, lightFunctions, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, worldPartition), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door (the sky's,
 whose border is not read yet, from its descriptor): a descriptor draws in nothing past the core.
@@ -47,12 +48,14 @@ light profiles, the life of its light functions, the life of its automatic expos
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions, the rect light pictures, the virtual textures' streaming and the baked light, which have no row: their turn has the open session follow the word,
 `Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
-(`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
-ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
+(`createDeformationLife`), made with the world's parts over its gate; the life of the world's
+partition, `PartitionLife` (`createPartitionLife`), made with the world's parts over the feed its
+sessions read; the stop of the world's ragdoll fits, `CompilerLife` (`createCompilerLife`), made
+with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -95,7 +98,7 @@ file unread, nothing of theirs on the GPU and no code fetched, the fog no volume
 fog volume drawn — the light buffer holding none —, nothing of theirs on the GPU and no code fetched,
 the height fog's analytic law drawn all the same, the light profiles no atlas, no profile file
 asked and no profile read held, every lamp shining as one with none, the light functions no atlas
-drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched. What a page declared for it stays
+drawn, no program asked and no function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, no measure, buffer nor readback held and no code fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn and none of its programs asked, every rectangle shining as one that names no picture, the displacement nothing tessellated, no raster holding an instance and no code fetched, the displaced surfaces drawn flat and cast flat, the virtual textures no feedback written, read back nor heard, no tile read nor copied, no warm-up asked and no pool grown, every texture drawn from what its pages hold, the baked light no lightmap read from the cache nor made and none held, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, its code never fetched, the instruments no debug view drawn over the image, nothing copied, kept nor marked for one and no code fetched, the glTF export no export written and its writer never fetched, the world partition none of the page's sources, grids' ranges nor cells' listeners held, no HLOD cell held, read nor drawn and its code never fetched. What a page declared for it stays
 declared (the physics' bodies, joints and settings, the terrains' nodes and what was written into
 them, the sounds and what was asked of them,
 the heterogeneous volumes a session's store holds, the decals of the world's meshes and of a session's store, the subsurface materials and their profiles, the lights the sampled lighting would sample and its settings, the water's surfaces and its settings, the ambient occlusion's settings, the grooms of a compiled scene and the strands' settings, the scene's fog, its local fog volumes and the fog's settings, the lamps' profiles and the atlas's settings, the scene's exposure and the exposure's settings, the rectangles' pictures, the pictures the host registered and the atlas's settings, the displaced materials and the tessellation's settings, the textures the materials wear, the memory budgets and the texture filtering's settings, the cache's lightmap and its settings, the diagnostic mode and the debug settings, the skeletons, morph weights, waves and soft bodies the
@@ -949,14 +952,17 @@ pools' room and on how a tile is read. The baked light module is a switch over t
 is a switch over the copies' `foliageDensityScale`, which a quality level and the page wrote before
 it, never in its place. The instruments module is a switch over the diagnostic mode
 (`world.diagnostic`) and the debug settings, which the page and the editor wrote before it. The
-glTF export had no switch before its module: its word is its one switch.
+glTF export had no switch before its module: its word is its one switch. The world partition
+module's page control had none either; its part `hlod` is a switch over the `hlodEnabled` setting,
+which a saved scene, a quality level and the page wrote before it, and still turn the HLOD actors off
+while it runs.
 
 **Files.** A module that is off asks for none of its files, so a host may leave them out — an
 editor's export of a project that switched it off, a site whose every world leaves it off (a
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
 water, the deformation, the ambient occlusion, the hair, the fog, the light profiles, the light functions, the automatic exposure, the rect light pictures, the
-displacement, the virtual textures, the baked light, the foliage, the instruments or the glTF export, is off only where a word switches it off: a site that says nothing of it keeps its files).
+displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export or the world partition, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -1021,7 +1027,10 @@ surface read is refused before it is fetched while the module is off, the copies
 `modelCopies` family's, no module's; the instruments: the `debugViews` family — the views drawn
 over the composed image, their programs, texts, lines and readbacks —, asked only by an image that
 asks one of them while the module runs (`debugViewsWanted`); the glTF export: the `gltfExport`
-family, as an export of a scene whose world holds the module off is refused before it is fetched.
+family, as an export of a scene whose world holds the module off is refused before it is fetched;
+the world partition: the `partition` family, as `world.partition()` is refused before it is fetched
+while the module is off, the streaming of a partitioned scene being the renderer's own whatever it
+says.
 A file is declared only when a world whose module is off never asks
 for it, and a test says so (the physics' `physicsModule.test.ts` and the installed package's
 browser proof, the stats' `startStats.test.ts`, the sky's `cloudTextureFiles.test.ts`, the
@@ -1039,7 +1048,8 @@ and `waterArrival.test.ts`, the deformation's `deformationModule.test.ts` and
 `displacementModule.test.ts` and `displacementArrival.test.ts`, the virtual textures'
 `virtualTexturesModule.test.ts`, `virtualTexturesSeat.test.ts` and `virtualTexturesSession.test.ts`,
 the baked light's `bakedLightModule.test.ts`, the foliage's `foliageModule.test.ts`, the instruments' `instrumentsModule.test.ts` and
-`debugViewsArrival.test.ts`, the glTF export's `gltfExportModule.test.ts`);
+`debugViewsArrival.test.ts`, the glTF export's `gltfExportModule.test.ts`, the world partition's
+`worldPartitionModule.test.ts` and `worldPartitionHlod.test.ts`);
 the ragdolls' families
 are not the physics', as `model.ragdoll()` and the ragdoll tools fetch them whether it runs or not,
 and the sky's code sits in the renderer's family. A module without a row, or a family the build
@@ -1123,6 +1133,9 @@ The instruments have no family of their own: the debug settings their views read
 (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`, `translucencyVolumeDebug`,
 `globalDistanceFieldDebugShowStats`, the atlases', the surface cache's and the probes' debug rows…)
 are rows of the families of what they show, whose other rows act whatever the instruments say.
+The world streaming's (`worldStreaming`) is no module's: the camera streams a partitioned scene's
+cells by its rows whatever the world partition module says, and its `hlodEnabled` still turns the
+HLOD actors off while the module's part `hlod` runs.
 The physical camera's
 exposure (`exposureApplyPhysicalCamera`, reading a depth of field's aperture where the chain holds
 one, drawn or not) is the exposure's, and the light shafts' own glow (`shaftBloom*`) the sky's. The
@@ -1369,6 +1382,37 @@ after the stop; a world holds nothing of it between two exports, so the stop has
 back, and an export already writing writes to its end. A scene of no world exports whatever any
 world says. Its doors: `engine.ts` the core's (the export's types), `world/engine.ts` the word an
 export reads; `kit.fixture.ts` the tests' (the material extensions it writes, a file read back).
+
+**The world partition.** The streaming of a partitioned scene stays the engine's: the cell reader is
+the only path to its content, and the camera streams the cells by the compiled ranges whatever any
+module says ([A partitioned scene](a-partitioned-scene.md)). The world partition module
+(`modules/worldPartition/` in the browser and in the core), on by default, is the PAGE's control of
+it — `world.partition()`, the `partition` family (`partitionCode.ts`): the page's streaming
+sources, each grid's loading range at run time, the cells' events and the streaming's completion,
+which fill the world's feed (`PartitionFeed`) every session reads at each frame
+(`scene/drive/partitionFrame.ts`) — and, a part of its own (`hlod`), a switch over the
+`hlodEnabled` setting. A word on a world: `world.partition()` reads it (`refusePartitionOff`, over
+`world.modules.state('worldPartition')`) before the family is asked and again as it arrives, and so
+do the handle's calls that stream (`addSource`, `grids`, a grid's `loadingRange` moved,
+`isStreamingComplete`, `onCell`): refused (`MODULE_OFF`) while it is off. Its life
+(`createPartitionLife`, `PartitionLife`, filed in `Lives`) holds no session's state: its stop lets
+go of what the page's partition holds (`releasePartition`, the family's where it arrived) — its
+sources, so the frames stream around the camera alone, its cells' listeners and the feed's teller,
+every grid of the scene's models given back its compiled range — and the start takes nothing of it
+back: the page asks again, the same handle answering. This is the module's own reading of the
+contract: a page's source is no declaration of the scene but a call on the running streaming, so it
+is let go, not kept declared. The part `hlod` is held in the feed (`PartitionFeed.hlod`), written by
+the life alone and read by one reader (`partitionStreaming`, `world/word.ts`) at the three places a
+session reads its streaming settings — its frames, its first view, a partition joining it —: off, or
+the module off, the settings read `hlod` false whatever `hlodEnabled` says, so no HLOD cell is held,
+read or drawn, every cell file streaming on its main grid alone, as the setting off does; on, the
+setting decides. A turn asks the open session's image, whose frame lets the HLOD cells go
+(`framePlanning.ts`, `hlod.close`): they hold no GPU resource of their own — their roots are pages
+of the session's pool, their actors rows of its placements —, so nothing is retired. A session
+opened after the stop reads the feed from its first view. A world that says nothing leaves the feed
+untouched: no image changes. Its doors: `world/engine.ts` the core's (the refusal and the part's
+reader), `life/engine.ts` the world's parts' (its life); `kit.fixture.ts` the tests' and the LLM
+kit's maker's (a partition over a world's parts, its module running).
 
 **Adding a module.** Declare its descriptor in `sdk-core/modules/<name>/descriptor.ts` (a
 `summary`, no parts until its sub-features are separable), add it to `ENGINE_MODULES`, give its
