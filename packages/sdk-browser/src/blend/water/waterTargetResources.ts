@@ -1,7 +1,12 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { WATER_NORMALS_FORMAT, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
-import { WATER_DEPTH_FORMAT, WATER_MASK_FORMAT, WATER_SUN_FORMAT } from './waterSceneStages.ts'
+import {
+  WATER_DEPTH_FORMAT,
+  WATER_MASK_FORMAT,
+  WATER_NORMALS_FORMAT,
+  WATER_SPECULAR_FORMAT,
+  WATER_SUN_FORMAT,
+} from './waterLayout.ts'
 
 /** The textures of the water pass at the size of the render targets: the copy of the scene at `1 / factor`,
  *  the water's depth at the size `depth`, the mask, the water's surface, and the separated sun when `separate`. */

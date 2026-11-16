@@ -7,7 +7,7 @@ import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
 
 /**
  * THE TILES THAT HOLD WATER: the target cut into tiles of `WATER_TILE_PIXELS` pixels across, a list of
- * those that hold a water pixel, and the draw of that list.
+ * those that hold a water pixel, and the draw of that list (`waterTileVertexWgsl.ts`).
  *
  * - `csWaterMark` (one workgroup a tile, a thread a pixel): the tile holds water where a pixel's
  *   water depth is nearer than the scene's — the water's depth pass has changed it —; it sets the tile's bit
@@ -21,26 +21,9 @@ import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
  *   listed tile (`tileDispatch`, cut in rows past the device's width), for the passes that run over the list.
  * - `csWaterIds` clears the visibility identifier of every pixel the water covers, so that the temporal pass reads
  *   the water's pixel as a surface that does not move by itself (the camera's motion alone, at the water's depth).
- * - `waterTileVertex` draws a tile of the list as two triangles, the instance picking it: the list is bound
- *   at `group`, `binding` of the module that draws it.
+ *
+ * The program text of the tiles' kernels; `waves` the subgroup variant of the list.
  */
-export const waterTileVertexWgsl = (group: number, binding: number) =>
-  wgslBlock(
-    `waterTileVertexWgsl(${group}, ${binding})`,
-    [WATER_MATH_WGSL],
-    `@group(${group}) @binding(${binding}) var<storage,read> waterTiles:array<u32>;
-@vertex fn waterTileVertex(@builtin(vertex_index) v:u32,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
- let packed=waterTiles[i];
- let tile=vec2u(packed&0xffffu,packed>>16u);
- // The corners of the two triangles: (0,0) (1,0) (0,1), (0,1) (1,0) (1,1).
- let corner=vec2u(select(0u,1u,v==1u||v==2u||v==4u),select(0u,1u,v==2u||v==4u||v==5u));
- let pixel=vec2f((tile+corner)*${WATER_TILE_PIXELS}u);
- let size=vec2f(water.tiles.zw);
- return vec4f(pixel.x/size.x*2.0-1.0,1.0-pixel.y/size.y*2.0,0.0,1.0);
-}`,
-  )
-
-/** The program text of the tiles' two kernels; `waves` the subgroup variant of the list. */
 export const waterTileKernels = (waves: boolean) =>
   wgslModule(
     wgslBlock(

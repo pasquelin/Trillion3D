@@ -24,7 +24,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { WATER_GROUP, WATER_TILE_PIXELS } from './waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from './waterView.ts'
-import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterTargets.ts'
+import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }

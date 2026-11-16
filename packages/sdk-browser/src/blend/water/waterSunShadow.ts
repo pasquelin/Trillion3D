@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { WATER_SHADOW_BINDINGS as S } from './waterLayout.ts'
 import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
-import { waterTileVertexWgsl } from './waterTileWgsl.ts'
+import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
 
 /**
  * @internal THE SUN'S SHADOW ON THE WATER, laid on its separated sun: a draw over the tiles that hold water (the list,
