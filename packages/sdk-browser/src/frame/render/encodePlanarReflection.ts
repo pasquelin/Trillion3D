@@ -287,7 +287,8 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
       main.perspective !== 0 &&
       planeDistance(held.plane, main.eye[0], main.eye[1], main.eye[2]) > 0 &&
       planarBoxInFrustum(held.plane, main.planes)
-    // Parked while it draws nothing or has failed (its resources are kept); every sweep over the persistent views still reaches it.
+    // Parked while it draws nothing or has failed: its cut and targets are kept, its per-view passes
+    // given back (`park`); every sweep over the persistent views still reaches it.
     park(held.view, !held.active || held.failed)
     if (held.active) drawMirrored(rt, held, main, drawn[0] > 0 ? drawn : viewport, index++)
   }
