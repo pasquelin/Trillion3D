@@ -64,15 +64,40 @@ export function hitLitBinder(g: GroupParts) {
     hit: CacheHitLighting,
   ) => {
     const { views } = rays
+    // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+    // next write made one, at each image.
     const { next } = identity
-    next.length = 0
-    next.push(kernels, lit.list, lit.sorted, lit.args, lit.radiance, r.params)
-    next.push(probe.info, probe.normal, r.ray, r.radiance, r.hit, r.pixels, r.sceneRays)
-    next.push(inputs.blue, inputs.lights, inputs.fog.cubemap, inputs.fog.sampler)
-    next.push(hit.lightFunction as object, hit.lightProfile.view, hit.lightProfile.sampler)
-    next.push(hit.lightGridView)
-    next.push(views.nodes, views.frames, views.worlds, views.tree)
-    next.push(inputs.hit.tables, inputs.hit.depth, inputs.hit.indirect, inputs.hit.instances)
+    let n = 0
+    next[n++] = kernels
+    next[n++] = lit.list
+    next[n++] = lit.sorted
+    next[n++] = lit.args
+    next[n++] = lit.radiance
+    next[n++] = r.params
+    next[n++] = probe.info
+    next[n++] = probe.normal
+    next[n++] = r.ray
+    next[n++] = r.radiance
+    next[n++] = r.hit
+    next[n++] = r.pixels
+    next[n++] = r.sceneRays
+    next[n++] = inputs.blue
+    next[n++] = inputs.lights
+    next[n++] = inputs.fog.cubemap
+    next[n++] = inputs.fog.sampler
+    next[n++] = hit.lightFunction
+    next[n++] = hit.lightProfile.view
+    next[n++] = hit.lightProfile.sampler
+    next[n++] = hit.lightGridView
+    next[n++] = views.nodes
+    next[n++] = views.frames
+    next[n++] = views.worlds
+    next[n++] = views.tree
+    next[n++] = inputs.hit.tables
+    next[n++] = inputs.hit.depth
+    next[n++] = inputs.hit.indirect
+    next[n++] = inputs.hit.instances
+    if (next.length !== n) next.length = n
     const scene = sceneGroup(probeLitSceneLayout(device), rays.sceneTrace, TRACE_TRACED_SCENE.first)
     if (identity.moved() || !groups) {
       const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>

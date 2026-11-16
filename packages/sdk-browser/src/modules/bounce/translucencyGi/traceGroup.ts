@@ -26,29 +26,30 @@ export function traceGroupOf(
   kernels: TranslucencyGiKernels,
   i: GiTraceInputs,
 ) {
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the next
+  // write made one, at each image.
   const { next } = state.trace
-  next.length = 0
-  next.push(
-    state.resources!.frame,
-    state.resources!.cones[0],
-    kernels.trace.layout,
-    i.params,
-    i.bounceGrid,
-    i.probes,
-    i.lights,
-    i.blue,
-    i.cacheFinal,
-    i.cacheRaw,
-    i.cacheSky,
-    i.reads.field,
-    // The hit's resources, one by one: the object holding them is written in place each image (`hitCards.ts`).
-    i.reads.hit.tables,
-    i.reads.hit.depth,
-    i.reads.hit.final,
-    i.reads.hit.feedback,
-    i.reads.hit.grid,
-    i.reads.hit.instances,
-  )
+  let n = 0
+  next[n++] = state.resources!.frame
+  next[n++] = state.resources!.cones[0]
+  next[n++] = kernels.trace.layout
+  next[n++] = i.params
+  next[n++] = i.bounceGrid
+  next[n++] = i.probes
+  next[n++] = i.lights
+  next[n++] = i.blue
+  next[n++] = i.cacheFinal
+  next[n++] = i.cacheRaw
+  next[n++] = i.cacheSky
+  next[n++] = i.reads.field
+  // The hit's resources, one by one: the object holding them is written in place each image (`hitCards.ts`).
+  next[n++] = i.reads.hit.tables
+  next[n++] = i.reads.hit.depth
+  next[n++] = i.reads.hit.final
+  next[n++] = i.reads.hit.feedback
+  next[n++] = i.reads.hit.grid
+  next[n++] = i.reads.hit.instances
+  if (next.length !== n) next.length = n
   // Asked every time: the identity takes what it saw, so that a group made again after the resources were replaced is not made twice.
   const moved = state.trace.moved()
   if (state.traceGroup && !moved) return state.traceGroup
