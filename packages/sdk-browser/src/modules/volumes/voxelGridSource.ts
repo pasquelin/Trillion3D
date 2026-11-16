@@ -1,7 +1,7 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { HV_GRID_SAMPLE_BINDING } from './gridSampleWgsl.ts'
+import { DENSITY_VOLUME_GRID_SAMPLE_BINDING } from './gridSampleWgsl.ts'
 import type { Placement } from './liveShadingState.ts'
 import type { GridSource } from './voxelGrid/gridRasterize.ts'
 
@@ -15,7 +15,7 @@ import type { GridSource } from './voxelGrid/gridRasterize.ts'
 export const gridSampleLayoutOf = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D density volume grid samples',
-    entries: [computeBufferEntry(HV_GRID_SAMPLE_BINDING.binding, 'storage')],
+    entries: [computeBufferEntry(DENSITY_VOLUME_GRID_SAMPLE_BINDING.binding, 'storage')],
   }),
 )
 
@@ -68,7 +68,7 @@ function sampleSource(
   if (!samplesGroup) {
     samplesGroup = device.createBindGroup({
       layout: gridSampleLayoutOf(device),
-      entries: [{ binding: HV_GRID_SAMPLE_BINDING.binding, resource: { buffer: samples } }],
+      entries: [{ binding: DENSITY_VOLUME_GRID_SAMPLE_BINDING.binding, resource: { buffer: samples } }],
     })
     sampleGroups.set(samples, samplesGroup)
   }

@@ -6,7 +6,7 @@ import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { heldLightingCache, lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
 import { lodFactorOfLevel, type LodValue } from './volumeLod.ts'
-import { HV_MAX_SPARSE, type HvVariant } from './liveShadingProgram.ts'
+import { DENSITY_VOLUME_MAX_SPARSE, type DensityVolumeVariant } from './liveShadingProgram.ts'
 import {
   compiledOf,
   dropHeld,
@@ -102,7 +102,7 @@ function heldOf(state: State, id: string) {
   let held = byId.get(id)
   if (!held) {
     const owners: string[] = []
-    for (let k = 0; k < HV_MAX_SPARSE; k++) owners.push(`${id}:${k}`)
+    for (let k = 0; k < DENSITY_VOLUME_MAX_SPARSE; k++) owners.push(`${id}:${k}`)
     held = {
       answer: {
         program: undefined as unknown as Program,
@@ -122,7 +122,7 @@ function heldOf(state: State, id: string) {
       reads: [],
       nodes: [],
       textures: [],
-      words: new Uint32Array(4 + 4 * 2 * HV_MAX_SPARSE),
+      words: new Uint32Array(4 + 4 * 2 * DENSITY_VOLUME_MAX_SPARSE),
       owners,
       values: `${id} values`,
       slots: `${id} slots`,
@@ -199,7 +199,7 @@ const NO_SLOT = () => undefined
 
 /** The storage buffers a program of `variant` binds in a stage (the lights, the shadow maps' page table, projection data and pool, the values, the fog's
  *  tiles, the colour atlas's pages where the graph reads 2D textures, and the extra buffer of the variant). */
-export const storageBuffersOf = (textured: boolean, variant: HvVariant) =>
+export const storageBuffersOf = (textured: boolean, variant: DensityVolumeVariant) =>
   6 + (textured ? 1 : 0) + (variant === 'plain' ? 0 : 1)
 
 /** What an image of the volumes reads, as its frame holds it (`FrameContext`). */
@@ -221,7 +221,7 @@ export function volumeResourcesOf(
   placed: { volume: ResolvedDensityVolume; entry: SparseVolumeEntry; index: number },
   lod: LodValue,
   holdout: boolean,
-  variant: HvVariant,
+  variant: DensityVolumeVariant,
 ): VolumeResources | undefined {
   const { rt, device, sparse, settings } = c
   const state = c.held

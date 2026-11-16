@@ -1,15 +1,15 @@
 import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { HV_SHADOW_FACES } from './beerShadowMapWgsl.ts'
+import { BEER_MAP_FACES } from './beerShadowMapWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The bytes of the map uniform (`HvShadow`): the info words, the bounding sphere, the near distance. */
-export const HV_SHADOW_BYTES = 12 * 4
+/** The bytes of the map uniform (`DvShadow`): the info words, the bounding sphere, the near distance. */
+export const BEER_MAP_UNIFORM_BYTES = 12 * 4
 
-/** The map of one light a frame built, for the passes that read the volumes' shadows (`hvBeerTransmittance`,
- *  `BEER_READ_WGSL`, with `uniform` as `hvShadow` and `view` as `hvBeerRead`). */
+/** The map of one light a frame built, for the passes that read the volumes' shadows (`dvBeerTransmittance`,
+ *  `BEER_READ_WGSL`, with `uniform` as `dvShadow` and `view` as `dvBeerRead`). */
 export interface DensityVolumeShadowMap {
   /** The light's rank in the light buffer and its shadow slice, the key the lit passes find it by. */
   readonly rank: number
@@ -26,7 +26,7 @@ export const beerFormatOf = (precision: number): GPUTextureFormat =>
   precision === 1 ? 'rgba32float' : 'rgba16float'
 
 /** The faces of a light's map: one for a directional light, a cube's six for a local one. */
-const beerFacesOf = (directional: boolean) => (directional ? 1 : HV_SHADOW_FACES)
+const beerFacesOf = (directional: boolean) => (directional ? 1 : BEER_MAP_FACES)
 
 /** The uniform of a light's map. */
 function packShadow(
@@ -38,7 +38,7 @@ function packShadow(
   near: number,
   precision: number,
 ) {
-  const out = new ArrayBuffer(HV_SHADOW_BYTES)
+  const out = new ArrayBuffer(BEER_MAP_UNIFORM_BYTES)
   new Uint32Array(out).set([faces, directional ? 1 : 0, resolution, rank], 0)
   new Float32Array(out).set([...sphere, near, precision, 0, 0], 4)
   return out

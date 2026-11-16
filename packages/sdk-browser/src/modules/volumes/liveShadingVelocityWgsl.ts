@@ -9,22 +9,22 @@ import { VOLUME_VELOCITY_WGSL } from '../../post/taa/volumeVelocity.ts'
  * texel (a store, no merge). The velocity is the point's screen position now (the pixel's, as the point is on its ray) less
  * the one the last image's camera gave it, and the step of its device depth.
  *
- * The scatter point is the first with extinction (declared). The program declares hvVelocity (a storage texture of the vectors), hvTaa (the temporal pass's view uniform, `TaaView`),
- * and hvView.flags.w, whether the image writes velocity.
+ * The scatter point is the first with extinction (declared). The program declares dvVelocity (a storage texture of the vectors), dvTaaView (the temporal pass's view uniform, `TaaView`),
+ * and dvView.flags.w, whether the image writes velocity.
  */
-export const HV_VELOCITY_WGSL = wgslBlock(
-  'HV_VELOCITY_WGSL',
+export const DENSITY_VOLUME_VELOCITY_WGSL = wgslBlock(
+  'DENSITY_VOLUME_VELOCITY_WGSL',
   [TAA_VIEW_WGSL, VOLUME_VELOCITY_WGSL],
   `
-fn hvWriteVelocity(viewPixel:vec2u,world:vec3f){
- if(hvView.flags.w==0u||any(vec2f(viewPixel)>=hvTaa.render.xy)){return;}
- let before=hvTaa.prevViewProj*vec4f(world-hvView.eye.xyz,1.0);
+fn dvWriteVelocity(viewPixel:vec2u,world:vec3f){
+ if(dvView.flags.w==0u||any(vec2f(viewPixel)>=dvTaaView.render.xy)){return;}
+ let before=dvTaaView.prevViewProj*vec4f(world-dvView.eye.xyz,1.0);
  if(before.w<=0.0){return;}
  let last=before.xyz/before.w;
- let now=hvView.viewProj*vec4f(world,1.0);
- let screen=vec2f(1.0,-1.0)*((vec2f(viewPixel)+vec2f(0.5))*hvTaa.render.zw*2.0-vec2f(1.0));
+ let now=dvView.viewProj*vec4f(world,1.0);
+ let screen=vec2f(1.0,-1.0)*((vec2f(viewPixel)+vec2f(0.5))*dvTaaView.render.zw*2.0-vec2f(1.0));
  let word=volumeVelocityWord(screen-last.xy,now.z/now.w-last.z);
- textureStore(hvVelocity,vec2i(viewPixel),vec4u(word.x,word.y,0u,0u));
+ textureStore(dvVelocity,vec2i(viewPixel),vec4u(word.x,word.y,0u,0u));
 }
 `,
 )

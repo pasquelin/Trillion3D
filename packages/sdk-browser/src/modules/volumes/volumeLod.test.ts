@@ -2,8 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calcLod, lodFactor, NO_LOD, worldBoundsOf } from './volumeLod.ts'
-import { HV_BAKE_WGSL } from './preshadingBakeWgsl.ts'
-import { HV_PRESHADING_MIPS_WGSL, mipDispatchOf } from './preshadingMips.ts'
+import { DENSITY_VOLUME_BAKE_WGSL } from './preshadingBakeWgsl.ts'
+import { DENSITY_VOLUME_PRESHADING_MIPS_WGSL, mipDispatchOf } from './preshadingMips.ts'
 import { dropHeld, type State } from './liveShadingState.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
@@ -48,9 +48,9 @@ test('the volume resolution takes the axes the settings override, held to 1024',
 })
 
 test('the bake kernel writes one of the three outputs and keeps no backtick', () => {
-  assert.match(HV_BAKE_WGSL.text, /fn hvBakeMain/)
-  assert.match(HV_BAKE_WGSL.text, /hvSampleExtinction/)
-  assert.equal(HV_BAKE_WGSL.text.includes('`'), false)
+  assert.match(DENSITY_VOLUME_BAKE_WGSL.text, /fn dvBakeMain/)
+  assert.match(DENSITY_VOLUME_BAKE_WGSL.text, /dvSampleExtinction/)
+  assert.equal(DENSITY_VOLUME_BAKE_WGSL.text.includes('`'), false)
 })
 
 test('an orthographic view gives the level its pixels give at any distance', () => {
@@ -86,6 +86,6 @@ test('the mips of a baked texture are dispatched over each level halved, held to
   assert.deepEqual(mipDispatchOf([64, 32, 5], 1), { resolution: [32, 16, 2], groups: [8, 4, 1] })
   assert.deepEqual(mipDispatchOf([64, 32, 5], 3), { resolution: [8, 4, 1], groups: [2, 1, 1] })
   assert.deepEqual(mipDispatchOf([3, 3, 3], 4).resolution, [1, 1, 1])
-  assert.equal(HV_PRESHADING_MIPS_WGSL.includes('`'), false)
-  assert.match(HV_PRESHADING_MIPS_WGSL, /textureSampleLevel\(upper,mipSampler,uvw,0\.0\)/)
+  assert.equal(DENSITY_VOLUME_PRESHADING_MIPS_WGSL.includes('`'), false)
+  assert.match(DENSITY_VOLUME_PRESHADING_MIPS_WGSL, /textureSampleLevel\(upper,mipSampler,uvw,0\.0\)/)
 })
