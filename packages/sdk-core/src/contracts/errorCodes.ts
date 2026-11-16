@@ -185,3 +185,14 @@ export function moduleOff(call: string, module: string, by: ModuleReason, part?:
     part ? { module, part } : { module },
   )
 }
+
+/**
+ * The refusal of `call`, which needs module `module` of a world disposed (`MODULE_OFF`): its
+ * modules are off for good, so the refusal names no switch, none can turn them on again.
+ */
+export const moduleOfWorldGone = (call: string, module: string) =>
+  new EngineError(
+    'MODULE_OFF',
+    `${call} asks the ${module} module of a world disposed: its modules are off for good, no word switches them on again.`,
+    { module },
+  )

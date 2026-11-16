@@ -12,7 +12,9 @@ import type { PartitionLife } from '../../../session/world/worldModules.ts'
  * what the page's partition holds (`releasePartition`, the family's where it arrived: no partition
  * came before it) — its sources, its grids' ranges, its cells' listeners — and turns the HLOD actors
  * off; the start takes nothing of the page's back, and turns them as the part says. A world being
- * disposed (`disposed`) turns nothing.
+ * disposed (`disposed`) turns nothing and lets go of nothing: its stop writes the module's word
+ * alone, so the page's calls on its partition read it off and are refused as a world disposed's
+ * (`refusePartitionOff`).
  */
 export function createPartitionLife(
   feed: PartitionFeed,
@@ -30,8 +32,8 @@ export function createPartitionLife(
       turn(hlod)
     },
     stop() {
-      if (disposed()) return
       feed.running = false
+      if (disposed()) return
       families.partition.held()?.releasePartition(feed)
       turn(false)
     },

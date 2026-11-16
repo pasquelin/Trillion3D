@@ -1,7 +1,8 @@
 // The terrain is a module, on by default, its module its one switch (`world.modules`): a world that
 // says nothing of it makes its terrains as ever; off, a terrain or its grass asked for is refused
-// before the family is fetched, naming how it is switched on; a world that makes no terrain fetches
-// nothing as its module starts and stops.
+// before the family is fetched, naming how it is switched on; a world disposed refuses both, before
+// and as their code arrives; a world that makes no terrain fetches nothing as its module starts and
+// stops.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -81,6 +82,32 @@ test('its grass part switched off while the grass code arrives, grass is refused
   arrive()
   await assert.rejects(grown, { code: 'MODULE_OFF', message: /the terrain module's part grass/ })
   land.dispose()
+})
+
+test('a world disposed refuses a terrain and its grass before their family is asked', async (t) => {
+  const { world, modules, scene, steps } = moduleWorld()
+  modules.dispose()
+  const loads = familyLoads(t)
+  const gone = { code: 'MODULE_OFF', message: /the terrain module of a world disposed/ }
+  await assert.rejects(terrain.create(world, OPTIONS), gone)
+  const none = { layer: 'grass', varieties: [] }
+  await assert.rejects(terrain.grass(world, new Group() as never, none), gone)
+  assert.deepEqual([loads.terrain.mock.callCount(), loads.grass.mock.callCount()], [0, 0])
+  assert.deepEqual([steps.size, scene.children.length], [0, 0], 'nothing bound to the world gone')
+})
+
+test('a world disposed while the terrain code arrives: refused as it arrives, nothing bound', async (t) => {
+  const { world, modules, scene, steps } = moduleWorld()
+  let arrive = () => {}
+  const code = families.terrain.load()
+  // The terrain code's download, which arrives once the world is disposed.
+  const late = () => new Promise((wake) => (arrive = () => wake(code)))
+  t.mock.method(families.terrain, 'load', late as never)
+  const made = terrain.create(world, OPTIONS)
+  modules.dispose()
+  arrive()
+  await assert.rejects(made, { code: 'MODULE_OFF', message: /of a world disposed/ })
+  assert.deepEqual([steps.size, scene.children.length], [0, 0], 'nothing bound to the world gone')
 })
 
 test('a world that makes no terrain fetches nothing and holds nothing as its module starts and stops', (t) => {

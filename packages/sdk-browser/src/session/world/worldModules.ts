@@ -987,7 +987,7 @@ export function createWorldModules(host: ModulesHost) {
     /** Stops every running module; the world's animation counted no more. */
     dispose() {
       disposed = true
-      // A call that needs a module reads no word of a world gone (`liveModuleState`).
+      // A call that needs a module of a world gone is refused (`refuseModuleOff`).
       wordsGone(page)
       manager.dispose()
       host.animation?.dispose()

@@ -7,6 +7,7 @@ import type {
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { StreamingCellEvent } from '../geometry/partition/cellEvents.ts'
 import { families } from '../session/host/families.ts'
+import { loadModuleFamily } from '../session/world/liveModuleState.ts'
 import { refusePartitionOff } from '../modules/worldPartition/world/engine.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import type { WorldParts } from '../session/world/worldParts.ts'
@@ -139,11 +140,10 @@ export interface WorldPartition {
 }
 
 /** The partition of the world of `parts`, its family loaded once (`../modules/worldPartition/partitionCode.ts`):
- *  refused while the world's partition module is off (`MODULE_OFF`), before the family is asked —
- *  an off module fetches nothing — and again once it arrived, the module switched off meanwhile. */
+ *  refused while the world's partition module is off or the world disposed (`MODULE_OFF`), before
+ *  the family is asked — an off module fetches nothing — and again once it arrived, the module
+ *  switched off or the world disposed meanwhile (`loadModuleFamily`). */
 export async function worldPartition(parts: WorldParts): Promise<WorldPartition> {
-  refusePartitionOff('world.partition()', parts)
-  const code = await families.partition.load()
-  refusePartitionOff('world.partition()', parts)
-  return code.partitionOf(parts)
+  const refuse = () => refusePartitionOff('world.partition()', parts)
+  return (await loadModuleFamily(families.partition, refuse)).partitionOf(parts)
 }

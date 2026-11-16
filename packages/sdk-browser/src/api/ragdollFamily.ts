@@ -7,6 +7,7 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { refuseFitOff, type BrowserListOptions, type BrowserSource } from '../compiler/engine.ts'
 import type { Ragdoll, RagdollCatalogue, RagdollOptions } from '../physics/ragdoll/engine.ts'
 import { families } from '../session/host/families.ts'
+import { loadModuleFamily } from '../session/world/liveModuleState.ts'
 
 export type { RagdollProblem }
 
@@ -123,12 +124,12 @@ export const ragdoll: RagdollCalls = {
     (await families.ragdoll.load()).makeRagdoll(root, asset, options),
   check: async (asset, root) => (await families.ragdoll.load()).checkRagdoll(asset, root),
   refit: async (root, options) => {
-    refuseFitOff(root)
-    return (await families.ragdoll.load()).refitRagdoll(root, options)
+    const code = await loadModuleFamily(families.ragdoll, () => refuseFitOff(root))
+    return code.refitRagdoll(root, options)
   },
   fitPart: async (root, bone, options) => {
-    refuseFitOff(root)
-    return (await families.ragdoll.load()).fitRagdollPart(root, bone, options)
+    const code = await loadModuleFamily(families.ragdoll, () => refuseFitOff(root))
+    return code.fitRagdollPart(root, bone, options)
   },
   catalogue: () => families.ragdollCatalogue.load(),
 }

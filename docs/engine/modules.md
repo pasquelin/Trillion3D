@@ -123,14 +123,17 @@ deformation moves) and is read again when it starts. The rule, the same for ever
 - A call that needs its code or its running state — an asynchronous maker whose object fetched
   code makes, a query of what runs — is refused while it is off, before any fetch: `MODULE_OFF`
   (`moduleOff`, `sdk-core/src/contracts/errorCodes.ts`), naming the module, or its part, and the
-  `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`. A world
-  disposed refuses nothing: its manager reads every module off with no source to switch it on
-  again, so the one reader of the refusals (`liveModuleState`, `session/world/liveModuleState.ts`)
-  gives none for it, as for no world, and the call answers as it did before its module. Every such
-  call is refused by one function over it (`refuseModuleOff`): the terrain's makers, the glTF
-  export, the foliage's surfaces and queries at once, a ragdoll's fit, the world partition's calls.
-  A call a page makes at every frame or pointer move hands it the module's own word its life writes,
-  read allocation-free, and the manager is asked only to word the refusal.
+  `world.modules.set` that switches it on. The physics keeps its own `PHYSICS_OFF`. Every such
+  call is refused by one function (`refuseModuleOff`, `session/world/liveModuleState.ts`): the
+  terrain's makers, the glTF export, the foliage's surfaces and queries at once, a ragdoll's fit,
+  the world partition's calls. A world disposed refuses them for every module (`moduleOfWorldGone`,
+  `MODULE_OFF` naming no switch: none turns its modules on again), so nothing is bound to a world
+  gone; a scene whose world was disposed names no world (`worldOfScene`), and a call on it answers
+  as for a scene of no world. A call that fetches its module's family loads it by one function
+  (`loadModuleFamily`), which refuses it before the family is asked and again once it arrived, the
+  module switched off or the world disposed meanwhile. A call a page makes at every frame or
+  pointer move hands the refusal the module's own word its life writes, read allocation-free, and
+  the manager is asked only to word the refusal.
 - Its stop releases all it holds in the world — GPU resources, buffers, pools, hooks, clocks,
   workers — and leaves its objects in the scene, declared; its start builds them again, in the same
   order, as if made then. A world that never used it holds nothing of it, on or off: its start
