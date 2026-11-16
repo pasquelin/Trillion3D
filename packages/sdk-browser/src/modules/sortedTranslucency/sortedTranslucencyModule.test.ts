@@ -14,6 +14,8 @@ import { SORTED_TRANSLUCENCY_MODULE } from '../../../../sdk-core/src/modules/sor
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { releaseSlotViews } from '../../frame/slots/run.ts'
+import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
 import { loadSortedTranslucencyCode } from './kit.fixture.ts'
 import { sortedSession } from './sortedSession.fixture.ts'
 import { createSortedTranslucencyGate } from './world/engine.ts'
@@ -113,6 +115,20 @@ test('a session opened with the switch on draws its first image sorted: its code
   await session.backend.prepare()
   await session.draw(1)
   assert.equal(session.firstImageSorted(), true, 'the first image composed sorted')
+})
+
+test('a view parked or let go gives back its sorted buffers, retired, the module running', async (t) => {
+  const world = sortedWorld(t)
+  const session = world.open()
+  world.served.open()
+  await session.backend.prepare()
+  await until(session, () => session.collected() > 0)
+  assert.ok(session.alive() > 0, 'its buffers held')
+  // What a parked view's passes give back (`disposeViewPasses`), the pass slots' share among them.
+  releaseSlotViews(session.rt.gpu)
+  assert.ok(session.alive() > 0, 'retired, not destroyed while an image may name them')
+  destroyAllRetired(session.gpu.device)
+  assert.equal(session.alive(), 0, 'all given back')
 })
 
 test('a session opened after the stop, its switch on, is told so, asks no code and sorts nothing from its first image', async (t) => {

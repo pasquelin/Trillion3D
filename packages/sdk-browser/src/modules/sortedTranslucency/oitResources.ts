@@ -924,6 +924,16 @@ function releaseBuffers(device: GPUDevice, owner: object) {
  *  sorting gives back (`disposeOit`), one lookup where it holds nothing. */
 export const oitHeld = (gpu: ViewGpu) => demands.peek(viewKey(gpu)) !== undefined
 
+/** A view parked or let go (`PassSlotCode.releaseView`), or the module's stop: what the view drawn with `gpu` holds of the sorting —
+ *  its buffers, its ask in flight, the demand it counted and its parameters — given back on the device it was made on (`disposeOit`,
+ *  its buffers retired with the image that may still name them). Whether it held any; a view with no key of its own held none. */
+export function releaseOitView(gpu: ViewGpu) {
+  const own = gpu.viewKey && demands.peek(gpu.viewKey)
+  if (!own) return false
+  disposeOit(own.device, gpu)
+  return true
+}
+
 /** Gives the buffers of the view drawn with `gpu`, the demand it counted and its parameters back: with its targets (`releaseTargets`), its
  *  release included, or the sorting turned off; another view's stay. An ask in flight is forgotten (`Flight.dead`): the sorting turned on again
  *  asks anew at once, and the old answer, landing on a view that no longer waits for it, is destroyed. */

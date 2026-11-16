@@ -1524,7 +1524,8 @@ no world opened, the switch decides. No call is refused: the settings (`oit…`)
 kept as written while it is off and read again at its start. The stop gives back at once, through
 the open session (`Engine.releasePassSlot`, the code's `releaseSortedTranslucency`), every view's
 buffers, ask in flight, demand and parameters, and the copy of the cursor's pixel the debug figures
-read, retired with the image that may still name them; a session opened after the stop is told so
+read, retired with the image that may still name them; a view parked or let go gives back its own
+buffers (`PassSlotCode.releaseView`, `releaseOitView`); a session opened after the stop is told so
 as it opens (`SlotLife.opened`) and builds its programs without the stage; the start turns the gate
 on and has the open session draw its views again once (`Engine.passSlotStarted`), the programs built
 again with the stage. The session's close gives them back too (`releaseSlotsHeld`). Its code is the
