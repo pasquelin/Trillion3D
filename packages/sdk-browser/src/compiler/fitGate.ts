@@ -14,7 +14,7 @@
  */
 import { moduleOff } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import type { ModuleReason, ModuleState } from '../../../sdk-core/src/modules/descriptor.ts'
-import { signalWith } from '../../../sdk-core/src/runtime/followSignal.ts'
+import { followSignal } from '../../../sdk-core/src/runtime/followSignal.ts'
 import { topOf } from '../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
@@ -69,8 +69,8 @@ export function createCompilerLife(
 
 /** The compiler's fit for a ragdoll on `root` (`browserCompiler`): refused while the compiler
  *  module of the world whose scene holds `root` is off (`refuseFitOff`), before its family is asked
- *  and again once it has arrived; its run under that world's stop joined with the page's own
- *  signal, a refusal of the module keeping its error — never told as a cancelled fit. */
+ *  and again once it has arrived; its run under a signal of its own following that world's stop
+ *  and the page's own signal, both let go as it ends, a refusal of the module keeping its error — never told as a cancelled fit. */
 export async function compilerForFit(root: Object3D) {
   refuseFitOff(root)
   const { fitRagdollInPage } = await families.browserCompiler.load()
@@ -80,11 +80,16 @@ export async function compilerForFit(root: Object3D) {
   return {
     async fitRagdollInPage(source: BrowserSource, job: BrowserListOptions, forced: readonly number[]) {
       if (!stop) return fitRagdollInPage(source, job, forced)
-      const signal = signalWith(stop, job.signal)
+      // A signal of the fit's own, following the page's and the world's: both let go as it ends,
+      // so the world's long-lived stop holds nothing of a fit past it.
+      const own = new AbortController()
+      const leaves = [followSignal(own, job.signal), followSignal(own, stop)]
       try {
-        return await fitRagdollInPage(source, { ...job, signal }, forced)
+        return await fitRagdollInPage(source, { ...job, signal: own.signal }, forced)
       } catch (error) {
         throw stop.aborted ? moduleOff(FIT, 'compiler', (stop.reason as FitsStopped).by) : error
+      } finally {
+        for (const leave of leaves) leave()
       }
     },
   }

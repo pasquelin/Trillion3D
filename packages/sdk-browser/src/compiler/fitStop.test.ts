@@ -5,6 +5,7 @@
 // makes a new stop, the page's own signal still stops a fit, and a world disposed stops none: its
 // scene names no world from then on. The page's run is the real one (`pageCompile.ts`), its fetch
 // and its workers stood in for.
+import { getEventListeners } from 'node:events'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { COMPILER_CANCEL_LINE } from '../../../sdk-core/src/runtime/compilerRun.ts'
@@ -133,6 +134,19 @@ test("started again, a fit runs under a new stop; the page's own signal still st
   const stopped = fitRagdollInPage(source, { signal: own.signal }, [])
   release()
   assert.deepEqual(await stopped, { aborted: true }, "the page's signal reaches the run")
+})
+
+test("a fit ended lets go of the world's stop and of the page's signal", async (t) => {
+  const { root, stop } = fitWorld()
+  const { release } = standInFit(t)
+  const { fitRagdollInPage } = await compilerForFit(root)
+  const page = new AbortController()
+  const heard = () => [stop(), page.signal].map((signal) => getEventListeners(signal, 'abort').length)
+  const before = heard()
+  const fit = fitRagdollInPage(source, { signal: page.signal }, [])
+  release()
+  await fit
+  assert.deepEqual(heard(), before, 'no listener of the fit left on either')
 })
 
 test('two fits the stop refuses are refused each by an error of its own', async (t) => {
