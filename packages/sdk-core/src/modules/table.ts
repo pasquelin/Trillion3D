@@ -1,3 +1,4 @@
+import { AMBIENT_OCCLUSION_MODULE } from './ambientOcclusion/engine.ts'
 import { ANIMATION_MODULE } from './animation/engine.ts'
 import { AUDIO_MODULE } from './audio/engine.ts'
 import { BENCHMARK_MODULE } from './benchmark/engine.ts'
@@ -43,6 +44,7 @@ export const ENGINE_MODULES = Object.freeze([
   SAMPLED_LIGHTS_MODULE,
   DEFORMATION_MODULE,
   WATER_MODULE,
+  AMBIENT_OCCLUSION_MODULE,
 ] as const)
 
 /** The name of a module of the engine (`ENGINE_MODULES`). */

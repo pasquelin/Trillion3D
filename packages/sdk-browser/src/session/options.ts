@@ -190,6 +190,10 @@ export interface MeasuredWorldOptions extends SettingOptions {
    *  code it asks: off, no water whatever the settings say; on or absent (a measurement's
    *  session), the session's own `singleLayerWater` setting says. */
   waterGate?: SlotGate
+  /** The ambient occlusion module's word on the world's images (`SlotGate`), read live by the
+   *  frame and by the code it asks: off, no occlusion whatever the settings say; on or absent (a
+   *  measurement's session), the session's own `ambientOcclusion…` settings say. */
+  ambientOcclusionGate?: SlotGate
   /** Lines and points drawn over the image, held by the world (`world.guides`). */
   guides?: GuideSet
   /** Particle pools, held by the world (`world.particles`). */
