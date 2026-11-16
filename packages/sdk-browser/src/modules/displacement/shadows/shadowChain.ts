@@ -347,6 +347,21 @@ function createShadowChain(ctx: VsmRenderContext) {
 /** The chain of each raster context. */
 const chains = new WeakMap<VsmRenderContext, ReturnType<typeof createShadowChain>>()
 
+/** The chain's programs of the maps' raster context of `rt` on `device`, its chain made ahead where
+ *  the image may cast tessellated shadows — a kind of light asks them (`kindsOf`) —, so that the
+ *  image's word on the tessellation waits for them with the kernels and their landing is that
+ *  word's (`../../../visibility/tessellation/ready.ts`); none where the maps hold no raster context
+ *  for the session's graph outputs yet: the frame that makes one swaps its chain in itself
+ *  (`vsmShadowTessellation`). */
+export function shadowChainPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const ctx = rt.lights.vsm?.res.render
+  if (!kindsOf(rt) || !ctx || ctx.device !== device || ctx.held !== rt.vis.rasters)
+    return undefined
+  let chain = chains.get(ctx)
+  if (!chain) chains.set(ctx, (chain = createShadowChain(ctx)))
+  return chain.programs.all
+}
+
 /** The chain over the maps `res` lets go of the instance it was last bound to — the displacement
  *  module's stop gave it back (`releaseDisplacement`) —, its programs kept. Nothing where the maps
  *  have no raster context or it never tessellated. */

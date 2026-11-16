@@ -142,6 +142,9 @@ export function createShadowPrograms(
   let pipelines: ShadowPipelines | undefined
   return {
     layouts,
+    /** Every pipeline of the chain: what the image's word on the tessellation waits for with the
+     *  kernels (`../../../visibility/tessellation/ready.ts`). */
+    all,
     /** Whether the pipelines the frame needs are all compiled; those that are not are swapped in
      *  as one (`compiledOrSwapped`): asked while the session has shown no image, started after it,
      *  no frame held, their landing telling `gate` once, so a view at rest draws its maps again. */

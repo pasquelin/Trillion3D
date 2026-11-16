@@ -7,8 +7,12 @@
 // ordinary raster and cast flat into the shadow maps — the image of `tessellation` off.
 import type { followTessellation as follow } from './follow.ts'
 import type { createTessellationPrograms } from './programs.ts'
-import type { vsmShadowTessellation as shadowChain } from './shadows/shadowChain.ts'
+import type {
+  shadowChainPrograms,
+  vsmShadowTessellation as shadowChain,
+} from './shadows/shadowChain.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** What the code lends: the follow of a raster's instance, the kernels' programs and the shadow
  *  maps' chain of a frame. */
@@ -16,6 +20,7 @@ type TessellationCode = {
   follow: typeof follow
   programs: typeof createTessellationPrograms
   shadow: typeof shadowChain
+  shadowPrograms: typeof shadowChainPrograms
 }
 
 /** What the code lent, none before it arrived. */
@@ -44,6 +49,11 @@ export const followTessellation: typeof follow = (
  *  the raster's instance binds, made once a device. None while the code is absent. */
 export const tessellationPrograms = (device: GPUDevice, clipping: boolean, rasters: GraphRasters) =>
   lent?.programs(device, clipping, rasters).all
+
+/** The shadow maps' chain's programs the image's word waits for (`shadowChainPrograms`): none
+ *  while the code is absent. */
+export const tessellationShadowPrograms = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  lent?.shadowPrograms(rt, device)
 
 /** The shadow maps' tessellation of this frame (`./shadows/shadowChain.ts`): none while the code is
  *  absent, the casters drawn as the flat triangles they are made of. */
