@@ -3,7 +3,10 @@ import {
   readLightFunctionSetting as read,
   type LightFunctionField,
 } from '../../../../sdk-core/src/contracts/lightFunctionOptions.ts'
-import { lightFunctionMaterialOf } from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
+import {
+  lightFunctionMaterialOf,
+  lightFunctionMaterialsVersion,
+} from '../../../../sdk-core/src/world/material/lightFunctionMaterial.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -174,11 +177,17 @@ export function markStandalonePending(rt: Rt, pending: boolean) {
   else standalonePending.delete(rt)
 }
 
-/** The lights apart from the atlas last found, by the store's epoch and the plan they were found under with its version: the same
- *  list until one moves, then refilled in place, its records with it. */
+/** The lights apart from the atlas last found, by the store's epoch, the version of the materials and the plan they were found
+ *  under with its version: the same list until one moves, then refilled in place, its records with it. */
 const standaloneHeld = new WeakMap<
   object,
-  { epoch: number; plan: LightFunctionPlan | undefined; version: number; lights: HeldLight[] }
+  {
+    epoch: number
+    materials: number
+    plan: LightFunctionPlan | undefined
+    version: number
+    lights: HeldLight[]
+  }
 >()
 
 /** A light apart as the list keeps it, rewritten in place. */
@@ -199,12 +208,20 @@ export function standaloneLightFunctions(rt: Rt): readonly StandaloneLight[] {
   const plan = lightFunctionResources(rt, 'lightFunctionBounce')
     ? rt.lights.lightFunction?.plan
     : undefined
-  const version = plan?.version ?? -1
+  const version = plan?.version ?? -1,
+    materials = lightFunctionMaterialsVersion()
   let held = standaloneHeld.get(rt)
-  if (held && held.epoch === store.epoch && held.plan === plan && held.version === version)
+  if (
+    held &&
+    held.epoch === store.epoch &&
+    held.materials === materials &&
+    held.plan === plan &&
+    held.version === version
+  )
     return held.lights
-  if (!held) standaloneHeld.set(rt, (held = { epoch: 0, plan, version, lights: [] }))
+  if (!held) standaloneHeld.set(rt, (held = { epoch: 0, materials, plan, version, lights: [] }))
   held.epoch = store.epoch
+  held.materials = materials
   held.plan = plan
   held.version = version
   const { lights } = held
