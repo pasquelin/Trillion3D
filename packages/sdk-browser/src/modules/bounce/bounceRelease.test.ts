@@ -85,3 +85,20 @@ test("the stop gives back each view's translucency volume, the drawn one's and o
   assert.deepEqual(destroyed, ['drawn', 'beside'], 'each destroyed once')
   assert.deepEqual([rt.gpu.translucencyGi, beside.gpu.translucencyGi], [undefined, undefined])
 })
+
+test("the stop keeps the meshes' grid a reflections' meshes' stage culls through, the store's still; gives it back once none does", () => {
+  const { rt, screen } = stoppedSession()
+  let destroyed = 0
+  const view = { dispose: () => void destroyed++ }
+  screen.meshes.grid.view = view as never
+  // The drawn view's reflections cull the meshes through the store's grid (`reflectionMeshesOf`).
+  const reflection = { traced: { meshes: { grid: screen.meshes.grid } } }
+  Object.assign(rt.gpu, { reflection })
+  releaseBounce(rt)
+  assert.deepEqual([destroyed, screen.meshes.grid.view], [0, view], 'kept, the one grid')
+  assert.equal(reflection.traced.meshes.grid, screen.meshes.grid, 'the reflections cull through it still')
+  // Their stage made anew, none culls through it: the next stop gives it back.
+  reflection.traced.meshes.grid = { view: undefined } as never
+  releaseBounce(rt)
+  assert.deepEqual([destroyed, screen.meshes.grid.view], [1, undefined], 'given back once')
+})
