@@ -12,6 +12,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { displacedSession } from './displacedSession.fixture.ts'
 import { loadDisplacementCode } from './kit.fixture.ts'
+import { tessellationPrograms } from './engine.ts'
 
 test('a surface displaced after the first image is drawn flat, no frame held, until its programs landed, then tessellated, its landing told once', async (t) => {
   const served = servedFamily('displacement', loadDisplacementCode)
@@ -36,6 +37,11 @@ test('a surface displaced after the first image is drawn flat, no frame held, un
     assert.equal(landings(), 1, 'the set landed, told once')
     session.backend.render(cameraAt(0.32, 5))
     assert.equal(tessellationWanted(rt), true, 'the image after the landing tessellates')
+    const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters)!
+    assert.ok(
+      kernels.every((kernel) => kernel.ready),
+      'the word waited for every kernel of the instance',
+    )
     await session.backend.flush()
     assert.equal(landings(), 1, 'nothing more told')
   } finally {
