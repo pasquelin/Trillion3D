@@ -23,6 +23,8 @@ interface Gathered {
   plan: number
   readonly volumes: Set<WaterExclusionVolume>
   readonly ranks: Map<Object3D, number[]>
+  /** The ranks of a body's water items, none where it carries none: the table's pack reads it (`waterSessionTable`), made once. */
+  readonly rankOf: (body: Object3D) => readonly number[]
 }
 
 const gathered = new WeakMap<WebgpuPagesRuntime, Gathered>()
@@ -36,8 +38,11 @@ const none: readonly number[] = []
 export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
   const { blendState, run } = rt
   let held = gathered.get(rt)
-  if (!held)
-    gathered.set(rt, (held = { frame: -1, plan: -1, volumes: new Set(), ranks: new Map() }))
+  if (!held) {
+    const ranks = new Map<Object3D, number[]>()
+    const rankOf = (body: Object3D) => ranks.get(body) ?? none
+    gathered.set(rt, (held = { frame: -1, plan: -1, volumes: new Set(), ranks, rankOf }))
+  }
   if (held.frame === run.frame && held.plan === blendState.planPass) return held
   held.frame = run.frame
   const { volumes, ranks } = held
@@ -68,10 +73,10 @@ export function waterExclusionVolumes(rt: WebgpuPagesRuntime) {
  * answered: asked at each image by each of those passes, it makes nothing once its texture stands.
  */
 function waterSessionTable(rt: WebgpuPagesRuntime, device: GPUDevice): WaterSessionTable {
-  const { volumes, ranks, plan } = waterExclusionVolumes(rt)
+  const { volumes, rankOf, plan } = waterExclusionVolumes(rt)
   const { blendState } = rt
   const table = blendState.waterTable?.table ?? new WaterExclusionTable()
-  const repacked = table.pack(volumes, (body) => ranks.get(body) ?? none, plan)
+  const repacked = table.pack(volumes, rankOf, plan)
   // Made zero with the table, whose words are zero until packed: it is sent them whenever they are packed.
   let held = blendState.waterTable
   if (!held) {
