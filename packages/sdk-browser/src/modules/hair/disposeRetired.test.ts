@@ -9,7 +9,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
-import { createRenderCurve } from './renderCurve/renderCurvePass.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { createRenderCurve, type RenderCurve } from './renderCurve/renderCurvePass.ts'
 import { renderCurveCommon } from './renderCurve/renderCurveMath.ts'
 import { createHairScene } from './scene.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'
@@ -54,11 +55,10 @@ test("the debug views' panels and the custom depth's rule are retired with the i
   )
 })
 
-test("the curve raster's parameters are retired with the image that may name them", async () => {
-  installGpuGlobals()
-  const gpu = fakeDevice()
-  const device = gpu.device as unknown as GPUDevice
-  // One strand of three points along y, an instance of its groom, drawn into an image of 8 × 8.
+/** One image `curves` draws: one strand of three points along y, an instance of its groom, into an
+ *  image of 8 × 8. The first image asks the stages' pipelines; the one after they landed makes the
+ *  parameters, the targets and the groups. The strands' scene, weakly: nothing else holds it. */
+async function drawnImage(device: GPUDevice, curves: RenderCurve) {
   const strands = parseHairStrands(
     hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
   )
@@ -72,12 +72,19 @@ test("the curve raster's parameters are retired with the image that may name the
     eye: [0, 0, 5],
   }
   const common = renderCurveCommon(8, 8, 1, 1, 0, 1024)
-  const curves = createRenderCurve(device)
-  // The first image asks the stages' pipelines; the one after they landed makes the parameters.
   const depth = {} as GPUTextureView
   curves.encode(device.createCommandEncoder(), common, depth, source)
   await pipelinesSettled(device)
   curves.encode(device.createCommandEncoder(), common, depth, source)
+  return new WeakRef(scene)
+}
+
+test("the curve raster's parameters are retired with the image that may name them", async () => {
+  installGpuGlobals()
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const curves = createRenderCurve(device)
+  await drawnImage(device, curves)
   const parameters = () =>
     gpu.destroyed.filter(({ label }) => (label ?? '').endsWith('curve raster parameters')).length
   openEncoder(device, () => device.createCommandEncoder())
@@ -85,6 +92,24 @@ test("the curve raster's parameters are retired with the image that may name the
   assert.equal(parameters(), 0, 'not destroyed while an image may name them')
   destroyAllRetired(device)
   assert.equal(parameters(), 1, 'destroyed once no image may')
+})
+
+// Released — an image with no curve raster —, its stages' groups go with what they named, where
+// their identities kept the targets, the scene's clusters (and through them the strands' scene),
+// the scene's depth and the output's view reached while the view lived.
+test('the curve raster given back holds none of what its groups named', async () => {
+  installGpuGlobals()
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const curves = createRenderCurve(device)
+  const scene = await drawnImage(device, curves)
+  assert.ok(curves.output, 'drawn, its groups made')
+  curves.release()
+  assert.ok(
+    await collectUntil(() => scene.deref() === undefined),
+    "the strands' scene the groups named let go",
+  )
+  assert.equal(curves.output, undefined, 'the raster still held, drawing nothing')
 })
 
 test('the debug lines pass every instrument draws its text with is retired with the image that may name it', () => {
