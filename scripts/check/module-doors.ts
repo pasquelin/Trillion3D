@@ -121,11 +121,11 @@ export const MODULES = [
     folders: ['packages/sdk-browser/src/modules/guides/', 'packages/sdk-core/src/modules/guides/'],
     held: true,
   },
-  // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`), its
-  // folder named in place: its code the `ambientOcclusion` family, its door the slots' row.
+  // The ambient occlusion, a drawing module behind the renderer's pass slots (`frame/slots/`): its
+  // code the `ambientOcclusion` family, its door the slots' row.
   {
     name: 'ambientOcclusion',
-    folders: ['packages/sdk-browser/src/lighting/ao/'],
+    folders: ['packages/sdk-browser/src/modules/ambientOcclusion/'],
     held: true,
   },
   // The single-layer water, a drawing module behind the renderer's pass slots too: its code the

@@ -1,6 +1,6 @@
 # Ambient occlusion
 
-**Ambient occlusion** (`lighting/ao/`). After depth pyramid and screen probes, before the lit image's
+**Ambient occlusion** (`modules/ambientOcclusion/`). After depth pyramid and screen probes, before the lit image's
 passes, a view drawing it runs one of two methods (`AoMethod`).
 
 - Disc search, up to five fragment passes:

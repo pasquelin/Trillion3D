@@ -193,7 +193,7 @@ export const TRACED_TRANSLUCENCY_TRACE_PASS = 'Trillion3D traced translucency tr
 export const TRACED_TRANSLUCENCY_DENOISE_PASS = 'Trillion3D traced translucency denoise'
 export const TRACED_TRANSLUCENCY_COMPOSE_PASS = 'Trillion3D traced translucency compose'
 /** The screen-space ambient occlusion's passes — the setups of the coarser resolutions, the searches and the last
- *  one that writes the texture the lighting reads (`../../../lighting/ao/frame.ts`). */
+ *  one that writes the texture the lighting reads (`../../../modules/ambientOcclusion/frame.ts`). */
 export const AMBIENT_OCCLUSION_PASS = 'Trillion3D ambient occlusion'
 /** The screen-space subsurface scattering: the tile classification, the setup, the two scatterings and the recombine
  *  (`../../../modules/subsurface/frame.ts`). */

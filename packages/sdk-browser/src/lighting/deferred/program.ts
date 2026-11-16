@@ -93,7 +93,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   /** The same two of every closure a pixel holds, an array with a layer each (`ScreenProbeView.indirectClosures`, `shortRangeGiClosures`), where the probes gathered them; absent, the one-layer stand-ins. */
   screenIndirectClosures?: GPUTextureView
   screenShortRangeGiClosures?: GPUTextureView
-  /** The screen-space ambient occlusion this image drew (`../ao/frame.ts`): a texture of one byte a pixel the opaque
+  /** The screen-space ambient occlusion this image drew (`../../modules/ambientOcclusion/frame.ts`): a texture of one byte a pixel the opaque
    *  resolve reads by load, where its view's word says to apply it; absent, the stand-in. */
   ambientOcclusion?: GPUTextureView
   /** The sky light's distance-field occlusion this image drew (`../distanceField/ao/`): the bent normals and depths packed

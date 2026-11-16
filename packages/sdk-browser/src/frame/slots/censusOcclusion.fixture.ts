@@ -3,13 +3,13 @@
 // what decides it. Read by `census.test.ts`.
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { beginCamera } from '../backend/state/previousCamera.ts'
-import { occlusionRuntime } from '../../lighting/ao/device/kit.fixture.ts'
+import { occlusionRuntime } from '../../modules/ambientOcclusion/device/kit.fixture.ts'
 import {
   ambientOcclusionMetrics,
   ambientOcclusionSettling,
   encodeAmbientOcclusion,
   occlusions,
-} from '../../lighting/ao/kit.fixture.ts'
+} from '../../modules/ambientOcclusion/kit.fixture.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { stableOf } from './censusData.fixture.ts'

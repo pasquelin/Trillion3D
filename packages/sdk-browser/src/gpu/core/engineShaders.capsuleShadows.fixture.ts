@@ -34,7 +34,7 @@ import {
   objectShadowSunShader,
 } from '../../lighting/shadows/perObject/objectShadowProjectWgsl.ts'
 import { selfShadowMergeProgram } from '../../lighting/shadows/firstPerson/selfShadowWgsl.ts'
-import { rayTracedAoProgram } from '../../lighting/ao/kit.fixture.ts'
+import { rayTracedAoProgram } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import {
   rayTracedMergeProgram,
   rayTracedProgram,

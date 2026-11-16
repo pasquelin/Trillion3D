@@ -1,5 +1,5 @@
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
-import { AO_OCCLUSION_FORMAT } from '../../deferred/ambientOcclusionWgsl.ts'
+import { AO_OCCLUSION_FORMAT } from '../../../lighting/deferred/ambientOcclusionWgsl.ts'
 import { AO_BINDINGS } from '../layout.ts'
 
 /**

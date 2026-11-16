@@ -72,7 +72,7 @@ Declared exceptions, each held to bits the rule would change:
   `packages/math/rust/src/quaternion.rs`); the bend axis of `ik.ts`; `normalized` of
   `packages/sdk-core/src/scene/light/validate.ts`. `writeDividedVector3` (`vector/vector.ts`):
   `length3 || 1` then three quotients (camera axes of `packages/sdk-browser/src/blend/uniforms.ts`).
-  Own forms: `axisOf` of `lighting/ao/params.ts` (`+ 0` per quotient), `yawWalk` of
+  Own forms: `axisOf` of `modules/ambientOcclusion/params.ts` (`+ 0` per quotient), `yawWalk` of
   `camera/controls/math.ts`, `toward` of `geometry/partition/sourceShape.ts` (`length2`), `axisFor`
   of `geometry/partition/sourceRank.ts` (reciprocal of a plain root over a floor), the tint step of
   `lighting/whiteBalance.ts` (all under `packages/sdk-browser/src/`), and

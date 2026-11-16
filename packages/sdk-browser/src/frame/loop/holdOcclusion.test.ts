@@ -8,7 +8,7 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { drawFinalImage, settledRt } from './hold.fixture.ts'
-import { occlusions, settlingImages } from '../../lighting/ao/kit.fixture.ts'
+import { occlusions, settlingImages } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { families } from '../../session/host/families.ts'
 
 installGpuGlobals()

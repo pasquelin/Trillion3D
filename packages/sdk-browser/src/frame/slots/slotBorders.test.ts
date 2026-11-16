@@ -1,5 +1,6 @@
-// The frame reaches each row's door — the ambient occlusion's (`lighting/ao/engine.ts`), the path
-// tracer's (`modules/pathTracing/engine.ts`), the decals' (`modules/decals/engine.ts`) — through the
+// The frame reaches each row's door — the ambient occlusion's
+// (`modules/ambientOcclusion/engine.ts`), the path tracer's (`modules/pathTracing/engine.ts`), the
+// decals' (`modules/decals/engine.ts`) — through the
 // pass slots' table alone (`./table.ts`): its rows are the renderer's one reading of a drawing
 // module. Each module's border itself — its doors, its kits, its code loaded by the families alone —
 // is `check:module-borders`' (`scripts/check/module-doors.ts`, `MODULES`); this test reads each
@@ -14,7 +15,7 @@ import { candidates, moduleReferences } from '../../../../../scripts/check/impor
 const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url))
 const FRAME = 'packages/sdk-browser/src/frame/'
 const DOORS = [
-  'packages/sdk-browser/src/lighting/ao/engine.ts',
+  'packages/sdk-browser/src/modules/ambientOcclusion/engine.ts',
   'packages/sdk-browser/src/modules/pathTracing/engine.ts',
   'packages/sdk-browser/src/modules/decals/engine.ts',
 ]

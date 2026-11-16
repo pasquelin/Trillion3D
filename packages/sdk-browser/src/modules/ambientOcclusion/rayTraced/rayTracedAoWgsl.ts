@@ -6,18 +6,21 @@ import { uniformDiskConcentric } from '../../../../../math/src/wgsl/sampling.ts'
 import { UNLIT_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
 import { isFirstPerson } from '../../../materials/surface/surfaceModel.ts'
 import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
-import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
-import { RAY_ORIGIN_WGSL } from '../../rays/rayOriginWgsl.ts'
-import { PT_RANDOM_WGSL } from '../../randomWgsl.ts'
-import { NO_SCENE_MASKS, type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
-import { sceneMaskWgsl } from '../../rays/sceneTrace/sceneMaskWgsl.ts'
-import { sceneTraceWgsl } from '../../rays/sceneTrace/sceneTraceWgsl.ts'
-import { REFLECTION_CONSTANTS_WGSL } from '../../reflections/constantsWgsl.ts'
+import { WORLD_AT_WGSL } from '../../../lighting/deferred/worldAtWgsl.ts'
+import { RAY_ORIGIN_WGSL } from '../../../lighting/rays/rayOriginWgsl.ts'
+import { PT_RANDOM_WGSL } from '../../../lighting/randomWgsl.ts'
+import {
+  NO_SCENE_MASKS,
+  type SceneMaskPrograms,
+} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
+import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
+import { REFLECTION_CONSTANTS_WGSL } from '../../../lighting/reflections/constantsWgsl.ts'
 import {
   REFLECTION_GROUP,
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
-} from '../../reflections/viewLayout.ts'
+} from '../../../lighting/reflections/viewLayout.ts'
 
 /** The side of a workgroup, in threads. */
 export const RAY_TRACED_AO_GROUP = 8

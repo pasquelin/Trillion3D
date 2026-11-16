@@ -36,7 +36,7 @@ const encoder = {} as GPUCommandEncoder
 /** The surfaces of resident clusters, none: no row wants a target a surface asks for. */
 const NO_SURFACES: never[] = []
 
-/** A runtime the occlusion's row reads (`lighting/ao/wanted.ts`): its settings — the defaults, or
+/** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or
  *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
  *  no surface of a resident cluster, which the other rows' questions read (`wantsSubsurface`). */
 const runtime = (lit = true, context: Record<string, unknown> = {}) =>

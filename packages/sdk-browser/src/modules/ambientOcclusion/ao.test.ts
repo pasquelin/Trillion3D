@@ -1,4 +1,4 @@
-// The screen-space ambient occlusion beside the disc search's own tests (`../standardLighting.test.ts`, `../deferred/`): the
+// The screen-space ambient occlusion beside the disc search's own tests (`../../lighting/standardLighting.test.ts`, `../../lighting/deferred/`): the
 // horizon method's frame — its passes, its history, the filters, the budget's refusal, the metrics — and its passes run as shipped
 // (`shaderRun`) against the same passes written apart (`horizon/chain.fixture.ts`).
 import test from 'node:test'

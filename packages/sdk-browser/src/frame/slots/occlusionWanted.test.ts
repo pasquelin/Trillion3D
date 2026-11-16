@@ -1,11 +1,11 @@
 // T4: the ambient occlusion's row of the pass slots wants every image its code would draw in
-// (`AMBIENT_OCCLUSION_SLOT.wanted`, `lighting/ao/wanted.ts`): over every combination of what decides
+// (`AMBIENT_OCCLUSION_SLOT.wanted`, `modules/ambientOcclusion/wanted.ts`): over every combination of what decides
 // it, wherever today's encode records a pass or leaves the lighting a word (`occlusionOracle`), the
 // row wants the image — so a frame held for want of the code never shows an image it would draw
 // otherwise. The row reads the settings and the frame's facts alone, as it does while the code is absent.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AMBIENT_OCCLUSION_SLOT } from '../../lighting/ao/engine.ts'
+import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { combinationInto, combinationNamed, occlusionOracle } from './censusOcclusion.fixture.ts'
 
