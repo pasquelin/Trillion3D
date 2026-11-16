@@ -1,5 +1,5 @@
 // The hardware benchmark is a module, on by default: a world that says nothing of it measures as it
-// always did — under 'auto' with nothing kept for its adapter, one run before its decision, its code
+// always did — under 'auto' with nothing kept for its adapter, one run beside its frames, its code
 // asked once and its worker started once —; off, the machine is never measured: no code asked, no
 // worker started, 'auto' reading the result kept for the adapter, else every group at max, and a
 // run asked refused (MODULE_OFF) before anything is fetched. Its stop refuses a run under way at
@@ -21,10 +21,11 @@ test('the benchmark module is on by default and has no parts', () => {
   )
 })
 
-test('no word: auto with nothing kept measures once before its decision, as it always did', async (t) => {
+test('no word: auto with nothing kept measures once, beside its frames', async (t) => {
   const { modules, quality: q, decided, asked, worker, source } = worldOf(t, 'auto')
   assert.deepEqual(modules.page.state('benchmark'), { enabled: true, by: 'default', parts: {} })
-  await decided()
+  await decided() // its first image's levels written, the run under way
+  await settle()
   assert.deepEqual(
     [asked.loads, asked.workers, worker.posted, worker.terminated],
     [1, 1, 20, true],

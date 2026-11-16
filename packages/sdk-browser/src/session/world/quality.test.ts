@@ -10,6 +10,7 @@ import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 import { qualityHardware } from './qualityHardware.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /** A resolution as read, its `standard` (not enumerable) written out. */
 const asRead = (r: { standard?: true }) => ({ ...r, standard: r.standard })
@@ -175,49 +176,99 @@ const result = (gpu: number | null): HardwareBenchmarkResult => ({
   gpuMultiplier: 1,
 })
 
-/** A benchmark that keeps `kept` and answers `ran` when a run is asked, counting its runs. */
-const benchmark = (kept: HardwareBenchmarkResult | null, ran = result(30)) => {
-  const source: QualityBenchmark & { runs: number } = {
+/** A benchmark that keeps `kept` and answers `ran` when a run is asked — once `answer` is called
+ *  where it `holds`, never otherwise —, counting its runs. */
+const benchmark = (kept: HardwareBenchmarkResult | null, ran = result(30), holds = false) => {
+  const answered = createDeferred<void>()
+  const source: QualityBenchmark & { runs: number; answer(): void } = {
     runs: 0,
     saved: async () => kept,
     run: async () => {
       source.runs++
+      if (holds) await answered.promise
       return (kept = ran)
     },
+    answer: answered.resolve,
   }
   return source
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+/** The level of every group of `q`, the distinct ones. */
+const levelsOf = (q: { get(group: (typeof QUALITY_GROUPS)[number]): string }) =>
+  new Set(QUALITY_GROUPS.map((group) => q.get(group)))
 
-test('a named preset runs nothing; the default, auto, with nothing kept runs once before the first image and draws it', async () => {
+test('a named preset runs nothing; auto, the default, with nothing kept opens at once at balanced, its run beside, never waited for', async () => {
   for (const options of [{ preset: 'fine' as const }, undefined, { preset: 'auto' as const }]) {
-    const source = benchmark(null, result(30))
+    // A run that never answers: the first image's levels never wait for it.
+    const source = benchmark(null, result(60), true)
     const { quality: q, decided } = quality(options, undefined, source)
     assert.equal(source.runs, 0, 'never in the creating call')
     const named = options?.preset === 'fine'
-    // The world opens its first session once the quality is decided: the first image is drawn at the final level.
+    // The world opens its first session once its levels are written: the run is under way, not
+    // answered.
     await decided()
     assert.equal(source.runs, named ? 0 : 1, JSON.stringify(options))
-    assert.equal(q.get('edgeSmoothing'), named ? 'fine' : 'balanced')
+    assert.deepEqual(levelsOf(q), new Set([named ? 'fine' : 'balanced']), 'a level safe anywhere')
+    assert.equal(q.preset, named ? 'fine' : 'auto')
+    assert.equal(q.hardware, null, 'nothing found yet')
   }
-  const kept = benchmark(result(30))
+})
+
+test('auto: the run’s answer, once it lands, is drawn as a quality change, nothing waiting for it', async () => {
+  const source = benchmark(null, result(60), true)
+  const { settings, quality: q, decided } = quality(undefined, undefined, source)
+  await decided()
+  assert.equal(settings.get('pixelError'), 4, 'the view distance’s balanced level while it runs')
+  source.answer()
+  await settle()
+  assert.equal(q.get('textures'), 'fine', 'the measured levels')
+  assert.equal(q.get('viewDistance'), 'fine')
+  assert.equal(settings.get('pixelError'), 1, 'written into the settings the frames read')
+  assert.equal(q.preset, 'auto')
+  assert.equal(q.hardware?.gpuIndex, 60)
+  assert.equal(source.runs, 1)
+})
+
+test('auto with a result kept for the adapter opens at its levels: nothing measured', async () => {
+  const kept = benchmark(result(60))
   const { quality: q, decided } = quality(undefined, undefined, kept)
   await decided()
   assert.equal(kept.runs, 0, 'a result kept for the adapter is read, not measured again')
-  assert.equal(q.get('edgeSmoothing'), 'balanced', 'and drawn before the first image')
+  assert.equal(q.get('textures'), 'fine', 'and drawn from the first image')
+  await settle()
+  assert.equal(kept.runs, 0)
 })
 
-test('the levels a known result gives are worked out once: a frame reads them, allocating nothing', async () => {
+test('a run refused as it is asked leaves auto at max; one that failed, at balanced', async () => {
+  const refused: QualityBenchmark = {
+    saved: async () => null,
+    run: () => {
+      throw new Error('MODULE_OFF')
+    },
+  }
+  const off = quality(undefined, undefined, refused)
+  await off.decided()
+  assert.deepEqual(levelsOf(off.quality), new Set(['max']), 'no run: the level it always drew')
+  const failing: QualityBenchmark = {
+    saved: async () => null,
+    run: async () => Promise.reject(new Error('lost')),
+  }
+  const failed = quality(undefined, undefined, failing)
+  await failed.decided()
+  await settle()
+  assert.deepEqual(levelsOf(failed.quality), new Set(['balanced']), 'never max on a guess')
+  assert.equal(failed.quality.hardware, null)
+})
+
+test('the levels a known result gives are read by group; a run the page asks finds others', async () => {
   const hardware = qualityHardware(benchmark(result(30), result(60)), () => {})
-  assert.equal(hardware.levels(), null, 'none before a result')
+  assert.equal(hardware.level('edgeSmoothing'), 'max', 'none known, no run: max')
   hardware.look()
   await hardware.settled()
-  const levels = hardware.levels()
-  assert.equal(levels?.groups.edgeSmoothing, 'balanced')
-  assert.equal(hardware.levels(), levels)
+  assert.equal(hardware.level('edgeSmoothing'), 'balanced')
   // A run the page asks finds another: its own levels, worked out again.
   await hardware.accessors(() => {}).benchmark()
-  assert.equal(hardware.levels()?.groups.textures, 'fine')
+  assert.equal(hardware.level('textures'), 'fine')
 })
 
 test('auto, named, draws the levels kept for this adapter, the resolution left to the display', async () => {

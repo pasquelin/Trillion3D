@@ -15,14 +15,18 @@ export type QualityHardware = HardwareBenchmarkResult & {
   groups: Record<QualityGroup, QualityLevel> | null
 }
 
-/** No benchmark: nothing kept, and a run refused. */
+/** No benchmark: nothing kept, and a run refused as it is asked. */
 export const NO_BENCHMARK: QualityBenchmark = {
   saved: () => Promise.resolve(null),
-  run: () => Promise.reject(new Error('HARDWARE_BENCHMARK_UNAVAILABLE: this world runs none')),
+  run: () => {
+    throw new Error('HARDWARE_BENCHMARK_UNAVAILABLE: this world runs none')
+  },
 }
 
-/** The most the world's opening waits for the benchmark (a run is a few seconds of the device's work): past it the default level draws. */
-const BENCHMARK_LIMIT_MS = 60_000
+/** The level every group is drawn at under `'auto'` while the run measures this machine, nothing
+ *  kept for its adapter: the reference's medium, safe for any machine — the world never waits for
+ *  the measure, whose answer is swapped in once it lands. */
+const MEASURING_LEVEL: QualityLevel = 'balanced'
 
 /** `resultLevels`, worked out once a result: the groups' levels are read at every frame
  *  (`ParticlePool.effects`), allocating nothing. */
@@ -52,60 +56,83 @@ function hardwareView(
   }
 }
 
-/** `attempt` waited for `BENCHMARK_LIMIT_MS` at most: settled then, whether it answered or not. */
-const withinLimit = (attempt: Promise<void>) =>
-  Promise.race([
-    attempt,
-    new Promise<void>((done) => {
-      const timer = setTimeout(done, BENCHMARK_LIMIT_MS)
-      void attempt.finally(() => clearTimeout(timer))
-    }),
-  ])
-
 /**
  * The world quality's hold on the hardware benchmark `benchmark`: the result it knows, read from
  * what is kept once `auto` is asked (`look`) or found by a run the page asks, or by the one run
- * `look` starts where nothing is kept for the adapter; `found` is told each time it learns one.
- * The world's opening waits for that decision (`settled`): the quality is chosen before the first
- * image, as the reference runs its benchmark at the first launch, before it renders, and keeps the
- * result in its settings; it is never changed in the course of the frames.
+ * `look` starts where nothing is kept for the adapter; `found` is told each time the levels it
+ * gives change. The world's opening waits for the read of what is kept (`settled`), never for a
+ * run: the first image is drawn at the kept result's levels, else at `MEASURING_LEVEL` while the
+ * run measures beside the frames, its answer then drawn as any quality change is, the image never
+ * held for it.
  */
 export function qualityHardware(benchmark: QualityBenchmark, found: () => void) {
   let result: HardwareBenchmarkResult | null = null,
-    looked: Promise<void> | undefined,
-    looking = false
+    read: Promise<void> | undefined,
+    looking = false,
+    measured = false
   const levelsOf = levelsOnce()
   /** The levels the known result gives, `null` without one. */
   const levels = () => (result ? levelsOf(result) : null)
   /** What a reader is handed (`hardwareView`). */
   const view = () => hardwareView(result, levels)
+  /** The run `'auto'` makes where nothing is kept, beside the frames: never on a hidden page, whose
+   *  throttled frames would skew what is kept for the adapter; one refused as it is asked (the
+   *  module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its start until
+   *  a result is known — a run stopped or failed leaves it —, the result's levels once it lands.
+   *  Answers whether a run measures. */
+  const measure = async () => {
+    await pageShown()
+    if (result) return false
+    const run = benchmark.run(undefined, true)
+    measured = true
+    found()
+    void run
+      .then(
+        (kept) => {
+          result = kept
+          found()
+        },
+        () => {},
+      )
+      .finally(() => void (looking = false))
+    return true
+  }
+  /** Reads the result kept for the world's adapter, else starts the run (`measure`). */
+  const lookOnce = async () => {
+    let measuring = false
+    try {
+      const kept = await benchmark.saved()
+      if (result) return
+      if (kept) {
+        result = kept
+        return found()
+      }
+      measuring = await measure()
+    } catch {
+      /* Nothing kept nor measured: the levels stand. */
+    } finally {
+      if (!measuring) looking = false
+    }
+  }
   return {
-    levels,
-    /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
-     *  never in a frame, and keeps it for the adapter — or takes what the measure of the adapter
+    /** The level `group` is drawn at under `'auto'`: the known result's — `max` where it has no
+     *  graphics index —; with none, `MEASURING_LEVEL` once a run measured, else `max`. */
+    level: (group: QualityGroup): QualityLevel =>
+      result ? (levels()?.groups[group] ?? 'max') : measured ? MEASURING_LEVEL : 'max',
+    /** Reads the result kept for the world's adapter; where none is kept, starts the run beside
+     *  the frames, and keeps its answer for the adapter — or takes what the measure of the adapter
      *  it waited for, another world's on another device, just found; a run the benchmark module
-     *  refuses, off, leaves no result known. One attempt at a time, none once a result is known:
-     *  `'auto'` asked again while one runs waits for it. */
+     *  refuses, off, leaves no result known. One attempt at a time, none once a result is known. */
     look() {
       if (result || looking) return
       looking = true
-      const attempt = benchmark
-        .saved()
-        .then(async (kept) => {
-          if (result) return
-          // A run is seconds of the GPU's work: never on a hidden page, whose throttled frames
-          // would skew what is kept for the adapter.
-          if (!kept) kept = await pageShown().then(() => benchmark.run(undefined, true))
-          result = kept
-          found()
-        })
-        .catch(() => {})
-        .finally(() => void (looking = false))
-      // A benchmark that never answers leaves the world at its default level after `BENCHMARK_LIMIT_MS`: the first session is not held for it longer.
-      looked ??= withinLimit(attempt)
+      const attempt = lookOnce()
+      read ??= attempt
     },
-    /** Settled once the decision is made: the kept result read or the run done, at once where `look` was never asked. */
-    settled: () => looked ?? Promise.resolve(),
+    /** Settled once the levels of the first image are known: the kept result read, else the run
+     *  started (or refused) and its level written — never waiting for its answer; at once where
+     *  `look` was never asked. */
+    settled: () => read ?? Promise.resolve(),
     /** The page's members: the result, and a run; `chosen` is told once a run's result is known. */
     accessors: (chosen: () => void) => ({
       /** What the hardware benchmark found on this machine, kept from an earlier visit on this

@@ -10,8 +10,8 @@
 // device's answer, each image run on the GPU alone —; the loop's images in flight are the played
 // queue's. The display's time runs as the frames need, so a machine whose main thread is slow
 // plays the same display — from the world's first frame, every refresh the page reports counted
-// from it: before it, the world opens (an `auto` world decides its quality by the hardware
-// benchmark, its programs compile), seconds of the page's own time, which the display plays at its
+// from it: before it, the world opens (an `auto` world reads the hardware benchmark's kept result,
+// its programs compile), seconds of the page's own time, which the display plays at its
 // period and the run does not count (`OPENING`). The run lasts `seconds` past it, and on until
 // `JUDGED` images drawn under way were shown (`handedFrom`), at a heavy load as at a light one.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'

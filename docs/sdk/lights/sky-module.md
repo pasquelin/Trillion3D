@@ -152,8 +152,9 @@ values. Page-set values hold over any preset.
 
 **The hardware benchmark.** `world.quality.benchmark(options)` runs it, keeps the result in the
 origin's local storage (page memory where none) for this GPU adapter, and draws it: preset becomes
-`auto`. A world under `auto` draws the result kept for its adapter; with none, it runs the
-benchmark once at world open, before the first image, keeps it and draws at it. A page naming a
+`auto`. A world under `auto` draws the result kept for its adapter; with none, it opens at once
+with every group at `balanced`, runs the benchmark beside its frames, keeps the result and draws
+it once it lands, as any quality change: the image never waits for the measure. A page naming a
 preset runs nothing. A result kept for another adapter or older engine is not read. The benchmark
 is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark', false)`
 never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
@@ -163,10 +164,14 @@ another world of the page waiting on the same measure keeps it going.
 
 Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
 graphics tests on the device the world draws with, once its work is done (on a device of their
-own only where the world was granted none). Disposing the world stops a run. Two processor and seven
+own only where the world was granted none), each pass submitted alone so the frames drawn beside
+it wait for one pass at most. Disposing the world stops a run. Two processor and seven
 graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
 a graphics index. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
-multiplied by that step in microseconds (at most 1000). A group reads the graphics index against
+multiplied by that step in microseconds (at most 1000). A run ends within 3 s, its code fetched:
+the processor tests take 750 ms at most, a graphics probe a third of what is left, the measure the
+rest — its work held to what runs three iterations in it, its iterations stopped at the one that
+would end past it. A group reads the graphics index against
 three thresholds; `min` groups read the lower of the two (no processor index: graphics):
 
 | Group | Index | Thresholds of levels 1, 2 and 3 |
@@ -187,10 +192,11 @@ a test left unmeasured: no graphics index, every group stays `max`.
 `world.quality.hardware` reads the result (`null` before one): `cpuIndex`, `gpuIndex`, `cpuSteps`,
 `gpuSteps`, `workScale`, `gpuWorkScale`, `gpuMultiplier`, `groups`. `benchmark` `options`:
 `workScale`, whole number 1 to 1000 (10: ten runs per processor test, graphics at ten times base
-work, a few seconds), `cpuMultiplier` and `gpuMultiplier` (1: factors of the two indices).
+work; whatever it is, a run ends within 3 s), `cpuMultiplier` and `gpuMultiplier` (1: factors of
+the two indices).
 
 ```js
-const world = createWorld('viewer') // auto: the result kept, else one run before the first image
+const world = createWorld('viewer') // auto: the result kept, else balanced while one run measures
 // world.modules.set('benchmark', false) here: the result kept, else max; never a run
 const found = await world.quality.benchmark() // measured now, kept for this adapter, drawn
 console.log(found.groups) // { viewDistance: 'fine', edgeSmoothing: 'max', … }
