@@ -11,20 +11,19 @@ import { preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../diagnostic/time/stage/passLabels.ts'
 import { lightingPhase } from '../lighting/surfaceCache/lighting/phase.ts'
+import { AO_OCCLUSION_FORMAT } from '../lighting/deferred/ambientOcclusionWgsl.ts'
 import { HAIR_SKY_AO_BINDINGS, HAIR_SKY_AO_PARAM_WORDS, hairSkyAoWgsl } from './skyAoWgsl.ts'
 import type { HairViewGpu } from './viewGpu.ts'
 import type { HairVoxelSettings } from './inputs.ts'
 import type { AmbientOcclusionSettings } from '../../../sdk-core/src/contracts/ambientOcclusionOptions.ts'
 import type { HairVoxelSet } from './voxelPass.ts'
 
-/** The format of the occlusion the lighting reads (`AO_OCCLUSION_FORMAT`). */
-const AO_FORMAT: GPUTextureFormat = 'r8unorm'
 const CENTIMETRE = 0.01
 
 /** The occlusion with the strands' laid on it, and the parameters of the pass. */
 function allocateSkyAo(allocator: ResourceAllocator, width: number, height: number) {
   return {
-    merged: allocator.texture('sky occlusion', [width, height], AO_FORMAT, {
+    merged: allocator.texture('sky occlusion', [width, height], AO_OCCLUSION_FORMAT, {
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     }),
     params: allocator.buffer('sky occlusion parameters', HAIR_SKY_AO_PARAM_WORDS, 'uniform'),
@@ -56,7 +55,11 @@ const pipelineOf = (() => {
           label: name,
           layout: 'auto',
           vertex: { module, entryPoint: 'fullscreen' },
-          fragment: { module, entryPoint: 'hairSkyAoMain', targets: [{ format: AO_FORMAT }] },
+          fragment: {
+            module,
+            entryPoint: 'hairSkyAoMain',
+            targets: [{ format: AO_OCCLUSION_FORMAT }],
+          },
           primitive: { topology: 'triangle-list', cullMode: 'none' },
         })),
       )
