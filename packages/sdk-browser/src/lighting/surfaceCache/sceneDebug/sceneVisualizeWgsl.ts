@@ -41,6 +41,35 @@ import { visualizeTonemapWgsl } from './visualizeTonemap.ts'
  * the sky fills the ray that met nothing. The light is shown at the exposure of the image, through the composition's table or the display's transfer alone.
  */
 
+/** The formats the light is stored in, by the rank a kernel's key holds (`sceneKernelKey`). */
+const KEY_FORMATS: readonly LightAtlasFormat[] = [
+  'r32uint',
+  'rg11b10ufloat',
+  'rgba16float',
+  'rgba32float',
+]
+
+/** The modes a key holds room for: the setting's, 0 to 24 (`VISUALIZE_MODE`). */
+const KEY_MODES = 32
+
+/** The number a scene view's kernel is kept by: the format its light is stored in, its mode, whether
+ *  it writes the cache's feedback and whether the emission is compressed — read at every draw, so a
+ *  number where a text of them was joined (`sceneKernelOf` reads it back). */
+export const sceneKernelKey = (
+  light: LightAtlasFormat,
+  mode: number,
+  feedback: boolean,
+  compressed: boolean,
+) => ((KEY_FORMATS.indexOf(light) * KEY_MODES + mode) * 2 + +feedback) * 2 + +compressed
+
+/** What `sceneKernelKey` holds, read back once a key's kernel is made. */
+export const sceneKernelOf = (key: number) => ({
+  light: KEY_FORMATS[Math.floor(key / (4 * KEY_MODES))]!,
+  mode: Math.floor(key / 4) % KEY_MODES,
+  feedback: (key & 2) !== 0,
+  compressed: (key & 1) !== 0,
+})
+
 /** The bindings of the draw: the levels' uniform and the cell table, the parameters, the probes' maps, the final light and the sky's share of the probes, the colour's four, the sky light's four, then the hit's reads. */
 export const SCENE_VISUALIZE_BINDINGS = {
   grid: 0,

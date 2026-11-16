@@ -7,13 +7,13 @@ import { createCachedGroup } from '../../../gpu/bind/cachedGroup.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { dispatchGrid, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
+import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { createKernel } from '../kernel.ts'
-import { shapeOf } from '../lighting/params.ts'
+import { blankShape, shapeOf, type HeldShape } from '../lighting/params.ts'
 import { RADIANCE_PROBE_VERTICES } from './radianceProbesWgsl.ts'
 import {
   RADIOSITY_PROBES_DRAW_BINDINGS as D,
@@ -24,7 +24,7 @@ import {
   radiosityProbesListWgsl,
 } from './radiosityProbesWgsl.ts'
 import type { SceneDebug } from './views.ts'
-import { visualizeTonemapBindings } from './visualizeTonemap.ts'
+import { visualizeTonemapBindings, type VisualizeTonemapBindings } from './visualizeTonemap.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 
 /**
@@ -86,15 +86,50 @@ const drawOf = oncePerDevice((device: GPUDevice) => {
   }
 })
 
+/** The surface cache's atlases and lighting resources, as a session holds them. */
+type CacheAtlases = NonNullable<NonNullable<WebgpuPagesRuntime['surfaceCache']>['atlases']>
+type CacheLighting = NonNullable<
+  NonNullable<NonNullable<WebgpuPagesRuntime['surfaceCache']>['lighting']>['resources']
+>
+
+/** What the listing of the probes reads this image: the update's parameters, the cards' table, the
+ *  atlas's depth and normal, the deferred view's uniform and the probes' list. */
+interface Listed {
+  params: CacheLighting['params']
+  tables: GPUBuffer
+  depth: CacheAtlases['physical']['depth']
+  normal: CacheAtlases['physical']['normal']
+  view: GPUBuffer
+  list: GPUBuffer
+}
+
+/** What the spheres' draw reads this image besides the kept: the probes listed, the cards'
+ *  harmonics, the scene's depth and the composition's table. */
+interface Drawn {
+  list: GPUBuffer
+  harmonics: CacheLighting['harmonics']
+  sceneDepth: GPUTextureView
+  tone: VisualizeTonemapBindings
+}
+
 /** What the spheres keep between images (`createRadiosityProbes`): the uniform, the arguments of
  *  the draw, the draw's group, the probes listed and the depth the spheres are tested against each
- *  other in. */
+ *  other in; what the listing and the draw read this image and the names of their groups, each
+ *  rewritten in place, with the entries their groups are made of where a name moved; the shape of
+ *  the cache's lighting, worked out in place. */
 interface RadiosityKept {
   readonly uniform: ReturnType<typeof uniformBlock>
   readonly args: GPUBuffer
   readonly drawGroup: ReturnType<typeof createCachedGroup>
   list?: GPUBuffer
   depth?: { texture: GPUTexture; view: GPUTextureView }
+  readonly listed: Listed
+  readonly listNames: unknown[]
+  readonly listEntries: () => GPUBindGroupEntry[]
+  readonly drawn: Drawn
+  readonly drawNames: unknown[]
+  readonly drawEntries: () => GPUBindGroupEntry[]
+  readonly shape: HeldShape
 }
 
 /** The list of `probes` probes `kept` holds, made again where their count changed. */
@@ -125,61 +160,52 @@ function probeDepthOf(device: GPUDevice, kept: RadiosityKept, size: readonly [nu
   return kept.depth.view
 }
 
-/** The surface cache's atlases and lighting resources, as a session holds them. */
-type CacheAtlases = NonNullable<NonNullable<WebgpuPagesRuntime['surfaceCache']>['atlases']>
-type CacheLighting = NonNullable<
-  NonNullable<NonNullable<WebgpuPagesRuntime['surfaceCache']>['lighting']>['resources']
->
+/** The listing's pass: one descriptor, made once. */
+const LIST_PASS: GPUComputePassDescriptor = { label: LABEL }
 
-/** What the listing of the probes reads: the update's parameters, the cards' table, the atlas's
- *  depth and normal, the deferred view's uniform, and the threads it runs over. */
-interface ListingInputs {
-  readonly params: CacheLighting['params']
-  readonly tables: GPUBuffer
-  readonly depth: CacheAtlases['physical']['depth']
-  readonly normal: CacheAtlases['physical']['normal']
-  readonly view: GPUBuffer
-  readonly threads: number
-}
-
-/** Lists the probes of the cards' pages into `probeList`, the draw's instance count with them. */
+/** Lists the probes of the cards' pages `kept.listed` names into its list, the draw's instance
+ *  count with them, over `threads` threads. */
 function listProbes(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  { args }: RadiosityKept,
-  probeList: GPUBuffer,
-  { params, tables, depth, normal, view, threads }: ListingInputs,
+  kept: RadiosityKept,
+  threads: number,
 ) {
   const listing = listingOf(device)
-  const pass = encoder.beginComputePass({ label: LABEL })
+  const { listed, listNames: names } = kept
+  names[0] = listed.params
+  names[1] = listed.tables
+  names[2] = listed.depth
+  names[3] = listed.normal
+  names[4] = kept.args
+  names[5] = listed.list
+  names[6] = listed.view
+  const pass = encoder.beginComputePass(LIST_PASS)
   pass.setPipeline(listing.pipeline(RADIOSITY_PROBES_LIST_ENTRY))
-  pass.setBindGroup(
-    0,
-    listing.group([params, tables, depth, normal, args, probeList, view], () => [
-      { binding: 0, resource: { buffer: params } },
-      { binding: L.tables, resource: { buffer: tables } },
-      { binding: L.depth, resource: depth },
-      { binding: L.normal, resource: normal },
-      { binding: L.args, resource: { buffer: args } },
-      { binding: L.list, resource: { buffer: probeList } },
-      { binding: L.view, resource: { buffer: view } },
-    ]),
-  )
-  const [x, y] = dispatchGrid(ceilDiv(threads, WORKGROUP_THREADS), groupWidth(device.limits))
-  pass.dispatchWorkgroups(x, y)
+  pass.setBindGroup(0, listing.group(names, kept.listEntries))
+  dispatchRows(pass, ceilDiv(threads, WORKGROUP_THREADS), 1, groupWidth(device.limits))
   pass.end()
 }
 
-/** What the spheres' draw reads besides the kept: the probes listed, the cards' harmonics, the
- *  scene's depth and the composition's table. */
-interface SphereInputs {
-  readonly probeList: GPUBuffer
-  readonly harmonics: CacheLighting['harmonics']
-  readonly sceneDepth: GPUTextureView
-  readonly tone: NonNullable<ReturnType<typeof visualizeTonemapBindings>>
+/** The draw's pass, its attachments rewritten at each image: no descriptor made at a draw. */
+const colourAttachment: GPURenderPassColorAttachment = {
+  view: undefined as unknown as GPUTextureView,
+  loadOp: 'load',
+  storeOp: 'store',
+}
+const depthAttachment: GPURenderPassDepthStencilAttachment = {
+  view: undefined as unknown as GPUTextureView,
+  depthClearValue: DEPTH_CLEAR,
+  depthLoadOp: 'clear',
+  depthStoreOp: 'discard',
+}
+const DRAW_PASS: GPURenderPassDescriptor = {
+  label: LABEL,
+  colorAttachments: [colourAttachment],
+  depthStencilAttachment: depthAttachment,
 }
 
-/** Draws the spheres listed over `target` (`size` display pixels), tested against each other. */
+/** Draws the spheres `kept.drawn` names over `target` (`size` display pixels), tested against each other. */
 function drawProbeSpheres(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -187,39 +213,22 @@ function drawProbeSpheres(
   target: GPUTextureView,
   size: readonly [number, number],
   draw: GPURenderPipeline,
-  { probeList, harmonics, sceneDepth, tone }: SphereInputs,
 ) {
-  const { uniform, args } = kept
-  const render = encoder.beginRenderPass({
-    label: LABEL,
-    colorAttachments: [{ view: target, loadOp: 'load', storeOp: 'store' }],
-    depthStencilAttachment: {
-      view: probeDepthOf(device, kept, size),
-      depthClearValue: DEPTH_CLEAR,
-      depthLoadOp: 'clear',
-      depthStoreOp: 'discard',
-    },
-  })
+  const { uniform, args, drawn, drawNames: names } = kept
+  colourAttachment.view = target
+  depthAttachment.view = probeDepthOf(device, kept, size)
+  const render = encoder.beginRenderPass(DRAW_PASS)
+  colourAttachment.view = depthAttachment.view = undefined as unknown as GPUTextureView
   render.setPipeline(draw)
-  // The tone's buffers are named by the buffer they wrap, which a new image does not change.
-  const toneHeld = tone.resources.map((resource) =>
-    'buffer' in resource ? resource.buffer : resource,
-  )
+  names[0] = uniform.buffer
+  names[1] = drawn.list
+  names[2] = drawn.harmonics
+  names[3] = drawn.sceneDepth
+  // The tone's bindings stand while their buffers do (`visualizeTonemapBindings`).
+  for (let k = 0; k < 4; k++) names[4 + k] = drawn.tone.resources[k]
   render.setBindGroup(
     0,
-    kept.drawGroup(
-      device,
-      drawOf(device).layout,
-      [uniform.buffer, probeList, harmonics, sceneDepth, ...toneHeld],
-      () => [
-        { binding: D.draw, resource: { buffer: uniform.buffer } },
-        { binding: D.list, resource: { buffer: probeList } },
-        { binding: D.harmonics, resource: harmonics },
-        { binding: D.depth, resource: sceneDepth },
-        ...tone.resources.map((resource, at) => ({ binding: D.tone + at, resource })),
-      ],
-      LABEL,
-    ),
+    kept.drawGroup(device, drawOf(device).layout, names, kept.drawEntries, LABEL),
   )
   render.drawIndirect(args, 0)
   render.end()
@@ -246,16 +255,18 @@ function writeSphereWords(
   uniform.send()
 }
 
-/** Draws the spheres `view` asks over `target` (`size` display pixels) seen through `viewProjection`; whether it did. */
+/** Draws the spheres `view` asks over `target` (`size` display pixels) seen through `viewProjection`; whether it did. Nothing made at an image whose
+ *  resources stand. */
 function encodeRadiosityProbes(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   kept: RadiosityKept,
   encoder: GPUCommandEncoder,
   target: GPUTextureView,
-  shown: { size: readonly [number, number]; viewProjection: ArrayLike<number>; view: SceneDebug },
+  size: readonly [number, number],
+  viewProjection: ArrayLike<number>,
+  view: SceneDebug,
 ) {
-  const { size, viewProjection, view } = shown
   const surface = rt.surfaceCache
   const resources = surface?.lighting?.resources
   const atlases = surface?.atlases
@@ -270,31 +281,35 @@ function encodeRadiosityProbes(
   const listing = listingOf(device)
   const draw = drawOf(device).draw.get()
   if (!listing.ready || !draw) return false
-  const { spacing } = shapeOf(surface.settings, atlases.side, atlases.compressed, atlases.light)
+  const { spacing } = shapeOf(
+    surface.settings,
+    atlases.side,
+    atlases.compressed,
+    atlases.light,
+    kept.shape,
+  )
   const perPage = PAGE_SIZE / spacing
   const probes = Math.min(
     (atlases.side / spacing) ** 2,
     Math.floor(device.limits.maxStorageBufferBindingSize / 16),
   )
-  const probeList = probeListOf(device, kept, probes)
+  const list = probeListOf(device, kept, probes)
   // The instance count and the words after it are cleared: no instance yet.
   encoder.clearBuffer(kept.args, 4)
   writeSphereWords(rt, kept, viewProjection, size, view)
-  listProbes(device, encoder, kept, probeList, {
-    params: resources.params,
-    tables: surface.tables.buffer,
-    depth: atlases.physical.depth,
-    normal: atlases.physical.normal,
-    view: deferred.uniform,
-    threads: surface.cache.pages.length * perPage * perPage,
-  })
-  const { harmonics } = resources
-  drawProbeSpheres(device, encoder, kept, target, size, draw, {
-    probeList,
-    harmonics,
-    sceneDepth,
-    tone,
-  })
+  const { listed, drawn } = kept
+  listed.params = resources.params
+  listed.tables = surface.tables.buffer
+  listed.depth = atlases.physical.depth
+  listed.normal = atlases.physical.normal
+  listed.view = deferred.uniform
+  listed.list = list
+  listProbes(device, encoder, kept, surface.cache.pages.length * perPage * perPage)
+  drawn.list = list
+  drawn.harmonics = resources.harmonics
+  drawn.sceneDepth = sceneDepth
+  drawn.tone = tone
+  drawProbeSpheres(device, encoder, kept, target, size, draw)
   return true
 }
 
@@ -310,7 +325,35 @@ export function createRadiosityProbes(device: GPUDevice) {
   })
   new Uint32Array(args.getMappedRange())[0] = RADIANCE_PROBE_VERTICES
   args.unmap()
-  const kept: RadiosityKept = { uniform, args, drawGroup: createCachedGroup() }
+  const listed = {} as Listed
+  const drawn = {} as Drawn
+  const kept: RadiosityKept = {
+    uniform,
+    args,
+    drawGroup: createCachedGroup(),
+    listed,
+    listNames: [],
+    // Listed where a name moved, of what the image names.
+    listEntries: () => [
+      { binding: 0, resource: { buffer: listed.params } },
+      { binding: L.tables, resource: { buffer: listed.tables } },
+      { binding: L.depth, resource: listed.depth },
+      { binding: L.normal, resource: listed.normal },
+      { binding: L.args, resource: { buffer: args } },
+      { binding: L.list, resource: { buffer: listed.list } },
+      { binding: L.view, resource: { buffer: listed.view } },
+    ],
+    drawn,
+    drawNames: [],
+    drawEntries: () => [
+      { binding: D.draw, resource: { buffer: uniform.buffer } },
+      { binding: D.list, resource: { buffer: drawn.list } },
+      { binding: D.harmonics, resource: drawn.harmonics },
+      { binding: D.depth, resource: drawn.sceneDepth },
+      ...drawn.tone.resources.map((resource, at) => ({ binding: D.tone + at, resource })),
+    ],
+    shape: blankShape(),
+  }
   return {
     /** Draws the spheres `view` asks over `target` (`encodeRadiosityProbes`); whether it did. */
     encode: (
@@ -320,12 +363,15 @@ export function createRadiosityProbes(device: GPUDevice) {
       size: readonly [number, number],
       viewProjection: ArrayLike<number>,
       view: SceneDebug,
-    ) => encodeRadiosityProbes(rt, device, kept, encoder, target, { size, viewProjection, view }),
-    dispose() {
-      uniform.buffer.destroy()
-      args.destroy()
-      kept.list?.destroy()
-      kept.depth?.texture.destroy()
+    ) => encodeRadiosityProbes(rt, device, kept, encoder, target, size, viewProjection, view),
+    /** Gives the buffers and the depth back, each retired on `on` — the device the owner holds
+     *  now — with the image that may still name it, destroyed at once where it holds none. */
+    dispose(on: GPUDevice | undefined) {
+      retireOrDestroy(on, uniform.buffer)
+      retireOrDestroy(on, args)
+      retireOrDestroy(on, kept.list)
+      retireOrDestroy(on, kept.depth?.texture)
+      kept.list = kept.depth = undefined
     },
   }
 }

@@ -151,9 +151,11 @@ export function createHistoryVisualize(device: GPUDevice) {
     /** Draws the field of mode `mode` over `rt`'s display image (`encodeHistoryVisualize`). */
     encode: (rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder, mode: number): boolean =>
       encodeHistoryVisualize(device, kept, rt, encoder, mode),
-    dispose() {
-      kept.uniform.buffer.destroy()
-      kept.copy?.texture.destroy()
+    /** Gives the uniform and the copy back, each retired on `on` — the device the owner holds now —
+     *  with the image that may still name it, destroyed at once where it holds none. */
+    dispose(on: GPUDevice | undefined) {
+      retireOrDestroy(on, kept.uniform.buffer)
+      retireOrDestroy(on, kept.copy?.texture)
       kept.copy = undefined
     },
   }

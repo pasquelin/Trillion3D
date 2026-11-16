@@ -66,9 +66,13 @@ function fillSceneDebug(into: SceneDebug, settings: SceneDebugSettings, mode: Di
   return into
 }
 
-/** The views to show: each the setting names or the diagnostic mode `mode` names. */
-export const sceneDebugOf = (settings: SceneDebugSettings, mode: DiagnosticMode): SceneDebug =>
-  fillSceneDebug({} as SceneDebug, settings, mode)
+/** The views to show: each the setting names or the diagnostic mode `mode` names, written into
+ *  `into` where it is given — the debug views' encode keeps one, every image. */
+export const sceneDebugOf = (
+  settings: SceneDebugSettings,
+  mode: DiagnosticMode,
+  into = {} as SceneDebug,
+): SceneDebug => fillSceneDebug(into, settings, mode)
 
 /** Whether any view is shown. */
 export const sceneDebugShown = (view: SceneDebug) =>

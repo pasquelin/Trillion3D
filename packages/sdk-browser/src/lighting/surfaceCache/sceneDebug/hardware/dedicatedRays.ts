@@ -9,6 +9,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
+import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { pixelModelOf } from '../../../../materials/surface/pixelModel.ts'
@@ -116,9 +117,56 @@ const kernel = oncePerDevice((device: GPUDevice) => {
   }
 })
 
+/** What the view's draws keep of a target (`HardwareTarget`): their parameters' fields, rewritten at
+ *  each draw (`hardwareParamsOf`), and the group of each draw, kept while what it names stands. */
+interface DedicatedKept {
+  readonly fields: {
+    readonly draw: [number, number]
+    display: readonly [number, number]
+    rect: TileRect
+    readonly trace: readonly [number, number, number, number]
+    flags: number
+    tonemap: boolean
+    readonly culling: number
+    readonly fogSky: number
+  }
+  readonly groups: { readonly identity: WebgpuBindIdentity; group?: GPUBindGroup }[]
+}
+
+const keptOf = new WeakMap<HardwareTarget, DedicatedKept>()
+
+function dedicatedKeptOf(target: HardwareTarget, rect: TileRect, size: readonly [number, number]) {
+  let kept = keptOf.get(target)
+  if (!kept) {
+    kept = {
+      fields: {
+        draw: [0, 0],
+        display: size,
+        rect,
+        trace: [0, 0, 0, 0],
+        flags: 0,
+        tonemap: false,
+        culling: 0,
+        fogSky: 0,
+      },
+      groups: [],
+    }
+    keptOf.set(target, kept)
+  }
+  return kept
+}
+
+/** Whether the first four views of the surfaces are made: what the view reads of them. */
+function surfacesMade(views: readonly (GPUTextureView | undefined)[] | undefined) {
+  if (!views) return false
+  for (let at = 0; at < 4; at++) if (!views[at]) return false
+  return true
+}
+
 /**
  * Draws number `draw` of the image, the dedicated reflection rays view over `rect` of the display of `size`, into the radiance texture of `target` and over the display; false when the surfaces
- * the reflections read, their stage's group or the kernel are not there yet.
+ * the reflections read, their stage's group or the kernel are not there yet. Its parameters are written through `words` and `floats`, two views of one buffer; nothing is made at an image whose
+ * draws keep their size and resources.
  */
 export function encodeDedicatedRays(
   rt: WebgpuPagesRuntime,
@@ -126,6 +174,7 @@ export function encodeDedicatedRays(
   encoder: GPUCommandEncoder,
   target: HardwareTarget,
   words: Uint32Array<ArrayBuffer>,
+  floats: Float32Array<ArrayBuffer>,
   display: GPUTextureView,
   size: readonly [number, number],
   view: ProbeDebug,
@@ -150,47 +199,57 @@ export function encodeDedicatedRays(
     !lightView ||
     !lights ||
     !tone ||
-    !views ||
-    views.slice(0, 4).some((each) => !each) ||
+    !surfacesMade(views) ||
     !made.stages.ready ||
     !target.ready
   )
     return false
-  const draws = [rect.width, rect.height] as const
-  const textures = target.texturesOf(draws, false)
-  const parameters = target.paramsOf(
-    draw,
-    hardwareParamsOf(words, {
-      draw: draws,
-      display: size,
-      rect,
-      trace: [0, 0, 0, 0],
-      flags: tiled ? HARDWARE_FLAG.tiled : 0,
-      tonemap: view.sceneToneMap && tone.baked,
-      culling: 0,
-      fogSky: 0,
-    }),
-  )
-  const group = device.createBindGroup({
-    label: LABEL,
-    layout: made.layout,
-    entries: [
-      { binding: S.flags, resource: views[3]! },
-      { binding: S.normals, resource: views[1]! },
-      { binding: S.lobes, resource: surfaces.lobesView },
-      { binding: AT.base, resource: views[0]! },
-      { binding: AT.params, resource: { buffer: parameters } },
-      { binding: AT.lights, resource: { buffer: lights } },
-      { binding: AT.shown, resource: textures.radiance!.createView() },
-      ...tone.resources.slice(1).map((resource, k) => ({ binding: AT.tone + 1 + k, resource })),
-    ],
-  })
-  const pass = encoder.beginComputePass({ label: LABEL })
+  const kept = dedicatedKeptOf(target, rect, size)
+  const { fields } = kept
+  fields.draw[0] = rect.width
+  fields.draw[1] = rect.height
+  fields.display = size
+  fields.rect = rect
+  fields.flags = tiled ? HARDWARE_FLAG.tiled : 0
+  fields.tonemap = view.sceneToneMap && tone.baked
+  const textures = target.texturesOf(fields.draw, false)
+  const parameters = target.paramsOf(draw, hardwareParamsOf(words, floats, fields))
+  const held = (kept.groups[draw] ??= { identity: createWebgpuBindIdentity() })
+  const { next } = held.identity
+  next.length = 11
+  next[0] = made.layout
+  next[1] = views![3]
+  next[2] = views![1]
+  next[3] = surfaces.lobesView
+  next[4] = views![0]
+  next[5] = parameters
+  next[6] = lights
+  next[7] = textures.radianceView
+  for (let k = 1; k < 4; k++) next[7 + k] = tone.resources[k]
+  if (held.identity.moved())
+    held.group = device.createBindGroup({
+      label: LABEL,
+      layout: made.layout,
+      entries: [
+        { binding: S.flags, resource: views![3]! },
+        { binding: S.normals, resource: views![1]! },
+        { binding: S.lobes, resource: surfaces.lobesView },
+        { binding: AT.base, resource: views![0]! },
+        { binding: AT.params, resource: { buffer: parameters } },
+        { binding: AT.lights, resource: { buffer: lights } },
+        { binding: AT.shown, resource: textures.radianceView! },
+        ...tone.resources.slice(1).map((resource, k) => ({ binding: AT.tone + 1 + k, resource })),
+      ],
+    })
+  const pass = encoder.beginComputePass(PASS)
   pass.setPipeline(made.stages.pipelineOf(ENTRY))
-  pass.setBindGroup(0, group)
+  pass.setBindGroup(0, held.group!)
   pass.setBindGroup(1, reflectionGroup(reflection, depth, lightView, skyLightReadOf(rt)))
   pass.dispatchWorkgroups(ceilDiv(rect.width, HARDWARE_TILE), ceilDiv(rect.height, HARDWARE_TILE))
   pass.end()
-  target.blit(encoder, display, rect, parameters)
+  target.blit(encoder, display, rect, draw)
   return true
 }
+
+/** The view's pass: one descriptor, made once. */
+const PASS: GPUComputePassDescriptor = { label: LABEL }
