@@ -57,6 +57,32 @@ const groups = (withPlacements: boolean) =>
 /** The groups of the two pipelines over one session's inputs. */
 const sessionGroups = () => ({ depth: groups(false), depthStencil: groups(true) })
 
+/** The emission's pass descriptors, the depth alone and with the stencil target: kept, their views
+ *  written in place at each image and let go once the pass begun, so an image makes none and they
+ *  hold no target. */
+const depthAttachment: GPURenderPassDepthStencilAttachment = {
+  view: undefined!,
+  depthLoadOp: 'clear',
+  depthClearValue: 0,
+  depthStoreOp: 'store',
+}
+const stencilAttachment: GPURenderPassColorAttachment = {
+  view: undefined!,
+  loadOp: 'clear',
+  clearValue: [0, 0, 0, 0],
+  storeOp: 'store',
+}
+const depthPass: GPURenderPassDescriptor = {
+  label: CUSTOM_DEPTH_PASS,
+  colorAttachments: [],
+  depthStencilAttachment: depthAttachment,
+}
+const stencilPass: GPURenderPassDescriptor = {
+  label: CUSTOM_DEPTH_PASS,
+  colorAttachments: [stencilAttachment],
+  depthStencilAttachment: depthAttachment,
+}
+
 /**
  * The custom depth emission of one session (`encodeCustomDepth.ts`): its bind groups belong to the
  * inputs they bind, the session's, so they are held by it — made at its first emission, let go at
@@ -80,18 +106,10 @@ export function createCustomDepthEmit() {
       if (!depthView) return
       const set = pipelines(device)
       const draw = inputs && (stencilView ? set.depthStencil : set.depth).get()
-      const pass = encoder.beginRenderPass({
-        label: CUSTOM_DEPTH_PASS,
-        colorAttachments: stencilView
-          ? [{ view: stencilView, loadOp: 'clear', clearValue: [0, 0, 0, 0], storeOp: 'store' }]
-          : [],
-        depthStencilAttachment: {
-          view: depthView,
-          depthLoadOp: 'clear',
-          depthClearValue: 0,
-          depthStoreOp: 'store',
-        },
-      })
+      depthAttachment.view = depthView
+      if (stencilView) stencilAttachment.view = stencilView
+      const pass = encoder.beginRenderPass(stencilView ? stencilPass : depthPass)
+      depthAttachment.view = stencilAttachment.view = undefined!
       if (inputs && draw) {
         held ??= sessionGroups()
         const bind = (stencilView ? held.depthStencil : held.depth)(
