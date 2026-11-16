@@ -5,6 +5,7 @@ import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.t
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import {
   eyeFrame,
+  eyeFrameRecord,
   putPlanes,
   putScaledColumns,
   putScaledRows,
@@ -15,7 +16,8 @@ import {
   BOUNDING_SPHERE_RINGS,
   CONE_HALF_ANGLE,
   CONE_STEPS,
-  bentNormalNormalizeFactor,
+  bentNormalFactorOf,
+  coneDirectionList,
   coneDirections,
   coneGridJitter,
   occlusionBuffers,
@@ -65,11 +67,18 @@ const inverse = new Float64Array(16)
 const current = new Float64Array(16)
 const previous = new Float64Array(16)
 const clipScaled = new Float32Array(16)
+/** What the image's uniform is worked out from, written over at each image: the eye's frame, the cones'
+ *  directions, the grid's and the tiles' sizes and the jitter. */
+const frame = eyeFrameRecord()
+const directions = coneDirectionList()
+const sized = { grid: [0, 0] as [number, number], cones: [0, 0] as [number, number] }
+const tiled: [number, number] = [0, 0]
+const jitter: [number, number] = [0, 0]
 
 /** The eye's frame: the world-to-view matrix and its inverse. */
 function putViewFrames(out: Float32Array, image: DfaoImage) {
   const at = DFAO_PARAMS.at
-  const frame = eyeFrame(image.world)
+  eyeFrame(image.world, frame)
   writeWorldToView(out, at.worldToView, frame)
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) out[at.viewToWorld + r * 4 + c] = frame.axes[r][c]
@@ -111,7 +120,8 @@ function putHistoryView(out: Float32Array, last: DfaoHistory['lastView'], grid: 
     putVec4(out, at.historyUv, 0, 0, 0, 0)
     return
   }
-  const [w, h] = last
+  const w = last[0],
+    h = last[1]
   putVec4(out, at.historyScale, w / grid[0] / 2, h / grid[1] / -2, h / 2 / grid[1], w / 2 / grid[0])
   putVec4(out, at.historyUv, 0.5 / grid[0], 0.5 / grid[1], (w - 0.5) / grid[0], (h - 0.5) / grid[1])
 }
@@ -125,8 +135,8 @@ function putImageParams(
   grid: readonly number[],
 ) {
   const at = DFAO_PARAMS.at
-  const [jx, jy] = coneGridJitter(image.temporalIndex, settings.useJitter, settings.useHistory)
-  putVec4(floats, at.jitter, jx, jy, 1 / Math.cos(Math.PI / BOUNDING_SPHERE_RINGS))
+  coneGridJitter(image.temporalIndex, settings.useJitter, settings.useHistory, jitter)
+  putVec4(floats, at.jitter, jitter[0], jitter[1], 1 / Math.cos(Math.PI / BOUNDING_SPHERE_RINGS))
   putVec4(
     floats,
     at.history,
@@ -134,18 +144,16 @@ function putImageParams(
     settings.historyDistanceThreshold,
     settings.stabilityPass ? 1 : 0,
   )
-  const view = [
-    Math.floor(image.view[0] / AO_DOWNSAMPLE),
-    Math.floor(image.view[1] / AO_DOWNSAMPLE),
-  ]
+  const viewX = Math.floor(image.view[0] / AO_DOWNSAMPLE),
+    viewY = Math.floor(image.view[1] / AO_DOWNSAMPLE)
   putHistoryView(floats, history.lastView, grid)
   putVec4(
     floats,
     at.uvMax,
-    (view[0] - 0.51) / grid[0],
-    (view[1] - 0.51) / grid[1],
-    (view[0] - 0.5 - AO_DOWNSAMPLE) / grid[0],
-    (view[1] - 0.5 - AO_DOWNSAMPLE) / grid[1],
+    (viewX - 0.51) / grid[0],
+    (viewY - 0.51) / grid[1],
+    (viewX - 0.5 - AO_DOWNSAMPLE) / grid[0],
+    (viewY - 0.5 - AO_DOWNSAMPLE) / grid[1],
   )
   putVec4(floats, at.lens, image.projection[0], image.projection[5], image.near * CM)
   if (image.perspective) putVec4(floats, at.depth, image.near, 0, 1)
@@ -168,22 +176,23 @@ export function writeDfaoParams(
 ) {
   const at = DFAO_PARAMS.at
   const planes = putMatrices(floats, image)
-  const directions = coneDirections(
+  coneDirections(
     settings.relaxedSampleSet,
     settings.jitterConeDirections,
     image.frame,
+    directions,
   )
   putConeDirections(floats, at.directions, directions)
-  const { grid, cones } = occlusionBuffers(image.extent)
-  const tiles = tileCounts(image.view[0], image.view[1])
+  const { grid, cones } = occlusionBuffers(image.extent, sized)
+  const tiles = tileCounts(image.view[0], image.view[1], tiled)
   const flags =
     (image.velocity ? DFAO_FLAG.velocity : 0) |
     (image.view[0] / AO_DOWNSAMPLE < grid[0] || image.view[1] / AO_DOWNSAMPLE < grid[1]
       ? DFAO_FLAG.clampView
       : 0)
-  words.set([grid[0], grid[1], image.view[0], image.view[1]], at.grid)
-  words.set([cones[0], cones[1], tiles[0], tiles[1]], at.cones)
-  words.set([planes, scene.objects, scene.sphereIndices, flags], at.counts)
+  putVec4(words, at.grid, grid[0], grid[1], image.view[0], image.view[1])
+  putVec4(words, at.cones, cones[0], cones[1], tiles[0], tiles[1])
+  putVec4(words, at.counts, planes, scene.objects, scene.sphereIndices, flags)
   const exponent = settings.stepExponentScale
   putVec4(
     floats,
@@ -199,7 +208,7 @@ export function writeDfaoParams(
     at.global,
     scene.distances.global,
     Math.tan(CONE_HALF_ANGLE),
-    bentNormalNormalizeFactor(directions),
+    bentNormalFactorOf(settings.relaxedSampleSet),
     fade,
   )
   putImageParams(floats, image, settings, history, grid)
