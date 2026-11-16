@@ -2,7 +2,7 @@
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { VsmLightAllocation } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmLightAllocation } from '../frameSetup.ts'
 import { rasterLights } from './vsmEncode.ts'
 
 // The lights a shadow frame's raster draws, those of its plan not fully cached, are written into the

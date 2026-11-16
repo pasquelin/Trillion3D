@@ -1,7 +1,7 @@
 /**
  * THE SHADOWED LIGHTS' GRID: for each cell of the view's light grid, the list of its local lights that
  * the virtual shadow maps shadow, as the reference prunes its light grid once a frame, before the page
- * marking (`../markingPass.ts`); the marking and the projection both read that one grid, the marking
+ * marking (`../../../../modules/shadows/vsm/markingPass.ts`); the marking and the projection both read that one grid, the marking
  * as the engine's light grid (its head copied). A
  * cell's list keeps the lights in the order the cell lists them, those whose map holds many pages
  * first, the lights whose map is a single page after them; a light without a shadow is left out. The

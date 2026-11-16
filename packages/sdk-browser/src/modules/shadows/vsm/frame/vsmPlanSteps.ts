@@ -1,7 +1,7 @@
 // The steps of the frame's shadow-map plan (`vsmPlan.ts`, `planVsmFrame`): the set held for the
 // frame's lights, its projection reserved, and the lights' projection records.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { planVirtualShadowFrame, VsmFrameLight } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { planVirtualShadowFrame, VsmFrameLight } from '../frameSetup.ts'
 import { askedOfLayout, fullMapsFor, maskNeedsFor, sunMapsFor, vsmAsked } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { dynamicHzbOf, vsmCoverHolds } from '../../../../lighting/shadows/vsm/layout.ts'
 import { grantEngineVsm } from './vsmGrant.ts'

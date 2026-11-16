@@ -26,9 +26,9 @@ import {
   vsmCoarseMarkingWgsl,
   vsmDenseMarkingWgsl,
 } from '../../lighting/shadows/vsm/markingWgsl.ts'
-import { vsmFilterableKernels } from '../../lighting/shadows/vsm/filterableWgsl.ts'
-import { vsmPageManagementKernels } from '../../lighting/shadows/vsm/pageManagementWgsl.ts'
-import { vsmPhysicalPageKernels } from '../../lighting/shadows/vsm/physicalPagesWgsl.ts'
+import { vsmFilterableKernels } from '../../modules/shadows/vsm/filterableWgsl.ts'
+import { vsmPageManagementKernels } from '../../modules/shadows/vsm/pageManagementWgsl.ts'
+import { vsmPhysicalPageKernels } from '../../modules/shadows/vsm/physicalPagesWgsl.ts'
 import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
@@ -68,7 +68,7 @@ import { vsmFroxelPageMarkingWgsl } from '../../modules/shadows/vsm/froxel/froxe
 import {
   VSM_THROTTLE_PROCESS_WGSL,
   VSM_THROTTLE_UPDATE_WGSL,
-} from '../../lighting/shadows/vsm/throttleWgsl.ts'
+} from '../../modules/shadows/vsm/throttleWgsl.ts'
 
 /** Every virtual shadow map module, for the layout the engine makes for one sun
  *  (`../../modules/shadows/vsm/frame/vsmEncode.ts`) at WebGPU's default binding size: the projection

@@ -225,7 +225,7 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   admitMaterial(surface: PageMaterials): Promise<void>
   /** Release an admitted material after its last assignment leaves. */
   releaseMaterial(surface: PageMaterials): void
-  /** The cast of the view origin into the world's physics (`lighting/shadows/vsm/viewOrigin.ts`),
+  /** The cast of the view origin into the world's physics (`modules/shadows/vsm/viewOrigin.ts`),
    *  handed while a physics session runs and `null` otherwise. */
   setViewOriginCast(cast: ViewOriginCast | null): void
 }

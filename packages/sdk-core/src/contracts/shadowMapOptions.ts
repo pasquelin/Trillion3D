@@ -1138,7 +1138,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * (`vsm/layoutBytes.ts:vsmPoolPagesBound`). A light traces at most `SHADOW_RAY_COUNT_MAX` (16) rays.
  *
  * The last eleven are the gates a local light's shadow passes (`vsm/localGate.ts`) and its distant
- * mode (`vsm/distantLights.ts`). A point or rectangle light takes a shadow only where
+ * mode (`modules/shadows/vsm/distantLights.ts`). A point or rectangle light takes a shadow only where
  * `shadowPointLightShadows` and `shadowPointLightCubemaps` are on; a light takes one while its
  * resolution — its radius on the screen, times its kind's texels per pixel, times its own
  * `shadowResolutionScale` (held to `shadowMaxResolution` less the map's border) — is past

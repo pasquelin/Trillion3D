@@ -9,7 +9,7 @@ import { frontStamp } from '../../../../lighting/reflections/frontLayer.ts'
 import { vsmMapSettings } from '../../../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
 import { marksSunPages, tracesTranslucent } from '../../../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
-import { viewMarking, type VsmMarkingFront } from '../../../../lighting/shadows/vsm/markingPass.ts'
+import { viewMarking, type VsmMarkingFront } from '../markingPass.ts'
 import { waterDepthPrepassWanted } from '../../../water/engine.ts'
 
 /** The image the marking last ran for: its number (`WebgpuRun.frame`) and the size it drew at. */

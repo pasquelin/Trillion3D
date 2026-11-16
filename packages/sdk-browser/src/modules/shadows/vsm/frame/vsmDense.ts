@@ -34,7 +34,7 @@ import {
   type HeldMips,
   type HeldWaits,
 } from '../../classic/atlas/resolutionBudget.ts'
-import type { VsmFramePlan } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmFramePlan } from '../frameSetup.ts'
 import { writeLocalShadowResolution, type VsmGateView } from '../../../../lighting/shadows/vsm/localGate.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 

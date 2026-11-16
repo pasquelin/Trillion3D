@@ -17,7 +17,7 @@ import {
   type VsmMarkingFront,
   type VsmMarkingView,
   type VsmPerPageFrame,
-} from '../../../../lighting/shadows/vsm/markingPass.ts'
+} from '../markingPass.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { writeChanged } from '../../../../gpu/core/writeChanged.ts'
 import { taaRenderProjection } from '../../../../post/taa/frame.ts'
@@ -27,15 +27,15 @@ import {
   encodeVsmPageCarry,
   resetVsmClearArgs,
   resetVsmFilterable,
-} from '../../../../lighting/shadows/vsm/pageManagementEncode.ts'
-import type { VsmPageManagementFrame } from '../../../../lighting/shadows/vsm/pageManagementPass.ts'
+} from '../pageManagementEncode.ts'
+import type { VsmPageManagementFrame } from '../pageManagementPass.ts'
 import type {
   VsmProjectionFrame,
   VsmProjectionLight,
   VsmProjectionSource,
   VsmProjectionTarget,
 } from '../projection/projectionPass.ts'
-import { markVirtualShadowRendered, type VsmLightAllocation } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import { markVirtualShadowRendered, type VsmLightAllocation } from '../frameSetup.ts'
 import { encodeCastInvalidation, endCastInvalidation } from '../invalidation/castInvalidation.ts'
 import { createCastChanges } from '../../../../lighting/shadows/casters/castChanges.ts'
 import { encodeCastDiff } from '../../../../lighting/shadows/casters/castDiff.ts'
@@ -43,7 +43,7 @@ import { denseOf } from './vsmDense.ts'
 import { lightIdsBuffer, type EngineVsm } from './engineVsm.ts'
 import { VSM_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { encodeVsmRaster, type VsmFrame } from './vsmProject.ts'
-import { askVsmThrottleStrength, encodeVsmThrottle, vsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
+import { askVsmThrottleStrength, encodeVsmThrottle, vsmThrottleState } from '../throttle.ts'
 import {
   encodeVsmPyramid,
   prepareVsmPyramid,

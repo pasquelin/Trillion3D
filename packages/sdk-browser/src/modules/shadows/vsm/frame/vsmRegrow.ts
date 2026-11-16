@@ -1,7 +1,7 @@
 // A held shadow set grown in place — its tables, for more maps — or made again larger once the
 // budget's room holds a larger pool than pressure left it (`vsmGrant.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { VsmFrameLight } from '../../../../lighting/shadows/vsm/frameSetup.ts'
+import type { VsmFrameLight } from '../frameSetup.ts'
 import { VSM_PRESSURE_CALM_FRAMES, VSM_PROJECTION_RECORD_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
 import { constructGpuResources, ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
 import type { EngineVsm } from './engineVsm.ts'
@@ -17,11 +17,11 @@ import {
 } from '../../../../lighting/shadows/vsm/frame/vsmLightMaps.ts'
 import { engineVsmBytes } from '../../../../lighting/shadows/vsm/frame/vsmStats.ts'
 import { growVsmTables } from '../../../../lighting/shadows/vsm/resources.ts'
-import { rebindVsmPageManagement } from '../../../../lighting/shadows/vsm/pageManagementPass.ts'
-import { VSM_NEXT_MAP_BYTES } from '../../../../lighting/shadows/vsm/mapIds.ts'
+import { rebindVsmPageManagement } from '../pageManagementPass.ts'
+import { VSM_NEXT_MAP_BYTES } from '../mapIds.ts'
 import { vsmLayout, type VsmResourceOptions } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmTableBytes } from '../../../../lighting/shadows/vsm/layoutBytes.ts'
-import { vsmPoolWithin } from '../../../../lighting/shadows/vsm/poolDraw.ts'
+import { vsmPoolWithin } from '../poolDraw.ts'
 import { bytesBeside, heldListBytes } from '../../../../lighting/shadows/vsm/frame/vsmBeside.ts'
 import { grantEngineVsm, madeSet, sayPoolGrown } from './vsmGrant.ts'
 

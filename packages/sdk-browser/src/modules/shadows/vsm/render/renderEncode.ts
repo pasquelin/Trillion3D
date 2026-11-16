@@ -55,7 +55,7 @@ import {
   type VsmRenderContext,
   type VsmRenderCullPipes,
 } from './renderPipes.ts'
-import type { VsmThrottleState } from '../../../../lighting/shadows/vsm/throttle.ts'
+import type { VsmThrottleState } from '../throttle.ts'
 import type { VsmRenderScene } from './renderPass.ts'
 import {
   clearVsmDescent,

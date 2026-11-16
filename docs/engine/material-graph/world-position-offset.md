@@ -23,7 +23,7 @@ disable distance (`wpoDisableSq`) from the camera to the centre of its bounds (`
 a surface always evaluates.
 
 - In a shadow pass `wpoThreshold`, from the map's projection record (a float at byte 292,
-  `writeWpoThreshold` in `vsm/clipmap.ts`), replaces the camera: the offset is evaluated where the
+  `writeWpoThreshold` in `modules/shadows/vsm/clipmap.ts`), replaces the camera: the offset is evaluated where the
   threshold is not past the object's distance. It is the squared distance past which the clipmap
   level no longer shows the motion, held back by `shadowClipmapWpoDisableDistanceLodBias` and the
   clipmap's resolution bias; a shift of it redraws the level only with

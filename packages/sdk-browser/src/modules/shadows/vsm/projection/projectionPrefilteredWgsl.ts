@@ -9,7 +9,7 @@
  */
 import { wgslBlock, type WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
-import { vsmFilterableBytesWgsl } from '../../../../lighting/shadows/vsm/filterableBytesWgsl.ts'
+import { vsmFilterableBytesWgsl } from '../filterableBytesWgsl.ts'
 import { VSM_PREFILTERED_WGSL } from '../../../../lighting/shadows/vsm/prefilteredWgsl.ts'
 import {
   VSM_HANDLE_WGSL,

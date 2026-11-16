@@ -5,8 +5,8 @@
 // `HALTON_SWEEP` cameras of an open world, temporal accumulation on and off.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createVsmClipmap, type VsmClipmap } from '../../../../lighting/shadows/vsm/clipmap.ts'
-import { VsmCacheManager } from '../../../../lighting/shadows/vsm/cacheManager.ts'
+import { createVsmClipmap, type VsmClipmap } from '../clipmap.ts'
+import { VsmCacheManager } from '../cacheManager.ts'
 import { haltonSpan } from '../../../../../../math/src/sequence/sweep.fixture.ts'
 import { cam, now, pixelSamples, shifted, sweptHeaders, transform } from './vsmProject.fixture.ts'
 

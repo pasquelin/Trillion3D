@@ -4,7 +4,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatc
 import { SUBGROUP_ALL_WGSL } from '../../../../gpu/core/subgroups.ts'
 import { VSM_CONSTANTS_WGSL } from '../../../../lighting/shadows/vsm/constants.ts'
 import { vsmBoxCullBlock } from '../invalidation/boxCullWgsl.ts'
-import { VSM_PAGE_MARKS_GATHER_WGSL } from '../../../../lighting/shadows/vsm/pageGatherWgsl.ts'
+import { VSM_PAGE_MARKS_GATHER_WGSL } from '../pageGatherWgsl.ts'
 import {
   VSM_HANDLE_WGSL,
   VSM_PAGE_ADDRESS_WGSL,
