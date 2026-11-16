@@ -349,24 +349,13 @@ export function encodeObjectShadowDepths(
   frame: ObjectShadowFrame,
 ) {
   frame.drawn = false
-  const { blendState, vis, run } = rt
-  if (blendState.preparedFrame !== run.frame || !vis.blendPipelines) return 0
-  const { blendPipelines } = vis
-  const set = blendPipelines.objectShadow
-  if (!set.ready) {
-    set.ask()
-    return 0
-  }
-  const state = stateOf(rt, device)
-  if (!writeObjects(rt, device, state)) return 0
-  // No draw until the items and their materials exist.
-  if (!writeMaterials(rt, device, state) || !state.materials) return 0
-  const pipeline = set.at(0)
-  if (!pipeline) return 0
+  const ready = drawReady(rt, device)
+  if (!ready) return 0
+  const { state, pipeline, cut } = ready
   const { subjects, atlases } = frame
-  const scene = run.gate.revisions.scene
-  const resources = run.gate.revisions.resources
-  const water = blendPipelines.objectShadowCut ? waterExclusionRevision(rt, device) : 0
+  const scene = rt.run.gate.revisions.scene
+  const resources = rt.run.gate.revisions.resources
+  const water = cut ? waterExclusionRevision(rt, device) : 0
   // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, resources, atlas texture, pipeline and water volumes, no graph reading a clock that moved): nothing is
   // drawn or copied again, the records are made as ever. The hold's tuple is taken once, after the decision.
   if (
@@ -386,7 +375,71 @@ export function encodeObjectShadowDepths(
     return 0
   }
   state.drawnEpoch = -1
-  state.drawFloats = resized(state.drawFloats, Math.max(1, subjects.length) * SLOT_FLOATS)
+  const { draws, group } = drawsGroupOf(device, state, subjects.length)
+  const encoded = drawAtlases(rt, device, encoder, frame, state, pipeline, group, cut)
+  // The subjects' uniforms, all at once.
+  if (encoded)
+    device.queue.writeBuffer(
+      draws,
+      0,
+      state.drawFloats,
+      0,
+      (encoded - 1) * SLOT_FLOATS + OBJECT_SHADOW_DRAW_FLOATS,
+    )
+  rt.run.gpuDrawCalls += encoded
+  // The translucent surfaces' own shadow: the records of the sun's subjects, the atlas copied where the device reads it from a buffer.
+  if (encoded) {
+    publishObjectShadowRead(rt, device, encoder, frame, readInput(rt, state))
+    // The key is taken once, with the frame drawn, as the hold takes it after this pass.
+    if (frame.drawn) noteDrawn(state, frame, scene, resources, pipeline, water)
+  }
+  return encoded
+}
+
+/** What the atlases of `frame` were drawn from, which the next image compares (`atlasesAsDrawn`): the hold's key, the scene's and
+ *  the resources' revisions, the casting, the atlas texture, the draw pipeline and the water volumes' revision. */
+function noteDrawn(
+  state: ObjectShadowDrawState,
+  frame: ObjectShadowFrame,
+  scene: number,
+  resources: number,
+  pipeline: GPURenderPipeline,
+  water: number,
+) {
+  state.drawnEpoch = objectShadowHoldKey(frame)
+  state.drawnScene = scene
+  state.drawnResources = resources
+  state.drawnCasting = state.castingEpoch
+  state.drawnAtlas = frame.atlases.texture
+  state.drawnPipeline = pipeline
+  state.drawnWater = water
+}
+
+/** The stage's state and pipeline, its objects and their materials written, ready to draw the atlases with, and whether its variant
+ *  cuts the water's surface; none where the transparents were not prepared for this image, the stage is still compiling (asked here,
+ *  the last resort) or the items and their materials do not exist yet (`encodeObjectShadowDepths`). */
+function drawReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { blendState, vis, run } = rt
+  if (blendState.preparedFrame !== run.frame || !vis.blendPipelines) return undefined
+  const { blendPipelines } = vis
+  const set = blendPipelines.objectShadow
+  if (!set.ready) {
+    set.ask()
+    return undefined
+  }
+  const state = stateOf(rt, device)
+  if (!writeObjects(rt, device, state)) return undefined
+  // No draw until the items and their materials exist.
+  if (!writeMaterials(rt, device, state) || !state.materials) return undefined
+  const pipeline = set.at(0)
+  if (!pipeline) return undefined
+  return { state, pipeline, cut: blendPipelines.objectShadowCut }
+}
+
+/** The buffer of the subjects' draws, sized for `subjects` of them, and the group that binds it with the materials' table: made
+ *  again where the buffer grew. */
+function drawsGroupOf(device: GPUDevice, state: ObjectShadowDrawState, subjects: number) {
+  state.drawFloats = resized(state.drawFloats, Math.max(1, subjects) * SLOT_FLOATS)
   const draws = sizedBuffer(
     device,
     state.draws,
@@ -409,9 +462,26 @@ export function encodeObjectShadowDepths(
       { binding: OBJECT_SHADOW_MATERIALS_BINDING, resource: { buffer: state.materials! } },
     ],
   }))
+  return { draws, group }
+}
+
+/** Draws each atlas that holds a slot, a pass each, its subjects in their slots, their draws written into `state.drawFloats`; the
+ *  number of draws encoded. `cut`: the variant that cuts the water's surface inside an exclusion volume, which reads the volumes'
+ *  table. */
+function drawAtlases(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  frame: ObjectShadowFrame,
+  state: ObjectShadowDrawState,
+  pipeline: GPURenderPipeline,
+  group: GPUBindGroup,
+  cut: boolean,
+) {
+  const { subjects, atlases } = frame
   const items = itemsGroupOf(rt, device, state)
   const casters = objectShadowCastersOf(rt)
-  const { vertexShift, maxVertexWords } = blendState
+  const { vertexShift, maxVertexWords } = rt.blendState
   const { drawFloats } = state
   let encoded = 0
   atlases.atlases.forEach((atlas, index) => {
@@ -423,8 +493,7 @@ export function encodeObjectShadowDepths(
     frame.drawn = true
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, items)
-    // The variant that cuts the water's surface inside an exclusion volume reads the volumes' table.
-    if (blendPipelines.objectShadowCut) pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
+    if (cut) pass.setBindGroup(WATER_GROUP, waterTableGroup(rt, device))
     subjects.forEach((subject, k) => {
       const slot = atlases.slots[k]
       if (slot?.atlas !== index) return
@@ -446,30 +515,6 @@ export function encodeObjectShadowDepths(
     })
     pass.end()
   })
-  // The subjects' uniforms, all at once.
-  if (encoded)
-    device.queue.writeBuffer(
-      draws,
-      0,
-      drawFloats,
-      0,
-      (encoded - 1) * SLOT_FLOATS + OBJECT_SHADOW_DRAW_FLOATS,
-    )
-  run.gpuDrawCalls += encoded
-  // The translucent surfaces' own shadow: the records of the sun's subjects, the atlas copied where the device reads it from a buffer.
-  if (encoded) {
-    publishObjectShadowRead(rt, device, encoder, frame, readInput(rt, state))
-    // The key is taken once, with the frame drawn, as the hold takes it after this pass.
-    if (frame.drawn) {
-      state.drawnEpoch = objectShadowHoldKey(frame)
-      state.drawnScene = scene
-      state.drawnResources = resources
-      state.drawnCasting = state.castingEpoch
-      state.drawnAtlas = atlases.texture
-      state.drawnPipeline = pipeline
-      state.drawnWater = water
-    }
-  }
   return encoded
 }
 
