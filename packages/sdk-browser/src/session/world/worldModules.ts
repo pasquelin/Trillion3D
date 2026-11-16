@@ -258,85 +258,60 @@ type Run =
   | PartitionLife
   | undefined
 
-/** The lives the world's modules switch (`ModuleLife`), each under its module's name: every one is
- *  told a session opened (`sessionOpened`), none by a line of its own. */
-type Lives = {
-  physics: PhysicsLife | undefined
-  particles: ParticlesLife | undefined
-  /** The life of the world's listener (`AudioLife`), given with the world's modules. */
-  audio: AudioLife | undefined
-  /** The life of the world's effect chain (`EffectsLife`), given with the world's modules. */
-  effects: EffectsLife | undefined
-  /** The life of the world's hardware benchmark (`BenchmarkLife`), given with the world's modules;
-   *  none for a world that runs no benchmark (a headless one). */
-  benchmark: BenchmarkLife | undefined
-  /** The life of the world's guides (`GuidesLife`), given with the world's modules. */
-  guides: GuidesLife | undefined
-  /** The pawn module's word on the world's controls (`PawnLife`), made with the world's modules
-   *  and bound to the controls once they are made (`bindPawn`). */
-  pawn: PawnLife
-  /** The life of the world's path tracer (`SlotLife`), given with the world's modules. */
-  pathTracing: SlotLife | undefined
-  /** The life of the world's heterogeneous volumes (`SlotLife`), given with the world's modules. */
-  volumes: SlotLife | undefined
-  /** The life of the world's decals (`SlotLife`), given with the world's modules. */
-  decals: SlotLife | undefined
-  /** The life of the world's subsurface scattering (`SlotLife`), given with the world's modules. */
-  subsurface: SlotLife | undefined
-  /** The life of the world's sampled lighting (`SlotLife`), given with the world's modules. */
-  sampledLights: SlotLife | undefined
-  /** The life of the world's single-layer water (`SlotLife`), given with the world's modules. */
-  water: SlotLife | undefined
-  /** The life of the world's ambient occlusion (`SlotLife`), given with the world's modules. */
-  ambientOcclusion: SlotLife | undefined
-  /** The life of the world's hair strands (`SlotLife`), given with the world's modules. */
-  hair: SlotLife | undefined
-  /** The life of the world's fog volumes (`SlotLife`), given with the world's modules. */
-  fog: SlotLife | undefined
-  /** The life of the world's translucency lighting volume (`SlotLife`), given with the world's
-   *  modules. */
-  translucencyVolume: SlotLife | undefined
-  /** The life of the world's reflection captures (`SlotLife`), given with the world's modules. */
-  reflectionCaptures: SlotLife | undefined
-  /** The life of the world's planar reflections (`SlotLife`), given with the world's modules. */
-  planarReflections: SlotLife | undefined
-  /** The life of the world's sorted translucency (`SlotLife`), given with the world's modules. */
-  sortedTranslucency: SlotLife | undefined
-  /** The life of the world's traced reflections (`SlotLife`), given with the world's modules. */
-  reflections: SlotLife | undefined
-  /** The life of the world's light that bounces (`SlotLife`), given with the world's modules. */
-  bounce: SlotLife | undefined
-  /** The life of the world's shadows (`SlotLife`), given with the world's modules. */
-  shadows: SlotLife | undefined
-  /** The life of the sky's code in the world's sessions (`SlotLife`), given with the world's
-   *  modules. */
-  sky: SlotLife | undefined
-  /** The life of the world's light profiles (`SlotLife`), given with the world's modules. */
-  lightProfiles: SlotLife | undefined
-  /** The life of the world's light functions (`SlotLife`), given with the world's modules. */
-  lightFunctions: SlotLife | undefined
-  /** The life of the world's automatic exposure (`SlotLife`), given with the world's modules. */
-  autoExposure: SlotLife | undefined
-  /** The life of the world's rect light pictures (`SlotLife`), given with the world's modules. */
-  rectLightPictures: SlotLife | undefined
-  /** The life of the world's displaced relief (`SlotLife`), given with the world's modules. */
-  displacement: SlotLife | undefined
-  /** The life of the world's virtual textures' streaming (`SlotLife`), given with the world's
-   *  modules. */
-  virtualTextures: SlotLife | undefined
-  /** The life of the world's baked light (`SlotLife`), given with the world's modules. */
-  bakedLight: SlotLife | undefined
-  /** The life of the world's foliage (`FoliageLife`), given with the world's modules. */
-  foliage: FoliageLife | undefined
-  /** The life of the world's instruments (`SlotLife`), given with the world's modules. */
-  instruments: SlotLife | undefined
-  /** The life of the world's deformation (`DeformationLife`), given with the world's modules. */
-  deformation: DeformationLife | undefined
-  /** The life of the world's partition (`PartitionLife`), given with the world's modules. */
-  worldPartition: PartitionLife | undefined
-  /** The stop of the world's ragdoll fits (`CompilerLife`), made with the world's modules. */
-  compiler: CompilerLife
-}
+/** The modules whose life is one over their gate on the world's sessions (`SlotLife`,
+ *  `createSlotLife`): those behind a row of the renderer's pass slots, the sky's code among them,
+ *  and those the renderer's own frame fills for, the session following their word when told. */
+type SlotModule =
+  | 'pathTracing'
+  | 'volumes'
+  | 'decals'
+  | 'subsurface'
+  | 'sampledLights'
+  | 'water'
+  | 'ambientOcclusion'
+  | 'hair'
+  | 'fog'
+  | 'translucencyVolume'
+  | 'reflectionCaptures'
+  | 'planarReflections'
+  | 'sortedTranslucency'
+  | 'reflections'
+  | 'bounce'
+  | 'shadows'
+  | 'sky'
+  | 'lightProfiles'
+  | 'lightFunctions'
+  | 'autoExposure'
+  | 'rectLightPictures'
+  | 'displacement'
+  | 'virtualTextures'
+  | 'bakedLight'
+  | 'instruments'
+
+/** The lives a world gives its modules as they are made (`ModulesHost`), each under its module's
+ *  name: given there, as the modules on by default start as they are made — its particles'
+ *  (`createParticleSet`), its listener's (`WorldListener._life`), its effect chain's
+ *  (`createEffectsLife`) and its guides' (`createGuidesLife`), switched by their parts, its hardware
+ *  benchmark's (`benchmarkLife`, none for a world that runs none), its deformation's
+ *  (`createDeformationLife`), its foliage's (`createFoliageLife`), its partition's
+ *  (`createPartitionLife`) and each slot module's (`SlotModule`). */
+type GivenLives = {
+  particles?: ParticlesLife
+  audio?: AudioLife
+  effects?: EffectsLife
+  benchmark?: BenchmarkLife
+  guides?: GuidesLife
+  deformation?: DeformationLife
+  foliage?: FoliageLife
+  worldPartition?: PartitionLife
+} & { [K in SlotModule]?: SlotLife }
+
+/** The lives the world's modules switch (`ModuleLife`), each under its module's name — those the
+ *  world gives (`GivenLives`), its physics' bound once the physics is made (`bindPhysics`), the
+ *  pawn module's word on its controls, bound to them once they are made (`bindPawn`), and the stop
+ *  of its ragdoll fits (`CompilerLife`), both made with its modules —: every one is told a session
+ *  opened (`sessionOpened`), none by a line of its own. */
+type Lives = GivenLives & { physics?: PhysicsLife; pawn: PawnLife; compiler: CompilerLife }
 
 /** What a start needs of the world: the world the stats module watches, where its panel stands,
  *  the lives its modules switch, its terrains and its animation. */
@@ -407,64 +382,24 @@ const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
   },
 })
 
-/** A life a module starts and stops, held in the context (`Lives`). */
-type StartedLife =
-  | PhysicsLife
-  | ParticlesLife
-  | AudioLife
-  | SlotLife
-  | CompilerLife
-  | DeformationLife
-  | FoliageLife
-  | PawnLife
+/** The lives a module starts and stops alone, read at the start (`lifeHooks`): every one of
+ *  `Lives` but those switched by their parts, the benchmark's, the partition's, whose start reads
+ *  its part, and the sky's code's, which the sky's own hooks follow. */
+type StartedLife = Exclude<
+  keyof Lives,
+  'effects' | 'guides' | 'benchmark' | 'worldPartition' | 'sky'
+>
 
-/** The start and stop of a module that is a life the world holds in the context, read at the start:
- *  the only switch of the world's physics' life (`PhysicsLife`), bound before any word on the
- *  module is written, and of its particles', its listener's, its path tracer's, its volumes', its
- *  decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures', its planar reflections', its sorted translucency's, its light that bounces', its shadows', its light profiles', its light functions', its automatic exposure's, its rect light pictures', its displaced relief's, its virtual textures', its baked light's and its instruments' lives (`ParticlesLife`, `AudioLife`, `SlotLife`), of the
- *  stop of its ragdoll fits (`CompilerLife`), of its deformation's life (`DeformationLife`) and of
- *  its foliage's (`FoliageLife`) and of its pawn's word on its controls (`PawnLife`),
- *  given with the world's modules, before their first start. */
-const lifeHooks = (
-  life:
-    | 'physics'
-    | 'particles'
-    | 'audio'
-    | 'pathTracing'
-    | 'volumes'
-    | 'decals'
-    | 'subsurface'
-    | 'sampledLights'
-    | 'water'
-    | 'ambientOcclusion'
-    | 'hair'
-    | 'fog'
-    | 'translucencyVolume'
-    | 'reflectionCaptures'
-    | 'planarReflections'
-    | 'sortedTranslucency'
-    | 'reflections'
-    | 'bounce'
-    | 'shadows'
-    | 'lightProfiles'
-    | 'lightFunctions'
-    | 'autoExposure'
-    | 'rectLightPictures'
-    | 'displacement'
-    | 'virtualTextures'
-    | 'bakedLight'
-    | 'foliage'
-    | 'pawn'
-    | 'instruments'
-    | 'compiler'
-    | 'deformation',
-): ModuleHooks<Context, Run> => ({
+/** The start and stop of a module that is a life the world holds in the context, read at the start
+ *  (`StartedLife`): the only switch of the world's physics' life (`PhysicsLife`), bound before any
+ *  word on the module is written, and of the others, given with the world's modules or made with
+ *  them, before their first start. */
+const lifeHooks = (life: StartedLife): ModuleHooks<Context, Run> => ({
   start({ lives }) {
     lives[life]?.start()
     return lives[life]
   },
-  stop: (run) => (run as StartedLife | undefined)?.stop(),
+  stop: (run) => (run as Lives[StartedLife])?.stop(),
 })
 
 /** The start, update and stop of a module that is a life switched by its parts, held in the
@@ -599,8 +534,9 @@ function frozenState({ enabled, by, parts }: ModuleState): ModuleState {
 /** Whether the frame draws each module: one drawn started, updated or stopped asks the lights to be
  *  written again (`createWorldModules`'s `changed`); the physics and the audio draw nothing, and
  *  the terrain writes no light: a terrain built again asks its own frame (`world.invalidate`), and
- *  so do the particles, each pool attached or let go. A module added to the table is decided here,
- *  or the types refuse it. */
+ *  so do the particles, each pool attached or let go; a slot module's turn asks the open session's
+ *  image itself (`SlotModule`, through the world's `turned`). A module added to the table is
+ *  decided here, or the types refuse it. */
 const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   sky: true,
   stats: true,
@@ -618,60 +554,36 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   benchmark: false,
   // A turn of its word asks its own frame (`GuidesGate.switch`).
   guides: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   pathTracing: false,
   // A world holds none of it: nothing drawn.
   compiler: false,
   // A turn asks the open session's image itself where it changed what is drawn
   // (`DeformationLife`, through the world's `follow`).
   deformation: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   volumes: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   decals: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   subsurface: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   sampledLights: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   water: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   ambientOcclusion: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   hair: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   fog: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   translucencyVolume: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   reflectionCaptures: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   planarReflections: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   sortedTranslucency: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   reflections: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   bounce: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   shadows: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   lightProfiles: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   lightFunctions: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   autoExposure: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   rectLightPictures: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   displacement: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   virtualTextures: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   bakedLight: false,
   // A turn writes the copies that scale with the density again, which asks their frame.
   foliage: false,
-  // A turn asks the open session's image itself (`SlotLife`, through the world's `turned`).
   instruments: false,
   // A word alone, read by an export: nothing drawn.
   gltfExport: false,
@@ -753,163 +665,31 @@ function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, co
   }
 }
 
-/** What a world hands its modules as they are made (`createWorldModules`). */
-interface ModulesHost {
+/** What a world hands its modules as they are made (`createWorldModules`): its canvas, what a
+ *  drawn module's change tells (`changed`), and the lives its modules switch (`GivenLives`). */
+type ModulesHost = GivenLives & {
   canvas: HTMLCanvasElement
   changed: () => void
   /** The backdrop's picture was written (`needsUpdate`, a video's frame): one more frame to draw. */
   pictured?: () => void
-  /** The life of the world's particles (`createParticleSet`), which the particles module starts
-   *  and stops: given here, as the modules on by default start as they are made. */
-  particles?: ParticlesLife
-  /** The life of the world's listener (`WorldListener._life`), which the audio module starts and
-   *  stops, given here for the same reason. */
-  audio?: AudioLife
   /** The world's animation (`createWorldAnimation`), which the animation module runs and stops,
-   *  given here for the same reason; disposed with the modules. */
+   *  given here as the modules on by default start as they are made; disposed with the modules. */
   animation?: WorldAnimation
-  /** The life of the world's effect chain (`createEffectsLife`), which the effects module switches,
-   *  given here for the same reason. */
-  effects?: EffectsLife
-  /** The life of the world's hardware benchmark (`benchmarkLife`), which the benchmark module
-   *  stops, given here for the same reason; none for a world that runs no benchmark. */
-  benchmark?: BenchmarkLife
-  /** The life of the world's guides (`createGuidesLife`), which the guides module switches, given
-   *  here for the same reason. */
-  guides?: GuidesLife
-  /** The life of the world's deformation (`createDeformationLife`), which the deformation module
-   *  starts and stops, given here for the same reason. */
-  deformation?: DeformationLife
-  /** The life of the world's path tracer (`createSlotLife`), which the path tracing module starts
-   *  and stops, given here for the same reason. */
-  pathTracing?: SlotLife
-  /** The life of the world's heterogeneous volumes (`createSlotLife`), which the volumes module
-   *  starts and stops, given here for the same reason. */
-  volumes?: SlotLife
-  /** The life of the world's decals (`createSlotLife`), which the decals module starts and stops,
-   *  given here for the same reason. */
-  decals?: SlotLife
-  /** The life of the world's subsurface scattering (`createSlotLife`), which the subsurface module
-   *  starts and stops, given here for the same reason. */
-  subsurface?: SlotLife
-  /** The life of the world's sampled lighting (`createSlotLife`), which the sampled lights module
-   *  starts and stops, given here for the same reason. */
-  sampledLights?: SlotLife
-  /** The life of the world's single-layer water (`createSlotLife`), which the water module starts
-   *  and stops, given here for the same reason. */
-  water?: SlotLife
-  /** The life of the world's ambient occlusion (`createSlotLife`), which the ambient occlusion
-   *  module starts and stops, given here for the same reason. */
-  ambientOcclusion?: SlotLife
-  /** The life of the world's hair strands (`createSlotLife`), which the hair module starts and
-   *  stops, given here for the same reason. */
-  hair?: SlotLife
-  /** The life of the world's fog volumes (`createSlotLife`), which the fog module starts and
-   *  stops, given here for the same reason. */
-  fog?: SlotLife
-  /** The life of the world's translucency lighting volume (`createSlotLife`), which the
-   *  translucency volume module starts and stops, given here for the same reason. */
-  translucencyVolume?: SlotLife
-  /** The life of the world's reflection captures (`createSlotLife`), which the reflection
-   *  captures module starts and stops, given here for the same reason. */
-  reflectionCaptures?: SlotLife
-  /** The life of the world's planar reflections (`createSlotLife`), which the planar reflections
-   *  module starts and stops, given here for the same reason. */
-  planarReflections?: SlotLife
-  /** The life of the world's sorted translucency (`createSlotLife`), which the sorted translucency
-   *  module starts and stops, given here for the same reason. */
-  sortedTranslucency?: SlotLife
-  /** The life of the world's traced reflections (`createSlotLife`), which the traced reflections
-   *  module starts and stops, given here for the same reason. */
-  reflections?: SlotLife
-  /** The life of the world's light that bounces (`createSlotLife`), which the bounce module starts
-   *  and stops, given here for the same reason. */
-  bounce?: SlotLife
-  /** The life of the world's shadows (`createSlotLife`), which the shadows module starts and
-   *  stops, given here for the same reason. */
-  shadows?: SlotLife
-  /** The life of the sky's code in the world's sessions (`createSlotLife`), which the sky module
-   *  starts and stops, given here for the same reason. */
-  sky?: SlotLife
-  /** The life of the world's light profiles (`createSlotLife`), which the light profiles module
-   *  starts and stops, given here for the same reason. */
-  lightProfiles?: SlotLife
-  /** The life of the world's light functions (`createSlotLife`), which the light functions module
-   *  starts and stops, given here for the same reason. */
-  lightFunctions?: SlotLife
-  /** The life of the world's automatic exposure (`createSlotLife`), which the automatic exposure
-   *  module starts and stops, given here for the same reason. */
-  autoExposure?: SlotLife
-  /** The life of the world's rect light pictures (`createSlotLife`), which the rect light pictures
-   *  module starts and stops, given here for the same reason. */
-  rectLightPictures?: SlotLife
-  /** The life of the world's displaced relief (`createSlotLife`), which the displacement module
-   *  starts and stops, given here for the same reason. */
-  displacement?: SlotLife
-  /** The life of the world's virtual textures' streaming (`createSlotLife`), which the virtual
-   *  textures module starts and stops, given here for the same reason. */
-  virtualTextures?: SlotLife
-  /** The life of the world's baked light (`createSlotLife`), which the baked light module starts
-   *  and stops, given here for the same reason. */
-  bakedLight?: SlotLife
-  /** The life of the world's foliage (`createFoliageLife`), which the foliage module starts and
-   *  stops, given here for the same reason. */
-  foliage?: FoliageLife
-  /** The life of the world's instruments (`createSlotLife`), which the instruments module starts
-   *  and stops, given here for the same reason. */
-  instruments?: SlotLife
-  /** The life of the world's partition (`createPartitionLife`), which the world partition module
-   *  starts, turns and stops, given here for the same reason. */
-  worldPartition?: PartitionLife
 }
 
 /** What the modules of a world made with `host` start with: no world nor panel for the stats yet,
  *  no physics' life bound yet, the pawn's word bound to no controls yet (`createPawnLife`), the
  *  world's terrains, the stop of its ragdoll fits (`compiler`), and the lives and the animation
  *  `host` gives. */
-const contextOf = (host: ModulesHost, compiler: CompilerLife): Context => ({
+const contextOf = (
+  { canvas: _canvas, changed: _changed, pictured: _pictured, animation, ...given }: ModulesHost,
+  compiler: CompilerLife,
+): Context => ({
   world: undefined,
   panel: undefined,
-  lives: {
-    physics: undefined,
-    particles: host.particles,
-    audio: host.audio,
-    pawn: createPawnLife(),
-    effects: host.effects,
-    benchmark: host.benchmark,
-    guides: host.guides,
-    pathTracing: host.pathTracing,
-    volumes: host.volumes,
-    decals: host.decals,
-    subsurface: host.subsurface,
-    sampledLights: host.sampledLights,
-    water: host.water,
-    ambientOcclusion: host.ambientOcclusion,
-    hair: host.hair,
-    fog: host.fog,
-    translucencyVolume: host.translucencyVolume,
-    reflectionCaptures: host.reflectionCaptures,
-    planarReflections: host.planarReflections,
-    sortedTranslucency: host.sortedTranslucency,
-    reflections: host.reflections,
-    bounce: host.bounce,
-    shadows: host.shadows,
-    sky: host.sky,
-    lightProfiles: host.lightProfiles,
-    lightFunctions: host.lightFunctions,
-    autoExposure: host.autoExposure,
-    rectLightPictures: host.rectLightPictures,
-    displacement: host.displacement,
-    virtualTextures: host.virtualTextures,
-    bakedLight: host.bakedLight,
-    foliage: host.foliage,
-    instruments: host.instruments,
-    deformation: host.deformation,
-    worldPartition: host.worldPartition,
-    compiler,
-  },
+  lives: { ...given, pawn: createPawnLife(), compiler },
   terrains: createWorldTerrains(),
-  animation: host.animation,
+  animation,
 })
 
 /** Each module's hooks, by its name: the sky's made over `hearing`, `held` told of the sky running
