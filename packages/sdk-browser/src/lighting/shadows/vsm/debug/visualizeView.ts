@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { colorMapInferno } from '../../../../../../math/src/wgsl/inferno.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
@@ -94,12 +94,13 @@ interface ViewState {
 }
 const states = new WeakMap<object, ViewState>()
 
-/** Gives the screen pass's resources back. */
-export function disposeVsmVisualizeView(rt: object) {
+/** Gives the screen pass's resources back, its uniform and its copy of the image retired with the
+ *  image that may still name them: the view is left while an image is encoded. */
+export function disposeVsmVisualizeView(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
   const state = states.get(rt)
   if (!state) return
-  state.params.destroy()
-  state.copy?.destroy()
+  retireOrDestroy(rt.gpu.device, state.params)
+  retireOrDestroy(rt.gpu.device, state.copy)
   state.overlay.dispose()
   states.delete(rt)
 }
