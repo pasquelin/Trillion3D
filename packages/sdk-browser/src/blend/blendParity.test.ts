@@ -1,5 +1,10 @@
-// This follows one pixel through the transparent pass's own blend state (`blendTargets`) and the
-// composition's weighting.
+// On WebGPU a layer is drawn into the translucency target — what it adds and the transmittance
+// in its alpha — or, if it multiplies the scene, into the modulation target, and the image shows
+// the scene times the modulation times the transmittance, plus what the layers add
+// (`translucency.ts`): over an opaque surface the layer shows the background never through it. This
+// follows one pixel through the transparent pass's own blend state (`blendTargets`) and the
+// composition's weighting. Multiply and subtractive colours are in display space, after the tone
+// curve (`display/displayFilter.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blend, close, display, shown, srgb, written, type Rgba } from './blendModel.fixture.ts'
@@ -31,6 +36,7 @@ function composed(mode: Blending, layers: readonly Rgba[], surface: Rgba) {
   return [0, 1, 2].map((c) => surface[c] * modulation[c] * transmittance + light[c])
 }
 
+/** What the display shows on its opaque canvas: the mode's colour equation over `dst`. */
 const WITNESS: Record<'normal' | 'subtractive' | 'multiply', (s: Rgba, d: Rgba) => number[]> = {
   normal: (s, d) => [0, 1, 2].map((c) => s[c] * s[3] + d[c] * (1 - s[3])),
   subtractive: (s, d) => [0, 1, 2].map((c) => d[c] * (1 - s[c])),
@@ -159,6 +165,8 @@ test('a layer routes by its pipeline: nothing, where masked, or always', () => {
 })
 
 test('subtractive and multiply over paper show the witness in display space', () => {
+  // A red ink disc over paper, both lit, in linear light: the curve mixes the channels, so the linear
+  // equation left R = 132 where the display space shows 0 on the measured scene.
   const paper: Rgba = [0.89, 0.85, 0.78, 1]
   const ink: Rgba = [1.2, 0.02, 0.02, 0.8]
   for (const mode of ['subtractive', 'multiply'] as const) {

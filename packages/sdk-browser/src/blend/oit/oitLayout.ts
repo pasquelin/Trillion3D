@@ -18,7 +18,9 @@ import { halvings, type ShrunkPool } from '../../session/memory/outOfMemory.ts'
  * logarithm, by atomic adds: the sums commute, so the spill is the same whatever the order the fragments arrive in, and nothing is dropped. The
  * first fragments to reach a pixel take a slot each, by the count's atomic add. A slot is the fragment's depth (the bits of a float, smaller is
  * nearer), its light and its transmittance (each packed by `packLight`) and its order key (`oitOrder.ts`), a pair of words: the place of its
- * primitive in the paint order (the plan instance's rank, whole) and the triangle's rank in its cluster. The combination resets the header words
+ * primitive in the paint order (the plan instance's rank, whole) and the triangle's rank in its cluster. That is five words a sample, the two more being what lets the pixels sort fragments that
+ * reach the buffer in the rasterizer's and the atomics' order, whatever it is: the combination sorts the pixel's fragments by the pair.
+ * The combination resets the header words
  * of the pixels it composes; the slots and the nodes are valid by the count and the links, never cleared; the node count is cleared after each
  * pass's demand is copied.
  */

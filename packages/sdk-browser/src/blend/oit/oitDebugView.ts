@@ -86,6 +86,7 @@ export function encodeOitDebug(
     return
   }
   const pixel = oitDebugCursor(rt)
+  // Nothing is written, the global figures included, where the cursor is out of the view or the pass did not run: the state is kept for the next image.
   if (!gpu.displayView || !pixel || !state?.taken) return
   state.taken = false
   const [width, height] = gpu.targetSize

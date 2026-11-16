@@ -1,3 +1,4 @@
+// The combination's walk of a pixel's fragments, whatever order they arrived in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -81,7 +82,9 @@ test("the combination inserts a pixel's fragments in key order, whatever order t
       }
     }
   // A pixel past the list's bound lists the first 256 fragments to ARRIVE (the order the GPU's atomic count gives, here a shuffle) and sums the others
-  // into the spill, merged behind the last kept sample. Which fragments fall past the bound is the arrival order's: another order lists others.
+  // into the spill, merged behind the last kept sample. What is guaranteed: the listed fragments are walked in key order, so the result is exactly the
+  // insertion of the listed ones followed by the merge of the spill, whatever order the listed ones lie in; and the spill is the sum of
+  // the others, the same words whatever order those arrive in. Which fragments fall past the bound is the arrival order's: another order lists others.
   for (const samples of [4, 9])
     for (const over of [1, 44, 5000]) {
       // Every fragment past the bound: 256 listed and `over` spilled, not always the same dozen.
