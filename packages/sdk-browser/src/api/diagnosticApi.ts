@@ -3,6 +3,7 @@ import {
   type DiagnosticCapability,
   type DiagnosticMode,
 } from '../../../sdk-core/src/diagnostic/views.ts'
+import { renamed } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { MeshEdges } from '../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { hlodCellView, type HlodCellView } from '../geometry/hlod/hlodCellView.ts'
@@ -36,8 +37,10 @@ export function createExplorerDiagnosticApi(inputs: Inputs) {
   const { check, engine, setMode, setHlodCell } = inputs
   return {
     /** Shows the view mode `mode`; a mode the engine does not declare, or one not available here,
-     *  is refused with why (`diagnosticRefusal`), the view keeping the mode it had. */
-    setDiagnostic(mode: DiagnosticMode) {
+     *  is refused with why (`diagnosticRefusal`), the view keeping the mode it had. One named as it
+     *  was before it was renamed is shown under its new name. */
+    setDiagnostic(given: DiagnosticMode) {
+      const mode = renamed('diagnosticMode', given)
       check()
       const refusal = diagnosticRefusal(mode)
       if (refusal) throw new Error(refusal)
