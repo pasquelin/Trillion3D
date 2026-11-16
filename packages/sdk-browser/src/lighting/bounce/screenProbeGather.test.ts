@@ -52,7 +52,7 @@ test('the rays move the surface where the camera and its own motion put it, and 
   )
   assert.match(
     rays,
-    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf=spRayPdf\(index,t,lit,share,kept\.mover\);/,
+    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf=spRayPdf\(index,t,ray,lit,share,kept\.mover\);/,
   )
   assert.match(
     rays,

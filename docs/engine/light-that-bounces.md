@@ -163,6 +163,14 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   pixels across the edge read the probe within their plane's tolerance (`spBehind`), so a tall box's
   lit side bled into its dark front, at rest. The scene stage answers it from its start a bias off
   along the normal and the ray: past a convex edge within that bias, the surface elsewhere.
+- No probe ray goes below the horizon of every pixel the probe stands for (`spPdfWanted`, #1598):
+  the nine coefficients of the pixels' cosine lobes spill under a pixel's horizon, a fifth of the
+  sphere on a flat face at the 0.005 least probability. The screen data keeps a ball round the
+  pixels' normals (mean rounded to halves, farthest normal rounded up; two where one asks every
+  direction); a texel whose ray this image lies below its horizon gets no probability, and its
+  place goes to the most probable rays. Every normal lies in the ball, so nothing a pixel asks is
+  cut; on a flat face the cut is its horizon. Across an edge the ball keeps more, and those rays
+  go to the scene stage (above).
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReachBiased`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
