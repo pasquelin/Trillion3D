@@ -128,6 +128,31 @@ test('the cube chart lays the count of cubes asked, up and down, the camera back
   assert.equal(world.scene.children.length, room + 25)
 })
 
+// Mutants: the `turnedAt` guard removed (`if (time === turnedAt) return`), red on the turn a paused
+// frame leaves standing; `turnedAt = NaN` left out of `lay`, red on the cube a new count adds, which
+// stays unturned.
+test('the cube chart writes no turn on a paused clock, and turns the cubes a new count adds', async (t) => {
+  freshPanels(t)
+  const { world, dressed: chartWorld } = await dressed(t, cube)
+  const room = world.scene.children.length
+  controls(cube.controls ?? {}, chartWorld.onChange)
+  const cubes = () => world.scene.children.slice(room)
+  pressControl('count', 2)
+  for (let tick = 0; tick < 3; tick++) world.render()
+  const turn = cubes()[0]!.rotation.y
+  assert.ok(turn > 0, 'the cubes turn with the clock')
+  pressControl('pause', true)
+  world.render()
+  // A sentinel no turn of the clock can be: a paused frame that writes the turn again overwrites it.
+  cubes()[0]!.rotation.y = 99
+  world.render()
+  assert.equal(cubes()[0]!.rotation.y, 99, 'paused, no turn is written again')
+  pressControl('count', 3)
+  world.render()
+  assert.equal(cubes()[0]!.rotation.y, turn, 'a new count turns them at the next frame')
+  assert.equal(cubes()[2]!.rotation.y, turn, 'the cube it adds turns with the others')
+})
+
 // Mutant: the player placing the pose of the motion's start whatever the time, red on the place.
 test('the page’s controls play the chosen motion and speed at the world’s time, and the pause stands it', async (t) => {
   freshPanels(t)

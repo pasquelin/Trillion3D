@@ -7,6 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { isGhost, type ChartBox } from './chart.ts'
+import { ROOM_WALK } from './bounceWalks.ts'
 import { colourOf, COLOUR_BOUNCES, dressed, hueOf } from './charts.fixture.ts'
 
 /** Whether two boxes share a point. */
@@ -44,4 +45,17 @@ test('each colour bounce chart walks its own mover, its hue showing off it', asy
     for (const shows of walk.showsAt!)
       assert.ok(!meet(shows, boxes(rest)[0]!), `${id}: its hue shows off the mover`)
   }
+})
+
+// Mutant: the side walls filtered by the mover's centre (`side` within a metre of `x`) instead of
+// its edges, red at x = -1.1: its edge, 0.3 m of half width out, is within the tint's metre of the
+// red wall's face at -2.2 while its centre is not.
+test('the room’s walk holds a side wall only where the mover’s edge is within the tint of it', () => {
+  /** The boxes of the walk that are a face at x = `side`: a side wall's, a thin box on it. */
+  const wallsAt = (x: number, side: number) =>
+    ROOM_WALK.boxes(x).filter(({ centre, half }) => centre[0] === side && half[0] < 0.01)
+  assert.equal(wallsAt(-1.1, -2.2).length, 1, 'the red wall, its tint reaching the mover’s edge')
+  assert.equal(wallsAt(-0.85, -2.2).length, 0, 'the edge 1.15 m from the red wall: out of reach')
+  assert.equal(wallsAt(0, -2.2).length, 0, 'at the middle: no red wall')
+  assert.equal(wallsAt(0, 2.2).length, 0, 'at the middle: no green wall')
 })
