@@ -124,6 +124,20 @@ test('a deforming source that joins a session left at rest with its module on de
   assert.equal(session.deformation().still, false)
 })
 
+test('a growth switched off while its code comes builds nothing', async () => {
+  const gpu = fakeDevice()
+  const gate = { drawn: true }
+  const session = sessionOf(gpu.device, gate, [still()])
+  await session.prepared()
+  const made = () => [gpu.computePipelines.length, gpu.buffers.length]
+  const before = made()
+  const joining = { pages: [morphed()], world: {} }
+  const growing = prepareDeformationGrowth(session.rt as never, gpu.device, [joining] as never, [])
+  gate.drawn = false
+  await growing
+  assert.deepEqual(made(), before)
+})
+
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
   const { device } = fakeDevice()
   const session = sessionOf(device, { drawn: true }, [morphed(), morphed()])
