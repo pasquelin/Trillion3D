@@ -17,7 +17,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { litSession, servedFamily, sunAnd, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
 import { usableGraphSlot } from '../../lighting/lightFunction/graphSlot.ts'
-import { usableDecalProgram } from '../../modules/decals/decalProgram.ts'
+import { usableDecalProgram } from '../../modules/decals/kit.fixture.ts'
 
 /** The code the test serves for the family: the engine's own. */
 const graphCode = () => import('./graphCode.ts')

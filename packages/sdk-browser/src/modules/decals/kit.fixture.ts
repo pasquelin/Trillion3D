@@ -3,7 +3,7 @@
 // its code loaded by its family, for the tests of its row of the pass slots.
 import { families } from '../../session/host/families.ts'
 
-export { decalProgramOf, type DecalProgram } from './decalProgram.ts'
+export { decalProgramOf, usableDecalProgram, type DecalProgram } from './decalProgram.ts'
 
 /** The decals' code, loaded by the `decals` family itself (`session/host/families.ts`), its loader
  *  taken as the kit loads, before a test serves the family its own (`servedFamily`): the code its
