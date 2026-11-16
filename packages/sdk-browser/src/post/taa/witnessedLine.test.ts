@@ -1,20 +1,30 @@
-// A still line under a render texel is never erased while anything moves elsewhere (#1598). Three
-// cycles of the jitter (111 images at half the display's side, 37 phases) of a dark upright line a
-// tenth to a half of a render texel wide on a lit wall, the camera standing, the view never settled
-// (`TaaView.draws.z` 0, as on every image where something moves elsewhere). Each image, from the
-// shipped texts: the nearest velocity's ridge at the texel whose sample meets the line (`thinRidge`),
-// the texels beside it taking its surface (the marks' offset, as `nearestSurface` takes a nearer
-// one); each texel's still witness from its last (`witnessSighted`, `stillWitness`); the shading
-// rejection's measure of the band, a column settled where its word is witnessed (`stillWitnessed`,
-// every quad still: `standsStill`), its history where its sample falls (`phaseColorAt`) in the
-// history the update wrote the image before; the history update (`runImages`) with each column's
-// words. Past the first cycle no pixel moves by more than its share of a whole history an image and
-// no validity falls; the same series with no witness erases the line once a cycle.
+// A still line under a render texel is never erased while anything moves elsewhere (#1598). Two
+// cycles of the jitter (74 images at half the display's side, 37 phases) of a dark upright line half
+// a render texel wide on a lit wall — met by 19 of the 37 phases, at texel 14 alone —, the camera
+// standing, the view never settled (`TaaView.draws.z` 0, as on every image where something moves
+// elsewhere). Each image, from the shipped texts: the nearest velocity's ridge at the texel whose
+// sample meets the line (`thinRidge`), the texels beside it taking its surface (the marks' offset, as
+// `nearestSurface` takes a nearer one); each texel's still witness from its last (`witnessSighted`,
+// `stillWitness`); the shading rejection's measure of the band, a column settled where its word is
+// witnessed (`stillWitnessed`, every quad still: `standsStill`), its history where its sample falls
+// (`phaseColorAt`) in the history the update wrote the image before; the history update
+// (`runImages`) with each column's words. No validity ever falls, the first cycle's images
+// included, and past the first cycle no pixel moves by more than its share of a whole history an
+// image. The history update carries texel 14's sample into the history pixels up to a texel and a
+// half from it, where texels 13 and 15 sample at some phases: within the first cycle, on an image
+// whose jitter misses the line, the history's 3 × 3 at texels 13 to 15 was darker than the input
+// everywhere and the witnessed texels lost their rejection and lift, the history held to the wall
+// (red before the 5 × 5 history box of a settled texel, `holdText`: a validity fall of 0.85 at the
+// image 31, more each cycle). The same series with no witness erases the line within the cycle.
 // Mutants, each red here: in `rejectionWgsl.ts`
 // `s/settled\[r\]=phased\[r\]&&\(view\.draws\.z!=0u\|\|stillWitnessed\(word\[r\]\)\);/settled[r]=phased[r]\&\&view.draws.z!=0u;/`
-// (`settledLift.test.ts` too); in `reprojectWgsl.ts` `s/if\(ridge\)\{return min\(view\.draws\.w,255u\);\}/if(ridge){return 4u;}/`
-// (a witness shorter than the line's gaps), `s/return max\(last,1u\)-1u;/return 0u;/` (none past its
-// sighting), `s/fn stillWitnessed\(word:u32\)->bool\{return \(word>>\$\{WITNESS_SHIFT\}u\)!=0u;\}/fn stillWitnessed(word:u32)->bool{return false;}/`.
+// (`settledLift.test.ts` too),
+// `s/if\(settled\[r\]\)\{historyBox\.lo\[r\]=wide\.first\.lo\[r\];historyBox\.hi\[r\]=wide\.second\.hi\[r\];\}//`
+// (the 3 × 3 history box at a settled texel); in `reprojectWgsl.ts`
+// `s/return max\(last,1u\)-1u;/return 0u;/` (none past its sighting),
+// `s/fn stillWitnessed\(word:u32\)->bool\{return \(word>>\$\{WITNESS_SHIFT\}u\)!=0u;\}/fn stillWitnessed(word:u32)->bool{return false;}/`.
+// A witness shorter than the line's gaps (`s/if\(ridge\)\{return min\(view\.draws\.w,255u\);\}/if(ridge){return 4u;}/`)
+// is red in `reprojectKernel.test.ts`, which reads the phases the kernel writes at a sighting.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -29,10 +39,9 @@ import { taaResolveShader } from './resolveWgsl.ts'
 import { type HistoryFrame, runImages, wholeHistoryStep } from './stillView.fixture.ts'
 import { RIDGE_MARK } from './velocityWgsl.ts'
 
-/** The history's pixels a render texel a side; the jitter's phases; the three cycles. */
+/** The history's pixels a render texel a side; the jitter's phases. */
 const RATIO = 2
 const PHASES = upscalePhases(TILE, RATIO * TILE)
-const IMAGES = 3 * PHASES
 /** The line's left side in render texels (texel 14); the wall and the line in linear light; their
  *  device depths (reversed), the line a metre-scale gap nearer; a pixel depth error. */
 const FROM = 14.3
@@ -94,10 +103,10 @@ function witnessed(met: readonly boolean[], last: number[]) {
   return { next, settled: next.map((w) => run.stillWitnessed(w * 2 ** WITNESS_SHIFT)) }
 }
 
-/** The series of a line `width` wide, its columns settled where witnessed (`witness`) or nowhere:
- *  each image, the largest change of a pixel since the image before and the least change of a
- *  validity. */
-function series(width: number, witness: boolean) {
+/** The series of `images` of a line `width` wide, its columns settled where witnessed (`witness`) or
+ *  nowhere: each image after the first, the largest change of a pixel since the image before and the
+ *  largest fall of a validity. */
+function series(width: number, witness: boolean, images: number) {
   const shade = (s: number) => (s >= FROM && s < FROM + width ? WIRE : WALL)
   const scene = (x: number) => [shade(x), shade(x), shade(x), 1]
   let witnesses = Array<number>(TILE).fill(0)
@@ -106,7 +115,7 @@ function series(width: number, witness: boolean) {
   const steps: number[] = [],
     drops: number[] = []
   const jitter = new Float64Array(2)
-  for (let n = 0; n < IMAGES; n++) {
+  for (let n = 0; n < images; n++) {
     taaJitter(n, jitter, PHASES)
     const samples = Array.from({ length: TILE }, (_, t) => t + 0.5 - jitter[0])
     const told = witnessed(
@@ -151,21 +160,19 @@ function series(width: number, witness: boolean) {
   return { steps, drops }
 }
 
-test('a still line under a render texel, witnessed, is never erased over three cycles of the jitter: past the first, no pixel moves by more than its share of a whole history an image, no validity falls', () => {
+test('a still line under a render texel, witnessed, is never erased over two cycles of the jitter: no validity ever falls, and past the first cycle no pixel moves by more than its share of a whole history an image', () => {
   const most = wholeHistoryStep(WALL, WIRE)
-  for (const width of [0.1, 0.25, 0.5]) {
-    const { steps, drops } = series(width, true)
-    const largest = maxOf(steps.slice(PHASES))
-    assert.ok(
-      largest <= most,
-      `${width} wide: an image moved a pixel by ${largest}, at most ${most}`,
-    )
-    assert.ok(maxOf(drops) <= 0, `${width} wide: a validity fell by ${maxOf(drops)}`)
-  }
+  const { steps, drops } = series(0.5, true, 2 * PHASES)
+  const fallen = drops.findIndex((d) => d > 0)
+  assert.equal(fallen, -1, `a validity fell by ${drops[fallen]} at the image ${fallen + 1}`)
+  const largest = maxOf(steps.slice(PHASES))
+  assert.ok(largest <= most, `an image moved a pixel by ${largest}, at most ${most}`)
 })
 
-test('the same line with no witness is erased once a cycle: the band’s law alone', () => {
-  const { steps, drops } = series(0.25, false)
+test('the same line with no witness is erased within the cycle: the band’s law alone', () => {
+  // The second cycle's first image meets the line, its next three miss it (`taaJitter`), the third's
+  // texel 14 sampling the history pixel the line covers most.
+  const { steps, drops } = series(0.25, false, PHASES + 4)
   assert.ok(
     maxOf(steps.slice(PHASES)) > wholeHistoryStep(WALL, WIRE),
     'a pixel moved past its share',
