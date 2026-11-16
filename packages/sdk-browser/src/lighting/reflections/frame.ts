@@ -7,7 +7,6 @@ import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
-import { surfaceCacheLightOf } from '../surfaceCache/light.ts'
 import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage } from './litImage.ts'
@@ -211,12 +210,7 @@ export function stageReflections(
   if (gpu.surfaces) gpu.targetBytes += reflection.follow(gpu.surfaces.closures)
   // The kernels follow the format the surface cache's final light is stored in (the traced
   // reflections' code: none while it is absent or its module off).
-  reflectionsCode(rt)?.followReflectionLight(
-    vis,
-    reflection.device,
-    rt.setup.reflectionStatistics,
-    surfaceCacheLightOf(rt, reflection.device),
-  )
+  reflectionsCode(rt)?.followReflectionLight(rt, reflection.device)
   // What a ray may spend and which stages run, from the session's settings (`settings.ts`): the `'off'` level traces nothing.
   const settings = reflection.settings(rt.context, waterFrontOf(rt))
   // The look of the light a surface reflects, which the lighting's passes read in the view whether this image traces or not.

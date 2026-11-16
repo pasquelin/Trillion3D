@@ -95,6 +95,15 @@ const KERNELS_LABEL = 'Trillion3D reflection trace kernels'
  *  they landed or were refused. */
 const kernelsAsked = new WeakSet<object>()
 
+/** The format of the surface cache's final light each session's kernels were refused for
+ *  (`askReflectionKernels`): not asked again for it — a device that cannot run the trace refuses it
+ *  at every ask — until the format moves or the module starts again (`forgetRefusedKernels`). */
+const kernelsRefused = new WeakMap<object, LightAtlasFormat>()
+
+/** What a session is told of the trace's kernels its device refused, once each refusal
+ *  (`rt.diag`): its images trace nothing meanwhile. */
+const KERNELS_REFUSED = 'reflection-kernels-refused'
+
 /**
  * The trace's kernels of the session `rt` asked of `device` where it holds none
  * (`vis.reflectionPipelines`) and its image would trace the reflections (`reflectionKernelsWanted`): the traced reflections' row's ask (`PassSlotCode.ask`), at each frame's
@@ -106,45 +115,60 @@ const kernelsAsked = new WeakSet<object>()
  * settings read `reflectionQuality: 'off'` until they landed, `reflectionsTraceReady`), the compile a
  * program swapped in (`trackSwapped`), and its landing, told once, draws the view again, traced
  * (`CAUSE.programLanded`). A refusal (`WEBGPU_REFLECTIONS_UNAVAILABLE`, a device that cannot run the
- * trace) after the preparation leaves the view staged and traced by none, and the next ask asks them
- * again.
+ * trace) after the preparation leaves the view staged and traced by none, told once (`rt.diag`), and
+ * is kept (`kernelsRefused`): no ask compiles them again until the format of the surface cache's
+ * final light moves or the module starts again.
  */
 export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   if (vis.reflectionPipelines || kernelsAsked.has(vis) || !reflectionKernelsWanted(rt)) return
+  const light = surfaceCacheLightOf(rt, device)
+  if (kernelsRefused.get(vis) === light) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
-  const made = sessionKernels(rt, device).then(
+  const made = sessionKernels(rt, device, light).then(
     (kernels) => {
+      kernelsRefused.delete(vis)
       vis.reflectionPipelines ??= kernels
       if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
-    () => void kernelsAsked.delete(vis),
+    (error: unknown) => {
+      kernelsAsked.delete(vis)
+      kernelsRefused.set(vis, light)
+      rt.diag.diagnosticFailure(KERNELS_REFUSED, error)
+    },
   )
   if (swapped) trackSwapped(device, made, KERNELS_LABEL)
   else track(device, made, true, KERNELS_LABEL)
 }
 
-/** The format each view's kernels were last asked for (`followReflectionLight`). */
+/** The format each session's kernels were last asked for, while it is another than the one held
+ *  (`followReflectionLight`): one refused stays, so it is not asked again until the format moves. */
 const askedLight = new WeakMap<object, LightAtlasFormat>()
 
+/** The refusals of the kernels of the session whose visibility state is `vis` forgotten — the traced
+ *  reflections module's stop (`releaseReflections`) —: its next start asks them again. */
+export function forgetRefusedKernels(vis: object) {
+  kernelsRefused.delete(vis)
+  askedLight.delete(vis)
+}
+
 /**
- * The kernels of `vis` follow the format `wanted` the surface cache's final light is stored in: those held are for another, so the kernels of `wanted` are asked of
- * the device, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no card.
+ * The kernels of the session `rt` follow the format the surface cache's final light is stored in (`wanted`): those held are for another, so the kernels of `wanted`
+ * are asked of `device`, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no card.
+ * A refusal is told once (`rt.diag`) and kept: the kernels of that format are not asked again until the format moves.
  */
-export function followReflectionLight(
-  vis: { reflectionPipelines: ReflectionPipelines | undefined },
-  device: GPUDevice,
-  statistics: boolean,
-  wanted: LightAtlasFormat,
-) {
-  if (!vis.reflectionPipelines || vis.reflectionPipelines.light === wanted) return
+export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { vis } = rt
+  const wanted = surfaceCacheLightOf(rt, device)
+  if (!vis.reflectionPipelines) return
+  if (vis.reflectionPipelines.light === wanted) return void askedLight.delete(vis)
   if (askedLight.get(vis) === wanted) return
   askedLight.set(vis, wanted)
-  createReflectionPipelines(device, statistics, wanted).then(
+  sessionKernels(rt, device, wanted).then(
     (next) => {
-      if (next && askedLight.get(vis) === wanted) vis.reflectionPipelines = next
+      if (askedLight.get(vis) === wanted) vis.reflectionPipelines = next
     },
-    () => askedLight.delete(vis),
+    (error: unknown) => rt.diag.diagnosticFailure(KERNELS_REFUSED, error),
   )
 }

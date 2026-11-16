@@ -1608,7 +1608,10 @@ compile side by side with the visibility programs as they did: a device that can
 the preparation; a session prepared while the module is off reads none. Where the preparation did not
 make them — the module turned on, or its code arrived, after the pyramid — they are the code's ask
 (`askReflectionKernels`, `PassSlotCode.ask`), at each entry and once more at the preparation's end:
-before the first image the frames wait for them; after it no frame waits. Until the code is held
+before the first image the frames wait for them; after it no frame waits. A device that refuses
+them then is told once to the session (`reflection-kernels-refused`) and the refusal kept: no ask
+compiles them again — nor does the following of the light format, its own kept the same way — until
+the format of the surface cache's final light moves or the module starts again. Until the code is held
 and the kernels landed, the one reader of the session's views resolves the settings as
 `reflectionQuality: 'off'` as well (`reflectionsTraceReady`, read with the module's word): the
 image of the module off, never a view lit from a reflection no ray traced, then the trace swapped
