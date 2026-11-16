@@ -46,9 +46,10 @@ export interface FakeDevice {
   map?: () => Promise<void>
 }
 
-/** A device that runs no shader, counting the chunks submitted and what it made that was freed. */
+/** A device that runs no shader, counting the chunks submitted and what it made that was freed, and keeping the points written to it:
+ *  the array, the first float and the floats. */
 export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
-  const seen = { submits: 0, destroyed: 0 }
+  const seen = { submits: 0, destroyed: 0, points: [] as [Float32Array, number, number][] }
   let voxels = 0
   const pass = {
     setPipeline() {},
@@ -91,14 +92,22 @@ export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
       copyBufferToBuffer() {},
       finish: () => ({}),
     }),
-    queue: { writeBuffer() {}, submit: () => void seen.submits++ },
+    queue: {
+      writeBuffer(_: unknown, __: number, data: ArrayBufferView, first: number, size: number) {
+        if (data instanceof Float32Array) seen.points.push([data, first, size])
+      },
+      submit: () => void seen.submits++,
+    },
   }
   return { gpu: gpu as unknown as GPUDevice, seen }
 }
 
-/** A job of `count` voxels whose points are none of the test's concern. */
-export const job = (count: number) =>
-  ({ words: new Uint32Array(4), doubt: 0, mips: [], count, fill() {} }) as unknown as VoxelJob
+/** A job of `count` voxels, its points all zeros. */
+export const job = (count: number): VoxelJob => ({
+  words: new Uint32Array(4),
+  count,
+  points: new Float32Array(4 * count),
+})
 
 /** Lets every promise the kernel waits on that can go, go. */
 export const settle = () => new Promise((resolve) => setImmediate(resolve))

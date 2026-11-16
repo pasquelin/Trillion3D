@@ -46,26 +46,28 @@ export interface Doubtful {
   readonly settled?: number
 }
 
-/** What the kernel measures: the scene as it reads it, the voxels to measure, and the doubt in the scene's units. */
+/** What the kernel measures: the scene as it reads it and the voxels to measure. */
 export interface VoxelJob {
   /** The scene words (`pack`). */
   readonly words: Uint32Array<ArrayBuffer>
-  /** The doubt in the scene's units, and the mips the voxels lie in. */
-  readonly doubt: number
-  readonly mips: readonly MipGrid[]
   /** The voxels, a brick's after another's. */
   readonly count: number
-  /** Writes the points of voxels `first` to `first + count` into `items`: four floats each, the position about the scene's origin and
-   *  the mip. */
-  fill(first: number, count: number, items: Float32Array): void
-  /** The echo of the point of voxel `at`: what the kernel's second word holds if it measured that point. */
-  echoOf(at: number): number
-  /** The mip a voxel lies in. */
+  /** Their points, four floats each: the position about the scene's origin, then the mip. */
+  readonly points: Float32Array<ArrayBuffer>
+}
+
+/** What the kernel's results are read by (`landVoxels`): the doubt in the scene's units, the mips the voxels lie in, the mip of voxel
+ *  `at`, and the echo of its point — what the kernel's second word holds if it measured that point. */
+export interface VoxelReader {
+  readonly doubt: number
+  readonly mips: readonly MipGrid[]
   mipOf(at: number): number
+  echoOf(at: number): number
 }
 
 /** A device that measures a job: calls `land` with each run of results in turn, two words a voxel, the distance's bits then the second
- *  word (back faces met, echo, `DOUBTFUL`), the runs covering the job's voxels in order. */
+ *  word (back faces met, echo, `DOUBTFUL`), the runs covering the job's voxels in order; a run is the device's for the call alone, and
+ *  `land` copies what it keeps. */
 export type VoxelKernel = (
   job: VoxelJob,
   land: (first: number, results: Uint32Array) => void,
@@ -81,14 +83,15 @@ const SHIFT = DISTANCE_FIELD_KERNEL_ECHO_SHIFT
 const ECHO_MASK = DISTANCE_FIELD_KERNEL_ECHO_MASK
 const DOUBTFUL = DISTANCE_FIELD_KERNEL_DOUBTFUL
 
-/** The echo of a point from `bits`, its four floats' bits, mixed, as the kernel forms it from the point it read (`second` of
- *  `field.wgsl`), so a value measured at another point, or written at another voxel's place, is never taken. */
-function echoOfBits(bits: Uint32Array) {
+/** @internal The echo of the point whose four floats' bits start at `k` of `bits`, mixed, as the kernel forms it from the point it read
+ *  (`second` of `field.wgsl`), so a value measured at another point, or written at another voxel's place, is never taken. Read by name
+ *  by `distanceFieldGpu.fixture.ts`, whose kernel echoes the points it is sent. */
+export function echoOfBits(bits: Uint32Array, k = 0) {
   const mixed =
-    (Math.imul(bits[0], 0x9e3779b1) ^
-      Math.imul(bits[1], 0x85ebca77) ^
-      Math.imul(bits[2], 0xc2b2ae3d) ^
-      Math.imul(bits[3], 0x27d4eb2f)) >>>
+    (Math.imul(bits[k], 0x9e3779b1) ^
+      Math.imul(bits[k + 1], 0x85ebca77) ^
+      Math.imul(bits[k + 2], 0xc2b2ae3d) ^
+      Math.imul(bits[k + 3], 0x27d4eb2f)) >>>
     0
   return ((mixed ^ (mixed >>> 15)) >>> 0) & ECHO_MASK
 }
@@ -171,7 +174,23 @@ function packTriangles(
   }
 }
 
-/** The scene words about `origin`, for the voxels of `mips` along `directions` (three numbers each), and the doubt in the scene's units. */
+/** The centre of the box of `scene`, which the scene's words and the voxels' points are taken about. */
+const originOf = (scene: Scene) =>
+  [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k])) as Vec3
+
+/** The corners of `scene`'s triangles and the volumes of `mips` about `origin` in single precision, the largest corner's size, and the
+ *  doubt in the scene's units: a share of the largest coordinate the kernel rounds. */
+function roundedAbout(scene: Scene, mips: readonly MipGrid[], origin: Vec3) {
+  const corners = Float32Array.from(scene.tree.triangles, (v, k) => v - origin[k % 3])
+  const volumes = mips.flatMap((mip) =>
+    volumeOf(mip).flatMap((corner) => corner.map((v, k) => f(v - origin[k]))),
+  )
+  const largestCorner = corners.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+  const largest = volumes.reduce((m, x) => Math.max(m, Math.abs(x)), largestCorner)
+  return { corners, volumes, largestCorner, doubt: f(DISTANCE_FIELD_KERNEL_DOUBT * largest) }
+}
+
+/** The scene words about `origin`, for the voxels of `mips` along `directions` (three numbers each), the doubt among them. */
 function pack(scene: Scene, mips: readonly MipGrid[], directions: Float64Array, origin: Vec3) {
   const { tree } = scene
   const depth = depthOf(tree)
@@ -182,13 +201,7 @@ function pack(scene: Scene, mips: readonly MipGrid[], directions: Float64Array, 
   const nodes = tree.left.length
   const triangles = tree.triangles.length / 9
   const rays = directions.length / 3
-  const corners = Float32Array.from(tree.triangles, (v, k) => v - origin[k % 3])
-  const volumes = mips.flatMap((mip) =>
-    volumeOf(mip).flatMap((corner) => corner.map((v, k) => f(v - origin[k]))),
-  )
-  const largestCorner = corners.reduce((m, x) => Math.max(m, Math.abs(x)), 0)
-  const largest = volumes.reduce((m, x) => Math.max(m, Math.abs(x)), largestCorner)
-  const doubt = f(DISTANCE_FIELD_KERNEL_DOUBT * largest)
+  const { corners, volumes, largestCorner, doubt } = roundedAbout(scene, mips, origin)
   const headWords = DISTANCE_FIELD_KERNEL_HEAD_WORDS
   const volumeWords = 4 * DISTANCE_FIELD_KERNEL_MIP_RECORDS
   const mipsAt = headWords
@@ -220,42 +233,24 @@ function pack(scene: Scene, mips: readonly MipGrid[], directions: Float64Array, 
   words.set([nodesAt / 4, trianglesAt / 4, nodes, enoughBackFaces(scene, rays)], 0)
   words.set([rays, raysAt / 4, mipsAt / 4], 4)
   floats[7] = doubt
-  return { words, doubt }
+  return words
 }
 
-/** What the kernel is sent and what its results are read by, as plain data a worker makes and the page's thread takes: the scene words,
- *  the doubt, the centre the points are taken about, the bricks to measure and the mips they lie in. */
+/** What the kernel is sent, as plain data a worker makes and the page's thread takes, its buffers transferred: the scene words, and the
+ *  points of the voxels it measures, four floats each (`VoxelJob.points`) — made in the worker, so the page's thread writes a chunk's
+ *  points to the device as they are, where it made them, 0.1 µs a voxel with taking the results (#1598). */
 export interface PreparedField {
   readonly words: Uint32Array<ArrayBuffer>
-  readonly doubt: number
-  readonly origin: Vec3
-  readonly touched: readonly Touched[]
-  readonly mips: readonly MipGrid[]
+  readonly points: Float32Array<ArrayBuffer>
 }
 
-/** The scene of the voxels of the bricks `touched` of `mips` measured against `scene` along `directions`, packed about the centre of its
- *  box. A `VoxelKernelRefused` for a tree the walk would not hold or too many rays for a voxel's echo. */
-export function prepareField(
-  scene: Scene,
-  mips: readonly MipGrid[],
-  directions: Float64Array,
-  touched: readonly Touched[],
-): PreparedField {
-  if (directions.length / 3 >= 1 << SHIFT)
-    throw new VoxelKernelRefused(`${directions.length / 3} rays leave no room for a voxel's echo`)
-  const origin = [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k])) as Vec3
-  return { ...pack(scene, mips, directions, origin), origin, touched, mips }
-}
-
-/** The job `prepared` names: its points made on demand, a run at a time. */
-export function voxelJobOf({ words, doubt, origin, touched, mips }: PreparedField): VoxelJob {
-  // The brick the last voxel was in, and its frame: a batch may start or end mid-brick, and a brick's frame is made once.
+/** Writes the point of voxel `at` of the bricks `touched` of `mips` into `into` from `k`: its position about `origin`, then its mip. The
+ *  brick the last voxel was in is held, and its frame: a run may start or end mid-brick, and a brick's frame is made once. */
+function pointWriter(touched: readonly Touched[], mips: readonly MipGrid[], origin: Vec3) {
   let held = -1
   let frame: Frame
   const position: Vec3 = [0, 0, 0]
-  const point = new Float32Array(4)
-  const pointBits = new Uint32Array(point.buffer)
-  const pointOf = (at: number, into: Float32Array, k: number) => {
+  return (at: number, into: Float32Array, k: number) => {
     const brick = Math.floor(at / BRICK_VOXELS)
     if (brick !== held) {
       const { mip, rank } = touched[brick]
@@ -266,19 +261,51 @@ export function voxelJobOf({ words, doubt, origin, touched, mips }: PreparedFiel
     for (let a = 0; a < 3; a++) into[k + a] = position[a] - origin[a]
     into[k + 3] = touched[brick].mip
   }
+}
+
+/** The scene of the voxels of the bricks `touched` of `mips` measured against `scene` along `directions`, packed about the centre of its
+ *  box, and their points. A `VoxelKernelRefused` for a tree the walk would not hold or too many rays for a voxel's echo. */
+export function prepareField(
+  scene: Scene,
+  mips: readonly MipGrid[],
+  directions: Float64Array,
+  touched: readonly Touched[],
+): PreparedField {
+  if (directions.length / 3 >= 1 << SHIFT)
+    throw new VoxelKernelRefused(`${directions.length / 3} rays leave no room for a voxel's echo`)
+  const origin = originOf(scene)
+  const points = new Float32Array(4 * touched.length * BRICK_VOXELS)
+  const pointOf = pointWriter(touched, mips, origin)
+  for (let at = 0; at < points.length / 4; at++) pointOf(at, points, 4 * at)
+  return { words: pack(scene, mips, directions, origin), points }
+}
+
+/** The job `prepared` names. */
+export const voxelJobOf = ({ words, points }: PreparedField): VoxelJob => ({
+  words,
+  points,
+  count: points.length / 4,
+})
+
+/** What reads the results of the voxels of the bricks `touched` of `mips` measured against `scene` (`prepareField`): the doubt its words
+ *  hold, and the echo of a voxel's point made again as it was — where the results land, off the page's thread (`finishDistanceField`). */
+export function voxelReaderOf(
+  scene: Scene,
+  mips: readonly MipGrid[],
+  touched: readonly Touched[],
+): VoxelReader {
+  const origin = originOf(scene)
+  const pointOf = pointWriter(touched, mips, origin)
+  const point = new Float32Array(4)
+  const pointBits = new Uint32Array(point.buffer)
   return {
-    words,
-    doubt,
+    doubt: roundedAbout(scene, mips, origin).doubt,
     mips,
-    count: touched.length * BRICK_VOXELS,
-    fill(first, count, items) {
-      for (let voxel = 0; voxel < count; voxel++) pointOf(first + voxel, items, 4 * voxel)
-    },
+    mipOf: (at) => touched[Math.floor(at / BRICK_VOXELS)].mip,
     echoOf(at) {
       pointOf(at, point, 0)
       return echoOfBits(pointBits)
     },
-    mipOf: (at) => touched[Math.floor(at / BRICK_VOXELS)].mip,
   }
 }
 
@@ -295,46 +322,32 @@ function nearAStep(mip: MipGrid, distance: number, doubt: number) {
  *  `doubtful`: one the kernel marked doubtful, one it dropped (its value is still all ones: no number, `DOUBTFUL` set), one measured at
  *  another point or written at another's place (its echo is not the point's), one whose distance lies near a step of its byte. */
 export function landVoxels(
-  job: VoxelJob,
+  reader: VoxelReader,
   first: number,
   results: Uint32Array,
   into: { voxels: Uint8Array; doubtful: Doubtful[] },
 ) {
   for (let k = 0; k < results.length / 2; k++) {
     const at = first + k
-    const mip = job.mips[job.mipOf(at)]
+    const mip = reader.mips[reader.mipOf(at)]
     BITS[0] = results[2 * k]
     const distance = FLOATS[0]
     const second = results[2 * k + 1]
     const settled =
       (second & DOUBTFUL) === 0 &&
       Number.isFinite(distance) &&
-      ((second >>> SHIFT) & ECHO_MASK) === job.echoOf(at)
-    if (!settled || nearAStep(mip, distance, job.doubt))
+      ((second >>> SHIFT) & ECHO_MASK) === reader.echoOf(at)
+    if (!settled || nearAStep(mip, distance, reader.doubt))
       into.doubtful.push(settled ? { at, settled: distance } : { at })
     into.voxels[at] = quantise(mip, distance)
   }
 }
 
-/** The voxels the kernel measured: their bytes, and the ones to measure again. */
+/** What the kernel measured: its results for every voxel of the job in order, two words each (`VoxelKernel`), read where the field is
+ *  assembled (`landVoxels`), off the page's thread. */
 export interface Measured {
-  readonly voxels: Uint8Array<ArrayBuffer>
-  readonly doubtful: readonly Doubtful[]
+  readonly results: Uint32Array<ArrayBuffer>
 }
-
-/** `doubtful` as the two arrays a message carries (`doubtfulOf` reads them): the voxels' ranks, and the distance the GPU settled, NaN for none. */
-export function doubtfulArrays(doubtful: readonly Doubtful[]) {
-  return {
-    at: Uint32Array.from(doubtful, (d) => d.at),
-    settled: Float64Array.from(doubtful, (d) => d.settled ?? NaN),
-  }
-}
-
-/** The voxels to measure again that `doubtfulArrays` made. */
-export const doubtfulOf = (at: Uint32Array, settled: Float64Array): Doubtful[] =>
-  Array.from(at, (rank, k) =>
-    Number.isNaN(settled[k]) ? { at: rank } : { at: rank, settled: settled[k] },
-  )
 
 /** The `doubtful` voxels measured again on the CPU, in double precision, their bytes written over the GPU's in `voxels`. A voxel whose sign
  *  the GPU settled, its distance alone near a step of the bytes, needs the nearest triangle alone: its rays meet what they met on the GPU. */
