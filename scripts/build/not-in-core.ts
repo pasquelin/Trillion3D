@@ -66,7 +66,11 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     name: 'the WebGPU shadows',
     // The denoiser of the traced shadows, which the sky light's trace and the traced ambient
     // occlusion read too, stands beside them (`lighting/denoise/`).
-    under: ['sdk-browser/src/lighting/shadows/', 'sdk-browser/src/lighting/denoise/'],
+    under: [
+      'sdk-browser/src/lighting/shadows/',
+      'sdk-browser/src/modules/shadows/',
+      'sdk-browser/src/lighting/denoise/',
+    ],
     // The constants and lean size modules, which import no pass, pipeline nor other shader text:
     // the world's settings read the shadows' defaults from the constants, and the memory budget
     // the core splits at a world's creation its shadow shares from the size modules
