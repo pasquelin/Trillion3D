@@ -1,7 +1,4 @@
-import {
-  resolveSettingsInto,
-  settingsWritten,
-} from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   VOLUMETRIC_LIGHTMAP_RULES,
   type VolumetricLightmapValues,
@@ -9,7 +6,8 @@ import {
 import type { VolumetricLightmapData } from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { ledgerTentative } from '../../gpu/core/deviceLedger.ts'
-import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
+import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   createVolumetricLightmapGpu,
@@ -123,8 +121,8 @@ export function disposeVolumetricLightmap(rt: Pick<Rt, 'volumetricLightmap'>) {
 
 /** The baked light module stopped: the lightmap read let go — the reader forgotten, a read under way aborted, the layers
  *  dropped with the context's record —, its textures, view block and streamer retired with the lighting's gather target
- *  and the samples' spheres' block, destroyed at once outside a frame, where no encoder names them. Whether the session
- *  held any of it. */
+ *  and the samples' spheres' block, destroyed at once by the follow (`followAtlasModule`). Whether the session held any
+ *  of it. */
 function stopBakedLight(rt: Rt) {
   const { context, gpu } = rt
   const held = !!rt.volumetricLightmap || !!context.volumetricLightmapData
@@ -139,7 +137,6 @@ function stopBakedLight(rt: Rt) {
   if (made) retire(device, { destroy: made.dispose })
   gpu.deferred?.releaseVolumetricLight()
   disposeVolumetricLightmapVisualize(rt, device)
-  destroyRetired(device)
   return held
 }
 
@@ -150,8 +147,10 @@ function stopBakedLight(rt: Rt) {
  * again once, the next image that reads the lightmap asking its file anew and making it as a session's first does.
  * Whether its image may change: the module's life asks one then.
  */
-export function followBakedLight(rt: Rt) {
-  const changed = bakedLightRuns(rt.context) || stopBakedLight(rt)
-  if (changed) settingsWritten(rt.context)
-  return changed
-}
+export const followBakedLight = (rt: Rt) =>
+  followAtlasModule(
+    rt,
+    bakedLightRuns(rt.context),
+    () => true,
+    () => stopBakedLight(rt),
+  )
