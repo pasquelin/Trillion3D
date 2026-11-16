@@ -50,14 +50,20 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   the lit image once the hair and the translucency volume are lit, before the sky, the fog and the
   transparents (`encodeVolumeAndScattering`), the view's subsurface settings read once at the head
   of the lit image whether a code arrived or not; `overImage` over the composed image, among the debug views
-  (`encodeOverImage`), the sampled lighting's under the subsurface scattering's by the table's
-  order; `markedLayers` among the transparents' layers the sun's page marking reads, their groups
+  (`encodeOverImage`), the hair strands' under the sampled lighting's and the sampled lighting's
+  under the subsurface scattering's by the table's order; `markedLayers` among the transparents' layers the sun's page marking reads, their groups
   bound over the lights resolved ahead of it, before their front pass (`encodeMarkedLayers`), and
   `inTransparents` within the transparents, after the layers drawn under the water and before those
   drawn over it (`encodeBlend`) — at both the lights' key the transparents are lit with resolved
-  just before (`heldDirectLightResources`). A row's code chooses
+  just before (`heldDirectLightResources`); `afterToneTable` once the tone table is baked, before
+  the transparents are selected, the bounce's added stage cleared ahead of it
+  (`encodeToneAndHair`); `afterSkyTraced` once the sky lit by rays is added to the lit image, before
+  the translucency volume is built (`encodeSurfaceLighting`); `beforeLayers` once what the image
+  held back for the water is laid, before the distortion and the translucent layers (`drawLayers`),
+  and `afterLayers` once those layers are composed, before the cloud tracing's debug view
+  (`encodeBlend`). A row's code chooses
   at each of its points whether it draws there (the volumes' composition, under the transparents or
-  over them).
+  over them; the hair strands' composition, before the layers or after them).
 - `askPassSlots`, the last ask of a frame's entry (`askFramePipelines`), fetches the code of each
   row the image wants (`PassSlot.wanted`, a superset of what the code draws or writes), and has
   each row whose code arrived ask the programs its next image binds (`PassSlotCode.ask`, the
@@ -93,7 +99,9 @@ the frame reads of it while its code is absent. The renderer reads the rows thro
   while it is absent, and from its stop until it lit again, the lit passes walk the lights. What a
   code leaves the other owners (the samples the shadow maps' marking reads, the fog's volume) is a
   record of its read side, none while it is absent; what they call inside their own passes (the
-  translucency volume's cells, the hair strands' draws) it lends as it loads.
+  translucency volume's cells, the hair strands' draws the sampled lighting lends; the strands'
+  shadow over the surfaces the shadow maps' projection binds, which the strands' code lends) it
+  lends as it loads.
 - Shader text another owner's program reads, bind entries and stand-ins stay with that owner, never
   with the row, so no program changes, or waits, for a code being absent. A row's per-view state is
   kept by its code under the view's key (`viewState`, counted by `viewStateBytes`) and released with
@@ -125,7 +133,11 @@ the nearest translucent layer, its debug views), the subsurface scattering
 ([Subsurface scattering](subsurface-scattering.md)), the single-layer water
 ([Single-layer water](material-graph/single-layer-water.md): its passes and their own programs; the
 blend program's water stage, every predicate the frame reads of it and the camera's place against
-it stay in the renderer, `modules/water/engine.ts`).
+it stay in the renderer, `modules/water/engine.ts`), the hair strands (`hair/`: their visibility,
+lighting, composition, shadow over the surfaces and debug views; the words, tiles, voxels' texts
+and debug lines the renderer's own passes bind stay in it, behind their part doors, and the
+temporal pass compiles its three programs of the strands' velocity on every page, as it did, the
+frame census pinning them).
 
 ## An image that fills, cut at its fills
 
