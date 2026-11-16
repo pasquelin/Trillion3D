@@ -1,5 +1,5 @@
 // The loop's admission behind an image that missed its refresh (`interactiveFrame.ts`
-// `waitsForDevice`, `../framePace.ts` `behind`), on the quad's runtime paced five refreshes an image:
+// `waitsForDevice`, `../framePaceFlight.ts` `behind`), on the quad's runtime paced five refreshes an image:
 // drawn at refresh 0, put on the canvas at refresh 4, due on the display at refresh 5.
 import test from 'node:test'
 import assert from 'node:assert/strict'

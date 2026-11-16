@@ -22,7 +22,7 @@ import { cutAtFill, shadowsFill } from './imageCut.ts'
 import { heldFrame } from '../loop/holdMetrics.fixture.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { presentAtSlot, sendImage } from '../loop/slot.ts'
-import { createFlight } from '../framePace.ts'
+import { createFlight } from '../framePaceFlight.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -65,7 +65,7 @@ test('a cut image held for the last image’s slot leaves there from its last pa
   const loop = rt as unknown as WebgpuPagesRuntime
   // The image before owed at refresh 2, this frame drawn at refresh 1 (`presentAtSlot`), its own
   // image owed at refresh 3: its submit is held (`sendImage`). The main view's scale keeps the dues
-  // of the main images the device takes, as the loop's does (`../framePace.ts` `createFlight`).
+  // of the main images the device takes, as the loop's does (`../framePaceFlight.ts` `createFlight`).
   Object.assign(rt.views.main, { scale: { flight: createFlight() } })
   Object.assign(rt.run, { presentDue: 1.5 * HZ120, lost: false })
   Object.assign(rt.gpu, { displaySize: [1, 1] })

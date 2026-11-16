@@ -56,7 +56,7 @@ test('costs that hold read no rise nor fall about one cheaper among them, wherev
 
 test('costs that step down read a step, never a drift, while it is in the window: 37 ms to 31.84, a cost filed every 25 ms', () => {
   // An opening's costs, then the play's, lower: two levels, each held — the cost holds at the new
-  // one, no drift, whose turn to an earlier delay the pace would hold back (`framePace.ts` `turned`);
+  // one, no drift, whose turn to an earlier delay the pace would hold back (`framePaceJudge.ts` `turned`);
   // a fall all the same, the reading mixing both levels (`upward`).
   const ring = createRing(),
     trend = { slope: 0, falls: false, stepped: false, noise: 0 },

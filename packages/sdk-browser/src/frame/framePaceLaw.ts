@@ -19,7 +19,7 @@ const lacks = (room: number, need: number) => room + ROUNDING_MS < need
  *  refresh of latency for a whole refresh fewer between images, which is always more than this. */
 const LATER_GAIN = 1.03
 /** The images a second an earlier delay must show over the schedule in force for the pace to turn
- *  down to it while the costs move (`framePace.ts` `turned`): a refresh fewer between images. Under
+ *  down to it while the costs move (`framePaceJudge.ts` `turned`): a refresh fewer between images. Under
  *  it, a refresh of latency its only gain, the pace waits for costs that hold. Only that turn asks
  *  it: `better` takes an earlier delay for as many images. */
 export const EARLIER_GAIN = 1.01
