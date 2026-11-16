@@ -108,6 +108,11 @@ test('a budget that leaves no room refuses the view once, says why in the metric
     [ambientOcclusionMetrics(state())?.drawn, ambientOcclusionMetrics(state())?.why],
     [true, null],
   )
+  assert.equal(
+    ambientOcclusionMetrics(state()),
+    ambientOcclusionMetrics(state()),
+    'one record refilled at each read, none made',
+  )
   assert.equal(ambientOcclusionMetrics(undefined), undefined)
 })
 
