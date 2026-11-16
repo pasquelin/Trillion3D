@@ -8,7 +8,7 @@ import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import type { ContactBendResources } from '../contactShadow/bendTarget.ts'
 import type { LightProfileResources } from '../lightProfile/profileBindings.ts'
 import type { DeferredPlaceholders } from './setup.ts'
-import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/vsm/projection/perLightPass.ts'
 
 /** Direct-lighting contract resources the pass rereads; when absent, they are replaced. With them,
  *  the frame's key: what its program leaves out (`contractCuts.ts`). */
@@ -115,7 +115,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
    *  reads by load; written by the lighting itself (`lightPass`), absent, the stand-in. */
   volumetricLight?: GPUTextureView
   /** The shadowed local lights this image lights one by one, each from a mask of its own
-   *  (`shadowOnePassProjection` false, `../shadows/vsm/projection/perLightPass.ts`); absent, the
+   *  (`shadowOnePassProjection` false, `../../modules/shadows/vsm/projection/perLightPass.ts`); absent, the
    *  batched loop lights them from the packed mask. */
   perLight?: PerLightLights
 }

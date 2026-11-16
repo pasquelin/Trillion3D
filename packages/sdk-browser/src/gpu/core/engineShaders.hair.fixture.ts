@@ -83,7 +83,7 @@ import { vsmPixelPageMarkingWgsl } from '../../lighting/shadows/vsm/markingWgsl.
 import {
   vsmLocalsProjectionWgsl,
   vsmSunsProjectionWgsl,
-} from '../../lighting/shadows/vsm/projection/projectionWgsl.ts'
+} from '../../modules/shadows/vsm/projection/projectionWgsl.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 const COUNTS = [2, 4, 8] as const

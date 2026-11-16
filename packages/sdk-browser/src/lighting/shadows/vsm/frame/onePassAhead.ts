@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import type { PreparedPipeline } from '../../../deferred/fullscreen.ts'
-import { localsPipeline, pipelinesFor, sunsHairPass } from '../projection/projectionPipelines.ts'
+import { localsPipeline, pipelinesFor, sunsHairPass } from '../../../../modules/shadows/vsm/projection/projectionPipelines.ts'
 import type { VsmLayout } from '../layout.ts'
 import type { OnePassVariant } from './vsmAskProjection.ts'
 import { shadowsOnePass } from './vsmGates.ts'

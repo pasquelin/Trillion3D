@@ -14,8 +14,8 @@ import {
 } from '../../../deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { settledRt } from '../../../../frame/loop/hold.fixture.ts'
-import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
-import { localsPipeline, pipelinesFor, sunsPipeline } from '../projection/projectionPipelines.ts'
+import { perLightPipelinesOf } from '../../../../modules/shadows/vsm/projection/perLightPipelines.ts'
+import { localsPipeline, pipelinesFor, sunsPipeline } from '../../../../modules/shadows/vsm/projection/projectionPipelines.ts'
 import { createVsmResources } from '../resources.ts'
 import { askPerLightLights, projectsOnePass, type OnePassVariant } from './vsmAskProjection.ts'
 

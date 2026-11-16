@@ -8,10 +8,10 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
-} from '../../../deferred/compileLedger.ts'
-import { fakeHizDepth } from '../hizDepth.fixture.ts'
+} from '../../../../lighting/deferred/compileLedger.ts'
+import { fakeHizDepth } from '../../../../lighting/shadows/vsm/hizDepth.fixture.ts'
 import { beginPerLightFrame } from './perLightPass.ts'
-import { PER_LIGHT_RECORD_AT } from './perLightRecord.ts'
+import { PER_LIGHT_RECORD_AT } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
 import {
   encodeVirtualShadowProjection,
   writeVsmProjectionFrame,

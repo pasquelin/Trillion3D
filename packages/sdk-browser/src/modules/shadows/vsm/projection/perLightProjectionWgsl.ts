@@ -1,7 +1,7 @@
 /**
  * THE PER-LIGHT PROJECTION (`perLightPass.ts`), the kernel of the path `shadowOnePassProjection` false
  * takes: one shadowed local light's shadow at each pixel it reaches, the receiver's trace
- * (`../trace/receiverTraceWgsl.ts`) of that light alone, written as the light's mask itself: the square root
+ * (`../../../../lighting/shadows/vsm/trace/receiverTraceWgsl.ts`) of that light alone, written as the light's mask itself: the square root
  * of the share (a light attenuation buffer's encoding, which gives the darks more of an eight-bit channel) in
  * every channel of the light's layer of the mask. The light is the record of the dispatch
  * (`perLightRecord.ts`: its record in the view uniform, the rectangle of pixels it reaches, over which the groups
@@ -11,12 +11,12 @@
  * tracing its ray count alone. The share is the trace's as it comes: none of the dither the one-pass projection's
  * packed shares take (`vsmFilterShadow`).
  */
-import { VSM_PROJECTION_GROUP_SIZE } from '../constants.ts'
+import { VSM_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/vsm/constants.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
-import type { VsmLayout } from '../layout.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmPixelOfWgsl } from './projectionEntryWgsl.ts'
-import { PER_LIGHT_MASK_FORMAT } from './maskFormat.ts'
-import { PER_LIGHT_RECORD_WGSL } from './perLightRecord.ts'
+import { PER_LIGHT_MASK_FORMAT } from '../../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { PER_LIGHT_RECORD_WGSL } from '../../../../lighting/shadows/vsm/projection/perLightRecord.ts'
 import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
 import {
   VSM_PROJECTION_REGION_WGSL,
@@ -30,7 +30,7 @@ import {
   traceDeps,
   VSM_PROJECTION_BINDING,
 } from './projectionWgsl.ts'
-import { VSM_TRACE_KINDS_LOCAL } from '../trace/traceWgsl.ts'
+import { VSM_TRACE_KINDS_LOCAL } from '../../../../lighting/shadows/vsm/trace/traceWgsl.ts'
 
 /** The entry point of the kernel. */
 export const VSM_PER_LIGHT_ENTRY = 'vsmProjectPerLight'

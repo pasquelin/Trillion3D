@@ -8,7 +8,7 @@
  * sharp as the geometry's: a step that crawls along them, still and in motion, where the light's own disk blurs them.
  *
  * The penumbra is drawn in the screen from the occluder's distance the projection keeps past each sun's layer of the mask
- * (`../projection/projectionEntryWgsl.ts`), as a light's percentage-closer soft shadow is: for each pixel of a tile the tile
+ * (`../../../../modules/shadows/vsm/projection/projectionEntryWgsl.ts`), as a light's percentage-closer soft shadow is: for each pixel of a tile the tile
  * pass listed (`denoiseTilesWgsl.ts`, the suns' stats: a share above 0 and one below 1 within a tile), a blocker search over a
  * spiral dense near the pixel and out to the pass's reach (`dn.phase.x` pixels) averages the distances of the shadowed
  * pixels of its plane whose own penumbra reaches it — across the light, at most their distance times the tangent of the

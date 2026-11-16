@@ -5,7 +5,7 @@
  *
  * Two hosts evaluate it, on the same view uniform (`VsmProjectionView`, `../projection/projectionView.ts`), the same
  * blue noise and the same maps:
- * - the projection pass (`../projection/projectionWgsl.ts`), on the opaque pixels, 64 a workgroup;
+ * - the projection pass (`../../../../modules/shadows/vsm/projection/projectionWgsl.ts`), on the opaque pixels, 64 a workgroup;
  * - the translucent surfaces at quality 1 (`shadowTranslucentQuality` 1; its default 0
  *   reads one sample, `../sampleLightWgsl.ts`), a fragment each (`../../../direct/shadowWgsl.ts`),
  *   `lone`: it reads its ray count from the light's own kind.

@@ -9,8 +9,8 @@ import {
   encodeVirtualShadowProjection,
   projectsLocals,
   writeVsmProjectionFrame,
-} from '../projection/projectionPass.ts'
-import { encodeVsmHairProjection, vsmHairMasks } from '../projection/hairProjectionPass.ts'
+} from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
+import { encodeVsmHairProjection, vsmHairMasks } from '../../../../modules/shadows/vsm/projection/hairProjectionPass.ts'
 import { releaseVsmHairProjection } from '../setHeld.ts'
 import { PER_LIGHT_MASK_LAYERS, onePassMaskFormat } from '../projection/maskFormat.ts'
 import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
@@ -59,7 +59,7 @@ import {
   type MaskDenoise,
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../../modules/hair/engine.ts'
-import { beginPerLightFrame } from '../projection/perLightPass.ts'
+import { beginPerLightFrame } from '../../../../modules/shadows/vsm/projection/perLightPass.ts'
 import { followVsmDescentPeak, noteVsmRequestSet } from '../traversal/requests.ts'
 import {
   shadowPageComputeGroup,
@@ -74,14 +74,14 @@ import { lightGridCulled } from '../../../tiles/cullView.ts'
 import { ensureMask, type VsmPerLightMask } from './vsmMask.ts'
 import { vsmSunOccluders } from './vsmLightMaps.ts'
 import { sunPenumbraOf } from './sunPenumbra.ts'
-import { vsmProjectionReserve } from '../projection/projectionStore.ts'
+import { vsmProjectionReserve } from '../../../../modules/shadows/vsm/projection/projectionStore.ts'
 import { shadowsBatched, shadowsOnePass } from './vsmGates.ts'
 import { projectsOnePass, type OnePassVariant } from './vsmAskProjection.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { VsmBoundLight } from '../mapViews.ts'
 import type { EngineVsm } from './engineVsm.ts'
-import type { VsmProjectionSource, VsmProjectionTarget } from '../projection/projectionPass.ts'
+import type { VsmProjectionSource, VsmProjectionTarget } from '../../../../modules/shadows/vsm/projection/projectionPass.ts'
 import type { VsmFrameScratch } from './vsmEncode.ts'
 import type { VsmThrottleState } from '../throttle.ts'
 import { createProjectionLight, writeProjectionLight } from './vsmPlan.ts'

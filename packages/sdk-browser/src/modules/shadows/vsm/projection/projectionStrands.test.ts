@@ -1,14 +1,14 @@
 // The projection onto the hair strands: the two passes of the projection over the input `strands`
-// (`projectionWgsl.ts`, `../inputType.ts`), each an indirect dispatch over the list of all the tiles with
+// (`projectionWgsl.ts`, `../../../../lighting/shadows/vsm/inputType.ts`), each an indirect dispatch over the list of all the tiles with
 // strands into the strands' own masks (`hairProjectionPass.ts`). A strand is valid where it holds the
 // depth of the nearest strand, reads no surface, is moved toward each light by the normal bias, culls no
 // back face and casts no screen ray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
+import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
-import { fakeHizDepth } from '../hizDepth.fixture.ts'
-import { vsmLayout } from '../layout.ts'
+import { fakeHizDepth } from '../../../../lighting/shadows/vsm/hizDepth.fixture.ts'
+import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { encodeVsmHairProjection, vsmHairMasks } from './hairProjectionPass.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import {
