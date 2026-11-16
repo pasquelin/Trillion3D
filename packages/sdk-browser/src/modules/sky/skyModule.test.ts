@@ -16,6 +16,7 @@ import { createSkyGate } from './world/engine.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
 import { start, traced, untilShown } from './skyLanding.fixture.ts'
 
@@ -139,6 +140,9 @@ test("a view's release gives back the sky's share of it: its clouds and its trac
     skyLightTracedViewOf(session.rt, session.rt.gpu.device!, 8, 8, 1, 1, true)
     assert.ok(session.rt.gpu.clouds && traced(session) > 0, 'the view holds both')
     releaseSlotViews(session.rt.gpu)
+    // Retired, never destroyed under an image that may name them: they go at the next submit's
+    // drain, which no image runs here (`destroyRetired`).
+    destroyRetired(session.rt.gpu.device!)
     assert.equal(session.rt.gpu.clouds, undefined, "the view's clouds given back")
     assert.equal(traced(session), 0, "the view's traced sky light given back")
   } finally {
