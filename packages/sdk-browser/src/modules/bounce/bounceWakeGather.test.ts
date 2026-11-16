@@ -9,7 +9,7 @@ import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { setWebgpuBounce } from '../../frame/prepare/bounce.ts'
 import { IMAGE_ENTRIES } from './reservoirGather/imageWgsl.ts'
-import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
+import { bouncedWorld, held, startWaking, untilRigged } from './bouncedWorld.fixture.ts'
 
 test("the reservoirs gathering: drawn as off while their kernels compile, the probes standing, then bounced", async (t) => {
   const world = bouncedWorld(t, {
@@ -17,13 +17,7 @@ test("the reservoirs gathering: drawn as off while their kernels compile, the pr
     screenProbeSceneTraces: true,
     screenProbeHardwareRayTracing: true,
   })
-  world.modules.page.set('bounce', false)
-  const session = world.open()
-  const land = holdCompile(session, IMAGE_ENTRIES.upsample)
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  world.modules.page.set('bounce', true)
+  const { session, land } = await startWaking(world, IMAGE_ENTRIES.upsample)
   const { bouncedBare } = await untilRigged(session)
   assert.deepEqual(bouncedBare, [], 'drawn as off until the probes stood')
   await settleImages(session, 3)
@@ -62,14 +56,8 @@ test("the irradiance field gathering: woken once the field's own probes stand, n
 
 test("a session left waking with nothing owed — the host's word off — keeps no field cache made ahead of it", async (t) => {
   const world = bouncedWorld(t, { finalGatherMethod: 'irradianceField' })
-  world.modules.page.set('bounce', false)
-  const session = world.open()
   // The probes' rig held: the session stays waking, its field's cache asked ahead.
-  const land = holdCompile(session, 'clearWork')
-  world.served.open()
-  await session.backend.prepare()
-  await draw(session.backend, 2)
-  world.modules.page.set('bounce', true)
+  const { session, land } = await startWaking(world, 'clearWork')
   await settleImages(session, 3)
   const { bounce } = session.rt
   assert.ok(bounce.waking && bounce.irradianceField?.key, "waking, the field's cache asked ahead")

@@ -10,20 +10,14 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { createClosureSides } from './closureSides.ts'
-import { createFrontLayer } from './frontLayer.ts'
+import { frontLayerRig } from './frontDepth.fixture.ts'
 import { gridBytes } from './grids.ts'
 import { createReflectionTrace } from './traceState.ts'
 
 installGpuGlobals()
 
 test("the front layer's grids are given back a texel, retired, their bytes taken off; made again by the next reflecting pass", () => {
-  const gpu = fakeDevice()
-  const { device } = gpu
-  const layer = createFrontLayer(device, 8, 4, true)
-  const bytes = { targetBytes: 0 }
-  const front = device
-    .createTexture({ size: [8, 4], format: 'r32float', usage: GPUTextureUsage.RENDER_ATTACHMENT })
-    .createView()
+  const { gpu, device, layer, bytes, front } = frontLayerRig()
   assert.equal(layer.releaseGrids(bytes), false, 'a texel: nothing to give back')
   // A reflecting layer's pass (outputs 1): the grids at the view's size.
   layer.begin(1, front, 1, bytes)

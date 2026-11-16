@@ -13,6 +13,23 @@ import { compilesHeld, heard, shadowed, shadowedWorld, type Session } from './sh
 /** Whether the shadows' code's ask of the maps' programs of `session` is under way. */
 const asksPrograms = (session: Session) => session.waitedFor().includes('shadows maps programs')
 
+/** A session of `world` opened while its shadows module is off and prepared, the module turned on
+ *  and its code arrived before the first image, the compiles held (`compilesHeld`), that image
+ *  asked until it asks the maps' programs: the session, and the call that lands the compiles. */
+async function firstImageAsking(world: ReturnType<typeof shadowedWorld>) {
+  world.modules.page.set('shadows', false)
+  const session = world.open()
+  const { hold, land } = compilesHeld(session)
+  world.served.open()
+  await session.backend.prepare()
+  world.modules.page.set('shadows', true)
+  await world.served.demand.load()
+  hold()
+  session.backend.render(cameraAt(0.1, 5))
+  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  return { session, land }
+}
+
 test("started after the first image: drawn as off, never held, while the maps' programs compile; swapped in once, told once", async (t) => {
   const world = shadowedWorld(t)
   world.modules.page.set('shadows', false)
@@ -48,17 +65,7 @@ test("started after the first image: drawn as off, never held, while the maps' p
 })
 
 test("turned on while the session loads, its code arrived before the first image: that image waits for the maps' programs and is shadowed, as every one after it", async (t) => {
-  const world = shadowedWorld(t)
-  world.modules.page.set('shadows', false)
-  const session = world.open()
-  const { hold, land } = compilesHeld(session)
-  world.served.open()
-  await session.backend.prepare()
-  world.modules.page.set('shadows', true)
-  await world.served.demand.load()
-  hold()
-  session.backend.render(cameraAt(0.1, 5))
-  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  const { session, land } = await firstImageAsking(shadowedWorld(t))
   assert.equal(asksPrograms(session), true, 'the first image waits for them')
   land()
   for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
@@ -73,17 +80,7 @@ test("turned on while the session loads, its code arrived before the first image
 })
 
 test("an ask under way when the preparation lands the maps' programs lands nothing more: told once", async (t) => {
-  const world = shadowedWorld(t)
-  world.modules.page.set('shadows', false)
-  const session = world.open()
-  const { hold, land } = compilesHeld(session)
-  world.served.open()
-  await session.backend.prepare()
-  world.modules.page.set('shadows', true)
-  await world.served.demand.load()
-  hold()
-  session.backend.render(cameraAt(0.1, 5))
-  for (let waited = 0; waited < 200 && !asksPrograms(session); waited++) await turn()
+  const { session, land } = await firstImageAsking(shadowedWorld(t))
   assert.equal(asksPrograms(session), true, "the code's ask under way")
   // As a preparation that made them lands them (`prepareShadowPipelines`).
   landShadows(session.rt.lights)

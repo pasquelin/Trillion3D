@@ -62,6 +62,18 @@ function capturesWorld(t: TestContext, settings: Record<string, unknown> = {}) {
   return { served, gate, released, modules, open }
 }
 
+type CapturesWorld = ReturnType<typeof capturesWorld>
+
+/** `session` of `world` prepared, its family served, and three images drawn: its family never
+ *  asked, no capture made nor held. */
+async function drawnAskingNone(world: CapturesWorld, session: ReturnType<CapturesWorld['open']>) {
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.deepEqual([session.made(), session.alive()], [0, 0])
+}
+
 test('the reflection captures module is on by default, with no part', () => {
   const { name, enabledByDefault, requires, parts } = REFLECTION_CAPTURES_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['reflectionCaptures', true, [], []])
@@ -111,11 +123,7 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
   world.modules.page.set('reflectionCaptures', false)
   const session = world.open()
   assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.deepEqual([session.made(), session.alive()], [0, 0])
+  await drawnAskingNone(world, session)
 })
 
 test("the module on, the captures' setting off — as a saved scene, the page or the explorer wrote it: no capture asked nor made, as before the module", async (t) => {
@@ -123,11 +131,7 @@ test("the module on, the captures' setting off — as a saved scene, the page or
   const world = capturesWorld(t, { reflectionCaptures: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.deepEqual([session.made(), session.alive()], [0, 0])
+  await drawnAskingNone(world, session)
 })
 
 test('the code arrived, the module off: its look at an image makes none', async (t) => {

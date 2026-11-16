@@ -3,7 +3,7 @@
 import type { TestContext } from 'node:test'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
-import { litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
+import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { createBounceGate } from './world/engine.ts'
 
 export type Session = ReturnType<typeof litSession>
@@ -110,4 +110,18 @@ export async function untilRigged(session: Session) {
     for (const label of session.waitedFor()) waited.push(label)
   }
   return { bouncedBare, waited }
+}
+
+/** A session of `world` opened while its bounce module is off, the compile of its kernel
+ *  `entryPoint` held (`holdCompile`), prepared and two images drawn off, then the module started:
+ *  the session waking, and the call that lands the held kernel. */
+export async function startWaking(world: ReturnType<typeof bouncedWorld>, entryPoint: string) {
+  world.modules.page.set('bounce', false)
+  const session = world.open()
+  const land = holdCompile(session, entryPoint)
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  world.modules.page.set('bounce', true)
+  return { session, land }
 }
