@@ -2,11 +2,11 @@
 // holds, creates nothing (`partitionCode.ts`): no member made again, no frame asked — measured as
 // the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first).
-import { grown, SAMPLES } from '../../../math/src/heapGrowth.fixture.ts'
+import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { PartitionGrid } from '../../../sdk-core/src/scene/core/tablePartition.ts'
-import { loadedModel } from '../session/world/models/models.fixture.ts'
+import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
+import { loadedModel } from '../../session/world/models/models.fixture.ts'
 import { node, worldOf } from './partitionCode.fixture.ts'
 
 test('a write of the value a member holds, at every frame, creates nothing and moves nothing', () => {

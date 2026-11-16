@@ -1,16 +1,16 @@
 /**
  * A WORLD'S PARTITION, a family of its own (`partition`, loaded once by `world.partition()`,
- * `partitionFamily.ts`): what the reference's world partition subsystem gives a game — streaming
+ * `../../api/partitionFamily.ts`): what the reference's world partition subsystem gives a game — streaming
  * sources beside the player's (`RegisterStreamingSourceProvider`, `UWorldPartitionStreamingSourceComponent`),
  * each grid's loading range at run time, each cell's state changes (`OnCellShown`, `OnCellHidden`)
  * and whether the streaming is complete (`IsStreamingCompleted`). It fills the world's feed
  * (`PartitionFeed`), which every session the world opens reads at each frame
- * (`../scene/drive/partitionFrame.ts`): a page that asks none of it never downloads it, and its
+ * (`../../scene/drive/partitionFrame.ts`): a page that asks none of it never downloads it, and its
  * frames read an empty feed.
  */
-import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
-import { refusal } from '../../../sdk-core/src/contracts/nameMatch.ts'
-import { GRID_RULES } from '../../../sdk-core/src/contracts/partitionGridRules.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
+import { GRID_RULES } from '../../../../sdk-core/src/contracts/partitionGridRules.ts'
 import {
   resolveSetting,
   resolveSettings,
@@ -18,7 +18,7 @@ import {
   type SettingRule,
   type SettingValue,
   type SettingValues,
-} from '../../../sdk-core/src/contracts/settingRules.ts'
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   STREAMING_SHAPE_RULES,
   STREAMING_SOURCE_RULES,
@@ -26,15 +26,15 @@ import {
   type StreamingSourceShape,
   type StreamingSourceShapeValues,
   type StreamingSourceTarget,
-} from '../../../sdk-core/src/contracts/streamingSourceOptions.ts'
-import { createListeners } from '../../../sdk-core/src/runtime/listeners.ts'
-import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { PartitionGrid } from '../../../sdk-core/src/scene/core/tablePartition.ts'
-import { modelPartitions, type LoadedModel } from '../session/world/models/loadedModel.ts'
-import type { WorldParts } from '../session/world/worldParts.ts'
-import type { StreamingCellEvent } from '../geometry/partition/cellEvents.ts'
-import type { PartitionFeed, SourceRecord } from '../geometry/partition/sourceFeed.ts'
-import type { PartitionSource, StreamingGrid, WorldPartition } from './partitionFamily.ts'
+} from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
+import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
+import { modelPartitions, type LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { WorldParts } from '../../session/world/worldParts.ts'
+import type { StreamingCellEvent } from '../../geometry/partition/cellEvents.ts'
+import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
+import type { PartitionSource, StreamingGrid, WorldPartition } from '../../api/partitionFamily.ts'
 
 /** The world a handle writes through: its feed, moved at each write, and its next frame asked. */
 type Owner = Pick<WorldParts, 'partition' | 'invalidate'>

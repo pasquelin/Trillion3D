@@ -1,7 +1,7 @@
 /**
  * WHAT A WORLD HANDS ITS SESSIONS OF ITS STREAMING SOURCES AND LISTENERS (`PartitionFeed`): one
  * object a world holds from its making (`session/world/worldParts.ts`), empty until a page asks its
- * partition (`world.partition()`, `api/partitionCode.ts`), which fills it; every session the world
+ * partition (`world.partition()`, `modules/worldPartition/partitionCode.ts`), which fills it; every session the world
  * opens reads it at each frame (`scene/drive/partitionFrame.ts`). Types alone: the core holds the
  * empty object, never the code that fills or reads it.
  */
