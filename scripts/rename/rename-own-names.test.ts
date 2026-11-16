@@ -53,6 +53,21 @@ test('a term inside an unrelated word is no term', () => {
   assert.equal(renamed('ImpostorCard'), 'ImpostorCard')
 })
 
+test('two tokens of code parted by a space or a line break are no prose term', () => {
+  const code = [
+    '  function make(): SceneMaterial',
+    '  function make(): Promise<SceneMaterial>',
+    '  function make(): SceneMaterial | undefined',
+  ].join('\n')
+  assert.equal(renamed(code), code)
+  assert.equal(
+    renamed('// a light\n// function drawn'),
+    '// a light\n// pattern drawn',
+    'a comment line broken in the term is prose',
+  )
+  assert.equal(renamed("const code = 'light-function-refused'"), "const code = 'light-pattern-refused'")
+})
+
 test('a citation of another engine is deleted from a comment, a name of ours kept', () => {
   const known = { basenames: new Set(['SpringPart.h']), declared: new Set(['FieldKit']) }
   const cases = [
