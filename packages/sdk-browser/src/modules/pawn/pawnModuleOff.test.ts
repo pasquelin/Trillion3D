@@ -6,6 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -28,6 +31,8 @@ test('off, a pawn is held as declared and nothing of its family is asked, no ses
   const gpu = fakeDevice(BACKEND)
   const world = createWorld(canvasOf(gpu.device), { interactive: false, device: gpu.device })
   t.after(() => world.dispose())
+  // Something to draw: a world with nothing in its scene opens no session at all.
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
   world.modules.set('pawn', false)
   const heard: string[] = []
   const pawn: Pawn = {
