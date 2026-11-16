@@ -11,6 +11,7 @@ import { createViewGpuTiming } from '../prepare/timing.ts'
 import { createLentJitter, NO_OVERRIDES, type LentJitter } from '../backend/state/viewOverrides.ts'
 import { breakHeldFrame, createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
 import { encodeCustomDepthEmit } from '../../visibility/customDepth/customDepthEmit.ts'
 import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
@@ -150,20 +151,10 @@ export function customDepthOf(rt: WebgpuPagesRuntime) {
     : undefined
 }
 
-/** What the caller that owns the persistent views lends to draw and give up the custom depth's view
- *  (this module cannot import it: the frame it belongs to reaches this one). */
-export interface PersistentViews {
-  readonly render: (rt: WebgpuPagesRuntime, view: WebgpuView, camera: Camera, index: number) => void
-  readonly resize: (view: WebgpuView, width: number, height: number) => void
-  readonly remove: (rt: WebgpuPagesRuntime, view: WebgpuView) => Promise<void>
-}
-
-/** Draws the custom depth of this image before the main view's; a failure is said once. */
-export function renderCustomDepth(
-  rt: WebgpuPagesRuntime,
-  main: ViewCamera,
-  views: PersistentViews,
-) {
+/** Draws the custom depth of this image before the main view's, its view drawn and sized by the
+ *  persistent views' renderer (`viewRenderer`), as every view drawn aside is; a failure is said
+ *  once. */
+export function renderCustomDepth(rt: WebgpuPagesRuntime, main: ViewCamera) {
   const mode = readCustomDepthSetting(rt, 'customDepth')
   const { device } = rt.gpu
   const offsets = rt.vis.rootOffsets
@@ -198,7 +189,7 @@ export function renderCustomDepth(
   followMainImage(rt, held, rt.setup.viewport)
   const [width, height] = held.ahead as [number, number]
   if (held.size?.[0] !== width || held.size[1] !== height) {
-    views.resize(view, width, height)
+    viewRenderer().resize(view, width, height)
     held.size = [width, height]
   }
   targets.ensure(device, width, height, customDepthWritesStencil(mode))
@@ -206,7 +197,7 @@ export function renderCustomDepth(
   const outer = run.frameHeld
   run.frameHeld = true
   try {
-    views.render(rt, view, camera, 0)
+    viewRenderer().render(rt, view, camera, 0)
   } catch (error) {
     rt.diag.diagnosticFailure('custom-depth-failed', error)
     held.failedAt = revision

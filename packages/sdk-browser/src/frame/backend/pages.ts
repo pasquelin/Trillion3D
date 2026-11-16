@@ -25,9 +25,8 @@ import { followBakedLight } from '../../modules/bakedLight/engine.ts'
 import { reflectionCaptureHosts } from '../render/reflectionCaptureState.ts'
 import { recaptureReflections } from '../../modules/reflectionCaptures/engine.ts'
 import { renderPlanarReflections } from '../../modules/planarReflections/engine.ts'
-import { renderCustomDepth, type PersistentViews } from '../render/encodeCustomDepth.ts'
+import { renderCustomDepth } from '../render/encodeCustomDepth.ts'
 import { setWebgpuMeshEdges } from '../../visibility/passes/binning.ts'
-import { removeWebgpuView, renderWebgpuView, resizeWebgpuView } from './state/persistentView.ts'
 import { mainViewGpu, viewGpu } from './state/view.ts'
 import { showDiagnostic } from './state/viewOverrides.ts'
 import {
@@ -42,13 +41,6 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
-/** What the custom depth draws and gives up its view with. */
-const persistentViews: PersistentViews = {
-  render: renderWebgpuView,
-  resize: resizeWebgpuView,
-  remove: removeWebgpuView,
-}
-
 /** A frame's image of `rt` seen by `camera`: the page's, or the one a capture asks at its exact
  *  size. */
 function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
@@ -65,7 +57,7 @@ function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   // by the sky's code, none while it is absent: no sky light captures.
   skyCode()?.renderSkyMeshes(rt, camera)
   // The custom depth of the objects that ask for it, drawn aside likewise.
-  renderCustomDepth(rt, camera, persistentViews)
+  renderCustomDepth(rt, camera)
   renderWebgpuPages(rt, camera)
 }
 
