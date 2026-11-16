@@ -46,7 +46,7 @@ life of its ambient occlusion, the life of its hair strands, the life of its fog
 light profiles, the life of its light functions, the life of its automatic exposure, the life of its rect light pictures, the life of its displaced relief, the life of its virtual textures' streaming and the life of its baked light, each a `SlotLife` (`createSlotLife`, the one
 life of a module behind a row of the pass slots, and of the light profiles, the light
 functions, the rect light pictures, the virtual textures' streaming and the baked light, which have no row: their turn has the open session follow the word,
-`Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
+`Engine.followLightProfiles`, `Engine.followLightFunctions`, `Engine.followRectLightPictures`, `Engine.followVirtualTextures`, `Engine.followBakedLight`, through `followTurned`, each the one follow of `frame/slots/moduleFollow.ts`, `followAtlasModule`: on, whether something is worn again; off, the module's own stop, what it retired destroyed at once outside a frame; the settings written, and an image asked, only where the image may change), made with the world's parts over its gate; the life of the world's deformation, `DeformationLife`
 (`createDeformationLife`), made with the world's parts over its gate; the stop of the world's
 ragdoll fits, `CompilerLife` (`createCompilerLife`), made with its modules).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
