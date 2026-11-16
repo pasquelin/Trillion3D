@@ -54,7 +54,12 @@ export const reservoirOcclusionSettings = (base: ScreenProbeSettings, width: num
  * size over the occlusion's reduction. Held by the screen probes' store; made again where the size or the reduction moved.
  */
 export interface FieldOcclusion {
-  readonly key: string
+  /** What the resources were made for: the image's size, the occlusion's reduction, whether it holds the bent normal, and the tile. */
+  readonly width: number
+  readonly height: number
+  readonly downsample: number
+  readonly bentNormal: boolean
+  readonly tile: number
   readonly params: GPUBuffer
   readonly write: ReturnType<typeof createScreenProbeParams>
   readonly previousInverse: Float64Array
@@ -63,6 +68,9 @@ export interface FieldOcclusion {
   /** The pass's bind group and the identity of what it names (the surfaces' normals and flags, the noise, the layout). */
   group: GPUBindGroup | undefined
   readonly identity: ReturnType<typeof createWebgpuBindIdentity>
+  /** What the pass answers of an image (`encodeTileOcclusion`): the amount it wrote, the pixels a texel stands for and whether it holds
+   *  the bent normal, made with the resources. */
+  readonly answer: { readonly view: GPUTextureView; readonly reduction: number; readonly bent: boolean }
   dispose(): void
 }
 
@@ -73,8 +81,15 @@ export function ensureFieldOcclusion(
   size: readonly [number, number],
   settings: ScreenProbeSettings,
 ): FieldOcclusion {
-  const key = `${size[0]}x${size[1]}:${settings.occlusionDownsample}:${settings.bentNormal}:${settings.downsampleFactor}`
-  if (held?.key === key) return held
+  if (
+    held &&
+    held.width === size[0] &&
+    held.height === size[1] &&
+    held.downsample === settings.occlusionDownsample &&
+    held.bentNormal === settings.bentNormal &&
+    held.tile === settings.downsampleFactor
+  )
+    return held
   if (held) held.dispose()
   const params = device.createBuffer({
     label: 'Trillion3D irradiance field occlusion parameters',
@@ -90,15 +105,21 @@ export function ensureFieldOcclusion(
     format: settings.bentNormal ? F.bentOcclusion : F.occlusion,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
+  const view = texture.createView()
   const run: FieldOcclusion = {
-    key,
+    width: size[0],
+    height: size[1],
+    downsample: settings.occlusionDownsample,
+    bentNormal: settings.bentNormal,
+    tile: settings.downsampleFactor,
     params,
     write: createScreenProbeParams(device, params),
     previousInverse: new Float64Array(16),
-    view: texture.createView(),
+    view,
     geometry: undefined,
     group: undefined,
     identity: createWebgpuBindIdentity(),
+    answer: { view, reduction: settings.occlusionDownsample, bent: settings.bentNormal },
     dispose() {
       retire(device, params)
       retire(device, texture)
