@@ -85,3 +85,17 @@ test('a making kept whose keeping throws is said, and what it kept is not given 
   assert.equal(given, 0, 'what was kept stays')
   assert.equal(one.probes.disposed, 0)
 })
+
+test('a making that failed, the last asked, is forgotten: the cache asks none; one outrun leaves the last asked', async () => {
+  const hold: { making?: object } = {}
+  const ends = { kept: () => assert.fail('nothing kept'), given: () => {}, failed: () => {} }
+  settleMaking(hold, Promise.reject(new Error('last')), () => true, ends)
+  await turn()
+  assert.equal(hold.making, undefined, 'no making asked any more')
+  settleMaking(hold, Promise.reject(new Error('outrun')), () => true, ends)
+  const later = making('later')
+  settleMaking(hold, later.promise, () => true, ends)
+  const asked = hold.making
+  await turn()
+  assert.equal(hold.making, asked, 'the making asked after it stays asked')
+})
