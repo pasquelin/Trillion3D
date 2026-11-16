@@ -6,8 +6,9 @@ native one. `prepareInBrowser` (`trillion3d`, browser entry) takes the model's f
 returns `prepare`'s result and the compiled folder, file by file. Its run is the `browserCompiler`
 family, fetched by the first call: a page that compiles nothing downloads none of it. It is the
 engine's module `compiler`, on by default ([Modules](../sdk/modules.md)): a host may leave its files
-out for a project that switches it off, and these calls, which name no world, then reject with
-`FAMILY_LOAD_FAILED`.
+out for a project that switches it off, and a host that leaves them out makes `prepareInBrowser`
+and `listNodesInBrowser` fail with `FAMILY_LOAD_FAILED` — they name no world, so no world's switch
+refuses them first. The page keeps the compiled module, by its address, once compiled.
 
 ```ts
 import { prepareInBrowser } from 'trillion3d'
@@ -76,8 +77,9 @@ it, which a `prepareInBrowser` of the same model handed it as `cache` does not c
 fit the ragdoll of a model, or of skinned meshes built from its file under `root`, in the page by
 the compile's own fit (`--fit-ragdoll`, [Ragdoll](ragdoll.md#fit-at-run-time)), with
 `listNodesInBrowser`'s options and run. On a root under the scene of a world whose `compiler` module
-is off, both are refused (`MODULE_OFF`) before anything is fetched, and again as the code arrives,
-the module switched off meanwhile.
+is off, both are refused (`MODULE_OFF`) before anything is fetched; switched off while the fit's code
+arrives, its WebAssembly is fetched or its workers run, the fit is refused at once with the same
+refusal, its run stopped as its own `signal` stops it.
 
 ## Building the module
 
