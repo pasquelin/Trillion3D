@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sampledGeometry } from './layout.fixture.ts'
 import {
-  sampledGeometry,
   guideHiddenAt,
   guideRatiosAt,
   guideWords,

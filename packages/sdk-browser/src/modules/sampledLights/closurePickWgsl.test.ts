@@ -14,7 +14,7 @@ import { litPixelStatements, CLASS_CUTS } from '../../lighting/deferred/litSurfa
 import { TILE_CLASS } from '../../lighting/deferred/tileClass.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
-import { sampledGeometry } from '../../lighting/lightSampling/layout.ts'
+import { sampledGeometry } from '../../lighting/lightSampling/layout.fixture.ts'
 
 const WITH = { ...FULL_CONTRACT, closures: true }
 
