@@ -17,8 +17,9 @@ import {
 import { noteTessellating, tessellationDrawable } from './wanted.ts'
 
 /** What a runtime's word waits for: its programs, refilled at each entry, and their set, the one
- *  object the ledger follows to its landing. */
-type Waited = { programs: PreparedPipeline<unknown>[]; set: ProgramSet }
+ *  object the ledger follows to its landing; and whether the word was followed since the
+ *  displacement's ask last took it (`takeFollowed`). */
+type Waited = { programs: PreparedPipeline<unknown>[]; set: ProgramSet; followed: boolean }
 const waited = new WeakMap<WebgpuPagesRuntime, Waited>()
 
 /** Refills `into` with what the image binds of the tessellation on `device`: the kernels of the
@@ -56,10 +57,22 @@ export function followTessellationReady(rt: WebgpuPagesRuntime, device: GPUDevic
   let held = waited.get(rt)
   if (!held) {
     const programs: PreparedPipeline<unknown>[] = []
-    held = { programs, set: new ProgramSet('Trillion3D tessellation', programs) }
+    held = { programs, set: new ProgramSet('Trillion3D tessellation', programs), followed: false }
     waited.set(rt, held)
   }
+  held.followed = true
   fillPrograms(rt, device, held.programs)
   const landed = compiledOrSwapped(device, held.set, rt.run.gate, CAUSE.programLanded)
   noteTessellating(rt, landed || !firstImageShown(device))
+}
+
+/** Whether the image's word of `rt` was followed with the displacement's code arrived since the
+ *  last take, taken: a frame's entry follows it before its pass slots ask (`askEach`), so the
+ *  displacement's ask, which follows it where the code arrived after the entry's own follow — the
+ *  preparation's end —, finds it done and works it out no second time. */
+export function takeFollowed(rt: WebgpuPagesRuntime) {
+  const held = waited.get(rt)
+  if (!held?.followed) return false
+  held.followed = false
+  return true
 }

@@ -9,7 +9,7 @@
 // the visibility's (`visibility/tessellation/`, `./engine.ts`).
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
+import { followTessellationReady, takeFollowed } from '../../visibility/tessellation/ready.ts'
 import { tessellationAsked, tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
 import { askVelocity } from '../../post/taa/velocityFrame.ts'
 import { followTessellation } from './follow.ts'
@@ -24,13 +24,13 @@ import { shadowChainPrograms, vsmShadowTessellation } from './shadows/shadowChai
  * image's word on the tessellation (`followTessellationReady`) — its kernels, the displaced shading
  * variants and the velocity's displaced program asked before the session's first image, swapped in
  * after it — with the velocity's program the word chooses. A frame's entry does it itself before
- * the pass slots (`followTessellationReady`, `askVelocity`, `ensureGpuRaster`), each ask of a
- * program asked or made doing nothing more; this one makes them for the first image where the code
- * arrived after the preparation's last entry, whose end waits for them (`finishPreparation`).
- * Nothing where the image may not tessellate.
+ * the pass slots (`followTessellationReady`, `askVelocity`, `ensureGpuRaster`), and this one finds
+ * the word followed (`takeFollowed`) and works none of it out a second time; it makes them for the
+ * first image where the code arrived after the preparation's last entry, whose end waits for them
+ * (`finishPreparation`). Nothing where the image may not tessellate.
  */
 function askTessellation(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!tessellationDrawable(rt)) return
+  if (!tessellationDrawable(rt) || takeFollowed(rt)) return
   rt.vis.gpuRaster?.followTessellation(device, tessellationAsked(rt))
   followTessellationReady(rt, device)
   askVelocity(rt, device)
