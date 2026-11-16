@@ -473,9 +473,11 @@ never landed: no water is drawn and the subgroup tile list is never started. The
 and the suns' projection over the water are swapped in the same way. Its doors: `world/engine.ts` is
 the core's (the gate), `engine.ts` the renderer's (its row and its read side: the predicates the
 frame decides by, the camera's place against the water, the surface it shaded, the blend program's
-water stage and pipelines, the exclusion volumes and their table, the bytes and close of its
-targets), `kit.fixture.ts` the tests' and the shader texts' (its passes' programs, its code as its
-family loads it).
+water pipelines, the exclusion volumes and their table, the bytes and close of its targets),
+`stage/engine.ts` the blend pipelines' (the water's stage of the blend program, built of that
+program's parts, which read the lane and the table through `engine.ts`: behind that door it would
+close a ring), `kit.fixture.ts` the tests' and the shader texts' (its passes' programs, its code as
+its family loads it).
 
 The deformation keeps it so (`modules/deformation/`, the world's gate and its
 `createDeformationLife`): the skinned, morphed, wave-carried and soft geometry moved on the GPU, its
