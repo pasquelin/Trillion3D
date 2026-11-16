@@ -249,13 +249,12 @@ fn a_layer_allows_the_distance_field_of_its_actors_as_its_builder_defaults_it() 
     assert!(allowed("merge", json!({"allowDistanceField": "yes"})).is_err());
 }
 
-// Behaviour: two settings, as the reference has them: the mesh a merge layer builds gets a cluster
-// DAG unless the layer refuses it (`clusterDag`, on by default for it), an approximate or simplify
-// layer's only when the layer asks for one (off by default for them), and an instanced layer's
-// objects keep their own unless it disallows it (`disallowClusterDag`, off by default), which
-// stands each object on a fallback mesh.
+// Behaviour: as the reference has them, two settings: the mesh a merge, approximate or simplify
+// layer builds gets no cluster DAG unless the layer asks for one (`clusterDag`, off by default),
+// and an instanced layer's objects keep their own unless it disallows it (`disallowClusterDag`,
+// off by default), which stands each object on a fallback mesh.
 #[test]
-fn a_merged_mesh_gets_a_cluster_dag_unless_refused_others_when_asked_and_instances_keep_theirs() {
+fn a_built_mesh_gets_a_cluster_dag_only_when_asked_and_instances_keep_theirs() {
     use crate::hlod::options::HlodBuilder;
     let layer = |extra: Value| {
         let mut layer = json!({"name": "only", "builder": "merge"});
@@ -267,9 +266,10 @@ fn a_merged_mesh_gets_a_cluster_dag_unless_refused_others_when_asked_and_instanc
         hlod.layers[0].clone()
     };
     assert!(
-        layer(json!({})).cluster_dag,
-        "a merged mesh gets a cluster DAG by default"
+        !layer(json!({})).cluster_dag,
+        "a merged mesh is a plain mesh by default"
     );
+    assert!(layer(json!({"clusterDag": true})).cluster_dag);
     assert!(!layer(json!({"clusterDag": false})).cluster_dag);
     for builder in ["approximate", "simplify"] {
         assert!(!layer(json!({"builder": builder})).cluster_dag, "{builder}");
