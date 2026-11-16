@@ -1,8 +1,7 @@
 // The page of the ghost proofs (#1598): one chart (`bench/kit/charts/`), each of its motions at
 // each cadence and speed of its regime's plan, in fresh worlds on Dawn (`ghostWorld.ts`) on the
 // regime's canvas, at the run's quality preset (`Opening.preset`) — never `'auto'` —, their temporal
-// sequences running as a page's run them; a chart of situations in the one the run names
-// (`situated`). A moved world is read by
+// sequences running as a page's run them. A moved world is read by
 // the law of what its chart's pass spreads (`PassLaw.spreads`, `ghostPasses.ts`), whatever carries
 // its mark: against its twin, the same chart walking the same motion on the same sequences with its
 // mover's mark hidden till the stop, for a pass that keeps the mover within its boxes
@@ -16,12 +15,7 @@
 // (`mirrorBlack.ts`).
 import { CHARTS } from '../../../bench/kit/charts/index.ts'
 import { atSpeed, MOTIONS } from '../../../bench/kit/charts/ghost.ts'
-import {
-  situated,
-  type Chart,
-  type ChartMotion,
-  type ChartPose,
-} from '../../../bench/kit/charts/chart.ts'
+import type { Chart, ChartMotion, ChartPose } from '../../../bench/kit/charts/chart.ts'
 import type { QualityPreset } from '../../../packages/sdk-core/src/runtime/qualityNames.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
@@ -164,12 +158,10 @@ async function beforePlays(
   return { law, signature, black, quality, presence }
 }
 
-/** What a run asks: its chart by its id and the situation of it it walks (none: the chart's
- *  own), its regime, the quality preset its worlds open at, and the contact sheets written as each
- *  case ends (`sheets`, none: none built). */
+/** What a run asks: its chart by its id, its regime, the quality preset its worlds open at, and
+ *  the contact sheets written as each case ends (`sheets`, none: none built). */
 type RunAsk = {
   id: string
-  situation?: string
   regime: Regime
   preset: QualityPreset
   sheets: Sheets | null
@@ -186,16 +178,15 @@ export async function run(ask: RunAsk) {
   }
 }
 
-/** The reading of chart `id`, in its `situation` where named, in `regime` at `preset`, `runtime`
- *  the runtime of the world opened last. */
+/** The reading of chart `id` in `regime` at `preset`, `runtime` the runtime of the world opened
+ *  last. */
 async function readChart(
-  { id, situation, regime, preset, sheets }: RunAsk,
+  { id, regime, preset, sheets }: RunAsk,
   runtime: () => WebgpuPagesRuntime | undefined,
 ) {
   const { plan, size, scaleStep } = regime
-  const found = CHARTS.find((each) => each.id === id)
-  if (!found) throw new Error(`no chart ${id}`)
-  const chart = situated(found, situation)
+  const chart = CHARTS.find((each) => each.id === id)
+  if (!chart) throw new Error(`no chart ${id}`)
   const errors: string[] = []
   const dressed = await dressedOf(chart)
   const { history } = dressed.isolates
@@ -226,7 +217,6 @@ async function readChart(
   const read = presence ? 'presence' : 'twin'
   return {
     id,
-    ...(situation === undefined ? {} : { situation }),
     regime: regimeRead,
     quality,
     history,
