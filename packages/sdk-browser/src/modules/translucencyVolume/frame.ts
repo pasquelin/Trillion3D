@@ -1,5 +1,7 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   TRANSLUCENCY_VOLUME_RULES,
@@ -109,8 +111,8 @@ const wanted = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
 const made = (rt: WebgpuPagesRuntime, settings: TranslucencyVolumeValues) =>
   rt.blendState.runCount > 0 && wanted(rt, settings)
 
-/** The volume's GPU work made where there is none: its pipelines compile off the frame, the frames wait for them — none where the
- *  layers lit from it compiled them before they joined (`prepareTranslucencyVolume`). */
+/** The volume's GPU work made where there is none: its pipelines compile off the frame, the frames waiting for them before the
+ *  session's first image alone — none where the layers lit from it compiled them before they joined (`prepareTranslucencyVolume`). */
 function start(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -124,8 +126,9 @@ function start(
   if (settings.translucencyVolumeMarkVoxels) held.gpu.askMarks()
 }
 
-/** Starts the volume's GPU work once a scene's surfaces are lit from it, at a frame's entry: the frames wait for its pipelines. A
- *  scene whose surfaces are lit forward makes nothing, and reads no setting. */
+/** Starts the volume's GPU work once a scene's surfaces are lit from it, at a frame's entry: before the session's first image the
+ *  frames wait for its pipelines, after it they are started, no frame held (`askVolumeStages`). A scene whose surfaces are lit
+ *  forward makes nothing, and reads no setting. */
 export function askTranslucencyVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.vis.blendPipelines?.translucencyVolume) return
   const settings = settingsOf(rt)
@@ -152,7 +155,12 @@ function withVolume<T>(
   start(rt, device, held, settings)
   const volume = held.gpu!
   const buffer = lights.buffer
-  if (!buffer || !gpu.deferred || !volume.ready) return void volume.reset()
+  // Its programs swapped in as one set (`compiledOrSwapped`): asked before the session's first image,
+  // which waits for them, started after it, no frame held — no volume built until they landed, the
+  // surfaces reading black as while the setting is off —, their landing drawing the view again once.
+  if (!buffer || !gpu.deferred) return void volume.reset()
+  if (!compiledOrSwapped(device, volume.programs, rt.run.gate, CAUSE.programLanded))
+    return void volume.reset()
   const { placeholders } = gpu.deferred
   const cut = rt.run.gate.temporalRevision !== held.revision
   if (last) held.revision = rt.run.gate.temporalRevision

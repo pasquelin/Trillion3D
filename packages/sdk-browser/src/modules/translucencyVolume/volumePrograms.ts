@@ -1,10 +1,11 @@
 // THE TRANSLUCENCY LIGHTING VOLUME'S PROGRAMS (`gpu.ts`): the layouts, modules and pipelines of its
 // passes, made once a device, as a device's other passes are, and compiled at their first ask. A
-// view's volume asks those it binds where it is made (`createTranslucencyResources`), and the blended
-// layers lit from it that a session gains compile them before they join
-// (`prepareTranslucencyVolume`): the image they join in, which makes the volume, finds them made and
-// holds nothing. A volume let go — every image no surface reads it — leaves them to the device: the
-// next one made finds them made.
+// view's volume asks those it binds where it is made (`createTranslucencyResources`) while the
+// session has not shown its first image, and starts them after it, no frame held, the volume built
+// once they landed; the blended layers lit from it that a session gains compile them before they
+// join (`prepareTranslucencyVolume`): the image they join in, which makes the volume, finds them
+// made and holds nothing. A volume let go — every image no surface reads it — leaves them to the
+// device: the next one made finds them made.
 import {
   cloudShadowLayoutEntries,
   type CloudShadowBindings,
@@ -19,6 +20,8 @@ import {
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { madeOnce as oncePerCall } from '../../gpu/core/madeOnce.ts'
+import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { lightFunctionLayoutEntry } from '../../lighting/lightFunction/bindings.ts'
 import { FILTER_BINDING, FILTER_PROGRAM } from './filterWgsl.ts'
 import { INJECT_BINDING, INJECT_PROGRAM, injectProgram } from './injectWgsl.ts'
@@ -207,16 +210,18 @@ const volumeStages = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** `stages` compiled from now on, off the frame, `failed` hearing a refusal: asked — the frames
- *  wait for those still compiling, none for those made — where the volume binds them (`held`), only
- *  started where another serves until they land. */
+/** `stages` compiled from now on, off the frame, `failed` hearing a refusal: where the volume binds
+ *  them (`held`), asked while the session of `device` has not shown its first image — that image
+ *  waits for those still compiling, none for those made — and started after it, no frame held
+ *  (`askedWhileLoading`); only started where another serves until they land. */
 function askedStages<S extends Record<string, VolumeStage>>(
+  device: GPUDevice,
   stages: S,
   failed: (error: unknown) => void,
   held = true,
 ) {
   for (const { pipeline } of Object.values(stages)) {
-    if (held) pipeline.ask()
+    if (held) askedWhileLoading(device, pipeline)
     else pipeline.start()
     pipeline.prepare().catch(failed)
   }
@@ -224,16 +229,23 @@ function askedStages<S extends Record<string, VolumeStage>>(
 }
 
 /** The volume's stages a view's volume binds (`askedStages`), `failed` hearing a refusal: the
- *  injection, the temporal filter and the blur asked at once; the marked cells' asked at their
- *  first call, once the setting is on; the sampled injection started at its first call, no frame
- *  waiting for it — the plain one serves until it is `ready`. */
+ *  injection, the temporal filter and the blur at once, and the set they are swapped in as
+ *  (`programs`: the volume is built once all three landed, `compiledOrSwapped`); the marked cells'
+ *  at their first call, once the setting is on — every cell lit until they landed, the same light
+ *  —; the sampled injection started at its first call, no frame waiting for it — the plain one
+ *  serves until it is `ready`. */
 export function askVolumeStages(device: GPUDevice, failed: (error: unknown) => void) {
   const stages = volumeStages(device)
   const { inject, temporal, blur } = stages
   return {
-    ...askedStages({ inject, temporal, blur }, failed),
-    sampledInject: oncePerCall(() => askedStages(stages.sampledInject(), failed, false)),
-    markedPipelines: oncePerCall(() => askedStages(stages.markedPipelines(), failed)),
+    ...askedStages(device, { inject, temporal, blur }, failed),
+    programs: new ProgramSet('translucency volume', [
+      inject.pipeline,
+      temporal.pipeline,
+      blur.pipeline,
+    ]),
+    sampledInject: oncePerCall(() => askedStages(device, stages.sampledInject(), failed, false)),
+    markedPipelines: oncePerCall(() => askedStages(device, stages.markedPipelines(), failed)),
   }
 }
 
