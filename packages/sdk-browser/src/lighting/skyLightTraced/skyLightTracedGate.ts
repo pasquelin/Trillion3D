@@ -127,7 +127,7 @@ export function skyLightHairVoxels(
   settings: RayTracedSkyLightSettings,
 ) {
   const hair = rt.gpu.hair
-  const set = hair?.voxel.set
+  const set = hair?.voxel.encoded
   const key = viewKey(rt.gpu)
   if (
     !settings.rayTracedSkyLightHairVoxel ||

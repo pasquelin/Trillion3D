@@ -347,7 +347,7 @@ function encodeVoxelMask(
     pass,
     voxelPipeline,
     (set.voxelBinds[at] ??= voxelTransmittanceBinds()),
-    view.voxel.set!,
+    view.voxel.encoded!,
     nodes,
     target,
   )
@@ -480,7 +480,7 @@ function hairLightingReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const sampled = sampledHairLit(
     rt,
     device,
-    view.voxel.set && view.inputs.voxel ? view.inputs.voxel : undefined,
+    view.voxel.encoded && view.inputs.voxel ? view.inputs.voxel : undefined,
   )
   const light = hairLightPipeline(device, lit.layout, lit.key, lit.label, sampled)
   const sky = hairSkyPipeline(device, lit.skyLayout, lit.cubed, lit.label)
@@ -576,7 +576,7 @@ function encodeSampledDraws(
 ) {
   if (!sampled) return undefined
   if (voxelized) {
-    sampledVolume.set = view.voxel.set!
+    sampledVolume.set = view.voxel.encoded!
     sampledVolume.settings = inputs.voxel!
   }
   sampledTable.lut = lutView
@@ -616,7 +616,7 @@ export function encodeHairLighting(
   const skyGroup = program.hairSkyGroup()
   const { inputs } = view
 
-  const voxelized = !!(view.voxel.set && inputs.voxel)
+  const voxelized = !!(view.voxel.encoded && inputs.voxel)
   const traced = tracedLights(rt, cam, view.deepShadows, voxelized, sampled)
   const sizes = lightingSizesOf(rt, device, nodes, traced.length)
   if (!sizes) return
