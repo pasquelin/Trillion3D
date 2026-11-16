@@ -196,7 +196,8 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   frame's present (`Trillion3D held present`: a held frame draws no image, and its present is shown as the
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
   filters, the reflection captures and their filters, cloud generation, the ambient cube, the distance-field
-  kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
+  kernels (a run-time field's chunk excepted on a device with timestamps: its pass carries its own, which its
+  build's pace reads, `lighting/distanceField/runtime/voxelKernel.ts`, so it stays in the idle), the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
   (`gpu/benchmark/`, on the world's device, no session's handle), an encoder made before the session's
