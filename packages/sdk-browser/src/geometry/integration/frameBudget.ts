@@ -30,41 +30,58 @@ export type FrameClock = ReturnType<typeof createFrameBudget>
  *  clock a stage's cost is timed on (`FrameClock.cost`), `now` unless the budget's stands. */
 export type FrameBudgetOptions = { now?: () => number; cost?: () => number }
 
-export function createFrameBudget(
-  ms: number,
-  { now = cpuNow, cost = now }: FrameBudgetOptions = {},
-) {
+/** The clock a budget reads (`createFrameBudget`): what it counted since `open`, stopped between
+ *  two stages (`pause`, `resume`). */
+function createStageClock(now: () => number) {
   let started = 0,
     used = 0,
-    spent = 0,
-    running = false,
-    /** The frame's share now: `ms`, or wider while widened (`widen`). */
-    share = ms,
-    /** Where the current stage began on the clock, and the ceiling of its own it may not pass. */
-    stageAt = 0,
-    ceiling = Infinity
-  /** What the clock counted since `open`, read once. */
-  const elapsed = () => used + (running ? now() - started : 0)
+    running = false
   const resume = () => {
     if (running) return
     started = now()
     running = true
   }
   return {
-    /** Starts the clock: every piece until the next `open` shares it. Returns the time it read. */
+    /** Starts the clock from nothing counted. Returns the time it read. */
     open() {
-      spent = used = stageAt = 0
-      ceiling = Infinity
+      used = 0
       running = true
       return (started = now())
     },
-    /** Stops the clock: what runs until `resume` is not integration and spends none of it. A clock
-     *  already stopped stays as it is. */
+    /** Stops the clock; a clock already stopped stays as it is. */
     pause: () => {
       if (!running) return
       used += now() - started
       running = false
     },
+    resume,
+    /** What the clock counted since `open`, read once. */
+    elapsed: () => used + (running ? now() - started : 0),
+  }
+}
+
+export function createFrameBudget(
+  ms: number,
+  { now = cpuNow, cost = now }: FrameBudgetOptions = {},
+) {
+  let spent = 0,
+    /** The frame's share now: `ms`, or wider while widened (`widen`). */
+    share = ms,
+    /** Where the current stage began on the clock, and the ceiling of its own it may not pass. */
+    stageAt = 0,
+    ceiling = Infinity
+  const clock = createStageClock(now),
+    { elapsed, resume } = clock
+  return {
+    /** Starts the clock: every piece until the next `open` shares it. Returns the time it read. */
+    open() {
+      spent = stageAt = 0
+      ceiling = Infinity
+      return clock.open()
+    },
+    /** Stops the clock: what runs until `resume` is not integration and spends none of it. A clock
+     *  already stopped stays as it is. */
+    pause: clock.pause,
     /** Runs the clock again; a running clock keeps the time it counts. */
     resume,
     /** A later stage of the frame on the same clock: it runs again and the stage's first piece is
