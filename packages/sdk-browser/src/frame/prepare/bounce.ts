@@ -168,8 +168,9 @@ export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
 
 /**
  * A bounce module started after the session's preparation read it off, or after its stop gave back what the bounce held, or a
- * code that had not arrived as the preparation ended (`WebgpuBounceState.waking`), woken once its code holds what its images bounce by: the probes rigged, refused (`reason`), or none
- * owed — no lamp, sky light nor surface that gives light, a view that draws none, the host's word off —, and what the image's
+ * code that had not arrived as the preparation ended, or a rig owed after the first image (`WebgpuBounceState.waking`), woken once its code holds what its images
+ * bounce by — the probes rigged, or none owed (`bounceRigOwed`): a rig refused (`reason`, which owes none: `bounceHasLight`), no lamp, sky
+ * light nor surface that gives light, a view that draws none, the host's word off —, and what the image's
  * gather reads answered (`kernelsAnswered`: the screen probes' kernels, the irradiance field's probes, the reservoirs' kernels, asked by
  * its ask, `askScreenProbes`, `askGatherAhead`). The images before drew the module
  * off's, no frame held; the waking is told once, as a resource change, so a view at rest draws again, bounced. Asked by the bounce's
@@ -178,7 +179,7 @@ export function askBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
 export function wakeBounce(rt: WebgpuPagesRuntime, kernelsAnswered: boolean) {
   const { bounce } = rt
   if (!bounce.waking || !kernelsAnswered || !bounceRuns(rt.context)) return
-  if (bounceRigOwed(rt) && !bounce.reason) return
+  if (bounceRigOwed(rt)) return
   bounce.waking = false
   if (bounce.asked) rt.run.gate.resourcesChanged(CAUSE.bounceSwitched)
 }
