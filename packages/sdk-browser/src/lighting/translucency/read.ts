@@ -50,8 +50,22 @@ export function writeTranslucencyVolumeView(
 export const translucencyVolumeSettling = (gpu: Pick<WebgpuGpuState, 'translucencyVolume'>) =>
   !!gpu.translucencyVolume?.gpu?.settling
 
-/** The volume released: its passes, its textures. */
-export function disposeTranslucencyVolume(gpu: Pick<WebgpuGpuState, 'translucencyVolume'>) {
-  gpu.translucencyVolume?.gpu?.dispose()
+/** A volume's GPU work, destroyed by whoever lets it go. */
+type HeldVolume = { destroy(): void }
+
+/** What lets a volume go without a retire list: its GPU work destroyed at once. */
+const destroyAtOnce = (held: HeldVolume) => held.destroy()
+
+/** The volume of the view `gpu` let go — its passes, its textures, its history —, the blends then
+ *  binding the one-cell stand-in: its GPU work given to `destroy`, at once, or retired where an image
+ *  still being encoded may name it (the module's stop). Whether it held one. */
+export function disposeTranslucencyVolume(
+  gpu: Pick<WebgpuGpuState, 'translucencyVolume'>,
+  destroy: (held: HeldVolume) => void = destroyAtOnce,
+) {
+  const made = gpu.translucencyVolume?.gpu
   gpu.translucencyVolume = undefined
+  if (!made) return false
+  destroy({ destroy: () => made.dispose() })
+  return true
 }
