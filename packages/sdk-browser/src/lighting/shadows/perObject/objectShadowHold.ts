@@ -11,11 +11,16 @@ export function objectShadowHoldKey(frame: ObjectShadowFrame) {
   const n = walkHold(frame, frame.drawn)
   const { tuple } = frame.hold
   let moved = tuple.length !== n
-  for (let i = 0; i < n; i++)
+  // Compared within the held tuple alone, the rest appended: a read past its end gave `undefined`,
+  // and the comparison that once met it compared every value after as any value, each read of the
+  // two lists made a new number of each fraction, at every image.
+  const held = Math.min(tuple.length, n)
+  for (let i = 0; i < held; i++)
     if (tuple[i] !== now[i]) {
       tuple[i] = now[i]!
       moved = true
     }
+  for (let i = held; i < n; i++) tuple[i] = now[i]!
   if (tuple.length !== n) tuple.length = n
   if (moved) frame.hold.epoch++
   return frame.hold.epoch
