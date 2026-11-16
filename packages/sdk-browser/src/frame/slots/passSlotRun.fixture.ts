@@ -29,7 +29,7 @@ const NO_DISPLACED = { materialTable: { displaced: { count: 0 } } }
 const SHADOWS_OFF = { drawn: false }
 
 /** The world's word on the sky: off, so the sky's row wants no image (`skyRuns`), which a session
- *  no world opened runs, a raw view's as a lit one's. */
+ *  no world opened runs for a lit view. */
 const SKY_OFF = { drawn: false }
 
 /** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or

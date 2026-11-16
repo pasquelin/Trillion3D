@@ -108,6 +108,9 @@ test('at the preparation, an image that wants the code asks it and waits for it;
   try {
     askPassSlots(runtime(false), device, true)
     assert.equal(pipelinesCompiling(device), false, 'a raw view wants none')
+    // The sky module on, which a raw view draws none of: its code is not asked either.
+    askPassSlots(runtime(false, { skyGate: { drawn: true } }), device, true)
+    assert.equal(pipelinesCompiling(device), false, 'a raw view wants none, the sky on')
     assert.equal(served.tries(), 0)
     askPassSlots(runtime(), device, true)
     assert.equal(pipelinesCompiling(device), true, 'the preparation waits for the code')
