@@ -5,6 +5,7 @@ import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, servedFamily, settleImages } from '../../frame/slots/passSlot.fixture.ts'
 import { createBounceGate } from './world/engine.ts'
+import { loadBounceCode } from './kit.fixture.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -32,7 +33,7 @@ const LABELS = [
  *  session — `session`, once opened: on, its views drawn again; off, what it holds given back —, the
  *  family served by the test behind its gate, `refusals` loads refused first (`servedFamily`). */
 export function bouncedWorld(t: TestContext, settings: Record<string, unknown> = {}, refusals = 0) {
-  const served = servedFamily('bounce', () => import('./bounceCode.ts'), refusals)
+  const served = servedFamily('bounce', loadBounceCode, refusals)
   const gate = createBounceGate()
   const released: boolean[] = []
   let session: Session | undefined
