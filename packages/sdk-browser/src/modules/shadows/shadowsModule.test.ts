@@ -20,8 +20,12 @@ import { SHADOWS_SLOT, prepareReserveShadowPipelines } from './engine.ts'
 import { createShadowsGate } from './world/engine.ts'
 import { askShadowPrograms } from './life.ts'
 import { prepareVsmPipelines } from './vsm/frame/vsmPipelines.ts'
-import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
+import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { prepareShadowPipelines } from '../../frame/prepare/lights.ts'
+
+/** The shadows' code served with no map's program to make. */
+const servedMapsless = () =>
+  servedFamily('shadows', async () => ({ passSlot: {}, prepareVsmPipelines: () => [] }))
 
 /** A session as the gate reads it: its world's word, its shadow quality, its view's mode, its
  *  lights' state and its own handle of the device. */
@@ -82,10 +86,7 @@ test("the code's ask asks none where the view draws no shadow; before the first 
 })
 
 test("a preparation whose view may draw a shadow lands the maps' programs it made; one whose view draws none lands none", async () => {
-  const served = servedFamily('shadows', async () => ({
-    passSlot: {},
-    prepareVsmPipelines: () => [],
-  }))
+  const served = servedMapsless()
   try {
     served.open()
     await served.demand.load()
@@ -109,7 +110,7 @@ test('an ask after the first image whose programs cannot be listed lands all the
   // A lights' state with no store: the list of the maps' programs throws, as a device without compute pipelines does.
   askShadowPrograms(rt, rt.gpu.device!)
   assert.equal(shadowsLanded(rt.lights), true, 'the frame that asked draws them')
-  await new Promise((done) => setImmediate(done))
+  await turn()
   assert.deepEqual(told, [], 'nothing to tell')
 })
 
@@ -149,7 +150,7 @@ function pageGroupOf(reason: string | null) {
 test("the code's ask waits for the page group's decision; a page group refused lands with no map, as the preparation lands it", async () => {
   const undecided = pageGroupOf(null)
   askShadowPrograms(undecided, undecided.gpu.device!)
-  await new Promise((done) => setImmediate(done))
+  await turn()
   assert.equal(
     shadowsLanded(undecided.lights),
     false,
@@ -157,12 +158,9 @@ test("the code's ask waits for the page group's decision; a page group refused l
   )
   const refused = pageGroupOf('shadow raster unavailable: refused')
   askShadowPrograms(refused, refused.gpu.device!)
-  await new Promise((done) => setImmediate(done))
+  await turn()
   assert.equal(shadowsLanded(refused.lights), true, 'the ask lands it with no map')
-  const served = servedFamily('shadows', async () => ({
-    passSlot: {},
-    prepareVsmPipelines: () => [],
-  }))
+  const served = servedMapsless()
   try {
     served.open()
     await served.demand.load()
