@@ -41,7 +41,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { stampMainImage } from '../prepare/timing.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
 import type { ViewCamera } from '../../camera/world.ts'
-import type { FilledModule } from '../../session/world/worldModules.ts'
+import type { FilledModule } from '../../session/world/slotModules.ts'
 /** A frame's image of `rt` seen by `camera`: the page's, or the one a capture asks at its exact
  *  size. */
 function drawFrame(rt: WebgpuPagesRuntime, camera: ViewCamera) {

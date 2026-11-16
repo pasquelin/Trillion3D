@@ -23,7 +23,14 @@ import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benc
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
-import { createWorldModules, type FilledModule, type SlotGate } from './worldModules.ts'
+import { createWorldModules, type SlotLife } from './worldModules.ts'
+import {
+  FILLED_MODULE_NAMES,
+  SLOT_MODULES,
+  SLOT_MODULE_NAMES,
+  type FilledModule,
+  type SlotModule,
+} from './slotModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
 import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
@@ -306,48 +313,28 @@ const followTurned =
     if (session?.engine.followModule(name)) session.invalidate()
   }
 
-/** The lives of the world's modules over their gates on its sessions (`createSlotLife`): those
- *  behind a row of the pass slots, each turn told as a slot module's (`slotTurned`, the
- *  instruments' row being the debug views') — off also as a session opens after the stop
- *  (`SlotLife.opened`) —, and those the renderer's own frame fills for — the light profiles, the
- *  light functions, the rect light pictures, the virtual textures' streaming and the baked light
- *  —, each turn followed by the open session (`followTurned`). */
+/** The lives of the world's slot modules over their gates on its sessions (`createSlotLife`,
+ *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
+ *  (`slotTurned`, the instruments' row being the debug views') — off also as a session opens after
+ *  the stop (`SlotLife.opened`) —, and those the renderer's own frame fills for — the light
+ *  profiles, the light functions, the rect light pictures, the virtual textures' streaming and the
+ *  baked light —, each turn followed by the open session (`followTurned`). One for every module of
+ *  the table, in its order. */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
-) => {
+): Record<SlotModule, SlotLife> => {
   const { held } = switches
-  const row = (gate: SlotGate, family: PassSlotFamily) =>
-    createSlotLife(gate, slotTurned(state, runtime, family))
-  const filled = (gate: SlotGate, name: FilledModule) =>
-    createSlotLife(gate, followTurned(state, runtime, name))
-  return {
-    pathTracing: row(held.pathTracingGate, 'pathTracing'),
-    volumes: row(held.volumesGate, 'volumes'),
-    decals: row(held.decalsGate, 'decals'),
-    subsurface: row(held.subsurfaceGate, 'subsurface'),
-    sampledLights: row(held.sampledLightsGate, 'sampledLights'),
-    water: row(held.waterGate, 'water'),
-    ambientOcclusion: row(held.ambientOcclusionGate, 'ambientOcclusion'),
-    hair: row(held.hairGate, 'hair'),
-    fog: row(held.fogGate, 'fog'),
-    translucencyVolume: row(held.translucencyVolumeGate, 'translucencyVolume'),
-    reflectionCaptures: row(held.reflectionCapturesGate, 'reflectionCaptures'),
-    planarReflections: row(held.planarReflectionsGate, 'planarReflections'),
-    sortedTranslucency: row(held.sortedTranslucencyGate, 'sortedTranslucency'),
-    reflections: row(held.reflectionsGate, 'reflections'),
-    bounce: row(held.bounceGate, 'bounce'),
-    shadows: row(held.shadowsGate, 'shadows'),
-    sky: row(held.skyGate, 'sky'),
-    autoExposure: row(held.autoExposureGate, 'autoExposure'),
-    displacement: row(held.displacementGate, 'displacement'),
-    instruments: row(held.instrumentsGate, 'debugViews'),
-    lightProfiles: filled(held.lightProfilesGate, 'lightProfiles'),
-    lightFunctions: filled(held.lightFunctionsGate, 'lightFunctions'),
-    rectLightPictures: filled(held.rectLightPicturesGate, 'rectLightPictures'),
-    virtualTextures: filled(held.virtualTexturesGate, 'virtualTextures'),
-    bakedLight: filled(held.bakedLightGate, 'bakedLight'),
+  // Filled at once below, every module of the table: the rows, then those the frame fills for.
+  const lives = {} as Record<SlotModule, SlotLife>
+  for (const name of SLOT_MODULE_NAMES) {
+    const module = SLOT_MODULES[name]
+    if ('family' in module)
+      lives[name] = createSlotLife(held[`${name}Gate`], slotTurned(state, runtime, module.family))
   }
+  for (const name of FILLED_MODULE_NAMES)
+    lives[name] = createSlotLife(held[`${name}Gate`], followTurned(state, runtime, name))
+  return lives
 }
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
