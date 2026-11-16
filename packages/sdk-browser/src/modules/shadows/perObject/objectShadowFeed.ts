@@ -71,7 +71,7 @@ interface Held {
     origin: [number, number, number]
     projectionScale: [number, number]
   }
-  readonly found: { subjects: ObjectShadowSubject[]; view: ObjectShadowView }
+  readonly found: ObjectShadowFound
   /** The settings of the image (`objectShadowSettingsOf`) and what the table reads, refilled each image. */
   readonly settings: Written<ObjectShadowSettings>
   readonly input: ObjectShadowTableInput
@@ -96,9 +96,17 @@ export function objectShadowsOn(rt: WebgpuPagesRuntime) {
   return on
 }
 
+/** What a view's translucent object shadows are made of this image (`objectShadowSubjectsOf`): the
+ *  subjects, the view they are sized for and the settings they were found under. */
+export interface ObjectShadowFound {
+  readonly subjects: ObjectShadowSubject[]
+  readonly view: ObjectShadowView
+  readonly settings: ObjectShadowSettings
+}
+
 /** The settings of the table: the defaults, the feature's gate and the device's largest texture, held by the runtime and refilled:
  *  read them before the next call. */
-export function objectShadowSettingsOf(
+function objectShadowSettingsOf(
   rt: WebgpuPagesRuntime,
   maxTextureSide: number,
 ): ObjectShadowSettings {
@@ -127,7 +135,7 @@ function heldOf(rt: WebgpuPagesRuntime): Held {
         lights: [],
         subjects,
         view,
-        found: { subjects, view },
+        found: { subjects, view, settings },
         settings,
         input: { settings, view },
       }),
@@ -233,14 +241,15 @@ interface ProjectedLightInput {
 
 /**
  * The translucent object shadows of a view for this image: none unless a caster casts (`objectShadowsOn`) and draws a translucent surface (the shadow of an object
- * outside the camera's view is kept, as it may be seen next image). The subjects and the view are held and refilled by the next call: read them before it.
+ * outside the camera's view is kept, as it may be seen next image). The subjects, the view and the settings they were found under (`objectShadowSettingsOf`, read
+ * once an image) are held and refilled by the next call: read them before it.
  */
 export function objectShadowSubjectsOf(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,
   lights: readonly ProjectedLightInput[],
   maxTextureSide: number,
-): { subjects: ObjectShadowSubject[]; view: ObjectShadowView } | undefined {
+): ObjectShadowFound | undefined {
   if (!objectShadowsOn(rt) || !lights.length) return undefined
   const all = objectShadowCastersOf(rt)
   if (!all.length) return undefined
