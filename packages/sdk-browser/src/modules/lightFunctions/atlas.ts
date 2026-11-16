@@ -1,6 +1,7 @@
 import { LIGHT_FUNCTION_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import { copyInto, sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { AtlasFormat } from '../../lighting/lightFunction/renderWgsl.ts'
 import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
@@ -34,13 +35,13 @@ type Drawn = {
   material: Material
   version: number
   format: AtlasFormat
-  readonly places: number[]
+  readonly places: (number | undefined)[]
   warm: boolean
 }
 
 /** A slot to draw: its rank in the plan, its textures' slots in the colour atlas, and whether they
  *  were read at the detail the slot shows. Kept from image to image, filled anew by each. */
-type Due = { index: number; readonly places: number[]; warm: boolean }
+type Due = { index: number; readonly places: (number | undefined)[]; warm: boolean }
 
 /** One slot's parameters as they are written, with the views that write them: as wide as the
  *  stride, zeroed before each slot. */
@@ -104,13 +105,6 @@ interface Atlas {
 
 const NO_ENTRIES: readonly GPUBindGroupEntry[] = []
 
-/** Whether `places` are the slots `kept` was drawn over. */
-function samePlaces(kept: readonly number[], places: readonly (number | undefined)[]) {
-  if (kept.length !== places.length) return false
-  for (let at = 0; at < kept.length; at++) if (kept[at] !== places[at]) return false
-  return true
-}
-
 /** Whether the slot `kept` holds `material` as it is now, drawn in `format` over the colour atlas's
  *  slots `places`: its content, whatever the clocks it read or the detail its maps were read at. */
 const holds = (
@@ -122,13 +116,7 @@ const holds = (
   kept?.material === material &&
   kept.version === material.version &&
   kept.format === format &&
-  samePlaces(kept.places, places)
-
-/** Writes `from` into `into`, every place of `from` held. */
-function copyPlaces(into: number[], from: readonly (number | undefined)[]) {
-  into.length = from.length
-  for (let at = 0; at < from.length; at++) into[at] = from[at]!
-}
+  sameValues(kept.places, places)
 
 /** The parameters buffer, one aligned slot a material of the plan, `bytes` the most any takes. */
 function fitGiven(atlas: Atlas, count: number, bytes: number) {
@@ -157,7 +145,7 @@ function queueDue(atlas: Atlas, index: number, places: readonly (number | undefi
   const due = (atlas.due[atlas.dueCount++] ??= { index, places: [], warm })
   due.index = index
   due.warm = warm
-  copyPlaces(due.places, places)
+  copyInto(due.places, places)
 }
 
 /** The slots to draw: new ones, those whose material was written, those whose textures are not yet
@@ -255,7 +243,7 @@ function drawSlot(
   drawn.version = material.version
   drawn.format = format
   drawn.warm = warm
-  copyPlaces(drawn.places, places)
+  copyInto(drawn.places, places)
   if (!kept) atlas.drawn.set(index, drawn)
 }
 

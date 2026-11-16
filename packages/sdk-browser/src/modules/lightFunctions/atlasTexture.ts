@@ -1,4 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightFunction/layout.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 
@@ -24,13 +25,6 @@ export const createAtlasTexture = (device: GPUDevice): AtlasTexture => ({
 
 const sameShape = (a: AtlasShape | undefined, b: AtlasShape) =>
   !!a && a.edge === b.edge && a.slot === b.slot
-
-/** Whether `a` and `b` hold the same floats. */
-function sameTable(a: Float32Array, b: Float32Array) {
-  if (a.length !== b.length) return false
-  for (let at = 0; at < a.length; at++) if (a[at] !== b[at]) return false
-  return true
-}
 
 /**
  * Fits the texture and the table to the plan. The texture grows with the table, never shrinks; a new
@@ -59,7 +53,7 @@ export function fitAtlasTexture(atlas: AtlasTexture, plan: LightFunctionPlan, at
   atlas.shape = at
   const { table } = atlas
   // A plan's table is never written after it is made: the one last written is the same table.
-  const wrote = !table || (table !== plan.table && !sameTable(table, plan.table))
+  const wrote = !table || (table !== plan.table && !sameValues(table, plan.table))
   if (wrote) {
     device.queue.writeTexture(
       { texture: atlas.texture!, origin: [0, at.side] },
