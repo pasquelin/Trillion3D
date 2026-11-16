@@ -14,7 +14,7 @@ import {
 } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
 import { radianceRawFormat, cacheTraceBytes } from '../../lighting/bounce/cache/cacheLayout.ts'
 import { cacheFilterProgram } from '../../lighting/bounce/cache/cacheFilterWgsl.ts'
-import { occlusionProgram } from '../../lighting/bounce/irradianceField/mapsWgsl.ts'
+import { occlusionProgram } from '../../modules/bounce/irradianceField/mapsWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { ensureSurfaceAtlases } from '../../lighting/surfaceCache/atlases.ts'
 import { createCaptureKernels } from '../../lighting/surfaceCache/copy.ts'

@@ -111,7 +111,7 @@ const HANDED_IN = new Set([
   'post/taa/historyResolve.ts',
   'lighting/bounce/cache/cacheKernels.ts',
   'lighting/bounce/screen/kernels.ts',
-  'lighting/bounce/irradianceField/maps.ts',
+  'modules/bounce/irradianceField/maps.ts',
   'modules/ambientOcclusion/pipelines.ts',
   'modules/ambientOcclusion/horizon/pipelines.ts',
   'lighting/atmosphere/opaqueHaze.ts',
