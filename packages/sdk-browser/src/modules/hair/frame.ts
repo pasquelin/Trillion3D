@@ -441,13 +441,17 @@ export function encodeHairStrands(
   )
   const macroGroups = planHairView(instances, view.bounds.update, view.lists, view.inputs)
   encodeHairScene(device, encoder, state.scene, view.bounds)
-  const visible = encodeHairVisibility(device, encoder, view, macroGroups, (error) =>
-    rt.diag.diagnosticFailure('hair-strands-visibility-failed', error),
-  )
+  const fail = (state.visibilityFail ??= visibilityFailOf(rt))
+  const visible = encodeHairVisibility(device, encoder, view, macroGroups, fail)
   // The screen probes' pass lights the strands from the radiance cache when it casts (`armHairEnvironment`).
   armHairEnvironment(rt, device, view)
   return visible
 }
+
+/** The visibility's failure said to `rt`'s diagnostics (`HairFrameState.visibilityFail`). A function of its own: the closure
+ *  reads its argument, which would put it in a context every image made. */
+const visibilityFailOf = (rt: WebgpuPagesRuntime) => (error: unknown) =>
+  rt.diag.diagnosticFailure('hair-strands-visibility-failed', error)
 
 /** The table of the fibre's scattering the strands are lit with, made once for the settings that decide it and
  *  made again when they change: the view's, given back with it. None until the strands are lit. */
