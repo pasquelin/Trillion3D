@@ -66,7 +66,7 @@ const overlays = new WeakMap<object, ReturnType<typeof createTextOverlay>>()
 
 /** Gives the figures' text of a session back; whether it held one. */
 export function disposeOitDebugView(rt: WebgpuPagesCore) {
-  overlays.get(rt)?.dispose()
+  overlays.get(rt)?.dispose(rt.gpu.device)
   return overlays.delete(rt)
 }
 
