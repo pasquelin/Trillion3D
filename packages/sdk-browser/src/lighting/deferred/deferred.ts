@@ -110,7 +110,7 @@ function lazyPasses(
   let lightmapPass: ReturnType<typeof createVolumetricLightPass> | undefined
   return {
     askFog() {
-      fogPass ??= createHeightFogPass(device, uniform, lit?.localFog !== false, failed)
+      fogPass ??= createHeightFogPass(device, uniform, lit?.fogSphere !== false, failed)
     },
     fog: () => fogPass,
     volumetricLight: () => (lightmapPass ??= createVolumetricLightPass(device, uniform, failed)),
@@ -310,7 +310,7 @@ function fogCalls(
       const pass = statics.fog()
       const resources = fogResourcesOf(state, placeholders)
       if (!pass?.ready || !resources) return undefined
-      return { layout: pass.layout, localFog: pass.localFog, group: pass.groupOf(resources) }
+      return { layout: pass.layout, fogSphere: pass.fogSphere, group: pass.groupOf(resources) }
     },
     /** Lays the fog over the water pass's copy of the scene (`fogBehindWaterPass`). */
     fogBehindWater: fogBehindWaterPass(state, statics, placeholders),

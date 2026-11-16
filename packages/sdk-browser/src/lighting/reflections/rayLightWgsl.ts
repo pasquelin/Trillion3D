@@ -40,7 +40,7 @@ export const heightFogOverWgsl = (cubemap: number, sampler: number) =>
     `heightFogOverWgsl(${cubemap},${sampler})`,
     [
       REFLECTION_CONSTANTS_WGSL,
-      fogBlockOf({ group: 0, cubemap, sampler, localFog: false, skyLight: true }),
+      fogBlockOf({ group: 0, cubemap, sampler, fogSphere: false, skyLight: true }),
     ],
     HEIGHT_FOG_OVER_WGSL,
   )

@@ -7,7 +7,7 @@ import { createNamedStoreApi, requiredStore, type NamedStoreApiInputs } from './
 
 /**
  * Public API of the cube captures (`SceneCubeCapture`), the shape of the fog spheres' API
- * (`localFogApi.ts`): the engine reads the store at the next frame and captures again the ones that changed.
+ * (`fogSphereApi.ts`): the engine reads the store at the next frame and captures again the ones that changed.
  */
 export function createExplorerCubeCaptureApi(
   inputs: NamedStoreApiInputs<SceneCubeCaptureStore>,

@@ -1,6 +1,6 @@
 import { wgslBlock } from '../../../math/src/wgsl/decl.ts'
 import { FOG_MODE, FOG_SLOT } from '../../../sdk-core/src/scene/core/fog.ts'
-import { LOCAL_FOG_FLAG } from './fog/localLayout.ts'
+import { FOG_SPHERE_FLAG } from './fog/localLayout.ts'
 import { FOG_LOCAL_OVER_WGSL } from './fog/localWgsl.ts'
 import { AIR_SHOWN, fog } from './fogBlockAccess.ts'
 
@@ -20,14 +20,14 @@ import { AIR_SHOWN, fog } from './fogBlockAccess.ts'
  * haze of the air (`aerialPerspective`, `../atmosphere/hazeReadWgsl.ts`) lies over the fog's: the
  * fog's inscattering and transmittance first, then the haze's light through the fog's
  * transmittance, the two transmittances multiplied. A fog that holds its light out (`fogHeld`) leaves the coverage of all of it alone: the
- * height fog's, the local volumes', the haze's and the volume's inscattering are nothing. Without one, nothing of it is read. The fog spheres (`localFogOver`, `./fog/localWgsl.ts`) lie over the height fog, the haze behind both: a surface,
+ * height fog's, the local volumes', the haze's and the volume's inscattering are nothing. Without one, nothing of it is read. The fog spheres (`fogSphereOver`, `./fog/localWgsl.ts`) lie over the height fog, the haze behind both: a surface,
  * a translucent fragment and the clouds are fogged by them, a translucent surface's vertex only where the run says so
- * (`LOCAL_FOG_FLAG.onTranslucent`); each is given the pixel it is seen in, which finds the tile whose
- * list of volumes it walks (`localFogListAt`). A program made without the fog spheres (the project
+ * (`FOG_SPHERE_FLAG.onTranslucent`); each is given the pixel it is seen in, which finds the tile whose
+ * list of volumes it walks (`fogSphereListAt`). A program made without the fog spheres (the project
  * switch `fogSphereSupport`, `fogComposeWgsl(false)`) holds none of that code: its fog is the
  * height fog, the haze and the volume. Nearest of all lies the volume (`fogVolumeLookup`,
  * `./fog/readWgsl.ts`): its light, and the fog, the local volumes and the haze through its
- * transmittance — the local volumes under it whether the run voxelises them into it (`LOCAL_FOG_FLAG.inVolume`, the default) or not.
+ * transmittance — the local volumes under it whether the run voxelises them into it (`FOG_SPHERE_FLAG.inVolume`, the default) or not.
  *
  * `fogBeyond`: the same fog over the point a ray that leaves the scene along the unit `dir` reaches
  * at the far depth (`FOG_FAR_DEPTH`, what the depth buffer's far value converts to), the sky's
@@ -56,30 +56,30 @@ export function fogComposeWgsl(local: boolean) {
  *  draws one), and the layer they lay over a point seen in a pixel; nothing of either where the program is
  *  made without them. The volumes lie under the fog's volume, over the height fog and the haze behind both.
  *  A fragment lays them whether the run puts them on a translucent surface or not; a vertex works them out
- *  only where it does (\`LOCAL_FOG_FLAG.onTranslucent\`). */
-function localFogText(local: boolean) {
+ *  only where it does (\`FOG_SPHERE_FLAG.onTranslucent\`). */
+function fogSphereText(local: boolean) {
   return {
     functions: local
       ? `/** Whether a fog sphere lies over a point: the view draws one. */
-fn localFogApplies()->bool{return localFogCount()>0u;}
+fn fogSphereApplies()->bool{return fogSphereCount()>0u;}
 `
       : '',
     laid: (toward: string) =>
-      local ? `\n if(local){over=fogStack(fogHeld(localFogOver(${toward},pixel)),over);}` : '',
+      local ? `\n if(local){over=fogStack(fogHeld(fogSphereOver(${toward},pixel)),over);}` : '',
     // A vertex's volumes: those of the tile it lies in, when a translucent surface is fogged by them.
     vertex: local
-      ? `if(!fogDrawn()||!localFogFlagged(${LOCAL_FOG_FLAG.onTranslucent}u)){return vec4f(0.0,0.0,0.0,1.0);}\n return fogHeld(localFogOverVertex(P-eye));`
+      ? `if(!fogDrawn()||!fogSphereFlagged(${FOG_SPHERE_FLAG.onTranslucent}u)){return vec4f(0.0,0.0,0.0,1.0);}\n return fogHeld(fogSphereOverVertex(P-eye));`
       : 'return vec4f(0.0,0.0,0.0,1.0);',
-    background: local ? '||localFogApplies()' : '',
-    free: local ? '&&!localFogApplies()' : '',
-    applies: local ? 'localFogApplies()' : 'false',
+    background: local ? '||fogSphereApplies()' : '',
+    free: local ? '&&!fogSphereApplies()' : '',
+    applies: local ? 'fogSphereApplies()' : 'false',
   }
 }
 
-type LocalFogText = ReturnType<typeof localFogText>
+type FogSphereText = ReturnType<typeof fogSphereText>
 
 /** The stack of two layers of fog and the fog beyond the surfaces. */
-const composeBeyondText = (text: LocalFogText) => `
+const composeBeyondText = (text: FogSphereText) => `
 /** \`near\` over \`behind\`: the light of the nearer, and what it lets through of the other. */
 fn fogStack(near:vec4f,behind:vec4f)->vec4f{
  return vec4f(near.rgb+behind.rgb*near.a,near.a*behind.a);
@@ -98,7 +98,7 @@ fn fogBeyondWith(dir:vec3f,eye:vec3f,local:bool,pixel:vec2f,inView:bool)->vec4f{
 fn fogBeyond(dir:vec3f,eye:vec3f)->vec4f{return fogBeyondWith(dir,eye,false,vec2f(0.0),false);}`
 
 /** The fog laid over a point, and the applications of it. */
-const composeLaidText = (text: LocalFogText) => `fn fogsBackground()->bool{
+const composeLaidText = (text: FogSphereText) => `fn fogsBackground()->bool{
  return fogDrawn()&&((${fog(FOG_SLOT.color)}.w>${FOG_MODE.exponential - 0.5}&&heightFogShown())${text.background})&&!(${AIR_SHOWN});
 }
 /** The far part of the fog laid over \`P\`: the analytic fog along the ray, the haze of the air behind it where
@@ -115,7 +115,7 @@ fn fogLaidFar(P:vec3f,eye:vec3f,haze:bool)->vec4f{
  return over;
 }
 /** The fog spheres over a vertex \`P\` seen from \`eye\`, in the tile the vertex lies in, where a translucent
- *  surface is fogged by them (\`LOCAL_FOG_FLAG.onTranslucent\`): the layer to lay over \`fogLaidFar\` at the vertex;
+ *  surface is fogged by them (\`FOG_SPHERE_FLAG.onTranslucent\`): the layer to lay over \`fogLaidFar\` at the vertex;
  *  none, \`(0, 0, 0, 1)\`, otherwise. It reads the light buffer and the lists of the volumes alone. */
 fn fogLocalVertex(P:vec3f,eye:vec3f)->vec4f{
  ${text.vertex}
@@ -175,7 +175,7 @@ fn foggedBy(rgb:vec3f,inscatter:f32,P:vec3f,eye:vec3f,pixel:vec2f)->vec3f{
 fn fogged(rgb:vec3f,P:vec3f,eye:vec3f,pixel:vec2f)->vec3f{return foggedBy(rgb,1.0,P,eye,pixel);}`
 
 function composeBlock(local: boolean) {
-  const text = localFogText(local)
+  const text = fogSphereText(local)
   return wgslBlock(
     `FOG_COMPOSE_WGSL(${local})`,
     local ? [FOG_LOCAL_OVER_WGSL] : [],

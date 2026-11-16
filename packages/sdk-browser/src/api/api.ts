@@ -17,7 +17,7 @@ import { createExplorerPlacedObjectApi } from './placedObjectApi.ts'
 import { createExplorerFogVolumeApi } from './fogVolumeApi.ts'
 import { createExplorerDecalApi } from './decalApi.ts'
 import { createExplorerDensityVolumeApi } from './densityVolumeApi.ts'
-import { createExplorerLocalFogApi } from './localFogApi.ts'
+import { createExplorerFogSphereApi } from './fogSphereApi.ts'
 import { createExplorerCubeCaptureApi } from './cubeCaptureApi.ts'
 import { createExplorerPlanarReflectionApi } from './planarReflectionApi.ts'
 import { createExplorerMaterialApi } from './materialApi.ts'
@@ -61,7 +61,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       ...{ check, engine },
       store: context.sceneDensityVolumes,
     }),
-    ...createExplorerLocalFogApi({ check, engine, store: context.sceneLocalFog }),
+    ...createExplorerFogSphereApi({ check, engine, store: context.sceneFogSphere }),
     ...createExplorerCubeCaptureApi({
       check,
       engine,

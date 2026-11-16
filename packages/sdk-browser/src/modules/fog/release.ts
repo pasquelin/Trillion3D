@@ -9,8 +9,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/view.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { releaseSunFogView } from './sunFunction/frame.ts'
-import { publishLocalFog } from './localFogView.ts'
-import { disposeLocalFog } from '../../frame/render/localFogGpu.ts'
+import { publishFogSphere } from './fogSphereView.ts'
+import { disposeFogSphere } from '../../frame/render/fogSphereGpu.ts'
 
 /** `read` with the stand-in volume `none` in the place of the volume given back, so that no group
  *  the next image binds before its fog is built names it; none where there was none. */
@@ -33,29 +33,29 @@ function releaseVolume(device: GPUDevice | undefined, gpu: WebgpuView['gpu'], no
   return true
 }
 
-/** The light buffer's fog spheres emptied (`publishLocalFog` with no settings): the
+/** The light buffer's fog spheres emptied (`publishFogSphere` with no settings): the
  *  fog-laying programs walk none, as in a session the fog's code never drew in, though no image
  *  runs the code again while the module is off. Nothing where the session has no buffer. */
-function emptyLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice | undefined) {
+function emptyFogSphere(rt: WebgpuPagesRuntime, device: GPUDevice | undefined) {
   const buffer = rt.lights.buffer
-  if (device && buffer) publishLocalFog(rt, device, buffer, rt.run.gate.cam)
+  if (device && buffer) publishFogSphere(rt, device, buffer, rt.run.gate.cam)
 }
 
 /** The fog's stop: all the session `rt` holds of the fog's code given back, each view's — the drawn
  *  one, the main one and those drawn beside it (`releaseEveryView`) —: its volume, the sun's light
  *  pattern drawn for it and the fog spheres' lists, each retired with the image that may
  *  still name it, and, where a view drew local volumes, the light buffer's block of them emptied
- *  (`emptyLocalFog`). Whether it held any: the image after is then drawn again. */
+ *  (`emptyFogSphere`). Whether it held any: the image after is then drawn again. */
 export function releaseFog(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   const none = rt.gpu.deferred?.placeholders.fog
   let drewLocal = false
   const held = releaseEveryView(rt, (gpu) => {
     const volume = releaseVolume(device, gpu, none)
-    const local = disposeLocalFog(gpu, device)
+    const local = disposeFogSphere(gpu, device)
     drewLocal ||= local
     return releaseSunFogView(gpu) || volume || local
   })
-  if (drewLocal) emptyLocalFog(rt, device)
+  if (drewLocal) emptyFogSphere(rt, device)
   return held
 }

@@ -175,11 +175,11 @@ const composeGroups = (setup: CloudSetup, under: boolean) => {
 export function describeCompose(
   view: Size,
   setup: CloudSetup,
-  localFog = true,
+  fogSphere = true,
   kind: ComposeKind = 'over',
 ) {
   return {
-    code: composeProgram(setup, localFog, kind === 'holdout', kind === 'behindWater'),
+    code: composeProgram(setup, fogSphere, kind === 'holdout', kind === 'behindWater'),
     vertexEntry: 'fullscreen',
     fragmentEntry: 'composeMain',
     groups: composeGroups(setup, kind === 'behindWater'),

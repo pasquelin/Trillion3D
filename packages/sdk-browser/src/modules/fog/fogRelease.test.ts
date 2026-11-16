@@ -19,7 +19,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { loadFogCode } from './kit.fixture.ts'
 import { drawnUntil, fogSession } from './fogSession.fixture.ts'
-import { disposeLocalFog, type LocalFogGpu } from '../../frame/render/localFogGpu.ts'
+import { disposeFogSphere, type FogSphereGpu } from '../../frame/render/fogSphereGpu.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
@@ -30,7 +30,7 @@ import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
-  drawnUntil(fog, () => !!fog.session.rt.gpu.localFog?.tiles)
+  drawnUntil(fog, () => !!fog.session.rt.gpu.fogSphere?.tiles)
 
 test("the fog's stop gives back the local volumes' lists of the session, retired with the image that may name them, and the next image makes them again", async () => {
   const served = servedFamily('fog', loadFogCode)
@@ -45,7 +45,7 @@ test("the fog's stop gives back the local volumes' lists of the session, retired
     openEncoder(device, () => device.createCommandEncoder())
     const engine = passSlotEngine(rt)
     assert.equal(engine.releasePassSlot('fog'), true, 'it held them')
-    assert.equal(rt.gpu.localFog, undefined, "the view's lists and plan given back")
+    assert.equal(rt.gpu.fogSphere, undefined, "the view's lists and plan given back")
     assert.equal(fog.liveTiles(), 1, 'none destroyed while an image may name them')
     destroyAllRetired(device)
     assert.equal(fog.liveTiles(), 0, 'all destroyed once none may')
@@ -161,10 +161,10 @@ test("a view let go retires its local volumes' lists on the session's device, de
   const device = {} as GPUDevice
   const destroyed: string[] = []
   const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
-  const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }
+  const gpu = { fogSphere: { tiles } as FogSphereGpu } as { fogSphere?: FogSphereGpu }
   const image = openEncoder(device, () => ({}) as GPUCommandEncoder)
   disposeViewPasses(gpu as never, device)
-  assert.deepEqual([destroyed, gpu.localFog], [[], undefined], 'forgotten, standing')
+  assert.deepEqual([destroyed, gpu.fogSphere], [[], undefined], 'forgotten, standing')
   destroyRetired(device, image)
   assert.deepEqual(destroyed, ['tiles'], 'destroyed once that image settled')
 })
@@ -172,14 +172,14 @@ test("a view let go retires its local volumes' lists on the session's device, de
 test("with no device, the local volumes' lists go at once, the one release the fog's stop retires through", () => {
   const destroyed: string[] = []
   const tiles = { destroy: () => void destroyed.push('tiles') } as unknown as GPUBuffer
-  const gpu = { localFog: { tiles } as LocalFogGpu } as { localFog?: LocalFogGpu }
-  assert.equal(disposeLocalFog(gpu), true, 'it held them')
+  const gpu = { fogSphere: { tiles } as FogSphereGpu } as { fogSphere?: FogSphereGpu }
+  assert.equal(disposeFogSphere(gpu), true, 'it held them')
   assert.deepEqual(
-    [destroyed, gpu.localFog],
+    [destroyed, gpu.fogSphere],
     [['tiles'], undefined],
     'destroyed at once, forgotten',
   )
-  assert.equal(disposeLocalFog(gpu), false, 'nothing left')
+  assert.equal(disposeFogSphere(gpu), false, 'nothing left')
 })
 
 test("the volume's passes retired whole are destroyed whole once the image that named them settled, the next one open: no texture retired a second time", () => {

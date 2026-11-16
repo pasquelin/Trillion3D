@@ -133,7 +133,7 @@ function temporalInput(
 
 function newState(rt: WebgpuPagesRuntime, device: GPUDevice): FogSeparateState {
   const failed = (error: unknown) => rt.diag.diagnosticFailure('fog-separate-program-failed', error)
-  const gpu = createFogSeparateGpu(device, failed, rt.setup.localFog)
+  const gpu = createFogSeparateGpu(device, failed, rt.setup.fogSphere)
   return {
     gpu,
     seen: NEVER_SEEN,

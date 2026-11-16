@@ -34,7 +34,7 @@ export const runtime = (context: SkyQualityOptions) =>
   ({
     run: { frame: 1, graphClocks: { time: 0, realTime: 0 }, gate: createFrameGateCore(1) },
     capture: { capturedRevision: 0 },
-    setup: { localFog: true },
+    setup: { fogSphere: true },
     context,
     gpu: {},
     bounce: { skyEpoch: 0 },

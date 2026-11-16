@@ -27,7 +27,7 @@ import type {
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
-import type { SceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
+import type { SceneFogSphereStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import type { SceneCubeCaptureStore } from '../../../../sdk-core/src/scene/cubeCapture/store.ts'
 import type { ScenePlanarReflectionStore } from '../../../../sdk-core/src/scene/planarReflection/store.ts'
 import type { SceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
@@ -483,7 +483,7 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   readBakedLightVolumeCell?: ReadLightmap['readCell']
   sceneVolumes?: SceneFogVolumeStore // the objects voxelised into the fog's volume, shared likewise
   sceneDecals?: SceneDecalStore // the decals projected onto the opaque surfaces, shared likewise
-  sceneLocalFog?: SceneLocalFogStore // the fog spheres, shared likewise
+  sceneFogSphere?: SceneFogSphereStore // the fog spheres, shared likewise
   sceneCubeCapture?: SceneCubeCaptureStore // the cube captures, shared likewise
   scenePlanarReflection?: ScenePlanarReflectionStore // the planar reflections, shared likewise
   sceneDensityVolumes?: SceneDensityVolumeStore // the density volumes, shared likewise

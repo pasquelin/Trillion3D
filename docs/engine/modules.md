@@ -1425,7 +1425,7 @@ every reader of the volume asks: the volume, the sun's light pattern, the light 
 behind the surfaces, the sampled lighting of the volume's lights, the translucent light volume it reads,
 the notice of volume objects no fog shows) — off, no volume is built and no local volume drawn
 whatever the settings say; on, or in a session no world opened, they decide. No call is refused:
-the scene's fog and its fog spheres are declarations (`setEnvironment`, the local fog store),
+the scene's fog and its fog spheres are declarations (`setEnvironment`, the fog sphere store),
 kept as written while it is off and drawn again at its start. One switch stops one thing: the
 height fog is no part of it — its analytic law, its cubemap, the view block and the fog drawn into
 textures of its own are the scene's fog, the sky's `heightFog` part or a scene's environment, drawn
@@ -1457,7 +1457,7 @@ the lighting's (`lighting/fog/`: the read and its stand-ins, the texts every fog
 carries, the frame and view blocks, layout, grid, bindings and cubemap, the local volumes' layout
 and tiling, the height fog's pass and the fog drawn into textures of its own) and the renderer's
 (`frame/render/encodeFogVolume.ts`, `fogView.ts`, `skyLightFog.ts`, `fogSettings.ts`,
-`localFogGpu.ts`, `volumeFogNotice.ts`). Its release (`PassSlotCode.release`) gives back every
+`fogSphereGpu.ts`, `volumeFogNotice.ts`). Its release (`PassSlotCode.release`) gives back every
 view's volume, the sun's light pattern drawn for it and the local volumes' lists and plan, retired
 with the image that may still name them; a view let go gives its share back with the view's passes,
 as before the code moved.

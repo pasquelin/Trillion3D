@@ -1,5 +1,5 @@
 // The fog spheres' tests' common ground (`fogLocal.test.ts`): the block of the light buffer the
-// plan writes (`planLocalFog`) as the `vec4f` slots the shipped shader text reads it, that text run as
+// plan writes (`planFogSphere`) as the `vec4f` slots the shipped shader text reads it, that text run as
 // shipped (`shaderRun`) on it, and the oracle — the same law integrated step by step along the ray.
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
@@ -8,18 +8,18 @@ import {
   resolveFogSphere,
   type SceneFogSphere,
 } from '../../../sdk-core/src/scene/fogSphere/contracts.ts'
-import { localFogLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
+import { fogSphereLimits } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { fogWgsl } from './fogShader.ts'
 import { DEFAULT_SETTINGS, camera } from './fogVolumeRun.fixture.ts'
 import { fogRun } from './fogShaderRun.fixture.ts'
 import { FOG_LOCAL_MEDIUM_WGSL } from './fog/localWgsl.ts'
 import {
-  planLocalFog,
-  type LocalFogPlanSettings,
-  type LocalFogView,
+  planFogSphere,
+  type FogSpherePlanSettings,
+  type FogSphereView,
 } from '../modules/fog/kit.fixture.ts'
-import { LOCAL_FOG_FLOATS, LOCAL_FOG_SLOT } from './fog/localLayout.ts'
-import type { LocalFogTiling } from './fog/localTiling.ts'
+import { FOG_SPHERE_FLOATS, FOG_SPHERE_SLOT } from './fog/localLayout.ts'
+import type { FogSphereTiling } from './fog/localTiling.ts'
 import { fogTilesWgsl } from './fog/localWgsl.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
@@ -27,7 +27,7 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
 export const EYE = VIEW.eye as V3
-const LOOKING: LocalFogView = {
+const LOOKING: FogSphereView = {
   eye: VIEW.eye,
   viewProj: VIEW.viewProj,
   near: VIEW.near,
@@ -36,8 +36,8 @@ const LOOKING: LocalFogView = {
 
 /** The run's settings as the plan holds them, the defaults but for `more` and the view's start distance,
  *  0 so that the volumes near the eye show (the default is 10 metres). */
-export const planSettings = (more: Partial<LocalFogPlanSettings> = {}): LocalFogPlanSettings => {
-  const { tileSize, ...limits } = localFogLimits(DEFAULT_SETTINGS)
+export const planSettings = (more: Partial<FogSpherePlanSettings> = {}): FogSpherePlanSettings => {
+  const { tileSize, ...limits } = fogSphereLimits(DEFAULT_SETTINGS)
   void tileSize
   return { inVolume: true, onTranslucent: false, ...limits, startDistance: 0, ...more }
 }
@@ -70,13 +70,13 @@ export function localSlots(
   }: {
     sun?: { light: number[]; toward: number[] } | null
     sky?: number[][]
-    settings?: LocalFogPlanSettings
-    view?: LocalFogView
-    tiling?: LocalFogTiling
+    settings?: FogSpherePlanSettings
+    view?: FogSphereView
+    tiling?: FogSphereTiling
   } = {},
 ) {
-  const out = new Float32Array(LOCAL_FOG_FLOATS)
-  const count = planLocalFog(
+  const out = new Float32Array(FOG_SPHERE_FLOATS)
+  const count = planFogSphere(
     out,
     volumes.map(resolveFogSphere),
     view,
@@ -84,10 +84,10 @@ export function localSlots(
     settings,
     tiling,
   )
-  sky.forEach((row, k) => out.set(row, (LOCAL_FOG_SLOT.sky + k) * 4))
+  sky.forEach((row, k) => out.set(row, (FOG_SPHERE_SLOT.sky + k) * 4))
   return {
     count,
-    slots: Array.from({ length: LOCAL_FOG_FLOATS / 4 }, (_, i) =>
+    slots: Array.from({ length: FOG_SPHERE_FLOATS / 4 }, (_, i) =>
       Array.from(out.subarray(4 * i, 4 * i + 4)),
     ),
   }
@@ -111,31 +111,31 @@ fn lightShaftMask(pixel:vec2f)->f32{return 1.0;}`,
   return { block: fogWgsl(decl), scope: {} }
 }
 
-type Over = { localFogOver: (toward: V3, pixel: number[]) => number[] }
-/** The shipped `localFogOver` on the slots `slots` and the tile words `tiles` (none: the view is not tiled),
+type Over = { fogSphereOver: (toward: V3, pixel: number[]) => number[] }
+/** The shipped `fogSphereOver` on the slots `slots` and the tile words `tiles` (none: the view is not tiled),
  *  where the fog's volume covers `excluded` metres of the near air along every ray (0: it covers none):
  *  the volumes over the ray to a point, seen in the pixel `pixel` (the view's corner by default). */
 export function overOf(slots: number[][], excluded = 0, tiles: number[] = []) {
-  const run = fogRun<Over>(undefined, ['localFogOver'], {
-    localFog: slots,
-    localFogTiles: tiles,
+  const run = fogRun<Over>(undefined, ['fogSphereOver'], {
+    fogSphere: slots,
+    fogSphereTiles: tiles,
     resources: volumeStub(excluded),
-  }).localFogOver
+  }).fogSphereOver
   return (toward: V3, pixel = [0, 0]) => run(toward, pixel)
 }
 
-/** The shipped `localFogMedium` on `slots` and the tile words `tiles` (none: the view is not tiled), for
+/** The shipped `fogSphereMedium` on `slots` and the tile words `tiles` (none: the view is not tiled), for
  *  the cell at `position` from the eye, its back and front `back` and `front` metres from it. */
 export function mediumOf(slots: number[][], tiles: number[] = []) {
   const run = shaderRun<{
-    localFogMedium: (p: V3, back: number, front: number) => { [name: string]: unknown }
+    fogSphereMedium: (p: V3, back: number, front: number) => { [name: string]: unknown }
   }>(
     wgslProgram('', [FOG_LOCAL_MEDIUM_WGSL, fogTilesWgsl({ group: 0, tiles: 1 })]),
-    ['localFogMedium'],
-    { directLights: { localFog: slots }, localFogTiles: tiles },
+    ['fogSphereMedium'],
+    { directLights: { fogSphere: slots }, fogSphereTiles: tiles },
   )
   return (position: V3, back: number, front: number) => {
-    const { scattering, extinction, emissive } = run.localFogMedium(position, back, front) as {
+    const { scattering, extinction, emissive } = run.fogSphereMedium(position, back, front) as {
       scattering: number[]
       extinction: number
       emissive: number[]

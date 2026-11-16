@@ -38,7 +38,7 @@ import type { FogVolumeState } from '../../render/encodeFogVolume.ts'
 import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
 import type { TranslucentLightVolumeState } from '../../../lighting/translucency/read.ts'
 import type { TranslucentBounceState } from '../../../modules/bounce/engine.ts'
-import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
+import { fogSphereBytes, type FogSphereGpu } from '../../render/fogSphereGpu.ts'
 import { viewStateBytes } from './viewState.ts'
 import type { LightShaftsGpu } from '../../../lighting/lightShafts/frame.ts'
 import type { CloudViewGpu } from '../../../modules/sky/engine.ts'
@@ -226,8 +226,8 @@ export interface WebgpuGpuState {
    *  (`../../../modules/bounce/translucentBounce/frame.ts`; read through `../../../lighting/translucentBounce/frame.ts`). */
   translucentBounce?: TranslucentBounceState
   /** The lists of the fog spheres over each tile of the view, in a buffer made for its tile grid
-   *  while a view draws a volume (`../../render/localFogGpu.ts`). */
-  localFog?: LocalFogGpu
+   *  while a view draws a volume (`../../render/fogSphereGpu.ts`). */
+  fogSphere?: FogSphereGpu
   /** The view's light shafts: their images and histories, and the occlusion mask the fog reads,
    *  made at the first image that draws them (`../../../lighting/lightShafts/frame.ts`). */
   lightShafts?: LightShaftsGpu
@@ -356,7 +356,7 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
     | 'fogSeparate'
     | 'translucentLightVolume'
     | 'translucentBounce'
-    | 'localFog'
+    | 'fogSphere'
     | 'lightShafts'
     | 'clouds'
     | 'hair'
@@ -365,7 +365,7 @@ type ViewPassHolders = Partial<Pick<WebgpuGpuState, 'deferred'>> &
 /** Bytes of the passes a view holds in targets: its effect chain's, its finishing's, its velocity
  *  stage's, its view probes', the states its stages keep by view (`viewStateBytes`: its ambient
  *  occlusion's, its subsurface scattering's), its fog's, its
- *  translucent light volumes', its local fog's, its light shafts', its clouds', its hair strands' and,
+ *  translucent light volumes', its fog spheres', its light shafts', its clouds', its hair strands' and,
  *  where `deferred` is given, its tone table's. The table is the session's, not the view's
  *  (`VIEW_GPU_KEYS` holds no `deferred`): the state of the view drawn has it, the share a view
  *  keeps aside while another is drawn has none. */
@@ -380,7 +380,7 @@ export const viewPassBytes = (gpu: ViewPassHolders) =>
   (gpu.fogSeparate?.bytes ?? 0) +
   (gpu.translucentLightVolume?.bytes ?? 0) +
   (gpu.translucentBounce?.bytes ?? 0) +
-  localFogBytes(gpu) +
+  fogSphereBytes(gpu) +
   (gpu.lightShafts?.bytes ?? 0) +
   (gpu.clouds?.bytes ?? 0) +
   (gpu.hair?.bytes ?? 0) +

@@ -159,7 +159,7 @@ export const fogFaceProgram = (shape: AirShape, depth = false) =>
       SKY_CUBE_WGSL,
       FACE_PRE_EXPOSED,
       FULLSCREEN_VERTEX,
-      fogBlockOf({ ...AIR_FOG_BINDINGS, localFog: false }),
+      fogBlockOf({ ...AIR_FOG_BINDINGS, fogSphere: false }),
     ],
     shape,
   )

@@ -48,7 +48,7 @@ const waterModuleCode = (device: GPUDevice, exclusion: boolean) =>
       water: waterWgsl({}, undefined, { clouds: true, fog: true }, false, undefined, exclusion),
       waterExcludes: exclusion,
       reads: { clouds: true, fog: true },
-      localFog: true,
+      fogSphere: true,
       translucentLightVolume: true,
       rectPictures: true,
       reflectScene: grantsTranslucentReflection(device)

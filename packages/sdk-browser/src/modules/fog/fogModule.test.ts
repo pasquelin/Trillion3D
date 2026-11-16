@@ -68,8 +68,8 @@ test('the fog module is on by default, with no part; the fog’s settings family
 test('off, the row wants no image whatever the scene holds', () => {
   const gate = createFogGate()
   const rt = {
-    context: { fogGate: gate, sceneLocalFog: { count: 1 } },
-    setup: { localFog: true },
+    context: { fogGate: gate, sceneFogSphere: { count: 1 } },
+    setup: { fogSphere: true },
     lights: { store: {} },
   } as unknown as WebgpuPagesRuntime
   assert.equal(FOG_PASS_SLOT.wanted(rt), true)
@@ -78,10 +78,10 @@ test('off, the row wants no image whatever the scene holds', () => {
 })
 
 test('on, the row wants no image for local volumes the settings draw none of', () => {
-  const context: Record<string, unknown> = { sceneLocalFog: { count: 1 }, fogSpheres: false }
+  const context: Record<string, unknown> = { sceneFogSphere: { count: 1 }, fogSpheres: false }
   const rt = {
     context,
-    setup: { localFog: true },
+    setup: { fogSphere: true },
     lights: { store: {} },
   } as unknown as WebgpuPagesRuntime
   assert.equal(FOG_PASS_SLOT.wanted(rt), false, 'the code would publish none')

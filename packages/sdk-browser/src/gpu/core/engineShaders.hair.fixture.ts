@@ -176,7 +176,7 @@ export const HAIR_SHADERS: Record<string, string> = {
   ...environmentKernels(),
   HAIR_STATIC_LIGHT: hairStaticLightWgsl,
   HAIR_COMPOSE: wgslModule(hairComposeWgsl(true)),
-  HAIR_COMPOSE_NO_LOCAL_FOG: wgslModule(hairComposeWgsl(false)),
+  HAIR_COMPOSE_NO_FOG_SPHERE: wgslModule(hairComposeWgsl(false)),
   HAIR_SKY: wgslModule(hairSkyPassWgsl(false)),
   HAIR_SKY_CUBED: wgslModule(hairSkyPassWgsl(true)),
   HAIR_DEEP_SHADOW_ALLOCATE: DEEP_SHADOW_ALLOCATE_WGSL,

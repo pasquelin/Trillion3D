@@ -48,11 +48,11 @@ const NAMES = [
   'fogBeyondAt',
   'fogsBackground',
 ]
-/** The fog's functions on `localFog`, over a fog's volume that lets `lookup` (its light and transmittance) pass
+/** The fog's functions on `fogSphere`, over a fog's volume that lets `lookup` (its light and transmittance) pass
  *  where one is given. */
-const run = (fog: object | undefined, localFog: number[][], lookup?: number[]) =>
+const run = (fog: object | undefined, fogSphere: number[][], lookup?: number[]) =>
   fogRun<Fog>(fog as never, NAMES, {
-    localFog,
+    fogSphere,
     ...(lookup && { resources: volumeStub(0, lookup) }),
   })
 
@@ -74,12 +74,12 @@ test('the local volumes lie over the height fog: a surface, a translucent fragme
   assert.ok(stacked[3] < height[3] * 0.5, 'the volume is there')
   near(run(FOG, off).fogOverNoHaze(P, EYE, PIXEL), stacked, 'the clouds’ layer', 1e-9)
   // The translucent fragment lays them whatever the run says; its vertex works them out only where it does
-  // (`LOCAL_FOG_FLAG.onTranslucent`).
+  // (`FOG_SPHERE_FLAG.onTranslucent`).
   near(run(FOG, off).fogOver(P, EYE, PIXEL), stacked, 'translucent, off', 1e-9)
   near(run(FOG, on).fogOver(P, EYE, PIXEL), stacked, 'translucent, on', 1e-9)
   assert.match(
     blendShader({}),
-    /fn fogLocalVertex[^{]*\{\s*if\(!fogDrawn\(\)\|\|!localFogFlagged\(\d+u\)\)\{return vec4f\(0\.0,0\.0,0\.0,1\.0\);\}/,
+    /fn fogLocalVertex[^{]*\{\s*if\(!fogDrawn\(\)\|\|!fogSphereFlagged\(\d+u\)\)\{return vec4f\(0\.0,0\.0,0\.0,1\.0\);\}/,
   )
   // The lit colour through it: behind the fog it multiplies by what the fog lets pass and adds what it scatters.
   const rgb: V3 = [0.8, 0.4, 0.2]
@@ -176,10 +176,10 @@ test('the project switch off: no program that lays the fog holds any of the fog 
   const key = { lobeless: true }
   const texts = (local: boolean, shape = local ? on : off) => ({
     'the fog pass': wgslModule(heightFogWgsl(local)),
-    'the blend': blendShader(key, { localFog: local }),
+    'the blend': blendShader(key, { fogSphere: local }),
     'the transmissive stages': blendShader(key, {
       stage: transmitWgsl(key, false),
-      localFog: local,
+      fogSphere: local,
     }),
     'the clouds’ composition': composeProgram(
       { upsampling: 0, minMaxDepth: false, direct: false },
@@ -188,9 +188,9 @@ test('the project switch off: no program that lays the fog holds any of the fog 
     'the clouds’ trace': cloudTraceProgram(TRACE, shape),
     'the fog volume’s scatter': (local ? FOG_PROGRAMS : fogProgramsWithoutLocal()).scatter,
   })
-  const code = /localFog(?!:array)|LocalFog|localCull|directLights\.localFog\b/
+  const code = /fogSphere(?!:array)|FogSphere|localCull|directLights\.fogSphere\b/
   // The block in the light buffer is data of its layout, in the structure every program declares.
-  const held = (text: string) => code.test(text.replace(/localFog:array<vec4f,\d+>,/g, ''))
+  const held = (text: string) => code.test(text.replace(/fogSphere:array<vec4f,\d+>,/g, ''))
   const [without, with_] = [texts(false), texts(true)]
   for (const [name, text] of Object.entries(without)) {
     assert.ok(text, `${name} is a program`)

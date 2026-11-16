@@ -246,13 +246,13 @@ const TARGETS = {
  * the pass's program is of the air's family: `air` is its group 0's layout, `entries` its group 1's.
  * None for a mode that does not reconstruct: the composition reads the traced images.
  */
-export function describeReconstruct(plan: CloudFramePlan, localFog = true) {
+export function describeReconstruct(plan: CloudFramePlan, fogSphere = true) {
   const setup = setupOfPlan(plan)
   if (!setup.mode.reconstructs) return null
   const history = plan.history !== null
   return {
     history,
-    code: reconstructProgram(setup, history, localFog),
+    code: reconstructProgram(setup, history, fogSphere),
     vertexEntry: 'fullscreen',
     fragmentEntry: 'reconstructMain',
     air: setup.lateFogOnTranslucent

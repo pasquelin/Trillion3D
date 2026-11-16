@@ -186,7 +186,7 @@ export function encodeFogBehindWater(f: WaterFrame) {
   if (waterViewOf(rt).stage !== 'after') return 0
   if (
     !litImageShown(rt) ||
-    !(rt.lights.store.environment?.fog || (rt.gpu.localFog?.plan.count ?? 0) > 0)
+    !(rt.lights.store.environment?.fog || (rt.gpu.fogSphere?.plan.count ?? 0) > 0)
   )
     return 0
   deferred.fogBehindWater(

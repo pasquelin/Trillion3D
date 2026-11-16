@@ -77,7 +77,7 @@ export interface AirShape {
   readonly shadows: boolean
   /** Whether the passes that lay the fog over the clouds hold the fog spheres' code:
    *  the project switch `fogSphereSupport`, read once when the session opens. */
-  readonly localFog: boolean
+  readonly fogSphere: boolean
 }
 
 /** The floor of a count of samples: a march takes at least one. */
@@ -93,8 +93,8 @@ function aerialSize(settings: SkyQualityValues) {
 }
 
 /** The shape the settings give the air, its fog's passes holding the fog spheres' code unless
- *  `localFog` says the project switch is off. */
-export function airShapeOf(settings: SkyQualityValues, localFog = true): AirShape {
+ *  `fogSphere` says the project switch is off. */
+export function airShapeOf(settings: SkyQualityValues, fogSphere = true): AirShape {
   const aerial = aerialSize(settings)
   const skyMin = atLeastOne(settings.skyTableSamplesMin)
   return {
@@ -138,7 +138,7 @@ export function airShapeOf(settings: SkyQualityValues, localFog = true): AirShap
       altitudeKm: settings.distantSkyLightAltitudeKm,
     },
     shadows: settings.atmosphereSampleLightShadowMap,
-    localFog,
+    fogSphere,
   }
 }
 

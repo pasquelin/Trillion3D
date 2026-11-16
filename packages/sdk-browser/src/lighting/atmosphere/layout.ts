@@ -26,7 +26,7 @@ import { ENVIRONMENT_COEFFICIENTS } from '../../../../sdk-core/src/scene/core/en
 import { FOG_SLOTS } from '../../../../sdk-core/src/scene/core/fog.ts'
 import { SCENE_LIGHT_HEADER_FLOATS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FOG_VIEW_SLOTS } from '../fog/viewSlots.ts'
-import { LOCAL_FOG_SLOTS } from '../fog/localLayout.ts'
+import { FOG_SPHERE_SLOTS } from '../fog/localLayout.ts'
 import { AERIAL_CELLS_MAX } from './shape.ts'
 
 /** The cells of the haze volume the light buffer holds room for, four half floats each
@@ -72,7 +72,7 @@ export const VIEW_SLOT = {
 const ATMOSPHERE_BYTES = ATMOSPHERE_SLOTS * 16
 const ATMOSPHERE_VIEW_BYTES = ATMOSPHERE_VIEW_SLOTS * 16
 const FOG_VIEW_BYTES = FOG_VIEW_SLOTS * 16
-const LOCAL_FOG_BYTES = LOCAL_FOG_SLOTS * 16
+const FOG_SPHERE_BYTES = FOG_SPHERE_SLOTS * 16
 /** Where the fog volume's view block starts, in bytes from the atmosphere's block. */
 export const FOG_VIEW_REGION_AT = ATMOSPHERE_BYTES + ATMOSPHERE_VIEW_BYTES
 const AERIAL_BYTES = AERIAL_TEXELS * AERIAL_TEXEL_BYTES
@@ -80,14 +80,14 @@ const AERIAL_BYTES = AERIAL_TEXELS * AERIAL_TEXEL_BYTES
 const TINT_BYTES = TINT_TEXELS * 8
 /** Where the fog spheres' block starts, in bytes from the atmosphere's block: behind the
  *  published transmittance, the last region before the rectangles' lobe. */
-export const LOCAL_FOG_REGION_AT =
+export const FOG_SPHERE_REGION_AT =
   ATMOSPHERE_BYTES + ATMOSPHERE_VIEW_BYTES + FOG_VIEW_BYTES + AERIAL_BYTES + TINT_BYTES
 /** What the atmosphere adds to the light buffer, behind the sky's block. */
-export const ATMOSPHERE_REGION_BYTES = LOCAL_FOG_REGION_AT + LOCAL_FOG_BYTES
+export const ATMOSPHERE_REGION_BYTES = FOG_SPHERE_REGION_AT + FOG_SPHERE_BYTES
 
 /** The members of the light buffer from the fog to the published transmittance (the fog volume's view block among them), which `DirectLights`
  *  (`../direct/lightWgsl.ts`) and the atmosphere's own programs' `AirBuffer` declare by one text. */
-export const LIGHT_AIR_MEMBERS = `fog:array<vec4f,${FOG_SLOTS}>,atmosphere:array<vec4f,${ATMOSPHERE_SLOTS}>,atmosphereView:array<vec4f,${ATMOSPHERE_VIEW_SLOTS}>,fogView:array<vec4f,${FOG_VIEW_SLOTS}>,aerial:array<vec2u,${AERIAL_TEXELS}>,tint:array<vec2u,${TINT_TEXELS}>,localFog:array<vec4f,${LOCAL_FOG_SLOTS}>,`
+export const LIGHT_AIR_MEMBERS = `fog:array<vec4f,${FOG_SLOTS}>,atmosphere:array<vec4f,${ATMOSPHERE_SLOTS}>,atmosphereView:array<vec4f,${ATMOSPHERE_VIEW_SLOTS}>,fogView:array<vec4f,${FOG_VIEW_SLOTS}>,aerial:array<vec2u,${AERIAL_TEXELS}>,tint:array<vec2u,${TINT_TEXELS}>,fogSphere:array<vec4f,${FOG_SPHERE_SLOTS}>,`
 
 /** The light buffer's front as the atmosphere's own programs declare it: the same bytes as
  *  `DirectLights` up to the published transmittance, nothing of the lights themselves, and the same names

@@ -23,8 +23,8 @@ export {
   LOCAL_CULL_PYRAMID_PROGRAM,
   LOCAL_SKY_PROGRAM,
 } from './localPrograms.ts'
-export { planLocalFog } from './localPlan.ts'
-export type { LocalFogPlanSettings, LocalFogView } from './localPlan.ts'
+export { planFogSphere } from './localPlan.ts'
+export type { FogSpherePlanSettings, FogSphereView } from './localPlan.ts'
 export { sunFogResources, sunFogWaiting } from './sunFunction/frame.ts'
 export { sunFogRenderWgsl } from './sunFunction/renderWgsl.ts'
 

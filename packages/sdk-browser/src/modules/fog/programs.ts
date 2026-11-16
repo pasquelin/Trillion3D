@@ -84,7 +84,7 @@ const scatterFog = (local: boolean) =>
     group: 0,
     cubemap: b.cubemap,
     sampler: b.sampler,
-    ...(local ? { tiles: b.localTiles } : { localFog: false }),
+    ...(local ? { tiles: b.localTiles } : { fogSphere: false }),
   })
 
 /** The fog's text in the static term's pass: the cubemap and the sampler, and no lists of fog spheres (it binds none: the view's own list, which it never reads, the pass reading no volume);
@@ -94,7 +94,7 @@ const staticFog = (local: boolean) =>
     group: 0,
     cubemap: b.cubemap,
     sampler: b.sampler,
-    ...(!local && { localFog: false }),
+    ...(!local && { fogSphere: false }),
   })
 
 /** The light patterns the scatter reads for the sun and, where the setting says, the local lights. */

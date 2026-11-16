@@ -60,7 +60,7 @@ const VOLUMETRIC = validateSceneFog({ baseDensity: 0.01, volumetric: true } as S
  *  and a lightmap to read; its bounce asked where `said` turns the setting `bounce` on. */
 function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
   const context: Record<string, unknown> = {
-    sceneLocalFog: { count: 1 },
+    sceneFogSphere: { count: 1 },
     sceneCubeCapture: { count: 1 },
     sceneDensityVolumes: { count: 1 },
     sparseVolumesFile: {},
@@ -79,7 +79,7 @@ function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
       pageLayout: {},
     },
     views: { active: { overrides: { lighting: true } } },
-    setup: { localFog: true },
+    setup: { fogSphere: true },
     gpu: { device, reflection: {}, surfaces: { hasSubsurface: true } },
     vis: { materialTable: { displaced: { count: 1 } }, blendPipelines: { translucentLightVolume: {} } },
     blendState: { planPass: 1, blendGpu: [], waterItems: [{}], waterRanks: [0] },

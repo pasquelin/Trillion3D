@@ -673,6 +673,15 @@
       ]
     },
     {
+      "term": "local fog",
+      "forms": [
+        ["localFog", "fogSphere"],
+        ["LocalFog", "FogSphere"],
+        ["LOCAL_FOG", "FOG_SPHERE"],
+        ["local fog", "fog sphere"]
+      ]
+    },
+    {
       "term": "HDRI backdrop",
       "forms": [
         ["hdriBackdrop", "skyPicture"],

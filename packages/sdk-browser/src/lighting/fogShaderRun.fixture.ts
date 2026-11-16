@@ -4,7 +4,7 @@
 // so a shader edit is what a test sees.
 import { fogBlockOf } from './fog/readWgsl.ts'
 import { FOG_VIEW_SLOTS } from './fog/viewSlots.ts'
-import { LOCAL_FOG_SLOTS } from './fog/localLayout.ts'
+import { FOG_SPHERE_SLOTS } from './fog/localLayout.ts'
 import { AIR_BUFFER_STRUCT, VIEW_SLOT } from './atmosphere/layout.ts'
 import {
   packEnvironment,
@@ -66,11 +66,11 @@ export interface Scene {
   /** The volume's view block in the light buffer (`directLights.fogView`, `FOG_VIEW_SLOT`): the
    *  `vec4f` slots a surface reads its cell from; zero where none. */
   fogView?: number[][]
-  /** The fog spheres' block in the light buffer (`directLights.localFog`, `LOCAL_FOG_SLOT`): zero
+  /** The fog spheres' block in the light buffer (`directLights.fogSphere`, `FOG_SPHERE_SLOT`): zero
    *  where none. */
-  localFog?: number[][]
-  /** The words of the tiles' lists (`localFogTiles`, a binding of its own): none where the view is not tiled. */
-  localFogTiles?: number[]
+  fogSphere?: number[][]
+  /** The words of the tiles' lists (`fogSphereTiles`, a binding of its own): none where the view is not tiled. */
+  fogSphereTiles?: number[]
 }
 /** The functions `names` of the shipped fog text run on the contract buffer's fog block, as
  *  `packEnvironment` writes it; without an `air` the atmosphere's blocks are all zero. */
@@ -85,8 +85,8 @@ export function fogRun<T>(fog: SceneFog | undefined, names: string[], scene: Sce
     air,
     resources,
     fogView = zeroSlots(FOG_VIEW_SLOTS),
-    localFog = zeroSlots(LOCAL_FOG_SLOTS),
-    localFogTiles = [],
+    fogSphere = zeroSlots(FOG_SPHERE_SLOTS),
+    fogSphereTiles = [],
   } = scene
   if (sun) block[FOG_SLOT.sun] = [...sun.toward, sun.luminance]
   const atmosphere = Array.from({ length: ATMOSPHERE_SLOTS }, () => [0, 0, 0, 0])
@@ -111,9 +111,9 @@ export function fogRun<T>(fog: SceneFog | undefined, names: string[], scene: Sce
       atmosphere,
       atmosphereView: view,
       fogView,
-      localFog,
+      fogSphere,
     },
-    localFogTiles,
+    fogSphereTiles,
     ...resources?.scope,
   })
 }

@@ -17,17 +17,17 @@ import { FOG_LOCAL_SKY_WGSL } from './localSkyWgsl.ts'
 
 /** Where a pass says that its program did not compile: the diagnostics of the runtime that last asked for
  *  the pass, read when the refusal comes and not before. */
-export interface LocalFogDiagnostics {
+export interface FogSphereDiagnostics {
   diagnosticFailure(phase: string, error: unknown): void
 }
 
 /** The pass of a device, made by `create` at the first image that has a fog sphere; the
  *  returned function hands it the diagnostics that hear a refusal to compile it. */
-export function localPassOf<P extends { diag: LocalFogDiagnostics | undefined }>(
+export function localPassOf<P extends { diag: FogSphereDiagnostics | undefined }>(
   create: (device: GPUDevice) => P,
 ) {
   const made = new WeakMap<GPUDevice, P>()
-  return (device: GPUDevice, diag: LocalFogDiagnostics) => {
+  return (device: GPUDevice, diag: FogSphereDiagnostics) => {
     let pass = made.get(device)
     if (!pass) made.set(device, (pass = create(device)))
     pass.diag = diag
@@ -49,7 +49,7 @@ const front = (binding: number, access: 'read' | 'read_write') => `${AIR_BUFFER_
 `
 
 /** The lists' buffer, which the culling pass writes. */
-const CULL_FRONT = `${front(LOCAL_CULL_BINDING.air, 'read')}@group(0) @binding(${LOCAL_CULL_BINDING.tiles}) var<storage,read_write> localFogTiles:array<u32>;
+const CULL_FRONT = `${front(LOCAL_CULL_BINDING.air, 'read')}@group(0) @binding(${LOCAL_CULL_BINDING.tiles}) var<storage,read_write> fogSphereTiles:array<u32>;
 `
 
 /** The sky light's pass (`FOG_LOCAL_SKY_WGSL`). */

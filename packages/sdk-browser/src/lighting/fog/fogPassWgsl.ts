@@ -35,9 +35,9 @@ const FOG_LIGHTS_BINDING_WGSL = wgslBlock(
 
 /** The fog's bindings in this pass: the cubemap, the volume, the light shafts' mask, the lists of the
  *  fog spheres and the sampler they are read through, and the haze's volume. */
-export const FOG_PASS_BINDINGS = (localFog: boolean): FogResourceBindings => ({
+export const FOG_PASS_BINDINGS = (fogSphere: boolean): FogResourceBindings => ({
   ...DEFERRED_FOG_BINDINGS,
-  localFog,
+  fogSphere,
   haze: DEFERRED_BINDINGS.hazeVolume,
 })
 
@@ -49,7 +49,7 @@ export const FOG_BEHIND_WATER_ENTRY = 'fogBehindWaterMain'
 
 /** What a program that lays the fog over a point of the scene is made of (`fogOpaque`, `preExposed`, `worldAt`, the view and the fog's
  *  resources, in the fog pass's group 0): the fog pass's own, and a pass that fogs a layer it draws itself reads the same. */
-export const fogOverModules = (localFog: boolean) => [
+export const fogOverModules = (fogSphere: boolean) => [
   WORLD_AT_WGSL,
   WORDS_BINDING_WGSL,
   DEPTH_BINDING_WGSL,
@@ -57,13 +57,13 @@ export const fogOverModules = (localFog: boolean) => [
   FOG_LIGHTS_BINDING_WGSL,
   VIEW_PRE_EXPOSED_WGSL,
   PIXEL_TILE_CLASS_WGSL,
-  fogBlockOf(FOG_PASS_BINDINGS(localFog)),
+  fogBlockOf(FOG_PASS_BINDINGS(fogSphere)),
 ]
 
-const heightFogBody = (localFog: boolean, behindWater: boolean) =>
+const heightFogBody = (fogSphere: boolean, behindWater: boolean) =>
   wgslBlock(
-    `heightFogWgsl(${localFog},${behindWater})`,
-    [...fogOverModules(localFog), FULLSCREEN_VERTEX],
+    `heightFogWgsl(${fogSphere},${behindWater})`,
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
     behindWater ? behindWaterText : `${fogOverText}${heightFogText}`,
   )
 
@@ -125,5 +125,5 @@ const behindWaterText = `
 }`
 
 /** The fog pass's program. */
-export const heightFogWgsl = (localFog: boolean) => heightFogBody(localFog, false)
-export const fogBehindWaterWgsl = (localFog: boolean) => heightFogBody(localFog, true)
+export const heightFogWgsl = (fogSphere: boolean) => heightFogBody(fogSphere, false)
+export const fogBehindWaterWgsl = (fogSphere: boolean) => heightFogBody(fogSphere, true)

@@ -2,7 +2,7 @@ import type {
   ResolvedFogSphere,
   SceneFogSphere,
 } from '../../../sdk-core/src/scene/fogSphere/contracts.ts'
-import type { SceneLocalFogStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
+import type { SceneFogSphereStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
 import { createNamedStoreApi, type NamedStoreApiInputs } from './namedStoreApi.ts'
 
 /**
@@ -11,8 +11,8 @@ import { createNamedStoreApi, type NamedStoreApiInputs } from './namedStoreApi.t
  * (`refreshFogVolumes`). A fog sphere is seen wherever the scene is — over the scene's own fog,
  * whether the scene has a fog or not.
  */
-export function createExplorerLocalFogApi(inputs: NamedStoreApiInputs<SceneLocalFogStore>) {
-  const api = createNamedStoreApi<SceneFogSphere, ResolvedFogSphere, SceneLocalFogStore>(
+export function createExplorerFogSphereApi(inputs: NamedStoreApiInputs<SceneFogSphereStore>) {
+  const api = createNamedStoreApi<SceneFogSphere, ResolvedFogSphere, SceneFogSphereStore>(
     inputs,
     'fog sphere',
   )

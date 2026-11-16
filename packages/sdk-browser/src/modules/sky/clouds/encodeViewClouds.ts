@@ -49,7 +49,7 @@ import {
 } from '../frame/encodeCloudsSky.ts'
 import { skyLightAirWanted } from '../skyLight/encodeCapture.ts'
 import { cloudTraceFrameOf } from '../frame/skyModuleGate.ts'
-import { fogReadOf } from '../../../frame/render/localFogGpu.ts'
+import { fogReadOf } from '../../../frame/render/fogSphereGpu.ts'
 import { waterWanted } from '../../water/engine.ts'
 import { WORLD_TIME, clockMoves } from '../../../materials/graph/clocks.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'

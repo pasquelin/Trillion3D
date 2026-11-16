@@ -21,7 +21,7 @@ test('a cell a volume’s start distance cuts in two takes the share of its dept
   const [front, back] = [distance(0), distance(1)]
   const P = pointOf(CELL)
   const stored = (volume: ReturnType<typeof placed>) =>
-    scatter(CELL, { density: 0, localFog: localSlots([volume]).slots })![3]
+    scatter(CELL, { density: 0, fogSphere: localSlots([volume]).slots })![3]
   // Starting a quarter of the way into the cell, three quarters of it is the volume's.
   const whole = stored(placed('whole', P))
   assert.ok(whole > 0)

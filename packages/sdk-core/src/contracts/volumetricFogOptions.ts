@@ -343,14 +343,14 @@ export type VolumetricFogOptions = SettingOptions<typeof VOLUMETRIC_FOG_RULES>
 export type VolumetricFogValues = SettingValues<typeof VOLUMETRIC_FOG_RULES>
 
 /** The least a fog sphere's global start distance is held to, metres: 10 centimetres. */
-const LOCAL_FOG_LEAST_START_DISTANCE = 0.1
+const FOG_SPHERE_LEAST_START_DISTANCE = 0.1
 /** The most fog spheres a view may draw: a volume's index is kept in a byte. */
-export const LOCAL_FOG_MOST_VOLUMES = 256
+export const FOG_SPHERE_MOST_VOLUMES = 256
 /** The side of a fog spheres' culling tile, pixels, held between the least and the most. */
-const LOCAL_FOG_TILE_PIXELS = { least: 8, most: 512 } as const
+const FOG_SPHERE_TILE_PIXELS = { least: 8, most: 512 } as const
 
-/** The fog spheres' settings held to their ranges (`localFogLimits`). */
-export interface LocalFogLimits {
+/** The fog spheres' settings held to their ranges (`fogSphereLimits`). */
+export interface FogSphereLimits {
   startDistance: number
   maxVolumeDensity: number
   maxCount: number
@@ -359,10 +359,10 @@ export interface LocalFogLimits {
 
 /** The fog spheres' settings as the frame holds them to their ranges, which the settings take
  *  as any number, the way the engines that fixed them clamp what they read: the start distance from
- *  `LOCAL_FOG_LEAST_START_DISTANCE`, the density cap from 0, the count to 1…`LOCAL_FOG_MOST_VOLUMES`, the
- *  tile's side to `LOCAL_FOG_TILE_PIXELS`. Written into `out` where one is given (an image allocates
+ *  `FOG_SPHERE_LEAST_START_DISTANCE`, the density cap from 0, the count to 1…`FOG_SPHERE_MOST_VOLUMES`, the
+ *  tile's side to `FOG_SPHERE_TILE_PIXELS`. Written into `out` where one is given (an image allocates
  *  none), else into a new object. */
-export function localFogLimits<T extends Partial<LocalFogLimits> = object>(
+export function fogSphereLimits<T extends Partial<FogSphereLimits> = object>(
   values: Pick<
     VolumetricFogValues,
     | 'fogSphereStartDistance'
@@ -371,15 +371,15 @@ export function localFogLimits<T extends Partial<LocalFogLimits> = object>(
     | 'fogSphereTileSize'
   >,
   out: T = {} as T,
-): T & LocalFogLimits {
-  const held = out as T & LocalFogLimits
-  held.startDistance = Math.max(LOCAL_FOG_LEAST_START_DISTANCE, values.fogSphereStartDistance)
+): T & FogSphereLimits {
+  const held = out as T & FogSphereLimits
+  held.startDistance = Math.max(FOG_SPHERE_LEAST_START_DISTANCE, values.fogSphereStartDistance)
   held.maxVolumeDensity = Math.max(0, values.fogSphereMaxVolumeDensity)
-  held.maxCount = clamp(values.fogSphereMaxCount, 1, LOCAL_FOG_MOST_VOLUMES)
+  held.maxCount = clamp(values.fogSphereMaxCount, 1, FOG_SPHERE_MOST_VOLUMES)
   held.tileSize = clamp(
     values.fogSphereTileSize,
-    LOCAL_FOG_TILE_PIXELS.least,
-    LOCAL_FOG_TILE_PIXELS.most,
+    FOG_SPHERE_TILE_PIXELS.least,
+    FOG_SPHERE_TILE_PIXELS.most,
   )
   return held
 }

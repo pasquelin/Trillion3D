@@ -42,7 +42,7 @@ function harness() {
       run: {},
       views,
       context: {},
-      setup: { localFog: true },
+      setup: { fogSphere: true },
     } as unknown as WebgpuPagesRuntime,
   }
 }

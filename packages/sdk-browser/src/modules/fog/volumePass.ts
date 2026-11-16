@@ -25,7 +25,7 @@ function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeS
     device,
     failed,
     rt.gpu.deferred!.placeholders.fog,
-    rt.setup.localFog,
+    rt.setup.fogSphere,
   )
 }
 

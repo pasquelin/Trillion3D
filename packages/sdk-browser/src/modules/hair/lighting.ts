@@ -484,7 +484,7 @@ function hairLightingReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   )
   const light = hairLightPipeline(device, lit.layout, lit.key, lit.label, sampled)
   const sky = hairSkyPipeline(device, lit.skyLayout, lit.cubed, lit.label)
-  const compose = hairComposePipeline(device, fog.layout, fog.localFog)
+  const compose = hairComposePipeline(device, fog.layout, fog.fogSphere)
   if (!chainReady(light.first, light.next, sky, compose)) return undefined
   const ready = readyRecord
   ready.view = view
@@ -671,7 +671,7 @@ export function composeHairStrands(
   const forward = !!view.inputs.forwardRaster
   if (PLACES[readHairStrandsSetting(rt, 'hairStrandsComposition')] !== at) return
   const fog = gpu.deferred?.fogBinding()
-  const pipeline = fog && hairComposePipeline(device, fog.layout, fog.localFog, forward).get()
+  const pipeline = fog && hairComposePipeline(device, fog.layout, fog.fogSphere, forward).get()
   if (!fog || !pipeline) return
   const { nodes, targets } = record
   // The strands' velocity: the camera's alone at the depth of the samples the setting takes it from.

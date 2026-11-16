@@ -13,7 +13,7 @@ function fogTarget(rt: WebgpuPagesRuntime, air: boolean) {
   const { gpu, lights } = rt
   const { deferred, hdrView } = gpu
   if (!deferred?.usesContract || !hdrView || !litImageShown(rt)) return undefined
-  const shown = air || !!lights.store.environment?.fog || (gpu.localFog?.plan.count ?? 0) > 0
+  const shown = air || !!lights.store.environment?.fog || (gpu.fogSphere?.plan.count ?? 0) > 0
   return shown ? { deferred, hdrView } : undefined
 }
 

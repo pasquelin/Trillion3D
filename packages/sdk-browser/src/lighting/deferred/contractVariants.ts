@@ -206,7 +206,7 @@ type ContractVariantOptions = {
 }
 /** The lit programs: when `precompile`, the one a first frame asks for (`key`) compiles from the
  *  start beside the unlit one (#1362), without bounce always, with it too when `bounce`;
- *  `onFailure` hears any contract compile that fails, precompiled or asked later. `localFog`, the
+ *  `onFailure` hears any contract compile that fails, precompiled or asked later. `fogSphere`, the
  *  project switch `fogSphereSupport`: whether the fog pass holds the fog spheres' code
  *  (it does unless false, `../fog/fogPass.ts`). */
 export type LitPrograms = ContractVariantOptions & {
@@ -215,7 +215,7 @@ export type LitPrograms = ContractVariantOptions & {
   key: ContractKey
   /** The scene writes the toon data (`DirectLightResources.toonUnified`): the programs compiled from the start are the toon table's. */
   toon?: boolean
-  localFog?: boolean
+  fogSphere?: boolean
 }
 /** One table of lit programs, over whether its programs hold the sky light's occlusion and the indirect body shadows. */
 function litTable(

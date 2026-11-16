@@ -179,9 +179,9 @@ test('a translucent light volume takes the sky light’s whole place in the cell
 
 test('a fog that holds its light out holds out the local volumes’ and the haze’s inscattering too, as it does the height fog’s and the volume’s', () => {
   const text = wgslSource(fogComposeWgsl(true))
-  assert.match(text, /over=fogStack\(fogHeld\(localFogOver\(toward,pixel\)\),over\);/)
-  assert.match(text, /over=fogStack\(fogHeld\(localFogOver\(P-eye,pixel\)\),over\);/)
-  assert.match(text, /return fogHeld\(localFogOverVertex\(P-eye\)\);/)
+  assert.match(text, /over=fogStack\(fogHeld\(fogSphereOver\(toward,pixel\)\),over\);/)
+  assert.match(text, /over=fogStack\(fogHeld\(fogSphereOver\(P-eye,pixel\)\),over\);/)
+  assert.match(text, /return fogHeld\(fogSphereOverVertex\(P-eye\)\);/)
   assert.match(text, /over=fogStack\(over,fogHeld\(aerialPerspective\(P,eye\)\)\);/)
   assert.match(text, /fogStack\(fogHeld\(fogVolumeLookup\(P-eye\)\),layer\)/)
 })

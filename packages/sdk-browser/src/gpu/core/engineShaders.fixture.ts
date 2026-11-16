@@ -50,7 +50,7 @@ import { SURFACE_ATLAS_SHADERS } from './engineShaders.surfaceAtlas.fixture.ts'
 import { SCENE_TRACE_SHADERS } from './engineShaders.sceneTrace.fixture.ts'
 import { LIGHT_FORMAT_SHADERS } from './engineShaders.lightFormat.fixture.ts'
 import { BLUR_SHADERS } from './engineShaders.blur.fixture.ts'
-import { FOG_SHADERS, NO_LOCAL_FOG_SHADERS } from './engineShaders.fog.fixture.ts'
+import { FOG_SHADERS, NO_FOG_SPHERE_SHADERS } from './engineShaders.fog.fixture.ts'
 import { wpoShaders } from './engineShaders.wpo.fixture.ts'
 import { SKY_SHADERS } from './engineShaders.sky.fixture.ts'
 import { LIGHTING_SHADERS, LIT_PASS_SHADERS } from './engineShaders.lighting.fixture.ts'
@@ -189,7 +189,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...POST_SHADERS,
   ...BLUR_SHADERS,
   ...FOG_SHADERS,
-  ...NO_LOCAL_FOG_SHADERS,
+  ...NO_FOG_SPHERE_SHADERS,
   ...wpoShaders(),
   OUTLINE_WGSL,
   FRAME_DIFFERENCE_WGSL,

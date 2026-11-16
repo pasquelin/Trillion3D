@@ -87,8 +87,8 @@ export function scatter(
     loads?: number[][]
     /** Where the camera of the image before stood, where it is not where this one does. */
     previousEye?: V3
-    /** The fog spheres' block of the light buffer (`directLights.localFog`), zero where none. */
-    localFog?: number[][]
+    /** The fog spheres' block of the light buffer (`directLights.fogSphere`), zero where none. */
+    fogSphere?: number[][]
     /** The translucent light volume the image made (its cells with a last word of 1, the slices' law): the cells then read
      *  `giTexels` — the ambient light in the first half of the slices, the three linear bands' weights in the second —
      *  at the places `giTaps` keeps. */
@@ -122,7 +122,7 @@ export function scatter(
   block.fog[FOG_SLOT.law] = [density, falloff, 0, 1]
   block.fog[FOG_SLOT.second] = [world.second ?? 0, 0, 0, 0]
   if (world.fogColor) block.fog[FOG_SLOT.color] = [...world.fogColor, 0]
-  if (world.localFog) block.localFog = world.localFog
+  if (world.fogSphere) block.fogSphere = world.fogSphere
   block.count = lights.length
   block.items = lights
   const out = table()

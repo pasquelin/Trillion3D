@@ -85,7 +85,7 @@ test('the frame lays the fog pass over the lit image only where the image shows 
       run: { diagnostic },
       gpu: {
         hdrView: hdr,
-        localFog: { plan: { count: local } },
+        fogSphere: { plan: { count: local } },
         deferred: { usesContract, fog: (_: unknown, view: GPUTextureView) => laid.push(view) },
       },
     }) as unknown as WebgpuPagesRuntime

@@ -123,7 +123,7 @@ type BlendProgramSetup = {
   clipping?: Clipping
   /** Whether the programs hold the fog spheres' code (the project switch
    *  `fogSphereSupport`): none, they hold none of it. */
-  localFog: boolean
+  fogSphere: boolean
   /** What the programs' vertex stage reads (`VertexReads`): the clouds' shade and the cloud image
    *  (`cloudVertex.ts`) when the project switch `cloudShadowOnTranslucent` is on or the scene holds a
    *  surface whose material has `cloudFog` (`cloudFogOf`), and the fog of the surfaces whose fog is per vertex
@@ -252,7 +252,7 @@ export interface BlendPipelineOptions {
   sampledFront?: boolean
   /** Whether the programs hold the fog spheres' code (the project switch
    *  `fogSphereSupport`, on unless false). */
-  localFog?: boolean
+  fogSphere?: boolean
   /** The graph outputs the session holds (`WebgpuVisState.rasters`): the offsets its vertex stages
    *  move vertices by. */
   rasters?: GraphRasters
@@ -373,7 +373,7 @@ function blendProgramSetup(
     translucentShadow: projectShadow = TRANSLUCENT_SHADOW_DEFAULT,
     translucentRectLights = TRANSLUCENT_RECT_LIGHTS_DEFAULT,
     sampledFront = false,
-    localFog = true,
+    fogSphere = true,
     rasters = NO_RASTERS,
     waterSunTrace = false,
     waterSeparate = false,
@@ -398,7 +398,7 @@ function blendProgramSetup(
     objectShadow: createObjectShadowStage(base.device, clipping, graphs, offsets, world),
     transmitted: [],
     clipping,
-    localFog,
+    fogSphere,
     reads: { clouds: cloudShade || cloudFogOf(items), fog: fogVertexOf(items) },
     reflectScene: grantsTranslucentReflection(base.device)
       ? translucentReflectionLight(base.device)
@@ -436,7 +436,7 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
     graphs: setup.graphs,
     offsets: setup.offsets,
     reads: setup.reads,
-    localFog: setup.localFog,
+    fogSphere: setup.fogSphere,
     translucentShadow: setup.translucentShadow,
     translucentLightVolume: setup.translucentLightVolume,
     rectPictures: pictures,

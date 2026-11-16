@@ -57,7 +57,7 @@ import { readOrderIndependentTranslucencySetting as readOitSetting } from '../..
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
-import { fogReadOf } from '../render/localFogGpu.ts'
+import { fogReadOf } from '../render/fogSphereGpu.ts'
 import { bakedLightVolumeOf } from '../../modules/bakedLight/engine.ts'
 import { frameRecord } from '../frameRecord.ts'
 import { fillSlotResources } from '../slots/run.ts'
@@ -103,7 +103,7 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   key: keyFor('opaque', rt),
   toon: toonUnifiedOf(rt, litView(rt)),
   onFailure: (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
-  localFog: rt.setup.localFog,
+  fogSphere: rt.setup.fogSphere,
 })
 
 /** Each runtime's variant of the world (`worldVariant`) and what it was made at: the settings' revision, whether the world holds a water
@@ -185,7 +185,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     translucentShadow: rt.setup.translucentShadow,
     translucentRectLights: rt.setup.translucentRectLights,
     sampledFront: lightsFrontLayer(rt),
-    localFog: rt.setup.localFog,
+    fogSphere: rt.setup.fogSphere,
     // The programs in place keep their object shadow and sorting verdicts (their layout is the one bound): only `followBlendWorld` builds them for the settings'.
     world: heldVariant(rt),
     closures: limitOf(rt.vis),

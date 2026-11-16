@@ -239,7 +239,7 @@ export function cloudTraceProgram(key: CloudTraceKey, shape: AirShape = DEFAULT_
         cloudLightWgsl(key.volumeShadowMap, key.debugView !== 0, key.localLights),
         cloudGroundWgsl(key.volumeShadowMap, key.debugView !== 0, key.localLights),
         cloudTraceExtraWgsl(key),
-        fogBlockOf({ ...AIR_FOG_BINDINGS, localFog: shape.localFog }),
+        fogBlockOf({ ...AIR_FOG_BINDINGS, fogSphere: shape.fogSphere }),
         HALF_MAX,
         ndcToPixel,
         DEVICE_DEPTH_FLOOR,

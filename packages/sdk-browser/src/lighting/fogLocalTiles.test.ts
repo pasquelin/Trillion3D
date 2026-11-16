@@ -6,8 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
-import { LOCAL_FOG_INSTANCE, LOCAL_FOG_SLOT } from './fog/localLayout.ts'
-import { localFogTiling } from './fog/localTiling.ts'
+import { FOG_SPHERE_INSTANCE, FOG_SPHERE_SLOT } from './fog/localLayout.ts'
+import { fogSphereTiling } from './fog/localTiling.ts'
 import { FOG_LOCAL_MEDIUM_WGSL, fogTilesWgsl } from './fog/localWgsl.ts'
 import { culledLists, wallPyramid } from './fogLocalCull.fixture.ts'
 import { EYE, VIEW, localSlots, mediumOf, overOf, placed } from './fogLocalRun.fixture.ts'
@@ -19,7 +19,7 @@ const NO_LIST = 4294967295
 
 /** The block the plan writes for `volumes`, the view tiled by tiles of `size` pixels. */
 function tiled(volumes: ReturnType<typeof placed>[], size: number) {
-  const tiling = localFogTiling(WIDTH, HEIGHT, size, 32)!
+  const tiling = fogSphereTiling(WIDTH, HEIGHT, size, 32)!
   return { tiling, ...localSlots(volumes, { sun: SUN, tiling }) }
 }
 
@@ -42,14 +42,14 @@ function depthValue(depth: number) {
 /** Where the plan put the volume whose centre is `at`, among the volumes it wrote: its number in the lists. */
 function numberOf(slots: number[][], at: V3) {
   for (let k = 0; ; k++) {
-    const centre = slots[LOCAL_FOG_SLOT.instances + k * LOCAL_FOG_INSTANCE.slots]
+    const centre = slots[FOG_SPHERE_SLOT.instances + k * FOG_SPHERE_INSTANCE.slots]
     if (!centre) throw new Error(`no volume at ${at}`)
     if (at.every((c, i) => Math.abs(c - EYE[i] - centre[i]) < 1e-6)) return k
   }
 }
 
 test('the view is cut into tiles of the side the run asks for, whatever the grid holds: the lists are made for the grid, none for a view with no pixel', () => {
-  assert.deepEqual(localFogTiling(WIDTH, HEIGHT, 128, 32), {
+  assert.deepEqual(fogSphereTiling(WIDTH, HEIGHT, 128, 32), {
     size: 128,
     across: 2,
     down: 1,
@@ -57,10 +57,10 @@ test('the view is cut into tiles of the side the run asks for, whatever the grid
     words: 2 * 9 + 32,
   })
   // The least side at 4K with every volume a view may draw: the side is not raised, the buffer is as large as the grid.
-  const fine = localFogTiling(3840, 2160, 8, 256)!
+  const fine = fogSphereTiling(3840, 2160, 8, 256)!
   assert.deepEqual([fine.size, fine.across, fine.down, fine.stride], [8, 480, 270, 65])
   assert.equal(fine.words, 480 * 270 * 65 + 256)
-  assert.equal(localFogTiling(0, 90, 128, 32), undefined)
+  assert.equal(fogSphereTiling(0, 90, 128, 32), undefined)
 })
 
 test('the tile of a pixel is the one it lies in, the last row and column taking what lies past them; of a point, the one its screen place lies in; a program with no lists, or too few, walks every volume', () => {
@@ -68,12 +68,12 @@ test('the tile of a pixel is the one it lies in, the last row and column taking 
   assert.deepEqual([tiling.across, tiling.down], [10, 6])
   const list = (words: number[], block = slots) =>
     shaderRun<{
-      localFogListAt: (pixel: number[]) => number
-      localFogListOver: (toward: V3) => number
+      fogSphereListAt: (pixel: number[]) => number
+      fogSphereListOver: (toward: V3) => number
     }>(
       wgslProgram('', [FOG_LOCAL_MEDIUM_WGSL, fogTilesWgsl({ group: 0, tiles: 1 })]),
-      ['localFogListAt', 'localFogListOver'],
-      { directLights: { localFog: block }, localFogTiles: words },
+      ['fogSphereListAt', 'fogSphereListOver'],
+      { directLights: { fogSphere: block }, fogSphereTiles: words },
     )
   const run = list(new Array(tiling.words).fill(0))
   const start = (x: number, y: number) => (y * 10 + x) * 9
@@ -107,7 +107,7 @@ test('the tile of a pixel is the one it lies in, the last row and column taking 
       [0, 0],
     ],
   ] as [number[], number[]][])
-    assert.equal(run.localFogListAt(pixel), start(tile[0], tile[1]), `${pixel}`)
+    assert.equal(run.fogSphereListAt(pixel), start(tile[0], tile[1]), `${pixel}`)
   // The point: the tile of the pixel its ray passes through, at any depth.
   for (const [x, y] of [
     [0.5, 0.5],
@@ -117,13 +117,13 @@ test('the tile of a pixel is the one it lies in, the last row and column taking 
     [159.5, 89.5],
   ])
     for (const depth of [0.3, 5, 300])
-      assert.equal(run.localFogListOver(through(x, y, depth)), run.localFogListAt([x, y]))
-  assert.equal(run.localFogListOver([0, 0, 4]), NO_LIST, 'behind the eye: the view’s own list')
+      assert.equal(run.fogSphereListOver(through(x, y, depth)), run.fogSphereListAt([x, y]))
+  assert.equal(run.fogSphereListOver([0, 0, 4]), NO_LIST, 'behind the eye: the view’s own list')
   // Not tiled, or lists too small for the tiling (a stand-in): the view's own.
-  assert.equal(run.localFogListAt([30, 30]) !== NO_LIST, true)
-  assert.equal(list([0]).localFogListAt([30, 30]), NO_LIST, 'a stand-in of one word')
+  assert.equal(run.fogSphereListAt([30, 30]) !== NO_LIST, true)
+  assert.equal(list([0]).fogSphereListAt([30, 30]), NO_LIST, 'a stand-in of one word')
   const untiled = localSlots([placed('a', [0, 2, -12])], { sun: SUN }).slots
-  assert.equal(list(new Array(tiling.words).fill(0), untiled).localFogListAt([30, 30]), NO_LIST)
+  assert.equal(list(new Array(tiling.words).fill(0), untiled).fogSphereListAt([30, 30]), NO_LIST)
 })
 
 test('a volume outside a tile is not in its list: every volume a ray of the tile meets is, on its edges too, and none that lies away from the tile and its neighbours', () => {
@@ -137,7 +137,7 @@ test('a volume outside a tile is not in its list: every volume a ray of the tile
   const { slots, tiling, count } = tiled(volumes, 16)
   assert.equal(count, volumes.length)
   const { lists } = culledLists(slots, tiling, count)
-  const sphere = (k: number) => slots[LOCAL_FOG_SLOT.instances + k * LOCAL_FOG_INSTANCE.slots]
+  const sphere = (k: number) => slots[FOG_SPHERE_SLOT.instances + k * FOG_SPHERE_INSTANCE.slots]
   /** Whether the ray through the pixel coordinates `(x, y)` goes through the volume `k`'s sphere (a hair less
    *  than its radius, so that a ray that grazes it is no ambiguity). */
   const meets = (k: number, x: number, y: number) => {

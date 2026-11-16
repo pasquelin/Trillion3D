@@ -47,13 +47,13 @@ export interface FogPassResources {
 function fogPipelineOf(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
-  localFog: boolean,
+  fogSphere: boolean,
   failed: (error: unknown) => void,
   behindWater = false,
 ) {
   const module = device.createShaderModule({
     label: HEIGHT_FOG_PASS,
-    code: wgslModule(behindWater ? fogBehindWaterWgsl(localFog) : heightFogWgsl(localFog)),
+    code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere)),
   })
   return (blend: GPUBlendState) => {
     const made = preparedPipeline(
@@ -164,18 +164,18 @@ function fogGroup(
 /**
  * The fog pass of a device (`HEIGHT_FOG_ENTRY`): its pipeline asked now, off the frame, and the
  * frames waiting for it (`preparedPipeline`); its group made again when a resource it names is
- * replaced. `localFog`, the project switch `fogSphereSupport`: whether the program holds the
+ * replaced. `fogSphere`, the project switch `fogSphereSupport`: whether the program holds the
  * fog spheres' code. `view` is the lighting's view uniform.
  */
 export function createHeightFogPass(
   device: GPUDevice,
   view: GPUBuffer,
-  localFog: boolean,
+  fogSphere: boolean,
   failed: (error: unknown) => void,
 ) {
-  const bindings = FOG_PASS_BINDINGS(localFog)
-  const layout = device.createBindGroupLayout({ entries: heightFogLayoutEntries(localFog) })
-  const pipelineOf = fogPipelineOf(device, layout, localFog, failed)
+  const bindings = FOG_PASS_BINDINGS(fogSphere)
+  const layout = device.createBindGroupLayout({ entries: heightFogLayoutEntries(fogSphere) })
+  const pipelineOf = fogPipelineOf(device, layout, fogSphere, failed)
   const pipeline = pipelineOf(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
@@ -185,10 +185,10 @@ export function createHeightFogPass(
   const { attachment, descriptor } = colourPass()
   const groupOf = (r: FogPassResources) => fogGroup(group, bindings, view, r)
   return joined({
-    /** The layout of the pass's group 0, `localFog` the project switch it was made for, and its group over `r`: a pass that lays the
+    /** The layout of the pass's group 0, `fogSphere` the project switch it was made for, and its group over `r`: a pass that lays the
      *  fog over a layer of its own binds them (`fogOverModules`). */
     layout,
-    localFog,
+    fogSphere,
     groupOf,
     /** Whether the pipeline is compiled: a frame that finds it not draws no fog. */
     get ready() {
@@ -220,7 +220,7 @@ export function createHeightFogPass(
       width: number,
       height: number,
     ) {
-      behind ??= behindWaterPass(device, localFog, failed)
+      behind ??= behindWaterPass(device, fogSphere, failed)
       drawBehindWater(
         encoder,
         behind,

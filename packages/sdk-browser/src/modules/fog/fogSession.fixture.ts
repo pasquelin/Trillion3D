@@ -2,17 +2,17 @@
 // store of fog spheres — one volume in front of the camera where asked, none else — and, where
 // given, a height fog, and what the fog's code made of it. For the fog's pass slot tests
 // (`fogArrival.test.ts`, `fogRelease.test.ts`, `fogModule.test.ts`).
-import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
+import { createSceneFogSphereStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { draw, litSession } from '../../frame/slots/passSlot.fixture.ts'
 import { LIGHT_BUFFER_AT } from '../../frame/backend/state/lightBufferLayout.ts'
-import { LOCAL_FOG_SLOT } from '../../lighting/fog/localLayout.ts'
+import { FOG_SPHERE_SLOT } from '../../lighting/fog/localLayout.ts'
 import { HEIGHT_FOG_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { FakeBuffer } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { at, later } from './localFogView.fixture.ts'
+import { at, later } from './fogSphereView.fixture.ts'
 
-/** The label of the buffer of the local volumes' lists over each tile (`useLocalFogTiles`), written
+/** The label of the buffer of the local volumes' lists over each tile (`useFogSphereTiles`), written
  *  here: an export of the renderer's that a fixture alone reads is dead (`check:unused`). */
 const TILES = 'Trillion3D fog local volumes tiles'
 
@@ -34,8 +34,8 @@ export function fogSession(
   context: Partial<EngineContext> = {},
   fog?: SceneEnvironment['fog'],
 ) {
-  const volumes = createSceneLocalFogStore()
-  const session = litSession({ ...context, sceneLocalFog: volumes })
+  const volumes = createSceneFogSphereStore()
+  const session = litSession({ ...context, sceneFogSphere: volumes })
   if (fog) session.rt.context.sceneLights!.setEnvironment({ exposure: 1, fog })
   const add = () => void volumes.add({ id: 'a', matrix: at(0, 2, -12) })
   if (volume) add()
@@ -43,9 +43,9 @@ export function fogSession(
   return {
     session,
     add,
-    /** The local volumes the view's last image published (`LocalFogGpu.plan`): none before the
+    /** The local volumes the view's last image published (`FogSphereGpu.plan`): none before the
      *  fog's code made the view's state, which only it makes. */
-    published: () => session.rt.gpu.localFog?.plan.count,
+    published: () => session.rt.gpu.fogSphere?.plan.count,
     /** The buffers of the lists the device made and has not destroyed. */
     liveTiles: () =>
       gpu.buffers.filter((buffer) => buffer.label === TILES && !gpu.destroyed.includes(buffer))
@@ -55,12 +55,12 @@ export function fogSession(
       [...gpu.buffers, ...gpu.textures].filter(
         (made) => heldLabel(made.label) && !gpu.destroyed.includes(made),
       ).length,
-    /** How many local volumes the light buffer's block holds (`LOCAL_FOG_SLOT.header`'s count),
+    /** How many local volumes the light buffer's block holds (`FOG_SPHERE_SLOT.header`'s count),
      *  what the fog-laying programs walk; none before a buffer is made. */
     inBlock: () => {
       const buffer = session.rt.lights.buffer as unknown as FakeBuffer | undefined
       if (!buffer) return 0
-      const offset = buffer.data.byteOffset + LIGHT_BUFFER_AT.localFog + LOCAL_FOG_SLOT.header * 16
+      const offset = buffer.data.byteOffset + LIGHT_BUFFER_AT.fogSphere + FOG_SPHERE_SLOT.header * 16
       return new Float32Array(buffer.data.buffer, offset, 1)[0]
     },
     /** The height fog's passes the device recorded (`HEIGHT_FOG_PASS`). */

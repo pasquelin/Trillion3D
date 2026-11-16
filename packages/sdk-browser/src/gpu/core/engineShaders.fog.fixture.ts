@@ -89,20 +89,20 @@ export const FOG_SHADERS = {
 }
 
 /** The programs that lay the fog as a session whose project switch `fogSphereSupport` is off makes
- *  them (`rt.setup.localFog`): the fog volume's passes, the fog pass, the blend and its
+ *  them (`rt.setup.fogSphere`): the fog volume's passes, the fog pass, the blend and its
  *  transmissive stages, the clouds' composition and trace. Swept like the rest: each
  *  declares every name it uses, with none of the fog spheres' code. */
-export const NO_LOCAL_FOG_SHADERS = {
+export const NO_FOG_SPHERE_SHADERS = {
   ...Object.fromEntries(
     Object.entries(fogProgramsWithoutLocal()).map(([name, code]) => [
       `FOG_NO_LOCAL_${name.toUpperCase()}`,
       code,
     ]),
   ),
-  FOG_PASS_NO_LOCAL_FOG: wgslModule(heightFogWgsl(false)),
-  FOG_SEPARATE_COMPOSE_NO_LOCAL_FOG: wgslModule(separateComposeWgsl(false)),
-  BLEND_NO_LOCAL_FOG: blendShader({}, { localFog: false }),
-  TRANSMIT_NO_LOCAL_FOG: blendShader({}, { stage: transmitWgsl({}, false), localFog: false }),
+  FOG_PASS_NO_FOG_SPHERE: wgslModule(heightFogWgsl(false)),
+  FOG_SEPARATE_COMPOSE_NO_FOG_SPHERE: wgslModule(separateComposeWgsl(false)),
+  BLEND_NO_FOG_SPHERE: blendShader({}, { fogSphere: false }),
+  TRANSMIT_NO_FOG_SPHERE: blendShader({}, { stage: transmitWgsl({}, false), fogSphere: false }),
   ...noLocalAir(),
 }
 
@@ -110,11 +110,11 @@ export const NO_LOCAL_FOG_SHADERS = {
 function noLocalAir() {
   const shape = airShapeOf(resolveSettings(SKY_QUALITY_RULES, {}), false)
   return {
-    CLOUD_COMPOSE_NO_LOCAL_FOG: composeProgram(
+    CLOUD_COMPOSE_NO_FOG_SPHERE: composeProgram(
       { upsampling: 0, minMaxDepth: false, direct: false },
       false,
     ),
-    CLOUD_TRACE_NO_LOCAL_FOG: cloudTraceProgram(
+    CLOUD_TRACE_NO_FOG_SPHERE: cloudTraceProgram(
       {
         depth: 'scene',
         minMaxDepth: false,

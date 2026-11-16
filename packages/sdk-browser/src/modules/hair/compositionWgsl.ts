@@ -32,10 +32,10 @@ const G = HAIR_COMPOSE_GROUP
  * Group 0 is the fog pass's, group 1 the strands'. The forward raster's form (`hairForwardComposeFs`) reads the colour it shaded (the
  * strands' light multiplied by their coverage, and the coverage) where the grid is bound, and takes it through the same fog.
  */
-export const hairComposeWgsl = (localFog: boolean) =>
+export const hairComposeWgsl = (fogSphere: boolean) =>
   wgslBlock(
-    `hairComposeWgsl(${localFog})`,
-    [...fogOverModules(localFog), hairTileQuad],
+    `hairComposeWgsl(${fogSphere})`,
+    [...fogOverModules(fogSphere), hairTileQuad],
     `struct HairComposeImage{size:vec2u,capacity:u32,pad:u32}
 @group(1) @binding(${G.image}) var<uniform> hairImage:HairComposeImage;
 @group(1) @binding(${G.tiles}) var<storage,read> hairTiles:array<u32>;

@@ -348,22 +348,22 @@ export const indirectLayoutEntries = ({
 ]
 
 /** The layout of the fog behind the water: the fog pass's, and the scene without the water's linear depth. */
-export function fogBehindWaterLayoutEntries(localFog: boolean): GPUBindGroupLayoutEntry[] {
+export function fogBehindWaterLayoutEntries(fogSphere: boolean): GPUBindGroupLayoutEntry[] {
   return [
-    ...heightFogLayoutEntries(localFog),
+    ...heightFogLayoutEntries(fogSphere),
     computeTextureEntry(DEFERRED_BINDINGS.waterLinearDepth, 'unfilterable-float', '2d', fragment),
   ]
 }
 
 /** The fog pass's layout: the surface's flags and the depth, the view, the light buffer, the fog's cubemap,
  *  volume, light shafts' mask, fog spheres' lists and sampler, and the haze's volume. */
-export function heightFogLayoutEntries(localFog: boolean): GPUBindGroupLayoutEntry[] {
+export function heightFogLayoutEntries(fogSphere: boolean): GPUBindGroupLayoutEntry[] {
   return [
     computeTextureEntry(DEFERRED_BINDINGS.words, 'uint', '2d-array', fragment),
     computeTextureEntry(DEFERRED_BINDINGS.depth, 'depth', '2d', fragment),
     computeBufferEntry(DEFERRED_BINDINGS.view, 'uniform', fragment),
     computeBufferEntry(DEFERRED_BINDINGS.lights, 'read-only-storage', fragment),
-    ...fogReadLayoutEntries(FOG_PASS_BINDINGS(localFog), fragment),
+    ...fogReadLayoutEntries(FOG_PASS_BINDINGS(fogSphere), fragment),
     computeTextureEntry(DEFERRED_BINDINGS.hazeVolume, 'float', '3d', fragment),
   ]
 }

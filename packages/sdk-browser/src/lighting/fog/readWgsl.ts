@@ -36,11 +36,11 @@ export interface FogResourceBindings {
    *  (`lightShaftMask`); left out, the mask answers 1, no occlusion. */
   readonly lightShaft?: number
   /** The lists of the fog spheres over each tile of the view, a read-only storage buffer of words
-   *  (`localFogTileWord`, `localWgsl.ts`); left out, the program walks every volume of the view. */
+   *  (`fogSphereTileWord`, `localWgsl.ts`); left out, the program walks every volume of the view. */
   readonly tiles?: number
   /** Whether the program holds the fog spheres' code (the project switch `fogSphereSupport`):
    *  true unless it says false, which leaves them out of its text and `tiles` unread. */
-  readonly localFog?: boolean
+  readonly fogSphere?: boolean
   /** The 3D texture the volume of the haze is sampled from, read through `sampler` (`hazeSampledWgsl`,
    *  `../atmosphere/hazeReadWgsl.ts`); left out, the haze is read by hand from the light buffer's region
    *  (`HAZE_READ_WGSL`). */
@@ -53,7 +53,7 @@ export interface FogResourceBindings {
 
 /** The bindings as a block name reads them, in their declared order. */
 export const fogBindingsLabel = (b: FogResourceBindings) =>
-  `${b.group}, ${b.cubemap}, ${b.volume}, ${b.sampler}${b.translucent ? ', translucent' : ''}${b.lightShaft === undefined ? '' : `, ${b.lightShaft}`}${b.tiles === undefined ? '' : `, tiles ${b.tiles}`}${b.localFog === false ? ', no fog spheres' : ''}${b.haze === undefined ? '' : `, haze ${b.haze}`}${b.skyLight ? ', sky light' : ''}`
+  `${b.group}, ${b.cubemap}, ${b.volume}, ${b.sampler}${b.translucent ? ', translucent' : ''}${b.lightShaft === undefined ? '' : `, ${b.lightShaft}`}${b.tiles === undefined ? '' : `, tiles ${b.tiles}`}${b.fogSphere === false ? ', no fog spheres' : ''}${b.haze === undefined ? '' : `, haze ${b.haze}`}${b.skyLight ? ', sky light' : ''}`
 
 /** The view-projection the volume was built with, from the first four slots. */
 const viewProjection = () =>
@@ -217,7 +217,7 @@ fn lightShaftMask(pixel:vec2f)->f32{
  *  it, no volume to exclude and none to read, `(0, 0, 0, 1)`. The program lists it over the fog's
  *  text (`fogWgsl`). */
 function fogResourcesWgsl(b: FogResourceBindings): WgslDecl {
-  const { group, cubemap, volume, sampler, translucent, lightShaft, localFog } = b
+  const { group, cubemap, volume, sampler, translucent, lightShaft, fogSphere } = b
   if (
     (volume !== undefined ||
       cubemap !== undefined ||
@@ -247,7 +247,7 @@ function fogResourcesWgsl(b: FogResourceBindings): WgslDecl {
       rand3dPcg16,
       logSliceOfDepth,
       ...(cubemap === undefined && !b.skyLight ? [] : [SKY_CUBE_WGSL]),
-      ...(localFog === false ? [] : [fogTilesWgsl(b)]),
+      ...(fogSphere === false ? [] : [fogTilesWgsl(b)]),
     ],
     declarations.join('\n'),
   )
@@ -258,6 +258,6 @@ function fogResourcesWgsl(b: FogResourceBindings): WgslDecl {
 export const fogBlockOf = (b: FogResourceBindings) =>
   fogWgsl(
     fogResourcesWgsl(b),
-    b.localFog !== false,
+    b.fogSphere !== false,
     b.haze === undefined ? undefined : hazeSampledWgsl(b.group, b.haze),
   )

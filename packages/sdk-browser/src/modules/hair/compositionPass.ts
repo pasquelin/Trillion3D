@@ -58,26 +58,26 @@ const pipelines = new WeakMap<GPUBindGroupLayout, Map<boolean, ReturnType<typeof
 export function hairComposePipeline(
   device: GPUDevice,
   fogLayout: GPUBindGroupLayout,
-  localFog: boolean,
+  fogSphere: boolean,
   forward = false,
 ) {
   let forms = pipelines.get(fogLayout)
   if (!forms) pipelines.set(fogLayout, (forms = new Map()))
   let made = forms.get(forward)
-  if (!made) forms.set(forward, (made = makePipeline(device, fogLayout, localFog, forward)))
+  if (!made) forms.set(forward, (made = makePipeline(device, fogLayout, fogSphere, forward)))
   return made
 }
 
 function makePipeline(
   device: GPUDevice,
   fogLayout: GPUBindGroupLayout,
-  localFog: boolean,
+  fogSphere: boolean,
   forward: boolean,
 ) {
   const name = `${HAIR_STRANDS_PASS_PREFIX}composition${forward ? ' forward' : ''}`
   const module = device.createShaderModule({
     label: name,
-    code: wgslModule(hairComposeWgsl(localFog)),
+    code: wgslModule(hairComposeWgsl(fogSphere)),
   })
   return preparedPipeline(device, {
     label: name,

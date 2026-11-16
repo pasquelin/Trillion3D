@@ -5,7 +5,7 @@ import { disposeFogSeparate } from '../../render/encodeFogSeparate.ts'
 import { disposeFogVolume } from '../../render/encodeFogVolume.ts'
 import { disposeTranslucentLightVolume } from '../../../lighting/translucency/read.ts'
 import { disposeTranslucentBounce } from '../../../lighting/translucentBounce/frame.ts'
-import { disposeLocalFog } from '../../render/localFogGpu.ts'
+import { disposeFogSphere } from '../../render/fogSphereGpu.ts'
 import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
 import { releaseScreenSpaceTracing } from '../../../lighting/screenSpaceTracing/stage.ts'
@@ -117,7 +117,7 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   disposeFogSeparate(gpu, device)
   disposeTranslucentLightVolume(gpu, device)
   disposeTranslucentBounce(gpu, device)
-  disposeLocalFog(gpu, device)
+  disposeFogSphere(gpu, device)
   disposeLightShafts(gpu)
 }
 
