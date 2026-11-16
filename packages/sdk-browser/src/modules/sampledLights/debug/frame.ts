@@ -30,7 +30,12 @@ import { encodeCasters, releaseCasters } from './casters/casters.ts'
 import { castersTraced } from './casters/castersGate.ts'
 import { complexitySubmitted, disposeComplexity, drawComplexity } from './complexity/view.ts'
 import { debugPixelsOf, forgetSampledOf, releaseDebugPixels, sampledOfFrame } from './state.ts'
-import { createTileOverlay, tileClassificationOf, writeTileTable } from './tileOverlay.ts'
+import {
+  createTileOverlay,
+  tileClassificationDownsampled,
+  tileClassificationInput,
+  writeTileTable,
+} from './tileOverlay.ts'
 import { CASTER_HITS_FORMAT } from './casters/castersWgsl.ts'
 import { VISUALIZE_BLOCK_WORDS, VISUALIZE_ENTRY, VISUALIZE_WGSL } from './visualizeWgsl.ts'
 
@@ -125,14 +130,14 @@ function idleHitsOf(device: GPUDevice) {
   return { idleHits, idleHitsView: idleHits.createView() }
 }
 
-/** What a runtime's debug views made on the GPU, let go: their text, the views' block and stand-in,
- *  the tiles' overlay and the counts' readback. */
-function destroyState(state: DebugState) {
-  // Run once the image that may name them is submitted (`disposeSampledDebug`): given back at once.
-  state.text.dispose(undefined)
-  state.visualize?.block.destroy()
-  state.visualize?.idleHits.destroy()
-  state.tiles?.dispose()
+/** What a runtime's debug views made on the GPU, let go, each buffer and texture retired on `device`
+ *  with the image that may still name it (destroyed at once where there is none): their text, the
+ *  views' block and stand-in, the tiles' overlay and the counts' readback. */
+function releaseState(state: DebugState, device: GPUDevice | undefined) {
+  state.text.dispose(device)
+  retireOrDestroy(device, state.visualize?.block)
+  retireOrDestroy(device, state.visualize?.idleHits)
+  state.tiles?.release(device)
   state.reader?.dispose()
 }
 
@@ -141,10 +146,9 @@ function destroyState(state: DebugState) {
  *  forgets the samples they would read (`forgetSampledOf`). Whether they held any. */
 export function disposeSampledDebug(rt: WebgpuPagesRuntime) {
   const state = states.get(rt)
-  const device = rt.gpu.device
   states.delete(rt)
   forgetSampledOf(rt)
-  if (state) retireOrDestroy(device, { destroy: () => destroyState(state) })
+  if (state) releaseState(state, rt.gpu.device)
   const pixels = releaseDebugPixels(rt)
   const casters = releaseCasters(rt)
   return disposeComplexity(rt) || !!state || pixels || casters
@@ -203,8 +207,9 @@ function drawVisualize(
     ? encodeCasters(rt, device, encoder, [tileWidth, tileHeight])
     : undefined
   const hits = traced?.hits
-  layout.tiles.forEach((tile, index) => {
-    if (tile < 0) return
+  for (let index = 0; index < layout.tiles.length; index++) {
+    const tile = layout.tiles[index]!
+    if (tile < 0) continue
     const rect = tileRect(size, index, layout.perRow, single)
     const label = visualizeLabel(
       tile,
@@ -251,7 +256,7 @@ function drawVisualize(
     )
     if (label)
       state.text.lines.text(label, rect[0] + 8, rect[1] + rect[3] - 20, DEBUG_COLORS.yellow)
-  })
+  }
 }
 
 /** The tiles of the classification the setting asks for, and the table of their counts. */
@@ -266,51 +271,52 @@ function drawTiles(
   const samples = sampledOfFrame(rt, rt.run.frame)
   const target = gpu.displayView
   if (!samples || !target) return
-  const { input, downsampled } = tileClassificationOf(setting)
   // Only the surfaces' tiles are kept for the view: the hair strands' and the nearest layer's classification are their own images'.
-  if (input !== 0) return
+  if (tileClassificationInput(setting) !== 0) return
+  const downsampled = tileClassificationDownsampled(setting)
   const { geometry, debug } = samples
   const overlay = (state.tiles ??= createTileOverlay(device))
-  const scale: [number, number] = [
-    gpu.displaySize[0] / geometry.view[0],
-    gpu.displaySize[1] / geometry.view[1],
-  ]
+  tileScale[0] = gpu.displaySize[0] / geometry.view[0]
+  tileScale[1] = gpu.displaySize[1] / geometry.view[1]
   overlay.encode(
     encoder,
     target,
     gpu.displaySize,
-    scale,
+    tileScale,
     downsampled ? geometry.downsample[0] : 1,
     geometry.tileListStride,
     downsampled ? debug.downAllocator : debug.allocator,
     downsampled ? debug.downData : debug.data,
   )
   const at = 4 + (downsampled ? SAMPLED_TILE_MODES : 0)
-  writeTileTable(
-    state.text.lines,
-    state.counts.subarray(at, at + SAMPLED_TILE_MODES),
-    LEFT,
-    40,
-    LINE,
-  )
+  writeTileTable(state.text.lines, state.counts, at, LEFT, 40, LINE)
 }
+
+/** The view's pixels turned to the display's, rewritten for each draw of the tiles. */
+const tileScale: [number, number] = [1, 1]
+
+/** The trace stats' row heads, and where each row's count is read in the counts (none: 0). */
+const TRACE_ROWS = [
+  'VSM',
+  'Screen',
+  'World',
+  'World Mtrl Retrace',
+  'Volume',
+  'TLV Cascade 0',
+  'TLV Cascade 1',
+].map((name) => `${name.padEnd(18)}: `)
+const TRACE_COUNT_AT = [2, 0, 1, -1, -1, -1, -1] as const
 
 /** The count of rays each trace method got, written from the right fifth of the image. */
 function writeTraceStats(state: DebugState, size: readonly [number, number]) {
   const x = Math.round(size[0] * 0.8)
-  const rows: [string, number][] = [
-    ['VSM', state.counts[2]!],
-    ['Screen', state.counts[0]!],
-    ['World', state.counts[1]!],
-    ['World Mtrl Retrace', 0],
-    ['Volume', 0],
-    ['TLV Cascade 0', 0],
-    ['TLV Cascade 1', 0],
-  ]
   let y = Math.round(size[1] * 0.3)
   state.text.lines.text('Trace Stats', x, y, DEBUG_COLORS.emerald)
-  for (const [name, count] of rows)
-    state.text.lines.text(`${name.padEnd(18)}: ${count}`, x, (y += LINE), DEBUG_COLORS.white)
+  for (let row = 0; row < TRACE_ROWS.length; row++) {
+    const at = TRACE_COUNT_AT[row]!
+    const count = at < 0 ? 0 : state.counts[at]!
+    state.text.lines.text(`${TRACE_ROWS[row]!}${count}`, x, (y += LINE), DEBUG_COLORS.white)
+  }
 }
 
 /** Copies the counts the views write out, on a sampled image. */
