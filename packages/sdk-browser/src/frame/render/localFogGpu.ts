@@ -1,4 +1,4 @@
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
 import type { LocalFogTiling } from '../../lighting/fog/localTiling.ts'
 import type { WebgpuGpuState } from '../backend/state/gpu.ts'
@@ -73,10 +73,16 @@ export function releaseLocalFogTiles(gpu: Pick<WebgpuGpuState, 'localFog'>) {
   gpu.localFog.tiles = undefined
 }
 
-/** The view's state for the lists let go. */
-export function disposeLocalFog(gpu: Pick<WebgpuGpuState, 'localFog'>) {
-  releaseLocalFogTiles(gpu)
+/** The view's state for the lists let go, the lists' buffer retired on `device` with the image
+ *  that may still name it — the fog's stop (`../../modules/fog/release.ts`) —, destroyed at once
+ *  where no device is given — a view let go (`disposeViewPasses`) —: the next image that draws a
+ *  volume makes them again. Whether the view held a state. */
+export function disposeLocalFog(gpu: Pick<WebgpuGpuState, 'localFog'>, device?: GPUDevice) {
+  const held = gpu.localFog
+  if (!held) return false
+  retireOrDestroy(device, held.tiles)
   gpu.localFog = undefined
+  return true
 }
 
 /**

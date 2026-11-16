@@ -10,6 +10,7 @@ import { releaseEveryView, type WebgpuView } from '../../frame/backend/state/vie
 import type { FogRead } from '../../lighting/fog/read.ts'
 import { releaseSunFogView } from './sunFunction/frame.ts'
 import { publishLocalFog } from './localFogView.ts'
+import { disposeLocalFog } from '../../frame/render/localFogGpu.ts'
 
 /** `read` with the stand-in volume `none` in the place of the volume given back, so that no group
  *  the next image binds before its fog is built names it; none where there was none. */
@@ -29,16 +30,6 @@ function releaseVolume(device: GPUDevice | undefined, gpu: WebgpuView['gpu'], no
     state.read = withoutVolume(state.read, none.volume)
     state.skyRead = withoutVolume(state.skyRead, none.volume)
   }
-  return true
-}
-
-/** The local fog volumes' lists and plan of the view `gpu` given back, the lists' buffer retired on
- *  `device`: the next image that draws a volume makes them again. Whether it held them. */
-function releaseLocalFog(device: GPUDevice | undefined, gpu: WebgpuView['gpu']) {
-  const held = gpu.localFog
-  if (!held) return false
-  retireOrDestroy(device, held.tiles)
-  gpu.localFog = undefined
   return true
 }
 
@@ -62,7 +53,7 @@ export function releaseFog(rt: WebgpuPagesRuntime) {
   const held = releaseEveryView(rt, (share) => {
     const gpu = share as WebgpuView['gpu']
     const volume = releaseVolume(device, gpu, none)
-    const local = releaseLocalFog(device, gpu)
+    const local = disposeLocalFog(gpu, device)
     drewLocal ||= local
     return releaseSunFogView(gpu) || volume || local
   })
