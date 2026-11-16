@@ -18,7 +18,13 @@ import { INT32, INT32_FROM_ZERO, TABLE_SIDE } from './qualityRanges.ts'
 /**
  * The quality settings of the sky module: the switches of the renderer for the atmosphere, the
  * clouds, the light shafts and the sky light, one run-time family (`../../contracts/settingRules.ts`
- * says what that is).
+ * says what that is). They sit in the quality groups: the atmosphere
+ * and the clouds in the effects group, the light shafts in the image effects group (the
+ * post-processing one) and the sky light in the indirect light group (the global illumination one)
+ * (`SKY_QUALITY_RULES_BY_GROUP`). The presets write the settings the quality levels write:
+ * `smooth`, `balanced`, `fine` the levels 0, 1 and 2 (`SKY_PRESET_LEVELS`),
+ * `max` nothing — the level 3, drawn at when none is chosen, is each setting's
+ * default —, and `cinematic` the level above it (`SKY_PRESET_LEVELS`).
  */
 
 /** The ways the clouds are traced at a reduced size and brought back to the view's, in the order
@@ -336,7 +342,12 @@ const CLOUD_TARGET_RULES = /* @__PURE__ */ (() =>
   }))()
 
 /**
- * Where that differs from the renderer's own default, it is noted `(…)`.
+ * The atmosphere's and the clouds' settings by field, each with the default of the level 3.
+ * Where that differs from the renderer's own default, it is noted `(…)`. A setting read
+ * without a clamp takes the whole range of its type; one clamped takes the
+ * range of the type and is held to the clamp where it is read (`read from … to …` below); a setting
+ * not clamped but whose meaning has bounds takes those bounds as its range, a value beyond them
+ * refused.
  * - `atmosphereOn` (on), `cloudsOn` (on): whether the atmosphere and the clouds are drawn at all;
  * - `skyTableFast` (on): the sky is read from a table of the view's directions, not marched per
  *   pixel; faster, but an earth shadow or a scattering lobe in the sky shows artefacts; off, every
@@ -360,6 +371,15 @@ const CLOUD_TARGET_RULES = /* @__PURE__ */ (() =>
  *   its side in texels, the volume's cells held to what the light buffer has room for (32768, or
  *   16384 at `skyTablesFullPrecision`: the slices are cut first); `aerialDepthTest` (on): a surface
  *   at or before where the haze starts skips the read;
+ * - `transmittanceSamples` (10) and `multiScatterSamples` (15), from 1: the samples that build
+ *   the transmittance table and the multiple-scattering one; `transmittanceSmallFormat` (off): the
+ *   transmittance table in four 8-bit channels, at lower quality; `transmittanceTable` (on),
+ *   `distantSkyLightTable` (on): whether the transmittance table and the table of the distant sky
+ *   light are built (off, the air answers as clear toward a light and the fog's sky is black);
+ *   `multiScatterHighQuality` (off): the multiple scattering is built from 8 directions over the
+ *   sphere and not from two; `distantSkyLightAltitudeKm` (6): the altitude, in kilometres, the
+ *   distant sky light is integrated at, every image; `skyTablesFullPrecision` (off): the haze
+ *   volume's cells in four 32-bit floats and not four half floats;
  * - `transmittanceWidth` (256), `transmittanceHeight` (64), `multiScatterWidth` (32),
  *   `multiScatterHeight` (32), `skyTableWidth` (192), `skyTableHeight` (104), from 4: the sides of
  *   the tables, in texels;
