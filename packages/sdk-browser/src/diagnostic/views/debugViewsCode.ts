@@ -54,6 +54,7 @@ import {
   sceneDebugSubmitted,
 } from '../../lighting/surfaceCache/sceneDebug/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { runAll } from '../../gpu/core/frameRetire.ts'
 
 /** What each view holds of a session, given back — its text, lines, readbacks, buffers and
  *  textures, a texture or a buffer an image being encoded may name retired with it —, each
@@ -74,6 +75,18 @@ const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeLightProfileDebug,
   disposeSceneDebug,
 ]
+
+/** @internal Gives back what each of `releases` holds of `rt`, each though another threw, as a
+ *  session's close runs its steps (`runAll`), the first error thrown once all ran. Whether any held
+ *  some. */
+export function releaseEach(
+  rt: WebgpuPagesRuntime,
+  releases: readonly ((rt: WebgpuPagesRuntime) => boolean)[],
+) {
+  let held = false
+  runAll(releases.map((release) => () => void (held = release(rt) || held)))
+  return held
+}
 
 export const passSlot: PassSlotCode = {
   /** The views over the composed image, each drawn where it is asked and giving back what it
@@ -104,11 +117,7 @@ export const passSlot: PassSlotCode = {
     clusterStatsSubmitted(rt)
     pageStatsSubmitted(rt)
   },
-  /** The session closing, or a stop: what every view holds of the session given back. Whether
-   *  any held some. */
-  release(rt) {
-    let held = false
-    for (const release of RELEASES) held = release(rt) || held
-    return held
-  },
+  /** The session closing, or a stop: what every view holds of the session given back
+   *  (`releaseEach`). Whether any held some. */
+  release: (rt) => releaseEach(rt, RELEASES),
 }
