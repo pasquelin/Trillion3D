@@ -14,6 +14,9 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, turn } from '../../frame/slots/passSlot.fixture.ts'
+import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { unmetered } from '../../geometry/cluster/byteMeter.ts'
 import {
@@ -188,6 +191,32 @@ test('the setting off with the module on makes none, and asks no read after a st
   world.modules.page.set('bakedLight', true)
   await settle(session)
   assert.deepEqual([world.counts.reads, lightmapHeld(session)], [1, 0], 'nothing read nor made')
+})
+
+test('on after the first image: its programs swapped in, no frame held, the lightmap read once they landed, told once', async (t) => {
+  const world = bakedWorld(t)
+  world.modules.page.set('bakedLight', false)
+  const session = await world.open()
+  await settle(session)
+  const { rt } = session
+  const device = rt.gpu.device!
+  const told = t.mock.method(rt.run.gate, 'resourcesChanged')
+  const landings = () =>
+    told.mock.calls.filter(({ arguments: [cause] }) => cause === CAUSE.volumetricLightmap).length
+  world.modules.page.set('bakedLight', true)
+  session.backend.render(cameraAt(0, 5))
+  await turn()
+  assert.equal(landings(), 1, 'the file read, told')
+  session.backend.render(cameraAt(0.02, 5))
+  assert.ok(rt.volumetricLightmap?.gpu, 'its textures made')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held on its programs')
+  assert.equal(volumetricLightmapOf(rt, device), undefined, 'read by no image meanwhile')
+  await swapsSettled(device)
+  assert.equal(landings(), 2, 'the set landed, told once')
+  session.backend.render(cameraAt(0.04, 5))
+  assert.equal(volumetricLightmapOf(rt, device), rt.volumetricLightmap?.gpu, 'read once landed')
+  await session.backend.flush()
+  assert.equal(landings(), 2, 'nothing more told')
 })
 
 test('the start asks no image of a session whose scene baked no lightmap', async (t) => {

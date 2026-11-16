@@ -32,7 +32,8 @@ const layoutEntries = (): GPUBindGroupLayoutEntry[] => [
   ...volumetricLightmapLayoutEntries(VOLUMETRIC_LIGHT_FIRST, fragment),
 ]
 
-/** The pass's pipeline, asked now, off the frame. */
+/** The pass's pipeline, its compile begun now, off the frame, no frame held for it: the baked light's
+ *  programs ask it before the session's first image and start it after (`lightmapProgramsReady`). */
 function lightPipeline(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
@@ -52,7 +53,7 @@ function lightPipeline(
       [{ format: VOLUMETRIC_LIGHT_FORMAT }],
       VOLUMETRIC_LIGHT_PASS,
     ),
-  ).ask()
+  )
   pipeline.prepare().catch(failed)
   return pipeline
 }
@@ -69,7 +70,8 @@ function lightTarget(device: GPUDevice, width: number, height: number) {
 
 /**
  * The pass that leaves the volumetric lightmap's light on the pixels (`VOLUMETRIC_LIGHT_WGSL`): its
- * pipeline asked now, off the frame, and the frames waiting for it (`preparedPipeline`); its target
+ * pipeline compiled off the frame (`preparedPipeline`), one of the baked light's programs, which no
+ * image reads the lightmap without (`../../modules/bakedLight/frame.ts`); its target
  * made for the image's size, kept while the size holds and made again when it changes; its group made
  * again when a resource it names is replaced. A frame that finds the pipeline not compiled gets no
  * light from the lightmap. `view` is the lighting's view uniform.
@@ -91,6 +93,8 @@ export function createVolumetricLightPass(
     get ready() {
       return pipeline.ready
     },
+    /** The pipeline, which the baked light's programs ask or start with the others as one set. */
+    pipeline,
     /** Leaves the light of `lightmap` on the `width` × `height` pixels of `surface` (seen from `depth`) and
      *  returns the texture it left it in, the indirect pass's. */
     draw(

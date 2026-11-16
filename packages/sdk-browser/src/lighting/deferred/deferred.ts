@@ -343,6 +343,17 @@ function compositionCalls(
   }
 }
 
+/** The volumetric lightmap's light pass as the baked light module reads it
+ *  (`../../modules/bakedLight/frame.ts`). */
+const volumetricLightCalls = (statics: Statics) => ({
+  /** The pass's pipeline, the pass made at the first ask: one of the programs no image reads the
+   *  lightmap without. */
+  volumetricLightProgram: () => statics.volumetricLight().pipeline,
+  /** Gives back the target the lightmap's light is left in, retired with the image that may still
+   *  name it, its pipeline kept: the baked light module stopped. */
+  releaseVolumetricLight: () => statics.releaseVolumetricLight(),
+})
+
 /** The lighting's calls over its parts (`LightingParts`). */
 function lightingOf(parts: LightingParts) {
   const { view, placeholders, tone, variants, statics, litReady, onReady } = parts
@@ -390,9 +401,7 @@ function lightingOf(parts: LightingParts) {
     askFog: () => statics.askFog(),
     /** Draws the lit image's light (`lightPass`). */
     light: lightPass(state, statics, placeholders, view.buffer),
-    /** Gives back the target the volumetric lightmap's light is left in, retired with the image that may still name it,
-     *  its pipeline kept: the baked light module stopped (`../../modules/bakedLight/frame.ts`). */
-    releaseVolumetricLight: () => statics.releaseVolumetricLight(),
+    ...volumetricLightCalls(statics),
     /** Replaces the lit image by the shading furnace test (`furnaceWgsl.ts`), `samples` samples of each set at a pixel; nothing where the frame is not lit. Returns the draws made. */
     furnace: furnacePass(state, statics),
     ...fogCalls(state, statics, placeholders),

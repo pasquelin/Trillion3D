@@ -16,6 +16,9 @@ import {
 } from './gpu.ts'
 import type { VolumetricLightmapReader } from './fileLoad.ts'
 import { disposeVolumetricLightmapVisualize } from './visualizeState.ts'
+import { ProgramSet } from '../../lighting/deferred/programSet.ts'
+import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { capsulePrograms } from '../../lighting/capsuleShadows/pipelines.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
 /**
@@ -28,9 +31,11 @@ import { bakedLightRuns } from './world/gate.ts'
  * asks once it runs again reads the file anew (`EngineContext.volumetricLightmapFile`).
  */
 
-/** What the runtime keeps of the lightmap: its GPU resources, none where they could not be made. */
+/** What the runtime keeps of the lightmap: its GPU resources, none where they could not be made, and
+ *  the programs no image reads it without (`lightmapProgramsReady`). */
 export interface VolumetricLightmapFrameState {
   gpu?: VolumetricLightmapGpu
+  programs?: ProgramSet
 }
 
 type Rt = WebgpuPagesRuntime
@@ -96,8 +101,25 @@ function makeLightmap(
   return held
 }
 
-/** The lightmap on the GPU where the baked light module runs, the session has one, the `volumetricLightmap` setting is on
- *  and the device made its textures; none otherwise. A session that holds none while the module runs again asks its file. */
+/**
+ * Whether the programs that read the lightmap — the lighting's gather of its light (`volumetricLightPass.ts`) and the
+ * capsule shadows' light directions over it — are compiled: one set (`ProgramSet`), asked while the session has not shown
+ * its first image — that image waits for them, as it always did —, started after it, no frame held, their landing
+ * drawing the view again once (`compiledOrSwapped`). A lighting not made yet reads none.
+ */
+function lightmapProgramsReady(rt: Rt, device: GPUDevice, held: VolumetricLightmapFrameState) {
+  const deferred = rt.gpu.deferred
+  if (!deferred) return false
+  held.programs ??= new ProgramSet('volumetric lightmap', [
+    deferred.volumetricLightProgram(),
+    capsulePrograms(device).directions(true),
+  ])
+  return compiledOrSwapped(device, held.programs, rt.run.gate, CAUSE.volumetricLightmap)
+}
+
+/** The lightmap on the GPU where the baked light module runs, the session has one, the `volumetricLightmap` setting is on,
+ *  the device made its textures and the programs that read it are compiled (`lightmapProgramsReady`); none otherwise. A
+ *  session that holds none while the module runs again asks its file. */
 export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
   const { context } = rt
   if (!bakedLightRuns(context)) return undefined
@@ -108,8 +130,9 @@ export function volumetricLightmapOf(rt: Rt, device: GPUDevice) {
   if (!settings.volumetricLightmap) return undefined
   if (!data) return askVolumetricLightmap(rt, file!)
   const held = rt.volumetricLightmap ?? makeLightmap(rt, device, data, settings)
+  if (!held.gpu || !lightmapProgramsReady(rt, device, held)) return undefined
   // The cells of the finest bricks within reach of the view, loaded as it moves.
-  held.gpu?.update(rt.run.gate.cam.eye, settings.volumetricLightmapLoadingRange)
+  held.gpu.update(rt.run.gate.cam.eye, settings.volumetricLightmapLoadingRange)
   return held.gpu
 }
 
