@@ -32,7 +32,7 @@ function runtimeOf(drawn = true, shadowQuality = 3) {
   return {
     context: { shadowQuality, shadowsGate },
     run: { diagnostic: 'beauty' },
-    lights: {},
+    lights: { pageLayout: {} },
     gpu: { device },
   } as unknown as WebgpuPagesRuntime
 }
@@ -85,11 +85,9 @@ test("a preparation whose view may draw a shadow lands the maps' programs it mad
     await served.demand.load()
     const raw = runtimeOf()
     ;(raw.run as { diagnostic: string }).diagnostic = 'clusters'
-    Object.assign(raw.lights, { pageLayout: {} })
     await prepareShadowPipelines(raw, raw.gpu.device!)
     assert.equal(shadowsLanded(raw.lights), false, 'a raw view')
     const rt = runtimeOf()
-    Object.assign(rt.lights, { pageLayout: {} })
     await prepareShadowPipelines(rt, rt.gpu.device!)
     assert.equal(shadowsLanded(rt.lights), true)
   } finally {
@@ -121,7 +119,6 @@ test("a session closed while its preparation waited for the shadows' code compil
     const rt = runtimeOf()
     const closing = new AbortController()
     Object.assign(rt, { signal: closing.signal })
-    Object.assign(rt.lights, { pageLayout: {} })
     const reserve = prepareReserveShadowPipelines(rt, rt.gpu.device!)
     closing.abort(new Error('SESSION_CLOSED'))
     served.open()
