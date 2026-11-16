@@ -27,6 +27,8 @@ function layerWeightPins(g: MaterialGraph, count: number) {
 }
 
 /**
+ * A LANDSCAPE LAYER BLEND, in a material graph:
+ * `inputs[l]` (any wire: a colour, a roughness, a normal) mixed by the weights the terrain paints.
  * A `'weight'` layer adds its input times its weight; a `'height'` one takes the weight `clamp(lerp(-1,
  * 1, w) + height, 0.0001, 1)`, `heights[l]` its height input (0.5 unwired), and then every weighted
  * layer is renormalised by their sum; an `'alpha'` layer is laid last, over the others by its weight

@@ -122,7 +122,11 @@ export function levelLists(data: TerrainSamples, cx: number, cz: number, level: 
 }
 
 /**
- * An `edge` at the level's own or finer writes the side as it is.
+ * Side `side` of `place` drawn as a neighbour of level `edge` draws it: each of its inner points,
+ * `t · step` samples along it, written as the sample of the grid of one in `2^edge` at or before it
+ * — the collapse of a finer level's edge onto a coarser one —, with that grid's normal:
+ * the very floats the neighbour writes there, so the two edges meet with no crack, the triangles a
+ * collapse empties drawing nothing. An `edge` at the level's own or finer writes the side as it is.
  */
 export function collapseSide(
   data: TerrainSamples,
