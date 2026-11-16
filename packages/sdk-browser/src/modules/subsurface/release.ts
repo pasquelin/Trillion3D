@@ -6,16 +6,6 @@ import { subsurfacePrograms } from './pipelines.ts'
 import { releasePixelKernels } from './debugPixel.ts'
 import { subsurfaceTexts, visualizePrograms } from './visualize.ts'
 
-/** A view's store of the scattering (`viewState`): its release, whether it held a state. */
-interface ViewHeld {
-  release(gpu: { viewKey?: object }): boolean
-}
-
-/** What the view of `gpu` holds in `held`, let go; whether it held some. A view with no key of its
- *  own held none, and is given none. */
-const releaseHeld = (held: ViewHeld, gpu: { viewKey?: object }) =>
-  !!gpu.viewKey && held.release(gpu)
-
 /** What a device's programs are made once by (`oncePerDevice`): what it made, and its drop. */
 interface MadeOnce<T> {
   known(device: GPUDevice): T | undefined
@@ -41,8 +31,8 @@ function forgetMade<T>(
  *  and the debug views' text —, each retired with the image that may still name it. Whether it held
  *  any. */
 export function releaseSubsurfaceView(gpu: { viewKey?: object }) {
-  const state = releaseHeld(subsurfaceStates, gpu)
-  return releaseHeld(subsurfaceTexts, gpu) || state
+  const state = subsurfaceStates.release(gpu)
+  return subsurfaceTexts.release(gpu) || state
 }
 
 /**
