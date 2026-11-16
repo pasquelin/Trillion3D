@@ -163,7 +163,7 @@ test("refused after the first image: the trace's program made once and told once
   const session = world.open()
   const made = refusingTrace(session)
   const told: string[] = []
-  session.rt.diag.diagnosticFailure = (code: string) => void told.push(code)
+  Object.assign(session.rt.diag, { diagnosticFailure: (code: string) => void told.push(code) })
   world.served.open()
   await session.backend.prepare()
   await draw(session.backend, 2)
