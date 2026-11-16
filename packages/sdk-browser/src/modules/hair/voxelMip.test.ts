@@ -1,4 +1,3 @@
-// The levels of the pages and the march of the transmittance: what the text of their programs holds of the reference's rules.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIP_ARGS_WGSL, MIP_WGSL } from './voxelMipWgsl.ts'

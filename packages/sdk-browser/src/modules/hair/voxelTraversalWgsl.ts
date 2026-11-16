@@ -5,8 +5,8 @@ import { VOXEL_NAMES, voxelBlockKey, type VoxelNames } from './voxelWgsl.ts'
 import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 
 /**
- * THE OFFSET OF A VOXEL'S RAY, in [0, 1] on each axis: noise of the pixel (`hairVoxelJitter(pixel, id, frame, mode)`), the reference's `GetHairVoxelJitter`: none for mode 0, moving with
- * the frame (and the macro group `id`) for mode 1, still for any other.
+ * THE OFFSET OF A VOXEL'S RAY, in [0, 1] on each axis: noise of the pixel (`hairVoxelJitter(pixel, id, frame, mode)`): none for mode 0, moving with the frame (and the macro group `id`)
+ * for mode 1, still for any other.
  */
 export const HAIR_VOXEL_JITTER_WGSL = wgslBlock(
   'HAIR_VOXEL_JITTER_WGSL',
@@ -26,7 +26,7 @@ export const HAIR_PACK_MASK_WGSL = wgslFn(
   `fn packMask(hairCount:f32,visibility:f32)->u32{return min(u32(hairCount*1000.0),0x00FFFFFFu)|(min(u32(visibility*255.0),0xFFu)<<24u);}`,
 )
 
-/** The farthest a ray goes in the volume (the reference's 100000 centimetres, in metres). */
+/** The farthest a ray goes in the volume. */
 export const HAIR_TRAVERSAL_MAX_DISTANCE = 1000
 /** The steps of a ray at most. */
 const MAX_STEPS = 1024
@@ -115,15 +115,9 @@ ${mipmap ? `  stepScale=min(f32(${names.params}.pageResolution),stepScale*settin
 }`
 
 /**
- * THE MARCH OF A SEGMENT THROUGH THE VOXELS, the reference's linear traversal and its mipmapped form
- * (`mipmap`): the part of the segment inside the macro group's box is walked a voxel a step, the page of
- * each step found in the page index (a page with none is skipped), the density of the voxel read from the
- * page's level the step's width asks for (the mipmapped form only, the step growing by `steppingScale`
- * up to a page), summed as a hair count, the opaque marks multiplying a visibility. The march stops where
- * the visibility is nil or the count passes `countThreshold`. A step is moved by `random` (in [-1, 1],
- * half the step wide) and the cone `tanConeAngle` widens it. Reads `nodes`, `pageIndex`, `voxels` (its host
- * declares them), `params`, under `names` (`voxelNamesOf`) where the program has bindings of those names of its own. `forceable` adds the module variable `forcedMip`, the level of the pages every step reads where it is
- * 0 or more (the debug view of the voxels sets it).
+ * The march stops where the visibility is nil or the count passes `countThreshold`. A step is moved by `random` (in [-1, 1], half the step wide) and the cone `tanConeAngle` widens it. Reads `nodes`, `pageIndex`,
+ * `voxels` (its host declares them), `params`, under `names` (`voxelNamesOf`) where the program has bindings of those names of its own. `forceable` adds the module variable `forcedMip`, the level of the pages every
+ * step reads where it is 0 or more (the debug view of the voxels sets it).
  */
 export const voxelTraversalWgsl = (
   mipmap: boolean,

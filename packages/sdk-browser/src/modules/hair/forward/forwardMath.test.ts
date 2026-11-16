@@ -18,7 +18,7 @@ import {
 const SETTINGS = { numBinners: 32, numRasterizers: 256, maxTiles: 65536 }
 const BINDING = 128 * 1024 * 1024 - 8
 
-test('the layout holds the tiles of the image, the reference bounds on the groups, and the lists one binding holds', () => {
+test('the layout holds the tiles of the image, the bounds on the groups, and the lists one binding holds', () => {
   const layout = forwardLayout([1920, 1080], SETTINGS, BINDING)!
   assert.deepEqual(layout.binRes, [60, 34])
   assert.deepEqual(layout.rasterRes, [240, 135])

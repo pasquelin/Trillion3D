@@ -8,9 +8,9 @@ import { snap } from '../../../../../math/src/scalar/reals.ts'
 export type TransformMode = 'translate' | 'rotate' | 'scale'
 /** The frame the handles are aligned with; a scale is always along the object's own axes. */
 export type TransformSpace = 'world' | 'local'
-/** A handle: one axis, the plane of two, `'xyz'` — the centre: a move on the view's plane, a
- *  free turn (the ring facing the view, Unreal's arcball), a uniform scale —, or `'screen'` — the
- *  outer ring facing the view, a turn about the view's axis (`screenRings`). */
+/** A handle: one axis, the plane of two, `'xyz'` — the centre: a move on the view's plane, a free
+ *  turn, a uniform scale —, or `'screen'` — the outer ring facing the view, a turn about the
+ *  view's axis (`screenRings`). */
 export type TransformHandle = 'x' | 'y' | 'z' | 'xy' | 'yz' | 'xz' | 'xyz' | 'screen'
 /** Steps a drag is rounded to, each optional: world units, radians, scale factor. */
 export type TransformSnap = {
@@ -82,10 +82,9 @@ function dragNormal(start: DragStart, single: Vector3 | null) {
 }
 
 /**
- * The free turn of the ring facing the view (`xyz` in rotate mode, Unreal's arcball, three.js's
- * `XYZE`): about the axis square to the drag and the view, by the drag's length over the ring's
- * radius in the world — a drag along the ring's radius turns a radian —, rounded to `step`. The
- * side of the ball facing the camera follows the pointer.
+ * The free turn of the ring facing the view: about the axis square to the drag and the view, by
+ * the drag's length over the ring's radius in the world — a drag along the ring's radius turns
+ * a radian —, rounded to `step`. The side of the ball facing the camera follows the pointer.
  */
 function freeTurn(start: DragStart, moved: Vector3, pose: DragPose, step?: number) {
   const axis = moved.clone().cross(start.view)

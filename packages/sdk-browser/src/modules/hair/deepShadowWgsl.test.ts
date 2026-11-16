@@ -1,4 +1,3 @@
-// The text of the deep shadow programs: the rules of the reference they follow.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {

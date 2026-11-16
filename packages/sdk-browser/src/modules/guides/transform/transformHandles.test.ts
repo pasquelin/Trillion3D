@@ -1,6 +1,3 @@
-// The handles' look beyond Unreal's widget (`TransformStyle`): the tips' radius and the scale
-// cubes set apart from the tips' length, arms on the negative side and plane squares in scale
-// mode, as three.js draws them — each dragging what its handle names.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'

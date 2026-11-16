@@ -1,4 +1,3 @@
-// The text of the voxel programs: the order of the reference's allocation, and what each binds.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VOXEL_INJECT_WGSL, VOXEL_RASTER_WGSL } from './voxelRasterWgsl.ts'

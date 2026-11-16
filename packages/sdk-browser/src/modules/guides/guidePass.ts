@@ -568,9 +568,8 @@ function createGuideLayers(device: GPUDevice, refused: (reason: string) => void)
  * to the guide's own point (`guideDepthLimit`, `guideShaders.ts`): the scene was drawn jittered and
  * maybe smaller, the guides are not, and a guide lying on a surface compares the same every image.
  * Then the guides of the foreground in a pass of their own over everything, ordered by a depth of
- * their own the size of the view's display, made while one is shown — as Unreal draws its editor's
- * gizmos after the image (`SDPG_Foreground`, `RenderForegroundEditorPrimitives`) —, their opaque
- * parts first, their translucent faces blended after, hidden by the opaque ones in front.
+ * their own the size of the view's display, made while one is shown —, their opaque parts first,
+ * their translucent faces blended after, hidden by the opaque ones in front.
  *
  * Each layer draws every view's guides and those of the camera the view looks through
  * (`GuideViewer`), each packing apart with its own buffers, uploaded only when it changed — the

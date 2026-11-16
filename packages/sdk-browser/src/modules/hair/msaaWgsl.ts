@@ -29,14 +29,14 @@ export const HAIR_MSAA_SHIFT = [-1 / 16, 1 / 16] as const
 export const hairMsaaPasses = (samples: HairSampleCount) => ceilDiv(samples, HAIR_MSAA_SAMPLES)
 
 /**
- * THE VISIBILITY OF THE STRANDS BY THE HARDWARE RASTER, the reference's default mode: every segment
- * drawn as a ribbon (`HAIR_RIBBON_WGSL`) by the hardware's rasterizer into a four-sample target, the
- * strand's identifier in each sample it covers and its depth in the sample's depth. The ribbons are
- * the software raster's (the same corners, the same least width); the hardware cuts them to the view
- * in clip space. The depth of the opaque surfaces is first written into every sample of the depth
- * target (`MSAA_FILL_WGSL`), so that a strand behind a surface fails the depth test, as one
- * in front passes it (the nearer or equal). A segment that is not drawn, or whose ends have no side,
- * is six vertices at one point. `SHIFT_X` and `SHIFT_Y` move the pass by that many pixels (`HAIR_MSAA_SHIFT`).
+ * THE VISIBILITY OF THE STRANDS BY THE HARDWARE RASTER: every segment drawn as a ribbon (`HAIR_RIBBON_WGSL`)
+ * by the hardware's rasterizer into a four-sample target, the strand's identifier in each sample it covers and
+ * its depth in the sample's depth. The ribbons are the software raster's (the same corners, the same least
+ * width); the hardware cuts them to the view in clip space. The depth of the opaque surfaces is first written
+ * into every sample of the depth target (`MSAA_FILL_WGSL`), so that a strand behind a surface fails the depth
+ * test, as one in front passes it (the nearer or equal). A segment that is not drawn, or whose ends have no
+ * side, is six vertices at one point. `SHIFT_X` and `SHIFT_Y` move the pass by that many pixels
+ * (`HAIR_MSAA_SHIFT`).
  */
 export const MSAA_WGSL = wgslProgram(
   `@group(1) @binding(1) var sceneDepth:texture_depth_2d;

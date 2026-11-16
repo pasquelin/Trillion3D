@@ -1,5 +1,3 @@
-// The handle under the pointer, and within a few pixels of it: Unreal reads its hit proxies over a
-// square around the pointer, so a thin shaft is taken a few pixels off, the nearest handle winning.
 // The control picks as any caller picks a guide (`../guidePick.ts`), its own guides alone.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +16,7 @@ function pressedBeside(y: number, pickTolerance?: number) {
   return near(box.position.x, 40 * unit) && camera.position.x === 0
 }
 
-test('a press a few pixels beside a shaft takes it, as Unreal reads five pixels around the pointer', () => {
+test('a press a few pixels beside a shaft takes it', () => {
   // The x shaft is about 4 px thick each side of its axis, at y = 200.
   assert.equal(pressedBeside(193), true, '3 px off its side: taken')
   assert.equal(pressedBeside(188), false, '8 px off: the orbit turns')
