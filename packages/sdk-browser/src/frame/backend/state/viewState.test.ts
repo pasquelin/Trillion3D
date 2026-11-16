@@ -41,6 +41,23 @@ test("a module's stop releases the state of every view of a session: the drawn o
   assert.equal(releaseEveryView(rt, states.release), false, 'nothing left')
 })
 
+// The main view drawn: the runtime's share of the GPU group is its own (`viewGpu`), released once.
+test("a module's stop releases the view drawn once, the main one or one beside it", () => {
+  const released: object[] = []
+  const release = (gpu: object) => (released.push(gpu), false)
+  const drawn = {},
+    main = { gpu: {} },
+    beside = { gpu: {} }
+  const views = { main, active: main as object, persistent: [beside] }
+  const rt = { gpu: drawn, views } as unknown as Parameters<typeof releaseEveryView>[0]
+  releaseEveryView(rt, release)
+  assert.deepEqual(released, [drawn, beside.gpu], 'the main view by the runtime’s share alone')
+  released.length = 0
+  views.active = beside
+  releaseEveryView(rt, release)
+  assert.deepEqual(released, [drawn, main.gpu], 'the view beside by the runtime’s share alone')
+})
+
 test("a published value is the view's own and goes with undefined", () => {
   const published = viewPublished<{ id: number }>()
   const a: { viewKey?: object } = {},
