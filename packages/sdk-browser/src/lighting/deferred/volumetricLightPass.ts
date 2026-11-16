@@ -125,6 +125,7 @@ export function createVolumetricLightPass(
       named.fill(undefined)
       if (target) retire(device, target)
       target = targetView = undefined
+      attachment.view = undefined as unknown as GPUTextureView
     },
     release() {
       group.release()
