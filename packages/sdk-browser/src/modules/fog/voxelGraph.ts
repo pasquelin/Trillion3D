@@ -4,7 +4,8 @@ import { VOLUME_OUTPUT_LIMIT } from '../../../../sdk-core/src/contracts/volumeMa
 import type { ResolvedFogVolume } from '../../../../sdk-core/src/scene/volume/contracts.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { outputCall, GRAPH_CONTEXT } from '../../materials/graph/programText.ts'
 import { compileKept, isRefusal } from '../../materials/graph/kept.ts'
 import { tileDeclarations, SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
@@ -57,7 +58,7 @@ const FOG_ATLAS = {
  *  a graph that does not compile (named with the others). */
 function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
   const made = compileKept(graph, 'volume', () => {
-    const compiled = compileGraph(graph, {
+    const compiled = compileHeld(graph, {
       sample: SHADOW_COLOR_SAMPLE_WGSL,
       derivatives: 'neighbours',
       named: true,

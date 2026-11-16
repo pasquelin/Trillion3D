@@ -1,7 +1,8 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { DecalBlend } from '../../../../sdk-core/src/world/material/decalMaterial.ts'
 import type { ResolvedDecal } from '../../../../sdk-core/src/scene/decal/contracts.ts'
-import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
+import type { CompiledGraph } from '../../materials/graph/compile.ts'
+import { compileHeld } from '../../materials/graph/graphCompiler.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { timeReadOf } from '../../materials/graph/clocks.ts'
 import { DECAL_COLOR_SAMPLE, DECAL_GIVEN, decalWgsl } from './decalWgsl.ts'
@@ -59,7 +60,7 @@ const PLAIN: Partial<Record<DecalBlend, DecalProgram>> = {}
 /** The program of `graph` laid by `blend`: the outputs it wires and its blend reads are written
  *  (`outputActive`, the decal's rule: a premultiplied decal writes no normal). */
 function programOfGraph(graph: MaterialGraph, blend: DecalBlend): DecalProgram {
-  const compiled = compileGraph(graph, {
+  const compiled = compileHeld(graph, {
     sample: DECAL_COLOR_SAMPLE,
     derivatives: 'screen',
     blend: blend === 'alphaComposite' ? 'alphaComposite' : 'blend',
