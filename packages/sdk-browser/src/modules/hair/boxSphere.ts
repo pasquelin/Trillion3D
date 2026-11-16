@@ -55,10 +55,13 @@ export function unionInto(out: BoxSphere, a: BoxSphere, b: BoxSphere) {
     boxUnionBox(box, 0, b.box)
   }
   sphereFromBounds(sphere, 0, box[0]!, box[1]!, box[2]!, box[3]!, box[4]!, box[5]!)
-  const reachOf = (x: number, y: number, z: number, radius: number) =>
-    length3(x - sphere[0]!, y - sphere[1]!, z - sphere[2]!) + radius
-  sphere[3] = clamp(reachOf(bx, by, bz, br), reachOf(ax, ay, az, ar), sphere[3]!)
+  sphere[3] = clamp(reachOf(sphere, bx, by, bz, br), reachOf(sphere, ax, ay, az, ar), sphere[3]!)
 }
+
+/** How far from the centre of `sphere` the sphere at (`x`, `y`, `z`) of `radius` reaches (`unionInto`): a function of the
+ *  module, where a closure of the sphere was made at each union. */
+const reachOf = (sphere: ArrayLike<number>, x: number, y: number, z: number, radius: number) =>
+  length3(x - sphere[0]!, y - sphere[1]!, z - sphere[2]!) + radius
 
 /** The box that holds the image of `box` by the column-major matrix `m` (an affine one). */
 export function transformBox(box: ArrayLike<number>, m: ArrayLike<number>) {
