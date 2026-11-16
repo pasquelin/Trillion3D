@@ -8,6 +8,18 @@ import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
 import type { HairNodes } from './compactionPass.ts'
 import { hairLightPassWgsl, hairSkyPassWgsl, HAIR_LIGHT_GROUP } from './hairLightWgsl.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
+
+/** The grid the light is drawn into, cleared or added to, and the light's pass: written in place by each draw. */
+const lightTarget = {
+  clearValue: { r: 0, g: 0, b: 0, a: 0 },
+  loadOp: 'clear',
+  storeOp: 'store',
+} as GPURenderPassColorAttachment
+const LIGHT_PASS: GPURenderPassDescriptor = frameRecord({
+  label: `${HAIR_STRANDS_PASS_PREFIX}light`,
+  colorAttachments: [lightTarget],
+})
 
 /** The format of the strands' light: the rgb of each sample, multiplied by its coverage, and the coverage. */
 export const HAIR_LIGHT_FORMAT: GPUTextureFormat = 'rgba16float'
@@ -239,17 +251,9 @@ export function encodeHairLight(
   target: GPUTextureView,
   add = false,
 ) {
-  const pass = encoder.beginRenderPass({
-    label: `${HAIR_STRANDS_PASS_PREFIX}light`,
-    colorAttachments: [
-      {
-        view: target,
-        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-        loadOp: add ? 'load' : 'clear',
-        storeOp: 'store',
-      },
-    ],
-  })
+  lightTarget.view = target
+  lightTarget.loadOp = add ? 'load' : 'clear'
+  const pass = encoder.beginRenderPass(LIGHT_PASS)
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group0)
   pass.setBindGroup(1, group1)

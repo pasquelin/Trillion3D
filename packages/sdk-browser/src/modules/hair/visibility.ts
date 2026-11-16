@@ -497,7 +497,6 @@ function encodeVisibilitySamples(
   { targets, buffers }: HairViewRecord,
   programs: HairSampledPrograms,
   pass: GPUComputePassEncoder,
-  compute: () => GPUComputePassEncoder,
 ) {
   const { inputs, imageBlock, drawn, rect } = gpu
   const depthView = inputs.depthView!
@@ -506,25 +505,32 @@ function encodeVisibilitySamples(
     return pass
   }
   pass.end()
+  const frame = msaaFrame
+  frame.viewBuffer = gpu.viewBlock.buffer
+  frame.depthView = depthView
+  frame.image = imageBlock.buffer
+  frame.size = inputs.size
+  frame.rect = rect
   encodeHairMsaa(
     device,
     encoder,
     programs.msaa,
     targets.msaa!,
-    {
-      viewBuffer: gpu.viewBlock.buffer,
-      depthView,
-      image: imageBlock.buffer,
-      size: inputs.size,
-      rect,
-    },
+    frame,
     drawn,
     buffers.tiles,
     buffers.bands,
     buffers.raster.count,
   )
-  return compute()
+  return encoder.beginComputePass(VISIBILITY_PASS)
 }
+
+/** The visibility's compute passes (`encodeSamples`). */
+const VISIBILITY_PASS: GPUComputePassDescriptor = { label: `${HAIR_STRANDS_PASS_PREFIX}visibility` }
+
+/** What the hardware raster reads of the image (`encodeHairMsaa`), written in place by each image. */
+const msaaFrame = frameRecord({} as { -readonly [K in keyof MsaaFrame]: MsaaFrame[K] })
+type MsaaFrame = Parameters<typeof encodeHairMsaa>[4]
 
 /** The tiles the strands touch, the clear of their samples, the visibility samples, their compaction, their material and the depth of the nearest strand of each pixel, in compute passes. */
 function encodeSamples(
@@ -538,8 +544,7 @@ function encodeSamples(
   const depthView = inputs.depthView!
   const { targets, buffers, nodes } = record
   const { tiles } = buffers
-  const compute = () => encoder.beginComputePass({ label: `${HAIR_STRANDS_PASS_PREFIX}visibility` })
-  let pass = compute()
+  let pass = encoder.beginComputePass(VISIBILITY_PASS)
   encodeHairTiles(
     device,
     pass,
@@ -557,7 +562,7 @@ function encodeSamples(
     imageBlock.buffer,
     tiles,
   )
-  pass = encodeVisibilitySamples(device, encoder, gpu, record, programs, pass, compute)
+  pass = encodeVisibilitySamples(device, encoder, gpu, record, programs, pass)
   for (let k = 0; k < buffers.raster.count; k++) {
     const band = buffers.bands[k]!
     encodeHairCompaction(
@@ -582,21 +587,16 @@ function encodeSampledVisibility(
   const { inputs, rect, tileRect, imageBlock, drawn } = gpu
   const depthView = inputs.depthView!
   const { targets } = record
-  encodeTransmittance(
-    device,
-    encoder,
-    programs.transmit,
-    targets,
-    {
-      viewBuffer: gpu.viewBlock.buffer,
-      depthView,
-      image: imageBlock.buffer,
-      size: inputs.size,
-      rect,
-      tiles: tileRect,
-    },
-    drawn,
-  )
+  const frame = coverageFrame
+  frame.viewBuffer = gpu.viewBlock.buffer
+  frame.depthView = depthView
+  frame.image = imageBlock.buffer
+  frame.transmittance = targets.transmittanceView
+  frame.size = inputs.size
+  frame.rect = rect
+  frame.tiles = tileRect
+  // The transmittance reads the same image as the coverage, its view of the transmittance aside.
+  encodeTransmittance(device, encoder, programs.transmit, targets, frame, drawn)
   if (programs.coverageMap && targets.counts)
     encodeCoverageMapping(
       device,
@@ -604,19 +604,15 @@ function encodeSampledVisibility(
       programs.coverageMap,
       targets.mapBinds,
       targets.counts,
-      {
-        viewBuffer: gpu.viewBlock.buffer,
-        depthView,
-        image: imageBlock.buffer,
-        transmittance: targets.transmittanceView,
-        size: inputs.size,
-        rect,
-        tiles: tileRect,
-      },
+      frame,
       drawn,
     )
   encodeSamples(device, encoder, gpu, record, programs)
 }
+
+/** What the transmittance and the coverage mapping read of the image (`encodeSampledVisibility`), written in place by each. */
+const coverageFrame = frameRecord({} as { -readonly [K in keyof CoverageFrame]: CoverageFrame[K] })
+type CoverageFrame = Parameters<typeof encodeCoverageMapping>[5]
 
 /** The curve raster, which reads the scene's depth before the strands write theirs: in every mode, it is the scene's, not the strands'. */
 function encodeCurveRaster(
