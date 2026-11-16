@@ -2,7 +2,7 @@ import { msSince } from '../../../diagnostic/time/stopwatch.ts'
 import type { GpuPageContext, ResidentPage } from './types.ts'
 import type { Place } from './placement.ts'
 import { alignDown, alignUp } from '../../../../../math/src/scalar/integers.ts'
-import { isGeometryPage } from '../install/installer.ts'
+import { isGeometryPage, type PageInstall } from '../install/installer.ts'
 
 /** A page's last 1-3 bytes, zero-padded to the word `writeBuffer` requires; it copies them at once. */
 const tail = new Uint8Array(4)
@@ -43,6 +43,7 @@ function writePage(
   bytes: Uint8Array,
   { offset, start }: Place,
   dependencies: readonly string[],
+  named: PageInstall['named'],
 ) {
   if (isGeometryPage(bytes)) {
     context.install.add({
@@ -50,6 +51,7 @@ function writePage(
       offset,
       room: context.placement.room(key),
       unit: start,
+      named,
       dependencies: () => dependencies.map((page) => context.placement.startOf(page)),
     })
     return
@@ -109,7 +111,8 @@ function reportArrival(
  *  arrival: a geometry page on disk is staged for the install passes, which write the resident page
  *  at its offset (`../install/installer.ts`), finding the clusters it names vertices of in the
  *  streaming pages `dependencies` name (one page of each, in the order of its list; one not
- *  resident gives none); any other page is written as it is. */
+ *  resident gives none), those it names as its load read them (`named`, `checkDependencies`); any
+ *  other page is written as it is. */
 export function commitGpuPage(
   context: GpuPageContext,
   key: string,
@@ -117,12 +120,13 @@ export function commitGpuPage(
   place: Place,
   requestStarted: number,
   dependencies: readonly string[] = [],
+  named: PageInstall['named'],
 ): ResidentPage {
   const { state, resident, reader } = context
   state.bytesRead += bytes.byteLength
   // A geometry page is staged here, its write and passes going with its batch (`../install/installer.ts`).
   const uploadStarted = reader.now()
-  writePage(context, key, bytes, place, dependencies)
+  writePage(context, key, bytes, place, dependencies, named)
   const uploadDurationMs = reader.report ? msSince(uploadStarted) : null
   const padded = alignUp(bytes.byteLength, 4)
   state.uploadedBytes += padded

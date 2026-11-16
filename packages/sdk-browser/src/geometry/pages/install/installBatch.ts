@@ -6,7 +6,6 @@ import { yieldToEventLoop } from '../../../frame/scheduling.ts'
 import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { NO_UNIT } from '../../../../../sdk-core/src/page/format.ts'
-import { namedRanks } from './namedRanks.ts'
 import {
   createInstallPasses,
   INSTALL_DEPENDENCIES,
@@ -119,21 +118,27 @@ function keepBytes(s: Installer, bytes: Uint8Array) {
   s.stagedBytes.set(bytes, s.used)
 }
 
-/** The start in the pool of each other streaming page `bytes` names vertices of, its `list` read:
- *  none for a page that names only its own, `undefined` for a page that names no vertex. */
-function namedStarts(s: Installer, bytes: Uint8Array, { at, count }: DependencyList, unit: number) {
-  const ranks = namedRanks(bytes)
-  if (!ranks) return undefined
+/** The start in the pool of each other streaming page a page names vertices of — `named`, their
+ *  ranks in its `list` (`PageInstall.named`), every one on it: a page naming one past it was refused
+ *  before it took a place (`../pool/loadPlace.ts`, `checkDependencies`) —: none for a page that
+ *  names only its own, `undefined` for a page that names no vertex. */
+function namedStarts(
+  s: Installer,
+  named: PageInstall['named'],
+  { at }: DependencyList,
+  unit: number,
+) {
+  if (!named) return undefined
   const starts: number[] = []
-  for (const rank of ranks) {
-    const start = rank <= count ? s.depends[at + rank - 1] : NO_UNIT
+  for (const rank of named) {
+    const start = s.depends[at + rank - 1]
     if (start !== NO_UNIT && start !== unit) starts.push(start)
   }
   return starts
 }
 
 function addPage(s: Installer, page: PageInstall) {
-  const { bytes, offset, room, unit, dependencies: starts } = page
+  const { bytes, offset, room, unit, named, dependencies: starts } = page
   if (bytes.byteLength % 4 || offset % 4 || room % 4 || unit % 4)
     throw new Error('INSTALL_PAGE_UNALIGNED')
   const size = bytes.byteLength
@@ -148,7 +153,7 @@ function addPage(s: Installer, page: PageInstall) {
     length: size / 4,
     unit: unit / 4,
     list,
-    needs: namedStarts(s, bytes, list, unit / 4),
+    needs: namedStarts(s, named, list, unit / 4),
   })
   s.busy.add(offset / 4)
   s.used += size
