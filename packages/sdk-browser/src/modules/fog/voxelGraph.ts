@@ -56,7 +56,7 @@ const FOG_ATLAS = {
 
 /** The program a graph compiles to for the voxelisation, once for each shape of the graph; none for
  *  a graph that does not compile (named with the others), nor while the material graph's compiler
- *  is on its way (`compilerAbsent`): its object is voxelised without it until it arrived. */
+ *  is absent (`compilerAbsent`): its object is voxelised without it until it arrived. */
 function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
   if (compilerAbsent()) return undefined
   const made = compileKept(graph, 'volume', () => {

@@ -14,17 +14,20 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
  * `../../session/host/families.ts`), which a page whose scene holds no graph never downloads.
  *
  * Every compile runs inside `compileKept` (`kept.ts`), which keeps what a compile threw as the graph's
- * refusal for its shape: no compile is reached before the family arrived. The surfaces wait for it
- * where they are first read — the preparation (`graphsArriving`, `../../frame/prepare/preparePages.ts`),
- * an object joining (`../../placement/append/classGate.ts`) — and a graph written in place holds the
- * record its rows wear until it arrived (`../table/materialTable.ts`); the other domains draw without
- * their graph while it is on its way (`compilerAbsent`), its round followed as a pass slot's code is
- * (`askGraphCompiler`). A family refused within its pause is reached: the graph is refused, naming the
- * family, and drawn as one with no graph is, said once.
+ * refusal for its shape: no compile is reached while the compiler is absent (`compilerAbsent`) — on
+ * its way, or its round refused and the pause before the next running. A family's refusal is never a
+ * graph's: nothing is kept nor named of the graph, drawn meanwhile as one with no graph is, and the
+ * round that lands compiles it. The surfaces wait for the round under way where they are first read
+ * — the preparation (`graphsArriving`, `../../frame/prepare/preparePages.ts`), an object joining
+ * (`../../placement/append/classGate.ts`) —; a surface read while it is absent has no program
+ * (`programOf`), its record and rows held where it wore one, written again once it arrived
+ * (`../table/materialHold.ts`, `compilerHolds`); the other domains draw without their graph
+ * meanwhile; its arrival draws the view again (`askGraphCompiler`). A compile reached while it is
+ * absent is a defect: it throws.
  */
 export function compileHeld(graph: MaterialGraph, options: CompileOptions): CompiledGraph {
   const code = families.materialGraph.held()
-  if (!code) throw new Error('the material graph family did not load: its graph is not compiled')
+  if (!code) throw new Error('a material graph compiled before the material graph family arrived')
   return code.compileGraph(graph, options)
 }
 
@@ -33,49 +36,61 @@ export function compileHeld(graph: MaterialGraph, options: CompileOptions): Comp
 let asked = false
 
 /**
- * Whether the compiler is on its way: not arrived, and not refused within the pause before its next
- * round (`resting`: a graph is then compiled, refused by `compileHeld`). Starts its round where it
- * is: what asks draws without its graph meanwhile, never reaching a compile, and its view is drawn
- * again once it arrived (`askGraphCompiler`).
+ * Whether the compiler is absent: on its way, or its last round refused and the pause before the next
+ * still running (`resting`). What asks draws without its graph meanwhile, never reaching a compile —
+ * nothing kept nor named of the graph —, and its view is drawn again once it arrived
+ * (`askGraphCompiler`). Starts its round where none is under way, but none within that pause: the
+ * first ask after it starts the next, as a pass slot's code is asked again.
  */
 export function compilerAbsent() {
   const family = families.materialGraph
-  if (family.held() || family.resting()) return false
+  if (family.held()) return false
   asked = true
-  family.get()
+  if (!family.resting()) family.get()
   return true
 }
 
-/** What settles once the compiler arrived or its round was refused — never rejected —, started
- *  now, where one of `graphs` is a graph and it is on its way (`compilerAbsent`); none otherwise: a
- *  scene that holds no graph asks nothing. */
+/** What settles once the round of the compiler under way ended — arrived or refused, never
+ *  rejected —, started now, where one of `graphs` is a graph and it is absent (`compilerAbsent`); none
+ *  otherwise, nor within the pause a refused round keeps (`resting`): what reads a surface then reads
+ *  it with no program, written again once it arrived. A scene that holds no graph asks nothing. */
 export function graphsArriving(graphs: Iterable<MaterialGraph | undefined>) {
   for (const graph of graphs)
-    if (graph) return compilerAbsent() ? families.materialGraph.settled() : undefined
+    if (graph)
+      return compilerAbsent() && !families.materialGraph.resting()
+        ? families.materialGraph.settled()
+        : undefined
   return undefined
 }
 
 /** The runtimes told of the compiler's arrival: one telling each, whatever asks it after. */
 const awaiting = new WeakSet<WebgpuPagesRuntime>()
 
-/** What tells a runtime the compiler arrived: its resources move, so a view at rest draws again,
- *  its graphs taken in. Captures nothing: the family holds the runtime weakly. */
-const tellLanded = (rt: WebgpuPagesRuntime) => rt.run.gate.resourcesChanged(CAUSE.programLanded)
+/** What tells a runtime the compiler arrived, where a pass asked it before (`asked`): its resources
+ *  move, so a view at rest draws again, its graphs taken in. Captures nothing: the family holds the
+ *  runtime weakly. */
+const tellLanded = (rt: WebgpuPagesRuntime) => {
+  if (asked) rt.run.gate.resourcesChanged(CAUSE.programLanded)
+}
 
 /**
- * At each frame's entry: the compiler's round, once a pass asked it (`compilerAbsent`), followed as a
- * pass slot's code is (`../../frame/slots/run.ts`, `askPassSlots`): at the preparation, tracked as a
- * compile the frames wait for, so the first image is drawn with every graph; after it, as a program
- * swapped in, which a page's read waits for, and its arrival moves the view's resources, so the frame
- * after it draws the graphs.
+ * At each frame's entry, while the compiler has not arrived: the runtime told of its arrival, whichever
+ * round brings it (`tellLanded`), from its first frame on — a pass asks it inside a frame, after this
+ * entry, and a view at rest has no entry after it —; and its round, once a pass asked it
+ * (`compilerAbsent`), followed as a pass slot's code is (`../../frame/slots/run.ts`, `askPassSlots`):
+ * at the preparation, tracked as a compile the frames wait for, so the first image is drawn with
+ * every graph; after it, as a program swapped in, which a page's read waits for. None within the
+ * pause a refused round keeps (`resting`).
  */
 export function askGraphCompiler(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   const family = families.materialGraph
-  if (!asked || family.arrived || family.resting()) return
+  if (family.arrived) return
+  if (!awaiting.has(rt)) {
+    awaiting.add(rt)
+    family.waitArrival(rt, tellLanded)
+  }
+  if (!asked || family.resting()) return
   family.get()
   if (preparing) track(device, family.settled(), true, 'material graph compiler')
   else trackSwapped(device, family.settled(), 'material graph compiler')
-  if (awaiting.has(rt)) return
-  awaiting.add(rt)
-  family.waitArrival(rt, tellLanded)
 }

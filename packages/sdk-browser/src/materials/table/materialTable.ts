@@ -204,7 +204,7 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * brings to its rows is read once: what tells whether the write may hold the record
  * (`writeMayHold`), and what its rows take where it does not — a write that moves no class reads
  * no other wearer. None of it either for a surface read before that wears a graph while the
- * material graph's compiler is on its way (`compilerHolds`): it is written once it arrived.
+ * material graph's compiler is absent (`compilerHolds`): it is written once it arrived.
  */
 function refresh(
   p: MaterialRecords,
@@ -277,18 +277,12 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
   }
 }
 
-/** The written surfaces' records, every one's after a census; whether a summary moved since. The
- *  held records first, each released once nothing its wearers move into still compiles: a surface
- *  written again since is then not written twice. */
+/** The written surfaces' records, every one's after a census; whether a summary moved since. Those
+ *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`);
+ *  then the held records, each released once nothing its wearers move into still compiles: a
+ *  surface written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
-  // The surfaces a graph written on held for the compiler, written once it arrived (`compilerHolds`).
-  if (p.compiling.size && !compilerAbsent()) {
-    for (const mat of p.compiling) {
-      const entry = p.entries.get(variantPlain(mat))
-      if (entry) refresh(p, mat, entry, layers)
-    }
-    p.compiling.clear()
-  }
+  if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
@@ -317,6 +311,20 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
   const moved = p.moved
   p.moved = false
   return moved
+}
+
+/** The surfaces read wearing a graph while the material graph's compiler was absent, written now it
+ *  arrived (`compilerHolds`): each held as a write in place is where its rows move into classes not
+ *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
+ *  hold's end — the scene moved in place, the shadow pages over them cut again. */
+function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
+  for (const mat of p.compiling) {
+    const entry = p.entries.get(variantPlain(mat))
+    if (!entry) continue
+    refresh(p, mat, entry, layers)
+    if (!isHeld(p, entry)) p.released.add(mat)
+  }
+  p.compiling.clear()
 }
 
 /** The places of a surface the collector took, handed out again. */
