@@ -4,7 +4,6 @@ import {
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
-import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
   tracedDownsampleOf,
@@ -29,7 +28,6 @@ import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import {
   BLEND_EQUATIONS,
@@ -78,22 +76,12 @@ import {
   tracedTranslucencyProgram,
   tracedTranslucencySceneEntries,
 } from './traceWgsl.ts'
+import { COMPOSE_BINDINGS, TRACED_TRANSLUCENCY_COMPOSE_WGSL } from './composeWgsl.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
 
 /** The kernel's workgroup side. */
 const SIDE = 8
-
-/** The scale (`scale`: the throughput multiplies the image, its alpha the image's alpha) and the add (`add`: the radiance laid on the colour). */
-const COMPOSE_BINDINGS = { radiance: 0, throughput: 1 } as const
-/** The two draws that lay the traced translucency on the image, the scale then the add (`COMPOSE_BINDINGS`). */
-export const TRACED_TRANSLUCENCY_COMPOSE_WGSL = wgslProgram(
-  `@group(0) @binding(${COMPOSE_BINDINGS.radiance}) var rttFinalRadiance:texture_2d<f32>;
-@group(0) @binding(${COMPOSE_BINDINGS.throughput}) var rttFinalThroughput:texture_2d<f32>;
-@fragment fn scale(@builtin(position) pixel:vec4f)->@location(0) vec4f{return textureLoad(rttFinalThroughput,vec2i(pixel.xy),0);}
-@fragment fn add(@builtin(position) pixel:vec4f)->@location(0) vec4f{return vec4f(textureLoad(rttFinalRadiance,vec2i(pixel.xy),0).rgb,0.0);}`,
-  [FULLSCREEN_VERTEX],
-)
 
 const composeLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
