@@ -7,6 +7,7 @@ import {
   lightFunctionFadeOf,
   lightFunctionScaleOf,
 } from '../../../../sdk-core/src/scene/light/lightFunction.ts'
+import { wordsOf, wordViews } from '../../gpu/core/wordViews.ts'
 import { ATLAS_NUMBERS_AT, ENTRY_VEC4S } from './layout.ts'
 
 /** Floats of an entry of the table. */
@@ -105,26 +106,6 @@ export function writeEntry(
   writeMatrix(out, base + 4, light)
 }
 
-/** The words over each table or block written, made at its first write and held for its life. */
-const tableWords = new WeakMap<Float32Array, Uint32Array>()
-const blockViews = new WeakMap<ArrayBuffer, { floats: Float32Array; words: Uint32Array }>()
-
-/** The words over the floats of `out`. */
-function wordsOf(out: Float32Array) {
-  let words = tableWords.get(out)
-  if (!words)
-    tableWords.set(out, (words = new Uint32Array(out.buffer, out.byteOffset, out.length)))
-  return words
-}
-
-/** The floats and the words over the whole of `out`. */
-function viewsOf(out: ArrayBuffer) {
-  let views = blockViews.get(out)
-  if (!views)
-    blockViews.set(out, (views = { floats: new Float32Array(out), words: new Uint32Array(out) }))
-  return views
-}
-
 /** The bytes of a light's block for the pass that evaluates its function apart from the atlas (`writeStandaloneLight`). */
 export const STANDALONE_LIGHT_BYTES = 96
 
@@ -140,7 +121,7 @@ export function writeStandaloneLight(
   light: SceneLight,
   rank: number,
 ) {
-  const { floats, words } = viewsOf(out)
+  const { f: floats, u: words } = wordViews(out)
   const at = base / 4
   writeMatrix(floats, at, light)
   floats[at + 16] = light.kind === 'spot' ? Math.tan(light.outerConeAngle!) : 1
