@@ -8,7 +8,7 @@
 0.5, `clearCoatBottomNormal` float3 0 0 1.
 
 - Water: `scatteringCoefficients` float3 0, `absorptionCoefficients` float3 0, `phaseG` 0,
-  `colorScaleBehindWater` float3 1. A surface whose graph wires one is single-layer water
+  `colorScaleBehindWater` float3 1. A surface whose graph wires one is thin water
   (`isWaterGraph`); `opacity` is its base material's coverage; reads `refraction`.
 - Thin translucent: `transmittanceColor` float3 0.5, `surfaceCoverage` 1. A lit surface whose graph
   wires one is thin translucent (`isThinTranslucentGraph`): `opacity` is its lit layer's coverage.
@@ -19,7 +19,7 @@ A domain lists what it reads (`DOMAIN_OUTPUTS`):
 - Surface: all (`outputActive`, by `alphaModeOf`: opacity only when it blends, mask only when masked,
   refraction only where the transparent pass draws it; unlit reads only `emissive`, opacity or mask,
   `worldPositionOffset`).
-- Light function: `emissive`. Volume: `baseColor` (albedo), `subsurfaceColor` (extinction),
+- Light pattern: `emissive`. Volume: `baseColor` (albedo), `subsurfaceColor` (extinction),
   `emissive`.
 - An output not read, or inactive, takes its default and is not compiled. A lobe (`anisotropy`,
   `clearCoat`) is on where its output is wired.
@@ -57,7 +57,7 @@ translation fails has its other inputs translated (`State.translated`), so that 
 first is found too; a reader of a refused node is refused by it, silently. A failure that is not
 `INVALID_MATERIAL` is the engine's, and thrown. `checkGraph` (`graphCode.ts`) compiles as the pass
 of the domain does (`passOptions`: a blended surface by the transparent pass, without vertex colour,
-any other by the opaque resolve, with it; the image's pass with it; a light function and a volume
+any other by the opaque resolve, with it; the image's pass with it; a light pattern and a volume
 without) and sorts the refusals by node.
 
 **The cost** (`graphCost.ts`) reads the functions a compile wrote: `wgslCount.ts` counts each
@@ -71,15 +71,15 @@ graph is drawn: the one written, an instance's own else its nearest parent's, el
 default) load the `materialGraph` family (`graphCode.ts`), so the compiler stays out of the CDN core.
 
 **The compiler on demand** (`graphCompiler.ts`). The passes that compile a graph they draw — a
-surface's program, the post-process pass, the light functions' atlas, the fog's voxels, the
-heterogeneous volumes, the decals — reach the compiler through one door, `compileHeld`, which reads
+surface's program, the post-process pass, the light patterns' atlas, the fog's voxels, the
+density volumes, the decals — reach the compiler through one door, `compileHeld`, which reads
 it from the `materialGraph` family: a page whose scene holds no graph never downloads it. While it is
 absent (`compilerAbsent`) — on its way, or its round refused and the pause before the next running —
 `compileKept`, which every compile goes through and which keeps what a compile throws as the graph's
 refusal, answers none and reaches no compile: every domain reads that as a graph with no program
 yet, and what is kept is only ever a compile's answer.
 - A session's preparation starts its round, once a device is granted, where its scene holds a graph
-  in any domain — its surfaces, decals, fog objects, heterogeneous volumes, post-process materials,
+  in any domain — its surfaces, decals, fog objects, density volumes, post-process materials,
   lights' functions (`sceneGraphs.ts`) — and waits for that round before its first frame asks a
   program (`graphsArriving`), so its first image wears every graph; an object joining waits for it
   before it reads any program, its blend programs' included (`joinWebgpuSource`), and so do a world
@@ -92,11 +92,11 @@ yet, and what is kept is only ever a compile's answer.
   arrived, held as any write in place is while its classes compile; the scene moves in place once
   its rows took it, and the blend programs are built again where a blended surface's graph is not in
   them (`followBlendGraphs`). A record the collector took no longer waits.
-- The post-process materials, the light functions' slots — the atlas's and those drawn apart from it
-  (`readyMaterial`) —, the decals, the fog's voxels and the heterogeneous volumes draw without their
-  graph meanwhile; the closures a pixel keeps are counted again once it arrived. A light function
+- The post-process materials, the light patterns' slots — the atlas's and those drawn apart from it
+  (`readyMaterial`) —, the decals, the fog's voxels and the density volumes draw without their
+  graph meanwhile; the closures a pixel keeps are counted again once it arrived. A light pattern
   waiting for it leaves no image waiting: a view at rest is not drawn again at each image meanwhile,
-  however long the family keeps failing, but by the arrival; the surface cache's light then settles
+  however long the family keeps failing, but by the arrival; the surface atlas's light then settles
   again over every page where a lamp it evaluates apart from the atlas becomes ready.
 - It is asked per session: by its preparation's or a join's wait, or by a pass inside one of its
   frames (`enterGraphFrame`). Its round is followed at each frame's entry (`askGraphCompiler`) as a
@@ -124,12 +124,12 @@ is the context at the pixels beside (`mgNeighbour`).
 (`'context'`); `bias` scales it by `exp2(bias)`; `level` uses a one-texel footprint of the level
 (`mgSampleLevel`).
 
-**Light functions** (`lighting/lightFunction/graphSlot.ts`) compile the graph for the atlas
+**Light patterns** (`lighting/lightPattern/graphSlot.ts`) compile the graph for the atlas
 (`compileGraph`, screen derivatives) once per material version: `mgEmissive` is the slot's colour,
 black where `emissive` is not wired; slot parameters are a 16-byte head (the time twice) then
 `MgValues`. Programs are keyed by the graph's text (`SlotPrograms`, `slotPrograms.ts`). A slot is
 redrawn when the material or a texture changes, and each image when the graph reads the time
-(`GraphSlot.animated`; `LightFunctionAtlas.waiting` and `changes` follow). A refused graph names
-`light-function-graph-refused` once and the slot is
+(`GraphSlot.animated`; `LightPatternAtlas.waiting` and `changes` follow). A refused graph names
+`light-pattern-graph-refused` once and the slot is
 drawn from the material's parameters. World position, camera and normal nodes are refused; object
 position is zero.

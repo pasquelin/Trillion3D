@@ -10,7 +10,7 @@ settings, `null` restores a default; a value of another kind is refused by name.
 - `hizFoldTransparents` (`false`): `true` adds the nearest transparent surface (rays stop at glass).
 - `hizTransparentTest` (`'finer'`): up to 16 texels a side of a fine level; `'reference'`: 4 texels
   a side of the lowest level holding the cluster. `'finer'` rejects more.
-- `hizFullResDepth` (`true`): screen probes' `'reference'` walk goes to full resolution; `false`
+- `hizFullResDepth` (`true`): view probes' `'reference'` walk goes to full resolution; `false`
   stops at half. Reflection walk always goes down.
 - `lightGridHizCull` (`true`): empties cells behind their column's farthest depth; `false` lists
   every cell lights reach.

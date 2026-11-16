@@ -8,8 +8,8 @@ test('the power delta writes the ratio of last image’s power to this one’s (
   assert.ok(code.includes('before/max(power,0.01)'))
   assert.ok(code.includes('powerNow[rank]=power;'))
   assert.ok(
-    code.includes('fn lightFunctionOf('),
-    'the engine’s light function, evaluated once at the light',
+    code.includes('fn lightPatternOf('),
+    'the engine’s light pattern, evaluated once at the light',
   )
   assert.ok(
     !code.includes('view.') && !code.includes('var<uniform> params'),

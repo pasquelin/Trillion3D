@@ -1,4 +1,4 @@
-import { VSM_UNIT_PER_CM } from '../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_UNIT_PER_CM } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import type { Written } from '../../../frame/frameRecord.ts'
 import {
   DEFAULT_SUN_CASCADES,
@@ -15,7 +15,7 @@ import { spotDrawBias, type DrawBiasSettings, type UserBias } from './atlas/draw
 import { heldSunCascades } from './denseCascades.ts'
 
 /**
- * THE PAGES A CLASSIC SHADOW MAP DRAWS (`shadowVirtualEnable` off), as the entries the dense marking asks for (`vsmMarkDense`, `markingPass.ts`): a map of fixed resolution
+ * THE PAGES A CLASSIC SHADOW MAP DRAWS (`shadowVirtualEnable` off), as the entries the dense marking asks for (`pagedShadowMarkDense`, `markingPass.ts`): a map of fixed resolution
  * whose every page is resident, drawn again as what it shows moves (`stillCascades.ts`). A sun's cascade is the clipmap level whose texels are the nearest at or above those the cascade's resolution would
  * give, and the pages of that level its bounding sphere covers; a local light's map is the one mip of its map whose texels are the nearest at or under its resolution, every page.
  * The texels land on the pages' grid, so a cascade has between half and all of the resolution asked: the pool's pages are what the dense maps cost, and a level of the clipmap is the only map a sun's cascade can draw in.
@@ -23,7 +23,7 @@ import { heldSunCascades } from './denseCascades.ts'
 
 /** The entries one frame holds: more are left out. */
 export const DENSE_MAX_ENTRIES = 256
-/** The words of an entry: the sphere's centre (three floats) and radius, the map, the mip, the kind (`VSM_DENSE_KIND`) and a spare. */
+/** The words of an entry: the sphere's centre (three floats) and radius, the map, the mip, the kind (`PAGED_SHADOW_DENSE_KIND`) and a spare. */
 export const DENSE_ENTRY_WORDS = 8
 const KIND_SPHERE = 0
 const KIND_WHOLE = 1
@@ -138,11 +138,11 @@ function putSunCascades(
     const entry = entryWords(words, count, KIND_SPHERE, mapId, 0)
     if (entry < 0) continue
     count++
-    const along = held.depth[k]! * VSM_UNIT_PER_CM
+    const along = held.depth[k]! * PAGED_SHADOW_UNIT_PER_CM
     floats[entry] = forward[0]! * along
     floats[entry + 1] = forward[1]! * along
     floats[entry + 2] = forward[2]! * along
-    floats[entry + 3] = held.radius[k]! * VSM_UNIT_PER_CM
+    floats[entry + 3] = held.radius[k]! * PAGED_SHADOW_UNIT_PER_CM
   }
   return count
 }

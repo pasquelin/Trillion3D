@@ -1,6 +1,6 @@
-// A sequence and its player: Unreal's `UMovieSceneSequencePlayer` — a head on the sequence's
+// A sequence and its player: Unreal's — a head on the sequence's
 // clock, moved by its world's frames while it plays (`../animation/sequenceSteps.ts`), its laps
-// (`LoopCount`), its end (`bPauseAtEnd`, `FinishPlaybackInternal`), and every track written at the
+// (`LoopCount`), its end (`FinishPlaybackInternal`), and every track written at the
 // head. Events are told as the head sweeps over them; a jump tells none. Nothing is allocated per
 // frame: the head is one object rewritten, the tracks read their channels from their last key.
 import { clamp } from '../../../../math/src/scalar/reals.ts'
@@ -54,7 +54,7 @@ export class SequencePlayer implements Sequence {
   #laps = 0
   /** Whether the next sweep tells an event standing on the head itself: the head is new there — a
    *  run starting, a jump, a stop, a lap — as Unreal's position whose last evaluation was reset
-   *  (`FMovieScenePlaybackPosition::JumpTo`); a play on from a pause or a play to told it already. */
+   *a play on from a pause or a play to told it already. */
   #inclusive = true
   readonly #head: Head = { playing: false, jumped: false }
   readonly #runs: readonly TrackRun[]

@@ -1,7 +1,7 @@
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 /**
  * THE BLOCK ALLOCATOR OF THE MESH FIELDS' SPACE: it hands out blocks of the brick atlas, a block being a
- * fixed number of bricks (`meshDistanceFieldBlockBricks`): the blocks given back last are handed out
+ * fixed number of bricks (`meshFieldBlockBricks`): the blocks given back last are handed out
  * first, the atlas grows by the blocks it lacks. (The runs of words of the indirection tables are the
  * one span allocator's, `math/src/sequence/spanAllocator.ts`, grow-only.)
  */

@@ -1,8 +1,8 @@
 // ROOT MOTION: the motion of a mixer's root bone (`Mixer.rootBone`) taken out of the pose of each
 // action that asks it (`Action.rootMotion`) and given to the page (`Mixer.rootMotion`) or to the
-// mixer's root (`Mixer.applyRootMotion`) — Unreal's root motion (`UAnimSequence::ExtractRootMotion`,
-// `FRootMotionMovementParams`). The bone is locked to its clip's first key (Unreal's
-// `ERootMotionRootLock::AnimFirstFrame`); each stretch the clock passes is read as the bone's move
+// mixer's root (`Mixer.applyRootMotion`) — Unreal's root motion (
+//). The bone is locked to its clip's first key (Unreal's
+//); each stretch the clock passes is read as the bone's move
 // seen from where it stood, so a turn of the clip turns the moves after it; the actions' moves are
 // blended by their weights and layers as their poses are, the rest topped up by no move.
 import {

@@ -84,7 +84,7 @@ const measureCpu = await measure({
   expected: referenceFileRows,
 })
 
-// A sample carries known passes, one unknown pass — which joins no stage —, a virtual shadow
+// A sample carries known passes, one unknown pass — which joins no stage —, a paged shadow
 // map pass — which joins "shadows" by its label's prefix — and, once in ten, a `null` duration
 // that leaves its stage unmeasured. Half the timed passes carry their own share of the image, as a
 // WebGPU timer gives it: a stage adds that share, not the pass's whole span.
@@ -93,7 +93,7 @@ const ETIQUETTES = [
   'Trillion3D raster binning',
   'Trillion3D HiZ',
   'Trillion3D material surfaces v1',
-  'vsm.pass',
+  'pagedShadow.pass',
   'Trillion3D light tiles v1',
   'Trillion3D bounce v1',
   'Trillion3D tile classification',

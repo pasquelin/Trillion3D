@@ -126,7 +126,7 @@ function contentsTables(state: ContentsState) {
     volumes: members.volumes,
     /** The meshes wearing a decal material: no surface of theirs is drawn. */
     decals: members.decals,
-    /** The planar reflections, reflection captures and local fog volumes the scene holds (`members.ts`). */
+    /** The planar reflections, cube captures and fog spheres the scene holds (`members.ts`). */
     placedObjects: members.placedObjects,
     /** The models' graphs and their rows (`models/models.ts`). */
     models: state.models,
@@ -198,7 +198,7 @@ type ContentsState = {
   hidden: Set<Object3D>
   /** What the scene gained (`came`) and lost (`went`) since the last prologue: the frame's change
    *  set, applied there (`applyChanges`), as the GPU scene applies the adds and removes queued
-   *  between two frames together (`FScene::Update`) — each read meanwhile, a resource cut as soon
+   * between two frames together — each read meanwhile, a resource cut as soon
    *  as its mesh came, as a proxy is made at its add. */
   came: Set<Object3D>
   went: Set<Object3D>
@@ -217,7 +217,7 @@ type ContentsState = {
  *  this frame never drawn —, and its joins hide its rows (`ModelJoins.told`) as the change set that
  *  took it away lets it go (`letModelGo`): at the next prologue, or once what that set brought
  *  draws, the destroyed model drawn meanwhile as it stood, never read — as the GPU scene deletes a
- *  primitive in the update that applies its removal (`FScene::Update`,
+ * primitive in the update that applies its removal (
  *  `DeletedPrimitiveSceneInfos`). Disposed, the world is told nothing and owes nothing: the call a
  *  model keeps of it holds none of its tables. */
 function createModelWatch() {
@@ -595,7 +595,7 @@ function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) 
  * gained then lost before a prologue is never drawn — a mesh let go now, a model parked by the
  * reconcile —, one lost then gained back stays as it is. A model gained is held hidden from this
  * take until the prologue applies its set (`hidden`, `holdCopies`), as the GPU scene adds a
- * primitive at the update that applies the frame's changes (`FScene::Update`): its join, which
+ * primitive at the update that applies the frame's changes: its join, which
  * starts before, writes it hidden from its first write — the rows of a placement the session draws
  * already, the cells its prime places and hands the session at once —, whether the set takes a
  * node away in this take or a later one; a model still joining is written by none but its join

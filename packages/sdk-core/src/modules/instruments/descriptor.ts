@@ -3,8 +3,8 @@ import { defineModule } from '../descriptor.ts'
 /**
  * The instruments module: the debug views drawn over a world's composed image — the shadow maps'
  * casters, clipmap and statistics, the sorted translucency's figures, the clouds' maps, the light
- * grid, the translucency volume's table, the global distance field's page statistics, the rect
- * lights' and the light profiles' atlases, the surface cache's tables and boxes and the probes'
+ * grid, the translucent light volume's table, the world field's page statistics, the rect
+ * lights' and the light profiles' atlases, the surface atlas's tables and boxes and the probes'
  * views —, which `world.diagnostic` and the debug settings ask. On unless a source switches it off,
  * so a page that says nothing draws them as it always did. Off, none is drawn whatever the mode
  * and the settings say, their code is never fetched, and nothing is copied, kept nor marked for
@@ -23,23 +23,23 @@ export const INSTRUMENTS_MODULE = defineModule({
   requires: [],
   parts: [],
   views: [
-    'virtual-shadow-map-shadow-casters',
-    'virtual-shadow-map-clipmap-virtual-space',
+    'paged-shadow-map-shadow-casters',
+    'paged-shadow-map-clipmap-virtual-space',
     'rect-light-atlas',
     'light-profile-atlas',
-    'surface-cache-direct-stats',
-    'surface-cache-indirect-stats',
-    'surface-cache-direct-lighting-stats',
-    'surface-cache-scene-stats',
-    'surface-cache-primitive-groups',
-    'radiance-cache-stats',
-    'screen-probe-gather-debug',
-    'screen-probe-placement',
-    'screen-probe-traces',
+    'surface-atlas-direct-stats',
+    'surface-atlas-indirect-stats',
+    'surface-atlas-direct-lighting-stats',
+    'surface-atlas-scene-stats',
+    'surface-atlas-primitive-groups',
+    'probe-cache-stats',
+    'view-probe-gather-debug',
+    'view-probe-placement',
+    'view-probe-traces',
     'reflection-traces',
-    'radiance-cache-probes',
+    'probe-cache-probes',
     'scene-visualization',
     'material-properties',
-    'screen-probe-tile-stats',
+    'view-probe-tile-stats',
   ],
 })

@@ -10,7 +10,7 @@ Outputs are cast to their type (scalar repeated, longer vector cut, shorter zero
 | `metallic` | float | 0 | `surface` (lit) |
 | `specular` | float | 0.5 | `surface` (lit): dielectric reflects 0.08 × it at normal |
 | `roughness` | float | 0.5 | `surface` (lit) |
-| `emissive` | float3 | 0, 0, 0 | `surface` (unlit: colour); `lightFunction`: colour; `volume`: light |
+| `emissive` | float3 | 0, 0, 0 | `surface` (unlit: colour); `lightPattern`: colour; `volume`: light |
 | `opacity` | float | 1 | `surface` when `transparent` |
 | `opacityMask` | float | 1 | `surface`: wired, makes it masked, cut below `opacityMaskClipValue` (0.3333) |
 | `normal` | float3 | 0, 0, 1 | `surface` (lit, tangent space) |
@@ -26,14 +26,14 @@ Outputs are cast to their type (scalar repeated, longer vector cut, shorter zero
 | `cloth` | float | 0 | `surface` (lit opaque or masked): amount 0 to 1, fuzz colour `subsurfaceColor` |
 | `pixelDepthOffset` | float | 0 | `surface`: metres along the camera vector, away from it (visibility depth; translucent: responsiveness mark depth), see "Pixel depth offset" |
 | `displacement` | float | 0.5 | `surface` (opaque, masked): normalized height, see "Displacement" |
-| `scatteringCoefficients` | float3 | 0, 0, 0 | `surface` (lit water): per cm; any water output makes single-layer water, see "Single-layer water" |
+| `scatteringCoefficients` | float3 | 0, 0, 0 | `surface` (lit water): per cm; any water output makes thin water, see "Thin water" |
 | `absorptionCoefficients` | float3 | 0, 0, 0 | `surface` (water): per cm |
 | `phaseG` | float | 0 | `surface` (water): -1 (back) to 1 (forward) |
 | `colorScaleBehindWater` | float3 | 1, 1, 1 | `surface` (water): multiplies what is seen through, fades out over 50 cm |
 | `transmittanceColor` | float3 | 0.5, 0.5, 0.5 | `surface` (thin translucent): background multiplier, 0 to 1; wiring it or `surfaceCoverage` makes thin translucent, see "Thin translucent" |
 | `surfaceCoverage` | float | 1 | `surface` (thin translucent): 0 to 1 |
 
-An output the domain does not read is refused when wired (`INVALID_MATERIAL`). A light function
+An output the domain does not read is refused when wired (`INVALID_MATERIAL`). A light pattern
 refuses `worldPosition`, `cameraPosition`, `cameraVector`, `vertexNormal`, `pixelNormal` and
 `vertexColor` (`INVALID_MATERIAL`, naming the node); `objectPosition` is zero. The volume domain has
 no normal. `pixelNormal` cannot feed `normal`. The decal domain reads `baseColor`, `metallic`,

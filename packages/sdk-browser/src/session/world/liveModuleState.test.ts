@@ -1,6 +1,6 @@
 // The one refusal of a module's calls (`refuseModuleOff`): a module off in a living world, or any
 // module of a world disposed — whose modules no word switches on again —, refuses the terrain's
-// makers, the glTF export, the foliage's queries, a ragdoll's fit and the world partition's calls;
+// makers, the glTF export, the foliage's queries, a ragdoll's fit and the world grid's calls;
 // a scene whose world was disposed names none, and a call on it answers as before its module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,7 +16,7 @@ import type { WorldParts } from './worldParts.ts'
 test('a world disposed refuses every module, naming no switch; no world refuses nothing', () => {
   const modules = createWorldModules({ canvas: {} as never, changed: () => {} })
   modules.dispose()
-  for (const name of ['terrain', 'foliage', 'worldPartition'] as const)
+  for (const name of ['terrain', 'foliage', 'worldGrid'] as const)
     assert.throws(() => refuseModuleOff('a call', name, modules.page), {
       code: 'MODULE_OFF',
       message: `a call asks the ${name} module of a world disposed: its modules are off for good, no word switches them on again.`,

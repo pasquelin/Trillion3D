@@ -4,7 +4,7 @@ export type { MontageOptions, RootMotion } from '../../sdk-core/src/world/animat
 export type {
   AnimationGraph,
   GraphBlendSample,
-  GraphBlendSpace,
+  GraphBlendGrid,
   GraphBody,
   GraphCondition,
   GraphDefinition,
@@ -86,8 +86,8 @@ export type {
   CameraProjection,
 } from '../../sdk-core/src/world/camera/camera.ts'
 export type { CameraPostProcessSettings } from '../../sdk-core/src/world/camera/postProcess.ts'
-export type { CineCameraOptions } from '../../sdk-core/src/world/camera/cine/cineCamera.ts'
-export type { CineLensField, FocusMethod } from '../../sdk-core/src/world/camera/cine/lensFields.ts'
+export type { FilmCameraOptions } from '../../sdk-core/src/world/camera/film/filmCamera.ts'
+export type { CineLensField, FocusMethod } from '../../sdk-core/src/world/camera/film/lensFields.ts'
 export type {
   Clip,
   ClipEvent,
@@ -130,7 +130,7 @@ export type { EulerLike, XYZSink, XYZWLike, XYZWSink } from '../../sdk-core/src/
 export type { ExtrudeOptions } from '../../sdk-core/src/world/geometry/shape.ts'
 export type { FieldOwnerOf, FieldTarget } from '../../sdk-core/src/world/fields/fieldTypes.ts'
 export { Frustum, Plane, Ray, Sphere, Triangle } from '../../sdk-core/src/world/math/volumes.ts'
-export { MaterialFunction } from '../../sdk-core/src/world/material/graph/functions.ts'
+export { MaterialPart } from '../../sdk-core/src/world/material/graph/functions.ts'
 export type {
   FunctionData,
   FunctionInputOptions,
@@ -154,15 +154,15 @@ export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
 export {
-  LocalFogVolume,
+  FogSphere,
   PlacedObject,
   PlanarReflection,
-  ReflectionCapture,
+  CubeCapture,
 } from '../../sdk-core/src/world/object/placedObjects.ts'
 export type {
-  LocalFogVolumeSettings,
+  FogSphereSettings,
   PlanarReflectionSettings,
-  ReflectionCaptureSettings,
+  CubeCaptureSettings,
 } from '../../sdk-core/src/world/object/placedObjects.ts'
 export { Material } from '../../sdk-core/src/world/material/material.ts'
 export { MaterialGraph } from '../../sdk-core/src/world/material/graph/api.ts'

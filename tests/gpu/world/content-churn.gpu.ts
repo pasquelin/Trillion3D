@@ -1,5 +1,5 @@
 // Content given to a lit world and taken away again, round after round — lights of each kind, a
-// sprite, a local fog volume, a reflection capture, another box of a shape and material the world
+// sprite, a fog sphere, a cube capture, another box of a shape and material the world
 // draws already —, leaves its device no larger after the last round than after the
 // warm ones (`contentChurnPage.ts`): what each joins is let go once it leaves. The heap is logged.
 //

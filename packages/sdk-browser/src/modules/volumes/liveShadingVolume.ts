@@ -1,7 +1,7 @@
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import { type BeerBind, encodeBeerBuild } from './beerShadowMapGpu.ts'
 import { ambientOcclusionOf } from './liveShadingAmbient.ts'
-import { encodeAvsmBuild } from './liveShadingAvsm.ts'
+import { encodeAdaptiveVolumeShadowBuild } from './liveShadingAdaptiveVolumeShadow.ts'
 import { boxHierarchyOf } from './liveShadingBoxes.ts'
 import { existenceMaskOf } from './liveShadingExistence.ts'
 import { type FrameContext, frameView } from './liveShadingContext.ts'
@@ -83,7 +83,7 @@ function volumeUniforms(
         extent,
         entry,
         cacheSize,
-        mode: settings('heterogeneousVolumesLightingCache'),
+        mode: settings('densityVolumesLightingCache'),
         fogMode: c.fogMode,
         indirectMode: c.indirectMode,
         ambientOcclusion: state.occlusionRead,
@@ -150,7 +150,7 @@ export function volumeBinds(
     rt,
     held,
     program: resources.program,
-    vsm: c.vsm,
+    pagedShadow: c.pagedShadow,
     slotsBuffer: resources.slotsBuffer,
     valuesBuffer: resources.valuesBuffer,
     cache: resources.cache,
@@ -198,10 +198,10 @@ type Binds = ReturnType<typeof volumeBinds>
 /** The volume's rays through every light's map, combined with those of the volumes before it. The cache is not used. */
 function encodeShadowBuild(c: FrameContext, binds: Binds, resources: Resources) {
   const { shadow, target } = c
-  if (resources.program.variant === 'avsm') {
-    const pipeline = resources.program.avsm
+  if (resources.program.variant === 'adaptiveVolumeShadow') {
+    const pipeline = resources.program.adaptiveVolumeShadow
     if (!pipeline) return
-    return encodeAvsmBuild({
+    return encodeAdaptiveVolumeShadowBuild({
       held: c.held,
       device: c.device,
       encoder: c.encoder,
@@ -211,14 +211,14 @@ function encodeShadowBuild(c: FrameContext, binds: Binds, resources: Resources) 
       built: shadow.built,
       pipeline,
       uniformOf: shadow.uniformOf,
-      bindFor: (avsm, uniform) =>
+      bindFor: (adaptiveVolumeShadow, uniform) =>
         binds.groupFor(
           binds.volumeBufferOf('shadow volume', binds.packed(0, true, true)),
           binds.viewBufferOf('shadow view', false),
           target.images,
           true,
           { ...shadow.stand, uniform },
-          { avsm },
+          { adaptiveVolumeShadow },
         ),
     })
   }
@@ -280,7 +280,7 @@ function encodeMarch(
 ) {
   const { rt, encoder, target, shadow, cameraMaps, scaled } = c
   const { cacheSize } = resources
-  const mode = c.settings('heterogeneousVolumesLightingCache')
+  const mode = c.settings('densityVolumesLightingCache')
   const lightCount = mode === 1 ? Math.max(rt.lights.store.count, 1) : 1
   for (let light = 0; light < lightCount; light++) {
     const last = light === lightCount - 1
@@ -290,8 +290,8 @@ function encodeMarch(
     )
     const viewBuffer = binds.viewBufferOf(`view ${light}`, c.first)
     const images = c.ping === 0 ? target.images : ([target.images[1], target.images[0]] as const)
-    const pass = encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume' })
-    // Mode 0 reads the lights at each step: it has no cache to fill; a volume that holds out renders no cache (`bRenderLightingCache`).
+    const pass = encoder.beginComputePass({ label: 'Trillion3D density volume' })
+    // Mode 0 reads the lights at each step: it has no cache to fill; a volume that holds out renders no cache.
     if (mode !== 0 && !holds) {
       pass.setPipeline(resources.cachePipeline)
       pass.setBindGroup(
@@ -324,7 +324,7 @@ function encodeMarch(
 }
 
 /**
- * The volume's material baked into its extinction, albedo and emission textures (`BuildPreshadingGrid`, `HeterogeneousVolumesPreshadingPipeline.cpp:1642-1752`),
+ * The volume's material baked into its extinction, albedo and emission textures (`BuildPreshadingGrid`),
  * which the passes after it read in place of the material: at the volume's resolution, over the level of detail's factor (`Preshading.CLOD` 1) or the
  * lighting cache's (2). The textures keep the red channel alone for the format 0.
  */
@@ -338,7 +338,7 @@ function bakeVolume(
   const { device, held, settings, encoder } = c
   const { resolution, cacheSize, program } = resources
   if (!program.bake) return
-  const mode = settings('heterogeneousVolumesPreshadingCLOD')
+  const mode = settings('densityVolumesPreshadingCLOD')
   const by = lodFactor(lod)
   const size = (
     mode === 2
@@ -347,9 +347,9 @@ function bakeVolume(
         ? resolution.map((side) => clamp(Math.trunc(side / by), 1, 1024))
         : resolution
   ) as [number, number, number]
-  const format = settings('heterogeneousVolumesPreshadingPixelFormat')
+  const format = settings('densityVolumesPreshadingPixelFormat')
   // The levels the setting reads exist: the first is baked, the others filtered from it (the reference keeps one level and clamps the read to it).
-  const mips = Math.min(settings('heterogeneousVolumesPreshadingMipLevel') + 1, mipCountOf(size))
+  const mips = Math.min(settings('densityVolumesPreshadingMipLevel') + 1, mipCountOf(size))
   const textures = [0, 1, 2].map((k) =>
     heldLightingCache(
       held.caches,
@@ -361,7 +361,7 @@ function bakeVolume(
     ),
   ) as [GPUTexture, GPUTexture, GPUTexture]
   textures.forEach((texture, k) => {
-    const pass = encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume bake' })
+    const pass = encoder.beginComputePass({ label: 'Trillion3D density volume bake' })
     pass.setPipeline(program.bake!)
     pass.setBindGroup(
       0,
@@ -382,10 +382,10 @@ function bakeVolume(
 const variantOf = (c: FrameContext): HvVariant =>
   c.shadowed
     ? c.shadow.adaptive
-      ? 'avsm'
+      ? 'adaptiveVolumeShadow'
       : 'plain'
-    : c.settings('heterogeneousVolumesPreshading') &&
-        c.settings('heterogeneousVolumesHardwareRayTracing')
+    : c.settings('densityVolumesPreshading') &&
+        c.settings('densityVolumesHardwareRayTracing')
       ? 'boxes'
       : 'plain'
 
@@ -407,7 +407,7 @@ export function encodeVolume(c: FrameContext, item: Placed) {
   const binds = volumeBinds(c, item, resources, holds, lod)
   if (c.shadowed) return encodeShadowBuild(c, binds, resources)
   // The preshading bakes the material first; the passes after read the baked textures.
-  if (settings('heterogeneousVolumesPreshading')) bakeVolume(c, item, binds, resources, lod)
+  if (settings('densityVolumesPreshading')) bakeVolume(c, item, binds, resources, lod)
   // The volume's occlusion, computed before the pass reads it where the settings ask for it.
   const ambient = ambientOcclusionOf({
     held,
@@ -427,8 +427,8 @@ export function encodeVolume(c: FrameContext, item: Placed) {
       binds.filling('occlusion', words, { cache: texture, existence: mask }, !!mask),
   })
   binds.state.occlusionRead = !!ambient
-  // The cache's existence mask (the cinematic scalability alone, `LiveShadingPipeline.usf:433`): the voxels away from any extinction keep their empty value.
-  const mode = settings('heterogeneousVolumesLightingCache')
+  // The cache's existence mask (the cinematic scalability alone): the voxels away from any extinction keep their empty value.
+  const mode = settings('densityVolumesLightingCache')
   const cacheMask =
     c.useExistence && c.scalability === 3 && mode !== 0 && !holds
       ? maskOf(c, item, resources, binds, resources.cacheSize, 'cache')

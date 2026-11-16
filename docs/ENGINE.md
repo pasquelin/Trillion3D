@@ -41,7 +41,7 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 [engine/material-surfaces.md](engine/material-surfaces.md)
 
 ## Material graph
-[engine/material-graph.md](engine/material-graph.md): [outputs](engine/material-graph/outputs-and-compile.md) [surface](engine/material-graph/surface-and-rasters.md) [transparent](engine/material-graph/transparent-volume-and-mask.md) [models](engine/material-graph/shading-models.md) [toon](engine/material-graph/toon-shading.md) [water](engine/material-graph/single-layer-water.md) [WPO](engine/material-graph/world-position-offset.md)
+[engine/material-graph.md](engine/material-graph.md): [outputs](engine/material-graph/outputs-and-compile.md) [surface](engine/material-graph/surface-and-rasters.md) [transparent](engine/material-graph/transparent-volume-and-mask.md) [models](engine/material-graph/shading-models.md) [toon](engine/material-graph/toon-shading.md) [water](engine/material-graph/thin-water.md) [WPO](engine/material-graph/world-position-offset.md)
 
 ## Temporal antialiasing
 [engine/temporal-antialiasing.md](engine/temporal-antialiasing.md): Dynamic resolution
@@ -58,8 +58,8 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Direct lighting
 [engine/direct-lighting.md](engine/direct-lighting.md)
 
-## Light functions
-[engine/light-functions.md](engine/light-functions.md)
+## Light patterns
+[engine/light-patterns.md](engine/light-patterns.md)
 
 ## Light that bounces
 [engine/light-that-bounces.md](engine/light-that-bounces.md)
@@ -73,8 +73,8 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Distance fields
 [engine/distance-fields.md](engine/distance-fields.md)
 
-## Surface cache
-[engine/surface-cache.md](engine/surface-cache.md)
+## Surface atlas
+[engine/surface-atlas.md](engine/surface-atlas.md)
 
 ## Modules
 [engine/modules.md](engine/modules.md): the descriptor, the table, the hooks, the layered sources, one switch per feature
@@ -85,14 +85,14 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 ## Fog
 [engine/fog.md](engine/fog.md)
 
-## Volumetric lightmap
-[engine/volumetric-lightmap.md](engine/volumetric-lightmap.md)
+## Baked light volume
+[engine/baked-light-volume.md](engine/baked-light-volume.md)
 
 ## Atmosphere and sky light
 [engine/atmosphere-and-sky-light.md](engine/atmosphere-and-sky-light.md): [air](engine/atmosphere-and-sky-light/air-lights-and-tables.md), [clouds](engine/atmosphere-and-sky-light/clouds-and-the-air.md), [drawing](engine/atmosphere-and-sky-light/clouds-drawing-and-orthographic.md), [sky light](engine/atmosphere-and-sky-light/sky-light.md), [captured](engine/atmosphere-and-sky-light/sky-light-captured-scene.md)
 
-## The custom depth and stencil
-[engine/the-custom-depth-and-stencil.md](engine/the-custom-depth-and-stencil.md)
+## The marked depth and stencil
+[engine/the-marked-depth-and-stencil.md](engine/the-marked-depth-and-stencil.md)
 
 ## Transparent surfaces
 [engine/transparent-surfaces.md](engine/transparent-surfaces.md)

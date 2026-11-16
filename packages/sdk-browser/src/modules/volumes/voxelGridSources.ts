@@ -15,7 +15,7 @@ function samplePipelineOf(c: FrameContext, program: Program) {
     asked.add(program)
     device
       .createComputePipelineAsync({
-        label: 'Trillion3D heterogeneous volume grid sample',
+        label: 'Trillion3D density volume grid sample',
         layout: device.createPipelineLayout({
           bindGroupLayouts: [program.layout, gridSampleLayoutOf(device)],
         }),
@@ -26,7 +26,7 @@ function samplePipelineOf(c: FrameContext, program: Program) {
           program.raster = pipeline
           rt.run.gate.resourcesChanged(CAUSE.volumePrograms)
         },
-        (error: unknown) => rt.diag.diagnosticFailure('heterogeneous-volume-program-failed', error),
+        (error: unknown) => rt.diag.diagnosticFailure('density-volume-program-failed', error),
       )
   }
   return program.raster

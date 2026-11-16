@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
-import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
@@ -140,7 +140,7 @@ function uploadSlots(
   state: State,
   device: GPUDevice,
   sparse: SparseVolumes,
-  volume: ResolvedHeterogeneousVolume,
+  volume: ResolvedDensityVolume,
   held: Held,
   index: number,
 ) {
@@ -208,7 +208,7 @@ interface Asked {
   readonly rt: WebgpuPagesRuntime
   readonly device: GPUDevice
   readonly sparse: SparseVolumes
-  readonly settings: (field: HeterogeneousVolumeField) => number
+  readonly settings: (field: DensityVolumeField) => number
   readonly beerFormat: GPUTextureFormat
 }
 
@@ -218,7 +218,7 @@ interface Asked {
  *  `variant` the program the volume's passes run — where the device cannot bind its extra buffer, the plain one. */
 export function volumeResourcesOf(
   c: Asked,
-  placed: { volume: ResolvedHeterogeneousVolume; entry: SparseVolumeEntry; index: number },
+  placed: { volume: ResolvedDensityVolume; entry: SparseVolumeEntry; index: number },
   lod: LodValue,
   holdout: boolean,
   variant: HvVariant,
@@ -230,7 +230,7 @@ export function volumeResourcesOf(
   if (!compiled) return undefined
   const program = programOf(state, rt, device, compiled, c.beerFormat, holdout, variant)
   // The program that builds the adaptive map has that kernel alone; the others, the cache, the march and the beer map's build.
-  if (variant === 'avsm' ? !program.avsm : !program.cache || !program.march || !program.beer)
+  if (variant === 'adaptiveVolumeShadow' ? !program.adaptiveVolumeShadow : !program.cache || !program.march || !program.beer)
     return undefined
   const held = heldOf(state, volume.id)
   const { answer } = held
@@ -239,7 +239,7 @@ export function volumeResourcesOf(
   const resolution = volumeResolutionOf(entry.resolution, settings, answer.resolution)
   const cacheSize = lightingCacheResolution(
     resolution,
-    settings('heterogeneousVolumesLightingCacheDownsampleFactor'),
+    settings('densityVolumesLightingCacheDownsampleFactor'),
     volume.lightingDownsampleFactor,
     lodFactorOfLevel(lod),
     answer.cacheSize,
@@ -327,7 +327,7 @@ function goneOwns(key: string) {
  * frame the scene shows of it, the buffers, images and caches it named and the frames uploaded for it — each retired with the image that may still name
  * it, its bytes given back at once —, where a page that added and removed volumes kept all of them for the view's life.
  */
-export function dropGoneVolumes(state: State, values: readonly ResolvedHeterogeneousVolume[]) {
+export function dropGoneVolumes(state: State, values: readonly ResolvedDensityVolume[]) {
   const live = new Set<string>()
   for (const volume of values) live.add(volume.id)
   const gone = new Set<string>()

@@ -161,7 +161,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
     'an input from 0 to 1, its sentence naming the 4 % and 8 % it reflects',
   'OBJECT_DEFAULTS_SCHEMA.fields.Light.intensity':
     "lux for a sun, `intensityUnits`' unit for a lamp: no one unit, as Unreal's local light's",
-  'OBJECT_DEFAULTS_SCHEMA.fields.Light.distanceFieldShadowRayStartOffsetDepthScale':
+  'OBJECT_DEFAULTS_SCHEMA.fields.Light.fieldShadowRayStartOffsetDepthScale':
     "a share of a pixel's depth, over a fixed 2 cm",
   'OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions.budget.properties.softVertices':
     'a count of vertices, its sentence naming their bytes and milliseconds',
@@ -199,8 +199,8 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'WORLD_SETTINGS_SCHEMA.shadowClipmapFirstCoarseLevel.property': 'a level, naming its reach',
   'WORLD_SETTINGS_SCHEMA.shadowClipmapLastCoarseLevel.property': 'a level, naming its reach',
   'WORLD_SETTINGS_SCHEMA.lightMinScreenRadius.property': "a share of the screen, naming a lamp's",
-  'WORLD_SETTINGS_SCHEMA.screenProbeGatherDebugProbePlacement.property': 'a view mode',
-  'WORLD_SETTINGS_SCHEMA.radianceCacheVisualizeRadiusScale.property': 'a multiple of 5 % of a cell',
+  'WORLD_SETTINGS_SCHEMA.viewProbeGatherDebugProbePlacement.property': 'a view mode',
+  'WORLD_SETTINGS_SCHEMA.probeCacheVisualizeRadiusScale.property': 'a multiple of 5 % of a cell',
   'WORLD_SETTINGS_SCHEMA.volumetricFogLampSoftening.property': "a scale of a cell's size",
   'WORLD_SETTINGS_SCHEMA.hairDeepShadowKernelType.property':
     "a filter's kind, its sentence naming its aperture's degrees",

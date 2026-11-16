@@ -14,7 +14,7 @@ export const pagesBlend = (primitive: { pass?: string }, surface: BlendedSurface
   primitive.pass === 'clustered-blend' || surfaceBlends(surface)
 
 type BlendedSurface = { transparent: boolean; transmission: number; water?: boolean }
-/** Whether a surface is drawn blended: transparent, transmitting, or single-layer water. */
+/** Whether a surface is drawn blended: transparent, transmitting, or thin water. */
 export const surfaceBlends = (surface: BlendedSurface) =>
   surface.transparent || surface.transmission > 0 || surface.water === true
 /** Whether the transparent pass draws pages of `root`: a blended root's every page, or the

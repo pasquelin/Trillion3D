@@ -53,7 +53,7 @@ export function sourceRecord(source: LoadedModel, capacity: number): ModelRecord
  * a `maxDrawDistance` (the reference's fade of 0); `visible`, `castShadow` (true, the file's meshes
  * casting as they say) and a material set in a slot (`setMaterial`) are one for all. Each copy
  * draws a random number of its own, the `index`-th of the sequence `instancingRandomSeed` starts
- * (the reference's `FRandomStream` of `InstancingRandomSeed`), which a graph reads
+ * (the reference's of `InstancingRandomSeed`), which a graph reads
  * (`perInstanceRandom`). The copies are decoration: `collision` is `false`.
  *
  * Costs, `S` the meshes of the model, its one cell's nodes among them: per frame, none on the CPU
@@ -148,7 +148,7 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     this.maxDrawDistance = end
   }
   /** Whether the copies follow the world's foliage density (`world.foliage.foliageDensityScale`,
-   *  the reference's `bEnableDensityScaling` and `foliage.DensityScale`): copy `i` is drawn only
+   * the reference's and `foliage.DensityScale`): copy `i` is drawn only
    *  where its random number is not above the density, as the reference's cluster build keeps an
    *  instance; `false`, the default, every copy among the `count`. */
   get enableDensityScaling() {

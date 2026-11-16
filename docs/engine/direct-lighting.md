@@ -10,10 +10,10 @@
 2. **Surface colour** (`colourPassWgsl.ts`, `surfaceColourMain`, fullscreen): background, as-is
    surface, unlit colour, lit surface's emission under ambient occlusion.
 3. **Sun** (`lightPassWgsl.ts`, `sunPassWgsl`): directional lights by rank (`sunRanks`), with
-   frame-mask shadow, clouds' shade, light function.
+   frame-mask shadow, clouds' shade, light pattern.
 4. **Local lights** (`localPassWgsl`): the pixel's grid cell lights, not directional ones.
 5. **Indirect light** (`indirectPassWgsl.ts`): environment and sky light diffuse, probes' bounce,
-   reflection, thin surface's back (`thinBack`: screen probes' backface light, else sky irradiance).
+   reflection, thin surface's back (`thinBack`: view probes' backface light, else sky irradiance).
 
 Passes 3 to 5 draw tile quads, one indirect draw per class (`tilePass.ts`); programs hold only the
 code a class needs (`CLASS_CUTS`): `simple` no diffuse model, shading model, thin transmission or
@@ -47,7 +47,7 @@ list (`lighting/direct/lightLoopWgsl.ts`). No shadowed light: no shadow code; no
 rectangle code (`lighting/deferred/contractVariants.ts`); a casting rectangle is both.
 
 Sun share = its layer of the suns' mask; local light share = its four bits of the pixel's mask, the
-cell's shadowed local lights in list order (`vsmMaskLaneOf`), or, past the mask's lanes
+cell's shadowed local lights in list order (`pagedShadowMaskLaneOf`), or, past the mask's lanes
 (`shadowOnePassProjectionMaxLightsPerPixel`), one sample of its own map.
 Shadows: [SHADOWS.md](../SHADOWS.md).
 
@@ -69,7 +69,7 @@ A translucent surface reads each light's shadow in its own fragment
 - Both are project switches read at session open (`frame/prepare/setup.ts`), compiled into the
   translucent programs (`blend/pipelines.ts`).
 - Pages read: opaque pixels' marked ones and, at quality 1, the sun's pages of the previous image's
-  nearest translucent surface (`modules/shadows/vsm/frame/vsmFrontLayer.ts`); missing: coarser level.
+  nearest translucent surface (`modules/shadows/pagedShadow/frame/pagedShadowFrontLayer.ts`); missing: coarser level.
 - A material can ask more (`translucentDirectionalLightShadowQuality`, `translucentLocalLightShadow`,
   `translucentLocalLightShadowQuality`); its marks ride the item's flags
   (`TRANSLUCENT_SHADOW_MARK`, `translucentMarksFrom`).
@@ -95,8 +95,7 @@ A lamp's light at a point = mask × falloff.
 Rectangle term = polygon integral × shadow share × colour translucent casters let through. A surface
 the projection culls (normal past the horizon by more than the sine of the source's half angle) gets
 zero shadow; a thin surface's back is lit from behind, normal flipped. Shadow catcher takes the
-rectangle's energy as form factor. Surface cache lighting: one shadow ray through the global distance
-field toward the centre; fog reads its shadow map where it sets `shadowsFog`.
+rectangle's energy as form factor. Surface atlas lighting: one shadow ray through the world field toward the centre; fog reads its shadow map where it sets `shadowsFog`.
 
 A thin double-sided surface (`subsurfaceColor`) adds transmission to each light term
 (`lighting/direct/thinTransmissionWgsl.ts`): surface colour × light energy × wrapped cosine
@@ -121,7 +120,7 @@ Translucent forward light loops (blend, transmissive layers, water) take occlusi
 A light's **shadow bits** (UE: `GetShadowedBits`), built per light on CPU into its kind word
 (`LIGHT_FIELD.kind`, `LIGHT_SHADOWED_SHIFT`, `scene/light/fields.ts:kindWordOf`): 3 where it casts and the view's dynamic
 shadows are on (shadow quality above 0), else 1 where it casts (static shadow) or wears a light
-function with no atlas slot, else 0.
+pattern with no atlas slot, else 0.
 
 - Read via `lighting/direct/lightReachWgsl.ts:shadowBitsOf`; view dynamic shadows:
   `ContactShadowView.dynamicShadows`.
@@ -169,8 +168,8 @@ Light record = 32 floats:
 Kind word = `u32` in `x` of the light's `params`:
 
 - rank (bits 0-1); flags (casts shadow, shadows fog, transmits; bits 2-4);
-- lighting channels (`LIGHT_CHANNELS_SHIFT`); shadow bits (`LIGHT_SHADOWED_SHIFT`);
-- light profile lane (`LIGHT_PROFILE_SHIFT`); light function index (`LIGHT_FUNCTION_SHIFT`);
+- light groups (`LIGHT_CHANNELS_SHIFT`); shadow bits (`LIGHT_SHADOWED_SHIFT`);
+- light profile lane (`LIGHT_PROFILE_SHIFT`); light pattern index (`LIGHT_PATTERN_SHIFT`);
 - undrawn bit (`LIGHT_UNDRAWN_SHIFT`; CPU, `lightDrawn`); marker bit 23 (`LIGHT_KIND_MARKER`);
   shaders read it with `bitcast<u32>` via `kindWord`, which masks it.
 
@@ -194,8 +193,8 @@ Reads: lit passes bind depth and flags (`contactSceneDepth`, `contactSceneFlags`
 `lighting/deferred/litSurfaceWgsl.ts`); blend pass reads
 opaque depth (pyramid level 0) and surface flags (`BLEND_BINDINGS.surfaceFlags`; sampled textures
 15 of 16, storage buffers 8 of 8; `blend/contactSceneWgsl.ts`). Lit view (`View`, group 1) gives the
-matrices. Transmissive stages set the ask before they light (`thinAdd`). Single-layer water never
-asks (not a translucent blend mode in UE; must be opaque or masked, `MaterialShared.cpp`). Settings:
+matrices. Transmissive stages set the ask before they light (`thinAdd`). Thin water never
+asks (not a translucent blend mode in UE; must be opaque or masked). Settings:
 [SDK.md](../sdk/lights/contact-shadows.md#contact-shadows).
 
 <!-- wave-1: W1-1/W1-3/W1-9 docs pending -->

@@ -22,7 +22,7 @@ import { createWorldMaterials } from '../../../packages/sdk-browser/src/session/
 import { drawnOptionsOf } from '../../../packages/sdk-browser/src/session/world/cuts.ts'
 import { drawnBlending } from '../../../packages/sdk-browser/src/materials/surface/materialBlending.ts'
 import { decalFields } from '../../../packages/sdk-browser/src/session/world/decals.ts'
-import { lightFunctionTextures } from '../../../packages/sdk-browser/src/lighting/lightFunction/graphSlot.ts'
+import { lightPatternTextures } from '../../../packages/sdk-browser/src/lighting/lightPattern/graphSlot.ts'
 import { entryOf } from '../../../packages/math/src/sequence/counts.ts'
 import { MAKERS } from './objectMakers.ts'
 import { readingOf, readsWord, wordsOf, type WordReading } from './materialReadWords.ts'
@@ -117,8 +117,8 @@ function surfaceRead(m: Material, primitive: Primitive, p: Probes) {
 
 /** What each domain's own resolve reads of a material: a surface's what its mesh draws, a
  *  volume's outputs (`volumeOutputs`), a post-process material's blendable (`blendableOf`), a
- *  decal's fields (`decalFields`, its graph aside), a light function's emission and maps
- *  (`lightFunctionTextures`). A mesh wearing one of the others is drawn as the default material. */
+ *  decal's fields (`decalFields`, its graph aside), a light pattern's emission and maps
+ *  (`lightPatternTextures`). A mesh wearing one of the others is drawn as the default material. */
 const DOMAIN_READS: Readonly<
   Record<MaterialDomain, (m: Material, p: Probes) => { read: unknown; reading?: WordReading }>
 > = {
@@ -126,8 +126,8 @@ const DOMAIN_READS: Readonly<
   volume: (m) => ({ read: m.volumeOutputs() }),
   postProcess: (m) => ({ read: blendableOf(m) }),
   deferredDecal: (m) => ({ read: { ...decalFields(m), graph: undefined } }),
-  lightFunction: (m) => ({
-    read: { emission: m.surface().emissive, maps: lightFunctionTextures(m) },
+  lightPattern: (m) => ({
+    read: { emission: m.surface().emissive, maps: lightPatternTextures(m) },
   }),
 }
 

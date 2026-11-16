@@ -88,8 +88,8 @@ const LAMP_BIAS:f32=${wgslF32(LIGHT_SETTINGS.lampDistanceBias)};
  *  then \`traits\`: the blend of its strength with the inverse of the exposure in its first lane, which \`lightStrength\` applies
  *  (\`lightStrengthWgsl.ts\`: every reader of the intensity takes it so), the share of its draw range, its source's term and its
  *  greatest draw distance (\`lightTraits\`, \`lightReachWgsl.ts\`: the lanes a shader reads each have their accessor; the draw range's are the CPU's).
- *  A light's kind word (\`params.x\`) holds whole numbers in the float's bits, read through \`kindWord\` alone: its kind and flags, its lighting
- *  channels, its shadowed value, its profile, whether the view leaves it out and the index of its light function
+ *  A light's kind word (\`params.x\`) holds whole numbers in the float's bits, read through \`kindWord\` alone: its kind and flags, its light
+ *  groups, its shadowed value, its profile, whether the view leaves it out and the index of its light pattern
  *  (\`isKind\`, \`lightFlagged\`, \`lightUndrawn\`, \`shadowBitsOf\`, and the accessor of the channels in \`lightReachWgsl.ts\`). */
 struct DirectLight{positionRange:vec4f,colorIntensity:vec4f,directionCone:vec4f,params:vec4f,shape:vec4f,capsule:vec4f,contactGi:vec4f,traits:vec4f,}
 /** The count, the rank plus one of the directional light the forward readers take (\`forwardRank\`,
@@ -106,7 +106,7 @@ struct DirectLight{positionRange:vec4f,colorIntensity:vec4f,directionCone:vec4f,
  *  (\`sheenLtc.ts\`), written once; the subsurface profiles' dual specular the lights read, a
  *  \`vec4\` a profile (\`litRows.ts\`), written as the profiles change, and their transmission, the texel and the
  *  samples of the profile, \`LIT_TRANSMISSION_VEC4S\` \`vec4\` a profile; then every light, as many as the
- *  scene holds, followed by the 'simple' lights of the image ('SimpleLightEntry'; 'simpleBits' says whether the hair strands are lit by them and how many only the classic pass lights). */
+ *  scene holds, followed by the 'simple' lights of the image ('BasicLightEntry'; 'simpleBits' says whether the hair strands are lit by them and how many only the classic pass lights). */
 struct DirectLights{count:u32,forwardRank:u32,simple:u32,simpleBits:u32,environment:array<vec4f,${ENVIRONMENT_COEFFICIENTS}>,${LIGHT_AIR_MEMBERS}ltc:array<vec4f,${LTC_SIZE * LTC_SIZE * 2}>,skin:array<u32,${SKIN_TABLE_TEXELS}>,envBrdf:array<u32,${ENV_BRDF_TEXELS}>,energy:array<u32,${SHADING_ENERGY_SIZE * SHADING_ENERGY_SIZE}>,sheen:array<vec2u,${SHEEN_LTC_SIZE * SHEEN_LTC_SIZE}>,profiles:array<vec4f,${LIT_PROFILE_ROWS}>,transmissions:array<vec4f,${LIT_PROFILE_ROWS * LIT_TRANSMISSION_VEC4S}>,items:array<DirectLight${slots ? `,${slots}` : ''}>,}`
 
 /** The tests of a light's kind and flags, what reaches a point, and the shares it gives. */

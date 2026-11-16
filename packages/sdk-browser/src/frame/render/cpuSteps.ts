@@ -7,7 +7,7 @@ import { VERDICT } from '../../diagnostic/why/names.ts'
 import { gpuFrameCostSnapshot } from '../../diagnostic/time/costAudit.ts'
 import type { HostCpuStep } from '../../session/host/cpuProfile.ts'
 import { debugMode } from '../../session/host/debugMode.ts'
-import { screenProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
+import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** Attaches the image's counters to the public per-stage profile, when it is mounted. */
@@ -41,7 +41,7 @@ function recordStages(rt: WebgpuPagesRuntime) {
     liveProbes: bounce.probes?.stats.live ?? 0,
     unfilledProbes: bounce.probes?.stats.unfilled ?? 0,
     // The count a frame traces, the probes never traced first.
-    probesPerFrame: screenProbeSettingsOf(rt).cache.budget,
+    probesPerFrame: viewProbeSettingsOf(rt).cache.budget,
   })
   if (!bounce.probes)
     stages.setReason('bounce', {

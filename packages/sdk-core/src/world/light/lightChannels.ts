@@ -4,14 +4,14 @@ import { lightChanged } from './lightNumbers.ts'
 import { defineStore, storeOf } from '../fields/fieldCheck.ts'
 
 /**
- * The lighting channels of a light (`Light.lightingChannels`) are the node's own (`Object3D.lightingChannels`,
+ * The light groups of a light (`Light.lightGroups`) are the node's own (`Object3D.lightGroups`,
  * held with the node's other switches): a light is a node, and a node that is in channels is in them whether
  * it lights or is lit. What a light adds is that a write reaches the world's light store at once.
  */
-export function defineLightingChannels(proto: Light) {
-  const inherited = Object.getOwnPropertyDescriptor(Object3D.prototype, 'lightingChannels')!
-  const held = storeOf(Object3D.prototype, 'lightingChannels')!
-  Object.defineProperty(proto, 'lightingChannels', {
+export function defineLightGroups(proto: Light) {
+  const inherited = Object.getOwnPropertyDescriptor(Object3D.prototype, 'lightGroups')!
+  const held = storeOf(Object3D.prototype, 'lightGroups')!
+  Object.defineProperty(proto, 'lightGroups', {
     configurable: true,
     enumerable: true,
     get: inherited.get,
@@ -21,7 +21,7 @@ export function defineLightingChannels(proto: Light) {
     },
   })
   // Its unchecked store, the node's then the light store's: what its maker and a copy write.
-  defineStore(proto, 'lightingChannels', function (this: Light, value: never) {
+  defineStore(proto, 'lightGroups', function (this: Light, value: never) {
     held.call(this, value)
     lightChanged(this)
   })

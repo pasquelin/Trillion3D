@@ -23,7 +23,7 @@ export function frameOf(
     T: engine.drawnTriangles ?? engine.selectedTriangles ?? 0,
     R: engine.clusters ?? 0,
     N: given.placements,
-    L: engine.shadowVsmLights ?? 0,
+    L: engine.shadowPagedMapLights ?? 0,
     reach: given.reach,
     reflecting: given.reflecting,
   }

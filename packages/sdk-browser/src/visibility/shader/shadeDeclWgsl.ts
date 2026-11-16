@@ -72,7 +72,7 @@ fn diagnosticSurface(color:vec3f,request:u32)->SurfaceOut{return SurfaceOut(vec4
 /** A diagnostic pixel that draws nothing — the view's background shows —, its request kept. */
 fn diagnosticEmpty(request:u32)->SurfaceOut{return SurfaceOut(vec4f(0.0),vec4f(0.0),vec4f(0.0),0u,request);}
 /** A surface of a page whose object's marks are \`marks\` (\`PageInfo.marks\`): it carries that the object is a first-person
- *  one, that it lets the contact shadow rays through, and its lighting channels, in its flags (\`surfaceFlagsOfMarks\`). An
+ *  one, that it lets the contact shadow rays through, and its light groups, in its flags (\`surfaceFlagsOfMarks\`). An
  *  empty surface (the flags zero: nothing to light, nothing drawn) carries none. */
 fn withPageMarks(out:SurfaceOut,marks:u32)->SurfaceOut{
  var marked=out;

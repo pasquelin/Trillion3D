@@ -7,8 +7,8 @@ import { resized } from './resized.ts'
  * in, every key of which it passed, and walks that bucket alone, its passed indices let go and the others put in the
  * buckets below it over the new reading: an index is walked once a bucket at most before it is passed, so a reading
  * costs what it passes, not what is held. Where the keys do not follow a counter, or an item is taken by its rank
- * rather than let go once passed, the one heap (`heap.ts`). The surface cache's answers held under the eyes' odometer
- * are this queue (`sdk-core/src/lighting/surfaceCache/eyeTravel.ts`).
+ * rather than let go once passed, the one heap (`heap.ts`). The surface atlas's answers held under the eyes' odometer
+ * are this queue (`sdk-core/src/lighting/surfaceAtlas/eyeTravel.ts`).
  */
 
 /** No key held at an index: never passed. */

@@ -6,7 +6,7 @@ import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/sceneTextures.ts'
  * - `view`: the frame's uniform, the same for every material of an image (`POST_VIEW`);
  * - `given`: the material's uniform, its clocks, its plain colour and opacity, its flags and the values its graph reads (`POST_GIVEN`);
  * - `input`: the image the material reads and draws over (the scene texture `postProcessInput0`);
- * - `sceneColor`, `sceneDepth`, `customDepth`, `customStencil`: the lit image, its depth, and the custom depth and stencil;
+ * - `sceneColor`, `sceneDepth`, `markedDepth`, `customStencil`: the lit image, its depth, and the marked depth and stencil;
  * - `sampler`: the bilinear sampler of the colour images.
  */
 export const POST_BINDINGS = {
@@ -15,7 +15,7 @@ export const POST_BINDINGS = {
   input: 2,
   sceneColor: 3,
   sceneDepth: 4,
-  customDepth: 5,
+  markedDepth: 5,
   customStencil: 6,
   sampler: 7,
 } as const

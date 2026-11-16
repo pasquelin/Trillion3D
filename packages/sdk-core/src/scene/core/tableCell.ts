@@ -1,5 +1,5 @@
 /**
- * A cell file of the world partition (`scene-cell-*.json`,
+ * A cell file of the world grid (`scene-cell-*.json`,
  * `packages/asset-compiler-rust/src/compiler/tables/partition.rs`): the nodes it places, each under
  * a core node or the scene root, read by distance to the camera (`tablePartition.ts`).
  */

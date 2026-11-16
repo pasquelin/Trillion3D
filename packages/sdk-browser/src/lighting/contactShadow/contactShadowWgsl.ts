@@ -7,7 +7,7 @@ import { noContactShadow } from '../../materials/surface/surfaceModel.ts'
 import { LIGHT_SHADOWED_WGSL } from '../direct/lightReachWgsl.ts'
 import { SHADING_MODEL_STATE_WGSL } from '../direct/shadingModelState.ts'
 import { BEND_MAX_LAYERS } from './bendDispatches.ts'
-import { VSM_CM_PER_UNIT } from '../shadows/vsm/constants.ts'
+import { PAGED_SHADOW_CM_PER_UNIT } from '../shadows/pagedShadow/constants.ts'
 import { subsurfaceDensity } from '../subsurfaceDensity.ts'
 
 /** The steps of a contact shadow's ray, and the margin they hit within, in steps' depth. */
@@ -49,7 +49,7 @@ const contactAttenuation = wgslVariants((asked: boolean) =>
      : `(pixelModel==${PIXEL_MODEL.subsurface}u||pixelModel==${PIXEL_MODEL.skin}u||(pixelModel==0u&&thinSurface()))`
  }){
   let opacity=${asked ? 'contactOpacity(contactMaterial)' : 'select(textureLoad(subsurfaceColor,contactOwn).a,modelOpacity,pixelModel!=0u)'};
-  return occlusion*(1.0-saturate(exp(-subsurfaceDensity(opacity)*distance*${VSM_CM_PER_UNIT}.0)));
+  return occlusion*(1.0-saturate(exp(-subsurfaceDensity(opacity)*distance*${PAGED_SHADOW_CM_PER_UNIT}.0)));
  }
  return occlusion;
 }`,
@@ -193,7 +193,7 @@ const MODES = (bend: boolean) => {
  var ray=0.0;
  if(own){ray=${OWN_LENGTH};}
  if(hair){ray=${wgslF32(SCREEN_RAY)}*contactScale;}
- if(eye){ray=${wgslF32(EYE_RAY_CM / VSM_CM_PER_UNIT)};}`,
+ if(eye){ray=${wgslF32(EYE_RAY_CM / PAGED_SHADOW_CM_PER_UNIT)};}`,
       hairNoShadow,
       attenuated: true,
       deps: [contactAttenuation(false)],

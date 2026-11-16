@@ -122,12 +122,12 @@ export const ALLOWED: readonly Allowed[] = [
   { file: 'packages/sdk-browser/src/blend/objectShadow/objectShadow.test.ts', line: GUARD },
   // The shadow casters' debug colouring program.
   {
-    file: 'packages/sdk-browser/src/lighting/shadows/vsm/debug/casterColor.test.ts',
+    file: 'packages/sdk-browser/src/lighting/shadows/pagedShadow/debug/casterColor.test.ts',
     line: GUARD,
   },
   // The resampled bounce gather's programs.
   {
-    file: 'packages/sdk-browser/src/modules/bounce/reservoirGather/reservoirGather.test.ts',
+    file: 'packages/sdk-browser/src/modules/bounce/resampledGather/resampledGather.test.ts',
     line: GUARD,
   },
   // The path tracer's cloud program.
@@ -137,7 +137,7 @@ export const ALLOWED: readonly Allowed[] = [
   // The path tracer's hit shading program.
   { file: 'packages/sdk-browser/src/modules/pathTracing/shadeHitWgsl.test.ts', line: GUARD },
   // The cube captures' programs.
-  { file: 'packages/sdk-browser/src/modules/reflectionCaptures/wgsl.test.ts', line: GUARD },
+  { file: 'packages/sdk-browser/src/modules/cubeCaptures/wgsl.test.ts', line: GUARD },
   // The per-object shadow projection's local and sun programs.
   {
     file: 'packages/sdk-browser/src/modules/shadows/perObject/objectShadowProject.test.ts',
@@ -145,7 +145,7 @@ export const ALLOWED: readonly Allowed[] = [
   },
   // The paged shadows' debug view program.
   {
-    file: 'packages/sdk-browser/src/modules/shadows/vsm/projection/visualize.test.ts',
+    file: 'packages/sdk-browser/src/modules/shadows/pagedShadow/projection/visualize.test.ts',
     line: GUARD,
   },
 ]

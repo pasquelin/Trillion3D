@@ -24,7 +24,7 @@ import {
 import { FOG_VOLUME_FLAG } from './fog/frame.ts'
 import { CAM, frameScope, image } from './fogVolumeRun.fixture.ts'
 import { takeGraphRefusals } from '../materials/graph/kept.ts'
-import { graphSlotOf, writeGraphSlot, type GraphSlot } from './lightFunction/graphSlot.ts'
+import { graphSlotOf, writeGraphSlot, type GraphSlot } from './lightPattern/graphSlot.ts'
 import { WORLD_TIME } from '../materials/graph/clocks.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
@@ -175,7 +175,7 @@ test('an object of the store changes with its graph: a write to the graph is a n
 })
 
 /** A graph that wires an output the way the compile refuses: a width no output takes. */
-function brokenGraph(domain: 'volume' | 'lightFunction') {
+function brokenGraph(domain: 'volume' | 'lightPattern') {
   const g = material.graph(domain)
   g.output(
     domain === 'volume' ? 'baseColor' : 'emissive',
@@ -184,22 +184,22 @@ function brokenGraph(domain: 'volume' | 'lightFunction') {
   return g
 }
 
-test('a graph the voxelisation cannot compile is named once with the others, the light function’s by its own frame', () => {
+test('a graph the voxelisation cannot compile is named once with the others, the light pattern’s by its own frame', () => {
   takeGraphRefusals()
   const volume = brokenGraph('volume')
   const objects = [{ graph: volume }] as unknown as ResolvedFogVolume[]
   assert.equal(voxelGraphSet(objects), undefined, 'its object adds what its material gives')
   assert.equal(voxelGraphSet(objects), undefined)
   assert.equal(takeGraphRefusals().length, 1, 'once, not at each image')
-  const slot = graphSlotOf(material.lightFunction({ graph: brokenGraph('lightFunction') }))
+  const slot = graphSlotOf(material.lightPattern({ graph: brokenGraph('lightPattern') }))
   assert.match((slot as { error: string }).error, /float2 and float3/)
-  assert.deepEqual(takeGraphRefusals(), [], 'the light function names its own')
+  assert.deepEqual(takeGraphRefusals(), [], 'the light pattern names its own')
 })
 
-test('a light function’s slot carries the image’s two clocks, the ones the other passes read', () => {
-  const graph = material.graph('lightFunction')
+test('a light pattern’s slot carries the image’s two clocks, the ones the other passes read', () => {
+  const graph = material.graph('lightPattern')
   graph.output('emissive', graph.sine(graph.time(), 2))
-  const lamp = material.lightFunction({ graph })
+  const lamp = material.lightPattern({ graph })
   const slot = graphSlotOf(lamp) as GraphSlot
   assert.equal(slot.animated, WORLD_TIME, 'it reads the world’s time: its slot drawn as it moves')
   const out = new ArrayBuffer(slot.bytes)

@@ -7,51 +7,51 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { sceneMaskWgsl } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { CACHE_LIT_MARKING_WGSL } from './cacheLitMark.ts'
-import type { SurfaceHitBindings } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import type { SurfaceHitBindings } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { PROBE_RAY_WGSL } from '../../../lighting/bounce/probeRayWgsl.ts'
 import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
 
-/** What a hit brings back: the light of its cards, or, where it is marked for the hit lighting's passes, its mark. */
-const hitAnswer = (hitLit: boolean) =>
-  hitLit
+/** What a hit brings back: the light of its imprints, or, where it is marked for the hit shading's passes, its mark. */
+const hitAnswer = (hitShaded: boolean) =>
+  hitShaded
     ? 'probeMark=vec2u(cacheLitMark(hit.placement,hit.record,hit.frontFace,hit.twoSided),bitcast<u32>(hit.distance));'
     : 'out.lighting=tracedHitLight(hit,origin,d,side,cache.traced.y,cache.traced.z,coord);'
 
 /**
  * THE RAY OF A WORLD PROBE CAST THROUGH THE SCENE'S TRIANGLES (`probeRay`, answering what `probeRayWgsl.ts`'s does): the same ray,
  * traced against the primitives' acceleration structures (`../rays/sceneTrace/sceneTraceWgsl.ts`, in group `scene.group`) where the
- * scene has them, instead of marched through the global distance field.
+ * scene has them, instead of marched through the world field.
  *
  * The ray leaves the probe's centre `origin` along `d` (nothing along the normal: it has none), from `begin` metres to the probes'
  * `reach` less the pullback bias (`cache.traced.x`, never before `begin`), ignoring the translucent primitives and culling no face, so
  * that a ray that starts inside a wall finds it and leaks less; the self-intersections are not avoided. A trace that stopped before
  * its walk was whole (`stComplete`) and found nothing is a black hit at the end of the ray; one that found a hit keeps the hit's light. A
- * ray that hits nothing and was whole leaves the scene (`open`, the caller reading the sky along it). A hit brings the light of the cards of the
+ * ray that hits nothing and was whole leaves the scene (`open`, the caller reading the sky along it). A hit brings the light of the imprints of the
  * placement it met (`tracedHitLight`, `tracedHitWgsl.ts`: the sampling depth bias is `cache.traced.y`, centimetres, and a hit nearer than
  * `cache.traced.z` centimetres brings none), each a hit all the same, and the answer says whether the surface faces the ray and whether it is
  * two-sided (`front`, `twoSided`). The ray is taken to the eye's frame the scene trace works in (`cache.eye`). A program that calls it
- * declares the cache's parameters (`cache`, `RADIANCE_CACHE_PARAMS`).
+ * declares the cache's parameters (`cache`, `PROBE_CACHE_PARAMS`).
  *
- * With `hitLit` a hit is not lit from the cards but marked for the hit lighting's passes (`./cacheHitLitWgsl.ts`): `probeMark` holds the mark word
+ * With `hitShaded` a hit is not lit from the imprints but marked for the hit shading's passes (`./cacheHitShadedWgsl.ts`): `probeMark` holds the mark word
  * (`CACHE_LIT_MARK`, the key of the hit's material in its low fifteen bits, `litMaterialKey`, and whether the surface faces the ray and is two-sided) and the
  * distance of the hit, and the answer's light is none; a ray that marks nothing leaves it zero.
  */
 export const probeRayTracedWgsl = (
-  cards: Pick<SurfaceHitBindings, 'group' | 'cards' | 'instances'>,
+  imprints: Pick<SurfaceHitBindings, 'group' | 'imprints' | 'instances'>,
   scene: { readonly group: number; readonly first: number },
   light: LightAtlasFormat,
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
-  hitLit = false,
+  hitShaded = false,
 ) =>
   wgslBlock(
-    `probeRayTracedWgsl(${cards.group},${cards.cards},${cards.instances},${scene.group},${scene.first},${light},${sceneMaskKey(programs)},${hitLit})`,
+    `probeRayTracedWgsl(${imprints.group},${imprints.imprints},${imprints.instances},${scene.group},${scene.first},${light},${sceneMaskKey(programs)},${hitShaded})`,
     [
       PROBE_RAY_WGSL,
       sceneTraceWgsl(scene.group, scene.first),
-      ...(hitLit
+      ...(hitShaded
         ? [CACHE_LIT_MARKING_WGSL, sceneMaskWgsl(scene.group, scene.first, programs)]
-        : [tracedHitLightWgsl(cards, scene, light, programs)]),
+        : [tracedHitLightWgsl(imprints, scene, light, programs)]),
     ],
     `fn probeRay(origin:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,coord:vec2u)->ProbeRay{
  var out=ProbeRay(vec3f(0.0),1.0,max(reach-cache.traced.x,begin),0u,true,false);
@@ -68,7 +68,7 @@ export const probeRayTracedWgsl = (
  }
  out.open=0.0;
  out.distance=hit.distance;
- ${hitAnswer(hitLit)}
+ ${hitAnswer(hitShaded)}
  return out;
 }`,
   )

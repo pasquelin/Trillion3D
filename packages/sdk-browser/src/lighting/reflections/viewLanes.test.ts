@@ -30,12 +30,12 @@ test('a ray’s budget and stages travel with the view: the far trace on with th
   // The fourth word is the front layer's own flags (`frontSceneTraces` and its four neighbours), asserted apart.
   const opaque = (extra: object) => lanes(extra)[scene].slice(0, 3)
   // 50 iterations of the screen and 16 steps of the far trace; the scene trace on; 5 cm a ray leaves a surface by,
-  // and 2 km the far trace's length. The radiance cache is on by default (a declared deviation from the reference's
+  // and 2 km the far trace's length. The probe cache is on by default (a declared deviation from the reference's
   // off), and the far trace's flag stays on with it: the rays that read the cache cast none, which the trace tells ray
   // by ray (`distantTrace.test.ts`), not the view.
   const every = lanes({})
   assert.deepEqual(opaque({}), [50, 16, SCENE | DISTANT | DONE])
-  const cacheOff = { reflectionRadianceCache: false }
+  const cacheOff = { reflectionProbeCache: false }
   assert.deepEqual(opaque(asked(cacheOff)), [50, 16, SCENE | DISTANT | DONE])
   assert.equal(
     every[scene][3],
@@ -52,7 +52,7 @@ test('a ray’s budget and stages travel with the view: the far trace on with th
     [20, 8, SCENE | DISTANT | DONE],
   )
   assert.deepEqual(
-    opaque(asked({ ...cacheOff, screenProbeSceneTraces: false })),
+    opaque(asked({ ...cacheOff, viewProbeSceneTraces: false })),
     [50, 16, DISTANT | DONE],
     'the scene trace off',
   )
@@ -69,8 +69,8 @@ test('a ray’s budget and stages travel with the view: the far trace on with th
       ~REFLECTION_COUNTS.REFLECTION_SCREEN_TRACES &
       ~REFLECTION_COUNTS.REFLECTION_SCENE_COLOR,
   ])
-  // The surface bias is the screen probes' own, and travels with them.
-  assert.equal(lanes(asked({ screenProbeSurfaceBias: 0.2 }))[reach][0], Math.fround(0.2))
+  // The surface bias is the view probes' own, and travels with them.
+  assert.equal(lanes(asked({ viewProbeSurfaceBias: 0.2 }))[reach][0], Math.fround(0.2))
   assert.equal(
     lanes(asked({ reflectionMaxRoughnessToTraceForFoliage: 0.2 }))[reach][2],
     Math.fround(0.2),
@@ -144,7 +144,7 @@ test('the reference’s settings of the trace and the denoiser travel with the v
   )
 })
 
-test('a ray through the scene’s triangles travels with the view: its biases in metres, the cards’ depth bias the image’s scene trace gives in centimetres', () => {
+test('a ray through the scene’s triangles travels with the view: its biases in metres, the imprints’ depth bias the image’s scene trace gives in centimetres', () => {
   const lanes = (extra: object) => lanesOf(extra).floats('hardware')
   // 0.1 cm along the ray, 0.1 cm off the surface, 8 cm of pullback; no scene trace, no depth bias.
   assert.deepEqual(lanes({ settings: reflections({}) }), [0.001, 0.001, 0.08, 0].map(Math.fround))
@@ -155,7 +155,7 @@ test('a ray through the scene’s triangles travels with the view: its biases in
         reflectionHardwareRayTracingNormalBias: 2,
         hardwareRayTracingPullbackBias: 0.2,
       }),
-      cardDepthBias: 10,
+      imprintDepthBias: 10,
     }),
     [0.005, 0.02, 0.2, 10].map(Math.fround),
   )

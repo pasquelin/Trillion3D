@@ -117,10 +117,10 @@ test('the passes count their shipped constants', () => {
   assert.deepEqual(per({ P: 1, D: 0 }), [1, 1, 33, 42, 5, 6, 19, 8, 27, 0, 0])
   assert.deepEqual(per({ P: 0, D: 1 }), [0, 0, 0, 0, 0, 0, 0, 0, 41, 20, 0])
   // One sun: one ray of five samples, two fetches each, plus the screen ray's start and four samples.
-  const vsm = pass('vsm.projection').work(frame)
-  assert.equal(vsm.texels, frame.P * (5 + 5 * 2))
+  const pagedShadow = pass('pagedShadow.projection').work(frame)
+  assert.equal(pagedShadow.texels, frame.P * (5 + 5 * 2))
   // Four lights fill one mask layer, five two.
-  assert.equal(pass('vsm.projection').work({ ...frame, L: 5 }).bytes, 21 * frame.P + 8 * frame.P)
+  assert.equal(pass('pagedShadow.projection').work({ ...frame, L: 5 }).bytes, 21 * frame.P + 8 * frame.P)
   assert.equal(pass('visibility primary').work(frame).triangles, frame.T)
   // A reflecting block of the default level's pixels (`TRACE_SHARE`) marches one ray: 16 iterations
   // of three texels, four loads before and three at its hit.
@@ -149,7 +149,7 @@ const report = {
     renderHeight: 1144,
     drawnTriangles: 1e6,
     clusters: 1e4,
-    shadowVsmLights: 1,
+    shadowPagedMapLights: 1,
   },
   segments: [
     {

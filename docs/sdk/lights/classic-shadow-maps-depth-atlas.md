@@ -12,7 +12,7 @@ The atlas is drawn into only while the maps are classic.
 
 Each light filters its classic shadow with three numbers of its own, saved with the world, refused out
 of range — on a light with the `TypeError` of `Fields.set` (`light.shadowBias: ...`), written or
-given to its maker; declared with `INVALID_SCENE_LIGHT` — and read by no virtual shadow map, which
+given to its maker; declared with `INVALID_SCENE_LIGHT` — and read by no paged shadow map, which
 places its own bias (as in the reference):
 
 - `shadowBias` (`0.5`, 0 to 4): factor on the constant depth bias; more pushes the shadow off its

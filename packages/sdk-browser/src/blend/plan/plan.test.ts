@@ -138,7 +138,7 @@ test("a double-sided item of another mode sets that mode's pipeline that culls n
   assert.deepEqual(entries.map(planVertexCull), [1, 2])
 })
 
-test('a single-layer water plans on the pipelines past the refracting ones’, which no other pass takes for its own', () => {
+test('a thin water plans on the pipelines past the refracting ones’, which no other pass takes for its own', () => {
   const entries = plan(
     Object.assign(G.basicSurface({ side: G.DOUBLE_SIDE, twoSidedPasses: true }), { water: true }),
   )

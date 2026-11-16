@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WorldParts } from '../session/world/worldParts.ts'
 import { families } from '../session/host/families.ts'
-import { worldPartition } from './partitionFamily.ts'
+import { worldGrid } from './partitionFamily.ts'
 
 const partsOf = () =>
   ({
@@ -16,10 +16,10 @@ const partsOf = () =>
 
 test("a world's partition: its family fetched once, the same handle at every ask, its feed filled", async () => {
   const parts = partsOf()
-  const first = await worldPartition(parts)
+  const first = await worldGrid(parts)
   assert.ok(families.partition.arrived, 'the family arrived with the first ask')
-  assert.equal(await worldPartition(parts), first)
+  assert.equal(await worldGrid(parts), first)
   assert.equal(parts.partition.sources, first.sources, "the world's sessions read its sources")
   const other = partsOf()
-  assert.notEqual(await worldPartition(other), first, "another world's is its own")
+  assert.notEqual(await worldGrid(other), first, "another world's is its own")
 })

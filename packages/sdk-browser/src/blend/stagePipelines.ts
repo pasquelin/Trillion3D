@@ -254,7 +254,7 @@ export interface BlendModePipelines extends RankedPipelines {
   /** What the program draws its transmissive items with, none in a scene that transmits nothing
    *  or under a diagnostic variant (`TransmitPipelines`). */
   readonly transmission?: TransmitPipelines
-  /** What the program draws its single-layer water with, none in a scene with no water
+  /** What the program draws its thin water with, none in a scene with no water
    *  (`WaterPipelines`). */
   readonly water?: WaterPipelines
   /** The colour and modulation passes under the dual blend, where the transmissive items blend dual
@@ -277,10 +277,10 @@ export interface BlendModePipelines extends RankedPipelines {
    *  surfaces whose material asks, a surface of that kind drawn by a program that does not being drawn by one built again
    *  (`grantGraphs`). */
   readonly scene?: TranslucentScene
-  /** Whether its modules read the translucency lighting volume, for the surfaces whose material is
+  /** Whether its modules read the translucent light volume, for the surfaces whose material is
    *  lit from it: a surface of that kind drawn by a program that does not is drawn by one built
    *  again (`grantGraphs`). */
-  readonly translucencyVolume?: boolean
+  readonly translucentLightVolume?: boolean
   /** What some surface asked of its own about the shadows its fragments read when its modules were
    *  made, which they hold the code of (`translucentShadowOf`): a surface asking more is drawn by a
    *  program built again (`grantGraphs`). */

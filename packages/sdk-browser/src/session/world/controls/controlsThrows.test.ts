@@ -1,11 +1,11 @@
-// A page's callback that `world.controls` calls and that throws — a pawn's `drive`, a vehicle's, the
+// A page's callback that `world.controls` calls and that throws — a avatar's `drive`, a vehicle's, the
 // character's `onLand` —: reported (`diagnostic.error` in a world, `controlsReport.test.ts`), the
 // step, the release or the dispose that called it going on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
-import type { PawnInput } from '../../../modules/pawn/index.ts'
+import type { AvatarInput } from '../../../modules/avatar/index.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { handWorld, linked } from './controlsHand.fixture.ts'
 
@@ -34,13 +34,13 @@ function landing() {
   }
 }
 
-test('what a pawn’s `drive` throws is reported: its release on dispose, on a body lost, goes on', () => {
+test('what a avatar’s `drive` throws is reported: its release on dispose, on a body lost, goes on', () => {
   const { controls, frame, surface, reported } = handWorld()
   const thrown = new Error('the drone is torn down')
   let gone = false
   const drone = {
     body: new Object3D(),
-    drive(input: Readonly<PawnInput>) {
+    drive(input: Readonly<AvatarInput>) {
       if (gone && !input.forward) throw thrown
     },
   }
@@ -50,7 +50,7 @@ test('what a pawn’s `drive` throws is reported: its release on dispose, on a b
   gone = true
   // The page tears its drone down, then the world: the dispose lets go of the drone, released.
   controls.dispose()
-  assert.deepEqual([surface.listeners(), controls.pawn, reported], [0, null, [thrown]])
+  assert.deepEqual([surface.listeners(), controls.avatar, reported], [0, null, [thrown]])
   // Lost with its body: released once, the controls given back, no frame after hears it.
   const lost = handWorld()
   const scene = linked()
@@ -100,7 +100,7 @@ test('what the character’s `onLand` and `onJump` throw is reported: the charac
   controls.dispose()
 })
 
-test('what a vehicle pawn’s `drive` throws is reported: its release on dispose goes on', () => {
+test('what a vehicle avatar’s `drive` throws is reported: its release on dispose goes on', () => {
   const { controls, frame, surface, reported } = handWorld()
   const thrown = new Error('the car is gone')
   controls.possess({

@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { addGpuPasses, directLightTimings } from './mapping.ts'
 import { WEBGPU_STAGES } from './passDeclaration.ts'
-import { SURFACE_COLOUR_PASS, VSM_PASS_PREFIX } from './passLabels.ts'
+import { SURFACE_COLOUR_PASS, PAGED_SHADOW_PASS_PREFIX } from './passLabels.ts'
 import { referenceDirectLightTimings } from '../../../../../../bench/oracles/browser/stage-profile.ts'
 import { summarizeTimestamps } from '../gpu/sample.ts'
 import { gpuPassBlockTotals } from '../../../gpu/core/passBlocks.ts'
-import { vsmFrameMetrics } from '../../../lighting/shadows/vsm/frame/vsmStats.ts'
+import { pagedShadowFrameMetrics } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 
 // A tiled GPU reports each pass's whole span, and spans overlap: three projection passes each span
@@ -16,10 +16,10 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 test('overlapping spans count once: no stage, shadow stage or block total passes the image', () => {
   const ms = (value: number) => BigInt(value * 1e6)
   const timed: [string, number, number][] = [
-    [`${VSM_PASS_PREFIX}render.cull 0`, 1, 9],
-    [`${VSM_PASS_PREFIX}projection 0`, 3, 31],
-    [`${VSM_PASS_PREFIX}projection 1`, 5, 34],
-    [`${VSM_PASS_PREFIX}projection 2`, 7, 35],
+    [`${PAGED_SHADOW_PASS_PREFIX}render.cull 0`, 1, 9],
+    [`${PAGED_SHADOW_PASS_PREFIX}projection 0`, 3, 31],
+    [`${PAGED_SHADOW_PASS_PREFIX}projection 1`, 5, 34],
+    [`${PAGED_SHADOW_PASS_PREFIX}projection 2`, 7, 35],
     [SURFACE_COLOUR_PASS, 6, 37],
   ]
   const entries = timed.map(([name], i) => ({ slot: i * 2, name, part: 0 }))
@@ -30,15 +30,15 @@ test('overlapping spans count once: no stage, shadow stage or block total passes
   const spans = s.passes.reduce((sum, pass) => sum + pass.gpuMs!, 0)
   assert.ok(spans > 3 * image, `the spans overlap: ${spans} ms added up`)
   const rt = { lights: { memory: { bias: 0 } } } as unknown as WebgpuPagesRuntime
-  const shadows = {} as Parameters<typeof vsmFrameMetrics>[2]
-  vsmFrameMetrics(rt, s, shadows)
-  assert.equal(shadows.shadowVsmProjectionMs, 26, 'what the projection adds past the cull')
+  const shadows = {} as Parameters<typeof pagedShadowFrameMetrics>[2]
+  pagedShadowFrameMetrics(rt, s, shadows)
+  assert.equal(shadows.shadowPagedMapProjectionMs, 26, 'what the projection adds past the cull')
   const stages: [string, number][] = []
   addGpuPasses(s, (at, total) => void stages.push([WEBGPU_STAGES[at], total]))
   const blocks = gpuPassBlockTotals(s),
     sum = (values: (number | null)[]) => values.reduce<number>((a, b) => a + (b ?? 0), 0)
   for (const [stage, total] of [
-    ...Object.entries(shadows).filter(([key]) => /^shadowVsm\w+Ms$/.test(key)),
+    ...Object.entries(shadows).filter(([key]) => /^shadowPagedMap\w+Ms$/.test(key)),
     ...stages,
     ...Object.entries(blocks),
   ] as [string, number | null][])

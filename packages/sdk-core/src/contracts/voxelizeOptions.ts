@@ -2,7 +2,7 @@
  * A compile job's voxelized objects as a host names them, and the function that turns them into
  * the form the compiler reads (`args/voxelize.rs`). A mesh is voxelized far away — its
  * DAG's coarse levels bricks of voxels wherever they hold the error better than triangles, a leaf
- * card's cut-out kept —, the first source naming it winning:
+ * imprint's cut-out kept —, the first source naming it winning:
  * 1. `voxelize` — a match on the objects, as `responsive` names them: the meshes of every object
  *    it matches;
  * 2. the HLOD: the meshes of every object whose layer's chain has a `voxel` layer (the expert

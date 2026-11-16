@@ -16,7 +16,7 @@ import { groomBounds } from './groomBounds.ts'
 import { createHairGroup, type HairGroupGpu } from './groupResources.ts'
 import type { HairFrameInputs } from './inputs.ts'
 import { createMacroGroups, type MacroGroup, type MacroMember } from './macroGroups.ts'
-import { HAIR_MIN_VOXEL_SIZE } from './voxelMath.ts'
+import { HAIR_VOXEL_SIZE_MIN } from './voxelMath.ts'
 import { hairReachedByLight, hairShadowPlan, type HairShadowPlan } from './shadowCasters.ts'
 import { encodeHairTangents } from './tangentPass.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -176,7 +176,7 @@ export function planHairView(
   block.f[16] = pixelSizeAtDepth1(camera.projection, camera.perspective, size[0], size[1])
   block.f[17] = inputs.sizeInPixel
   block.u[18] = nextPow2(inputs.pageResolution)
-  block.f[19] = HAIR_MIN_VOXEL_SIZE
+  block.f[19] = HAIR_VOXEL_SIZE_MIN
   block.u[20] = camera.perspective !== 0 ? 1 : 0
   return macroGroups
 }

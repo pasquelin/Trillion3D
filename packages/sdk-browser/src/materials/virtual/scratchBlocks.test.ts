@@ -1,6 +1,6 @@
 // A page's floats worn as a colour map in a session whose half-float pool holds BC6H blocks are
 // encoded into BC6H on the GPU, as Unreal adapts a texture into such a pool
-// (`VirtualTextureAdapter.usf`): mode 11 blocks — read back through the engine's own decoder from
+//: mode 11 blocks — read back through the engine's own decoder from
 // the CPU twin of the encoder —, each level's rows of blocks 256 bytes apart in one buffer, encoded
 // after the mips, and a tile or a tail copied from the buffer into the pool, whole blocks. No pool
 // of texels opened, no chain taken off its blocks, nothing refused.

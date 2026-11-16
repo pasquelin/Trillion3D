@@ -50,8 +50,8 @@ test('the layer and the marking follow the word: a gate shut takes them off', ()
   const rt = runtimeOf(
     {
       sampledLightsFrontLayer: true,
-      sampledLightsShadowMethod: 'virtualShadowMap',
-      sampledLightsVsmMarkPages: true,
+      sampledLightsShadowMethod: 'pagedShadowMap',
+      sampledLightsPagedShadowMarkPages: true,
     },
     gate,
   )

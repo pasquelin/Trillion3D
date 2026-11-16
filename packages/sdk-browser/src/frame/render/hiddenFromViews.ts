@@ -14,15 +14,15 @@ const ownersRevision = (rt: WebgpuPagesRuntime) =>
 
 /**
  * THE ROOTS A VIEW DOES NOT DRAW WHATEVER ITS LISTS SAY (`../../geometry/selection/viewFilter.ts`, its
- * `forced`): an object that casts while hidden, and is hidden, is drawn by no view (`bCastHiddenShadow`);
+ * `forced`): an object that casts while hidden, and is hidden, is drawn by no view;
  * and what the view's owner sees of it (`Camera.owner`): a view is the owner's, and owns an object, when
  * its camera's owner is the object or a node above it, and it does not draw an object that is owned and
  * sets `ownerNoSee`, or is not owned and sets `onlyOwnerSee`. An object that stands for a first-person
  * one is `ownerNoSee` whatever it sets (the reference forces it); until a camera names an owner, the
  * main view alone is taken for the owner's and hides it.
- * A capture of the scene that lights it (`ViewOverrides.reflectionCapture`: a reflection capture's
+ * A capture of the scene that lights it (`ViewOverrides.cubeCapture`: a cube capture's
  * face, the sky light's captured scene) does not draw an object not visible in reflections
- * (`visibleInReflections` `false`, `bVisibleInReflectionCaptures`). The shadow maps draw the
+ * (`visibleInReflections` `false`). The shadow maps draw the
  * world-space representation and the object that casts while hidden all the same
  * (`MOBILITY_WORLD_SPACE`, `MOBILITY_HIDDEN_SHADOW`). The roots that may be hidden from a view are the layout's sparse sets
  * (`viewHidden.ts`): each owner's list is derived from them, once for as long as they, the roots' index by node and the scene stand.
@@ -52,7 +52,7 @@ const owned = new Set<number>()
 /** The ranks of the roots the view drawn now does not draw: those hidden that cast, those its owner
  *  does not see (`owner`; with none, the stand-ins of first-person objects for the main view
  *  (`main`) and the objects that only an owner sees), and, where it is a capture of the scene
- *  (`ViewOverrides.reflectionCapture`), those not visible in reflections. The same array until the
+ *  (`ViewOverrides.cubeCapture`), those not visible in reflections. The same array until the
  *  scene moves. */
 export function hiddenFromViews(
   rt: WebgpuPagesRuntime,
@@ -61,7 +61,7 @@ export function hiddenFromViews(
 ): readonly number[] {
   const { layout, vis } = rt,
     hidden = layout.viewHidden,
-    capture = rt.views?.active.overrides.reflectionCapture === true
+    capture = rt.views?.active.overrides.cubeCapture === true
   hidden.sync(layout.selectionRoots.length, layout.rootIndex.revision, ownersRevision(rt))
   const key = listKey(main, owner, capture)
   let list = hidden.lists.get(key)

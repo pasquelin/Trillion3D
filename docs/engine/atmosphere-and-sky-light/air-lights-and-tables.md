@@ -41,6 +41,6 @@ settings; defaults = reference's top level.
   with kind 0 (`HAZE_VIEW_WGSL`); sun light, tables and sky light capture unchanged.
 
 **Shade on air.** A directional light with `SceneLight.shadowsAir` shades the air: each sky-table and
-haze-volume march step reads its virtual shadow map (`airShadow`, `airShadowWgsl.ts`; one sample),
+haze-volume march step reads its paged shadow map (`airShadow`, `airShadowWgsl.ts`; one sample),
 multiplying scattered light; multiple-scattered share stays unshaded. Off:
 `atmosphereSampleLightShadowMap`.

@@ -242,12 +242,12 @@ test('a paused or dilated world hands its hooks the real seconds apart, and step
     return { stepped, told }
   }
   const viewer = run(true),
-    pawn = run(false)
+    avatar = run(false)
   close(viewer.stepped.paused, 0.1, 'a viewer moves while the world is paused')
   close(viewer.stepped.slowed, 0.1, 'and at the real pace whatever the dilation')
-  close(pawn.stepped.paused, 0, 'a pawn stands with the world')
-  close(pawn.stepped.slowed, 0.025, 'and slows with it')
-  for (const { told } of [viewer, pawn]) {
+  close(avatar.stepped.paused, 0, 'a avatar stands with the world')
+  close(avatar.stepped.slowed, 0.025, 'and slows with it')
+  for (const { told } of [viewer, avatar]) {
     close(told.before, 0.2, 'the before hooks told the real seconds')
     close(told.after, 0.2, 'the after hooks too')
     close(told.world, 0.025, 'their `delta`, the world’s')

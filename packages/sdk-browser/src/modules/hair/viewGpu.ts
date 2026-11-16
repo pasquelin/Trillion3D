@@ -14,14 +14,14 @@ import {
   type HairCompactionFrame,
   type HairNodes,
 } from './compactionPass.ts'
-import { createHairCustomDepth, type HairCustomDepth } from './customDepthPass.ts'
+import { createHairMarkedDepth, type HairMarkedDepth } from './markedDepthPass.ts'
 import { gbufferBinds, gbufferDepthPass } from './gbufferPass.ts'
 import { createRenderCurve, type RenderCurve } from './renderCurve/renderCurvePass.ts'
 import { HAIR_IMAGE_WORDS } from './imageBlock.ts'
 import type { HairFrameInputsWritable } from './inputs.ts'
 import { materialBinds } from './materialPass.ts'
 import { msaaResolveBinds } from './msaaPass.ts'
-import type { HairLut } from './hairLutPass.ts'
+import type { HairTable } from './hairLutPass.ts'
 import {
   createHairDeepShadowState,
   type HairDeepShadows,
@@ -54,7 +54,7 @@ import {
   hairBandBytes,
   hairBandCount,
   hairBandRows,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   hairTileGrid,
   writeHairBand,
   type HairSampleCount,
@@ -167,8 +167,8 @@ export interface HairViewGpu {
   readonly gbufferBinds: ReturnType<typeof gbufferBinds>
   /** The pass that writes the depth of the surfaces under full coverage: its descriptor. */
   readonly depthPass: ReturnType<typeof gbufferDepthPass>
-  /** The depth of the strands that render custom depth. */
-  readonly customDepth: HairCustomDepth
+  /** The depth of the strands that render marked depth. */
+  readonly markedDepth: HairMarkedDepth
   /** The curve raster pipeline (`renderCurve`). */
   readonly renderCurve: RenderCurve
   /** The sets of resources the image holds, made when it asks for more than they hold. */
@@ -200,11 +200,11 @@ export interface HairViewGpu {
   /** The deep shadows of the view, and what the last image drew; every instance of each macro group, by the
    *  group's rank. */
   readonly deepShadow: HairDeepShadowState
-  /** The table of the fibre's scattering (`ensureHairLut`, `frame.ts`), once the strands are lit. */
-  lut?: HairLut
+  /** The table of the fibre's scattering (`ensureHairTable`, `frame.ts`), once the strands are lit. */
+  lut?: HairTable
   /** The light of the strands (`encodeHairLighting`), made when they are first lit. */
   lighting?: HairLighting
-  /** The environment light of the strands from the radiance cache (`armHairEnvironment`). */
+  /** The environment light of the strands from the probe cache (`armHairEnvironment`). */
   environment?: HairEnvironment
   /** The occlusion of the image with the strands' laid on it (`encodeHairSkyAo`). */
   skyAo?: HairSkyAo
@@ -252,7 +252,7 @@ function disposeHairView(device: GPUDevice, state: HairViewGpu) {
   state.nodes?.dispose()
   state.forward?.dispose()
   state.binned?.dispose()
-  state.customDepth.dispose()
+  state.markedDepth.dispose()
   state.renderCurve.dispose()
   state.voxel.dispose()
   state.deepShadow.dispose()
@@ -315,7 +315,7 @@ export function createHairViewGpu(
     materialBinds: materialBinds(viewBlock.buffer, imageBlock.buffer),
     gbufferBinds: gbufferBinds(imageBlock.buffer),
     depthPass: gbufferDepthPass(),
-    customDepth: createHairCustomDepth(device, imageBlock.buffer),
+    markedDepth: createHairMarkedDepth(device, imageBlock.buffer),
     renderCurve: createRenderCurve(device),
     voxel: createHairVoxelState(),
     voxelDrawn: [],
@@ -667,7 +667,7 @@ function makeHairResources(
   }
   if (room * Math.max(HAIR_SAMPLE_BYTES, HAIR_NODE_DATA_BYTES) > limit)
     return refuse(`${room} compacted samples exceed the device's ${limit} bytes of one binding`)
-  const bandRows = Math.min(hairBandRows(width, samples, limit), alignUp(height, HAIR_TILE_SIZE))
+  const bandRows = Math.min(hairBandRows(width, samples, limit), alignUp(height, HAIR_TILE_EDGE))
   if (bandRows <= 0)
     return refuse(
       `a tile of rows of ${samples} samples a pixel over ${width} pixels exceeds the device's ${limit}`,

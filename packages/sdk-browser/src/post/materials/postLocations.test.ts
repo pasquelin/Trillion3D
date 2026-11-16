@@ -63,7 +63,7 @@ test('a chain written at the display’s size reads the input first, then the im
     },
     lit: input,
     depth: view('depth32float'),
-    customDepth: undefined,
+    markedDepth: undefined,
     customStencil: undefined,
     stencilAllocated: false,
     clocks: { time: 0, realTime: 0 },

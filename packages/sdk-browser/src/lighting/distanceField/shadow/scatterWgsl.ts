@@ -37,7 +37,7 @@ fn dfshCorner(i:u32)->vec3f{
  * The decision (`dfshTileHit`, a separating-axis test): the mesh's box in the shadow space, its
  * bounds grown by the widest cone radius across the light, must meet the tile's column, which runs
  * from the sphere's far side to far toward the light (z from 0 to 1000: a mesh between the light and
- * the cards casts onto them), on the three axes of the tile's column; then the column's corners
+ * the imprints casts onto them), on the three axes of the tile's column; then the column's corners
  * must not all lie to one side of the box on any of the box's three axes. The count pass (run when the
  * lists are compacted) adds one to the tile; the write pass takes the next place in the tile's run of
  * the lists — from the start offsets, or the tile's own place when they are not compacted
@@ -61,12 +61,12 @@ fn dfshScatterVs(@builtin(vertex_index) vertex:u32,@builtin(instance_index) inst
  let y=dfshVolumeToWorld(object,1u);
  let z=dfshVolumeToWorld(object,2u);
  let lengths=vec3f(length(vec3f(x.x,y.x,z.x)),length(vec3f(x.y,y.y,z.y)),length(vec3f(x.z,y.z,z.z)));
- let local=dfshCorner(cubeCorners[vertex])*(loadDfObjectData(object).extent+dfsh.expand.x/lengths);
+ let local=dfshCorner(cubeCorners[vertex])*(loadFieldObjectData(object).extent+dfsh.expand.x/lengths);
  return DfshScatter(vec4f(dfshShadowSpace(dfshObjectPoint(object,local)).xy,0.5,1.0),object);
 }
 struct DfshBox{lo:vec3f,hi:vec3f,x:vec3f,y:vec3f,z:vec3f}
 fn dfshViewBox(object:u32)->DfshBox{
- let extent=loadDfObjectData(object).extent;
+ let extent=loadFieldObjectData(object).extent;
  var lo=vec3f(2000000.0);
  var hi=vec3f(-2000000.0);
  var corners:array<vec3f,8>;

@@ -114,16 +114,16 @@ export const MODULE_FILES = {
   // `hairStrands` setting is off: its row wants no image, the strands' file never read.
   hair: { families: ['hair'], workers: [], resources: [] },
   // A world whose fog is off asks it not, nor one whose scene's fog builds no volume and holds no
-  // local fog volume: its row wants no image, the height fog's analytic law drawn by the renderer.
+  // fog sphere: its row wants no image, the height fog's analytic law drawn by the renderer.
   fog: { families: ['fog'], workers: [], resources: [] },
-  // A world whose translucency volume is off asks it not, nor one whose scene holds no blended
-  // surface lit from it or whose `translucencyVolume` setting is off: its row wants no image and no
+  // A world whose translucent light volume is off asks it not, nor one whose scene holds no blended
+  // surface lit from it or whose `translucentLightVolume` setting is off: its row wants no image and no
   // joining layer fetches it, the surfaces lit from it reading black.
-  translucencyVolume: { families: ['translucencyVolume'], workers: [], resources: [] },
-  // A world whose reflection captures are off asks them not, nor one whose scene holds no capture
-  // or whose `reflectionCaptures` setting is off: their row wants no image, the lighting reading
+  translucentLightVolume: { families: ['translucentLightVolume'], workers: [], resources: [] },
+  // A world whose cube captures are off asks them not, nor one whose scene holds no capture
+  // or whose `cubeCaptures` setting is off: their row wants no image, the lighting reading
   // none.
-  reflectionCaptures: { families: ['reflectionCaptures'], workers: [], resources: [] },
+  cubeCaptures: { families: ['cubeCaptures'], workers: [], resources: [] },
   // A world whose planar reflections are off asks them not, nor one whose scene holds none: their
   // row wants no image, no mirrored view drawn.
   planarReflections: { families: ['planarReflections'], workers: [], resources: [] },
@@ -132,7 +132,7 @@ export const MODULE_FILES = {
   // which names no world, whatever a world says.
   lightProfiles: { families: [], workers: [], resources: [] },
   // None: the frame draws their atlas inside the renderer, whose chunk holds their code.
-  lightFunctions: { families: [], workers: [], resources: [] },
+  lightPatterns: { families: [], workers: [], resources: [] },
   // A world whose automatic exposure is off asks it not, nor one whose scene's exposure is a number
   // or whose `exposureMethod` is manual: its row wants no image, the exposure held by the renderer.
   autoExposure: { families: ['autoExposure'], workers: [], resources: [] },
@@ -157,12 +157,12 @@ export const MODULE_FILES = {
   instruments: { families: ['debugViews'], workers: [], resources: [] },
   // An export of a world's scene whose module is off is refused before its writer is fetched.
   gltfExport: { families: ['gltfExport'], workers: [], resources: [] },
-  // A world whose pawn module is off asks it not: its controls of the character or a pawn make no
+  // A world whose avatar module is off asks it not: its controls of the character or a avatar make no
   // controller and wait for none, and a session opening loads it with no scene.
-  pawn: { families: ['pawn'], workers: [], resources: [] },
+  avatar: { families: ['avatar'], workers: [], resources: [] },
   // A world whose partition module is off refuses `world.partition()` before its family is asked;
   // the streaming of its partitioned scenes is the engine's, whatever the module says.
-  worldPartition: { families: ['partition'], workers: [], resources: [] },
+  worldGrid: { families: ['partition'], workers: [], resources: [] },
   // A world whose sorted translucency is off asks it not, nor one whose blend programs hold no stage
   // that collects the layers a pixel sorts (`oitSortedPixels` off, its default, or a device that
   // cannot bind it): its row wants no image, the layers blended in drawing order.

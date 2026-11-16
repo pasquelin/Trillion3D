@@ -20,10 +20,10 @@ export const CUTS_SCENARIO: Scenario = {
     cut('shadows off', { temporalAntialiasing: null, shadows: { shadowQuality: 0 } }),
     cut('probes off', {
       shadows: { shadowQuality: null },
-      indirectLight: { screenProbes: 'off', bounce: false },
+      indirectLight: { viewProbes: 'off', bounce: false },
     }),
     cut('occlusion off', {
-      indirectLight: { screenProbes: null, bounce: null },
+      indirectLight: { viewProbes: null, bounce: null },
       ambientOcclusion: { ambientOcclusion: false },
     }),
     cut('reflections off', {

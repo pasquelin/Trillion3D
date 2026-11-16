@@ -7,7 +7,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsDirectional:
     'Whether directional lights join the sampled lighting (false, the default).',
   sampledLightsShadowMethod:
-    "How a light that names no shadow method is shadowed by the sampled lighting: 'rayTracing' (the default), traced rays, or 'virtualShadowMap', the virtual shadow maps.",
+    "How a light that names no shadow method is shadowed by the sampled lighting: 'rayTracing' (the default), traced rays, or 'pagedShadowMap', the paged shadow maps.",
   sampledLightsDownsample:
     'The pixels one sampled pixel covers: 0 one, 1 two (a checkerboard), 2 four (the default).',
   sampledLightsHairVoxelTraces:
@@ -38,8 +38,8 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
     'The weight (0.01, the default) under which the directional lights are not held to their fraction.',
   sampledLightsMergeRays:
     'Whether a ray that repeats another is skipped (true, the default): two to the same point light, or one outside a penumbra.',
-  sampledLightsVsmMarkPages:
-    'Whether the virtual shadow maps’ pages are marked from the drawn samples alone (true, the default). False marks every page the lights of a pixel’s cell might need, which costs more pages and needs no sample before the maps are drawn.',
+  sampledLightsPagedShadowMarkPages:
+    'Whether the paged shadow maps’ pages are marked from the drawn samples alone (true, the default). False marks every page the lights of a pixel’s cell might need, which costs more pages and needs no sample before the maps are drawn.',
   sampledLightsShadingConfidence:
     'Whether the filters spare the pixels the draw sampled well, passing their signal through (true, the default).',
   sampledLightsMaxShadingWeight:
@@ -67,8 +67,8 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
     'Whether the sampled lighting carries the subsurface transmission (true, the default).',
   sampledLightsTransmissionSampleWeight:
     'The transmission assumed, from 0 to 1 (0.1, the default), when a sample is weighed before the transmission is traced.',
-  sampledLightsLightingChannels:
-    'Whether the lighting channels block the shadowing (true, the default).',
+  sampledLightsLightGroups:
+    'Whether the light groups block the shadowing (true, the default).',
   sampledLightsFastClear:
     'Whether the surfaces pass skips its empty tiles and clears only the borders its filters read (false, the default).',
   sampledLightsHairFastClear:
@@ -78,7 +78,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsFrontLayer:
     'Whether the nearest translucent layer is lit by the sampled lights, in a pass of its own (false, the default); the lights loop then no longer lights it.',
   sampledLightsFrontLayerSpecularOnly:
-    'Whether the nearest translucent layer takes only the specular light of the sampled pass, its diffuse light left to the translucency volume (false, the default).',
+    'Whether the nearest translucent layer takes only the specular light of the sampled pass, its diffuse light left to the translucent light volume (false, the default).',
   sampledLightsFrontLayerSoftShadows:
     'Whether an area light casts a soft shadow on the nearest translucent layer (true, the default).',
   sampledLightsFrontLayerScreenTraces:
@@ -98,8 +98,8 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
     'How permissive the clamp of the history to its neighbourhood is (1, the default): higher increases ghosting and lessens noise and instability.',
   sampledLightsPowerDelta:
     'Whether the change of each light’s power since the image before drives the draw (true, the default): a light just turned on is treated as visible at once.',
-  sampledLightsPowerDeltaLightFunctions:
-    'Whether the light function is in that power (false, the default); it is evaluated once, at the light’s place, so it may fail for a function animated unevenly.',
+  sampledLightsPowerDeltaLightPatterns:
+    'Whether the light pattern is in that power (false, the default); it is evaluated once, at the light’s place, so it may fail for a function animated unevenly.',
   sampledLightsSpatial:
     'Whether the denoiser filters the light over the neighbours of a pixel (true, the default).',
   sampledLightsSpatialDepthWeight:
@@ -121,7 +121,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsVolumeDownsample:
     'The fog cells one drawn cell covers along each axis: 0 or 1 one, 2 two (the default); the 2 by 2 by 2 cells of a block share their draw.',
   sampledLightsVolumeWorldSpaceTraces:
-    'Whether the lights kept for a fog cell are also shadowed by the global distance field (true, the default); needs the field.',
+    'Whether the lights kept for a fog cell are also shadowed by the world field (true, the default); needs the field.',
   sampledLightsVolumeGuideByHistory:
     'Whether a light hidden from the fog cell in the image before is drawn less (true, the default).',
   sampledLightsVolumeGridPixelSize:
@@ -132,17 +132,17 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsVolumeHzbOcclusionTest:
     'Whether the fog sampling skips the voxels hidden behind the surfaces (true, the default).',
   sampledLightsVolumeUnified:
-    'Whether the translucency lighting volume shares the samples the fog’s volume drew (true, the default).',
-  sampledLightsTranslucencyVolume:
-    'Whether the translucency lighting volume lights its local lights from the sampled lighting (true, the default).',
-  sampledLightsTranslucencyVolumeDownsample:
-    'Where the translucency volume has its own samples, the cells one drawn cell covers along each axis: 1 one, 2 two (the default).',
-  sampledLightsTranslucencyVolumeSamplesPerVoxel:
-    'The samples of a cell of the translucency volume where it has its own (2, the default): 4 or more take 4, less 2.',
-  sampledLightsTranslucencyVolumeMinSampleWeight:
-    'The least a sample weighs in a translucency volume cell’s light, where it has its own samples (0.1, the default).',
-  sampledLightsTranslucencyVolumeGuideByHistory:
-    'Whether a light hidden from a translucency volume cell in the image before is drawn less, where it has its own samples (true, the default).',
+    'Whether the translucent light volume shares the samples the fog’s volume drew (true, the default).',
+  sampledLightsTranslucentLightVolume:
+    'Whether the translucent light volume lights its local lights from the sampled lighting (true, the default).',
+  sampledLightsTranslucentLightVolumeDownsample:
+    'Where the translucent light volume has its own samples, the cells one drawn cell covers along each axis: 1 one, 2 two (the default).',
+  sampledLightsTranslucentLightVolumeSamplesPerVoxel:
+    'The samples of a cell of the translucent light volume where it has its own (2, the default): 4 or more take 4, less 2.',
+  sampledLightsTranslucentLightVolumeMinSampleWeight:
+    'The least a sample weighs in a translucent light volume cell’s light, where it has its own samples (0.1, the default).',
+  sampledLightsTranslucentLightVolumeGuideByHistory:
+    'Whether a light hidden from a translucent light volume cell in the image before is drawn less, where it has its own samples (true, the default).',
   sampledLightsVolume:
     'Whether the local lights light the volumetric fog by samples, in place of every light of the cell (true, the default).',
   sampledLightsVolumeSamplesPerVoxel:
@@ -164,7 +164,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsVisualizeTileClassification:
     'The tiles of the classification drawn over the image (0, none, the default): 1 the surfaces’ tiles, 2 the downsampled tiles, 3 and 4 the hair strands’, 5 and 6 the nearest translucent layer’s; each tile type has its colour and a count is written.',
   sampledLightsVisualizeLightComplexity:
-    'The light complexity view of one input (0, none, the default): 1 the surfaces, 2 the hair strands, 3 the nearest translucent layer, 4 the volume, 5 the translucency volume. It lists, for the pixel under the debug cursor, the lights of its cell with their share of the sampling weight, whether they were seen in the image before, their kind and name, draws a line and a symbol to each, and paints a heat map of the cost of sampling each pixel. Only the surfaces (1) and the nearest translucent layer (3) are drawn yet; the others say so. A named diagnostic mode (sampled-lights-complexity-…) wins over this number.',
+    'The light complexity view of one input (0, none, the default): 1 the surfaces, 2 the hair strands, 3 the nearest translucent layer, 4 the volume, 5 the translucent light volume. It lists, for the pixel under the debug cursor, the lights of its cell with their share of the sampling weight, whether they were seen in the image before, their kind and name, draws a line and a symbol to each, and paints a heat map of the cost of sampling each pixel. Only the surfaces (1) and the nearest translucent layer (3) are drawn yet; the others say so. A named diagnostic mode (sampled-lights-complexity-…) wins over this number.',
   sampledLightsVisualizeLightComplexityMaxLights:
     'The most lights the light complexity list shows (32, the default); the lights are sorted by weight, the heaviest first.',
   sampledLightsVisualizeLightComplexityMaxCost:
@@ -178,7 +178,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsVisualizeLightComplexityLightColor:
     'Whether the lines and symbols of the lights in the light complexity view are in the light’s own colour, dimmed when it was not seen (true, the default), or green, dark green when not seen.',
   sampledLightsDebug:
-    'Which input the sampled lighting’s debug prints speak of (0, none, the default): 1 the surfaces, 2 the volume, 3 the translucency volume, 4 the hair strands, 5 the nearest translucent layer.',
+    'Which input the sampled lighting’s debug prints speak of (0, none, the default): 1 the surfaces, 2 the volume, 3 the translucent light volume, 4 the hair strands, 5 the nearest translucent layer.',
   sampledLightsDebugTraceStats:
     'Whether the count of rays each trace method got is written on the image (false, the default); needs sampledLightsDebug.',
   sampledLightsDebugCursorX:

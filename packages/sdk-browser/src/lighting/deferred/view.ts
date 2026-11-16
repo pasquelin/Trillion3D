@@ -3,7 +3,7 @@
  * the camera, the viewport — size, raw-output flag, sharpening strength —, the background, the
  * contract's light parameters, the TAA jitter, the composition's source (`writeSource`), the
  * lighting term a view shows (`writeLightView`), how the ambient occlusion is applied
- * (`writeAmbientOcclusion`), how the screen probes' history is read (`writeScreenProbes`) and what the
+ * (`writeAmbientOcclusion`), how the view probes' history is read (`writeViewProbes`) and what the
  * contact shadows' rays project by (`writeContactShadows`) and the look of the light a surface reflects (`writeReflectionLook`). One
  * buffer, one packed array, written once per image; its words are those of `VIEW_LAYOUT`, which
  * makes the shader's struct.
@@ -178,27 +178,26 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
       writeWord(device, buffer, packed, AT.preExposure + 3, distance)
     },
     /** How the resolve applies the ambient occlusion this image drew (`../../modules/ambientOcclusion/frame.ts`): the mode's code — 0 none, 1 to the
-     *  scene's emission and sky light, 2 to the screen probes' light — and the share it applies at. Its two words
+     *  scene's emission and sky light, 2 to the view probes' light — and the share it applies at. Its two words
      *  alone are written, when they change. */
     writeAmbientOcclusion(mode: number, amount: number) {
       PAIR[0] = mode
       PAIR[1] = amount
       writeWords(device, buffer, packed, AT.views + 1, PAIR)
     },
-    /** How the resolve reads the screen probes' history this image (`../bounce/screen/indirectWgsl.ts`): the strength their short-range
-     *  occlusion applies at on a pixel with backface diffuse light, the albedo the occlusion's
-     *  multi-bounce is capped at, the intensity of their short-range occlusion and their mode — bit 0 set their occlusion alone over
+    /** How the resolve reads the view probes' history this image (`../bounce/viewProbes/indirectWgsl.ts`): the strength their near occlusion applies at on a pixel with backface diffuse light, the albedo the occlusion's
+     *  multi-bounce is capped at, the intensity of their near occlusion and their mode — bit 0 set their occlusion alone over
      *  the sky light's irradiance, else their light; bit 1 set a level that gathers no back light of a thin surface; bit 2 set the
-     *  integration applied the short-range occlusion to their light already (`screenProbeShortRangeAOApplyDuringIntegration`), which
+     *  integration applied the near occlusion to their light already (`viewProbeNearOcclusionApplyDuringIntegration`), which
      *  the lighting then applies no more. The material's
      *  occlusion is in their light already (it multiplies it where the probes integrate). Its four words
      *  alone are written, when they change. */
-    writeScreenProbes(foliageStrength: number, maxAlbedo: number, intensity: number, mode: number) {
+    writeViewProbes(foliageStrength: number, maxAlbedo: number, intensity: number, mode: number) {
       QUAD[0] = foliageStrength
       QUAD[1] = maxAlbedo
       QUAD[2] = intensity
       QUAD[3] = mode
-      writeWords(device, buffer, packed, AT.screenProbes, QUAD)
+      writeWords(device, buffer, packed, AT.viewProbes, QUAD)
     },
     /** What the lit passes' contact shadows' rays read of the view (`VIEW_LAYOUT`): the matrix the surfaces
      *  were drawn with, and the camera's forward axis with the tangent of half its vertical field (1

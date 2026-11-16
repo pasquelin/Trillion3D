@@ -40,7 +40,7 @@ export interface CloudAir {
   readonly fog: FogRead
 }
 
-/** The shadow maps with the blue noise their consumers jitter by (`vsmOrStandIns`). */
+/** The shadow maps with the blue noise their consumers jitter by (`pagedShadowOrStandIns`). */
 type CloudShadowMaps = AirShadowMaps & { readonly noise: GPUTextureView }
 
 /** Everything an image of a view's clouds is made from (`encodeCloudView`). */

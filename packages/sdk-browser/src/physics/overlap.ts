@@ -75,7 +75,7 @@ const SHAPE = { sphere: CAST.sphere, box: CAST.box, capsule: CAST.capsule } as c
  * the bodies it overlaps or touches, by the rules two bodies meet by. Reads the last step's
  * bodies; the physics must be on.
  * @example
- * const { hits } = await world.physics.overlap({ type: 'sphere', radius: 2 }, { at: crate.position, channel: { objectType: 'pawn' } })
+ * const { hits } = await world.physics.overlap({ type: 'sphere', radius: 2 }, { at: crate.position, channel: { objectType: 'avatar' } })
  */
 export async function physicsOverlap(
   session: PhysicsSession | null,

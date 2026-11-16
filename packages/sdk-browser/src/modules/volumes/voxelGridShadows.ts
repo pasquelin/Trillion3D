@@ -4,14 +4,14 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { boundingSphere, type ShadowLight } from './beerShadowMapGpu.ts'
 import type { FrameContext } from './liveShadingContext.ts'
-import { avsmSettingsOf } from './liveShadingAvsm.ts'
+import { adaptiveVolumeShadowSettingsOf } from './liveShadingAdaptiveVolumeShadow.ts'
 import { bufferOf } from './liveShadingState.ts'
 import {
   beerFaceBasis,
   orthographicShadowToWorld,
   perspectiveShadowToWorld,
 } from './volumetricShadow/shadowFaceMatrix.ts'
-import { avsmListBytes } from './volumetricShadow/avsmBlockPlan.ts'
+import { adaptiveVolumeShadowListBytes } from './volumetricShadow/adaptiveVolumeShadowBlockPlan.ts'
 import {
   encodeConvertVolumetricToBeer,
   encodeRenderVolumetricShadowMap,
@@ -59,7 +59,7 @@ function gridEnvironmentOf(c: FrameContext): GridBuildEnvironment {
 }
 
 /**
- * The grids of the volumes of the image built (`FDeferredShadingSceneRenderer::RenderHeterogeneousVolumeShadows`, `HeterogeneousVolumes.cpp:995-1007`): the
+ * The grids of the volumes of the image built: the
  * ortho grid always, the frustum grid where the build asks for it (the shadows' does not), none where the volumes are not ready or meet no view.
  */
 function encodeVoxelGrids(c: FrameContext): VoxelGrids {
@@ -74,9 +74,9 @@ function encodeVoxelGrids(c: FrameContext): VoxelGrids {
     options: shadowGridOptionsOf(c.settings),
     frame: noiseFrame(c.rt) % 8,
   }
-  const jitter = !!c.settings('heterogeneousVolumesShadowsJitter')
+  const jitter = !!c.settings('densityVolumesShadowsJitter')
   const ortho =
-    c.settings('heterogeneousVolumesOrthoGrid') && SHADOW_GRID_BUILD.orthoGrid
+    c.settings('densityVolumesOrthoGrid') && SHADOW_GRID_BUILD.orthoGrid
       ? encodeOrthoGrid({
           ...shared,
           orthographic,
@@ -86,7 +86,7 @@ function encodeVoxelGrids(c: FrameContext): VoxelGrids {
         })
       : undefined
   const frustum =
-    c.settings('heterogeneousVolumesFrustumGrid') && SHADOW_GRID_BUILD.frustumGrid
+    c.settings('densityVolumesFrustumGrid') && SHADOW_GRID_BUILD.frustumGrid
       ? encodeFrustumGrid({ ...shared, settings: frustumSettingsOf(c.settings), jitter })
       : undefined
   return { ortho, frustum }
@@ -113,7 +113,7 @@ function debugStripOf(c: FrameContext, resolution: number) {
       c.held.caches.delete(other)
     }
     texture = c.device.createTexture({
-      label: 'Trillion3D heterogeneous volume grid shadow debug',
+      label: 'Trillion3D density volume grid shadow debug',
       size: [resolution, resolution],
       format: c.beerFormat,
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
@@ -132,12 +132,12 @@ function debugStripOf(c: FrameContext, resolution: number) {
 function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, mostBytes: number) {
   const { device, held, settings, shadow, encoder } = c
   const { resolution } = shadow
-  const avsm = avsmSettingsOf(settings)
-  const bytes = avsmListBytes(resolution, light.faces, avsm.maxSampleCount)
+  const adaptiveVolumeShadow = adaptiveVolumeShadowSettingsOf(settings)
+  const bytes = adaptiveVolumeShadowListBytes(resolution, light.faces, adaptiveVolumeShadow.maxSampleCount)
   if (bytes > device.limits.maxStorageBufferBindingSize) return
   const sphere = boundingSphere(c.placed)
   const { position, direction } = lightOf(c, light.rank)
-  const near = settings('heterogeneousVolumesShadowsNearClippingDistance')
+  const near = settings('densityVolumesShadowsNearClippingDistance')
   const shadowToWorld = Array.from({ length: light.faces }, (_, face) => {
     const basis = beerFaceBasis(
       { directional: light.directional, position, direction },
@@ -150,11 +150,11 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
           basis,
           [1, 1],
           near,
-          settings('heterogeneousVolumesMaxTraceDistance'),
+          settings('densityVolumesMaxTraceDistance'),
         )
   })
   const lists = shadow.adaptive
-    ? bufferOf(held, device, `avsm ${light.rank} list 0`, bytes, STORAGE)
+    ? bufferOf(held, device, `adaptiveVolumeShadow ${light.rank} list 0`, bytes, STORAGE)
     : bufferOf(held, device, 'grid shadow lists', mostBytes, STORAGE)
   const stand = bufferOf(held, device, 'grid stand-in', 16, STORAGE)
   const format: BeerFormat = c.beerFormat === 'rgba32float' ? 'rgba32float' : 'rgba16float'
@@ -168,15 +168,15 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
     faces: light.faces,
     params: packRenderParams({
       resolution: [resolution, resolution],
-      maxSampleCount: avsm.maxSampleCount,
-      jitter: !!settings('heterogeneousVolumesJitter'),
-      stepSize: settings('heterogeneousVolumesShadowsStepSize'),
-      maxStepCount: settings('heterogeneousVolumesMaxStepCount'),
-      debugTweak: settings('heterogeneousVolumesShadowsDebugTweak'),
+      maxSampleCount: adaptiveVolumeShadow.maxSampleCount,
+      jitter: !!settings('densityVolumesJitter'),
+      stepSize: settings('densityVolumesShadowsStepSize'),
+      maxStepCount: settings('densityVolumesMaxStepCount'),
+      debugTweak: settings('densityVolumesShadowsDebugTweak'),
       frameIndexMod8: noiseFrame(c.rt) % 8,
-      absoluteError: avsm.absoluteError,
-      relativeError: avsm.relativeError,
-      compress: avsm.compress,
+      absoluteError: adaptiveVolumeShadow.absoluteError,
+      relativeError: adaptiveVolumeShadow.relativeError,
+      compress: adaptiveVolumeShadow.compress,
       // The rays go through the texels' centres, as the beer map's do (the reference starts them at the texels' corners, and moves them by the temporal jitter).
       temporalJitter: [0.5, 0.5],
       distanceFrom: light.directional ? undefined : position,
@@ -213,7 +213,7 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
         .createView(),
       resolution: [resolution, resolution],
       faces: light.faces,
-      maxSampleCount: avsm.maxSampleCount,
+      maxSampleCount: adaptiveVolumeShadow.maxSampleCount,
       lists,
       uniform: bufferOf(
         held,
@@ -228,18 +228,18 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
 }
 
 /**
- * The shadows phase through the voxel grids (`HeterogeneousVolumes.cpp:985-1076`): the grids built, then, where the volumes cast shadows, the map of every
+ * The shadows phase through the voxel grids: the grids built, then, where the volumes cast shadows, the map of every
  * light that has one rendered through them and kept in the map the setting names. The grids are kept for the diagnostic view of their transmittance.
  */
 export function encodeVoxelGridShadows(c: FrameContext) {
   const grids = encodeVoxelGrids(c)
   c.held.voxelGrids = grids
-  if (!c.settings('heterogeneousVolumesShadows') || !(grids.ortho || grids.frustum)) return
+  if (!c.settings('densityVolumesShadows') || !(grids.ortho || grids.frustum)) return
   // One list buffer serves every light in turn, large enough for the largest.
-  const avsm = avsmSettingsOf(c.settings)
+  const adaptiveVolumeShadow = adaptiveVolumeShadowSettingsOf(c.settings)
   const mostBytes = maxOf(
     c.shadow.lights.map((light) =>
-      avsmListBytes(c.shadow.resolution, light.faces, avsm.maxSampleCount),
+      adaptiveVolumeShadowListBytes(c.shadow.resolution, light.faces, adaptiveVolumeShadow.maxSampleCount),
     ),
   )
   for (const light of c.shadow.lights) encodeLightMap(c, light, grids, mostBytes)

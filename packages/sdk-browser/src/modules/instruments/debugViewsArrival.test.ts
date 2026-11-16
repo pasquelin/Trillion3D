@@ -1,6 +1,6 @@
 // The debug views' code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its family
 // served by the test behind a gate, over the lit quad under the sun, the shadow casters view the one
-// asked (`virtual-shadow-map-shadow-casters`): its legend is written over the image at every image
+// asked (`paged-shadow-map-shadow-casters`): its legend is written over the image at every image
 // that shows it, through the debug views' lines. A session that never asks a view never loads the
 // code; one opened asking it ends its preparation once the code arrived; a view that comes to ask it
 // draws on without it, no frame held, and a page's read waits for it and reads it drawn; a code
@@ -28,7 +28,7 @@ import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/f
 /** The round of their code on the compile ledger (`askPassSlots`). */
 const CODE = 'debugViews code'
 /** The view the tests ask: its false colour paints the image the lit quad draws. */
-const VIEW = 'virtual-shadow-map-shadow-casters'
+const VIEW = 'paged-shadow-map-shadow-casters'
 /** The buffers the debug views' text is drawn with (the lines pass). */
 const LINES = 'debug lines'
 /** The shadow casters' false colour (`casterColor.ts`): its pass and its uniform, the debug views'
@@ -182,7 +182,7 @@ test('the release gives back what the views hold of the session, retired, holds 
   }
 })
 
-test("the release retires the surface cache views' parts whole with the image that may name them", async () => {
+test("the release retires the surface atlas views' parts whole with the image that may name them", async () => {
   const served = servedFamily('debugViews', loadCode)
   served.open()
   const session = viewSession()
@@ -200,7 +200,7 @@ test('a part whose view turns off while another stays shown is retired whole wit
   const served = servedFamily('debugViews', loadCode)
   served.open()
   // The probes' counters stay shown by their setting while the material's view goes.
-  const session = litSession({ screenProbeGatherDebug: true })
+  const session = litSession({ viewProbeGatherDebug: true })
   try {
     const retiredWhole = await materialParts(session)
     await retiredWhole(async () => {
@@ -216,7 +216,7 @@ test('a part whose view turns off while another stays shown is retired whole wit
 test('a session opened asking a view by a setting the encode reads ends its preparation once their code arrived', async () => {
   const served = servedFamily('debugViews', loadCode)
   // The distance fields' own copy of the setting is made by the first image's encode.
-  const session = litSession({ globalDistanceFieldDebugShowStats: true })
+  const session = litSession({ worldFieldDebugShowStats: true })
   try {
     const { preparing } = await preparationWaiting(session, CODE)
     served.open()

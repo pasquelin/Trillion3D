@@ -264,8 +264,8 @@ function hardwareTarget(device: GPUDevice, width: number, height: number) {
 /** The software raster's group, its entries in binding order: the geometry, the page rows, the pass's
  *  lists, the uniform, the colour atlas and the maps' records, the visibility buffer, then, with
  *  `finalDepth`, the image's final depth its identifier phase reads (`RASTER_FINAL_DEPTH`). The
- *  camera's raster (`rasterPipelines`) and the raster of the surface cache's cards
- *  (`../../lighting/surfaceCache/capture/cardPipes.ts`) are made over it, each group binding what its
+ *  camera's raster (`rasterPipelines`) and the raster of the surface atlas's imprints
+ *  (`../../lighting/surfaceAtlas/capture/imprintPipes.ts`) are made over it, each group binding what its
  *  layout holds (`createRasterBindings`). */
 export function rasterLayoutEntries(finalDepth: boolean): GPUBindGroupLayoutEntry[] {
   const b = SMALL_BINDINGS

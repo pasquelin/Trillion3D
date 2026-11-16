@@ -227,7 +227,7 @@ export class Sound extends Object3D {
     return this._voice?.time() ?? this._start?.offset ?? 0
   }
   /** The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a
-   *  sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of
+   *  sequence player's track measures its drift on, at the clock's pace whatever its pitch; 0 out of
    *  every world. Read only. @defaultValue 0 @unit seconds */
   get clock() {
     return this._player?.clock() ?? 0

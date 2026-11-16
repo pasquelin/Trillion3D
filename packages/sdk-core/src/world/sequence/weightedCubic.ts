@@ -1,7 +1,7 @@
-// A cubic segment whose tangents carry weights: Unreal's `FWeightedCubicInterpolation`
-// (`MovieSceneInterpolation.cpp`), its handles in the plane of seconds and values, the time of a
+// A cubic segment whose tangents carry weights: Unreal's
+//its handles in the plane of seconds and values, the time of a
 // sample found as the root of the handles' cubic in time (`UE::Curves::SolveCubic`, Cardano's
-// formula, `CurveEvaluation.cpp`), the value then read on the handles' cubic in value. Its numbers
+// formula), the value then read on the handles' cubic in value. Its numbers
 // pass through typed arrays, never as arguments: a frame allocates nothing (`registers.ts`).
 import { PI } from '../../../../math/src/constants.ts'
 import { bezier } from '../../../../math/src/scalar/reals.ts'
@@ -12,7 +12,7 @@ const ONE_THIRD = 1 / 3
 /** A third of a half turn: Cardano's three roots lie a third of a turn apart (`2π/3`), seen from
  *  `φ ± π/3` on the cosine. */
 const THIRD_PI = PI * ONE_THIRD
-/** Unreal's `UE_DOUBLE_SMALL_NUMBER`: the tolerance of its `IsNearlyZero` and `IsNearlyEqual`. */
+/** Unreal's `TINY_TOLERANCE`: the tolerance of its `IsNearlyZero` and `IsNearlyEqual`. */
 const SMALL = 1e-8
 /** `solveCubic`'s polynomial, `c[0] + c[1] x + c[2] x² + c[3] x³`, and the real roots it finds. */
 const coefficients = new Float64Array(4),

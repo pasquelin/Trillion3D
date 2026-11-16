@@ -1,4 +1,4 @@
-// The radiance cache's ray end word, with the level that covers a point, and the cache's tile addressing.
+// The probe cache's ray end word, with the level that covers a point, and the cache's tile addressing.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

@@ -29,7 +29,7 @@ export const VG_PARAMS_STRIDE = 256
  * kernels. Each has its own bind-group layout, made here with the stage.
  */
 export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
-  const label = 'Trillion3D heterogeneous volume grid'
+  const label = 'Trillion3D density volume grid'
   const stage = layoutStagesOf(device, label)
   const dynamic = computeUniformEntry(0, { hasDynamicOffset: true })
   const perVolume = storageEntries({ topLevel: 1 })
@@ -63,19 +63,19 @@ export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
     voxelSize: stage(
       'voxel size',
       device.createShaderModule({ label, code: VG_TOP_LEVEL_VOXEL_SIZE_WGSL }),
-      'topLevelGridCalculateVoxelSize',
+      'highGridCellSize',
       [dynamic, perVolume.write('topLevel')],
     ),
     markFrustum: stage(
       'frustum mark',
       device.createShaderModule({ label, code: VG_MARK_FRUSTUM_GRID_WGSL }),
-      'markTopLevelGridVoxelsForFrustumGrid',
+      'markHighGridCellsForViewGrid',
       [dynamic, perVolume.write('topLevel')],
     ),
     allocate: stage(
       'allocate bottom level',
       device.createShaderModule({ label, code: VG_ALLOCATE_BOTTOM_LEVEL_WGSL }),
-      'allocateBottomLevelGrid',
+      'allocateLowGrid',
       [uniform, write(1), write(2)],
     ),
     tiles: stage(
@@ -87,7 +87,7 @@ export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
     args: stage(
       'raster arguments',
       device.createShaderModule({ label, code: VG_RASTER_ARGS_WGSL }),
-      'setRasterizeBottomLevelGridIndirectArgs',
+      'setRasterizeLowGridArgs',
       [uniform, write(1), write(2)],
     ),
     prepareSamples: stage(
@@ -99,7 +99,7 @@ export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
     rasterize: stage(
       'rasterize bottom level',
       device.createShaderModule({ label, code: VG_RASTERIZE_BOTTOM_LEVEL_WGSL }),
-      'rasterizeBottomLevelGrid',
+      'rasterizeLowGrid',
       [dynamic, write(1), write(2), write(3), write(4), write(5), read(6), read(7)],
     ),
     bitmask: stage(
@@ -111,7 +111,7 @@ export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
     buildMajorant: stage(
       'build majorant',
       majorantModule,
-      'buildMajorantVoxelGrid',
+      'buildMaxDensityGrid',
       majorantEntries,
     ),
     downsampleMajorant: stage(

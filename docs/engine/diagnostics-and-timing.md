@@ -176,7 +176,7 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   live textures, the texture tail, page installs, the tree refit, a cut with no image, mip batches, the held
   frame's present (`Trillion3D held present`: a held frame draws no image, and its present is shown as the
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
-  filters, the reflection captures and their filters, cloud generation, the ambient cube, the distance-field
+  filters, the cube captures and their filters, cloud generation, the ambient cube, the distance-field
   kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
@@ -223,15 +223,15 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   timed. On a page of several worlds its world control reads another (`watchAt`): that world's
   frames are filed from then on, every reader opened anew on it.
 - **Every pass in words** (`diagnostic/time/stage/passLabels.ts`): a pass declared one by one has
-  its own words (`pass.<short name>`) and its row; a pass of a family (the virtual shadow maps, the
-  hair strands, the sky, the clouds, the distance fields, the path tracer, the surface cache…) is
+  its own words (`pass.<short name>`) and its row; a pass of a family (the paged shadow maps, the
+  hair strands, the sky, the clouds, the distance fields, the path tracer, the surface atlas…) is
   filed by the prefix its label opens with, the number of its chunk, light or set after it at most,
   which the report groups away (`passGroup`). No list of a family's labels is kept: the engine's
   sources are read where each pass takes its label (`passSites.fixture.ts`: TypeScript's parser,
   helpers followed to their calls), and one test file reads them, once a test run
   (`modules/stats/passFamilies.test.ts`). It fails on a pass site the scan cannot read, so a pass added tomorrow
   cannot reach the panel unworded; on a label the scan cannot spell whole; on a label its family
-  does not file on its stage (with and without a chunk's number); on a virtual shadow map label
+  does not file on its stage (with and without a chunk's number); on a paged shadow map label
   the direct light's shadows do not count; on a family's label with no words of its own in
   `words.ts`; and on words left under a family's prefix for a label the sources no longer begin.
   The other tests read the declarations alone (`passFamilies.fixture.ts`): `words.test.ts` fails on

@@ -27,7 +27,7 @@ export interface GraphBudget {
 }
 
 /** What a graph compiled costs, as the reference's material stats show it
- *  (`MaterialStatsCommon.cpp`: the instructions of each stage, its texture lookups, the samplers
+ * (: the instructions of each stage, its texture lookups, the samplers
  *  against the sixteen of a stage). */
 export interface GraphCost {
   /** What the stages that place the vertices evaluate: the world position offset, at each vertex,

@@ -1,5 +1,5 @@
 // The one run writer joins records by their bytes, whatever their width: scattered moves of links,
-// exact translations, worlds, tree nodes or cards write about what moved, never every record
+// exact translations, worlds, tree nodes or imprints write about what moved, never every record
 // between the lowest and the highest — past `WRITE_CAP` writes, the narrowest gaps join
 // (`writeRule`).
 import test from 'node:test'

@@ -13,9 +13,9 @@ import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import { PAGE_SHAPE_WGSL } from './pageShapeWgsl.ts'
 import { FLAG_BACK } from '../types.ts'
 import {
-  CARD_ROW_WGSL,
-  CARD_VIEW_READ_WGSL,
-} from '../../lighting/surfaceCache/capture/cardViewTable.ts'
+  IMPRINT_ROW_WGSL,
+  IMPRINT_VIEW_READ_WGSL,
+} from '../../lighting/surfaceAtlas/capture/imprintViewTable.ts'
 /**
  * How the surface resolve places a pixel on its triangle (`shadeWgsl.ts`).
  */
@@ -25,35 +25,35 @@ export const SHADE_UNI_WGSL = wgslBlock('SHADE_UNI_WGSL', [], SHADE_UNIFORM.wgsl
 
 /**
  * The view a row is placed by. An image places every row by its uniform's view (`viewProj`,
- * `viewport`); the image of a capture of the surface cache's cards (the class set compiled with `CARD_VIEWS`) places each by the
- * view of its own — an orthographic view of one card's page, its picture the rectangle `rect` of the
- * image —, the record `cardViewAt` reads from the rows of the identifier texture past the image, at the
- * rank the low bits of the row's `depthBias` name (`../../lighting/surfaceCache/capture/cardViewTable.ts`). A row is
+ * `viewport`); the image of a capture of the surface atlas's imprints (the class set compiled with `IMPRINT_VIEWS`) places each by the
+ * view of its own — an orthographic view of one imprint's page, its picture the rectangle `rect` of the
+ * image —, the record `imprintViewAt` reads from the rows of the identifier texture past the image, at the
+ * rank the low bits of the row's `depthBias` name (`../../lighting/surfaceAtlas/capture/imprintViewTable.ts`). A row is
  * selected once a pixel (`shadeSelectRow`); the view's matrix, and a clip position's pixel on the image
  * (`framebuffer`), then follow it.
  */
 const SHADE_VIEW_WGSL = wgslBlock(
   'SHADE_VIEW_WGSL',
-  [clipToFramebuffer, CARD_VIEW_READ_WGSL, CARD_ROW_WGSL],
-  `/** Whether the image is a capture of cards: the class set of a capture is compiled with it, the main view's without. */
-override CARD_VIEWS:bool=false;
-struct ShadeCardView{viewProj:mat4x4f,rect:vec4u,}
-var<private> shadeCard:ShadeCardView;
+  [clipToFramebuffer, IMPRINT_VIEW_READ_WGSL, IMPRINT_ROW_WGSL],
+  `/** Whether the image is a capture of imprints: the class set of a capture is compiled with it, the main view's without. */
+override IMPRINT_VIEWS:bool=false;
+struct ShadeImprintView{viewProj:mat4x4f,rect:vec4u,}
+var<private> shadeImprint:ShadeImprintView;
 /** Word \`k\` of view \`view\`'s record, a texel of the identifier texture's row \`view\` past the image. */
-fn cardWord(view:u32,k:u32)->u32{return textureLoad(vis,vec2i(i32(k),i32(textureDimensions(vis).x+view)),0).r;}
-fn cardViewAt(view:u32)->ShadeCardView{return ShadeCardView(cardMatrix(view),cardRect(view));}
-/** Selects the view of row \`row\` of the table: the image's own, but in a capture of cards. */
-fn shadeSelectRow(row:u32){if(CARD_VIEWS){shadeCard=cardViewAt(cardRowRank(pages[row].depthBias));}}
+fn imprintWord(view:u32,k:u32)->u32{return textureLoad(vis,vec2i(i32(k),i32(textureDimensions(vis).x+view)),0).r;}
+fn imprintViewAt(view:u32)->ShadeImprintView{return ShadeImprintView(imprintMatrix(view),imprintRect(view));}
+/** Selects the view of row \`row\` of the table: the image's own, but in a capture of imprints. */
+fn shadeSelectRow(row:u32){if(IMPRINT_VIEWS){shadeImprint=imprintViewAt(imprintRowRank(pages[row].depthBias));}}
 /** The matrix the selected row is placed by. */
 fn shadeViewProj()->mat4x4f{
- if(CARD_VIEWS){return shadeCard.viewProj;}
+ if(IMPRINT_VIEWS){return shadeImprint.viewProj;}
  return uni.viewProj;
 }
 /** A clip position on the resolve's framebuffer: pixels, then the depth. */
 fn framebuffer(clip:vec4f)->vec3f{
- if(CARD_VIEWS){
-  let f=clipToFramebuffer(clip,vec2f(shadeCard.rect.zw));
-  return vec3f(f.xy+vec2f(shadeCard.rect.xy),f.z);
+ if(IMPRINT_VIEWS){
+  let f=clipToFramebuffer(clip,vec2f(shadeImprint.rect.zw));
+  return vec3f(f.xy+vec2f(shadeImprint.rect.xy),f.z);
  }
  return clipToFramebuffer(clip,uni.viewport);
 }`,

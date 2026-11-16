@@ -1,14 +1,14 @@
 import { Object3D } from './object3d.ts'
 import type { ScenePlanarReflection } from '../../scene/planarReflection/contracts.ts'
-import type { SceneReflectionCapture } from '../../scene/reflectionCapture/contracts.ts'
-import type { SceneLocalFogVolume } from '../../scene/localFog/contracts.ts'
+import type { SceneCubeCapture } from '../../scene/cubeCapture/contracts.ts'
+import type { SceneFogSphere } from '../../scene/fogSphere/contracts.ts'
 
 /** A planar reflection's settings (`ScenePlanarReflection`) but its name and its place, which its node gives. */
 export type PlanarReflectionSettings = Omit<ScenePlanarReflection, 'id' | 'matrix'>
-/** A reflection capture's settings (`SceneReflectionCapture`) but its name and its place, which its node gives. */
-export type ReflectionCaptureSettings = Omit<SceneReflectionCapture, 'id' | 'matrix'>
-/** A local fog volume's settings (`SceneLocalFogVolume`) but its name and its place, which its node gives. */
-export type LocalFogVolumeSettings = Omit<SceneLocalFogVolume, 'id' | 'matrix'>
+/** A cube capture's settings (`SceneCubeCapture`) but its name and its place, which its node gives. */
+export type CubeCaptureSettings = Omit<SceneCubeCapture, 'id' | 'matrix'>
+/** A fog sphere's settings (`SceneFogSphere`) but its name and its place, which its node gives. */
+export type FogSphereSettings = Omit<SceneFogSphere, 'id' | 'matrix'>
 
 /**
  * A NODE THE SESSION DRAWS AN OBJECT OF ITS OWN FOR, as an Unreal level holds an actor of its kind: placed where the node stands —
@@ -38,15 +38,15 @@ export class PlanarReflection extends PlacedObject<PlanarReflectionSettings> {
 }
 
 /** A place the scene is captured from into a cube the surfaces around read as their distant light (Unreal's Sphere or Box
- *  Reflection Capture): a sphere of `influenceRadius`, or a box of the node's scale as its half extents (`SceneReflectionCapture`). */
-export class ReflectionCapture extends PlacedObject<ReflectionCaptureSettings> {
-  /** The kind of node, `'ReflectionCapture'`. @defaultValue "ReflectionCapture" */
-  override type = 'ReflectionCapture'
+ *  Cube Capture): a sphere of `influenceRadius`, or a box of the node's scale as its half extents (`SceneCubeCapture`). */
+export class CubeCapture extends PlacedObject<CubeCaptureSettings> {
+  /** The kind of node, `'CubeCapture'`. @defaultValue "CubeCapture" */
+  override type = 'CubeCapture'
 }
 
-/** A sphere of fog placed in the scene (Unreal's Local Fog Volume): five metres times the node's largest scale in radius, its
- *  height measured along the node's up (`SceneLocalFogVolume`). */
-export class LocalFogVolume extends PlacedObject<LocalFogVolumeSettings> {
-  /** The kind of node, `'LocalFogVolume'`. @defaultValue "LocalFogVolume" */
-  override type = 'LocalFogVolume'
+/** A sphere of fog placed in the scene (Unreal's Fog Sphere): five metres times the node's largest scale in radius, its
+ *  height measured along the node's up (`SceneFogSphere`). */
+export class FogSphere extends PlacedObject<FogSphereSettings> {
+  /** The kind of node, `'FogSphere'`. @defaultValue "FogSphere" */
+  override type = 'FogSphere'
 }

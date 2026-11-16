@@ -4,7 +4,7 @@
 import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that light the image behind the renderer's pass slots — the ambient
- *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
+ *  occlusion, the sampled lighting, the fog, the translucent light volume, the cube
  *  captures, the traced reflections, the automatic exposure, the light that bounces, the shadows, the sky —, each with its folders and the files of it the renderer holds
  *  all the same (`NotInCore`). */
 export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
@@ -18,7 +18,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     ],
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`modules/ambientOcclusion/engine.ts`, `wanted.ts`), and whether an image casts its
-    // ray-traced rays, for which the surface cache's lighting keeps the scene trace
+    // ray-traced rays, for which the surface atlas's lighting keeps the scene trace
     // (`rayTraced/rayTracedAoGate.ts`): settings read, no pass; and the world's gate on its images,
     // which the core holds and the row reads (`world/gate.ts`). The format of the stand-in the
     // lighting binds in its place is the lighting's (`lighting/deferred/ambientOcclusionWgsl.ts`).
@@ -53,10 +53,10 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
-    // The volumetric fog's and the local fog volumes' own passes, fetched with their family
+    // The volumetric fog's and the fog spheres' own passes, fetched with their family
     // (`modules/fog/fogCode.ts`) by the first image of a session whose scene's fog builds a volume or
-    // that holds a local fog volume: the volume, its lights, static and traced terms, voxelisation
-    // and sun light function, the local volumes' plan, lists and sky term, and their programs. What
+    // that holds a fog sphere: the volume, its lights, static and traced terms, voxelisation
+    // and sun light pattern, the local volumes' plan, lists and sky term, and their programs. What
     // the lighting, the transparents, the sky, the water and the other modules bind whatever the fog
     // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`).
     name: 'the fog',
@@ -73,56 +73,56 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     ],
   },
   {
-    // The translucency lighting volume's own passes, fetched with their family
-    // (`modules/translucencyVolume/translucencyVolumeCode.ts`) by the first image of a session whose
+    // The translucent light volume's own passes, fetched with their family
+    // (`modules/translucentLightVolume/translucentLightVolumeCode.ts`) by the first image of a session whose
     // blended surfaces are lit from it, or by such layers as they join: the volume's GPU work, its
     // injection, filters and marks' passes, the cascades' placement, the spheres of its debug view,
     // and their programs. What the blends, the debug views and the other passes bind whatever the
     // volume does is no part of it (`lighting/translucency/`: the read side, the read, mode and mark
     // programs' text, the layout, the frame's harmonics, the debug table).
-    name: 'the translucency lighting volume',
-    under: ['sdk-browser/src/modules/translucencyVolume/'],
+    name: 'the translucent light volume',
+    under: ['sdk-browser/src/modules/translucentLightVolume/'],
     // Their row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`engine.ts`: the scene's blend programs and the settings read, no pass), the call
     // their code lends the renderer's light step as it loads (`marksLent.ts`), and the fetch of
     // their code for the blended layers about to join (`ahead.ts`), and the world's gate on their
     // images, which the core holds and the row reads (`world/gate.ts`).
     held: [
-      'sdk-browser/src/modules/translucencyVolume/world/gate.js',
-      'sdk-browser/src/modules/translucencyVolume/engine.js',
-      'sdk-browser/src/modules/translucencyVolume/marksLent.js',
-      'sdk-browser/src/modules/translucencyVolume/ahead.js',
+      'sdk-browser/src/modules/translucentLightVolume/world/gate.js',
+      'sdk-browser/src/modules/translucentLightVolume/engine.js',
+      'sdk-browser/src/modules/translucentLightVolume/marksLent.js',
+      'sdk-browser/src/modules/translucentLightVolume/ahead.js',
     ],
   },
   {
-    // The reflection captures' passes, fetched with their family
-    // (`modules/reflectionCaptures/reflectionCapturesCode.ts`) by the first image of a session whose
+    // The cube captures' passes, fetched with their family
+    // (`modules/cubeCaptures/cubeCapturesCode.ts`) by the first image of a session whose
     // scene holds a capture while the settings make them: the captures made and kept, their
     // schedule, records, targets and programs, the diffuse light of a cube, how a run ends, the look
     // at an image submitted and the start of the one due. What the lighting binds whatever the
-    // captures do is no part of it (`lighting/reflectionCapture/`: the read set and its stand-in, the
+    // captures do is no part of it (`lighting/cubeCapture/`: the read set and its stand-in, the
     // composite's and the local light's program text, the layout), nor the runtime's held captures
-    // (`frame/render/reflectionCaptureState.ts`).
-    name: 'the reflection captures',
-    under: ['sdk-browser/src/modules/reflectionCaptures/'],
+    // (`frame/render/cubeCaptureState.ts`).
+    name: 'the cube captures',
+    under: ['sdk-browser/src/modules/cubeCaptures/'],
     // Their row of the pass slots and what decides it, with the page's ask to capture again, which
     // the renderer reads while the code is absent (`engine.ts`: the scene's store and the settings
     // read, no pass), the calls their code lends the sky light step as it loads
     // (`capturesLent.ts`), and the world's gate on their images, which the core holds and the row
     // reads (`world/gate.ts`).
     held: [
-      'sdk-browser/src/modules/reflectionCaptures/world/gate.js',
-      'sdk-browser/src/modules/reflectionCaptures/engine.js',
-      'sdk-browser/src/modules/reflectionCaptures/capturesLent.js',
+      'sdk-browser/src/modules/cubeCaptures/world/gate.js',
+      'sdk-browser/src/modules/cubeCaptures/engine.js',
+      'sdk-browser/src/modules/cubeCaptures/capturesLent.js',
     ],
   },
   {
     // The traced reflections' trace, fetched with its family (`modules/reflections/reflectionsCode.ts`)
     // as a session's preparation starts: the trace's kernels and their following of the surface
-    // cache's light format, its encode, groups and stages, the scene stage's hardware twin, the
-    // meshes' fields stage, the hit lighting's own passes, the radiance cache's stage, the
+    // atlas's light format, its encode, groups and stages, the scene stage's hardware twin, the
+    // meshes' fields stage, the hit shading's own passes, the probe cache's stage, the
     // accumulation and the last filter, and the see-through surfaces drawn by rays. What the
-    // lighting, the screen probes, the forward programs and the debug views read of a view's
+    // lighting, the view probes, the forward programs and the debug views read of a view's
     // reflection whatever the trace does is no part of it (`lighting/reflections/`: the view, its
     // target, lit image, front layer, grids and the trace's state, the march's, sample's, reach's
     // and resolve's texts).
@@ -161,12 +161,12 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
   {
     // The light that bounces, fetched with its family (`modules/bounce/bounceCode.ts`) as a
     // session's preparation starts where an image would run it: the probes and their pool, the
-    // radiance cache and its hit lighting, the screen probes' kernels, passes and views, the
-    // irradiance field, the reservoir gather, the translucency volume's making and its own cache,
+    // probe cache and its hit shading, the view probes' kernels, passes and views, the
+    // diffuse grid, the resampled gather, the translucent light volume's making and its own cache,
     // and their programs. What the lighting, the blends, the fog, the reflections and the debug views
     // read of it whatever it does is no part of it (`lighting/bounce/`: the settings, the rules of
     // what casts, the marks' shapes, the words the lighting reads and the sky light's stand-in, the
-    // screen probes' store and stand-ins, the holds' releases; `lighting/translucencyGi/`: the
+    // view probes' store and stand-ins, the holds' releases; `lighting/translucentBounce/`: the
     // volume's texture or its stand-in, its layout, settings and read texts).
     name: 'the light that bounces',
     under: ['sdk-browser/src/modules/bounce/'],
@@ -187,7 +187,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     // What the lighting, the blends, the water, the strands and the debug views read of them
     // whatever they draw is no part of them (`lighting/shadows/`: the gates, the maps' settings,
     // layouts, bytes and texts, the masks' formats, the casters of the per-object shadows, the held
-    // states' releases; `lighting/capsuleShadows/`, `lighting/contactShadow/`).
+    // states' releases; `lighting/bodyShadows/`, `lighting/contactShadow/`).
     name: 'the shadows',
     under: ['sdk-browser/src/modules/shadows/'],
     // Their row of the pass slots, the fetch of their code and the reading of it once its family

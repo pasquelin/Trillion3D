@@ -84,9 +84,9 @@ test('the view uniform holds the unprojection, the eye, the rectangle, the expos
 })
 
 test('a graph that reads two sparse volumes gets a binding set for each, and the transmittance cache has its pass', async () => {
-  const { HETEROGENEOUS_VOLUME_SHADERS } =
-    await import('../../gpu/core/engineShaders.heterogeneousVolumes.fixture.ts')
-  const text = HETEROGENEOUS_VOLUME_SHADERS.HETEROGENEOUS_VOLUME
+  const { DENSITY_VOLUME_SHADERS } =
+    await import('../../gpu/core/engineShaders.densityVolumes.fixture.ts')
+  const text = DENSITY_VOLUME_SHADERS.DENSITY_VOLUME
   assert.match(text, /var svtPageTable0:texture_3d<u32>/)
   assert.match(text, /var svtPageTable1:texture_3d<u32>/)
   assert.doesNotMatch(text, /svtPageTable2/)
@@ -96,17 +96,17 @@ test('a graph that reads two sparse volumes gets a binding set for each, and the
 })
 
 test('no two bindings of a program share a number, with the holdout and the sparse volumes bound', async () => {
-  const { HETEROGENEOUS_VOLUME_SHADERS } =
-    await import('../../gpu/core/engineShaders.heterogeneousVolumes.fixture.ts')
-  for (const name of ['HETEROGENEOUS_VOLUME', 'HETEROGENEOUS_VOLUME_HOLDOUT']) {
+  const { DENSITY_VOLUME_SHADERS } =
+    await import('../../gpu/core/engineShaders.densityVolumes.fixture.ts')
+  for (const name of ['DENSITY_VOLUME', 'DENSITY_VOLUME_HOLDOUT']) {
     const bindings = [
-      ...HETEROGENEOUS_VOLUME_SHADERS[name].matchAll(/@group\((\d+)\) @binding\((\d+)\)/g),
+      ...DENSITY_VOLUME_SHADERS[name].matchAll(/@group\((\d+)\) @binding\((\d+)\)/g),
     ].map((m) => `${m[1]}:${m[2]}`)
     assert.equal(new Set(bindings).size, bindings.length, `${name} binds a number twice`)
   }
   assert.match(
-    HETEROGENEOUS_VOLUME_SHADERS.HETEROGENEOUS_VOLUME_HOLDOUT,
+    DENSITY_VOLUME_SHADERS.DENSITY_VOLUME_HOLDOUT,
     /var holdout:texture_storage_2d<r32float,read_write>/,
   )
-  assert.doesNotMatch(HETEROGENEOUS_VOLUME_SHADERS.HETEROGENEOUS_VOLUME, /var holdout:/)
+  assert.doesNotMatch(DENSITY_VOLUME_SHADERS.DENSITY_VOLUME, /var holdout:/)
 })

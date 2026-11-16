@@ -12,13 +12,13 @@ import { drawnWorldRoots } from '../geometry/hlod/drawnChain.ts'
 import { isCancelled, pixelRatioOf } from './engine/common.ts'
 import { resolvedFamilies } from './engine/familySettings.ts'
 import { readDistanceFields } from '../lighting/distanceField/fieldsLoad.ts'
-import { readMeshCards } from '../lighting/surfaceCache/cardsLoad.ts'
+import { readMeshImprints } from '../lighting/surfaceAtlas/imprintsLoad.ts'
 import { rayTracingReader } from '../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import { hairStrandsReader } from '../modules/hair/file/engine.ts'
-import { lightmapAtOpen, volumetricLightmapReader } from '../modules/bakedLight/file/engine.ts'
+import { lightmapAtOpen, bakedLightVolumeReader } from '../modules/bakedLight/file/engine.ts'
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
-import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
+import type { MeshField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshImprints } from '../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import {
   createSceneLightStore,
   type SceneLightStore,
@@ -26,9 +26,9 @@ import {
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { createSceneDecalStore } from '../../../sdk-core/src/scene/decal/store.ts'
 import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/planarReflection/store.ts'
-import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/localFog/store.ts'
-import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
-import { createSceneHeterogeneousVolumeStore } from '../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+import { createSceneLocalFogStore } from '../../../sdk-core/src/scene/fogSphere/store.ts'
+import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
+import { createSceneDensityVolumeStore } from '../../../sdk-core/src/scene/densityVolume/store.ts'
 import { sparseVolumesReader } from '../modules/volumes/file/engine.ts'
 import { dagWarningsDiagnostic } from '../../../sdk-core/src/contracts/dagWarnings.ts'
 import { createTextureCaches, type TextureCache } from '../materials/texture/textureCaches.ts'
@@ -65,7 +65,7 @@ type Inputs = {
 }
 
 /** One light store per session, one of the objects voxelised into the fog's volume
- *  (`sceneVolumes`), one of the decals (`sceneDecals`) and one of the local fog volumes
+ *  (`sceneVolumes`), one of the decals (`sceneDecals`) and one of the fog spheres
  *  (`sceneLocalFog`): the engine reads them and the
  *  host writes them, with the page's own lights (`declare`) and those the
  *  source file carried declared before the engine: the `auto` view knows from its first frame
@@ -106,9 +106,9 @@ async function sessionLights(
     sceneVolumes: createSceneFogVolumeStore(),
     sceneDecals: createSceneDecalStore(),
     sceneLocalFog: createSceneLocalFogStore(),
-    sceneReflectionCapture: createSceneReflectionCaptureStore(),
+    sceneCubeCapture: createSceneCubeCaptureStore(),
     scenePlanarReflection: createScenePlanarReflectionStore(),
-    sceneHeterogeneousVolumes: createSceneHeterogeneousVolumeStore(),
+    sceneDensityVolumes: createSceneDensityVolumeStore(),
   }
 }
 
@@ -168,7 +168,7 @@ function optionContext(session: ExplorerSession) {
 /** What the context holds of the scene's lightmap: its reader, and what the session opened with. */
 type LightmapContext = Pick<
   EngineContext,
-  'volumetricLightmapFile' | 'volumetricLightmapData' | 'readVolumetricLightmapCell'
+  'bakedLightVolumeFile' | 'bakedLightVolumeData' | 'readBakedLightVolumeCell'
 >
 
 /** The context the engine is built on: the scene, the readers of the cache, the session's lights. */
@@ -176,8 +176,8 @@ function engineContext(
   session: ExplorerSession,
   inputs: Inputs,
   lights: Awaited<ReturnType<typeof sessionLights>>,
-  distanceFields: MeshDistanceField[] | undefined,
-  meshCards: MeshCards[] | undefined,
+  distanceFields: MeshField[] | undefined,
+  meshImprints: MeshImprints[] | undefined,
   lightmap: LightmapContext,
 ): EngineContext {
   const { canvas, metadata, signal, diagnosticChannel, diagnose } = session
@@ -220,7 +220,7 @@ function engineContext(
     textureCaches,
     ...lights,
     distanceFields,
-    meshCards,
+    meshImprints,
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
     sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
@@ -274,31 +274,31 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const { indices, streamer, preload } = inputs.pageSources
   const { readRange } = inputs.pageSources.pageCache
   // The lights the source declared, the sidecars the cache carries — the meshes' distance fields
-  // and cards, none for a cache whose meshes built none — and the scene's baked indirect light,
+  // and imprints, none for a cache whose meshes built none — and the scene's baked indirect light,
   // none for a cache whose job baked none nor while the baked light module is off: read together,
   // none waiting on another. One that fails stops the others' reads.
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
-  const file = volumetricLightmapReader(
+  const file = bakedLightVolumeReader(
     session.metadata,
     inputs.base,
     reading,
     unmetered,
     readRange,
   )
-  const [lights, distanceFields, meshCards, read] = await Promise.all([
+  const [lights, distanceFields, meshImprints, read] = await Promise.all([
     sessionLights(session, inputs.base, inputs.lights),
     readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
-    readMeshCards(session.metadata, inputs.base, reading, unmetered),
+    readMeshImprints(session.metadata, inputs.base, reading, unmetered),
     lightmapAtOpen(session.options, file),
   ]).catch((error) => {
     failed.abort(error)
     throw error
   })
-  const context = engineContext(session, inputs, lights, distanceFields, meshCards, {
-    volumetricLightmapFile: file,
-    volumetricLightmapData: read?.data,
-    readVolumetricLightmapCell: read?.readCell,
+  const context = engineContext(session, inputs, lights, distanceFields, meshImprints, {
+    bakedLightVolumeFile: file,
+    bakedLightVolumeData: read?.data,
+    readBakedLightVolumeCell: read?.readCell,
   })
   const engine = inputs.factory(context)
   await prepareEngine(session, engine)

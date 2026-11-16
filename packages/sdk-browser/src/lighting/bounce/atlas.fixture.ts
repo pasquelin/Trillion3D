@@ -2,7 +2,7 @@
 // layer by layer, and the `textureLoad` and `textureStore` the kernels call on it.
 import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { TABLE_WIDTH, tableExtent } from './atlas.ts'
 
 /** A simulated atlas: its extent and its texels, row by row, layer by layer. */
@@ -41,7 +41,7 @@ export const CORNER_CELLS = Array.from({ length: 8 }, (_, k) => [k & 1, (k >> 1)
 
 /** The levels' uniform a world of one level (`cells` a side, one metre a cell, its lowest cell `-cells / 2`) puts in the shaders' scope. */
 export const oneLevel = (cells = 48) => ({
-  reach: [200, SCREEN_PROBE_CONSTANTS.radianceProbeMinTraceScale, 1, 1],
+  reach: [200, VIEW_PROBE_CONSTANTS.radianceProbeMinTraceScale, 1, 1],
   counts: [cells, 1, cells ** 3, BOUNCE_SETTINGS.probePool],
   levels: [{ base: [-cells / 2, -cells / 2, -cells / 2], spacing: 1 }],
   forward: [0, 0, 0, 0],

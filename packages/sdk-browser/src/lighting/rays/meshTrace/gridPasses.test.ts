@@ -3,9 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import {
-  MESH_DISTANCE_FIELD_TRACE_RULES,
-  resolveMeshDistanceFieldTrace,
-} from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+  MESH_FIELD_TRACE_RULES,
+  resolveMeshFieldTrace,
+} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { resourcesOn } from './bindResources.fixture.ts'
@@ -15,7 +15,7 @@ import { gridCellBytes } from './layout.ts'
 import { encodeMeshGrid, type MeshGridHeld, type MeshGridInputs } from './gridPasses.ts'
 
 const settings = () =>
-  resolveMeshDistanceFieldTrace(resolveSettings(MESH_DISTANCE_FIELD_TRACE_RULES, {}))
+  resolveMeshFieldTrace(resolveSettings(MESH_FIELD_TRACE_RULES, {}))
 
 /** A device with room, the grid's inputs over an image of `view` pixels in a target of 256, and a reader of its programs. */
 function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
@@ -66,7 +66,7 @@ async function encoded(
   return lists
 }
 
-test('the screen probes and the reflections of an image share one cull, each with its own reading of the settings', async () => {
+test('the view probes and the reflections of an image share one cull, each with its own reading of the settings', async () => {
   const made = grid()
   const { gpu, device, held, inputs } = made
   const lists = await encoded(made, device.createCommandEncoder())

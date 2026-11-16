@@ -4,8 +4,8 @@ A world hears its scene through its listener (`world.listener`): sounds placed o
 (`object.sound`), placed by the engine at each drawn frame round the listener's camera or node, faded
 by their attenuation, muffled by what stands between them and the listener, mixed by their class and
 the audio volumes they stand in, and held, paced and sought on the world's sound clock. It is the
-reference editor's audio engine (`UAudioComponent`, `FSoundAttenuationSettings`, `USoundConcurrency`,
-`AAudioVolume`) on the Web Audio API.
+reference editor's audio engine (
+) on the Web Audio API.
 
 **Nothing of it runs before a world plays a sound.** The listener and the two node classes are all
 the CDN core holds; the audio family (`modules/audio/audioCode.ts`) is a chunk of its own, fetched
@@ -154,7 +154,7 @@ multiplying the clock's; `time` is the world's sound clock, the audio hardware's
 world's first sound, times both paces, still while either is paused — a pause or a pace set before
 that first sound included.
 
-**A sequencer track drives a `Sound` as its voice**, made with `autoplay: false` on the node the track
+**A sequence player track drives a `Sound` as its voice**, made with `autoplay: false` on the node the track
 binds (or on the scene with `attenuation: null` for a 2D sound):
 
 | Track does | Call | What the engine does |

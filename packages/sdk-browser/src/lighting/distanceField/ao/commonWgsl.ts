@@ -18,7 +18,7 @@ import { DFAO_BINDING, DFAO_PARAMS } from './layout.ts'
 export const DFAO_FAR_CM = 65500
 
 /**
- * WHAT EVERY PASS OF THE DISTANCE-FIELD OCCLUSION DECLARES: its uniform (`dfao`, `DFAO_PARAMS`), and the geometry
+ * WHAT EVERY PASS OF THE FIELD-SKY OCCLUSION DECLARES: its uniform (`dfao`, `DFAO_PARAMS`), and the geometry
  * they share — the order the steps of a cone are spaced in, the frame a surface's cones are turned into, the place
  * of a cone-grid cell on the screen and in the grid, the device depth of a distance in metres, the
  * distance from a point to a box.

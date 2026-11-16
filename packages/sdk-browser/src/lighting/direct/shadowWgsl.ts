@@ -1,44 +1,44 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   forwardPool,
-  vsmBindingsLabel,
-  vsmTraceBindingsLabel,
-  type VsmConsumerBindings,
-  type VsmMaskReadBindings,
-  type VsmTraceBindings,
+  pagedShadowBindingsLabel,
+  pagedShadowTraceBindingsLabel,
+  type PagedShadowConsumerBindings,
+  type PagedShadowMaskReadBindings,
+  type PagedShadowTraceBindings,
 } from './shadowBindings.ts'
-import { vsmConsumerWgsl } from './vsmConsumerWgsl.ts'
-import { BLEND_TRACE_BINDINGS, BLEND_VSM_BINDINGS } from '../../gpu/bind/bindLayout.ts'
+import { pagedShadowConsumerWgsl } from './pagedShadowConsumerWgsl.ts'
+import { BLEND_TRACE_BINDINGS, BLEND_PAGED_SHADOW_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import {
-  VSM_NO_PIXEL_WGSL,
-  vsmFragmentSampleWgsl,
-  vsmFragmentTraceWgsl,
-  vsmMaskWgsl,
-  vsmTraceViewWgsl,
+  PAGED_SHADOW_NO_PIXEL_WGSL,
+  pagedShadowFragmentSampleWgsl,
+  pagedShadowFragmentTraceWgsl,
+  pagedShadowMaskWgsl,
+  pagedShadowTraceViewWgsl,
 } from './shadowTraceWgsl.ts'
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
-import { vsmSampleMapLocalWgsl } from '../shadows/vsm/sampleMapWgsl.ts'
+import { pagedShadowSampleMapLocalWgsl } from '../shadows/pagedShadow/sampleMapWgsl.ts'
 import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { VSM_TRACE_KINDS_BOTH, VSM_TRACE_KINDS_SUN } from '../shadows/vsm/trace/traceWgsl.ts'
+import { PAGED_SHADOW_TRACE_KINDS_BOTH, PAGED_SHADOW_TRACE_KINDS_SUN } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import {
   TRANSLUCENT_SHADOW_FLAG_SHIFT,
   TRANSLUCENT_SHADOW_MARK,
 } from '../../materials/surface/surfaceModelWord.ts'
 
 /**
- * The shadow read of every lit surface, through the virtual shadow maps (`../shadows/vsm/`): one
- * estimator, the receiver's trace (`vsmReceiverTraceWgsl`). A shadowed light's `params.y` is the rank of
- * its record in the frame's projection (`vsmView.lights`) and two flags (`shadowSliceOf`), −1 without a
- * shadow (`vsmEncode.ts`). The opaque lit passes read the trace the projection passes stored in the
- * frame's masks (`encodeVirtualShadowProjection`) at their own pixel (`vsmMaskPixel`, set by
- * `vsmMaskAt`): a sun its layer of the suns' mask, a local light its lane of the pixel's mask, or,
- * past the lanes the mask keeps, one sample of its own map (`vsmSampleMapLocal`), as the reference reads a
+ * The shadow read of every lit surface, through the paged shadow maps (`../shadows/pagedShadow/`): one
+ * estimator, the receiver's trace (`pagedShadowReceiverTraceWgsl`). A shadowed light's `params.y` is the rank of
+ * its record in the frame's projection (`pagedShadowView.lights`) and two flags (`shadowSliceOf`), −1 without a
+ * shadow (`pagedShadowEncode.ts`). The opaque lit passes read the trace the projection passes stored in the
+ * frame's masks (`encodeVirtualShadowProjection`) at their own pixel (`pagedShadowMaskPixel`, set by
+ * `pagedShadowMaskAt`): a sun its layer of the suns' mask, a local light its lane of the pixel's mask, or,
+ * past the lanes the mask keeps, one sample of its own map (`pagedShadowSampleMapLocal`), as the reference reads a
  * light its pixel's mask has no lane for. A translucent surface, which no mask holds, reads its own fragment on
  * the same view and maps, lit forward: by default one sample of the light's map
- * (`vsmSampleFactor`), its local lights unshadowed (the project switches
+ * (`pagedShadowSampleFactor`), its local lights unshadowed (the project switches
  * `shadowTranslucentQuality` and `shadowTranslucentLocalLights`, `TranslucentShadow`); at quality 1
- * the projection's full trace (`vsmTraceFactor`). A surface asks for more of its own — its local
+ * the projection's full trace (`pagedShadowTraceFactor`). A surface asks for more of its own — its local
  * lights' shadow, a trace of the local lights' or the sun's — by the marks its item's flags carry
  * (`translucentShadowBits`, `TRANSLUCENT_SHADOW_MARK`), the program holding the code of what any
  * surface of its scene asks (`TranslucentMaterialShadow`).
@@ -69,11 +69,11 @@ const blendReadWgsl = (sun: string, local: string, localAny: boolean, localShado
   const directional =
     differ || (localAny && !localShadows)
       ? `
- let directional=vsmView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL;`
+ let directional=pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL;`
       : ''
   const gate = !localAny
     ? `
- if(vsmView.lights[channel].kind!=LIGHT_KIND_DIRECTIONAL){return 1.0;}`
+ if(pagedShadowView.lights[channel].kind!=LIGHT_KIND_DIRECTIONAL){return 1.0;}`
     : localShadows
       ? ''
       : `
@@ -81,17 +81,17 @@ const blendReadWgsl = (sun: string, local: string, localAny: boolean, localShado
   const traced = differ ? `select(${local},${sun},directional)` : sun
   const read =
     traced === 'true'
-      ? '\n return vsmTraceFactor(channel,P,N);'
+      ? '\n return pagedShadowTraceFactor(channel,P,N);'
       : traced === 'false'
-        ? '\n return vsmSampleFactor(channel,P);'
-        : `\n if(${traced}){return vsmTraceFactor(channel,P,N);}\n return vsmSampleFactor(channel,P);`
-  return `\n let channel=shadowSliceRecord(slice);${directional}${gate}\n if(shadowSkipSun&&vsmView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL){return 1.0;}${read}`
+        ? '\n return pagedShadowSampleFactor(channel,P);'
+        : `\n if(${traced}){return pagedShadowTraceFactor(channel,P,N);}\n return pagedShadowSampleFactor(channel,P);`
+  return `\n let channel=shadowSliceRecord(slice);${directional}${gate}\n if(shadowSkipSun&&pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL){return 1.0;}${read}`
 }
 
 /** The shadow read of a blend pass: one sample or the trace of its fragment. */
 const blendShadowWgsl = (options: BlendShadowOptions) => {
   const {
-    vsm = BLEND_VSM_BINDINGS,
+    pagedShadow = BLEND_PAGED_SHADOW_BINDINGS,
     trace = BLEND_TRACE_BINDINGS,
     quality = TRANSLUCENT_SHADOW_DEFAULT.quality,
     localShadows = TRANSLUCENT_SHADOW_DEFAULT.localShadows,
@@ -106,8 +106,8 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   // program of no sun reads none.
   const localAny = localShadows || materials.local
   const kinds =
-    (options.kinds ?? VSM_TRACE_KINDS_BOTH) &
-    (localAny ? VSM_TRACE_KINDS_BOTH : VSM_TRACE_KINDS_SUN)
+    (options.kinds ?? PAGED_SHADOW_TRACE_KINDS_BOTH) &
+    (localAny ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
   // Whether each kind of light is read by the trace, as an expression of the fragment: always
   // where the project's switch says, where the surface's mark does, else never (one sample).
   const traceOf = (asks: boolean, mark: number) =>
@@ -115,9 +115,9 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   const sun = traceOf(materials.directionalTrace, TRANSLUCENT_SHADOW_MARK.directionalTrace)
   const local = traceOf(materials.localTrace, TRANSLUCENT_SHADOW_MARK.localTrace)
   const reads = localAny ? [sun, local] : [sun]
-  const label = `directShadowWgsl(${vsmBindingsLabel(vsm)}, ${vsmTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
+  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
   if (!kinds) {
-    return wgslBlock(label, [VSM_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)], '')
+    return wgslBlock(label, [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)], '')
   }
   const traces = reads.some((read) => read !== 'false')
   const samples = reads.some((read) => read !== 'true')
@@ -125,9 +125,9 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
     label,
     [
       SHADOW_SLICE_WGSL,
-      vsmConsumerWgsl(vsm),
-      ...(traces ? [vsmFragmentTraceWgsl(vsm.pool, trace, kinds, undefined, classic, edges)] : []),
-      ...(samples ? [vsmFragmentSampleWgsl(vsm.pool, trace.view, kinds, 0, !traces)] : []),
+      pagedShadowConsumerWgsl(pagedShadow),
+      ...(traces ? [pagedShadowFragmentTraceWgsl(pagedShadow.pool, trace, kinds, undefined, classic, edges)] : []),
+      ...(samples ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)] : []),
       shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked),
     ],
     '',
@@ -136,10 +136,10 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
 
 /**
  * The shadow read of the per-light draw (\`../deferred/perLightPassWgsl.ts\`): the program lights one shadowed local light at a time, and
- * the light's shadow is its layer of the screen mask (\`../../modules/shadows/vsm/projection/perLightPass.ts\`), the layer the light's record names
+ * the light's shadow is its layer of the screen mask (\`../../modules/shadows/pagedShadow/projection/perLightPass.ts\`), the layer the light's record names
  * (\`perLight.layer\`): the pixel's blue channel, the square root of the share, squared back. A light that casts none is lit whole, a
  * surface that faces away from the light unlit whatever the mask holds. The mask is at \`mask\` of group 0, read at the pixel
- * \`vsmMaskAt\` names.
+ * \`pagedShadowMaskAt\` names.
  */
 const perLightShadowWgsl = ({ mask, volumeShadow }: PerLightShadowOptions) =>
   wgslBlock(
@@ -147,41 +147,41 @@ const perLightShadowWgsl = ({ mask, volumeShadow }: PerLightShadowOptions) =>
     [
       ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
       shadowFactorWgsl(`
- let encoded=textureLoad(vsmPerLightMask,vsmMaskPixel,perLight.layer,0).z;
+ let encoded=textureLoad(pagedShadowPerLightMask,pagedShadowMaskPixel,perLight.layer,0).z;
  return encoded*encoded${volumeShadow === undefined ? '' : '*beerShadowMask(light,P)'};`),
     ],
-    `@group(0) @binding(${mask}) var vsmPerLightMask:texture_2d_array<f32>;
+    `@group(0) @binding(${mask}) var pagedShadowPerLightMask:texture_2d_array<f32>;
 /** The resolve's pixel: the mask is read there. */
-var<private> vsmMaskPixel:vec2i=vec2i(-1);
-fn vsmMaskAt(coord:vec2i){vsmMaskPixel=coord;}`,
+var<private> pagedShadowMaskPixel:vec2i=vec2i(-1);
+fn pagedShadowMaskAt(coord:vec2i){pagedShadowMaskPixel=coord;}`,
   )
 
 /** The shadow read of an opaque lit pass: the trace the projection stored in the frame's masks. */
 const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOptions) =>
   wgslBlock(
-    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${vsmBindingsLabel(fallback.vsm)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
+    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
     [
-      vsmMaskWgsl(sun, local, fallback?.lightGrid),
+      pagedShadowMaskWgsl(sun, local, fallback?.lightGrid),
       SHADOW_SLICE_WGSL,
       ...(local !== undefined && fallback
         ? [
-            vsmConsumerWgsl(fallback.vsm),
-            vsmTraceViewWgsl(fallback.view, VSM_TRACE_KINDS_BOTH),
-            vsmSampleMapLocalWgsl(forwardPool(fallback.vsm.pool)),
+            pagedShadowConsumerWgsl(fallback.pagedShadow),
+            pagedShadowTraceViewWgsl(fallback.view, PAGED_SHADOW_TRACE_KINDS_BOTH),
+            pagedShadowSampleMapLocalWgsl(forwardPool(fallback.pagedShadow.pool)),
           ]
         : []),
       ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
       shadowFactorWgsl(
         volumeShadow === undefined
           ? `
- if(shadowSliceIsSun(slice)){return vsmSunFactor(shadowSliceRecord(slice));}${
-   local === undefined ? '\n return 1.0;' : '\n return vsmLocalFactor(slice,P);'
+ if(shadowSliceIsSun(slice)){return pagedShadowSunFactor(shadowSliceRecord(slice));}${
+   local === undefined ? '\n return 1.0;' : '\n return pagedShadowLocalFactor(slice,P);'
  }`
-          : // The share of the light times the transmittance of the volumes toward it (HeterogeneousVolumesShadowMask.usf).
+          : // The share of the light times the transmittance of the volumes toward it (DensityVolumesShadowMask.usf).
             `
  var share=1.0;
- if(shadowSliceIsSun(slice)){share=vsmSunFactor(shadowSliceRecord(slice));}${
-   local === undefined ? '' : '\n else{share=vsmLocalFactor(slice,P);}'
+ if(shadowSliceIsSun(slice)){share=pagedShadowSunFactor(shadowSliceRecord(slice));}${
+   local === undefined ? '' : '\n else{share=pagedShadowLocalFactor(slice,P);}'
  }
  return share*beerShadowMask(light,P);`,
       ),
@@ -227,7 +227,7 @@ export type TranslucentShadow = {
   /** What the surfaces of the scene ask past the switches: the code the program holds. */
   materials?: TranslucentMaterialShadow
   /** The binding of the pool's edge bounds, where the programs' layout holds them (`grantsShadowEdges`,
-   *  `../../blend/groupLayouts.ts`): the trace answers a window from them before its taps (`vsmFragmentTraceWgsl`). */
+   *  `../../blend/groupLayouts.ts`): the trace answers a window from them before its taps (`pagedShadowFragmentTraceWgsl`). */
   edges?: number
 }
 
@@ -279,7 +279,7 @@ export const translucentShadowLabel = (read?: TranslucentShadow) =>
     : ''
 
 /** What a shadow read takes (`directShadowWgsl`): the pass kind — a mask read at the binding of the
- *  mask array, or a blend pass's trace with the virtual shadow maps' bindings, its trace bindings
+ *  mask array, or a blend pass's trace with the paged shadow maps' bindings, its trace bindings
  *  and the kinds it traces. */
 type DirectShadowOptions = BlendShadowOptions | MaskShadowOptions | PerLightShadowOptions
 
@@ -287,15 +287,15 @@ type PerLightShadowOptions = {
   pass: 'perLight'
   /** The binding of the per-light mask, an array a layer a light. */
   mask: number
-  /** Where the shadows the heterogeneous volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
+  /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
   volumeShadow?: number
 }
 
 type BlendShadowOptions = {
   pass?: 'blend'
-  vsm?: VsmConsumerBindings
-  trace?: VsmTraceBindings
-  /** The light kinds the fragments trace (`vsmTraceKindsOf`), both unless given. */
+  pagedShadow?: PagedShadowConsumerBindings
+  trace?: PagedShadowTraceBindings
+  /** The light kinds the fragments trace (`pagedShadowTraceKindsOf`), both unless given. */
   kinds?: number
   /** One sample (0) or the full trace (past 0): `TRANSLUCENT_SHADOW_DEFAULT`'s unless given. */
   quality?: number
@@ -315,14 +315,14 @@ type MaskShadowOptions = {
   sun: number
   /** The local lights' mask, where the pass walks local lights. */
   local?: number
-  /** Where the shadows the heterogeneous volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
+  /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
   volumeShadow?: number
   /** Where the shadowed lights' grid and the maps a light past the mask's lanes is read from are bound
    *  (`local` needs them). */
-  fallback?: VsmMaskReadBindings
+  fallback?: PagedShadowMaskReadBindings
 }
 
-/** The shadow read of a light at a point of a volume (the fog's, a heterogeneous volume's): one sample of the light's virtual shadow map,
+/** The shadow read of a light at a point of a volume (the fog's, a density volume's): one sample of the light's paged shadow map,
  *  the sun's or a local light's, from the bindings `at` of the volume's program. */
 export const volumeShadowWgsl = (at: {
   readonly pageTable: number
@@ -332,7 +332,7 @@ export const volumeShadowWgsl = (at: {
   readonly shadowView: number
 }) =>
   directShadowWgsl({
-    vsm: {
+    pagedShadow: {
       pageTable: at.pageTable,
       projectionData: at.projectionData,
       uniforms: at.shadowUniforms,
@@ -341,5 +341,5 @@ export const volumeShadowWgsl = (at: {
     trace: { view: at.shadowView, noise: 0 },
     quality: 0,
     localShadows: true,
-    kinds: VSM_TRACE_KINDS_BOTH,
+    kinds: PAGED_SHADOW_TRACE_KINDS_BOTH,
   })

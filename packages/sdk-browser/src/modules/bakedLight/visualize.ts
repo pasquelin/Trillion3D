@@ -1,9 +1,9 @@
 import { writeDividedVector3 } from '../../../../math/src/vector/vector.ts'
 import { matrixAtRenderOrigin } from '../../../../math/src/projection/renderOrigin.ts'
 import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { VOLUMETRIC_LIGHTMAP_RULES } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
+import { BAKED_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/bakedLightVolumeOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { BAKED_LIGHT_VOLUME_VISUALIZE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
@@ -21,11 +21,11 @@ import {
 } from '../../lighting/debugSpheres.ts'
 import { LIGHTING_ONLY_BRIGHTNESS } from '../../lighting/direct/litViewWgsl.ts'
 import { lightViewCode } from '../../visibility/shader/shadeMode.ts'
-import { volumetricLightmapLayoutEntries } from '../../lighting/volumetricLightmap/textures.ts'
+import { bakedLightVolumeLayoutEntries } from '../../lighting/bakedLightVolume/textures.ts'
 import { VLM_VISUALIZE_WGSL, visualizeInstances, visualizeQuadIndices } from './visualizeWgsl.ts'
-import { disposeVolumetricLightmapVisualize, visualizeStateOf } from './visualizeState.ts'
+import { disposeBakedLightVolumeVisualize, visualizeStateOf } from './visualizeState.ts'
 
-const read = contextReader(VOLUMETRIC_LIGHTMAP_RULES)
+const read = contextReader(BAKED_LIGHT_VOLUME_RULES)
 /** The grey of the spheres: a surface of the scene's average reflectance, or the brightness the lighting view gives every surface. */
 const SPHERE_ALBEDO = 0.18
 const LIGHTING_ONLY_ALBEDO = Number(LIGHTING_ONLY_BRIGHTNESS)
@@ -41,12 +41,12 @@ const spheres = oncePerDevice((device: GPUDevice) => {
     entries: [{ binding: 0, visibility: stages, buffer: { type: 'uniform' } }],
   })
   const lightmap = device.createBindGroupLayout({
-    entries: volumetricLightmapLayoutEntries(0, stages),
+    entries: bakedLightVolumeLayoutEntries(0, stages),
   })
   const pipeline = askSpheresPipeline(device, {
-    label: VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS,
+    label: BAKED_LIGHT_VOLUME_VISUALIZE_PASS,
     module: device.createShaderModule({
-      label: VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS,
+      label: BAKED_LIGHT_VOLUME_VISUALIZE_PASS,
       code: VLM_VISUALIZE_WGSL,
     }),
     vertex: 'vlmVisualizeVs',
@@ -56,7 +56,7 @@ const spheres = oncePerDevice((device: GPUDevice) => {
   })
   const indices = visualizeQuadIndices()
   const indexBuffer = device.createBuffer({
-    label: `${VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS} quads`,
+    label: `${BAKED_LIGHT_VOLUME_VISUALIZE_PASS} quads`,
     size: indices.byteLength,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   })
@@ -66,7 +66,7 @@ const spheres = oncePerDevice((device: GPUDevice) => {
 
 const RENDER_MATRIX = new Float64Array(16)
 /** The spheres' pass, its base colour and words written over at each image. */
-const PASS = createSpheresPass(VOLUMETRIC_LIGHTMAP_VISUALIZE_PASS, 2)
+const PASS = createSpheresPass(BAKED_LIGHT_VOLUME_VISUALIZE_PASS, 2)
 
 /** The samples a side of `brickSize` cells on each of the indirection's sides holds. */
 function cellsOf(indirectionSize: ArrayLike<number>, brickSize: number) {
@@ -77,30 +77,30 @@ function cellsOf(indirectionSize: ArrayLike<number>, brickSize: number) {
 }
 
 /**
- * THE SAMPLES OF THE VOLUMETRIC LIGHTMAP (`volumetricLightmapVisualize`, `volumetricLightmapVisualizeRadiusScale`,
- * `volumetricLightmapVisualizeMinScreenFraction`): the sphere of every sample of the finest density (eight quads an instance, drawn indexed), lit by the harmonics the lightmap
+ * THE SAMPLES OF THE BAKED LIGHT VOLUME (`bakedLightVolumeVisualize`, `bakedLightVolumeVisualizeRadiusScale`,
+ * `bakedLightVolumeVisualizeMinScreenFraction`): the sphere of every sample of the finest density (eight quads an instance, drawn indexed), lit by the harmonics the lightmap
  * stores there, drawn as unlit surfaces right after the opaque resolve — before the velocity, the tile classification and the lighting —: the fragment writes its colour in the
  * base layer and the unlit flag in the words of the surfaces, with the scene's depth tested and written, so the lighting, the subsurface scattering, the velocity and the fog treat the
  * spheres as any unlit surface. Nothing is drawn, and nothing is held, while it is not asked, the scene has no
- * lightmap or the `volumetricLightmap` setting is off.
+ * lightmap or the `bakedLightVolume` setting is off.
  */
-export function encodeVolumetricLightmapVisualize(
+export function encodeBakedLightVolumeVisualize(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
   const { gpu } = rt
-  const lightmap = rt.volumetricLightmap?.gpu
+  const lightmap = rt.bakedLightVolume?.gpu
   if (
-    !read(rt, 'volumetricLightmapVisualize') ||
-    !read(rt, 'volumetricLightmap') ||
+    !read(rt, 'bakedLightVolumeVisualize') ||
+    !read(rt, 'bakedLightVolume') ||
     !lightmap ||
     !gpu.surfaces ||
     !gpu.depthView
   )
     // Mid-encode: an image still open may name the viewer's block, retired with it.
-    return disposeVolumetricLightmapVisualize(rt, device)
+    return disposeBakedLightVolumeVisualize(rt, device)
   const { viewer, lightmap: lightmapLayout, pipeline, indexBuffer, indexCount } = spheres(device)
   if (!chainReady(pipeline)) return
   const { data } = lightmap
@@ -115,8 +115,8 @@ export function encodeVolumetricLightmapVisualize(
   writeDividedVector3(staged, 20, cam.world[0]!, cam.world[1]!, cam.world[2]!)
   staged[23] = cam.projection[0]!
   writeDividedVector3(staged, 24, cam.world[4]!, cam.world[5]!, cam.world[6]!)
-  staged[27] = read(rt, 'volumetricLightmapVisualizeRadiusScale')
-  staged[28] = read(rt, 'volumetricLightmapVisualizeMinScreenFraction')
+  staged[27] = read(rt, 'bakedLightVolumeVisualizeRadiusScale')
+  staged[28] = read(rt, 'bakedLightVolumeVisualizeMinScreenFraction')
   staged[29] =
     lightViewCode(rt.run.diagnostic) === LIGHTING_VIEW ? LIGHTING_ONLY_ALBEDO : SPHERE_ALBEDO
   state.block.send()

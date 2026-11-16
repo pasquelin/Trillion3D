@@ -3,8 +3,7 @@
 // may be absent, and each view's own choice (`./wanted.ts`), which the view's encoder, standing
 // with the owner of what it shows, reads through this door. Their code — the views drawn over the
 // composed image that belong to no module behind a row of its own: the shadow maps' statistics and
-// casters, the sorted translucency's figures, the clouds' maps, the light grid, the translucency
-// volume's table, the global field's page statistics, the two atlases and the surface cache's
+// casters, the sorted translucency's figures, the clouds' maps, the light grid, the translucent light volume's table, the global field's page statistics, the two atlases and the surface atlas's
 // views — is the `debugViews` family's (`./debugViewsCode.ts`), fetched by the first image that
 // asks one while the instruments module runs: off, the row wants none (`debugViewsDrawn`,
 // `./world/engine.ts`, the module's word).
@@ -23,8 +22,8 @@ export {
   sceneVisualizeTraced,
   shadowCastersAsked,
   shownClipmapStats,
-  surfaceCacheViewsAsked,
-  translucencyVolumeTableAsked,
+  surfaceAtlasViewsAsked,
+  translucentLightVolumeTableAsked,
 } from './wanted.ts'
 
 /** The debug views' row of the pass slots: drawn at the `overImageLate` point alone, over the

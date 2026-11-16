@@ -1,4 +1,4 @@
-// THE SINGLE-LAYER WATER'S CODE, the `water` family (`session/host/families.ts`): its passes,
+// THE THIN WATER'S CODE, the `water` family (`session/host/families.ts`): its passes,
 // encoded at the pass slots' points — its depth among the layers the sun's page marking reads
 // (`markedLayers`), then its copies, tiles, shading, sun and composite within the transparents,
 // before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the

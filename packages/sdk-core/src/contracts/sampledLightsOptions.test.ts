@@ -14,13 +14,13 @@ test('the sampled lighting is off by default, every other setting at the referen
   assert.equal(values.sampledLightsDirectionalFraction, 0.5)
   assert.equal(values.sampledLightsDirectionalMinClampWeight, 0.01)
   assert.equal(values.sampledLightsMergeRays, true)
-  assert.equal(values.sampledLightsVsmMarkPages, true)
+  assert.equal(values.sampledLightsPagedShadowMarkPages, true)
   assert.equal(values.sampledLightsTemporalMinFrames, 4)
   assert.equal(values.sampledLightsTemporalMaxFrames, 12)
   assert.equal(values.sampledLightsTemporalClampScale, 1)
   assert.equal(values.sampledLightsSpatial, true)
   assert.equal(values.sampledLightsPowerDelta, true)
-  assert.equal(values.sampledLightsPowerDeltaLightFunctions, false)
+  assert.equal(values.sampledLightsPowerDeltaLightPatterns, false)
   assert.equal(values.sampledLightsSpatialRadius, 8)
   assert.equal(values.sampledLightsSpatialSamples, 4)
   assert.equal(values.sampledLightsSpatialHistoryDeviation, 0.15)
@@ -52,8 +52,8 @@ test('each setting takes what its rule says, and nothing else', () => {
   assert.equal(resolveSetting(rules.sampledLights, true), true)
   assert.throws(() => resolveSetting(rules.sampledLights, 1 as never), /true or false/)
   assert.equal(
-    resolveSetting(rules.sampledLightsShadowMethod, 'virtualShadowMap'),
-    'virtualShadowMap',
+    resolveSetting(rules.sampledLightsShadowMethod, 'pagedShadowMap'),
+    'pagedShadowMap',
   )
   assert.throws(
     () => resolveSetting(rules.sampledLightsShadowMethod, 'other' as never),

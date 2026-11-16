@@ -33,7 +33,7 @@ export type BlendGpuItem = {
   /** The material transmits: its layer is lit and composed as a thin translucent layer, and it
    *  distorts what lies behind it (`./transmission/transmitWgsl.ts`). */
   transmissive?: boolean
-  /** The material is single-layer water: drawn by the water pass, over the scene without it (`../modules/water/`). */
+  /** The material is thin water: drawn by the water pass, over the scene without it (`../modules/water/`). */
   water?: boolean
   /** Its surface carries an anisotropic or clear-coat lobe, set with its record
    *  (`refreshBlendScene`): what every lobe switch of the transparent passes is derived from. */
@@ -173,7 +173,7 @@ function translucentState() {
      *  (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself with no pose moved, wherever a
      *  deformation or an offset that reads a clock moves (`layerMovers`). Set with the records. */
     unposed: false,
-    /** An item's object is in a lighting channel set other than the default's (`ITEM_NEEDS.channelled`): the
+    /** An item's object is in a light group set other than the default's (`ITEM_NEEDS.channelled`): the
      *  translucent lights hold the test of the channels (`ContractKey.channelless`). Set with the records. */
     channelled: false,
     /** The passes of the image the items' surfaces are drawn in, as a set of `translucencyPassBit`s:
@@ -192,7 +192,7 @@ function translucentState() {
     frontOutputs: 0 as FrontOutputs,
     /** Whether an item is lit by the sampled lighting of the nearest translucent layer (`blendFrontLit`): any lit, non-medium model. Set with the records. */
     frontLit: false,
-    /** The single-layer water pass's targets, made at the first image that draws it
+    /** The thin water pass's targets, made at the first image that draws it
      *  (`../modules/water/waterTargets.ts`). */
     waterTargets: undefined as WaterTargets | undefined,
     /** The water's exclusion volumes' table, made at the first pass that cuts a water surface by it

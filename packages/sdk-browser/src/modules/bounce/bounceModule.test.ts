@@ -1,10 +1,10 @@
-// The light that bounces is a module, on by default, a switch over the `bounce` switch and the screen
+// The light that bounces is a module, on by default, a switch over the `bounce` switch and the view
 // probes' settings: a world that says nothing bounces as it always did — the code fetched as the
 // preparation starts, the probes rigged at the first image with a lamp —, and the host's word still
 // decides while the module runs. Off, the session's word on the bounce reads off (`wanted`, the
 // module's word read live) — the image of `bounce: false` —, the row wants no image and the code is
 // called by none; the stop gives back what `bounce: false` keeps — the probes and their caches, the
-// screen probes —, through the retire list, destroyed at once outside a frame. A turn of the word is
+// view probes —, through the retire list, destroyed at once outside a frame. A turn of the word is
 // told to the world (`turned`, which a world binds to its open session's release and image,
 // `slotTurned`), and a session opened while the module is off is told so, as a stop is, fetches no
 // code and bounces nothing. Turned on after the first image, the images are drawn as the module off's
@@ -22,13 +22,13 @@ import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { createBounceGate } from './world/engine.ts'
 import { BOUNCE_SLOT, bounceCode } from './engine.ts'
 import { bouncedWorld, held, holdCompile, untilRigged } from './bouncedWorld.fixture.ts'
-import { releaseReservoirGather } from './reservoirGather/frame.ts'
+import { releaseResampledGather } from './resampledGather/frame.ts'
 
-test("the bounce module is on by default, with no part; the translucency volume's settings are its own, the screen probes' no module's", () => {
+test("the bounce module is on by default, with no part; the translucent light volume's settings are its own, the view probes' no module's", () => {
   const { name, enabledByDefault, requires, parts } = BOUNCE_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['bounce', true, [], []])
-  const { translucencyGi, indirectLight } = MODULE_SETTING_FAMILIES
-  assert.deepEqual([translucencyGi, indirectLight], ['bounce', undefined])
+  const { translucentBounce, indirectLight } = MODULE_SETTING_FAMILIES
+  assert.deepEqual([translucentBounce, indirectLight], ['bounce', undefined])
 })
 
 test("the bounce's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {
@@ -170,7 +170,7 @@ test("the session's close gives back the probes and their caches through the bou
   session.backend.dispose()
   assert.equal(held(session).resources, 0, 'all given back')
   const destroyed = session.gpu.destroyed.filter(({ label }) =>
-    /bounce|radiance cache/.test(label ?? ''),
+    /bounce|probe cache/.test(label ?? ''),
   )
   assert.equal(new Set(destroyed).size, destroyed.length, 'none destroyed twice')
 })
@@ -178,8 +178,8 @@ test("the session's close gives back the probes and their caches through the bou
 test("the stop gives back the reservoirs' gather of a view they gather", async (t) => {
   const world = bouncedWorld(t, {
     finalGatherMethod: 'reservoirs',
-    screenProbeSceneTraces: true,
-    screenProbeHardwareRayTracing: true,
+    viewProbeSceneTraces: true,
+    viewProbeHardwareRayTracing: true,
   })
   const session = world.open()
   world.served.open()
@@ -187,8 +187,8 @@ test("the stop gives back the reservoirs' gather of a view they gather", async (
   await untilRigged(session)
   await settleImages(session, 2)
   const gathering = held(session)
-  // No screen probe cast: the reservoirs gather the bounced image's pixels in their place.
+  // No view probe cast: the reservoirs gather the bounced image's pixels in their place.
   assert.deepEqual([gathering.wanted, gathering.screen], [true, false], 'the reservoirs gather')
   world.modules.page.set('bounce', false)
-  assert.equal(releaseReservoirGather(session.rt.gpu), false, 'none left: the stop gave it back')
+  assert.equal(releaseResampledGather(session.rt.gpu), false, 'none left: the stop gave it back')
 })

@@ -19,7 +19,7 @@ import { frameRecord } from '../frameRecord.ts'
  * the base pass, ahead of the atmosphere, the clouds and the fog. They show their colour and emission as they are (an unlit surface),
  * at an alpha of one — a cutout keeps its mask —, tested against the depth of the opaque scene and writing none, so the dome lies behind
  * every surface: they are in no layer of the translucency, no front pass, no hierarchical depth, no shadow page marking, no screen
- * trace, no card and no shadow (the plan's sky view, `expansionViews.ts`). They take no fog of their own (`FLAG_FOG_FREE`): the fog
+ * trace, no imprint and no shadow (the plan's sky view, `expansionViews.ts`). They take no fog of their own (`FLAG_FOG_FREE`): the fog
  * composition lays it over the image once, the dome in it. `cam` and `inverseViewProj`: the view, as the lit pass sees it. `prepared`: the transparents were prepared (`prepareBlend`), the lights are held. The pass says whether it
  * drew this image (`skyDrawn`): the atmosphere leaves the pixels of the dome alone only when it did (`encodeSkyAndClouds`), the sky pass and
  * the atmosphere of one image taking the same relevance; a backdrop drawn is the sky of every pixel no surface covers.

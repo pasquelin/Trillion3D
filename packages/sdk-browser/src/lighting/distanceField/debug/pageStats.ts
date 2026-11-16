@@ -3,7 +3,7 @@ import { createTextOverlay, TEXT_LINE } from '../../../diagnostic/see/textOverla
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { DEBUG_COLORS } from '../../../diagnostic/see/debugLines.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { pageTableClipmapResolution } from '../../../../../sdk-core/src/lighting/globalDistanceField.ts'
+import { pageTableClipmapResolution } from '../../../../../sdk-core/src/lighting/worldField.ts'
 import { computeBufferEntry } from '../../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
@@ -18,7 +18,7 @@ import {
   PAGE_STATS_WORDS,
 } from './pageStatsWgsl.ts'
 
-const LABEL = 'Trillion3D global distance field page statistics'
+const LABEL = 'Trillion3D world field page statistics'
 /** The text's place over the image, as parts of its size. */
 const LEFT = 0.8
 const TOP = 0.2
@@ -118,7 +118,7 @@ export function disposePageStats(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
 export const pageStatsSubmitted = (rt: object) => states.get(rt)?.ring.submitted()
 
 /**
- * THE GLOBAL FIELD'S PAGE STATISTICS (`globalDistanceFieldDebugShowStats`), written over the display image once the field is updated: the pages of the clipmaps in use
+ * THE GLOBAL FIELD'S PAGE STATISTICS (`worldFieldDebugShowStats`), written over the display image once the field is updated: the pages of the clipmaps in use
  * and those among them holding no surface counted by a kernel over every clipmap's page table, the pages composited this image and the free ones taken from the
  * field's control words, read back a few frames late.
  */

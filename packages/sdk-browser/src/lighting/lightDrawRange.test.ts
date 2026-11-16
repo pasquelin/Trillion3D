@@ -28,7 +28,7 @@ import { perspectiveProjection } from '../../../math/src/projection/camera.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { createDrawnLights, drawLights, lightDrawViewOf, lightDrawn } from './lightDrawRange.ts'
-import { vsmLightSeen, vsmSeenPlanes } from './shadows/vsm/seenLights.ts'
+import { pagedShadowLightSeen, pagedShadowSeenPlanes } from './shadows/pagedShadow/seenLights.ts'
 
 const SETTINGS: LightRangeView = { lightMinScreenRadius: 0.03, lightMaxDrawDistanceScale: 1 }
 const eye = new Float64Array(3)
@@ -273,7 +273,7 @@ test('a spot is left out from the centre of its cone sphere, not from its positi
 
 test('the shadow plan keeps a light the view leaves out from its maps', () => {
   const identity = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  const planes = vsmSeenPlanes(
+  const planes = pagedShadowSeenPlanes(
     new Float64Array(24),
     identity,
     perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1),
@@ -281,8 +281,8 @@ test('the shadow plan keeps a light the view leaves out from its maps', () => {
     1000,
   )
   const far = held(lamp(-60, 1))
-  assert.equal(vsmLightSeen(lamp(-60, 1), far.slot, planes), true, 'in the frustum')
-  assert.equal(vsmLightSeen(lamp(-60, 1), far.slot, planes, far.view), false, 'too small at 60 m')
+  assert.equal(pagedShadowLightSeen(lamp(-60, 1), far.slot, planes), true, 'in the frustum')
+  assert.equal(pagedShadowLightSeen(lamp(-60, 1), far.slot, planes, far.view), false, 'too small at 60 m')
   const near40 = held(lamp(-40, 1))
-  assert.equal(vsmLightSeen(lamp(-40, 1), near40.slot, planes, near40.view), true)
+  assert.equal(pagedShadowLightSeen(lamp(-40, 1), near40.slot, planes, near40.view), true)
 })

@@ -149,7 +149,7 @@ test('a world playing clips and an animation bank advances them allocating nothi
   assert.ok(clock.time[0] > 0, 'its bank played')
 })
 
-test('a graph driving a blend space and its ways, told its events, updates allocating nothing', () => {
+test('a graph driving a blend grid and its ways, told its events, updates allocating nothing', () => {
   const root = new Object3D(),
     mixer = new Mixer(root)
   const clip = (name: string, duration: number, moments: ClipMoments) =>

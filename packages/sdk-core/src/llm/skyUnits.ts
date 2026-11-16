@@ -26,7 +26,7 @@ export const SKY_UNITS = {
     angle: 'degrees',
     rotation: 'degrees',
     shadowDistance: 'metres',
-    distanceFieldShadowDistance: 'metres',
+    fieldShadowDistance: 'metres',
     shaftOcclusionDepthRange: 'metres',
     cloudShadowDepthBiasKm: 'kilometres',
     cloudShadowExtentKm: 'kilometres',

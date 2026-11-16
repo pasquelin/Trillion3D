@@ -1,7 +1,7 @@
 import type { ResolvedVolumetricFog } from '../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import { volumetricLightmapOf } from '../bakedLight/engine.ts'
+import { bakedLightVolumeOf } from '../bakedLight/engine.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import type { FogVolumeInputs } from './gpu.ts'
 import { setFogStaticLight, type FogStaticLightSources } from './staticLight.ts'
@@ -13,29 +13,29 @@ const sources = frameRecord<FogStaticLightSources>({
   skyLighting: false,
   lightmap: undefined,
   sky: undefined,
-  translucencyGi: false,
+  translucentBounce: false,
 })
 
 /**
  * What the volume takes of the baked light this image, written into `inputs` (`setFogStaticLight`): the
- * lightmap the `volumetricLightmap` setting lets the image read (made at the first image that asks,
- * `volumetricLightmapOf`; none for a scene without one), and the rules of its intensity and of the sky
+ * lightmap the `bakedLightVolume` setting lets the image read (made at the first image that asks,
+ * `bakedLightVolumeOf`; none for a scene without one), and the rules of its intensity and of the sky
  * light, read off the view's switches — `lighting` for the image's lighting, `skyLighting` for the sky
  * light's — and the sky light the frame holds.
  */
 export function fillFogStaticLight(
-  inputs: Pick<FogVolumeInputs, 'staticLight' | 'lightmap' | 'translucencyGi'>,
+  inputs: Pick<FogVolumeInputs, 'staticLight' | 'lightmap' | 'translucentBounce'>,
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   medium: ResolvedVolumetricFog,
 ) {
   const { overrides } = rt.views.active
-  inputs.lightmap = volumetricLightmapOf(rt, device)
+  inputs.lightmap = bakedLightVolumeOf(rt, device)
   sources.medium = medium
   sources.lit = overrides.lighting
   sources.skyLighting = overrides.skyLighting
   sources.lightmap = inputs.lightmap?.data
   sources.sky = heldSkyLight(rt)
-  sources.translucencyGi = !!inputs.translucencyGi
+  sources.translucentBounce = !!inputs.translucentBounce
   setFogStaticLight(inputs.staticLight, sources)
 }

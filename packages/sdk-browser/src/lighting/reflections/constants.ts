@@ -46,7 +46,7 @@ export const REFLECTION_CONSTANTS = {
    *  off the reflection, a neighbour's faint weight, a slab at a far depth —, where 1e-20 would
    *  shorten the normalised vector or scale the weighted mean down instead of normalising it. */
   REFLECTION_FLOOR: 1e-30,
-  /** The unit of the global distance field in the engine's metre: a ray marched through the field is
+  /** The unit of the world field in the engine's metre: a ray marched through the field is
    *  carried to centimetres, and what it finds back. */
   REFLECTION_CENTIMETRES: CENTIMETRES_PER_METRE,
   /** The half voxels of the clipmap that holds the point the screen stopped knowing a ray at, by which the march
@@ -79,8 +79,7 @@ export const REFLECTION_COUNTED_STORAGE = 9
 
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
- * What a ray may spend — the screen march's iterations, the steps of its march through the global distance
- * field (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting with the reference's default,
+ * What a ray may spend — the screen march's iterations, the steps of its march through the world field (`WORLD_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting with the reference's default,
  * read from the view (`ReflectionView.scene`), the second the field's block's.
  */
 export const REFLECTION_COUNTS = {

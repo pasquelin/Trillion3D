@@ -1,9 +1,9 @@
 import { camera as eyes } from '../../../sdk-core/src/world/camera/index.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type {
-  CineCamera as CineCameraClass,
-  CineCameraOptions,
-} from '../../../sdk-core/src/world/camera/cine/engine.ts'
+  FilmCamera as FilmCameraClass,
+  FilmCameraOptions,
+} from '../../../sdk-core/src/world/camera/film/engine.ts'
 import type {
   CurveSpec,
   Sequence,
@@ -35,25 +35,25 @@ export interface SequenceCalls {
   curve(spec: CurveSpec): Promise<SequenceCurve>
 }
 
-/** A perspective camera with a lens and a film (`camera.cine`), Unreal's Cine Camera: its class,
+/** A perspective camera with a lens and a film (`camera.cine`), Unreal's Film Camera: its class,
  *  fetched with the cinematics family, never held by the core. */
-export type CineCamera = CineCameraClass
+export type FilmCamera = FilmCameraClass
 
 /** What the page's `camera` family adds: a camera with a lens, fetched with the cinematics family. */
 export interface CineCalls {
   /**
-   * A perspective camera with a lens and a film (Unreal's Cine Camera): its focal length, aperture,
+   * A perspective camera with a lens and a film (Unreal's Film Camera): its focal length, aperture,
    * focus, filmback and lens limits carried by the camera, animatable, its field of view the film's
    * height through the lens, its depth of field pass, when given, handed the lens.
    * @param options - The lens fields, the focus method, the pass, the near and far planes.
    * @returns The camera.
    * @throws TypeError naming a field out of its range.
    */
-  cine(options?: CineCameraOptions): Promise<CineCamera>
+  cine(options?: FilmCameraOptions): Promise<FilmCamera>
 }
 
-/** The `camera` family of the page: cameras, and the cine camera (`CineCalls`). */
+/** The `camera` family of the page: cameras, and the film camera (`CineCalls`). */
 export const camera: typeof eyes & CineCalls = {
   ...eyes,
-  cine: async (options) => new (await families.cinematics.load()).CineCamera(options),
+  cine: async (options) => new (await families.cinematics.load()).FilmCamera(options),
 }

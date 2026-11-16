@@ -3,7 +3,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   assertDistanceFieldSection,
   parseDistanceFields,
-  type MeshDistanceField,
+  type MeshField,
 } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
 import { ONE_REQUEST } from '../../geometry/cluster/checked.ts'
@@ -50,7 +50,7 @@ export async function readDistanceFields(
   signal: AbortSignal | undefined,
   meter: ByteMeter,
   readRange: ReadRange,
-): Promise<MeshDistanceField[] | undefined> {
+): Promise<MeshField[] | undefined> {
   const section = assertDistanceFieldSection(
     (metadata as unknown as { distanceFields?: unknown }).distanceFields,
   ) as Parts | undefined
@@ -136,9 +136,9 @@ function fromObjects(
 
 /** The compiled meshes that have a field, the ones whose page records carry `PageRec.distanceField`
  *  (`geometry/selection/collect.ts`); none for a cache with no field. An HLOD cell's field
- *  (`MeshDistanceField.hlodCell`) names a cell, not a mesh: it marks no page. */
+ *  (`MeshField.hlodCell`) names a cell, not a mesh: it marks no page. */
 export const distanceFieldMeshes = (
-  fields: readonly MeshDistanceField[] | undefined,
+  fields: readonly MeshField[] | undefined,
 ): ReadonlySet<number> | undefined => {
   const meshes = fields?.filter((field) => !field.hlodCell)
   return meshes?.length ? new Set(meshes.map((field) => field.mesh)) : undefined

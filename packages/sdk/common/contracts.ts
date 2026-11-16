@@ -16,7 +16,7 @@ export type { AlphaMode, LinearRgb, Material, Side } from '../../sdk-core/src/co
 export type {
   AmbientOcclusionFrameMetrics,
   BounceFrameMetrics,
-  ScreenProbeFrameMetrics,
+  ViewProbeFrameMetrics,
   ShadowFrameMetrics,
   ToneTableFrameMetrics,
 } from '../../sdk-core/src/contracts/shadowMetrics.ts'
@@ -64,7 +64,7 @@ export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/run
 export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export type { ModuleHooks, ModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export { createSceneRoot, SceneRoot } from '../../sdk-core/src/scene/core/root.ts'
-export type { CustomDepthStencilWriteMask } from '../../sdk-core/src/contracts/customDepthAbi.ts'
+export type { MarkedDepthStencilWriteMask } from '../../sdk-core/src/contracts/markedDepthAbi.ts'
 export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
 export type {
   DagReport,
@@ -161,7 +161,7 @@ export type { JoinedObject } from '../../sdk-core/src/runtime/joined.ts'
 export type { KnownName } from '../../sdk-core/src/runtime/byName.ts'
 export type { LightCloudShadowParameters } from '../../sdk-core/src/world/light/lightCloudShadowSettings.ts'
 export type { LightContactShadowParameters } from '../../sdk-core/src/world/light/lightContactShadowSettings.ts'
-export type { LightingChannels } from '../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+export type { LightGroups } from '../../sdk-core/src/contracts/lightGroupsAbi.ts'
 export type { LightNumber } from '../../sdk-core/src/world/light/lightNumbers.ts'
 export type { LightShadowParameters } from '../../sdk-core/src/world/light/lightShadowSettings.ts'
 export type { LightShaftParameters } from '../../sdk-core/src/world/light/lightShaftSettings.ts'
@@ -186,7 +186,7 @@ export type {
 } from '../../sdk-core/src/runtime/renderSettings.ts'
 export type { QualityLevel } from '../../sdk-core/src/runtime/qualityLevels.ts'
 export type { QualityPreset, ResolutionMode } from '../../sdk-core/src/runtime/qualityNames.ts'
-export type { ReflectionCaptureShape } from '../../sdk-core/src/scene/reflectionCapture/contracts.ts'
+export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/contracts.ts'
 export type {
   ReflectionFrameMetrics,
   ReflectionSceneEnded,
@@ -220,12 +220,12 @@ export type {
   SettingValues,
 } from '../../sdk-core/src/contracts/settingRules.ts'
 export type { ShadowCacheInvalidation } from '../../sdk-core/src/world/object/offsetSwitches.ts'
-export type { ShadowCapsuleBody } from '../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+export type { ShadowCapsuleBody } from '../../sdk-core/src/contracts/bodyShadowOptions.ts'
 export type { Simplification } from '../../sdk-core/src/contracts/compilerAbi.ts'
 export type { SkyLightCubemap } from '../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 export type { SoftBodyType } from '../../sdk-core/src/physics/soft/soft.ts'
 export type { SparseVolumeSampleOptions } from '../../sdk-core/src/world/material/graph/inputs.ts'
-export type { SurfaceCacheFrameMetrics } from '../../sdk-core/src/contracts/surfaceCacheMetrics.ts'
+export type { SurfaceAtlasFrameMetrics } from '../../sdk-core/src/contracts/surfaceAtlasMetrics.ts'
 export {
   TABLE_FILTERS,
   TABLE_FLAGS,

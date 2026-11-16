@@ -1,5 +1,5 @@
 // A pool drawn as one ribbon (`ParticleBirth.ribbon`), as Niagara's ribbon renderer joins an
-// emitter's particles in their order (`NiagaraRibbonVertexFactory.ush`, its screen facing): its live
+// emitter's particles in their order (its screen facing): its live
 // particles in birth order — the list its order leaves (`depthSortWgsl.ts`, the key `'birth'`) —, two
 // vertices each, across the band its way along the ribbon and the view's axis leave, its half width
 // the particle's size; a picture's U along the ribbon — by segment from the newest, or by age —, its

@@ -1,11 +1,11 @@
 /**
  * WHETHER THE DEVICE TRACES RAYS IN HARDWARE: where it does, the scene's rays go through its triangles (the direct light's shadows and
- * the radiosity of the surface cache, the screen probes, the radiance cache, the reflections) as their settings ask; where it does not,
- * they are marched through the global distance field, as the reference's lighting chooses by the same test. WebGPU exposes no ray
+ * the radiosity of the surface atlas, the view probes, the probe cache, the reflections) as their settings ask; where it does not,
+ * they are marched through the world field, as the reference's lighting chooses by the same test. WebGPU exposes no ray
  * tracing hardware: a ray through the triangles there is a tree walked by a compute program, many times the cost of the field's march.
  * The reflections' mirror rays follow it by their setting's default (`reflectionHardwareRayTracing`, off): a project may still turn them on
  * (`../../modules/reflections/trace/trace.ts`), the field melting what is thin, which a mirror near it shows, at the price of their walk. So
- * do the surface cache's shadows and radiosity (`surfaceCacheDirectLightingHardwareRayTracing`,
- * `surfaceCacheRadiosityHardwareRayTracing`, off by default).
+ * do the surface atlas's shadows and radiosity (`surfaceAtlasDirectLightingHardwareRayTracing`,
+ * `surfaceAtlasRadiosityHardwareRayTracing`, off by default).
  */
 export const hardwareRayTracing = (): boolean => false

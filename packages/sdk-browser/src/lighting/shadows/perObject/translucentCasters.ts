@@ -11,7 +11,7 @@ import { itemNode } from '../../../blend/items.ts'
 import { holdRanks } from '../../../placement/ranks/rankMap.ts'
 import { asksTransparentShadow } from '../../../materials/surface/transparentShadow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { volumetricShadowsOn } from '../vsm/frame/vsmGates.ts'
+import { volumetricShadowsOn } from '../pagedShadow/frame/pagedShadowGates.ts'
 
 /** A root that casts a translucent object shadow. */
 export interface TranslucentCaster {

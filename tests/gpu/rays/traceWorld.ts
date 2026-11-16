@@ -28,7 +28,7 @@ export const SIZE: [number, number] = [320, 240]
  *  accumulation, the finest cut. */
 const manifests: { plain?: string; hlod?: string } = {}
 export async function openTraceWorld(
-  options: { surfaceCacheDirectLightingHardwareRayTracing?: boolean } = {},
+  options: { surfaceAtlasDirectLightingHardwareRayTracing?: boolean } = {},
   scene: 'plain' | 'hlod' = 'plain',
 ) {
   const { openMeasuredWorld } = await measurementSdk()

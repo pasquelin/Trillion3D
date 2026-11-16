@@ -75,7 +75,7 @@ export async function plane(
   }: PlaneOptions = {},
 ) {
   const builder = batisseur()
-  // A material made in code is lit from the translucency volume by default (a medium: no highlight, no
+  // A material made in code is lit from the translucent light volume by default (a medium: no highlight, no
   // lobe); the blend pass lights lobes light by light, so the blended plane names the forward lighting.
   const shown = blend
     ? { ...surface, transparent: true, opacity: 0.6, translucencyLighting: 'forward' }

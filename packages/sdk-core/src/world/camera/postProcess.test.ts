@@ -1,5 +1,5 @@
-// A camera's post-process settings, as Unreal's `UCameraComponent` holds its `PostProcessSettings`
-// and `PostProcessBlendWeight`: fields of the world's settings Unreal's `FPostProcessSettings` has,
+// A camera's post-process settings, as Unreal's holds its `PostProcessSettings`
+// and `PostProcessBlendWeight`: fields of the world's settings Unreal's has,
 // checked as they are written, the console variables never among them.
 import test from 'node:test'
 import assert from 'node:assert/strict'

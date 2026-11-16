@@ -6,7 +6,7 @@ import { viewDepthOfDevice } from '../../../../../math/src/wgsl/projection.ts'
 import { bilinear1, clampToExtent } from '../../../../../math/src/wgsl/sampling.ts'
 import { workgroupSumLoop } from '../../../gpu/core/workgroupSumWgsl.ts'
 import { hizDepthWgsl } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { VSM_SUN_MASK_FORMAT } from '../../../lighting/shadows/vsm/projection/maskFormat.ts'
+import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { OBJECT_SHADOW_SERIES_WGSL } from '../../../lighting/shadows/perObject/objectShadowSeriesWgsl.ts'
 
 /**
@@ -160,7 +160,7 @@ const SUN_WGSL = wgslBlock(
   'OBJECT_SHADOW_PROJECT_SUN_WGSL',
   [CORE, FLOAT32_MAX, transformHalfExtent],
   `
-@group(0) @binding(${B.sunMask}) var sunMask:texture_storage_2d_array<${VSM_SUN_MASK_FORMAT},read_write>;
+@group(0) @binding(${B.sunMask}) var sunMask:texture_storage_2d_array<${PAGED_SHADOW_SUN_MASK_FORMAT},read_write>;
 const TILE_SUBJECTS=${TILE_SUBJECTS}u;
 const TILE_LANES=${TILE_SIDE * TILE_SIDE}u;
 var<workgroup> tileLow:array<vec3f,TILE_LANES>;

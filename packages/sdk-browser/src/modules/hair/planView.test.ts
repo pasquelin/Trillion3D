@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { boxSphereOf } from './boxSphere.ts'
 import { HAIR_BOUNDS_FLOATS, HAIR_ENTRY_WORDS } from './boundsPass.ts'
-import { HAIR_MIN_VOXEL_SIZE } from './voxelMath.ts'
+import { HAIR_VOXEL_SIZE_MIN } from './voxelMath.ts'
 import type { HairBoundsUpdate } from './boundsPass.ts'
 import type { HairFrameInputs } from './inputs.ts'
 import { createHairShadowPlan } from './shadowCasters.ts'
@@ -127,7 +127,7 @@ test('the camera block holds the orientation, the size of a pixel, the voxel spa
   // rounded up to 64.
   assert.equal(f[17], 100)
   assert.equal(u[18], 64)
-  assert.equal(f[19], Math.fround(HAIR_MIN_VOXEL_SIZE))
+  assert.equal(f[19], Math.fround(HAIR_VOXEL_SIZE_MIN))
   assert.equal(u[20], 1, 'a perspective projection')
 })
 

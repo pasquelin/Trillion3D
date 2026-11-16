@@ -73,7 +73,7 @@ const heldBy =
   (r) =>
     lighted(r) && !isModel(r, models)
 /** The models whose pixels read the thin subsurface's opacity of the model word, as Unreal's
- *  `IsSubsurfaceShadingModel` (`MaterialShared.h`) reads it: the subsurface, the skin, the profile
+ * `IsSubsurfaceShadingModel` reads it: the subsurface, the skin, the profile
  *  (its threshold too) and the eye, whose byte is its iris (`materialModelStatements`). */
 const OPACITY_MODELS = [
   PIXEL_MODEL.subsurface,

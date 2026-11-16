@@ -51,7 +51,7 @@ export function sampledView(held?: string) {
     tiles: buffer(),
     sunRanks: buffer(),
     toonTables: buffer(),
-    lightFunction: view(),
+    lightPattern: view(),
     texturedRects: false,
     noise: view(),
     vectors: view(),
@@ -61,7 +61,7 @@ export function sampledView(held?: string) {
     power: buffer(64),
     image: 1,
     classicShadows: false,
-    vsm: {
+    pagedShadow: {
       pageTable: buffer(),
       projectionData: buffer(),
       uniforms: buffer(),
@@ -72,7 +72,7 @@ export function sampledView(held?: string) {
     stochasticClosures: false,
     settings: resolveSettings(SAMPLED_LIGHTS_RULES, {
       sampledLights: true,
-      sampledLightsShadowMethod: 'virtualShadowMap',
+      sampledLightsShadowMethod: 'pagedShadowMap',
     }),
     input: 'surface',
     width: 64,

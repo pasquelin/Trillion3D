@@ -1,7 +1,7 @@
 /**
  * THE JITTER OF A DOWNSAMPLED PIXEL'S FULL-RESOLUTION PIXEL, shared by the passes that read a sample at
  * the pixel it was drawn for: the sampling's own (`samplingWgsl.ts`), its traces and shading, and the
- * shadow maps' marking from the samples (`vsmSampleMarkingWgsl.ts`), a program of the shadows' that
+ * shadow maps' marking from the samples (`pagedShadowSampleMarkingWgsl.ts`), a program of the shadows' that
  * stays loaded while the sampling's code is absent.
  */
 import { type WgslDecl, wgslBlock } from '../../../../math/src/wgsl/decl.ts'

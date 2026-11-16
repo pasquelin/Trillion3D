@@ -4,7 +4,7 @@ With material `shadingModel: 'fromMaterialExpression'` (other names, `defaultLit
 ignore it), `g.output('shadingModel', model)` picks the model per pixel of a lit opaque or masked
 surface (translucent: the material's). Rounded reference numbers (`GRAPH_SHADING_MODELS`):
 `unlit` 0, `defaultLit` 1, `subsurface` 2, `preintegratedSkin` 3, `clearCoat` 4,
-`subsurfaceProfile` 5, `twoSidedFoliage` 6, `hair` 7, `cloth` 8, `eye` 9, `singleLayerWater` 10,
+`subsurfaceProfile` 5, `twoSidedFoliage` 6, `hair` 7, `cloth` 8, `eye` 9, `thinWater` 10,
 `thinTranslucent` 11.
 
 - `unlit`: emission alone.
@@ -20,7 +20,7 @@ surface (translucent: the material's). Rounded reference numbers (`GRAPH_SHADING
 - `eye`: dielectric specular; sclera and iris (caustic) replace diffuse, mixed by the iris mask.
   Mask and iris distance are `clearCoat` and `clearCoatRoughness`; iris direction is
   `tangent` in world axes (unwired `(0, 0, -1)`); metalness is not read.
-  `world.shading = { irisNormal: true }` (default `false`, reference `r.IrisNormal`): iris normal
+  `world.shading = { irisNormal: true }` (default `false`, reference): iris normal
   is `clearCoatBottomNormal` (float3, tangent space; unwired `tangent`, else the surface normal),
   caustic normal bent away from it by iris mask times `clearCoatRoughness`; specular held at 0.25.
 - `subsurfaceProfile`: `defaultLit` with Burley diffuse and two specular lobes, then scattered (see
@@ -40,7 +40,7 @@ opaque passes' and the transparent pass's apart. A model reads in its own way wh
 `subsurfaceProfile` and `toon` their profile there, `hair` nothing there; a blended lit surface
 transmits its `subsurfaceColor` whatever its model. A thin subsurface's opacity is read by the
 subsurface models (Unreal's `IsSubsurfaceShadingModel`); a model whose pixel carries none of its
-own (`defaultLit`, `clearCoat`, `cloth`, `twoSidedFoliage`, `singleLayerWater`, `thinTranslucent`,
+own (`defaultLit`, `clearCoat`, `cloth`, `twoSidedFoliage`, `thinWater`, `thinTranslucent`,
 `fromMaterialExpression`) reads `subsurfaceColor`, `subsurfaceMap` and `subsurfaceOpacity` as a
 two-sided sheet alone, on a surface whose `side` is `'double'`. A worn graph replaces the fields
 that stand for its outputs, wired or not: an unwired output takes its default.

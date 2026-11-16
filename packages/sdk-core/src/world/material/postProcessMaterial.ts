@@ -10,7 +10,7 @@ export const POST_PROCESS_MATERIAL_KIND = 'postProcess'
  * pass, its `emissive` output the colour the pixel takes and, where `blendableOutputAlpha` is on, its
  * `opacity` output the alpha. Its texture coordinates are the pixel's place in the image, 0 to 1
  * (`texCoord`), and its scene texture nodes (`sceneTexture`) read the image so far, the depth, the
- * custom depth and stencil. It joins the image as a blendable (`EffectChain.blendables`), at the
+ * marked depth and stencil. It joins the image as a blendable (`EffectChain.blendables`), at the
  * `blendableLocation` it names, in the order of its `blendablePriority`.
  */
 
@@ -53,7 +53,7 @@ export type StencilCompare = (typeof STENCIL_COMPARES)[number]
 const SCENE_TEXTURE_IDS = [
   'sceneColor',
   'sceneDepth',
-  'customDepth',
+  'markedDepth',
   'customStencil',
   'postProcessInput0',
 ] as const

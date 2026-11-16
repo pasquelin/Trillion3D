@@ -19,9 +19,9 @@ import { FOG_VIEW_SLOT } from './viewSlots.ts'
 export const FOG_FRAME_STRUCT_WGSL = wgslBlock('FOG_FRAME_STRUCT_WGSL', [], FOG_VOLUME_FRAME_WGSL)
 
 /** Where a program binds what the fog reads past the light buffer, in the bind group `group`: the
- *  cubemap, the volume, and the sampler both are read through, and the lists of the local fog volumes
+ *  cubemap, the volume, and the sampler both are read through, and the lists of the fog spheres
  *  over each tile. A binding left out answers as no cubemap or no volume would, and the view's own
- *  list of local fog volumes for no tiles (`fogResourcesWgsl`). The volume's view — where a surface finds its
+ *  list of fog spheres for no tiles (`fogResourcesWgsl`). The volume's view — where a surface finds its
  *  cell — is not a binding: it lies in the light buffer (`viewSlots.ts`). `translucent` reads the
  *  volume as a translucent layer does: through the sampler alone, the cubic filters left out, at
  *  where the point lies in the view; the passes that draw the whole image read it at the pixel,
@@ -35,10 +35,10 @@ export interface FogResourceBindings {
   /** The light shafts' occlusion mask, a filterable `texture_2d<f32>` read through the sampler
    *  (`lightShaftMask`); left out, the mask answers 1, no occlusion. */
   readonly lightShaft?: number
-  /** The lists of the local fog volumes over each tile of the view, a read-only storage buffer of words
+  /** The lists of the fog spheres over each tile of the view, a read-only storage buffer of words
    *  (`localFogTileWord`, `localWgsl.ts`); left out, the program walks every volume of the view. */
   readonly tiles?: number
-  /** Whether the program holds the local fog volumes' code (the project switch `localFogVolumeSupport`):
+  /** Whether the program holds the fog spheres' code (the project switch `fogSphereSupport`):
    *  true unless it says false, which leaves them out of its text and `tiles` unread. */
   readonly localFog?: boolean
   /** The 3D texture the volume of the haze is sampled from, read through `sampler` (`hazeSampledWgsl`,
@@ -53,7 +53,7 @@ export interface FogResourceBindings {
 
 /** The bindings as a block name reads them, in their declared order. */
 export const fogBindingsLabel = (b: FogResourceBindings) =>
-  `${b.group}, ${b.cubemap}, ${b.volume}, ${b.sampler}${b.translucent ? ', translucent' : ''}${b.lightShaft === undefined ? '' : `, ${b.lightShaft}`}${b.tiles === undefined ? '' : `, tiles ${b.tiles}`}${b.localFog === false ? ', no local fog volumes' : ''}${b.haze === undefined ? '' : `, haze ${b.haze}`}${b.skyLight ? ', sky light' : ''}`
+  `${b.group}, ${b.cubemap}, ${b.volume}, ${b.sampler}${b.translucent ? ', translucent' : ''}${b.lightShaft === undefined ? '' : `, ${b.lightShaft}`}${b.tiles === undefined ? '' : `, tiles ${b.tiles}`}${b.localFog === false ? ', no fog spheres' : ''}${b.haze === undefined ? '' : `, haze ${b.haze}`}${b.skyLight ? ', sky light' : ''}`
 
 /** The view-projection the volume was built with, from the first four slots. */
 const viewProjection = () =>
@@ -239,7 +239,7 @@ function fogResourcesWgsl(b: FogResourceBindings): WgslDecl {
   ]
   return wgslBlock(
     `fogResourcesWgsl(${fogBindingsLabel(b)})`,
-    // The local fog volumes' lists are declared for a program that holds their code.
+    // The fog spheres' lists are declared for a program that holds their code.
     [
       uvToNdc,
       ndcToUv,

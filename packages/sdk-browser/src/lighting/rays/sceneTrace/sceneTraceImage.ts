@@ -1,12 +1,12 @@
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
-import type { SurfaceCacheSettings } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
+import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import {
   readCutSetting,
   viewDistanceFactor,
 } from '../../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { cacheRootsOf } from '../../surfaceCache/placements.ts'
-import { traceViewOf } from '../../surfaceCache/lighting/params.ts'
+import { cacheRootsOf } from '../../surfaceAtlas/placements.ts'
+import { traceViewOf } from '../../surfaceAtlas/lighting/params.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
@@ -15,7 +15,7 @@ import { sceneCopiesOf } from './sceneCopies.ts'
 
 /** Where an image's rays leave from and look: the settings of their trace, the eye, the view's direction and the cut's root. */
 export interface SceneTraceEye {
-  readonly settings: SurfaceCacheSettings
+  readonly settings: SurfaceAtlasSettings
   readonly eye: ArrayLike<number>
   readonly direction: readonly [number, number, number]
   readonly treeRoot: number
@@ -32,7 +32,7 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
  * graph masks `maskHold` holds — until the atlas and the sampler are named, the stand-ins, and no placement marked masked —, its table
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
- * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds — and its parameters written for the image's `eye`. What the surface cache's lighting
+ * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds — and its parameters written for the image's `eye`. What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(

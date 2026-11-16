@@ -1,7 +1,7 @@
-// `possess` inside a frame — from a pawn's drive, from the character's landing, from a mixer's event
-// —, `unpossess` with the character in hand, and what a pawn let go or the character taken again is
-// told, as Unreal's `APlayerController::Possess` and `UnPossess` do.
-import './pawnFamily.fixture.ts'
+// `possess` inside a frame — from a avatar's drive, from the character's landing, from a mixer's event
+// —, `unpossess` with the character in hand, and what a avatar let go or the character taken again is
+// told, as Unreal's and `UnPossess` do.
+import './avatarFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -14,7 +14,7 @@ import { fixtureDrag, fixtureSurface } from '../../../camera/controls/controls.f
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { createWorldFrames } from '../frames/frames.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
-import type { Pawn } from '../../../modules/pawn/engine.ts'
+import type { Avatar } from '../../../modules/avatar/engine.ts'
 
 /** The floor fixture's body, told `onLand` as it comes down on the floor; each body made counted. */
 function landingPhysics() {
@@ -70,8 +70,8 @@ function world(kind: 'orbit' | 'character' = 'orbit') {
 /** The camera's place and turn, as numbers. */
 const poseOf = (camera: Camera) => [...camera.position.toArray(), ...camera.quaternion.toArray()]
 
-/** A pawn of a body turned a quarter left at `(0, 0, −10)`, its arm following the look. */
-function turnedPawn(): Pawn {
+/** A avatar of a body turned a quarter left at `(0, 0, −10)`, its arm following the look. */
+function turnedAvatar(): Avatar {
   const body = new Object3D()
   body.position.set(0, 0, -10)
   body.rotation.set(0, Math.PI / 2, 0)
@@ -81,13 +81,13 @@ function turnedPawn(): Pawn {
 /** Whether `q` is a turn: a quaternion of unit length, never the zeros of a camera written unturned. */
 const unit = (q: number[]) => Math.abs(Math.hypot(...q) - 1) < 1e-12
 
-test('a pawn taken in another’s drive is set up by its own first advance, at the next frame, as one taken between frames', () => {
+test('a avatar taken in another’s drive is set up by its own first advance, at the next frame, as one taken between frames', () => {
   const inFrame = world()
   let taken = false
   inFrame.controls.possess({
     body: new Object3D(),
     drive() {
-      if (!taken) inFrame.controls.possess(turnedPawn())
+      if (!taken) inFrame.controls.possess(turnedAvatar())
       taken = true
     },
   })
@@ -97,12 +97,12 @@ test('a pawn taken in another’s drive is set up by its own first advance, at t
   const between = world()
   between.controls.possess({ body: new Object3D() })
   between.frame()
-  between.controls.possess(turnedPawn())
+  between.controls.possess(turnedAvatar())
   between.frame()
   assert.deepEqual(poseOf(inFrame.camera), poseOf(between.camera))
 })
 
-test('the character taken in a pawn’s drive is made at the next frame where the camera stood, as one taken between frames', () => {
+test('the character taken in a avatar’s drive is made at the next frame where the camera stood, as one taken between frames', () => {
   const inFrame = world()
   let taken = false
   inFrame.controls.possess({
@@ -123,13 +123,13 @@ test('the character taken in a pawn’s drive is made at the next frame where th
   assert.deepEqual(inFrame.camera.position.toArray(), between.camera.position.toArray())
 })
 
-test('a pawn taken on the character’s landing waits for its first advance; the camera stands still that frame', () => {
+test('a avatar taken on the character’s landing waits for its first advance; the camera stands still that frame', () => {
   const landing = world('character')
-  const pawn = turnedPawn()
-  landing.controls.onLand = () => landing.controls.possess(pawn)
+  const avatar = turnedAvatar()
+  landing.controls.onLand = () => landing.controls.possess(avatar)
   let frames = 0,
     before: number[] = []
-  while (landing.controls.pawn !== pawn && frames < 120) {
+  while (landing.controls.avatar !== avatar && frames < 120) {
     before = poseOf(landing.camera)
     landing.frame()
     frames++
@@ -139,12 +139,12 @@ test('a pawn taken on the character’s landing waits for its first advance; the
   landing.frame()
   const between = world('character')
   for (let i = 0; i < frames; i++) between.frame()
-  between.controls.possess(turnedPawn())
+  between.controls.possess(turnedAvatar())
   between.frame()
   assert.deepEqual(poseOf(landing.camera), poseOf(between.camera))
 })
 
-test('a pawn taken in a mixer’s event, between the controls’ step and the camera’s, waits for its first advance', (t) => {
+test('a avatar taken in a mixer’s event, between the controls’ step and the camera’s, waits for its first advance', (t) => {
   t.mock.method(performance, 'now', () => 0)
   installRich()
   const run = (inEvent: boolean) => {
@@ -158,17 +158,17 @@ test('a pawn taken in a mixer’s event, between the controls’ step and the ca
     const before = poseOf(camera)
     const clip = animation.clip('cue', 1, [], { events: [{ time: 0, name: 'cue' }] })
     const action = new Mixer(root).clipAction(clip)
-    if (inEvent) action.onEvent = () => controls.possess(turnedPawn())
+    if (inEvent) action.onEvent = () => controls.possess(turnedAvatar())
     action.play()
     frames.step(loop, scene)
     const after = poseOf(camera)
-    if (!inEvent) controls.possess(turnedPawn())
+    if (!inEvent) controls.possess(turnedAvatar())
     frames.step(loop, scene)
-    return { before, after, placed: poseOf(camera), pawn: controls.pawn }
+    return { before, after, placed: poseOf(camera), avatar: controls.avatar }
   }
   const inEvent = run(true),
     between = run(false)
-  assert.notEqual(inEvent.pawn, null, 'the event took the pawn')
+  assert.notEqual(inEvent.avatar, null, 'the event took the avatar')
   assert.deepEqual(inEvent.after, inEvent.before, 'the frame of the event places nothing')
   assert.deepEqual(inEvent.placed, between.placed)
 })
@@ -191,7 +191,7 @@ test('`unpossess` with the character in hand keeps it: no body made, the feet wh
   controls.dispose()
 })
 
-test('a pawn let go has its input released before it is told, as `APawn::UnPossessed`', () => {
+test('a avatar let go has its input released before it is told, as `AAvatar::UnPossessed`', () => {
   const { surface, controls, frame } = world()
   const heard: string[] = []
   controls.possess({
@@ -204,7 +204,7 @@ test('a pawn let go has its input released before it is told, as `APawn::UnPosse
   frame()
   controls.unpossess()
   assert.deepEqual(heard, ['pressed', 'released', 'told'])
-  // A page's pawn hears its move released once, however it is let go.
+  // A page's avatar hears its move released once, however it is let go.
   const moves: number[] = []
   controls.possess({ body: new Object3D(), drive: (input) => void moves.push(input.forward) })
   surface.key('keydown', { code: 'KeyW' })

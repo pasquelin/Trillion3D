@@ -1,0 +1,630 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { DEFAULT_LIGHT_GROUPS_MASK } from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
+import { meshImprintsFromBounds } from '../../../../sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts'
+import {
+  invalidatePlacement,
+  removePlacement,
+  setPlacement,
+} from '../../../../sdk-core/src/lighting/surfaceAtlas/placements.ts'
+import type { SurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
+import { imprintRootVisible, keyAt, keyOf } from '../distanceField/objectTable.ts'
+import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
+import { writtenRank } from '../../geometry/selection/rootsRevision.ts'
+import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
+import { createReading, POLL_ALL, POLL_NONE } from './placementsReading.ts'
+import type { VisMaterial } from '../../visibility/materialType.ts'
+import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
+import type { TrackedRoot } from '../distanceField/objectTracker.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
+
+/**
+ * THE PLACEMENTS THE SURFACE ATLAS FOLLOWS, kept level with the cut's roots: a root whose mesh keeps
+ * imprints is a placement of them (the roots that place the same mesh at the same world — one for each
+ * primitive of a mesh — are one), and the HLOD cells' imprints are placed by the stand-ins the cells'
+ * fields are (`../distanceField/hlodObjects.ts`), the very roots the distance fields' scene placed
+ * (`MeshFieldScene.roots`), while the cut draws their actors. A placement is told to the cache
+ * (`setPlacement`) when it appears, moves or is shown again, and forgotten (`removePlacement`) when
+ * its root is gone or hidden; one whose material was written since is told again what it wears and
+ * invalidated, its pages captured again. Each placement has a number — a small whole number, kept
+ * while it stands — that names it to the tables and to the raster of the imprints; it is held under the
+ * key of the world it stands at now (`keyOf`, the distance fields' too), so a placement that moved is
+ * the same one when the roots are read again as a whole.
+ *
+ * The roots are read as they are, never changed. The whole table is walked again only when the roots'
+ * list changed shape; an image otherwise polls the placements it holds, and only when what a poll reads
+ * may have moved: a root (`rootsRevision`), a surface they wear (`surfaceJournals`), an object's light
+ * groups (`rootOffsets.channelsRevision`) or how the rays are traced (`hardwareRayTracing`).
+ */
+
+/** The roots the cache's placements follow, and the reflections' hit table ranks (`hitInstances.ts`): the
+ *  ones the distance fields' scene placed, the HLOD cells' stand-ins among them, else the cut's. The one
+ *  spelling of that list. */
+export const cacheRootsOf = (rt: Pick<WebgpuPagesRuntime, 'distanceFields' | 'layout'>) =>
+  rt.distanceFields?.scene.meshes.roots ?? rt.layout.selectionRoots
+
+/** What the placements read of a root beyond what the distance fields' tracker does: the surface
+ *  it wears, which says how it is captured. */
+export interface ImprintRoot extends TrackedRoot {
+  /** Whether its primitive was cut at run time (`ClusterRoot.runtime`): it has no compiled imprints, and its box, `localBox`, makes them. */
+  readonly runtime?: boolean
+  readonly localBox?: Float64Array
+  readonly worn?: { readonly surface: Worn }
+}
+
+/** What a placement reads of a surface a root wears. */
+interface Worn {
+  readonly version: number
+  readonly transparent: boolean
+  readonly emissive: readonly number[]
+  readonly graph?: VisMaterial['graph']
+}
+
+/** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
+ *  one mesh at one world, its root among them), the imprints of its mesh and what it was last told as. */
+interface Held {
+  readonly id: number
+  root: ImprintRoot
+  roots: readonly ImprintRoot[]
+  readonly imprints: MeshImprints
+  /** The world it was last told at: what it is held under there (`keyAt`) is spelled when asked
+   *  — only a whole read of the roots asks, and a placement that moves is told each frame —, by
+   *  `resync`, never by an accessor, which would make every entry a dictionary. */
+  readonly world: Float64Array
+  /** The rank of its root in the list last read (`createRanker`). */
+  rank: number
+  version: number
+  live: boolean
+  /** Whether the cache followed it when it was last told: not one too small for a imprint (`setPlacement`). */
+  followed: boolean
+  /** The list of surfaces it was last told it wears, by its share number (`shareOf`): none before, or for no number. */
+  share: ShareNode | undefined
+  surfaceVersion: number
+  shown: number
+  channels: number
+}
+
+/** The matrix of `root`, by column. */
+const worldOf = (root: ImprintRoot) => root.world.elements
+
+/** What the placements of a scene keep between two syncs. */
+interface PlacementState {
+  /** The placements the last sync polled. */
+  polled: number
+  byMesh: Map<MeshImprints['mesh'], MeshImprints>
+  byCell: Map<MeshImprints['mesh'], MeshImprints>
+  held: Set<Held>
+  ids: Map<number, Held>
+  free: number[]
+  /** The share numbers by mesh (`shareOf`), as long as a placement held was last told one of them
+   *  (`holdShare`), and how many were given. */
+  shares: Map<MeshImprints['mesh'], ShareNode>
+  shareCount: number
+  surfaces: WeakMap<object, number>
+  surfaceCount: number
+  /** The imprints made from the box of each run-time primitive, by that box (shared by all its placements), and whether the setting
+   *  `runtimeMeshImprints` asks for them as the roots were last read. */
+  fromBounds: WeakMap<Float64Array, MeshImprints>
+  runtimeCount: number
+  runtimeImprints: boolean
+  nextId: number
+  /** Moves when the placements the cache holds or the roots they stand for may have changed. */
+  version: number
+  /** A root a placement stands for was retired by a class move since the roots were last read: the
+   *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
+  stale: boolean
+}
+
+/** A number for each surface met, from 0. */
+function surfaceId(state: PlacementState, surface: object) {
+  const known = state.surfaces.get(surface)
+  if (known !== undefined) return known
+  state.surfaces.set(surface, state.surfaceCount)
+  return state.surfaceCount++
+}
+
+/** The imprints a root places: those made from the box of a run-time primitive where the setting asks, else its mesh's, or its cell's. */
+function imprintsOf(state: PlacementState, root: ImprintRoot) {
+  if (root.runtime) return state.runtimeImprints ? boundsImprintsOf(state, root) : undefined
+  return root.field
+    ? state.byCell.get(root.field.mesh)
+    : root.mesh === undefined
+      ? undefined
+      : state.byMesh.get(root.mesh)
+}
+
+/** The imprints of a run-time primitive, made once from its box: its own number, below zero where no compiled mesh's is. */
+function boundsImprintsOf(state: PlacementState, root: ImprintRoot) {
+  const box = root.localBox
+  if (!box) return undefined
+  let imprints = state.fromBounds.get(box)
+  if (!imprints)
+    state.fromBounds.set(box, (imprints = meshImprintsFromBounds(-1 - state.runtimeCount++, box)))
+  return imprints
+}
+
+/** The ones of `roots` a capture draws. */
+const shownRoots = (roots: readonly ImprintRoot[]) =>
+  roots.filter((root) => imprintRootVisible(root, hardwareRayTracing()))
+
+/** A number that names which of `roots` are shown, 0 for none of them. */
+function shownOf(roots: readonly ImprintRoot[], hardware: boolean) {
+  let shown = 0
+  for (let at = 0; at < roots.length; at++)
+    if (imprintRootVisible(roots[at], hardware)) shown ^= Math.imul(at + 1, 0x9e3779b1)
+  return shown
+}
+
+/** A sum that moves when a surface `roots` wear is written. */
+function surfacesVersion(roots: readonly ImprintRoot[]) {
+  let version = 0
+  for (let at = 0; at < roots.length; at++) version += roots[at].worn?.surface.version ?? 0
+  return version
+}
+
+/** The share numbers of the placements of a mesh by the surfaces its shown primitives wear, in their order: a node a
+ *  surface (`surfaceId`), each holding the number of the list that ends there, -1 before one is given. */
+interface ShareNode {
+  id: number
+  readonly next: Map<number, ShareNode>
+  /** The node it follows, none for a mesh's first, and what that holds it by: its surface's number there (`next`), or
+   *  its mesh in `shares`. */
+  readonly before: ShareNode | undefined
+  readonly key: number
+  /** The placements held that were last told the list that ends at it (`Held.share`). */
+  told: number
+}
+
+const shareNode = (before: ShareNode | undefined, key: number): ShareNode => ({
+  id: -1,
+  next: new Map(),
+  before,
+  key,
+  told: 0,
+})
+
+/** The node of the number the placements of one mesh whose shown primitives — those of `roots` a capture draws,
+ *  `hardware` how the rays are traced — wear the same surfaces share: theirs may copy one another. Numbers are given
+ *  in the order the lists are met; none for a cell's imprints or a primitive that wears no surface. */
+function shareOf(
+  state: PlacementState,
+  imprintsOfMesh: MeshImprints,
+  roots: readonly ImprintRoot[],
+  hardware: boolean,
+) {
+  if (imprintsOfMesh.hlodCell) return undefined
+  for (let at = 0; at < roots.length; at++)
+    if (imprintRootVisible(roots[at], hardware) && !roots[at].worn) return undefined
+  const { mesh } = imprintsOfMesh
+  let node = state.shares.get(mesh)
+  if (!node) state.shares.set(mesh, (node = shareNode(undefined, mesh)))
+  for (let at = 0; at < roots.length; at++) {
+    if (!imprintRootVisible(roots[at], hardware)) continue
+    const surface = surfaceId(state, roots[at].worn!.surface)
+    let next = node.next.get(surface)
+    if (!next) node.next.set(surface, (next = shareNode(node, surface)))
+    node = next
+  }
+  if (node.id < 0) node.id = state.shareCount++
+  return node
+}
+
+/** `entry` is told the list that ends at `share` (none: no number), held while a placement held was last told it
+ *  (`ShareNode.told`), and lets go of the one it was told before: a node no placement held was last told, and that
+ *  none follows, leaves the one before it — or `shares` — and so on back. The lists held are those the placements
+ *  held wear, however many came and went, where every run-time primitive's imprints (`boundsImprintsOf`) and every
+ *  surface a mesh was ever told it wears kept theirs for the session. A number let go is never given again: the
+ *  cache's list of the imprints that may copy one another by it goes once their removals are taken in
+ *  (`imprintSharing.ts`). Told the list it was told before, nothing is walked. */
+function holdShare(state: PlacementState, entry: Held, share: ShareNode | undefined) {
+  let node = entry.share
+  if (share === node) return
+  if (share) share.told++
+  entry.share = share
+  if (node) node.told--
+  while (node && node.told === 0 && node.next.size === 0) {
+    const { before, key } = node
+    if (before) before.next.delete(key)
+    else state.shares.delete(key)
+    node = before
+  }
+}
+
+/** The nodes `nodes` hold, theirs with them. */
+function nodesIn(nodes: ReadonlyMap<number, ShareNode>): number {
+  let count = 0
+  for (const node of nodes.values()) count += 1 + nodesIn(node.next)
+  return count
+}
+
+/** Whether a shown primitive of `roots` lights the scene by what it wears (`surfaceEmitsLight`). */
+function emitsLight(roots: readonly ImprintRoot[], hardware: boolean) {
+  for (let at = 0; at < roots.length; at++) {
+    const { worn } = roots[at]
+    if (imprintRootVisible(roots[at], hardware) && worn && surfaceEmitsLight(worn.surface)) return true
+  }
+  return false
+}
+
+/** Whether a shown primitive of `roots` is opaque or masked: it wears no surface, or one that is not transparent. */
+function opaqueOrMasked(roots: readonly ImprintRoot[], hardware: boolean) {
+  for (let at = 0; at < roots.length; at++)
+    if (imprintRootVisible(roots[at], hardware) && !roots[at].worn?.surface.transparent) return true
+  return false
+}
+
+/** No world and no imprints: what `TOLD` holds between two tells, so that it keeps no root's world
+ *  and no placement's imprints — those made from a run-time primitive's box are held by that box
+ *  alone (`fromBounds`). */
+const NO_WORLD: ArrayLike<number> = [],
+  NO_IMPRINTS = undefined as unknown as MeshImprints
+
+/** What `tell` tells the cache, written again for each placement told: the cache keeps none of it. */
+const TOLD = frameRecord({
+  world: NO_WORLD,
+  imprints: NO_IMPRINTS,
+  shareId: -1,
+  emissive: false,
+  opaqueOrMasked: true,
+  lightGroups: DEFAULT_LIGHT_GROUPS_MASK,
+})
+
+/** Tells the cache the placement `entry` stands as its roots have it now: what its shown primitives wear, under
+ *  `hardware` tracing. The placements the cache holds changed where it comes, or where the cache follows it now and
+ *  did not, or no more — grown or shrunk past a imprint's least face, lit or put out. */
+function tell(
+  state: PlacementState,
+  cache: SurfaceAtlas,
+  entry: Held,
+  channels: number,
+  hardware: boolean,
+) {
+  const world = worldOf(entry.root)
+  TOLD.world = world
+  TOLD.imprints = entry.imprints
+  const share = shareOf(state, entry.imprints, entry.roots, hardware)
+  holdShare(state, entry, share)
+  TOLD.shareId = share?.id ?? -1
+  TOLD.emissive = emitsLight(entry.roots, hardware)
+  TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
+  TOLD.lightGroups = channels
+  const followed = setPlacement(cache, entry.id, TOLD)
+  if (!entry.live || followed !== entry.followed) state.version++
+  entry.followed = followed
+  TOLD.world = NO_WORLD
+  TOLD.imprints = NO_IMPRINTS
+  entry.channels = channels
+  entry.version = entry.root.worldAt ?? 0
+  entry.world.set(world)
+  entry.live = true
+}
+
+function release(state: PlacementState, cache: SurfaceAtlas, entry: Held) {
+  removePlacement(cache, entry.id)
+  holdShare(state, entry, undefined)
+  state.held.delete(entry)
+  state.ids.delete(entry.id)
+  state.free.push(entry.id)
+}
+
+/** Reads the roots again as a whole: the placements gone forgotten, the new ones told. */
+function resync(state: PlacementState, cache: SurfaceAtlas, roots: readonly ImprintRoot[]) {
+  state.version++
+  const wanted = new Map<string, { root: ImprintRoot; imprints: MeshImprints; roots: ImprintRoot[] }>()
+  for (const root of roots) {
+    // A generation a class move replaced stands at its live one's key: the live one places it.
+    if (root.retired) continue
+    const own = imprintsOf(state, root)
+    if (!own) continue
+    const key = keyOf(own, root)
+    const same = wanted.get(key)
+    if (same) same.roots.push(root)
+    else wanted.set(key, { root, imprints: own, roots: [root] })
+  }
+  for (const entry of [...state.held]) {
+    const key = keyAt(entry.imprints, entry.root, entry.world)
+    const same = wanted.get(key)
+    if (!same || same.imprints !== entry.imprints) release(state, cache, entry)
+    else {
+      entry.root = same.root
+      entry.roots = same.roots
+      // What it is told comes of all its roots: told again.
+      entry.version = NaN
+      wanted.delete(key)
+    }
+  }
+  for (const { root, imprints: own, roots: sharing } of wanted.values()) {
+    const id = state.free.pop() ?? state.nextId++
+    const entry: Held = {
+      id,
+      root,
+      roots: sharing,
+      imprints: own,
+      world: Float64Array.from(worldOf(root)),
+      rank: -1,
+      version: NaN,
+      live: false,
+      followed: false,
+      share: undefined,
+      surfaceVersion: surfacesVersion(sharing),
+      shown: shownOf(sharing, hardwareRayTracing()),
+      channels: DEFAULT_LIGHT_GROUPS_MASK,
+    }
+    state.held.add(entry)
+    state.ids.set(id, entry)
+  }
+}
+
+/** Whether a class move retired one of `roots` (`TrackedRoot.retired`). */
+function anyRetired(roots: readonly ImprintRoot[]) {
+  for (let at = 0; at < roots.length; at++) if (roots[at].retired) return true
+  return false
+}
+
+/** Brings the placement `entry` to the state of its roots: moved, shown or hidden, its object's
+ *  light groups changed (`channelsOf`, by the placement), its material written — told again what
+ *  it wears, which a write in place may change (its emission, its alpha mode), and its pages captured
+ *  again. A placement none of whose roots was written since it was last brought there, its channels,
+ *  the rays and the surfaces as they were, is left as it is. */
+function pollEntry(
+  state: PlacementState,
+  cache: SurfaceAtlas,
+  entry: Held,
+  hardware: boolean,
+  channelsOf: (rank: number) => number,
+) {
+  // Retired by a class move: the generation drawn now stands for it at the next read, the imprints
+  // kept meanwhile.
+  if (anyRetired(entry.roots)) {
+    state.stale = true
+    return
+  }
+  const shown = shownOf(entry.roots, hardware)
+  if (!shown) {
+    if (entry.live) {
+      removePlacement(cache, entry.id)
+      entry.live = false
+      state.version++
+    }
+    return
+  }
+  const version = entry.root.worldAt ?? 0
+  const channels = channelsOf(entry.rank)
+  const surfaceVersion = surfacesVersion(entry.roots)
+  const worn = surfaceVersion !== entry.surfaceVersion || shown !== entry.shown
+  if (worn || !entry.live || version !== entry.version || channels !== entry.channels)
+    tell(state, cache, entry, channels, hardware)
+  if (!worn) return
+  entry.surfaceVersion = surfaceVersion
+  entry.shown = shown
+  invalidatePlacement(cache, entry.id)
+}
+
+/** Brings each placement held to the state of its roots (`pollEntry`). */
+function poll(state: PlacementState, cache: SurfaceAtlas, channelsOf: (rank: number) => number) {
+  const hardware = hardwareRayTracing()
+  for (const entry of state.held) pollEntry(state, cache, entry, hardware, channelsOf)
+  state.polled = state.held.size
+}
+
+/**
+ * The polls of the placements `reading` finds due: none, those the root writes since the last
+ * poll name alone, in the order a poll of them all takes (`createWrittenItems`), or all of them.
+ * Each placement reads every root of its mesh at its world, a stand-in the world root it stands
+ * for (`createRanker`). The placements held are listed again, in that order, after a whole read of
+ * the roots (`stale`), the only one that adds or forgets one.
+ */
+function createPolls(
+  state: PlacementState,
+  reading: ReturnType<typeof createReading>,
+  rankOfRoot: ReturnType<typeof createRanker>,
+) {
+  const written = createWrittenItems()
+  let entries: Held[] = [],
+    roots: readonly TrackedRoot[] = []
+  const owners = (visit: (item: number, owner: number) => void) => {
+    for (let at = 0; at < entries.length; at++)
+      for (const root of entries[at].roots) visit(at, rankOfRoot(root, roots))
+  }
+  /** Polls the placements the writes since the last poll name; false where too many, or one
+   *  naming no root, leave the poll of them all due. */
+  const pollWritten = (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => {
+    if (!written.take(entries.length, owners, reading.since(), reading.seen.roots, writtenRank))
+      return false
+    const hardware = hardwareRayTracing(),
+      { list, count } = written.listed
+    for (let k = 0; k < count; k++) pollEntry(state, cache, entries[list[k]], hardware, channelsOf)
+    state.polled = count
+    return true
+  }
+  return {
+    /** The placements were read as a whole from `list`: listed again at the next poll. */
+    stale(list: readonly TrackedRoot[]) {
+      roots = list
+      entries = [...state.held]
+      written.forget()
+    },
+    /** Polls what is due — `reread`: the list was read again —, then holds it polled at
+     *  `channelsRevision`. */
+    due(
+      cache: SurfaceAtlas,
+      channelsOf: (rank: number) => number,
+      reread: boolean,
+      channelsRevision: number,
+    ) {
+      state.polled = 0
+      const due = reading.due(reread, channelsRevision)
+      if (due === POLL_NONE) return
+      if (due === POLL_ALL || !pollWritten(cache, channelsOf)) poll(state, cache, channelsOf)
+      reading.polled(channelsRevision)
+    },
+  }
+}
+
+/** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of, until the list
+ *  is read as a whole again (`forget`). */
+function createRanker() {
+  /** The rank of each root of the list the ranks were last asked of, in the cut's tables. */
+  const ranks = new Map<TrackedRoot, number>()
+  let ranked: readonly TrackedRoot[] | undefined
+  let rankedCount = -1
+  /** The rank, in the cut's tables, `root` of `roots` stands as, -1 for a root that is none of them. */
+  const rankOf = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
+    if (ranked !== roots || rankedCount !== roots.length) {
+      ranks.clear()
+      roots.forEach((each, rank) => ranks.set(each, each.standsFor ?? rank))
+      ranked = roots
+      rankedCount = roots.length
+    }
+    return (root && ranks.get(root)) ?? -1
+  }
+  /** The ranks read again at the next ask: the list was read as a whole again, its ranks naming other roots maybe — a
+   *  compaction of the ranks keeps the list and may keep its length. */
+  return Object.assign(rankOf, { forget: () => void (ranked = undefined) })
+}
+
+/** No placement held, for the meshes whose imprints are `imprints`. */
+function emptyPlacementState(imprints: readonly MeshImprints[]): PlacementState {
+  return {
+    polled: 0,
+    byMesh: new Map(imprints.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
+    byCell: new Map(imprints.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
+    held: new Set<Held>(),
+    ids: new Map<number, Held>(),
+    free: [],
+    shares: new Map(),
+    shareCount: 0,
+    surfaces: new WeakMap<object, number>(),
+    surfaceCount: 0,
+    fromBounds: new WeakMap(),
+    runtimeCount: 0,
+    runtimeImprints: false,
+    nextId: 0,
+    version: 0,
+    stale: false,
+  }
+}
+
+/** The ranks `rankOfRoot` gives the roots `shown` in `roots`, each once, none for a root that is not in them. */
+function distinctRanks(
+  shown: ReturnType<typeof shownRoots>,
+  roots: readonly TrackedRoot[],
+  rankOfRoot: ReturnType<typeof createRanker>,
+) {
+  const ranks: number[] = []
+  for (const root of shown) {
+    const rank = rankOfRoot(root, roots)
+    if (rank >= 0 && !ranks.includes(rank)) ranks.push(rank)
+  }
+  return ranks
+}
+
+/** What a sync of the placements reads and lists them again with (`createImprintPlacements`). */
+type Syncing = {
+  state: PlacementState
+  reading: ReturnType<typeof createReading>
+  polls: ReturnType<typeof createPolls>
+  rankOfRoot: ReturnType<typeof createRanker>
+}
+
+/** The placements listed again from `roots` where a whole read is due — the roots or the scene's
+ *  shape moved (`reading`), the run-time imprints switched, or a poll met a placement a class move
+ *  retired (`stale`) —, each ranked anew; whether they were. */
+function relist(
+  { state, reading, polls, rankOfRoot }: Syncing,
+  cache: SurfaceAtlas,
+  roots: readonly TrackedRoot[],
+  epoch: number,
+  runtimeImprints: boolean,
+) {
+  const reread = reading.changed(roots, epoch) || runtimeImprints !== state.runtimeImprints || state.stale
+  if (!reread) return false
+  state.runtimeImprints = runtimeImprints
+  state.stale = false
+  resync(state, cache, roots)
+  rankOfRoot.forget()
+  for (const entry of state.held) entry.rank = rankOfRoot(entry.root, roots)
+  polls.stale(roots)
+  return true
+}
+
+/** What the number of a placement held in `state` names: its roots, those of them a capture draws, and their ranks
+ *  (`rankOfRoot`). */
+function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
+  const rootsOf = (id: number): readonly ImprintRoot[] => state.ids.get(id)?.roots ?? []
+  return {
+    /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for
+     *  each primitive the mesh has, so that a ray that met any primitive finds the imprints. None for a number that names none. */
+    rootsOf,
+    /** Those of them a capture draws. */
+    shownRootsOf: (id: number) => shownRoots(rootsOf(id)),
+    /**
+     * The ranks, in the cut's tables, the roots of placement `id` stand as, in `roots` — the list the
+     * placements follow (`cacheRootsOf`): a root of the cut is its place in the list, a stand-in for an
+     * actor of the world DAG (`TrackedRoot.standsFor`) the world DAG's. One for each primitive of its mesh
+     * that is shown, so that a capture draws them all; none for a number that names none.
+     */
+    ranksOf: (id: number, roots: readonly TrackedRoot[]) =>
+      distinctRanks(shownRoots(rootsOf(id)), roots, rankOfRoot),
+  }
+}
+
+/** The placements of the scene whose meshes' imprints are `imprints`. */
+export function createImprintPlacements(imprints: readonly MeshImprints[]) {
+  const state = emptyPlacementState(imprints)
+  const reading = createReading()
+  const rankOfRoot = createRanker()
+  const polls = createPolls(state, reading, rankOfRoot)
+  const syncing = { state, reading, polls, rankOfRoot }
+
+  return joined(
+    {
+      /** How many placements are held. */
+      get count() {
+        return state.held.size
+      },
+      /** How many the last sync polled: none where nothing a poll reads moved, the placements the writes named where
+       *  the roots alone did, all of them otherwise. */
+      get polled() {
+        return state.polled
+      },
+      /** Moves when the placements the cache holds or the roots they stand for may have changed: a
+       *  placement that only moved leaves it. */
+      get version() {
+        return state.version
+      },
+      /** How many nodes the share numbers are held by (`holdShare`): what its tests read.
+       *  @internal */
+      get shareNodes() {
+        return nodesIn(state.shares)
+      },
+      /**
+       * Brings the cache's placements level with `roots` — the cut's, the HLOD cells' stand-ins joined to
+       * them while the cut draws the cells' actors (`MeshFieldScene.roots`) —; `epoch` changes when the
+       * scene changed shape; `channelsOfRank` gives the mask of the light groups of the object of the cut's root of a
+       * rank (`ranksOf`), and `channelsRevision` a count that moves whenever one of those masks may have; `runtimeImprints` says
+       * whether the run-time primitives get imprints made from their boxes (`runtimeMeshImprints`). A sync where nothing a poll
+       * reads moved walks no placement (`createReading`); one where only roots were written, the placements those
+       * writes name, as long as they are few enough for that to pay (`createPolls`).
+       */
+      sync(
+        cache: SurfaceAtlas,
+        roots: readonly TrackedRoot[],
+        epoch: number,
+        channelsOfRank: (rank: number) => number,
+        runtimeImprints: boolean,
+        channelsRevision: number,
+      ) {
+        const reread = relist(syncing, cache, roots, epoch, runtimeImprints)
+        polls.due(cache, channelsOfRank, reread, channelsRevision)
+      },
+      /** Stops hearing the surfaces' writes: these placements are gone. */
+      dispose: reading.dispose,
+    },
+    lookupsOf(state, rankOfRoot),
+  )
+}
+
+/** The surface atlas's placements of a scene (`createImprintPlacements`). */
+export type ImprintPlacements = ReturnType<typeof createImprintPlacements>

@@ -2,10 +2,10 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { HV_RAY_MARCH_WGSL } from './liveShadingWgsl.ts'
 
 /**
- * THE VOLUME'S AMBIENT OCCLUSION (RenderAmbientOcclusionWithLiveShadingCS, HeterogeneousVolumesAmbientOcclusionPipeline.usf:313-366):
+ * THE VOLUME'S AMBIENT OCCLUSION (RenderAmbientOcclusionWithLiveShadingCS, DensityVolumesAmbientOcclusionPipeline.usf:313-366):
  * a voxel of a coarser grid over the volume's bounds holds the mean transmittance of the rays that leave its centre over the whole
- * sphere (the equal-area mapping of a square of rays, `MonteCarlo.ush:159`), each marched through the volume as a shadow ray. The indirect
- * light is multiplied by it where it is read (`hvAmbientOcclusion`, `RayMarchingUtils.ush:270`).
+ * sphere (the equal-area mapping of a square of rays), each marched through the volume as a shadow ray. The indirect
+ * light is multiplied by it where it is read (`hvAmbientOcclusion`).
  *
  * The reference's rays run in separate threads and add their share to the voxel as a 16-bit fixed-point number, each share cut
  * to an integer before the sum, which loses up to a ray's count of units of 1/65535; here one thread walks the rays and sums floats

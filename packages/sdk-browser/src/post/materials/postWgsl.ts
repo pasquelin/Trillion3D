@@ -21,7 +21,7 @@ export const POST_SCENE_WGSL = wgslBlock(
 @group(0) @binding(${B.input}) var ppInput:texture_2d<f32>;
 @group(0) @binding(${B.sceneColor}) var ppSceneColor:texture_2d<f32>;
 @group(0) @binding(${B.sceneDepth}) var ppSceneDepth:texture_depth_2d;
-@group(0) @binding(${B.customDepth}) var ppCustomDepth:texture_depth_2d;
+@group(0) @binding(${B.markedDepth}) var ppMarkedDepth:texture_depth_2d;
 @group(0) @binding(${B.customStencil}) var ppCustomStencil:texture_2d<u32>;
 @group(0) @binding(${B.sampler}) var ppSampler:sampler;
 fn ppUv(uv:vec2f,area:vec4f)->vec2f{
@@ -42,8 +42,8 @@ fn ppScene(id:u32,uv:vec2f,filtered:bool)->vec4f{
  if(id==${SCENE_NUMBERS.sceneDepth}u){
   return vec4f(sceneDepthOf(textureLoad(ppSceneDepth,vec2i(ppUv(uv,view.scene)*view.scene.zw),0)));
  }
- if(id==${SCENE_NUMBERS.customDepth}u){
-  return vec4f(sceneDepthOf(textureLoad(ppCustomDepth,vec2i(ppUv(uv,ppCustomArea())*view.custom.xy),0)));
+ if(id==${SCENE_NUMBERS.markedDepth}u){
+  return vec4f(sceneDepthOf(textureLoad(ppMarkedDepth,vec2i(ppUv(uv,ppCustomArea())*view.custom.xy),0)));
  }
  if(id==${SCENE_NUMBERS.customStencil}u){
   return vec4f(f32(textureLoad(ppCustomStencil,vec2i(ppUv(uv,ppCustomArea())*view.custom.xy),0).g));
@@ -53,7 +53,7 @@ fn ppScene(id:u32,uv:vec2f,filtered:bool)->vec4f{
 fn ppSceneSize(id:u32)->vec4f{
  var size=view.image.xy;
  if(id==${SCENE_NUMBERS.sceneColor}u||id==${SCENE_NUMBERS.sceneDepth}u){size=view.scene.xy;}
- if(id==${SCENE_NUMBERS.customDepth}u||id==${SCENE_NUMBERS.customStencil}u){size=view.custom.xy;}
+ if(id==${SCENE_NUMBERS.markedDepth}u||id==${SCENE_NUMBERS.customStencil}u){size=view.custom.xy;}
  return vec4f(size,vec2f(1.0)/size);
 }
 fn ppStencilPasses(held:u32,mask:u32,reference:u32)->bool{

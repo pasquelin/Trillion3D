@@ -18,7 +18,7 @@ type Members = {
   /** The meshes wearing a decal material: projected onto the surfaces in their box, drawn as no
    *  surface. */
   decals: Set<Mesh>
-  /** The planar reflections, reflection captures and local fog volumes: nodes the session draws an object of its own for, kept as
+  /** The planar reflections, cube captures and fog spheres: nodes the session draws an object of its own for, kept as
    *  they enter and leave, never looked for through the scene. */
   placedObjects: Set<PlacedObject<object>>
   retyped: Set<Mesh>

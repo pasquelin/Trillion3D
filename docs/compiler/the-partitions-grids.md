@@ -115,7 +115,7 @@ A main cell's objects of one layer make that layer's HLOD 0 actor in that layer'
 any other layer's is always loaded.
 
 Recorded in the partition root and cell files
-([FORMAT.md](../format/prepared-scene-tables.md#world-partition)). Naming a scheme or grid moves the
+([FORMAT.md](../format/prepared-scene-tables.md#world-grid)). Naming a scheme or grid moves the
 cache key. Refused (`INVALID_OPTIONS`): unknown scheme; grid of no known form; unknown field; other
 scheme's setting; size or range not above 0; priority out of range; unknown `streamBounds`; HLOD
 level grid neither a two-size object nor `null`; origin not two finite numbers (three under

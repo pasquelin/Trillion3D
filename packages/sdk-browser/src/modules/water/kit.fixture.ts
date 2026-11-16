@@ -1,4 +1,4 @@
-// The single-layer water's kit: what the tests and fixtures outside its folder read of it beyond
+// The thin water's kit: what the tests and fixtures outside its folder read of it beyond
 // its door (`./engine.ts`) — the layout of its passes' group, a tile's side and its programs'
 // texts —, and its code loaded as its family loads it. Light: the session its pass
 // slot's tests draw it in, which loads the whole fake device, is `./waterSession.fixture.ts`.

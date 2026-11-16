@@ -59,7 +59,7 @@ const sun: LocalFogSun & { light: Float64Array; toward: Float64Array } = {
 }
 
 /**
- * The directional light the local fog volumes are lit by: the one the forward readers take
+ * The directional light the fog spheres are lit by: the one the forward readers take
  * (`SceneLightStore.forwardDirectionalSlot`), its colour times its strength, through the air toward it
  * where it is the air's sun (the transmittance the atmosphere's block holds), and the unit direction
  * toward it; none where the store holds no directional light.
@@ -88,7 +88,7 @@ function localFogSunOf(
 }
 
 /**
- * The local fog volumes of this view written into the light buffer (`LIGHT_BUFFER_AT.localFog`), where
+ * The fog spheres of this view written into the light buffer (`LIGHT_BUFFER_AT.localFog`), where
  * the programs that lay the fog over a point and the volume's cells read them: the volumes of the scene
  * (`SceneLocalFogStore`) as the plan draws them from this camera (`planLocalFog`), under `settings` — the
  * run's — and the `tiling` the culling pass lists them by, none where `settings` are none: the run

@@ -4,7 +4,7 @@
 // text the engine makes of the cut, in the module's order, each variant one a device takes as far as
 // its names go (`cutLines.fixture.ts`). The kernels' helpers whose caller goes on after them — the
 // candidate's, the held cluster's, a node's tests — hold none. The other descents built from the same
-// fragments (the shadows', the cards') carry none: their texts are as they were.
+// fragments (the shadows', the imprints') carry none: their texts are as they were.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cutsOf } from '../../../../../../bench/dawn/passes/shaderCuts.ts'
@@ -12,9 +12,9 @@ import {
   assertCutsHold,
   cutFault,
   withoutCutLines,
-} from '../../../lighting/shadows/vsm/render/cutLines.fixture.ts'
-import { VSM_DESCENT_SHAPE } from '../../../modules/shadows/kit.fixture.ts'
-import { CARD_DESCENT_SHAPE } from '../../../lighting/surfaceCache/capture/cardDescentWgsl.ts'
+} from '../../../lighting/shadows/pagedShadow/render/cutLines.fixture.ts'
+import { PAGED_SHADOW_DESCENT_SHAPE } from '../../../modules/shadows/kit.fixture.ts'
+import { IMPRINT_DESCENT_SHAPE } from '../../../lighting/surfaceAtlas/capture/imprintDescentWgsl.ts'
 import { CAMERA_DESCENT } from './descentShape.ts'
 import { dagLevelWgsl } from './levelWgsl.ts'
 import { dagPostPassWgsl } from './postPassWgsl.ts'
@@ -45,8 +45,8 @@ test('every text of the camera cut carries its cuts in the module’s order, eac
   }
 })
 
-test('the shadows’ and the cards’ descents, built from the same fragments, carry no cut', () => {
-  for (const shape of [VSM_DESCENT_SHAPE, CARD_DESCENT_SHAPE, { ...CAMERA_DESCENT }]) {
+test('the shadows’ and the imprints’ descents, built from the same fragments, carry no cut', () => {
+  for (const shape of [PAGED_SHADOW_DESCENT_SHAPE, IMPRINT_DESCENT_SHAPE, { ...CAMERA_DESCENT }]) {
     assert.doesNotMatch(dagLevelWgsl(shape).text, /@cut/)
     assert.doesNotMatch(dagPostPassWgsl(shape).text, /@cut/)
   }

@@ -67,7 +67,7 @@ const imagesToKeep = (left: number, blend: number) =>
 export const settlingImages = (blend: number) => imagesToKeep(1 - SETTLED_SHARE, blend)
 
 /** The images the temporal filter needs to forget a change to what a display tells apart (one step of 256): a view held sooner shows the residue of the light it had before,
- *  which two worlds that reached the same view by other histories do not share (the screen probes' rule, `imagesToForget`). */
+ *  which two worlds that reached the same view by other histories do not share (the view probes' rule, `imagesToForget`). */
 export const forgettingImages = (blend: number) => imagesToKeep(1 / 256, blend)
 
 /** What the passes are told of the history (`HorizonFrame`), refilled for each image: the rectangle it holds, whether the

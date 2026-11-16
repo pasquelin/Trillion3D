@@ -73,9 +73,9 @@ test('a noise reads the world position repeated every 65536, calls its function 
   const bad = material.graph('surface')
   bad.output('emissive', bad.addNode('noise', { noiseFunction: 'perlin' }))
   assert.throws(() => compileFor(bad), /noise has no function 'perlin'/)
-  const light = material.graph('lightFunction')
+  const light = material.graph('lightPattern')
   light.output('emissive', light.noise())
-  assert.throws(() => compileFor(light), /worldPosition has no value in the lightFunction domain/)
+  assert.throws(() => compileFor(light), /worldPosition has no value in the lightPattern domain/)
 })
 
 test('the noise’s lattice holds no table a thread fills: its draw steps the stream by literals that reach every texel’s value', () => {

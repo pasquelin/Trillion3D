@@ -4,7 +4,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid
 
 /** The steps a metre of a bound is cut into when it is stored as a whole number: a hundredth of a
  *  millimetre, a thousand to a centimetre. */
-export const HAIR_AABB_PRECISION_SCALE = 100_000
+export const HAIR_BOUNDS_QUANTUM_SCALE = 100_000
 /** How near a macro group may be taken to the camera when its voxel is sized, in metres. */
 const NEAR_CLIP = 0.00001
 /** The threads that reduce the bounds of a macro group's instances. */
@@ -14,12 +14,12 @@ const AABB_WGSL = wgslBlock(
   'HAIR_AABB_WGSL',
   [],
   `struct Aabb{lo:vec3f,hi:vec3f}
-const PRECISION=${HAIR_AABB_PRECISION_SCALE}.0;`,
+const PRECISION=${HAIR_BOUNDS_QUANTUM_SCALE}.0;`,
 )
 
 /**
  * THE BOUNDS OF EACH INSTANCE, as whole numbers: the box of its strands in the camera's translated
- * world. A bound is six integers, its metres times `HAIR_AABB_PRECISION_SCALE` cut toward zero.
+ * world. A bound is six integers, its metres times `HAIR_BOUNDS_QUANTUM_SCALE` cut toward zero.
  */
 export const GROUP_BOUNDS_WGSL = wgslProgram(
   `@group(0) @binding(0) var<storage,read> bounds:array<vec4f>;

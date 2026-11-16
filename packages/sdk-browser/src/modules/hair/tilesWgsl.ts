@@ -13,20 +13,20 @@ import {
   HAIR_TILE_FULL,
   HAIR_TILE_LISTS,
   HAIR_TILE_PARTIAL,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
   HAIR_TILE_VERTICES,
   HAIR_TRANSMITTANCE_FORMAT,
 } from './visibilityMath.ts'
 
 /** The threads of a tile's workgroup: a thread a pixel. */
-const TILE_THREADS = HAIR_TILE_SIZE * HAIR_TILE_SIZE
+const TILE_THREADS = HAIR_TILE_EDGE * HAIR_TILE_EDGE
 
 /** The pixel `local` of the tile whose word is `tile` (its x on the low `HAIR_COORD_BITS` bits, its y
  *  above, as `emit` packs it): the one reading of a tile's word, for every pass over the lists. */
 export const hairTilePixel = wgslFn(
   'hairTilePixel',
   [],
-  `fn hairTilePixel(tile:u32,local:vec2u)->vec2u{return vec2u(tile&${HAIR_COORD_MASK}u,tile>>${HAIR_COORD_BITS}u)*${HAIR_TILE_SIZE}u+local;}`,
+  `fn hairTilePixel(tile:u32,local:vec2u)->vec2u{return vec2u(tile&${HAIR_COORD_MASK}u,tile>>${HAIR_COORD_BITS}u)*${HAIR_TILE_EDGE}u+local;}`,
 )
 
 /** The clip position of a corner of the tile whose word is `tile`, in an image of `size` pixels: the vertex shader of the quad (two triangles, `HAIR_TILE_VERTICES` vertices) drawn over each tile. */
@@ -36,7 +36,7 @@ export const hairTileQuad = wgslFn(
   `fn hairTileQuad(vertex:u32,tile:u32,size:vec2u)->vec4f{
  let corner=vec2f(f32(vertex==1u||vertex==4u||vertex==5u),f32(vertex==2u||vertex==3u||vertex==5u));
  let origin=vec2f(hairTilePixel(tile,vec2u(0u)));
- return vec4f(pixelToNdc(origin+corner*${HAIR_TILE_SIZE}.0,vec2f(size)),0.0,1.0);
+ return vec4f(pixelToNdc(origin+corner*${HAIR_TILE_EDGE}.0,vec2f(size)),0.0,1.0);
 }`,
 )
 
@@ -92,7 +92,7 @@ fn pixelClass(pixel:vec2u)->vec2<bool>{
 )
 
 /**
- * THE TILES: the rectangle the strands cover cut in tiles of `HAIR_TILE_SIZE` pixels, each put in
+ * THE TILES: the rectangle the strands cover cut in tiles of `HAIR_TILE_EDGE` pixels, each put in
  * the lists by the transmittance over its pixels: with any strand (all), and either with a strand
  * over every pixel (full: the transmittance at most what a full coverage leaves) or with some strand
  * over some pixel (partial: the transmittance below 1; with `image.dilate`, a strand over a pixel beside one counts, so that a sample
@@ -108,9 +108,9 @@ fn pixelClass(pixel:vec2u)->vec2<bool>{
 export const WORKGROUP_TILES_WGSL = wgslProgram(
   `var<workgroup> fullMask:array<vec2u,${TILE_THREADS}>;
 var<workgroup> partialMask:array<vec2u,${TILE_THREADS}>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairTiles(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairTiles(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  let tile=block.xy+image.origin;
- let kind=pixelClass(tile*${HAIR_TILE_SIZE}u+local.xy);
+ let kind=pixelClass(tile*${HAIR_TILE_EDGE}u+local.xy);
  let bit=select(vec2u(1u<<lane,0u),vec2u(0u,1u<<(lane-32u)),lane>=32u);
  fullMask[lane]=select(vec2u(0u),bit,kind.x);
  partialMask[lane]=select(vec2u(0u),bit,kind.y);
@@ -133,9 +133,9 @@ var<workgroup> partialMask:array<vec2u,${TILE_THREADS}>;
 export const SUBGROUP_TILES_WGSL = wgslProgram(
   `var<workgroup> allFull:atomic<u32>;
 var<workgroup> anyPartial:atomic<u32>;
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairTiles(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairTiles(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  let tile=block.xy+image.origin;
- let kind=pixelClass(tile*${HAIR_TILE_SIZE}u+local.xy);
+ let kind=pixelClass(tile*${HAIR_TILE_EDGE}u+local.xy);
  if(lane==0u){
   atomicStore(&allFull,1u);
   atomicStore(&anyPartial,0u);

@@ -2,7 +2,7 @@
 // leaves: the same table, records and regions, in the same order.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { rootsRevision, rootWritten, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { settleRoot } from '../../placement/hidden.ts'
@@ -57,7 +57,7 @@ test('whatever the writes, a frame leaves what a poll of every placement leaves,
   let walked = 0,
     whole = 0
   for (const count of [8, 21, 64, 200]) {
-    const tiles = [field, { ...field, tile: 1 }] as unknown as MeshDistanceField[]
+    const tiles = [field, { ...field, tile: 1 }] as unknown as MeshField[]
     const roots = Array.from({ length: count }, (_, k) => rootAt(k * 10))
     const fields = new Map([[0, tiles]])
     const named = createObjectTracker(fields, atlas),

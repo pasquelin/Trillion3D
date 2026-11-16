@@ -1,4 +1,4 @@
-// What the local fog volumes add to the cells of the fog's volume, read along the one ray of a cell's pixel
+// What the fog spheres add to the cells of the fog's volume, read along the one ray of a cell's pixel
 // (`fog/gridWgsl.ts`), the shipped text run as shipped (`shaderRun`) with the scatter of `fogScatter.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'

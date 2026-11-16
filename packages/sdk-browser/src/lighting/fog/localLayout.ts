@@ -1,9 +1,9 @@
 import { LOCAL_FOG_MOST_VOLUMES } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 
 /**
- * THE LOCAL FOG VOLUMES' BLOCK OF THE LIGHT BUFFER (`DirectLights.localFog`, `vec4f` slots): what every
+ * THE FOG SPHERES' BLOCK OF THE LIGHT BUFFER (`DirectLights.localFog`, `vec4f` slots): what every
  * program that lays the fog over a point — the opaque lit passes, the translucent layers, the sky, the
- * clouds — and the volume's cells read of the local fog volumes of the view, at no binding of their
+ * clouds — and the volume's cells read of the fog spheres of the view, at no binding of their
  * own. The CPU writes it each image from the view (`../../modules/fog/localPlan.ts`, `../../modules/fog/localFogView.ts`):
  * the header, the sun, the view, and the volumes of the view in the order they are drawn, each over the
  * one before it; the GPU writes the sky light's term (`../../modules/fog/localSkyWgsl.ts`). The lists of the volumes over

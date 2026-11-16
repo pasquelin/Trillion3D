@@ -34,7 +34,7 @@ struct CullVertex{
 @vertex
 fn dfaoObjectCullVs(@location(0) corner:vec4f,@builtin(instance_index) instance:u32)->CullVertex{
  let object=culledObjects[instance];
- let bounds=loadDfObjectBounds(object);
+ let bounds=loadFieldObjectBounds(object);
  let center=bounds.center.hi+bounds.center.lo;
  let radius=(bounds.sphereRadius+dfao.distances.x)*dfao.jitter.z;
  return CullVertex(dfao.viewProjection*vec4f(corner.xyz*radius+center,1.0),vec4f(center,bounds.sphereRadius),vec2u(object,instance));
@@ -55,7 +55,7 @@ fn dfaoSphereMeetsCone(sphere:vec4f,axis:vec3f,cosine:f32,sine:f32)->bool{
 }
 fn dfaoReachesRange(axis:vec3f,cosine:f32,sine:f32,range:vec2f,reach:vec2f,object:u32)->bool{
  if(!(reach.x>range.x&&reach.y<range.y)){return false;}
- let data=loadDfObjectData(object);
+ let data=loadFieldObjectData(object);
  let middle=axis*(0.5*(range.x+range.y));
  let centre=(dfao.viewToWorld*vec4f(middle,1.0)).xyz;
  let along=0.5*(range.y-range.x);
@@ -64,7 +64,7 @@ fn dfaoReachesRange(axis:vec3f,cosine:f32,sine:f32,range:vec2f,reach:vec2f,objec
  let volumeCentre=dfWorldToVolume(data,DfVec3(centre,vec3f(0.0)));
  if(dfaoBoxDistance(-data.extent,data.extent,volumeCentre)*data.volumeScale>=radius+dfao.distances.x){return false;}
  let clamped=clamp(volumeCentre,-data.extent,data.extent);
- let toOccluder=(distanceToMeshSurfaceStandalone(clamped,data)+length(volumeCentre-clamped))*data.volumeScale;
+ let toOccluder=(fieldDistanceToMesh(clamped,data)+length(volumeCentre-clamped))*data.volumeScale;
  return toOccluder<radius+dfao.distances.x;
 }
 fn dfaoTileHit(v:CullVertex)->bool{

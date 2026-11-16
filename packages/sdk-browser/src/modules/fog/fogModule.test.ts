@@ -1,4 +1,4 @@
-// The volumetric fog and the local fog volumes are a module, on by default, a switch over the fog's
+// The volumetric fog and the fog spheres are a module, on by default, a switch over the fog's
 // settings and the scene's fog: a world that says nothing draws its fog as it always did, and the
 // settings — as a saved scene, a quality level or the page write them — still turn the volume and
 // the local volumes off while the module runs. Off, no volume is built and no local volume drawn:
@@ -27,7 +27,7 @@ const VOLUMETRIC = { baseDensity: 0.01, volumetric: true }
 
 type Fog = ReturnType<typeof fogSession>
 
-/** A session of a local fog volume under a volumetric height fog, `context` over its own (the fog's
+/** A session of a fog sphere under a volumetric height fog, `context` over its own (the fog's
  *  settings), opened under a world's gate on the fog, its modules over the fog's life
  *  (`createSlotLife`) told as a world tells its open session — on, its views drawn again; off, what
  *  it holds given back —, the family served by the test behind its gate. */
@@ -78,14 +78,14 @@ test('off, the row wants no image whatever the scene holds', () => {
 })
 
 test('on, the row wants no image for local volumes the settings draw none of', () => {
-  const context: Record<string, unknown> = { sceneLocalFog: { count: 1 }, localFogVolumes: false }
+  const context: Record<string, unknown> = { sceneLocalFog: { count: 1 }, fogSpheres: false }
   const rt = {
     context,
     setup: { localFog: true },
     lights: { store: {} },
   } as unknown as WebgpuPagesRuntime
   assert.equal(FOG_PASS_SLOT.wanted(rt), false, 'the code would publish none')
-  context.localFogVolumes = true
+  context.fogSpheres = true
   assert.equal(FOG_PASS_SLOT.wanted(rt), true, 'drawn by the settings: wanted')
 })
 
@@ -130,7 +130,7 @@ test('a session opened after the stop is told so, asks no code and draws no fog 
 })
 
 test('the module on, the volume and the local volumes switched off by their settings — as a saved scene or a quality level writes them: none drawn, as before the module', async (t) => {
-  const world = fogWorld(t, { volumetricFogQuality: 'off', localFogVolumes: false })
+  const world = fogWorld(t, { volumetricFogQuality: 'off', fogSpheres: false })
   const fog = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
   world.served.open()

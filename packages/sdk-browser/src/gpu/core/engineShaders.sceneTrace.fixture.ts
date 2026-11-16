@@ -1,7 +1,7 @@
 // The scene trace's WGSL text of `ENGINE_SHADERS`: the library with the cut's tables it lists, as
 // the probe that casts one ray through it compiles (`sceneTraceProbe.fixture.ts`), and the programs
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
-// and the radiance cache's traced rays, and the pass that culls the placements for the image.
+// and the probe cache's traced rays, and the pass that culls the placements for the image.
 import { cacheTracedProgramOf } from '../../modules/bounce/kit.fixture.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
@@ -19,11 +19,11 @@ import {
 } from '../../modules/reflections/kit.fixture.ts'
 import { SCENE_CULL_WGSL, sceneCullWgsl } from '../../lighting/rays/sceneTrace/sceneCullWgsl.ts'
 import { SCENE_TRACE_PROBE } from '../../lighting/rays/sceneTrace/sceneTraceProbe.fixture.ts'
-import { dedicatedRaysWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/dedicatedRays.ts'
-import { hardwareAnswerWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/answerWgsl.ts'
-import { rayListWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/rayListWgsl.ts'
-import { hardwareTraceWgsl } from '../../lighting/surfaceCache/sceneDebug/hardware/traceWgsl.ts'
-import { VISUALIZE_MODE } from '../../lighting/surfaceCache/visualizeModes.ts'
+import { dedicatedRaysWgsl } from '../../lighting/surfaceAtlas/sceneDebug/hardware/dedicatedRays.ts'
+import { hardwareAnswerWgsl } from '../../lighting/surfaceAtlas/sceneDebug/hardware/answerWgsl.ts'
+import { rayListWgsl } from '../../lighting/surfaceAtlas/sceneDebug/hardware/rayListWgsl.ts'
+import { hardwareTraceWgsl } from '../../lighting/surfaceAtlas/sceneDebug/hardware/traceWgsl.ts'
+import { VISUALIZE_MODE } from '../../lighting/surfaceAtlas/visualizeModes.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
@@ -56,14 +56,14 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   SCENE_CULL_WGSL,
   // The culling of a session that draws copies of models' instances, from their words (`copies`).
   SCENE_CULL_COPIES_WGSL: sceneCullWgsl(true),
-  // The scene view traced through the triangles (`lighting/surfaceCache/sceneDebug/hardware/`): the lists of tiles and rays, the trace, the shading of the scene and of the coverage, and the dedicated reflection rays view.
+  // The scene view traced through the triangles (`lighting/surfaceAtlas/sceneDebug/hardware/`): the lists of tiles and rays, the trace, the shading of the scene and of the coverage, and the dedicated reflection rays view.
   SCENE_VIEW_RAY_LIST: rayListWgsl,
   SCENE_VIEW_TRACE: hardwareTraceWgsl(),
   SCENE_VIEW_ANSWER: hardwareAnswerWgsl(WORD_LIGHT_FORMAT, VISUALIZE_MODE.scene),
-  SCENE_VIEW_ANSWER_COVERAGE: hardwareAnswerWgsl(WORD_LIGHT_FORMAT, VISUALIZE_MODE.surfaceCache),
+  SCENE_VIEW_ANSWER_COVERAGE: hardwareAnswerWgsl(WORD_LIGHT_FORMAT, VISUALIZE_MODE.surfaceAtlas),
   SCENE_VIEW_ANSWER_ALBEDO: hardwareAnswerWgsl(WORD_LIGHT_FORMAT, VISUALIZE_MODE.albedo),
   SCENE_VIEW_DEDICATED_RAYS: dedicatedRaysWgsl,
-  // The mesh distance fields' grid of the trace (`lighting/rays/meshTrace/`): the culling, the scatter, the start offsets and the compaction.
+  // The mesh fields' grid of the trace (`lighting/rays/meshTrace/`): the culling, the scatter, the start offsets and the compaction.
   MESH_GRID_CULL_WGSL,
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,

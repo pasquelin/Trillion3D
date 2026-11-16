@@ -110,12 +110,12 @@ const VOXEL_AND_ASSEMBLY_SETTINGS = /* @__PURE__ */ (() =>
     ),
   }) satisfies Partial<Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>>)()
 
-/** The mesh's distance field and its cards. */
-const DISTANCE_FIELD_AND_CARD_SETTINGS = /* @__PURE__ */ (() =>
+/** The mesh's distance field and its imprints. */
+const DISTANCE_FIELD_AND_IMPRINT_SETTINGS = /* @__PURE__ */ (() =>
   ({
     distanceField: ruleSchema(
       rules.distanceField,
-      `Whether the mesh's signed distance field is built, in bricks of voxels around its surface, for the distance-field occlusion of the sky light and the software ray tracing; false builds none, and with it the sun's distance-field shadow of the mesh (default ${rules.distanceField.default}).`,
+      `Whether the mesh's signed distance field is built, in bricks of voxels around its surface, for the field-sky occlusion of the sky light and the software ray tracing; false builds none, and with it the sun's field shadow of the mesh (default ${rules.distanceField.default}).`,
     ),
     distanceFieldScale: ruleSchema(
       rules.distanceFieldScale,
@@ -135,15 +135,15 @@ const DISTANCE_FIELD_AND_CARD_SETTINGS = /* @__PURE__ */ (() =>
     ),
     maxMeshCards: ruleSchema(
       rules.maxMeshCards,
-      `The most cards the compiler keeps for the mesh: boxes, each looking at the mesh along one of the six axis directions, that cover its surface and that a surface cache captures the mesh into. More cards cover the surface better and cost more to capture and to light; 0 builds none (default ${rules.maxMeshCards.default}).`,
+      `The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of the six axis directions, that cover its surface and that a surface atlas captures the mesh into. More imprints cover the surface better and cost more to capture and to light; 0 builds none (default ${rules.maxMeshCards.default}).`,
     ),
     meshCardMinDensity: ruleSchema(
       rules.meshCardMinDensity,
-      `How much of its box's face the surfaces a card covers must fill for the card to be kept, from 0 to 1; changing it rebuilds every mesh's cards (default ${rules.meshCardMinDensity.default}).`,
+      `How much of its box's face the surfaces a imprint covers must fill for the imprint to be kept, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardMinDensity.default}).`,
     ),
     meshCardNormalThreshold: ruleSchema(
       rules.meshCardNormalThreshold,
-      `How squarely a surface must face a card's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's cards (default ${rules.meshCardNormalThreshold.default}).`,
+      `How squarely a surface must face a imprint's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardNormalThreshold.default}).`,
     ),
   }) satisfies Partial<Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>>)()
 
@@ -203,7 +203,7 @@ const meshBuildSettings: Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>
   /* @__PURE__ */ (() => ({
     ...SOURCE_SETTINGS,
     ...VOXEL_AND_ASSEMBLY_SETTINGS,
-    ...DISTANCE_FIELD_AND_CARD_SETTINGS,
+    ...DISTANCE_FIELD_AND_IMPRINT_SETTINGS,
     ...DISPLACEMENT_AND_PRECISION_SETTINGS,
   }))()
 

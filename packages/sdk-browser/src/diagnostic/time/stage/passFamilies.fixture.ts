@@ -7,9 +7,9 @@ import * as labels from './passLabels.ts'
 import { MIPS_PASSES } from '../../../materials/texture/mipsPass.ts'
 import { DEFORMATION_PASSES } from '../../../modules/deformation/labels/engine.ts'
 
-/** Every family, the virtual shadow maps' first. */
+/** Every family, the paged shadow maps' first. */
 export const FAMILIES = [
-  labels.VSM_PASSES,
+  labels.PAGED_SHADOW_PASSES,
   ...labels.OTHER_PASS_FAMILIES,
   ...labels.MATERIAL_DETAIL_FAMILIES,
 ]

@@ -8,7 +8,7 @@ import { dominantLayer } from './layers.ts'
 import type { TerrainSamples } from './samples.ts'
 
 /**
- * A TERRAIN'S COLLISION, the reference's `ULandscapeHeightfieldCollisionComponent`: each held
+ * A TERRAIN'S COLLISION, the reference's: each held
  * component a hidden static mesh at its corner whose body is a height field of its samples
  * (`PhysicsHeightField`, Jolt's `HeightFieldShape`), each quad of the material its dominant layer
  * names (`dominantLayer`) — else its component's, else the terrain's —, a hole of none. A write

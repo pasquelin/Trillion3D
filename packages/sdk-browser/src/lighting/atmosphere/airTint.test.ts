@@ -1,6 +1,6 @@
 // The planet's frame and the air's tint toward a light, run in JavaScript (`shaderRun`): a point of the planet's
 // frame put back in the scene at the planet's place, and the tint a light takes through the air, per point and
-// at the ground the surface cache's cards stand on.
+// at the ground the surface atlas's imprints stand on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -63,7 +63,7 @@ test('the air’s tint toward a light is read at the surface point seen from the
   assert.ok(Math.abs(height - Math.hypot(2, 6361, 0.5)) < 1e-3)
 })
 
-test('the surface cache’s cards take the air’s tint toward a light once, the transmittance at the ground the block holds, and none for a light that does not ask for it per point', () => {
+test('the surface atlas’s imprints take the air’s tint toward a light once, the transmittance at the ground the block holds, and none for a light that does not ask for it per point', () => {
   const rows: number[][] = Array.from({ length: ATMOSPHERE_SLOT.planetPlace + 1 }, () => [
     0, 0, 0, 0,
   ])

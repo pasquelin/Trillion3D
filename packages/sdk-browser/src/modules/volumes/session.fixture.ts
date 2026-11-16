@@ -1,11 +1,11 @@
-// A lit session holding the heterogeneous volumes a test declares (`litSession`, the pass slots'
+// A lit session holding the density volumes a test declares (`litSession`, the pass slots'
 // own), their sparse volumes file read by a reader that never answers — so the volumes' code holds
 // a view's state and the scene's part, and asks the file, without a pass to draw —, under a world's
 // word on the module (`SlotGate`); and the volumes' family served by the test (`servedFamily`),
 // the points its code is called at recorded. For the volumes' tests (`volumesArrival.test.ts`,
 // `volumesModule.test.ts`).
-import { createSceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
-import type { SceneHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
+import type { SceneDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
@@ -13,7 +13,7 @@ import { states } from './liveShadingState.ts'
 import { createVolumesGate } from './world/gate.ts'
 
 /** A volume of the scene's node 0, every other field its default. */
-export const SMOKE: SceneHeterogeneousVolume = { id: 'smoke', source: 0 }
+export const SMOKE: SceneDensityVolume = { id: 'smoke', source: 0 }
 
 /** A reader of the sparse volumes file that never answers: the reads asked, and the reads let go
  *  (`SparseVolumesReader.forget`). */
@@ -28,13 +28,13 @@ export function pendingReader() {
 
 /** The lit session over a store that holds `volumes`, their file's reader and its world's gate,
  *  all of them the test's; `viewHeld`, whether the volumes' code holds a state for its main view. */
-export function volumesSession(volumes: readonly SceneHeterogeneousVolume[] = [SMOKE]) {
-  const store = createSceneHeterogeneousVolumeStore()
+export function volumesSession(volumes: readonly SceneDensityVolume[] = [SMOKE]) {
+  const store = createSceneDensityVolumeStore()
   for (const volume of volumes) store.add(volume)
   const file = pendingReader()
   const gate = createVolumesGate()
   const session = litSession({
-    sceneHeterogeneousVolumes: store,
+    sceneDensityVolumes: store,
     sparseVolumesFile: file.reader,
     volumesGate: gate,
   })

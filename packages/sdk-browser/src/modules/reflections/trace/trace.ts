@@ -19,8 +19,8 @@ import {
 import {
   LIT_DIRECT_WGSL,
   LIT_FINISH_WGSL,
-} from '../../../lighting/reflections/hitLighting/litWgsl.ts'
-import type { HitLitMode } from '../../../lighting/rays/hit/constants.ts'
+} from '../../../lighting/reflections/hitShading/litWgsl.ts'
+import type { HitShadedMode } from '../../../lighting/rays/hit/constants.ts'
 import { REFLECTION_GRID_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../../lighting/reflections/texelWgsl.ts'
@@ -143,7 +143,7 @@ fn generateTexel(g:vec2u,layer:u32){
   textureStore(surfaceRays,texel,REFLECTION_RAY_DIRECTION,vec4u(words.x,0u,0u,0u));
   textureStore(surfaceRays,texel,REFLECTION_RAY_CONE,vec4u(words.y,0u,0u,0u));
   textureStore(surfaceRays,texel,REFLECTION_RAY_DEPTH,vec4u(bitcast<u32>(own.z),0u,0u,0u));
-  // The ray goes as far as the view's longest ray until the radiance cache shortens it (cacheLimits).
+  // The ray goes as far as the view's longest ray until the probe cache shortens it (cacheLimits).
   textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(0u));
  }else{
   textureStore(surfaceRays,texel,REFLECTION_RAY_DEPTH,vec4u(bitcast<u32>(-surfaceDepthAt(layer,coord)),0u,0u,0u));
@@ -289,7 +289,7 @@ fn traceSceneRay(missed:vec2u){
  let b=reflectionSceneStage(own.P,own.topN,stored.ray,bitcast<f32>(missed.y),g,stored.cone,stored.firstPerson);
  // @cut scene keep: if(f32(b.radiance.x)+f32(b.radiance.y)+f32(b.radiance.z)+f32(b.distance)+select(0.0,1.0,b.hit)+f32(own.P.x)+f32(stored.cone)<-1e30){textureStore(traceOut,texel,vec4u(1u));}
  textureStore(traceOut,texel,freshPack(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},b.distance));
- // A ray that reads the radiance cache and met nothing within its distance is left to cacheReads: its distance kept as it was with its lowest bit set.
+ // A ray that reads the probe cache and met nothing within its distance is left to cacheReads: its distance kept as it was with its lowest bit set.
  if(reflectionCached&&!b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())|1u,0u,0u,0u));}
  // The field may have left the ray to cacheReads: the triangles met something, and their answer stands.
  ${hardware ? 'if(reflectionCached&&b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())&0xfffffffeu,0u,0u,0u));}' : ''}
@@ -326,9 +326,9 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
 
 /**
  * THE REFLECTIONS, BY LEVELS OF PRECISION — stochastic screen-space reflections (Stachowiak 2015)
- * carried past the screen by the global distance field and the surface cache: a fresh ray every grid
- * texel every image where a pixel's lobe is smooth enough to show what the screen probes' rough light cannot, resolved at
- * every pixel, shared in space and time; the environment for the share of a lobe no ray answers, and alone where none is, the rest being the screen probes'; for each pixel's two
+ * carried past the screen by the world field and the surface atlas: a fresh ray every grid
+ * texel every image where a pixel's lobe is smooth enough to show what the view probes' rough light cannot, resolved at
+ * every pixel, shared in space and time; the environment for the share of a lobe no ray answers, and alone where none is, the rest being the view probes'; for each pixel's two
  * surfaces — the opaque one, and the transparents' front one (`../../../lighting/reflections/frontLayer.ts`) — in the image's compute
  * passes, before its lighting. A grid texel stands for a block of pixels (`../../../lighting/reflections/grids.ts`): one pixel at the default level,
  * 2 × 2 at the level `high` (`ReflectionView.grid`), a quarter of the rays, every pixel resolving its own answer from them. A
@@ -350,8 +350,8 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *    blue noise read at its texel and the image's turn (`reflectionSampleAt`, `../../../lighting/reflections/sampleWgsl.ts`). It writes the ray's direction and its cone angle (the
  *    inverse of its pdf, at least `REFLECTION_MIN_CONE`, negative for a pixel of a first-person object) and the picked pixel's depth beside them, negated where the pixel
  *    casts none (`../../../lighting/reflections/grids.ts`): the one place a ray is drawn, the stages after it read it. The distance a ray goes is the view's longest ray
- *    (`ReflectionView.march.w`), unless the project reads the radiance cache for the rough reflections (`reflectionRadianceCache`): the kernel `cacheLimits` then
- *    shortens the rays of the pixels the cache covers (`../../../lighting/reflections/radianceCache/wgsl.ts`) before the screen stage, and `cacheReads` gives the ones that met nothing the cache's light after the scene stage.
+ *    (`ReflectionView.march.w`), unless the project reads the probe cache for the rough reflections (`reflectionProbeCache`): the kernel `cacheLimits` then
+ *    shortens the rays of the pixels the cache covers (`../../../lighting/reflections/probeCache/wgsl.ts`) before the screen stage, and `cacheReads` gives the ones that met nothing the cache's light after the scene stage.
  * 1. SCREEN (`traceScreen`): a grid texel casts its stored ray (`reflectionStoredRay`) from its picked pixel where that one traces
  *    (a positive depth), none where it does not, marched on the screen exactly (the
  *    chain's first stage, `../../../lighting/reflections/wgsl.ts`: the Hi-Z march, `../../../visibility/hiz/gpu/screenMarch.ts`, read in the last lit
@@ -360,11 +360,11 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *    A ray it missed is listed with the distance its miss reached: the workgroup counts its rays
  *    missed, one append adds them to the list (`../../../gpu/dispatch/list.ts`), so the rays that go on sit
  *    side by side.
- * 1′. SCENE (`traceScene`): a thread a ray missed, dispatched over the list, indirectly: its stored ray, marched through the global distance field from where the screen stopped
- *    knowing the ray, the light of the surface it meets read in the surface cache's final lighting (`../sceneTrace.ts`,
- *    `../../../lighting/surfaceCache/hitWgsl.ts`, never lit light by light), then, where its march left the scene, the screen's far trace and the
+ * 1′. SCENE (`traceScene`): a thread a ray missed, dispatched over the list, indirectly: its stored ray, marched through the world field from where the screen stopped
+ *    knowing the ray, the light of the surface it meets read in the surface atlas's final lighting (`../sceneTrace.ts`,
+ *    `../../../lighting/surfaceAtlas/hitWgsl.ts`, never lit light by light), then, where its march left the scene, the screen's far trace and the
  *    environment, else the environment as well, the fresh texel written whole.
- * 1″. MESHES (`meshes.ts`, `meshesWgsl.ts`), where the project traces the meshes' fields (`meshDistanceFieldTrace`, `reflectionMeshDistanceFieldTrace`; the opaque surface alone): before the scene stage, the rays the screen
+ * 1″. MESHES (`meshes.ts`, `meshesWgsl.ts`), where the project traces the meshes' fields (`meshFieldTrace`, `reflectionMeshFieldTrace`; the opaque surface alone): before the scene stage, the rays the screen
  *    missed near the camera are listed (`compactReflectionMeshes`) and marched through the meshes of their cell of the view's grid (`traceReflectionMeshes`); a hit the fade lets through is the ray's whole answer
  *    (the scene stage then leaves it), a ray that is not answered goes on to the scene stage from where this one left it.
  * 2. RESOLVE (`../../../lighting/reflections/resolveWgsl.ts`): every pixel of a resolve tile upsamples the rays of the four texels
@@ -377,7 +377,7 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  * 4. BILATERAL (`../bilateralWgsl.ts`), over the resolve tiles, its clear over the clear ones: a pixel with
  *    a history keeps it, and averages it with its neighbours' while it counts under two images (the
  *    spatial filter); one without reads the environment through its lobes — the opaque
- *    one's base lobe leaving its rough light to the opaque resolve, which reads the screen probes' with its bounce —;
+ *    one's base lobe leaving its rough light to the opaque resolve, which reads the view probes' with its bounce —;
  *    each writes its surface's answer: the ray's share of each lobe and the environment's for the rest, the opaque one
  *    weighed on its own reflectance into the reflection target the resolve reads, the front one where the forward fragments read it. A
  *    transparent behind the front surface casts no ray: it reads the environment.
@@ -386,15 +386,14 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  * no case of motion, resolution or surface chooses between two ways to one result.
  *
  * DISTANCE, by tiers (`../../../lighting/reflections/reach.ts`): the screen for every ray, its march ending at the image's edge or
- * `reflectionScreenSteps` iterations, its answer a hit or a miss (a hit near the image's border is taken by chance, `reflectionHitVignette`); the scene for the rest of a ray, marched through the global
- * distance field from where the screen stopped knowing it, the
- * light of the surface it meets read in the surface cache (`../sceneTrace.ts`); the screen's far trace where the ray left
+ * `reflectionScreenSteps` iterations, its answer a hit or a miss (a hit near the image's border is taken by chance, `reflectionHitVignette`); the scene for the rest of a ray, marched through the world field from where the screen stopped knowing it, the
+ * light of the surface it meets read in the surface atlas (`../sceneTrace.ts`); the screen's far trace where the ray left
  * the field, then the environment (the sky light's cube, `reflectionEnvironment`).
  *
  * COST. N pixels, R the rays (one a traced pixel traced this image, one a block, opaque and front), T
  * the tracing tiles, P the pixels of the resolve tiles, K the screen march's iterations at most, K̄ their
  * mean, p_miss the share of rays the screen misses, S̄ their mean steps of the march through
- * the field, S the steps a clipmap at most (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`), C the clipmaps, H the cost of a hit's read;
+ * the field, S the steps a clipmap at most (`WORLD_FIELD_TRACE_MAX_STEPS`), C the clipmaps, H the cost of a hit's read;
  * r_m, r_s, r_h the iterations, steps and hit reads the GPU runs a second:
  * - classify: N flag reads at most, a normal and a lobe word a reflecting pixel, three atomics a listed tile a list;
  * - generate: 64·T threads, a flag read and, where the picked pixel traces, its normal, lobes and depth, a blue noise read, a ray of 12 bytes written;
@@ -403,8 +402,8 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *   written for each ray, an 8-byte pending entry for each ray missed, one append a workgroup;
  * - scene: a thread a ray missed, R · p_miss of them, an 8-byte entry read each;
  *   R · p_miss · S̄ steps of the march (a coarse mip read of eight loads each, a page table read and, near a
- *   surface, a page read of eight loads), a hit one read of its object grid cell and, of up to four objects, their cards (a
- *   card: a few words of its records, four texels of three layers);
+ *   surface, a page read of eight loads), a hit one read of its object grid cell and, of up to four objects, their imprints (a
+ *   imprint: a few words of its records, four texels of three layers);
  * - resolve: P · (4 + the reconstruction's samples) rays and texels, a ray's data a tap; temporal:
  *   P · (8 history texels) and 144 resolved pixels a tile, staged once (`temporalStage`); bilateral: a
  *   pixel one history texel, and the filter's taps to twice as many, with their depths and
@@ -426,7 +425,7 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  * (`hasFloat32Filterable`), else by hand; the layout (`traceLayouts`) is made for the same device. The field's march is the software
  * scene stage's alone: the program through the scene's triangles reads none.
  *
- * THE SURFACE CACHE'S FINAL LIGHT, which a hit reads, is stored in the format the cache's atlases are (`light`, `lightAtlasFormat`): the program, the layouts
+ * THE SURFACE ATLAS'S FINAL LIGHT, which a hit reads, is stored in the format the cache's atlases are (`light`, `lightAtlasFormat`): the program, the layouts
  * and the final view the stage is bound with are all for the one.
  *
  * CENSUS (`../../../lighting/reflections/censusWgsl.ts`), where the project counts (`statistics`, `reflectionStatistics`, off by default: the kernels are then
@@ -442,7 +441,7 @@ export const reflectionTraceShader = (
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
   meshes?: SceneCompaction,
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
-  lit: HitLitMode = 'none',
+  lit: HitShadedMode = 'none',
   filterableMip = false,
 ) =>
   wgslProgram(
@@ -456,7 +455,7 @@ export const reflectionTraceShader = (
       // The lights' struct its group declares: what a lobe's weight and a ray's fog read of them.
       directLightWgsl(),
       ...(hardware ? [makeFinite3] : []),
-      // The hit lighting's passes, in the programs that hold it alone: the first in the program of the trace, the second in the one that reads the cache's indirect light.
+      // The hit shading's passes, in the programs that hold it alone: the first in the program of the trace, the second in the one that reads the cache's indirect light.
       ...(hardware && lit === 'finish' ? [LIT_FINISH_WGSL] : []),
       ...(hardware && lit === 'direct' ? [LIT_DIRECT_WGSL] : []),
       isFirstPerson,
@@ -480,7 +479,7 @@ export const reflectionTraceShader = (
       REFLECTION_RESOLVE_WGSL,
       REFLECTION_TEMPORAL_WGSL,
       REFLECTION_BILATERAL_WGSL,
-      // The last filter reads the hit lighting's words only where the module lights its hits.
+      // The last filter reads the hit shading's words only where the module lights its hits.
       ...(hardware && lit !== 'none' ? [BILATERAL_HIT_NOISY_LIT] : []),
       REFLECTION_CLASSIFY_WGSL,
       // The marks of the empty tiles the grid's classification keeps, in place of the closures' none.
@@ -492,14 +491,14 @@ export const reflectionTraceShader = (
 
 /** The trace's stages (`reflectionStagesWgsl`) over the scene's answer to the rays the screen
  *  left: through the scene's triangles where `hardware` — the hit read back where `lit` finishes
- *  the hit lighting, kept for it where it lights the hits —, else through the field. */
+ *  the hit shading, kept for it where it lights the hits —, else through the field. */
 const traceStagesWgsl = (
   statistics: boolean,
   hardware: boolean,
   lanes: MarchLanes,
   light: LightAtlasFormat,
   programs: SceneMaskPrograms,
-  lit: HitLitMode,
+  lit: HitShadedMode,
   filterableMip: boolean,
 ) =>
   reflectionStagesWgsl(

@@ -15,9 +15,9 @@ import { families } from '../session/host/families.ts'
 export interface AnimationGraphCalls {
   /**
    * An animation graph playing on `mixer` from the next update: a state machine of clips and blend
-   * spaces — Unreal's animation state machine. Each update it reads its parameters (set by the
+   * grids — Unreal's animation state machine. Each update it reads its parameters (set by the
    * page, read by a function, or off a body), takes the first way out of its state whose rule
-   * holds and cross-fades into the next, gives each blend space's clips their weights at the
+   * holds and cross-fades into the next, gives each blend grid's clips their weights at the
    * reading, synced on their markers, and sets its actions' weights and times; the mixer blends
    * them by their layer and bones, with their root motion. Its code is fetched on the first call,
    * a family of its own: hence the promise. A state, a way or a parameter it cannot read is refused

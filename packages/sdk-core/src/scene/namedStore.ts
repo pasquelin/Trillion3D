@@ -18,7 +18,7 @@ interface NamedStoreKind<Scene extends { id: string }, Resolved extends Scene> {
  * The scene objects of one kind, by name, in the order they were added. A change bumps `revision`,
  * which tells a reader (the frame that draws them) to read them again; setting an object to what it
  * already is changes nothing. The stores of the objects voxelised into the fog's volume and of the
- * local fog volumes are this store over their own contracts.
+ * fog spheres are this store over their own contracts.
  */
 export function createNamedStore<Scene extends { id: string }, Resolved extends Scene>(
   kind: NamedStoreKind<Scene, Resolved>,

@@ -1,6 +1,6 @@
 /**
  * The units a number of a schema a form reads is counted in, as Unreal's `meta=(Units=…)` names a
- * property's (`EUnit`, `Math/UnitConversion.h`): those of Unreal's the engine's fields count in,
+ * property's: those of Unreal's the engine's fields count in,
  * spelt as this repository spells them. They live in the LLM kit beside the meanings — a world
  * setting's in `settingUnits.ts`, the sky's in `skyUnits.ts`, an object's field by its
  * declaration's `@unit` tag, which the printed `OBJECT_DEFAULTS_SCHEMA` carries —, never in the
@@ -8,10 +8,10 @@
  * (`schemaParts.ts`) marks a schema's fields by a table.
  */
 
-/** The units a number — or each number of a list — is counted in, in `EUnit`'s order: distances,
+/** The units a number — or each number of a list — is counted in, in's order: distances,
  *  angles, speeds, temperature, mass, density, force, torque, loudness, frequencies, data sizes,
  *  light, times and the percentage. A number that counts none of them — a count, a factor, a ratio,
- *  a rate per second or per metre, which `EUnit` has no unit for — carries none (`Unspecified`). */
+ * a rate per second or per metre, which has no unit for — carries none (`Unspecified`). */
 export const SETTING_UNITS = [
   'millimetres',
   'centimetres',

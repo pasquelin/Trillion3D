@@ -35,7 +35,7 @@ import {
  * defaults, those of a new level's sky light.
  *
  * A field a capture does not read says so below: it belongs to the light's other consumers (the
- * distance-field occlusion, the cloud occlusion, the ray-traced effects, the volumetric fog, the
+ * field-sky occlusion, the cloud occlusion, the ray-traced effects, the volumetric fog, the
  * cubemap of a source that is no capture) and is held here so that they read it from one place.
  */
 
@@ -65,7 +65,7 @@ const OCCLUSION_COMBINES = ['minimum', 'multiply'] as const
  *   and the one it blends to, as data (`./skyLightCubemap.ts`), read only where the source is the
  *   specified cubemap;
  * - `occlusionMaxDistance` (1000), `contrast` (0), `occlusionExponent` (1), `minOcclusion` (0),
- *   `occlusionTint` (black), `occlusionCombineMode` (`'minimum'`): the distance-field occlusion's;
+ *   `occlusionTint` (black), `occlusionCombineMode` (`'minimum'`): the field-sky occlusion's;
  * - `cloudAmbientOcclusion` (false), `cloudAmbientOcclusionStrength` (1, from 0),
  *   `cloudAmbientOcclusionExtentKm` (150, from 1), `cloudAmbientOcclusionMapResolutionScale` (1, from
  *   0.25), `cloudAmbientOcclusionApertureScale` (0.05, 0 to 1): the clouds' occlusion of the sky
@@ -127,21 +127,21 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     skyDistanceThreshold: number('skyDistanceThreshold', 150000, ANY),
     /** Whether a captured scene keeps only the light its surfaces emit. @defaultValue false */
     captureEmissiveOnly: flag('captureEmissiveOnly', false),
-    /** Distance the distance-field occlusion of the sky light looks for occluders over.
+    /** Distance the field-sky occlusion of the sky light looks for occluders over.
      *  @defaultValue 1000 */
     occlusionMaxDistance: number('occlusionMaxDistance', 1000, ANY),
-    /** Contrast of the distance-field occlusion, from 0. @defaultValue 0 */
+    /** Contrast of the field-sky occlusion, from 0. @defaultValue 0 */
     contrast: number('contrast', 0, ANY),
-    /** Exponent on the distance-field occlusion: above 1 darkens the occluded parts more.
+    /** Exponent on the field-sky occlusion: above 1 darkens the occluded parts more.
      *  @defaultValue 1 */
     occlusionExponent: number('occlusionExponent', 1, ANY),
-    /** Least light the distance-field occlusion leaves, used from 0 to 1 (a value outside is
+    /** Least light the field-sky occlusion leaves, used from 0 to 1 (a value outside is
      *  clamped to it). @defaultValue 0 */
     minOcclusion: number('minOcclusion', 0, ANY),
     /** Colour the occluded parts of the sky light take. Takes an array of 3 finite numbers, each of
      *  at least 0. @defaultValue [0, 0, 0] */
     occlusionTint: colour('occlusionTint', [0, 0, 0]),
-    /** How the distance-field occlusion meets the material's own: 'minimum' keeps the darker,
+    /** How the field-sky occlusion meets the material's own: 'minimum' keeps the darker,
      *  'multiply' multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue "minimum" */
     occlusionCombineMode: choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
     /** Whether the clouds occlude the sky within the air: a map, seen from above, that fades the
@@ -166,7 +166,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     cloudAmbientOcclusionApertureScale: number('cloudAmbientOcclusionApertureScale', 0.05, [0, 1]),
     /** Whether the light lights the scene at all. @defaultValue true */
     affectsWorld: flag('affectsWorld', true),
-    /** Whether the sky light is shadowed by the distance-field occlusion. @defaultValue true */
+    /** Whether the sky light is shadowed by the field-sky occlusion. @defaultValue true */
     castShadows: flag('castShadows', true),
     /** Whether the sky light is shadowed in the volumetric fog. @defaultValue true */
     castVolumetricShadow: flag('castVolumetricShadow', true),
@@ -235,9 +235,9 @@ export const skyLightPartAt = (part: SkyLightPart, quality: SkyQualityValues): S
 })
 
 /**
- * What the distance-field occlusion reads of the light, held to the ranges the reference holds
+ * What the field-sky occlusion reads of the light, held to the ranges the reference holds
  * them to: the contrast to 0.01 .. 2, the exponent to 0.1 .. 10, the least occlusion to 0 .. 1, the
- * distance to 2 .. 3000 (`../../lighting/globalDistanceField.ts`, `occlusionDistances`, splits it
+ * distance to 2 .. 3000 (`../../lighting/worldField.ts`, `occlusionDistances`, splits it
  * between the meshes' fields and the global one).
  */
 export const skyLightOcclusion = (part: SkyLightPart) => ({

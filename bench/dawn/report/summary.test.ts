@@ -69,7 +69,7 @@ test('a spread reads the median, the 95th percentile and the extremes, ignoring 
 })
 
 test('a pass’s batches are one pass, and the engine’s prefix is left out', () => {
-  assert.equal(passKey('vsm.render.raster 12'), 'vsm.render.raster *')
+  assert.equal(passKey('paged shadow map.render.raster 12'), 'paged shadow map.render.raster *')
   assert.equal(passKey('Trillion3D temporal antialiasing'), 'temporal antialiasing')
   // A material class's shading keeps its key: one row a class.
   assert.equal(passKey('Trillion3D material shading 7'), 'material shading 7')
@@ -78,14 +78,14 @@ test('a pass’s batches are one pass, and the engine’s prefix is left out', (
 test('passes are timed once per sampled image, by their own time, absent ones as zero', () => {
   const a = sample(10, [
     ['Trillion3D temporal antialiasing', 3],
-    ['vsm.render.raster 1', 1],
-    ['vsm.render.raster 2', 1],
+    ['paged shadow map.render.raster 1', 1],
+    ['paged shadow map.render.raster 2', 1],
   ])
   const b = sample(11, [['Trillion3D temporal antialiasing', 5]])
   // The first sample is read by two frames: it counts once.
   const times = passTimes([frame(10, a), frame(10, a), frame(12, b)])
   assert.equal(times.samples, 2)
-  const raster = times.passes.find((pass) => pass.name === 'vsm.render.raster *')!
+  const raster = times.passes.find((pass) => pass.name === 'paged shadow map.render.raster *')!
   assert.deepEqual([raster.min, raster.max, raster.stage], [0, 2, 'shadows'])
   assert.equal(times.passes[0].name, 'temporal antialiasing')
 })
@@ -186,7 +186,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
       gpu: {
         passes: [
           {
-            label: 'vsm.render.raster 3',
+            label: 'paged shadow map.render.raster 3',
             kind: 'render',
             ms: 2,
             spanMs: 2,
@@ -197,7 +197,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
             work: { ...emptyWork(), invocations: 100, boundBytes: 1000 },
           },
           {
-            label: 'vsm.render.raster 4',
+            label: 'paged shadow map.render.raster 4',
             kind: 'render',
             ms: 4,
             spanMs: 4,
@@ -217,7 +217,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
     // A frame the engine timed itself is left out: its passes carry the engine's timestamps.
     { ...frame(9), gpu: { ...frame(9).gpu!, notWhole: { cause: 'engine' } } },
   ])
-  const rasters = passes.filter((pass) => pass.name === 'vsm.render.raster *')
+  const rasters = passes.filter((pass) => pass.name === 'paged shadow map.render.raster *')
   assert.equal(rasters.length, 1)
   assert.deepEqual([rasters[0].min, rasters[0].max, rasters[0].stage], [0, 6, 'shadows'])
   assert.equal(passes.find((pass) => pass.name === 'temporal antialiasing')!.n, 2)

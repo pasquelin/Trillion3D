@@ -28,7 +28,7 @@ export const FIELD_SHADOW_BINDINGS = {
   tiles: 4,
   count: 5,
 } as const
-/** The surface a kernel traces: the opaque scene's (the depth pyramid's level 0) or the single-layer water's (its own depth, the upsample run over the tiles that hold it). */
+/** The surface a kernel traces: the opaque scene's (the depth pyramid's level 0) or the thin water's (its own depth, the upsample run over the tiles that hold it). */
 export type FieldShadowSource = 'scene' | 'water'
 const B = FIELD_SHADOW_BINDINGS
 

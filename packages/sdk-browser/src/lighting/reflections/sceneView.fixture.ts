@@ -104,15 +104,15 @@ export function viewOf(
       fieldVoxel: 0,
       fieldSlope: 0,
       cache: [
-        trace.radianceCacheMinRoughness,
-        trace.radianceCacheMaxRoughness,
-        trace.radianceCacheFade,
-        trace.radianceCacheRadiusScale,
+        trace.probeCacheMinRoughness,
+        trace.probeCacheMaxRoughness,
+        trace.probeCacheFade,
+        trace.probeCacheRadiusScale,
       ],
       cacheTrace: [
-        trace.radianceCacheMaxDistance,
-        trace.radianceCacheMinDistance,
-        trace.radianceCacheStochastic ? 1 : 0,
+        trace.probeCacheMaxDistance,
+        trace.probeCacheMinDistance,
+        trace.probeCacheStochastic ? 1 : 0,
         0,
       ],
       translucent: [

@@ -77,7 +77,7 @@ export const STAGE_LABELS: Readonly<Record<string, string>> = /* @__PURE__ */ Ob
   hiZ: 'Hi-Z (occlusion)',
   geometry: 'Geometry',
   coplanar: 'Coplanar layers',
-  surfaceCache: 'Surface cache (card captures)',
+  surfaceAtlas: 'Surface atlas (imprint captures)',
   shadows: 'Shadows',
   lightLists: 'Light lists',
   bounce: 'Bounce (irradiance probes)',

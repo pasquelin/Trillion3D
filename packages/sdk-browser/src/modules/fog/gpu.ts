@@ -27,7 +27,7 @@ import { sameRange, sameValues } from '../../../../math/src/matrix/matrixElement
  *  the sun's rank, the light grid's columns and rows, the image's number (`FogVolumeImage`), minus
  *  the previous image, which the volume keeps, the grids and the furthest-depth switch, which it
  *  decides — and the resources it reads: the scene's depth and its pyramid, the light buffer and
- *  its light lists, the virtual shadow maps the sun's shadow reads (the very ones a blended surface
+ *  its light lists, the paged shadow maps the sun's shadow reads (the very ones a blended surface
  *  binds), and the fog's cubemap, none where it has none — with what it takes of the baked light
  *  (`FogStaticLight`) and the lightmap that light is read from, none where the image reads none. */
 export interface FogVolumeInputs
@@ -41,7 +41,7 @@ export interface FogVolumeInputs
       | 'skipHidden'
       | 'voxels'
       | 'staticBuilt'
-      | 'translucencyGi'
+      | 'translucentBounce'
     >,
     FogPassInputs {
   /** The objects of the volume material domain, none where the scene holds none. */
@@ -152,7 +152,7 @@ function writeFrame(
   image.lightingOnly = input.lightingOnly
   image.staticLight = input.staticLight
   image.staticBuilt = staticBuilt
-  image.translucencyGi = input.translucencyGi
+  image.translucentBounce = input.translucentBounce
   image.previous = kept ? previous : undefined
   writeFogVolumeFrame(resources.frame.words.f, image as FogVolumeImage)
   resources.frame.send()
@@ -260,7 +260,7 @@ function newParts(device: GPUDevice, resources: FogVolumeResources, none: FogRea
       lightingOnly: false,
       staticLight: newFogStaticLight(),
       staticBuilt: false,
-      translucencyGi: undefined,
+      translucentBounce: undefined,
       sunRank: -1,
       lightCells: [0, 0],
       tracedWords: 0,
@@ -320,8 +320,8 @@ const usesOfProgram = (program: VolumeProgram) => program.compiled.uses
  * holds any), the light each cell scatters blended with the volume of the image before, and the
  * sum along each column. It builds none — `encode` answers no volume — where the quality is `off` or
  * the budget refuses the textures. Its pipelines compile off the frame from its making
- * (`askFogVolume`), the frames waiting for them. The passes hold the local fog volumes' code unless
- * `local` is false, the project switch `localFogVolumeSupport` off.
+ * (`askFogVolume`), the frames waiting for them. The passes hold the fog spheres' code unless
+ * `local` is false, the project switch `fogSphereSupport` off.
  */
 export function createFogVolumeGpu(
   device: GPUDevice,

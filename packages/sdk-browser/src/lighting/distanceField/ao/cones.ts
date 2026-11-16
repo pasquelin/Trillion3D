@@ -4,7 +4,7 @@ import { halton } from '../../../../../math/src/sequence/halton.ts'
 import { TAU } from '../../../../../math/src/constants.ts'
 
 /**
- * THE CONES OF THE DISTANCE-FIELD OCCLUSION: nine of them over a surface's hemisphere, each covering an equal
+ * THE CONES OF THE FIELD-SKY OCCLUSION: nine of them over a surface's hemisphere, each covering an equal
  * share of its solid angle, and the sizes of the buffers they are traced into.
  *
  * Everything is traced at a quarter of the resolution of the grid the surfaces' normals and depths are kept in

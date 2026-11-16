@@ -7,18 +7,18 @@ import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
-import { mirrorRaysOf } from '../surfaceCache/lighting/surfaceLighting.ts'
+import { mirrorRaysOf } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage } from './litImage.ts'
 import { cameraSeen, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { litFieldReach } from '../surfaceCache/frame.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { litFieldReach } from '../surfaceAtlas/frame.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   clipmapExtent,
   clipmapResolution,
   numClipmaps,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { reflects } from '../../frame/backend/state/viewOverrides.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
@@ -44,7 +44,7 @@ function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
 
 /** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
 export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceCache?.lighting, rt.run.frame) : undefined
+  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame) : undefined
 }
 
 /**
@@ -55,7 +55,7 @@ export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: Reflection
  * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
  */
 export function fieldBandOf(
-  field: GlobalDistanceFieldSettings | undefined,
+  field: WorldFieldSettings | undefined,
   marched: boolean,
   band: [number, number],
 ) {
@@ -64,7 +64,7 @@ export function fieldBandOf(
   if (!field || !marched || numClipmaps(field) === 0) return band
   const resolution = clipmapResolution(field)
   band[0] = clipmapExtent(field, 0) / resolution / CM
-  band[1] = field.globalDistanceFieldClipmapExponent / resolution
+  band[1] = field.worldFieldClipmapExponent / resolution
   return band
 }
 
@@ -113,9 +113,9 @@ function writeFrame(
   frame.layersOwn = layersOwnMotion(rt)
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
-  // The depth bias the hits of rays through the scene's triangles read the cards with, from the scene trace the lighting made for the image.
-  frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
-  frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
+  // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
+  frame.imprintDepthBias = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)?.depthBias
+  frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
   // where its rays go through the scene's triangles.
   const marched = settings.marchesField && !sceneRays
@@ -128,7 +128,7 @@ function writeFrame(
 
 /**
  * The depth pyramid's trace layers — the nearest and, with the planes, the finished depth's farthest —
- * which the readers of the whole depth read: the direct lights' contact rays (`lighting/shadows/vsm/`)
+ * which the readers of the whole depth read: the direct lights' contact rays (`lighting/shadows/pagedShadow/`)
  * and the reflections' trace both walk them with the screen march (`visibility/hiz/gpu/screenMarch.ts`).
  * They are built with the culling layer, in the visibility's last build
  * (`../../visibility/passes/passes.ts`), from the opaque depth: here only the frame words go up. With
@@ -180,16 +180,16 @@ export interface StagedReflections {
 }
 
 /**
- * The image's reflection view, staged before the screen probes, which read it (`stageReflections`), and the image's reflections traced after them
+ * The image's reflection view, staged before the view probes, which read it (`stageReflections`), and the image's reflections traced after them
  * (`traceReflections`), before its lighting, as the probes' light is what they read: the view uniform, then one compute pass — both
  * surfaces' rays, traced a pixel each, reused and accumulated (`../../modules/reflections/trace/trace.ts`) into the reflection target the
  * resolve reads and the front radiance the forward fragments read, when the image is lit, its field
- * read from the bounce cascades, its hits from the surface cache. What the lighting's view holds of the image — its
+ * read from the bounce cascades, its hits from the surface atlas. What the lighting's view holds of the image — its
  * inverse view-projection, the eye, the exposure, the display curve, the background — the trace
  * reads there (`gpu.deferred.update`, written before the image is submitted). Every lit image traces
  * and accumulates, still or moving: a still view is how the history fills, a moving one how it
  * follows. A view that shows no lit image (`drawsLit`), or that does not `reflecting`, traces none (the view is still staged:
- * the screen probes and the translucency's light read it), and makes no grid for it.
+ * the view probes and the translucency's light read it), and makes no grid for it.
  * Staged here: the view, whether the image traces or not, and what the trace needs where it does (none else).
  */
 export function stageReflections(
@@ -205,7 +205,7 @@ export function stageReflections(
   // This image traces nothing until its trace says so (`census.copy`).
   reflection?.census.idle()
   // The view is staged wherever the depth pyramid it marches stands, whether the trace's kernels are
-  // made or not: the screen probes and the translucency's light read it.
+  // made or not: the view probes and the translucency's light read it.
   if (!reflection || !hiz || !lightView) {
     // No reflection, no look: the view goes back to the plain light rather than keep the last one written.
     gpu.deferred?.setReflectionLook(1, 1)
@@ -213,7 +213,7 @@ export function stageReflections(
   }
   // The target and the closures' sides follow the closures a pixel of the record holds.
   if (gpu.surfaces) gpu.targetBytes += reflection.follow(gpu.surfaces.closures)
-  // The kernels follow the format the surface cache's final light is stored in (the traced
+  // The kernels follow the format the surface atlas's final light is stored in (the traced
   // reflections' code: none while it is absent or its module off).
   reflectionsCode(rt)?.followReflectionLight(rt, reflection.device)
   // What a ray may spend and which stages run, from the session's settings (`settings.ts`): the `'off'` level traces nothing.

@@ -13,7 +13,7 @@ import { DECLARED_TERM_TEXT, SHADING_TEXT } from '../direct/lightLoopWgsl.ts'
 import { lightingBase, type LightingBindings } from '../direct/lightingWgsl.ts'
 import {
   DEFERRED_BINDINGS,
-  DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  DEFERRED_LIGHT_PATTERN_BINDINGS,
   DEFERRED_LIGHT_PROFILE_BINDINGS,
   DEFERRED_TOON_TABLES,
 } from './bindings.ts'
@@ -36,10 +36,10 @@ import type { TileClass } from './tileClass.ts'
 /** The entry of the per-light draw. */
 export const PER_LIGHT_ENTRY = 'perLightMain'
 
-/** What the draw binds for its light term: the light functions and profiles; its shadow is its layer of the mask. */
+/** What the draw binds for its light term: the light patterns and profiles; its shadow is its layer of the mask. */
 const PER_LIGHT_BINDINGS: LightingBindings = {
   perLightMask: DEFERRED_BINDINGS.perLightMask,
-  lightFunction: DEFERRED_LIGHT_FUNCTION_BINDINGS,
+  lightPattern: DEFERRED_LIGHT_PATTERN_BINDINGS,
   lightProfile: DEFERRED_LIGHT_PROFILE_BINDINGS,
   toon: DEFERRED_TOON_TABLES,
 }
@@ -85,7 +85,7 @@ export function perLightPassWgsl(key: ContractKey, tileClass: TileClass) {
     ],
     `
 @fragment fn ${PER_LIGHT_ENTRY}(@builtin(position) pixel:vec4f)->${resultOf(data)}{${litPixelStatements(cut)}
- vsmMaskAt(coord);${closureTail(
+ pagedShadowMaskAt(coord);${closureTail(
    cut,
    'lightOut(perLightLighting(albedo,base.a,normal.a,N,V,P,screenOcclusionAt(coord),perLight.rank))',
    (light) => `\n return ${resultFrom(data, light)};`,

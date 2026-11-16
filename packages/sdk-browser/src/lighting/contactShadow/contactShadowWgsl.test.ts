@@ -240,7 +240,7 @@ test('the blend module holds the contact shadows only where a surface of the sce
   assert.equal(contactShadowsAsked(fragment(2)), false)
 })
 
-test('the transmissive stages set the ask before they light, the single-layer water never does', () => {
+test('the transmissive stages set the ask before they light, the thin water never does', () => {
   const scene = (contact: boolean) => ({ ...DEFAULT_TRANSLUCENT_SCENE, contact })
   const stage = (contact: boolean) =>
     wgslModule(transmitWgsl({}, false, undefined, undefined, false, scene(contact)))

@@ -13,7 +13,7 @@ import type {
   HairVoxelSettings,
 } from './inputs.ts'
 import { HAIR_COMPONENT } from '../../lighting/direct/hairBsdfWgsl.ts'
-import { createHairLut, hairLutFor, type HairLutSettings } from './hairLutPass.ts'
+import { createHairTable, hairLutFor, type HairTableSettings } from './hairLutPass.ts'
 import {
   deepShadowLights,
   type HairDeepShadowSettings,
@@ -26,8 +26,8 @@ import { createHairScene, encodeHairScene, planHairView } from './scene.ts'
 import type { HairFrameState } from './frameState.ts'
 import type { HairShadowInputs, HairShadowLight } from './shadowCasters.ts'
 import { releaseEveryView } from '../../frame/backend/state/view.ts'
-import { frameLights } from '../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
-import { vsmShadowed } from '../../lighting/shadows/vsm/seenLights.ts'
+import { frameLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
+import { pagedMapShadowed } from '../../lighting/shadows/pagedShadow/seenLights.ts'
 import { hairFlagsOf } from './visibilityBlocks.ts'
 import { createHairViewGpu, type HairViewGpu, type HairVisibilityView } from './viewGpu.ts'
 import { armHairEnvironment } from './environment.ts'
@@ -110,7 +110,7 @@ const shadowRecord: { lights: readonly HairShadowLight[]; distance: number } = {
 
 /** The lights the frame shadows for the view of `cam` and the distance their grooms out of view are
  *  tested at; none while shadows are off or the grooms out of view do not cast. The lights are the
- *  shadow maps' own (`frameLights`, `vsmShadowed`): those that cast and that a point the view lights may
+ *  shadow maps' own (`frameLights`, `pagedMapShadowed`): those that cast and that a point the view lights may
  *  be in reach of, a local light the view's draw range leaves out (`lightDrawn`) or its shadow gates
  *  take away keeping no groom. The record is refilled in place, valid for the image. */
 function shadowInputs(rt: WebgpuPagesRuntime, cam: EngineCamera): HairShadowInputs | undefined {
@@ -125,7 +125,7 @@ function shadowInputs(rt: WebgpuPagesRuntime, cam: EngineCamera): HairShadowInpu
   const lights = frameLights(rt, 'plan', cam)
   let n = 0
   for (let k = 0; k < lights.length; k++)
-    if (vsmShadowed(lights[k])) castingLights[n++] = lights[k].light
+    if (pagedMapShadowed(lights[k])) castingLights[n++] = lights[k].light
   if (castingLights.length !== n) castingLights.length = n
   if (!n) return undefined
   shadowRecord.distance = readHairStrandsSetting(rt, 'hairOutOfViewShadowDistance')
@@ -200,7 +200,7 @@ function skyLightingOf(rt: WebgpuPagesRuntime): HairSkyLightingSettings {
 }
 
 /** The table's settings, refilled in place by each image. */
-const lutSettings: { -readonly [K in keyof HairLutSettings]: HairLutSettings[K] } = {
+const lutSettings: { -readonly [K in keyof HairTableSettings]: HairTableSettings[K] } = {
   angles: 0,
   roughnesses: 0,
   absorptions: 0,
@@ -363,7 +363,7 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
     scatterScene,
     readHairStrandsSetting(rt, 'hairStableRasterization'),
     readHairStrandsSetting(rt, 'hairCastContactShadow'),
-    readHairStrandsSetting(rt, 'hairRenderCustomDepth'),
+    readHairStrandsSetting(rt, 'hairRenderMarkedDepth'),
   )
   inputs.sortByDepth = readHairStrandsSetting(rt, 'hairVisibilitySortByDepth')
   inputs.hardwareRaster = !readHairStrandsSetting(rt, 'hairVisibilityComputeRaster')
@@ -391,8 +391,8 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
     renderCurve.minCoverage = readHairStrandsSetting(rt, 'renderCurveRasterMinCoverage')
     inputs.renderCurve = renderCurve
   } else inputs.renderCurve = undefined
-  inputs.customDepthCoverage = readHairStrandsSetting(rt, 'hairRenderCustomDepth')
-    ? readHairStrandsSetting(rt, 'hairCustomDepthCoverageThreshold')
+  inputs.markedDepthCoverage = readHairStrandsSetting(rt, 'hairRenderMarkedDepth')
+    ? readHairStrandsSetting(rt, 'hairMarkedDepthCoverageThreshold')
     : undefined
   inputs.fullCoverage = readHairStrandsSetting(rt, 'hairVisibilityFullCoverageThreshold')
   // The strands are lit over the surfaces they cover (`encodeHairLighting`): those wholly under them are emptied.
@@ -437,7 +437,7 @@ export function encodeHairStrands(
     view = rt.gpu.hair = createHairViewGpu(device, state.scene, createInputs(cam))
   }
   fillInputs(rt, cam, view.inputs)
-  ensureHairLut(device, encoder, view)
+  ensureHairTable(device, encoder, view)
   const { instances } = state.scene
   armHairCullTrace(
     view.lists.plan.trace,
@@ -447,7 +447,7 @@ export function encodeHairStrands(
   encodeHairScene(device, encoder, state.scene, view.bounds)
   const fail = (state.visibilityFail ??= visibilityFailOf(rt))
   const visible = encodeHairVisibility(device, encoder, view, macroGroups, fail)
-  // The screen probes' pass lights the strands from the radiance cache when it casts (`armHairEnvironment`).
+  // The view probes' pass lights the strands from the probe cache when it casts (`armHairEnvironment`).
   armHairEnvironment(rt, device, view)
   return visible
 }
@@ -459,11 +459,11 @@ const visibilityFailOf = (rt: WebgpuPagesRuntime) => (error: unknown) =>
 
 /** @internal The table of the fibre's scattering the strands are lit with, made once for the settings that decide it and
  *  made again when they change: the view's, given back with it. None until the strands are lit. */
-export function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: HairViewGpu) {
+export function ensureHairTable(device: GPUDevice, encoder: GPUCommandEncoder, view: HairViewGpu) {
   const { inputs } = view
   if (!inputs.surfaces || !inputs.lut) return
   if (!hairLutFor(view.lut, inputs.lut)) {
-    const made = createHairLut(device, encoder, inputs.lut)
+    const made = createHairTable(device, encoder, inputs.lut)
     if (made) {
       view.lut?.dispose()
       view.lut = made

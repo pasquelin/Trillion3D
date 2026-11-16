@@ -28,7 +28,7 @@ Each section lives in its own file under [`format/`](format); read only the one 
 [format/textures.md](format/textures.md)
 
 ## Prepared scene tables
-[format/prepared-scene-tables.md](format/prepared-scene-tables.md): World partition · World HLOD
+[format/prepared-scene-tables.md](format/prepared-scene-tables.md): World grid · World HLOD
 
 ## `animation-banks.bin`
 [format/animation-banksbin.md](format/animation-banksbin.md)

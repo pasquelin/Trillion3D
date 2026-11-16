@@ -136,26 +136,26 @@ test("the water's depth and the front layer the sun's marking reads are drawn be
   assert.ok(lights < frontPass, 'the front pass after the lights stands for the others')
 })
 
-test("the air is encoded before the surface cache's update, from the shadow pages of the image before, and before the cards read the sky's light and the clouds' shade", () => {
+test("the air is encoded before the surface atlas's update, from the shadow pages of the image before, and before the imprints read the sky's light and the clouds' shade", () => {
   const source = readFileSync(new URL('./encodeLights.ts', import.meta.url), 'utf8')
   const lit = source.slice(source.indexOf('export function encodeDirectLights'))
   const lists = lit.indexOf('encodeLightLists('),
     air = lit.indexOf('encodeAir('),
-    cache = lit.indexOf('encodeSurfaceCache('),
+    cache = lit.indexOf('encodeSurfaceAtlas('),
     // The shadow maps' GPU work, in the image's own step (`encodeShadowPages`).
     shadows = lit.indexOf('encoder = encodeShadowPages('),
-    cards = lit.indexOf('lightSurfaceCards(')
+    imprints = lit.indexOf('lightSurfaceImprints(')
   assert.ok(
     lists >= 0 && lists < air,
     'the light buffer is pushed and the lists made before the air',
   )
-  assert.ok(air < cache, 'the tables are made before the surface cache update')
+  assert.ok(air < cache, 'the tables are made before the surface atlas update')
   assert.ok(
     air < shadows && cache < shadows,
     'the air reads the pages of the image before, this image shadow pages are rendered after it',
   )
-  assert.ok(shadows < cards, 'the cards read this image shadow pages')
-  assert.ok(air < cards, 'the cards read this image air, not the last')
+  assert.ok(shadows < imprints, 'the imprints read this image shadow pages')
+  assert.ok(air < imprints, 'the imprints read this image air, not the last')
   assert.ok(
     lit.indexOf('followUnlitLights(') < air,
     'the unlit view follows its lights before the air too',
@@ -167,7 +167,7 @@ test("the air is encoded before the surface cache's update, from the shadow page
   assert.ok(
     airBody.indexOf('encodeAtmosphere(') >= 0 &&
       airBody.indexOf('encodeAtmosphere(') < airBody.indexOf('encodeSkyCapture('),
-    'the sky light capture is made over this image air, before the cards',
+    'the sky light capture is made over this image air, before the imprints',
   )
 })
 
@@ -176,16 +176,16 @@ test("the shadow maps' projection is made after the indirect light, just before 
   const order = [
     'encodeIndirectLight(rt, device, encoder, cam, overrides)',
     'encodeLightShaftOcclusion(rt, device, encoder, cam)',
-    'encodeHeldVsmProjection(rt, projection)',
+    'encodeHeldPagedShadowProjection(rt, projection)',
   ].map((call) => source.indexOf(call))
   assertCalledInOrder(order)
 })
 
-test('the lists of the lights are made before the surface cache is updated, and the unlit view keeps its cache', () => {
+test('the lists of the lights are made before the surface atlas is updated, and the unlit view keeps its cache', () => {
   const source = readFileSync(new URL('./encodeLights.ts', import.meta.url), 'utf8')
   const lit = source.slice(source.indexOf('export function encodeDirectLights'))
   const lists = lit.indexOf('encodeLightLists('),
-    cache = lit.indexOf('encodeSurfaceCache(')
+    cache = lit.indexOf('encodeSurfaceAtlas(')
   assert.ok(lists >= 0 && lists < cache, 'the light grid, then the scene update')
   assert.ok(
     lit.indexOf('const lit = ') < lists &&

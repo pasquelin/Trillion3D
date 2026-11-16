@@ -2,7 +2,7 @@
 // (`coplanarOrderPage.ts`), square-on and oblique, drawn by the hardware raster and by the software one, on the 64-bit atomic
 // path and without it: with equal `renderOrder` the later placed sheet takes every pixel both cover, with the earlier's order
 // higher the earlier takes them all, and a sub-pixel move of the camera changes no winner; `world.raycast` names the same sheet
-// at every point of the overlap; in the cards' atlas, the texels the two orders tell apart are the upper sheet's on every one,
+// at every point of the overlap; in the imprints' atlas, the texels the two orders tell apart are the upper sheet's on every one,
 // alike over two captures. Prints each world's counts and the digest of all its readings (a mutant's must differ).
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/coplanar-order.gpu.ts
@@ -39,7 +39,7 @@ const CASES: CoplanarCase[] = [true, false].flatMap((wide) =>
 /** The fewest overlap pixels a world must hold for its count to prove anything. */
 const LEAST_OVERLAP = 1500
 
-test('two sheets of one plane: the upper takes every overlap pixel, the pick and the cards, under sub-pixel moves', async () => {
+test('two sheets of one plane: the upper takes every overlap pixel, the pick and the imprints, under sub-pixel moves', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'coplanarOrderPage.ts'),
     'visibilityCoplanarOrder',
@@ -69,7 +69,7 @@ test('two sheets of one plane: the upper takes every overlap pixel, the pick and
     assert.deepEqual(picks, upper === 1 ? [64, 0] : [0, 64], `${name}: the picks`)
     assert.deepEqual(r.atlas[0], r.atlas[1], `${name}: the atlas over two captures`)
   })
-  // The cards: where the two orders' atlases differ, each shows its upper sheet on every texel.
+  // The imprints: where the two orders' atlases differ, each shows its upper sheet on every texel.
   for (let k = 0; k < CASES.length; k += 2) {
     const [laterUp, earlierUp] = [readings[k].atlas[0], readings[k + 1].atlas[0]]
     let differ = 0,

@@ -8,15 +8,15 @@ import {
   brickPlace,
   brickRank,
   paddedBrickSide,
-  type VolumetricLightmapCell,
-  type VolumetricLightmapCellData,
-  type VolumetricLightmapData,
-} from '../../../../sdk-core/src/lighting/volumetricLightmapFile.ts'
+  type BakedLightVolumeCell,
+  type BakedLightVolumeCellData,
+  type BakedLightVolumeData,
+} from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 
 /**
- * THE FINEST BRICKS OF THE VOLUMETRIC LIGHTMAP, STREAMED BY CELL. The layers of the file hold the
+ * THE FINEST BRICKS OF THE BAKED LIGHT VOLUME, STREAMED BY CELL. The layers of the file hold the
  * coarser bricks, always resident; the finest bricks lie in cells (a grid of `texels` indirection
  * texels a side), read when a cell comes within the loading range of the view and let go when it
  * leaves it. A cell takes free slots of the atlas — bricks of its room past the file's own —,
@@ -32,7 +32,7 @@ const IN_FLIGHT = 4
 const BRICK_BYTES = VOLUMETRIC_LIGHTMAP_CELL_TEXELS * 4
 
 /** The bricks the file's layers hold: one past the greatest rank its indirection volume names. */
-export function bricksOf(data: VolumetricLightmapData) {
+export function bricksOf(data: BakedLightVolumeData) {
   const bytes = data.indirection.bytes
   let top = 0
   for (let at = 0; at < bytes.length; at += 4) {
@@ -44,8 +44,8 @@ export function bricksOf(data: VolumetricLightmapData) {
 
 /** The bytes a padded brick takes in the textures: the ambient, the six coefficient layers and,
  *  where the file has one, the bent normal, four bytes a texel each. */
-export const brickBytes = (data: VolumetricLightmapData) =>
-  BRICK_BYTES * (data.skyBentNormal ? 8 : 7)
+export const brickBytes = (data: BakedLightVolumeData) =>
+  BRICK_BYTES * (data.skyOpenDirection ? 8 : 7)
 
 export interface CellStreamerOptions {
   /** The bricks the room holds past the file's own. */
@@ -54,9 +54,9 @@ export interface CellStreamerOptions {
   readonly base: number
   readonly textures: readonly GPUTexture[]
   readonly read: (
-    cell: VolumetricLightmapCell,
+    cell: BakedLightVolumeCell,
     signal: AbortSignal,
-  ) => Promise<VolumetricLightmapCellData>
+  ) => Promise<BakedLightVolumeCellData>
   /** Told once of what the room could not hold, and of a cell that failed to read. */
   readonly report: (code: string, detail?: unknown) => void
 }
@@ -78,7 +78,7 @@ interface ReachWatch {
 /** The indirection volume of a lightmap and the writes of the texels of one cell of it. */
 function indirectionGrid(
   device: GPUDevice,
-  data: VolumetricLightmapData,
+  data: BakedLightVolumeData,
   texture: GPUTexture,
   live: Uint8Array,
   texels: number,
@@ -132,7 +132,7 @@ function brickWriter(
   /** The bricks of one layer, staged side by side along x for a run of them. */
   let staged = new Uint8Array(0)
   return (
-    content: VolumetricLightmapCellData,
+    content: BakedLightVolumeCellData,
     order: readonly number[],
     first: number,
     count: number,
@@ -140,7 +140,7 @@ function brickWriter(
   ) => {
     const [px, py, pz] = brickPlace(base + slots[order[first]])
     const origin = [px * padded, py * padded, pz * padded]
-    const layers = [content.ambient, ...content.coefficients, content.skyBentNormal]
+    const layers = [content.ambient, ...content.coefficients, content.skyOpenDirection]
     layers.forEach((layer, k) => {
       if (!layer) return
       let data: Uint8Array = layer.subarray(
@@ -177,9 +177,9 @@ type BrickWriter = ReturnType<typeof brickWriter>
 /** Everything a streamer holds between calls. */
 interface StreamerState {
   readonly device: GPUDevice
-  readonly data: VolumetricLightmapData
+  readonly data: BakedLightVolumeData
   readonly options: CellStreamerOptions
-  readonly table: Map<string, VolumetricLightmapCell>
+  readonly table: Map<string, BakedLightVolumeCell>
   readonly live: Uint8Array
   readonly grid: ReturnType<typeof indirectionGrid>
   readonly writeRun: BrickWriter
@@ -200,7 +200,7 @@ interface StreamerState {
 /** Writes the cell's bricks, each run of consecutive slots of a row of the layout in one write. */
 function writeRuns(
   writeRun: BrickWriter,
-  content: VolumetricLightmapCellData,
+  content: BakedLightVolumeCellData,
   slots: readonly number[],
   base: number,
 ) {
@@ -222,8 +222,8 @@ function writeRuns(
 /** Points the indirection texels of the cell's bricks at their slots. */
 function pointAtSlots(
   live: Uint8Array,
-  data: VolumetricLightmapData,
-  content: VolumetricLightmapCellData,
+  data: BakedLightVolumeData,
+  content: BakedLightVolumeCellData,
   slots: readonly number[],
   base: number,
 ) {
@@ -241,8 +241,8 @@ function pointAtSlots(
 
 function uploadCell(
   s: StreamerState,
-  cell: VolumetricLightmapCell,
-  content: VolumetricLightmapCellData,
+  cell: BakedLightVolumeCell,
+  content: BakedLightVolumeCellData,
   slots: number[],
 ) {
   writeRuns(s.writeRun, content, slots, s.options.base)
@@ -261,11 +261,11 @@ function unloadCell(s: StreamerState, key: string) {
   s.grid.publish(coordinates)
 }
 
-function installCell(s: StreamerState, key: string, content: VolumetricLightmapCellData) {
+function installCell(s: StreamerState, key: string, content: BakedLightVolumeCellData) {
   const cell = s.table.get(key)!
   const count = cell.bricks
   if (count > s.free.length) {
-    if (!s.told) s.options.report('volumetric-lightmap-room', { cell: key, bricks: count })
+    if (!s.told) s.options.report('baked-light-volume-room', { cell: key, bricks: count })
     s.told = true
     s.roomless.add(key)
     return
@@ -286,7 +286,7 @@ function requestCell(s: StreamerState, key: string) {
     .catch((error) => {
       if (own.signal.aborted) return
       s.failed.add(key)
-      s.options.report('volumetric-lightmap-cell-failed', error)
+      s.options.report('baked-light-volume-cell-failed', error)
     })
     .finally(() => {
       if (s.pending.get(key) === own) s.pending.delete(key)
@@ -359,7 +359,7 @@ function updateCells(s: StreamerState, eye: ArrayLike<number>, range: number) {
 /** The streamer of the cells of `data` into the textures of its lightmap. */
 export function createCellStreamer(
   device: GPUDevice,
-  data: VolumetricLightmapData,
+  data: BakedLightVolumeData,
   options: CellStreamerOptions,
 ) {
   const { texels, list } = data.cells!

@@ -5,7 +5,7 @@ import { PIXEL_MODEL } from './pixelModel.ts'
 import { MODEL_SHIFT, SURFACE_MODEL_MASK } from './surfaceModelWord.ts'
 
 /** How the lights light a blended surface (`VisMaterial.translucencyLighting`), as a code: each light
- *  read for the pixel, or the light read from the translucency lighting volume
+ *  read for the pixel, or the light read from the translucent light volume
  *  (`../../lighting/translucency/`) as a surface, as a medium, or as a medium with no direction.
  *  Forward, 0, is how a transmissive material is imported; the default is the last. */
 export const TRANSLUCENCY_LIGHTING_CODE = {
@@ -23,12 +23,12 @@ export const lightsAsMedium = (mode: string | undefined) => {
     code === TRANSLUCENCY_LIGHTING_CODE.volumetricNonDirectional
   )
 }
-/** The shading model numbers the translucency lighting volume lights (`volumeLightsShading`, `volumeLightsNumber`). */
+/** The shading model numbers the translucent light volume lights (`volumeLightsShading`, `volumeLightsNumber`). */
 const VOLUME_LIT_MODELS: readonly number[] = [
   GRAPH_SHADING_MODELS.defaultLit,
   PIXEL_MODEL.subsurface,
 ]
-/** Whether the translucency lighting volume lights a surface of shading model `shadingModel` (`VisMaterial.shadingModel`): the default
+/** Whether the translucent light volume lights a surface of shading model `shadingModel` (`VisMaterial.shadingModel`): the default
  *  lit and the thin subsurface alone; a surface of another model is lit by nothing in a volume mode. */
 export const volumeLightsShading = (shadingModel: number | undefined) =>
   shadingModel === undefined || VOLUME_LIT_MODELS.includes(shadingModel)

@@ -56,7 +56,7 @@ export type {
   FunctionInputOptions,
   FunctionInputType,
   FunctionOutput,
-  MaterialFunction,
+  MaterialPart,
 } from '../sdk-core/src/world/material/graph/functions.ts'
 export { getSdkProvenance } from '../sdk-node/src/compiler/provenance.mts'
 export type {
@@ -74,7 +74,7 @@ export type {
   MeshAssemblySettingsWire,
   MeshBuildSettingsWire,
   MeshBuildWire,
-  MeshCardsSettingsWire,
+  MeshImprintsSettingsWire,
   MeshInputSettingsWire,
   MeshVoxelSettingsWire,
 } from '../sdk-core/src/contracts/meshBuildAbi.ts'
@@ -123,7 +123,7 @@ export type {
   MeshBuildRule,
   MeshBuildSettings,
 } from '../sdk-core/src/contracts/meshBuildOptions.ts'
-export type { MeshDistanceFieldSettingsWire } from '../sdk-core/src/contracts/distanceFieldAbi.ts'
+export type { MeshFieldSettingsWire } from '../sdk-core/src/contracts/distanceFieldAbi.ts'
 export type {
   MipMode,
   NoiseOptions,

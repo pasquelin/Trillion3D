@@ -14,8 +14,8 @@ import {
 } from '../../../../../sdk-core/src/scene/core/irradianceBasis.ts'
 import {
   IRRADIANCE_PROBE_SIDE,
-  SCREEN_PROBE_CONSTANTS,
-} from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+  VIEW_PROBE_CONSTANTS,
+} from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
 import {
   REFLECTION_GROUP,
@@ -23,19 +23,19 @@ import {
   reflectionBindingsWgsl,
   reflectionLightViewWgsl,
 } from '../../rays/view/viewLayout.ts'
-import { SCREEN_PROBE_FLAGS, SCREEN_PROBE_PARAMS } from './screenProbeLayout.ts'
+import { VIEW_PROBE_FLAGS, VIEW_PROBE_PARAMS } from './viewProbeLayout.ts'
 
 /** The parameters' struct, which every kernel declares (`sp`, `spParams`). */
-const SP_PARAMS_STRUCT = wgslBlock('SP_PARAMS_STRUCT', [], SCREEN_PROBE_PARAMS.wgsl)
+const SP_PARAMS_STRUCT = wgslBlock('SP_PARAMS_STRUCT', [], VIEW_PROBE_PARAMS.wgsl)
 
 /** The declaration of the parameters at `binding` of group 0. */
 export const spParams = (binding: number) =>
-  `@group(0) @binding(${binding}) var<uniform> sp:ScreenProbeParams;`
+  `@group(0) @binding(${binding}) var<uniform> sp:ViewProbeParams;`
 
 /** The bits of the mode word's flags, as the kernels name them. */
 const FLAG_CONSTS = wgslConsts(
   Object.fromEntries(
-    Object.entries(SCREEN_PROBE_FLAGS).map(([name, bit]) => [
+    Object.entries(VIEW_PROBE_FLAGS).map(([name, bit]) => [
       `SP_FLAG_${name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`,
       bit,
     ]),
@@ -136,7 +136,7 @@ export const spCoefficientTexel = (extraAo: boolean) =>
  * A POINT'S DEPTH as the weights measure it: its view depth, the engine's linear one (`surfaceLinearDepth`); under an orthographic camera,
  * where the clip depth is not a length, its distance from the eye's plane along the view (`viewEyeDistance`, metres), so that a plane's distance
  * is relative to a depth in both projections (`spDepthOf`; the projection's own measure alone is taken, the other never computed: the
- * horizon search asks it of every sample). `spMaxRay` is the intensity a traced ray is held to (`screenProbeMaxRayIntensity`)
+ * horizon search asks it of every sample). `spMaxRay` is the intensity a traced ray is held to (`viewProbeMaxRayIntensity`)
  * in the units of the light the probes trace, which is not pre-exposed: the setting is a number of the pre-exposed light, so it is divided by
  * the pre-exposure every light is written multiplied by (`view.preExposure`).
  */
@@ -147,7 +147,7 @@ const SP_DEPTHS = wgslBlock(
  if(slabPerspective(reflectionView.slab)){return max(surfaceLinearDepth(p),1e-3);}
  return max(viewEyeDistance(p),1e-3);
 }
-/** The furthest a ray looks for a surface, in metres (\`screenProbeMaxTraceDistance\`). */
+/** The furthest a ray looks for a surface, in metres (\`viewProbeMaxTraceDistance\`). */
 fn spMaxTrace()->f32{return sp.spatial.w;}
 fn spMaxRay()->f32{return sp.weights.w/view.preExposure.x;}`,
 )
@@ -174,7 +174,7 @@ const SP_SKY_LEAK = wgslBlock(
 export const SP_HITS = wgslBlock(
   'SP_HITS',
   [],
-  `${wgslConsts({ SP_IMPORTANCE_LEVELS: SCREEN_PROBE_CONSTANTS.importanceLevels })}
+  `${wgslConsts({ SP_IMPORTANCE_LEVELS: VIEW_PROBE_CONSTANTS.importanceLevels })}
 fn spHitWord(distance:f32,moving:bool)->u32{
  return (bitcast<u32>(max(distance,0.0))&0x7ffffffeu)|select(0u,1u,moving);
 }
@@ -192,7 +192,7 @@ struct SpProbe{P:vec3f,depth:f32,N:vec3f,speed:f32,foliage:bool,hair:bool,}`,
 )
 
 /**
- * WHAT EVERY SCREEN-PROBE KERNEL SHARES, once: the equal-area map of the sphere on the square (a texel of a probe is the
+ * WHAT EVERY VIEW-PROBE KERNEL SHARES, once: the equal-area map of the sphere on the square (a texel of a probe is the
  * same solid angle as any other) and its border wrap, the noise and the places, the depths, the ray words, the order-2 basis,
  * and the weights of the four uniform probes round a pixel (`spWeights`, listed beside by the kernels that read them).
  * The parameters' struct and the reflection group come with it. A kernel names its `SP_TRACE` and the parameters' binding.
@@ -219,8 +219,8 @@ ${wgslConsts({
   SP_SAMPLES_X: samples[0],
   SP_SAMPLES_Y: samples[1],
   SP_SAMPLES: samples[0] * samples[1],
-  SP_TILE_JITTERS: SCREEN_PROBE_CONSTANTS.tileJitters,
+  SP_TILE_JITTERS: VIEW_PROBE_CONSTANTS.tileJitters,
 })}
-const SP_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.minInterpolationWeight};
-const SP_PLANE_SCALE:f32=${SCREEN_PROBE_CONSTANTS.pixelPlaneWeightScale}.0;`,
+const SP_MIN_WEIGHT:f32=${VIEW_PROBE_CONSTANTS.minInterpolationWeight};
+const SP_PLANE_SCALE:f32=${VIEW_PROBE_CONSTANTS.pixelPlaneWeightScale}.0;`,
   )

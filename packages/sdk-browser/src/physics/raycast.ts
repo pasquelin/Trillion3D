@@ -117,7 +117,7 @@ const hitVector = (hit: Uint32Array, at: number) =>
 /**
  * One query against the simulation, between two steps (`jolt_cast`): the nearest hit along the
  * ray, or the first that blocks the swept `shape`, or `null`. It reads the bodies where the last
- * step left them and holds back no step, whatever the rate it is asked at: a spring arm's sweep
+ * step left them and holds back no step, whatever the rate it is asked at: a arm camera's sweep
  * each frame. The physics must be on: the tiles it tests are the ones it streams.
  */
 export async function physicsRaycast(

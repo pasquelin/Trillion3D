@@ -2,9 +2,9 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { unorm8 } from '../../../../math/src/wgsl/color.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_COVERAGE_DOWNSAMPLE_FACTOR,
-  GLOBAL_DISTANCE_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_COVERAGE_DOWNSAMPLE_FACTOR,
+  WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { TEXTURE_FORMATS_TIER1_WGSL } from '../../gpu/core/textureFormatsTier.ts'
 import { squaredDistanceBetweenBoxes } from './aabbWgsl.ts'
 import {
@@ -39,8 +39,8 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
  */
 
 const CONSTANTS = wgslConsts({
-  COVERAGE_FACTOR: GLOBAL_DISTANCE_FIELD_COVERAGE_DOWNSAMPLE_FACTOR,
-  COVERAGE_IN_ATLAS: GLOBAL_DISTANCE_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS,
+  COVERAGE_FACTOR: WORLD_FIELD_COVERAGE_DOWNSAMPLE_FACTOR,
+  COVERAGE_IN_ATLAS: WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS,
 })
 
 /** The entry. */
@@ -81,8 +81,8 @@ const coverageKernel = `@compute @workgroup_size(4,4,4) fn ${COVERAGE_ENTRY}(@bu
 ${objectTileWalk({
   leader: '\n  atomicStore(&uncovered,0u);',
   keep: 'squaredDistanceBetweenBoxes(centre,clip.pageWorldExtent,dfToTranslated(bounds.center,translation),bounds.boxExtent)<clip.influenceRadiusSq',
-  each: `   let data=loadDfObjectData(object);
-   if(abs(distanceToNearestSurfaceForObject(data,voxelWorld,clip.influenceRadius))<clip.influenceRadius){
+  each: `   let data=loadFieldObjectData(object);
+   if(abs(fieldDistanceToObject(data,voxelWorld,clip.influenceRadius))<clip.influenceRadius){
     if(data.mostlyTwoSided){twoSided=true;}else{oneSided=true;}
    }`,
 })}

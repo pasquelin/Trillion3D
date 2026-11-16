@@ -105,7 +105,7 @@ export type VisMaterial = {
    */
   translucentDirectionalLightShadowQuality?: number
   /** How a blended surface is lit (`../materials/surface/surfaceModel.ts`, `TRANSLUCENCY_LIGHTING_CODE`):
-   *  each light read for the pixel (`'forward'`), or, in a translucent or additive layer, from the translucency lighting volume
+   *  each light read for the pixel (`'forward'`), or, in a translucent or additive layer, from the translucent light volume
    *  as a surface, a medium or a medium with no direction (the default, `DEFAULT_TRANSLUCENCY_LIGHTING`, a medium with no direction). */
   translucencyLighting?: TranslucencyLighting
   /** The pass of the image a blended surface is drawn in (`../blend/translucencyPhase.ts`): after the
@@ -265,7 +265,7 @@ export type VisMaterial = {
   /** The graph that computes the surface's outputs in place of its parameters and maps
    *  (`../materials/graph/surfaceProgram.ts`); absent on a surface drawn from its parameters. */
   graph?: MaterialGraph
-  /** Whether the surface is single-layer water: lit, its graph wires a water output
+  /** Whether the surface is thin water: lit, its graph wires a water output
    *  (`isWaterGraph`). The transparent pass draws it as the water pass (`../modules/water/`). */
   water?: boolean
   /** The surface model a non-physical family maps onto (`../materials/surface/surfaceModel.ts`); physical if absent. */

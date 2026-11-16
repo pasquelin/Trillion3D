@@ -1,6 +1,6 @@
 // The face pixel's pick as the integration makes it (`vanPose.ts`, #1598): the integration's own
 // program (`integrateShader`) with one entry more, `vanPick`, dispatched over the integration's own
-// group of this image's turn (`ScreenProbeView.groups`), the reflection group and a group of its own.
+// group of this image's turn (`ViewProbeView.groups`), the reflection group and a group of its own.
 // It writes what the integration computes for the face pixel's cell — its surface, its jitter, the
 // uniform corners' weights (`spInterpolation`), the best adaptive probe of each corner's tile
 // (`spAdaptiveCorner`), the probes it picks (`spPickProbes`) with their light along its normal, their
@@ -104,7 +104,7 @@ let made: PickPipeline | undefined
 /** The view's integration kernel as it stands and its program as the engine writes it (the occlusion's reduction and the integral
  *  method the readbacks need not), or why there is none: what a readback appends its entry to. */
 export function integrationOf(engine: Engine, rt: WebgpuPagesRuntime) {
-  const view = rt.gpu.screenProbes
+  const view = rt.gpu.viewProbes
   const kernels = view?.kernels
   const integration = kernels?.cast.integrate ?? kernels?.cast.integrateEvery
   const g = view?.image
@@ -145,9 +145,9 @@ export function pickLayouts(
 }
 
 /** The groups the integration of this image read — its own of the turn the hand-over turned from, as its records are
- *  (`readScreenProbes`), and the reflection group —, or none. */
+ *  (`readViewProbes`), and the reflection group —, or none. */
 export function imageGroupsOf(engine: Engine, rt: WebgpuPagesRuntime) {
-  const view = rt.gpu.screenProbes
+  const view = rt.gpu.viewProbes
   const inputs = rt.bounce.screen?.inputs
   const integrate = view && inputs && view.groups?.((1 - view.turn) as 0 | 1, inputs).integrate
   const reflection = engine.reflectImage.reflectionGroupOf(rt)

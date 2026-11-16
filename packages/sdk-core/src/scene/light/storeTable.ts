@@ -1,8 +1,8 @@
 import { EngineError } from '../../contracts/cache.ts'
 import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
 import {
-  LIGHT_FUNCTION_BITS,
-  LIGHT_FUNCTION_SHIFT,
+  LIGHT_PATTERN_BITS,
+  LIGHT_PATTERN_SHIFT,
   LIGHT_PROFILE_BITS,
   LIGHT_PROFILE_SHIFT,
   LIGHT_UNDRAWN_SHIFT,
@@ -72,7 +72,7 @@ export interface LightTable extends LightLanes {
    *  profile or an atlas slot; an environment changed but for its fog and its air
    *  (`skyEnvironmentMoved`); the draw ranges folded with the view; the lighting view. */
   notSky: number
-  /** How many lights wear a light function: the atlas plans nothing at 0. */
+  /** How many lights wear a light pattern: the atlas plans nothing at 0. */
   wearing: number
   /** The view's contact shadow settings the lights' lanes are folded with (`writeContactShadow`). */
   readonly contactView: ContactShadowView
@@ -106,9 +106,9 @@ function writeSlice(table: LightTable, slot: number, slice: number) {
   table.packed[baseOf(slot) + LIGHT_FIELD.shadowSlice] = slice
 }
 
-/** A light's index in the light function table lives in its kind word, above the flags. */
-export const lightFunctionOf = (table: LightTable, slot: number) =>
-  (table.words[baseOf(slot) + LIGHT_FIELD.kind] >>> LIGHT_FUNCTION_SHIFT) % 2 ** LIGHT_FUNCTION_BITS
+/** A light's index in the light pattern table lives in its kind word, above the flags. */
+export const lightPatternOf = (table: LightTable, slot: number) =>
+  (table.words[baseOf(slot) + LIGHT_FIELD.kind] >>> LIGHT_PATTERN_SHIFT) % 2 ** LIGHT_PATTERN_BITS
 
 /** Records whether the view draws the light of `slot` (`lightDrawn`), in the bit of its kind word that says it leaves it out: the
  *  view's decision, not the light's, so no epoch moves and no shadow page is staled. Whether the bit changed. */
@@ -142,28 +142,28 @@ export const lightProfileSliceOf = (table: LightTable, slot: number) =>
 export const rectAtlasSlotOf = (table: LightTable, slot: number) =>
   rectAtlasSlotAt(table.packed, baseOf(slot))
 
-/** 1 where a light names a light function. */
-const wears = (light: SceneLight | undefined) => (light?.lightFunction === undefined ? 0 : 1)
+/** 1 where a light names a light pattern. */
+const wears = (light: SceneLight | undefined) => (light?.lightPattern === undefined ? 0 : 1)
 
-/** Writes a light's kind word again, with `index` for its light function's — a change of the index moves
+/** Writes a light's kind word again, with `index` for its light pattern's — a change of the index moves
  *  its shadowed value — and `lane` for its profile's; both default to the ones the slot holds. */
 function writeKind(
   table: LightTable,
   slot: number,
   light: SceneLight,
-  index = lightFunctionOf(table, slot),
+  index = lightPatternOf(table, slot),
   lane = profileLaneAt(table, slot),
 ) {
   table.words[baseOf(slot) + LIGHT_FIELD.kind] = kindWordOf(light, table.shadowView, index, lane)
 }
 
-/** Fields declared by the host, and the light function index, profile lane and atlas slot the slot holds (`index`, `lane`, `atlas`). The shadow
+/** Fields declared by the host, and the light pattern index, profile lane and atlas slot the slot holds (`index`, `lane`, `atlas`). The shadow
  *  slice is not one: the scheduler sets it, and a write keeps it. */
 function writeSlot(
   table: LightTable,
   slot: number,
   light: SceneLight,
-  index = lightFunctionOf(table, slot),
+  index = lightPatternOf(table, slot),
   lane = profileLaneAt(table, slot),
   atlas: RectAtlasSlot = rectAtlasSlotOf(table, slot),
 ) {
@@ -335,7 +335,7 @@ export function removeLight(table: LightTable, id: string) {
       table,
       slot,
       records.get(movedId)!,
-      lightFunctionOf(table, last),
+      lightPatternOf(table, last),
       profileLaneAt(table, last),
       rectAtlasSlotOf(table, last),
     )
@@ -436,17 +436,17 @@ export function setTableRangeView(table: LightTable, view: LightRangeView) {
   )
 }
 
-/** Records the index of the light function table entry a light reads, 0 for none, in its kind
+/** Records the index of the light pattern table entry a light reads, 0 for none, in its kind
  *  word, as `assignSlice` does its slice: nothing else of the light moves. */
-export function assignLightFunction(table: LightTable, slot: number, index: number) {
-  if (lightFunctionOf(table, slot) === index) return
+export function assignLightPattern(table: LightTable, slot: number, index: number) {
+  if (lightPatternOf(table, slot) === index) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, index)
   publish(table, skyReadsSlot(table, slot))
   table.notTransport++
 }
 
-/** Records the atlas slice of the profile a light names, −1 for none, in its kind word, as `assignLightFunction` does the
- *  index of its light function: nothing else of the light moves. */
+/** Records the atlas slice of the profile a light names, −1 for none, in its kind word, as `assignLightPattern` does the
+ *  index of its light pattern: nothing else of the light moves. */
 export function assignLightProfile(table: LightTable, slot: number, slice: number) {
   if (lightProfileSliceOf(table, slot) === slice) return
   writeKind(table, slot, table.records.get(table.ids[slot])!, undefined, profileLaneOf(slice))

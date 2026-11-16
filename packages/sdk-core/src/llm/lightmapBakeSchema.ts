@@ -131,7 +131,7 @@ const settings: Record<keyof LightmapBakeWire, JsonSchemaProperty> = /* @__PURE_
 /** The `lightmapBake` option (`lightmapBakeOptions.ts`, `resolveLightmapBake`). */
 export const lightmapBake: JsonSchemaProperty = /* @__PURE__ */ (() => ({
   description:
-    "Whether the compiled scene gets a volumetric lightmap — its indirect light baked in bricks, a sparse grid of spherical harmonics samples, by the path tracing the reference's GPU lightmapper runs — and how it is baked: true the reference's settings, false or none no bake, or an object naming the settings it changes. The sky light is shone only where `skyLight` names one (no captured sky reaches a compile job).",
+    "Whether the compiled scene gets a baked light volume — its indirect light baked in bricks, a sparse grid of spherical harmonics samples, by the path tracing the reference's GPU lightmapper runs — and how it is baked: true the reference's settings, false or none no bake, or an object naming the settings it changes. The sky light is shone only where `skyLight` names one (no captured sky reaches a compile job).",
   anyOf: [
     { type: 'boolean', description: 'true bakes with every default, false does not bake.' },
     { type: 'object', description: 'The settings.', properties: settings },

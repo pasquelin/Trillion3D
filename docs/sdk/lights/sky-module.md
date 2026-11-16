@@ -32,7 +32,7 @@ are its parts), the physics the third; `world.modules.list()` names them all ([M
 | `skyLight`   | Sky light captured from air and clouds.                                                                             | `realTimeCapture` on, `mobility: 'movable'`, `lowerHemisphereIsSolidColor` off.                                                                                                                                                                                                                                                                                                                                                     |
 | `heightFog`  | Fog thinning with height ([Height fog part](height-fog-part.md#height-fog-part)); volume = `volumetric`.            | `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m.                                                                                                                                                                                                                                                                                                                                                                            |
 | `clouds`     | One cloud layer ([Clouds part](clouds-part.md#clouds-part)).                                                        | Layer and material defaults. Four sample scales 1 (`viewSamplesScale`, `reflectionSamplesScale`, `shadowSamplesScale`, `reflectionShadowSamplesScale`): a view ray takes 96 samples, a shadow ray 10, capped by sky quality (`cloudViewSamplesMax` 768, `cloudReflectionSamplesMax` 80, `cloudShadowSamplesMax` 80, `cloudReflectionShadowSamplesMax` 24).                                                                          |
-| `backdrop`   | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's HDRI Backdrop). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`.                                                                                                                                                                                                                                                                                                                                                      |
+| `backdrop`   | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's Sky Picture). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`.                                                                                                                                                                                                                                                                                                                                                      |
 
 **The backdrop.** `backdrop: { map, intensity, rotation, visible }` shows an equirectangular picture
 where no surface is: no mesh, no radius, no parallax, nothing hidden however far, in every view
@@ -52,7 +52,7 @@ it moves in (the fog and the clouds over it caught up as the next cube lands), a
 writes and a video's frames over the frames its capture makes a cube in, the scene's indirect light
 converging on, as under a moving sky — and captures nothing while none of it, the fog, the clouds, the
 sun nor its place moves, however the camera does; a specified cubemap given no `cubemap` takes it as
-its cube, as Unreal's HDRI Backdrop gives its light its cubemap, the intensity live from the frame it
+its cube, as Unreal's Sky Picture gives its light its cubemap, the intensity live from the frame it
 moves in, its writes and a video's frames made again over the frames as a real-time capture's, the
 scene's indirect light converging again on each once its cube shows it whole (a video playing over
 the capture's slices: once it stops), and on none once the picture is taken back; a captured scene sees it as the view does, captured again when it takes another picture, never
@@ -81,8 +81,8 @@ sky.writeRows(100, 140) // a stroke: those rows go up, the image and the sky lig
 The sun's fields:
 
 - light's: `intensity`, `color`, `useTemperature`, `temperatureKelvin`, `angle`, `rotation`,
-  `shadowDistance`, `castShadow`, `distanceFieldShadows` (off for the level's sun, on for a
-  light's own) at `distanceFieldShadowDistance` 300 m (light's own 512), `shadowsAir`,
+  `shadowDistance`, `castShadow`, `fieldShadowCascade` (off for the level's sun, on for a
+  light's own) at `fieldShadowDistance` 300 m (light's own 512), `shadowsAir`,
   `shadowsFog`, `fogScattering`, `atmosphereSunIndex`, `forwardShadingPriority`,
   `transmittancePerPixel`, `sunDiskTint`;
 - light shafts': `shaftOcclusion`, `shaftOcclusionDarkness`, `shaftOcclusionDepthRange`,
@@ -210,14 +210,14 @@ Group settings at `max`:
 - `shadows`: `shadowDistanceScale` 1, `shadowNearLevels` 10, `shadowOverlapScale` 1,
   `shadowFarField` on, `shadowMaxResolution` 4096, `shadowResolutionLodBiasLocalMoving` 0,
   `shadowRayCountDirectional` and `shadowRayCountLocal` 4, `shadowSamplesPerRayDirectional` and
-  `shadowSamplesPerRayLocal` 8, `shadowMaxPhysicalPages` 8192 (needs a 512 MiB binding; a device
+  `shadowSamplesPerRayLocal` 8, `shadowMaxPoolPages` 8192 (needs a 512 MiB binding; a device
   holding less draws the largest pool that fits), `volumetricFogQuality` `'ultra'`.
 - `imageEffects`: `motionBlurQuality` `'veryHigh'`, `bloomQuality` `'highest'`,
   `bloomScreenPercentage` 100, `gaussianFastBlurThreshold` 100, depth of field's gather at full
   size with 5 rings and the diaphragm's shape, `depthOfFieldScatterMaxRatio` 0.25,
   `depthOfFieldRecombine` `'high'` with `depthOfFieldRecombineBokeh`,
   `ambientOcclusionHorizonAngles` 4, `lutSize` 64, `lutShaper` `'pq'`, `lightShafts` on.
-- `indirectLight`: `screenProbes` `'cinematic'`, `reflectionQuality` `'cinematic'`,
+- `indirectLight`: `viewProbes` `'cinematic'`, `reflectionQuality` `'cinematic'`,
   `skyLightIntensityScale` 1.
 - `effects`: the atmosphere's eleven settings, the sky and the haze on the surfaces marched.
 - `textures`: nothing; no wired setting.

@@ -1,7 +1,7 @@
 import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
 
 /**
- * THE TRANSLUCENCY LIGHTING VOLUME'S SHAPES: two cascades of `dim` cells a side around the camera, the
+ * THE TRANSLUCENT LIGHT VOLUME'S SHAPES: two cascades of `dim` cells a side around the camera, the
  * direct light of every light injected into their cells each image (`injectWgsl.ts`), filtered
  * (`filterWgsl.ts`: the blend with the image before, then the blur) and read by the see-through surfaces whose
  * material is lit from the volume (`readWgsl.ts`).
@@ -22,8 +22,8 @@ import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
  * lights lies in the buffer of ranks (offset and count, twice), `mode` the cells a side, whether the blur is on,
  * whether the history holds and whether the blur reads the temporal filter's volume, `weights` the pre-exposure the light is written
  * multiplied by (the half floats keep their range at any exposure), the ratio that brings the history's to it,
- * the history's weight and the image's exposure (a light's blend with it, `lightStrength`), `eye` the camera, which the light functions fade from,
- * `marks` whether the cells the surfaces read are marked (`translucencyVolumeMarkVoxels`) and whether the image before's marks hold as a history.
+ * the history's weight and the image's exposure (a light's blend with it, `lightStrength`), `eye` the camera, which the light patterns fade from,
+ * `marks` whether the cells the surfaces read are marked (`translucentLightVolumeMarkVoxels`) and whether the image before's marks hold as a history.
  *
  * THE MARKS (`markWgsl.ts`). Where the setting is on, three more textures of the volume's stacked extent (`volumeExtent` with one slab a cascade,
  * `markExtent`) hold one `MARK_FORMAT` word a cell: the cells the surfaces marked, the cells those marks dilate to, and the dilation of the
@@ -31,8 +31,8 @@ import { fieldLayout, vec4Array } from '../../gpu/core/fieldLayout.ts'
  * over them.
  */
 
-/** The cascades: the inner one holds the view out to `translucencyVolumeInnerDistance`, the outer one the stretch to
- *  `translucencyVolumeOuterDistance`. */
+/** The cascades: the inner one holds the view out to `translucentLightVolumeInnerDistance`, the outer one the stretch to
+ *  `translucentLightVolumeOuterDistance`. */
 export const TRANSLUCENCY_CASCADES = 2
 
 /** The format of the volume's texture, which the injection and the filters write and the surfaces sample: half floats, four

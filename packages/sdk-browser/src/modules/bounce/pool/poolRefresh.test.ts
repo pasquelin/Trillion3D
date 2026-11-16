@@ -2,7 +2,7 @@
 // at what budget, and when a probe nothing reads is given back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { poolAt } from './pool.fixture.ts'
 import {
   POOL_COST,
@@ -10,8 +10,8 @@ import {
   POOL_WORK,
 } from '../../../lighting/bounce/pool/poolLayout.ts'
 
-/** The frames a probe nothing reads is kept: the default of the screen probes' settings. */
-const { framesToKeepProbes: KEPT } = screenProbeSettings().cache
+/** The frames a probe nothing reads is kept: the default of the view probes' settings. */
+const { framesToKeepProbes: KEPT } = viewProbeSettings().cache
 
 test('the probes that hold nothing come before every refresh, whatever the budget; filled, the frame holds to the budget again', () => {
   const eye = [5, 5, 5]

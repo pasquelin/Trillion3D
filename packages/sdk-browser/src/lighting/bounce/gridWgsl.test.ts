@@ -18,7 +18,7 @@ test('the bounce passes read the one Lambert 1/π of the direct term', () => {
   assert.equal(occurrences(wgslModule(bounceApplyWgsl(false)), INVERSE_PI.text), 1)
 })
 
-test('a pixel the screen probes did not read has the sky light’s diffuse light, none where no sky light shines', () => {
+test('a pixel the view probes did not read has the sky light’s diffuse light, none where no sky light shines', () => {
   // A sky light shining, its diffuse light of irradiance (0.5, 0.25, 0.125) on every normal: the cube
   // and harmonics are the program's own bindings (`skyLightIrradiance`), read here as a function.
   let shining = true
@@ -32,14 +32,14 @@ test('a pixel the screen probes did not read has the sky light’s diffuse light
   const P = [1, 2, 3],
     N = [0, 1, 0]
   assert.deepEqual(indirectIrradiance(P, N), [0.5, 0.25, 0.125])
-  // The environment adds none of it beside the screen probes' light: a program that reads them never counts it twice.
+  // The environment adds none of it beside the view probes' light: a program that reads them never counts it twice.
   assert.deepEqual(environmentSky(N, 0.5), [0, 0, 0])
   // No light shining (no cube ready, or the view's sky lighting off): none at all.
   shining = false
   assert.deepEqual(indirectIrradiance(P, N), [0, 0, 0])
 })
 
-test('the sky light is the environment’s where no screen probe is read, the screen probes’ and the sky light’s own where they are', () => {
+test('the sky light is the environment’s where no view probe is read, the view probes’ and the sky light’s own where they are', () => {
   const direct = contractLightingShader(false),
     probed = contractLightingShader(true)
   // The program with no probes adds the sky light beside the environment, the sky nothing hides...

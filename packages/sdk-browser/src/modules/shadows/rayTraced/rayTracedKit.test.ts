@@ -3,7 +3,7 @@ import test from 'node:test'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { SceneRays } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { lastTracedAt, runRayTracedShadow } from './rayTracedKit.ts'
 
 const view = {} as GPUTextureView

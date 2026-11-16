@@ -3,14 +3,14 @@ import { TAA_VIEW_WGSL } from '../../post/taa/bindingsWgsl.ts'
 import { VOLUME_VELOCITY_WGSL } from '../../post/taa/volumeVelocity.ts'
 
 /**
- * THE VELOCITY OF A VOLUME (`r.HeterogeneousVolumes.Velocity`, HeterogeneousVolumesLiveShadingPipeline.usf:842-855): the
+ * THE VELOCITY OF A VOLUME (DensityVolumesLiveShadingPipeline.usf:842-855): the
  * pixel where a volume becomes opaque (its opacity crosses one half with this volume, and the point where the ray first meets
  * extinction lies inside the span) writes the velocity of that point into the vectors the temporal pass reads, replacing the
  * texel (a store, no merge). The velocity is the point's screen position now (the pixel's, as the point is on its ray) less
  * the one the last image's camera gave it, and the step of its device depth.
  *
  * The reference marks the scatter point inside its march only in a branch it compiles out (`#if 0`,
- * HeterogeneousVolumesRayMarchingUtils.ush:497-501), so its condition `ScatterHitT < HitT.y` never holds in the live shading
+ * DensityVolumesRayMarchingUtils.ush:497-501), so its condition `ScatterHitT < HitT.y` never holds in the live shading
  * and it writes no velocity there; here the point is the first with extinction (declared). The program declares hvVelocity
  * (a storage texture of the vectors), hvTaa (the temporal pass's view uniform, `TaaView`), and hvView.flags.w, whether the
  * image writes velocity.

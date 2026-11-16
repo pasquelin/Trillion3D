@@ -42,7 +42,7 @@ export const BOUNCE_AT = {
 } as const
 export const BOUNCE_WORDS = 64
 
-/** The codes of a frames field (`SCREEN_PROBE_CONSTANTS.maxFramesCoded`), the set-aside bit and the hold's shift (`historyWgsl.ts`). */
+/** The codes of a frames field (`VIEW_PROBE_CONSTANTS.maxFramesCoded`), the set-aside bit and the hold's shift (`historyWgsl.ts`). */
 const FRAME_CODES = 15
 const ASIDE = 1 << 20
 const HOLD_SHIFT = 29

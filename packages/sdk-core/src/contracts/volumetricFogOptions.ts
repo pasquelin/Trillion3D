@@ -37,9 +37,9 @@ import {
  * engines that fixed them keep the last four as project settings that choose a program; here they
  * are read at each image, which a program that had been chosen would answer the same. Rectangle lights light the volume by their form factor and
  * darken it by their shadow map (`volumetricFogLocalShadows`), and the functions of light multiply
- * the colour of the sun and, where `lightFunctionFog` is set, of each local light
- * (`./lightFunctionOptions.ts`). Of the systems those engines keep around the volume,
- * the local fog volumes' culling has two the engine's not: its run on a queue of its own — the pass runs with the frame's
+ * the colour of the sun and, where `lightPatternFog` is set, of each local light
+ * (`./lightPatternOptions.ts`). Of the systems those engines keep around the volume,
+ * the fog spheres' culling has two the engine's not: its run on a queue of its own — the pass runs with the frame's
  * others — and the debug view of each tile's count of volumes; no setting stands for either.
  */
 
@@ -113,29 +113,28 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  the sun's ray multiplying its other shadows, a local light's replacing its shadow map;
  *  `volumetricFogRectLightTexture`, off — a rectangle light that names a picture (`SceneLight.sourceTexture`) tints its light in the
  *  volume by the picture's colour where the ray from the cell meets the face;
- *  `localFogVolumeSupport`, on — the project switch of the local fog volumes (`../scene/localFog/contracts.ts`),
+ *  `fogSphereSupport`, on — the project switch of the fog spheres (`../scene/fogSphere/contracts.ts`),
  *  decided when the world opens (`atOpen`: a write after it is refused by name): off, no program holds any of
  *  their code, and no pass, buffer or block is made for them; the objects can still be declared;
- *  `localFogVolumes`, on — the local fog volumes of the scene are drawn;
- *  `localFogVolumeInVolume`, on — where the scene's fog has a volume, the local fog volumes are
+ *  `fogSpheres`, on — the fog spheres of the scene are drawn;
+ *  `fogSphereInVolume`, on — where the scene's fog has a volume, the fog spheres are
  *  voxelised into it, under its light, and the analytic law draws only what lies past the volume's far
  *  end; off, they are drawn by the analytic law alone, whole, over the finished fog, the volume's light
  *  too;
- *  `localFogVolumeMaxVolumeDensity`, 1 — the most extinction a local fog volume gives a cell of the
+ *  `fogSphereMaxVolumeDensity`, 1 — the most extinction a fog sphere gives a cell of the
  *  volume, per metre, 0 or more (held to it): the engines that fixed it write 0.01 per centimetre, the
  *  density of a volume's bottom, where its height law is steepest, making the volume's history leak;
- *  `localFogVolumeStartDistance`, 10 — the distance from the eye, metres, before which no local fog
- *  volume shows, whatever its own: 1000 centimetres of the engines that fixed it, held to 0.1 or more;
- *  `localFogVolumeMaxCount`, 32 — the most local fog volumes a view draws, the nearest and those of the
+ *  `fogSphereStartDistance`, 10 — the distance from the eye, metres, before which no fog sphere shows, whatever its own: 1000 centimetres of the engines that fixed it, held to 0.1 or more;
+ *  `fogSphereMaxCount`, 32 — the most fog spheres a view draws, the nearest and those of the
  *  highest priority kept, held to 1…256;
- *  `localFogVolumeTileSize`, 128 — the side, in pixels, of the tiles of the screen the local fog volumes
+ *  `fogSphereTileSize`, 128 — the side, in pixels, of the tiles of the screen the fog spheres
  *  are culled by: each tile keeps the list of the volumes over it, and a pixel or a cell walks the list
  *  of its tile alone; held to 8…512, the lists made for the tile grid the view cuts and only while a
  *  view draws a volume;
- *  `localFogVolumeUsesDepthPyramid`, on — a tile's list drops a volume that lies wholly behind the
+ *  `fogSphereUsesDepthPyramid`, on — a tile's list drops a volume that lies wholly behind the
  *  surfaces the depth pyramid holds over the volume's footprint; off, or with no pyramid for the image, the
  *  tile's frustum alone culls;
- *  `localFogVolumeOnTranslucent`, off — the translucent surfaces are fogged by the local fog volumes too;
+ *  `fogSphereOnTranslucent`, off — the translucent surfaces are fogged by the fog spheres too;
  *  `fogEnabled`, on — any fog at all, the analytic one, the volume and the atmosphere's haze over
  *  the surfaces included;
  *  `fogReadsAtmosphere`, on — the atmosphere's sky and its sun on the ground add to the fog's
@@ -159,8 +158,7 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  `fogScreenSpaceScatteringTemporalWeight`, 0.04 — the weight of the new image in that filter, in 0…1:
  *  low values blur and ghost, high ones leave the jitter showing.
  *  The fog module (`world.modules`, `fog`, on by default) is a switch over the volume's and the
- *  local fog volumes' settings, never in their place: off, no volume is built and no local fog
- *  volume is drawn whatever they say, the height fog's own settings acting as before, and every
+ *  fog spheres' settings, never in their place: off, no volume is built and no fog sphere is drawn whatever they say, the height fog's own settings acting as before, and every
  *  setting stays as written; on, they decide. */
 export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -249,43 +247,43 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  ray from each cell's first sample through the scene's triangles, toward the light, instead
      *  of by their shadow maps; off by default. @defaultValue false */
     volumetricFogInjectRaytracedLights: flag('volumetricFogInjectRaytracedLights', false),
-    /** The project switch of the local fog volumes, decided when the world opens (a write after it
+    /** The project switch of the fog spheres, decided when the world opens (a write after it
      *  is refused by name, the value left as it was): on by default. false, no program holds any of
-     *  the local fog volumes' code and no pass, buffer or block is made for them: they can still be
-     *  declared (addLocalFogVolume) but are never drawn. @defaultValue true */
-    localFogVolumeSupport: atOpen(flag('localFogVolumeSupport', true)),
-    /** Whether the local fog volumes of the scene (addLocalFogVolume) are drawn: spheres of fog
+     *  the fog spheres' code and no pass, buffer or block is made for them: they can still be
+     *  declared (addFogSphere) but are never drawn. @defaultValue true */
+    fogSphereSupport: atOpen(flag('fogSphereSupport', true)),
+    /** Whether the fog spheres of the scene (addFogSphere) are drawn: spheres of fog
      *  whose density thins out radially and with height, lit by the sun and the sky light, over the
      *  scene's fog; on by default. @defaultValue true */
-    localFogVolumes: flag('localFogVolumes', true),
-    /** Whether the local fog volumes are voxelised into the fog's volume where the scene's fog has
+    fogSpheres: flag('fogSpheres', true),
+    /** Whether the fog spheres are voxelised into the fog's volume where the scene's fog has
      *  one, the analytic law then drawing only what lies past the volume's far end; on by default.
      *  @defaultValue true */
-    localFogVolumeInVolume: flag('localFogVolumeInVolume', true),
-    /** The most extinction, per metre, a local fog volume gives a cell of the fog's volume: the
+    fogSphereInVolume: flag('fogSphereInVolume', true),
+    /** The most extinction, per metre, a fog sphere gives a cell of the fog's volume: the
      *  density at the bottom of its height law can grow so large that the volume's history leaks; 1
      *  by default, 0 or more. @defaultValue 1 */
-    localFogVolumeMaxVolumeDensity: number('localFogVolumeMaxVolumeDensity', 1, ANY_NUMBER),
-    /** The distance from the eye, in metres, before which no local fog volume shows, whatever its
+    fogSphereMaxVolumeDensity: number('fogSphereMaxVolumeDensity', 1, ANY_NUMBER),
+    /** The distance from the eye, in metres, before which no fog sphere shows, whatever its
      *  own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).
      *  @defaultValue 10 */
-    localFogVolumeStartDistance: number('localFogVolumeStartDistance', 10, ANY_NUMBER),
-    /** The most local fog volumes a view draws, the farthest and the lowest in priority dropped; 32
+    fogSphereStartDistance: number('fogSphereStartDistance', 10, ANY_NUMBER),
+    /** The most fog spheres a view draws, the farthest and the lowest in priority dropped; 32
      *  by default, held to 1 to 256. Takes a whole number of at least 0. @defaultValue 32 */
-    localFogVolumeMaxCount: count('localFogVolumeMaxCount', 32, 0),
-    /** The side, in pixels, of the tiles of the screen the local fog volumes are culled by: each
+    fogSphereMaxCount: count('fogSphereMaxCount', 32, 0),
+    /** The side, in pixels, of the tiles of the screen the fog spheres are culled by: each
      *  tile keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list
      *  of its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid
      *  the view cuts, and only while a view draws a volume. Takes a whole number of at least 0.
      *  @defaultValue 128 */
-    localFogVolumeTileSize: count('localFogVolumeTileSize', 128, 0),
-    /** Whether a tile's list drops a local fog volume that lies wholly behind the surfaces the
+    fogSphereTileSize: count('fogSphereTileSize', 128, 0),
+    /** Whether a tile's list drops a fog sphere that lies wholly behind the surfaces the
      *  depth pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot
      *  show; on by default. @defaultValue true */
-    localFogVolumeUsesDepthPyramid: flag('localFogVolumeUsesDepthPyramid', true),
-    /** Whether the translucent surfaces are fogged by the local fog volumes too; off by default,
+    fogSphereUsesDepthPyramid: flag('fogSphereUsesDepthPyramid', true),
+    /** Whether the translucent surfaces are fogged by the fog spheres too; off by default,
      *  they are fogged by the scene's fog alone. @defaultValue false */
-    localFogVolumeOnTranslucent: flag('localFogVolumeOnTranslucent', false),
+    fogSphereOnTranslucent: flag('fogSphereOnTranslucent', false),
     /** Whether any fog is drawn: the height fog, its volume and the atmosphere's haze over the
      *  surfaces. false draws the scene as if it had none. @defaultValue true */
     fogEnabled: flag('fogEnabled', true),
@@ -344,14 +342,14 @@ export type VolumetricFogOptions = SettingOptions<typeof VOLUMETRIC_FOG_RULES>
 /** The volume's settings with every field set: the defaults for those a host leaves out. */
 export type VolumetricFogValues = SettingValues<typeof VOLUMETRIC_FOG_RULES>
 
-/** The least a local fog volume's global start distance is held to, metres: 10 centimetres. */
+/** The least a fog sphere's global start distance is held to, metres: 10 centimetres. */
 const LOCAL_FOG_LEAST_START_DISTANCE = 0.1
-/** The most local fog volumes a view may draw: a volume's index is kept in a byte. */
+/** The most fog spheres a view may draw: a volume's index is kept in a byte. */
 export const LOCAL_FOG_MOST_VOLUMES = 256
-/** The side of a local fog volumes' culling tile, pixels, held between the least and the most. */
+/** The side of a fog spheres' culling tile, pixels, held between the least and the most. */
 const LOCAL_FOG_TILE_PIXELS = { least: 8, most: 512 } as const
 
-/** The local fog volumes' settings held to their ranges (`localFogLimits`). */
+/** The fog spheres' settings held to their ranges (`localFogLimits`). */
 export interface LocalFogLimits {
   startDistance: number
   maxVolumeDensity: number
@@ -359,7 +357,7 @@ export interface LocalFogLimits {
   tileSize: number
 }
 
-/** The local fog volumes' settings as the frame holds them to their ranges, which the settings take
+/** The fog spheres' settings as the frame holds them to their ranges, which the settings take
  *  as any number, the way the engines that fixed them clamp what they read: the start distance from
  *  `LOCAL_FOG_LEAST_START_DISTANCE`, the density cap from 0, the count to 1…`LOCAL_FOG_MOST_VOLUMES`, the
  *  tile's side to `LOCAL_FOG_TILE_PIXELS`. Written into `out` where one is given (an image allocates
@@ -367,19 +365,19 @@ export interface LocalFogLimits {
 export function localFogLimits<T extends Partial<LocalFogLimits> = object>(
   values: Pick<
     VolumetricFogValues,
-    | 'localFogVolumeStartDistance'
-    | 'localFogVolumeMaxVolumeDensity'
-    | 'localFogVolumeMaxCount'
-    | 'localFogVolumeTileSize'
+    | 'fogSphereStartDistance'
+    | 'fogSphereMaxVolumeDensity'
+    | 'fogSphereMaxCount'
+    | 'fogSphereTileSize'
   >,
   out: T = {} as T,
 ): T & LocalFogLimits {
   const held = out as T & LocalFogLimits
-  held.startDistance = Math.max(LOCAL_FOG_LEAST_START_DISTANCE, values.localFogVolumeStartDistance)
-  held.maxVolumeDensity = Math.max(0, values.localFogVolumeMaxVolumeDensity)
-  held.maxCount = clamp(values.localFogVolumeMaxCount, 1, LOCAL_FOG_MOST_VOLUMES)
+  held.startDistance = Math.max(LOCAL_FOG_LEAST_START_DISTANCE, values.fogSphereStartDistance)
+  held.maxVolumeDensity = Math.max(0, values.fogSphereMaxVolumeDensity)
+  held.maxCount = clamp(values.fogSphereMaxCount, 1, LOCAL_FOG_MOST_VOLUMES)
   held.tileSize = clamp(
-    values.localFogVolumeTileSize,
+    values.fogSphereTileSize,
     LOCAL_FOG_TILE_PIXELS.least,
     LOCAL_FOG_TILE_PIXELS.most,
   )

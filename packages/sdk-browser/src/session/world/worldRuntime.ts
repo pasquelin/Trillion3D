@@ -55,9 +55,9 @@ type RuntimeNeeds = {
   flying: () => Promise<unknown> | undefined
   /** Moves what the frame steps ahead of the draw: controls, clips, physics. */
   step: () => void
-  /** The world's controls' loop (`ControlsLoop`): its openings load the pawn family while they
+  /** The world's controls' loop (`ControlsLoop`): its openings load the avatar family while they
    *  wait for it, never another world's; no frame waits for it. */
-  pawns: () => { readonly waiting: boolean }
+  avatars: () => { readonly waiting: boolean }
   /** A headless world's parts: it opens no session (`WorldRuntimeInputs.headless`). */
   headless: HeadlessParts | undefined
   /** What its sessions read of its streaming sources (`world.partition()`). */
@@ -130,12 +130,12 @@ const worldDisplay = (state: RuntimeNeeds['state'], modules: RuntimeNeeds['modul
   atmosphere: modules.sky.resolved?.atmosphere,
 })
 
-/** Whether the world's controls wait for the pawn family, read by each opening through `pawns`
+/** Whether the world's controls wait for the avatar family, read by each opening through `avatars`
  *  (`sessionFamilies`), which loads it with its scene — no frame waits for it: they are made after
  *  the world's runtime. */
-const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
+const waitingOf = (avatars: RuntimeNeeds['avatars']) => ({
   get waiting() {
-    return pawns().waiting
+    return avatars().waiting
   },
 })
 
@@ -188,7 +188,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         ...switches.animation,
         ...switches.shading,
         ...sessionPools(pools),
-        pawns: waitingOf(parts.pawns),
+        avatars: waitingOf(parts.avatars),
         // What its animation module lets its frames wait for, read live.
         animation: modules.animation,
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.

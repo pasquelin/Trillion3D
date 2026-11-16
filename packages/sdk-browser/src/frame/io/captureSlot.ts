@@ -1,6 +1,6 @@
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { MAX_REFLECTION_CAPTURES } from '../../lighting/reflectionCapture/layout.ts'
+import { MAX_CUBE_CAPTURES } from '../../lighting/cubeCapture/layout.ts'
 import type { WebgpuCaptureState } from '../backend/state/capture.ts'
 
 /**
@@ -9,7 +9,7 @@ import type { WebgpuCaptureState } from '../backend/state/capture.ts'
  * (`SURFACE_CAPTURE_BUSY`, `assertCaptureReady`). It is taken in the step that checks it, never
  * after an await: every capture calls `captureAside` in the step of its check, and a
  * `captureSurfaceView` result holds it before its drawing lets it go. The engine's own captures, a
- * sky light's scene and the reflection captures, looked at as the main view's image is submitted
+ * sky light's scene and the cube captures, looked at as the main view's image is submitted
  * and started once the step that submitted it is over — the views drawn beside it, the page's own
  * code after its `render()` and a capture it asks there come first (`skyLightSubmitted`) —, wait
  * for it instead (`captureSlotFree`), each started in the step of that check; its release draws the
@@ -73,7 +73,7 @@ export function drawnBy(capture: WebgpuCaptureState, owner: Promise<unknown>) {
 
 /**
  * WHAT IS ASKED WHILE A CAPTURE DRAWS ASIDE WAITS FOR IT — a sky light's captured scene, a
- * reflection capture, a page's own —, never refused: a frame the page asks is drawn once it is over
+ * cube capture, a page's own —, never refused: a frame the page asks is drawn once it is over
  * (`frameWaits`), an image asked of the engine meanwhile is held and owed (`render.ts`), a flush, a
  * read of the image and a page's capture wait it out (`waitOutCaptures`). Settles once the capture
  * is over — an engine capture's once its owner applied it (`drawnBy`) —; none while none is under
@@ -85,10 +85,10 @@ export function captureDrawing(capture: WebgpuCaptureState) {
   return capture.drawing
 }
 
-/** The most captures one wait waits out in a row (`waitOutCaptures`): every reflection capture a
+/** The most captures one wait waits out in a row (`waitOutCaptures`): every cube capture a
  *  scene holds and a sky light's scene, each twice — due, then due again for a cube made again
  *  while it drew —, and a page's own; one begun again at each image runs past it. */
-const CAPTURES_IN_A_ROW = 2 * (MAX_REFLECTION_CAPTURES + 1) + 1
+const CAPTURES_IN_A_ROW = 2 * (MAX_CUBE_CAPTURES + 1) + 1
 
 /**
  * Every capture under way waited out (`captureDrawing`), `redraw` drawing after each the image owed
@@ -119,7 +119,7 @@ export const waitForSlot = (capture: WebgpuCaptureState, waited: number) =>
   waitOutCaptures(capture, NOTHING, waited)
 
 /** Whether an engine capture refused with `error` is asked again at a later look, the one rule of
- *  the sky light's scene and the reflection captures: the slot held by another capture
+ *  the sky light's scene and the cube captures: the slot held by another capture
  *  (`SURFACE_CAPTURE_BUSY`), whose release draws the views (`captureSlotFreed`), or nothing the
  *  engine can draw yet (`CAPTURE_NOT_READY`), what readies it drawing the views as it lands. */
 export const retryable = (error: unknown) =>

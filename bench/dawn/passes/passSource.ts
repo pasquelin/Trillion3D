@@ -59,7 +59,7 @@ function shadersOf(text: string) {
 
 const DEFINITION = /(?:const|let)\s+(\w+)\s*(?::[^=]+)?=\s*['"`]/
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** A constant the engine builds labels on: `export const VSM_PASS_PREFIX = 'vsm.'`. */
+/** A constant the engine builds labels on: `export const PAGED_SHADOW_PASS_PREFIX = 'pagedShadow.'`. */
 const PREFIX = /(?:const|let)\s+(\w+)\s*(?::[^=]+)?=\s*['"`]([\w ]+\.)['"`]/
 /** A begin of a pass, the encoder's or a compute run's (`steps.pass(…)`, `lazyComputePass.ts`). */
 const OPENS = /begin(?:Render|Compute)Pass|\.pass\(/
@@ -116,8 +116,8 @@ const builtOn = (sources: readonly [string, string][], stem: string) =>
     .map(([value, prefix]): [string, string] => [prefix, stem.slice(value.length)])
 
 /** Where one pass is encoded, among `sources`, or null. A line names the pass when it holds its
- *  label as a literal (`label: 'vsm.afterRaster'`) or defines a constant with it, the label's own
- *  text or built on a prefix constant (`${VSM_PASS_PREFIX}projection`); a label built from other
+ *  label as a literal (`label: 'pagedShadow.afterRaster'`) or defines a constant with it, the label's own
+ *  text or built on a prefix constant (`${PAGED_SHADOW_PASS_PREFIX}projection`); a label built from other
  *  parts (`${prefix}.cull`) is found by its last part in a label of the same folder. */
 function sourceOf(sources: readonly [string, string][], name: string): PassSource | null {
   const stem = labelStem(name),

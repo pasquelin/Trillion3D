@@ -14,7 +14,7 @@ import {
 } from './voxelWgsl.ts'
 
 /** The coverage a voxel adds is a whole number: a strand's share of the voxel times this, so that the
- *  voxels are summed by an atomic add (the voxel's low 24 bits hold the sum, `VOXEL_HAIR_MASK`). */
+ *  voxels are summed by an atomic add (the voxel's low 24 bits hold the sum, `HAIR_VOXEL_MASK`). */
 export const HAIR_VOXEL_FIX_POINT_SCALE = 1000
 /** The bits of a voxel: the sum of the coverage in the low 24, the opaque surface's mark in the next 7
  *  and, in the last, whether the voxel does not cast a hair shadow. */

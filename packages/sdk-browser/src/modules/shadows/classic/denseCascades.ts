@@ -1,8 +1,8 @@
 import {
-  VSM_UNIT_PER_CM,
-  VSM_LEVEL0_TEXELS,
-  VSM_PAGE_TEXELS,
-} from '../../../lighting/shadows/vsm/constants.ts'
+  PAGED_SHADOW_UNIT_PER_CM,
+  PAGED_SHADOW_LEVEL0_TEXELS,
+  PAGED_SHADOW_PAGE_TEXELS,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   CascadeSphere,
   cascadeCount,
@@ -132,14 +132,14 @@ function workSunCascades(
     cascadeSphereAt(settings, view, k, camera, sphere, range)
     const level = sunLevelIndexOf(sphere, maxCascadeResolution, sun.firstLevel, sun.levelCount)
     // A texel of the level spans 2^(absolute level + 2) centimetres over the map's texels; the tile holds the sphere's square and a page more for the page grid, at most the map.
-    const texelCm = 2 ** (sun.firstLevel + level + 2) / VSM_LEVEL0_TEXELS
+    const texelCm = 2 ** (sun.firstLevel + level + 2) / PAGED_SHADOW_LEVEL0_TEXELS
     held.depth[k] = sphere.depth
     held.radius[k] = sphere.radius
     held.side[k] = Math.min(
-      tileSide((2 * sphere.radius) / texelCm + VSM_PAGE_TEXELS),
-      VSM_LEVEL0_TEXELS,
+      tileSide((2 * sphere.radius) / texelCm + PAGED_SHADOW_PAGE_TEXELS),
+      PAGED_SHADOW_LEVEL0_TEXELS,
     )
-    cascadeDrawBias(sphere.radius * VSM_UNIT_PER_CM, biases, sun.user, maxCascadeResolution, drawn)
+    cascadeDrawBias(sphere.radius * PAGED_SHADOW_UNIT_PER_CM, biases, sun.user, maxCascadeResolution, drawn)
     held.constant[k] = drawn.constant
     held.slope[k] = drawn.slope
     held.maxSlope[k] = drawn.maxSlope

@@ -7,12 +7,12 @@
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { atlasBudgetOf, classicCascadeResolution } from './atlasBudget.ts'
 
 test('the classic cascades’ resolution is read at each frame with nothing allocated, the atlas’s size as before', () => {
   const shadows = {
-    ...VSM_DEFAULT_SHADOWS,
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
     shadowCacheWholeScene: true,
     shadowWholeSceneCacheMb: 150,
   }

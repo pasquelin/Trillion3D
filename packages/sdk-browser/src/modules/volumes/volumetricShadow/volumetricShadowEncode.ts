@@ -1,20 +1,20 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { VG_PARAMS_STRIDE } from '../voxelGrid/gridPasses.ts'
-import { AVSM_PARAMS_BYTES } from './avsmParamsWgsl.ts'
-import { AVSM_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES } from './adaptiveVolumeShadowParamsWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import type { VolumetricShadowPasses } from './volumetricShadowPasses.ts'
 
 type Size = readonly [number, number]
 
-/** @internal The parameters of the passes (`AvsmParams`). */
-export function packAvsmParams(c: {
+/** @internal The parameters of the passes (`AdaptiveVolumeShadowParams`). */
+export function packAdaptiveVolumeShadowParams(c: {
   resolution: Size
   maxSampleCount: number
   compress: boolean
   absoluteError: number
   relativeError: number
 }): ArrayBuffer {
-  const out = new ArrayBuffer(AVSM_PARAMS_BYTES)
+  const out = new ArrayBuffer(ADAPTIVE_VOLUME_SHADOW_PARAMS_BYTES)
   const i = new Int32Array(out)
   const f = new Float32Array(out)
   i.set([...c.resolution, c.maxSampleCount, c.compress ? 1 : 0], 0)
@@ -65,7 +65,7 @@ function dispatch(
   const pipeline = stage.pipeline.get()
   if (!pipeline) return
   const pass = c.encoder.beginComputePass({
-    label: `Trillion3D heterogeneous volume shadow map ${label}`,
+    label: `Trillion3D density volume shadow map ${label}`,
   })
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, c.device.createBindGroup({ layout: stage.layout, entries }))
@@ -84,7 +84,7 @@ const plainParameters = (
     c,
     uniform,
     0,
-    packAvsmParams({
+    packAdaptiveVolumeShadowParams({
       resolution,
       maxSampleCount,
       compress: false,
@@ -110,7 +110,7 @@ function parameters(
 /** Clears a texture to transparent black by a render pass, as the clear of a storage texture the next pass writes (the texture is a render target too). */
 function clearTexture(encoder: GPUCommandEncoder, view: GPUTextureView) {
   const pass = encoder.beginRenderPass({
-    label: 'Trillion3D heterogeneous volume shadow map clear',
+    label: 'Trillion3D density volume shadow map clear',
     colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
   })
   pass.end()
@@ -185,7 +185,7 @@ export function encodeCombineVolumetricShadowMaps(
     uniform: GPUBuffer
   },
 ) {
-  const params = parameters(c, c.uniform, 0, packAvsmParams(c))
+  const params = parameters(c, c.uniform, 0, packAdaptiveVolumeShadowParams(c))
   dispatch(
     c,
     c.passes.combine,
@@ -200,7 +200,7 @@ export function encodeCombineVolumetricShadowMaps(
   )
 }
 
-/** The parameters of the render (`AvsmRenderParams`): the faces' matrices from texel space to the world, column-major, up to six. */
+/** The parameters of the render (`AdaptiveVolumeShadowRenderParams`): the faces' matrices from texel space to the world, column-major, up to six. */
 export function packRenderParams(c: {
   resolution: Size
   maxSampleCount: number
@@ -217,7 +217,7 @@ export function packRenderParams(c: {
   distanceFrom?: readonly [number, number, number]
   shadowToWorld: readonly ArrayLike<number>[]
 }): ArrayBuffer {
-  const out = new ArrayBuffer(AVSM_RENDER_PARAMS_BYTES)
+  const out = new ArrayBuffer(ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES)
   const i = new Int32Array(out)
   const f = new Float32Array(out)
   i.set([...c.resolution, c.maxSampleCount, c.jitter ? 1 : 0], 0)

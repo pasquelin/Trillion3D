@@ -1,10 +1,10 @@
 // The casters' tiers a frame of the classic atlas proof bound (`classicAtlasPage.ts`), read from what the GPU was given,
-// not from a list: each render pipeline is named by its tier as it is made — the atlas's (`vsm.render.atlas.raster.<t>`)
-// and the pool raster's (`vsm.render.raster<t>`), known by their label without the session's tag —, and every render
+// not from a list: each render pipeline is named by its tier as it is made — the atlas's (`pagedShadow.render.atlas.raster.<t>`)
+// and the pool raster's (`pagedShadow.render.raster<t>`), known by their label without the session's tag —, and every render
 // pass's pipeline is noted as it is bound.
 import { untag } from '../../kit/fakeDevice/fakeWebgpuDevice.ts'
 
-const TIER_LABEL = /^vsm\.render\.(atlas\.raster\.|raster)(\d+)$/
+const TIER_LABEL = /^pagedShadow\.render\.(atlas\.raster\.|raster)(\d+)$/
 const tierOf = new WeakMap<GPURenderPipeline, { atlas: boolean; tier: number }>()
 const bound = { atlas: new Set<number>(), pool: new Set<number>() }
 

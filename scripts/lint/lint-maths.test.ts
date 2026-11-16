@@ -49,7 +49,7 @@ test('the same forms pass inside packages/math and in the declared oracles', asy
       'bench/oracles/core/planted.ts',
       'bench/witnesses/planted.ts',
       'bench/runner/references/flip.ts',
-      'packages/sdk-browser/src/vsm/plantedBefore.fixture.ts',
+      'packages/sdk-browser/src/pagedShadow/plantedBefore.fixture.ts',
       'packages/sdk-core/src/planted.test.ts',
       'packages/sdk-browser/src/planted.fixture.ts',
       'tests/gpu/planted.gpu.ts',

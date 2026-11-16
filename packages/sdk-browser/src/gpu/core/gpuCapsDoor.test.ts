@@ -13,12 +13,12 @@ const SOURCE = fileURLToPath(new URL('../../', import.meta.url))
 /** The modules that may ask a device's features: the record, and the session's request of them. */
 const DOORS = new Set(['gpu/core/gpuCaps.ts', 'session/gpuDevice.ts'])
 
-/** The readers not yet moved onto the record (`gpuCapsOf`): the temporal pass's wave operations and analysis, and the surface cache's
+/** The readers not yet moved onto the record (`gpuCapsOf`): the temporal pass's wave operations and analysis, and the surface atlas's
  *  block compression. */
 const PENDING = new Set([
   'post/taa/waveOps.ts',
   'post/taa/analysisPipelines.ts',
-  'lighting/surfaceCache/compress.ts',
+  'lighting/surfaceAtlas/compress.ts',
 ])
 
 /** The label a timing sample names its method by is no feature read. */

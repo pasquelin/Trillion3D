@@ -11,14 +11,14 @@ import { nonNegativeSetting, rulesOf, settingFits } from './settingRules.ts'
  * light. The object it covers is a box (any mesh) or a sphere (a particle).
  */
 
-/** The domains a material may be authored in: the light function domain is `material.lightFunction`
- *  (`../world/material/lightFunctionMaterial.ts`), the post-process domain `material.postProcess`
+/** The domains a material may be authored in: the light pattern domain is `material.lightPattern`
+ *  (`../world/material/lightPatternMaterial.ts`), the post-process domain `material.postProcess`
  *  (`../world/material/postProcessMaterial.ts`), the decal domain `material.deferredDecal`
  *  (`../world/material/decalMaterial.ts`). */
 export const MATERIAL_DOMAINS = [
   'surface',
   'volume',
-  'lightFunction',
+  'lightPattern',
   'postProcess',
   'deferredDecal',
 ] as const

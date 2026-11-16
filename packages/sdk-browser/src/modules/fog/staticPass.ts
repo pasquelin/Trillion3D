@@ -1,5 +1,5 @@
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
-import type { VolumetricLightmapGpu } from '../bakedLight/engine.ts'
+import type { BakedLightVolumeGpu } from '../bakedLight/engine.ts'
 import { FOG_BINDING } from '../../lighting/fog/bindings.ts'
 import {
   heldProgramGroup,
@@ -16,7 +16,7 @@ export function encodeStatic(
   pass: GPUComputePassEncoder,
   context: FogPassContext,
   input: FogPassInputs,
-  lightmap: VolumetricLightmapGpu,
+  lightmap: BakedLightVolumeGpu,
   baked: NonNullable<VolumeTextures['baked']>,
   textures: VolumeTextures,
 ) {

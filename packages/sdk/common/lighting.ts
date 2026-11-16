@@ -39,9 +39,9 @@ export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabi
 export type { LightRangeView } from '../../sdk-core/src/scene/light/drawRange.ts'
 export type { LightShadowView } from '../../sdk-core/src/scene/light/shadowedBits.ts'
 export type { RayTracingTree } from '../../sdk-core/src/lighting/rayTracingTree.ts'
-export type { ScreenProbeLevel } from '../../sdk-core/src/bounce/screenProbeLevels.ts'
+export type { ViewProbeLevel } from '../../sdk-core/src/bounce/viewProbeLevels.ts'
 export { SHADOW_PAGE } from '../../sdk-core/src/scene/light/shadow/sunEntries.ts'
-export type { SimpleLightEntry } from '../../sdk-core/src/scene/light/simpleLights.ts'
+export type { BasicLightEntry } from '../../sdk-core/src/scene/light/simpleLights.ts'
 export type {
   SubsurfaceImplementation,
   SubsurfaceProfile,

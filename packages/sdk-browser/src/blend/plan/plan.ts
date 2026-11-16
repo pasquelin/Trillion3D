@@ -35,7 +35,7 @@ export const planPipeline = (entry: number) => (entry & PLAN_PIPELINE_MASK) - pl
 /** First pipeline rank of an item: its blend mode's in the lighting program that lights it (`drawnBlending`, which refuses by name;
  *  `blendLightingOf`), the
  *  transmissive items' own past them, by whether it refracts and whether it is chromatic
- *  (`transmitBase`), a single-layer water's past all (`WATER_BASE`). */
+ *  (`transmitBase`), a thin water's past all (`WATER_BASE`). */
 function firstPipeline(item: BlendGpuItem) {
   const { surface, transmissive } = item
   if (surface.water) return WATER_BASE

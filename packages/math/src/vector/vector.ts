@@ -13,7 +13,7 @@ import { hypot2, hypot3 } from '../float/hypot.ts'
  * chain, 4 to 5 ns.
  */
 
-/** `a · b` on three components read at `aAt` and `bAt`: one buffer plus an offset, never a view. */
+/** `a · b` on three components read at `aAt` and: one buffer plus an offset, never a view. */
 export function dotVector3(a: ArrayLike<number>, b: ArrayLike<number>, aAt = 0, bAt = 0) {
   return a[aAt] * b[bAt] + a[aAt + 1] * b[bAt + 1] + a[aAt + 2] * b[bAt + 2]
 }
@@ -60,7 +60,7 @@ export function writeCrossVector3(
 }
 
 /**
- * `out[outAt..outAt + 2] = a × b`, operands read at `aAt` and `bAt`. The six components are read
+ * `out[outAt..outAt + 2] = a × b`, operands read at `aAt` and. The six components are read
  * before the first write, so `out` may be `a` or `b`.
  */
 export function crossVector3<T extends NumberSink>(

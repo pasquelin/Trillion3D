@@ -4,7 +4,7 @@ A directional light's shadows follow the eye. A sun has a **shadow distance**: `
 metres, `400` by default, `true` the same, `false` or `0` none; scaled by the view
 (`shadowDistanceScale`). It lays the sun's shadow levels and the **edge** where its distance-field
 cascade begins; it does not leave a caster out of the shadow maps (every caster is cluster geometry
-and the maps take it at any distance). No distance-field shadow replaces it on the view. A classic
+and the maps take it at any distance). No field shadow replaces it on the view. A classic
 shadow (`shadowVirtualEnable` off) draws its cascades from these settings: `shadowCascades` of them
 (at most the view's `shadowCsmMaxCascades`) out to the distance, each `shadowCascadeExponent` times
 the one before, fading into the next over `shadowCascadeTransition` of its length.
@@ -20,16 +20,16 @@ level's overlap into the next when another follows. Levels are the sun's own set
 | `shadowCascades` | `4` | near levels the distance is cut into (at most the view's `shadowNearLevels`) |
 | `shadowCascadeExponent` | `3` (from 1) | times the span of the previous level each takes |
 | `shadowCascadeTransition` | `0.1` (0 to 1) | share of its span a level overlaps into the next |
-| `distanceFieldShadows` | `true` | whether the distance-field cascade follows the near levels |
-| `distanceFieldShadowDistance` | `512` m | where that cascade ends (`true` default, `false` none) |
-| `distanceFieldShadowTraceDistance` | `100` m | how far a ray of that cascade goes toward the light |
-| `distanceFieldShadowRayStartOffsetDepthScale` | `0.003` | share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm |
+| `fieldShadowCascade` | `true` | whether the distance-field cascade follows the near levels |
+| `fieldShadowDistance` | `512` m | where that cascade ends (`true` default, `false` none) |
+| `fieldShadowTraceDistance` | `100` m | how far a ray of that cascade goes toward the light |
+| `fieldShadowRayStartOffsetDepthScale` | `0.003` | share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm |
 | `shadowDistanceFadeoutFraction` | `0.1` (0 to 1) | share of a classic shadow's reach over the end of which it fades out |
 
 A classic shadow (`shadowVirtualEnable` off) fades out as the view's depth crosses the last
 `shadowDistanceFadeoutFraction` of its reach — the far end of its last cascade, or of its distance-field
 cascade where it draws one —, so the sun's light reaches past it unshadowed with no hard line; `0` cuts
-it there. The virtual shadow maps' clipmap has no such end and does not read it (as in the reference).
+it there. The paged shadow maps' clipmap has no such end and does not read it (as in the reference).
 Difference from the reference: its fade from the dynamic shadow to a baked one, none here.
 
 ```js
@@ -43,9 +43,9 @@ overlaps 27 m into the cascade after it; the distance itself from 512 m on.
 ```js
 const sun = light.directional({ castShadow: true, shadowDistance: 600, shadowCascades: 3 })
 sun.shadowDistance = 250 // metres, from the next frame; the light is made again, its cached pages drawn again
-sun.distanceFieldShadowDistance = false // no distance-field cascade after the near levels
-sun.distanceFieldShadowTraceDistance = 50 // metres: a mesh farther than that along the ray casts no shadow
-sun.distanceFieldShadowRayStartOffsetDepthScale = 0.005 // raise it where far surfaces shadow themselves
+sun.fieldShadowDistance = false // no distance-field cascade after the near levels
+sun.fieldShadowTraceDistance = 50 // metres: a mesh farther than that along the ray casts no shadow
+sun.fieldShadowRayStartOffsetDepthScale = 0.005 // raise it where far surfaces shadow themselves
 ```
 
 View settings, each also a `createWorld` option, resolved over the quality preset:
@@ -61,7 +61,7 @@ View settings, each also a `createWorld` option, resolved over the quality prese
 
 No far level past the distance is drawn, by either shadow: a light has none to set.
 
-A distance-field cascade also needs the sun's `distanceFieldShadows` and meshes with distance fields
+A distance-field cascade also needs the sun's `fieldShadowCascade` and meshes with distance fields
 (mesh build's `distanceField`, on by default). Without fields the edge is the distance (400 m).
 
 ```js

@@ -1,8 +1,8 @@
 // K — THE IMAGES A VIEW MAY DRAW AFTER A CHANGE BEFORE IT RESTS — composed of what each subsystem that
 // keeps a still view drawing declares, read for each view from the engine's own bounds: the
 // histories a view runs side by side, the slowest bounding them — the temporal pass and its noise
-// cycle, the screen probes, the translucency lighting volume, the translucency's global illumination,
-// the fog's volume, the short-range occlusion —; then, after them, the confirming image and the late
+// cycle, the view probes, the translucent light volume, the translucency's global illumination,
+// the fog's volume, the near occlusion —; then, after them, the confirming image and the late
 // cut, the shadow maps' settle, each distant lamp's turn. A subsystem whose settle the engine bounds by
 // nothing has no term here: a row it keeps drawing stays red, its reason named.
 import { viewGpu, type WebgpuView } from './backend/state/view.ts'
@@ -23,8 +23,8 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The settings of the histories' bounds, as the session's context holds them. */
 interface HistorySettings {
-  translucencyVolumeTemporal: boolean
-  translucencyVolumeHistoryWeight: number
+  translucentLightVolumeTemporal: boolean
+  translucentLightVolumeHistoryWeight: number
   volumetricFogUsesHistory: boolean
   volumetricFogHistoryShare: number
 }
@@ -39,18 +39,18 @@ function temporalImages(gpu: WebgpuView['gpu']) {
   return taaForgettingImages(frame, gpu.targetSize[0], gpu.displaySize[0]) + STOCHASTIC_SLOTS + 1
 }
 
-/** The images a view's screen probes take to forget the light before a change: their own history's
- *  (`imagesToForget` of `screenProbeMaxFramesAccumulated` as its speed scales it), where the probes
- *  light the view and keep a history (`screenProbeTemporal`). */
+/** The images a view's view probes take to forget the light before a change: their own history's
+ *  (`imagesToForget` of `viewProbeMaxFramesAccumulated` as its speed scales it), where the probes
+ *  light the view and keep a history (`viewProbeTemporal`). */
 function probeImages(grid: Grid, gpu: WebgpuView['gpu']) {
   const { rt } = grid,
     store = rt.bounce.screen
-  if (!gpu.screenProbes?.indirect || !store) return 0
+  if (!gpu.viewProbes?.indirect || !store) return 0
   const settings = store.read(rt.context)
-  return settings.values.screenProbeTemporal ? imagesToForget(settings.maxFramesAccumulated) : 0
+  return settings.values.viewProbeTemporal ? imagesToForget(settings.maxFramesAccumulated) : 0
 }
 
-/** The images the short-range occlusion declares: the ray-traced one's denoiser
+/** The images the near occlusion declares: the ray-traced one's denoiser
  *  (`RAY_TRACED_AO_SETTLING_IMAGES`), the horizon one's history settling and forgetting a change
  *  (`settlingImages`, `forgettingImages` of its blend); one without a history. */
 function occlusionImages(ao: AmbientOcclusion) {
@@ -67,14 +67,14 @@ function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
     s = grid.rt.context as unknown as HistorySettings
   const held: [string, number][] = [
     ['temporal pass', temporalImages(gpu)],
-    ['screen probes', probeImages(grid, gpu)],
+    ['view probes', probeImages(grid, gpu)],
   ]
-  if (gpu.translucencyVolume?.gpu) {
-    const weight = s.translucencyVolumeHistoryWeight
-    held.push(['translucency volume', s.translucencyVolumeTemporal ? historyImages(weight) : 1])
+  if (gpu.translucentLightVolume?.gpu) {
+    const weight = s.translucentLightVolumeHistoryWeight
+    held.push(['translucent light volume', s.translucentLightVolumeTemporal ? historyImages(weight) : 1])
   }
-  const gi = gpu.translucencyGi
-  if (gi?.published.volume) held.push(['translucency GI', gi.horizon])
+  const gi = gpu.translucentBounce
+  if (gi?.published.volume) held.push(['translucent bounce', gi.horizon])
   if (gpu.fogVolume?.gpu) held.push(['fog volume', historyHorizon(s)])
   const occlusion = occlusions.get(gpu)
   if (occlusion?.output) held.push(['occlusion', occlusionImages(occlusion)])
@@ -84,7 +84,7 @@ function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
 /** The image that confirms a change once kept (`confirming`) and the cut read back one image after
  *  the image that asked it (`metricsPending`). */
 const CONFIRM_IMAGES = 2
-/** The shadow maps' settle (`vsmSettle.ts`): without counters, four images after the last cause
+/** The shadow maps' settle (`pagedShadowSettle.ts`): without counters, four images after the last cause
  *  (`BLIND_FRAMES`); with them, till the count of a frame at or after it lands saying no page drawn,
  *  read back two images late. What bounds its causes is theirs: none past the change on the grid's
  *  device, whose pool the double answers (`gridDevice`). */

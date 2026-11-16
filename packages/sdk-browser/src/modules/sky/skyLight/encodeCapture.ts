@@ -33,7 +33,7 @@ import { writeSkyLightParams } from '../../../frame/render/skyLightParams.ts'
  * THE SKY LIGHT'S CAPTURE IN THE FRAME: the capture made over the air's tables that the sky
  * module's light (`SkyLightSource`, `frame/render/skyLightState.ts`) asks for, and its steps of a
  * frame — what the capture wants of the air (`skyLightAirWanted`, before the air is encoded),
- * the real-time capture encoded (`encodeSkyCapture`, before the surface cards that read the light),
+ * the real-time capture encoded (`encodeSkyCapture`, before the surface imprints that read the light),
  * the captured scene found due once the frame is submitted (`skySceneDue`, which
  * `frame/render/encodeSkyLight.ts` starts between two frames). The light's read uniform is written
  * by the read side (`writeSkyLightParams`).
@@ -135,8 +135,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
 }
 
 /** The capture over the air of the current shape: made again when the quality settings made another
- *  shape of the air, so that its programs follow them — and the project switch of the local fog
- *  volumes (`localFogVolumeSupport`), also where the scene has no atmosphere. Its programs hold the
+ *  shape of the air, so that its programs follow them — and the project switch of the fog spheres (`fogSphereSupport`), also where the scene has no atmosphere. Its programs hold the
  *  frames only before the session's first image: made after it, they are started, no frame held
  *  (`askedPipelines`). The capture it replaces is read, its cube lighting the scene, until the new
  *  one has a cube (`replaceCapture`, `settleCaptures`). */
@@ -161,7 +160,7 @@ function captureOf(rt: WebgpuPagesRuntime, state: SkyLightState, device: GPUDevi
 }
 
 /** The real-time capture's step of this image (`SkyLightCapture.encode`), on `encoder`, after the
- *  air's tables of the image are built (`encodeAir`) and before the surface cards and the bounce that read
+ *  air's tables of the image are built (`encodeAir`) and before the surface imprints and the bounce that read
  *  the light, then the light's read uniform of the view drawn now: made and written here, so that the
  *  first image whose cube is ready is read as the sky, not the stand-in. The uniform is written again
  *  once the occlusion is known (`encodePreLight`). */

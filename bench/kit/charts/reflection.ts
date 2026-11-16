@@ -21,9 +21,9 @@
  * pillar casting their shadows. Its `isolated` control — on in its proof — keeps out, so that the
  * reflections' history alone can leave a blue trail: the temporal antialiasing is off — its history
  * would keep the reflected block where it passed —, and so are the indirect light and the
- * short-range occlusion; the bloom, which keeps no history but spreads the block's blue round where
+ * near occlusion; the bloom, which keeps no history but spreads the block's blue round where
  * it and its reflection are now; the block and the pillar cast no shadow. Those are passes; the
- * scene is never kept from the pass under test: the block gives the surface cache its cards and
+ * scene is never kept from the pass under test: the block gives the surface atlas its imprints and
  * stands in the distance fields as any surface does, because a mirror's ray the screen cannot
  * answer — the block's underside, which the eye above never sees, what lies past the screen's
  * edge — goes on into the scene, and a ray that meets nothing there in a room without a sky comes

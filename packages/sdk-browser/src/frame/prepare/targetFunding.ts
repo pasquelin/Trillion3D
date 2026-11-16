@@ -1,7 +1,7 @@
 import { grantPending, startGrant } from '../../gpu/core/errorScope.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
-import { vsmAskedBytes, vsmReserveBytes } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
-import { shadowHeldBytes } from '../../lighting/shadows/vsm/frame/vsmStats.ts'
+import { pagedShadowAskedBytes, pagedShadowReserveBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
+import { shadowHeldBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { textureBytesBeside } from '../io/besidePools.ts'
 import { vertexBytesOf } from '../io/metrics.ts'
@@ -69,7 +69,7 @@ const fullSize = {} as FrameSize
  * allocate, never written by hand: the default total (`defaultGpuBudget`) funds it before the
  * pools, so the frame's targets are made at the scale's maximum on any canvas, whatever the pools
  * hold.
- * The shadows' mask, sized by the frame, is the shadows' own term (`vsmAskedBytes`).
+ * The shadows' mask, sized by the frame, is the shadows' own term (`pagedShadowAskedBytes`).
  */
 function frameShareBytes(rt: WebgpuPagesRuntime) {
   const size = frameSizeOf(rt, fullSize, true),
@@ -122,9 +122,9 @@ export function fundFrameTargets(
   const textureMinimum = (setup.texturePools?.poolFor(1).allocatedBytes ?? 0) + sourceBytes
   const made = frameMadeBytes(rt, size)
   // The shadows hold their share (`shadowHeldBytes`), and are funded for what this frame's size
-  // asks of them before the pools (`vsmAskedBytes`).
+  // asks of them before the pools (`pagedShadowAskedBytes`).
   const shadowHeld = shadowHeldBytes(rt)
-  const shadowPool = shadowHeld + vsmAskedBytes(rt, size.renderWidth, size.renderHeight)
+  const shadowPool = shadowHeld + pagedShadowAskedBytes(rt, size.renderWidth, size.renderHeight)
   const bounceProbes =
     (bounce.probes?.bytes ?? 0) + (bounce.translucency?.probes?.bytes ?? 0)
   const effectTargets = heldEffectBytes(gpu)
@@ -153,7 +153,7 @@ export function fundFrameTargets(
       : bytes + made + Math.max(0, unaccounted),
     frameShare: frameShareBytes(rt),
     shadowPool,
-    shadowReserve: vsmReserveBytes(rt),
+    shadowReserve: pagedShadowReserveBytes(rt),
     bounceProbes,
     effectTargets,
     geometryMinimum,

@@ -1,4 +1,4 @@
-// A ray marched through the global distance field, on the shipped text (`shaderRun`), over a synthetic field
+// A ray marched through the world field, on the shipped text (`shaderRun`), over a synthetic field
 // (`syntheticField.fixture.ts`): the plane and the box it meets within a voxel, the pages flagged as reached by two-sided
 // meshes alone, the dithered transparency, the steps a clipmap, the hand-off to the next clipmap, the normal, the clip out
 // of the outermost clipmap, and the sizes and the clipmaps the field takes while rays are marched through it. The
@@ -6,12 +6,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { GLOBAL_DISTANCE_FIELD_RULES } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
   clipmapExtent,
   numClipmaps,
   sizeForTraces,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { GDF_VIEW, GDF_VIEW_FLAG } from './globalReadWgsl.ts'
 import { build, SIDE, type Input, type Vec3 } from './syntheticField.fixture.ts'
 import { writeGdfView } from './view.ts'
@@ -158,12 +158,12 @@ test('the ray is drawn out of the last clipmap where it leaves it, pulled back b
 })
 
 test('while rays are marched the field takes the sizes of a march and its block carries the options of a ray', () => {
-  const settings = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, {})
-  assert.equal(settings.globalDistanceFieldResolution, 128)
+  const settings = resolveSettings(WORLD_FIELD_RULES, {})
+  assert.equal(settings.worldFieldResolution, 128)
   assert.equal(clipmapExtent(settings, 0), 2500)
   sizeForTraces(settings)
   // 252 voxels across a clipmap whose half-extent is 2 500 cm, each next one twice the one before.
-  assert.equal(settings.globalDistanceFieldResolution, 252)
+  assert.equal(settings.worldFieldResolution, 252)
   assert.deepEqual(
     [0, 1, 2, 3].map((k) => clipmapExtent(settings, k)),
     [2500, 5000, 10000, 20000],
@@ -183,7 +183,7 @@ test('while rays are marched the field takes the sizes of a march and its block 
     'the word the coverage atlas begins at',
   )
   // The flags: the page atlas a texture, the simple coverage.
-  settings.globalDistanceFieldSimpleCoverageBasedExpand = true
+  settings.worldFieldSimpleCoverageBasedExpand = true
   writeGdfView(words, 0, settings, [plan as never], [0, 0, 0], 0, {
     textured: true,
     coverageBase: 0,
@@ -192,7 +192,7 @@ test('while rays are marched the field takes the sizes of a march and its block 
     new Uint32Array(words.buffer)[at.flags],
     GDF_VIEW_FLAG.atlasTexture | GDF_VIEW_FLAG.simpleCoverage,
   )
-  settings.globalDistanceFieldSimpleCoverageBasedExpand = false
+  settings.worldFieldSimpleCoverageBasedExpand = false
   assert.deepEqual(
     [
       at.expandCovered,
@@ -207,12 +207,12 @@ test('while rays are marched the field takes the sizes of a march and its block 
 
 test('the clipmaps grow with the view distance while rays are marched: one at the extent of the next, two at the one after', () => {
   const count = (options: Record<string, number | boolean>) => {
-    const settings = resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, options)
+    const settings = resolveSettings(WORLD_FIELD_RULES, options)
     sizeForTraces(settings)
     return numClipmaps(settings)
   }
   const view = (distance: number, more = {}) => ({
-    globalDistanceFieldTraceViewDistance: distance,
+    worldFieldTraceViewDistance: distance,
     ...more,
   })
   // The first clipmap reaches 2 500 and each next twice the one before: the fifth 40 000, the sixth 80 000.
@@ -227,12 +227,12 @@ test('the clipmaps grow with the view distance while rays are marched: one at th
   assert.equal(count(view(80000)), 6)
   assert.equal(count(view(10_000_000)), 6, 'held to 6')
   // Three asked: the fourth reaches 20 000, the fifth 40 000.
-  assert.equal(count(view(20000, { globalDistanceFieldClipmaps: 3 })), 4)
-  assert.equal(count(view(40000, { globalDistanceFieldClipmaps: 3 })), 5)
-  assert.equal(count(view(79999, { globalDistanceFieldClipmaps: 5 })), 5)
-  assert.equal(count(view(80000, { globalDistanceFieldClipmaps: 5 })), 6)
+  assert.equal(count(view(20000, { worldFieldClipmaps: 3 })), 4)
+  assert.equal(count(view(40000, { worldFieldClipmaps: 3 })), 5)
+  assert.equal(count(view(79999, { worldFieldClipmaps: 5 })), 5)
+  assert.equal(count(view(80000, { worldFieldClipmaps: 5 })), 6)
   // The fast camera mode adds its own, after.
-  assert.equal(count(view(20000, { globalDistanceFieldFastCameraMode: true })), 5)
+  assert.equal(count(view(20000, { worldFieldFastCameraMode: true })), 5)
   // A field no ray is marched through keeps the clipmaps the options ask.
-  assert.equal(numClipmaps(resolveSettings(GLOBAL_DISTANCE_FIELD_RULES, view(80000))), 4)
+  assert.equal(numClipmaps(resolveSettings(WORLD_FIELD_RULES, view(80000))), 4)
 })

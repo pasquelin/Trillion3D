@@ -5,7 +5,7 @@ import { DFSH_PARAMS_STRIDE, DFSH_STAND_IN_FORMAT } from './layout.ts'
 import type { DfshState } from './frame.ts'
 import { releaseDfshGroups } from './groups.ts'
 
-const LABEL = 'Trillion3D sun distance-field shadow'
+const LABEL = 'Trillion3D sun field shadow'
 
 /**
  * What decides the size of a view's resources: the meshes the lists have room for (rounded up to
@@ -21,7 +21,7 @@ export interface DfshShape {
 /**
  * THE SUNS' MESH LISTS RESOURCES: the uniform (a block a sun), the list of the meshes the volume
  * reaches and the draw's arguments, the tiles' counts, offsets and lists, the running total of the
- * offsets and the target the scatter draws into. Held on the surface cache's state and counted in its bytes.
+ * offsets and the target the scatter draws into. Held on the surface atlas's state and counted in its bytes.
  */
 export interface DfshView {
   readonly shape: DfshShape
@@ -75,7 +75,7 @@ function makeView(device: GPUDevice, shape: DfshShape, bytes: number): DfshView 
     params: buffer('params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
     culledObjects: buffer('culledObjects', STORAGE),
     objectArgs: buffer('objectArgs', STORAGE | GPUBufferUsage.INDIRECT),
-    // The lists are copied out to the cards' direct light (`surfaceCache/lighting/meshShadow.ts`).
+    // The lists are copied out to the imprints' direct light (`surfaceAtlas/lighting/meshShadow.ts`).
     tileCounts: buffer('tileCounts', STORAGE | GPUBufferUsage.COPY_SRC),
     tileOffsets: buffer('tileOffsets', STORAGE | GPUBufferUsage.COPY_SRC),
     tileData: buffer('tileData', STORAGE | GPUBufferUsage.COPY_SRC),
@@ -100,7 +100,7 @@ const DFSH_VIEWS: ShapeMaker<DfshShape, DfshView> = {
 
 /**
  * The view of `shape`, held by `state` (`shapeView`): the one it holds while it is that — asked at each image, it makes nothing —,
- * else made where the device's budget leaves room; none where it does not, and the reason in `state.why`: the cards are then lit
+ * else made where the device's budget leaves room; none where it does not, and the reason in `state.why`: the imprints are then lit
  * through the global field. Refused, the held view was given back, and the passes' groups over it go with it (`releaseDfshGroups`):
  * kept, they named the view given back and its buffers until a view was admitted again.
  */

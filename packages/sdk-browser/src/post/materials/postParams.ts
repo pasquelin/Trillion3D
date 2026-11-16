@@ -82,7 +82,7 @@ export interface PostViewInput {
   readonly image: readonly [number, number, number, number]
   /** The render size, then the size of the textures of the lit image and its depth. */
   readonly scene: readonly [number, number, number, number]
-  /** The size of the custom depth targets. */
+  /** The size of the marked depth targets. */
   readonly custom: readonly [number, number]
   /** The size of the image the materials write, where it is not the image they read: the display's,
    *  for the materials in the place of the tone mapper, which read the image the composition does

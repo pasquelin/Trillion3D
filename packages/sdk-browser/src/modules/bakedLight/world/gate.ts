@@ -7,7 +7,7 @@ import { slotGateRuns } from '../../../session/moduleGates.ts'
  * switches and handed by reference to every session it opens (`EngineContext.bakedLightGate`), so
  * each reads it live (`bakedLightRuns`): whether the session reads the light baked into its cache
  * (`drawn`) — written in place by the module's life alone (`createSlotLife`), drawn before it, as
- * the module is on by default. A switch over the `volumetricLightmap` setting: drawn, the setting
+ * the module is on by default. A switch over the `bakedLightVolume` setting: drawn, the setting
  * decides, as it does in a session opened with none, one no world opened. Not drawn, the lightmap is
  * neither read from the cache nor made, every reader of it answering black — the image a scene
  * baked with none draws —, whatever the setting says.

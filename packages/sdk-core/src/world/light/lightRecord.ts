@@ -1,5 +1,5 @@
 import { DEFAULT_LIGHT_MOBILITY, type SceneLight } from '../../scene/light/contracts.ts'
-import { DEFAULT_LIGHTING_CHANNELS } from '../../contracts/lightingChannelsAbi.ts'
+import { DEFAULT_LIGHT_GROUPS } from '../../contracts/lightGroupsAbi.ts'
 import {
   addHemisphereIrradiance,
   addIrradianceCoefficients,
@@ -9,7 +9,7 @@ import {
 import { DEFAULT_INNER_CONE_ANGLE, readsUnits } from '../../scene/light/fields.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Light } from './light.ts'
-import * as lightFunction from './lightFunctionSettings.ts'
+import * as lightPattern from './lightPatternSettings.ts'
 import * as lightShaft from './lightShaftSettings.ts'
 import * as lightCloudShadow from './lightCloudShadowSettings.ts'
 import * as lightShadow from './lightShadowSettings.ts'
@@ -88,9 +88,9 @@ export function lampRecord(
   if (!light.castTranslucentShadows) record.castTranslucentShadows = false
   if (light.shadowsFog !== (kind === 'directional')) record.shadowsFog = light.shadowsFog
   if (light.mobility !== DEFAULT_LIGHT_MOBILITY) record.mobility = light.mobility
-  if (light.lightingChannels !== DEFAULT_LIGHTING_CHANNELS)
-    record.lightingChannels = light.lightingChannels
-  lightFunction.record(light, record)
+  if (light.lightGroups !== DEFAULT_LIGHT_GROUPS)
+    record.lightGroups = light.lightGroups
+  lightPattern.record(light, record)
   Object.assign(
     record,
     lightShaft.settingsSet(light),
@@ -227,7 +227,7 @@ export function lightFromRecord(record: SceneLight): Light {
     shadowResolutionScale: record.shadowResolutionScale,
     shadowsFog: record.shadowsFog,
     mobility: record.mobility,
-    lightingChannels: record.lightingChannels,
+    lightGroups: record.lightGroups,
     softRadius: record.emitterSoftRadius,
     tubeLength: record.emitterLength,
     inverseSquared: record.inverseSquared,

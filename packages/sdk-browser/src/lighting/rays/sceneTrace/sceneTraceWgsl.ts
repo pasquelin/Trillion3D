@@ -171,7 +171,7 @@ export const SCENE_CULL_UNDRAWN = 2
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
  *  rule (the placements that cast none), the translucent primitives left out, the near hits passed by, the stand-ins of
  *  first-person objects met, the placements this image's culling left out by size or distance met all the same (`sceneCullWgsl.ts`), the translucent
- *  surfaces the cards hold met all the same (`stLeavesOut`). */
+ *  surfaces the imprints hold met all the same (`stLeavesOut`). */
 const SCENE_TRACE_FLAGS = {
   anyHit: 1,
   cullFront: 2,
@@ -286,9 +286,9 @@ fn stSkipsTranslucent(flags:u32)->bool{
  return ((flags&ST_ALL_TRANSLUCENT)!=0u&&(stRay.flags&ST_MEET_TRANSLUCENT)==0u)||((stRay.flags&ST_SKIP_TRANSLUCENT)!=0u&&stParams.skipsTranslucentSections!=0u&&(flags&ST_TRANSLUCENT)!=0u)||((flags&ST_SKY)!=0u&&(stParams.excludesSky!=0u||(stRay.flags&ST_PATH_RAY)!=0u)&&(stRay.flags&ST_MEET_SKY)==0u);
 }
 /** Whether the trace in progress leaves out the primitive of the record record, whose flags are flags, met through the placement placement
- *  (stSkipsTranslucent), but for a translucent surface the cards hold, which a ray that asks it (ST_MEET_CARDED) meets (ST_MATERIAL_CARDED,
- *  \`showsInCards\`, of the material words stMaskWord finds): a ray that reads the cards where it stops reads the pane they hold there, not
- *  the core behind it, which no card holds at that depth. An actor's record that names no material is left out. A ray that does not ask
+ *  (stSkipsTranslucent), but for a translucent surface the imprints hold, which a ray that asks it (ST_MEET_CARDED) meets (ST_MATERIAL_CARDED,
+ *  \`showsInImprints\`, of the material words stMaskWord finds): a ray that reads the imprints where it stops reads the pane they hold there, not
+ *  the core behind it, which no imprint holds at that depth. An actor's record that names no material is left out. A ray that does not ask
  *  reads nothing of the table. */
 fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
  if(!stSkipsTranslucent(flags)){return false;}
@@ -605,7 +605,7 @@ ${placementTreeCast({
  *
  * A ray's `flags` choose what it meets: `ST_ANY_HIT` ends the trace at the first hit (a shadow ray's);
  * `ST_CULL_FRONT` ignores a triangle whose winding faces the ray, `ST_CULL_BACK` one whose winding faces
- * away, unless its primitive is two-sided (`frontFace` as the world turns it); `ST_FORCE_OPAQUE` skips the any-hit test of the masked surfaces (`stMaskKeeps`, which keeps every triangle unless the program lists the mask of `sceneMaskWgsl.ts`); `ST_ACCUMULATE` (with `ST_ANY_HIT`, and `ST_MEET_TRANSLUCENT` where a mesh all of whose primitives are translucent must be met) passes the translucent surfaces by where the program lists its own `stAccumulates` (the hit lighting's, which multiplies its `stVisibility` by what each lets through, and stops at the first opaque one or where nothing is left: `hit`); `ST_SHADOW` ignores the
+ * away, unless its primitive is two-sided (`frontFace` as the world turns it); `ST_FORCE_OPAQUE` skips the any-hit test of the masked surfaces (`stMaskKeeps`, which keeps every triangle unless the program lists the mask of `sceneMaskWgsl.ts`); `ST_ACCUMULATE` (with `ST_ANY_HIT`, and `ST_MEET_TRANSLUCENT` where a mesh all of whose primitives are translucent must be met) passes the translucent surfaces by where the program lists its own `stAccumulates` (the hit shading's, which multiplies its `stVisibility` by what each lets through, and stops at the first opaque one or where nothing is left: `hit`); `ST_SHADOW` ignores the
  * placements whose mark says they cast no shadow; `ST_SKIP_TRANSLUCENT` the primitives flagged
  * translucent, where the image tests the mesh sections' visibility (`params.skipsTranslucentSections`; else they are met as opaque ones,
  * but for those of a mesh all of whose primitives are translucent, `ST_ALL_TRANSLUCENT`, which only a ray that sets `ST_MEET_TRANSLUCENT` meets, as a path tracer's); `ST_SKIP_NEAR` passes by, past the ray's `tMin`, a hit on a two-sided primitive nearer than

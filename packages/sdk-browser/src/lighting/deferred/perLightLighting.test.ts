@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { functionsOf } from '../../materials/texture/shaderRule.fixture.ts'
 import { frameOf, kindsOf, perLightLights } from './perLightFrames.fixture.ts'
-import { VSM_LIGHT_GRID_WGSL } from '../shadows/vsm/projection/lightGridWgsl.ts'
+import { PAGED_SHADOW_LIGHT_GRID_WGSL } from '../shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { LOCAL_SHADOWED_WGSL } from '../direct/shadowSlice.ts'
 import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import { FULL_CONTRACT } from './contractCuts.ts'
@@ -40,8 +40,8 @@ test('a shadowed light leaves the batched local loop, an unshadowed one stays', 
   assert.match(held, /let slice=i32\(directLights\.items\[rank\]\.params\.y\);/)
   assert.match(held, /return slice>=0&&!shadowSliceIsSun\(slice\);/)
   // The pruned grid lists the same lights: the shadowed local lights, by the one test.
-  assert.ok(VSM_LIGHT_GRID_WGSL.deps.includes(LOCAL_SHADOWED_WGSL))
-  assert.match(VSM_LIGHT_GRID_WGSL.text, /return lightHasLocalShadow\(rank\)&&/)
+  assert.ok(PAGED_SHADOW_LIGHT_GRID_WGSL.deps.includes(LOCAL_SHADOWED_WGSL))
+  assert.match(PAGED_SHADOW_LIGHT_GRID_WGSL.text, /return lightHasLocalShadow\(rank\)&&/)
 })
 
 test('the per-light draw lights one light of its record through the batched light term, its shadow its layer of the mask', () => {
@@ -57,9 +57,9 @@ test('the per-light draw lights one light of its record through the batched ligh
   // The shadow is the layer's blue channel squared; no lane of a packed mask is read.
   assert.match(
     functionsOf(draw, ['shadowFactor']),
-    /let encoded=textureLoad\(vsmPerLightMask,vsmMaskPixel,perLight\.layer,0\)\.z;\n return encoded\*encoded;/,
+    /let encoded=textureLoad\(pagedShadowPerLightMask,pagedShadowMaskPixel,perLight\.layer,0\)\.z;\n return encoded\*encoded;/,
   )
-  assert.doesNotMatch(draw, /vsmLocalFactor|vsmMaskLaneOf|vsmSunMask/)
+  assert.doesNotMatch(draw, /pagedShadowLocalFactor|pagedShadowMaskLaneOf|pagedShadowSunMask/)
   assert.match(draw, /var<uniform> perLight:PerLightRecord;/)
 })
 
@@ -74,8 +74,8 @@ test('the one-light local pass lights the light of its record directly, no walk 
   assert.ok(one.includes(`return ${term.replace(/;$/, '')};`), 'the one light term of the record')
   assert.doesNotMatch(one, /for\(|listedLight|listedDrawn|isSun/, 'no walk of the list')
   assert.match(module, /var<uniform> perLight:PerLightRecord;/)
-  assert.match(module, /vsmMaskAt\(coord,record\);/, 'the lane is found in the pixel’s cell')
-  assert.doesNotMatch(module, /vsmPerLightMask/)
+  assert.match(module, /pagedShadowMaskAt\(coord,record\);/, 'the lane is found in the pixel’s cell')
+  assert.doesNotMatch(module, /pagedShadowPerLightMask/)
   assert.doesNotMatch(wgslModule(localPassWgsl(KEY, CLASS)), /PerLightRecord/)
 })
 

@@ -41,7 +41,7 @@ export interface MaterialParameters {
    *  @defaultValue false */
   disablePreExposureScale?: boolean
   /** Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs
-   *  `customDepth` 3). @defaultValue false */
+   *  `markedDepth` 3). @defaultValue false */
   enableStencilTest?: boolean
   /** The comparison of the stencil test: the pixel stays where `stencilRefValue` compared so to its custom stencil holds. @defaultValue "less" */
   stencilCompare?: StencilCompare
@@ -74,7 +74,7 @@ export interface MaterialParameters {
    *  @defaultValue null */
   matcap?: Texture | null
   /** The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`,
-   *  `twoSidedFoliage`, `hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output
+   *  `twoSidedFoliage`, `hair`, `cloth`, `eye`, `thinWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output
    *  of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`),
    *  `subsurfaceProfile` (`subsurfaceProfile`, `subsurfaceOpacity`) and `eye` (`irisMask`) light their pixels as the model; `clearCoat` and `cloth` are
    *  the `clearcoat` and `sheen` parameters, `subsurface` and `twoSidedFoliage` the `subsurfaceColor` of a double-sided surface. A graph that wires
@@ -175,7 +175,7 @@ export interface MaterialParameters {
   /** Whether a blended surface (`transparent`, `blending: 'normal'`) casts a shadow as dark as it is opaque: with `opacity` 0.5 it casts half a shadow, grey. Its object casts a translucent object shadow (its opacity filtered into the light's mask, the same at every image, held while nothing moves), whatever the shadow maps. An additive or transmissive surface, water, a sky and a shadow catcher never cast by it. A change of this option at run time lays the scene out again. @defaultValue false */ transparentShadow?: boolean
   /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter. @defaultValue 0.5 */ translucentShadowDensityScale?: number
   /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres. @defaultValue 100 */ translucentShadowStartOffset?: number
-  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume. @defaultValue 2 */ translucentSelfShadowDensityScale?: number
+  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucent light volume. @defaultValue 2 */ translucentSelfShadowDensityScale?: number
   /** The scale of the second gradient laid in the shadowed part of its self shadow. @defaultValue 10 */ translucentSelfShadowSecondDensityScale?: number
   /** The weight of that second gradient, 0 to 1. @defaultValue 0 */ translucentSelfShadowSecondOpacity?: number
   /** The exponent of the lobe a subsurface surface scatters the sun back by. @defaultValue 30 */ translucentBackscatteringExponent?: number
@@ -198,7 +198,7 @@ export interface MaterialParameters {
   displacementCenter?: number
   /** Where the displacement fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd`, which must be the smaller; both left out, it never fades. */ displacementFadeStart?: number
   /** See `displacementFadeStart`. */ displacementFadeEnd?: number
-  /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucency lighting volume (`translucencyVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue "volumetricNonDirectional" */ translucencyLighting?: TranslucencyLighting
+  /** How the lights light a see-through surface: `'forward'`, each light evaluated for the pixel; `'volume'`, `'volumetric'` or `'volumetricNonDirectional'`, read from the translucent light volume (`translucentLightVolume`), as a surface, as a medium, or as a medium with no direction. @defaultValue "volumetricNonDirectional" */ translucencyLighting?: TranslucencyLighting
   /** The pass of the image a see-through surface is drawn in: `'afterDepthOfField'`, apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it. @defaultValue "afterDepthOfField" */ translucencyPass?: TranslucencyPass
   /** Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off; it is read as `translucentLocalLightShadowQuality` says. @defaultValue false */ translucentLocalLightShadow?: boolean
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). The lights are shadowed at all where `translucentLocalLightShadow` or the project switch `shadowTranslucentLocalLights` says so. @defaultValue 0 */ translucentLocalLightShadowQuality?: number

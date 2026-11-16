@@ -11,7 +11,7 @@ import {
   CACHE_PDF_UNITS,
   CACHE_PDF_WORDS,
   CACHE_TILE_SIDE,
-  RADIANCE_CACHE_PARAMS,
+  PROBE_CACHE_PARAMS,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 
@@ -59,7 +59,7 @@ fn sortTiles(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:
  }
 }`
 
-/** The tiles that follow the lobes the screen probes want light in. A probe's lobes are the means of the screen probes' round it (`scatterLobes`,
+/** The tiles that follow the lobes the view probes want light in. A probe's lobes are the means of the view probes' round it (`scatterLobes`,
  *  `screen/importanceWgsl.ts`), summed in whole units in an integer atomic with the weight they were summed with (`cacheLobes`). A tile of the
  *  first level is traced at that level where no light is wanted in its direction (the lobes' value at its centre, `cacheLobeRefines`, is not above
  *  the threshold: none above zero at the first level, the setting's after), else it is cut in four tiles of the next level, as far as the probe's
@@ -68,7 +68,7 @@ fn sortTiles(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:
 const cacheAdaptiveTiles = `const CACHE_PDF_WORDS:u32=${CACHE_PDF_WORDS}u;
 const CACHE_PDF_UNITS:f32=${wgslF32(CACHE_PDF_UNITS)};
 fn cacheBasis(d:vec3f)->array<f32,9>{return ${harmonicsShader('d')};}
-/** The mean of the harmonics of the lobes the screen probes asked light in, for the probe of the slot: zero where none did. */
+/** The mean of the harmonics of the lobes the view probes asked light in, for the probe of the slot: zero where none did. */
 fn cacheLobes(slot:u32)->array<f32,9>{
  let at=slot*CACHE_PDF_WORDS;
  var mean=array<f32,9>();
@@ -107,7 +107,7 @@ fn cacheLobeTiles(entry:u32,slot:u32,levels:u32,lane:u32){
   }
  }
 }
-/** The lobes of the probes the frame queued set to nothing, before the screen probes add theirs: a workgroup a probe, a thread a word. */
+/** The lobes of the probes the frame queued set to nothing, before the view probes add theirs: a workgroup a probe, a thread a word. */
 @compute @workgroup_size(CACHE_PDF_WORDS)
 fn clearLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  if(group.x>=bounce.frame.y||bounce.counts.w==0u){return;}
@@ -115,7 +115,7 @@ fn clearLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  if(!queued.valid){return;}
  atomicStore(&lobes[queued.slot*CACHE_PDF_WORDS+lane],0);
 }
-/** The tiles of the probes the frame queued, cut by the lobes the screen probes want light in: a workgroup a probe. A map under sixteen texels a side has
+/** The tiles of the probes the frame queued, cut by the lobes the view probes want light in: a workgroup a probe. A map under sixteen texels a side has
  *  no tile of the first level: it is the one tile of the whole side, as it is when the lobes are not followed. */
 @compute @workgroup_size(CACHE_TILE_SIDE,CACHE_TILE_SIDE)
 fn generateLobeTiles(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -141,9 +141,9 @@ fn generateLobeTiles(@builtin(workgroup_id) group:vec3u,@builtin(local_invocatio
  * listed past what the atlas holds (a device-sized cap) are traced in further slices (`advanceSlice`, `cacheTraceSlices`).
  */
 export const CACHE_TILES_PROGRAM = wgslProgram(
-  `${RADIANCE_CACHE_PARAMS.wgsl}
+  `${PROBE_CACHE_PARAMS.wgsl}
 @group(0) @binding(${B.queue}) var<storage,read> probeQueue:array<u32>;
-@group(0) @binding(${B.params}) var<uniform> cache:RadianceCacheParams;
+@group(0) @binding(${B.params}) var<uniform> cache:ProbeCacheParams;
 @group(0) @binding(${B.pdf}) var<storage,read_write> lobes:array<atomic<i32>>;
 ${wgslConsts({ CACHE_TILE_SIDE })}
 /** The tile \`c\` of \`level\` appended to the list: the probe's queue entry, the level, the coordinates. */

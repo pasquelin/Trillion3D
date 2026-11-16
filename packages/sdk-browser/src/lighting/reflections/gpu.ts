@@ -104,9 +104,9 @@ function reflectionImageState() {
     group: { identity: createWebgpuBindIdentity(2), slots: [] as (GPUBindGroup | undefined)[] },
     /** The forward programs' group (`forwardReflectionGroup`). */
     forward: createProgramGroups(),
-    /** The screen probes' scene stages' group (`reflectionSceneGroup`). */
+    /** The view probes' scene stages' group (`reflectionSceneGroup`). */
     scene: createProgramGroups(),
-    /** The hit lighting's first pass's group (`reflectionHitGroup`). */
+    /** The hit shading's first pass's group (`reflectionHitGroup`). */
     hit: createProgramGroups(),
     frame: {
       viewProjection: viewProj,
@@ -189,7 +189,7 @@ function followedTarget(
  * A view's reflection at `width × height`: the target the last pass writes, its last lit image
  * (`lit`, which holds what it was drawn with: the next image reprojects its hits with its
  * view-projection), the view uniform and its writer, and what each image writes in place — what the
- * screen probes, the translucency's light, the lighting and the screen's march read whatever the
+ * view probes, the translucency's light, the lighting and the screen's march read whatever the
  * trace does —; and the trace's own state (`traced`, `traceState.ts`): its resolved pixels, and the
  * grids it and its accumulation write (`grids.ts`), made by the first image that traces — a view
  * never lit makes none. `blends`, whether the scene has any, sizes the transparents' front layer

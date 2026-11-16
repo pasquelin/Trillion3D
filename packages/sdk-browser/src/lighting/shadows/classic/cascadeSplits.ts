@@ -1,10 +1,10 @@
 import { LIGHT_SHADOW_RULES } from '../../../../../sdk-core/src/contracts/lightShadowOptions.ts'
-import { VSM_CM_PER_UNIT } from '../vsm/constants.ts'
+import { PAGED_SHADOW_CM_PER_UNIT } from '../pagedShadow/constants.ts'
 import type { Written } from '../../../frame/frameRecord.ts'
 
 /**
  * THE CASCADES OF A SUN'S CLASSIC SHADOW (`shadowVirtualEnable` off): where each cascade of the view's depth begins and ends, and how far it fades into the
- * next. All lengths are centimetres, the unit of the shadow settings (`VSM_CM_PER_UNIT` brings a scene's own to it).
+ * next. All lengths are centimetres, the unit of the shadow settings (`PAGED_SHADOW_CM_PER_UNIT` brings a scene's own to it).
  *
  * The sun's own settings are its light's near levels (`shadowCascades`, `shadowCascadeExponent`,
  * `shadowCascadeTransition`, `shadowDistance`, `../../../../../sdk-core/src/contracts/
@@ -25,8 +25,8 @@ export interface SunCascadeSettings {
   readonly distance: number
   /** The share of the sun's shadow reach over the end of which its shadow fades out (`shadowDistanceFadeoutFraction`); absent, the default. */
   readonly fadeoutFraction?: number
-  /** Where its distance-field cascade ends, centimetres, before the view's scale (`distanceFieldShadowDistance`); 0 or absent where
-   *  `distanceFieldShadows` is off. */
+  /** Where its distance-field cascade ends, centimetres, before the view's scale (`fieldShadowDistance`); 0 or absent where
+   *  `fieldShadowCascade` is off. */
   readonly fieldDistance?: number
 }
 
@@ -35,9 +35,9 @@ export const DEFAULT_SUN_CASCADES: SunCascadeSettings = {
   cascades: LIGHT_SHADOW_RULES.shadowCascades.default,
   exponent: LIGHT_SHADOW_RULES.shadowCascadeExponent.default,
   transitionFraction: LIGHT_SHADOW_RULES.shadowCascadeTransition.default,
-  distance: LIGHT_SHADOW_RULES.shadowDistance.default * VSM_CM_PER_UNIT,
+  distance: LIGHT_SHADOW_RULES.shadowDistance.default * PAGED_SHADOW_CM_PER_UNIT,
   fadeoutFraction: LIGHT_SHADOW_RULES.shadowDistanceFadeoutFraction.default,
-  fieldDistance: LIGHT_SHADOW_RULES.distanceFieldShadowDistance.default * VSM_CM_PER_UNIT,
+  fieldDistance: LIGHT_SHADOW_RULES.fieldShadowDistance.default * PAGED_SHADOW_CM_PER_UNIT,
 }
 
 /** What the view says of them (`shadowDistanceScale`, `shadowCsmMaxCascades`, `shadowCsmTransitionScale`). */

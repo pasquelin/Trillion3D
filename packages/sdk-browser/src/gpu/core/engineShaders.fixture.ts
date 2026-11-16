@@ -45,7 +45,7 @@ import {
 } from '../../modules/displacement/kit.fixture.ts'
 import { POST_SHADERS } from './engineShaders.post.fixture.ts'
 import { COMPOSE_SHADERS } from './engineShaders.compose.fixture.ts'
-import { SURFACE_CACHE_SHADERS } from './engineShaders.surfaceCache.fixture.ts'
+import { SURFACE_ATLAS_SHADERS } from './engineShaders.surfaceAtlas.fixture.ts'
 import { SCENE_TRACE_SHADERS } from './engineShaders.sceneTrace.fixture.ts'
 import { LIGHT_FORMAT_SHADERS } from './engineShaders.lightFormat.fixture.ts'
 import { BLUR_SHADERS } from './engineShaders.blur.fixture.ts'
@@ -57,21 +57,21 @@ import { TAA_SHADERS } from './engineShaders.taa.fixture.ts'
 import { closureTilesWgsl } from '../../visibility/closureTiles/closureTilesWgsl.ts'
 import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts'
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
-import { vsmVariants } from './engineShaders.vsm.fixture.ts'
+import { pagedShadowVariants } from './engineShaders.pagedShadow.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
-import { HETEROGENEOUS_VOLUME_SHADERS } from './engineShaders.heterogeneousVolumes.fixture.ts'
-import { CAPSULE_SHADOW_SHADERS } from './engineShaders.capsuleShadows.fixture.ts'
+import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.ts'
+import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
 import { copyShaders } from './engineShaders.copies.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
-import { HIT_LIGHTING_SHADERS } from './engineShaders.hitLighting.fixture.ts'
+import { HIT_SHADING_SHADERS } from './engineShaders.hitShading.fixture.ts'
 import { SKY_LIGHT_TRACED_SHADERS } from './engineShaders.skyLightTraced.fixture.ts'
 import { SAMPLED_LIGHTS_SHADERS } from './engineShaders.manyLights.fixture.ts'
 import { SCREEN_SPACE_TRACING_SHADERS } from './engineShaders.screenSpaceTracing.fixture.ts'
 import { PLANAR_REFLECTION_SHADERS } from './engineShaders.planarReflection.fixture.ts'
-import { CUSTOM_DEPTH_SHADERS } from './engineShaders.customDepth.fixture.ts'
+import { MARKED_DEPTH_SHADERS } from './engineShaders.markedDepth.fixture.ts'
 import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
 import { PREVIEW_SHADERS } from './engineShaders.preview.fixture.ts'
@@ -115,7 +115,7 @@ import { maskGraphSets } from './engineShaders.mask.fixture.ts'
  * Every WGSL text the engine hands to `createShaderModule`, by its module's name, each variant a
  * pass can compile under its own name: the diagnostic and transmissive additions, the DAG's external-
  * reference screen error, each composition input. A pass that sizes its text (`transparentOcclusionShader`,
- * the virtual shadow maps by their layout) is taken at one size: its size is no name.
+ * the paged shadow maps by their layout) is taken at one size: its size is no name.
  */
 
 const compositions = (label: string, sources: Record<string, string>) =>
@@ -175,7 +175,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   TESSELLATION_DICE_WIDE: diceSource(undefined, undefined, true),
   TESSELLATION_DICE_MASKED: diceSource(maskGraphSets().dice),
   ...COMPOSE_SHADERS,
-  ...SURFACE_CACHE_SHADERS,
+  ...SURFACE_ATLAS_SHADERS,
   ...SCENE_TRACE_SHADERS,
   ...LIGHT_FORMAT_SHADERS,
   ...BOUNCE_SHADERS,
@@ -203,11 +203,11 @@ export const ENGINE_SHADERS: Record<string, string> = {
   CLOSURE_FLAGS: closureFlagsWgsl(),
   // The classification of the tiles of a closure past the first over its overflow tiles (`modules/reflections/trace/closureClassify.ts`).
   CLOSURE_CLASSIFY: closureClassifyWgsl(),
-  // The screen probes' integration of the overflow tiles of the closures past the first: their
+  // The view probes' integration of the overflow tiles of the closures past the first: their
   // classification and their integration (`tileShader`, `integrateShader`,
-  // `modules/bounce/screen/integratePassWgsl.ts`).
-  SCREEN_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
-  SCREEN_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
+  // `modules/bounce/viewProbes/integratePassWgsl.ts`).
+  VIEW_PROBE_TILE_OVERFLOW: tileShader(1, 0, [4, 4], true),
+  VIEW_PROBE_INTEGRATE_OVERFLOW: integrateShader(1, 1, 0, [4, 4], false, false, 1, true, true),
   MATERIAL_MIP_WGSL,
   // The mips and the turn of a page's half floats and floats (`materials/texture/mipsWgsl.ts`).
   MATERIAL_HALF_MIP_WGSL: materialFloatMipWgsl('rgba16float'),
@@ -237,18 +237,18 @@ export const ENGINE_SHADERS: Record<string, string> = {
   DISPLAY_FILTER_SHADER,
   ...BLEND_SHADERS,
   ...HAIR_SHADERS,
-  ...HETEROGENEOUS_VOLUME_SHADERS,
-  ...CAPSULE_SHADOW_SHADERS,
+  ...DENSITY_VOLUME_SHADERS,
+  ...BODY_SHADOW_SHADERS,
   ...PATH_TRACING_SHADERS,
   ...copyShaders(),
   ...RECT_LIGHT_ATLAS_SHADERS,
   ...TOON_SHADERS,
-  ...HIT_LIGHTING_SHADERS,
+  ...HIT_SHADING_SHADERS,
   ...SKY_LIGHT_TRACED_SHADERS,
   ...SAMPLED_LIGHTS_SHADERS,
   ...SCREEN_SPACE_TRACING_SHADERS,
   ...PLANAR_REFLECTION_SHADERS,
-  ...CUSTOM_DEPTH_SHADERS,
+  ...MARKED_DEPTH_SHADERS,
   ...POST_MATERIAL_SHADERS,
   ...DECAL_SHADERS,
   ...PREVIEW_SHADERS,
@@ -262,7 +262,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   TILE_SORT_WGSL,
   TRANSPARENT_COMPACT_SHADER,
   ...PARTICLE_SHADERS,
-  ...vsmVariants(),
+  ...pagedShadowVariants(),
   SURFACE_REWRITE_CODE: REWRITE_CODE,
   ...SKY_SHADERS,
   ...LIGHTING_SHADERS,

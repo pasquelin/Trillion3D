@@ -29,7 +29,7 @@ export type PartitionSourceFieldInput<N extends string> = N extends PartitionSou
 export interface PartitionSourceByName {
   /**
    * The field `field` of `source`.
-   * @throws TypeError for anything but a source `WorldPartition.addSource` gave, or naming a field
+   * @throws TypeError for anything but a source `WorldGrid.addSource` gave, or naming a field
    *   a source has none of.
    * @example byName.partitionSource.get(source, 'priority')
    */
@@ -40,7 +40,7 @@ export interface PartitionSourceByName {
   /**
    * Writes the field `field` of `source` at once, through its member; `null` gives it back its
    * default.
-   * @throws TypeError for anything but a source `WorldPartition.addSource` gave, naming a field a
+   * @throws TypeError for anything but a source `WorldGrid.addSource` gave, naming a field a
    *   source has none of, or a value its rule refuses.
    * @example byName.partitionSource.set(source, 'targetState', 'loaded')
    */

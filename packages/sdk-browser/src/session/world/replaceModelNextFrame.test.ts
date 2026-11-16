@@ -4,7 +4,7 @@
 // (`leaving.ts`), the model drawn as it stands until its copy draws — joined, then every page of it
 // resident, or warmed `WARMUP_FRAMES` frames and drawn coarse first (`ModelJoins.arrival`) —, then
 // parked in the write that draws the copy, as the GPU scene applies the removals and the adds queued
-// between two frames together (`FScene::Update`). Frames are led as a page leads them, each read for
+// between two frames together. Frames are led as a page leads them, each read for
 // the models it draws (`replaced.fixture.ts`): led faster than the copy joins and its pages arrive,
 // then once it is done (`runtime.settled`). The engine's own session over the mock device, on the
 // full compiles of the repository's test scenes, each a model whose meshes its record draws

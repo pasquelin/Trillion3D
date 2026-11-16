@@ -32,14 +32,14 @@ const planned: LocalFogPlanSettings & LocalFogLimits = {
 }
 
 /**
- * THE LOCAL FOG VOLUMES OF THIS IMAGE, made ready before anything binds the fog's resources: the
+ * THE FOG SPHERES OF THIS IMAGE, made ready before anything binds the fog's resources: the
  * volumes of the view written into the light buffer (`publishLocalFog`) and, once the culling pass is
  * compiled, the buffer of the lists of the volumes over each tile of the view, made for the tile grid
  * and held only while the view draws a volume (`useLocalFogTiles`). After the lights are pushed, before the
  * transparents' groups are bound. The tile side is the run's, never changed; a grid whose lists would
  * not fit a storage buffer of the device is not tiled, and said: the programs then walk every volume of
  * the view. A scene with none, drawn by the view in no image before, reads no setting; a session whose project
- * switch `localFogVolumeSupport` is off (`WebgpuPagesSetup.localFog`) makes nothing.
+ * switch `fogSphereSupport` is off (`WebgpuPagesSetup.localFog`) makes nothing.
  */
 export function prepareLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
   const buffer = rt.lights.buffer
@@ -49,13 +49,13 @@ export function prepareLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice, cam: 
   plan.active = false
   plan.count = 0
   const settings = fogSettingsOf(rt)
-  if (!volumes?.count || !settings.localFogVolumes || !settings.fogEnabled || !litImageShown(rt)) {
+  if (!volumes?.count || !settings.fogSpheres || !settings.fogEnabled || !litImageShown(rt)) {
     publishLocalFog(rt, device, buffer, cam)
     return void releaseLocalFogTiles(rt.gpu)
   }
   localFogLimits(settings, planned)
-  planned.inVolume = settings.localFogVolumeInVolume
-  planned.onTranslucent = settings.localFogVolumeOnTranslucent
+  planned.inVolume = settings.fogSphereInVolume
+  planned.onTranslucent = settings.fogSphereOnTranslucent
   const size = rt.gpu.targetSize
   let tiling = localCullOf(device, rt.diag).ready
     ? localFogTiling(size[0], size[1], planned.tileSize, planned.maxCount, plan.tiling)
@@ -68,12 +68,12 @@ export function prepareLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice, cam: 
   if (!plan.count || !tiling) return void releaseLocalFogTiles(rt.gpu)
   useLocalFogTiles(device, rt.gpu, tiling.words)
   plan.active = true
-  plan.pyramid = settings.localFogVolumeUsesDepthPyramid
+  plan.pyramid = settings.fogSphereUsesDepthPyramid
 }
 
 /**
  * The lists of the volumes over each tile written into their buffer, in the run `steps`: the pass that culls
- * them by the tile's frustum and, where the run asks for it (`localFogVolumeUsesDepthPyramid`) and the
+ * them by the tile's frustum and, where the run asks for it (`fogSphereUsesDepthPyramid`) and the
  * image has built its depth pyramid (`opaquePyramidOf`), by what the pyramid hides. After the depth
  * pyramid, before the fog's volume; nothing where `prepareLocalFog` made no lists.
  */
@@ -94,13 +94,13 @@ function sayTooLarge(rt: WebgpuPagesRuntime, words: number) {
   rt.diag.diagnosticFailure(
     'fog-local-tiles-too-large',
     new Error(
-      `the lists of the local fog volumes over ${words} words of tiles do not fit a storage binding: not tiled; raise localFogVolumeTileSize`,
+      `the lists of the fog spheres over ${words} words of tiles do not fit a storage binding: not tiled; raise fogSphereTileSize`,
     ),
   )
 }
 
 /**
- * The sky light's term written into the local fog volumes' block (`localSky.ts`), in the run `steps`, after the
+ * The sky light's term written into the fog spheres' block (`localSky.ts`), in the run `steps`, after the
  * sky light's capture of this image and before the passes that read the volumes: none where the view
  * draws no volume.
  */

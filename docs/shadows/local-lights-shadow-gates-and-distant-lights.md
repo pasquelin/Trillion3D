@@ -1,7 +1,7 @@
 # Local lights' shadow gates and distant lights
 
 Four gates, in order, for each casting local light the view sees
-(`lighting/shadows/vsm/localGate.ts`, `modules/shadows/vsm/frame/vsmPlan.ts`). A failing light takes
+(`lighting/shadows/pagedShadow/localGate.ts`, `modules/shadows/pagedShadow/frame/pagedShadowPlan.ts`). A failing light takes
 no map, page or projection that frame:
 
 1. `shadowPointLightShadows` (`true`): point or rectangle lights take a shadow. Spots excluded.
@@ -29,7 +29,7 @@ toward its centre through a cone of half its width; a surface behind its plane i
 ## Distant lights
 
 A local light whose finest needed mip is the last (map fits one page) is distant
-(`shadowDistantLightMode`, `1`; `2` every local light, `0` none; `modules/shadows/vsm/distantLights.ts`). It takes
+(`shadowDistantLightMode`, `1`; `2` every local light, `0` none; `modules/shadows/pagedShadow/distantLights.ts`). It takes
 the last mip alone, page always marked (whatever `shadowMarkCoarsePagesLocal` says). Drawn once,
 then kept (caster invalidations skip it); redrawn on its turn or when its key changes (moved,
 turned, resized). A turn is given only to a light that owes one — what its map would draw changed
@@ -37,7 +37,7 @@ since it was drawn — and only by a plan that draws it: each view's plan, once 
 main view's image), gives `shadowMaxDistantUpdatePerFrame` (`1`) of its own lights a turn,
 longest-waiting first (`-1` all, `0` none: key change only); a light two views see is drawn by the
 first. A light owes a turn where what its map would draw changed since it was drawn
-(`modules/shadows/vsm/distantWorld.ts`): the gate's scene or resources
+(`modules/shadows/pagedShadow/distantWorld.ts`): the gate's scene or resources
 revision, a page or a texture tile landed, the pool's resolution bias, a deformation, the casts'
 diff asked, a change box, a cut not yet taken under the view's poses, a moving clock read by a
 raster output of a resident caster's graph (an offset, a cutout, a depth offset or a height, a

@@ -69,7 +69,7 @@ held in `WebgpuVisState.rasters` from its open (`holdGraphRasters`): `cameraMask
 
 A graph joining the session later is taken at the frame entry that retakes the census
 (`followGraphRasters`, `frame/prepare/lateGraphs.ts`): the set is extended, the visibility module,
-pipelines, software raster (`ensureGpuRaster`), shadow rasters and tessellation (`vsmRenderContext`)
+pipelines, software raster (`ensureGpuRaster`), shadow rasters and tessellation (`pagedShadowRenderContext`)
 are remade, and where an offset joined, the temporal pass too (`rigTemporalAgain`, history
 restarted, compiled off the thread under a held frame: `track`, `deviceAnswering`); the session is not reopened. The
 transparent pass takes it for new copies (`growth.ts`).

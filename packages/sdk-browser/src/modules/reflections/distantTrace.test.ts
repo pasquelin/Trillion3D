@@ -17,7 +17,7 @@ const PROGRAM = wgslModule(
 )
 
 /** What a far trace is run with: whether the settings turn it on (`REFLECTION_DISTANT_TRACES`), whether the screen is traced this
- *  image (`ReflectionView.traced.x`), whether the ray reads the radiance cache past its distance (`reflectionCached`), the metres the
+ *  image (`ReflectionView.traced.x`), whether the ray reads the probe cache past its distance (`reflectionCached`), the metres the
  *  screen walked it (`walked`, 30 by default: it gave the ray up there) and the ray's longest (`reflectionFar`, 2 km by default). */
 type FarTrace = {
   on?: boolean
@@ -71,20 +71,20 @@ test('the far trace reads the screen only on an image whose screen is traced, as
   assert.deepEqual(farTrace({ on: false }), NONE)
 })
 
-test('a mirror’s ray takes the far trace while the radiance cache is on, the default, as with it off (kills: the cache clearing distantTraces in marchOf, reflectionOptions.ts)', () => {
+test('a mirror’s ray takes the far trace while the probe cache is on, the default, as with it off (kills: the cache clearing distantTraces in marchOf, reflectionOptions.ts)', () => {
   const read = createReflectionSettingsReader()
-  for (const reflectionRadianceCache of [true, false])
+  for (const reflectionProbeCache of [true, false])
     assert.equal(
-      read({ reflectionRadianceCache }).distantTraces,
+      read({ reflectionProbeCache }).distantTraces,
       true,
-      `${reflectionRadianceCache}`,
+      `${reflectionProbeCache}`,
     )
   // The view carries the flag: a ray the cache does not shorten, which the screen gave up 30 m along, walks the screen past the
   // field and lands.
   assert.deepEqual(farTrace(), { hit: true, color: [1, 2, 3], walks: 1 })
 })
 
-test('a ray that reads the radiance cache casts no far trace, the setting on: the cache answers it past its distance (kills: reflectionDistant not reading reflectionCached)', () => {
+test('a ray that reads the probe cache casts no far trace, the setting on: the cache answers it past its distance (kills: reflectionDistant not reading reflectionCached)', () => {
   assert.deepEqual(farTrace({ cached: true }), NONE)
   assert.deepEqual(farTrace({ cached: true, walked: 0 }), NONE, 'nor one the screen never walked')
 })

@@ -8,14 +8,14 @@
   a graph; its first image waits for that download, so it wears every graph. A graph that comes to a
   world while the compiler is still on its way — or after its download failed
   (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`, once a try) — is drawn as a material with no
-  graph is, every other value written with it drawn at once (a light function's slot, a decal and a
+  graph is, every other value written with it drawn at once (a light pattern's slot, a decal and a
   post-process material are drawn once it came); nothing is said of the graph, and the
   next try that brings the compiler draws it. The engine tries again, ten seconds after a failed
   try at the earliest, at the next image that wants it — a still view is drawn again then.
-- A light function whose graph is refused is drawn from its parameters, as one with no graph is, and
-  the engine names the refusal once (`light-function-graph-refused`) and says it as below.
+- A light pattern whose graph is refused is drawn from its parameters, as one with no graph is, and
+  the engine names the refusal once (`light-pattern-graph-refused`) and says it as below.
 - **A graph the pass refuses** (a node or output it cannot compile) is said by name, and the
-  surface, the volume, the decal or the light function is drawn from the material's parameters: on
+  surface, the volume, the decal or the light pattern is drawn from the material's parameters: on
   the console (`[trillion3d] Material "Terrain" is drawn from its parameters: its graph was refused
   at node 7: Material graph: Not enough components in float3 for component mask ba`), and on the
   channel of the world that draws it (`diagnostic.createChannel().observe`) as

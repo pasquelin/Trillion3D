@@ -32,7 +32,7 @@ import {
   GROUP_BOUNDS_WGSL,
   HAIR_COVERAGE_COUNT_WGSL,
   HAIR_COVERAGE_MAP_WGSL,
-  HAIR_CUSTOM_DEPTH_WGSL,
+  HAIR_MARKED_DEPTH_WGSL,
   HAIR_DEPTH_OVERRIDE_WGSL,
   HAIR_DEPTH_WGSL,
   HAIR_GBUFFER_WRITE,
@@ -78,11 +78,11 @@ import {
 } from '../../modules/hair/kit.fixture.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
-import { vsmPixelPageMarkingWgsl } from '../../lighting/shadows/vsm/markingWgsl.ts'
+import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import { pagedShadowPixelPageMarkingWgsl } from '../../lighting/shadows/pagedShadow/markingWgsl.ts'
 import {
-  vsmLocalsProjectionWgsl,
-  vsmSunsProjectionWgsl,
+  pagedShadowLocalsProjectionWgsl,
+  pagedShadowSunsProjectionWgsl,
 } from '../../modules/shadows/kit.fixture.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
@@ -108,16 +108,16 @@ const perCount = () =>
 /** The shadow maps' marking and projection over the strands (input `strands`), for the layout the engine
  *  makes for one sun. */
 const shadowMaps = () => {
-  const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   return {
-    HAIR_VSM_MARKING: vsmPixelPageMarkingWgsl(layout, false, false, false, 'strands'),
-    HAIR_VSM_MARKING_THROTTLED: vsmPixelPageMarkingWgsl(layout, false, false, true, 'strands'),
-    HAIR_VSM_PROJECTION_SUNS: vsmSunsProjectionWgsl(layout, 'strands'),
-    HAIR_VSM_PROJECTION_LOCALS: vsmLocalsProjectionWgsl(layout, 'rg32uint', 'strands'),
+    HAIR_PAGED_SHADOW_MARKING: pagedShadowPixelPageMarkingWgsl(layout, false, false, false, 'strands'),
+    HAIR_PAGED_SHADOW_MARKING_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, false, false, true, 'strands'),
+    HAIR_PAGED_SHADOW_PROJECTION_SUNS: pagedShadowSunsProjectionWgsl(layout, 'strands'),
+    HAIR_PAGED_SHADOW_PROJECTION_LOCALS: pagedShadowLocalsProjectionWgsl(layout, 'rg32uint', 'strands'),
   }
 }
 
-/** The environment's kernels: each integration, gathering from the radiance cache (a stage of the screen probes' pass) and from the sky light. */
+/** The environment's kernels: each integration, gathering from the probe cache (a stage of the view probes' pass) and from the sky light. */
 const environmentKernels = () =>
   Object.fromEntries(
     (['sh', 'adhoc', 'uniform'] as const).flatMap((mode) => [
@@ -159,7 +159,7 @@ export const HAIR_SHADERS: Record<string, string> = {
   RENDER_CURVE_COMPOSE: RENDER_CURVE_COMPOSE_WGSL,
   HAIR_MSAA: MSAA_WGSL,
   HAIR_MSAA_FILL: MSAA_FILL_WGSL,
-  HAIR_CUSTOM_DEPTH: HAIR_CUSTOM_DEPTH_WGSL,
+  HAIR_MARKED_DEPTH: HAIR_MARKED_DEPTH_WGSL,
   HAIR_DEBUG_LINES_DRAW: DEBUG_LINES_DRAW_WGSL,
   HAIR_DEBUG_LINES_GPU: DEBUG_LINES_GPU_WGSL,
   HAIR_DEBUG_ATLAS: DEBUG_ATLAS_WGSL,

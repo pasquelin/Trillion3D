@@ -146,12 +146,12 @@ test('the sun’s slice, its function and the view’s settings folded into its 
     'a lamp’s slice',
   )
   assert.deepEqual(
-    moved(store, () => store.assignLightFunction(sun, 2)),
+    moved(store, () => store.assignLightPattern(sun, 2)),
     ASKED,
     'its function',
   )
   assert.deepEqual(
-    moved(store, () => store.assignLightFunction(other, 1)),
+    moved(store, () => store.assignLightPattern(other, 1)),
     DRAWN,
     'a lamp’s',
   )

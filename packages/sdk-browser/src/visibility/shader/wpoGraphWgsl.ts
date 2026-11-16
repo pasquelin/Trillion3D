@@ -94,7 +94,7 @@ const WPO_HEADER_WGSL = wgslBlock(
  * than the distance. A shadow pass (`wpoThreshold` not below zero, set by the pass for the shadow map
  * it draws) judges by the map's level instead: the offset is evaluated where the level's threshold,
  * the square of the distance past which a level no longer shows the motion, is not past the object's
- * (`../lighting/shadows/vsm/projection/projectionData.ts`).
+ * (`../lighting/shadows/pagedShadow/projection/projectionData.ts`).
  */
 const WPO_ALLOWED_WGSL = wgslBlock(
   'WPO_ALLOWED_WGSL',

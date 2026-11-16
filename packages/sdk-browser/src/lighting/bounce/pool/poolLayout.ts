@@ -89,11 +89,11 @@ export function freshWork(slots: number) {
 
 /**
  * The uniform the pool's kernels read beside the levels' (`pool`): `room`, the frame's budget in cost (`probesPerFrame` times the cost of
- * a whole map, unlimited in a full update), `keep`, the frames a probe nothing reads is kept (`screenProbeRadianceCacheFramesToKeepProbes`);
+ * a whole map, unlimited in a full update), `keep`, the frames a probe nothing reads is kept (`viewProbeProbeCacheFramesToKeepProbes`);
  * `cap`, the probes the frame may queue (the block of its queue, `probeQueueShapeOf`: what its budget names, the whole pool in a full update); `fullUpdate`, whether every probe is
  * given back at the start of the pass (a full update); `distances`,
  * the squares of the distances, in metres, from the eye past which a probe is traced at half its side and within which it is traced at
- * twice it; `markDownsample`, the factors the image is downsampled by to mark the cells it reads where it cast no screen probe: the mark's,
+ * twice it; `markDownsample`, the factors the image is downsampled by to mark the cells it reads where it cast no view probe: the mark's,
  * on top of the interpolation's, then the interpolation's.
  */
 export const POOL_PARAMS = fieldLayout('PoolParams', [
@@ -133,7 +133,7 @@ export const FINISH_BINDINGS = { work: 0, args: 1, grid: 2 } as const
 /** The mark pass over the image's depth (`MARK_IMAGE_SHADER`): the levels' uniform, the view's, the depth, the pool's parameters, the bitmap. */
 export const MARK_IMAGE_BINDINGS = { grid: 0, view: 1, depth: 2, params: 3, marks: 4 } as const
 
-/** The mark pass over the last image's screen probes (`MARK_PROBES_SHADER`): the levels' uniform, the probes the last image cast
+/** The mark pass over the last image's view probes (`MARK_PROBES_SHADER`): the levels' uniform, the probes the last image cast
  *  (their count and the most adaptive ones), their records and the number of adaptive ones placed, the bitmap. */
 export const MARK_PROBES_BINDINGS = {
   grid: 0,

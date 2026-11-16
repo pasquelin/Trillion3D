@@ -70,7 +70,7 @@ test('a listener stopping its action finds its move told whole, then ends its wi
   window.action.play()
   window.mixer.update(0.5)
   assert.deepEqual([window.told, window.action._opened], [['a', 'b', '/a', '/b'], 0], 'its opening')
-  // One its listener pauses (Unreal's `Pause`, `bPlaying` false) ends them by its mixer's next
+  // One its listener pauses (Unreal's `Pause` false) ends them by its mixer's next
   // update.
   const paused = heardOf(SWING)
   paused.action.onEvent = (name) => {

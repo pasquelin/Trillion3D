@@ -1,7 +1,7 @@
 // Every bound the LLM kit publishes of a world's numbers (`OBJECT_DEFAULTS_SCHEMA.fields`) is one
 // its members hold: the physics world's options and running fields (`WORLD_PHYSICS_RULES`, the
-// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, and the spring arm a pawn
-// is possessed with or `world.controls` is written (`SPRING_ARM_RULES`, `ARM_CHECKS`), each taking a
+// physics budget's `PHYSICS_BUDGET_RULES`), the world's clock and listener, and the arm camera a avatar
+// is possessed with or `world.controls` is written (`ARM_CAMERA_RULES`, `ARM_CHECKS`), each taking a
 // value at each bound, or just inside an open one, and refusing one just past it
 // (`object-bounds.fixture.ts`). An object's bounds are `object-bounds.test.ts`'.
 import test from 'node:test'
@@ -71,9 +71,9 @@ test('the world clock’s and listener’s published bounds are the ones their m
   )
 })
 
-test('the spring arm’s published bounds are the ones a possessed pawn’s arm and a write of the controls are held to', () => {
+test('the arm camera’s published bounds are the ones a possessed avatar’s arm and a write of the controls are held to', () => {
   assert.deepEqual(
-    bounded('SpringArmSettings').map(([field]) => field),
+    bounded('ArmCameraSettings').map(([field]) => field),
     [
       'armLength',
       'armProbeRadius',
@@ -87,7 +87,7 @@ test('the spring arm’s published bounds are the ones a possessed pawn’s arm 
   const body = new Object3D()
   const possessed = (field: string) => (value: number) =>
     passes(() => checkTarget({ body, arm: { [field]: value } }))
-  assert.deepEqual(wrongProbes('SpringArmSettings', possessed), [])
+  assert.deepEqual(wrongProbes('ArmCameraSettings', possessed), [])
   // `world.controls.armLength = -3` and the like, through the handle's accessors.
   const controls = () =>
     controlSettingAccessors(
@@ -95,7 +95,7 @@ test('the spring arm’s published bounds are the ones a possessed pawn’s arm 
       () => {},
     )
   assert.deepEqual(
-    wrongProbes('SpringArmSettings', (field) => switchTakes(controls, field)),
+    wrongProbes('ArmCameraSettings', (field) => switchTakes(controls, field)),
     [],
   )
 })

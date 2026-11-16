@@ -15,8 +15,8 @@ import { DFSH_MAX_LIGHTS } from '../../../../lighting/distanceField/shadow/layou
 import {
   createMeshShadowState,
   releaseMeshShadow,
-} from '../../../../lighting/surfaceCache/lighting/meshShadow.ts'
-import { meshShadowLayoutEntries } from '../../../../lighting/surfaceCache/lighting/meshShadowWgsl.ts'
+} from '../../../../lighting/surfaceAtlas/lighting/meshShadow.ts'
+import { meshShadowLayoutEntries } from '../../../../lighting/surfaceAtlas/lighting/meshShadowWgsl.ts'
 import { createCascadeSuns, type CascadeSun } from './fieldCascadeSuns.ts'
 import { FIELD_SHADOW_BINDINGS as B } from './fieldShadowWgsl.ts'
 import type { FieldWaterSource, ForwardFieldSun } from './fieldShadowWater.ts'
@@ -25,8 +25,8 @@ import { viewKey } from '../../../../frame/backend/state/viewKey.ts'
 export const FIELD_SHADOW_LABEL = 'Trillion3D sun distance-field cascade'
 const PARAM_WORDS = 28
 const FACTORS_FORMAT: GPUTextureFormat = 'rg32float'
-/** The ray bias of the lists' blocks: the cascade's rays have none of the cards' (the surface is offset along the ray instead). */
-export const NO_RAY_BIAS = { surfaceCacheDirectLightingMeshSdfShadowRayBias: 0 }
+/** The ray bias of the lists' blocks: the cascade's rays have none of the imprints' (the surface is offset along the ray instead). */
+export const NO_RAY_BIAS = { surfaceAtlasDirectLightingMeshSdfShadowRayBias: 0 }
 
 /** What a run of the cascade over one image holds for the water's kernels, which run later in the same image on the water's depth. One record a view,
  *  written in place by each run (`FieldView.prepared`). */

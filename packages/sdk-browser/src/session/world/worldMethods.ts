@@ -11,7 +11,7 @@ import { pageHidden, watchPageLeave } from './pageLeave.ts'
 import type { WorldListener } from '../../modules/audio/engine.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/engine.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
-import { worldPartition } from '../../api/partitionFamily.ts'
+import { worldGrid } from '../../api/partitionFamily.ts'
 
 /** The world's listener (`world.listener`, made with its parts), filed under its scene's link, the
  *  runtime's: the sounds and audio volumes entering the scene ask it (`playSoundsThrough`). */
@@ -68,11 +68,11 @@ export function worldMethods(parts: WorldParts) {
     particles: parts.particles.handle,
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
-    /** The world's partition (`WorldPartition`): streaming sources beside the camera, each grid's
+    /** The world's partition (`WorldGrid`): streaming sources beside the camera, each grid's
      *  loading range, each cell's events, the streaming's completion; the same at every call, its
-     *  code fetched by the first. Refused (`MODULE_OFF`) while the world partition module is off,
+     *  code fetched by the first. Refused (`MODULE_OFF`) while the world grid module is off,
      *  before its code is fetched and as it arrives. @example const partition = await world.partition() */
-    partition: () => worldPartition(parts),
+    partition: () => worldGrid(parts),
     /** The world's clock: its time, its pause and its dilation, which every clocked part
      *  of it steps by (`WorldClock`). */
     clock: worldClock(parts),
@@ -95,7 +95,7 @@ export function worldMethods(parts: WorldParts) {
 
 /** The world's frames as its page asks them: its hooks, a frame asked of its loop or drawn at once,
  *  and its canvas's size. A headless world (`worldParts`) has no loop: its `render()` is its tick,
- *  as Unreal's test world is ticked by hand (`FTestWorldWrapper::TickTestWorld`), its controller
+ * as Unreal's test world is ticked by hand, its controller
  *  stepped as a loop steps it — never where its page leads it (`HeadlessParts.steps`) —, then its
  *  clips and hooks, drawing nothing. */
 function worldLoop(parts: WorldParts) {

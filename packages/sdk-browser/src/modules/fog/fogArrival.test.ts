@@ -1,5 +1,5 @@
 // The fog's code arriving in a session (`frame/slots/run.ts`, `askPassSlots`), its family served by
-// the test behind a gate: a session whose scene holds a local fog volume ends its preparation once
+// the test behind a gate: a session whose scene holds a fog sphere ends its preparation once
 // the code arrived and draws the volume with it; a volume added once the frames run is drawn without
 // the code, no frame held, and a page's read waits for it; a code refused keeps the session drawing,
 // the refusal told once per round; a session whose scene holds no fog never loads it. What waits is
@@ -25,7 +25,7 @@ import { fogSession } from './fogSession.fixture.ts'
 /** The round of the fog's code on the compile ledger (`askPassSlots`). */
 const CODE = 'fog code'
 
-test('a session whose scene holds a local fog volume ends its preparation once the fog’s code arrived, and draws the volume with it', async () => {
+test('a session whose scene holds a fog sphere ends its preparation once the fog’s code arrived, and draws the volume with it', async () => {
   const served = servedFamily('fog', loadFogCode)
   const fog = fogSession()
   try {
@@ -115,7 +115,7 @@ test('a session whose scene holds no fog never loads the fog’s code', async ()
   }
 })
 
-test('a quiet view is drawn again for the sun’s light function of the fog by its code alone', async () => {
+test('a quiet view is drawn again for the sun’s light pattern of the fog by its code alone', async () => {
   // A code whose function always waits: while it is absent the row's term answers none, whatever
   // the code would say; once it arrived, the code's answer.
   const waiting = { encode() {}, drawsAgain: () => true }
@@ -123,16 +123,16 @@ test('a quiet view is drawn again for the sun’s light function of the fog by i
   const rt = { gpu: {} } as unknown as WebgpuPagesRuntime
   try {
     assert.equal(served.demand.held(), undefined, 'the code absent')
-    assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), false, 'the code absent: no run held')
+    assert.equal(slotDrawsAgain(rt, 'fogSunLightPattern'), false, 'the code absent: no run held')
     served.open()
     await served.demand.load()
-    assert.equal(slotDrawsAgain(rt, 'fogSunLightFunction'), true, 'the code’s answer once arrived')
+    assert.equal(slotDrawsAgain(rt, 'fogSunLightPattern'), true, 'the code’s answer once arrived')
   } finally {
     served.restore()
   }
 })
 
-test('the fog’s code answers the term by the sun’s light function’s wait', async () => {
+test('the fog’s code answers the term by the sun’s light pattern’s wait', async () => {
   const served = servedFamily('fog', loadFogCode)
   try {
     served.open()

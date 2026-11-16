@@ -9,7 +9,7 @@
 // as far as its names go (`cutLines.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assertCutsHold } from '../../lighting/shadows/vsm/render/cutLines.fixture.ts'
+import { assertCutsHold } from '../../lighting/shadows/pagedShadow/render/cutLines.fixture.ts'
 import { velocityShader } from './nearestVelocityWgsl.ts'
 
 /** The steps of every nearest velocity, then the one of the fused program alone. */

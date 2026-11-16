@@ -18,7 +18,7 @@ import {
   OBJECT_SHADOW_DEFAULTS,
   type ObjectShadowSettings,
 } from '../../../lighting/shadows/perObject/translucentShadowRules.ts'
-import { volumetricShadowsOn } from '../../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { volumetricShadowsOn } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   objectShadowCastersOf,
   translucentCastersOf,
@@ -207,7 +207,7 @@ const createHeldLight = (): HeldLight => ({
   local: { kind: 'local', position: [0, 0, 0], radius: 0 },
 })
 
-/** @internal One light the shadow plan projects, as the table reads it, into `into` where one is held. `mapId` is the light's id in the plan (`VsmProjectionLight.mapId`). */
+/** @internal One light the shadow plan projects, as the table reads it, into `into` where one is held. `mapId` is the light's id in the plan (`PagedShadowProjectionLight.mapId`). */
 export function objectShadowLightRecord(
   light: SceneLight,
   mapId: number,

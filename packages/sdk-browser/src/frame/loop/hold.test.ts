@@ -218,7 +218,7 @@ test('the light beginning is a change of the noise’s clock: the image is drawn
   const { device } = deferredLightingHarness()
   const rt = settledRt()
   const lighting: { begunAt?: number } = {}
-  Object.assign(rt, { surfaceCache: { lighting, settings: {} } })
+  Object.assign(rt, { surfaceAtlas: { lighting, settings: {} } })
   armHold(rt)
   assert.equal(holdWebgpuFrame(rt, device), false, 'the light has not begun: drawn')
   rt.run.frame++

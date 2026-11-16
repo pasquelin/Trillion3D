@@ -13,15 +13,15 @@ import type { Object3D } from '../world/object/object3d.ts'
 
 /**
  * A STREAMING SOURCE OF A PAGE'S OWN, BESIDE THE CAMERA: what the reference's streaming source
- * component (`UWorldPartitionStreamingSourceComponent`) carries — its name, whether it streams, its
+ * component carries — its name, whether it streams, its
  * priority, the state it asks of the cells, the grids it targets and its shapes
- * (`FStreamingSourceShape`) —, each setting a rule (`./settingRules.ts`) its handle's member and
+ * —, each setting a rule (`./settingRules.ts`) its handle's member and
  * the options of `addSource` are checked by, the one refusal for both, its default the reference's
- * (`packages/sdk-browser/src/modules/worldPartition/partitionCode.ts`, `packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
+ * (`packages/sdk-browser/src/modules/worldGrid/partitionCode.ts`, `packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
  */
 
 /** What a source asks of the cells it reaches: `activated`, loaded and drawn; `loaded`, loaded and
- *  kept in memory (`EStreamingSourceTargetState`). */
+ * kept in memory. */
 export type StreamingSourceTarget = 'activated' | 'loaded'
 
 /** A source's own settings, the reference's defaults: streaming, a normal priority (0 the
@@ -77,7 +77,7 @@ export const STREAMING_SHAPE_RULES = /* @__PURE__ */ (() =>
 export type StreamingSourceShapeValues = SettingValues<typeof STREAMING_SHAPE_RULES>
 
 /**
- * One shape of a source (`FStreamingSourceShape`): a sphere — a circle on a grid that lies flat —,
+ * One shape of a source: a sphere — a circle on a grid that lies flat —,
  * or a sector of it, around a point of the source. A source with no shape streams one sphere of
  * each grid's own loading range at its node.
  */
@@ -102,7 +102,7 @@ export interface StreamingSourceShape {
 
 /**
  * A page's streaming source (`world.partition()`, `addSource`): a node the cells of every
- * partitioned model stream around, as they stream around the camera — a player's pawn, a point a
+ * partitioned model stream around, as they stream around the camera — a player's avatar, a point a
  * teleport is about to reach. Each setting is its handle's member too, written at run time.
  */
 export interface StreamingSourceOptions {
@@ -120,7 +120,7 @@ export interface StreamingSourceOptions {
   /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
    *  "activated" */
   targetState?: StreamingSourceTarget
-  /** The grids it streams, by their names (`StreamingGrid.name`, `WorldPartition.grids`), told
+  /** The grids it streams, by their names (`StreamingGrid.name`, `WorldGrid.grids`), told
    *  apart without regard to case, as `targetBehavior` reads them. @defaultValue [] */
   targetGrids?: readonly string[]
   /** How `targetGrids` reads: `include` streams the grids it names, every grid where it names none;

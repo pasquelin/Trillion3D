@@ -50,7 +50,7 @@ a call's value would have the optimiser box the root at every length.
   the other carries the proof that no 8-bit pixel moves. A site moved from the plain root gains the
   true length outside the band. Moved sites, under `packages/sdk-browser/src/`:
   `scene/host/prepared/geometry.ts`, `geometry/selection/projection.fixture.ts`,
-  `session/world/lights.ts`, `vsmWorldToLightRotation` (`modules/shadows/vsm/clipmap.ts`; within
+  `session/world/lights.ts`, `pagedShadowWorldToLightRotation` (`modules/shadows/pagedShadow/clipmap.ts`; within
   about 1e-146 of vertical it follows the direction instead of snapping to world Y,
   `lightRotation.test.ts`).
 
@@ -84,9 +84,9 @@ Where two forms of one quantity must both live, each has its own owner and name:
 
 - Order-2 harmonics: `IRRADIANCE_TERMS` (`packages/sdk-core/src/scene/core/irradianceTerms.ts`)
   holds each term's 7-digit unsigned `basis` (irradiance, reflection lobes) and its `contract`, the
-  6-digit signed value of the sky light's projection and the volumetric lightmap file (terms 1, 3,
+  6-digit signed value of the sky light's projection and the baked light volume file (terms 1, 3,
   5, 7 negative). `harmonicsBasis` (`modules/sky/skyLight/cubeWgsl.ts`) and the lightmap's decode
-  scales (`lighting/volumetricLightmap/sampleWgsl.ts`) are emitted from it; the bake writes the same
+  scales (`lighting/bakedLightVolume/sampleWgsl.ts`) are emitted from it; the bake writes the same
   digits (`packages/asset-compiler-rust/src/volumetric_lightmap/bake/accumulate.rs`). `contract` is
   written, not rounded: `0.4886025` rounds to `0.488602`, the file holds `0.488603`.
 - Octahedral decode by what `z` lacks, `e ± lack`: `unproject_unfolded`
@@ -126,7 +126,7 @@ const SHADER = wgslProgram(OWN_TEXT, [hashUnit, worldMatrix3])
 - Only a whole program calls `wgslProgram` (or `wgslModule`), which writes its directives
   (`enable …;`) first; a declaration spliced into a template as text throws when the module is read.
   A program others extend (`blendShader`) takes what it gains as a parameter.
-- A function or constant the host provides (`vsmPoolLoad`, `INF`) is a declaration under that name,
+- A function or constant the host provides (`pagedShadowPoolLoad`, `INF`) is a declaration under that name,
   taken as a parameter and listed: a missing provider fails when the program is written; two
   providers of one name are refused. Parts of one program (the DAG selection's `DAG_*_WGSL`) list
   the shared declarations they call; the program lists every part.

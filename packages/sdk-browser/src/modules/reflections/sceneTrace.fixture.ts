@@ -1,5 +1,5 @@
 // The reflection's scene stage (`reflectionSceneTrace`, `sceneTrace.ts`) run in JavaScript, its march through the field
-// and its read of the surface cache standing in as the test says.
+// and its read of the surface atlas standing in as the test says.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
@@ -40,7 +40,7 @@ export function fogLights(fog: object | undefined) {
 /** What `sceneStage` is run with: the hit of the march through the field in metres from the point the ray leaves
  *  the surface at (none: the march meets nothing) and the steps it takes, the half-extent in centimetres of the clipmap
  *  that holds the ray (252 voxels across), the flags of the stages that run, the metres a ray leaves a surface by
- *  along itself, the longest ray, and what the surface cache gives the hit. */
+ *  along itself, the longest ray, and what the surface atlas gives the hit. */
 export type SceneStage = {
   hit?: number
   steps?: number
@@ -50,7 +50,7 @@ export type SceneStage = {
   traced?: boolean
   bias?: number
   longest?: number
-  /** The light the cache gives the hit, none where no card gives any. */
+  /** The light the cache gives the hit, none where no imprint gives any. */
   light?: Vec3 | null
   /** Whether the hit is read on the finest pages (`reflectionHiResSurface`, on by default). */
   hiRes?: boolean
@@ -70,7 +70,7 @@ type MarchInput = {
   expandByTime: boolean
 }
 
-/** The light the stage answers a surface no card lights with (`reflectionUncarded`, its own proof `sceneStage.test.ts`'s). */
+/** The light the stage answers a surface no imprint lights with (`reflectionUncarded`, its own proof `sceneStage.test.ts`'s). */
 export const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
 
 /** What the read of the cache was asked: the ray's origin and direction (centimetres), the march's hit, the cone's
@@ -92,7 +92,7 @@ type SurfaceRead = {
  * The march itself (`gdfTrace`) is the stage's `hit` and `steps`, the field's own proof being `globalTraceWgsl.test.ts`'s,
  * and the light of the hit (`scGlobalHit`) is the stage's `light`, its own proof being `hitWgsl.test.ts`'s;
  * `marches` lists the rays the march was given, `reads` the hits the cache was asked about, `uncarded` the point and
- * face of each hit no card lit, which answers `UNCARDED`.
+ * face of each hit no imprint lit, which answers `UNCARDED`.
  */
 export function sceneStage(stage: SceneStage = {}) {
   const {

@@ -43,7 +43,7 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 [sdk/what-draws.md](sdk/what-draws.md)
 
 ## Canvas, camera and teardown
-[sdk/canvas-camera-and-teardown.md](sdk/canvas-camera-and-teardown.md): Temporal anti-aliasing settings · Raster and cut settings · Depth pyramid and occlusion settings · Tessellation settings · Volumetric lightmap setting · Global distance field settings · Distance field occlusion settings · Surface cache settings · Ambient occlusion · Ambient cubemap, reflection captures and planar reflections · Material pass shading settings · Exposure settings · Render scale, dynamic resolution and frame rate · Effect chain, bloom and film effects · Colour grading · Extra views and disposal · Texture filtering settings · Camera controllers · Picking, moving and saving · Live material values · Geometry rewritten every frame · …
+[sdk/canvas-camera-and-teardown.md](sdk/canvas-camera-and-teardown.md): Temporal anti-aliasing settings · Raster and cut settings · Depth pyramid and occlusion settings · Tessellation settings · Baked light volume setting · World field settings · Field sky occlusion settings · Surface atlas settings · Ambient occlusion · Ambient cubemap, cube captures and planar reflections · Material pass shading settings · Exposure settings · Render scale, dynamic resolution and frame rate · Effect chain, bloom and film effects · Colour grading · Extra views and disposal · Texture filtering settings · Camera controllers · Picking, moving and saving · Live material values · Geometry rewritten every frame · …
 
 ## Installation and environment API
 [sdk/installation-and-environment-api.md](sdk/installation-and-environment-api.md)
@@ -61,10 +61,10 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 [sdk/page-materials.md](sdk/page-materials.md)
 
 ## Material graph
-[sdk/material-graph.md](sdk/material-graph.md): [making-a-graph](sdk/material-graph/making-a-graph.md) · [outputs-and-types](sdk/material-graph/outputs-and-types.md) · [nodes](sdk/material-graph/nodes.md) · [surface](sdk/material-graph/surface.md) · [opacity-mask](sdk/material-graph/opacity-mask.md) · [world-position-offset](sdk/material-graph/world-position-offset.md) · [shading-model](sdk/material-graph/shading-model.md) · [depth-and-displacement](sdk/material-graph/depth-and-displacement.md) · [thin-translucent](sdk/material-graph/thin-translucent.md) · [closures](sdk/material-graph/closures.md) (`closuresPerPixel`, `closureCountFromMaterial`, `stochasticClosureLighting`) · [volume-and-light-function](sdk/material-graph/volume-and-light-function.md) · [refusals](sdk/material-graph/refusals.md)
+[sdk/material-graph.md](sdk/material-graph.md): [making-a-graph](sdk/material-graph/making-a-graph.md) · [outputs-and-types](sdk/material-graph/outputs-and-types.md) · [nodes](sdk/material-graph/nodes.md) · [surface](sdk/material-graph/surface.md) · [opacity-mask](sdk/material-graph/opacity-mask.md) · [world-position-offset](sdk/material-graph/world-position-offset.md) · [shading-model](sdk/material-graph/shading-model.md) · [depth-and-displacement](sdk/material-graph/depth-and-displacement.md) · [thin-translucent](sdk/material-graph/thin-translucent.md) · [closures](sdk/material-graph/closures.md) (`closuresPerPixel`, `closureCountFromMaterial`, `stochasticClosureLighting`) · [volume-and-light-pattern](sdk/material-graph/volume-and-light-pattern.md) · [refusals](sdk/material-graph/refusals.md)
 
 ## Lights
-[sdk/lights.md](sdk/lights.md): Sky module · Height fog part · Atmosphere part · Clouds part · Declared lights · Simple lights · Rectangle lights' pictures · Light functions · …
+[sdk/lights.md](sdk/lights.md): Sky module · Height fog part · Atmosphere part · Clouds part · Declared lights · Simple lights · Rectangle lights' pictures · Light patterns · …
 
 ## Ray-traced sky light
 [sdk/ray-traced-sky-light.md](sdk/ray-traced-sky-light.md): the sky light's diffuse found by rays, its settings, its denoiser, its shading models and the strands' voxels
@@ -84,8 +84,8 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## GPU deformation
 [sdk/gpu-deformation.md](sdk/gpu-deformation.md)
 
-## Sequencer and cine camera
-[sdk/sequencer.md](sdk/sequencer.md): curves with keyed tangents, property, step, event, audio, animation and camera cut tracks, the player, the cine camera
+## Sequence player and film camera
+[sdk/sequence player.md](sdk/sequence-player.md): curves with keyed tangents, property, step, event, audio, animation and camera cut tracks, the player, the film camera
 
 ## Animation graph, fades, montages and root motion
 [sdk/animation-graph.md](sdk/animation-graph.md): The graph
@@ -99,8 +99,8 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Path tracer and its denoiser
 [sdk/path-tracer-and-its-denoiser.md](sdk/path-tracer-and-its-denoiser.md)
 
-## Heterogeneous volumes: preshading and level of detail
-[sdk/heterogeneous-volumes-preshading-and-level-of-detail.md](sdk/heterogeneous-volumes-preshading-and-level-of-detail.md)
+## Density volumes: preshading and level of detail
+[sdk/density-volumes-preshading-and-level-of-detail.md](sdk/density-volumes-preshading-and-level-of-detail.md)
 
 ## Hair strands: compute raster
 [sdk/hair-strands-compute-raster.md](sdk/hair-strands-compute-raster.md)
@@ -108,8 +108,8 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Hair strands: velocity
 [sdk/hair-strands-velocity.md](sdk/hair-strands-velocity.md)
 
-## Custom depth and stencil
-[sdk/custom-depth-and-stencil.md](sdk/custom-depth-and-stencil.md)
+## Marked depth and stencil
+[sdk/marked-depth-and-stencil.md](sdk/marked-depth-and-stencil.md)
 
 ## Surfaces in one plane
 [sdk/surfaces-in-one-plane.md](sdk/surfaces-in-one-plane.md): Who shows · When it is decided · What is not decided
@@ -117,8 +117,8 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Post-process materials
 [sdk/post-process-materials.md](sdk/post-process-materials.md)
 
-## Hair strands: custom depth
-[sdk/hair-strands-custom-depth.md](sdk/hair-strands-custom-depth.md)
+## Hair strands: marked depth
+[sdk/hair-strands-marked-depth.md](sdk/hair-strands-marked-depth.md)
 
 ## Hair strands: curve raster
 [sdk/hair-strands-curve-raster.md](sdk/hair-strands-curve-raster.md)
@@ -129,11 +129,11 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Hair strands: G-buffer write
 [sdk/hair-strands-g-buffer-write.md](sdk/hair-strands-g-buffer-write.md)
 
-## Surface cache: debug views
-[sdk/surface-cache-debug-views.md](sdk/surface-cache-debug-views.md): Reflections that read the radiance cache · Translucent surfaces that reflect the scene · Short-range occlusion through the scene's triangles
+## Surface atlas: debug views
+[sdk/surface-atlas-debug-views.md](sdk/surface-atlas-debug-views.md): Reflections that read the probe cache · Translucent surfaces that reflect the scene · Near occlusion through the scene's triangles
 
-## Reservoir gather of the indirect light
-[sdk/reservoir-gather-of-the-indirect-light.md](sdk/reservoir-gather-of-the-indirect-light.md)
+## Resampled gather of the indirect light
+[sdk/resampled-gather-of-the-indirect-light.md](sdk/resampled-gather-of-the-indirect-light.md)
 
 ## Light shapes
 [sdk/light-shapes.md](sdk/light-shapes.md)

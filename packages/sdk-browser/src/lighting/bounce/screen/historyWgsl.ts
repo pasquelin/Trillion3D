@@ -1,10 +1,10 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { ndcToPixel } from '../../../../../math/src/wgsl/projection.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 
 /**
- * THE BENT NORMAL as the screen probes keep it (`spBentPack`, `spBentUnpack`): the direction of the open sky a pixel sees times
+ * THE BENT NORMAL as the view probes keep it (`spBentPack`, `spBentUnpack`): the direction of the open sky a pixel sees times
  * the amount of it, a vector of at most unit length, each component held in [-1, 1] and coded in a word in 11, 11 and 10 bits.
  * The occlusion pass writes it, the temporal pass blends it with the history's (the direction and the amount apart:
  * `spBentUnpack` gives the unit direction in `xyz` and the amount in `w`), the lighting reads it (`SCREEN_INDIRECT_WGSL`). A word of
@@ -32,7 +32,7 @@ export const SP_ASIDE = 1 << 20
 export const SP_HOLD_SHIFT = 29
 
 /**
- * The surface a pixel keeps beside its light (`SCREEN_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
+ * The surface a pixel keeps beside its light (`VIEW_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
  * of the last image, in two words. The first is a normal and the pixel's kind in the 10-10-10-2 bits of a normalised texel: the normal as
  * `n · ½ + ½`, 10 bits an axis (`spShadingPack`, `spShadingNormal`), then in the two bits above whether the pixel has backface diffuse light
  * (`spShadingFoliage`); the history is kept only where the kind agrees with the pixel's. The second is the frames the pixel's light holds, its amount
@@ -48,12 +48,12 @@ export const SP_HOLD_SHIFT = 29
  * `spHoodMeanHeld`; zero where no neighbourhood was taken): the mean and the deviation are what the young history's filter holds its
  * neighbours' occlusion to (`youngWgsl.ts`). The three bits above them count the images the pixel's light is still held to the fresh
  * light round it after the fast update last ran (`spHoldOf`, `spHoldHeld`, from `SP_HOLD_SHIFT`; `SP_TEMPORAL`). The pixel's device depth
- * and its light's short memory are other textures (`spHistoryDepth`, `SCREEN_PROBE_FORMATS.short`).
+ * and its light's short memory are other textures (`spHistoryDepth`, `VIEW_PROBE_FORMATS.short`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
   [],
-  `const SP_FRAME_CODES:f32=${SCREEN_PROBE_CONSTANTS.maxFramesCoded}.0;
+  `const SP_FRAME_CODES:f32=${VIEW_PROBE_CONSTANTS.maxFramesCoded}.0;
 fn spShadingPack(N:vec3f,foliage:bool)->u32{
  let q=saturate(N*0.5+vec3f(0.5))*1023.0+vec3f(0.5);
  return u32(q.x)|(u32(q.y)<<10u)|(u32(q.z)<<20u)|(select(0u,1u,foliage)<<30u);
@@ -85,7 +85,7 @@ fn spHoldHeld(code:u32)->f32{return f32(code>>${SP_HOLD_SHIFT}u);}
 )
 
 /**
- * THE LAST IMAGE'S PIXELS, at `shading` of group 0 (`shadingIn`, `SCREEN_PROBE_FORMATS.shading`: what the pixel kept, `SP_SHADING_WGSL`), or this image's
+ * THE LAST IMAGE'S PIXELS, at `shading` of group 0 (`shadingIn`, `VIEW_PROBE_FORMATS.shading`: what the pixel kept, `SP_SHADING_WGSL`), or this image's
  * where a pass after the temporal one reads what it kept (`youngWgsl.ts`).
  */
 export const spHistoryShading = (shading: number) =>
@@ -96,7 +96,7 @@ export const spHistoryShading = (shading: number) =>
   )
 
 /**
- * THE LAST IMAGE'S DEPTHS, at `depth` of group 0 (`depthIn`, `SCREEN_PROBE_FORMATS.keptDepth`): the device depth the pixel `t` was found at, as the depth buffer held
+ * THE LAST IMAGE'S DEPTHS, at `depth` of group 0 (`depthIn`, `VIEW_PROBE_FORMATS.keptDepth`): the device depth the pixel `t` was found at, as the depth buffer held
  * it, zero where it showed no surface (`spKeptDepth`). `spDeviceGap` is how far, in device depth, the depth `kept` lies from the one a point of the clip position `expected`
  * has: what the screen trace's hits are kept by; a texel that kept no surface matches nothing.
  */
@@ -150,7 +150,7 @@ export const spHistory = (shading: number, depth: number, vectors: number) =>
       STILL_PAST_WGSL,
       ndcToPixel,
     ],
-    `const SP_HISTORY_MIN_WEIGHT:f32=${SCREEN_PROBE_CONSTANTS.historyMinWeight};
+    `const SP_HISTORY_MIN_WEIGHT:f32=${VIEW_PROBE_CONSTANTS.historyMinWeight};
 /** The four texels of the last image round a point (\`texel\` the first, then +x, +y, both), their weights and their
  *  frames codes. */
 struct SpHistory{texel:vec2i,weights:vec4f,codes:array<u32,4>,}

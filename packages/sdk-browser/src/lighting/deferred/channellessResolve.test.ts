@@ -1,4 +1,4 @@
-// A scene whose lights and objects are all in the default lighting channel is resolved by a program with no
+// A scene whose lights and objects are all in the default light group is resolved by a program with no
 // test of the channels in its light loop, and a scene that uses another never is: with every light and every
 // surface in channel 0, the test answers yes for each pair, so the program left without it runs the full
 // one's code less that statement and the read of the pixel's channels from its flags (`litPixelStatements`),

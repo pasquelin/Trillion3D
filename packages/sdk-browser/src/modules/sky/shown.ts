@@ -2,7 +2,7 @@
  * WHETHER THE SKY IS SHOWN, the one probe every reader of the sky's parts consults (`skyShown`): the
  * view's clouds, the backdrop, the clouds' shadow maps, the sky light's read and the sky light the
  * lit image, the bounce (its colour and its wait for a cube), the distance fields, the fog, the path
- * tracer and the reflection captures hold. A sky turned on after the session's first image — its
+ * tracer and the cube captures hold. A sky turned on after the session's first image — its
  * module started, its code arrived late, a word given where none was — is shown whole or not at
  * all: its sources are set and its capture (reading the light and the shade a shown sky's reads)
  * and programs warm, the image that of a world whose sky is off, until the sky's code lands it

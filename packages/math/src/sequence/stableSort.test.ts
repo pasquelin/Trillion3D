@@ -47,7 +47,7 @@ test('ten thousand sorts of three hundred items create no object', () => {
 })
 
 test('indices sorted by the keys they name keep the order they were listed in where their keys tie', () => {
-  // As the surface cache sorts the placements it judged by the order they were made (`placementCull.ts`).
+  // As the surface atlas sorts the placements it judged by the order they were made (`placementCull.ts`).
   const random = mulberry32(1571)
   for (const count of [0, 1, 2, 17, 40, 333]) {
     const keys = Float64Array.from({ length: count }, () => Math.floor(random() * 4))

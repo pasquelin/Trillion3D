@@ -3,13 +3,13 @@
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createGpuBounceProbes } from '../../modules/bounce/kit.fixture.ts'
 import { NO_PLACEMENT_BOXES } from '../../geometry/dag/placement/placementBoxes.ts'
-import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
+import type { ViewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 
 /** The eye the floor is read from: the tests encode with it. */
 export const FLOOR_EYE = [4, 4, 2]
 /** What the probes' maps read of the sky light over the recording device: stand-ins. */
 export const FLOOR_SKY = { cube: {}, sampler: {}, harmonics: {}, params: {} } as never
-/** What the probes' hits read — the global distance field their rays are marched through, and the surface cache — over the recording
+/** What the probes' hits read — the world field their rays are marched through, and the surface atlas — over the recording
  *  device: stand-ins. */
 export const FLOOR_READS = {
   field: {
@@ -22,9 +22,9 @@ export const FLOOR_READS = {
 
 /** The probes over the floor `[0, 0, 0]–[8, 0.1, 4]` and an encoder of the device. The series has work, as it has once the
  *  lights changed (`restart`), unless `read` is false: it has none till an image marks what it shows. The levels
- *  follow the eye the tests encode with. `settings` are the screen probes' the radiance cache follows (the defaults
+ *  follow the eye the tests encode with. `settings` are the view probes' the probe cache follows (the defaults
  *  without). */
-export async function floorProbes(read = true, settings?: () => ScreenProbeSettings) {
+export async function floorProbes(read = true, settings?: () => ViewProbeSettings) {
   const gpu = fakeDevice({
     limits: { maxStorageBufferBindingSize: 1 << 30, maxBufferSize: 1 << 30 },
   })

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { compiledOf, programOf, type State } from './liveShadingState.ts'
 
@@ -19,7 +19,7 @@ function volume(scale: number) {
     'emissive',
     g.multiply(g.channel(g.sparseVolumeTextureSample(0), 'rgb'), g.constant(scale)),
   )
-  return { graph: g } as unknown as ResolvedHeterogeneousVolume
+  return { graph: g } as unknown as ResolvedDensityVolume
 }
 
 test("a volume graph's programs are asked once, and go with the graph an edit let go", async () => {

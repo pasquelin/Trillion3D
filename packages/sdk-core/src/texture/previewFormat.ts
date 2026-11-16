@@ -49,7 +49,7 @@ export const previewTexelBytes = (atlas: number) =>
 /** The `{format}` of a half-float atlas's level files (`texture/hdr.rs`, `HALF_FILE`). */
 export const PREVIEW_HALF_FILE = 'rgba16f'
 /** The block families a chain may be baked in, in the order of their sidecar columns and of an
- *  entry's layout words, each named by its RGBA codec: BC for desktop cards, ASTC 4×4 and ETC2 for
+ *  entry's layout words, each named by its RGBA codec: BC for desktop imprints, ASTC 4×4 and ETC2 for
  *  mobile ones. */
 export const PREVIEW_BLOCK_FORMATS = ['bc7', 'astc', 'etc2'] as const
 /** A block family a texture can be baked in. */

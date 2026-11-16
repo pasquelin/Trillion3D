@@ -8,8 +8,8 @@ import { CascadeSphere, cascadeSphere } from '../../../lighting/shadows/classic/
 const slice = new CascadeSphere()
 
 /**
- * THE VIEW OF THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, the numbers of it (`frame.ts` draws it, `readWgsl.ts` reads it): the
- * light function of the sun is drawn once into a square texture laid across the sun's direction over the sphere that bounds the view
+ * THE VIEW OF THE SUN'S LIGHT PATTERN FOR THE VOLUMETRIC FOG, the numbers of it (`frame.ts` draws it, `readWgsl.ts` reads it): the
+ * light pattern of the sun is drawn once into a square texture laid across the sun's direction over the sphere that bounds the view
  * from the eye to the fog's distance, and each cell of the volume reads it at its point seen along the sun. The side of the texture is
  * the volume's cells along the axis the sun faces most, times a supersample scale, cut to a multiple of 32 so that the textures made
  * hold from one image to the next.
@@ -130,7 +130,7 @@ function orthographicSliceSphere(
  *  texture's side and, in the up's last lane, whether the texture is drawn, then the eye, then the fade distance and the disabled brightness. */
 export const SUN_FOG_VIEW_FLOATS = 20
 
-/** The fade of the sun's light function: past its `distance` from the eye (metres) the share of the sun falls over the last fifth of it to `disabled`. */
+/** The fade of the sun's light pattern: past its `distance` from the eye (metres) the share of the sun falls over the last fifth of it to `disabled`. */
 export interface SunFogFade {
   readonly distance: number
   readonly disabled: number

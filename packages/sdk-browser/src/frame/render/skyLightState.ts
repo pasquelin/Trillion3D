@@ -67,7 +67,7 @@ export const skyLightStateOf = (rt: WebgpuPagesRuntime) =>
 /** The scale the light's colour carries past its part (Unreal's `SpecifiedCubemapColorScale`), a
  *  specified cubemap's alone: the rescale its cube was written to fit the half float with, or, its
  *  cube the sky module's backdrop (none given, `captureCubemap.ts`), the backdrop's intensity, as
- *  Unreal's HDRI Backdrop gives its light — its cube held at 1, the intensity live; 1 for the rest,
+ *  Unreal's Sky Picture gives its light — its cube held at 1, the intensity live; 1 for the rest,
  *  whose cubes hold their light as it is. */
 export function skyLightColorScale(source: SkyLightSource) {
   if (skyLightSource(source.part) !== 'specifiedCubemap') return 1

@@ -4,7 +4,7 @@
  * Every path that moves a root's world rewrites its rows (`movedRoot.ts`, `moveRootRows`), and
  * names it there, beside that write: its rank is listed once. The next image sends those worlds
  * alone (`worldUpload.ts`, `take`); a host walk, which names none, sends every one. The GPU
- * cut says which poses moved, and its tree and the cards follow those. While a cut is
+ * cut says which poses moved, and its tree and the imprints follow those. While a cut is
  * made beside the running one (`../../placement/growth/webgpuGrowth.ts`), every move is kept for it as
  * well (`since`): its swap replays them.
  */

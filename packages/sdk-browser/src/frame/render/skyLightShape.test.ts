@@ -1,6 +1,6 @@
 // The sky light's capture is made under the shape of the air the quality settings and the project switch
-// `localFogVolumeSupport` make (`./encodeSkyLight.ts`), also where the scene has no atmosphere: with the
-// switch off, no program of the capture holds any of the local fog volumes' code.
+// `fogSphereSupport` make (`./encodeSkyLight.ts`), also where the scene has no atmosphere: with the
+// switch off, no program of the capture holds any of the fog spheres' code.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -42,7 +42,7 @@ function captureShape(local: boolean) {
   return state.shape
 }
 
-test('the capture of a scene with no atmosphere follows the project switch of the local fog volumes: the shape it is made under holds the switch', () => {
+test('the capture of a scene with no atmosphere follows the project switch of the fog spheres: the shape it is made under holds the switch', () => {
   const quality = resolveSettings(SKY_QUALITY_RULES, {})
   assert.equal(captureShape(false), airShapeKey(airShapeOf(quality, false)), 'off')
   assert.equal(captureShape(true), airShapeKey(airShapeOf(quality, true)), 'on')

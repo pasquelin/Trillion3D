@@ -174,8 +174,8 @@ export const skyLightReadBindEntries = (
   ...skyLightDiffuseBindEntries(b, set),
 ]
 
-/** How the distance-field occlusion applies to the light this image: whether a bent normal is read (`applied`), the
- *  specular occlusion's mode and strength (`DistanceFieldOcclusionSettings`). */
+/** How the field-sky occlusion applies to the light this image: whether a bent normal is read (`applied`), the
+ *  specular occlusion's mode and strength (`FieldSkyOcclusionSettings`). */
 export interface SkyLightOcclusionUse {
   applied: boolean
   specularMode: number

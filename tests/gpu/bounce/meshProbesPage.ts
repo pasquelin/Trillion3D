@@ -1,6 +1,6 @@
 // The engine side of the meshes' fields proof (`mesh-probes.gpu.ts`): a world of the scene (`meshProbesScene.ts`) opened on Dawn lit by the sun, held at
 // a pose that sees the ground under the overhanging block, its image captured and, from the runtime the engine kept, the lists of the rays the
-// screen probes left to the scene stage and of those the meshes' fields stage traced, counted by the GPU (the lists are storage buffers, not copy sources).
+// view probes left to the scene stage and of those the meshes' fields stage traced, counted by the GPU (the lists are storage buffers, not copy sources).
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
@@ -23,8 +23,8 @@ export const POSE: CameraPose = {
   far: 100,
 }
 
-/** A world of the scene: its meshes built with their distance fields or not (`fields`), the screen probes tracing them or not (`trace`: `meshDistanceFieldTrace` and
- *  `screenProbeMeshDistanceFieldTrace` both); `invalidate`, the settled view drawn again after an invalidate alone, the setting untouched, before the turn (`turn`). */
+/** A world of the scene: its meshes built with their distance fields or not (`fields`), the view probes tracing them or not (`trace`: `meshFieldTrace` and
+ *  `viewProbeMeshFieldTrace` both); `invalidate`, the settled view drawn again after an invalidate alone, the setting untouched, before the turn (`turn`). */
 export type MeshProbesCase = {
   fields: boolean
   trace: boolean
@@ -103,8 +103,8 @@ export async function drawCase({
     maxResidentPages: 100000,
     temporalAntialiasing: false,
     engine: factory,
-    meshDistanceFieldTrace: trace,
-    screenProbeMeshDistanceFieldTrace: trace,
+    meshFieldTrace: trace,
+    viewProbeMeshFieldTrace: trace,
     freezeTemporalSequences: !!turn,
   })
   try {
@@ -114,7 +114,7 @@ export async function drawCase({
     const held = (await settle(world, POSE)) !== null
     const pixels = Array.from(new Uint8Array(await world.capture()))
     const rt = runtime()
-    const probes = rt?.gpu.screenProbes
+    const probes = rt?.gpu.viewProbes
     const device = rt?.gpu.device
     const reading: MeshProbesReading = {
       held,
@@ -124,7 +124,7 @@ export async function drawCase({
       errors: sink.errors,
     }
     if (!device || !probes) {
-      reading.missing = 'the screen probes cast no image'
+      reading.missing = 'the view probes cast no image'
       return reading
     }
     // The head of a list is its indirect arguments (three words), then its count.
@@ -136,7 +136,7 @@ export async function drawCase({
       reading.invalidated = Array.from(new Uint8Array(await world.capture()))
     }
     if (turn) {
-      world.setMeshDistanceFieldTrace('meshDistanceFieldTrace', false)
+      world.setMeshFieldTrace('meshFieldTrace', false)
       rt!.run.gate.resourcesChanged(CAUSE.invalidate)
       reading.held &&= (await settle(world, POSE)) !== null
       reading.turnedOff = Array.from(new Uint8Array(await world.capture()))

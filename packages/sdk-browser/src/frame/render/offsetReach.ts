@@ -36,7 +36,7 @@ import { noteDeformed } from './movedGeometry.ts'
  * in `RootOffsets` for the rows (`PageInfo.wpo` and the words beside it) and, for the shadow raster,
  * in the placements' mobility words (`MOBILITY_OFFSET_SILENT`, `MOBILITY_OFFSET_KEEPS_CACHE`) and
  * their distances: the raster's cull decides, per map and per cluster, which pages an evaluated
- * offset invalidates (`vsmRenderCullViews`). Only the object that asks `always` is declared to the
+ * offset invalidates (`pagedShadowRenderCullViews`). Only the object that asks `always` is declared to the
  * shadow scheduler (`noteDeformed`) every image, whatever it wears.
  */
 interface RootFacts {
@@ -171,12 +171,12 @@ function readRoots(rt: WebgpuPagesRuntime) {
     const node = rootSource(root),
       switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
     // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
-    // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its lighting channels, what its
-    // views see of it), its custom depth — a node that holds no switch has none of them — or its order (`ordered`).
+    // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, what its
+    // views see of it), its marked depth — a node that holds no switch has none of them — or its order (`ordered`).
     const row =
       facts ||
       switches?.shadowCache === 'always' ||
-      (switches && (objectBits(switches) !== 0 || switches.renderCustomDepth)) ||
+      (switches && (objectBits(switches) !== 0 || switches.renderMarkedDepth)) ||
       ordered(node)
         ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches)
         : undefined

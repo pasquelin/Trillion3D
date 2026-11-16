@@ -13,7 +13,7 @@ import {
   type LightShadowOptions,
 } from './lightShadowOptions.ts'
 import {
-  CAPSULE_SHADOW_DEFAULTS,
+  BODY_SHADOW_DEFAULTS,
   CONTACT_SHADOW_DEFAULTS,
   RAY_TRACED_SHADOW_DEFAULTS,
   RAY_TRACED_SKY_LIGHT_DEFAULTS,
@@ -28,7 +28,7 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
     ...{ shadowNearLevels: 10, shadowOverlapScale: 1, shadowFarField: true },
     ...{ shadowMultipassViews: true, ...SUN_SHADOW_DEFAULTS, ...SHADOW_MAP_DEFAULTS },
     ...CONTACT_SHADOW_DEFAULTS,
-    ...CAPSULE_SHADOW_DEFAULTS,
+    ...BODY_SHADOW_DEFAULTS,
     ...RAY_TRACED_SHADOW_DEFAULTS,
     ...RAY_TRACED_SKY_LIGHT_DEFAULTS,
     ...{
@@ -41,10 +41,10 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
   assert.deepEqual(resolveLightShadow({}), {
     ...{ shadowDistance: 400, shadowCascades: 4, shadowCascadeExponent: 3 },
     ...{ shadowCascadeTransition: 0.1 },
-    ...{ distanceFieldShadows: true, distanceFieldShadowDistance: 512 },
+    ...{ fieldShadowCascade: true, fieldShadowDistance: 512 },
     ...{
-      distanceFieldShadowTraceDistance: 100,
-      distanceFieldShadowRayStartOffsetDepthScale: 0.003,
+      fieldShadowTraceDistance: 100,
+      fieldShadowRayStartOffsetDepthScale: 0.003,
     },
     shadowDistanceFadeoutFraction: 0.1,
   })
@@ -61,26 +61,26 @@ test('the shadow settings read by their rules, a light’s own beside them', () 
   const refuses = (field: keyof typeof SUN_SHADOW_DEFAULTS, value: unknown, words: RegExp) =>
     assert.throws(() => resolveSetting(SHADOW_RULES[field], value as never), words, field)
   refuses('distanceFieldDistanceScale', 0, /from 0.0001 to 10000/)
-  refuses('distanceFieldShadowQuality', 4, /from 0 to 3/)
-  refuses('distanceFieldShadowTileSize', 0, /above 0/)
+  refuses('fieldShadowQuality', 4, /from 0 to 3/)
+  refuses('fieldShadowTileSize', 0, /above 0/)
   refuses('distanceFieldFarTransitionScale', 1.5, /from 0 to 1/)
   assert.throws(
-    () => resolveLightShadow({ distanceFieldShadowTraceDistance: 0 }),
+    () => resolveLightShadow({ fieldShadowTraceDistance: 0 }),
     /above 0/,
-    'distanceFieldShadowTraceDistance',
+    'fieldShadowTraceDistance',
   )
-  refuses('distanceFieldShadowFullResolution', 'yes', /true or false/)
-  refuses('distanceFieldShadowObjectsPerTile', 0, /at least 1/)
-  refuses('distanceFieldShadowCompactTiles', 'yes', /true or false/)
-  refuses('distanceFieldShadowSnapResolution', 31, /from 32 to/)
-  refuses('distanceFieldShadowSnapResolution', 64.5, /whole/)
+  refuses('fieldShadowFullResolution', 'yes', /true or false/)
+  refuses('fieldShadowObjectsPerTile', 0, /at least 1/)
+  refuses('fieldShadowCompactTiles', 'yes', /true or false/)
+  refuses('fieldShadowSnapResolution', 31, /from 32 to/)
+  refuses('fieldShadowSnapResolution', 64.5, /whole/)
   // A light's own: a distance takes true, false and metres; the rest what its rule says.
   const light = (options: LightShadowOptions) => resolveLightShadow(options)
   assert.deepEqual(
     [true, false, 0, 90.5].map((value) => light({ shadowDistance: value }).shadowDistance),
     [400, 0, 0, 90.5],
   )
-  assert.equal(light({ distanceFieldShadowDistance: false }).distanceFieldShadowDistance, 0)
+  assert.equal(light({ fieldShadowDistance: false }).fieldShadowDistance, 0)
   for (const bad of [-1, NaN, Infinity, '400', {}])
     assert.throws(() => light({ shadowDistance: bad as never }), /shadowDistance: must be a finite/)
   assert.throws(() => light({ shadowCascades: 1.5 }), /shadowCascades: must be a whole number/)

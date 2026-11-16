@@ -1,4 +1,4 @@
-// The local fog volumes (`./fog/localWgsl.ts`, `./fogCompose.ts`), the shipped shader text run as shipped
+// The fog spheres (`./fog/localWgsl.ts`, `./fogCompose.ts`), the shipped shader text run as shipped
 // (`shaderRun`) on the block the plan writes (`../modules/fog/localPlan.ts`) against the same law integrated step by
 // step (`fogLocalRun.fixture.ts`): the coverage of a volume along a ray, the light it scatters, the cuts
 // the start distances and the fog's volume make, the volumes laid one over another, what they add to

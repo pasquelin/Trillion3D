@@ -491,7 +491,7 @@
       "pipelineLayouts": "OOeU8-zEEAVV 171",
       "pipelines": "vFsF6HvjxIDB 243"
     },
-    "S9 the bounce with the ambient occlusion over the screen probes' light": {
+    "S9 the bounce with the ambient occlusion over the view probes' light": {
       "bindGroupLayouts": "UQ549jljx-Or 251",
       "bindGroups": "HcQrKSMwiPhI 326",
       "familiesAsked": "AoDZgtDJE4Qs 1",

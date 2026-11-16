@@ -2,11 +2,11 @@
 // module's pass slot's tests: the scene of `members` under the sun, opened with `settings` over every
 // family's default and `context` over its own, not yet prepared — its runtime, engine and context,
 // the device's records, its images drawn and flushed under a still camera, and the compiles its
-// frames wait for on its own handle of the device. Read by the reflection captures', the
-// translucency volume's and the water's sessions.
+// frames wait for on its own handle of the device. Read by the cube captures', the
+// translucent light volume's and the water's sessions.
 import { trackSettings } from '../../../sdk-core/src/contracts/settingRules.ts'
 import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
-import { createSceneReflectionCaptureStore } from '../../../sdk-core/src/scene/reflectionCapture/store.ts'
+import { createSceneCubeCaptureStore } from '../../../sdk-core/src/scene/cubeCapture/store.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 // The device first: the kit's device loads the SDK module before any engine module.
 import { gridDevice } from './restGridPool.fixture.ts'
@@ -22,7 +22,7 @@ import { heldCompiles } from '../lighting/deferred/compileLedger.ts'
 import { gateCompiles } from '../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The session of the grid's scene of `members`, opened with `settings` and `context` over its own
- *  (a scene's reflection captures, a world's word on a module), not prepared; its device's compiles
+ *  (a scene's cube captures, a world's word on a module), not prepared; its device's compiles
  *  land a task after they are asked where `later`, as a browser's do (`gateCompiles`, `auto`), at
  *  the call else, as a software adapter's. */
 export function gridModuleSession(
@@ -45,7 +45,7 @@ export function gridModuleSession(
     ...{ draws: scene.draws, gpuDevice: gpu.device, maxResidentPages: 16 },
     ...{ viewport: [32, 32] as [number, number], renderScale: 1 },
     sceneLights: lights,
-    sceneReflectionCapture: createSceneReflectionCaptureStore(),
+    sceneCubeCapture: createSceneCubeCaptureStore(),
     ...context,
   }) as EngineContext
   const rt = createWebgpuPagesRuntime(made)

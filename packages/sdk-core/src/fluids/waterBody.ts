@@ -1,6 +1,6 @@
 /**
  * What the camera's test against the water reads of a body of water beyond its surface (`mesh.waterBody`, set on the mesh of a
- * surface whose material is single-layer water): whether the body has a material for the camera under its surface, how it ranks
+ * surface whose material is thin water): whether the body has a material for the camera under its surface, how it ranks
  * among the bodies that overlap, and how deep it goes. A mesh with none is a body with every default.
  */
 export interface WaterBodyOptions {

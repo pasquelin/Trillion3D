@@ -1,4 +1,4 @@
-// The light functions', occlusion, distance fields' and primed pyramid's WGSL texts of `ENGINE_SHADERS`.
+// The light patterns', occlusion, distance fields' and primed pyramid's WGSL texts of `ENGINE_SHADERS`.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
@@ -16,24 +16,24 @@ import {
   MARK_HAIR_SHADER,
   resampleProgram,
 } from '../../modules/bounce/kit.fixture.ts'
-import { EYE_MARK_SHADER } from '../../lighting/surfaceCache/sceneDebug/eyeMarker.ts'
-import { HISTORY_VISUALIZE_WGSL } from '../../lighting/surfaceCache/sceneDebug/historyVisualize.ts'
-import { materialPropertiesWgsl } from '../../lighting/surfaceCache/sceneDebug/materialProperties.ts'
-import { radianceProbeListWgsl } from '../../lighting/surfaceCache/sceneDebug/radianceProbesWgsl.ts'
+import { EYE_MARK_SHADER } from '../../lighting/surfaceAtlas/sceneDebug/eyeMarker.ts'
+import { HISTORY_VISUALIZE_WGSL } from '../../lighting/surfaceAtlas/sceneDebug/historyVisualize.ts'
+import { materialPropertiesWgsl } from '../../lighting/surfaceAtlas/sceneDebug/materialProperties.ts'
+import { radianceProbeListWgsl } from '../../lighting/surfaceAtlas/sceneDebug/radianceProbesWgsl.ts'
 import {
   radiosityProbesDrawWgsl,
   radiosityProbesListWgsl,
-} from '../../lighting/surfaceCache/sceneDebug/radiosityProbesWgsl.ts'
-import { reflectionTraceWgsl } from '../../lighting/surfaceCache/sceneDebug/reflectionTraces.ts'
+} from '../../lighting/surfaceAtlas/sceneDebug/radiosityProbesWgsl.ts'
+import { reflectionTraceWgsl } from '../../lighting/surfaceAtlas/sceneDebug/reflectionTraces.ts'
 import { DISTANCE_FIELD_KERNEL_WGSL } from '../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import {
   CAPTURE_COPY_CODE,
   CAPTURE_DIFFUSE_CODE,
-} from '../../modules/reflectionCaptures/kit.fixture.ts'
+} from '../../modules/cubeCaptures/kit.fixture.ts'
 import { VLM_VISUALIZE_WGSL } from '../../modules/bakedLight/kit.fixture.ts'
 import { VOLUMETRIC_LIGHT_WGSL } from '../../lighting/deferred/volumetricLightWgsl.ts'
-import { lightFunctionRenderWgsl } from '../../lighting/lightFunction/renderWgsl.ts'
-import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightFunction/graphSlot.ts'
+import { lightPatternRenderWgsl } from '../../lighting/lightPattern/renderWgsl.ts'
+import { graphSlotWgsl, graphSlotOf } from '../../lighting/lightPattern/graphSlot.ts'
 import {
   AO_SETUP_WGSL,
   AO_SMOOTH_WGSL,
@@ -79,15 +79,15 @@ import { lightShapeShader } from '../../lighting/lightShape/lightShapeWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASS_NAMES, TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
 
-/** A light function slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
+/** A light pattern slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
  *  read), or the sine of the time on a colour (nothing bound). */
 function graphSlotShader(textured: boolean) {
-  const g = material.graph('lightFunction')
+  const g = material.graph('lightPattern')
   const colour = textured
     ? g.channel(g.textureSample(new Texture(), { uv: g.panner({ speed: [0.05, 0] }) }), 'rgb')
     : g.constant(1, 0.5, 0.25)
   g.output('emissive', g.multiply(colour, g.sine(g.time(), 2)))
-  const slot = graphSlotOf(material.lightFunction({ graph: g }))
+  const slot = graphSlotOf(material.lightPattern({ graph: g }))
   if (!slot || !('compiled' in slot)) throw new Error('the graph slot fixture does not compile')
   return graphSlotWgsl(128, 'colour', slot)
 }
@@ -213,7 +213,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   FIELD_OFFSETS_BY_FIELD_FILTERED_MIP: fieldOffsetsProgram(true),
   BOUNCE_MARK_HAIR: MARK_HAIR_SHADER,
   BOUNCE_MARK_EYE: EYE_MARK_SHADER,
-  SCREEN_PROBE_HISTORY_VISUALIZE: HISTORY_VISUALIZE_WGSL,
+  VIEW_PROBE_HISTORY_VISUALIZE: HISTORY_VISUALIZE_WGSL,
   // The reflection ray under the cursor (`autoKernel`, which the list's sweep of the module calls does not read).
   REFLECTION_TRACES_DEBUG: reflectionTraceWgsl,
   RADIANCE_PROBE_LIST: radianceProbeListWgsl,
@@ -221,14 +221,14 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   RADIOSITY_PROBES_DRAW: radiosityProbesDrawWgsl,
   MATERIAL_PROPERTIES: materialPropertiesWgsl,
   DISTANCE_FIELD_VOXEL_KERNEL: DISTANCE_FIELD_KERNEL_WGSL,
-  REFLECTION_CAPTURE_COPY: CAPTURE_COPY_CODE,
-  REFLECTION_CAPTURE_DIFFUSE: CAPTURE_DIFFUSE_CODE,
-  // The light functions' atlas slot, in each format (`../../lighting/lightFunction/`).
-  LIGHT_FUNCTION_SLOT_GREY: lightFunctionRenderWgsl(128, 'grey', false),
-  LIGHT_FUNCTION_SLOT_COLOUR: lightFunctionRenderWgsl(128, 'colour', false),
-  LIGHT_FUNCTION_SLOT_MAPPED: lightFunctionRenderWgsl(128, 'grey', true),
-  LIGHT_FUNCTION_SLOT_GRAPH: graphSlotShader(true),
-  LIGHT_FUNCTION_SLOT_GRAPH_PLAIN: graphSlotShader(false),
+  CUBE_CAPTURE_COPY: CAPTURE_COPY_CODE,
+  CUBE_CAPTURE_DIFFUSE: CAPTURE_DIFFUSE_CODE,
+  // The light patterns' atlas slot, in each format (`../../lighting/lightPattern/`).
+  LIGHT_PATTERN_SLOT_GREY: lightPatternRenderWgsl(128, 'grey', false),
+  LIGHT_PATTERN_SLOT_COLOUR: lightPatternRenderWgsl(128, 'colour', false),
+  LIGHT_PATTERN_SLOT_MAPPED: lightPatternRenderWgsl(128, 'grey', true),
+  LIGHT_PATTERN_SLOT_GRAPH: graphSlotShader(true),
+  LIGHT_PATTERN_SLOT_GRAPH_PLAIN: graphSlotShader(false),
   // The screen-space ambient occlusion's setup and every shape of its two methods' search (`../../modules/ambientOcclusion/`).
   AO_SETUP_WGSL,
   AO_SMOOTH_WGSL,
@@ -236,7 +236,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   HORIZON_TEMPORAL_WGSL,
   HORIZON_UPSAMPLE_WGSL,
   ...Object.fromEntries(Object.entries(aoShaders()).map(([name, code]) => [`AO_${name}`, code])),
-  // The distance-field occlusion's passes (`../../lighting/distanceField/ao/`).
+  // The field-sky occlusion's passes (`../../lighting/distanceField/ao/`).
   ...Object.fromEntries(
     Object.entries(DFAO_SHADERS).map(([name, code]) => [`DFAO_${name.toUpperCase()}`, code]),
   ),
@@ -247,7 +247,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   ...Object.fromEntries(
     Object.entries(DFSH_SHADERS).map(([name, code]) => [`DFSH_${name.toUpperCase()}`, code]),
   ),
-  // The global distance field's passes (`../../lighting/distanceField/globalPipelines.ts`) and the
+  // The world field's passes (`../../lighting/distanceField/globalPipelines.ts`) and the
   // meshes' fields' streaming (`streaming.ts`).
   GDF_CULL_CLIPMAP: CULL_CLIPMAP_SHADER,
   GDF_GRID_TILES: GRID_TILES_SHADER,
@@ -278,6 +278,6 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   TV_DEBUG_CULL_WGSL,
   TV_DEBUG_BOXES_WGSL,
   TV_DEBUG_VISUALIZE_WGSL,
-  // The volumetric lightmap's samples as spheres (`../../modules/bakedLight/visualize.ts`).
+  // The baked light volume's samples as spheres (`../../modules/bakedLight/visualize.ts`).
   VLM_VISUALIZE_WGSL,
 }

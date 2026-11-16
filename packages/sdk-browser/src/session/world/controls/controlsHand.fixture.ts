@@ -1,6 +1,6 @@
-// `world.controls` over a floor's physics, for the tests of what a pawn taken in hand and let go of
+// `world.controls` over a floor's physics, for the tests of what a avatar taken in hand and let go of
 // is told, and of where the controls go back (`controlsLetGo.test.ts`, `controlsLost.test.ts`).
-import './pawnFamily.fixture.ts'
+import './avatarFamily.fixture.ts'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { CharacterSettings } from '../../../../../sdk-core/src/collision/characterSettings.ts'
@@ -8,11 +8,11 @@ import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { floorPhysics } from '../characterSource.fixture.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 import type { CharacterSource } from './controlTargets.ts'
-import type { Pawn } from '../../../modules/pawn/engine.ts'
+import type { Avatar } from '../../../modules/avatar/engine.ts'
 
 /** `world.controls` of `kind` over the camera `view.camera` names and a floor's physics — `extra`
  *  joined to it —, each character body it makes and each frame it asks counted (`made`), what a
- *  pawn's callback threw kept (`reported`); `frame()` runs one of the world's frames at 60 Hz,
+ *  avatar's callback threw kept (`reported`); `frame()` runs one of the world's frames at 60 Hz,
  *  `surface.listeners()` counts what is left listening on the canvas. */
 export function handWorld(
   kind: 'orbit' | 'character' = 'orbit',
@@ -52,9 +52,9 @@ export function linked() {
   return scene
 }
 
-/** A pawn named `name` whose possession and release are written to `heard`; `unpossessed` runs
+/** A avatar named `name` whose possession and release are written to `heard`; `unpossessed` runs
  *  after its release is written. */
-export function told(heard: string[], name: string, unpossessed?: () => void): Pawn {
+export function told(heard: string[], name: string, unpossessed?: () => void): Avatar {
   return {
     body: new Object3D(),
     onPossessed: () => void heard.push(`${name}+`),
@@ -62,23 +62,23 @@ export function told(heard: string[], name: string, unpossessed?: () => void): P
   }
 }
 
-/** Pawns in `scene`, numbered from 1 as they are made (`made`), each 10 m along x from the one
+/** Avatars in `scene`, numbered from 1 as they are made (`made`), each 10 m along x from the one
  *  before and respawning the next from its `onUnpossessed` (`possess`); more than `cap` is a loop
  *  that never ends, refused. */
 export function respawning(
   scene: Object3D,
-  possess: (pawn: Pawn) => void,
+  possess: (avatar: Avatar) => void,
   heard: string[],
   cap = 200,
 ) {
-  const made: Pawn[] = []
-  const spawn = (): Pawn => {
-    if (made.length === cap) throw new Error(`${cap} pawns respawned: a loop`)
-    const pawn = told(heard, `P${made.length + 1}`, () => possess(spawn()))
-    pawn.body.position.set(10 * made.length, 0, 0)
-    scene.add(pawn.body)
-    made.push(pawn)
-    return pawn
+  const made: Avatar[] = []
+  const spawn = (): Avatar => {
+    if (made.length === cap) throw new Error(`${cap} avatars respawned: a loop`)
+    const avatar = told(heard, `P${made.length + 1}`, () => possess(spawn()))
+    avatar.body.position.set(10 * made.length, 0, 0)
+    scene.add(avatar.body)
+    made.push(avatar)
+    return avatar
   }
   return { spawn, made }
 }

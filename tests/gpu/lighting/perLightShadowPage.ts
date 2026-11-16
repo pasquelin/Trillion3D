@@ -39,14 +39,14 @@ export async function openedDevice(world: ReturnType<typeof createWorld>) {
 }
 
 /** The settings that keep a pixel's share 0 or 1. A frame that nothing averages over time (this page's: no temporal
- *  antialiasing, its sequences frozen) traces at least `VSM_UNFILTERED_RAYS` rays, each started at its own point of
- *  the dither square across the light (`shadowSmrtTexelDitherScaleLocal`, `vsmTraceLight`): at an edge some meet the
+ *  antialiasing, its sequences frozen) traces at least `PAGED_SHADOW_UNFILTERED_RAYS` rays, each started at its own point of
+ *  the dither square across the light (`shadowMarchTexelDitherScaleLocal`, `pagedShadowTraceLight`): at an edge some meet the
  *  box and some miss it, a share in eighths. The masks' denoise (`shadowDenoise`, on by default) filters every pixel
  *  whose neighbourhood holds both 0 and 1 — an edge — into a share between, which the one-pass mask then rounds to
  *  4 bits after each pass and the per-light mask to 8. A share in eighths, the two paths differ by their roundings
  *  alone; a share the denoise made, by more: it weighs and places its taps by the shares it reads, which the two
  *  paths round differently (`per-light-shadow.gpu.ts`). */
-const HARD_SHARES = { shadowDenoise: false, shadowSmrtTexelDitherScaleLocal: 0 }
+const HARD_SHARES = { shadowDenoise: false, shadowMarchTexelDitherScaleLocal: 0 }
 
 /** How a case draws the light's shadow. */
 type Case = {
@@ -134,14 +134,14 @@ async function image({ castShadow, shadowOnePassProjection, without }: Case, lab
 /** The public settings that leave one effect out, by the name the reading gives it. */
 const EFFECTS: Record<string, Record<string, unknown>> = {
   ambientOcclusion: { ambientOcclusionIntensity: 0 },
-  screenProbes: { screenProbes: false },
+  viewProbes: { viewProbes: false },
   reflections: { reflectionQuality: 'off' },
   contactShadows: { contactShadowLength: 0 },
 }
 
 /** Two worlds of the one-pass configuration with `without` set, against each other, after a first world of the same settings that
  *  compiles what they share: the first world of a configuration waits for its programs and draws a different number of images, the
- *  histories (occlusion, screen probes) then hold a different number of them. */
+ *  histories (occlusion, view probes) then hold a different number of them. */
 async function differingWithout(without: Record<string, unknown>) {
   const options = { castShadow: true, shadowOnePassProjection: true, without }
   await image(options, 'withoutEffect')

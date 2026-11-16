@@ -3,12 +3,12 @@
  * as it was until everything that set brought draws, then let go in the write that shows them
  * (`contents.ts`, `handOver`), what came held hidden meanwhile — never drawn beside what it
  * replaces —, as the GPU scene applies the removals and the adds queued between two frames
- * together, before the frame that draws them (`FScene::Update`, its `PrimitiveUpdates`). A page that
+ * together, before the frame that draws them (its `PrimitiveUpdates`). A page that
  * replaces a mesh by its rebuilt copy, or a model by its reload, in one frame never shows an image
  * with neither, nor one with both: the copy's resource is cut off the frame and joins the session
  * over the frames that follow (`joinNextFrame.test.ts`) — a model's join, the pages that cover it
  * loaded before its roots join the cut —, what it replaces drawn meanwhile. Once all it brought
- * draws, the set warms them as a world partition warms an HLOD before it shows it
+ * draws, the set warms them as a world grid warms an HLOD before it shows it
  * (`HLODRuntimeSubsystem::PrepareToWarmup`): `WARMUP_FRAMES` frames at most, their missing pages
  * asked meanwhile, then swapped — at once where every page of theirs is resident, else drawn coarse
  * first and refined as their pages land, never held longer for a page the pool may never hold. A
@@ -91,7 +91,7 @@ export function leave(
  * (`taken`), awaited by none, let go with it; and its wait so far, the longer kept — a set rebuilt
  * every frame is bounded still. Its warm-up is not kept: what `list` brought warms its own frames,
  * as Unreal keeps a warm-up per HLOD object, one new to it warmed from the start
- * (`UWorldPartitionHLODRuntimeSubsystem::AddHLODObjectToWarmup`, `WarmupLastRequestedFrame`).
+ * (`WarmupLastRequestedFrame`).
  */
 function handOn(before: Leaving, list: Leaving, taken: ReadonlySet<Object3D>) {
   for (const leaver of before.leavers) list.leavers.add(leaver)

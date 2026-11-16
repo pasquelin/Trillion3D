@@ -114,7 +114,7 @@ fn lobeSurface(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f)->LobeSurface{
  return s;
 }
 /** Whether the pixel's lights take the rough diffuse (\`diffuseEon\`) in place of Lambert's: set once a pixel from the view's switch
- *  (\`shadingRoughDiffuse\`) by the passes that light a surface; a program that sets none, the surface cache's irradiance among them,
+ *  (\`shadingRoughDiffuse\`) by the passes that light a surface; a program that sets none, the surface atlas's irradiance among them,
  *  keeps Lambert. A cloth keeps Lambert too (\`setCloth\`). */
 var<private> roughDiffuse:bool=false;
 /** The first-order term of the rough diffuse, \`S / T\` in the paper's: \`S\` the view's direction against the light's past the normal's,

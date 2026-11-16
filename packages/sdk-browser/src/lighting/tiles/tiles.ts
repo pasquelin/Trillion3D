@@ -282,7 +282,7 @@ function lightTiles(
       return view.tilesY
     },
     /** The words the grid takes from the buffer's head: its records and its pool, the extent the shadowed lights' grid
-     *  is made over (`vsmLightGridFor`). */
+     *  is made over (`pagedShadowLightGridFor`). */
     get worldStart() {
       return view.start + recordsOf(view) + view.poolWords
     },

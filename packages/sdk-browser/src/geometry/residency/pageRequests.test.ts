@@ -52,7 +52,7 @@ test('the generated world holds what the tables must meet: a loop of streaming p
   )
 })
 
-test('the kept requests name the streaming pages the table rebuilt from the whole cut does, frame by frame: the views’, a shadow descent’s, the cards’, a capture’s, a truncated head, prefetches', () => {
+test('the kept requests name the streaming pages the table rebuilt from the whole cut does, frame by frame: the views’, a shadow descent’s, the imprints’, a capture’s, a truncated head, prefetches', () => {
   const world = requestWorld(),
     { kept, rebuilt, take } = bothTables(world)
   let before: number[] = [],

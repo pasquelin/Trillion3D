@@ -43,7 +43,7 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *  the programs of the blended pass (`blend/cloudFogText.ts`), `sky` the pass that draws it and the views
  *  that read it (`blend/sceneRefresh.ts`), `contactShadows` those of the blended pass too
  *  (`materials/surface/blendLightSource.ts`: `contactShadowsOf`), `translucencyLighting` those of the
- *  blended pass too (`blend/pipelines.ts`: `translucencyVolumeOf`), `translucencyPass` the pass its
+ *  blended pass too (`blend/pipelines.ts`: `translucentLightVolumeOf`), `translucencyPass` the pass its
  *  items' records name (`blend/items.ts`), and the three `translucent…Shadow` ones
  *  the shadow code of those programs (`blend/pipelines.ts`: `translucentShadowOf`), `sizeAttenuation` a sprite's root
  *  mark (`spriteMark`), and `wireframe`,

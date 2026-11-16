@@ -61,7 +61,7 @@ export const REFLECTION_SURFACES_WGSL = wgslBlock(
 @group(0) @binding(${B.raysRead}) var surfaceRaysRead:texture_2d_array<u32>;
 /** The layers of the ray texture (\`REFLECTION_RAY_LAYERS\`): the depth of the pixel the texel casts from, an \`f32\`'s bits, then the ray's
  *  direction (two halves) and its third half with the cone angle, then the furthest the ray goes in metres, an f32's bits, zero for the view's longest
- *  ray, negative where the ray reads the radiance cache beyond it (reflectionStoredRay). */
+ *  ray, negative where the ray reads the probe cache beyond it (reflectionStoredRay). */
 const REFLECTION_RAY_DEPTH:i32=0;
 const REFLECTION_RAY_DIRECTION:i32=1;
 const REFLECTION_RAY_CONE:i32=2;

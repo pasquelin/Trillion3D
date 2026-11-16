@@ -1,7 +1,7 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import type { MeshDistanceFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshDistanceFieldTraceOptions.ts'
+import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { BOUNDING_SPHERE_RINGS } from '../../distanceField/ao/cones.ts'
@@ -47,7 +47,7 @@ export function meshGridShape(
   size: readonly [number, number],
   near: number,
   endDistance: number,
-  settings: MeshDistanceFieldTraceSettings,
+  settings: MeshFieldTraceSettings,
 ): MeshGridShape {
   const nearest = Math.min(endDistance, near)
   const farthest = Math.max(endDistance, near)
@@ -74,7 +74,7 @@ export const gridCellCount = (cells: readonly [number, number, number]) =>
  *  what a storage binding of the device takes (an entry is two words). */
 export const gridEntryCapacity = (
   cells: number,
-  settings: MeshDistanceFieldTraceSettings,
+  settings: MeshFieldTraceSettings,
   maxBindingBytes: number,
 ) =>
   Math.min(
@@ -114,7 +114,7 @@ export function writeMeshGridParams(
     image: MeshGridImage
     shape: MeshGridShape
     scene: MeshGridScene
-    settings: MeshDistanceFieldTraceSettings
+    settings: MeshFieldTraceSettings
   },
 ) {
   const { image, shape, scene, settings } = input

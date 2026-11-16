@@ -8,14 +8,14 @@ import { LIGHT_FIELD, SIMPLE_WORD, writeLightFields, type LightLanes } from './f
 
 /**
  * A simple light: a light the renderer is fed for one image and the scene does not hold — a
- * particle's, an effect's. It is a point light with no shadow, no light function, no profile and no
- * source size, in every lighting channel, that lights surfaces (opaque and see-through), the
- * volumetric fog and, if asked, the translucency lighting volume; it feeds no shadow map, no
+ * particle's, an effect's. It is a point light with no shadow, no light pattern, no profile and no
+ * source size, in every light group, that lights surfaces (opaque and see-through), the
+ * volumetric fog and, if asked, the translucent light volume; it feeds no shadow map, no
  * indirect bounce and no ray traced pass. The host hands the whole list of an image to
  * `setSimpleLights` and the list lasts until it hands another; none of it joins `SceneLightStore`'s
  * lights, so a list that changes at every image stales no cache of theirs.
  */
-export interface SimpleLightEntry {
+export interface BasicLightEntry {
   /** Where the light is, in metres. */
   position: [number, number, number]
   /** The radius, in metres, beyond which it lights nothing. */
@@ -38,7 +38,7 @@ export interface SimpleLightEntry {
   specularScale?: number
   /** The factor on the light's diffuse light, at least 0 and not bounded above. Absent, 1. */
   diffuseScale?: number
-  /** Whether the light is injected into the translucency lighting volume. Absent, off. */
+  /** Whether the light is injected into the translucent light volume. Absent, off. */
   affectsTranslucency?: boolean
   /** Whether the sampled lighting may take the light, where a view lights with it and the setting `sampledSimpleLights` is 1. Absent, off: the
    *  classic pass lights it. */
@@ -63,20 +63,20 @@ const DEFAULT_SAMPLED_MODE = 1
 /** The slots the first list of lights reserves. */
 const MIN_SLOTS = 8
 
-/** The lighting channels of a simple light: all three. */
+/** The light groups of a simple light: all three. */
 const EVERY_CHANNEL = { channel0: true, channel1: true, channel2: true } as const
 
 const isWholeId = (value: unknown) => Number.isInteger(value) && (value as number) >= 0
 
 /** The key a light's identity is looked up by. */
-const keyOf = (entry: SimpleLightEntry) =>
+const keyOf = (entry: BasicLightEntry) =>
   entry.lightId && `${entry.lightId.sourcePrimitiveId}:${entry.lightId.localId}`
 
-function check(entry: SimpleLightEntry, index: number) {
+function check(entry: BasicLightEntry, index: number) {
   const fail = (field: string) => {
     throw new EngineError('INVALID_SCENE_LIGHT', `simple light ${index}: invalid ${field}`, {
       field,
-      value: entry?.[field as keyof SimpleLightEntry],
+      value: entry?.[field as keyof BasicLightEntry],
     })
   }
   if (entry === null || typeof entry !== 'object') fail('entry')
@@ -111,7 +111,7 @@ function check(entry: SimpleLightEntry, index: number) {
 }
 
 /** Whether two entries hold the same values, field by field. */
-const sameEntry = (a: SimpleLightEntry, b: SimpleLightEntry) =>
+const sameEntry = (a: BasicLightEntry, b: BasicLightEntry) =>
   sameValues(a.position, b.position) &&
   sameValues(a.color, b.color) &&
   a.radius === b.radius &&
@@ -127,7 +127,7 @@ const sameEntry = (a: SimpleLightEntry, b: SimpleLightEntry) =>
   a.lightId?.sourcePrimitiveId === b.lightId?.sourcePrimitiveId
 
 /** A copy the host cannot change behind the list's back. */
-const snapshot = (entry: SimpleLightEntry): SimpleLightEntry => ({
+const snapshot = (entry: BasicLightEntry): BasicLightEntry => ({
   ...entry,
   position: [...entry.position],
   color: [...entry.color],
@@ -136,7 +136,7 @@ const snapshot = (entry: SimpleLightEntry): SimpleLightEntry => ({
 
 /** The scene light an entry is lit as: a point light with the entry's fall-off, scales and fog share (not validated as a scene
  *  light is: its shares are not bounded above, nor its radius below). */
-function recordOf(entry: SimpleLightEntry): SceneLight {
+function recordOf(entry: BasicLightEntry): SceneLight {
   const exponent = entry.exponent ?? 0
   const squared = exponent === 0
   return {
@@ -153,7 +153,7 @@ function recordOf(entry: SimpleLightEntry): SceneLight {
     specularShare: entry.specularScale ?? 1,
     inverseExposureBlend: entry.inverseExposureBlend ?? 0,
     fogScattering: entry.volumetricScatteringIntensity ?? 0,
-    lightingChannels: EVERY_CHANNEL,
+    lightGroups: EVERY_CHANNEL,
     castsShadow: false,
     mobility: 'movable',
     // Its light reaches no indirect bounce.
@@ -162,7 +162,7 @@ function recordOf(entry: SimpleLightEntry): SceneLight {
 }
 
 /** Whether an entry can light anything: the reference leaves out a light whose radius and colour are both nothing. */
-const lights = (entry: SimpleLightEntry) =>
+const lights = (entry: BasicLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 
 /** Whether two settings views of the same kind hold the same values. */
@@ -185,7 +185,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
   let records: SceneLight[] = []
   let held = 0
   // The lit entries of the list last handed, copied: the next list is compared with them.
-  let source: SimpleLightEntry[] = []
+  let source: BasicLightEntry[] = []
   let affects = new Uint8Array(0)
   let allowsSampled = new Uint8Array(0)
   let castsSampled = new Uint8Array(0)
@@ -220,7 +220,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
   }
   return joined({
     /** Replaces the image's simple lights; entries that light nothing are left out. A list that holds what the last one did changes nothing; returns whether it did. */
-    set(entries: readonly SimpleLightEntry[]) {
+    set(entries: readonly BasicLightEntry[]) {
       entries.forEach(check)
       const seen = new Set<string>()
       for (const [index, entry] of entries.entries()) {
@@ -290,7 +290,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
     get classicCount() {
       return allowed ? classic : 0
     },
-    /** The identity of light `slot` (`SimpleLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
+    /** The identity of light `slot` (`BasicLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
     identityOf: (slot: number) => keys[slot],
     /** The room the buffer keeps for them: 0 until the host hands any, then the most it has handed
      *  (rounded up), never less — so a program or a buffer keyed on it changes a few times, not at every image. */
@@ -305,7 +305,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
     get hairLit() {
       return hairLit
     },
-    /** Whether light `slot` is injected into the translucency lighting volume. */
+    /** Whether light `slot` is injected into the translucent light volume. */
     affectsTranslucency: (slot: number) => affects[slot] === 1,
     /** Bumped at every `set` that changes the list, every change of the settings and every change of the views the lights are folded with. */
     get epoch() {

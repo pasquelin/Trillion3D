@@ -1,11 +1,11 @@
 /**
  * THE SAMPLED LIGHTING'S VOLUMES IN THE FRAME: the fog's volume is sampled, traced and hashed once an image (`encodeSampledVolume`) by a pass of its own, before the fog is built and apart from it, whenever the fog or the
- * translucency volume sharing its samples needs it; the fog's scatter (`sampledVolumeFog`, `./sampledOutputs.ts`) and the translucency volume's injection read it. Where the translucency volume has samples of its own
+ * translucent light volume sharing its samples needs it; the fog's scatter (`sampledVolumeFog`, `./sampledOutputs.ts`) and the translucent light volume's injection read it. Where the translucent light volume has samples of its own
  * (`sampledLightsVolumeUnified` off) they are drawn in the injection's compute pass, over its cascades as it placed them (`sampleTranslucencyCells`).
  * An image makes nothing: what it hands the volumes is written into records held here.
  */
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
-import { TRANSLUCENCY_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucencyVolumeOptions.ts'
+import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contracts/translucentLightVolumeOptions.ts'
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { cameraForward } from '../../camera/forward.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -14,11 +14,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { directLightResources } from '../../frame/prepare/contractLight.ts'
 import type { CloudShadowSet } from '../../lighting/atmosphere/cloudShadowRead.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
-import { lightFunctionResources } from '../lightFunctions/engine.ts'
+import { lightPatternResources } from '../lightPatterns/engine.ts'
 import { opaquePyramidOf } from '../../lighting/reflections/frame.ts'
-import { surfaceFieldOf } from '../../lighting/surfaceCache/frame.ts'
-import type { Cascade } from '../translucencyVolume/engine.ts'
-import { translucencyVolumeOn } from '../translucencyVolume/world/engine.ts'
+import { surfaceFieldOf } from '../../lighting/surfaceAtlas/frame.ts'
+import type { Cascade } from '../translucentLightVolume/engine.ts'
+import { translucentLightVolumeOn } from '../translucentLightVolume/world/engine.ts'
 import { powerOf } from './frame.ts'
 import { followSampledLights } from './sampledRead.ts'
 import { holdVolumeFog, sampledVolumeFog } from './sampledOutputs.ts'
@@ -51,8 +51,7 @@ interface DeviceVolumes {
 const devices = new WeakMap<GPUDevice, DeviceVolumes>()
 
 /**
- * What the frame gives the volumes that other modules of the frame own, written by the frame before the fog's volume is drawn (`volumeFrameInputsOf`, `encodeSampledVolume`) and read again by the translucency
- * volume's injection after it: the columns and rows of the light grid, the pre-exposure, the clouds' shade, and the fog's scale of the inverse square's bias per cell.
+ * What the frame gives the volumes that other modules of the frame own, written by the frame before the fog's volume is drawn (`volumeFrameInputsOf`, `encodeSampledVolume`) and read again by the translucent light volume's injection after it: the columns and rows of the light grid, the pre-exposure, the clouds' shade, and the fog's scale of the inverse square's bias per cell.
  */
 export interface VolumeFrameInputs {
   readonly lightCells: [number, number]
@@ -95,7 +94,7 @@ function frameOf(rt: WebgpuPagesRuntime): HeldFrame {
     passIn: {
       lights: undefined as unknown as GPUBuffer,
       tiles: undefined as unknown as GPUBuffer,
-      lightFunction: undefined as unknown as GPUTextureView,
+      lightPattern: undefined as unknown as GPUTextureView,
       cloudShadow: undefined as unknown as CloudShadowSet,
     },
     fogImage: {} as SampledVolumeImage,
@@ -184,8 +183,8 @@ function passInputs(
   const { passIn, inputs } = held
   passIn.lights = direct.lights
   passIn.tiles = direct.tiles ?? deferred.placeholders.tiles
-  passIn.lightFunction =
-    lightFunctionResources(rt, 'lightFunctionDeferred') ?? deferred.placeholders.lightFunction
+  passIn.lightPattern =
+    lightPatternResources(rt, 'lightPatternDeferred') ?? deferred.placeholders.lightPattern
   passIn.cloudShadow = inputs.cloudShadow
   passIn.hiz = undefined
   passIn.field = withField ? surfaceFieldOf(rt, device) : undefined
@@ -220,10 +219,9 @@ function writeImage(
 type SampledMedium = { farEnd: number; startAt: number; anisotropy: number } | undefined
 
 /**
- * Samples, traces and hashes the fog's volume of this image, before the fog is built: where the fog's volume (`medium`) is built, or the translucency volume lit from the sampled lighting shares the samples. Nothing
- * where the settings leave the lights to the walk of their lists, or while the pipelines compile. What the frame gives it is what it wrote this image into `volumeFrameInputsOf(rt)`. The samples of the translucency
- * volume's own cells are given back, retired, on every image whose injection does not read them (`sampleTranslucencyCells`): no
- * volume made (`translucencyVolumeOn`), the volume sharing the fog's samples (`sampledLightsVolumeUnified`), or the fog's volume drawn
+ * Samples, traces and hashes the fog's volume of this image, before the fog is built: where the fog's volume (`medium`) is built, or the translucent light volume lit from the sampled lighting shares the samples. Nothing
+ * where the settings leave the lights to the walk of their lists, or while the pipelines compile. What the frame gives it is what it wrote this image into `volumeFrameInputsOf(rt)`. The samples of the translucent light volume's own cells are given back, retired, on every image whose injection does not read them (`sampleTranslucencyCells`): no
+ * volume made (`translucentLightVolumeOn`), the volume sharing the fog's samples (`sampledLightsVolumeUnified`), or the fog's volume drawn
  * this image, which the injection reads in their place (`sampledVolumeFog`).
  */
 export function encodeSampledVolume(
@@ -234,7 +232,7 @@ export function encodeSampledVolume(
   medium: SampledMedium,
 ) {
   holdVolumeFog(rt, undefined)
-  const volumeOn = translucencyVolumeOn(rt.context)
+  const volumeOn = translucentLightVolumeOn(rt.context)
   encodeFogSamples(rt, device, encoder, cam, medium, frameOf(rt), volumeOn)
   if (!volumeOn || followSampledLights(rt).sampledLightsVolumeUnified || sampledVolumeFog(rt))
     findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()
@@ -243,7 +241,7 @@ export function encodeSampledVolume(
 const VOLUME_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sampled volume' }
 
 /** The fog's volume of this image drawn (`encodeSampledVolume`) and held for its readers
- *  (`holdVolumeFog`), its range reaching the translucency volume's where `volumeOn` and the volume
+ *  (`holdVolumeFog`), its range reaching the translucent light volume's where `volumeOn` and the volume
  *  shares its samples. */
 function encodeFogSamples(
   rt: WebgpuPagesRuntime,
@@ -256,7 +254,7 @@ function encodeFogSamples(
 ) {
   const settings = followSampledLights(rt)
   const sharesWithTranslucency =
-    settings.sampledLightsTranslucencyVolume && settings.sampledLightsVolumeUnified && volumeOn
+    settings.sampledLightsTranslucentLightVolume && settings.sampledLightsVolumeUnified && volumeOn
   if (
     !settings.sampledLights ||
     !settings.sampledLightsVolume ||
@@ -272,9 +270,9 @@ function encodeFogSamples(
   inputs.hiz = settings.sampledLightsVolumeHzbOcclusionTest ? opaquePyramidOf(rt) : undefined
   if (!volumePassReady(programs, inputs)) return
   const outer = readSetting(
-    TRANSLUCENCY_VOLUME_RULES,
+    TRANSLUCENT_LIGHT_VOLUME_RULES,
     rt.context,
-    'translucencyVolumeOuterDistance',
+    'translucentLightVolumeOuterDistance',
   )
   const { fogImage } = held
   writeImage(fogImage, rt, held, cam, rt.run.gate.temporalRevision !== view.lastRevision)
@@ -292,7 +290,7 @@ function encodeFogSamples(
 }
 
 /**
- * Samples, traces and hashes the translucency volume's own cells into `pass` (the injection's), over the cascades as it placed them, where it does not share the fog's samples. None while the
+ * Samples, traces and hashes the translucent light volume's own cells into `pass` (the injection's), over the cascades as it placed them, where it does not share the fog's samples. None while the
  * pipelines compile.
  */
 export function sampleTranslucencyCells(

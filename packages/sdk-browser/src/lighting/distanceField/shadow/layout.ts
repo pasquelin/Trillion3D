@@ -2,10 +2,10 @@ import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { fieldLayout, vec4Array } from '../../../gpu/core/fieldLayout.ts'
 
 /**
- * THE SUNS' MESH LISTS OF THE SURFACE CACHE, laid out once for the host that fills them and the programs that
- * read them (`params.ts`, `*Wgsl.ts`). The meshes that cast a shadow are culled to the volume the cache's cards are
+ * THE SUNS' MESH LISTS OF THE SURFACE ATLAS, laid out once for the host that fills them and the programs that
+ * read them (`params.ts`, `*Wgsl.ts`). The meshes that cast a shadow are culled to the volume the cache's imprints are
  * kept in, listed by tile of a shadow space across a sun (the grid of tiles), and traced through their distance fields
- * (`../meshFieldWgsl.ts`) by the cards' direct light (`../../surfaceCache/lighting/meshShadow.ts`). Lengths are
+ * (`../meshFieldWgsl.ts`) by the imprints' direct light (`../../surfaceAtlas/lighting/meshShadow.ts`). Lengths are
  * centimetres, the unit of the fields; positions are the eye's, so that a float holds them whatever the distance from
  * the origin.
  *
@@ -18,8 +18,8 @@ import { fieldLayout, vec4Array } from '../../../gpu/core/fieldLayout.ts'
  *  - `range` the factor on a two-sided mesh's bias (its third word) and the mesh bias of the rays (its fourth),
  *    `expand` the world radius each mesh's box is grown by where it is listed (one tile's half diagonal) and the
  *    shadow-space length of the widest cone radius;
- *  - `lists` the first entry of the sun's lists in the store (its first word) and, for the cards' pass that reads the lists from one buffer
- *    (`../../surfaceCache/lighting/meshShadow.ts`), where the arrays of the start offsets, of the counts and of the entries begin in it (its other three words); `tiles` the tile grid's side, the
+ *  - `lists` the first entry of the sun's lists in the store (its first word) and, for the imprints' pass that reads the lists from one buffer
+ *    (`../../surfaceAtlas/lighting/meshShadow.ts`), where the arrays of the start offsets, of the counts and of the entries begin in it (its other three words); `tiles` the tile grid's side, the
  *    entries its lists hold, the meshes of the scene and the entries each tile has a place for when the lists are
  *    not compacted; `counts` the planes, the vertex count of the cube a mesh is drawn as, the first tile of the sun
  *    in the store, the flags (`DFSH_FLAG`).
@@ -45,14 +45,14 @@ export const DFSH_PARAMS_STRIDE = alignUp(DFSH_PARAMS_BYTES, 256)
 
 /** The bits of `counts.w`. */
 export const DFSH_FLAG = {
-  /** The tiles' lists lie one after the other, from the start offsets (`distanceFieldShadowCompactTiles`),
+  /** The tiles' lists lie one after the other, from the start offsets (`fieldShadowCompactTiles`),
    *  else each tile has a place of its own. */
   compactTiles: 1,
 } as const
 
 /** The suns a frame lists the meshes for, the first four. */
 export const DFSH_MAX_LIGHTS = 4
-/** The planes of the culling hull of the cards' volume across a sun. */
+/** The planes of the culling hull of the imprints' volume across a sun. */
 export const DFSH_PLANES = 12
 /** The threads of a group of the meshes' culling. */
 export const DFSH_CULL_GROUP = 64
@@ -72,7 +72,7 @@ export const DFSH_STEPS = [0, 20, 32, 64] as const
  *  meshes this far toward the light and past it. */
 export const DFSH_MIN_DEPTH_RANGE = 5000
 /** The shadow space snaps its origin to a grid of this many texels a step, on a map of
- *  `distanceFieldShadowSnapResolution` texels less this border on each side. */
+ *  `fieldShadowSnapResolution` texels less this border on each side. */
 export const DFSH_SNAP_STEP_TEXELS = 4
 export const DFSH_SNAP_BORDER = 4
 /** The least resolution the snap's map is taken to have, before the border is taken off. */

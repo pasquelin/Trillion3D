@@ -117,7 +117,7 @@ fn reflectionTopLobe(rough:f32)->ReflectionTopLobe{
  * top layer, the sharpest lobe it shows —: where the surface carries a clear coat (`lobes.coat`), the coat's own dielectric lobe on
  * its normal and roughness; elsewhere the base lobe: `reflectionTopLobe`
  * picks it, `reflectionTopRay` casts it. The lobe under a coat
- * casts no ray of its own: the coat's ray answers the coat whole and this lobe not at all, its rough light being the screen probes' or the environment's (`bilateralWgsl.ts`).
+ * casts no ray of its own: the coat's ray answers the coat whole and this lobe not at all, its rough light being the view probes' or the environment's (`bilateralWgsl.ts`).
  */
 export const REFLECTION_LOBE_RAYS_WGSL = wgslBlock(
   'REFLECTION_LOBE_RAYS_WGSL',
@@ -156,7 +156,7 @@ export const REFLECTION_TARGET_LAYERS = 2
  *  radiance of the lobe the ray serves — a bare pixel's base lobe by its share, a coated pixel's coat whole —, with the base lobe's
  *  share in its alpha; its layer 1 the share of the
  *  coat's lobe the rays leave to the rough light in its alpha, written only where the surface has a coat (the one reader, `resolvedCoatLeft`, reads it under `hasCoat`). The rough light, the environment through the base lobe
- *  both lobes share, is sampled where it is blended (`resolvedReflectionRough`), not stored; the screen probes' replaces it where they read the pixel, each lobe
+ *  both lobes share, is sampled where it is blended (`resolvedReflectionRough`), not stored; the view probes' replaces it where they read the pixel, each lobe
  *  taking the share of it its own is left (`resolvedIndirect`). The resolve weighs all of it (`resolvedWeighed`). */
 export const REFLECTION_TARGET = loadOnlyTarget(
   DEFERRED_BINDINGS.reflection,
@@ -166,17 +166,17 @@ export const REFLECTION_TARGET = loadOnlyTarget(
 )
 
 /** The reflection target's alpha where the trace's last pass traced no ray for the opaque pixel's base lobe
- *  (`bilateralWgsl.ts`): the whole of the lobe is then the rough light, which the resolve takes from the screen probes where they read the
+ *  (`bilateralWgsl.ts`): the whole of the lobe is then the rough light, which the resolve takes from the view probes where they read the
  *  pixel (`resolvedIndirect`). A pixel whose base lobe a ray answers in part
  *  writes that share, in (0, 1]: the rest is the rough light (`reflectionLeftShare`), the
- *  screen probes' or the environment's through the base lobe (`resolvedReflectionRough`); a target never written, or a pixel that reflects nothing, reads zero. The
+ *  view probes' or the environment's through the base lobe (`resolvedReflectionRough`); a target never written, or a pixel that reflects nothing, reads zero. The
  *  colour holds the rays' share of both lobes whatever the alpha. */
 const REFLECTION_PROBES_LEFT = -1
 export const REFLECTION_PROBES_LEFT_WGSL = wgslBlock(
   'REFLECTION_PROBES_LEFT_WGSL',
   [],
   `const REFLECTION_PROBES_LEFT:f32=${wgslF32(REFLECTION_PROBES_LEFT)};
-/** The share of a pixel's base lobe left to the screen probes, from the alpha \`alpha\` of its texel: all of it where flagged, what a
+/** The share of a pixel's base lobe left to the view probes, from the alpha \`alpha\` of its texel: all of it where flagged, what a
  *  ray did not answer where the texel holds the share that did, none where it holds none. */
 fn reflectionLeftShare(alpha:f32)->f32{
  if(alpha==REFLECTION_PROBES_LEFT){return 1.0;}
@@ -187,7 +187,7 @@ fn reflectionLeftShare(alpha:f32)->f32{
 /**
  * THE OPAQUE RESOLVE'S REFLECTION WORDS over the local light a pass reads (`local`, a block that defines
  * `resolvedLocalLight(sky, N, V, rough)`): the environment the last pass wrote, the sky, which the local light
- * (`NO_LOCAL_LIGHT_WGSL`: none; the reflection captures', `capturedLocalLightWgsl`) lays itself over before the lobes are weighed.
+ * (`NO_LOCAL_LIGHT_WGSL`: none; the cube captures', `capturedLocalLightWgsl`) lays itself over before the lobes are weighed.
  */
 export const reflectionResolveWgsl = (
   local: WgslDecl,
@@ -255,7 +255,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
   )
 
   /**
-   * The same under the sky light's distance-field occlusion (`resolvedReflectionOccluded`): what the field alone answers — the
+   * The same under the sky light's field-sky occlusion (`resolvedReflectionOccluded`): what the field alone answers — the
    * environment through the base lobe (`reflectionEnvironment`, the sky light's cube) — is the sky light's specular light, which the bent normal
    * occludes (`skySpecular`, and `skyAdd` the occlusion's tint times what it lost, weighed on the pixel's reflectance as the
    * light it stands for, `reflectionWeight`); what the screen and the trace of the scene answered, hits of the
@@ -285,12 +285,12 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
 
   /**
    * The bounce program's indirect light at the pixel `coord` (`resolvedIndirect`): its bounce and its reflection, a column
-   * each. The bounce is the screen probes' light where they read the pixel (`screenDiffuse`), none where they gather light and did not read it, and
-   * the sky light's (`bounceLighting`) under the screen probes' occlusion alone (`screenShortRange`) where the level gathers none or they did not run. The reflection is the
+   * each. The bounce is the view probes' light where they read the pixel (`screenDiffuse`), none where they gather light and did not read it, and
+   * the sky light's (`bounceLighting`) under the view probes' occlusion alone (`screenShortRange`) where the level gathers none or they did not run. The reflection is the
    * reference's composition of a pixel's specular light: what the rays answer of its lobes (`resolvedReflectionTexel`, the
    * trace's, whole under a roughness of 0.3 and none past 0.4, `reflectionTraceShare`, for a bare lobe; the whole of a clear coat's and none of the base lobe's under it), plus the rest of each lobe
    * (`reflectionLeftShare` for the base lobe, `resolvedCoatLeft` for the coat: the whole of the base
-   * lobe where flagged `REFLECTION_PROBES_LEFT`, no ray being traced for it) times the one rough light the lobes share — the screen probes' where they
+   * lobe where flagged `REFLECTION_PROBES_LEFT`, no ray being traced for it) times the one rough light the lobes share — the view probes' where they
    * read the pixel (`screenRoughAt`, four points of its lobe in their radiance) under the specular occlusion their bent normal gives
    * (`screenSpecularOcclusion`); the
    * environment the last pass wrote (`resolvedReflectionRough`) where they gather none (`screenOcclusionOnly`) — none at all where they gather and left the pixel unread, as the diffuse —, and, where the probes hold the sky (a sky light shines), the
@@ -316,15 +316,15 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
      : `let traced=resolvedReflectionTexel(coord);
  let coatLeft=resolvedCoatLeft(coord);
  `
- }// The pixel the screen probes read takes their light; where they left none it has none while they gather light, as in the reference, and the
+ }// The pixel the view probes read takes their light; where they left none it has none while they gather light, as in the reference, and the
  // sky light's, under their occlusion alone (screenShortRange), where the level gathers none or they did not run (screenOcclusionOnly).
  let seen=screenIndirectAt(coord);
  let screened=screenLights(seen);
  // A cloth's fuzz joins its diffuse colour (\`clothDiffuse\`); the multi-bounce occlusion reads the base colour \`rgb\`.
  let colour=${diffuseView ? 'indirectDiffuseColour' : 'clothDiffuse'}(rgb,metal);
  var diffuse=vec3f(0.0);
- // The material's occlusion is the screen probes' integration's (\`spDiffuse\`): it is not taken again here.
- if(screened){diffuse=screenDiffuse(rgb,colour,seen,foliage)+lambertDiffuse(colour.rgb,colour.w,screenShortRangeGiAt(coord),1.0);}
+ // The material's occlusion is the view probes' integration's (\`spDiffuse\`): it is not taken again here.
+ if(screened){diffuse=screenDiffuse(rgb,colour,seen,foliage)+lambertDiffuse(colour.rgb,colour.w,screenNearBounceAt(coord),1.0);}
  else if(screenOcclusionOnly()){diffuse=bounceLighting(colour.rgb,colour.w,N,P,ao)*screenShortRange(rgb,seen,foliage);}
  ${
    diffuseView
@@ -336,7 +336,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
   return mat2x3f(diffuse,resolvedWeighed(traced.rgb,vec3f(0.0),vec3f(0.0),rgb,metal,rough,N,V));
  }
  // No ray answered a share of this pixel's lobes: the rest is their one rough light, the environment the last pass wrote beside the rays' answer,
- // and the screen probes' where they read the pixel, which holds the sky where a sky light shines, so the environment's sky gives way to it.
+ // and the view probes' where they read the pixel, which holds the sky where a sky light shines, so the environment's sky gives way to it.
  var light=vec3f(0.0);
  // The environment is sampled where it is the rough light: not under the probes' where a sky light shines.
  if(!(screened&&skyLit())){light=resolvedReflectionRough(N,V,rough)*ambientSpecularOcclusion(occluded,N,V,rough);}

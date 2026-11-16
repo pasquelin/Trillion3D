@@ -41,7 +41,7 @@ const LOADING_CELLS: readonly [number, number] = INT32_RANGE
  *  wherever the view reaches, objects in no HLOD layer within their main grid's range, and none
  *  with the HLOD actors off — `packages/sdk-browser/src/geometry/partition/source.ts`), and the
  *  camera a streaming source, as the reference's player controller is by default
- *  (`bEnableStreamingSource`): off, the cells stream around the page's sources alone
+ *: off, the cells stream around the page's sources alone
  *  (`packages/sdk-browser/src/geometry/partition/sourceSet.ts`).
  *  The HLOD warm-up: on, 5 frames, the geometry asked, the textures asked at twice the size
  *  covered, 2048 texels at most. */

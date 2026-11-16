@@ -1,4 +1,4 @@
-// The check and the cost of a graph that calls material functions (`graphCode.ts`): a refusal inside
+// The check and the cost of a graph that calls material parts (`graphCode.ts`): a refusal inside
 // a function is listed under its call node, a check is compiled every time it is asked
 // (`compileOnce.ts`), and a function's operations are the caller's once flattened.
 import test from 'node:test'

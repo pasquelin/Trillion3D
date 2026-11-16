@@ -2,8 +2,8 @@
 
 The reference's far-shadow test (`TestPrimitiveFarCascadeConditions`) drops far non-cluster
 subjects. Every engine caster is clusters (`lighting/shadows/casters/casterFeed.ts`), so the maps take
-each at any distance (the candidate kernel `vsmRenderCandidates`,
-`vsm/render/renderCandidatesWgsl.ts`, and the cull `vsmRenderCull` read no far-shadow distance).
+each at any distance (the candidate kernel `pagedShadowRenderCandidates`,
+`pagedShadow/render/renderCandidatesWgsl.ts`, and the cull `pagedShadowRenderCull` read no far-shadow distance).
 `farShadowCulling` decides whether a sun has a near edge and the distance-field cascade after it;
 the reference's test has no switch.
 
@@ -19,11 +19,11 @@ record (`farShadowEdge`, 0 for none; a local light's is 0).
 ## The cache
 
 A sun's eight `LIGHT_SHADOW_FIELDS` (distance, cascades, distance-field cascade's) are
-in its clipmap's cache key (`modules/shadows/vsm/lightCache.ts`): changing one redraws the sun. The
+in its clipmap's cache key (`modules/shadows/pagedShadow/lightCache.ts`): changing one redraws the sun. The
 edge is not in it; cached pages are kept when the view's `shadowDistanceScale` etc. change it.
 
 A cache entry is keyed by light id, view and shadow type (0 regular maps, 1 a sun's first-person
-clipmap) as one structural key (`vsmCacheKey`). The first-person clipmap keeps its sun's id and lives
+clipmap) as one structural key (`pagedShadowCacheKey`). The first-person clipmap keeps its sun's id and lives
 as long as the sun. A placement parked or taken away goes back to static in the mobility state
 (`park`, called by `flipWorld`): not moving, never moved, pose kept; a placement that takes its row
 later starts as new.
@@ -33,7 +33,7 @@ later starts as new.
 A level that keeps pages redraws its dynamic layer
 each frame. With `shadowClipmapCullDynamicTightly` (true) its projection record carries
 `dynamicDepthCullRange`: near limit the clip depth of the point `cullingEnd` along the light
-(level radius less the clipmap's resolution bias), far limit the largest float; `vsmRenderCullView`
+(level radius less the clipmap's resolution bias), far limit the largest float; `pagedShadowRenderCullView`
 reads both for casters not in the static layer; a non-clipmap map keeps `0` and the largest float. A
 clipmap that keeps no page (`shadowForceInvalidateDirectional`, false; the first-person clipmap
 always) is drawn uncached, its depth range cut from `depthRadius` (near) to `cullingEnd` (far).
@@ -41,7 +41,7 @@ always) is drawn uncached, its depth range cut from `depthRadius` (near) to `cul
 ## The width a sun's clipmap is sized for
 
 `shadowClipmapMinCameraViewportWidth` (0, 0 to 16384
-pixels) floors the drawn width the clipmap sizes texels for (`VsmViewport.minScreenWidth`,
+pixels) floors the drawn width the clipmap sizes texels for (`PagedShadowViewport.minScreenWidth`,
 `planMaps`); 0 floors nothing. Local lights read the drawn size alone.
 
 ```ts
@@ -53,7 +53,7 @@ world.shadows = { shadowClipmapMinCameraViewportWidth: 1920 } // a lowered rende
 A point, spot or rectangle light too small on screen or past
 its distance is left out (shadow maps and lighting). The rule (`lightDrawn`,
 `lighting/lightDrawRange.ts`, `SceneLightStore.draw`) is decided per light and view on the CPU in one
-bit of the light's record; `vsmLightSeen` asks the rule itself. Bounding sphere (`coneSphereAlong`, `coneSphereRadius` for a spot): range ball at the position for a
+bit of the light's record; `pagedShadowLightSeen` asks the rule itself. Bounding sphere (`coneSphereAlong`, `coneSphereRadius` for a spot): range ball at the position for a
 point or rectangle; for a spot, the sphere holding its cone, centred along the axis:
 `range * cos(outer)` along, radius `range * sin(outer)` for a cone wider than 45 degrees, else radius
 `range / (2 * cos(outer))`, centred that far. A light of bounding radius `W` metres, centre at
@@ -143,49 +143,49 @@ world.cut = {
 View settings at the reference default.
 
 - `shadowCache` (true): off, every light is drawn uncached each frame, distant lights never kept, the
-  pool has no static layer (`VsmLayout.cacheEnabled`); a change makes the set again (`heldVsm`). A
-  still view is held all the same: a map that keeps no page (`VsmLightCache.keepsNothing`: the cache
+  pool has no static layer (`PagedShadowLayout.cacheEnabled`); a change makes the set again (`heldPagedShadow`). A
+  still view is held all the same: a map that keeps no page (`PagedShadowLightCache.keepsNothing`: the cache
   off, a sun's first-person clipmap, `shadowPrefilteredDistant`, the forced invalidations) is drawn
   uncached each frame for its own image, no cause of the maps' settle, its pages counted apart
-  (`VSM_COUNT_CLEARED_UNCACHED`).
+  (`PAGED_SHADOW_COUNT_CLEARED_UNCACHED`).
 - `shadowForceInvalidateLocal` (0): local lights uncached each frame; 1 those not distant, 2 all
-  (`addVsmLocalLightShadow`).
+  (`addPagedShadowLocalLightShadow`).
 - `shadowCacheAllocateViaLru` (true): pool order is empty pages, then the page wanted longest ago;
   off, `poolSlotRank` ranks pages not wanted this frame alike: empty first, then highest pool index
-  (`poolPage`, `VsmPmParams.lruAllocation`).
+  (`poolPage`, `PagedShadowPmParams.lruAllocation`).
 - `shadowForceFullPageClears` (false): clears a stale page's layers regardless of the cleared bits
-  (`VsmPmParams.fullClears`, `vsmListClears`).
+  (`PagedShadowPmParams.fullClears`, `pagedShadowListClears`).
 - A skinned or morphed placement is cached as dynamic while it deforms.
 - `shadowUseReceiverMaskDirectional` (true), `shadowUseReceiverMaskLocal` (false): the light's maps
-  get the receiver cover (`VSM_MAP_COVERAGE`, `VsmLightCache.useCover`): a page is drawn only for the
+  get the receiver cover (`PAGED_SHADOW_MAP_COVERAGE`, `PagedShadowLightCache.useCover`): a page is drawn only for the
   receivers its mask holds, its dynamic layer redrawn each frame; a change redraws the light's pages;
   the sun's depth cut by `shadowClipmapCullDynamicTightly` applies only while its cover is on. Cover
-  covers suns' maps; local setting on: every map (`VsmLayout.coverMode` `all`), set made again.
+  covers suns' maps; local setting on: every map (`PagedShadowLayout.coverMode` `all`), set made again.
 - `shadowDynamicDeallocationMode` (0, 0 to 2): what a frame at `shadowQuality` 0 does with the set
-  (`planNoShadows`). 1 frees it (`releaseEngineVsm`: pool, tables, cache). 0 and 2 keep it and drop
-  its cache (`dropEngineVsmCache`: entries invalidated, the first frame that shadows again draws
-  each light uncached; the set counts no light or map; `noteVsmIdleFrame`). 0 behaves as 2 (it frees
+  (`planNoShadows`). 1 frees it (`releaseEnginePagedShadow`: pool, tables, cache). 0 and 2 keep it and drop
+  its cache (`dropEnginePagedShadowCache`: entries invalidated, the first frame that shadows again draws
+  each light uncached; the set counts no light or map; `notePagedShadowIdleFrame`). 0 behaves as 2 (it frees
   only for a many-light shading mode, which the engine lacks): pool memory is held.
 - `shadowCacheDebugSkipDynamicPageInvalidation` (false), debugging: page management applies none of
   a cached page's invalidations (static and dynamic ones of moved casters, deferred ones, receiver
-  cover's redraw; `VsmPmParams.skipDynamicInvalidation`, `vsmKeepPages`), so a moved object leaves
+  cover's redraw; `PagedShadowPmParams.skipDynamicInvalidation`, `pagedShadowKeepPages`), so a moved object leaves
   its old shadow. A page cached whole under an allowed offset keeps its dynamic-stale mark
-  (reference too: `VirtualShadowMapPhysicalPageManagement.usf` 443, 328;
-  `bDynamicPageInvalidation`, `VirtualShadowMapArray.cpp` 3294).
+  (reference too:;
+).
 
 ## The distance-field cascade
 
 The same levels shape the cascade after them, from the near levels'
-end to `distanceFieldShadowDistance` (`sunCascades`). With virtual shadow maps it only moves the
+end to `fieldShadowDistance` (`sunCascades`). With paged shadow maps it only moves the
 far-shadow test's edge; nothing is traced on the view (no such pass, mask or setting:
-`vsmCastingLights.ts`; reference `DistanceFieldShadowing.cpp` 654-655 leaves Nanite out). With classic
+`pagedShadowCastingLights.ts`; reference leaves Nanite out). With classic
 shadow maps (`shadowVirtualEnable` off) it is traced (`modules/shadows/classic/fieldShadow/`):
 meshes culled to the frustum slice from the last cascade's end to the distance, listed by tile across
-the sun, a ray per pixel (half the image, `distanceFieldShadowFullResolution`) walked through its
+the sun, a ray per pixel (half the image, `fieldShadowFullResolution`) walked through its
 tile's meshes' fields, upsampled by depth, faded in over the last cascade's fade and out over its
-own, laid into the sun's mask by the minimum. Distance fields also shade the surface cache's cards:
+own, laid into the sun's mask by the minimum. Distance fields also shade the surface atlas's imprints:
 per sun with shadows, casting meshes (clusters too) are listed by tile of a shadow space across the
-sun over the cards' cube (`lighting/surfaceCache/lighting/meshShadow.ts`); the cards' direct light
+sun over the imprints' cube (`lighting/surfaceAtlas/lighting/meshShadow.ts`); the imprints' direct light
 traces through the tile's meshes. Meshes are tracked beside the cut's roots
 (`lighting/distanceField/objectTracker.ts`): placements of compiled meshes with a field, and the
 fields of the world DAG's HLOD cells (`lighting/distanceField/hlodObjects.ts`: a stand-in per cell
@@ -194,20 +194,20 @@ the compiler for them). No far level is drawn, so a light has none to ask for. S
 (`packages/sdk-core/src/contracts/shadowOptions.ts`, `sunShadowOptions.ts`); growth, overlap's tenth
 and the 512 m are the light's (`packages/sdk-core/src/contracts/lightShadowOptions.ts`).
 
-The cards' lists (`lighting/distanceField/shadow/frame.ts`, reference order) run before the surface
-cache's lighting. Per sun: meshes culled to the volume's hull (cube and silhouette edges extruded
+The imprints' lists (`lighting/distanceField/shadow/frame.ts`, reference order) run before the surface
+atlas's lighting. Per sun: meshes culled to the volume's hull (cube and silhouette edges extruded
 along the light, at most 12 planes); boxes drawn onto the tile grid across the light to count meshes
 per tile, offsets summed, drawn again to write the lists; count and offsets only where lists are
-compacted (`distanceFieldShadowCompactTiles`, on; off, each tile has its own place and a tile past it
+compacted (`fieldShadowCompactTiles`, on; off, each tile has its own place and a tile past it
 loses meshes).
 
 ## The shadow space
 
-The cards' cube is held in a sphere: light's right and up over the radius
+The imprints' cube is held in a sphere: light's right and up over the radius
 rounded up to a centimetre, depth over twice the greater of that radius and 5000 cm. The tile grid (a
 radius over the tile's size and one, at most 256 tiles across, a multiple of 64) and the boxes'
 growth read the sphere's own radius. The origin snaps across the light to a world-fixed grid, 4
-texels of a map of `distanceFieldShadowSnapResolution` texels (2048, less 4 each side) a step.
+texels of a map of `fieldShadowSnapResolution` texels (2048, less 4 each side) a step.
 
 A caster outside its object's draw distances (`drawDistance`,
 [ENGINE.md](../engine/webgpu-page-raster.md#webgpu-page-raster)) is left out by the same kernel,

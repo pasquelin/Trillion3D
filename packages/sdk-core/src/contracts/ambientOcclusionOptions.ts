@@ -33,8 +33,8 @@ import {
  * Where it applies. The texture occludes what the base pass left in the picture and the sky light's
  * diffuse, the light that comes from all round and from nowhere in particular; never the declared lights,
  * which have their own shadows. It runs only where no diffuse global illumination is on (the bounce
- * off): with it on, the probes carry their own short-range occlusion (`screenProbeShortRangeOcclusion`),
- * and the two never meet, unless `ambientOcclusionWithScreenProbes` is on and that occlusion is off, when it
+ * off): with it on, the probes carry their own near occlusion (`viewProbeNearOcclusion`),
+ * and the two never meet, unless `ambientOcclusionWithViewProbes` is on and that occlusion is off, when it
  * occludes the probes' light and nothing else (`ambientOcclusionMode`).
  *
  * The four settings the quality levels write (the resolutions, the ceiling, the climb and the radius scale) default to the row of
@@ -75,8 +75,8 @@ const CM = CENTIMETRES_PER_METRE
  * - `ambientOcclusionMipLevelFactor` (0.4): how fast the samples move to the coarser levels of the depth
  *   pyramid along the search; 0 always reads the finest;
  * - `ambientOcclusionRadiusScale` (1): a scale on the radius;
- * - `ambientOcclusionWithScreenProbes` (off): occlude the screen probes' light too, when their own
- *   short-range occlusion is off;
+ * - `ambientOcclusionWithViewProbes` (off): occlude the view probes' light too, when their own
+ *   near occlusion is off;
  * - `ambientOcclusionCompute` (0), 0 to 3: how the pass is made, 0 the pixel passes of the quality's resolutions; 1 to 3 the single
  *   compute pass — one resolution, the normals the depth gives, no blur among a quad of pixels —, 2 and 3 naming an
  *   asynchronous queue that the device lacks, so that all three make the same pass;
@@ -148,10 +148,10 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** A scale on the radius, from 0.1 to 15. Takes a number from 0.1 to 15. @defaultValue 1 */
     ambientOcclusionRadiusScale: number('ambientOcclusionRadiusScale', 1, [0.1, 15]),
     /** Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes
-     *  and the screen probes), occluding their light: it applies only when the screen probes' own
-     *  short-range occlusion (screenProbeShortRangeOcclusion) is off; false by default, the probes'
+     *  and the view probes), occluding their light: it applies only when the view probes' own
+     *  near occlusion (viewProbeNearOcclusion) is off; false by default, the probes'
      *  occlusion alone is used. @defaultValue false */
-    ambientOcclusionWithScreenProbes: flag('ambientOcclusionWithScreenProbes', false),
+    ambientOcclusionWithViewProbes: flag('ambientOcclusionWithViewProbes', false),
     /** How the disc search is made, from 0 to 3: 0 the pixel passes of the quality's resolutions
      *  (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the
      *  normals the depth gives rather than the surfaces' own and blurs nothing among a quad of
@@ -236,7 +236,7 @@ export interface AmbientOcclusionSettings {
   /** The resolutions searched, 0 to 3, and the samples' count and shape, 0 to 4 (`shaderQuality`). */
   levels: number
   shaderQuality: number
-  withScreenProbes: boolean
+  withViewProbes: boolean
   /** The method that finds the occlusion, and the horizon search's own numbers (`./ambientOcclusionHorizon.ts`). */
   method: AmbientOcclusionMethod
   horizon: HorizonSettings
@@ -305,7 +305,7 @@ export function resolveAmbientOcclusion(values: AmbientOcclusionValues): Ambient
     quality,
     levels,
     shaderQuality: ambientOcclusionShaderQuality(quality),
-    withScreenProbes: values.ambientOcclusionWithScreenProbes,
+    withViewProbes: values.ambientOcclusionWithViewProbes,
     method: values.ambientOcclusionMethod,
     horizon: resolveHorizon(values),
     rayTraced: resolveRayTracedAmbientOcclusion(values),
@@ -319,7 +319,7 @@ export function resolveAmbientOcclusion(values: AmbientOcclusionValues): Ambient
 export type AmbientOcclusionMode = 'none' | 'scene' | 'probes'
 
 /** What an image knows of its indirect light: whether the diffuse global illumination is on for it (the bounce asked: the
- *  world's probes, and the screen probes over them, then light the pixels), and the setting `screenProbeShortRangeOcclusion` as
+ *  world's probes, and the view probes over them, then light the pixels), and the setting `viewProbeNearOcclusion` as
  *  written (the occlusion's strength read apart). */
 export interface IndirectLightState {
   bounce: boolean
@@ -328,14 +328,14 @@ export interface IndirectLightState {
 
 /**
  * Where, and whether, the image draws the occlusion. With no diffuse global illumination (the bounce off, as the lowest
- * quality level has it) it is drawn for the scene. With it on, at whatever level of the screen probes — the ones that read
- * the world's probes under their short-range occlusion, and a level of none, included — the probes' own occlusion is the one
- * there, and this is drawn only when the host asks for it (`withScreenProbes`) and that one is off, and then it occludes
+ * quality level has it) it is drawn for the scene. With it on, at whatever level of the view probes — the ones that read
+ * the world's probes under their near occlusion, and a level of none, included — the probes' own occlusion is the one
+ * there, and this is drawn only when the host asks for it (`withViewProbes`) and that one is off, and then it occludes
  * their light alone. Nothing is drawn when the settings draw nothing (`AmbientOcclusionSettings.enabled`). The ray-traced occlusion
  * (`rayTraced.wanted`) is drawn whatever `enabled` says, for the scene, and only where no diffuse global illumination is on.
  */
 export function ambientOcclusionMode(
-  settings: Pick<AmbientOcclusionSettings, 'enabled' | 'withScreenProbes'> & {
+  settings: Pick<AmbientOcclusionSettings, 'enabled' | 'withViewProbes'> & {
     rayTraced?: Pick<RayTracedAmbientOcclusionSettings, 'wanted'>
   },
   { bounce, shortRange }: IndirectLightState,
@@ -343,5 +343,5 @@ export function ambientOcclusionMode(
   if (settings.rayTraced?.wanted) return bounce ? 'none' : 'scene'
   if (!settings.enabled) return 'none'
   if (!bounce) return 'scene'
-  return settings.withScreenProbes && !shortRange ? 'probes' : 'none'
+  return settings.withViewProbes && !shortRange ? 'probes' : 'none'
 }

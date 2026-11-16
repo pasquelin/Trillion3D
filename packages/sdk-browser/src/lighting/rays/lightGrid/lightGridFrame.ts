@@ -1,5 +1,5 @@
 import { viewState } from '../../../frame/backend/state/viewState.ts'
-import type { LightGridSettings } from '../../../../../sdk-core/src/contracts/hitLightingOptions.ts'
+import type { LightGridSettings } from '../../../../../sdk-core/src/contracts/hitShadingOptions.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
   computeBufferEntry,
@@ -107,7 +107,7 @@ const samePlan = (a: LightGridPlan | undefined, b: LightGridPlan) =>
 
 /**
  * THE LIGHT GRID OF A VIEW (`lightGridHolder`): the lights of the image as the grid reads them, the texture that holds the grid (header, suns, counts, lists; `lightGridLayout.ts`), the builder's inputs and what the last image
- * was built from. `prepare` gathers the lights and, when they or the settings changed since the grid was built, writes the header and asks the builder for a new grid; `encode` runs the builder in an open compute pass. Every hit lighting of the view calls `prepare` for the image (the work is done once an image: a later call of the same image answers the same texture) and `encode` before its hits are lit. The holder is the view's (`lightGridOf`), kept across resizes.
+ * was built from. `prepare` gathers the lights and, when they or the settings changed since the grid was built, writes the header and asks the builder for a new grid; `encode` runs the builder in an open compute pass. Every hit shading of the view calls `prepare` for the image (the work is done once an image: a later call of the same image answers the same texture) and `encode` before its hits are lit. The holder is the view's (`lightGridOf`), kept across resizes.
  * The grid stays as built while the lights stay as they are. Where it is not kept (a device limit, a budget or a builder still compiling refused it) the texture is a header that says every light is looped over.
  */
 function createLightGridHolder(device: GPUDevice) {
@@ -315,7 +315,7 @@ export type LightGridHolder = ReturnType<typeof createLightGridHolder>
 /** The light grid each view keeps (found by the view's key), so that it outlives the view's resizes; given back with the view (retired: this image's commands may still name it). */
 const holders = viewState<LightGridHolder>((holder) => holder.dispose())
 
-/** The view's light grid, made at the first ask; every hit lighting of the view (the reflections', the screen probes', the radiance cache's) reads this one. */
+/** The view's light grid, made at the first ask; every hit shading of the view (the reflections', the view probes', the probe cache's) reads this one. */
 export function lightGridOf(gpu: { viewKey?: object }, device: GPUDevice): LightGridHolder {
   let holder = holders.get(gpu)
   if (!holder) holders.set(gpu, (holder = createLightGridHolder(device)))

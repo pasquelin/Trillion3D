@@ -1,9 +1,9 @@
 // What the debug views' row wants (`debugViewsWanted`, `./wanted.ts`), read from a session's mode
 // and settings alone: each view by its mode or its setting as the context holds it — never the
-// copies the frame's encode refreshes (the shadow maps', the distance fields', the surface cache's),
+// copies the frame's encode refreshes (the shadow maps', the distance fields', the surface atlas's),
 // which the frame's entry and the preparation read ahead of —, none where nothing asks one — the
 // shadow maps' views of what the projection drew among them, which the renderer draws itself —,
-// and the screen probes' views read from the session's reader of their settings only where it
+// and the view probes' views read from the session's reader of their settings only where it
 // stands: the row never makes it, nor the store of their kernels. The module's views
 // (`INSTRUMENTS_MODULE.views`), which an editor's list of views follows it by, are the modes the
 // row wants alone, every other mode none.
@@ -29,23 +29,23 @@ function session(facts: Facts = {}) {
   return {
     run: { diagnostic: facts.diagnostic ?? 'beauty' },
     context: facts.context ?? {},
-    lights: stale ? { vsm: { state: { maps: { shadows: stale } } } } : {},
+    lights: stale ? { pagedShadow: { state: { maps: { shadows: stale } } } } : {},
     distanceFields: stale && { settings: stale },
-    surfaceCache: stale && { settings: stale },
+    surfaceAtlas: stale && { settings: stale },
     bounce: probes ? { screenSettings: () => ({ values: probes }) } : {},
   } as unknown as WebgpuPagesRuntime
 }
 
 test('a session that asks no view wants none, nor for the shadow maps’ views of the projection', () => {
   assert.equal(debugViewsWanted(session()), false)
-  assert.equal(debugViewsWanted(session({ diagnostic: 'virtual-shadow-map-shadow-factor' })), false)
+  assert.equal(debugViewsWanted(session({ diagnostic: 'paged-shadow-map-shadow-factor' })), false)
   assert.equal(debugViewsWanted(session({ diagnostic: 'clusters' })), false)
 })
 
 test('each view asked by its mode is wanted', () => {
   for (const diagnostic of [
-    'virtual-shadow-map-shadow-casters',
-    'virtual-shadow-map-clipmap-virtual-space',
+    'paged-shadow-map-shadow-casters',
+    'paged-shadow-map-clipmap-virtual-space',
     'rect-light-atlas',
     'light-profile-atlas',
   ])
@@ -56,7 +56,7 @@ test('each view asked by its setting is wanted', () => {
   for (const context of [
     { oitDebug: 2 },
     { lightGridDebug: 1 },
-    { translucencyVolumeDebug: true },
+    { translucentLightVolumeDebug: true },
     { rectLightAtlasDebug: true },
     { lightProfileAtlasDebug: true },
   ])
@@ -72,55 +72,55 @@ test('the shadow maps’ statistics are wanted by their settings, before any ima
   assert.equal(debugViewsWanted(session({ context: { shadowShowStats: 'basic' } })), false)
 })
 
-test('the global field’s, the clouds’ and the surface cache’s views are wanted by their settings or the mode, before any image', () => {
+test('the global field’s, the clouds’ and the surface atlas’s views are wanted by their settings or the mode, before any image', () => {
   for (const context of [
-    { globalDistanceFieldDebugShowStats: true },
+    { worldFieldDebugShowStats: true },
     { cloudShadowMapDebug: true },
     { cloudSkyAODebug: true },
-    { surfaceCacheViewCards: true },
-    { surfaceCacheLightingStats: 2 },
+    { surfaceAtlasViewImprints: true },
+    { surfaceAtlasLightingStats: 2 },
   ])
     assert.equal(debugViewsWanted(session({ context })), true, JSON.stringify(context))
-  assert.equal(debugViewsWanted(session({ diagnostic: 'surface-cache-scene-stats' })), true)
+  assert.equal(debugViewsWanted(session({ diagnostic: 'surface-atlas-scene-stats' })), true)
 })
 
 test('what the last image’s encode left of the settings is never read: a setting written since is', () => {
   const stale = {
     shadowShowClipmapStats: 0,
     shadowShowStats: 'clusters',
-    globalDistanceFieldDebugShowStats: true,
-    surfaceCacheViewCards: true,
+    worldFieldDebugShowStats: true,
+    surfaceAtlasViewImprints: true,
   }
   assert.equal(debugViewsWanted(session({ stale })), false, 'the settings now ask none')
   const asked = {
-    context: { surfaceCacheViewCards: true },
-    stale: { surfaceCacheViewCards: false },
+    context: { surfaceAtlasViewImprints: true },
+    stale: { surfaceAtlasViewImprints: false },
   }
   assert.equal(debugViewsWanted(session(asked)), true, 'the setting written since the last image')
 })
 
 test('the probes’ views are read from the reader of their settings where it stands, never made by the row', () => {
   assert.equal(debugViewsWanted(session({ diagnostic: 'material-properties', probes: {} })), true)
-  assert.equal(debugViewsWanted(session({ probes: { screenProbeGatherDebug: true } })), true)
+  assert.equal(debugViewsWanted(session({ probes: { viewProbeGatherDebug: true } })), true)
   assert.equal(debugViewsWanted(session({ probes: {} })), false)
 })
 
 test('where no reader of the probes’ settings stands, their views are read from the mode and the context', () => {
   for (const diagnostic of [
     'material-properties',
-    'radiance-cache-stats',
+    'probe-cache-stats',
     'scene-visualization',
-    'screen-probe-gather-debug',
+    'view-probe-gather-debug',
     'reflection-traces',
-    'radiance-cache-probes',
+    'probe-cache-probes',
   ]) {
     const bare = session({ diagnostic })
     assert.equal(debugViewsWanted(bare), true, diagnostic)
     assert.equal(bare.bounce.screenSettings, undefined, 'the reader not made')
     assert.equal(bare.bounce.screen, undefined, 'the store not made')
   }
-  assert.equal(debugViewsWanted(session({ context: { screenProbeGatherDebug: true } })), true)
-  assert.equal(debugViewsWanted(session({ context: { radianceCacheVisualize: 2 } })), true)
+  assert.equal(debugViewsWanted(session({ context: { viewProbeGatherDebug: true } })), true)
+  assert.equal(debugViewsWanted(session({ context: { probeCacheVisualize: 2 } })), true)
   assert.equal(debugViewsWanted(session()), false)
 })
 

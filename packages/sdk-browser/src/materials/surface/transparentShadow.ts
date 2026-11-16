@@ -34,15 +34,15 @@ export const castsFrosted = (s: ShadowAsker | undefined) =>
   !s?.roughnessMap &&
   !castsNothing(s)
 
-/** Whether a blended surface is drawn into the cards as an opaque one is: one that transmits. The distance fields hold it (the compiler
- *  leaves out the triangles of a surface blended by its alpha alone, `distance_field/scene.rs`), so a ray stops on it, and a card without it
+/** Whether a blended surface is drawn into the imprints as an opaque one is: one that transmits. The distance fields hold it (the compiler
+ *  leaves out the triangles of a surface blended by its alpha alone, `distance_field/scene.rs`), so a ray stops on it, and a imprint without it
  *  shows what lies behind it, at another depth: a glass tower's curtain wall read as its dark core. Water, a sky and a shadow catcher
  *  draw nothing there. Decided once at open on a page (`PageRec.carded`), as its blending is. */
-export const showsInCards = (s: ShadowAsker | undefined) =>
+export const showsInImprints = (s: ShadowAsker | undefined) =>
   (s?.transmission ?? 0) > 0 && !s?.transparent && !castsNothing(s)
 
-/** Whether the cards draw page record `rec`: an opaque one, and a blended one whose surface shows there (`PageRec.carded`). */
-export const drawsIntoCards = (rec: {
+/** Whether the imprints draw page record `rec`: an opaque one, and a blended one whose surface shows there (`PageRec.carded`). */
+export const drawsIntoImprints = (rec: {
   readonly transparent?: boolean
   readonly carded?: boolean
 }) => !rec.transparent || rec.carded === true

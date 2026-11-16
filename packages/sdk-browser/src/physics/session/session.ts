@@ -16,7 +16,7 @@ import { createSoftVertices } from '../soft/softVertices.ts'
 import { createTileStreamer } from '../tiles/tiles.ts'
 import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
-import { createPawnProbes } from '../character/pawnProbes.ts'
+import { createAvatarProbes } from '../character/avatarProbes.ts'
 import { createStepClock } from '../step/stepClock.ts'
 import { createStepHooks, type StepHooks } from '../step/stepHooks.ts'
 import { createStepReads } from '../step/stepReads.ts'
@@ -91,8 +91,8 @@ export function createPhysicsSession(
     ...{ stats: parts.stats, writer },
     characterBody: createPhysicsCharacter.bind(null, parts.character),
     ...controls,
-    // The possessed pawns' sweeps; the tree's changes heard by them, then by the controls.
-    ...createPawnProbes(parts, controls),
+    // The possessed avatars' sweeps; the tree's changes heard by them, then by the controls.
+    ...createAvatarProbes(parts, controls),
     ...createSessionFrame(parts),
   }
 }

@@ -11,7 +11,7 @@ import {
   DFAO_STAND_IN_FORMAT,
 } from './layout.ts'
 
-const LABEL = 'Trillion3D distance-field occlusion'
+const LABEL = 'Trillion3D field-sky occlusion'
 
 /** What decides the size of a view's resources: the extent of the scene's buffers, the meshes the lists have room for
  *  (rounded up to 256), and the meshes a tile has room for. */
@@ -156,9 +156,9 @@ export const ensureDfaoView = (
 ) =>
   shapeView(holder, device, !!holder.view && sameShape(holder.view.shape, shape), shape, DFAO_VIEWS)
 
-/** The distance-field occlusion's views: a view keeps a copy of the shape it is made of. */
+/** The field-sky occlusion's views: a view keeps a copy of the shape it is made of. */
 const DFAO_VIEWS: ShapeMaker<DfaoShape, DfaoView> = {
-  what: 'the distance-field occlusion',
+  what: 'the field-sky occlusion',
   bytes: dfaoViewBytes,
   make: (device, { extent, objects, perTile }, asked) =>
     makeView(device, { extent: [extent[0], extent[1]], objects, perTile }, asked),

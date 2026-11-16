@@ -31,7 +31,7 @@ export function createPageIntegrationLane() {
       url: '',
     }),
   })
-  /** `forget`: the worker lets go of every card it keeps before it reads this one. */
+  /** `forget`: the worker lets go of every imprint it keeps before it reads this one. */
   const submit = (url: string, words: number, specs: ArrayBuffer | null, forget = false) =>
     pool.submit(
       {

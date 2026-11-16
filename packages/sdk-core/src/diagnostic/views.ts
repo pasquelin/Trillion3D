@@ -1,53 +1,53 @@
-/** The diagnostic views of the heterogeneous volumes' voxel grids, each by the debug mode (1 to 9, `heterogeneousVolumesDebug`) that finds the
- *  transmittance through the grids the way it names: they replace the volumes' image while the grids are built (`heterogeneousVolumesShadowsPipeline` 1). */
-export const HETEROGENEOUS_VOLUME_GRID_VIEWS = {
+/** The diagnostic views of the density volumes' voxel grids, each by the debug mode (1 to 9, `densityVolumesDebug`) that finds the
+ *  transmittance through the grids the way it names: they replace the volumes' image while the grids are built (`densityVolumesShadowsPipeline` 1). */
+export const DENSITY_VOLUME_GRID_VIEWS = {
   /** The debug mode 1: the transmittance walked cell by cell through the voxel grids. */
-  'heterogeneous-volumes-dda-marching': 1,
+  'density-volumes-dda-marching': 1,
   /** The debug mode 2: the transmittance by samples, a voxel apart, along each ray. */
-  'heterogeneous-volumes-sample-marching': 2,
+  'density-volumes-sample-marching': 2,
   /** The debug mode 3: the samples' transmittance, each with the majorant of its cell. */
-  'heterogeneous-volumes-sample-majorant': 3,
+  'density-volumes-sample-majorant': 3,
   /** The debug mode 4: the samples' transmittance, each with the grid's greatest majorant. */
-  'heterogeneous-volumes-sample-max-majorant': 4,
+  'density-volumes-sample-max-majorant': 4,
   /** The debug mode 5: the samples' transmittance, the majorant grid's cells walked in turn. */
-  'heterogeneous-volumes-sample-majorant-dda': 5,
+  'density-volumes-sample-majorant-dda': 5,
   /** The debug mode 6: the transmittance by spectral weighted delta tracking. */
-  'heterogeneous-volumes-delta-tracking': 6,
+  'density-volumes-delta-tracking': 6,
   /** The debug mode 7: the transmittance by ratio tracking. */
-  'heterogeneous-volumes-ratio-tracking': 7,
+  'density-volumes-ratio-tracking': 7,
   /** The debug mode 8: the transmittance by spectral ratio tracking. */
-  'heterogeneous-volumes-spectral-ratio-tracking': 8,
+  'density-volumes-spectral-ratio-tracking': 8,
   /** The debug mode 9: the transmittance by delta tracking, the majorant grid's cells walked. */
-  'heterogeneous-volumes-tracking-majorant-dda': 9,
+  'density-volumes-tracking-majorant-dda': 9,
 } as const
-/** The name of a view of the heterogeneous volumes' voxel grids (`HETEROGENEOUS_VOLUME_GRID_VIEWS`),
+/** The name of a view of the density volumes' voxel grids (`DENSITY_VOLUME_GRID_VIEWS`),
  *  as `world.diagnostic.mode` takes it. */
-export type HeterogeneousVolumeGridView = keyof typeof HETEROGENEOUS_VOLUME_GRID_VIEWS
-/** The virtual shadow map views drawn from the last ray of each pixel, each by the mode id (a bit) the projection writes it with. */
-export const VIRTUAL_SHADOW_MAP_VIEWS = {
+export type DensityVolumeGridView = keyof typeof DENSITY_VOLUME_GRID_VIEWS
+/** The paged shadow map views drawn from the last ray of each pixel, each by the mode id (a bit) the projection writes it with. */
+export const PAGED_SHADOW_MAP_VIEWS = {
   /** The share of light reaching each surface, as the bit 1 of the mode id. */
-  'virtual-shadow-map-shadow-factor': 1,
+  'paged-shadow-map-shadow-factor': 1,
   /** The clipmap or mip level each ray read, as the bit 2 of the mode id. */
-  'virtual-shadow-map-clipmap-or-mip': 2,
+  'paged-shadow-map-clipmap-or-mip': 2,
   /** The virtual page each pixel reads, as the bit 4 of the mode id. */
-  'virtual-shadow-map-virtual-page': 4,
+  'paged-shadow-map-virtual-page': 4,
   /** Whether the page each pixel reads is kept from the last image, as the bit 8. */
-  'virtual-shadow-map-cached-page': 8,
+  'paged-shadow-map-cached-page': 8,
   /** The rays traced for each pixel against the most, as the bit 16 of the mode id. */
-  'virtual-shadow-map-ray-count': 16,
+  'paged-shadow-map-ray-count': 16,
   /** The distance to the occluder each pixel meets, as the bit 64 of the mode id. */
-  'virtual-shadow-map-general-debug': 64,
+  'paged-shadow-map-general-debug': 64,
   /** The page each pixel reads where its static layer was drawn, as the bit 128. */
-  'virtual-shadow-map-dirty-page': 128,
+  'paged-shadow-map-dirty-page': 128,
   /** The page each pixel reads where its static layer was invalidated, as the bit 256. */
-  'virtual-shadow-map-gpu-invalidated-page': 256,
+  'paged-shadow-map-gpu-invalidated-page': 256,
   /** The page each pixel reads where its static layer was merged, as the bit 512. */
-  'virtual-shadow-map-merged-page': 512,
+  'paged-shadow-map-merged-page': 512,
   /** How many times the shadow raster drew the texel each pixel reads, as the bit 1024. */
-  'virtual-shadow-map-overdraw': 1024,
+  'paged-shadow-map-overdraw': 1024,
 } as const
-/** The name of a view the shadow projection draws (`VIRTUAL_SHADOW_MAP_VIEWS`), as `world.diagnostic.mode` takes it. */
-export type VirtualShadowMapView = keyof typeof VIRTUAL_SHADOW_MAP_VIEWS
+/** The name of a view the shadow projection draws (`PAGED_SHADOW_MAP_VIEWS`), as `world.diagnostic.mode` takes it. */
+export type PagedShadowMapView = keyof typeof PAGED_SHADOW_MAP_VIEWS
 /** Availability describes real pipeline outputs, never synthetic overlays. */
 export type DiagnosticMode =
   | 'beauty'
@@ -78,12 +78,12 @@ export type DiagnosticMode =
   | 'taa-motion'
   | 'taa-thin'
   | 'taa-material-history'
-  | 'surface-cache-albedo'
-  | 'surface-cache-normal'
-  | 'surface-cache-depth'
-  | 'surface-cache-cards'
-  | 'surface-cache-fill'
-  | 'surface-cache-age'
+  | 'surface-atlas-albedo'
+  | 'surface-atlas-normal'
+  | 'surface-atlas-depth'
+  | 'surface-atlas-imprints'
+  | 'surface-atlas-fill'
+  | 'surface-atlas-age'
   | 'hair-light-bounds'
   | 'hair-deep-opacity-maps'
   | 'hair-macro-group-screen-rect'
@@ -95,41 +95,41 @@ export type DiagnosticMode =
   | 'sampled-lights-complexity-hair-strands'
   | 'sampled-lights-complexity-front-layer'
   | 'sampled-lights-complexity-volume'
-  | 'sampled-lights-complexity-translucency-volume'
+  | 'sampled-lights-complexity-translucent-light-volume'
   | 'subsurface-profiles'
-  | 'virtual-shadow-map-shadow-casters'
-  | 'virtual-shadow-map-clipmap-virtual-space'
-  | 'virtual-shadow-map-shadow-factor'
-  | 'virtual-shadow-map-clipmap-or-mip'
-  | 'virtual-shadow-map-virtual-page'
-  | 'virtual-shadow-map-cached-page'
-  | 'virtual-shadow-map-ray-count'
-  | 'virtual-shadow-map-general-debug'
-  | 'virtual-shadow-map-dirty-page'
-  | 'virtual-shadow-map-gpu-invalidated-page'
-  | 'virtual-shadow-map-merged-page'
-  | 'virtual-shadow-map-overdraw'
+  | 'paged-shadow-map-shadow-casters'
+  | 'paged-shadow-map-clipmap-virtual-space'
+  | 'paged-shadow-map-shadow-factor'
+  | 'paged-shadow-map-clipmap-or-mip'
+  | 'paged-shadow-map-virtual-page'
+  | 'paged-shadow-map-cached-page'
+  | 'paged-shadow-map-ray-count'
+  | 'paged-shadow-map-general-debug'
+  | 'paged-shadow-map-dirty-page'
+  | 'paged-shadow-map-gpu-invalidated-page'
+  | 'paged-shadow-map-merged-page'
+  | 'paged-shadow-map-overdraw'
   | 'rect-light-atlas'
   | 'light-profile-atlas'
-  | 'surface-cache-direct-stats'
-  | 'surface-cache-indirect-stats'
-  | 'surface-cache-direct-lighting-stats'
-  | 'surface-cache-scene-stats'
-  | 'surface-cache-primitive-groups'
-  | 'radiance-cache-stats'
-  | 'screen-probe-gather-debug'
-  | 'screen-probe-tile-stats'
-  | 'screen-probe-placement'
-  | 'screen-probe-traces'
-  | 'screen-probe-history-frames'
+  | 'surface-atlas-direct-stats'
+  | 'surface-atlas-indirect-stats'
+  | 'surface-atlas-direct-lighting-stats'
+  | 'surface-atlas-scene-stats'
+  | 'surface-atlas-primitive-groups'
+  | 'probe-cache-stats'
+  | 'view-probe-gather-debug'
+  | 'view-probe-tile-stats'
+  | 'view-probe-placement'
+  | 'view-probe-traces'
+  | 'view-probe-history-frames'
   | 'reflection-traces'
-  | 'radiance-cache-probes'
+  | 'probe-cache-probes'
   | 'scene-visualization'
   | 'material-properties'
-  | HeterogeneousVolumeGridView
+  | DensityVolumeGridView
 /** The group a view list shows a view mode in: the normal image, then what the cut drew, the
- *  materials, the light, the temporal antialiasing, the shadow maps, the surface cache, the probes,
- *  the sampled lights, the hair strands and the heterogeneous volumes. */
+ *  materials, the light, the temporal antialiasing, the shadow maps, the surface atlas, the probes,
+ *  the sampled lights, the hair strands and the density volumes. */
 export type DiagnosticGroup =
   | 'render'
   | 'geometry'
@@ -137,7 +137,7 @@ export type DiagnosticGroup =
   | 'lighting'
   | 'temporal'
   | 'shadowMaps'
-  | 'surfaceCache'
+  | 'surfaceAtlas'
   | 'probes'
   | 'sampledLights'
   | 'hair'
@@ -172,25 +172,25 @@ export interface DiagnosticCapability {
  *  @property taa-reprojection - The reprojection's restarts. @property taa-motion - The motion the
  *  temporal analysis follows. @property taa-thin - The thin geometry detection.
  *  @property taa-material-history - The responsiveness each pixel carries into the temporal analysis.
- *  @property surface-cache-albedo - The atlas of the cards' surfaces: their albedo.
- *  @property surface-cache-normal - The atlas: the normals the cards captured, in their frames.
- *  @property surface-cache-depth - The atlas: the depth of each texel in its card's box.
- *  @property surface-cache-cards - The atlas: one colour for each card.
- *  @property surface-cache-fill - The atlas: which texels hold a page, the coarsest levels apart.
- *  @property surface-cache-age - The atlas: how long ago each page was captured.
+ *  @property surface-atlas-albedo - The atlas of the imprints' surfaces: their albedo.
+ *  @property surface-atlas-normal - The atlas: the normals the imprints captured, in their frames.
+ *  @property surface-atlas-depth - The atlas: the depth of each texel in its imprint's box.
+ *  @property surface-atlas-imprints - The atlas: one colour for each imprint.
+ *  @property surface-atlas-fill - The atlas: which texels hold a page, the coarsest levels apart.
+ *  @property surface-atlas-age - The atlas: how long ago each page was captured.
  *  @property hair-light-bounds - The hair strands' deep shadows' settings and bounds over the image.
  *  @property hair-deep-opacity-maps - A deep shadow's depth and layers over the image.
  *  @property hair-macro-group-screen-rect - The pixels each macro group of strands covers.
  *  @property hair-voxels-density - The strands' count along each pixel's ray through the voxels.
- *  @property heterogeneous-volumes-dda-marching - The transmittance through the ortho and frustum voxel grids, walked cell by cell (DDA) from the camera to the opaque surface.
- *  @property heterogeneous-volumes-sample-marching - The transmittance through the ortho grid by samples, steps of a voxel along the ray of each pixel.
- *  @property heterogeneous-volumes-sample-majorant - The transmittance through the ortho grid by samples of the majorant of the cell under each step.
- *  @property heterogeneous-volumes-sample-max-majorant - The transmittance through the ortho grid by samples of the greatest majorant of the grid.
- *  @property heterogeneous-volumes-sample-majorant-dda - The transmittance through the ortho grid by samples, the cells of the majorant grid walked in turn.
- *  @property heterogeneous-volumes-delta-tracking - The transmittance through the ortho grid by spectral weighted delta tracking, one random walk a pixel.
- *  @property heterogeneous-volumes-ratio-tracking - The transmittance through the ortho grid by ratio tracking, one random walk a pixel.
- *  @property heterogeneous-volumes-spectral-ratio-tracking - The transmittance through the ortho grid by spectral ratio tracking, one random walk a pixel.
- *  @property heterogeneous-volumes-tracking-majorant-dda - The transmittance through the ortho grid by delta tracking, the cells of the majorant grid walked in turn.
+ *  @property density-volumes-dda-marching - The transmittance through the ortho and frustum voxel grids, walked cell by cell (DDA) from the camera to the opaque surface.
+ *  @property density-volumes-sample-marching - The transmittance through the ortho grid by samples, steps of a voxel along the ray of each pixel.
+ *  @property density-volumes-sample-majorant - The transmittance through the ortho grid by samples of the majorant of the cell under each step.
+ *  @property density-volumes-sample-max-majorant - The transmittance through the ortho grid by samples of the greatest majorant of the grid.
+ *  @property density-volumes-sample-majorant-dda - The transmittance through the ortho grid by samples, the cells of the majorant grid walked in turn.
+ *  @property density-volumes-delta-tracking - The transmittance through the ortho grid by spectral weighted delta tracking, one random walk a pixel.
+ *  @property density-volumes-ratio-tracking - The transmittance through the ortho grid by ratio tracking, one random walk a pixel.
+ *  @property density-volumes-spectral-ratio-tracking - The transmittance through the ortho grid by spectral ratio tracking, one random walk a pixel.
+ *  @property density-volumes-tracking-majorant-dda - The transmittance through the ortho grid by delta tracking, the cells of the majorant grid walked in turn.
  *  @property sampled-lights-overview - The shadow casters and their quality of the sampled lighting side by side.
  *  @property sampled-lights-shadow-casters - The surfaces the sampled lighting’s rays meet, one colour each.
  *  @property sampled-lights-shadow-caster-quality - Where the traced surfaces lie off the drawn ones.
@@ -198,36 +198,36 @@ export interface DiagnosticCapability {
  *  @property sampled-lights-complexity-hair-strands - The same for the hair strands.
  *  @property sampled-lights-complexity-front-layer - The same for the nearest translucent layer.
  *  @property sampled-lights-complexity-volume - The lights of the fog cell under the cursor, sorted by weight.
- *  @property sampled-lights-complexity-translucency-volume - The lights of the translucency lighting volume cell under the cursor, sorted by weight.
+ *  @property sampled-lights-complexity-translucent-light-volume - The lights of the translucent light volume cell under the cursor, sorted by weight.
  *  @property subsurface-profiles - The subsurface profile of each pixel as a coloured, lettered map.
- *  @property virtual-shadow-map-shadow-casters - The box of every placement whose casters invalidate the shadow pages, in the colour of its class, with the legend.
- *  @property virtual-shadow-map-clipmap-virtual-space - The first sun's shadow clipmap in the virtual space of its levels, over the image in grey.
- *  @property virtual-shadow-map-shadow-factor - The share of light that reaches the surface, from blue-black in shadow to yellow lit, the lights added.
- *  @property virtual-shadow-map-clipmap-or-mip - The clipmap level (a sun) or mip level (a local light) the last ray of each pixel read, one colour a level.
- *  @property virtual-shadow-map-virtual-page - The virtual page each pixel reads, one colour a page, mixed with the level and the share of light.
- *  @property virtual-shadow-map-cached-page - Whether the page each pixel reads is kept from the last image (green) or drawn again (red both layers, blue the dynamic one, yellow-green a page kept by force).
- *  @property virtual-shadow-map-ray-count - The rays the lights traced for each pixel against the most they trace, from green to red.
- *  @property virtual-shadow-map-general-debug - The distance to the occluder each pixel meets, in grey.
- *  @property virtual-shadow-map-dirty-page - The page each pixel reads: yellow-red where its static layer was drawn, green where its dynamic layer was.
- *  @property virtual-shadow-map-gpu-invalidated-page - The page each pixel reads: red where its static layer was invalidated by the casters, green where its dynamic layer was.
- *  @property virtual-shadow-map-merged-page - The page each pixel reads: red where the static layer was drawn and merged into the dynamic one, green elsewhere.
- *  @property virtual-shadow-map-overdraw - How many times the shadow raster drew a texel of the page each pixel reads, from dark to bright.
+ *  @property paged-shadow-map-shadow-casters - The box of every placement whose casters invalidate the shadow pages, in the colour of its class, with the legend.
+ *  @property paged-shadow-map-clipmap-virtual-space - The first sun's shadow clipmap in the virtual space of its levels, over the image in grey.
+ *  @property paged-shadow-map-shadow-factor - The share of light that reaches the surface, from blue-black in shadow to yellow lit, the lights added.
+ *  @property paged-shadow-map-clipmap-or-mip - The clipmap level (a sun) or mip level (a local light) the last ray of each pixel read, one colour a level.
+ *  @property paged-shadow-map-virtual-page - The virtual page each pixel reads, one colour a page, mixed with the level and the share of light.
+ *  @property paged-shadow-map-cached-page - Whether the page each pixel reads is kept from the last image (green) or drawn again (red both layers, blue the dynamic one, yellow-green a page kept by force).
+ *  @property paged-shadow-map-ray-count - The rays the lights traced for each pixel against the most they trace, from green to red.
+ *  @property paged-shadow-map-general-debug - The distance to the occluder each pixel meets, in grey.
+ *  @property paged-shadow-map-dirty-page - The page each pixel reads: yellow-red where its static layer was drawn, green where its dynamic layer was.
+ *  @property paged-shadow-map-gpu-invalidated-page - The page each pixel reads: red where its static layer was invalidated by the casters, green where its dynamic layer was.
+ *  @property paged-shadow-map-merged-page - The page each pixel reads: red where the static layer was drawn and merged into the dynamic one, green elsewhere.
+ *  @property paged-shadow-map-overdraw - How many times the shadow raster drew a texel of the page each pixel reads, from dark to bright.
  *  @property rect-light-atlas - The atlas of the pictures mapped on the rectangle lights, its slots and its figures, over the image.
  *  @property light-profile-atlas - The atlas of the light profiles, its slices and its figures, over the image.
- *  @property surface-cache-direct-stats - The table of the direct light update of the surface cache over the image: its priority histogram, its budget and the pages and tiles it lights.
- *  @property surface-cache-indirect-stats - The table of the indirect light update of the surface cache over the image.
- *  @property surface-cache-direct-lighting-stats - The lights the direct light update gathers, the atlas and update sizes, the trace method and count, and the cards and tiles it lights, over the image.
- *  @property surface-cache-scene-stats - The counts of the placements, mesh cards and cards of the surface cache over the image.
- *  @property surface-cache-primitive-groups - The box of every placement that has mesh cards, in white.
- *  @property radiance-cache-stats - The update statistics of the world's probes over the image.
- *  @property screen-probe-gather-debug - The count of the screen probes, uniform and adaptive, over the image.
- *  @property screen-probe-tile-stats - The tiles of each mode of the screen probes' integration over the image.
- *  @property screen-probe-placement - Where the screen probes stand, over the image.
- *  @property screen-probe-traces - The rays of the screen probe nearest to the cursor, over the image.
- *  @property screen-probe-history-frames - The images each pixel's screen probe history holds, its light's in red and its occlusion's in green.
+ *  @property surface-atlas-direct-stats - The table of the direct light update of the surface atlas over the image: its priority histogram, its budget and the pages and tiles it lights.
+ *  @property surface-atlas-indirect-stats - The table of the indirect light update of the surface atlas over the image.
+ *  @property surface-atlas-direct-lighting-stats - The lights the direct light update gathers, the atlas and update sizes, the trace method and count, and the imprints and tiles it lights, over the image.
+ *  @property surface-atlas-scene-stats - The counts of the placements, mesh imprints and imprints of the surface atlas over the image.
+ *  @property surface-atlas-primitive-groups - The box of every placement that has mesh imprints, in white.
+ *  @property probe-cache-stats - The update statistics of the world's probes over the image.
+ *  @property view-probe-gather-debug - The count of the view probes, uniform and adaptive, over the image.
+ *  @property view-probe-tile-stats - The tiles of each mode of the view probes' integration over the image.
+ *  @property view-probe-placement - Where the view probes stand, over the image.
+ *  @property view-probe-traces - The rays of the view probe nearest to the cursor, over the image.
+ *  @property view-probe-history-frames - The images each pixel's view probe history holds, its light's in red and its occlusion's in green.
  *  @property reflection-traces - The reflection ray of the pixel under the cursor, over the image.
- *  @property radiance-cache-probes - A sphere at every probe of the world's probes, coloured by the light it holds, over the image.
- *  @property scene-visualization - The scene seen from the camera through the surface cache's light, over the image.
+ *  @property probe-cache-probes - A sphere at every probe of the world's probes, coloured by the light it holds, over the image.
+ *  @property scene-visualization - The scene seen from the camera through the surface atlas's light, over the image.
  *  @property material-properties - The material of the pixel under the cursor, as a table of text over the image. */
 export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability>
 /**
@@ -281,16 +281,16 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   analysis, by its material — the opaque surface's and the transparents' over it, the largest —,
  *   as grey: black none (the default), a third a pixel animation (`'medium'`, or a dynamic
  *   surface), white a pixel animation whose history restarts (`'full'`).
- * @property surface-cache-albedo - The atlas the cards of the meshes are captured into, as an image
+ * @property surface-atlas-albedo - The atlas the imprints of the meshes are captured into, as an image
  *   of the whole atlas: the albedo of each texel, black where none was captured.
- * @property surface-cache-normal - The same atlas: the normal of each texel in its card's frame,
+ * @property surface-atlas-normal - The same atlas: the normal of each texel in its imprint's frame,
  *   `x` and `y` as read, black where none was captured.
- * @property surface-cache-depth - The same atlas: the depth of each texel in its card's box, white at
- *   the card's inner face, black at its outer one, magenta where none was captured.
- * @property surface-cache-cards - The same atlas: a colour for each card, black where no page is.
- * @property surface-cache-fill - The same atlas: a texel that holds a page in green where it is of a
- *   card's coarsest level, always kept, blue where it is a finer page, black where it is free.
- * @property surface-cache-age - The same atlas: the images since each page was captured, white under
+ * @property surface-atlas-depth - The same atlas: the depth of each texel in its imprint's box, white at
+ *   the imprint's inner face, black at its outer one, magenta where none was captured.
+ * @property surface-atlas-imprints - The same atlas: a colour for each imprint, black where no page is.
+ * @property surface-atlas-fill - The same atlas: a texel that holds a page in green where it is of a
+ *   imprint's coarsest level, always kept, blue where it is a finer page, black where it is free.
+ * @property surface-atlas-age - The same atlas: the images since each page was captured, white under
  *   one, from red to blue as it ages, black where no page is.
  * @property hair-light-bounds - Over the image, the settings of the strands (their components, the
  *   voxelization, the deep shadows' atlas) and, as the settings `hairDeepShadowDebugMacroBounds` and
@@ -301,16 +301,16 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  *   covers and one around all of them.
  * @property hair-voxels-density - Over the image, the strands' count along the ray of each pixel
  *   through the voxels, from green to red, or the first page that holds voxels (`hairVoxelDebugDrawPages`).
- * @property heterogeneous-volumes-dda-marching - Instead of the heterogeneous volumes, the transmittance through their voxel grids, found by walking the
- *   rays cell by cell, as grey in the alpha and the opacity left in the colour; the grids are built while `heterogeneousVolumesShadowsPipeline` is 1.
- * @property heterogeneous-volumes-sample-marching - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, a voxel apart.
- * @property heterogeneous-volumes-sample-majorant - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, each with the majorant of the cell under it.
- * @property heterogeneous-volumes-sample-max-majorant - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, each with the greatest majorant of the grid.
- * @property heterogeneous-volumes-sample-majorant-dda - As `heterogeneous-volumes-dda-marching`, the transmittance found by samples along each ray, the cells of the majorant grid walked in turn.
- * @property heterogeneous-volumes-delta-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by spectral weighted delta tracking, one random walk a pixel with the grid's greatest majorant as its step.
- * @property heterogeneous-volumes-ratio-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
- * @property heterogeneous-volumes-spectral-ratio-tracking - As `heterogeneous-volumes-dda-marching`, the transmittance found by spectral ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
- * @property heterogeneous-volumes-tracking-majorant-dda - As `heterogeneous-volumes-dda-marching`, the transmittance found by delta tracking, one random walk a pixel that walks the majorant grid cell by cell.
+ * @property density-volumes-dda-marching - Instead of the density volumes, the transmittance through their voxel grids, found by walking the
+ *   rays cell by cell, as grey in the alpha and the opacity left in the colour; the grids are built while `densityVolumesShadowsPipeline` is 1.
+ * @property density-volumes-sample-marching - As `density-volumes-dda-marching`, the transmittance found by samples along each ray, a voxel apart.
+ * @property density-volumes-sample-majorant - As `density-volumes-dda-marching`, the transmittance found by samples along each ray, each with the majorant of the cell under it.
+ * @property density-volumes-sample-max-majorant - As `density-volumes-dda-marching`, the transmittance found by samples along each ray, each with the greatest majorant of the grid.
+ * @property density-volumes-sample-majorant-dda - As `density-volumes-dda-marching`, the transmittance found by samples along each ray, the cells of the majorant grid walked in turn.
+ * @property density-volumes-delta-tracking - As `density-volumes-dda-marching`, the transmittance found by spectral weighted delta tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property density-volumes-ratio-tracking - As `density-volumes-dda-marching`, the transmittance found by ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property density-volumes-spectral-ratio-tracking - As `density-volumes-dda-marching`, the transmittance found by spectral ratio tracking, one random walk a pixel with the grid's greatest majorant as its step.
+ * @property density-volumes-tracking-majorant-dda - As `density-volumes-dda-marching`, the transmittance found by delta tracking, one random walk a pixel that walks the majorant grid cell by cell.
  * @property sampled-lights-overview - Over the image, the shadow casters and the shadow caster quality views side by side in tiles, as the numbered views 2 and 3 show them; the rest of the image as it is.
  * @property sampled-lights-shadow-casters - The surface the shadow rays of the sampled lighting meet from the eye at each pixel, one colour per object, lit by a fixed light, the sky where nothing is hit.
  * @property sampled-lights-shadow-caster-quality - Where the surface the shadow rays meet lies behind the drawn one by more than `sampledLightsVisualizeShadowCasterMissingDistance` (orange to red, a caster missing) or in front of it by more than `…PoorDistance` (blue, mismatching).
@@ -319,37 +319,37 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property sampled-lights-complexity-hair-strands - The light complexity view of the hair strands (`sampledLightsVisualizeLightComplexity` 2): not drawn yet, only the surfaces' and the nearest translucent layer's are.
  * @property sampled-lights-complexity-front-layer - The light complexity view of the nearest translucent layer (`sampledLightsVisualizeLightComplexity` 3), drawn as the surfaces' is; needs `sampledLightsFrontLayer`.
  * @property sampled-lights-complexity-volume - The light complexity view of the fog volume (`sampledLightsVisualizeLightComplexity` 4): not drawn yet, only the surfaces' and the nearest translucent layer's are.
- * @property sampled-lights-complexity-translucency-volume - The light complexity view of the translucency lighting volume (`sampledLightsVisualizeLightComplexity` 5): not drawn yet, only the surfaces' and the nearest translucent layer's are.
+ * @property sampled-lights-complexity-translucent-light-volume - The light complexity view of the translucent light volume (`sampledLightsVisualizeLightComplexity` 5): not drawn yet, only the surfaces' and the nearest translucent layer's are.
  * @property subsurface-profiles - The subsurface profile of each pixel over the middle of the image, one colour and one character per profile (the default skin buff, then red, green, blue, magenta, cyan, yellow; 100 dark green, 255 white), faded where the scattering is narrower than a pixel, with the title and the list of profiles.
- * @property virtual-shadow-map-shadow-casters - Over the image, the edges of the box of every placement the shadows keep as invalidating or that may (green static and still, red static and deforming, cyan dynamic and still, purple dynamic and moving or deforming, blue dynamic whose offset may invalidate, grey casting none), whatever lies before them, with the legend of the classes at the lower left.
- * @property virtual-shadow-map-clipmap-virtual-space - Over the image in grey, a square that shows the pages the first sun's clipmap has mapped, level by level from the finest to the coarsest, each in the colour of its address and level, zoomed so that the finest level's pages fill it; needs shadows.
- * @property virtual-shadow-map-shadow-factor - Over the image in grey, the share of each light that reaches the surface: yellow lit, dark blue in shadow, the lights added (or the one light shadowVisualizeLightName names, alone); needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-clipmap-or-mip - Over the image in grey, one colour a level: the clipmap level a sun reads at each pixel or the mip level a local light reads, mixed with the share of light; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-virtual-page - Over the image in grey, the virtual page each pixel reads in the colour of its address mixed with the colour of its level and the share of light; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-cached-page - Over the image in grey, the state of the page each pixel reads: green kept from the last image (with shadowVisualizeLightName or shadowVisualizeCachedPagesOnly), red both layers drawn again, blue the dynamic layer alone, yellow-green kept by force; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-ray-count - Over the image in grey, the rays traced at each pixel against the most the lights trace, from green (few) to red (all); needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-general-debug - Over the image in grey, the mean distance from each pixel to what shadows it, in metres over 2000 as a grey; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-dirty-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was drawn or cleared this image, green where its dynamic layer was; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-gpu-invalidated-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was invalidated by the casters that moved, green where its dynamic layer was; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-merged-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was drawn this image and merged into the dynamic one, green elsewhere; needs shadows and virtual shadow maps.
- * @property virtual-shadow-map-overdraw - Over the image in grey, how many times the shadow raster (the hardware one and the software one) drew the texel each pixel reads this image, in an inferno colour map scaled by `shadowVisualizeOverdrawScale`; needs shadows and virtual shadow maps. Choosing it makes the pool again with one more slice for the counts, so the cached pages are drawn again.
+ * @property paged-shadow-map-shadow-casters - Over the image, the edges of the box of every placement the shadows keep as invalidating or that may (green static and still, red static and deforming, cyan dynamic and still, purple dynamic and moving or deforming, blue dynamic whose offset may invalidate, grey casting none), whatever lies before them, with the legend of the classes at the lower left.
+ * @property paged-shadow-map-clipmap-virtual-space - Over the image in grey, a square that shows the pages the first sun's clipmap has mapped, level by level from the finest to the coarsest, each in the colour of its address and level, zoomed so that the finest level's pages fill it; needs shadows.
+ * @property paged-shadow-map-shadow-factor - Over the image in grey, the share of each light that reaches the surface: yellow lit, dark blue in shadow, the lights added (or the one light shadowVisualizeLightName names, alone); needs shadows and paged shadow maps.
+ * @property paged-shadow-map-clipmap-or-mip - Over the image in grey, one colour a level: the clipmap level a sun reads at each pixel or the mip level a local light reads, mixed with the share of light; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-virtual-page - Over the image in grey, the virtual page each pixel reads in the colour of its address mixed with the colour of its level and the share of light; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-cached-page - Over the image in grey, the state of the page each pixel reads: green kept from the last image (with shadowVisualizeLightName or shadowVisualizeCachedPagesOnly), red both layers drawn again, blue the dynamic layer alone, yellow-green kept by force; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-ray-count - Over the image in grey, the rays traced at each pixel against the most the lights trace, from green (few) to red (all); needs shadows and paged shadow maps.
+ * @property paged-shadow-map-general-debug - Over the image in grey, the mean distance from each pixel to what shadows it, in metres over 2000 as a grey; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-dirty-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was drawn or cleared this image, green where its dynamic layer was; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-gpu-invalidated-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was invalidated by the casters that moved, green where its dynamic layer was; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-merged-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was drawn this image and merged into the dynamic one, green elsewhere; needs shadows and paged shadow maps.
+ * @property paged-shadow-map-overdraw - Over the image in grey, how many times the shadow raster (the hardware one and the software one) drew the texel each pixel reads this image, in an inferno colour map scaled by `shadowVisualizeOverdrawScale`; needs shadows and paged shadow maps. Choosing it makes the pool again with one more slice for the counts, so the cached pages are drawn again.
  * @property rect-light-atlas - Over the image, the atlas of the pictures the rectangle lights name, drawn small at the chosen mip level (`rectLightAtlasDebugMipLevel`) with a green border round each slot in use, a red one round the horizon lines of the packing and a yellow one round the free rectangles, and its figures as text (resolution, mip levels, occupancy, pictures, source mip bias, format, the switches); the same as `rectLightAtlasDebug` shows.
  * @property light-profile-atlas - Over the image, the atlas of the light profiles drawn small as a grid of slices, a green border round each slice a profile is in and a grey one round each free slice, the profile's values in red, and its figures as text (resolution, slices used, occupancy, profiles held, the force-update switch, format); the same as `lightProfileAtlasDebug` shows.
- * @property surface-cache-direct-stats - Over the image, the table of the surface cache’s direct light update as `surfaceCacheLightingStats` 1 writes it: the tiles of each of the 16 priority buckets, the bucket the budget ends in and its tiles, the pages and the tiles the image lights; read back from the GPU a few images late.
- * @property surface-cache-indirect-stats - Over the image, the same table for the surface cache’s indirect light update (`surfaceCacheLightingStats` 2).
- * @property surface-cache-direct-lighting-stats - Over the image, the table of the surface cache’s direct light update as `surfaceCacheLightingStats` 3 writes it: the views and lights (batched with their type, standalone, whether rectangles, light functions and IES profiles are among them), the atlas and update sizes, the update factor, the trace method and count, and the cards and tiles lit; read back from the GPU a few images late.
- * @property surface-cache-scene-stats - Over the image, the count of the placements, of the mesh cards and of the cards the surface cache holds (`surfaceCacheSceneStats`).
- * @property surface-cache-primitive-groups - The box of every placement that has mesh cards, drawn in white in the world (`surfaceCacheVisualizePrimitiveGroups`).
- * @property radiance-cache-stats - Over the image, the update statistics of the world’s probes as `screenProbeRadianceCacheStats` writes them: the probes the atlas holds out of the most it can, those holding nothing yet, those not traced since the lights changed, those refused for want of a slot, those queued this image and the cells marked.
- * @property screen-probe-gather-debug - Over the image, the number of screen probes, of the uniform ones and of the adaptive ones, as `screenProbeGatherDebug` writes it.
- * @property screen-probe-tile-stats - Over the image, the tiles of the screen probes’ integration of each mode (simple, importance sampled, complete) and their total, with the legend, as `screenProbeTileDebugMode` writes it.
- * @property screen-probe-placement - Over the image, a small quad at the pixel of every screen probe, yellow for the uniform ones and magenta for the adaptive ones, as `screenProbeGatherDebugProbePlacement` 1 draws it.
- * @property screen-probe-traces - Over the image, the rays of the screen probe nearest to the cursor (to the middle of the image where none is set) as lines as long as the distance each reached, in the colour of the radiance it brought back, as `screenProbeGatherVisualizeTraces` draws them.
- * @property screen-probe-history-frames - In place of the image, raw, the images each pixel's screen probe history holds over the most it keeps (`screenProbeMaxFramesAccumulated`): its light's in red, its occlusion's in green, and blue where the young history's filter stands in for the history (either under eight images); the lighting reads the counts in place of the probes' light, the history itself left as it is; where the budget refuses the young history's words, it shows the bounced light.
+ * @property surface-atlas-direct-stats - Over the image, the table of the surface atlas’s direct light update as `surfaceAtlasLightingStats` 1 writes it: the tiles of each of the 16 priority buckets, the bucket the budget ends in and its tiles, the pages and the tiles the image lights; read back from the GPU a few images late.
+ * @property surface-atlas-indirect-stats - Over the image, the same table for the surface atlas’s indirect light update (`surfaceAtlasLightingStats` 2).
+ * @property surface-atlas-direct-lighting-stats - Over the image, the table of the surface atlas’s direct light update as `surfaceAtlasLightingStats` 3 writes it: the views and lights (batched with their type, standalone, whether rectangles, light patterns and IES profiles are among them), the atlas and update sizes, the update factor, the trace method and count, and the imprints and tiles lit; read back from the GPU a few images late.
+ * @property surface-atlas-scene-stats - Over the image, the count of the placements, of the mesh imprints and of the imprints the surface atlas holds (`surfaceAtlasSceneStats`).
+ * @property surface-atlas-primitive-groups - The box of every placement that has mesh imprints, drawn in white in the world (`surfaceAtlasVisualizePrimitiveGroups`).
+ * @property probe-cache-stats - Over the image, the update statistics of the world’s probes as `viewProbeProbeCacheStats` writes them: the probes the atlas holds out of the most it can, those holding nothing yet, those not traced since the lights changed, those refused for want of a slot, those queued this image and the cells marked.
+ * @property view-probe-gather-debug - Over the image, the number of view probes, of the uniform ones and of the adaptive ones, as `viewProbeGatherDebug` writes it.
+ * @property view-probe-tile-stats - Over the image, the tiles of the view probes’ integration of each mode (simple, importance sampled, complete) and their total, with the legend, as `viewProbeTileDebugMode` writes it.
+ * @property view-probe-placement - Over the image, a small quad at the pixel of every view probe, yellow for the uniform ones and magenta for the adaptive ones, as `viewProbeGatherDebugProbePlacement` 1 draws it.
+ * @property view-probe-traces - Over the image, the rays of the view probe nearest to the cursor (to the middle of the image where none is set) as lines as long as the distance each reached, in the colour of the radiance it brought back, as `viewProbeGatherVisualizeTraces` draws them.
+ * @property view-probe-history-frames - In place of the image, raw, the images each pixel's view probe history holds over the most it keeps (`viewProbeMaxFramesAccumulated`): its light's in red, its occlusion's in green, and blue where the young history's filter stands in for the history (either under eight images); the lighting reads the counts in place of the probes' light, the history itself left as it is; where the budget refuses the young history's words, it shows the bounced light.
  * @property reflection-traces - Over the image, the reflection ray of the pixel under the cursor (`debugCursorX`, `debugCursorY`; nothing where none is set) as a line as long as the distance it reached, in the radiance it brought back, with a yellow cross at its end and the grid texel, the distance and the radiance as text, as `reflectionVisualizeTraces` draws it.
- * @property radiance-cache-probes - Over the image, a sphere at every probe of the world’s probes, coloured by the irradiance it holds along its surface at an albedo of 0.3 (a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan), or by its radiance where the radiance cache is the indirect light, hidden by the surfaces in front of it, as `radianceCacheVisualize` draws it.
+ * @property probe-cache-probes - Over the image, a sphere at every probe of the world’s probes, coloured by the irradiance it holds along its surface at an albedo of 0.3 (a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan), or by its radiance where the probe cache is the indirect light, hidden by the surfaces in front of it, as `probeCacheVisualize` draws it.
  * @property material-properties - Over the image, a table of the material of the pixel under the cursor (`debugCursorX`, `debugCursorY`; the middle of the image where none is set): the material mode and its closure count, the ambient occlusion and top roughness, then the closure's diffuse and specular colours, roughness, anisotropy, clear coat, cloth and emission, read back from the GPU a few images late.
- * @property scene-visualization - Over the image, the scene traced from the camera through the global distance field and lit by what the surface cache holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceRadianceCache` ends the trace at the world’s probes’ coverage and reads their light past it, `visualizeToneMap` picks the colour curve, `visualizeMinTraceDistance` and `visualizeMaxTraceDistance` bound the trace (centimetres).
+ * @property scene-visualization - Over the image, the scene traced from the camera through the world field and lit by what the surface atlas holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceProbeCache` ends the trace at the world’s probes’ coverage and reads their light past it, `visualizeToneMap` picks the colour curve, `visualizeMinTraceDistance` and `visualizeMaxTraceDistance` bound the trace (centimetres).
  */
 export const DIAGNOSTICS: DiagnosticCapabilities = {
   beauty: { group: 'render', available: true, reason: 'glTF materials' },
@@ -499,37 +499,37 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The responsiveness each pixel carries into the temporal analysis, by its material, opaque or transparent, raw: black none, a third grey a pixel animation, white a pixel animation whose history restarts',
   },
-  'surface-cache-albedo': {
-    group: 'surfaceCache',
+  'surface-atlas-albedo': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The whole atlas of the cards of the meshes, its albedo layer as stored, black where no surface was captured; needs a raster of the cards plugged in to show a capture',
+      'The whole atlas of the imprints of the meshes, its albedo layer as stored, black where no surface was captured; needs a raster of the imprints plugged in to show a capture',
   },
-  'surface-cache-normal': {
-    group: 'surfaceCache',
+  'surface-atlas-normal': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      "The whole atlas, each texel's normal in its card's frame (x and y, z recovered), black where no surface was captured",
+      "The whole atlas, each texel's normal in its imprint's frame (x and y, z recovered), black where no surface was captured",
   },
-  'surface-cache-depth': {
-    group: 'surfaceCache',
+  'surface-atlas-depth': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      "The whole atlas, each texel's depth in its card's box as grey (white the inner face), magenta where no surface was captured",
+      "The whole atlas, each texel's depth in its imprint's box as grey (white the inner face), magenta where no surface was captured",
   },
-  'surface-cache-cards': {
-    group: 'surfaceCache',
+  'surface-atlas-imprints': {
+    group: 'surfaceAtlas',
     available: true,
-    reason: 'The whole atlas, one colour for each card, black where no page of the atlas is held',
+    reason: 'The whole atlas, one colour for each imprint, black where no page of the atlas is held',
   },
-  'surface-cache-fill': {
-    group: 'surfaceCache',
+  'surface-atlas-fill': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      "The whole atlas, green where a texel is of a card's coarsest level (always kept), blue of a finer page, black free",
+      "The whole atlas, green where a texel is of a imprint's coarsest level (always kept), blue of a finer page, black free",
   },
-  'surface-cache-age': {
-    group: 'surfaceCache',
+  'surface-atlas-age': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
       'The whole atlas, the images since each page was captured: white under one, red to blue as it ages, black where no page is held',
@@ -558,59 +558,59 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       "The strands' count along each pixel's ray through the voxels, green to red, or the first page that holds voxels; needs hairVoxelization",
   },
-  'heterogeneous-volumes-dda-marching': {
+  'density-volumes-dda-marching': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho and frustum voxel grids, walked cell by cell (DDA) from the camera to the opaque surface; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho and frustum voxel grids, walked cell by cell (DDA) from the camera to the opaque surface; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-sample-marching': {
+  'density-volumes-sample-marching': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by samples, steps of a voxel along the ray of each pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by samples, steps of a voxel along the ray of each pixel; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-sample-majorant': {
+  'density-volumes-sample-majorant': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by samples of the majorant of the cell under each step; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by samples of the majorant of the cell under each step; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-sample-max-majorant': {
+  'density-volumes-sample-max-majorant': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by samples of the greatest majorant of the grid; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by samples of the greatest majorant of the grid; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-sample-majorant-dda': {
+  'density-volumes-sample-majorant-dda': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by samples, the cells of the majorant grid walked in turn; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by samples, the cells of the majorant grid walked in turn; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-delta-tracking': {
+  'density-volumes-delta-tracking': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by spectral weighted delta tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by spectral weighted delta tracking, one random walk a pixel; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-ratio-tracking': {
+  'density-volumes-ratio-tracking': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by ratio tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by ratio tracking, one random walk a pixel; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-spectral-ratio-tracking': {
+  'density-volumes-spectral-ratio-tracking': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by spectral ratio tracking, one random walk a pixel; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by spectral ratio tracking, one random walk a pixel; needs a density volume and densityVolumesShadowsPipeline 1',
   },
-  'heterogeneous-volumes-tracking-majorant-dda': {
+  'density-volumes-tracking-majorant-dda': {
     group: 'volumes',
     available: true,
     reason:
-      'The transmittance through the ortho grid by delta tracking, the cells of the majorant grid walked in turn; needs a heterogeneous volume and heterogeneousVolumesShadowsPipeline 1',
+      'The transmittance through the ortho grid by delta tracking, the cells of the majorant grid walked in turn; needs a density volume and densityVolumesShadowsPipeline 1',
   },
   'sampled-lights-overview': {
     group: 'sampledLights',
@@ -654,11 +654,11 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The light complexity of the fog volume is not drawn yet: only the surfaces and the nearest translucent layer are',
   },
-  'sampled-lights-complexity-translucency-volume': {
+  'sampled-lights-complexity-translucent-light-volume': {
     group: 'sampledLights',
     available: false,
     reason:
-      'The light complexity of the translucency lighting volume is not drawn yet: only the surfaces and the nearest translucent layer are',
+      'The light complexity of the translucent light volume is not drawn yet: only the surfaces and the nearest translucent layer are',
   },
   'subsurface-profiles': {
     group: 'materials',
@@ -666,77 +666,77 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The profile of each subsurface pixel over the middle of the image, one colour and one character per profile, faded where the scattering is narrower than a pixel, with the title and the profile list; needs subsurfaceScattering',
   },
-  'virtual-shadow-map-shadow-casters': {
+  'paged-shadow-map-shadow-casters': {
     group: 'shadowMaps',
     available: true,
     reason:
       'The box of every placement whose casters invalidate the shadow pages, in the colour of its class, with the legend; needs shadows',
   },
-  'virtual-shadow-map-clipmap-virtual-space': {
+  'paged-shadow-map-clipmap-virtual-space': {
     group: 'shadowMaps',
     available: true,
     reason:
-      "The first sun's shadow clipmap in the virtual space of its levels, over the image in grey; needs shadows and virtual shadow maps",
+      "The first sun's shadow clipmap in the virtual space of its levels, over the image in grey; needs shadows and paged shadow maps",
   },
-  'virtual-shadow-map-shadow-factor': {
+  'paged-shadow-map-shadow-factor': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The share of light that reaches the surface, yellow lit and dark blue in shadow, over the image in grey; needs shadows and virtual shadow maps',
+      'The share of light that reaches the surface, yellow lit and dark blue in shadow, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-clipmap-or-mip': {
+  'paged-shadow-map-clipmap-or-mip': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The clipmap or mip level each pixel reads, one colour a level, over the image in grey; needs shadows and virtual shadow maps',
+      'The clipmap or mip level each pixel reads, one colour a level, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-virtual-page': {
+  'paged-shadow-map-virtual-page': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The virtual page each pixel reads, one colour a page, over the image in grey; needs shadows and virtual shadow maps',
+      'The virtual page each pixel reads, one colour a page, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-cached-page': {
+  'paged-shadow-map-cached-page': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The cached or invalidated state of the page each pixel reads, over the image in grey, with the legend; needs shadows and virtual shadow maps',
+      'The cached or invalidated state of the page each pixel reads, over the image in grey, with the legend; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-ray-count': {
+  'paged-shadow-map-ray-count': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The rays traced at each pixel against the most, from green to red, over the image; needs shadows and virtual shadow maps',
+      'The rays traced at each pixel against the most, from green to red, over the image; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-general-debug': {
+  'paged-shadow-map-general-debug': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The distance to the occluder of each pixel as a grey, over the image; needs shadows and virtual shadow maps',
+      'The distance to the occluder of each pixel as a grey, over the image; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-dirty-page': {
+  'paged-shadow-map-dirty-page': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The pages drawn this image, over the image in grey; needs shadows and virtual shadow maps',
+      'The pages drawn this image, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-gpu-invalidated-page': {
+  'paged-shadow-map-gpu-invalidated-page': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The pages the casters invalidated, over the image in grey; needs shadows and virtual shadow maps',
+      'The pages the casters invalidated, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-merged-page': {
+  'paged-shadow-map-merged-page': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The pages whose static layer was merged, over the image in grey; needs shadows and virtual shadow maps',
+      'The pages whose static layer was merged, over the image in grey; needs shadows and paged shadow maps',
   },
-  'virtual-shadow-map-overdraw': {
+  'paged-shadow-map-overdraw': {
     group: 'shadowMaps',
     available: true,
     reason:
-      'The times the shadow raster drew each texel, over the image in grey; needs shadows and virtual shadow maps',
+      'The times the shadow raster drew each texel, over the image in grey; needs shadows and paged shadow maps',
   },
   'rect-light-atlas': {
     group: 'lighting',
@@ -750,65 +750,65 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The atlas of the light profiles over the image, with its slices and figures; needs a light that names an iesProfile',
   },
-  'surface-cache-direct-stats': {
-    group: 'surfaceCache',
+  'surface-atlas-direct-stats': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The table of the surface cache’s direct light update over the image (histogram of the tiles by priority bucket, budget, pages and tiles lit); needs a scene whose meshes carry cards',
+      'The table of the surface atlas’s direct light update over the image (histogram of the tiles by priority bucket, budget, pages and tiles lit); needs a scene whose meshes carry imprints',
   },
-  'surface-cache-indirect-stats': {
-    group: 'surfaceCache',
+  'surface-atlas-indirect-stats': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The table of the surface cache’s indirect light update over the image; needs a scene whose meshes carry cards',
+      'The table of the surface atlas’s indirect light update over the image; needs a scene whose meshes carry imprints',
   },
-  'surface-cache-direct-lighting-stats': {
-    group: 'surfaceCache',
+  'surface-atlas-direct-lighting-stats': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The lights the surface cache’s direct light update gathers, its atlas and update sizes, trace method and count, and the cards and tiles it lights, over the image; needs a scene whose meshes carry cards',
+      'The lights the surface atlas’s direct light update gathers, its atlas and update sizes, trace method and count, and the imprints and tiles it lights, over the image; needs a scene whose meshes carry imprints',
   },
-  'surface-cache-scene-stats': {
-    group: 'surfaceCache',
+  'surface-atlas-scene-stats': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The counts of the placements, mesh cards and cards of the surface cache over the image; needs a scene whose meshes carry cards',
+      'The counts of the placements, mesh imprints and imprints of the surface atlas over the image; needs a scene whose meshes carry imprints',
   },
-  'surface-cache-primitive-groups': {
-    group: 'surfaceCache',
+  'surface-atlas-primitive-groups': {
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The box of every placement that has mesh cards, in white; needs a scene whose meshes carry cards',
+      'The box of every placement that has mesh imprints, in white; needs a scene whose meshes carry imprints',
   },
-  'radiance-cache-stats': {
+  'probe-cache-stats': {
     group: 'probes',
     available: true,
     reason:
-      'The update statistics of the world’s probes over the image (probes in the atlas, unfilled, refreshing, refused, queued, cells marked); needs screen probes with the radiance cache',
+      'The update statistics of the world’s probes over the image (probes in the atlas, unfilled, refreshing, refused, queued, cells marked); needs view probes with the probe cache',
   },
-  'screen-probe-gather-debug': {
+  'view-probe-gather-debug': {
     group: 'probes',
     available: true,
     reason:
-      'The count of the screen probes, uniform and adaptive, over the image; needs screen probes',
+      'The count of the view probes, uniform and adaptive, over the image; needs view probes',
   },
-  'screen-probe-placement': {
+  'view-probe-placement': {
     group: 'probes',
     available: true,
     reason:
-      'Where the screen probes stand, a quad at the pixel of each, over the image; needs screen probes',
+      'Where the view probes stand, a quad at the pixel of each, over the image; needs view probes',
   },
-  'screen-probe-traces': {
+  'view-probe-traces': {
     group: 'probes',
     available: true,
     reason:
-      'The rays of the screen probe nearest to the cursor, lines coloured by their radiance, over the image; needs screen probes',
+      'The rays of the view probe nearest to the cursor, lines coloured by their radiance, over the image; needs view probes',
   },
-  'screen-probe-history-frames': {
+  'view-probe-history-frames': {
     group: 'probes',
     available: true,
     reason:
-      'The images each pixel’s screen probe history holds, its light’s in red and its occlusion’s in green, blue where the young history’s filter stands in, raw; needs screen probes',
+      'The images each pixel’s view probe history holds, its light’s in red and its occlusion’s in green, blue where the young history’s filter stands in, raw; needs view probes',
   },
   'reflection-traces': {
     group: 'probes',
@@ -816,17 +816,17 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The reflection ray of the pixel under the cursor (debugCursorX, debugCursorY), a line coloured by its radiance and a cross at its end, with the distance and radiance as text, over the image; needs reflections',
   },
-  'radiance-cache-probes': {
+  'probe-cache-probes': {
     group: 'probes',
     available: true,
     reason:
       'A sphere at every probe of the world’s probes, coloured by the light it holds, over the image; needs the world’s probes',
   },
   'scene-visualization': {
-    group: 'surfaceCache',
+    group: 'surfaceAtlas',
     available: true,
     reason:
-      'The scene traced from the camera and lit by what the surface cache holds at the hit, over the image; needs the surface cache',
+      'The scene traced from the camera and lit by what the surface atlas holds at the hit, over the image; needs the surface atlas',
   },
   'material-properties': {
     group: 'materials',
@@ -834,10 +834,10 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     reason:
       'The material of the pixel under the cursor (debugCursorX, debugCursorY), a table of text over the image; needs the lit surfaces',
   },
-  'screen-probe-tile-stats': {
+  'view-probe-tile-stats': {
     group: 'probes',
     available: true,
     reason:
-      'The tiles of each mode of the screen probes’ integration over the image, with the legend; needs screen probes with the integration’s tile classification',
+      'The tiles of each mode of the view probes’ integration over the image, with the legend; needs view probes with the integration’s tile classification',
   },
 }

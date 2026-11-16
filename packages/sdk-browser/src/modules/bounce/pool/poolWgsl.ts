@@ -418,7 +418,7 @@ fn publishTable(@builtin(global_invocation_id) id:vec3u){
  * THE SLOTS' ARGUMENTS and THE QUEUE'S. `sizeSlots`: the dispatch over the slots ever given, in the buffer the kernels never bind
  * (a buffer read as arguments is not written in the same dispatch). `finishQueue`: the probes queued are counted (held to the queue), the count written into the levels' uniform
  * (`frame.y`: the probes dispatched, which the cache's kernels bound themselves by) and the arguments of the dispatches over
- * the queue written — one group a probe for the radiance cache's tiles, its filter and its levels of detail.
+ * the queue written — one group a probe for the probe cache's tiles, its filter and its levels of detail.
  */
 export const POOL_FINISH_SHADER = wgslProgram(
   `@group(0) @binding(${F.work}) var<storage,read_write> work:array<atomic<u32>>;

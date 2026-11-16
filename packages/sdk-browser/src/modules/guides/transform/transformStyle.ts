@@ -76,7 +76,7 @@ export interface TransformStyle {
 const SHAFT = 0.04,
   TIP = 0.2,
   SQUARE = 0.25
-/** The pick tolerance by default, CSS pixels: Unreal's hit proxy size (`FViewport::HitProxySize`). */
+/** The pick tolerance by default, CSS pixels: Unreal's hit proxy size. */
 const PICK_TOLERANCE = 5
 
 /** A refusal of the handles' `name`, `value` given, saying what it must be. */

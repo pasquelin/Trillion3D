@@ -1,4 +1,4 @@
-import { reflectionCaptureLayoutEntries } from '../reflectionCapture/compositeWgsl.ts'
+import { cubeCaptureLayoutEntries } from '../cubeCapture/compositeWgsl.ts'
 import {
   DEFERRED_BINDINGS,
   TOON_DATA_BINDINGS,
@@ -8,14 +8,14 @@ import {
 } from './bindings.ts'
 import { cloudShadowLayoutEntries } from '../atmosphere/cloudShadowRead.ts'
 import { skyLightReadLayoutEntries } from '../../modules/sky/read/engine.ts'
-import { lightFunctionLayoutEntry } from '../lightFunction/bindings.ts'
+import { lightPatternLayoutEntry } from '../lightPattern/bindings.ts'
 import { lightProfileLayoutEntries } from '../lightProfile/profileBindings.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { CONTRACT_SHADOW_BINDINGS } from '../direct/shadowBindings.ts'
-import { VSM_SUN_MASK_FORMAT } from '../shadows/vsm/projection/maskFormat.ts'
+import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../shadows/pagedShadow/projection/maskFormat.ts'
 import { REFLECTION_TARGET } from '../reflections/weight.ts'
-import { SCREEN_PROBE_FORMATS } from '../bounce/screen/screenProbeLayout.ts'
+import { VIEW_PROBE_FORMATS } from '../bounce/screen/viewProbeLayout.ts'
 import {
   withoutBindings,
   computeBufferEntry,
@@ -24,7 +24,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { PER_LIGHT_RECORD_BINDING_BYTES } from '../shadows/vsm/projection/perLightRecord.ts'
+import { PER_LIGHT_RECORD_BINDING_BYTES } from '../shadows/pagedShadow/projection/perLightRecord.ts'
 import { fogReadLayoutEntries } from '../fog/read.ts'
 import { FOG_PASS_BINDINGS } from '../fog/fogPassWgsl.ts'
 
@@ -62,31 +62,31 @@ const surfaceTargets = (lobes: boolean): GPUBindGroupLayoutEntry[] => [
   ...(lobes ? [PHYSICAL_LOBES_TARGET.layoutEntry()] : []),
 ]
 
-/** What a pass of direct light reads of the shadows and the light functions: the frame's suns' mask (a read-only
- *  storage texture: the lit pass has no sampled texture to spare), the light functions' atlas. */
+/** What a pass of direct light reads of the shadows and the light patterns: the frame's suns' mask (a read-only
+ *  storage texture: the lit pass has no sampled texture to spare), the light patterns' atlas. */
 const shadowEntries = (): GPUBindGroupLayoutEntry[] => [
   computeStorageTextureEntry(
-    CONTRACT_SHADOW_BINDINGS.vsmSunMask,
-    VSM_SUN_MASK_FORMAT,
+    CONTRACT_SHADOW_BINDINGS.pagedShadowSunMask,
+    PAGED_SHADOW_SUN_MASK_FORMAT,
     'read-only',
     '2d-array',
     fragment,
   ),
-  lightFunctionLayoutEntry(DEFERRED_BINDINGS.lightFunctionAtlas, fragment),
+  lightPatternLayoutEntry(DEFERRED_BINDINGS.lightPatternAtlas, fragment),
 ]
 
 /** What the local lights' pass reads of the shadows beside it: the local lights' mask, the shadowed lights'
  *  grid its lanes are found in, and the maps a light past the mask's lanes is read from
- *  (`vsmSampleMapLocal`): the shadow uniforms, page table, projection data and pool, and the projection's
+ *  (`pagedShadowSampleMapLocal`): the shadow uniforms, page table, projection data and pool, and the projection's
  *  view. */
 const localMaskEntries = (): GPUBindGroupLayoutEntry[] => [
-  computeTextureEntry(CONTRACT_SHADOW_BINDINGS.vsmMask, 'uint', '2d', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmLightGrid, 'read-only-storage', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmUniforms, 'uniform', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmPageTable, 'read-only-storage', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmProjectionData, 'read-only-storage', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmPool, 'read-only-storage', fragment),
-  computeBufferEntry(DEFERRED_BINDINGS.vsmView, 'uniform', fragment),
+  computeTextureEntry(CONTRACT_SHADOW_BINDINGS.pagedShadowMask, 'uint', '2d', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowLightGrid, 'read-only-storage', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowUniforms, 'uniform', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowPageTable, 'read-only-storage', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowProjectionData, 'read-only-storage', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowPool, 'read-only-storage', fragment),
+  computeBufferEntry(DEFERRED_BINDINGS.pagedShadowView, 'uniform', fragment),
 ]
 
 /** The screen-space ambient occlusion the image drew (`ambientOcclusion`): what a pass of lights and the passes of the surface's indirect
@@ -127,7 +127,7 @@ const contactBendEntries = (contact: boolean): GPUBindGroupLayoutEntry[] =>
       ]
     : []
 
-/** The shadows the heterogeneous volumes cast, which a pass of lights reads where its program holds their read (`ContractKey.volumeShadow`);
+/** The shadows the density volumes cast, which a pass of lights reads where its program holds their read (`ContractKey.volumeShadow`);
  *  none otherwise. */
 const volumeShadowEntry = (volume: boolean): GPUBindGroupLayoutEntry[] =>
   volume ? [computeBufferEntry(DEFERRED_BINDINGS.volumeShadow, 'read-only-storage', fragment)] : []
@@ -234,7 +234,7 @@ export const hairLayoutEntries = (
   ...cloudShadowLayoutEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, fragment),
 ]
 
-/** The per-light draw (`perLightPassWgsl.ts`): the light buffer, the light functions' atlas, the mask of the
+/** The per-light draw (`perLightPassWgsl.ts`): the light buffer, the light patterns' atlas, the mask of the
  *  light it lights (an array a layer a light), the screen's occlusion and the light's record, a uniform read at
  *  a dynamic offset. */
 export const perLightLayoutEntries = (
@@ -246,7 +246,7 @@ export const perLightLayoutEntries = (
   ...pixelEntries(),
   ...tileEntries(),
   lightsEntry(),
-  lightFunctionLayoutEntry(DEFERRED_BINDINGS.lightFunctionAtlas, fragment),
+  lightPatternLayoutEntry(DEFERRED_BINDINGS.lightPatternAtlas, fragment),
   toonTablesEntry(),
   computeTextureEntry(DEFERRED_BINDINGS.perLightMask, 'unfilterable-float', '2d-array', fragment),
   occlusionEntry(),
@@ -274,9 +274,9 @@ const cubemapEntries = (cubed: boolean): GPUBindGroupLayoutEntry[] =>
 
 /**
  * The indirect pass: the light buffer (the environment's light), the ambient occlusion, the light the
- * volumetric lightmap gives the pixels, the reflection the trace wrote, the sky light's cubes and harmonics. The bounce program adds the probe grid, its atlas
- * and what the screen probes left of the pixels' indirect light — a sampled texture of words read by
- * load —; the program that applies the sky light's distance-field occlusion adds the bent normals,
+ * baked light volume gives the pixels, the reflection the trace wrote, the sky light's cubes and harmonics. The bounce program adds the probe grid, its atlas
+ * and what the view probes left of the pixels' indirect light — a sampled texture of words read by
+ * load —; the program that applies the sky light's field-sky occlusion adds the bent normals,
  * packed in a buffer, and the uniform that describes them; the program of an image with an ambient cubemap adds the cube.
  */
 export const indirectLayoutEntries = ({
@@ -294,7 +294,7 @@ export const indirectLayoutEntries = ({
   cubed?: boolean
   capsule?: boolean
   captured?: boolean
-  /** The program lights a pixel's several closures (`ContractKey.closures`): the bounce program binds the screen probes' history of every closure beside the first's. */
+  /** The program lights a pixel's several closures (`ContractKey.closures`): the bounce program binds the view probes' history of every closure beside the first's. */
   closures?: boolean
 }): GPUBindGroupLayoutEntry[] => [
   ...pixelEntries(),
@@ -309,8 +309,8 @@ export const indirectLayoutEntries = ({
     ? [
         computeTextureEntry(DEFERRED_BINDINGS.screenIndirect, 'uint', '2d', fragment),
         computeStorageTextureEntry(
-          DEFERRED_BINDINGS.screenShortRangeGi,
-          SCREEN_PROBE_FORMATS.shortRangeGi,
+          DEFERRED_BINDINGS.screenNearBounce,
+          VIEW_PROBE_FORMATS.nearBounce,
           'read-only',
           '2d',
           fragment,
@@ -324,7 +324,7 @@ export const indirectLayoutEntries = ({
                 fragment,
               ),
               computeTextureEntry(
-                DEFERRED_BINDINGS.screenShortRangeGiClosures,
+                DEFERRED_BINDINGS.screenNearBounceClosures,
                 'unfilterable-float',
                 '2d-array',
                 fragment,
@@ -343,7 +343,7 @@ export const indirectLayoutEntries = ({
     ? [computeBufferEntry(DEFERRED_BINDINGS.capsuleIndirect, 'read-only-storage', fragment)]
     : []),
   ...cubemapEntries(cubed),
-  ...(captured ? reflectionCaptureLayoutEntries(DEFERRED_CAPTURE_BINDINGS, fragment) : []),
+  ...(captured ? cubeCaptureLayoutEntries(DEFERRED_CAPTURE_BINDINGS, fragment) : []),
   ...surfaceTargets(lobes),
 ]
 
@@ -356,7 +356,7 @@ export function fogBehindWaterLayoutEntries(localFog: boolean): GPUBindGroupLayo
 }
 
 /** The fog pass's layout: the surface's flags and the depth, the view, the light buffer, the fog's cubemap,
- *  volume, light shafts' mask, local fog volumes' lists and sampler, and the haze's volume. */
+ *  volume, light shafts' mask, fog spheres' lists and sampler, and the haze's volume. */
 export function heightFogLayoutEntries(localFog: boolean): GPUBindGroupLayoutEntry[] {
   return [
     computeTextureEntry(DEFERRED_BINDINGS.words, 'uint', '2d-array', fragment),

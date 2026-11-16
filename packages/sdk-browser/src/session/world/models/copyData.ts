@@ -34,7 +34,7 @@ export const copyRandomOf = (drawn: number) =>
   (Math.floor(drawn * COPY_RANDOM_PARTS) + 0.5) / COPY_RANDOM_PARTS
 
 /** The random number of each copy of `model`, copy `i`'s at `i`: the `i`-th of the sequence its seed
- *  starts (`seedOf`, the reference's `FRandomStream`), drawn once a seed. The seed it was given
+ * starts (`seedOf`, the reference's), drawn once a seed. The seed it was given
  *  decides: one of 0 is its address's and its rank's, the model's for its life — so a call that
  *  finds them drawn hashes nothing. */
 function randomsOf(model: ModelInstances) {
@@ -73,7 +73,7 @@ type Drawn = { readonly random: Float32Array; readonly scale: number }
 
 /** Whether copy `at` of `copies` is drawn at their density: always at 1 or more, never at 0, else
  *  where its random number is not above it, as the reference's cluster build keeps an instance
- *  (`FClusterBuilder::Init`). Both read from their record: no number handed to the rule. */
+ *. Both read from their record: no number handed to the rule. */
 const keptAt = (copies: Drawn, at: number) =>
   copies.scale >= 1 || (copies.scale > 0 && copies.random[at] <= copies.scale)
 

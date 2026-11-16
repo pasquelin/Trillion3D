@@ -22,9 +22,9 @@ import { materialFlagOf } from './vertexReadsWgsl.ts'
  * has the fragment work every fog out, its `fogVertexed` then the constant false and no lane spent on it:
  * - `fogLayer`, four lanes, where either is read: the fog a surface is seen through that does not depend on the
  *   pixel, laid from the farthest layer to the nearest — the height fog or the distance fog with the haze of the
- *   air behind it (`fogLaidFar`, `../lighting/fogCompose.ts`), the local fog volumes of the tile the vertex lies in
+ *   air behind it (`fogLaidFar`, `../lighting/fogCompose.ts`), the fog spheres of the tile the vertex lies in
  *   over them (`fogLocalVertex`), the clouds over both — for a material whose fog is per vertex (not
- *   `computeFogPerPixel`, not single-layer water, not fog-free); the fragment stage lays the fog's volume, read in
+ *   `computeFogPerPixel`, not thin water, not fog-free); the fragment stage lays the fog's volume, read in
  *   every pixel, over it (`fogVolumeOver`). For a material whose fog is per pixel, the cloud layer alone
  *   (`cloudFogOver`), which the fragment lays over the fog it works out; none for a fog-free one;
  * - `shade`, one lane, with the clouds: the share the clouds let the forward directional light through at the
@@ -96,7 +96,7 @@ fn cloudFogged(rgb:vec3f,v:VSOut)->vec3f{
 }`,
   )
 
-/** The heterogeneous volumes composited with the translucency lie between the camera and the layer: where this image made their camera map
+/** The density volumes composited with the translucency lie between the camera and the layer: where this image made their camera map
  *  (`BlendView.volumeCamera`), the fog is the volumes' radiance and transmittance over it (`hvCameraFog`, `cameraReadWgsl.ts`). */
 const VOLUME_CAMERA_FOG = wgslBlock(
   'VOLUME_CAMERA_FOG',
@@ -131,7 +131,7 @@ fn blendFog(in:VSOut)->vec4f{return blendVolumeFog(in,fogOver(in.view,uni.eye.xy
 )
 
 /** The vertex stage's fog layer: for a material that takes any fog, the fog laid per vertex (far fog and the haze,
- *  then the local fog volumes over them) where it is per vertex, the clouds over it where the material has them
+ *  then the fog spheres over them) where it is per vertex, the clouds over it where the material has them
  *  and the program reads them. */
 const layerLanes = (fog: boolean, clouds: boolean) => {
   const lay = `if(!(${fogFreeModel('m.model')})){

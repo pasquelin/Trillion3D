@@ -77,11 +77,11 @@ test('a sweep of no length is clear, and asks nothing of the physics', async () 
   assert.deepEqual([share, asked], [1, 0])
 })
 
-test('a possessed pawn’s probe passes through the body it names, not through others', async () => {
+test('a possessed avatar’s probe passes through the body it names, not through others', async () => {
   const jolt = await startModule()
   const writer = new CommandWriter()
   const filter = writer.filter(bodyCollision({ type: 'static' }), true)
-  // The pawn's own body around the origin, a wall 4 m behind.
+  // The avatar's own body around the origin, a wall 4 m behind.
   writer.add({ ...body(1, 0, 1.5, 0.5), filter })
   writer.add({ ...body(2, 0, 1, 0.5), position: [0, 1.5, 4], filter })
   standCharacter(jolt, writer.take(), [20, 0, 0])
@@ -98,11 +98,11 @@ test('a possessed pawn’s probe passes through the body it names, not through o
   assert.ok(sweep(NO_INDEX) < 0.05, 'its body stops a sweep that does not pass it')
 })
 
-test('a pawn of two bodies passes through both by its ignore set, and stops at the wall', async () => {
+test('a avatar of two bodies passes through both by its ignore set, and stops at the wall', async () => {
   const jolt = await startModule()
   const writer = new CommandWriter()
   const filter = writer.filter(bodyCollision({ type: 'static' }), true)
-  // The pawn's two bodies — around the origin, and 1.5 m behind on the arm —, a wall 4 m behind.
+  // The avatar's two bodies — around the origin, and 1.5 m behind on the arm —, a wall 4 m behind.
   writer.add({ ...body(1, 0, 1.5, 0.5), filter })
   writer.add({ ...body(2, 0, 1.5, 0.5), position: [0, 1.5, 1.5], filter })
   writer.add({ ...body(3, 0, 1, 0.5), position: [0, 1.5, 4], filter })

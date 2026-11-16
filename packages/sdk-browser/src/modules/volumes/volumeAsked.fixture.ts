@@ -1,11 +1,11 @@
-// A view's heterogeneous volumes asked their resources (`volumeResourcesOf`) on the kit's device,
+// A view's density volumes asked their resources (`volumeResourcesOf`) on the kit's device,
 // with no frame around them: volumes of one graph that reads a sparse volume, under the ids a test
 // names, once their kernels landed. For the resources' tests (`volumeResourcesAlloc.test.ts`,
 // `volumesGone.test.ts`).
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
+import type { ResolvedDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SparseVolumeEntry, SparseVolumeFrame } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
@@ -73,13 +73,13 @@ export async function askedVolumes() {
   } as unknown as WebgpuPagesRuntime
   const settings = () => 0
   const c = { held, rt, device, sparse, settings, beerFormat: 'rgba16float' as const }
-  type Placed = { volume: ResolvedHeterogeneousVolume; entry: SparseVolumeEntry; index: number }
+  type Placed = { volume: ResolvedDensityVolume; entry: SparseVolumeEntry; index: number }
   const placements = new Map<string, Placed>()
   const placedOf = (id: string) => {
     let placed = placements.get(id)
     if (!placed) {
       const volume = { id, source: 0, graph: g, lightingDownsampleFactor: 2 }
-      placed = { volume: volume as unknown as ResolvedHeterogeneousVolume, entry, index: 0 }
+      placed = { volume: volume as unknown as ResolvedDensityVolume, entry, index: 0 }
       placements.set(id, placed)
     }
     return placed

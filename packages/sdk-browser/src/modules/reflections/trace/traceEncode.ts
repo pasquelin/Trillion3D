@@ -3,7 +3,7 @@ import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import {
   REFLECTION_BILATERAL_PASS,
   REFLECTION_CLEAR_PASS,
-  REFLECTION_HIT_LIGHTING_PASS,
+  REFLECTION_HIT_SHADING_PASS,
   REFLECTION_KEEP_DEPTH_PASS,
   REFLECTION_RESOLVE_PASS,
   REFLECTION_SCENE_PASS,
@@ -25,13 +25,13 @@ import { reflectionMeshLists } from './meshes.ts'
 import { closureClassifyGroups, closureClassifyKernels, listGroups } from './closureClassify.ts'
 import { closureArgsAt } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTrace/stageLayout.ts'
-import type { RadianceCacheStage } from '../radianceCache/stage.ts'
+import type { ProbeCacheStage } from '../probeCache/stage.ts'
 import {
-  encodeHitLighting,
-  resetHitLighting,
-  type HitLightingRun,
+  encodeHitShading,
+  resetHitShading,
+  type HitShadingRun,
   type LitSide,
-} from '../hitLighting/stage.ts'
+} from '../hitShading/stage.ts'
 import { REFLECTION_HARDWARE_SCENE } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { hardwareTraceGroups } from './traceHardwareGroups.ts'
 import {
@@ -121,7 +121,7 @@ interface HardwareStage {
   /** The trace of the rays through the triangles, then `pipeline` answers from what they met. */
   hit(): GPUComputePipeline
   pipeline(): GPUComputePipeline
-  /** The format of the surface cache's final light the stage is for (`lightAtlasFormat`). */
+  /** The format of the surface atlas's final light the stage is for (`lightAtlasFormat`). */
   readonly light: LightAtlasFormat
   /** Whether the stage marks the hits to light again, the records of its hits being a word longer (`reflectionHitWords`). */
   readonly lit: boolean
@@ -134,7 +134,7 @@ interface HardwareStage {
 const PASSES = [
   { label: REFLECTION_TRACE_PASS, kernels: ['clearTracing', 'generate', 'screen'] },
   { label: REFLECTION_SCENE_PASS, kernels: ['scene'] },
-  { label: REFLECTION_HIT_LIGHTING_PASS, kernels: [] },
+  { label: REFLECTION_HIT_SHADING_PASS, kernels: [] },
   { label: REFLECTION_CLEAR_PASS, kernels: ['clear'] },
   { label: REFLECTION_RESOLVE_PASS, kernels: ['resolve'] },
   { label: REFLECTION_TEMPORAL_PASS, kernels: ['temporal'] },
@@ -231,13 +231,13 @@ function closuresTraced(
   return traced
 }
 
-/** The hit lighting's view of a closure past the first, kept while its textures stay. */
+/** The hit shading's view of a closure past the first, kept while its textures stay. */
 const litSides = new WeakMap<ClosureSide, { normals: GPUTextureView; side: LitSide }>()
 
-/** The closure sides traced this image as the hit lighting lights them, written in place each image. */
+/** The closure sides traced this image as the hit shading lights them, written in place each image. */
 const litScratch: LitSide[] = frameRecord([])
 
-/** `side` as the hit lighting lights its traces: its grids and the pixels it traces for, made
+/** `side` as the hit shading lights its traces: its grids and the pixels it traces for, made
  *  again when the side's grids are (the module's stop gave them back, `ClosureSide.releaseGrids`). */
 export function litSideOf(side: ClosureSide, inputs: Pick<TraceInputs, 'closureNormals'>): LitSide {
   const normals = inputs.closureNormals![side.closure - 1]!
@@ -340,8 +340,8 @@ interface TraceRun {
   /** The trace through the scene's triangles, where the image has one. */
   traced: TracedScene | undefined
   meshes: MeshStageRun | undefined
-  cache: RadianceCacheStage | undefined
-  lit: HitLightingRun | undefined
+  cache: ProbeCacheStage | undefined
+  lit: HitShadingRun | undefined
   closures: ClosureInputs | undefined
   /** The kernels of a closure's classification, where a closure past the first is traced (`closureClassifyKernels`). */
   classifier: ReturnType<typeof closureClassifyKernels>
@@ -374,7 +374,7 @@ function tracedSceneOf(
   return tracedScene
 }
 
-/** The hit lighting's lists emptied as the image starts them, the opaque surface's and those of the closure sides traced this image, where the image lights hits again. */
+/** The hit shading's lists emptied as the image starts them, the opaque surface's and those of the closure sides traced this image, where the image lights hits again. */
 function resetLitSides(encoder: GPUCommandEncoder, run: TraceRun) {
   const { lit, reflection, inputs } = run
   if (!lit || !run.traced) return
@@ -384,11 +384,11 @@ function resetLitSides(encoder: GPUCommandEncoder, run: TraceRun) {
   for (let k = 0; k < past.length; k++)
     litScratch[k] = litSideOf(reflection.closureSides!.sides[past[k]]!, inputs)
   if (litScratch.length !== past.length) litScratch.length = past.length
-  resetHitLighting(encoder, reflection, run.grid, lit.vertices, litScratch)
+  resetHitShading(encoder, reflection, run.grid, lit.vertices, litScratch)
 }
 
 /** The kernels `kernels` of the surface `side` over its lists `grids`: the clear of the unused tracing tiles only where its resolve reads a texel of another tile; for the
- *  opaque surface, the radiance cache's limits before the screen stage, the meshes' fields stage before the scene stage and the trace through the triangles after it. */
+ *  opaque surface, the probe cache's limits before the screen stage, the meshes' fields stage before the scene stage and the trace through the triangles after it. */
 function dispatchSurfaceKernels(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -416,7 +416,7 @@ function dispatchSurfaceKernels(
 }
 
 /** What the pass `label` runs for the surface `side`: its tiles classified over the grid of this image's blocks in the trace pass, the opaque surface's hits lit
- *  again in the hit lighting pass, its kernels `kernels`, and the opaque surface's reads of the radiance cache in the scene pass. */
+ *  again in the hit shading pass, its kernels `kernels`, and the opaque surface's reads of the probe cache in the scene pass. */
 function encodeSurface(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -433,8 +433,8 @@ function encodeSurface(
     classifyGroups(run.size, opaque ? run.block : run.frontBlock, classifying)
     pass.dispatchWorkgroups(classifying[0], classifying[1])
   }
-  if (label === REFLECTION_HIT_LIGHTING_PASS && opaque && lit && traced && inputs.rays)
-    encodeHitLighting(
+  if (label === REFLECTION_HIT_SHADING_PASS && opaque && lit && traced && inputs.rays)
+    encodeHitShading(
       pass,
       lit,
       reflection,
@@ -446,7 +446,7 @@ function encodeSurface(
       run.depthGroup,
     )
   dispatchSurfaceKernels(pass, run, kernels, side, grids)
-  // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../../../lighting/reflections/radianceCache/wgsl.ts`).
+  // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../../../lighting/reflections/probeCache/wgsl.ts`).
   if (label === REFLECTION_SCENE_PASS && opaque) run.cache?.reads(pass, grids.tracing)
 }
 
@@ -474,7 +474,7 @@ function classifyClosure(pass: GPUComputePassEncoder, run: TraceRun, side: Closu
 }
 
 /** The kernels `kernels` of the closure side of rank `at`, the opaque surface's over the closure's own groups and lists, its scene path the opaque surface's: the
- *  meshes' fields stage, the radiance cache's limits, the triangles' trace. */
+ *  meshes' fields stage, the probe cache's limits, the triangles' trace. */
 function dispatchClosureKernels(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -507,7 +507,7 @@ function dispatchClosureKernels(
 }
 
 /** What the pass `label` runs for the closure side of rank `at`: its tiles classified over its overflow tiles in the trace pass, its hits lit again in the hit
- *  lighting pass, its kernels `kernels`, and its reads of the radiance cache in the scene pass. */
+ *  shading pass, its kernels `kernels`, and its reads of the probe cache in the scene pass. */
 function encodeClosure(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -518,8 +518,8 @@ function encodeClosure(
   const { reflection, inputs, lit, traced } = run
   const side = reflection.closureSides!.sides[at]!
   if (label === REFLECTION_TRACE_PASS) classifyClosure(pass, run, side)
-  if (label === REFLECTION_HIT_LIGHTING_PASS && lit && traced && inputs.rays)
-    encodeHitLighting(
+  if (label === REFLECTION_HIT_SHADING_PASS && lit && traced && inputs.rays)
+    encodeHitShading(
       pass,
       lit,
       reflection,
@@ -535,14 +535,14 @@ function encodeClosure(
 }
 
 /** The pass `label` of the image's trace (`PASSES`) on `encoder`: opened, its kernels `kernels` run for each surface then each closure side traced, the depth
- *  kept in the last, and ended. The hit lighting pass exists only for an image that lights hits again. */
+ *  kept in the last, and ended. The hit shading pass exists only for an image that lights hits again. */
 function encodeTracePass(
   encoder: GPUCommandEncoder,
   run: TraceRun,
   label: string,
   kernels: readonly Kernel[],
 ) {
-  if (label === REFLECTION_HIT_LIGHTING_PASS && !(run.lit && run.traced && run.inputs.rays)) return
+  if (label === REFLECTION_HIT_SHADING_PASS && !(run.lit && run.traced && run.inputs.rays)) return
   const pass = encoder.beginComputePass({ label })
   // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
   pass.setBindGroup(REFLECTION_GROUP, run.depthGroup)
@@ -580,17 +580,17 @@ function copyUnwrittenClosures(encoder: GPUCommandEncoder, run: TraceRun) {
  * over the resolve tiles, and answered by the field over the clear ones. Every kernel after the
  * classification is dispatched indirectly: over a list of tiles, the scene stage over the rays missed.
  * `depthGroup` is the reflection group over the depth pyramid, `block` the blocks of pixels a grid texel
- * traces, across and down (the level's row), `frontBlock` the front layer's, `grid` the grid this image uses (`usedAxis` of them along each axis: what the buffers of the scene stage's hits and of the hit lighting are sized on), `reconstruct` whether the opaque surface's and
+ * traces, across and down (the level's row), `frontBlock` the front layer's, `grid` the grid this image uses (`usedAxis` of them along each axis: what the buffers of the scene stage's hits and of the hit shading are sized on), `reconstruct` whether the opaque surface's and
  * the front one's resolve reads the neighbours' rays. The clear of the unused tracing tiles runs only where a resolve reads
  * a texel of another tile: a surface reconstructing, or tracing for blocks larger than one pixel. With `hardware` and the scene
  * trace of the image (`inputs.rays`) the opaque surface's and the closures' scene stages are followed by the program that casts the mirror rays the
  * march listed through the scene's triangles (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`). With `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
- * rays the screen missed. With `cache` (`../radianceCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
- * within their distance read the radiance cache after the scene stage. The history's parity turns every call.
+ * rays the screen missed. With `cache` (`../probeCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
+ * within their distance read the probe cache after the scene stage. The history's parity turns every call.
  * With `closures` and the sides of the closures past the first (`TraceResources.closureSides`), each such closure is traced after the opaque surface, by the same
- * kernels over its own textures (the reference's `Reflections.cpp:1511-1823`, a classification, a trace and a resolve for each closure of the overflow region): its flags written first, over its
+ * kernels over its own textures (the reference's, a classification, a trace and a resolve for each closure of the overflow region): its flags written first, over its
  * overflow tiles (`closureFlags.ts`); its tiles classified over those overflow tiles (`closureClassify.ts`: marked, listed, classified), not over the grid; and its scene path is the opaque surface's:
- * the meshes' fields stage, the radiance cache's limits and reads, the trace through the triangles and the hit lighting, each over the closure's own lists. A closure no trace has written
+ * the meshes' fields stage, the probe cache's limits and reads, the trace through the triangles and the hit shading, each over the closure's own lists. A closure no trace has written
  * yet gets the first closure's layers (`ClosureSide.copyFirst`).
  */
 export function encodeReflectionTrace(
@@ -607,8 +607,8 @@ export function encodeReflectionTrace(
   front: boolean,
   hardware?: HardwareStage,
   meshes?: MeshStageRun,
-  cache?: RadianceCacheStage,
-  lit?: HitLightingRun,
+  cache?: ProbeCacheStage,
+  lit?: HitShadingRun,
   closures?: ClosureInputs,
 ) {
   const run = traceRun

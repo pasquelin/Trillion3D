@@ -89,8 +89,8 @@ export const readOrderIndependentTranslucencySetting = /* @__PURE__ */ contextRe
 )
 
 /** The bit of the standard translucency in `oitPassType`, and the bit of the separate one. */
-export const OIT_PASS_REGULAR = 1
-export const OIT_PASS_SEPARATE = 2
+export const OIT_PASS_MAIN = 1
+export const OIT_PASS_SPLIT = 2
 
 /** The samples a pixel keeps for a `oitMaxSampleCount` asked: rounded down to a square, so that they tile a square of texels (the side is `Math.sqrt` of it). */
 export const oitSampleCount = (asked: number) => {

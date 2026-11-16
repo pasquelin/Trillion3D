@@ -1,4 +1,4 @@
-// The heterogeneous volumes' row of the pass slots wants every image their code would draw in or
+// The density volumes' row of the pass slots wants every image their code would draw in or
 // write for (`VOLUMES_SLOT.wanted`, `./wanted.ts`): over every combination of what decides it — a
 // volume declared, the module's word, a sparse volumes file, the two switches of the settings —,
 // wherever their code, called at each of its points on a runtime that holds everything a pass draws
@@ -7,7 +7,7 @@
 // wants none where no volume is declared or the module is off: such a page fetches no byte of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSceneHeterogeneousVolumeStore } from '../../../../sdk-core/src/scene/heterogeneousVolume/store.ts'
+import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { states } from './liveShadingState.ts'
@@ -29,17 +29,17 @@ const COMBINATIONS = Array.from({ length: 1 << DIMENSIONS.length }, (_, bits) =>
 /** A runtime holding the combination `has`, and everything a pass of the volumes draws with: a
  *  device, the image's targets and the lights' buffer, so that the combination alone decides. */
 function runtimeOf(has: readonly Dimension[], file: ReturnType<typeof pendingReader>) {
-  const store = createSceneHeterogeneousVolumeStore()
+  const store = createSceneDensityVolumeStore()
   if (has.includes('volume')) store.add(SMOKE)
   const gate = createVolumesGate()
   gate.drawn = has.includes('module')
   return {
     context: {
-      sceneHeterogeneousVolumes: store,
+      sceneDensityVolumes: store,
       sparseVolumesFile: has.includes('file') ? file.reader : undefined,
       volumesGate: gate,
-      heterogeneousVolumes: has.includes('switch'),
-      heterogeneousVolumesAllowed: has.includes('allowed'),
+      densityVolumes: has.includes('switch'),
+      densityVolumesAllowed: has.includes('allowed'),
     },
     gpu: { device: {}, hdrTexture: {}, hdrView: {}, depthView: {} },
     lights: { buffer: {} },
@@ -77,7 +77,7 @@ test('the row wants every image the code draws in, and only where a volume its m
 test('the lit passes read the volumes’ shadows only where a volume its module draws, read from its file, casts them', () => {
   const file = pendingReader()
   const rt = runtimeOf(DIMENSIONS, file)
-  Object.assign(rt.context, { heterogeneousVolumesShadows: true })
+  Object.assign(rt.context, { densityVolumesShadows: true })
   assert.equal(volumeShadowsOn(rt), true)
   rt.context.volumesGate!.drawn = false
   assert.equal(volumeShadowsOn(rt), false, 'the module off: the lit program holds no read of them')

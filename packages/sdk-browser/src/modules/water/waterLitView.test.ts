@@ -1,4 +1,4 @@
-// The single-layer water under a view of the lit image (`BlendView.lightView`) shows the term the view shows of an opaque surface, by
+// The thin water under a view of the lit image (`BlendView.lightView`) shows the term the view shows of an opaque surface, by
 // the same rules (`../../lighting/direct/litViewWgsl.ts`): its fragment (`waterFragment`) run as its shipped text runs, its lights,
 // volume and sun stood in for and watched; the lit image as before.
 import test from 'node:test'

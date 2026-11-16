@@ -81,7 +81,7 @@ test('the texel read back is the stored one, bit for bit, set or skipped', () =>
 
 test('the material pass writes the bit; the resolve and the unlit view fetch through it alone', () => {
   const lit =
-    /return SurfaceOut\(vec4f\(rgb,metal\),vec4f\(N,rough\),vec4f\(emissive,select\(ao,layerCover\(m\.transmission,metal,rough\),CARD_VIEWS\)\),flag\|emissiveAoFlag\(emissive,ao\),request\);/
+    /return SurfaceOut\(vec4f\(rgb,metal\),vec4f\(N,rough\),vec4f\(emissive,select\(ao,layerCover\(m\.transmission,metal,rough\),IMPRINT_VIEWS\)\),flag\|emissiveAoFlag\(emissive,ao\),request\);/
   assert.match(SHADE_SHADER, lit)
   assert.match(SHADE_SHADER, /fn emissiveAoFlag\(/)
   const passes = litPassShaders(false)

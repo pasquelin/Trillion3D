@@ -4,7 +4,7 @@
 // share), an unknown label on no stage; a `null` duration leaves its stage unmeasured, a
 // missing sample deposits nothing.
 import type { GpuPassTimings } from '../../../packages/sdk-core/src/contracts/metrics.ts'
-import { VSM_PASS_PREFIX } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
+import { PAGED_SHADOW_PASS_PREFIX } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { CPU_STEP_STAGES } from '../../../packages/sdk-browser/src/diagnostic/time/stage/cpuStepTable.ts'
 
 /** Deposits `ms` onto the stage named `stage`. */
@@ -24,9 +24,9 @@ const STAGE_OF: Record<string, string> = {
   'Trillion3D HDR composition + present': 'present',
 }
 
-// Every virtual shadow map pass is timed with the Shadows stage: the engine's own prefix.
+// Every paged shadow map pass is timed with the Shadows stage: the engine's own prefix.
 const stageOf = (name: string) =>
-  STAGE_OF[name] ?? (name.startsWith(VSM_PASS_PREFIX) ? 'shadows' : undefined)
+  STAGE_OF[name] ?? (name.startsWith(PAGED_SHADOW_PASS_PREFIX) ? 'shadows' : undefined)
 
 export function referenceAddCpuSteps(row: ArrayLike<number>, add: StageNameAdd) {
   for (let i = 0; i < CPU_STEP_STAGES.length; i++) {

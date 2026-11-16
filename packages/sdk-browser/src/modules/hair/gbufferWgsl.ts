@@ -18,12 +18,12 @@ import {
   HAIR_NODE_OFFSET_MASK,
   HAIR_ONLY_DEPTH_FORMAT,
   HAIR_TILE_LISTS,
-  HAIR_TILE_SIZE,
+  HAIR_TILE_EDGE,
 } from './visibilityMath.ts'
 import { HAIR_DEPTH_BIAS } from './depthBias.ts'
 
 /** What the passes after the material read of a pixel's samples: the nearest depth (reverse-Z, the
- *  greatest), the lighting channels any of them is in (the union of their masks), and whether any of them
+ *  greatest), the light groups any of them is in (the union of their masks), and whether any of them
  *  casts a contact shadow or lights the scene behind it. The host
  *  declares `nodeIndex` (the descriptors) and `nodeData` (the materials). */
 const EXTRACT_WGSL = wgslBlock(
@@ -47,7 +47,7 @@ fn extractSample(pixel:vec2u)->Extracted{
 }`,
 )
 
-const TILE_ENTRY = `@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1)`
+const TILE_ENTRY = `@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1)`
 const TILE_BUILTINS =
   '@builtin(workgroup_id) block:vec3u,@builtin(num_workgroups) blocks:vec3u,@builtin(local_invocation_id) local:vec3u'
 
@@ -59,7 +59,7 @@ const TILE_BUILTINS =
  * COVERAGE: a pixel whose coverage is whole (the strands cover it to the threshold) and whose strands
  * do not light the scene behind them loses its surface: its colours are emptied (black, and no
  * emission nor occlusion), its flags say an unlit surface that casts a contact shadow where one of its
- * strands does and that is in the lighting channels of its strands (`flagsOfChannels`: the pass that reads the
+ * strands does and that is in the light groups of its strands (`flagsOfChannels`: the pass that reads the
  * surfaces' channels finds the strands'). The lighting then leaves it to the strands, and the depth of the pixel is the strands'
  * (`HAIR_DEPTH_WGSL`).
  */

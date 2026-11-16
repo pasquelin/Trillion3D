@@ -39,7 +39,7 @@ export const INDIRECT_DIFFUSE_LIGHT_VIEW = 5
 
 /** The view of the irradiance the probes bounced, alone, raw: the host asks for it (`lightingView`
  *  `'bounce'`, no diagnostic mode) and the frame is lit with the program that reads the probes; the
- *  view of the screen probes' history frames reads the same term (`LIT_VIEWS`). */
+ *  view of the view probes' history frames reads the same term (`LIT_VIEWS`). */
 export const BOUNCE_LIGHT_VIEW = 4
 
 /**
@@ -48,9 +48,9 @@ export const BOUNCE_LIGHT_VIEW = 4
  * `light` is the term the lighting program outputs in place of the lit surface (`view.views.x`,
  * `../../lighting/deferred/litSurfaceWgsl.ts`), and every translucent layer's program in place of its light, by the
  * same rules (`BlendView.lightView`, `../../lighting/direct/litViewWgsl.ts`): 1 the reflection alone, 2 the shadowed lights'
- * visibility, 3 the lighting on a grey surface of no metal and no specular, 4 the irradiance the screen probes' words hold
+ * visibility, 3 the lighting on a grey surface of no metal and no specular, 4 the irradiance the view probes' words hold
  * (`BOUNCE_LIGHT_VIEW`: the view of their history's frames, whose counts the young history's filter
- * gives the lighting in place of their light, `../../modules/bounce/screen/youngWgsl.ts`), 5 the indirect light alone on a diffuse grey of 0.18; 0 the lit surface itself. `chain`, whether the
+ * gives the lighting in place of their light, `../../modules/bounce/viewProbes/youngWgsl.ts`), 5 the indirect light alone on a diffuse grey of 0.18; 0 the lit surface itself. `chain`, whether the
  * image keeps the rest of the beauty chain — effects, particles, display layers — which a view of
  * one lighting term leaves out, so that nothing but that term reaches the screen. `raw`, whether it
  * is shown in raw values, no display curve: a measure in grey. `taa`, what the temporal resolve
@@ -87,45 +87,45 @@ const LIT_VIEWS = {
   'sampled-lights-complexity-opaque': { light: 0, chain: true },
   'sampled-lights-complexity-front-layer': { light: 0, chain: true },
   'subsurface-profiles': { light: 0, chain: true },
-  'virtual-shadow-map-shadow-casters': { light: 0, chain: true },
-  'virtual-shadow-map-clipmap-virtual-space': { light: 0, chain: true },
-  'virtual-shadow-map-shadow-factor': { light: 0, chain: true },
-  'virtual-shadow-map-clipmap-or-mip': { light: 0, chain: true },
-  'virtual-shadow-map-virtual-page': { light: 0, chain: true },
-  'virtual-shadow-map-cached-page': { light: 0, chain: true },
-  'virtual-shadow-map-ray-count': { light: 0, chain: true },
-  'virtual-shadow-map-general-debug': { light: 0, chain: true },
-  'virtual-shadow-map-dirty-page': { light: 0, chain: true },
-  'virtual-shadow-map-gpu-invalidated-page': { light: 0, chain: true },
-  'virtual-shadow-map-merged-page': { light: 0, chain: true },
-  'virtual-shadow-map-overdraw': { light: 0, chain: true },
+  'paged-shadow-map-shadow-casters': { light: 0, chain: true },
+  'paged-shadow-map-clipmap-virtual-space': { light: 0, chain: true },
+  'paged-shadow-map-shadow-factor': { light: 0, chain: true },
+  'paged-shadow-map-clipmap-or-mip': { light: 0, chain: true },
+  'paged-shadow-map-virtual-page': { light: 0, chain: true },
+  'paged-shadow-map-cached-page': { light: 0, chain: true },
+  'paged-shadow-map-ray-count': { light: 0, chain: true },
+  'paged-shadow-map-general-debug': { light: 0, chain: true },
+  'paged-shadow-map-dirty-page': { light: 0, chain: true },
+  'paged-shadow-map-gpu-invalidated-page': { light: 0, chain: true },
+  'paged-shadow-map-merged-page': { light: 0, chain: true },
+  'paged-shadow-map-overdraw': { light: 0, chain: true },
   'rect-light-atlas': { light: 0, chain: true },
   'light-profile-atlas': { light: 0, chain: true },
-  'surface-cache-direct-stats': { light: 0, chain: true },
-  'surface-cache-indirect-stats': { light: 0, chain: true },
-  'surface-cache-direct-lighting-stats': { light: 0, chain: true },
-  'surface-cache-scene-stats': { light: 0, chain: true },
-  'surface-cache-primitive-groups': { light: 0, chain: true },
-  'radiance-cache-stats': { light: 0, chain: true },
-  'screen-probe-gather-debug': { light: 0, chain: true },
-  'screen-probe-tile-stats': { light: 0, chain: true },
-  'screen-probe-placement': { light: 0, chain: true },
-  'screen-probe-traces': { light: 0, chain: true },
+  'surface-atlas-direct-stats': { light: 0, chain: true },
+  'surface-atlas-indirect-stats': { light: 0, chain: true },
+  'surface-atlas-direct-lighting-stats': { light: 0, chain: true },
+  'surface-atlas-scene-stats': { light: 0, chain: true },
+  'surface-atlas-primitive-groups': { light: 0, chain: true },
+  'probe-cache-stats': { light: 0, chain: true },
+  'view-probe-gather-debug': { light: 0, chain: true },
+  'view-probe-tile-stats': { light: 0, chain: true },
+  'view-probe-placement': { light: 0, chain: true },
+  'view-probe-traces': { light: 0, chain: true },
   // The counts as the pixel stores them: the resolve shows the image it receives, not an accumulation of it.
-  'screen-probe-history-frames': { light: BOUNCE_LIGHT_VIEW, chain: false, raw: true, taa: 1 },
+  'view-probe-history-frames': { light: BOUNCE_LIGHT_VIEW, chain: false, raw: true, taa: 1 },
   'reflection-traces': { light: 0, chain: true },
-  'radiance-cache-probes': { light: 0, chain: true },
+  'probe-cache-probes': { light: 0, chain: true },
   'scene-visualization': { light: 0, chain: true },
   'material-properties': { light: 0, chain: true },
-  'heterogeneous-volumes-dda-marching': { light: 0, chain: true },
-  'heterogeneous-volumes-sample-marching': { light: 0, chain: true },
-  'heterogeneous-volumes-sample-majorant': { light: 0, chain: true },
-  'heterogeneous-volumes-sample-max-majorant': { light: 0, chain: true },
-  'heterogeneous-volumes-sample-majorant-dda': { light: 0, chain: true },
-  'heterogeneous-volumes-delta-tracking': { light: 0, chain: true },
-  'heterogeneous-volumes-ratio-tracking': { light: 0, chain: true },
-  'heterogeneous-volumes-spectral-ratio-tracking': { light: 0, chain: true },
-  'heterogeneous-volumes-tracking-majorant-dda': { light: 0, chain: true },
+  'density-volumes-dda-marching': { light: 0, chain: true },
+  'density-volumes-sample-marching': { light: 0, chain: true },
+  'density-volumes-sample-majorant': { light: 0, chain: true },
+  'density-volumes-sample-max-majorant': { light: 0, chain: true },
+  'density-volumes-sample-majorant-dda': { light: 0, chain: true },
+  'density-volumes-delta-tracking': { light: 0, chain: true },
+  'density-volumes-ratio-tracking': { light: 0, chain: true },
+  'density-volumes-spectral-ratio-tracking': { light: 0, chain: true },
+  'density-volumes-tracking-majorant-dda': { light: 0, chain: true },
 } as const satisfies Partial<Record<DiagnosticMode, LitView>>
 
 type LitView = { light: number; chain: boolean; raw?: boolean; taa?: number }

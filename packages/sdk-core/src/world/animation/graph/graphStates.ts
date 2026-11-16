@@ -1,6 +1,6 @@
-// A GRAPH'S STATES at play: each a clip or a blend space, its actions on the graph's mixer, its
+// A GRAPH'S STATES at play: each a clip or a blend grid, its actions on the graph's mixer, its
 // weight given by the machine (`graphMachine.ts`) and its clocks moved by the graph — Unreal's
-// sequence player and blend space player inside a state. A blend space's pace is its clips' paces
+// sequence player and blend grid player inside a state. A blend grid's pace is its clips' paces
 // blended by their weights (Unreal's `GetAnimationLengthFromSampleData`); the clip that counts most
 // leads, the others follow it on their shared sync markers (`syncMarkers.ts`), else on the same
 // fraction of their length. Only the leader tells its events (Unreal's highest weighted
@@ -12,7 +12,7 @@ import { moveAction } from '../actionTime.ts'
 import { endWindows } from '../actionEvents.ts'
 import { CLIP_AT, GOAL, WEIGHED, handed } from '../handOver.ts'
 import { clockOf } from '../actionSlots.ts'
-import { blendSpaceOf, blendWeights, type BlendSpaceRun } from './blendSpace.ts'
+import { blendGridOf, blendWeights, type BlendGridRun } from './blendGrid.ts'
 import { markerSync, markersByTime, synced } from './syncMarkers.ts'
 import type { GraphParameters } from './graphParameters.ts'
 import type { GraphBlendSample, GraphDefinition, GraphState } from './graphTypes.ts'
@@ -53,9 +53,9 @@ const heldByBoth = (name: string) => entering.lead.has(name) && entering.player.
 
 /** One state at play. */
 export class StateRun {
-  /** Its clips: one, or a blend space's. */ readonly players: Player[]
-  /** Its blend space, and the parameters it reads; `null` and -1 for a clip. */
-  readonly space: BlendSpaceRun | null
+  /** Its clips: one, or a blend grid's. */ readonly players: Player[]
+  /** Its blend grid, and the parameters it reads; `null` and -1 for a clip. */
+  readonly space: BlendGridRun | null
   readonly x: number
   readonly y: number
   /** How much each clip counts in it this update. */ readonly weights: Float64Array
@@ -91,12 +91,12 @@ export class StateRun {
     this.name = name
     const what = `The state '${name}'`
     const samples = state.blend?.samples ?? (state.clip ? [{ clip: state.clip, x: 0 }] : [])
-    if (!samples.length) throw new RangeError(`${what} plays no clip and no blend space.`)
+    if (!samples.length) throw new RangeError(`${what} plays no clip and no blend grid.`)
     this.loop = state.loop ?? true
     this.speed = state.speed ?? 1
     this.speedFrom = state.speedFrom ? parameters.rankOf(state.speedFrom, what) : -1
     this.syncGroup = state.syncGroup ?? null
-    this.space = state.blend ? blendSpaceOf(samples, state.blend.y !== undefined) : null
+    this.space = state.blend ? blendGridOf(samples, state.blend.y !== undefined) : null
     this.x = state.blend ? parameters.rankOf(state.blend.x, what) : -1
     this.y = state.blend?.y !== undefined ? parameters.rankOf(state.blend.y, what) : -1
     this.weights = new Float64Array(samples.length)
@@ -175,7 +175,7 @@ export class StateRun {
   }
   /**
    * Moves its clips by `seconds` at its speed and gives each its weight in the graph, by this
-   * state's `weight`: a clip by itself; a blend space by the weights at the reading of its
+   * state's `weight`: a clip by itself; a blend grid by the weights at the reading of its
    * parameters, its leader at the blended pace, the others following it. `hears` hears the
    * leader's events. Whether its leader's clock moved: a pose held asks no frame.
    */

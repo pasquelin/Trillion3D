@@ -64,7 +64,7 @@ fn ssFarDepth(z:f32)->bool{return z<=0.0;}
 fn ssUnlit(flags:u32)->bool{return (flags&${SURFACE_MODEL_MASK}u)==${UNLIT_FLAG}u;}`,
 )
 
-/** The structs of a screen-space ray and of its cast: shared by the traces of the screen-space module and by the screen probes' fixed-step trace. */
+/** The structs of a screen-space ray and of its cast: shared by the traces of the screen-space module and by the view probes' fixed-step trace. */
 const CAST_STRUCTS_WGSL = wgslBlock(
   'CAST_STRUCTS_WGSL',
   [],

@@ -22,7 +22,7 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from '../../scene/light
  * settings, as `../../contracts/settingRules.ts` says. The part's defaults are those of the sun of a
  * new world's level, not the directional light component's: where they differ, the field says which.
  * The values are the level's sun's: 6 lux, the temperature on, a disk of 0.7357 degrees, shadows
- * to 20000 cm, no distance-field shadows (their distance 30000 cm), light shaft occlusion, shadows
+ * to 20000 cm, no field shadows (their distance 30000 cm), light shaft occlusion, shadows
  * on the clouds and on the air on, and the rotation it is placed at. Every field that sun does not set is the directional light's own default.
  */
 
@@ -36,8 +36,8 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from '../../scene/light
  * - `rotation` (-16.2856, 43.7319, 112.3607, the level's): pitch, yaw and roll in degrees, as
  *   `sunDirection` reads them; the roll turns the light about its own axis and changes nothing;
  * - `shadowDistance` (200, the level's; the component's is 400) in metres and `castShadow` (true);
- * - `distanceFieldShadows` (false, the level's; the component's is true) and
- *   `distanceFieldShadowDistance` (300, the level's; the component's is 512) in metres: whether
+ * - `fieldShadowCascade` (false, the level's; the component's is true) and
+ *   `fieldShadowDistance` (300, the level's; the component's is 512) in metres: whether
  *   the distance-field cascade is made, and where it ends;
  * - `shadowsAir` (true, the level's; the component's is false): the shadow also shades the air;
  *   `shadowsFog` (true);
@@ -79,10 +79,10 @@ export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
     castShadow: flag('castShadow', true),
     /** Whether the sun's distance-field cascade follows its near shadows, where the scene's meshes
      *  have distance fields; off for a level's sun, on for the component. @defaultValue false */
-    distanceFieldShadows: flag('distanceFieldShadows', false),
+    fieldShadowCascade: flag('fieldShadowCascade', false),
     /** Distance in metres the distance-field cascade ends at; a level sets 300, the component 512.
      *  Takes a finite number of at least 0. @defaultValue 300 */
-    distanceFieldShadowDistance: nonNegative('distanceFieldShadowDistance', 300),
+    fieldShadowDistance: nonNegative('fieldShadowDistance', 300),
     /** Whether the sun's shadow also shades the air: the haze and the sky's march read it along
      *  their rays; on for a level's sun, off for the component. @defaultValue true */
     shadowsAir: flag('shadowsAir', true),

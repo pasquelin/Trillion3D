@@ -15,13 +15,13 @@ import {
   OBJECT_TRANSLUCENT_SHADOW_RULES,
 } from '../../contracts/translucentObjectShadowOptions.ts'
 import { VOLUME_MATERIAL_RULES } from '../../contracts/volumeMaterial.ts'
-import { OBJECT_CAPSULE_SHADOW_RULES } from '../../contracts/capsuleShadowOptions.ts'
+import { OBJECT_BODY_SHADOW_RULES } from '../../contracts/bodyShadowOptions.ts'
 import { LIGHT_SHADOW_RULES } from '../../contracts/lightShadowOptions.ts'
 import { LIGHT_CONTACT_SHADOW_RULES } from '../../contracts/lightContactShadowOptions.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../scene/light/lightShaftRules.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../../modules/sky/engine.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
-import { LIGHT_FUNCTION_RULES } from '../../scene/light/lightFunction.ts'
+import { LIGHT_PATTERN_RULES } from '../../scene/light/lightPattern.ts'
 import { BARN_DOOR_RULES } from '../../scene/light/lightBarnDoor.ts'
 import { LIGHT_PROFILE_RULES } from '../../scene/light/lightProfile.ts'
 import { OBJECT_SWITCH_RULES } from '../../contracts/objectAbi.ts'
@@ -34,10 +34,10 @@ import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
 import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
-/** A node's own: its switches' (`OBJECT_SWITCH_RULES`), its capsule shadow's
- *  (`OBJECT_CAPSULE_SHADOW_RULES`) and its translucent shadow's
+/** A node's own: its switches' (`OBJECT_SWITCH_RULES`), its body shadow's
+ *  (`OBJECT_BODY_SHADOW_RULES`) and its translucent shadow's
  *  (`OBJECT_TRANSLUCENT_SHADOW_RULES`). */
-const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES, OBJECT_TRANSLUCENT_SHADOW_RULES]
+const NODE = [OBJECT_SWITCH_RULES, OBJECT_BODY_SHADOW_RULES, OBJECT_TRANSLUCENT_SHADOW_RULES]
 
 /** A light's own numbers' rules: its validation's (`LIGHT_NUMBER_RULES`) but for its cones, which
  *  the light takes as it records them (`lightRecord.ts`) — an outer one any above 0, one past a
@@ -56,7 +56,7 @@ export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>>
   Material: [MATERIAL_TRANSLUCENT_SHADOW_RULES, VOLUME_MATERIAL_RULES],
   Light: [
     LIGHT_OWN,
-    LIGHT_FUNCTION_RULES,
+    LIGHT_PATTERN_RULES,
     BARN_DOOR_RULES,
     LIGHT_PROFILE_RULES,
     LIGHT_SHADOW_RULES,

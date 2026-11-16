@@ -15,14 +15,14 @@ export interface SceneLightShadow {
   shadowCascadeTransition?: number
   /** Directional only: whether the cascade of the distance fields follows its near levels, where
    *  the scene has distance fields; absent, it does. */
-  distanceFieldShadows?: boolean
+  fieldShadowCascade?: boolean
   /** Directional only: the distance, in metres, that cascade ends at, scaled by the view's
    *  `distanceFieldDistanceScale`; absent, 512. */
-  distanceFieldShadowDistance?: number
+  fieldShadowDistance?: number
   /** Directional only: how far, in metres above 0, a ray of that cascade goes toward the light; absent, 100. */
-  distanceFieldShadowTraceDistance?: number
+  fieldShadowTraceDistance?: number
   /** Directional only: the share of a pixel's depth that cascade's ray starts off the surface by, at least 0, over a fixed 2 cm; absent, 0.003. */
-  distanceFieldShadowRayStartOffsetDepthScale?: number
+  fieldShadowRayStartOffsetDepthScale?: number
   /** Directional only: the share, 0 to 1, of the distance its classic shadow reaches (its cascades', or its distance-field cascade's
    *  where it draws one) over the end of which that shadow fades out to the light unshadowed; absent, 0.1. */
   shadowDistanceFadeoutFraction?: number

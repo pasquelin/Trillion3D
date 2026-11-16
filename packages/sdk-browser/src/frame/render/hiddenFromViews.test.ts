@@ -110,8 +110,8 @@ test('an object not visible in reflections is left out of the captures of the sc
   player.add(bright)
   bright.visibleInReflections = false
   const rt = runtimeOf([bright, wall])
-  const drawn = (reflectionCapture: boolean) =>
-    Object.assign(rt, { views: { active: { overrides: { reflectionCapture } } } })
+  const drawn = (cubeCapture: boolean) =>
+    Object.assign(rt, { views: { active: { overrides: { cubeCapture } } } })
   drawn(false)
   for (const main of [true, false])
     assert.deepEqual(hiddenFromViews(rt, main, null), [], 'a view of the page draws it')

@@ -27,7 +27,7 @@ import {
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import { tracedHitLightWgsl } from '../../../lighting/bounce/tracedHitWgsl.ts'
-import { surfaceHitCardsLayoutEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
+import { surfaceHitImprintsLayoutEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import {
   REFLECTION_GROUP,
   REFLECTION_SKY_LIGHT,
@@ -59,7 +59,7 @@ export const RTT_PARAMS = fieldLayout('RttParams', [
 /** The switches in `RttParams.events.z`. */
 export const RTT_FLAG = { refraction: 1, sampleReflection: 2, forceOpaque: 4 } as const
 
-/** The bindings of group 0, clear of the cut's tables (1, 6, 7, 9) and the cards (16 on, 25). */
+/** The bindings of group 0, clear of the cut's tables (1, 6, 7, 9) and the imprints (16 on, 25). */
 export const RTT_TRACE_BINDINGS = { params: 0, radiance: 2, throughput: 3, background: 4 } as const
 const B = RTT_TRACE_BINDINGS
 
@@ -70,17 +70,17 @@ export const RTT_PARAMS_DECLARATION = `${RTT_PARAMS.wgsl}
 /** The entry of the trace. */
 export const RTT_TRACE_ENTRY = 'tracedTranslucencyTrace'
 
-/** The share of the sphere of a hit's neighbourhood the cards are read over: the footprint of a ray of a pixel (`scConeTangent`'s side). */
+/** The share of the sphere of a hit's neighbourhood the imprints are read over: the footprint of a ray of a pixel (`scConeTangent`'s side). */
 const RTT_CONE_SIDE = 8
 
-/** The layout of group 0: the parameters, the three textures written, the cut's tables, the cards a hit reads, and the lights with the fog's reads that the height fog is laid with. */
+/** The layout of group 0: the parameters, the three textures written, the cut's tables, the imprints a hit reads, and the lights with the fog's reads that the height fog is laid with. */
 export const tracedTranslucencyEntries = (light: LightAtlasFormat = WORD_LIGHT_FORMAT) => [
   computeUniformEntry(B.params),
   computeStorageTextureEntry(B.radiance, RTT_RADIANCE_FORMAT),
   computeStorageTextureEntry(B.throughput, RTT_THROUGHPUT_FORMAT),
   computeStorageTextureEntry(B.background, RTT_BACKGROUND_FORMAT),
   ...dagReadLayoutEntries(),
-  ...surfaceHitCardsLayoutEntries(TRACE_TRACED_HIT, light),
+  ...surfaceHitImprintsLayoutEntries(TRACE_TRACED_HIT, light),
   computeBufferEntry(TRACE_TRACED_FOG.lights, 'read-only-storage'),
   ...rayFogLayoutEntries(TRACE_TRACED_FOG, true),
 ]
@@ -199,8 +199,8 @@ fn ${RTT_TRACE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
 /**
  * THE TRACED TRANSLUCENCY'S TRACE (`tracedTranslucencyTrace`), a thread a texel of the trace: the front layer's pixel the texel stands for (a block of `size.z` pixels a side, one pixel of it each image) casts a ray from the
  * eye through that pixel to just short of the opaque depth (a thousandth of a metre), and the path (`rttTracePath`, `pathWgsl.ts`) follows it through the scene's triangles — the translucent surfaces
- * met, their reflections and refractions —, over the materials the scene trace's table holds (`materialWords.ts`). The light of a hit is the cards of its placement (`tracedHitLight`, the
- * surface cache's), plus, for a translucent surface that has none, the sky light's irradiance on its diffuse colour; the sky is the sky light's cube. The radiance is multiplied by the pre-exposure, fogged by the height fog up to the front layer (`spRayFogged`) and held to the most a pixel brings back, with the path's length in the alpha
+ * met, their reflections and refractions —, over the materials the scene trace's table holds (`materialWords.ts`). The light of a hit is the imprints of its placement (`tracedHitLight`, the
+ * surface atlas's), plus, for a translucent surface that has none, the sky light's irradiance on its diffuse colour; the sky is the sky light's cube. The radiance is multiplied by the pre-exposure, fogged by the height fog up to the front layer (`spRayFogged`) and held to the most a pixel brings back, with the path's length in the alpha
  * (zero where nothing was hit); the throughput and the background the path lets show are written beside. The group 1 is the reflection group (the view, the depth pyramid, the front depth, the sky light), the group 2 the scene trace and its any-hit test (a masked surface is cut by its alpha at the hit, `sceneMaskWgsl.ts`; with the setting that forces every surface opaque, the rays skip the test).
  */
 export const tracedTranslucencyProgram = (

@@ -10,17 +10,17 @@ import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection
  *  pixel on each axis (`xy`), and its last pixel (`zw`) (`view.ts`, `writeSource`); `views` the
  *  lighting term a view of the lit image shows in place of the surface (`x`, `LIT_VIEWS`,
  *  `../../visibility/shader/shadeMode.ts`, `writeLightView`; `y` how the ambient occlusion applies, 0 none,
- *  1 to the emission and the sky light, 2 to the screen probes' light, and `z` the share it applies at,
+ *  1 to the emission and the sky light, 2 to the view probes' light, and `z` the share it applies at,
  *  `writeAmbientOcclusion`; `w` the shading models' switches, bit 0 an eye's iris with
  *  a normal of its own, bit 1 a clear coat with a bottom normal, `writeModelSwitches`); `preExposure` the number every light is written multiplied
  *  by (`x`, `../../post/exposure/pre.ts`) and the scale the composition multiplies the image by
  *  (`y`): the exposure over that number, the scene's, or the one an automatic exposure measured
- *  and copied there on the GPU (`../../post/exposure/frame.ts`; `z` whether the image carries an alpha channel, 1 or 0 (`propagateAlpha`); `w` the distance at which a subsurface-model surface's colour is the light's transmittance, `writeSubsurfaceDistance`); `screenProbes` how the resolve reads the screen probes' history: `x` the strength of their short-range occlusion
+ *  and copied there on the GPU (`../../post/exposure/frame.ts`; `z` whether the image carries an alpha channel, 1 or 0 (`propagateAlpha`); `w` the distance at which a subsurface-model surface's colour is the light's transmittance, `writeSubsurfaceDistance`); `viewProbes` how the resolve reads the view probes' history: `x` the strength of their near occlusion
  *  on a foliage pixel (a thin two-sided or subsurface-model surface), applied after the
  *  multi-bounce and the intensity to the diffuse alone, `y` the albedo the multi-bounce caps,
- *  `z` the intensity of their short-range occlusion and `w` their mode (bit 0 their occlusion alone over the
- *  world's probes' light, bit 1 no back light gathered, bit 2 the integration applied the short-range occlusion already, which the
- *  lighting then leaves as it is; `writeScreenProbes`); `surface` the surfaces' render pixels per display
+ *  `z` the intensity of their near occlusion and `w` their mode (bit 0 their occlusion alone over the
+ *  world's probes' light, bit 1 no back light gathered, bit 2 the integration applied the near occlusion already, which the
+ *  lighting then leaves as it is; `writeViewProbes`); `surface` the surfaces' render pixels per display
  *  pixel on each axis (`xy`) and their last pixel (`zw`), where the composition reads a debug view's
  *  as-is pixel (`view.ts`, `writeSource`); `viewProjection` the matrix the surfaces were drawn with, the
  *  inverse of `inverseViewProjection`'s, which the contact shadows' rays project by; `contact` the camera's
@@ -38,7 +38,7 @@ export const VIEW_LAYOUT = fieldLayout('View', [
   ['source', 'vec4f'],
   ['views', 'vec4f'],
   ['preExposure', 'vec4f'],
-  ['screenProbes', 'vec4f'],
+  ['viewProbes', 'vec4f'],
   ['surface', 'vec4f'],
   ['viewProjection', 'mat4x4f'],
   ['contact', 'vec4f'],

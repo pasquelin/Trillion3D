@@ -346,7 +346,7 @@ export const RAGDOLL_SCHEMA = {
     collision: {
       ...collisionProperty(),
       description:
-        "What its parts are to the other bodies and the queries while it lives, each part not given its own (partControl.collision) from the next step, what it now passes through or lay on it woken; the 'Ragdoll' profile as made: the physics body channel, the pawn and the visibility channel ignored.",
+        "What its parts are to the other bodies and the queries while it lives, each part not given its own (partControl.collision) from the next step, what it now passes through or lay on it woken; the 'Ragdoll' profile as made: the physics body channel, the avatar and the visibility channel ignored.",
     },
     selfCollision: {
       type: 'boolean',

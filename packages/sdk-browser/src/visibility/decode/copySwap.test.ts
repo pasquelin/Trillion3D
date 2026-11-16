@@ -50,7 +50,7 @@ test('before the first image the copies’ variant is asked: the image waits for
   assert.equal(pipelinesCompiling(device), false)
 })
 
-test("a later decode of the device — the casters', the cards' — binds the session's stages: made after the first image, it is compiled at once and holds no frame", async () => {
+test("a later decode of the device — the casters', the imprints' — binds the session's stages: made after the first image, it is compiled at once and holds no frame", async () => {
   const { rt, device, land } = armed()
   askVisibleStages(rt, device)
   await land()

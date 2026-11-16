@@ -39,7 +39,7 @@ export function releaseDfshGroups(held: DfshHeldGroups) {
 
 /**
  * The groups of the three passes that list a sun's meshes by the tiles of its shadow space — the cull, the start offsets and the
- * scatter — over what the view holds and the meshes `objects` name (the surface cache's suns, `lighting/surfaceCache/lighting/meshShadow.ts`),
+ * scatter — over what the view holds and the meshes `objects` name (the surface atlas's suns, `lighting/surfaceAtlas/lighting/meshShadow.ts`),
  * held by `state` through the engine's identity of what they bind (`createWebgpuBindIdentity`), written in place: made again only once
  * the programs, the view, the mesh scene or its generation moved — asked at each image, they make nothing.
  */
@@ -74,7 +74,7 @@ function makeGroups(
   const light = named({ params: { buffer: view.params, size: DFSH_PARAMS_BYTES } })
   const group = (name: 'cull' | 'offsets' | 'scatter', ...parts: GPUBindGroupEntry[][]) =>
     device.createBindGroup({
-      label: `Trillion3D light distance-field shadow ${name}`,
+      label: `Trillion3D light field shadow ${name}`,
       layout: programs.layouts[name],
       entries: parts.flat(),
     })

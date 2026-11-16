@@ -4,7 +4,7 @@ import { sceneShownFog } from './fogSettings.ts'
 import { fogHoldout } from '../prepare/alphaHoldout.ts'
 
 /** Whether the image shows a fog — the scene's, height or distance —, an atmosphere (`air`, whose haze
- *  lies over the surfaces), or a local fog volume; the unlit view and the views that paint raw values
+ *  lies over the surfaces), or a fog sphere; the unlit view and the views that paint raw values
  *  show none. */
 export const fogLays = (rt: WebgpuPagesRuntime, air: boolean) => !!fogTarget(rt, air)
 

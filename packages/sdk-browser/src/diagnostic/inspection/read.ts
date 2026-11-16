@@ -5,7 +5,7 @@ import { inspectedCamera, type InspectedView } from './camera.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { inspectedClusters, snapshotClusters } from './clusters.ts'
 import { inspectedLights } from './lights.ts'
-import { vsmMapSettings } from '../../lighting/shadows/vsm/frame/vsmMapSettings.ts'
+import { pagedShadowMapSettings } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import {
   type Block,
   decodeReflections,
@@ -122,11 +122,11 @@ async function readInspection(rt: WebgpuPagesRuntime): Promise<FrameInspection |
     cutCamera = run.cullView ? inspectedCamera(run.cullView.camera) : camera
   const clusters = snapshotClusters(rt)
   // A set whose last frame planned no map (`stats.maps`) holds none to show, as no set does.
-  const vsm = lights.vsm?.stats.maps ? lights.vsm : undefined,
-    maps = vsm
-      ? snapshotShadowMaps(vsm.state.cache.entries.values(), (id) => lights.store.light(id)?.kind)
+  const pagedShadow = lights.pagedShadow?.stats.maps ? lights.pagedShadow : undefined,
+    maps = pagedShadow
+      ? snapshotShadowMaps(pagedShadow.state.cache.entries.values(), (id) => lights.store.light(id)?.kind)
       : []
-  const [tableWidth, tableHeight] = vsm?.res.layout.pageTableSize ?? [0, 0]
+  const [tableWidth, tableHeight] = pagedShadow?.res.layout.pageTableSize ?? [0, 0]
   // The reflections of a perspective view of the lit image alone, where the image staged traced
   // them: an orthographic one has no eye ray to place them on, a view of no lit image traces none
   // (`stageReflections`), and one whose settings traced none — the level 'off', the traced
@@ -138,7 +138,7 @@ async function readInspection(rt: WebgpuPagesRuntime): Promise<FrameInspection |
   const block: Block = [settings?.block ?? 1, settings?.blockY ?? 1]
   const grid = reflection && sampleGrid(ceilDiv(size[0], block[0]), ceilDiv(size[1], block[1]))
   const tableBytes = Math.min(shadowTableRows(maps), tableHeight) * tableWidth * 4
-  const table = vsm?.res.current.pageTable
+  const table = pagedShadow?.res.current.pageTable
   const words = await readWords(device, { table, tableBytes }, reflection, grid, block, rt.signal)
   return {
     frame,
@@ -159,6 +159,6 @@ async function readInspection(rt: WebgpuPagesRuntime): Promise<FrameInspection |
           block,
         )
       : null,
-    lights: inspectedLights(lights.store, cam, size, vsmMapSettings(rt).shadows),
+    lights: inspectedLights(lights.store, cam, size, pagedShadowMapSettings(rt).shadows),
   }
 }

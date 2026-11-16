@@ -76,9 +76,9 @@ export interface ControlSettings {
   /** Whether the controller steps by the real seconds rather than the world's: it moves while the
    *  world's clock is paused (`world.clock.paused`) and at the real pace whatever its dilation, as
    *  Unreal's debug camera ticks even when paused and ignores the time dilation
-   *  (`bTickEvenWhenPaused`, `bIgnoreTimeDilation`). `null`, the default, is its kind's: true for a
+   *. `null`, the default, is its kind's: true for a
    *  camera's controller (`'orbit'`, `'fly'`, `'firstPerson'`, `'trackball'`, `'panZoom'`), false for a
-   *  pawn's (`'character'`, `'vehicle'`, a possessed `'pawn'`), which stands and slows with its world.
+   *  avatar's (`'character'`, `'vehicle'`, a possessed `'avatar'`), which stands and slows with its world.
    *  @defaultValue null */
   realTime: Settings['realTime']
 }
@@ -99,7 +99,7 @@ function checkPivot(pivot: unknown, refuse: Refuse) {
 }
 
 /** The settings a write is checked for before anything takes it, each refused by name: the controllers read them only at a press, where
- *  a table or a point that is not one would throw far from the write — or the spring arm's, read in a frame (`armChecks.ts`). */
+ *  a table or a point that is not one would throw far from the write — or the arm camera's, read in a frame (`armChecks.ts`). */
 const CHECKED: Partial<Record<ControlSetting, (value: unknown, refuse: Refuse) => void>> = {
   gestures: checkGestures,
   pivot: checkPivot,

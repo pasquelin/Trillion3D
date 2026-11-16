@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { packGridParams } from '../voxelGrid/gridPack.ts'
 import { VG_GRID_PARAMS_BYTES } from '../voxelGrid/gridEvalWgsl.ts'
-import { avsmRenderProgram, AVSM_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
+import { adaptiveVolumeShadowRenderProgram, ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
 import {
   orthographicShadowToWorld,
   perspectiveShadowToWorld,
@@ -54,7 +54,7 @@ test('the render parameters are laid out as the kernel reads them', () => {
     distanceFrom: [3, 4, 5],
     shadowToWorld: [identity, identity.map((v) => v * 2)],
   })
-  assert.equal(bytes.byteLength, AVSM_RENDER_PARAMS_BYTES)
+  assert.equal(bytes.byteLength, ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES)
   const i = new Int32Array(bytes)
   const f = new Float32Array(bytes)
   assert.deepEqual(Array.from(i.slice(0, 4)), [512, 256, 8, 1])
@@ -103,7 +103,7 @@ test('the grid parameters carry each grid with its flag; a grid that is not buil
 })
 
 test('the render kernel binds the grids, the lists, the debug strip and the noise, and ends each list as the reference does', () => {
-  const text = avsmRenderProgram('rgba16float')
+  const text = adaptiveVolumeShadowRenderProgram('rgba16float')
   assert.deepEqual(
     [...text.matchAll(/@binding\((\d+)\)/g)].map((m) => Number(m[1])).sort((a, b) => a - b),
     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -111,7 +111,7 @@ test('the render kernel binds the grids, the lists, the debug strip and the nois
   assert.match(text, /fn renderVolumetricShadowMap\(/)
   assert.equal(text.includes('`'), false)
   // A ray that meets no grid is one sample at distance 0; a march ends with the transmittance of its end, as a luminance.
-  assert.match(text, /avsmSample\(0\.0,luminance\(transmittance\)\)/)
-  assert.match(text, /avsmSample\(measured\+hitT,luminance\(transmittance\)\)/)
-  assert.match(avsmRenderProgram('rgba32float'), /texture_storage_2d<rgba32float,write>/)
+  assert.match(text, /adaptiveVolumeShadowSample\(0\.0,luminance\(transmittance\)\)/)
+  assert.match(text, /adaptiveVolumeShadowSample\(measured\+hitT,luminance\(transmittance\)\)/)
+  assert.match(adaptiveVolumeShadowRenderProgram('rgba32float'), /texture_storage_2d<rgba32float,write>/)
 })

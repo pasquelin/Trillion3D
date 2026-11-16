@@ -71,11 +71,11 @@ if (hit && 'guide' in hit) select(boneOfGuide.get(hit.guide))
 - `camera.constrainAspectRatio` (`false`), Unreal's Constrain Aspect Ratio: on, the picture keeps
   the camera's own shape, `camera.aspect`, drawn at that shape inside the canvas or the view's
   rectangle (`world.viewport`, `addView({ viewport })`, a view's own canvas), centred, black bars
-  filling the rest, as `FViewport::CalculateViewExtents` places it (whole pixels; shapes within 0.01
+  filling the rest, as places it (whole pixels; shapes within 0.01
   of each other keep the whole rectangle). Only the picture's pixels are drawn: its targets, history
   and held image are its size. `world.raycast`, `canvasRay` and a transform control read a pointer in
-  the picture; one on the bars is left alone by the control. A cine camera keeps its film's shape by
-  default ([sequencer](../sequencer.md#cine-camera)).
+  the picture; one on the bars is left alone by the control. A film camera keeps its film's shape by
+  default ([sequence player](../sequence-player.md#film-camera)).
 
 ## At once: a model's surface
 

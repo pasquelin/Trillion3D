@@ -1,5 +1,5 @@
 // A sprite's picture played as a flipbook (`ParticleFlipbook`), as Niagara's sprite vertex factory
-// reads a sub-image index (`NiagaraSpriteVertexFactory.ush`, `SubImageSize`): the frame a slot's
+// reads a sub-image index (`SubImageSize`): the frame a slot's
 // particle shows — from its life, its age, or a draw at its birth —, the places of that frame and of
 // the next in the picture's grid, and the share of the next a blend takes.
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'

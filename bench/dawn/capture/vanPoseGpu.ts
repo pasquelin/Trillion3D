@@ -1,7 +1,7 @@
 // The GPU's side of the van's pose (`vanPose.ts`, #1598): what a frame left on the device for one
 // root, read back once its work is queued — the roots' double worlds and the cut's worlds table
 // (a), the global field's records of the root's placements (b) and the probe of the field and
-// the cards along its face (c, d: `vanPoseProbe.ts`). Nothing is written to the engine's
+// the imprints along its face (c, d: `vanPoseProbe.ts`). Nothing is written to the engine's
 // resources; every call is encoded in one validation scope, its error said in the report, never
 // raised, and uncounted (`CaptureGpu.quiet`).
 import { fromF64Words } from '../../../packages/math/src/float/bits.ts'

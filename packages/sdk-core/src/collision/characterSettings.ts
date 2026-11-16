@@ -203,8 +203,8 @@ export const HUMAN_BODY: Readonly<CharacterSettings> = Object.freeze({
 
 /**
  * Sweeps a sphere of `radius` from `from` to `to`, world points, in `channel` and through the body
- * of the pawn it belongs to, against the world's bodies where the last step left them: `answer`
- * hears the share of the way that is clear, 1 for all of it. A camera's spring arm asks it each
+ * of the avatar it belongs to, against the world's bodies where the last step left them: `answer`
+ * hears the share of the way that is clear, 1 for all of it. A camera's arm camera asks it each
  * frame, one at a time.
  */
 export type ArmProbe = (
@@ -229,7 +229,7 @@ export interface CharacterBody {
   place(x: number, y: number, z: number): void
   pressJump(): void
   advance(delta: number, input: CharacterInput, events?: CharacterEvents): Float64Array
-  /** The sweep of a camera's spring arm through the body's own capsule (`ArmProbe`); a body with
+  /** The sweep of a camera's arm camera through the body's own capsule (`ArmProbe`); a body with
    *  no world to meet has none. */
   probe?: ArmProbe
   /** Releases what the body holds outside the page. */

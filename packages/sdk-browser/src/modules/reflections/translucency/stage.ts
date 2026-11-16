@@ -46,11 +46,11 @@ import {
   preparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
-import { surfaceHitReads } from '../../../lighting/surfaceCache/frame.ts'
-import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
-import { surfaceCacheLightOf } from '../../../lighting/surfaceCache/light.ts'
-import { sceneRaysOf } from '../../../lighting/surfaceCache/lighting/surfaceLighting.ts'
-import { lightingPhase } from '../../../lighting/surfaceCache/lighting/phase.ts'
+import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
+import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
+import { surfaceAtlasLightOf } from '../../../lighting/surfaceAtlas/light.ts'
+import { sceneRaysOf } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
+import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 import {
   rayFogBindEntries,
   rayFogReadOf,
@@ -135,7 +135,7 @@ const composePipelines = oncePerDevice((device: GPUDevice) => {
   ] as const
 })
 
-/** The trace's kernel for the surface cache's final light in `light`, over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns), compiled off the frame and not waited for: the raster draws the surfaces until it is. */
+/** The trace's kernel for the surface atlas's final light in `light`, over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns), compiled off the frame and not waited for: the raster draws the surfaces until it is. */
 const traceKernel = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D traced translucency trace ${light} ${sceneMaskKey(programs)}`
@@ -226,7 +226,7 @@ interface TracedTranslucencyState {
   device: GPUDevice
   textures?: Textures
   params?: GPUBuffer
-  /** The history that holds the last image (0 or 1), the image it was written in, and what the surface cache's hit reads were. */
+  /** The history that holds the last image (0 or 1), the image it was written in, and what the surface atlas's hit reads were. */
   turn: 0 | 1
   lastFrame: number
   reads?: ReturnType<typeof surfaceHitReads>
@@ -321,7 +321,7 @@ function writeParams(
 /** The scene trace of the image the see-through surfaces' rays are cast through (`sceneRaysOf`). */
 type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
 
-/** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface cache's
+/** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface atlas's
  *  final light in `light`, once it, the denoising's `denoise` and the composition's `compose` are
  *  compiled — all three asked of the device at each call —; none before, the raster drawing the
  *  surfaces meanwhile. */
@@ -409,7 +409,7 @@ function bindTrace(
         { binding: RTT_TRACE_BINDINGS.throughput, resource: textures.throughput.createView() },
         { binding: RTT_TRACE_BINDINGS.background, resource: textures.background.createView() },
         ...dagReadGroupEntries(rays.views),
-        ...surfaceHitCardsEntries(TRACE_TRACED_HIT, reads),
+        ...surfaceHitImprintsEntries(TRACE_TRACED_HIT, reads),
         { binding: TRACE_TRACED_FOG.lights, resource: { buffer: lights } },
         ...rayFogBindEntries(TRACE_TRACED_FOG, true, fog),
       ],
@@ -582,7 +582,7 @@ export function encodeTracedTranslucency(
   const reflection = gpu.reflection
   const depth = vis.gpuHiz?.depth()
   const lightView = reflectionLightView(rt)
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, run.frame)
+  const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, run.frame)
   const lights = rt.lights.buffer,
     deferred = gpu.deferred
   if (
@@ -599,7 +599,7 @@ export function encodeTracedTranslucency(
     reflection.front.drawn !== frontStamp(run.frame)
   )
     return false
-  const light = surfaceCacheLightOf(rt, device)
+  const light = surfaceAtlasLightOf(rt, device)
   // The device's denoising kernels and composition draws, read once an image.
   const denoise = denoiseKernels(device),
     compose = composePipelines(device)

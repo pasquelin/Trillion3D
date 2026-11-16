@@ -1,4 +1,4 @@
-// The keys a sequence's channels hold, as a page writes them: Unreal's `FMovieSceneDoubleValue`
+// The keys a sequence's channels hold, as a page writes them: Unreal's
 // and its tangent data, its bool and byte channels' keys, and the names their modes take. Each
 // list of names is the table the channels compile from (`curveChannel.ts`, `stepChannel.ts`) and
 // the schema the editor reads (`../../llm/sequenceSchema.ts`) publishes: one list, never two.
@@ -13,13 +13,13 @@ export type KeyInterpolation = (typeof KEY_INTERPOLATIONS)[number]
 /** How a cubic key's tangents are set: from its neighbours, flattened with no overshoot
  *  (`'auto'`, Unreal's default `RCTM_Auto`), given, the two equal (`'user'`), given apart
  *  (`'break'`), or from its neighbours' own handles (`'smartAuto'`) — Unreal's
- *  `ERichCurveTangentMode` but its hidden `RCTM_None`. A linear key's tangents are its slopes. */
+ * but its hidden `RCTM_None`. A linear key's tangents are its slopes. */
 export const KEY_TANGENT_MODES = ['auto', 'user', 'break', 'smartAuto'] as const
 /** A key's tangent mode (`KEY_TANGENT_MODES`). */
 export type KeyTangentMode = (typeof KEY_TANGENT_MODES)[number]
 
 /** Which of a key's tangents carry a weight of their own, the length of their handle: none, the
- *  arriving one, the leaving one, or both — Unreal's `ERichCurveTangentWeightMode`, by rank, its bit
+ * arriving one, the leaving one, or both — Unreal's, by rank, its bit
  *  1 the arriving tangent and bit 2 the leaving one. A tangent with none is a third of the segment. */
 export const KEY_WEIGHT_MODES = ['none', 'arrive', 'leave', 'both'] as const
 /** A key's weight mode (`KEY_WEIGHT_MODES`). */
@@ -27,7 +27,7 @@ export type KeyWeightMode = (typeof KEY_WEIGHT_MODES)[number]
 
 /** What a channel gives before its first key and after its last: its keys again, again shifted by
  *  their rise each lap, again mirrored every other lap, the line through its end, its end held, or
- *  nothing — Unreal's `ERichCurveExtrapolation`, by rank. */
+ * nothing — Unreal's, by rank. */
 export const EXTRAPOLATIONS = [
   'cycle',
   'cycleWithOffset',
@@ -40,7 +40,7 @@ export const EXTRAPOLATIONS = [
 export type Extrapolation = (typeof EXTRAPOLATIONS)[number]
 
 /** One key of a curve: a number at a time, and how the curve leaves it — Unreal's
- *  `FMovieSceneDoubleValue`, its time in seconds and its tangents in units per second. */
+ *its time in seconds and its tangents in units per second. */
 export interface CurveKey {
   /** When, in seconds of the sequence. */
   time: number
@@ -63,7 +63,7 @@ export interface CurveKey {
 }
 
 /** A channel of numbers: keys, and what it gives outside them — Unreal's
- *  `FMovieSceneDoubleChannel`. */
+ *. */
 export interface CurveSpec {
   /** Its keys, in any order: they are sorted by time, two at one time kept in their order. */
   keys: readonly CurveKey[]
@@ -84,7 +84,7 @@ export interface StepKey<T> {
 }
 
 /** A channel of steps — a boolean (`visible`, `castShadow`) or one value of a list (an enum) —,
- *  held from key to key: Unreal's `FMovieSceneBoolChannel` and `FMovieSceneByteChannel`. A cycle
+ * held from key to key: Unreal's and. A cycle
  *  with offset cycles; a linear extrapolation holds the end, as Unreal's. */
 export interface StepSpec<T> {
   /** Its keys, in any order: they are sorted by time, two at one time kept in their order. */

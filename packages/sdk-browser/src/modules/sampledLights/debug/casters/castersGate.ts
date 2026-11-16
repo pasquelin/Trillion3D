@@ -1,6 +1,6 @@
 /**
  * WHETHER AN IMAGE CASTS THE SHADOW CASTER VIEWS' RAYS (`casters.ts`), always loaded: the surface
- * cache's lighting makes the image's scene trace for them (`lighting/surfaceCache/lighting/frame.ts`)
+ * atlas's lighting makes the image's scene trace for them (`lighting/surfaceAtlas/lighting/frame.ts`)
  * whether the sampled lighting's code arrived or not. Settings read, no pass.
  */
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'

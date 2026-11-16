@@ -1,9 +1,9 @@
-// The local fog volumes' frame tests' common ground (`localFogView.test.ts`, `localFogPrepare.test.ts`): a
-// runtime over the kit's device, its light buffer and a store of local fog volumes, and the image it draws
+// The fog spheres' frame tests' common ground (`localFogView.test.ts`, `localFogPrepare.test.ts`): a
+// runtime over the kit's device, its light buffer and a store of fog spheres, and the image it draws
 // from an eye — which prepares the volumes and encodes the lists.
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/localFog/store.ts'
+import { createSceneLocalFogStore } from '../../../../sdk-core/src/scene/fogSphere/store.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { camera } from '../../lighting/fogVolumeRun.fixture.ts'
@@ -56,7 +56,7 @@ export const lightBufferOf = (device: GPUDevice) =>
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
 
-/** A runtime over `lights`, a store of local fog volumes, the kit's device (with `limits` and `options`) and
+/** A runtime over `lights`, a store of fog spheres, the kit's device (with `limits` and `options`) and
  *  its light buffer, and `image`: one image from the eye at `eye`, which prepares the volumes and encodes
  *  the lists. */
 export function harness(

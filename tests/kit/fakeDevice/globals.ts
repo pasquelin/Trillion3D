@@ -30,7 +30,7 @@ export function indirectDraws(draws: readonly FakeDraw[]) {
 
 /** The transparent passes' draws of an image — the blends', the transmissive layers' — on the blend vertex stage,
  *  the front pass's and the radiance mark's left out: they draw every run once more, for the transparents' front alone
- *  (`src/blend/frontPass.ts`) and for the cells the radiance cache reads (`src/blend/radianceMark.ts`). The layers'
+ *  (`src/blend/frontPass.ts`) and for the cells the probe cache reads (`src/blend/radianceMark.ts`). The layers'
  *  motion pass, which draws them once more on an image that moves, draws through a vertex stage of its own
  *  (`layerMotionDraws`). */
 export const transparentDraws = (draws: readonly FakeDraw[]) =>

@@ -8,8 +8,8 @@ import {
   type CascadeSun,
 } from './fieldCascadeSuns.ts'
 import type { FieldKit, PreparedField } from './fieldShadowKit.ts'
-import { VSM_DEFAULT_SHADOWS } from '../../../../lighting/shadows/vsm/mapSettings.ts'
-import type { VsmFrame } from '../../vsm/frame/vsmProject.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import type { PagedShadowFrame } from '../../pagedShadow/frame/pagedShadowProject.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 
 const sun = (far = 100): CascadeSun => ({
@@ -51,7 +51,7 @@ test('a sun with the cascade fades its shadow out from the last share of the cas
     color: [1, 1, 1],
     castsShadow: true,
     direction: [0, -1, 0],
-    distanceFieldShadowDistance: 600,
+    fieldShadowDistance: 600,
     shadowDistanceFadeoutFraction: 0.25,
   }
   const frame = {
@@ -60,11 +60,11 @@ test('a sun with the cascade fades its shadow out from the last share of the cas
       projected: [{ id: 'sun', clipmap: { light: { shadow: true, direction: [0, -1, 0] } } }],
     },
     cam: { near: 0.1 },
-  } as unknown as VsmFrame
+  } as unknown as PagedShadowFrame
   const shadows = {
-    ...VSM_DEFAULT_SHADOWS,
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
     distanceFieldShadowing: true,
-    distanceFieldShadowQuality: 1,
+    fieldShadowQuality: 1,
   }
   const into = createCascadeSuns()
   assert.equal(cascadeSuns(frame, shadows, 1, [1, 1], into), 1)

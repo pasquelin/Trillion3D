@@ -1,5 +1,5 @@
 // The sorted pools' order of an image (`ParticleBirth.sort`, `depthSortWgsl.ts`), as Niagara sorts
-// a translucent GPU emitter each frame (`FNiagaraGPUSortInfo`): after the image's steps, each sorted
+// a translucent GPU emitter each frame: after the image's steps, each sorted
 // pool that draws folds its live window's key range, then the engine's pool sort lists its live
 // slots, the farthest first, where the draw reads them. One sort program a key, each made at the
 // first pool of it; a pool's list and the sort's words made the first time it is sorted.

@@ -91,8 +91,8 @@ function createRewriter(device: GPUDevice): Rewriter {
 
 /**
  * The program of the views that rewrite their surfaces, made once for `device` and compiled by the
- * captures that draw such views, with their own programs — a reflection capture's
- * (`createReflectionCapturePipelines`), a captured scene's (`createCubemapPipelines`): asked before
+ * captures that draw such views, with their own programs — a cube capture's
+ * (`createCubeCapturePipelines`), a captured scene's (`createCubemapPipelines`): asked before
  * the session's first image, started after it, no frame held (`askedPipelines`' `compiled`). A
  * capture is not due before it landed, and a capture asked before refuses itself at its call
  * (`captureHdrViews`): no image ever waits for its compile.

@@ -82,7 +82,7 @@ export const HEIGHT_FOG_MEANINGS: Readonly<Record<keyof SceneHeightFog, string>>
   inMainView: 'Whether the views the page draws show the fog.',
   inSkyCapture:
     "Whether the distant fog is laid over the sky of the sky light's real-time capture, and so lights the scene through it.",
-  inReflectionCaptures:
+  inCubeCaptures:
     'Whether the scene the sky light captures from its own place (the source capturedScene) shows the fog.',
   holdout:
     "Whether the fog holds its light out: drawn black, a hole punched in the image's alpha by its coverage, where the alpha holdout is in effect (primitiveAlphaHoldout, propagateAlpha).",
@@ -147,7 +147,7 @@ export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<keyof typeof VOLUMETRIC_FO
     useFogColors:
       "Whether the fog's own colours scatter the lights, its color for the sky light and its directional.color for the sun, so the volume matches the fog in the distance at the price of light the surfaces do not give.",
     staticLightingScatteringIntensity:
-      'Share of the baked indirect light (the volumetric lightmap, volumetricLightmap) the volume scatters, at least 0: the indirect light of the stationary lights and the direct and indirect light of the static ones, which no dynamic light gives it.',
+      'Share of the baked indirect light (the baked light volume, bakedLightVolume) the volume scatters, at least 0: the indirect light of the stationary lights and the direct and indirect light of the static ones, which no dynamic light gives it.',
   }
 
 /** What each setting of the fog's screen-space scattering means (`SceneFogScreenSpaceScattering`,

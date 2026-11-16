@@ -45,7 +45,7 @@ each is also a live `world.physics` property, `step` as `fixedStep`.
 | `stepDelay`            | read only: steps between the step a hook runs at and the state it reads                                                                                            | 5                            | —                                                   |
 
 **Options a session starts with, live.** As Unreal's solver takes a new step and restitution
-threshold live (`FPhysicsSolverBase::SetAsyncDeltaTime`, `SetRestitutionThreshold`), never making
+threshold live (`SetRestitutionThreshold`), never making
 its scene again, a running world takes `fixedStep`, `restitutionThreshold` and `penetrationSlop` at
 the next step, in order, the session kept (`jolt_fixed_step`, `jolt_restitution`,
 `jolt_penetration_slop`): what was made with the step — the
@@ -167,8 +167,8 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   parent, it is awake).
   Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
   fields, `damping`, a body's `collision` (its profiles, channels, responses and `enabled` names)
-  and `shape` (its kinds), and an object's `customDepthStencilWriteMask` and `shadowCapsules`
-  from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`); its `lightingChannels`, a set of switches,
+  and `shape` (its kinds), and an object's `markedDepthStencilWriteMask` and `shadowCapsules`
+  from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`); its `lightGroups`, a set of switches,
   with its other fields (`OBJECT_DEFAULTS_SCHEMA.fields`, written by name by `fields()`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
   (rad/s, world axes; read: last step's; write: spin, zero stops it). A body is made with the
@@ -198,12 +198,12 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
 Body = one of 64 channels; answers each channel `ignore`, `overlap` or `block`. Two bodies meet by
 the lesser of the two answers: both block = collide; lesser overlap = pass through and report
 (`enter` / `leave`); either ignores = no meeting. Channels 0–63, name or number:
-eight engine's (`worldStatic`, `worldDynamic`, `pawn`, `visibility`, `camera`, `physicsBody`,
+eight engine's (`worldStatic`, `worldDynamic`, `avatar`, `visibility`, `camera`, `physicsBody`,
 `vehicle`, `destructible`), six reserved (`engineTrace1`..`6`), fifty game's (`gameTrace1`..`50`).
 
 `collision: { profile, objectType, responses, enabled }`. **Profile** sets object type and a
 response per channel (unnamed = `block`): `NoCollision`, `BlockAll`, `OverlapAll`, `BlockAllDynamic`,
-`OverlapAllDynamic`, `IgnoreOnlyPawn`, `OverlapOnlyPawn`, `Pawn`, `Spectator`, `CharacterMesh`,
+`OverlapAllDynamic`, `IgnoreOnlyAvatar`, `OverlapOnlyAvatar`, `Avatar`, `Spectator`, `CharacterMesh`,
 `PhysicsActor`, `Destructible`, `InvisibleWall`, `InvisibleWallDynamic`, `Trigger`, `Ragdoll`,
 `Vehicle`, `UI`. `responses` overrides channels, `objectType` the channel, `enabled` (`'noCollision'
 | 'queryOnly' | 'physicsOnly' | 'queryAndPhysics'`); unsimulated = sensor. Left out: static `BlockAll`, dynamic `PhysicsActor`, kinematic
@@ -211,13 +211,13 @@ response per channel (unnamed = `block`): `NoCollision`, `BlockAll`, `OverlapAll
 `ignore` to rest. Set at body creation.
 
 ```ts
-// A trigger that only the pawn sets off, and a crate on a channel of the game's own.
+// A trigger that only the avatar sets off, and a crate on a channel of the game's own.
 door.physics = {
   type: 'static',
   sensor: true,
-  collision: { profile: 'Trigger', responses: { pawn: 'overlap', physicsBody: 'ignore' } },
+  collision: { profile: 'Trigger', responses: { avatar: 'overlap', physicsBody: 'ignore' } },
 }
-crate.physics = { collision: { objectType: 'gameTrace1', responses: { pawn: 'overlap' } } }
+crate.physics = { collision: { objectType: 'gameTrace1', responses: { avatar: 'overlap' } } }
 ```
 
 ## Overlap queries
@@ -231,7 +231,7 @@ engine-id order; physics off throws `PHYSICS_OFF`.
 ```ts
 const { hits, blocking } = await world.physics.overlap(
   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-  { at: door.position, channel: { objectType: 'pawn' }, mode: 'multi' },
+  { at: door.position, channel: { objectType: 'avatar' }, mode: 'multi' },
 )
 const anyCrate =
   (
@@ -486,7 +486,7 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   so that `getUpClips`' clip of its side lies where its body does — down on
   the ground it lies on: fallen off a ledge, it rises where it landed —, blended in
   as `recover` does — a bone the clip turns and the model's animation does not blends back to the
-  animation's value, never to the pose the ragdoll drew it lying in, as Unreal's anim graph tops up
+  animation's value, never to the pose the ragdoll drew it lying in, as Unreal's animation graph tops up
   from the reference pose —; then `'active'` again, `'gotUp'`. With no clip for that side it rises
   by its own muscles where it lies (`act('rise')`, **On the ground** below), no blend: on its feet,
   it is let go of, its model set where it stands, facing as it does, `'gotUp'`; lain back too weak,
@@ -1216,7 +1216,7 @@ by member, whole, by name or at `createWorld`, before any session reads it. Defa
 ## Compiled models
 
 A model loaded by `scene.load()` collides with its own triangles (cook: `physics.json`,
-[FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye — the pawn in hand's
+[FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye — the avatar in hand's
 (Unreal's view target's eyes), else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. A tile streamed out wakes nothing: a body asleep on it sleeps on where it was, for the tile's return; a mesh taken out of the scene, or its `physics` taken away, wakes what rested on it. Other format or engine-build cook:
 `PHYSICS_FORMAT`; no cook: no collision. Tile or soft-body settings
 the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
@@ -1276,10 +1276,10 @@ triangle's glTF `material`), body on its shape.
 
 **Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
 holds back no step, at any rate: a move written since waits for the frame's step, as the frame
-sends it. **Spring arm**: the `'character'` controls and a possessed pawn carry one
+sends it. **Arm camera**: the `'character'` controls and a possessed avatar carry one
 (`world.controls.armLength`,
 [Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#the-character-seen-from-outside)),
-its sweep in `armProbeChannel` through every body under the pawn's node (an ignore set of the
+its sweep in `armProbeChannel` through every body under the avatar's node (an ignore set of the
 module, `jolt_ignore_set`, as Unreal ignores the arm's owner); a page's own sweeps a sphere back from
 the pivot each frame, in the camera channel, through the character, and stops the camera at the
 hit:
@@ -1302,8 +1302,8 @@ Physics off: `PHYSICS_OFF`.
 
 `world.controls` `'character'`
 ([Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)):
-its keys, or a game's `input` in their place, and its camera at the eye or on a spring arm. Its
-controller is the pawn module's ([Engine modules](engine/modules.md), `pawn`, on by default): with
+its keys, or a game's `input` in their place, and its camera at the eye or on a arm camera. Its
+controller is the avatar module's ([Engine modules](engine/modules.md), `avatar`, on by default): with
 the module off, `kind = 'character'` is kept but makes no character — no body in the simulation,
 no keys heard — and the camera stands where it stood, until the module runs again.
 

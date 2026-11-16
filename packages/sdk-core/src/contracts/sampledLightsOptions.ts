@@ -19,7 +19,7 @@ import {
  * - `sampledLights` (off): whether the view lights with it; off, the other settings are not read;
  * - `sampledLightsDirectional` (off): whether directional lights join it;
  * - `sampledLightsShadowMethod` (`rayTracing`): how a light that names none is shadowed, by traced
- *   rays or by the virtual shadow maps;
+ *   rays or by the paged shadow maps;
  * - `sampledLightsDownsample` (2): the pixels of one sampled pixel: 0 one, 1 two (a checkerboard),
  *   2 four; `sampledLightsHairDownsample` (0): the same for the hair strands;
  * - `sampledLightsSamplesPerPixel` (4): the samples of one sampled pixel (1, 2 and 4 are the
@@ -34,7 +34,7 @@ import {
  * - `sampledLightsDirectionalFraction` (0.5) and `sampledLightsDirectionalMinClampWeight` (0.01): the most of the samples
  *   the directional lights may take, and the weight under which they are not held to it;
  * - `sampledLightsMergeRays` (on): whether a ray that repeats another's is skipped;
- * - `sampledLightsVsmMarkPages` (on): whether the virtual shadow maps' pages are marked from the samples alone; off, every page the lights of a
+ * - `sampledLightsPagedShadowMarkPages` (on): whether the paged shadow maps' pages are marked from the samples alone; off, every page the lights of a
  *   pixel's cell might need is marked, as for any shadowed light;
  * - `sampledLightsShadingConfidence` (on), `sampledLightsMaxShadingWeight` (20) and `sampledLightsMaxShadingWeightHidden` (5): whether the filters spare the
  *   pixels the draw sampled well, and the most a sample weighs, where its light was seen and where it was hidden last image (fireflies);
@@ -47,14 +47,14 @@ import {
  *   holds the first-person objects' stand-ins;
  * - `sampledLightsTransmission` (on) and `sampledLightsTransmissionSampleWeight` (0.1, 0 to 1): the
  *   subsurface transmission and the value assumed for it when a sample is weighed;
- * - `sampledLightsLightingChannels` (on): whether the lighting channels block the shadowing;
+ * - `sampledLightsLightGroups` (on): whether the light groups block the shadowing;
  * - `sampledLightsHairVoxelTraces` (on): whether the surfaces' rays the distance field traces are also marched through the hair strands' voxels, where the view holds hair (the shadow the hair casts on the surfaces);
  * - `sampledLightsHairStrands` (on): whether the hair strands' samples are lit by the sampled lighting (R `HairStrands`);
  * - `sampledLightsFastClear` (off), `sampledLightsHairFastClear` (on), `sampledLightsFrontLayerFastClear` (on):
  *   whether a pass skips its empty tiles and clears only the borders its filters read, for the
  *   surfaces, the hair strands and the nearest translucent layer;
  * - `sampledLightsFrontLayer` (off): whether the nearest translucent layer is lit by the same sampled pass as its own pixels (the pass reads the layer's colour, normal and depth the transparents'
- *   front pass writes) and no more by the lights loop; `sampledLightsFrontLayerSpecularOnly` (off) only its specular light, the diffuse left to the translucency volume;
+ *   front pass writes) and no more by the lights loop; `sampledLightsFrontLayerSpecularOnly` (off) only its specular light, the diffuse left to the translucent light volume;
  *   `sampledLightsFrontLayerSoftShadows` (on) whether an area light's penumbra is sampled for it; `sampledLightsFrontLayerScreenTraces` (off) whether its rays march the depth;
  *   `sampledLightsFrontLayerTemporal` (on) and `sampledLightsFrontLayerSpatial` (on) its two filters;
  * - `sampledLightsTemporal` (on), `sampledLightsTemporalHistoryDistance` (0.03): the accumulation
@@ -62,18 +62,18 @@ import {
  * - `sampledLightsTemporalMinFrames` (4), `sampledLightsTemporalMaxFrames` (12) and `sampledLightsTemporalClampScale` (1): the history's least length after a miss,
  *   its longest, and how permissive the neighbourhood clamp is (higher: more ghosting, less noise);
  * - `sampledLightsGuideByHistoryFilter` (on): whether the sets of the lights each tile saw and did not see are joined with the four neighbouring tiles' before they guide the next image;
- * - `sampledLightsPowerDelta` (on) and `sampledLightsPowerDeltaLightFunctions` (off): whether the change of each light's power since the image before drives the draw, so that a light just
- *   turned on counts as visible at once, and whether the light function is in that power (evaluated once, at the light's place);
+ * - `sampledLightsPowerDelta` (on) and `sampledLightsPowerDeltaLightPatterns` (off): whether the change of each light's power since the image before drives the draw, so that a light just
+ *   turned on counts as visible at once, and whether the light pattern is in that power (evaluated once, at the light's place);
  * - `sampledLightsSpatial` (on), `sampledLightsSpatialDepthWeight` (10000), `sampledLightsSpatialRadius` (8 px), `sampledLightsSpatialSamples` (4),
  *   `sampledLightsSpatialDisocclusionFrames` (2), `sampledLightsSpatialDisocclusionDiffuseVariance` (2) and `…SpecularVariance` (1),
  *   `sampledLightsSpatialHistoryVariance` (on) and `sampledLightsSpatialHistoryDeviation` (0.15): the filter over the neighbours of a pixel that the history leaves noisy;
  * - `sampledLightsVolumeDownsample` (2, 0 or 2), `sampledLightsVolumeWorldSpaceTraces` (on) and `sampledLightsVolumeGuideByHistory` (on): the cells one drawn cell covers along each axis (the
- *   2 by 2 by 2 cells of a block share their draw), whether the kept lights are shadowed by the global distance field too, and whether a light hidden in the image before is drawn less;
+ *   2 by 2 by 2 cells of a block share their draw), whether the kept lights are shadowed by the world field too, and whether a light hidden in the image before is drawn less;
  * - `sampledLightsVolumeGridPixelSize` (8 px), `sampledLightsVolumeGridSizeZ` (128), `sampledLightsVolumeDepthDistributionScale` (32) and `sampledLightsVolumeHzbOcclusionTest` (on): the froxel grid of the volume
  *   (the pixels of a voxel across, its depth slices, how they spread over the depth) and whether the voxels hidden behind the surfaces are skipped;
- * - `sampledLightsVolumeUnified` (on) and `sampledLightsTranslucencyVolume` (on): whether the translucency lighting volume lights its local lights from the samples the fog's volume drew
+ * - `sampledLightsVolumeUnified` (on) and `sampledLightsTranslucentLightVolume` (on): whether the translucent light volume lights its local lights from the samples the fog's volume drew
  *   (the voxels' samples are shared, a light weighing by the larger of its two lights and traced for both), and whether it is lit by the sampled lighting at all;
- * - `sampledLightsTranslucencyVolumeDownsample` (2, 1 or 2), `…SamplesPerVoxel` (2), `…MinSampleWeight` (0.1) and `…GuideByHistory` (on): where the translucency volume does not share the fog's samples, the cells
+ * - `sampledLightsTranslucentLightVolumeDownsample` (2, 1 or 2), `…SamplesPerVoxel` (2), `…MinSampleWeight` (0.1) and `…GuideByHistory` (on): where the translucent light volume does not share the fog's samples, the cells
  *   one drawn cell covers along each axis, the samples of a cell, the least a sample weighs and whether a light hidden in the image before is drawn less;
  * - THE DEBUG VIEWS (diagnostic modes `sampled-lights-…`): `sampledLightsVisualize` (0, 1 to 16) the numbered view shown in place of a named mode — 1 the overview of the
  *   shadow casters, 2 the shadow casters, 3 their quality, 4 and 5 the denoiser's overviews, 6 to 16 the denoiser's own images, each view named in `docs/SDK.md` —;
@@ -81,17 +81,17 @@ import {
  *   `sampledLightsHardwareRayTracing` (on, with the project's `rayTracingEnable` switch), `sampledLightsEvaluateMaterialMode` (0, 0 to 2) and `sampledLightsForceTwoSided` (on): whether the two shadow caster views cast one ray a pixel from the eye through the scene's triangles and paint what it meets, whether the rays honour the surfaces' cut-out masks (0 no, 1 and 2 yes), and whether they meet the back of one-sided triangles;
  *   `sampledLightsVisualizeTileClassification` (0, 1 to 6) the tiles of the classification drawn over the image — 1 the surfaces' tiles, 2 the downsampled tiles, 3 and 4 the hair strands', 5 and 6 the nearest
  *   translucent layer's —;
- *   `sampledLightsVisualizeLightComplexity` (0, 1 to 5: the surfaces, the hair strands, the nearest translucent layer, the volume, the translucency volume) the light complexity view of an input — the cell's lights under the cursor
+ *   `sampledLightsVisualizeLightComplexity` (0, 1 to 5: the surfaces, the hair strands, the nearest translucent layer, the volume, the translucent light volume) the light complexity view of an input — the cell's lights under the cursor
  *   with their weights, kinds and visibility, drawn to the pixel, and a heat map of the cost of sampling —, which the diagnostic modes `sampled-lights-complexity-…` also choose (the surfaces and the nearest translucent layer are drawn, the hair strands and the volumes not yet);
  *   `…MaxLights` (32) the lights the list shows, `…MaxCost` (32) the cost the heat map's red stands for, `…Freeze` (off) keeps the list and the lines of the image it was on, `…Dump` (off) writes the list to the console,
  *   `…Heatmap` (on) and `…LightColor` (on) the two checkboxes of the view: the heat map, and the lines and symbols of the lights in their colour rather than green;
- *   `sampledLightsDebug` (0, 1 to 5: the surfaces, the volume, the translucency volume, the hair strands, the nearest layer) which input the debug prints speak of, `sampledLightsDebugTraceStats` (off) the
+ *   `sampledLightsDebug` (0, 1 to 5: the surfaces, the volume, the translucent light volume, the hair strands, the nearest layer) which input the debug prints speak of, `sampledLightsDebugTraceStats` (off) the
  *   count of rays each trace method got, and `sampledLightsDebugCursorX` / `…Y` (-1, the middle of the image) the pixel the light list and the prints inspect;
  * - `sampledLightsVolume` (on), `sampledLightsVolumeSamplesPerVoxel` (2) and `sampledLightsVolumeMinSampleWeight` (0.1): whether the local lights lit the volumetric fog's
  *   cells by samples, the samples of a cell (4 or more take 4, less 2) and the least a sample weighs in a cell's light for the lights to be drawn at all. The fog's grid is the volume's
  *   (it has its own cell size, depth law, history and hidden-cell skip).
  */
-const SAMPLED_LIGHTS_SHADOW_METHODS = ['rayTracing', 'virtualShadowMap'] as const
+const SAMPLED_LIGHTS_SHADOW_METHODS = ['rayTracing', 'pagedShadowMap'] as const
 
 export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -111,8 +111,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
      *  false */
     sampledLightsDirectional: flag('sampledLightsDirectional', false),
     /** How a light that names no shadow method is shadowed by the sampled lighting: 'rayTracing'
-     *  (the default), traced rays, or 'virtualShadowMap', the virtual shadow maps. Takes one of
-     *  'rayTracing', 'virtualShadowMap'. @defaultValue "rayTracing" */
+     *  (the default), traced rays, or 'pagedShadowMap', the paged shadow maps. Takes one of
+     *  'rayTracing', 'pagedShadowMap'. @defaultValue "rayTracing" */
     sampledLightsShadowMethod: choiceSetting(
       'sampledLightsShadowMethod',
       'rayTracing',
@@ -167,9 +167,9 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     /** Whether a ray that repeats another is skipped (true, the default): two to the same point
      *  light, or one outside a penumbra. @defaultValue true */
     sampledLightsMergeRays: flag('sampledLightsMergeRays', true),
-    /** Whether the virtual shadow maps’ pages are marked from the drawn samples alone (true, the
+    /** Whether the paged shadow maps’ pages are marked from the drawn samples alone (true, the
      *  default). @defaultValue true */
-    sampledLightsVsmMarkPages: flag('sampledLightsVsmMarkPages', true),
+    sampledLightsPagedShadowMarkPages: flag('sampledLightsPagedShadowMarkPages', true),
     /** Whether the filters spare the pixels the draw sampled well, passing their signal through
      *  (true, the default). @defaultValue true */
     sampledLightsShadingConfidence: flag('sampledLightsShadingConfidence', true),
@@ -234,8 +234,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       0.1,
       [0, 1],
     ),
-    /** Whether the lighting channels block the shadowing (true, the default). @defaultValue true */
-    sampledLightsLightingChannels: flag('sampledLightsLightingChannels', true),
+    /** Whether the light groups block the shadowing (true, the default). @defaultValue true */
+    sampledLightsLightGroups: flag('sampledLightsLightGroups', true),
     /** Whether the surfaces pass skips its empty tiles and clears only the borders its filters read
      *  (false, the default). @defaultValue false */
     sampledLightsFastClear: flag('sampledLightsFastClear', false),
@@ -249,7 +249,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
      *  (false, the default); the lights loop then no longer lights it. @defaultValue false */
     sampledLightsFrontLayer: flag('sampledLightsFrontLayer', false),
     /** Whether the nearest translucent layer takes only the specular light of the sampled pass, its
-     *  diffuse light left to the translucency volume (false, the default). @defaultValue false */
+     *  diffuse light left to the translucent light volume (false, the default). @defaultValue false */
     sampledLightsFrontLayerSpecularOnly: flag('sampledLightsFrontLayerSpecularOnly', false),
     /** Whether an area light casts a soft shadow on the nearest translucent layer (true, the
      *  default). @defaultValue true */
@@ -285,9 +285,9 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     /** Whether the change of each light’s power since the image before drives the draw (true, the
      *  default): a light just turned on is treated as visible at once. @defaultValue true */
     sampledLightsPowerDelta: flag('sampledLightsPowerDelta', true),
-    /** Whether the light function is in that power (false, the default); it is evaluated once, at
+    /** Whether the light pattern is in that power (false, the default); it is evaluated once, at
      *  the light’s place, so it may fail for a function animated unevenly. @defaultValue false */
-    sampledLightsPowerDeltaLightFunctions: flag('sampledLightsPowerDeltaLightFunctions', false),
+    sampledLightsPowerDeltaLightPatterns: flag('sampledLightsPowerDeltaLightPatterns', false),
     /** Whether the denoiser filters the light over the neighbours of a pixel (true, the default).
      *  @defaultValue true */
     sampledLightsSpatial: flag('sampledLightsSpatial', true),
@@ -333,7 +333,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
      *  by 2 by 2 cells of a block share their draw. Takes a whole number from 0 to 2. @defaultValue
      *  2 */
     sampledLightsVolumeDownsample: integer('sampledLightsVolumeDownsample', 2, [0, 2]),
-    /** Whether the lights kept for a fog cell are also shadowed by the global distance field (true,
+    /** Whether the lights kept for a fog cell are also shadowed by the world field (true,
      *  the default); needs the field. @defaultValue true */
     sampledLightsVolumeWorldSpaceTraces: flag('sampledLightsVolumeWorldSpaceTraces', true),
     /** Whether a light hidden from the fog cell in the image before is drawn less (true, the
@@ -354,36 +354,36 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     /** Whether the fog sampling skips the voxels hidden behind the surfaces (true, the default).
      *  @defaultValue true */
     sampledLightsVolumeHzbOcclusionTest: flag('sampledLightsVolumeHzbOcclusionTest', true),
-    /** Whether the translucency lighting volume shares the samples the fog’s volume drew (true, the
+    /** Whether the translucent light volume shares the samples the fog’s volume drew (true, the
      *  default). @defaultValue true */
     sampledLightsVolumeUnified: flag('sampledLightsVolumeUnified', true),
-    /** Whether the translucency lighting volume lights its local lights from the sampled lighting
+    /** Whether the translucent light volume lights its local lights from the sampled lighting
      *  (true, the default). @defaultValue true */
-    sampledLightsTranslucencyVolume: flag('sampledLightsTranslucencyVolume', true),
-    /** Where the translucency volume has its own samples, the cells one drawn cell covers along
+    sampledLightsTranslucentLightVolume: flag('sampledLightsTranslucentLightVolume', true),
+    /** Where the translucent light volume has its own samples, the cells one drawn cell covers along
      *  each axis: 1 one, 2 two (the default). Takes a whole number from 1 to 2. @defaultValue 2 */
-    sampledLightsTranslucencyVolumeDownsample: integer(
-      'sampledLightsTranslucencyVolumeDownsample',
+    sampledLightsTranslucentLightVolumeDownsample: integer(
+      'sampledLightsTranslucentLightVolumeDownsample',
       2,
       [1, 2],
     ),
-    /** The samples of a cell of the translucency volume where it has its own (2, the default): 4 or
+    /** The samples of a cell of the translucent light volume where it has its own (2, the default): 4 or
      *  more take 4, less 2. Takes a whole number of at least 1. @defaultValue 2 */
-    sampledLightsTranslucencyVolumeSamplesPerVoxel: countSetting(
-      'sampledLightsTranslucencyVolumeSamplesPerVoxel',
+    sampledLightsTranslucentLightVolumeSamplesPerVoxel: countSetting(
+      'sampledLightsTranslucentLightVolumeSamplesPerVoxel',
       2,
       1,
     ),
-    /** The least a sample weighs in a translucency volume cell’s light, where it has its own
+    /** The least a sample weighs in a translucent light volume cell’s light, where it has its own
      *  samples (0.1, the default). Takes a finite number of at least 0. @defaultValue 0.1 */
-    sampledLightsTranslucencyVolumeMinSampleWeight: nonNegativeSetting(
-      'sampledLightsTranslucencyVolumeMinSampleWeight',
+    sampledLightsTranslucentLightVolumeMinSampleWeight: nonNegativeSetting(
+      'sampledLightsTranslucentLightVolumeMinSampleWeight',
       0.1,
     ),
-    /** Whether a light hidden from a translucency volume cell in the image before is drawn less,
+    /** Whether a light hidden from a translucent light volume cell in the image before is drawn less,
      *  where it has its own samples (true, the default). @defaultValue true */
-    sampledLightsTranslucencyVolumeGuideByHistory: flag(
-      'sampledLightsTranslucencyVolumeGuideByHistory',
+    sampledLightsTranslucentLightVolumeGuideByHistory: flag(
+      'sampledLightsTranslucentLightVolumeGuideByHistory',
       true,
     ),
     /** Whether the local lights light the volumetric fog by samples, in place of every light of the
@@ -447,7 +447,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       [0, 6],
     ),
     /** The light complexity view of one input (0, none, the default): 1 the surfaces, 2 the hair
-     *  strands, 3 the nearest translucent layer, 4 the volume, 5 the translucency volume. Takes a
+     *  strands, 3 the nearest translucent layer, 4 the volume, 5 the translucent light volume. Takes a
      *  whole number from 0 to 5. @defaultValue 0 */
     sampledLightsVisualizeLightComplexity: integer(
       'sampledLightsVisualizeLightComplexity',
@@ -497,7 +497,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       true,
     ),
     /** Which input the sampled lighting’s debug prints speak of (0, none, the default): 1 the
-     *  surfaces, 2 the volume, 3 the translucency volume, 4 the hair strands, 5 the nearest
+     *  surfaces, 2 the volume, 3 the translucent light volume, 4 the hair strands, 5 the nearest
      *  translucent layer. Takes a whole number from 0 to 5. @defaultValue 0 */
     sampledLightsDebug: integer('sampledLightsDebug', 0, [0, 5]),
     /** Whether the count of rays each trace method got is written on the image (false, the

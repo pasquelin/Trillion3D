@@ -9,44 +9,44 @@ export type StatsUnitKind = 'ms' | 'MiB' | 'count' | '%'
  * the shadow passes' times then the shadow counts, the memory kinds, the scene's figures. `field`
  * is the frame metric it reads, `key` its `words.ts` key, `tab` the section it belongs to and
  * `unit` how it is shown (`MiB` for a size kept in bytes). The scene's light count
- * (`lightsActive`) is its own, apart from the shadowed lights' (`shadowVsmLights`), and the shadow
+ * (`lightsActive`) is its own, apart from the shadowed lights' (`shadowPagedMapLights`), and the shadow
  * pool's bytes are the memory's.
  */
 export const STATS_COUNTERS = [
-  { field: 'shadowVsmInvalidationMs', key: 'shadows.invalidation', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowVsmMarkingMs', key: 'shadows.marking', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowVsmPageManagementMs', key: 'shadows.pageManagement', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowVsmRenderMs', key: 'shadows.render', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowVsmProjectionMs', key: 'shadows.projection', tab: 'shadows', unit: 'ms' },
-  { field: 'shadowVsmLights', key: 'shadows.lights', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmMaps', key: 'shadows.maps', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapInvalidationMs', key: 'shadows.invalidation', tab: 'shadows', unit: 'ms' },
+  { field: 'shadowPagedMapMarkingMs', key: 'shadows.marking', tab: 'shadows', unit: 'ms' },
+  { field: 'shadowPagedMapPageManagementMs', key: 'shadows.pageManagement', tab: 'shadows', unit: 'ms' },
+  { field: 'shadowPagedMapRenderMs', key: 'shadows.render', tab: 'shadows', unit: 'ms' },
+  { field: 'shadowPagedMapProjectionMs', key: 'shadows.projection', tab: 'shadows', unit: 'ms' },
+  { field: 'shadowPagedMapLights', key: 'shadows.lights', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapMaps', key: 'shadows.maps', tab: 'shadows', unit: 'count' },
   {
-    field: 'shadowVsmPagesRequested',
+    field: 'shadowPagedMapPagesRequested',
     key: 'shadows.pagesRequested',
     tab: 'shadows',
     unit: 'count',
   },
   {
-    field: 'shadowVsmPagesAllocated',
+    field: 'shadowPagedMapPagesAllocated',
     key: 'shadows.pagesAllocated',
     tab: 'shadows',
     unit: 'count',
   },
-  { field: 'shadowVsmPagesCached', key: 'shadows.pagesCached', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmPagesRendered', key: 'shadows.pagesRendered', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmPagesEmpty', key: 'shadows.pagesEmpty', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapPagesCached', key: 'shadows.pagesCached', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapPagesRendered', key: 'shadows.pagesRendered', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapPagesEmpty', key: 'shadows.pagesEmpty', tab: 'shadows', unit: 'count' },
   {
-    field: 'shadowVsmPagesWpoConsidered',
+    field: 'shadowPagedMapPagesWpoConsidered',
     key: 'shadows.pagesWpoConsidered',
     tab: 'shadows',
     unit: 'count',
   },
-  { field: 'shadowVsmFreePages', key: 'shadows.freePages', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmLodBias', key: 'shadows.lodBias', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmRootsNoted', key: 'shadows.rootsNoted', tab: 'shadows', unit: 'count' },
-  { field: 'shadowVsmRootsBoxed', key: 'shadows.rootsBoxed', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapFreePages', key: 'shadows.freePages', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapLodBias', key: 'shadows.lodBias', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapRootsNoted', key: 'shadows.rootsNoted', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapRootsBoxed', key: 'shadows.rootsBoxed', tab: 'shadows', unit: 'count' },
   {
-    field: 'shadowVsmProjectionPasses',
+    field: 'shadowPagedMapProjectionPasses',
     key: 'shadows.projectionPasses',
     tab: 'shadows',
     unit: 'count',

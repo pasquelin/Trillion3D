@@ -200,7 +200,7 @@ export class LoadedModel extends Object3D {
    * The node of its file of rank `bone` — a `skeleton.bones` entry's `index` — or the first by rank
    * named `bone`, as this placement poses it: the socket an object added under it hangs from,
    * following its clips, its page and its bodies, as Unreal attaches a component to a bone's
-   * socket (`USkinnedMeshComponent::GetSocketTransform` falls back on the bone of that name). The
+   * socket ( falls back on the bone of that name). The
    * same node at every call, `getObjectByName`'s for a name its file gives one node, built with
    * its missing ancestors on first ask; hiding it hides the rows it places (`nodeRows.ts`). `null`
    * for a rank or a name its skeleton lacks: a node a partition's cell places is none of its
@@ -287,7 +287,7 @@ export class LoadedModel extends Object3D {
    * `image` in every copy of the model in its world from the world's next frame: every placement,
    * its instances, the meshes its cells place and those of a placement loaded later, in place of
    * the cooked chain, as an Unreal texture asset updated in place reaches every material that
-   * samples it (`UTexture::UpdateResource`). The picture is live: given again — a canvas drawn on
+   * samples it. The picture is live: given again — a canvas drawn on
    * anew — it is copied in place, a new slot taken only when its size moved. It is borrowed, read
    * as it is (no turn, no premultiplication: decode it with `premultiplyAlpha: 'none'` and
    * `colorSpaceConversion: 'none'`): keep it until `resetImage`. The compile's far HLOD actors

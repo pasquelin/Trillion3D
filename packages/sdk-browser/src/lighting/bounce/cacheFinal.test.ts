@@ -1,4 +1,4 @@
-// The radiance cache's final maps: the filtered probe wrapped into its border, the levels of detail built from the first level, their dither, and where the maps are read and written.
+// The probe cache's final maps: the filtered probe wrapped into its border, the levels of detail built from the first level, their dither, and where the maps are read and written.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

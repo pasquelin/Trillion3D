@@ -1,4 +1,4 @@
-import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
+import type { DensityVolumeField } from '../../../../sdk-core/src/contracts/densityVolumeOptions.ts'
 import { LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { HV_SHADOW_FACES } from './beerShadowMapWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -77,15 +77,15 @@ export interface ShadowLight {
   readonly faces: number
 }
 
-/** The setting that lets each kind of light cast a volumetric shadow (`SupportsShadowForLightType`, `HeterogeneousVolumesVoxelGridPipeline.cpp:557`). */
-export const shadowLightSettingOf = (kind: number): HeterogeneousVolumeField =>
+/** The setting that lets each kind of light cast a volumetric shadow (`SupportsShadowForLightType`). */
+export const shadowLightSettingOf = (kind: number): DensityVolumeField =>
   kind === LIGHT_KIND.directional
-    ? 'heterogeneousVolumesShadowsLightDirectional'
+    ? 'densityVolumesShadowsLightDirectional'
     : kind === LIGHT_KIND.point
-      ? 'heterogeneousVolumesShadowsLightPoint'
+      ? 'densityVolumesShadowsLightPoint'
       : kind === LIGHT_KIND.spot
-        ? 'heterogeneousVolumesShadowsLightSpot'
-        : 'heterogeneousVolumesShadowsLightRect'
+        ? 'densityVolumesShadowsLightSpot'
+        : 'densityVolumesShadowsLightRect'
 
 /** The lights of the store that cast a shadow into the fog (the kernel skips the others): a directional light does by default. `kinds` says which kinds of
  *  light may cast a volumetric shadow (`SupportsShadowForLightType`, the `LIGHT_KIND` of the light). Written into `out` by index, its records rewritten
@@ -159,7 +159,7 @@ export function encodeBeerBuild(c: {
     const images = [0, 1].map((k) => c.imageOf(`beer ${light.rank} ${k}`, size))
     const done = c.built.get(light.rank) ?? 0
     const previous = done ? images[(done - 1) % 2] : c.imageOf(`beer ${light.rank} empty`, size)
-    const pass = c.encoder.beginComputePass({ label: 'Trillion3D heterogeneous volume shadow map' })
+    const pass = c.encoder.beginComputePass({ label: 'Trillion3D density volume shadow map' })
     pass.setPipeline(c.pipeline)
     pass.setBindGroup(
       0,

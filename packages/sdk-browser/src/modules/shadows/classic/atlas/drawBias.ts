@@ -1,5 +1,5 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
-import { VSM_LEVEL0_TEXELS, VSM_UNIT_PER_CM } from '../../../../lighting/shadows/vsm/constants.ts'
+import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_UNIT_PER_CM } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { BIAS_FACTOR_MAX } from '../../../../lighting/shadows/classic/classicView.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { DrawBias } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
@@ -50,7 +50,7 @@ export function cascadeDrawBias(
   return into
 }
 
-/** The bias of a spot light's map drawn at `mip` of its map (`VSM_LEVEL0_TEXELS >> mip` texels a side). */
+/** The bias of a spot light's map drawn at `mip` of its map (`PAGED_SHADOW_LEVEL0_TEXELS >> mip` texels a side). */
 export function spotDrawBias(
   mip: number,
   s: DrawBiasSettings,
@@ -58,8 +58,8 @@ export function spotDrawBias(
   into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
   into.constant =
-    ((s.shadowSpotLightDepthBias * 512) / (VSM_LEVEL0_TEXELS >> mip)) *
-    VSM_UNIT_PER_CM *
+    ((s.shadowSpotLightDepthBias * 512) / (PAGED_SHADOW_LEVEL0_TEXELS >> mip)) *
+    PAGED_SHADOW_UNIT_PER_CM *
     2 *
     factor(user.bias)
   into.slope = s.shadowSpotLightSlopeScaleDepthBias * factor(user.slope)

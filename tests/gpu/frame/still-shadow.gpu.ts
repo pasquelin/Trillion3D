@@ -1,7 +1,7 @@
 // A still view under a shadowed sun, once settled, shows the same image frame after frame when
 // nothing accumulates (`temporalAntialiasing: false`, `facingWorld.ts`): the shadow rays' noise
 // turns with the temporal accumulation's phase (`stochasticPhase`), not with the frame counter, and
-// the light the surface cache settles stops moving — a changing pixel is a flicker, and no hash of
+// the light the surface atlas settles stops moving — a changing pixel is a flicker, and no hash of
 // the lit image could settle on it. Until it settles the image does change, as the reference's:
 // the cache's light converges, and the display's dither follows the number of each image drawn.
 //

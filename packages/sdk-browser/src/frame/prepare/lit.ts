@@ -37,7 +37,7 @@ export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litVi
 /** A view that captures the scene lighting it, the world holding no lamp: no global illumination there, as the reference allows none in
  *  such a view (`Lumen::IsLumenFeatureAllowedForView`): its cube would hold its own bounce, and its black sky would be traced into the probes. */
 const lamplessCapture = (rt: WebgpuPagesRuntime) =>
-  rt.views.active.overrides.reflectionCapture && lampCount(rt) === 0
+  rt.views.active.overrides.cubeCapture && lampCount(rt) === 0
 
 /** Whether a sky light lights this view: it gives light, will have a cube to read — a specified cubemap given none makes it of the
  *  backdrop's picture its source is handed (`SkyLightSource.backdrop`) —, and the view reads it. */

@@ -5,7 +5,7 @@ import type { ScreenReflection } from '../../reflections/gpu.ts'
 import { skyLightReadBindEntries, type SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import { heldProgramGroup, keptProgramGroup } from '../../../gpu/bind/programGroups.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { ScreenProbeView } from '../../../modules/bounce/engine.ts'
+import type { ViewProbeView } from '../../../modules/bounce/engine.ts'
 import { reflectionHitLayout, reflectionLayout, reflectionSceneLayout } from './layouts.ts'
 import {
   REFLECTION_DEPTH_BINDING,
@@ -63,7 +63,7 @@ export function reflectionGroup(
   }))
 }
 
-/** The reflection group of the screen probes' scene stages (`reflectionSceneLayout`): the view, the lighting's view `lightView` and the sky light, made again
+/** The reflection group of the view probes' scene stages (`reflectionSceneLayout`): the view, the lighting's view `lightView` and the sky light, made again
  *  when one of them is not the one it was made over. */
 export function reflectionSceneGroup(
   reflection: ScreenReflection,
@@ -90,7 +90,7 @@ export function reflectionSceneGroup(
   )
 }
 
-/** The reflection group of the hit lighting's first pass (`reflectionHitLayout`): the view, the depth `depth` (`GpuHiz.depth`), the lighting's view `lightView`, the front depth and the sky light, without the lit image;
+/** The reflection group of the hit shading's first pass (`reflectionHitLayout`): the view, the depth `depth` (`GpuHiz.depth`), the lighting's view `lightView`, the front depth and the sky light, without the lit image;
  *  made again when one of them is not the one it was made over. */
 export function reflectionHitGroup(
   reflection: ScreenReflection,
@@ -116,7 +116,7 @@ export function reflectionHitGroup(
         { binding: REFLECTION_FRONT_BINDING, resource: reflection.front.views.depth },
         ...skyLightReadBindEntries(REFLECTION_SKY_LIGHT, sky),
       ],
-      'Trillion3D reflection hit lighting',
+      'Trillion3D reflection hit shading',
     )
   )
 }
@@ -125,7 +125,7 @@ export function reflectionHitGroup(
 export type ReflectionHost = {
   gpu: {
     reflection?: ScreenReflection
-    screenProbes?: ScreenProbeView
+    viewProbes?: ViewProbeView
     deferred?: {
       uniform: GPUBuffer
       placeholders: { distanceField: GlobalFieldRead }
@@ -139,7 +139,7 @@ export type ReflectionHost = {
 /** The reflection group's other resource: the lighting's view. Undefined while the lighting is not made. */
 export const reflectionLightView = ({ gpu }: ReflectionHost) => gpu.deferred?.uniform
 
-/** The global distance field the scene stage marches its rays through: the session's, else the stand-in of a scene
+/** The world field the scene stage marches its rays through: the session's, else the stand-in of a scene
  *  that has none, a view block that holds no clipmap; undefined while the lighting is not made. */
 export const reflectionField = ({ gpu, distanceFields }: ReflectionHost) =>
   distanceFields?.scene ?? gpu.deferred?.placeholders.distanceField

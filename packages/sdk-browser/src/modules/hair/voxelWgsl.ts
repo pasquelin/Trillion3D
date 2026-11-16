@@ -1,7 +1,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { indirectArgsWgsl } from '../../gpu/dispatch/grid.ts'
-import { HAIR_AABB_PRECISION_SCALE } from './boundsWgsl.ts'
+import { HAIR_BOUNDS_QUANTUM_SCALE } from './boundsWgsl.ts'
 import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 import {
   HAIR_VOXEL_ALLOCATE_THREADS,
@@ -60,7 +60,7 @@ export const voxelCommonWgsl = (names: VoxelNames = VOXEL_NAMES) =>
     [],
     `const INVALID_PAGE=0xFFFFFFFFu;
 const INVALID_MACRO=0xFFu;
-const PRECISION=${HAIR_AABB_PRECISION_SCALE}.0;
+const PRECISION=${HAIR_BOUNDS_QUANTUM_SCALE}.0;
 struct VoxelParams{
  cpuPageWorldSize:f32,cpuVoxelWorldSize:f32,useCpuVoxelSize:u32,totalPageIndexCount:u32,
  pageResolution:u32,macroGroupCount:u32,supportMask:u32,pageCount:u32,
@@ -92,7 +92,7 @@ export const voxelParamsWgsl = (names: VoxelNames = VOXEL_NAMES, group = 0, bind
   )
 export const VOXEL_PARAMS_WGSL = voxelParamsWgsl()
 
-/** A box of six whole numbers (`HAIR_AABB_PRECISION_SCALE` to the metre) of `buffer`, the `index`-th, as
+/** A box of six whole numbers (`HAIR_BOUNDS_QUANTUM_SCALE` to the metre) of `buffer`, the `index`-th, as
  *  floats: the low corner then the high one. */
 const readBoxWgsl = (name: string, buffer: string) =>
   wgslBlock(

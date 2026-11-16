@@ -10,7 +10,7 @@
  *
  * - `distanceField`: whether the mesh's field is built (`true`, the default: the reference's
  *   gameplay templates, third person, first person and top down, turn the generation on in a new
- *   project). A scene lit by the distance-field occlusion or traced by the software ray tracing
+ *   project). A scene lit by the field-sky occlusion or traced by the software ray tracing
  *   needs it; `false` builds none.
  * - `distanceFieldScale`: the mesh's resolution scale, a number of at least 0 (1): the voxels a
  *   unit of its size holds are the density times this scale. 0 builds no field for the mesh; a scale
@@ -97,8 +97,8 @@ export const DISTANCE_FIELD_MIP_BYTES = 56
 export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the mesh's signed distance field is built, in bricks of voxels around its surface,
-     *  for the distance-field occlusion of the sky light and the software ray tracing; false builds
-     *  none, and with it the sun's distance-field shadow of the mesh (default true). @defaultValue
+     *  for the field-sky occlusion of the sky light and the software ray tracing; false builds
+     *  none, and with it the sun's field shadow of the mesh (default true). @defaultValue
      *  true */
     distanceField: flagSetting('distanceField', true),
     /** The mesh's distance field resolution scale: the voxels a unit of its size holds are the
@@ -123,7 +123,7 @@ export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
 export const DISTANCE_FIELD_SETTINGS = /* @__PURE__ */ ruleFields(DISTANCE_FIELD_RULES)
 
 /** A source's distance field settings as the compiler reads them, each left out when not named. */
-export type MeshDistanceFieldSettingsWire = {
+export type MeshFieldSettingsWire = {
   /** Whether the mesh's signed distance field is built; `false` builds none. */
   distanceField?: boolean
   /** The resolution scale of the field; 0 builds none, and above 1 reaches the full maximum. */

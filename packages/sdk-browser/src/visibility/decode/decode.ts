@@ -87,7 +87,7 @@ function createDecodeStages(device: GPUDevice, copies: boolean) {
 }
 
 /** The decode's stages of `device` and variant (`createDecodeStages`), one set every decode of it
- *  binds — the session's, the casters', the cards' —: a decode made after the session's first image
+ *  binds — the session's, the casters', the imprints' —: a decode made after the session's first image
  *  finds the stages the session's prepare compiled, asks nothing and holds no frame, where stages of
  *  its own, the same pipelines found in the device's keep (`pipelineCache.ts`), were asked again and
  *  held the frame that made them until their compile's promise settled. */
@@ -163,7 +163,7 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
   const { group, planGroup, forget } = createDecodeGroups(device, layout, planLayout, kinds)
   return joined({
     /** Whether every stage is compiled: a pure read, it starts nothing, makes nothing — the binning
-     *  and the shadow casters ask it at each frame (`decodeOf`, `vsmProject.ts`). */
+     *  and the shadow casters ask it at each frame (`decodeOf`, `pagedShadowProject.ts`). */
     get ready() {
       if (compiledAll) return true
       for (let at = 0; at < all.length; at++) if (!all[at]!.ready) return false

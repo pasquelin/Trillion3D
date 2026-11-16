@@ -1,5 +1,5 @@
 // A paused world's view settles: what moves by the world's time alone — a surface's or a fog
-// volume's graph, a decal's, a heterogeneous volume that plays, the exposure's adaptation — asks no
+// volume's graph, a decal's, a density volume that plays, the exposure's adaptation — asks no
 // image while that time stands, and
 // asks one again once it moves; a graph on the real time (`ignorePause`) draws each image all the
 // same. The hold reads the world's time now against the time the view's last image was drawn at.
@@ -24,7 +24,7 @@ import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { families } from '../../session/host/families.ts'
 
-// The heterogeneous volumes' code, arrived as its family brings it: the hold asks it whether a
+// The density volumes' code, arrived as its family brings it: the hold asks it whether a
 // volume a view placed plays on (`slotDrawsAgain`), and none while it is absent.
 await families.volumes.load()
 
@@ -36,7 +36,7 @@ const WORLD_TIMED = {
   graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = WORLD_TIME),
   fogVolumeAnimated: (rt: WebgpuPagesRuntime) =>
     void (rt.gpu.fogVolume = { gpu: { animated: WORLD_TIME } } as never),
-  heterogeneousVolumesPlaying: (rt: WebgpuPagesRuntime) =>
+  densityVolumesPlaying: (rt: WebgpuPagesRuntime) =>
     void volumeStates.set(viewKey(rt.gpu), { animated: WORLD_TIME } as never),
   exposure: (rt: WebgpuPagesRuntime) => {
     rt.run.diagnostic = 'beauty'
@@ -66,12 +66,12 @@ test('a paused world’s view settles through what moves by its time, and is dra
   }
 })
 
-test('a still view of a playing heterogeneous volume is drawn at each image while the world’s time runs', () => {
-  const { rt, device, clock } = worldAt(WORLD_TIMED.heterogeneousVolumesPlaying)
+test('a still view of a playing density volume is drawn at each image while the world’s time runs', () => {
+  const { rt, device, clock } = worldAt(WORLD_TIMED.densityVolumesPlaying)
   for (let frame = 0; frame < 4; frame++) {
     clock[0] += 0.016
     assert.equal(holdWebgpuFrame(rt, device), false, `image ${frame} drawn: its time runs`)
-    assert.equal(rt.run.drawnBecause, 'heterogeneousVolumesPlaying')
+    assert.equal(rt.run.drawnBecause, 'densityVolumesPlaying')
     // The image drawn: its time stamped, the frame kept (`keptImage`, `../render/gpuCut.ts`).
     keptImage(rt)
   }

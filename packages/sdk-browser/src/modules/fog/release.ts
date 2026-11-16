@@ -33,7 +33,7 @@ function releaseVolume(device: GPUDevice | undefined, gpu: WebgpuView['gpu'], no
   return true
 }
 
-/** The light buffer's local fog volumes emptied (`publishLocalFog` with no settings): the
+/** The light buffer's fog spheres emptied (`publishLocalFog` with no settings): the
  *  fog-laying programs walk none, as in a session the fog's code never drew in, though no image
  *  runs the code again while the module is off. Nothing where the session has no buffer. */
 function emptyLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice | undefined) {
@@ -43,7 +43,7 @@ function emptyLocalFog(rt: WebgpuPagesRuntime, device: GPUDevice | undefined) {
 
 /** The fog's stop: all the session `rt` holds of the fog's code given back, each view's — the drawn
  *  one, the main one and those drawn beside it (`releaseEveryView`) —: its volume, the sun's light
- *  function drawn for it and the local fog volumes' lists, each retired with the image that may
+ *  pattern drawn for it and the fog spheres' lists, each retired with the image that may
  *  still name it, and, where a view drew local volumes, the light buffer's block of them emptied
  *  (`emptyLocalFog`). Whether it held any: the image after is then drawn again. */
 export function releaseFog(rt: WebgpuPagesRuntime) {

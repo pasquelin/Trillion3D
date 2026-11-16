@@ -11,16 +11,16 @@ import { waterViewOf } from '../../modules/water/engine.ts'
 /**
  * THE SKY, THE FOG AND THE HAZE OVER THE VIEW'S LIT IMAGE, then its clouds: the sky where no surface
  * was drawn, the fog, the haze marched on the surfaces, in the order of the image, and the clouds
- * over them (`../../modules/sky/clouds/encodeViewClouds.ts`); held back for the single-layer water
+ * over them (`../../modules/sky/clouds/encodeViewClouds.ts`); held back for the thin water
  * where it is shaded over the image (`encodeAfterWater`), and the debug view of the cloud tracing
  * laid once the translucent surfaces are drawn (`encodeCloudDebugView`).
  */
 
-/** Whether the sky, the fog, the haze and the clouds wait for the single-layer water: it is shaded over the image and the camera is not under
+/** Whether the sky, the fog, the haze and the clouds wait for the thin water: it is shaded over the image and the camera is not under
  *  it. A camera under the water has them laid before it, the water shaded over them. */
 const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'after'
 
-/** What the image lays over the lit image after the single-layer water, held until then (`encodeAfterWater`): by image, none once played. */
+/** What the image lays over the lit image after the thin water, held until then (`encodeAfterWater`): by image, none once played. */
 const afterWater = new WeakMap<WebgpuPagesRuntime, { lay: () => void; finish: () => void }>()
 
 /** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
@@ -51,7 +51,7 @@ function layAtmosphere(
 
 /** The sky where no surface was drawn (`air`: the image shows an atmosphere), the fog over the lit image
  *  and the sky, the haze marched on the surfaces (`air` again), then the clouds over them. The temporal pass measures the
- *  lit image first (`measureBeforeTranslucency`), before any of them lies on it. Where the single-layer water is shaded over
+ *  lit image first (`measureBeforeTranslucency`), before any of them lies on it. Where the thin water is shaded over
  *  the image (`waterWanted`), the clouds are traced here but the sky, the fog, the haze and the clouds' composition wait for the water,
  *  which is shaded over the lit image unfogged and without sky, as the reference orders them (`encodeAfterWater`). */
 export function encodeSkyAndClouds(

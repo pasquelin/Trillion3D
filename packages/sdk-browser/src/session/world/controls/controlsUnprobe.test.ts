@@ -1,4 +1,4 @@
-// Every pawn let go of gives its arm's sweep back to the physics (`CharacterSource.unprobe`), its
+// Every avatar let go of gives its arm's sweep back to the physics (`CharacterSource.unprobe`), its
 // ignore set freed for the next: unpossessed, replaced, lost with its body, by a `kind` written, by
 // the controls disposed — and one respawned from `onUnpossessed` too.
 import test from 'node:test'
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { handWorld, linked, respawning, told } from './controlsHand.fixture.ts'
 
-test('each pawn let go of gives its arm’s sweep back, however it is let go', () => {
+test('each avatar let go of gives its arm’s sweep back, however it is let go', () => {
   const unprobed: Object3D[] = []
   const { controls, frame } = handWorld('orbit', { unprobe: (node) => void unprobed.push(node) })
   const heard: string[] = []
@@ -25,8 +25,8 @@ test('each pawn let go of gives its arm’s sweep back, however it is let go', (
   controls.possess(d)
   controls.kind = 'fly'
   assert.deepEqual(unprobed.at(-1), d.body, 'a kind written')
-  // A respawn from `onUnpossessed`: the pawn before given back, then the one respawned on dispose.
-  const { spawn, made } = respawning(scene, (pawn) => controls.possess(pawn), heard)
+  // A respawn from `onUnpossessed`: the avatar before given back, then the one respawned on dispose.
+  const { spawn, made } = respawning(scene, (avatar) => controls.possess(avatar), heard)
   controls.possess(spawn())
   controls.unpossess()
   assert.deepEqual(unprobed.at(-1), made[0].body, 'the one before the respawn')

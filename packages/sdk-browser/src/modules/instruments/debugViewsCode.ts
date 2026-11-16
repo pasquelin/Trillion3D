@@ -8,22 +8,22 @@ import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import {
   disposeShadowCasterBounds,
   encodeShadowCasterBounds,
-} from '../../lighting/shadows/vsm/debug/casterBounds.ts'
-import { releaseShadowCasterColor } from '../../lighting/shadows/vsm/debug/casterColor.ts'
+} from '../../lighting/shadows/pagedShadow/debug/casterBounds.ts'
+import { releaseShadowCasterColor } from '../../lighting/shadows/pagedShadow/debug/casterColor.ts'
 import {
   disposeClipmapVirtualSpace,
   encodeClipmapVirtualSpace,
-} from '../../lighting/shadows/vsm/debug/clipmapVirtual.ts'
+} from '../../lighting/shadows/pagedShadow/debug/clipmapVirtual.ts'
 import {
   clipmapStatsSubmitted,
   disposeClipmapStats,
   encodeClipmapStats,
-} from '../../lighting/shadows/vsm/debug/clipmapStats.ts'
+} from '../../lighting/shadows/pagedShadow/debug/clipmapStats.ts'
 import {
   clusterStatsSubmitted,
   disposeClusterStats,
   encodeClusterStats,
-} from '../../lighting/shadows/vsm/debug/clusterStats.ts'
+} from '../../lighting/shadows/pagedShadow/debug/clusterStats.ts'
 import { disposeOitDebugView, encodeOitDebug } from '../../blend/oit/oitDebugView.ts'
 import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
 import {
@@ -35,9 +35,9 @@ import {
   encodeLightGridDebug,
 } from '../../lighting/tiles/debug/gridDebug.ts'
 import {
-  disposeTranslucencyVolumeDebug,
-  encodeTranslucencyVolumeDebug,
-  translucencyVolumeDebugSubmitted,
+  disposeTranslucentLightVolumeDebug,
+  encodeTranslucentLightVolumeDebug,
+  translucentLightVolumeDebugSubmitted,
 } from '../../lighting/translucency/debug.ts'
 import {
   disposePageStats,
@@ -56,7 +56,7 @@ import {
   disposeSceneDebug,
   encodeSceneDebug,
   sceneDebugSubmitted,
-} from '../../lighting/surfaceCache/sceneDebug/frame.ts'
+} from '../../lighting/surfaceAtlas/sceneDebug/frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { runAll } from '../../gpu/core/frameRetire.ts'
 import { debugViewsDrawn } from './world/gate.ts'
@@ -76,7 +76,7 @@ const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeClusterStats,
   disposeCloudShadowDebug,
   disposeLightGridDebug,
-  disposeTranslucencyVolumeDebug,
+  disposeTranslucentLightVolumeDebug,
   disposePageStats,
   disposeRectLightAtlasDebug,
   disposeLightProfileDebug,
@@ -100,8 +100,8 @@ export const passSlot: PassSlotCode = {
    *  holds where it is not, in the order they lie on the image as before they moved: the shadow
    *  casters' boxes, the clipmap in virtual space, the clipmap's statistics, the sorted
    *  translucency's figures, the clusters' table, the clouds' maps, the light grid, the
-   *  translucency volume's boxes and table, the global field's page statistics, the two atlases,
-   *  the surface cache's tables and boxes. None while the instruments module is off
+   *  translucent light volume's boxes and table, the global field's page statistics, the two atlases,
+   *  the surface atlas's tables and boxes. None while the instruments module is off
    *  (`debugViewsDrawn`): its stop gave back what they held, and nothing is drawn nor made again
    *  until it runs. */
   encode(rt, _point, { device, encoder, cam }) {
@@ -113,7 +113,7 @@ export const passSlot: PassSlotCode = {
     encodeClusterStats(rt, device, encoder, cam)
     encodeCloudShadowDebug(rt, device, encoder, cam)
     encodeLightGridDebug(rt, device, encoder)
-    encodeTranslucencyVolumeDebug(rt, device, encoder, cam)
+    encodeTranslucentLightVolumeDebug(rt, device, encoder, cam)
     encodeGlobalFieldStats(rt, device, encoder, cam)
     encodeRectLightAtlasDebug(rt, device, encoder, cam)
     encodeLightProfileDebug(rt, device, encoder, cam)
@@ -122,7 +122,7 @@ export const passSlot: PassSlotCode = {
   /** The image submitted: what the views copied for the CPU mapped, none while the module is off. */
   submitted(rt) {
     if (!debugViewsDrawn(rt)) return
-    translucencyVolumeDebugSubmitted(rt)
+    translucentLightVolumeDebugSubmitted(rt)
     sceneDebugSubmitted(rt)
     clipmapStatsSubmitted(rt)
     clusterStatsSubmitted(rt)

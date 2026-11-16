@@ -43,7 +43,7 @@ export const families = {
   /** A ragdoll's row of the catalogue staged — its scene built, its body brought to where the row
    *  starts — behind `ragdoll.show(id, params, stimulus, world)`, fetched by the first staging. */
   ragdollStage: family('ragdoll staging', () => import('../../physics/ragdoll/ragdollStage.ts')),
-  /** The animation graph (`animation.graph`): its state machine, blend spaces and marker sync. */
+  /** The animation graph (`animation.graph`): its state machine, blend grids and marker sync. */
   animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The terrain: its components, levels, stitched sides, writes and streaming (`terrain.create`). */
   terrain: family('terrain', () => import('../../modules/terrain/terrainCode.ts')),
@@ -116,7 +116,7 @@ export const families = {
     'graph preview',
     () => import('../../materials/graph/preview/previewRun.ts'),
   ),
-  /** The sequencer and the cine camera (`../../cinematics/cinematicsCode.ts`), behind
+  /** The sequence player and the film camera (`../../cinematics/cinematicsCode.ts`), behind
    *  `animation.sequence`, `animation.curve` and `camera.cine`, fetched by the first of them. */
   cinematics: family('cinematics', () => import('../../cinematics/cinematicsCode.ts')),
   /** The worlds' sound, the audio module's code (`../../modules/audio/audioCode.ts`): the voices,
@@ -133,10 +133,10 @@ export const families = {
     'model copies',
     () => import('../../session/world/models/modelCopiesCode.ts'),
   ),
-  /** What the player drives (`../../modules/pawn/pawnCode.ts`): the character's controls, a
-   *  possessed pawn's and the spring arm they stand the camera on, fetched by the first world whose
+  /** What the player drives (`../../modules/avatar/avatarCode.ts`): the character's controls, a
+   *  possessed avatar's and the arm camera they stand the camera on, fetched by the first world whose
    *  controls ask for one (`world.controls.kind = 'character'`, `world.controls.possess`). */
-  pawn: family('pawn', () => import('../../modules/pawn/pawnCode.ts')),
+  avatar: family('avatar', () => import('../../modules/avatar/avatarCode.ts')),
   /** A compiled model's images shown live in place of their cooked chains, and given back
    *  (`../world/models/modelImagesCode.ts`), behind `model.setImage` and `model.resetImage`,
    *  fetched by the first of them. */
@@ -175,11 +175,11 @@ export const families = {
    *  denoiser, its tables and the views' accumulations, behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */
   pathTracing: family('path tracing', () => import('../../modules/pathTracing/pathTracingCode.ts')),
-  /** The heterogeneous volumes' passes (`../../modules/volumes/volumesCode.ts`): their shadows, the
+  /** The density volumes' passes (`../../modules/volumes/volumesCode.ts`): their shadows, the
    *  volumes laid over the lit image, their programs, tables and per-view state, behind their row of
    *  the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a
    *  session that holds a volume its module draws. */
-  volumes: family('heterogeneous volumes', () => import('../../modules/volumes/volumesCode.ts')),
+  volumes: family('density volumes', () => import('../../modules/volumes/volumesCode.ts')),
   /** The decals' passes (`../../modules/decals/decalCode.ts`): laid over the surfaces the resolve
    *  wrote and their emissions added to the lit image, their programs, uniforms and per-view
    *  records, behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched
@@ -199,33 +199,33 @@ export const families = {
     'sampled lights',
     () => import('../../modules/sampledLights/sampledLightsCode.ts'),
   ),
-  /** The single-layer water's passes and their own programs
+  /** The thin water's passes and their own programs
    *  (`../../modules/water/passes/waterCode.ts`), behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that may draw water. */
-  water: family('single-layer water', () => import('../../modules/water/passes/waterCode.ts')),
-  /** The volumetric fog's and the local fog volumes' own passes — the volume, its lights, static
-   *  and traced terms, voxelisation and sun light function, the local volumes' plan, lists and sky
+  water: family('thin water', () => import('../../modules/water/passes/waterCode.ts')),
+  /** The volumetric fog's and the fog spheres' own passes — the volume, its lights, static
+   *  and traced terms, voxelisation and sun light pattern, the local volumes' plan, lists and sky
    *  term — (`../../modules/fog/fogCode.ts`), behind their row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image of a session whose scene's fog
-   *  builds a volume or that holds a local fog volume. */
+   *  builds a volume or that holds a fog sphere. */
   fog: family('fog', () => import('../../modules/fog/fogCode.ts')),
-  /** The translucency lighting volume's own passes — its GPU work, injection, filters, marks and
-   *  the spheres of its debug view — (`../../modules/translucencyVolume/translucencyVolumeCode.ts`),
+  /** The translucent light volume's own passes — its GPU work, injection, filters, marks and
+   *  the spheres of its debug view — (`../../modules/translucentLightVolume/translucentLightVolumeCode.ts`),
    *  behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the
    *  first image of a session whose blended surfaces are lit from it, or by blended layers lit from
-   *  it as they join (`../../modules/translucencyVolume/ahead.ts`). */
-  translucencyVolume: family(
-    'translucency lighting volume',
-    () => import('../../modules/translucencyVolume/translucencyVolumeCode.ts'),
+   *  it as they join (`../../modules/translucentLightVolume/ahead.ts`). */
+  translucentLightVolume: family(
+    'translucent light volume',
+    () => import('../../modules/translucentLightVolume/translucentLightVolumeCode.ts'),
   ),
-  /** The reflection captures' passes — the captures made and kept, their look at an image
+  /** The cube captures' passes — the captures made and kept, their look at an image
    *  submitted and their start of the one due, their programs —
-   *  (`../../modules/reflectionCaptures/reflectionCapturesCode.ts`), behind their row of the
+   *  (`../../modules/cubeCaptures/cubeCapturesCode.ts`), behind their row of the
    *  renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a session
-   *  whose scene holds a reflection capture while the settings make them. */
-  reflectionCaptures: family(
-    'reflection captures',
-    () => import('../../modules/reflectionCaptures/reflectionCapturesCode.ts'),
+   *  whose scene holds a cube capture while the settings make them. */
+  cubeCaptures: family(
+    'cube captures',
+    () => import('../../modules/cubeCaptures/cubeCapturesCode.ts'),
   ),
   /** The sorted translucency's own passes — the buffers a pixel's layers are collected in, their
    *  grants, the combination that composes them and its programs, the frame's asks —
@@ -245,8 +245,8 @@ export const families = {
     'planar reflections',
     () => import('../../modules/planarReflections/planarReflectionsCode.ts'),
   ),
-  /** The traced reflections' trace — its kernels, encode, groups and stages, the hit lighting's own
-   *  passes, the radiance cache's stage, the see-through surfaces drawn by rays —
+  /** The traced reflections' trace — its kernels, encode, groups and stages, the hit shading's own
+   *  passes, the probe cache's stage, the see-through surfaces drawn by rays —
    *  (`../../modules/reflections/reflectionsCode.ts`), behind their row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched as the preparation of every session starts while its
    *  module runs (`reflectionsAhead`), whose step that makes the depth pyramid makes the trace's
@@ -255,8 +255,8 @@ export const families = {
     'traced reflections',
     () => import('../../modules/reflections/reflectionsCode.ts'),
   ),
-  /** The bounce's code — the probes and their pool, the radiance cache, the screen probes, the
-   *  irradiance field, the reservoir gather — (`../../modules/bounce/bounceCode.ts`), behind its row
+  /** The bounce's code — the probes and their pool, the probe cache, the view probes, the
+   *  diffuse grid, the resampled gather — (`../../modules/bounce/bounceCode.ts`), behind its row
    *  of the renderer's pass slots (`../../frame/slots/table.ts`), fetched as the preparation of a
    *  session whose image would run it starts (`bounceAhead`), whose frame entries rig the probes once
    *  it arrived, as they did before it moved. */
@@ -311,9 +311,9 @@ export const families = {
    *  behind `headless()`, which loads it once (`../../api/headlessFamily.ts`), as Unreal keeps its
    *  automation out of a shipping build. */
   headless: family('headless worlds', () => import('../../api/headlessCode.ts')),
-  /** A world's partition (`../../modules/worldPartition/partitionCode.ts`): its streaming sources, its grids' loading
+  /** A world's partition (`../../modules/worldGrid/partitionCode.ts`): its streaming sources, its grids' loading
    *  ranges, its cells' events and the streaming's completion, behind `world.partition()`. */
-  partition: family('partition', () => import('../../modules/worldPartition/partitionCode.ts')),
+  partition: family('partition', () => import('../../modules/worldGrid/partitionCode.ts')),
   /** The geometry page install passes, their WGSL and the batches that run them
    *  (`../../geometry/pages/install/installCode.ts`), fetched with the page cache and awaited before
    *  its first page is staged. */

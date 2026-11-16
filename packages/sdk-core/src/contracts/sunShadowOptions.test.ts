@@ -58,9 +58,9 @@ test('the far-shadow edge follows the quality levels, the light and the scene’
     1e-9,
   )
   near(edgeOf(max, { shadowCascadeTransition: 0.2 }), 400 + 0.2 * (400 - 130.03), 'twice', 1e-3)
-  assert.equal(edgeOf(max, { distanceFieldShadows: false }), 400, 'its cascade off: none follows')
-  assert.equal(edgeOf(max, { distanceFieldShadowDistance: 400 }), 400, 'not past the near levels')
-  near(edgeOf(max, { distanceFieldShadowDistance: 401 }), 427, 'past them: it follows', 0.01)
+  assert.equal(edgeOf(max, { fieldShadowCascade: false }), 400, 'its cascade off: none follows')
+  assert.equal(edgeOf(max, { fieldShadowDistance: 400 }), 400, 'not past the near levels')
+  near(edgeOf(max, { fieldShadowDistance: 401 }), 427, 'past them: it follows', 0.01)
   assert.equal(
     edgeOf({ ...max, distanceFieldDistanceScale: 0.5 }),
     400,

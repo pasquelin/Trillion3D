@@ -5,7 +5,7 @@ import { Mat } from './shaderRunMatrix.fixture.ts'
 import { structMembers, zeroOf } from './shaderRunStructs.fixture.ts'
 import { tokens } from './shaderRunTokens.fixture.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { VSM_RENDER_OUT_WGSL } from '../../modules/shadows/kit.fixture.ts'
+import { PAGED_SHADOW_RENDER_OUT_WGSL } from '../../modules/shadows/kit.fixture.ts'
 
 test('a component is assigned in place, a value held by two names is two values', () => {
   const { f } = shaderRun<{ f: (s: Record<string, number>) => unknown }>(
@@ -210,7 +210,7 @@ test('a `>` closing a template list is a token of its own before `=` or `>`, a c
 test('a block comment is skipped as WGSL skips it: between tokens, over lines, nested, inside a structure', () => {
   assert.deepEqual(tokens('a/* b */+/** c\n *  d */b'), ['a', '+', 'b'])
   assert.deepEqual(tokens('a/* b /* c */ d */-b// e'), ['a', '-', 'b'])
-  const out = structMembers(wgslProgram('', [VSM_RENDER_OUT_WGSL])).of('VsmRenderOut')!
+  const out = structMembers(wgslProgram('', [PAGED_SHADOW_RENDER_OUT_WGSL])).of('PagedShadowRenderOut')!
   assert.deepEqual(
     out.map((member) => member.key),
     ['position', 'row', 'uv', 'window', 'clip', 'masked'],
@@ -257,7 +257,7 @@ fn rows()->f32{return f32((sp.size.x+SP_GROUP-1u)/SP_GROUP)+0.5;}`,
   assert.deepEqual(run.h(7, 2), [3.5, 3.5])
   // A local of an `i32` quotient, an assigned quotient, a remainder of the dividend's sign, a `u32`'s.
   assert.deepEqual(run.k(-7), [-2.5, -2.5, 1])
-  // A module's constant and a binding's member: the screen probes' tiles and rows.
+  // A module's constant and a binding's member: the view probes' tiles and rows.
   assert.deepEqual(run.tile([17, 9]), [2, 1])
   assert.equal(run.rows(), 3.5)
 })

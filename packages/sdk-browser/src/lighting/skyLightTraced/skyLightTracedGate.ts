@@ -63,7 +63,7 @@ export const skyLightRaysMost = (device: GPUDevice, side: number) =>
 /**
  * Whether the image will light the sky by rays: the settings and the sky light want it, no diffuse global illumination is on (the probes carry the sky then), the view lets the sky light
  * light it (its `skyLighting` override, the engine's switch for the sky light's share of the indirect light: the reference's global illumination show flag), the lit view is drawn with its
- * lighting on, and the sky light holds a cube to draw directions from, its sky shown (`skyShown`). The lighting keeps the scene trace for this image when it holds (`surfaceCache/lighting/frame.ts`), as it does for the other
+ * lighting on, and the sky light holds a cube to draw directions from, its sky shown (`skyShown`). The lighting keeps the scene trace for this image when it holds (`surfaceAtlas/lighting/frame.ts`), as it does for the other
  * passes that cast rays.
  */
 export function skyLightTracedWanted(

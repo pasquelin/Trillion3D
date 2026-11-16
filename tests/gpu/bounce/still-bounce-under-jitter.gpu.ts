@@ -1,4 +1,4 @@
-// A still view's bounce keeps its grain under a sub-pixel jitter (#1581): on the reference proof's emitter world, the screen probes'
+// A still view's bounce keeps its grain under a sub-pixel jitter (#1581): on the reference proof's emitter world, the view probes'
 // output over frames drawn with the temporal antialiasing's own jitter has the grain of frames drawn steady — its mean over every batch
 // lies between the least and the greatest of the steady batches' (`stillBounceUnderJitterPage.ts`). The probes read each history, the
 // pixels' and the probes', where the camera alone carries a still point, the change of jitter between the two images taken out

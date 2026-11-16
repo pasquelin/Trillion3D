@@ -25,7 +25,7 @@ export const publishHeterogeneousCamera = published.publish
 
 /** The one-texel two-layer array a pass that reads no map binds. */
 export const cameraStandIn = oncePerSharedDevice((device: GPUDevice) =>
-  standInTexture(device, 'Trillion3D heterogeneous volume camera map stand-in', 'rgba16float', {
+  standInTexture(device, 'Trillion3D density volume camera map stand-in', 'rgba16float', {
     layers: 2,
   }).createView({ dimension: '2d-array' }),
 )

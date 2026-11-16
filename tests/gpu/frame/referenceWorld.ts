@@ -175,9 +175,9 @@ export const wall =
     world.scene.add(block)
   }
 
-/** A flat white card of `width × height` at `z = 0`, turned `turn` degrees about the view's axis,
+/** A flat white imprint of `width × height` at `z = 0`, turned `turn` degrees about the view's axis,
  *  its left edge at `x`: emission alone, of `glow`, on black. */
-export const card =
+export const imprint =
   (x: number, turn = 0, width = 1.5, height = 1.2, glow = 1) =>
   (world: ReturnType<typeof createWorld>) => {
     const paint = material.meshStandard({
@@ -187,7 +187,7 @@ export const card =
     })
     const shape = object.mesh(geometry.box(width, height, 0.01), paint)
     const radians = turn * DEG2RAD
-    // The card turned about its own left edge's middle, which stays at `x`.
+    // The imprint turned about its own left edge's middle, which stays at `x`.
     shape.position.set(x + (width / 2) * Math.cos(radians), (width / 2) * Math.sin(radians), 0)
     shape.rotation.set(0, 0, radians)
     world.scene.add(shape)
@@ -267,11 +267,11 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
   )
 }
 
-/** A white card 1.8 m tall standing 0.1 m above a mirror floor at `y = -1` (`addPlanarReflection`,
+/** A white imprint 1.8 m tall standing 0.1 m above a mirror floor at `y = -1` (`addPlanarReflection`,
  *  its image at the main view's size, unblurred), on black, no light: its left edge at `x`, seen
  *  directly above the floor and reflected in it below. */
 export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) => {
-  card(x, 0, 1.5, 1.8)(world)
+  imprint(x, 0, 1.5, 1.8)(world)
   const floor = object.mesh(
     geometry.box(20, 0.2, 20),
     material.meshStandard({ color: 0xffffff, metalness: 1, roughness: 0 }),

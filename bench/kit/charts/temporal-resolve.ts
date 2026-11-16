@@ -21,9 +21,9 @@
  * in its proof — keeps out, so that the temporal history alone can leave a green trail: the bar
  * casts no shadow and the pillar none (the shadow maps' cache), and no reflection sees it; the
  * room's indirect light is off — its screen traces would see the bar on the screen and bounce its
- * green, with their own history —, and so are its reflections and its short-range occlusion, two
+ * green, with their own history —, and so are its reflections and its near occlusion, two
  * more histories; and the bloom, which keeps no history but spreads the bar's green round where it
- * is now. The bar keeps its cards and its distance field: with the indirect light and the
+ * is now. The bar keeps its imprints and its distance field: with the indirect light and the
  * reflections off and the room no sky light to occlude, nothing the image shows reads them, and a
  * bar that casts no shadow casts none through its field either. That hides no interaction this
  * chart judges: the temporal pass resolves the image whatever lit it; the shadows, the bounce and

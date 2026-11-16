@@ -30,7 +30,7 @@ export type HeldUnder = (field: string) => ArrayLike<number> | null
 const drawnOver = new WeakMap<object, HeldUnder>()
 
 /** `node` is drawn over its animation after it — a ragdoll's bone, as Unreal's physics blend runs
- *  after the anim graph —, `held` answering what the animation holds under the drawing; `null`: no
+ *  after the animation graph —, `held` answering what the animation holds under the drawing; `null`: no
  *  longer. An action that binds such a node takes that value as its rest, never the drawing. */
 export function drawOver(node: object, held: HeldUnder | null) {
   if (held) drawnOver.set(node, held)
@@ -49,7 +49,7 @@ export class Blend {
   /** @internal Whether the values are rotations, blended on the unit sphere. */
   readonly rotation: boolean
   /** @internal The value the property held when an action first bound it — the animation's, a
-   *  node drawn over then (`drawOver`): the anim graph never reads back the physics, as Unreal's
+   *  node drawn over then (`drawOver`): the animation graph never reads back the physics, as Unreal's
    *  tops up from the reference pose. */
   readonly rest: Float64Array
   /** @internal This frame's sum of weighted samples. */ readonly sum: Float64Array

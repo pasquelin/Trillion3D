@@ -6,10 +6,10 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { layoutStagesOf } from '../../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
-import { AVSM_COMBINE_WGSL } from './combineVolumetricShadowMapsWgsl.ts'
-import { AVSM_COMPRESS_WGSL } from './compressVolumetricShadowMapWgsl.ts'
-import { avsmConvertToBeerProgram } from './convertAvsmToBeerWgsl.ts'
-import { avsmRenderProgram } from './renderVolumetricShadowMapWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL } from './combineVolumetricShadowMapsWgsl.ts'
+import { ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL } from './compressVolumeShadowMapWgsl.ts'
+import { adaptiveVolumeShadowConvertToBeerProgram } from './convertAdaptiveVolumeShadowToBeerWgsl.ts'
+import { adaptiveVolumeShadowRenderProgram } from './renderVolumetricShadowMapWgsl.ts'
 
 /** The texture format of a Beer shadow map the conversion back writes: 16 bits a channel or 32. */
 export type BeerFormat = 'rgba16float' | 'rgba32float'
@@ -20,20 +20,20 @@ export type BeerFormat = 'rgba16float' | 'rgba32float'
  */
 export const volumetricShadowPassesOf = oncePerDeviceKey(
   (device: GPUDevice, format: BeerFormat) => {
-    const label = 'Trillion3D heterogeneous volume shadow map'
+    const label = 'Trillion3D density volume shadow map'
     const stage = layoutStagesOf(device, label)
     const params = computeUniformEntry(0)
     return {
       convertToBeer: stage(
         'convert to Beer',
-        device.createShaderModule({ label, code: avsmConvertToBeerProgram(format) }),
-        'convertVolumetricShadowMapToBeerLawShadowMap',
+        device.createShaderModule({ label, code: adaptiveVolumeShadowConvertToBeerProgram(format) }),
+        'convertVolumeShadowMapToBeerLaw',
         [params, computeStorageEntry(1, false), computeStorageTextureEntry(2, format)],
       ),
       compress: stage(
         'compress',
-        device.createShaderModule({ label, code: AVSM_COMPRESS_WGSL }),
-        'compressVolumetricShadowMap',
+        device.createShaderModule({ label, code: ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL }),
+        'compressVolumeShadowMap',
         [
           params,
           computeStorageEntry(1, false),
@@ -44,7 +44,7 @@ export const volumetricShadowPassesOf = oncePerDeviceKey(
       ),
       render: stage(
         'render',
-        device.createShaderModule({ label, code: avsmRenderProgram(format) }),
+        device.createShaderModule({ label, code: adaptiveVolumeShadowRenderProgram(format) }),
         'renderVolumetricShadowMap',
         [
           params,
@@ -61,7 +61,7 @@ export const volumetricShadowPassesOf = oncePerDeviceKey(
       ),
       combine: stage(
         'combine',
-        device.createShaderModule({ label, code: AVSM_COMBINE_WGSL }),
+        device.createShaderModule({ label, code: ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL }),
         'combineVolumetricShadowMaps',
         [
           params,

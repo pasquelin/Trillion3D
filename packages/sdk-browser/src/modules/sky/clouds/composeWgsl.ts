@@ -53,7 +53,7 @@ const B = COMPOSE_BINDING
 
 /** What every program declares: the uniform, the cloud images (the secondary one with two
  *  surfaces), the scene's depth, the sampler and the water's surface (\`waterFlag\`: its alpha is 255 where the
- *  single-layer water was shaded over the pixel, 0 or a texture of one texel where no water was). */
+ *  thin water was shaded over the pixel, 0 or a texture of one texel where no water was). */
 const composeDeclarations = (minMax: boolean, under: boolean) => `
 ${COMPOSE_VIEW.wgsl}
 @group(1) @binding(${B.view}) var<uniform> view:ComposeView;
@@ -64,7 +64,7 @@ ${COMPOSE_VIEW.wgsl}
 @group(1) @binding(${B.sceneDepth}) var sceneDepth:${under ? 'texture_2d<f32>' : 'texture_depth_2d'};
 @group(1) @binding(${B.sampler}) var linearSampler:sampler;
 @group(1) @binding(${B.water}) var waterFlag:texture_2d<u32>;
-/** Whether the single-layer water was shaded over the pixel: the image's own pixels, a texture smaller than them holding none; the
+/** Whether the thin water was shaded over the pixel: the image's own pixels, a texture smaller than them holding none; the
  *  flag a byte (\`waterSpecularBytes\`), at least half of 255 where there is water. */
 fn isWaterPixel(pixel:vec2i)->bool{
  if(any(vec2u(pixel)>=textureDimensions(waterFlag))){return false;}

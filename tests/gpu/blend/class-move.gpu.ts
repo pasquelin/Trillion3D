@@ -17,7 +17,7 @@
 //    transparents encode what they encoded before any write: no compaction, order, front layer
 //    nor draw of their own, which blended they encode;
 //  - a lit glass's first move, in a session under the temporal pass whose translucency is drawn at
-//    half the image, holds no image either: the translucency lighting volume's stages, the smaller
+//    half the image, holds no image either: the translucent light volume's stages, the smaller
 //    targets' programs and the temporal steps that read them compile while the opaque glass draws —
 //    for as long as the device takes (`landedMs`), the session never saying it kept the class.
 //

@@ -1,4 +1,4 @@
-// The coverage atlas of the global distance field and its object grid, on the shipped text (`globalTraceWgsl.test.ts`):
+// The coverage atlas of the world field and its object grid, on the shipped text (`globalTraceWgsl.test.ts`):
 // a page reached by two-sided meshes alone covered where the atlas says, the atlas filtered over a page's lattice, and
 // the object grid's cells kept, sorted and found from a position.
 import test from 'node:test'

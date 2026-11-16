@@ -8,7 +8,7 @@ import type { SettingValues } from '../../../../sdk-core/src/contracts/settingRu
  *  `../../../../sdk-core/src/contracts/shadowMapOptions.ts`). */
 const RENDER_SCALE = 0
 const EDGE_SCALE = 1
-const VSM_SCALE = 2
+const PAGED_SHADOW_SCALE = 2
 const BUDGETS = 3
 
 /** A GPU time that is negative is no timing yet: its frame is skipped for that budget. A time of
@@ -111,7 +111,7 @@ export type DynamicResolution = ReturnType<typeof createDynamicResolution>
 
 /** What the heuristic reads and moves: the render scale's fraction `s`, within the bounds; the edge
  *  scale's `edge`, within `edgeMin` and 1, fitted while `edgeBudgetMs` is above 0; the shadow raster's
- *  `vsm`, within 0 and 1, fitted while `vsmBudgetMs` is above 0; the settings, and the CPU time of the
+ *  `pagedShadow`, within 0 and 1, fitted while `pagedShadowBudgetMs` is above 0; the settings, and the CPU time of the
  *  engine's last image. */
 interface Fraction {
   s: number
@@ -119,8 +119,8 @@ interface Fraction {
   edge: number
   edgeBudgetMs: number
   edgeMin: number
-  vsm: number
-  vsmBudgetMs: number
+  pagedShadow: number
+  pagedShadowBudgetMs: number
   rules: DynamicResolutionValues
   cpuMs: number
 }
@@ -135,7 +135,7 @@ export function resetDynamicResolution(h: DynamicResolution, f: Fraction) {
   h.ignore = 1
   f.s = 1
   f.edge = 1
-  f.vsm = 1
+  f.pagedShadow = 1
 }
 
 /** The rings hold `capacity` frames: the newest kept, in their order. */
@@ -159,9 +159,9 @@ function resizeHistory(h: DynamicResolution, capacity: number) {
 }
 
 /** A frame's GPU busy time, `gpuMs`, drawn at `fraction`, the time of the edge scale's passes,
- *  `edgeMs`, and of the shadow raster's, `vsmMs` — `NO_TIMING` where they were not timed —, at the edge
+ *  `edgeMs`, and of the shadow raster's, `pagedShadowMs` — `NO_TIMING` where they were not timed —, at the edge
  *  and shadow fractions now, with the CPU time of the engine's last image, into the history; the
- *  frames after a reset ignored. A budget not asked for (`edgeBudgetMs`, `vsmBudgetMs` not above 0)
+ *  frames after a reset ignored. A budget not asked for (`edgeBudgetMs`, `pagedShadowBudgetMs` not above 0)
  *  records 0 whatever it is handed: every budget's history exists before it is turned on. */
 export function recordFrame(
   h: DynamicResolution,
@@ -169,7 +169,7 @@ export function recordFrame(
   gpuMs: number,
   fraction: number,
   edgeMs = NO_TIMING,
-  vsmMs = NO_TIMING,
+  pagedShadowMs = NO_TIMING,
 ) {
   if (h.ignore > 0) {
     h.ignore--
@@ -182,8 +182,8 @@ export function recordFrame(
   h.fractions[RENDER_SCALE * capacity + at] = fraction
   h.gpuMs[EDGE_SCALE * capacity + at] = f.edgeBudgetMs > 0 ? edgeMs : 0
   h.fractions[EDGE_SCALE * capacity + at] = f.edge
-  h.gpuMs[VSM_SCALE * capacity + at] = f.vsmBudgetMs > 0 ? vsmMs : 0
-  h.fractions[VSM_SCALE * capacity + at] = f.vsm
+  h.gpuMs[PAGED_SHADOW_SCALE * capacity + at] = f.pagedShadowBudgetMs > 0 ? pagedShadowMs : 0
+  h.fractions[PAGED_SHADOW_SCALE * capacity + at] = f.pagedShadow
   h.cpuMs[at] = f.cpuMs
   h.size = Math.min(h.size + 1, capacity)
   for (let b = 0; b < BUDGETS; b++) h.sizes[b] = Math.min(h.sizes[b] + 1, capacity)
@@ -212,7 +212,7 @@ function modelOf(h: DynamicResolution, f: Fraction, b: number) {
     m.max = f.bounds.max
     m.top = scaleTop(rules, f.bounds)
   } else if (b === EDGE_SCALE) linearModel(m, f.edgeBudgetMs, f.edge, f.edgeMin)
-  else linearModel(m, f.vsmBudgetMs, f.vsm, 0)
+  else linearModel(m, f.pagedShadowBudgetMs, f.pagedShadow, 0)
   return m
 }
 
@@ -306,8 +306,8 @@ function fitBudget(h: DynamicResolution, f: Fraction, b: number, canChange: bool
   h.next[b] = clamp(clamp(next, min, m.top), MIN_FRACTION, MAX_FRACTION)
 }
 
-/** The fractions of the next frame written into `f.s`, `f.edge` and `f.vsm`, on the frame time budget
- *  `h.budgetMs`, `f.edgeBudgetMs` and `f.vsmBudgetMs`; whether one changed. The render scale last: its panic
+/** The fractions of the next frame written into `f.s`, `f.edge` and `f.pagedShadow`, on the frame time budget
+ *  `h.budgetMs`, `f.edgeBudgetMs` and `f.pagedShadowBudgetMs`; whether one changed. The render scale last: its panic
  *  forgets the history (`h.size`) at the next refresh, and the other budgets browse their own
  *  entries, at least the newest, before and after it. Numbers read from fields and written to
  *  fields: a frame boxes none. */
@@ -315,15 +315,15 @@ export function refreshFraction(h: DynamicResolution, f: Fraction) {
   const canChange = h.framesSinceChange >= f.rules.dynamicResolutionChangePeriod
   h.panicked = false
   fitBudget(h, f, EDGE_SCALE, canChange)
-  fitBudget(h, f, VSM_SCALE, canChange)
+  fitBudget(h, f, PAGED_SHADOW_SCALE, canChange)
   fitBudget(h, f, RENDER_SCALE, canChange)
   const worth =
-    h.next[EDGE_SCALE] !== f.edge || h.next[VSM_SCALE] !== f.vsm || h.next[RENDER_SCALE] !== f.s
+    h.next[EDGE_SCALE] !== f.edge || h.next[PAGED_SHADOW_SCALE] !== f.pagedShadow || h.next[RENDER_SCALE] !== f.s
   if ((worth && canChange) || h.panicked) {
     h.framesSinceChange = 0
     f.s = h.next[RENDER_SCALE]
     f.edge = h.next[EDGE_SCALE]
-    f.vsm = h.next[VSM_SCALE]
+    f.pagedShadow = h.next[PAGED_SHADOW_SCALE]
     return worth
   }
   h.framesSinceChange++

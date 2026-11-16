@@ -3,8 +3,8 @@ import { retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import { releaseTargets } from '../../prepare/targets.ts'
 import { disposeFogSeparate } from '../../render/encodeFogSeparate.ts'
 import { disposeFogVolume } from '../../render/encodeFogVolume.ts'
-import { disposeTranslucencyVolume } from '../../../lighting/translucency/read.ts'
-import { disposeTranslucencyGi } from '../../../lighting/translucencyGi/frame.ts'
+import { disposeTranslucentLightVolume } from '../../../lighting/translucency/read.ts'
+import { disposeTranslucentBounce } from '../../../lighting/translucentBounce/frame.ts'
 import { disposeLocalFog } from '../../render/localFogGpu.ts'
 import { disposeLightShafts } from '../../../lighting/lightShafts/frame.ts'
 import { releaseSlotViews } from '../../slots/run.ts'
@@ -22,7 +22,7 @@ import {
   viewGpu,
   type WebgpuView,
 } from './view.ts'
-import { settleKeyOf } from './vsmSettle.ts'
+import { settleKeyOf } from './pagedShadowSettle.ts'
 import { followDrawnDiagnostic } from './viewOverrides.ts'
 
 /**
@@ -74,11 +74,11 @@ export function onView<T, A = undefined>(
 }
 
 /** The passes every view makes its image with, released: the temporal pass, the velocity stage,
- *  the exposure, the finishing, the effects, the screen probes, the ambient occlusion, the
+ *  the exposure, the finishing, the effects, the view probes, the ambient occlusion, the
  *  subsurface scattering, the screen-space traces, the shadow denoiser, the traced lights, the
- *  indirect words, the light grid, the reservoir gather, the volumes' holdout, the first-person
+ *  indirect words, the light grid, the resampled gather, the volumes' holdout, the first-person
  *  self shadow and the traced translucency, what the pass slots' code holds for it (the
- *  heterogeneous volumes', the hair strands', the sky's clouds), the translucent object shadows'
+ *  density volumes', the hair strands', the sky's clouds), the translucent object shadows'
  *  table its blends read, and the view's fog, translucency and light shafts. `device` is the
  *  session's, on which what an image may still name is retired. */
 export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | undefined) {
@@ -94,15 +94,15 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   retireDisposable(device, gpu.finish)
   retireDisposable(device, gpu.effects)
   retireDisposable(device, gpu.postMaterials)
-  // The screen probes retire their own parts with their bytes on the device they were made on
-  // (`ScreenProbeView.dispose`): retired whole here too, they would go a second image late.
-  gpu.screenProbes?.dispose()
+  // The view probes retire their own parts with their bytes on the device they were made on
+  // (`ViewProbeView.dispose`): retired whole here too, they would go a second image late.
+  gpu.viewProbes?.dispose()
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
   // The view's reading of the subsurface scattering goes with it: CPU values alone.
-  gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined
+  gpu.finish = gpu.effects = gpu.postMaterials = gpu.viewProbes = gpu.subsurface = undefined
   // What the commands of this image already encoded may still name is retired, never destroyed at once, on the device each state holds.
   releaseScreenSpaceTracing(gpu)
-  // What the pass slots' code holds for the view: the heterogeneous volumes', the hair strands',
+  // What the pass slots' code holds for the view: the density volumes', the hair strands',
   // the sampled lighting's, the subsurface scattering's, the shadows' (the ray-traced local
   // shadows', the first-person shadow's, the field shadows', the per-object shadows'), the sky's
   // (the view's clouds, its ray-traced sky light).
@@ -115,8 +115,8 @@ export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | un
   releaseObjectShadowRead(gpu)
   disposeFogVolume(gpu, device)
   disposeFogSeparate(gpu, device)
-  disposeTranslucencyVolume(gpu, device)
-  disposeTranslucencyGi(gpu, device)
+  disposeTranslucentLightVolume(gpu, device)
+  disposeTranslucentBounce(gpu, device)
   disposeLocalFog(gpu, device)
   disposeLightShafts(gpu)
 }
@@ -146,10 +146,10 @@ export function releaseWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView) {
   view.run.asideCut?.dispose()
   view.run.asideCut = undefined
   // The shadow cache entries it kept under its identity (`WebgpuView.id`; the main view's, '', stay).
-  if (view.id) rt.lights.vsm?.state.cache.dropView(view.id)
+  if (view.id) rt.lights.pagedShadow?.state.cache.dropView(view.id)
   // Its own shadow settle (a page view's, a capture's), made at its first read whether a plan ran or
   // not; the main view's, which the engine's views drawn for its image share, stays.
   const settle = settleKeyOf(view)
-  if (settle) rt.lights.vsm?.settles.drop(settle)
+  if (settle) rt.lights.pagedShadow?.settles.drop(settle)
   rt.services.releaseView(view)
 }

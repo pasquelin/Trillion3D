@@ -1,6 +1,6 @@
 // The fog's kit: what the tests and fixtures outside its folder read of it beyond its door
 // (`./engine.ts`) — the volume's programs, resources, GPU work and voxelisation, its static term's
-// light, the local volumes' plan and programs, the sun's light function's text and what the volume
+// light, the local volumes' plan and programs, the sun's light pattern's text and what the volume
 // reads of it —, and its code loaded as its family loads it. Production files alone: no fixture of
 // a device.
 export {

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// A sequence's curve evaluated as Unreal's `FMovieSceneDoubleChannel`: each reference below was
-// computed from Unreal 5.8's own formulas — `FCubicBezierInterpolation`,
-// `FWeightedCubicInterpolation` with `SolveCubic`, `AutoSetTangents` with `Sequencer.AutoTangentNew`
+// A sequence's curve evaluated as Unreal's: each reference below was
+// computed from Unreal 5.8's own formulas —,
+// with `SolveCubic`, `AutoSetTangents` with `SequenceEditor.AutoTangentNew`
 // 2 —, ported line by line and run apart from this engine. Unreal keeps tangents as 32-bit floats:
 // the values agree to 1e-9 here, where its float rounding would move them by 1e-7 at most.
 import { createCurve } from './curve.ts'

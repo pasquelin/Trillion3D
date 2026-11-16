@@ -1,5 +1,5 @@
-import { reflectionCaptureBindEntries } from '../reflectionCapture/compositeWgsl.ts'
-import { reflectionCaptureReadOf } from '../reflectionCapture/captureRead.ts'
+import { cubeCaptureBindEntries } from '../cubeCapture/compositeWgsl.ts'
+import { cubeCaptureReadOf } from '../cubeCapture/captureRead.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
@@ -39,21 +39,21 @@ import { FURNACE_ENTRY, FURNACE_SAMPLES, FURNACE_SKY_ENTRY } from './furnaceWgsl
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { createPassGroup } from './passGroup.ts'
 import type { ToonDataViews } from './toonData.ts'
-import { PER_LIGHT_RECORD_BINDING_BYTES } from '../shadows/vsm/projection/perLightRecord.ts'
+import { PER_LIGHT_RECORD_BINDING_BYTES } from '../shadows/pagedShadow/projection/perLightRecord.ts'
 import type { DeferredBindings, DirectLightResources } from './program.ts'
 import { drawTileClasses, lightPipelineDescriptor, moduleOfClass } from './tilePass.ts'
 import { TILE_CLASS, TILE_CLASS_NAMES, TILE_CLASSES, type TileClass } from './tileClass.ts'
 import { createPerLightProgram, type PerLightProgram } from './perLightProgram.ts'
-import type { PerLightLights, VsmHairMasks } from '../../modules/shadows/engine.ts'
+import type { PerLightLights, PagedShadowHairMasks } from '../../modules/shadows/engine.ts'
 
 /** What a program is made from: whether it reads the probes (`bounce`), the key of the lights it
  *  lights (`ContractKey`: its list width, its cuts of shadow, rectangle and lobe code), whether it
- *  applies the sky light's distance-field occlusion (`skyShadowing`), and its name. */
+ *  applies the sky light's field-sky occlusion (`skyShadowing`), and its name. */
 export interface LitSources {
   bounce: boolean
   key: ContractKey
   skyShadowing: boolean
-  /** Whether it applies the indirect capsule shadows (`capsuleIndirect`). */
+  /** Whether it applies the indirect body shadows (`capsuleIndirect`). */
   capsule: boolean
   label: string
 }
@@ -220,7 +220,7 @@ function litLayouts(
     contact: boolean
     sampled: boolean
     volume: boolean
-    /** The bounce program reads the screen probes' history of every closure a pixel holds. */
+    /** The bounce program reads the view probes' history of every closure a pixel holds. */
     closures: boolean
   },
 ) {
@@ -398,8 +398,8 @@ async function litPasses(device: GPUDevice, sources: LitSources, layouts: LitLay
   return { sun, local, indirect }
 }
 
-/** The masks of the shadows on the strands' pixels (`VsmHairMasks`): none where the frame holds no light of the kind. */
-type HairMasks = Pick<VsmHairMasks, 'suns' | 'locals'>
+/** The masks of the shadows on the strands' pixels (`PagedShadowHairMasks`): none where the frame holds no light of the kind. */
+type HairMasks = Pick<PagedShadowHairMasks, 'suns' | 'locals'>
 
 /** The groups of the last `bind`. */
 interface HeldGroups {
@@ -429,7 +429,7 @@ interface LitState {
   readonly profiled: boolean
   /** Whether the program reads the ambient cubemap: it binds the cube (`ContractKey.cubeless`). */
   readonly cubed: boolean
-  /** Whether the program reads the reflection captures: it binds their cube array and records (`ContractKey.captureless`). */
+  /** Whether the program reads the cube captures: it binds their cube array and records (`ContractKey.captureless`). */
   readonly captured: boolean
   /** Whether the passes of lights hold contact shadow code (`ContractKey.contactless`): they bind the screen-space shadows' array and its layers' ranks. */
   readonly contact: boolean
@@ -437,7 +437,7 @@ interface LitState {
   readonly sampled: boolean
   /** Whether the passes of lights read the volumes' shadows (`ContractKey.volumeShadow`): they bind the packed buffer. */
   readonly volume: boolean
-  /** Whether the bounce program reads the screen probes' history of every closure a pixel holds (`ContractKey.closures`): it binds the two arrays. */
+  /** Whether the bounce program reads the view probes' history of every closure a pixel holds (`ContractKey.closures`): it binds the two arrays. */
   readonly closures: boolean
   readonly label: string
   /** Whether the program writes the toon data (`ContractKey.toonData`): its passes name the toon targets, and the step after the lights applies the toon diffuse. */
@@ -644,10 +644,10 @@ function resolveLightInputs(
   return {
     tiles: direct.tiles ?? placeholders.tiles,
     sunRanks: direct.sunRanks ?? placeholders.sunRanks,
-    mask: direct.vsmMask ?? placeholders.vsmMask,
-    lightGrid: direct.vsmLightGrid ?? placeholders.vsmLightGrid,
-    sunMask: direct.vsmSunMask ?? placeholders.vsmSunMask,
-    lightFunction: direct.lightFunction ?? placeholders.lightFunction,
+    mask: direct.pagedShadowMask ?? placeholders.pagedShadowMask,
+    lightGrid: direct.pagedShadowLightGrid ?? placeholders.pagedShadowLightGrid,
+    sunMask: direct.pagedShadowSunMask ?? placeholders.pagedShadowSunMask,
+    lightPattern: direct.lightPattern ?? placeholders.lightPattern,
     lightProfile: direct.lightProfile ?? placeholders.lightProfile,
     contactBend: direct.contactBend ?? placeholders.contactBend,
     sampledLight: direct.sampledLight ?? placeholders.volumetricLight,
@@ -670,9 +670,9 @@ function resolveIndirectInputs(
     occlusion: direct.ambientOcclusion ?? placeholders.ambientOcclusion,
     lightmapLight: direct.volumetricLight ?? placeholders.volumetricLight,
     screen: direct.screenIndirect ?? placeholders.screenIndirect,
-    screenGi: direct.screenShortRangeGi ?? placeholders.screenShortRangeGi,
+    screenGi: direct.screenNearBounce ?? placeholders.screenNearBounce,
     screenClosures: direct.screenIndirectClosures ?? placeholders.screenIndirectClosures,
-    screenGiClosures: direct.screenShortRangeGiClosures ?? placeholders.screenShortRangeGiClosures,
+    screenGiClosures: direct.screenNearBounceClosures ?? placeholders.screenNearBounceClosures,
     shadowing: direct.skyShadowing ?? placeholders.skyShadowing,
     capsuleIndirect: direct.capsuleIndirect ?? placeholders.capsuleIndirect,
   }
@@ -681,22 +681,22 @@ function resolveIndirectInputs(
 type Resolved = ReturnType<typeof resolveDirect>
 
 /** The shadow maps' buffers of the frame, an absent one by its stand-in. */
-function vsmFallback(maps: DirectLightResources['vsm'], placeholders: LitState['placeholders']) {
+function pagedShadowFallback(maps: DirectLightResources['pagedShadow'], placeholders: LitState['placeholders']) {
   return {
-    vsmUniforms: { buffer: maps?.uniforms ?? placeholders.vsmUniforms },
-    vsmPageTable: { buffer: maps?.pageTable ?? placeholders.vsmPageTable },
-    vsmProjectionData: { buffer: maps?.projectionData ?? placeholders.vsmProjectionData },
-    vsmPool: { buffer: maps?.pool ?? placeholders.vsmPool },
-    vsmView: { buffer: maps?.view ?? placeholders.vsmProjectionView },
+    pagedShadowUniforms: { buffer: maps?.uniforms ?? placeholders.pagedShadowUniforms },
+    pagedShadowPageTable: { buffer: maps?.pageTable ?? placeholders.pagedShadowPageTable },
+    pagedShadowProjectionData: { buffer: maps?.projectionData ?? placeholders.pagedShadowProjectionData },
+    pagedShadowPool: { buffer: maps?.pool ?? placeholders.pagedShadowPool },
+    pagedShadowView: { buffer: maps?.view ?? placeholders.pagedShadowProjectionView },
   }
 }
 
-type Fallback = ReturnType<typeof vsmFallback>
+type Fallback = ReturnType<typeof pagedShadowFallback>
 
 /** What the groups of the three passes share. */
 interface SharedBindings {
   readonly pixel: Record<string, unknown>
-  readonly shadows: { vsmSunMask: GPUTextureView; lightFunctionAtlas: GPUTextureView }
+  readonly shadows: { pagedShadowSunMask: GPUTextureView; lightPatternAtlas: GPUTextureView }
 }
 
 /** Fills what the three groups name, in their fixed order. */
@@ -721,7 +721,7 @@ function nameResources(
   sunNamed[n++] = r.sunRanks
   sunNamed[n++] = r.sunMask
   sunNamed[n++] = r.toonTables
-  sunNamed[n++] = r.lightFunction
+  sunNamed[n++] = r.lightPattern
   sunNamed[n++] = cloudShadow.block
   sunNamed[n++] = cloudShadow.maps[0]
   sunNamed[n++] = cloudShadow.maps[1]
@@ -742,7 +742,7 @@ function nameResources(
   localNamed[n++] = r.mask
   localNamed[n++] = r.sunMask
   localNamed[n++] = r.toonTables
-  localNamed[n++] = r.lightFunction
+  localNamed[n++] = r.lightPattern
   localNamed[n++] = r.lightGrid
   localNamed[n++] = r.occlusion
   // The atlas's view changes only when its texture is made: the group follows it.
@@ -756,11 +756,11 @@ function nameResources(
   }
   if (p.sampled) localNamed[n++] = r.sampledLight
   if (p.volume) localNamed[n++] = r.volumeShadowMaps
-  localNamed[n++] = fallback.vsmUniforms.buffer
-  localNamed[n++] = fallback.vsmPageTable.buffer
-  localNamed[n++] = fallback.vsmProjectionData.buffer
-  localNamed[n++] = fallback.vsmPool.buffer
-  localNamed[n++] = fallback.vsmView.buffer
+  localNamed[n++] = fallback.pagedShadowUniforms.buffer
+  localNamed[n++] = fallback.pagedShadowPageTable.buffer
+  localNamed[n++] = fallback.pagedShadowProjectionData.buffer
+  localNamed[n++] = fallback.pagedShadowPool.buffer
+  localNamed[n++] = fallback.pagedShadowView.buffer
   if (localNamed.length !== n) localNamed.length = n
   n = 0
   indirectNamed[n++] = surface
@@ -790,7 +790,7 @@ function nameResources(
     indirectNamed[n++] = r.cube.colour
   }
   if (p.captured) {
-    const set = reflectionCaptureReadOf(p.device)
+    const set = cubeCaptureReadOf(p.device)
     indirectNamed[n++] = set.cube
     indirectNamed[n++] = set.block
   }
@@ -823,9 +823,9 @@ function bindLitGroups(
       subsurface: surface.subsurfaceView,
       ...(p.lobes && { lobes: surface.lobesView }),
     },
-    shadows: { vsmSunMask: r.sunMask, lightFunctionAtlas: r.lightFunction },
+    shadows: { pagedShadowSunMask: r.sunMask, lightPatternAtlas: r.lightPattern },
   }
-  const fallback = vsmFallback(direct.vsm, p.placeholders)
+  const fallback = pagedShadowFallback(direct.pagedShadow, p.placeholders)
   nameResources(p, surface, depth, lights, tileList, r, fallback)
   return {
     sun: groups.sun.get(named.sun, () => sunEntries(p, shared, r)),
@@ -871,7 +871,7 @@ function hairGroup(
   return p.groups.hair.get(named, () => [
     ...localEntries(
       p,
-      { ...shared, shadows: { ...shared.shadows, vsmSunMask: suns } },
+      { ...shared, shadows: { ...shared.shadows, pagedShadowSunMask: suns } },
       { ...r, mask: locals },
       fallback,
     ),
@@ -879,7 +879,7 @@ function hairGroup(
   ])
 }
 
-/** The per-light draw's group: the pixel's layers, the light buffer, the light functions, the mask the
+/** The per-light draw's group: the pixel's layers, the light buffer, the light patterns, the mask the
  *  lights are lit through in turn and their records. */
 function perLightGroup(
   p: LitState,
@@ -902,7 +902,7 @@ function perLightGroup(
   named[n++] = pixel.lobes
   named[n++] = lights
   named[n++] = tileList
-  named[n++] = r.lightFunction
+  named[n++] = r.lightPattern
   named[n++] = mask
   named[n++] = perLight.records
   named[n++] = r.occlusion
@@ -920,7 +920,7 @@ function perLightGroup(
   return p.groups.perLight.get(named, () => [
     ...namedEntries(DEFERRED_BINDINGS, {
       ...pixel,
-      lightFunctionAtlas: r.lightFunction,
+      lightPatternAtlas: r.lightPattern,
       ambientOcclusion: r.occlusion,
       perLightMask: mask,
       toonTables: { buffer: r.toonTables },
@@ -1003,8 +1003,8 @@ function localEntries(
       ...pixel,
       ...shadows,
       ...fallback,
-      vsmMask: r.mask,
-      vsmLightGrid: { buffer: r.lightGrid },
+      pagedShadowMask: r.mask,
+      pagedShadowLightGrid: { buffer: r.lightGrid },
       tiles: { buffer: r.tiles },
       toonTables: { buffer: r.toonTables },
       ambientOcclusion: r.occlusion,
@@ -1026,10 +1026,10 @@ function indirectEntries(p: LitState, { pixel }: SharedBindings, r: Resolved) {
       ambientOcclusion: r.occlusion,
       volumetricLight: r.lightmapLight,
       reflection: r.reflection,
-      ...(bounce && { screenIndirect: r.screen, screenShortRangeGi: r.screenGi }),
+      ...(bounce && { screenIndirect: r.screen, screenNearBounce: r.screenGi }),
       ...(p.closures && {
         screenIndirectClosures: r.screenClosures,
-        screenShortRangeGiClosures: r.screenGiClosures,
+        screenNearBounceClosures: r.screenGiClosures,
       }),
       ...(skyShadowing && {
         dfaoBent: { buffer: shadowing.bent },
@@ -1044,7 +1044,7 @@ function indirectEntries(p: LitState, { pixel }: SharedBindings, r: Resolved) {
     }),
     ...skyLightReadBindEntries(DEFERRED_SKY_LIGHT_BINDINGS, r.sky),
     ...(captured
-      ? reflectionCaptureBindEntries(DEFERRED_CAPTURE_BINDINGS, reflectionCaptureReadOf(p.device))
+      ? cubeCaptureBindEntries(DEFERRED_CAPTURE_BINDINGS, cubeCaptureReadOf(p.device))
       : []),
   ]
 }

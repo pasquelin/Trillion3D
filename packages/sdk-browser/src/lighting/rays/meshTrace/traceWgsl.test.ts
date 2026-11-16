@@ -40,7 +40,7 @@ function tracing(cells: number[], indices: number[], limit = 8) {
       zParams: [0.01, 1, 4, 0],
     },
     msdfGrid: [...cells, ...indices],
-    loadDfObjectData: () => mesh,
+    loadFieldObjectData: () => mesh,
     dfWorldToVolume: (_: unknown, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]) / 100),
     dfAssetMip: () => ({ numMips: 1, scaleBias: [1, 0], toIndirectionScale: [1, 1, 1] }),

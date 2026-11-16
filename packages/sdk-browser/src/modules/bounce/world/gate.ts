@@ -7,7 +7,7 @@ import { slotGateRuns } from '../../../session/moduleGates.ts'
  * handed by reference to every session it opens (`EngineContext.bounceGate`), so each reads it live
  * (`bounceRuns`): whether the session's views may light their pixels by the light that bounces
  * (`drawn`) — written in place by the module's life alone (`createSlotLife`), drawn before it, as the
- * module is on by default. A switch over the `bounce` switch and the screen probes' settings: drawn,
+ * module is on by default. A switch over the `bounce` switch and the view probes' settings: drawn,
  * they decide, as they do in a session opened with none, one no world opened. Not drawn, the session's
  * word on the bounce reads off whatever they say (`WebgpuBounceState.wanted`) — the image of
  * `bounce: false` —, the row of the pass slots wants no image and nothing of the bounce is held.

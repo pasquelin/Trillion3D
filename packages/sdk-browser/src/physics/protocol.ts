@@ -54,7 +54,7 @@ export type ToPhysics =
   /** Scene queries (`CAST_WORDS` each), answered against the last step by a `cast` reply. */
   | { type: 'cast'; id: number; query: Uint32Array }
   /** Ignore set `set` written (`jolt_ignore_set`): the engine ids, sorted, the queries after it
-   *  that name it pass through — a possessed pawn's bodies. */
+   *  that name it pass through — a possessed avatar's bodies. */
   | { type: 'ignore'; set: number; ids: Uint32Array }
   /** An overlap query (`OVERLAP_WORDS`), answered against the last step by an `overlap` reply. */
   | { type: 'overlap'; id: number; query: Uint32Array }

@@ -1,6 +1,6 @@
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
@@ -25,7 +25,7 @@ export interface TrackedRoot {
   readonly hlod?: unknown
   /** A stand-in for it (`hlodObjects.ts`): the field of an HLOD cell's actors it places, the instance
    *  of the world DAG it lies in and the rank of the cut's root it stands for. */
-  readonly field?: MeshDistanceField
+  readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`), and the tree its triangles are walked by: a field is built over them
@@ -57,7 +57,7 @@ export interface TrackedObject {
   /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
-  readonly field: MeshDistanceField
+  readonly field: MeshField
   readonly asset: number
   version: number
   visible: boolean
@@ -89,11 +89,11 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
-/** What a key tells apart: a compiled mesh's field (one of its tiles) or cards, or an HLOD cell's. */
-type Placed = Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
+/** What a key tells apart: a compiled mesh's field (one of its tiles) or imprints, or an HLOD cell's. */
+type Placed = Pick<MeshField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
 
 /** Everything a placement is told apart by: what it places — a compiled mesh's field (one of its tiles) or
- *  cards, or, in an instance of the world DAG, an HLOD cell's — and the world `m` it stands at. */
+ *  imprints, or, in an instance of the world DAG, an HLOD cell's — and the world `m` it stands at. */
 export const keyAt = (placed: Placed, root: TrackedRoot, m: ArrayLike<number>) => {
   const owner = placed.hlodCell ? `h${root.instance ?? 0}:` : ''
   return `${owner}${placed.mesh}.${placed.tile ?? 0}:${Array.from({ length: 16 }, (_, k) => m[k]).join(',')}`
@@ -129,11 +129,11 @@ export function flagsLevel(root: TrackedRoot, entry: TrackedObject) {
   )
 }
 
-/** Whether a root's cards are captured: shown, giving indirect light (no `NO_INDIRECT_ROOT`), and,
+/** Whether a root's imprints are captured: shown, giving indirect light (no `NO_INDIRECT_ROOT`), and,
  *  where the rays are marched through the distance fields, in their scene; a device that traces its
- *  rays in hardware (`hardwareRayTracing`) captures the cards of an object whatever it says of the
+ *  rays in hardware (`hardwareRayTracing`) captures the imprints of an object whatever it says of the
  *  fields. */
-export const cardRootVisible = (root: TrackedRoot, hardware: boolean) =>
+export const imprintRootVisible = (root: TrackedRoot, hardware: boolean) =>
   !((root.mark ?? 0) & NO_INDIRECT_ROOT) && (hardware ? shown(root) : rootVisible(root))
 
 /** The table: its objects, the records to write, the regions changed. */
@@ -177,7 +177,7 @@ const measured = new Float64Array(BOX_VALUES)
 function measureInto(
   out: Float64Array,
   root: TrackedRoot,
-  field: MeshDistanceField,
+  field: MeshField,
   maxRadius: number,
 ) {
   if (!(minimumAxisScale(root.world.elements) >= 0.0001)) return false
@@ -186,7 +186,7 @@ function measureInto(
 }
 
 /** The world box of a root's placement of `field`, none where the scene leaves it out. */
-export function measure(root: TrackedRoot, field: MeshDistanceField, maxRadius: number) {
+export function measure(root: TrackedRoot, field: MeshField, maxRadius: number) {
   return measureInto(measured, root, field, maxRadius) ? measured.slice() : undefined
 }
 
@@ -214,7 +214,7 @@ export function addObject(
   table: ObjectTable,
   rank: number,
   root: TrackedRoot,
-  field: MeshDistanceField,
+  field: MeshField,
   box: Float64Array,
   moving: boolean,
 ) {

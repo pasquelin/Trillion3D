@@ -1,15 +1,15 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE } from '../../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
-import { SELF_INTERSECTION } from '../../surfaceCache/lighting/layout.ts'
+import { SELF_INTERSECTION } from '../../surfaceAtlas/lighting/layout.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { sceneMaskWgsl } from './sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from './sceneTraceWgsl.ts'
 
 /**
- * A RAY CAST THROUGH THE SCENE'S TRIANGLES THAT AVOIDS THE GEOMETRY IT STARTS ON (`stTraceAvoiding`), the one text the radiosity's rays, the screen probes'
- * and the translucency volume's share: the ray from `origin` along `d`, from `tMin` to `tMax`, passes the translucent primitives and, as `avoid` says
- * (`surfaceCacheHardwareRayTracingAvoidSelfIntersections`, `SELF_INTERSECTION`), has the back faces of the primitives that are not two-sided culled; or is
+ * A RAY CAST THROUGH THE SCENE'S TRIANGLES THAT AVOIDS THE GEOMETRY IT STARTS ON (`stTraceAvoiding`), the one text the radiosity's rays, the view probes'
+ * and the translucent light volume's share: the ray from `origin` along `d`, from `tMin` to `tMax`, passes the translucent primitives and, as `avoid` says
+ * (`surfaceAtlasHardwareRayTracingAvoidSelfIntersections`, `SELF_INTERSECTION`), has the back faces of the primitives that are not two-sided culled; or is
  * traced again from past a first hit that is a back face nearer than the trace's `skipBackFaceDistance` or a two-sided hit nearer than its
  * `skipTwoSidedDistance` (a hair past the latter, 0.01 centimetres), once; or passes such hits as it travels.
  */

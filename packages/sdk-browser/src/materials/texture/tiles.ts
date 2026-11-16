@@ -8,7 +8,7 @@ import { TILE_BORDER, TILE_SIZE } from '../../../../sdk-core/src/contracts/writt
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
 
 /**
- * Virtual-texture tile geometry: what the physical pool, the page table and the shader
+ * Virtual-texture tile geometry: what the page pool, the page table and the shader
  * share, written once. Everything is fixed — that is what makes memory independent of the
  * scene: a tile always has the same size, a pool always the same tile count per layer, and
  * only the layer count follows the host budget.

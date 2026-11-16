@@ -1,9 +1,9 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import {
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  WORLD_FIELD_MAX_CLIPMAPS as MAX,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
 import { ATLAS_BUFFER_WGSL, ATLAS_TEXTURE_WGSL } from './atlasFetchWgsl.ts'
 import { VEC3U } from './layout.ts'
 
@@ -13,7 +13,7 @@ import { VEC3U } from './layout.ts'
  * The coarse mip is a volume of `resolution` voxels along a side — the clipmap's voxels divided by the
  * mip factor — that holds, for every position, a distance that is never wrong by more than the
  * pages hold, even where no page is allocated, so that a ray can step through empty space in long
- * strides (`../../../../sdk-core/src/lighting/globalDistanceField.ts`). Its first propagation reads the
+ * strides (`../../../../sdk-core/src/lighting/worldField.ts`). Its first propagation reads the
  * pages: the voxel's centre is carried to the page table through the clipmap's scroll, the page's
  * distance read with a trilinear filter and mapped to the mip's range (`scale` and `bias`); a
  * voxel with no page holds 1. Each of the four steps after it takes, from the volume the step

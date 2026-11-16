@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// The sequence and cine camera schemas the editor reads say what the runtime does: the same key
+// The sequence and film camera schemas the editor reads say what the runtime does: the same key
 // fields, names and defaults a curve compiles with, the same lens fields, defaults and bounds a
-// cine camera holds.
-import { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
+// film camera holds.
+import { FILM_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
 import { createCurve } from '../world/sequence/kit.fixture.ts'
-import { CineCamera } from '../world/camera/cine/kit.fixture.ts'
+import { FilmCamera } from '../world/camera/film/kit.fixture.ts'
 
 test('a curve key of the schema is a curve key of the runtime, its defaults the compiled ones', () => {
   const [key] = createCurve({ keys: [{ time: 0, value: 1 }] }).keys
@@ -28,18 +28,18 @@ test('a curve key of the schema is a curve key of the runtime, its defaults the 
   ])
 })
 
-test('the cine camera schema holds every lens field with the camera defaults and bounds', () => {
-  const lens = new CineCamera()
+test('the film camera schema holds every lens field with the camera defaults and bounds', () => {
+  const lens = new FilmCamera()
   assert.deepEqual(
-    Object.keys(CINE_CAMERA_SCHEMA).sort(),
+    Object.keys(FILM_CAMERA_SCHEMA).sort(),
     [...Object.keys(lens.lens), 'focusMethod'].sort(),
   )
   for (const [field, value] of Object.entries(lens.lens)) {
-    const rule = CINE_CAMERA_SCHEMA[field]
+    const rule = FILM_CAMERA_SCHEMA[field]
     assert.equal(rule.default, value, field)
-    assert.throws(() => new CineCamera({ [field]: rule.minimum! - 1 }), TypeError, field)
+    assert.throws(() => new FilmCamera({ [field]: rule.minimum! - 1 }), TypeError, field)
     if (rule.maximum !== undefined)
-      assert.throws(() => new CineCamera({ [field]: rule.maximum! + 1 }), TypeError, field)
+      assert.throws(() => new FilmCamera({ [field]: rule.maximum! + 1 }), TypeError, field)
   }
-  assert.equal(CINE_CAMERA_SCHEMA.focusMethod.default, lens.focusMethod)
+  assert.equal(FILM_CAMERA_SCHEMA.focusMethod.default, lens.focusMethod)
 })

@@ -12,7 +12,7 @@ import {
   reflectionsPending,
 } from '../../../packages/sdk-browser/src/lighting/reflections/gpu.ts'
 import { reflectionGroup } from '../../../packages/sdk-browser/src/lighting/rays/view/group.ts'
-import { createHitCards } from '../../../packages/sdk-browser/src/lighting/reflections/hitCards.ts'
+import { createHitImprints } from '../../../packages/sdk-browser/src/lighting/reflections/hitImprints.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import {
   createReflectionPipelines,
@@ -132,18 +132,18 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
   const standIns = createDeferredPlaceholders(device)
   // The field the scene stage marches the faces' rays through, of the same faces; none without them.
   const marched = rigField(device, standIns, frame.proxy?.faces)
-  // The surface cache the hits of those rays read (`rigCache.ts`): a card set for each face, lit by the face's radiance; the stand-ins, whose
+  // The surface atlas the hits of those rays read (`rigCache.ts`): a imprint set for each face, lit by the face's radiance; the stand-ins, whose
   // tables hold no placement, as an image whose cache is not made binds them, where the frame has no face.
-  const cards = createHitCards(device)
+  const imprints = createHitImprints(device)
   let cache: ReturnType<typeof rigCache> | undefined
   try {
-    cache = marched.clipmap && rigCache(device, frame.proxy!.faces, marched.clipmap, cards)
+    cache = marched.clipmap && rigCache(device, frame.proxy!.faces, marched.clipmap, imprints)
   } catch (error) {
     marched.dispose()
-    cards.dispose()
+    imprints.dispose()
     throw error
   }
-  const hit = cache?.hit ?? cards.resources({} as WebgpuPagesRuntime, WORD_LIGHT_FORMAT)
+  const hit = cache?.hit ?? imprints.resources({} as WebgpuPagesRuntime, WORD_LIGHT_FORMAT)
   const inputs = {
     hit,
     field: marched.field,
@@ -153,14 +153,14 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     lobes: lobes.createView(),
     lights,
     fog: { cubemap: standIns.fog.cubemap, sampler: standIns.fog.sampler },
-    // No screen probes: no vectors, every surface still, as an image without them binds.
+    // No view probes: no vectors, every surface still, as an image without them binds.
     vectors: reflection.noVectors,
     // No layers' motion: the stand-in a set without its target binds (`modules/reflections/traceFrame.ts`).
     layerMotion: noLayerMotion(device),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
-    // No light function nor profile: the stand-ins an image without them binds (`modules/reflections/traceFrame.ts`).
-    lightFunction: standIns.lightFunction,
+    // No light pattern nor profile: the stand-ins an image without them binds (`modules/reflections/traceFrame.ts`).
+    lightPattern: standIns.lightPattern,
     lightProfile: lightProfileStandIn(device),
   }
   return {
@@ -230,7 +230,7 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
       lights.destroy()
       marched.dispose()
       standIns.dispose()
-      cards.dispose()
+      imprints.dispose()
       cache?.dispose()
       hiz.dispose()
       lightView.dispose()

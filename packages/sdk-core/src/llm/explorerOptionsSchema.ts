@@ -179,7 +179,7 @@ const SCENE_OPTIONS = /* @__PURE__ */ (() =>
 export const EXPLORER_OPTIONS_SCHEMA: JsonSchemaObject = /* @__PURE__ */ (() => ({
   type: 'object',
   description:
-    'Initialization options for the Trillion3D rendering engine (openMeasuredWorld). Configures virtualized geometry (clusters streamed through a DAG), temporal antialiasing (TAA), fixed GPU memory pools, dynamic lighting, and virtual shadow maps.',
+    'Initialization options for the Trillion3D rendering engine (openMeasuredWorld). Configures virtualized geometry (clusters streamed through a DAG), temporal antialiasing (TAA), fixed GPU memory pools, dynamic lighting, and paged shadow maps.',
   properties: {
     ...SESSION_OPTIONS,
     ...QUALITY_OPTIONS,

@@ -5,7 +5,7 @@ import type { CompileOptions } from './compile.ts'
 import { compilerAbsent } from './graphCompiler.ts'
 
 /**
- * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
+ * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light pattern
  * wears once for each shape of the graph (a value written to a parameter compiles nothing again),
  * and keeps the answer — the program, or the refusal naming the node — for as long as the graph
  * lives. A refusal is named once by the frame (`takeGraphRefusals`) and its owner is drawn from its

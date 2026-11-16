@@ -1,4 +1,4 @@
-// The page of `integrate-tile-compile.gpu.ts`: each text of the screen probes' classified integration compiled on the machine's device and
+// The page of `integrate-tile-compile.gpu.ts`: each text of the view probes' classified integration compiled on the machine's device and
 // each of its entry points made a pipeline of, as the engine's texts are, never a hand copy.
 import { shaderErrors } from '../../../packages/sdk-browser/src/gpu/core/shaderModule.ts'
 import { validationScope } from '../../../packages/sdk-browser/src/gpu/core/errorScope.ts'

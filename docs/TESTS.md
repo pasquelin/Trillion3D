@@ -73,7 +73,7 @@ are held.
 
 A test that needs a world but no image — this repository's, or one of an application built on the
 engine — makes a headless one: `createWorld`'s own world, ticked by its page, drawing, sounding and
-simulating nothing. It stands where Unreal's test world stands (`FTestWorldWrapper::CreateTestWorld`,
+simulating nothing. It stands where Unreal's test world stands (
 made by `UWorld::CreateWorld(Type, false)` and ticked by hand by `TickTestWorld`), with one
 difference that a GPU decides: Unreal's keeps its render scene, drawn on the null RHI where no GPU
 is, and a physics scene that does not simulate (`ShouldSimulatePhysics(false)`); this engine's

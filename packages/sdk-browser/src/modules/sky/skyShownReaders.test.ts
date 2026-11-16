@@ -43,7 +43,7 @@ test("the sky's capture reads the sky light and the clouds' shade whether or not
   installGpuGlobals()
   const { device } = fakeDevice()
   const { rt, state } = readyLight(device)
-  Object.assign(rt.gpu, { deferred: { placeholders: { vsmBlueNoise: {} } } })
+  Object.assign(rt.gpu, { deferred: { placeholders: { pagedShadowBlueNoise: {} } } })
   state.params = {} as GPUBuffer
   const shade = { maps: [] } as never
   cloudShadowStateOf(rt).set = shade

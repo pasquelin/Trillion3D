@@ -31,10 +31,10 @@ import {
  *   times the span of the one before each takes; `shadowCascadeTransition` (0.1, 0 to 1): the
  *   share of its span a level overlaps into the next. No far level is drawn by either shadow, so
  *   the light has none;
- * - `distanceFieldShadows` (on): whether the distance-field cascade is made, from the near levels'
- *   end to `distanceFieldShadowDistance` (512 metres), `true` the default, `false` none;
- * - `distanceFieldShadowTraceDistance` (100 metres): how far a ray of that cascade goes toward the light;
- * - `distanceFieldShadowRayStartOffsetDepthScale` (0.003): the share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm;
+ * - `fieldShadowCascade` (on): whether the distance-field cascade is made, from the near levels'
+ *   end to `fieldShadowDistance` (512 metres), `true` the default, `false` none;
+ * - `fieldShadowTraceDistance` (100 metres): how far a ray of that cascade goes toward the light;
+ * - `fieldShadowRayStartOffsetDepthScale` (0.003): the share of a pixel's depth its ray starts off the surface by, over a fixed 2 cm;
  * - `shadowDistanceFadeoutFraction` (0.1, 0 to 1): the share of the distance its classic shadow reaches (its cascades', or its
  *   distance-field cascade's where it draws one) over the end of which that shadow fades out to the light unshadowed, as the
  *   view's depth crosses it — the reference's fade of the whole scene's dynamic shadow to its static one, none here.
@@ -64,26 +64,26 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
     shadowCascadeTransition: number('shadowCascadeTransition', 0.1, [0, 1]),
     /** Directional only: whether the cascade of the distance fields follows its near levels, where
      *  the scene's meshes have distance fields and the view's shadowFarField is on: it extends the
-     *  edge of the far-shadow test, from the near levels' end to distanceFieldShadowDistance.
+     *  edge of the far-shadow test, from the near levels' end to fieldShadowDistance.
      *  @defaultValue true */
-    distanceFieldShadows: flag('distanceFieldShadows', true),
+    fieldShadowCascade: flag('fieldShadowCascade', true),
     /** Directional only: where the distance-field cascade ends, in meters, scaled by the view's
      *  distanceFieldDistanceScale; by default past the light's shadow distance. Takes a finite
      *  number of metres of at least 0, true or false. @defaultValue 512 */
-    distanceFieldShadowDistance: distance('distanceFieldShadowDistance', 512),
+    fieldShadowDistance: distance('fieldShadowDistance', 512),
     /** Directional only: how far, in meters above 0, a ray of its distance-field cascade goes
      *  toward the light, 100 by default: a mesh farther than that along the ray casts no shadow on
      *  the pixel. Takes a finite number of metres above 0. @defaultValue 100 */
-    distanceFieldShadowTraceDistance: positive(
-      'distanceFieldShadowTraceDistance',
+    fieldShadowTraceDistance: positive(
+      'fieldShadowTraceDistance',
       100,
       'a finite number of metres above 0',
     ),
     /** Directional only: the share of a pixel's distance from the camera that its distance-field
      *  ray starts off the surface by, 0.003 by default, over a fixed 2 centimeters: raise it where
      *  far surfaces shadow themselves. Takes a finite number of at least 0. @defaultValue 0.003 */
-    distanceFieldShadowRayStartOffsetDepthScale: nonNegative(
-      'distanceFieldShadowRayStartOffsetDepthScale',
+    fieldShadowRayStartOffsetDepthScale: nonNegative(
+      'fieldShadowRayStartOffsetDepthScale',
       0.003,
     ),
     /** Directional only: the share, 0 to 1, of the distance its classic shadow (shadowVirtualEnable

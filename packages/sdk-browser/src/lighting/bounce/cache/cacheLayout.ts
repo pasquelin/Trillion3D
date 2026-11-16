@@ -15,9 +15,9 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
   lightWordsOf(light) === 1 ? RADIANCE_RAW_FORMAT : ('rgba32uint' as const)
 
 /**
- * THE RADIANCE CACHE'S SHAPES. Every probe of the world's pool (`../../../modules/bounce/pool/pool.ts`) holds the light it sees in
+ * THE PROBE CACHE'S SHAPES. Every probe of the world's pool (`../../../modules/bounce/pool/pool.ts`) holds the light it sees in
  * every direction: an octahedral map of `resolution × resolution` texels, equal in solid angle (`equalAreaDecode`), traced from
- * the probe, filtered with its six neighbours', and read by the screen probes for the rays that leave the screen and the near
+ * the probe, filtered with its six neighbours', and read by the view probes for the rays that leave the screen and the near
  * scene. The probes' slots are the pool's: a slot's map is the square of texels at the slot's place in the pool's rows
  * (`POOL_ROW_PROBES` along a row), so the cache has the pool's own size and the table that names a cell's slot is the pool's
  * (`../atlas.ts`).
@@ -42,7 +42,7 @@ export const radianceRawFormat = (light: LightAtlasFormat) =>
  * `../../../gpu/core/lightAtlasFormat.ts`); the raw atlas, and the trace atlas, hold the light in the words of that format beside the distance word (`radianceRawFormat`),
  * so that no ray's light is rounded to the 11-11-10 floats' mantissas where the format asks for more.
  */
-export const radianceCacheFormats = (light: LightAtlasFormat) =>
+export const probeCacheFormats = (light: LightAtlasFormat) =>
   ({
     raw: radianceRawFormat(light),
     final: light,
@@ -51,8 +51,8 @@ export const radianceCacheFormats = (light: LightAtlasFormat) =>
 
 /** The formats of the atlases that last a frame: the filter's output keeps the light and the sky's share as the final atlas does, the trace
  *  atlas a ray's words as the raw one does. */
-export const radianceCacheTempFormats = (light: LightAtlasFormat) => {
-  const held = radianceCacheFormats(light)
+export const probeCacheTempFormats = (light: LightAtlasFormat) => {
+  const held = probeCacheFormats(light)
   return { filtered: held.final, filteredSky: held.sky, trace: held.raw } as const
 }
 
@@ -64,7 +64,7 @@ export const CACHE_TILE_SIDE = 8
 export const CACHE_TRACE_ATLAS_TILES = 512
 
 /** The flags of the cache's parameters (`flags`): the filter runs, the sky's share is kept apart, the rays go through the trace atlas. */
-export const RADIANCE_CACHE_FLAGS = {
+export const PROBE_CACHE_FLAGS = {
   filter: 1 << 0,
   sky: 1 << 1,
   traced: 1 << 2,
@@ -74,17 +74,17 @@ export const RADIANCE_CACHE_FLAGS = {
 
 /** The level every probe's trace tiles are cut at (`level`): the resolution the map is traced at, half of its side, the whole side or
  *  twice it. */
-export const RADIANCE_CACHE_TILE_LEVELS = {
+export const PROBE_CACHE_TILE_LEVELS = {
   automatic: 1,
   half: 0,
   full: 1,
   supersampled: 2,
 } as const
 
-/** Words a probe keeps in the buffer of the lobes the screen probes want light in (`pdf`): the nine harmonics' sums, and the weight they were summed with. */
+/** Words a probe keeps in the buffer of the lobes the view probes want light in (`pdf`): the nine harmonics' sums, and the weight they were summed with. */
 export const CACHE_PDF_WORDS = 10
 
-/** The units a harmonic's coefficient is summed in (an integer atomic holds the sums of the screen probes round a world probe): the largest whole count of
+/** The units a harmonic's coefficient is summed in (an integer atomic holds the sums of the view probes round a world probe): the largest whole count of
  *  them a signed word holds, over a hundred thousand (the reference sizes it for an unsigned word in a signed buffer, which wraps at half the sums). */
 export const CACHE_PDF_UNITS = 2147483647 / 100000
 
@@ -92,13 +92,13 @@ export const CACHE_PDF_UNITS = 2147483647 / 100000
  * The uniform the cache's kernels read (`cache`): `resolution`, the side of a probe's map; `flags`; `mipmaps`, the levels of detail of the
  * final maps; `tempRow`, the probes along a row of the atlases of the frame; `traceTiles`, the tiles the trace atlas holds; `level`, the level the trace tiles
  * are cut at; `downsampleSq`, the square of the distance from the eye past which a probe is always traced at half the side;
- * `supersampleSq`, the square of the one within which it is traced at twice it; `tileThreshold`, the value of the screen probes' lobes above which a tile is traced at the next level
+ * `supersampleSq`, the square of the one within which it is traced at twice it; `tileThreshold`, the value of the view probes' lobes above which a tile is traced at the next level
  * where the tiles follow them; `filterAngle`, the angle the filter weighs by; `eye`,
  * the eye's place; `traced`, what the rays cast through the scene's triangles are made with (`../../../modules/bounce/cache/probeRayTracedWgsl.ts`): how far short
- * of the probes' reach they end, in metres, the depth bias the cards are read at their hits with and the distance under which a hit
- * brings no light, in centimetres; `lit`, the word of the hit lighting's mode when the rays' hits are lit where they stand (`hitLightWord`), zero otherwise, and `litExposure`, the exposure of the image the update was queued in (its view's last, as the CPU knows it), which the lights' strength is read under.
+ * of the probes' reach they end, in metres, the depth bias the imprints are read at their hits with and the distance under which a hit
+ * brings no light, in centimetres; `lit`, the word of the hit shading's mode when the rays' hits are lit where they stand (`hitLightWord`), zero otherwise, and `litExposure`, the exposure of the image the update was queued in (its view's last, as the CPU knows it), which the lights' strength is read under.
  */
-export const RADIANCE_CACHE_PARAMS = fieldLayout('RadianceCacheParams', [
+export const PROBE_CACHE_PARAMS = fieldLayout('ProbeCacheParams', [
   ['resolution', 'u32'],
   ['flags', 'u32'],
   ['mipmaps', 'u32'],
@@ -117,7 +117,7 @@ export const RADIANCE_CACHE_PARAMS = fieldLayout('RadianceCacheParams', [
   ['litExposure', 'f32'],
 ] as const)
 /** Bytes of the cache's parameters. */
-export const RADIANCE_CACHE_PARAMS_BYTES = RADIANCE_CACHE_PARAMS.words * 4
+export const PROBE_CACHE_PARAMS_BYTES = PROBE_CACHE_PARAMS.words * 4
 
 /** The most tiles a probe's map is traced in: every texel of a map twice the side. */
 const maxTilesPerProbe = (resolution: number) => (resolution / (CACHE_TILE_SIDE / 2)) ** 2
@@ -176,7 +176,7 @@ export const cacheTraceExtent = (tiles: number): [number, number] => [
 ]
 
 /** What the shape of the cache's atlases depends on beside the maps' side: the levels of detail of the final maps and whether the sky
- *  is kept apart (`ScreenProbeSettings.cache`). */
+ *  is kept apart (`ViewProbeSettings.cache`). */
 export interface CacheShape {
   resolution: number
   mipmaps: number
@@ -196,7 +196,7 @@ export const sameShape = (a: CacheShape, b: CacheShape) =>
  *  sky is not kept apart). */
 export const cacheTempBytes = (shape: CacheShape, temp: CacheTemp) => {
   const size = cacheTempExtent(shape.resolution, temp)
-  const formats = radianceCacheTempFormats(shape.light)
+  const formats = probeCacheTempFormats(shape.light)
   return (
     textureBytesOf({ size, format: formats.filtered })! +
     textureBytesOf({
@@ -206,7 +206,7 @@ export const cacheTempBytes = (shape: CacheShape, temp: CacheTemp) => {
   )
 }
 
-/** The format of the texture the radiance cache's trace marks its hits in (the hit lighting): the mark word (`cacheLitMark.ts`), the distance of the hit and the two words of the tile list's entry the ray was traced from, which tell the passes that light the hit its probe. */
+/** The format of the texture the probe cache's trace marks its hits in (the hit shading): the mark word (`cacheLitMark.ts`), the distance of the hit and the two words of the tile list's entry the ray was traced from, which tell the passes that light the hit its probe. */
 export const CACHE_LIT_MARKS_FORMAT = 'rgba32uint' as const
 
 /** Bytes of the trace atlas for `tiles` tiles, its rays' light stored in `light`; with `marked` the texture its hits are marked in (`CACHE_LIT_MARKS_FORMAT`) is held beside. */
@@ -218,7 +218,7 @@ export const cacheTraceBytes = (tiles: number, light: LightAtlasFormat, marked =
  *  and `cacheTraceBytes`, come and go with the queue). */
 export function cacheBytes(shape: CacheShape, slots: number) {
   const { resolution, mipmaps, skyVisibility } = shape
-  const formats = radianceCacheFormats(shape.light)
+  const formats = probeCacheFormats(shape.light)
   const size = cacheExtent(resolution, slots)
   const finalSize = cacheExtent(cacheFinalSide(resolution, mipmaps), slots)
   return (
@@ -231,6 +231,6 @@ export function cacheBytes(shape: CacheShape, slots: number) {
     (skyVisibility ? textureBytesOf({ size: finalSize, format: formats.sky })! : 0) +
     listBytes(cacheTileCapacity(resolution, slots), 2) +
     slots * CACHE_PDF_WORDS * 4 +
-    RADIANCE_CACHE_PARAMS_BYTES
+    PROBE_CACHE_PARAMS_BYTES
   )
 }

@@ -10,7 +10,7 @@ import type { State } from './state.ts'
 type Handler = (s: State, node: GraphNode) => Value
 
 /** The smallest difference of two tilings the coordinate treats as different. */
-const SMALL_NUMBER = 1e-8
+const TINY_TOLERANCE = 1e-8
 
 /** The texture coordinate set `index` of the point `s` reads. */
 export const coordinate = (s: State, index: number): Value => {
@@ -27,9 +27,9 @@ const gameTime = (s: State): Value => {
 function texCoord(s: State, n: GraphNode) {
   const { index, uTiling, vTiling } = n.props as Record<string, number>
   const base = coordinate(s, index)
-  if (Math.abs(uTiling - vTiling) > SMALL_NUMBER)
+  if (Math.abs(uTiling - vTiling) > TINY_TOLERANCE)
     return arithmetic(s.e, '*', base, constantOf('f2', [uTiling, vTiling]))
-  if (Math.abs(1 - uTiling) > SMALL_NUMBER) return arithmetic(s.e, '*', base, flex(uTiling))
+  if (Math.abs(1 - uTiling) > TINY_TOLERANCE) return arithmetic(s.e, '*', base, flex(uTiling))
   return base
 }
 
@@ -82,12 +82,12 @@ function parameter(s: State, n: GraphNode): Value {
 }
 
 /** What a domain has at its points: a post-process material's pixel has the colour 1 of a vertex
- *  and no position in the world; a light function's atlas slot is drawn once for every light and
+ *  and no position in the world; a light pattern's atlas slot is drawn once for every light and
  *  view, so it has no world position, camera or normal, and its light's position reads as zero;
  *  a decal's pixel is a point of a surface it is projected on, read from the depth: a world
  *  position, a camera and its box's centre, no vertex. */
 const WORLD_DOMAINS: Record<MaterialDomain, readonly NodeKind[]> = {
-  lightFunction: ['objectPosition'],
+  lightPattern: ['objectPosition'],
   volume: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
   postProcess: ['vertexColor'],
   deferredDecal: ['worldPosition', 'cameraPosition', 'objectPosition', 'cameraVector'],
@@ -111,7 +111,7 @@ const world =
   (field: string, kind: NodeKind, normal: boolean): Handler =>
   (s, n) => {
     assertWorld(s, n, kind)
-    if (s.domain === 'lightFunction') return constantOf('f3', [0, 0, 0])
+    if (s.domain === 'lightPattern') return constantOf('f3', [0, 0, 0])
     // The pixel's normal is not yet known where the normal is computed, nor where a vertex is placed.
     if (kind === 'pixelNormal' && (s.output === 'normal' || s.output === 'worldPositionOffset'))
       throw graphError(`Invalid node pixelNormal used for the ${s.output} output.`, { node: n.id })

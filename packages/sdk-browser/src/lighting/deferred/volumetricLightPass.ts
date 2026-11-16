@@ -13,8 +13,8 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { VOLUMETRIC_LIGHT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
-import { volumetricLightmapLayoutEntries } from '../volumetricLightmap/textures.ts'
-import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
+import { bakedLightVolumeLayoutEntries } from '../bakedLightVolume/textures.ts'
+import type { BakedLightVolumeGpu } from '../../modules/bakedLight/engine.ts'
 import { DEFERRED_BINDINGS } from './bindings.ts'
 import { clearedColourTarget, fullscreenDescriptor, preparedPipeline } from './fullscreen.ts'
 import { createPassGroup } from './passGroup.ts'
@@ -34,7 +34,7 @@ const layoutEntries = (): GPUBindGroupLayoutEntry[] => [
   computeTextureEntry(DEFERRED_BINDINGS.words, 'uint', '2d-array', fragment),
   computeTextureEntry(DEFERRED_BINDINGS.depth, 'depth', '2d', fragment),
   computeBufferEntry(DEFERRED_BINDINGS.view, 'uniform', fragment),
-  ...volumetricLightmapLayoutEntries(VOLUMETRIC_LIGHT_FIRST, fragment),
+  ...bakedLightVolumeLayoutEntries(VOLUMETRIC_LIGHT_FIRST, fragment),
 ]
 
 /** The pass's pipeline, its compile begun now, off the frame, no frame held for it: the baked light's
@@ -66,13 +66,13 @@ function lightPipeline(
 /** The texture the light is left in (`sizedTexture`): `GPUTextureUsage.RENDER_ATTACHMENT |
  *  TEXTURE_BINDING`, written in the clear as `fragment` is. */
 const LIGHT_TARGET: SizedTextureSpec = {
-  label: 'Trillion3D volumetric lightmap light',
+  label: 'Trillion3D baked light volume light',
   format: VOLUMETRIC_LIGHT_FORMAT,
   usage: 0x10 | 0x04,
 }
 
 /**
- * The pass that leaves the volumetric lightmap's light on the pixels (`VOLUMETRIC_LIGHT_WGSL`): its
+ * The pass that leaves the baked light volume's light on the pixels (`VOLUMETRIC_LIGHT_WGSL`): its
  * pipeline compiled off the frame (`preparedPipeline`), one of the baked light's programs, which no
  * image reads the lightmap without (`../../modules/bakedLight/frame.ts`); its target
  * made for the image's size, kept while the size holds and made again when it changes; its group made
@@ -107,7 +107,7 @@ export function createVolumetricLightPass(
       encoder: GPUCommandEncoder,
       surface: SurfaceBuffer,
       depth: GPUTextureView,
-      lightmap: VolumetricLightmapGpu,
+      lightmap: BakedLightVolumeGpu,
       width: number,
       height: number,
     ) {

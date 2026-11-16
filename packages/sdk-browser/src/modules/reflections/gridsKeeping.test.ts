@@ -18,7 +18,7 @@ const gridsOf = () => {
   return createReflectionGrids(device as unknown as GPUDevice, 'keep', [64, 64])
 }
 
-test('images that trace nothing (screen reflections) still fold the windows, so the hit lighting’s state is let go after the window', () => {
+test('images that trace nothing (screen reflections) still fold the windows, so the hit shading’s state is let go after the window', () => {
   const grids = gridsOf()
   const front = gridsOf()
   const traced = {

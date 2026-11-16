@@ -4,9 +4,9 @@ import {
   clipmapMipResolution,
   pageTableClipmapResolution,
   updatesThisFrame,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_MAX_CLIPMAPS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes } from './objectTracker.ts'
 import {
   holdBox,
@@ -27,8 +27,7 @@ import {
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
- * WHERE EACH CLIPMAP LIES AND WHAT OF IT TO COMPOSITE AGAIN, frame by frame: the part of the global
- * distance field that lives on the host.
+ * WHERE EACH CLIPMAP LIES AND WHAT OF IT TO COMPOSITE AGAIN, frame by frame: the part of the world field that lives on the host.
  *
  * A clipmap is a cube centred on the camera, snapped to a whole page; as the camera moves it
  * scrolls — its contents are not moved, only addressed with an offset, and the slab the camera
@@ -96,7 +95,7 @@ export function createRegionState() {
     updatedThisFrame: false,
     cameraOffset: [0, 0, 0] as Vec3,
     previousOrigin: undefined as Vec3 | undefined,
-    clipmaps: Array.from({ length: GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS }, (): ClipmapMemory => ({
+    clipmaps: Array.from({ length: WORLD_FIELD_MAX_CLIPMAPS }, (): ClipmapMemory => ({
       fullOrigin: [0, 0, 0],
       lastOrigin: [0, 0, 0],
       extent: 0,
@@ -112,7 +111,7 @@ export type RegionState = ReturnType<typeof createRegionState>
 
 /** What a frame's planning reads. */
 export interface RegionInputs {
-  readonly settings: GlobalDistanceFieldSettings
+  readonly settings: WorldFieldSettings
   readonly clipmaps: number
   /** The camera, centimetres. */
   readonly origin: Vec3
@@ -137,9 +136,9 @@ export interface RegionPlan {
 /** The camera's offset by its velocity, taken forward one frame: the fast camera mode alone keeps one. */
 function moveCameraOffset(state: RegionState, input: RegionInputs) {
   const { settings, origin, clipmaps } = input
-  if (!settings.globalDistanceFieldFastCameraMode || !state.previousOrigin || clipmaps === 0)
+  if (!settings.worldFieldFastCameraMode || !state.previousOrigin || clipmaps === 0)
     return void (state.cameraOffset = [0, 0, 0])
-  const decay = Math.pow(settings.globalDistanceFieldCameraVelocityDecay, input.delta)
+  const decay = Math.pow(settings.worldFieldCameraVelocityDecay, input.delta)
   const moved = state.cameraOffset.map((o, k) => o * decay + origin[k] - state.previousOrigin![k])
   state.cameraOffset = [...clampCameraOffset(moved as Vec3, settings, clipmaps - 1)] as Vec3
 }
@@ -163,7 +162,7 @@ interface CacheCase {
 function planCache(input: RegionInputs, memory: ClipmapMemory, c: CacheCase) {
   const { settings } = input
   const { where, plan } = c
-  const partial = settings.globalDistanceFieldPartialUpdates && !memory.forced
+  const partial = settings.worldFieldPartialUpdates && !memory.forced
   const own = reachingRegions(
     memory.modified[c.cache],
     [...where.min, ...where.max],
@@ -184,7 +183,7 @@ function planCache(input: RegionInputs, memory: ClipmapMemory, c: CacheCase) {
     (plan.reason = reason)
   )
   if (!partial || own.length >= MAX_PARTIAL_REGIONS) take('TooManyUpdateBounds')
-  if (settings.globalDistanceFieldForceRecacheOnStreaming) take('RecacheForStreaming')
+  if (settings.worldFieldForceRecacheOnStreaming) take('RecacheForStreaming')
   memory.modified[c.cache] = []
 }
 
@@ -217,14 +216,14 @@ function openPlans(
  *  mip, whose every voxel then stands for another place or holds another range. None to propagate
  *  for a plan that composites nothing. */
 function planMip(
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   memory: ClipmapMemory,
   plan: ClipmapPlan,
   where: Placed,
   still: boolean,
 ) {
   if (!plan.updates.length) return
-  const factor = settings.globalDistanceFieldMipFactor
+  const factor = settings.worldFieldMipFactor
   const part = still && !plan.reason && memory.mipFactor === factor
   plan.mipBox = part ? mipBoxOf(plan.updates, where, clipmapMipResolution(settings)) : undefined
   memory.mipFactor = factor
@@ -239,15 +238,15 @@ function planMip(
  *  composites it whole. All wait under the settings that composite whole at each turn, or for a mip
  *  factor its mip was not propagated at. */
 function planHeld(
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   memory: ClipmapMemory,
   own: ClipmapPlan[],
   last: Placed,
 ) {
   if (
-    !settings.globalDistanceFieldPartialUpdates ||
-    settings.globalDistanceFieldForceRecacheOnStreaming ||
-    memory.mipFactor !== settings.globalDistanceFieldMipFactor
+    !settings.worldFieldPartialUpdates ||
+    settings.worldFieldForceRecacheOnStreaming ||
+    memory.mipFactor !== settings.worldFieldMipFactor
   )
     return
   const box = [...last.min, ...last.max]
@@ -304,11 +303,11 @@ const samePages = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] =
 function planTurn(state: RegionState, input: RegionInputs, index: number, own: ClipmapPlan[]) {
   const { settings } = input
   const memory = state.clipmaps[index]
-  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = settings.worldFieldCacheMostlyStaticSeparately
   const where = placeAt(settings, index, originOf(state, input, index))
   const still = !memory.forced && samePages(where.pages, memory.lastOrigin)
   // Composited whole, every page of it is decided again wherever the table addresses it.
-  if (!settings.globalDistanceFieldPartialUpdates || memory.forced) memory.fullOrigin = where.pages
+  if (!settings.worldFieldPartialUpdates || memory.forced) memory.fullOrigin = where.pages
   if (memory.forced) {
     state.initialized = true
     state.pendingReset = true
@@ -335,11 +334,11 @@ function forcedFrame(state: RegionState, input: RegionInputs) {
   if (
     input.reallocated ||
     !state.initialized ||
-    settings.globalDistanceFieldForceFullUpdate ||
+    settings.worldFieldForceFullUpdate ||
     state.forcedOnce
   )
     return true
-  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = settings.worldFieldCacheMostlyStaticSeparately
   for (let index = 0; index < input.clipmaps; index++) {
     const memory = state.clipmaps[index]
     if (
@@ -363,7 +362,7 @@ function planClipmap(
 ) {
   const { settings } = input
   const memory = state.clipmaps[index]
-  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
+  const separately = settings.worldFieldCacheMostlyStaticSeparately
   const first = separately ? CACHE_STATIC : CACHE_FULL
   const extent = clipmapExtent(settings, index)
   // Most frames name none: no call, and no place made for each clipmap.
@@ -372,13 +371,13 @@ function planClipmap(
   memory.forced = forced
   const own = openPlans(first, index, extent, plans)
   const turn =
-    settings.globalDistanceFieldUpdate &&
+    settings.worldFieldUpdate &&
     updatesThisFrame(settings, index, input.clipmaps, state.updateIndex)
   if (!state.updatedThisFrame) {
     if (turn || memory.forced) planTurn(state, input, index, own)
     // Most frames change nothing: no place made for each clipmap.
     else if (
-      settings.globalDistanceFieldUpdate &&
+      settings.worldFieldUpdate &&
       ((separately && memory.modified[CACHE_STATIC].length) || memory.modified[CACHE_FULL].length)
     )
       planHeld(settings, memory, own, placedAt(settings, index, memory.lastOrigin))

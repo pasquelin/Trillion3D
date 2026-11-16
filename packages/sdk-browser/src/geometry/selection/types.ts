@@ -82,7 +82,7 @@ export type PageRec = {
    *  `transparent` is: it casts into the shadow maps as an opaque page does, from a cluster record of its
    *  own (`../clusters/clusterResidency.ts`), where clear glass lets the light through. */
   frosted?: boolean
-  /** A blended page the cards draw (`showsInCards`), decided at open as `transparent` is: the capture draws and shades it from a
+  /** A blended page the imprints draw (`showsInImprints`), decided at open as `transparent` is: the capture draws and shades it from a
    *  cluster record of its own (`../clusters/clusterResidency.ts`). */
   carded?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
@@ -130,7 +130,7 @@ export type ClusterStructureIndex = {
  * its flat culling hierarchy and its group links. There is no tree — every cluster carries its own
  * screen-error band, and the hierarchy is only a traversal accelerator.
  */
-/** The surface a root's placement wears (`ClusterRoot.worn`), which the surface cache's cards are captured with. */
+/** The surface a root's placement wears (`ClusterRoot.worn`), which the surface atlas's imprints are captured with. */
 export type RootWorn = { surface: PageSurface }
 /** The distances a root is drawn at, from the eye, in the scene's units: not drawn when the sphere
  *  of its bounds is wholly nearer than `min` or wholly farther than `max` — or, for a `perInstance`
@@ -159,7 +159,7 @@ export type ClusterRoot<T> = {
   packedBase?: number
   /** Compiled mesh number of its primitive (`Primitive.mesh`). */
   mesh?: number
-  /** Whether its primitive was cut at run time (`Primitive.runtime`): it has no compiled cards, the surface cache makes them from its box. */
+  /** Whether its primitive was cut at run time (`Primitive.runtime`): it has no compiled imprints, the surface atlas makes them from its box. */
   runtime?: boolean
   /** The tree rays walk over its triangles (`Primitive.rayTracing`), shared by every placement of its primitive. */
   rayTracing?: import('../../../../sdk-core/src/lighting/rayTracingTree.ts').RayTracingTree

@@ -116,8 +116,8 @@ test('a write by name installs nothing: a mesh, a light, a material and each eff
   bothWrite(byName, 'Light', lamps, 'color', [1, 0.5, 0])
   bothWrite(byName, 'Mesh', meshes, 'castShadow', false)
   const channels = { channel0: false, channel1: true, channel2: true }
-  bothWrite(byName, 'Mesh', meshes, 'lightingChannels', channels)
-  bothWrite(byName, 'Light', lamps, 'lightingChannels', channels)
+  bothWrite(byName, 'Mesh', meshes, 'lightGroups', channels)
+  bothWrite(byName, 'Light', lamps, 'lightGroups', channels)
   bothWrite(byName, 'Bloom', [...passes.Bloom], 'intensity', 1.5)
   bothWrite(byName, 'DepthOfField', [...passes.DepthOfField], 'petzvalExclusionBox', [0.25, 0.5])
   bothWrite(byName, 'MotionBlur', [...passes.MotionBlur], 'targetFps', 60)
@@ -140,7 +140,7 @@ test('a write by name installs nothing: a mesh, a light, a material and each eff
     'written',
   )
   assert.deepEqual(
-    [meshes[0]!.lightingChannels, passes.DepthOfField[0].petzvalExclusionBox],
+    [meshes[0]!.lightGroups, passes.DepthOfField[0].petzvalExclusionBox],
     [channels, [0.25, 0.5]],
     'written',
   )

@@ -1,6 +1,6 @@
 import { boxEmpty, boxUnion } from '../../../../../math/src/geometry/box.ts'
 
-/** The read box, allocated once: `vsmCastBoxes` writes it as a record without creating anything. */
+/** The read box, allocated once: `pagedShadowCastBoxes` writes it as a record without creating anything. */
 const readMin = new Float64Array(3),
   readMax = new Float64Array(3),
   readBox = { min: readMin, max: readMax, moving: false }
@@ -17,7 +17,7 @@ const readMin = new Float64Array(3),
  * fewer. The placements' moves, arrivals and departures enter it from the GPU, the boxes they
  * had and the boxes they have (`sdk-browser/src/lighting/shadows/casters/castDiffWgsl.ts`).
  *
- * The plan consumes them every frame: `vsmCastBoxes` writes one record a box, for every view, the
+ * The plan consumes them every frame: `pagedShadowCastBoxes` writes one record a box, for every view, the
  * stale kernel's range test and map cull deciding which pages each stales, and `settled` empties
  * the list. The boxes therefore have nothing to retain from one frame to the next, and everything
  * is allocated once.

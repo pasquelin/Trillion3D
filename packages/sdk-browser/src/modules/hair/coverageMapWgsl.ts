@@ -3,7 +3,7 @@ import { HAIR_IMAGE_WGSL } from './imageBlock.ts'
 import { HAIR_COVERAGE_WGSL } from './ribbonWgsl.ts'
 import { TRANSMITTANCE_VERTEX } from './transmittanceWgsl.ts'
 import { HAIR_COVERAGE_LUT_SIZE } from './coverageLut.ts'
-import { HAIR_TILE_SIZE, HAIR_TRANSMITTANCE_FORMAT } from './visibilityMath.ts'
+import { HAIR_TILE_EDGE, HAIR_TRANSMITTANCE_FORMAT } from './visibilityMath.ts'
 
 /** The fixed point a pixel's sum of coverages is counted in: a share is added as this many units. */
 const COUNT_SCALE = 4096
@@ -40,8 +40,8 @@ export const HAIR_COVERAGE_MAP_WGSL = wgslProgram(
 @group(0) @binding(3) var transmittance:texture_storage_2d<${HAIR_TRANSMITTANCE_FORMAT},write>;
 const TABLE_LAST=${HAIR_COVERAGE_LUT_SIZE - 1}u;
 fn tableAt(count:u32,column:u32)->f32{return coverageTable[min(count,TABLE_LAST)*${HAIR_COVERAGE_LUT_SIZE}u+column];}
-@compute @workgroup_size(${HAIR_TILE_SIZE},${HAIR_TILE_SIZE},1) fn hairCoverageMap(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
- let pixel=(block.xy+image.origin)*${HAIR_TILE_SIZE}u+local.xy;
+@compute @workgroup_size(${HAIR_TILE_EDGE},${HAIR_TILE_EDGE},1) fn hairCoverageMap(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_id) local:vec3u){
+ let pixel=(block.xy+image.origin)*${HAIR_TILE_EDGE}u+local.xy;
  if(!all(pixel<image.size)){return;}
  let at=2u*(pixel.y*image.size.x+pixel.x);
  let count=counts[at+1u];

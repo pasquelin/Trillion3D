@@ -32,13 +32,13 @@ export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.t
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'
 // The animation module's public face — the clips, mixers, skeleton and banks' clock, the graph's,
-// the sequencer's and the cine camera's types —, and the page's `animation` beside it.
+// the sequence player's and the film camera's types —, and the page's `animation` beside it.
 export * from '../../sdk-core/src/world/animation/index.ts'
 export type * from '../../sdk-core/src/world/animation/graph/index.ts'
 export type * from '../../sdk-core/src/world/sequence/index.ts'
-export type * from '../../sdk-core/src/world/camera/cine/index.ts'
+export type * from '../../sdk-core/src/world/camera/film/index.ts'
 export * from './api/animationExports.ts'
-// The page's `camera`, the cine camera's with it, over the core's exported above.
+// The page's `camera`, the film camera's with it, over the core's exported above.
 export { camera } from './api/cinematicsFamily.ts'
 export * from '../../sdk-core/src/world/constants/index.ts'
 export * from './materials/live/index.ts'
@@ -53,7 +53,7 @@ export type * from './modules/particles/index.ts'
 export type * from '../../sdk-core/src/modules/particles/index.ts'
 // The world's sound: its listener (`world.listener`), the sound nodes and their settings.
 export * from './modules/audio/index.ts'
-export type { ReferenceMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
+export type { ExactMode, ReferenceOptions } from './frame/reference/referenceMode.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
 export type { WaveSpec, Waves } from '../../sdk-core/src/fluids/waves.ts'
 export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
@@ -237,9 +237,9 @@ export type { FlyCameraControls } from './camera/controls/flyControls.ts'
 export type { FirstPersonCameraControls } from './camera/controls/firstPersonControls.ts'
 export type { HeadSettings, PersonHead } from './camera/controls/look.ts'
 export type { CharacterArmSettings } from './camera/controls/characterArm.ts'
-export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
+export type { ArmCameraSettings } from '../../sdk-core/src/collision/armCameraSettings.ts'
 export type { CharacterControlInput } from './camera/controls/characterGiven.ts'
-export type * from './modules/pawn/index.ts'
+export type * from './modules/avatar/index.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 /** Named by signatures of the public API: exported so a caller can name what it is handed. */

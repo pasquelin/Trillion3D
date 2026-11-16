@@ -1,5 +1,5 @@
 // The live particles of the pools a page counts (`ParticleHandle.alive`), as Niagara's GPU instance
-// counts come back to the game thread a few frames late (`FNiagaraGPUInstanceCountManager`): a
+// counts come back to the game thread a few frames late: a
 // counted pool's last step of the image adds its live slots into the pool's word of one counts
 // buffer as it steps them (`Step.tally`, `stepWgsl.ts`), which is copied into a staging buffer of the
 // engine's readback ring (`../../../gpu/core/readbackRing.ts`) and read once the image is submitted. No

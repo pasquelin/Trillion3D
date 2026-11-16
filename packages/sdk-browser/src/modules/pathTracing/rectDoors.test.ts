@@ -1,5 +1,5 @@
 // A rectangle's barn doors in the path tracer (`SceneLight.barnDoorAngle`, `barnDoorLength`), as the reference clips its rectangle by them
-// (`PathTracingRectLight.ush`, `GetRect`): the record carries the store's two door lanes, a sample aims at the part of the face the doors
+// (`GetRect`): the record carries the store's two door lanes, a sample aims at the part of the face the doors
 // leave the point and none where they hide it all, a ray that meets the face behind a door sees nothing, and one that meets the part shown
 // sees the density of drawing it. The volume's lights and the surfaces' read the doors the same way (`rectBarnDoors.test.ts`).
 import test from 'node:test'

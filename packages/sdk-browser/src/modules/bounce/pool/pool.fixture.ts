@@ -13,7 +13,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { simulatedAtlas, ATLAS_CALLS } from '../../../lighting/bounce/atlas.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { PROBE_QUEUE_WORDS } from '../probes/probeQueueWgsl.ts'
-import { screenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { POOL_SHADER } from './poolWgsl.ts'
 import {
   POOL_ADAPTIVE,
@@ -27,9 +27,9 @@ import {
 /** The probes the fixture's pool queues at most, whatever its slots: the world's pool. */
 export const POOL_QUEUE = BOUNCE_SETTINGS.probePool
 
-/** The frames a probe nothing reads is kept by default, and the factor the temporary atlas is divided by: the screen probes' own. */
+/** The frames a probe nothing reads is kept by default, and the factor the temporary atlas is divided by: the view probes' own. */
 const { framesToKeepProbes: KEEP_FRAMES, temporaryAtlasDownsample: ATLAS_DOWNSAMPLE } =
-  screenProbeSettings().cache
+  viewProbeSettings().cache
 
 /** The probes a frame queues for `budget` at the default factor of the temporary atlas (`probeQueueFor`). */
 export const queueFor = (budget: number) => probeQueueFor(budget, ATLAS_DOWNSAMPLE)
@@ -45,9 +45,9 @@ export type QueuedProbe = {
 }
 
 /** What an image asks of the pool: its rank (the frame number), the eye, whether the lights changed, whether it is a full update (every probe
- *  given back and traced, at no budget), the budget in probes (`probesPerFrame`), the frames a probe nothing reads is kept (the default of the screen probes' settings without) and the squares of
+ *  given back and traced, at no budget), the budget in probes (`probesPerFrame`), the frames a probe nothing reads is kept (the default of the view probes' settings without) and the squares of
  *  the distances, in metres, the cost of a probe changes at: past the first a quarter of a map, within the second four maps (the pass's
- *  own are the screen probes' settings, `pool.ts`) and, under an orthographic view, the direction it looks along. */
+ *  own are the view probes' settings, `pool.ts`) and, under an orthographic view, the direction it looks along. */
 export type PoolImage = {
   rank: number
   eye: ArrayLike<number>

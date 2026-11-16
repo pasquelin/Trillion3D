@@ -12,7 +12,7 @@ export interface ActiveGpuMemory {
    *  as they hold them, measured by the functions that allocate them. */
   frameShare: number
   shadowPool: number
-  /** Shadows still to be made, the first set of the virtual shadow maps (`vsmReserveBytes`): taken
+  /** Shadows still to be made, the first set of the paged shadow maps (`pagedShadowReserveBytes`): taken
    *  from the pools' room before they are granted, never under their floors — the set is drawn
    *  within what is left, smaller when it is short, and the frame is never refused for it. */
   shadowReserve: number

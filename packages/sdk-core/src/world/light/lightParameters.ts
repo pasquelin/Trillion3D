@@ -1,9 +1,9 @@
 import type { AtmosphereSunIndex, LightMobility } from '../../scene/light/contracts.ts'
 import type { LightUnits } from '../../scene/light/lightUnits.ts'
-import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
+import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { ColorInput } from '../math/color.ts'
 import type { Vec3Input } from '../math/vector3.ts'
-import type { LightFunctionParameters } from './lightFunctionSettings.ts'
+import type { LightPatternParameters } from './lightPatternSettings.ts'
 import type { LightShaftParameters } from './lightShaftSettings.ts'
 import type { LightCloudShadowParameters } from './lightCloudShadowSettings.ts'
 import type { LightShadowParameters } from './lightShadowSettings.ts'
@@ -13,7 +13,7 @@ import type { LightSourceParameters } from './lightSourceSettings.ts'
 /** What a page may pass to a light member. */
 export interface LightParameters
   extends
-    LightFunctionParameters,
+    LightPatternParameters,
     LightShaftParameters,
     LightCloudShadowParameters,
     LightShadowParameters,
@@ -135,10 +135,10 @@ export interface LightParameters
   transmission?: boolean
   /** Whether the light draws a deep shadow of the hair strands it reaches; off by default. */
   castHairDeepShadow?: boolean
-  /** The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false): it
+  /** The light groups the light is in (`{ channel0, channel1, channel2 }`, each true or false): it
    *  lights an object's surfaces, and its shadow holds the object, only where they share a channel;
    *  channel 0 alone by default. */
-  lightingChannels?: LightingChannels
+  lightGroups?: LightGroups
   /** Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by
    *  default. */
   sunDiskTint?: ColorInput

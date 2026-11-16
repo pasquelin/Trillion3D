@@ -65,7 +65,7 @@ export function sceneBindGroup(
   objects: ObjectBuffers,
 ) {
   return device.createBindGroup({
-    label: 'Trillion3D mesh distance fields',
+    label: 'Trillion3D mesh fields',
     layout,
     entries: sceneBindEntries(0, atlas, objects),
   })

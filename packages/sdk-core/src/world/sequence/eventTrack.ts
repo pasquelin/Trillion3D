@@ -1,5 +1,5 @@
 // An event track's keys told as the head sweeps over them, and its repeaters at every frame within
-// them: Unreal's `FMovieSceneEventSectionTemplate::EvaluateSwept` and its Event Repeater section,
+// them: Unreal's and its Event Repeater section,
 // the swept range Unreal's `CalculateEvaluationRange` — `(previous, current]` forwards,
 // `[current, previous)` backwards, the previous time included where playing starts from it.
 import type { Listeners } from '../../runtime/listeners.ts'

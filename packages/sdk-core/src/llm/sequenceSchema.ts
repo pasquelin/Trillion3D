@@ -1,9 +1,9 @@
 /**
- * The schema of a sequence (`animation.sequence`) and of a cine camera (`camera.cine`): every field
- * a page or the editor's Sequencer writes — a key, a channel, each kind of track and section, the
+ * The schema of a sequence (`animation.sequence`) and of a film camera (`camera.cine`): every field
+ * a page or the editor's Sequence player writes — a key, a channel, each kind of track and section, the
  * playback settings, the lens —, with its kind, default, bounds and meaning, the names and the
  * defaults read from the tables the runtime plays by (`../world/sequence/keys.ts`,
- * `../world/sequence/trackDefaults.ts`, `../world/camera/cine/lensFields.ts`), as `RAGDOLL_SCHEMA`
+ * `../world/sequence/trackDefaults.ts`, `../world/camera/film/lensFields.ts`), as `RAGDOLL_SCHEMA`
  * publishes a ragdoll's.
  */
 import type { JsonSchemaProperty } from './types.ts'
@@ -18,7 +18,7 @@ import {
   PARTICLES_END_BEHAVIORS,
   SEQUENCE_LAYER,
 } from '../world/sequence/llm.ts'
-import { CINE_CAMERA_FIELDS, FOCUS_METHODS } from '../world/camera/cine/llm.ts'
+import { FILM_CAMERA_FIELDS, FOCUS_METHODS } from '../world/camera/film/llm.ts'
 
 /** A number meaning `description`, with its default where it has one. */
 const number = (description: string, defaultValue?: number): JsonSchemaProperty =>
@@ -51,7 +51,7 @@ const EASES = {
   easeOut: seconds('Seconds it falls over to its end, linearly.', 0),
 }
 
-/** One key of a curve (`CurveKey`, Unreal's `FMovieSceneDoubleValue`). */
+/** One key of a curve (`CurveKey`, Unreal's). */
 const CURVE_KEY: Record<string, JsonSchemaProperty> = {
   time: seconds('When, in seconds of the sequence.'),
   value: number('The value there.'),
@@ -90,7 +90,7 @@ const EXTRAPOLATION = {
   ),
   postInfinity: named(EXTRAPOLATIONS, 'constant', 'After the last key, the same names.'),
 }
-/** A curve (`CurveSpec`, Unreal's `FMovieSceneDoubleChannel`). */
+/** A curve (`CurveSpec`, Unreal's). */
 const CURVE: JsonSchemaProperty = {
   type: 'object',
   description: 'A channel of numbers.',
@@ -321,8 +321,8 @@ export const SEQUENCE_SCHEMA = {
   },
 } as const satisfies Record<string, unknown>
 
-/** What each lens field of a cine camera means. */
-const LENS_MEANINGS: Record<keyof typeof CINE_CAMERA_FIELDS, string> = {
+/** What each lens field of a film camera means. */
+const LENS_MEANINGS: Record<keyof typeof FILM_CAMERA_FIELDS, string> = {
   focalLength: "The current focal length, millimetres, held within the lens' limits.",
   aperture: "The current aperture, an f-stop held within the lens' limits.",
   focusDistance: 'The manual focus, metres, never nearer than the lens focuses.',
@@ -339,10 +339,10 @@ const LENS_MEANINGS: Record<keyof typeof CINE_CAMERA_FIELDS, string> = {
   cropAspectRatio: 'The aspect ratio the film is cropped to, 0 for none.',
 }
 
-/** The unit each lens field that counts in one is counted in, as Unreal's `UCineCameraComponent`
+/** The unit each lens field that counts in one is counted in, as Unreal's
  *  declares it (`meta=(Units=mm)`): the focal lengths, the film and the nearest focus in
  *  millimetres, the manual focus in metres; an f-stop, a squeeze, a count and a ratio in none. */
-const LENS_UNITS: Partial<Record<keyof typeof CINE_CAMERA_FIELDS, SettingUnit>> = {
+const LENS_UNITS: Partial<Record<keyof typeof FILM_CAMERA_FIELDS, SettingUnit>> = {
   focalLength: 'millimetres',
   focusDistance: 'metres',
   sensorWidth: 'millimetres',
@@ -352,17 +352,17 @@ const LENS_UNITS: Partial<Record<keyof typeof CINE_CAMERA_FIELDS, SettingUnit>> 
   minimumFocusDistance: 'millimetres',
 }
 
-/** The schema of a cine camera: its lens fields, bounds and defaults from the table it checks its
+/** The schema of a film camera: its lens fields, bounds and defaults from the table it checks its
  *  writes by, their units (`LENS_UNITS`), and its focus method. */
-export const CINE_CAMERA_SCHEMA: Record<string, JsonSchemaProperty> = {
+export const FILM_CAMERA_SCHEMA: Record<string, JsonSchemaProperty> = {
   ...Object.fromEntries(
-    Object.entries(CINE_CAMERA_FIELDS).map(([field, rule]) => {
+    Object.entries(FILM_CAMERA_FIELDS).map(([field, rule]) => {
       const { default: value, minimum } = rule,
         { maximum, integer } = rule as { maximum?: number; integer?: boolean }
       const kind = integer ? 'integer' : 'number'
-      const meaning = LENS_MEANINGS[field as keyof typeof CINE_CAMERA_FIELDS]
+      const meaning = LENS_MEANINGS[field as keyof typeof FILM_CAMERA_FIELDS]
       const top = maximum === undefined ? {} : { maximum }
-      const unit = LENS_UNITS[field as keyof typeof CINE_CAMERA_FIELDS]
+      const unit = LENS_UNITS[field as keyof typeof FILM_CAMERA_FIELDS]
       return [
         field,
         {

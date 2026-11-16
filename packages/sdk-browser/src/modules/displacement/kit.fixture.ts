@@ -16,12 +16,12 @@ export * as domainWgsl from './domainWgsl.ts'
 export * as patchWgsl from './patchWgsl.ts'
 export { buildTessellationTable } from './table/build.ts'
 export { writtenUniform } from './uniform.fixture.ts'
-export { vsmTessArgsSource, vsmTessSource } from './shadows/shadowKernelsWgsl.ts'
-export { VSM_TESS_DICE_TESS_GROUP, vsmTessDiceWgsl } from './shadows/shadowDiceWgsl.ts'
-export { vsmWindowFillSource } from './shadows/shadowWindowWgsl.ts'
-export { VSM_TESS_VIEW_WGSL } from './shadows/shadowViewWgsl.ts'
+export { pagedShadowTessArgsSource, pagedShadowTessSource } from './shadows/shadowKernelsWgsl.ts'
+export { PAGED_SHADOW_TESS_DICE_TESS_GROUP, pagedShadowTessDiceWgsl } from './shadows/shadowDiceWgsl.ts'
+export { pagedShadowWindowFillSource } from './shadows/shadowWindowWgsl.ts'
+export { PAGED_SHADOW_TESS_VIEW_WGSL } from './shadows/shadowViewWgsl.ts'
 export { createShadowPrograms } from './shadows/shadowPrograms.ts'
-export { vsmShadowTessellation } from './shadows/shadowChain.ts'
+export { pagedShadowMapTessellation } from './shadows/shadowChain.ts'
 
 /** The displacement's code, loaded as its family loads it (`session/host/families.ts`): it lends the
  *  renderer the tessellation — the follow of a raster's instance and the shadow maps' chain — and

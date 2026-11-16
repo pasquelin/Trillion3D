@@ -61,13 +61,13 @@ test('a budget refusal names the allocation it refused, by the label the engine 
   const gpu = fakeDevice()
   const handle = sessionHandle(gpu.device, '@t3d:7')
   const ledger = installGpuDeviceLedger(handle.device, { limit: () => 100 })
-  handle.device.createBuffer({ label: 'vsm.pageTable', size: 90, usage: GPUBufferUsage.STORAGE })
+  handle.device.createBuffer({ label: 'pagedShadow.pageTable', size: 90, usage: GPUBufferUsage.STORAGE })
   const refused =
-    'GPU_BUDGET_EXCEEDED: requested=20, label=vsm.physicalPool1, held=90, limit=100; heaviest: vsm.pageTable=90'
+    'GPU_BUDGET_EXCEEDED: requested=20, label=paged shadow map.pagePool1, held=90, limit=100; heaviest: paged shadow map.pageTable=90'
   assert.throws(
     () =>
       handle.device.createBuffer({
-        label: 'vsm.physicalPool1',
+        label: 'pagedShadow.pagePool1',
         size: 20,
         usage: GPUBufferUsage.STORAGE,
       }),
@@ -80,19 +80,19 @@ test('a budget refusal names the allocation it refused, by the label the engine 
   assert.throws(
     () =>
       handle.device.createTexture({
-        label: 'vsm.depth',
+        label: 'pagedShadow.depth',
         size: [4, 4],
         format: 'rgba8unorm',
         usage: GPUTextureUsage.TEXTURE_BINDING,
       }),
     {
       message:
-        'GPU_BUDGET_EXCEEDED: requested=64, label=vsm.depth, held=90, limit=100; heaviest: vsm.pageTable=90',
+        'GPU_BUDGET_EXCEEDED: requested=64, label=paged shadow map.depth, held=90, limit=100; heaviest: paged shadow map.pageTable=90',
     },
   )
   assert.throws(() => handle.device.createBuffer({ size: 11, usage: GPUBufferUsage.STORAGE }), {
     message:
-      'GPU_BUDGET_EXCEEDED: requested=11, label=unlabeled, held=90, limit=100; heaviest: vsm.pageTable=90',
+      'GPU_BUDGET_EXCEEDED: requested=11, label=unlabeled, held=90, limit=100; heaviest: paged shadow map.pageTable=90',
   })
   assert.equal(gpu.textures.length, 0)
   handle.release()

@@ -79,7 +79,7 @@ test('a narrow scene whose lamp comes to take a shadow, or whose capture lands, 
   assert.deepEqual(tick(lamp), [true, false, true], 'the lamp’s tick: both views lit, none held')
   await lighting.settle()
   draw(lamp)
-  // A reflection capture made: its key reads the captures.
+  // A cube capture made: its key reads the captures.
   const captured = { ...lamp, captureless: false }
   assert.deepEqual(tick(captured), [true, false, true], 'the capture’s tick: the same')
   await lighting.settle()

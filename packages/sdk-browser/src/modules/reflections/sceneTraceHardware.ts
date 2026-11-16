@@ -8,9 +8,9 @@ import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
 import { sceneMaskWgsl } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import {
-  surfaceHitCardsWgsl,
+  surfaceHitImprintsWgsl,
   type SurfaceHitBindings,
-} from '../../lighting/surfaceCache/hitWgsl.ts'
+} from '../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { REFLECTION_FATE_WGSL } from '../../lighting/reflections/censusWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../../lighting/reflections/constantsWgsl.ts'
@@ -24,7 +24,7 @@ import {
 import { reflectionHitWords } from '../../lighting/reflections/grids.ts'
 import {
   HIT_LIGHT_WGSL,
-  REFLECTION_HIT_LIT,
+  REFLECTION_HIT_SHADED,
   REFLECTION_HIT_MATERIAL_WORD,
 } from '../../lighting/rays/hit/constants.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
@@ -34,7 +34,7 @@ const REFLECTION_HIT_FOUND = 1
 const REFLECTION_HIT_WHOLE = 2
 /** The shift of the steps the walk took in that word, above the two bits. */
 const REFLECTION_HIT_STEPS_SHIFT = 2
-/** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
+/** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the imprints hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
 /** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel). */
@@ -60,42 +60,42 @@ const DISTANT_START = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
 
 /**
  * The scene's answer to a mirror ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
- * structures: the ray the march of the global distance field listed, traced against the primitives' triangles
+ * structures: the ray the march of the world field listed, traced against the primitives' triangles
  * (`../../lighting/rays/sceneTrace/sceneTraceWgsl.ts`, in group `REFLECTION_HARDWARE_SCENE.group`) over the field's answer, the light of the triangle it meets read
- * in the surface cache's final lighting from the cards of the placement it met (`scHitPlacement`, `scEvaluateMeshCards`,
- * `../../lighting/surfaceCache/hitWgsl.ts`, in group 0 with the feedback the finer page a cone would have read is asked by). The ray is taken to
+ * in the surface atlas's final lighting from the imprints of the placement it met (`scHitPlacement`, `scEvaluateMeshImprints`,
+ * `../../lighting/surfaceAtlas/hitWgsl.ts`, in group 0 with the feedback the finer page a cone would have read is asked by). The ray is taken to
  * the eye's frame the scene trace works in (`view.display.yzw`).
  *
  * THE RAY starts at the surface `P` moved along its normal `N` by `ReflectionView.hardware.y` as far as the ray leans on it
  * (`saturate(N·R)`). It runs from where the screen stopped knowing it (`begin`), `hardware.x` at least, to the longest ray
  * (`reflectionFar`), `hardware.x` at least; where it has something to trace, its start is pulled back by `hardware.z`, never before
- * `hardware.x`. The translucent primitives are passed (met, with the hit lighting's refraction events, which light them), but for those whose surface
- * stands in the cards (`ST_MEET_CARDED`, `stLeavesOut`): the field stops a ray on a pane and so does a trace through the triangles, or the cards it
+ * `hardware.x`. The translucent primitives are passed (met, with the hit shading's refraction events, which light them), but for those whose surface
+ * stands in the imprints (`ST_MEET_CARDED`, `stLeavesOut`): the field stops a ray on a pane and so does a trace through the triangles, or the imprints it
  * reads there, which hold the pane, would give a ray passed to the core behind it no light; the back faces of the primitives that are not two-sided are culled; a ray meets the stand-ins of first-person
  * objects (`ST_MEET_WORLD_SPACE`) unless it is cast from a first-person pixel (`firstPerson`), so that a mesh does not meet its other copy.
- * The scene stage's trace of it is a short walk (`ST_SHORT_WALK`): one that spends its boxes holding no hit leaves the field's answer; the hit lighting's retraces walk whole.
+ * The scene stage's trace of it is a short walk (`ST_SHORT_WALK`): one that spends its boxes holding no hit leaves the field's answer; the hit shading's retraces walk whole.
  *
- * THE ANSWER: a hit brings the light the cards of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
+ * THE ANSWER: a hit brings the light the imprints of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
  * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
  * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, or the lit image where it agrees
- * and wins the pixel's noise (`reflectionSeenAt`); a hit no card gives any light of takes the light a card-less surface is taken to give
- * (`reflectionUncardedLight`, `rayLightWgsl.ts`), a hit all the same, which the hit lighting lights again where it runs. Where the trace found
+ * and wins the pixel's noise (`reflectionSeenAt`); a hit no imprint gives any light of takes the light a imprint-less surface is taken to give
+ * (`reflectionUncardedLight`, `rayLightWgsl.ts`), a hit all the same, which the hit shading lights again where it runs. Where the trace found
  * no hit and stopped before its walk was whole (`stComplete`, `reflectionWalkStopped`), the field's answer stands; otherwise a ray that hits nothing
  * leaves the scene (`open`, the stage then looking at the screen past it and at the sky). How the ray ended and the triangles it
  * tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
  *
  * THE TWO KERNELS: the trace and the answer are two passes over the rays the screen missed, so that the trace — which reads the colour atlas of the masked surfaces (`rays/sceneTrace/sceneMaskWgsl.ts`) — and the
- * answer — which reads the surface cache and the fog's cubemap — do not hold their sampled textures in one stage. `reflectionSceneHitStore` (the kernel `traceSceneHit`) casts the ray of a grid texel and keeps the triangle it met
+ * answer — which reads the surface atlas and the fog's cubemap — do not hold their sampled textures in one stage. `reflectionSceneHitStore` (the kernel `traceSceneHit`) casts the ray of a grid texel and keeps the triangle it met
  * in the hits' buffer at the texel (`reflectionHitWords` words: the found and whole bits with the steps the walk took, the distance, the normal packed as two 16-bit octahedral coordinates and the object); `reflectionSceneTrace` (the kernel `traceScene`) reads it back and answers.
  */
 export const reflectionSceneTraceHardwareWgsl = (
   light: LightAtlasFormat,
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
-  cards: SurfaceHitBindings = REFLECTION_HIT_BINDINGS,
+  imprints: SurfaceHitBindings = REFLECTION_HIT_BINDINGS,
   lit = false,
 ) =>
   wgslBlock(
-    `REFLECTION_SCENE_TRACE_HARDWARE_WGSL(${light},${sceneMaskKey(programs)}${cards.visualize ? ',indirect' : ''}${lit ? ',lit' : ''})`,
+    `REFLECTION_SCENE_TRACE_HARDWARE_WGSL(${light},${sceneMaskKey(programs)}${imprints.visualize ? ',indirect' : ''}${lit ? ',lit' : ''})`,
     [
       octDecode,
       octEncode,
@@ -105,20 +105,20 @@ export const reflectionSceneTraceHardwareWgsl = (
       RADIANCE_ANSWER,
       REFLECTION_SCENE_TRACE_RESULT,
       ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
-      surfaceHitCardsWgsl(cards, light),
+      surfaceHitImprintsWgsl(imprints, light),
       sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, false, true),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
     ],
     `${HITS_DECLARATION}
 ${DISTANT_START}
-/** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
- *  gives any, the screen is traced and it holds the point, else the light a surface no card lights is taken to give (reflectionUncardedLight), seen as a
+/** The answer of a trace that met the triangle hit from origin along R: the light of the imprints of its placement, the lit image where none
+ *  gives any, the screen is traced and it holds the point, else the light a surface no imprint lights is taken to give (reflectionUncardedLight), seen as a
  *  surface the march met is (reflectionSeenAt), a hit. */
 fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->RadianceAnswer{
  let at=origin+R*hit.distance;
- let cards=scPlacementMeshCards(scHitPlacement(hit.object));
+ let imprints=scPlacementMeshImprints(scHitPlacement(hit.object));
  let radius=reflectionHitSpread(cone)*hit.distance*REFLECTION_CENTIMETRES;
- let light=scEvaluateMeshCards(cards,at*REFLECTION_CENTIMETRES,hit.normal,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
+ let light=scEvaluateMeshImprints(imprints,at*REFLECTION_CENTIMETRES,hit.normal,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
  // The lit image the hit may take, read once for the mark below and for what the hit shows.
  let noise=reflectionEdgeNoise(coord);
  var held=vec4f(0.0);
@@ -126,11 +126,11 @@ fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->R
  let screen=reflectionHeldWins(held,noise);
 ${
   lit
-    ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer, is lit again by the hit lighting pass.
- if(hitLightOn()&&(hitLightForced()||(!light.valid&&!screen))){reflectionHits[reflectionHitAt(coord)]|=${REFLECTION_HIT_LIT}u;}
+    ? ` // The hit the cache cannot light (or every hit, under the forced hit shading), where the lit image does not answer, is lit again by the hit shading pass.
+ if(hitLightOn()&&(hitLightForced()||(!light.valid&&!screen))){reflectionHits[reflectionHitAt(coord)]|=${REFLECTION_HIT_SHADED}u;}
 `
     : ''
-} // A hit no card lights takes the light such a surface is taken to give, never black.
+} // A hit no imprint lights takes the light such a surface is taken to give, never black.
  var given=light.radiance;
  if(!light.valid){given=reflectionUncardedLight(hit.normal);}
  return RadianceAnswer(reflectionSeenFrom(given,held,screen,at,hit.normal),true,hit.distance);
@@ -167,8 +167,8 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
      ? `
  if(hit.hit){
   reflectionHits[at+${REFLECTION_HIT_MATERIAL_WORD}u]=litMaterialKey(hit.placement,hit.record);
-  // A translucent surface the path goes through is lit by the hit lighting whatever the cache gives it.
-  if(hitLightOn()&&hitLightRefractions()>0u&&litTranslucent(hit.placement,hit.record)){reflectionHits[at]|=${REFLECTION_HIT_LIT}u;}
+  // A translucent surface the path goes through is lit by the hit shading whatever the cache gives it.
+  if(hitLightOn()&&hitLightRefractions()>0u&&litTranslucent(hit.placement,hit.record)){reflectionHits[at]|=${REFLECTION_HIT_SHADED}u;}
  }`
      : ''
  }

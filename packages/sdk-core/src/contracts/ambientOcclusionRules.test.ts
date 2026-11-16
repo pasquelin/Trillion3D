@@ -31,7 +31,7 @@ test('the ambient occlusion settings read by their rules with the reference’s 
     ambientOcclusionMaxQuality: 100,
     ambientOcclusionMipLevelFactor: 0.4,
     ambientOcclusionRadiusScale: 1,
-    ambientOcclusionWithScreenProbes: false,
+    ambientOcclusionWithViewProbes: false,
     // The pixel passes, the compute pass's smoothing on where it is made, and the reference's method (the disc search) and the horizon search's defaults: its own radius of 200 centimetres, two directions,
     // a 5 × 5 spatial filter, the thickness bias 0.5, both filters on, the temporal share 0.1.
     ambientOcclusionCompute: 0,
@@ -195,14 +195,14 @@ test('the compute pass makes one resolution at most, one where the setting leave
 test('the ambient occlusion draws where no global illumination is on, or occludes the probes’ light when asked and their own is off', () => {
   const on = resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, {}))
   const asked = resolveAmbientOcclusion(
-    resolveSettings(AMBIENT_OCCLUSION_RULES, { ambientOcclusionWithScreenProbes: true }),
+    resolveSettings(AMBIENT_OCCLUSION_RULES, { ambientOcclusionWithViewProbes: true }),
   )
   const off = resolveAmbientOcclusion(
     resolveSettings(AMBIENT_OCCLUSION_RULES, { ambientOcclusionIntensity: 0 }),
   )
   assert.equal(ambientOcclusionMode(on, { bounce: false, shortRange: true }), 'scene')
   assert.equal(ambientOcclusionMode(on, { bounce: false, shortRange: false }), 'scene')
-  // With the global illumination on, at whatever level of the screen probes, the probes' short-range occlusion replaces it: nothing, by default.
+  // With the global illumination on, at whatever level of the view probes, the probes' near occlusion replaces it: nothing, by default.
   assert.equal(ambientOcclusionMode(on, { bounce: true, shortRange: true }), 'none')
   assert.equal(ambientOcclusionMode(on, { bounce: true, shortRange: false }), 'none')
   // Asked, and the probes' own occlusion off, it occludes their light; their own on, never.

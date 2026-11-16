@@ -12,7 +12,7 @@ import { coneObjectsKey, DFAO_SHADERS, dfaoShadersOf } from './shaders.ts'
 import { tileScatterPipeline } from '../tileScatter.ts'
 import { sphereBuffers } from './sphere.ts'
 
-const LABEL = 'Trillion3D distance-field occlusion'
+const LABEL = 'Trillion3D field-sky occlusion'
 
 /** The shaders of the passes that are single stages, by program, and the entry point of each. */
 const SINGLE = {

@@ -20,7 +20,7 @@ import type { WorldDagRoot } from './worldHlod.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { placementsOf } from '../../placement/roots/roots.ts'
 import { surfaceBlends } from '../selection/collectBlend.ts'
-import { castsFrosted, showsInCards } from '../../materials/surface/transparentShadow.ts'
+import { castsFrosted, showsInImprints } from '../../materials/surface/transparentShadow.ts'
 
 /** A paged record reads its vertices from its page: it holds no host attribute. */
 const PAGED: PageRec['attributes'] = {}
@@ -73,7 +73,7 @@ function worldRecord(page: WorldPage, rank: number, surface: PageSurface, order:
     // as any opaque page's (`geometry/rows/surfaceRow.ts`, `FLAG_MASK`).
     transparent: surfaceBlends(surface),
     frosted: castsFrosted(surface),
-    carded: showsInCards(surface),
+    carded: showsInImprints(surface),
     renderOrder: order,
   }
 }

@@ -7,7 +7,7 @@ import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
 import { DFSH_LAYOUTS, type DfshProgram } from './layouts.ts'
 import { DFSH_SHADERS } from './shaders.ts'
 
-const LABEL = 'Trillion3D sun distance-field shadow'
+const LABEL = 'Trillion3D sun field shadow'
 
 /** The compute programs, by name, with the shader and the entry point of each. */
 const COMPUTE = {

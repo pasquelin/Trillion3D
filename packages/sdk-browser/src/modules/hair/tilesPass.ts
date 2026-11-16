@@ -70,7 +70,7 @@ export interface HairTiles {
 }
 
 /** The buffers of tiles with room for `capacity` in a list, named to `allocator`: the counts (also a
- *  uniform, the shadow maps' marking reading them as one, `vsmHairPageMarkingWgsl`) and the lists, and the
+ *  uniform, the shadow maps' marking reading them as one, `pagedShadowHairPageMarkingWgsl`) and the lists, and the
  *  arguments of the draws and the dispatches; `readback` is the usage a proof that reads them back adds
  *  (`HairViewGpu.readback`). */
 export const allocateHairTiles = (

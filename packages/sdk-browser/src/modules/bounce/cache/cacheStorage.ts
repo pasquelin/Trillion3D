@@ -6,7 +6,7 @@ import {
   CACHE_FIXUP_LEVELS,
   CACHE_PDF_WORDS,
   CACHE_TRACE_ATLAS_TILES,
-  RADIANCE_CACHE_PARAMS_BYTES,
+  PROBE_CACHE_PARAMS_BYTES,
   cacheExtent,
   cacheFinalSide,
   cacheTempBytes,
@@ -16,8 +16,8 @@ import {
   cacheTraceBytes,
   cacheTraceExtent,
   radianceRawFormat,
-  radianceCacheFormats,
-  radianceCacheTempFormats,
+  probeCacheFormats,
+  probeCacheTempFormats,
   type CacheShape,
   type CacheTemp,
 } from '../../../lighting/bounce/cache/cacheLayout.ts'
@@ -27,7 +27,7 @@ import { levelView } from '../../../gpu/core/textureViews.ts'
  *  kept), and, for the levels of detail the final atlas does not hold, a texel each that the fixup's kernel writes to. */
 function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
   const { resolution, mipmaps, skyVisibility } = shape
-  const F = radianceCacheFormats(shape.light)
+  const F = probeCacheFormats(shape.light)
   const size = cacheExtent(resolution, slots)
   const finalSize = cacheExtent(cacheFinalSide(resolution, mipmaps), slots)
   const usage = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING
@@ -39,7 +39,7 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
     extra = 0,
   ) =>
     device.createTexture({
-      label: `Trillion3D radiance cache ${label} v1`,
+      label: `Trillion3D probe cache ${label} v1`,
       size: extent,
       format,
       mipLevelCount: mips,
@@ -63,7 +63,7 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
     final,
     sky,
     spare,
-    /** The views the screen probes read the maps by: the raw atlas's, the final atlas's with its levels of detail, the sky's share, and the format the final atlas holds the light in. */
+    /** The views the view probes read the maps by: the raw atlas's, the final atlas's with its levels of detail, the sky's share, and the format the final atlas holds the light in. */
     read,
     views: {
       ...read,
@@ -77,15 +77,15 @@ function cacheAtlases(device: GPUDevice, shape: CacheShape, slots: number) {
   }
 }
 
-/** What the radiance cache keeps for maps of the shape `shape` in a pool of `slots` probes: the raw and the final atlases — the final
+/** What the probe cache keeps for maps of the shape `shape` in a pool of `slots` probes: the raw and the final atlases — the final
  *  one with its border and levels of detail, each a view of its own to be written —, the sky's share atlas where the sky is kept apart (a
- *  texel else), the list of the trace tiles, the sums of the lobes the screen probes want light in (`pdf`, which the screen probes add to
+ *  texel else), the list of the trace tiles, the sums of the lobes the view probes want light in (`pdf`, which the view probes add to
  *  and the trace tiles follow) and the parameters. */
 export function createCacheStorage(device: GPUDevice, shape: CacheShape, slots: number) {
   return constructGpuResources(device, () => {
     const atlases = cacheAtlases(device, shape, slots)
     const pdf = device.createBuffer({
-      label: 'Trillion3D radiance cache lobes v1',
+      label: 'Trillion3D probe cache lobes v1',
       size: slots * CACHE_PDF_WORDS * 4,
       usage: GPUBufferUsage.STORAGE,
     })
@@ -97,13 +97,13 @@ export function createCacheStorage(device: GPUDevice, shape: CacheShape, slots: 
       views: { ...atlases.views, pdf },
       tiles: createList(
         device,
-        'Trillion3D radiance cache tiles v1',
+        'Trillion3D probe cache tiles v1',
         cacheTileCapacity(shape.resolution, slots),
         2,
       ),
       params: device.createBuffer({
-        label: 'Trillion3D radiance cache parameters v1',
-        size: RADIANCE_CACHE_PARAMS_BYTES,
+        label: 'Trillion3D probe cache parameters v1',
+        size: PROBE_CACHE_PARAMS_BYTES,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       }),
     }
@@ -122,10 +122,10 @@ export function destroyCacheStorage({ raw, final, sky, spare, tiles, pdf, params
  *  sky is kept apart (a texel else). */
 export function createCacheTemp(device: GPUDevice, shape: CacheShape, temp: CacheTemp) {
   const size = cacheTempExtent(shape.resolution, temp)
-  const T = radianceCacheTempFormats(shape.light)
+  const T = probeCacheTempFormats(shape.light)
   const atlas = (label: string, extent: [number, number], format: GPUTextureFormat) =>
     device.createTexture({
-      label: `Trillion3D radiance cache ${label} v1`,
+      label: `Trillion3D probe cache ${label} v1`,
       size: extent,
       format,
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
@@ -150,7 +150,7 @@ export function createCacheTemp(device: GPUDevice, shape: CacheShape, temp: Cach
 /** The frame's atlases, made. */
 export type CacheTempStorage = ReturnType<typeof createCacheTemp>
 
-/** The trace atlas for `tiles` tiles: the rays of the trace through the scene's triangles, in the order of the tile list, their light stored in `light`; with `marked` the texture the trace marks its hits in, for the hit lighting, laid out as the atlas is. */
+/** The trace atlas for `tiles` tiles: the rays of the trace through the scene's triangles, in the order of the tile list, their light stored in `light`; with `marked` the texture the trace marks its hits in, for the hit shading, laid out as the atlas is. */
 export function createTraceAtlas(
   device: GPUDevice,
   tiles: number,
@@ -158,14 +158,14 @@ export function createTraceAtlas(
   marked = false,
 ) {
   const texture = device.createTexture({
-    label: 'Trillion3D radiance cache trace v1',
+    label: 'Trillion3D probe cache trace v1',
     size: cacheTraceExtent(tiles),
     format: radianceRawFormat(light),
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
   const marks = marked
     ? device.createTexture({
-        label: 'Trillion3D radiance cache trace marks',
+        label: 'Trillion3D probe cache trace marks',
         size: cacheTraceExtent(tiles),
         format: CACHE_LIT_MARKS_FORMAT,
         usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
@@ -178,7 +178,7 @@ export function createTraceAtlas(
     bytes: cacheTraceBytes(capacity, light, marked),
     texture,
     view: texture.createView(),
-    /** The view of the texture the hits are marked in, none where the atlas holds no hit lighting. */
+    /** The view of the texture the hits are marked in, none where the atlas holds no hit shading. */
     marks: marks?.createView(),
     destroy: () => (texture.destroy(), marks?.destroy()),
   }

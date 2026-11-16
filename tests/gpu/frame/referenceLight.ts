@@ -5,7 +5,7 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { addFloorMirror, flat, held, mirrored, openWorld, wall } from './referenceWorld.ts'
 import { apart, box, H, image, meanApart, shown, W } from './referenceReads.ts'
 
-/** (7) A white card on a mirror floor, the mirror in view: its capture, refused by name — a reference
+/** (7) A white imprint on a mirror floor, the mirror in view: its capture, refused by name — a reference
  *  draws no planar mirror until #1565 —, and whether the view held before it. */
 export const mirror = (open: typeof openWorld) =>
   (async () => {

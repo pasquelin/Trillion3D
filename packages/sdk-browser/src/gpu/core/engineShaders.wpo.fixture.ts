@@ -3,8 +3,8 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
-import { vsmRenderRasterWgsl, vsmRenderVoxelWgsl } from '../../modules/shadows/kit.fixture.ts'
-import { vsmLayout } from '../../lighting/shadows/vsm/layout.ts'
+import { pagedShadowRenderRasterWgsl, pagedShadowRenderVoxelWgsl } from '../../modules/shadows/kit.fixture.ts'
+import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { visVoxelShader } from '../../visibility/shader/visVoxelWgsl.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { visShader } from '../../visibility/shader/visWgsl.ts'
@@ -27,8 +27,8 @@ import {
   seedSource,
   splitSource,
   diceSource,
-  vsmTessSource,
-  vsmTessDiceWgsl,
+  pagedShadowTessSource,
+  pagedShadowTessDiceWgsl,
 } from '../../modules/displacement/kit.fixture.ts'
 import { velocityWpo } from '../../post/taa/velocityWpo.ts'
 import { surfaceVelocityShader } from '../../post/taa/surfaceVelocityWgsl.ts'
@@ -88,7 +88,7 @@ export function wpoShaders(): Record<string, string> {
   const blend = programOf({ graph: g, transparent: true })
   if (!isProgram(resolve) || !isProgram(blend))
     throw new Error('the offset graph fixture does not compile')
-  const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   // The session's surfaces wear both programs: the modules hold the offsets of both.
   const rasters = graphRastersOf([{ graph: g }, { graph: g, transparent: true }])
   const offsets = blendWpo(rasters, [blend])
@@ -96,10 +96,10 @@ export function wpoShaders(): Record<string, string> {
     VIS_WPO: visShader({ wpo: visibilityWpo(rasters) }),
     RASTER_WPO: rasterSource(undefined, visibilityWpo(rasters)),
     SHADE_GRAPH_WPO: shadeShader({ graph: resolve.compiled, wpo: shadeWpo(rasters, resolve) }),
-    VSM_RENDER_RASTER_WPO: vsmRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
     VIS_VOXEL_WPO: visVoxelShader(undefined, voxelWpo(rasters)),
     VIS_VOXEL_CLIP_WPO: visVoxelShader('distance', voxelWpo(rasters)),
-    VSM_RENDER_VOXEL_WPO: vsmRenderVoxelWgsl(layout, voxelWpo(rasters)),
+    PAGED_SHADOW_RENDER_VOXEL_WPO: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
     BLEND_WPO: blendShader({}, { graphs: [blend], offsets }),
     BLEND_WPO_LOBELESS: blendShader({ lobeless: true }, { graphs: [blend], offsets }),
     FRONT_STAGE_WPO: blendFrontShader(2, undefined, [blend], offsets),
@@ -117,7 +117,7 @@ function colouredWpoShaders(): Record<string, string> {
   const g = colouredGraph()
   const resolve = programOf({ graph: g })
   if (!isProgram(resolve)) throw new Error('the coloured offset graph fixture does not compile')
-  const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   const rasters = graphRastersOf([{ graph: g }])
   return {
     VIS_WPO_COLOURED: visShader({ wpo: visibilityWpo(rasters) }),
@@ -126,7 +126,7 @@ function colouredWpoShaders(): Record<string, string> {
       graph: resolve.compiled,
       wpo: shadeWpo(rasters, resolve),
     }),
-    VSM_RENDER_RASTER_WPO_COLOURED: vsmRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO_COLOURED: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
   }
 }
 
@@ -138,14 +138,14 @@ function texturedWpoShaders(): Record<string, string> {
   const blend = programOf({ graph: g, transparent: true })
   if (!isProgram(resolve) || !isProgram(blend))
     throw new Error('the textured offset graph fixture does not compile')
-  const layout = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
   const rasters = graphRastersOf([{ graph: g }, { graph: g, transparent: true }])
   return {
     VIS_WPO_TEXTURED: visShader({ wpo: visibilityWpo(rasters) }),
     RASTER_WPO_TEXTURED: rasterSource(undefined, visibilityWpo(rasters)),
-    VSM_RENDER_RASTER_WPO_TEXTURED: vsmRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO_TEXTURED: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
     VIS_VOXEL_WPO_TEXTURED: visVoxelShader(undefined, voxelWpo(rasters)),
-    VSM_RENDER_VOXEL_WPO_TEXTURED: vsmRenderVoxelWgsl(layout, voxelWpo(rasters)),
+    PAGED_SHADOW_RENDER_VOXEL_WPO_TEXTURED: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
     BLEND_WPO_TEXTURED: blendShader({}, { graphs: [blend], offsets: blendWpo(rasters, [blend]) }),
     ...tessellationShaders(rasters, layout, 'WPO_TEXTURED', true),
   }
@@ -155,7 +155,7 @@ function texturedWpoShaders(): Record<string, string> {
  *  and dicing, the shadow maps' splitting and their dicing (offsets that read no texture alone, so none for `textured` ones). */
 function tessellationShaders(
   rasters: GraphRasters,
-  layout: ReturnType<typeof vsmLayout>,
+  layout: ReturnType<typeof pagedShadowLayout>,
   name: string,
   textured = false,
 ): Record<string, string> {
@@ -168,8 +168,8 @@ function tessellationShaders(
     ...(textured
       ? {}
       : {
-          [`VSM_TESSELLATION_${name}`]: vsmTessSource(layout, shadowSplitWpo(rasters)),
-          [`VSM_TESSELLATION_DICE_${name}`]: vsmTessDiceWgsl(layout, undefined, patchWpo(rasters)),
+          [`PAGED_SHADOW_TESSELLATION_${name}`]: pagedShadowTessSource(layout, shadowSplitWpo(rasters)),
+          [`PAGED_SHADOW_TESSELLATION_DICE_${name}`]: pagedShadowTessDiceWgsl(layout, undefined, patchWpo(rasters)),
         }),
   }
 }

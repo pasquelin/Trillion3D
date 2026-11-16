@@ -13,13 +13,13 @@ import {
 
 /**
  * THE DISTANCE TO A MESH'S SURFACE, read from the scene's records and the brick atlas, for the
- * passes of the global distance field and of the streaming (`globalDistanceField.ts`,
+ * passes of the world field and of the streaming (`worldField.ts`,
  * `streamingWgsl.ts`).
  *
  * A placement's data holds the transform from the world to its mesh's volume — the box of the mesh
  * scaled to half-extents of at most 1 about its centre — as three rows applied to a position
  * relative to the high part of the placement's centre, the volume's extent, the scale back to the
- * world on each axis and the mesh's asset. `distanceToNearestSurfaceForObject` carries a world
+ * world on each axis and the mesh's asset. `fieldDistanceToObject` carries a world
  * position into that volume, takes the distance to the box where the position lies outside it,
  * and, within `maxDistance`, the distance to the surface itself: the coarsest mip first, a finer
  * one while the position is within a quarter of the band of the one before; the stored byte is
@@ -31,16 +31,16 @@ const MESH_FIELD_FUNCTIONS_WGSL = wgslBlock(
   [DOUBLE_FLOAT_WGSL],
   `
 struct DfAssetData{numMips:u32,dims:vec3u,tableOffset:u32,scaleBias:vec2f,toIndirectionScale:vec3f,toIndirectionAdd:vec3f}
-fn loadDfAssetData(offset:u32)->DfAssetData{
+fn loadFieldAssetData(offset:u32)->DfAssetData{
  let v0=sceneAssetData[offset];
  let v1=bitcast<vec4f>(sceneAssetData[offset+1u]);
  let v2=bitcast<vec4f>(sceneAssetData[offset+2u]);
  let side=(1u<<${INDIRECTION_SIDE_BITS}u)-1u;
  return DfAssetData(v0.x>>${ASSET_MIPS_SHIFT}u,vec3u(v0.x&side,(v0.x>>${INDIRECTION_SIDE_BITS}u)&side,(v0.x>>${2 * INDIRECTION_SIDE_BITS}u)&side),v0.y,vec2f(v1.w,v2.w),v1.xyz,v2.xyz);
 }
-fn dfAssetMip(asset:u32,reversedMip:u32)->DfAssetData{return loadDfAssetData(asset*${ASSET_STRIDE}u+reversedMip*${ASSET_MIP_STRIDE}u);}
+fn dfAssetMip(asset:u32,reversedMip:u32)->DfAssetData{return loadFieldAssetData(asset*${ASSET_STRIDE}u+reversedMip*${ASSET_MIP_STRIDE}u);}
 struct DfObjectBounds{center:DfVec3,sphereRadius:f32,boxExtent:vec3f,flags:u32}
-fn loadDfObjectBounds(index:u32)->DfObjectBounds{
+fn loadFieldObjectBounds(index:u32)->DfObjectBounds{
  let at=index*${OBJECT_BOUNDS_STRIDE}u;
  let v0=bitcast<vec4f>(sceneObjectBounds[at]);
  let v1=bitcast<vec4f>(sceneObjectBounds[at+1u]);
@@ -48,7 +48,7 @@ fn loadDfObjectBounds(index:u32)->DfObjectBounds{
  return DfObjectBounds(DfVec3(v0.xyz,v1.xyz),v1.w,bitcast<vec3f>(v2.xyz),v2.w);
 }
 struct DfObjectData{positionHigh:vec3f,rows:array<vec4f,3>,extent:vec3f,surfaceBias:f32,mostlyTwoSided:bool,volumeScale:f32,drawDistance2:vec2f,selfShadowBias:f32,instance:u32,toWorldScale:vec3f,asset:u32}
-fn loadDfObjectData(index:u32)->DfObjectData{
+fn loadFieldObjectData(index:u32)->DfObjectData{
  let at=index*${OBJECT_DATA_STRIDE}u;
  let v4=bitcast<vec4f>(sceneObjectData[at+4u]);
  let v5=bitcast<vec4f>(sceneObjectData[at+5u]);
@@ -72,7 +72,7 @@ fn sampleSparseMeshSdf(p:vec3f,a:DfAssetData)->f32{
  }
  return distance;
 }
-fn distanceToMeshSurfaceStandalone(p:vec3f,o:DfObjectData)->f32{
+fn fieldDistanceToMesh(p:vec3f,o:DfObjectData)->f32{
  let mips=dfAssetMip(o.asset,0u).numMips;
  var distance=0.0;
  for(var mip=0u;mip<mips;mip++){
@@ -82,14 +82,14 @@ fn distanceToMeshSurfaceStandalone(p:vec3f,o:DfObjectData)->f32{
  }
  return distance;
 }
-fn distanceToNearestSurfaceForObject(o:DfObjectData,world:DfVec3,maxDistance:f32)->f32{
+fn fieldDistanceToObject(o:DfObjectData,world:DfVec3,maxDistance:f32)->f32{
  let volume=dfWorldToVolume(o,world);
  let clamped=clamp(volume,-o.extent,o.extent);
  let toBox=(abs(volume)-o.extent)*o.toWorldScale;
  let toBoxDistance=length(max(vec3f(0.0),toBox))+min(0.0,max(toBox.x,max(toBox.y,toBox.z)));
  var distance=maxDistance;
  if(toBoxDistance<maxDistance){
-  distance=distanceToMeshSurfaceStandalone(clamped,o)*o.volumeScale+max(0.0,toBoxDistance);
+  distance=fieldDistanceToMesh(clamped,o)*o.volumeScale+max(0.0,toBoxDistance);
   distance=max(distance,toBoxDistance);
  }
  return distance;

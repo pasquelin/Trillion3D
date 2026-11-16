@@ -13,7 +13,7 @@ import type { ViewTargetEyes } from '../../../physics/session/engine.ts'
 /** What the loop steps ahead of a frame: `world.controls` (`controls/controlsLoop.ts`), by the real
  *  seconds where its controller steps on them (`realTime`: a viewer's, moving while the world is
  *  paused), else the world's; its camera placed on an arm once the frame's animation and physics
- *  drew what the arm hangs from (`place`, none without an arm); the eyes of the pawn in hand, where
+ *  drew what the arm hangs from (`place`, none without an arm); the eyes of the avatar in hand, where
  *  the physics streams (`eyes`). */
 type Stepped = {
   autoUpdate: boolean
@@ -33,7 +33,7 @@ export interface FrameInfo {
    *  world's clock is paused; each real second `world.clock.timeDilation` of them. */
   delta: number
   /** Real seconds since the previous frame, whatever the world's clock (Unreal's
-   *  `FApp::GetDeltaTime`): the display's interval, one running interval after a pause of the loop,
+   *): the display's interval, one running interval after a pause of the loop,
    *  or the fixed time step; 0 on the first. What a page's own camera or interface steps by while the
    *  world is paused or dilated. */
   realDelta: number
@@ -276,12 +276,12 @@ function prepare(state: FramesState, seconds: number) {
  * (`null`) — a character it moves is drawn at that time —, the playing sequences move their head
  * and write their tracks (an animation track's clip times among them), the scene's clips advance —
  * as the world's animation module lets them (`animation`, `advanceAnimation`) —, the physics draws
- * its bodies — streaming around the pawn in hand — and is owed the same seconds, the controller
- * places a camera on an arm where they put what it hangs from — a pawn's body, a bone
+ * its bodies — streaming around the avatar in hand — and is owed the same seconds, the controller
+ * places a camera on an arm where they put what it hangs from — a avatar's body, a bone
  * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
  * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
  * camera the controller placed the frame before, as Unreal's physics and significance precede its
- * camera manager; its streaming reads the pawn of this frame, as Unreal's streaming source is the
+ * camera manager; its streaming reads the avatar of this frame, as Unreal's streaming source is the
  * view target's eyes, read after its camera. A clip that advanced or a body that moved is noted as
  * a cause of the image (`stampCause`).
  * @returns Whether a clip still plays or a body still moves, and asks for the next frame.
@@ -302,7 +302,7 @@ function step(
   physics?.time(seconds)
   const stepped = controls?.autoUpdate ? controls : null
   // A controller on the real time moves while the world is paused, at the real pace whatever its
-  // dilation (Unreal's `bTickEvenWhenPaused`, `bIgnoreTimeDilation`), handed the real seconds' own
+  // dilation (Unreal's), handed the real seconds' own
   // kept box (`handedReal`). Read only where the clock maps the step to other seconds: an untouched
   // one never asks.
   if (stepped && steps.real !== world && stepped.realTime) {

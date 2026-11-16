@@ -6,7 +6,7 @@ import { DEFERRED_BINDINGS } from './bindings.ts'
 import { indirectLayoutEntries, localLayoutEntries, sunLayoutEntries } from './layoutEntries.ts'
 import { limitOf, stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
 
-test('the bounce layout binds the screen probes result as a sampled texture, within the default limits of its stage', () => {
+test('the bounce layout binds the view probes result as a sampled texture, within the default limits of its stage', () => {
   gpuHarness()
   const entries = indirectLayoutEntries({ bounce: true, skyShadowing: false, lobes: true })
   const screen = entries.find((entry) => entry.binding === DEFERRED_BINDINGS.screenIndirect)

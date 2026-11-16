@@ -12,8 +12,7 @@ type Put = {
 }
 
 /**
- * The session's objects of the world's placed nodes (`PlacedObject`): each shown planar reflection, reflection capture and local fog
- * volume is the object of its store (`addPlanarReflection`, `addReflectionCapture`, `addLocalFogVolume`), named once, its settings
+ * The session's objects of the world's placed nodes (`PlacedObject`): each shown planar reflection, cube capture and fog sphere is the object of its store (`addPlanarReflection`, `addCubeCapture`, `addFogSphere`), named once, its settings
  * over the defaults and its place the node's world matrix, written whole at each sync — a still one changes nothing
  * (`createNamedStore.put`) —; hidden or gone, removed. A node its store refuses is said once (`content-refused`) and holds no object.
  * A session opened again is handed them all again.
@@ -32,13 +31,13 @@ export function createExplorerPlacedObjectApi({
       { check, engine, store: context.scenePlanarReflection },
       'planar reflection',
     ),
-    ReflectionCapture: createNamedStoreApi(
-      { check, engine, store: context.sceneReflectionCapture },
-      'reflection capture',
+    CubeCapture: createNamedStoreApi(
+      { check, engine, store: context.sceneCubeCapture },
+      'cube capture',
     ),
-    LocalFogVolume: createNamedStoreApi(
+    FogSphere: createNamedStoreApi(
       { check, engine, store: context.sceneLocalFog },
-      'local fog volume',
+      'fog sphere',
     ),
   } as Record<string, Put | undefined>
   const held = new Map<PlacedObject<object>, { id: string; kind: Put }>()

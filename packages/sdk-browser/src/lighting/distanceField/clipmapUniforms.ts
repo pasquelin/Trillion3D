@@ -4,13 +4,13 @@ import {
   clipmapResolution,
   minMeshRadius,
   pageTableClipmapResolution,
-  GLOBAL_DISTANCE_FIELD_CULL_GRID_FACTOR as CULL_FACTOR,
-  GLOBAL_DISTANCE_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
-  GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION as PAGE,
-  GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
-} from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
-import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+  WORLD_FIELD_CULL_GRID_FACTOR as CULL_FACTOR,
+  WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS as INFLUENCE_VOXELS,
+  WORLD_FIELD_MAX_CLIPMAPS as MAX,
+  WORLD_FIELD_PAGE_RESOLUTION as PAGE,
+  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
+} from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL, LISTED } from './clipmapBlock.ts'
 import type { ClipmapPlan } from './updateRegions.ts'
@@ -23,12 +23,12 @@ import type { UpdateBound, Vec3 } from './regionBounds.ts'
  */
 
 /** The sizes of a clipmap's grids and of its lists in the buffers, for one setting. */
-export function clipmapSizes(settings: GlobalDistanceFieldSettings) {
+export function clipmapSizes(settings: WorldFieldSettings) {
   const pages = pageTableClipmapResolution(settings)
   const cells = ceilDiv(pages, CULL_FACTOR)
   const pageGrid = pages ** 3
   const cullGrid = cells ** 3
-  const perCell = settings.globalDistanceFieldAverageCulledObjectsPerCell
+  const perCell = settings.worldFieldAverageCulledObjectsPerCell
   return {
     pages,
     cells,
@@ -44,7 +44,7 @@ export function clipmapSizes(settings: GlobalDistanceFieldSettings) {
 
 /** What a block is written from. */
 export interface BlockInputs {
-  readonly settings: GlobalDistanceFieldSettings
+  readonly settings: WorldFieldSettings
   readonly plan: ClipmapPlan
   /** The clipmap's rank among those updated in this cache pass. */
   readonly rank: number
@@ -190,7 +190,7 @@ export function writePackedClipmap(
   words: Float32Array,
   ints: Uint32Array,
   at: number,
-  settings: GlobalDistanceFieldSettings,
+  settings: WorldFieldSettings,
   plan: ClipmapPlan,
   origin: Vec3,
 ) {

@@ -37,7 +37,7 @@ export function bendScene(maxLights: number) {
         light: (id: string) => LIGHTS[id],
         slotOf: (id: string) => RANKS[id] ?? -1,
       },
-      vsm: {
+      pagedShadow: {
         plan: {
           projected: [
             { id: 'far', kind: 'point' },

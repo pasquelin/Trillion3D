@@ -58,7 +58,7 @@ export function dispatch(
   if (!pipeline) return
   const group = c.device.createBindGroup({ layout: stage.layout, entries })
   const pass = c.encoder.beginComputePass({
-    label: `Trillion3D heterogeneous volume sparse voxels ${label}`,
+    label: `Trillion3D density volume sparse voxels ${label}`,
   })
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, group)

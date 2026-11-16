@@ -112,7 +112,7 @@ export async function joinCatalogued(
   copies: readonly BlendCopy[],
   overtaken?: () => boolean,
 ) {
-  // The object enters the scene once the pipelines of its classes are compiled, the image's and the cards' (`classGate.ts`): none of the tables knows it before.
+  // The object enters the scene once the pipelines of its classes are compiled, the image's and the imprints' (`classGate.ts`): none of the tables knows it before.
   // Its programs stay in the modules a rebuild makes meanwhile (`wornWhileJoining`): no await
   // comes between their release and the catalogue taking its records.
   const worn = wornWhileJoining(rt, into.allPages)

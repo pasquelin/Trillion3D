@@ -14,7 +14,7 @@ export const LOCAL_CULL_TILE_SIDE = 8
 export const LOCAL_CULL_VOLUME_GROUP = 64
 
 /**
- * THE LOCAL FOG VOLUMES CULLED BY TILE (`localCullTile`): the view is cut into square tiles of pixels
+ * THE FOG SPHERES CULLED BY TILE (`localCullTile`): the view is cut into square tiles of pixels
  * (`LOCAL_FOG_SLOT.tiling`), and one thread a tile keeps, in the lists' buffer (`localFogTiles`), the
  * list of the volumes of the view that can show over it — a count, then the numbers of the volumes,
  * four to a word, in the order they are drawn (`localFogListVolume` reads them back). A pixel, or a cell

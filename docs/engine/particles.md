@@ -67,7 +67,7 @@ and copied after it into a staging buffer of the engine's readback ring, mapped 
 submitted: no image waits, and a count taken before a restart is dropped.
 
 A pool with a `collision` collides with the image's opaque depth as Unreal's GPU particles do
-(`modules/particles/gpu/collisionWgsl.ts`, `ParticleSimulationShader.usf`'s `CollideWithDepthBuffer`). The
+(`modules/particles/gpu/collisionWgsl.ts`'s `CollideWithDepthBuffer`). The
 step runs once the opaque scene is drawn, before the transparents; its program binds the depth in a
 second group, beside its set's sights, each pool's the view's clip matrix from its frame and its
 inverse (`poolClip`, the draw's). The depth is read one radius ahead along the move, compared
@@ -102,7 +102,7 @@ pools draw by their sort priority, the lower first, then far to near by their or
 as they came (`modules/particles/drawOrder.ts`, as Unreal orders its translucent primitives by their sort
 priority then their distance): a merge sort through lists kept from image to image.
 
-A sorted pool (`modules/particles/gpu/poolSort.ts`, as Niagara's `NiagaraSortKeyGen.usf` keys a GPU
+A sorted pool (`modules/particles/gpu/poolSort.ts`, as Niagara's keys a GPU
 emitter) is sorted at every image it draws, stepped or not, after the image's steps, its words a slot
 of the step slots — the eye and the view's axis turned into the pool's frame, its capacity: one
 dispatch over its live window folds its keys' range — the depth along the view or the distance from

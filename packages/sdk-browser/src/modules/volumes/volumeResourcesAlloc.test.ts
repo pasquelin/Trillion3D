@@ -1,4 +1,4 @@
-// The resources of a heterogeneous volume asked at each image allocate nothing once its program,
+// The resources of a density volume asked at each image allocate nothing once its program,
 // its frame and its cache stand (`volumeResourcesOf`): the answer, the slots of the sparse volumes
 // it reads and the words of their uniform are its record's, written in place; the scene nodes and
 // the textures of its graph are read into lists the record holds; its graph is compiled, its

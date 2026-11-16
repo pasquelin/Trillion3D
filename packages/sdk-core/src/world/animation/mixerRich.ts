@@ -168,7 +168,7 @@ function ordered({ order, keys }: RichState, actions: readonly Action[], seeking
 
 /** The sums of the layer above the base a blend gathers this update: that layer's weighted
  *  samples and their weight, as Unreal's slot gathers its montages' poses before laying them over
- *  its source pose (`FAnimInstanceProxy::SlotEvaluatePose`). */
+ * its source pose. */
 type Over = { layer: number; sum: Float64Array; weight: number; filled: boolean; frame: number }
 
 /** Adds one sample of an action of `layer`, above the base, counted `handed[WEIGHED]`
@@ -356,7 +356,7 @@ const facing = new Float64Array(4),
  * the cap —; then the windows an action it walked holds open left where its clock stands now
  * (`leaveWhereNow`). Whether an update it walked moved the root: their moves summed in
  * `state.logged`, which the first update after them publishes ahead of its own (`publishRoot`), as
- * Unreal accumulates each tick's root motion (`FAnimMontageInstance::Advance`).
+ * Unreal accumulates each tick's root motion.
  */
 function walkLog(
   mixer: Mixer,

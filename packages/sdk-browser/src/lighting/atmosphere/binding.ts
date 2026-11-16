@@ -25,7 +25,7 @@ export const AIR_BINDING = {
   fogSampler: 9,
   fogCubemap: 10,
   fogVolume: 11,
-  /** The virtual shadow maps the air's lights shade it with: the page table, the projection data,
+  /** The paged shadow maps the air's lights shade it with: the page table, the projection data,
    *  the uniforms, the pool's first slice, and the projection's view (`airShadowWgsl.ts`). */
   pageTable: 12,
   projectionData: 13,
@@ -47,7 +47,7 @@ export const AIR_BINDING = {
   /** The clouds' sky occlusion map (`cloudShadowRead.ts`), bound with the clouds' shade and read
    *  through the same sampler: the marches that read the shade dim the multiple scattering by it. */
   cloudSkyAO: 24,
-  /** The lists of the local fog volumes over each tile of the view the fog laid over the
+  /** The lists of the fog spheres over each tile of the view the fog laid over the
    *  clouds reads (`AIR_FOG_BINDINGS`, `fogTilesWgsl`, `../fog/localWgsl.ts`), a read-only storage buffer of words. */
   fogTiles: 25,
   /** The volume of the haze as a 3D texture, which the haze pass writes beside the light buffer's

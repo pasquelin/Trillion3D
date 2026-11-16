@@ -71,12 +71,12 @@ export const PIXEL_FLAGS = 4,
   PIXEL_DEPTH = 4
 /** The lit image's texel, rgba16float: a pass that adds to it reads it and writes it again. */
 export const HDR_TEXEL = 8
-/** A covered pixel's shadow mask: the tile word and the layer's word (`vsmMaskWgsl`), and the reflection
+/** A covered pixel's shadow mask: the tile word and the layer's word (`pagedShadowMaskWgsl`), and the reflection
  *  target's texel and the ambient occlusion's byte the indirect pass reads. */
 export const MASK_BYTES = 4 + 4,
   REFLECTION_BYTES = 8,
   OCCLUSION_BYTES = 1
-/** The shadow ray's depth reads: the start and its four samples (`vsmScreenRayCast`); the bytes a covered
+/** The shadow ray's depth reads: the start and its four samples (`pagedShadowScreenRayCast`); the bytes a covered
  *  pixel's projection reads and writes. */
 export const SCREEN_RAY = 1 + 4,
   PROJECTION_BYTES = 21

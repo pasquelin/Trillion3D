@@ -54,8 +54,8 @@ test('a repaint declares a surface again as its reading, a tinted variant keepin
   assert.equal(tinted.side, 'double', 'still a line quad, both sides once')
 })
 
-test('a mesh may wear a material of the light function domain, and is drawn as the default material', () => {
-  const lamp = material.lightFunction({ color: 0xff0000, emissive: 0x00ff00 })
+test('a mesh may wear a material of the light pattern domain, and is drawn as the default material', () => {
+  const lamp = material.lightPattern({ color: 0xff0000, emissive: 0x00ff00 })
   const mesh = new Mesh(new Geometry(), lamp)
   assert.equal(mesh.material, lamp, 'the mesh keeps what it was given')
   const surface = hostSurface(lamp)

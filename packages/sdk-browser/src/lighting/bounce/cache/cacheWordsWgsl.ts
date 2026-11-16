@@ -1,16 +1,16 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { equalAreaDecode, equalAreaEncode } from '../../../../../math/src/wgsl/octahedral.ts'
-import { SCREEN_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { POOL_ROW_PROBES } from '../atlas.ts'
 import { BOUNCE_GRID_HEAD_WGSL } from '../gridWgsl.ts'
 import { DITHER_WGSL } from '../../../post/taa/colorSpaceWgsl.ts'
 
 /**
- * THE CACHE'S WORDS AND ITS COVERAGE, what the kernels that trace the radiance cache and the screen probes that read it
+ * THE CACHE'S WORDS AND ITS COVERAGE, what the kernels that trace the probe cache and the view probes that read it
  * share (`cacheLayout.ts`): the word a texel of the raw atlas keeps beside its radiance (`cacheDepthWord`) — its low half the ray's end
- * as a probe's depth is kept: the distance the ray went, a half float held to `radianceCacheMaxHitDistance` and cut of its last
+ * as a probe's depth is kept: the distance the ray went, a half float held to `probeCacheMaxHitDistance` and cut of its last
  * bit, which holds whether the surface it met is two-sided, the half's sign bit holding whether that surface faces the ray, all ones where
  * it met no surface; its high half the share of the ray that left the scene, in eight bits —, the number that dithers a light written
  * to an atlas (`cacheDither`), the nearest a probe's ray starts at (`cacheMinTrace`: its cell's diagonal), the level that covers a
@@ -22,7 +22,7 @@ export const CACHE_WORDS_WGSL = wgslBlock(
   'CACHE_WORDS_WGSL',
   [BOUNCE_GRID_HEAD_WGSL, equalAreaDecode, equalAreaEncode, DITHER_WGSL],
   `${wgslConsts({ POOL_ROW_SHIFT: Math.log2(POOL_ROW_PROBES), POOL_ROW_MASK: POOL_ROW_PROBES - 1 })}
-const CACHE_MAX_HIT:f32=${wgslF32(SCREEN_PROBE_CONSTANTS.radianceCacheMaxHitDistance)};
+const CACHE_MAX_HIT:f32=${wgslF32(VIEW_PROBE_CONSTANTS.probeCacheMaxHitDistance)};
 const CACHE_SQRT3:f32=1.7320508;
 fn cacheDepthWord(distance:f32,hit:bool,sky:f32,front:bool,twoSided:bool)->u32{
  let ended=(pack2x16float(vec2f(clamp(distance,0.0,CACHE_MAX_HIT),0.0))&0x7ffeu)|select(0u,0x8000u,front)|select(0u,1u,twoSided);
