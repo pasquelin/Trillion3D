@@ -308,7 +308,7 @@ export function createGlobalResources(
       )
     },
     /** The bytes its textures and buffers hold: what a retire of them whole gives back (`retireDisposable`). */
-    get bytes() {
+    get bytes(): number {
       return madeBytesOf(made) + (this.objects?.size ?? 0)
     },
     /** Destroys them at once: given back through `retireDisposable`. */
