@@ -25,7 +25,7 @@ import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/e
 import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
 import { createPawnLife, type PawnSwitch } from '../../modules/pawn/life/engine.ts'
-import { skyLights } from './skyLights.ts'
+import { skyLights } from '../../modules/sky/world/skyLights.ts'
 import { wordsGone } from './liveModuleState.ts'
 
 /** The modules a world runs: every module of the engine (`ENGINE_MODULES`). */
