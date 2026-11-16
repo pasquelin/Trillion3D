@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
+import { createImageDelay } from './imageDelay.ts'
 import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../guides/guideSet.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
@@ -39,6 +40,7 @@ export function settledRt() {
     // The world's record of why each image was drawn, no reader open (`world.diagnostic.why`): the
     // gate stamps the causes on it, the hold records the images.
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, createWhyRecord()),
+    delay: createImageDelay(),
     lost: false,
     gpuMetricsReady: true,
     cutHeld: true,
