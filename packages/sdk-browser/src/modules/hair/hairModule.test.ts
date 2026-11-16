@@ -97,6 +97,27 @@ function hairWorld(
   return { served, gate, released, modules, open }
 }
 
+type HairWorld = ReturnType<typeof hairWorld>
+
+/** The session `world` opens now, its family served and its preparation ended. */
+async function preparedGroom(world: HairWorld) {
+  const groom = world.open()
+  world.served.open()
+  await groom.session.backend.prepare()
+  return groom
+}
+
+/** `groom`, opened by `world` and drawn three images once its family is served and its
+ *  preparation ended, asks no code of the strands, reads no file of them and draws none. */
+async function drawsNoStrand(world: HairWorld, groom: Groom) {
+  world.served.open()
+  await groom.session.backend.prepare()
+  await draw(groom.session.backend, 3)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.equal(groom.reads(), 0, 'their file never read')
+  assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
+}
+
 /** A runtime as the row reads it: a cache that carries strands, the strands on, under `gate`. */
 const rowRuntime = (gate: { drawn: boolean }) =>
   ({
@@ -135,12 +156,11 @@ test('off, the row wants no image whatever the setting says', () => {
 
 test('on: the strands drawn; off: all the session held given back, none drawn nor read; on again: drawn', async (t) => {
   const world = hairWorld(t)
-  const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  const groom = await preparedGroom(world)
   await drawStrands(groom)
-  const { rt } = groom.session
-  assert.ok(rt.hair?.scene, "the strands' scene made from their file")
+  // Read anew at each look: the stop takes the scene's state away and the start makes it again.
+  const scene = () => groom.session.rt.hair?.scene
+  assert.ok(scene(), "the strands' scene made from their file")
   assert.equal(groom.reads(), 1, 'their file read once')
   assert.ok(strandPasses(groom) > 0, 'the strands drawn')
   assert.ok(alive(groom) > 0, 'their groups and views held')
@@ -148,7 +168,7 @@ test('on: the strands drawn; off: all the session held given back, none drawn no
   assert.deepEqual(world.released, [true], 'given back once, through the open session')
   // Retired, and destroyed at once by the stop itself outside any frame (`releasePassSlot`).
   assert.equal(alive(groom), 0, 'all given back')
-  assert.equal(rt.hair, undefined, "the scene's state given back")
+  assert.equal(groom.session.rt.hair, undefined, "the scene's state given back")
   const drawn = strandPasses(groom)
   await draw(groom.session.backend, 2)
   assert.equal(strandPasses(groom), drawn, 'off: nothing drawn')
@@ -156,7 +176,7 @@ test('on: the strands drawn; off: all the session held given back, none drawn no
   assert.equal(groom.reads(), 1, 'off: their file not read again')
   world.modules.page.set('hair', true)
   await drawStrands(groom, drawn)
-  assert.ok(rt.hair?.scene, 'back on: their scene made again')
+  assert.ok(scene(), 'back on: their scene made again')
   assert.equal(groom.reads(), 2, 'back on: their file, let go at the stop, read again')
   assert.ok(strandPasses(groom) > drawn, 'back on: drawn again')
   assert.ok(alive(groom) > 0, 'back on: held again')
@@ -167,9 +187,7 @@ test('a stop while their file is read tells no failure of the read it let go, an
   // A read that lands only when let go, as the session's reader's download aborted by its stop.
   const pending = () => new Promise<never>((_, reject) => (abandon = reject))
   const world = hairWorld(t, true, {}, pending)
-  const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  const groom = await preparedGroom(world)
   for (let image = 0; image < 50 && !groom.reads(); image++) await draw(groom.session.backend, 1)
   assert.equal(groom.reads(), 1, 'their file asked')
   const failed = t.mock.method(groom.session.rt.diag, 'diagnosticFailure', () => {})
@@ -187,31 +205,19 @@ test('a session opened after the stop is told so, asks no code, reads no file an
   world.modules.page.set('hair', false)
   const groom = world.open()
   assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await groom.session.backend.prepare()
-  await draw(groom.session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.equal(groom.reads(), 0, 'their file never read')
-  assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
+  await drawsNoStrand(world, groom)
 })
 
 test('the module on, the strands switched off by their setting — as a saved scene or the page writes it: none asked, read nor drawn, as before the module', async (t) => {
   const world = hairWorld(t, false)
   const groom = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await groom.session.backend.prepare()
-  await draw(groom.session.backend, 3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.equal(groom.reads(), 0, 'their file never read')
-  assert.deepEqual([strandPasses(groom), alive(groom)], [0, 0])
+  await drawsNoStrand(world, groom)
 })
 
 test('the deformation off, the strands are drawn all the same: they read nothing of its word', async (t) => {
   const world = hairWorld(t, true, { deformationGate: { drawn: false } })
-  const groom = world.open()
-  world.served.open()
-  await groom.session.backend.prepare()
+  const groom = await preparedGroom(world)
   await drawStrands(groom)
   // Bound to no skeleton, the compiler laying them in the scene's space: nothing ties them to the
   // deformation's word, which hides none of them.
