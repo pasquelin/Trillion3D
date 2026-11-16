@@ -1,13 +1,17 @@
 // The sources the core must never hold that are one module's (`NOT_IN_CORE_MODULES`), group by
 // group, each module's in its own: `NOT_IN_CORE` (`not-in-core.ts`) takes them in among its own
-// groups, which `coreSources` (`core-sources.ts`) checks the core against.
+// groups, which `coreSources` (`core-sources.ts`) checks the core against. The groups of the
+// modules that light the image and of those that draw in it stand in tables of their own
+// (`not-in-core-lighting.ts`, `not-in-core-drawing.ts`), taken in here.
 import type { NotInCore } from './not-in-core.ts'
+import { NOT_IN_CORE_DRAWING } from './not-in-core-drawing.ts'
+import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
 
 /** The groups of the modules — the guides, the animation's cinematics and graph, the hardware
- *  benchmark, the terrain, the audio, the effects, the path tracer, the browser compiler, the
- *  deformation, the heterogeneous volumes, the decals, the subsurface scattering, the sampled
- *  lighting, the single-layer water, the ambient occlusion, the hair strands, the fog, the translucency lighting volume, the reflection captures, the light profiles, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the world partition's page control, the sorted translucency —, each with its
- *  folders and the files of it the core holds all the same (`NotInCore`). */
+ *  benchmark, the terrain, the audio, the effects, the browser compiler, the deformation, the
+ *  foliage, the glTF export, the pawn, the world partition's page control —, each with its folders
+ *  and the files of it the core holds all the same (`NotInCore`), then those of the modules that
+ *  light the image and of those that draw in it. */
 export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
   {
     // The guides: their pass, its packer and their pick, fetched with the guides family by the
@@ -131,20 +135,6 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The path tracer: its code fetched with its family by the first image that wants it, its row
-    // read by the renderer alone; a world whose path tracing module is off fetches none of it.
-    name: 'the path tracer',
-    under: ['sdk-browser/src/modules/pathTracing/', 'sdk-core/src/modules/pathTracing/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/pathTracing/world/engine.ts`, `sdk-core/src/modules/pathTracing/engine.ts`): the
-    // world's gate on its views, the life its hooks start and stop and the setting followed as the
-    // page's word, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/pathTracing/world/worldPathTracing.js',
-      'sdk-core/src/modules/pathTracing/descriptor.js',
-    ],
-  },
-  {
     // The browser compiler, fetched with its family by the first compilation or ragdoll's fit in
     // the page; its workers and its WebAssembly lie beside the bundle, out of the core's graph.
     name: 'the browser compiler',
@@ -176,264 +166,6 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The heterogeneous volumes: their passes, programs, tables and per-view state, fetched with
-    // their family by the first image whose session holds a volume its module draws, the renderer's
-    // read side and the reader a session makes of their file.
-    name: 'the heterogeneous volumes',
-    under: ['sdk-browser/src/modules/volumes/', 'sdk-core/src/modules/volumes/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/volumes/world/engine.ts`, `sdk-core/src/modules/volumes/engine.ts`): the world's gate
-    // on its volumes, which its life (`session/world/slotLife.ts`) turns, and the descriptor the
-    // table lists.
-    held: [
-      'sdk-browser/src/modules/volumes/world/gate.js',
-      'sdk-core/src/modules/volumes/descriptor.js',
-    ],
-  },
-  {
-    // The decals: their row, their passes, programs and uniforms, fetched with the renderer and
-    // their family by the first image of a session whose scene holds one while their module runs.
-    name: 'the decals',
-    under: ['sdk-browser/src/modules/decals/', 'sdk-core/src/modules/decals/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/decals/world/engine.ts`, `sdk-core/src/modules/decals/engine.ts`): the world's gate
-    // on its decals, which its life (`session/world/slotLife.ts`) turns, and the descriptor the
-    // table lists.
-    held: [
-      'sdk-browser/src/modules/decals/world/gate.js',
-      'sdk-core/src/modules/decals/descriptor.js',
-    ],
-  },
-  {
-    // The subsurface scattering: its row, its passes, their programs and debug views, fetched with
-    // the renderer and its family by the first image whose surfaces may carry the model while its
-    // module runs.
-    name: 'the subsurface scattering',
-    under: ['sdk-browser/src/modules/subsurface/', 'sdk-core/src/modules/subsurface/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/subsurface/world/engine.ts`, `sdk-core/src/modules/subsurface/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/subsurface/world/gate.js',
-      'sdk-core/src/modules/subsurface/descriptor.js',
-    ],
-  },
-  {
-    // The sampled lighting: its row, its read side, its passes, their programs, the views'
-    // histories and the debug views, fetched with the renderer and its family by the first image
-    // its module lights.
-    name: 'the sampled lighting',
-    under: ['sdk-browser/src/modules/sampledLights/', 'sdk-core/src/modules/sampledLights/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/sampledLights/world/engine.ts`, `sdk-core/src/modules/sampledLights/engine.ts`):
-    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/sampledLights/world/gate.js',
-      'sdk-core/src/modules/sampledLights/descriptor.js',
-    ],
-  },
-  {
-    // The single-layer water: its row and read side, its passes and their programs, fetched with
-    // the renderer and its family by the first image of a scene that holds water while its module
-    // runs.
-    name: 'the single-layer water',
-    under: ['sdk-browser/src/modules/water/', 'sdk-core/src/modules/water/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/water/world/engine.ts`, `sdk-core/src/modules/water/engine.ts`): the world's gate on
-    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
-    // lists.
-    held: [
-      'sdk-browser/src/modules/water/world/gate.js',
-      'sdk-core/src/modules/water/descriptor.js',
-    ],
-  },
-  {
-    // The ambient occlusion: its row, its passes, their programs and the views' state, fetched
-    // with the renderer and its family by the first image that may draw it while its module runs.
-    name: 'the ambient occlusion',
-    under: [
-      'sdk-browser/src/modules/ambientOcclusion/',
-      'sdk-core/src/modules/ambientOcclusion/',
-    ],
-    // The module's price, which the core reads through its light doors
-    // (`modules/ambientOcclusion/world/engine.ts`,
-    // `sdk-core/src/modules/ambientOcclusion/engine.ts`): the world's gate on its images, which its
-    // life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/ambientOcclusion/world/gate.js',
-      'sdk-core/src/modules/ambientOcclusion/descriptor.js',
-    ],
-  },
-  {
-    // The hair strands: their row, their passes, their programs and the views' strands, fetched
-    // with the renderer and their family by the first image of a session whose cache carries
-    // strands while their module runs; their file's reader and parser, the session's.
-    name: 'the hair strands',
-    under: [
-      'sdk-browser/src/modules/hair/',
-      'sdk-core/src/hair/',
-      'sdk-core/src/modules/hair/',
-    ],
-    // The module's price, which the core reads through its light doors
-    // (`modules/hair/world/engine.ts`, `sdk-core/src/modules/hair/engine.ts`): the world's gate on
-    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
-    // lists.
-    held: [
-      'sdk-browser/src/modules/hair/world/gate.js',
-      'sdk-core/src/modules/hair/descriptor.js',
-    ],
-  },
-  {
-    // The volumetric fog and the local fog volumes: their row, their passes, their programs and the
-    // views' volumes, fetched with the renderer and their family by the first image of a session
-    // whose fog builds a volume or that holds a local fog volume while their module runs.
-    name: 'the fog',
-    under: ['sdk-browser/src/modules/fog/', 'sdk-core/src/modules/fog/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/fog/world/engine.ts`, `sdk-core/src/modules/fog/engine.ts`): the world's gate on
-    // its images and its one reading, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: ['sdk-browser/src/modules/fog/world/gate.js', 'sdk-core/src/modules/fog/descriptor.js'],
-  },
-  {
-    // The translucency lighting volume: its row, its passes, its programs and the views' volumes,
-    // fetched with the renderer and their family by the first image of a session whose blended
-    // surfaces are lit from it, or by such layers as they join, while their module runs.
-    name: 'the translucency lighting volume',
-    under: ['sdk-browser/src/modules/translucencyVolume/', 'sdk-core/src/modules/translucencyVolume/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/translucencyVolume/world/engine.ts`, `sdk-core/src/modules/translucencyVolume/engine.ts`):
-    // the world's gate on its images and its one reading, which its life
-    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/translucencyVolume/world/gate.js',
-      'sdk-core/src/modules/translucencyVolume/descriptor.js',
-    ],
-  },
-  {
-    // The reflection captures: their row, their passes, their programs and the captures a runtime
-    // holds, fetched with the renderer and their family by the first image of a session whose scene
-    // holds a capture, while their module runs.
-    name: 'the reflection captures',
-    under: ['sdk-browser/src/modules/reflectionCaptures/', 'sdk-core/src/modules/reflectionCaptures/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/reflectionCaptures/world/engine.ts`, `sdk-core/src/modules/reflectionCaptures/engine.ts`):
-    // the world's gate on its images and its one reading, which its life
-    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/reflectionCaptures/world/gate.js',
-      'sdk-core/src/modules/reflectionCaptures/descriptor.js',
-    ],
-  },
-  {
-    // The light profiles: their atlas, its slots, resampling and sync and the frame's step over it,
-    // fetched with the renderer, whose frame fills the atlas; the reader of the cache's profile files,
-    // the session's; the IES reader, the `lightProfile` family a page's `loader.lightProfile` fetches.
-    name: 'the light profiles',
-    under: ['sdk-browser/src/modules/lightProfiles/', 'sdk-core/src/modules/lightProfiles/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/lightProfiles/world/engine.ts`, `sdk-core/src/modules/lightProfiles/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/lightProfiles/world/gate.js',
-      'sdk-core/src/modules/lightProfiles/descriptor.js',
-    ],
-  },
-  {
-    // The light functions: their atlas, its texture, its slot programs, the plan and the frame's
-    // step over them, fetched with the renderer, whose frame draws the atlas.
-    name: 'the light functions',
-    under: ['sdk-browser/src/modules/lightFunctions/', 'sdk-core/src/modules/lightFunctions/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/lightFunctions/world/engine.ts`, `sdk-core/src/modules/lightFunctions/engine.ts`):
-    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/lightFunctions/world/gate.js',
-      'sdk-core/src/modules/lightFunctions/descriptor.js',
-    ],
-  },
-  {
-    // The automatic exposure: its measure, its programs and the views' measures, fetched with the
-    // renderer and its family by the first image whose exposure is measured while its module runs.
-    name: 'the automatic exposure',
-    under: ['sdk-browser/src/modules/autoExposure/', 'sdk-core/src/modules/autoExposure/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/autoExposure/world/engine.ts`, `sdk-core/src/modules/autoExposure/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/autoExposure/world/gate.js',
-      'sdk-core/src/modules/autoExposure/descriptor.js',
-    ],
-  },
-  {
-    // The rect light pictures: their atlas, its slots' manager, packing and layout, the passes that
-    // draw, copy, filter and clear it and the frame's step over it, fetched with the renderer, whose
-    // lights' step draws the atlas.
-    name: 'the rect light pictures',
-    under: [
-      'sdk-browser/src/modules/rectLightPictures/',
-      'sdk-core/src/modules/rectLightPictures/',
-    ],
-    // The module's price, which the core reads through its light doors
-    // (`modules/rectLightPictures/world/engine.ts`,
-    // `sdk-core/src/modules/rectLightPictures/engine.ts`): the world's gate on its images, which its
-    // life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/rectLightPictures/world/gate.js',
-      'sdk-core/src/modules/rectLightPictures/descriptor.js',
-    ],
-  },
-  {
-    // The displaced relief: its row, the tessellation's instance, programs, kernels and patterns'
-    // table and the shadow maps' chain over it, fetched with the renderer and its family by the
-    // first image of a session whose scene holds a displaced surface while its module runs.
-    name: 'the displacement',
-    under: ['sdk-browser/src/modules/displacement/', 'sdk-core/src/modules/displacement/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/displacement/world/engine.ts`, `sdk-core/src/modules/displacement/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/displacement/world/gate.js',
-      'sdk-core/src/modules/displacement/descriptor.js',
-    ],
-  },
-  {
-    // The virtual textures' streaming: the feedback's reduction and readback, the requests and the
-    // pump that serves them, the barrier's convergence and the image's hearing, fetched with the
-    // renderer, which every textured scene's first image streams through.
-    name: 'the virtual textures',
-    under: ['sdk-browser/src/modules/virtualTextures/', 'sdk-core/src/modules/virtualTextures/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/virtualTextures/world/engine.ts`, `sdk-core/src/modules/virtualTextures/engine.ts`):
-    // the world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/virtualTextures/world/gate.js',
-      'sdk-core/src/modules/virtualTextures/descriptor.js',
-    ],
-  },
-  {
-    // The baked light: the lightmap's frame step, its resources on the GPU, the cells' streamer and
-    // the debug view of its samples, fetched with the renderer, whose lit image reads it; the
-    // reader of the cache's file, the session's.
-    name: 'the baked light',
-    under: ['sdk-browser/src/modules/bakedLight/', 'sdk-core/src/modules/bakedLight/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/bakedLight/world/engine.ts`, `sdk-core/src/modules/bakedLight/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/bakedLight/world/gate.js',
-      'sdk-core/src/modules/bakedLight/descriptor.js',
-    ],
-  },
-  {
     // The foliage: a compiled model's surface, its tree and file, and the queries at once over the
     // surfaces held and the copies, fetched with the `modelSurface` family by the first
     // `model.surface()` of a world whose foliage runs.
@@ -448,21 +180,6 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-browser/src/modules/foliage/world/word.js',
       'sdk-browser/src/modules/foliage/life/life.js',
       'sdk-core/src/modules/foliage/descriptor.js',
-    ],
-  },
-  {
-    // The instruments: the debug views' row, what decides it and their code (the `debugViews`
-    // family), fetched with the renderer and that family by the first image that asks a view while
-    // the module runs.
-    name: 'the instruments',
-    under: ['sdk-browser/src/modules/instruments/', 'sdk-core/src/modules/instruments/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/instruments/world/engine.ts`, `sdk-core/src/modules/instruments/engine.ts`): the
-    // world's gate on its images, which its life (`session/world/slotLife.ts`) turns, and the
-    // descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/instruments/world/gate.js',
-      'sdk-core/src/modules/instruments/descriptor.js',
     ],
   },
   {
@@ -511,19 +228,6 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-core/src/modules/worldPartition/descriptor.js',
     ],
   },
-  {
-    // The sorted translucency: its row, its buffers, its combination and its programs, fetched with
-    // the renderer and their family by the first image of a session whose blend programs collect the
-    // layers a pixel sorts, while their module runs.
-    name: 'the sorted translucency',
-    under: ['sdk-browser/src/modules/sortedTranslucency/', 'sdk-core/src/modules/sortedTranslucency/'],
-    // The module's price, which the core reads through its light doors
-    // (`modules/sortedTranslucency/world/engine.ts`, `sdk-core/src/modules/sortedTranslucency/engine.ts`):
-    // the world's gate on its images and its one reading, which its life
-    // (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
-    held: [
-      'sdk-browser/src/modules/sortedTranslucency/world/gate.js',
-      'sdk-core/src/modules/sortedTranslucency/descriptor.js',
-    ],
-  },
+  ...NOT_IN_CORE_LIGHTING,
+  ...NOT_IN_CORE_DRAWING,
 ]
