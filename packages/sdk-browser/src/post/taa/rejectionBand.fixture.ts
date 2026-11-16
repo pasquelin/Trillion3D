@@ -6,6 +6,18 @@ import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { LANE_ROWS_GUARANTEED as ROWS, REJECT_SHADING_OVERSCAN } from './rejectionNetworkWgsl.ts'
 import { TILE } from './rejectionNetwork.fixture.ts'
 
+/** The entry's rejection of the last image's history, from the histories held to each other to the
+ *  measure (`holdText`, `rejectionWgsl.ts`). */
+export const HOLD_REGION =
+  /let boxes=minMaxPairW3\(exposedInput,exposedHistory\);[\s\S]*?let measured=measureRejection\([^;]*\);/
+
+/** The text of `program` that `pattern` matches, its comments taken out. */
+export function regionOf(program: string, pattern: RegExp) {
+  const found = pattern.exec(program)
+  assert.ok(found, `the entry holds ${pattern}`)
+  return found[0].replace(/\/\/[^\n]*/g, '')
+}
+
 /** The 16-bit program's types, run in double precision: its text is what is compared. */
 export const SIXTEEN = {
   f16: builtins.f32,
