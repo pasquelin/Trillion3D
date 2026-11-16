@@ -54,7 +54,7 @@ test('the foliage module is on by default, with no part; the foliage’s setting
 
 test('a call that needs the foliage is refused while it is off, naming how to switch it on', () => {
   assert.doesNotThrow(() => refuseModuleOff('model.surface()', 'foliage', undefined), 'no world')
-  const off = { state: () => ({ enabled: false, by: 'page', parts: {} }) }
+  const off = { state: () => ({ enabled: false, by: 'page' as const, parts: {} }) }
   assert.throws(() => refuseModuleOff('model.surface()', 'foliage', off), (error: unknown) => {
     const { code, message } = error as { code: string; message: string }
     assert.equal(code, 'MODULE_OFF')
