@@ -1,0 +1,138 @@
+// The sources the renderer must never hold that are one lighting module's code
+// (`NOT_IN_RENDERER_LIGHTING`), group by group: `NOT_IN_RENDERER` (`not-in-renderer.ts`) takes them
+// in among its own groups, which `coreSources` checks the renderer's files against.
+import type { NotInCore } from './not-in-core.ts'
+
+/** The groups of the modules that light the image behind the renderer's pass slots — the ambient
+ *  occlusion, the sampled lighting, the fog, the translucency lighting volume, the reflection
+ *  captures, the automatic exposure —, each with its folders and the files of it the renderer holds
+ *  all the same (`NotInCore`). */
+export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
+  {
+    // The ambient occlusion, fetched with its family (`modules/ambientOcclusion/aoCode.ts`); its sky
+    // occlusion of the strands, which its passes alone draw, with it.
+    name: 'the ambient occlusion',
+    under: [
+      'sdk-browser/src/modules/ambientOcclusion/',
+      'sdk-browser/src/modules/hair/skyAoPass.js',
+    ],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`modules/ambientOcclusion/engine.ts`, `wanted.ts`), and whether an image casts its
+    // ray-traced rays, for which the surface cache's lighting keeps the scene trace
+    // (`rayTraced/rayTracedAoGate.ts`): settings read, no pass; and the world's gate on its images,
+    // which the core holds and the row reads (`world/gate.ts`). The format of the stand-in the
+    // lighting binds in its place is the lighting's (`lighting/deferred/ambientOcclusionWgsl.ts`).
+    held: [
+      'sdk-browser/src/modules/ambientOcclusion/world/gate.js',
+      'sdk-browser/src/modules/ambientOcclusion/engine.js',
+      'sdk-browser/src/modules/ambientOcclusion/wanted.js',
+      'sdk-browser/src/modules/ambientOcclusion/rayTraced/rayTracedAoGate.js',
+    ],
+  },
+  {
+    // The sampled lighting, fetched with its family (`modules/sampledLights/sampledLightsCode.ts`)
+    // by the first image its module lights: its passes, their programs, the views' histories and
+    // the debug views. What the lighting compiles of it whatever the module says is no part of it
+    // (`lighting/lightSampling/`).
+    name: 'the sampled lighting',
+    under: ['sdk-browser/src/modules/sampledLights/'],
+    // Its row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`, `wanted.ts`): its settings read through the module's word and what the
+    // frame decides from them (`sampledRead.ts`, the debug views' modes and the shadow caster views'
+    // rays), and what its code leaves the other owners and lends them as it loads
+    // (`sampledOutputs.ts`), none while it is absent: settings read and records kept, no pass; and
+    // the world's gate on its images, which the core holds and the row reads (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/sampledLights/world/gate.js',
+      'sdk-browser/src/modules/sampledLights/engine.js',
+      'sdk-browser/src/modules/sampledLights/wanted.js',
+      'sdk-browser/src/modules/sampledLights/sampledRead.js',
+      'sdk-browser/src/modules/sampledLights/sampledOutputs.js',
+      'sdk-browser/src/modules/sampledLights/debug/modes.js',
+      'sdk-browser/src/modules/sampledLights/debug/casters/castersGate.js',
+    ],
+  },
+  {
+    // The volumetric fog's and the local fog volumes' own passes, fetched with their family
+    // (`modules/fog/fogCode.ts`) by the first image of a session whose scene's fog builds a volume or
+    // that holds a local fog volume: the volume, its lights, static and traced terms, voxelisation
+    // and sun light function, the local volumes' plan, lists and sky term, and their programs. What
+    // the lighting, the transparents, the sky, the water and the other modules bind whatever the fog
+    // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`).
+    name: 'the fog',
+    under: ['sdk-browser/src/modules/fog/'],
+    // Their row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`: the scene's fog, the settings and the scene's local volumes read, no
+    // pass), the call their code lends the renderer's encode of the fog as it loads
+    // (`volumeLent.ts`), and the world's gate on their images, which the core holds and the row and
+    // the renderer's fog settings read (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/fog/world/gate.js',
+      'sdk-browser/src/modules/fog/engine.js',
+      'sdk-browser/src/modules/fog/volumeLent.js',
+    ],
+  },
+  {
+    // The translucency lighting volume's own passes, fetched with their family
+    // (`modules/translucencyVolume/translucencyVolumeCode.ts`) by the first image of a session whose
+    // blended surfaces are lit from it, or by such layers as they join: the volume's GPU work, its
+    // injection, filters and marks' passes, the cascades' placement, the spheres of its debug view,
+    // and their programs. What the blends, the debug views and the other passes bind whatever the
+    // volume does is no part of it (`lighting/translucency/`: the read side, the read, mode and mark
+    // programs' text, the layout, the frame's harmonics, the debug table).
+    name: 'the translucency lighting volume',
+    under: ['sdk-browser/src/modules/translucencyVolume/'],
+    // Their row of the pass slots and what decides it, which the renderer reads while the code is
+    // absent (`engine.ts`: the scene's blend programs and the settings read, no pass), the call
+    // their code lends the renderer's light step as it loads (`marksLent.ts`), and the fetch of
+    // their code for the blended layers about to join (`ahead.ts`), and the world's gate on their
+    // images, which the core holds and the row reads (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/translucencyVolume/world/gate.js',
+      'sdk-browser/src/modules/translucencyVolume/engine.js',
+      'sdk-browser/src/modules/translucencyVolume/marksLent.js',
+      'sdk-browser/src/modules/translucencyVolume/ahead.js',
+    ],
+  },
+  {
+    // The reflection captures' passes, fetched with their family
+    // (`modules/reflectionCaptures/reflectionCapturesCode.ts`) by the first image of a session whose
+    // scene holds a capture while the settings make them: the captures made and kept, their
+    // schedule, records, targets and programs, the diffuse light of a cube, how a run ends, the look
+    // at an image submitted and the start of the one due. What the lighting binds whatever the
+    // captures do is no part of it (`lighting/reflectionCapture/`: the read set and its stand-in, the
+    // composite's and the local light's program text, the layout), nor the runtime's held captures
+    // (`frame/render/reflectionCaptureState.ts`).
+    name: 'the reflection captures',
+    under: ['sdk-browser/src/modules/reflectionCaptures/'],
+    // Their row of the pass slots and what decides it, with the page's ask to capture again, which
+    // the renderer reads while the code is absent (`engine.ts`: the scene's store and the settings
+    // read, no pass), the calls their code lends the sky light step as it loads
+    // (`capturesLent.ts`), and the world's gate on their images, which the core holds and the row
+    // reads (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/reflectionCaptures/world/gate.js',
+      'sdk-browser/src/modules/reflectionCaptures/engine.js',
+      'sdk-browser/src/modules/reflectionCaptures/capturesLent.js',
+    ],
+  },
+  {
+    // The automatic exposure's measure, fetched with its family
+    // (`modules/autoExposure/autoExposureCode.ts`) by the first image whose exposure is measured:
+    // the histogram's and the basic method's programs, setup, texts and pass, the measure's buffers,
+    // its uniform's writer, its readback and the metering mask's texture. What the composition, the
+    // finishing and the lit passes read of the exposure whatever the measure does is no part of it
+    // (`post/exposure/`: the meter's exposure buffer, the held exposure, the pre-exposure).
+    name: 'the automatic exposure',
+    under: ['sdk-browser/src/modules/autoExposure/'],
+    // Its row of the pass slots (`engine.ts`), whose rule is the renderer's exposure's
+    // (`post/exposure/frame.ts`, `exposureMeasured`), the measure its code lends the view's meter as
+    // it loads (`meter/lent.ts`, read through `meter/engine.ts`, which only re-exports it), and the
+    // world's gate on its images, which the core holds and the row reads (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/autoExposure/world/gate.js',
+      'sdk-browser/src/modules/autoExposure/engine.js',
+      'sdk-browser/src/modules/autoExposure/meter/lent.js',
+    ],
+  },
+]
