@@ -5,4 +5,4 @@
  * code: its passes load behind the code families (`check:module-borders`), and the renderer reads
  * its row through `../engine.ts`.
  */
-export { createSkyGate, skyDrawsCode, skyRuns } from './gate.ts'
+export { createSkyGate, skyDrawsCode } from './gate.ts'

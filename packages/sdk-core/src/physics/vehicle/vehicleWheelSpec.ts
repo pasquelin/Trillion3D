@@ -99,7 +99,7 @@ export interface VehicleWheelsSpec {
 export type WheelSpec = { readonly [K in keyof VehicleWheelsSpec]?: VehicleWheelsSpec[K] }
 
 /** The wheels' fields, by name: what `wheelSpecs[i]` may override. */
-export const WHEEL_FIELDS: readonly (keyof VehicleWheelsSpec)[] = Object.freeze([
+const WHEEL_FIELDS: readonly (keyof VehicleWheelsSpec)[] = Object.freeze([
   'suspensionFrequency',
   'suspensionDamping',
   'suspensionStiffness',

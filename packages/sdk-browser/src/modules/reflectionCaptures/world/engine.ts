@@ -5,4 +5,4 @@
  * `session/world/slotLife.ts`). It reaches none of the captures' code: their passes load behind the
  * code families (`check:module-borders`), and the renderer reads their row through `../engine.ts`.
  */
-export { createReflectionCapturesGate, reflectionCapturesRun } from './gate.ts'
+export { createReflectionCapturesGate } from './gate.ts'

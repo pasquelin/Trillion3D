@@ -69,7 +69,7 @@ export const litCompactModule = oncePerDevice((device: GPUDevice) =>
 )
 
 /**
- * @internal The stages that work on a list of traces to light, whatever the host that filled it: the arguments of the passes that follow, the unsorted hand-over, and the sort by material (`sortWgsl.ts`) with its arguments.
+ * The stages that work on a list of traces to light, whatever the host that filled it: the arguments of the passes that follow, the unsorted hand-over, and the sort by material (`sortWgsl.ts`) with its arguments.
  * `litCompactModule` holds the first two, the sort's module is made here. Each reads or writes the buffers of its own layout alone. Their code and layouts never change: a device compiles them once, for every host, format and set of graph masks.
  */
 export const litListStages = oncePerDevice((device: GPUDevice) => {
