@@ -14,7 +14,7 @@ import {
 import { DEFAULT_TEMPERATURE_KELVIN } from '../../scene/light/fields.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { CLOUD_SHADOW_LIGHT_RULES, type CloudShadowLight } from './cloudShadow.ts'
-import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
+import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from '../../scene/light/lightShaftRules.ts'
 
 /**
  * The sun part of the sky module: one directional light, the air's first light, with the settings

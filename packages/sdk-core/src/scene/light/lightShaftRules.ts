@@ -15,8 +15,8 @@ import {
  * the fog's inscattering (the haze, the volume and the fog together) where something near the eye
  * hides the light's direction; the BLOOM blurs the scene's bright colour away from the light and
  * adds it back onto the image. Both are drawn at a reduced size (`lightShaftDownsample`,
- * `./quality.ts`, with the switch `lightShafts`), blurred radially toward the light by the passes
- * and the first distance `./quality.ts` holds, by a directional light only. Run-time settings, as `../../contracts/settingRules.ts` says. Distances
+ * `../../modules/sky/quality.ts`, with the switch `lightShafts`), blurred radially toward the light by the passes
+ * and the first distance `../../modules/sky/quality.ts` holds, by a directional light only. Run-time settings, as `../../contracts/settingRules.ts` says. Distances
  * are in metres.
  */
 
@@ -29,7 +29,7 @@ export const LIGHT_SHAFT_LIGHT_DISTANCE = 87960930222.08
 
 /**
  * The settings of a light by field (the light component's, with its defaults):
- * - `shaftOcclusion` (false): the light darkens the fog's inscattering; the sun part (`./sunPart.ts`)
+ * - `shaftOcclusion` (false): the light darkens the fog's inscattering; the sun part (`../../modules/sky/sunPart.ts`)
  *   turns it on;
  * - `shaftOcclusionDarkness` (0.05): what an occlusion of 0 maps to, 1 darkening nothing;
  * - `shaftOcclusionDepthRange` (1000): everything closer to the eye than this distance

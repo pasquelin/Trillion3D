@@ -1,5 +1,5 @@
-import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
-import type { LightShaftLight } from '../../../../sdk-core/src/modules/sky/lightShafts.ts'
+import { LIGHT_SHAFT_BLUR_SAMPLES } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
+import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
 import type { SkyQualityValues } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import {
   computeSamplerEntry,
