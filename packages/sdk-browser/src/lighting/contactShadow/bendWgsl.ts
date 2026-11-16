@@ -162,7 +162,7 @@ fn bendBound(e:i32,ahead:i32,along:f32,direction:f32,xy:vec2f,stride:vec2f,xMajo
   // Onto a caster over its edge (toward the eye, not running on) from across its side behind the point: \`BendPoint.edge\`.
   let minor=select(xy.x,xy.y,xMajor);
   let back=floor(minor-select(stride.x,stride.y,xMajor))-floor(minor);
-  let caster=select(z,bendEdge[slot],!runsOn&&z>zPrev&&select(back>0.0,back<0.0,fract(minor)>0.5));
+  let caster=select(z,bendEdge[slot],!runsOn&&z>zPrev&&select(back>0.0,(back<0.0),fract(minor)>0.5));
   // Behind it by less than twice the thickness, a share of its depth; and behind the surface under the point, whichever is nearer.
   least=(caster*(1.0-2.0*bend.tune.x)-bend.light.z)/along;
   most=(max(caster,z)-bend.light.z)/along;

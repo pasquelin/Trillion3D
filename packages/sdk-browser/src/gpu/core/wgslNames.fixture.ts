@@ -10,6 +10,7 @@
 
 import assert from 'node:assert/strict'
 import { withoutComments } from '../../../../math/src/wgsl/comments.fixture.ts'
+import { templateOpeners } from '../../materials/texture/shaderRunTokens.fixture.ts'
 
 /** The words WGSL's grammar takes as keywords: no member, variable nor parameter may spell one. */
 const WGSL_KEYWORDS = new Set(
@@ -147,6 +148,18 @@ export function unbalanced(source: string) {
     .join(', ')
 }
 
+/** The names WGSL gives a template list: a type's, `var`'s, `bitcast`'s. */
+const TEMPLATED =
+  /^(?:array|atomic|binding_array|bitcast|ptr|var|vec[234]|mat[234]x[234]|texture_\w+)$/
+
+/** The names after which `source` holds a `<` … `>` a device reads as a template list where a
+ *  comparison is meant (`select(a>0.0,b<0.0,c>0.5)`: `b<0.0,c>`), `b` here; none when it holds
+ *  none. WGSL's discovery of template lists (`templateOpeners`) closes a `<` after any name at the
+ *  first `>` at its depth of brackets, and the device refuses the module: parentheses about the
+ *  comparison (`(b<0.0)`) give the candidate up. */
+export const strayTemplates = (source: string) =>
+  templateOpeners(source).filter((name) => !TEMPLATED.test(name))
+
 /** Asserts that `source` is a program a device takes as far as its names go: every name declared,
  *  none reserved, the braces paired, no top-level name twice and, where `entry` is given, that
  *  entry declared. `where` heads every failure. */
@@ -154,6 +167,7 @@ export function assertProgramAssembles(source: string, entry?: string, where = '
   assert.deepEqual(unresolvedNames(source), [], where)
   assert.deepEqual(reservedNames(source), [], where)
   assert.equal(unbalanced(source), '', where)
+  assert.deepEqual(strayTemplates(source), [], where)
   const names = topLevelNames(source)
   const seen = new Set<string>()
   assert.deepEqual(
