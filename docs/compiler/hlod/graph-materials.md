@@ -46,7 +46,7 @@ await prepareInBrowser(
   twice, as the runtime does for the passes that may draw it (`surfaceProgram.ts`): for the opaque
   passes — masked where the graph wires a mask — and for the transparent pass, which reads its
   opacity. A graph of closures (slabs mixed, layered or coated) is compiled into the one closure its
-  tree folds into, as Unreal bakes Substrate's fully simplified material, each slab read for the
+  tree folds into, each slab read for the
   outputs the bake reads alone: a slab's anisotropy, tangent, coat, cloth or subsurface colour is
   not compiled, asks no image and freezes nothing, as the closure the tree folds into blends none of
   them. The compiler reads that translation (`GraphBakeWire`: per compile its WGSL, its values, each
@@ -57,13 +57,13 @@ await prepareInBrowser(
   [Invocation](../invocation.md#invocation)). The native and the WebAssembly compilers read the
   same translation and run it on their GPU — the machine's through wgpu, the page's WebGPU device —
   so both write the same folder, a texel's byte following the GPU as for any bake.
-- **The bake** (Unreal's material baking: the material's own shader rendered in the mesh's texture
+- **The bake** (the material's own shader rendered in the mesh's texture
   space). Every bake of a layer baking its materials — an approximated shell's views, a simplified
   layer's, a merged entry's tile — reads a source drawn by a graph through it, by its own program —
   the bake's shaders, each compile's code once and a dispatch to each one's function —, made once
   for the job and kept with the device by its text, the latest four; a job drawing no graph runs a
   program holding none of the graphs' code. A voxel layer, and a merged layer keeping its materials,
-  read the glTF material, as Unreal's voxel and approximate proxies build from the mesh's own data:
+  read the glTF material:
   their HLOD shows no graph. A surface is read through the compile its glTF material says the
   runtime draws it by: the transparent pass's where it blends, the opaque passes' otherwise. At a
   point of a source triangle the graph is given its first two texture sets (the second standing for
@@ -76,18 +76,13 @@ await prepareInBrowser(
   as the runtime bends a graph's normal —, and its mask as it is. A surface the opaque passes draw
   is cut where its graph wires a mask, at its material's `opacityMaskClipValue` where the job names
   one, else at its glTF cutoff where it names one above zero, else at the runtime's default clip
-  (`0.3333`) — as the runtime cuts it (`maskClipValue`) and Unreal bakes a masked material at its
-  own clip value —, whatever its glTF says; a blended or transmitting surface is never cut. That cut
+  (`0.3333`) — as the runtime cuts it (`maskClipValue`) —, whatever its glTF says; a blended or transmitting surface is never cut. That cut
   is the bake's alone: the CPU's walks and a voxel layer read the glTF material's. A merged atlas
-  bakes a graph reading its place, a normal, a vertex colour or a second set on its mesh, as Unreal
-  does with, any other on its tile; a binned atlas weighs a
+  bakes a graph reading its place, a normal, a vertex colour or a second set on its mesh, any other on its tile; a binned atlas weighs a
   graph's entry by the images the graph reads (`binByTextureSize`). A simplified layer bakes every
   material a graph draws on its objects' meshes, as it bakes a textured one: its look may change
   across them.
-- **Frozen.** What depends on the view or the time is read at a fixed value, as Unreal's material
-  baking reads it: the time at zero, the camera at the world's origin ('s
-  `ViewOrigin`) and the view direction the vertex normal (:
-  a fresnel, a reflection read along the normal), the pixel normal the vertex normal (the export
+- **Frozen.** What depends on the view or the time is read at a fixed value: the time at zero, the camera at the world's origin and the view direction the vertex normal (a fresnel, a reflection read along the normal), the pixel normal the vertex normal (the export
   proxy's `PixelNormalWS`), the object's position the world's origin. Each frozen node of the
   compile a surface is read through — through every slab and every mix of a graph of closures —
   is told once per world actor wearing the material on an object whose layers bake
@@ -105,11 +100,10 @@ await prepareInBrowser(
   its layout and each pass's pipeline, under the device's out-of-memory, internal and validation
   scopes, as a bake makes them —; the program is then made of the graphs that compile. Should that
   program not compile, every graph of the job is left out and told, its surfaces baked as their glTF
-  materials hold them, as Unreal falls back to the default material. Code the device left out makes
+  materials hold them. Code the device left out makes
   the product that device's, not the job's: the compile cache keeps neither the cells of a layer
   baking its materials that wear the graph nor the product, which names those materials
-  (`worldRoots.graphsLeftOut`) and is built again on a rerun — as Unreal saves a shader map to its
-  derived data cache only once it compiled —, so a run on a device compiling it bakes it. A graph is
+  (`worldRoots.graphsLeftOut`) and is built again on a rerun, so a run on a device compiling it bakes it. A graph is
   checked only where a layer of the job bakes and a cell is left to build: a job whose layers bake
   nothing, or whose cells the compile cache all holds, compiles no graph on the device — its graphs
   ask no GPU of the machine — and tells what the host refused and the frozen nodes alone. The run's

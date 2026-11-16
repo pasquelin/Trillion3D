@@ -4,8 +4,7 @@ A world's compile is cached whole under its key ([Reusing a compiled
 folder](../reusing-a-compiled-folder.md#reusing-a-compiled-folder)): one object moved, the key
 changes and the job compiles again. Its HLOD does not rebuild whole: each cell's job — the actors a
 layer makes of the cell's objects — is kept in the compile cache under a key of its own, and a
-compile reads every job whose key still holds instead of building it, as Unreal's World Grid
-HLOD builder skips an HLOD actor whose hash did not change
+compile reads every job whose key still holds instead of building it
 (`hlod/chain/builds/keys.rs`, `store.rs`).
 
 ## What a cell's key names

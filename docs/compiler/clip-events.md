@@ -1,8 +1,8 @@
 # Clip events
 
-A clip's events (Unreal's notifies) are written in its glTF animation's `extras`, the place glTF
+A clip's events are written in its glTF animation's `extras`, the place glTF
 keeps for data a reader may ignore, as a list named `events`. Each event has a `name` and a `time`
-in seconds from the clip's start; a window (Unreal's notify state) also has a `duration` in
+in seconds from the clip's start; a window also has a `duration` in
 seconds:
 
 ```json
@@ -44,8 +44,7 @@ other events and the job go on.
 the engine does not play: as glTF counts only the channels a reader does not ignore, its keys
 lengthen no clip. Any other key of a channel's `target.extensions` names no target the engine
 reads: a channel of no node carrying one holds the clip's length as the export's does. An event at
-or after the clip's end is moved onto it, so it is told as each lap ends rather than never, as
-Unreal moves a notify past its sequence's end. A clip made on the page with an event past its
+or after the clip's end is moved onto it, so it is told as each lap ends rather than never. A clip made on the page with an event past its
 `duration` is told at its end the same way, so a clip exported and compiled again tells its events
 where it did.
 
