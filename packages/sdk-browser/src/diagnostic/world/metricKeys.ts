@@ -18,6 +18,8 @@ export const VSM_STAGES = [
 export const ENGINE_METRIC_KEYS = [
   'rafIntervalMs',
   'displayRefreshMs',
+  'cadenceTicks',
+  'missedRefreshes',
   'renderWidth',
   'renderHeight',
   'coverageReady',
