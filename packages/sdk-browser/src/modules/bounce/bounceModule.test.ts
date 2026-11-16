@@ -61,6 +61,9 @@ test("the session's word reads the module's live, over the host's; one opened wh
   const started = createWebgpuBounceState(true, { bounceGate: gate })
   started.waking = true
   assert.equal(started.wanted, false, 'the module on, waking for its code: the off image')
+  const refused = createWebgpuBounceState(true, {})
+  refused.reason = 'bounce unavailable: the device refused the pool'
+  assert.equal(refused.wanted, false, 'probes refused: the off image, a bounce that will never come')
 })
 
 test("the row wants the code on the host's word while the module runs; the code is read by none while off", () => {
