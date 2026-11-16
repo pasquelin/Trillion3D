@@ -20,6 +20,7 @@
 // `bounce: false`.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
 import { askBounce, wakeBounce } from '../../frame/prepare/bounce.ts'
+import { askGatherAhead } from './gatherAhead.ts'
 import { releaseBounce } from './release.ts'
 import { askScreenProbes, screenProbesSettling } from './screen/frame.ts'
 
@@ -41,11 +42,13 @@ export const passSlot: PassSlotCode = {
   // At each frame's entry and once more at the preparation's end: the probes rigged once a lamp, a
   // sky light or a surface that gives light is there, and the screen probes' kernels once the level
   // casts them, each compiled off the frame; a session waking for the code after the module's start
-  // woken once the probes stand and the kernels its gather reads answered (`wakeBounce`), its images
-  // drawn as the module off's until then.
+  // woken once the probes stand and what its gather reads answered — the screen probes' kernels, the
+  // irradiance field's probes, the reservoirs' kernels (`askGatherAhead`) — (`wakeBounce`), its
+  // images drawn as the module off's until then.
   ask(rt, device) {
     askBounce(rt, device)
-    wakeBounce(rt, askScreenProbes(rt, device))
+    const screen = askScreenProbes(rt, device)
+    wakeBounce(rt, askGatherAhead(rt, device) && screen)
   },
   // The screen probes' history, built over the frames it holds at most.
   settling: screenProbesSettling,

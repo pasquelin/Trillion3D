@@ -480,7 +480,9 @@ function encodeBounce(
   rt.gpu.deferred?.setRawOutput(lights.store.lightingView === 'bounce')
   if (!probes) {
     releaseTranslucencyCache(bounce)
-    return void releaseIrradianceField(bounce)
+    // A session waking for the bounce's code keeps the field's cache its code makes ahead of the image that wakes it (`askGatherAhead`).
+    if (!bounce.waking) releaseIrradianceField(bounce)
+    return
   }
   syncBouncePlacements(rt)
   // The sky light their rays reach is captured this image, before the cards (`encodeSkyCapture`): the probes wait only while no cube of it is ready.

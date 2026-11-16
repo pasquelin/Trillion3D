@@ -33,8 +33,7 @@ import { mostClosures } from '../../../frame/prepare/closures.ts'
 import { singleBounceLightWord } from '../../../lighting/rays/hit/listPasses.ts'
 import { probeHitLitOf, releaseProbeHitLit } from './hitLitStage.ts'
 import {
-  bounceLitImage,
-  bounceLitOwed,
+  bounceLitAhead,
   castsThroughTriangles,
   indirectSourceOf,
   screenProbesCast,
@@ -770,13 +769,14 @@ const cacheLightOf = (rt: WebgpuPagesRuntime, device: GPUDevice, settings: Scree
 /** Asks the screen probes' kernels of the device at a frame's entry, off the frame, once the image is lit by the probes' level
  *  (the blue noise they read is asked beside them, `askBlueNoise`): the kernels compile off the frame (`track`) and the image is
  *  drawn without the probes meanwhile, never compiling a kernel itself. While the session wakes for the bounce's code
- *  (`WebgpuBounceState.waking`), its images the module off's, they are asked by the bounce as asked (`bounceLitOwed`) —
- *  with the short-range occlusion's kernel where the irradiance field or the reservoirs gather in their place —, so the
- *  image that wakes it casts them. Answers whether the kernels the image's gather reads have answered — made, or refused
- *  (`ScreenProbeStore.reason`) —, or none is owed: what the waking waits for (`wakeBounce`). */
+ *  (`WebgpuBounceState.waking`), its images the module off's, they are asked by the bounce as asked (`bounceLitAhead`) —
+ *  with the short-range occlusion's kernel where the irradiance field or the reservoirs gather in their place, whose own
+ *  are asked beside (`askGatherAhead`) —, so the image that wakes it casts them. Answers whether the kernels the image's
+ *  gather reads have answered — made, or refused (`ScreenProbeStore.reason`) —, or none is owed: what the waking waits
+ *  for (`wakeBounce`). */
 export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { waking } = rt.bounce
-  if (!(waking ? bounceLitOwed(rt) : bounceLitImage(rt))) return true
+  if (!bounceLitAhead(rt)) return true
   const source = indirectSourceOf(rt)
   const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)

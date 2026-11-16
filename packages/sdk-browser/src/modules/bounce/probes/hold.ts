@@ -24,8 +24,8 @@ export interface ProbeHold {
   probes: GpuBounceProbes | undefined
   /** The shape the probes are made, or being made, for. */
   key: string | undefined
-  /** The making asked last, under way or done; none once the cache is given back: only its probes
-   *  are kept (`startHeldProbes`). */
+  /** The making asked last, under way or done; none once the cache is given back, or once that
+   *  making failed: only its probes are kept (`startHeldProbes`). */
   making?: object
   /** The images since the cache was last wanted. */
   idle: number
@@ -57,7 +57,8 @@ interface MakingEnds<P> {
 /** @internal The probes `making` makes for `hold`, which asks it last from now: kept (`kept`) while
  *  it is still the making `hold` asked last and `current` holds, else disposed and given back
  *  (`given`) — a making the cache dropped, or outrun by one asked after it, is never kept beside
- *  it; a failure given back, and said (`failed`) while it is the last asked; a throw of `kept`
+ *  it; a failure given back, and, while it is the last asked, forgotten (`hold.making` none) and
+ *  said (`failed`); a throw of `kept`
  *  said, what it kept left as it is. */
 export function settleMaking<P extends { dispose(): void }>(
   hold: { making?: object },
@@ -87,7 +88,10 @@ export function settleMaking<P extends { dispose(): void }>(
     },
     (error: unknown) => {
       ends.given()
-      if (hold.making === token) ends.failed(error)
+      if (hold.making !== token) return
+      // Forgotten: the cache asks no making any more, which what waits for one reads (`askIrradianceField`).
+      hold.making = undefined
+      ends.failed(error)
     },
   )
 }

@@ -115,6 +115,34 @@ function start(rt: WebgpuPagesRuntime, device: GPUDevice, hold: IrradianceFieldH
   )
 }
 
+/** The field's cache as the image's settings want it: its shape followed and, where it moved, its probes made again, off the frame;
+ *  none where the image does not gather by the field, the cache given back after `KEEP_IMAGES` such images. */
+function heldField(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const hold = fieldHold(rt.bounce)
+  const screen = screenProbeSettingsOf(rt)
+  if (!irradianceFieldWanted(screen) || indirectSourceOf(rt) !== 'field') {
+    if (idleExpired(hold)) dropIrradianceField(hold)
+    return undefined
+  }
+  hold.idle = 0
+  followSettings(hold, screen, device.features)
+  followLeak(rt, hold)
+  const key = hold.shapeKey!
+  if (hold.key !== key) {
+    dropIrradianceField(hold)
+    if (rt.lights.buffer) start(rt, device, hold, key)
+  }
+  return hold
+}
+
+/** The field's cache asked of `device` ahead of the image that gathers by it — the session waking for the bounce's code
+ *  (`askGatherAhead`) —, encoding nothing: its probes made off the frame as its pass makes them (`heldField`). Whether its making
+ *  answered: the probes made, or refused (`settleMaking` forgets a making that failed), or the image gathers by no field. */
+export function askIrradianceField(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const hold = heldField(rt, device)
+  return !hold || !!hold.probes || (hold.key === hold.shapeKey && !hold.making)
+}
+
 /**
  * The probe pass of the irradiance field's cache, beside the world's: its levels follow the eye, the cells the image's pixels mark (`surface`, the pixels' mark of the
  * probes they interpolate) take probes, and the maps of the probes queued are traced after (`flushIrradianceField`), then their irradiance and occlusion are made from them. Made again, off the
@@ -125,24 +153,10 @@ export function encodeIrradianceField(
   encoder: GPUCommandEncoder,
   frame: ProbeFrame & { surface: MarkSurface | undefined },
 ) {
-  const { bounce, lights } = rt
   const device = rt.gpu.device
   if (!device) return
-  const hold = fieldHold(bounce)
-  const screen = screenProbeSettingsOf(rt)
-  if (!irradianceFieldWanted(screen) || indirectSourceOf(rt) !== 'field') {
-    if (idleExpired(hold)) dropIrradianceField(hold)
-    return
-  }
-  hold.idle = 0
-  followSettings(hold, screen, device.features)
-  followLeak(rt, hold)
-  const key = hold.shapeKey!
-  if (hold.key !== key) {
-    dropIrradianceField(hold)
-    if (lights.buffer) start(rt, device, hold, key)
-  }
-  if (!hold.probes) return
+  const hold = heldField(rt, device)
+  if (!hold?.probes) return
   followSurface(hold.surface, frame.surface)
   if (hold.offsets) hold.offsets.follow(frame.surface, rt.gpu.surfaces?.views()[NORMALS_VIEW])
   encodeHeldProbes(rt, encoder, hold.probes, hold.surface, frame)

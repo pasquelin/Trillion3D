@@ -1,5 +1,10 @@
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import {
+  isPending,
+  isReady,
+  type MaskHold,
+} from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceLitImage } from '../../../lighting/bounce/screen/cast.ts'
@@ -215,6 +220,29 @@ function dispatch(
   pass.dispatchWorkgroups(ceilDiv(size[0], 8), ceilDiv(size[1], 8))
 }
 
+/** The kernel the reservoirs' rays are cast with, over the graph programs `hold` holds (`MaskHold.use`) for a surface cache
+ *  stored in `light`: the gather's, and the one asked ahead of it (`askReservoirGather`). */
+const traceOf = (hold: MaskHold, device: GPUDevice, light: LightAtlasFormat) =>
+  hold.use('reservoir gather', light, traceMaker(device, light), isReady, isPending)?.kernel
+
+/** Whether a kernel compiled off the frame has answered: compiled, or refused (no compile of its own in flight). */
+const answered = (kernel: { readonly ready: boolean; readonly pending: boolean }) =>
+  kernel.ready || !kernel.pending
+
+/**
+ * The reservoirs' kernels asked of `device` ahead of the image that gathers by them — the session waking for the bounce's code
+ * (`askGatherAhead`) —, encoding nothing: the resampling's, the pixels' and the rays' over the graph programs the surface cache's
+ * lighting holds (`maskHold`, which the scene trace the rays are cast through serves), where it is made. Whether they all
+ * answered: compiled, or refused.
+ */
+export function askReservoirGather(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const resample = resampleKernel(device)
+  const pixels = imageKernel(device)
+  const hold = rt.surfaceCache?.lighting?.maskHold
+  const trace = hold && traceOf(hold, device, surfaceCacheLightOf(rt, device))
+  return answered(resample) && answered(pixels) && (!trace || answered(trace))
+}
+
 /** The resources at the size of the image and the reduction asked: the held ones, else made (at a larger reduction where the pools pass the device's limits, none past `MAX_FACTOR`); the history starts over when they are made. */
 const MAX_FACTOR = 8
 const reservoirResourcesOf = (
@@ -277,13 +305,7 @@ export function encodeReservoirGather(
   const resample = resampleKernel(device)
   const pixels = imageKernel(device)
   if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return
-  const trace = rays.sceneTrace.maskHold.use(
-    'reservoir gather',
-    light,
-    traceMaker(device, light),
-    isReady,
-    isPending,
-  )?.kernel
+  const trace = traceOf(rays.sceneTrace.maskHold, device, light)
   if (!trace?.ready || !resample.ready || !pixels.ready) return
   const resources = reservoirResourcesOf(rt, device, state, values.reservoirGatherDownsampleFactor)
   if (!resources) return
