@@ -17,22 +17,28 @@ export interface HairLutSettings {
 
 const kernel = autoKernel(`${HAIR_STRANDS_PASS_PREFIX}scattering table`, HAIR_LUT_WGSL, 'hairLut')
 
-/** A table the device holds: its texture, its view and the settings it was made for. */
+/** A table the device holds: its texture, its view and the settings it was made for (a copy, its absorptions taken down to the
+ *  square). */
 export interface HairLut {
   readonly view: GPUTextureView
-  readonly key: string
+  readonly settings: HairLutSettings
   readonly bytes: number
   dispose(): void
 }
 
-/** The table's key for `settings`: another key, another table. */
-export const hairLutKey = (s: HairLutSettings) =>
-  `${s.angles} ${s.roughnesses} ${hairLutAbsorptions(s.absorptions)} ${s.sampleScale}`
+/** Whether `lut` was made for `s`: another value of a setting that decides it, another table. Compared in place: an image that
+ *  finds its table makes nothing. */
+export const hairLutFor = (lut: HairLut | undefined, s: HairLutSettings) =>
+  !!lut &&
+  lut.settings.angles === s.angles &&
+  lut.settings.roughnesses === s.roughnesses &&
+  lut.settings.absorptions === hairLutAbsorptions(s.absorptions) &&
+  lut.settings.sampleScale === s.sampleScale
 
 /**
  * Makes the table of the fibre's average scattering for `settings` and encodes its integration on `encoder`: a
  * 3D texture whose texel holds the front and back scattering of a fibre seen at an angle, a roughness and an
- * absorption. None while its program compiles. The caller keeps the table while its key (`hairLutKey`) stands
+ * absorption. None while its program compiles. The caller keeps the table while it is for the settings (`hairLutFor`)
  * and gives it back (`dispose`) when it changes: made once, it is read by every light of every image.
  */
 export function createHairLut(
@@ -79,7 +85,12 @@ export function createHairLut(
   pass.end()
   return {
     view,
-    key: `scattering ${hairLutKey(settings)}`,
+    settings: {
+      angles: settings.angles,
+      roughnesses: settings.roughnesses,
+      absorptions: size[2],
+      sampleScale: settings.sampleScale,
+    },
     bytes: size[0] * size[1] * size[2] * 8,
     // Each retired with its bytes: the image being encoded may still name it.
     dispose() {
