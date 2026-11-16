@@ -54,33 +54,47 @@ const FOG_ATLAS = {
   pages: FOG_BINDING.graphPages,
 }
 
+/** The program `graph` compiles to for the voxelisation (`volumeProgramOf`): one function, handed
+ *  the graph, so an ask at each image makes no closure. */
+function compileVolume(graph: MaterialGraph): VolumeProgram {
+  const compiled = compileHeld(graph, {
+    sample: SHADOW_COLOR_SAMPLE_WGSL,
+    derivatives: 'neighbours',
+    named: true,
+  })
+  return { hash: compiled.hash, graph, compiled }
+}
+
 /** The program a graph compiles to for the voxelisation, once for each shape of the graph; none for
  *  a graph that does not compile (named with the others), nor while the material graph's compiler
  *  is absent (`compileKept`): its object is voxelised without it until it arrived. */
 function volumeProgramOf(graph: MaterialGraph): VolumeProgram | undefined {
-  const made = compileKept(graph, 'volume', () => {
-    const compiled = compileHeld(graph, {
-      sample: SHADOW_COLOR_SAMPLE_WGSL,
-      derivatives: 'neighbours',
-      named: true,
-    })
-    return { hash: compiled.hash, graph, compiled }
-  })
+  const made = compileKept(graph, 'volume', compileVolume)
   return isRefusal(made) ? undefined : made
 }
 
 /** Whether two programs are one: the same whole text, no hash standing for it. */
 const sameProgram = (a: VolumeProgram, b: VolumeProgram) => a.compiled.key === b.compiled.key
 
-/** The programs `voxelGraphSet` finds, by their text: emptied once it answered. */
-const found = new Map<string, VolumeProgram>()
+/** The distinct programs `voxelGraphSet` finds, by their text: emptied once it answered, a list
+ *  refilled in place, so an image whose objects wear the graphs they wore makes nothing. */
+const found: VolumeProgram[] = []
+
+/** `program` among those `found`, where none of them is it already. */
+function find(program: VolumeProgram) {
+  for (let i = 0; i < found.length; i++) if (sameProgram(found[i]!, program)) return
+  found.push(program)
+}
 
 /** Whether `set` holds the programs `found` holds, the very ones. */
 function holdsFound(set: VoxelGraphSet) {
   const { programs } = set
-  if (programs.length !== found.size) return false
-  for (let i = 0; i < programs.length; i++)
-    if (found.get(programs[i]!.compiled.key) !== programs[i]) return false
+  if (programs.length !== found.length) return false
+  for (let i = 0; i < programs.length; i++) {
+    let held = false
+    for (let k = 0; k < found.length && !held; k++) held = found[k] === programs[i]
+    if (!held) return false
+  }
   return true
 }
 
@@ -92,19 +106,19 @@ export function voxelGraphSet(
   objects: readonly ResolvedFogVolume[],
   before?: VoxelGraphSet,
 ): VoxelGraphSet | undefined {
-  found.clear()
+  found.length = 0
   for (let i = 0; i < objects.length; i++) {
     const { graph } = objects[i]!
     const program = graph && volumeProgramOf(graph)
-    if (program && !found.has(program.compiled.key)) found.set(program.compiled.key, program)
+    if (program) find(program)
   }
-  if (!found.size) return undefined
+  if (!found.length) return undefined
   if (before && holdsFound(before)) {
-    found.clear()
+    found.length = 0
     return before
   }
-  const programs = [...found.values()].sort((a, b) => (a.hash < b.hash ? -1 : 1))
-  found.clear()
+  const programs = found.slice().sort((a, b) => (a.hash < b.hash ? -1 : 1))
+  found.length = 0
   return {
     key: programs.map((p) => p.hash).join(','),
     programs,
@@ -177,6 +191,17 @@ ${cases}
   )
 }
 
+/** What the values read of the colour atlas for the textures an object's graph reads: a texture's
+ *  slot, and the textures it reads now taken into the atlas at their full detail
+ *  (`VoxelGraphMaps`). */
+interface GraphMaps {
+  slotOf(texture: Texture): number | undefined
+  warm(textures: readonly Texture[]): void
+}
+
+/** A graph that reads no atlas: no texture has a slot. */
+const NO_SLOT = (_texture: Texture): number | undefined => undefined
+
 /**
  * The values of the objects' graphs, as the buffer of the voxelisation reads them: each object's
  * block — the vectors of its parameters, then its texture words, each texel four words — one after
@@ -190,8 +215,10 @@ export function createGraphValues() {
   /** The `graph` word `add` gives. */
   const word: [number, number] = [0, 0]
   /** The slot of a texture in the atlas the object being added reads (`add`), zero for none. */
-  let slotOf: (texture: Texture) => number | undefined = () => undefined
+  let slotOf = NO_SLOT
   const slotOrZero = (texture: Texture) => slotOf(texture) ?? 0
+  /** The textures the graph of the object being added reads, refilled at each (`current`). */
+  const textures: Texture[] = []
   return {
     /** The words written, whole texels: the first `used` of `all`. */
     get all() {
@@ -203,11 +230,9 @@ export function createGraphValues() {
     reset() {
       used = 0
     },
-    add(
-      object: ResolvedFogVolume,
-      set: VoxelGraphSet,
-      slotIn: (texture: Texture) => number | undefined,
-    ): readonly [number, number] {
+    /** `maps`: the atlas the textures the graph reads are taken into and given a slot by, none
+     *  where no graph of the set reads one. */
+    add(object: ResolvedFogVolume, set: VoxelGraphSet, maps?: GraphMaps): readonly [number, number] {
       const program = object.graph && volumeProgramOf(object.graph)
       const ordinal = program ? placeOf(set, program) : 0
       word[0] = word[1] = 0
@@ -216,7 +241,11 @@ export function createGraphValues() {
       const size = (slots.bytes / 4) | 0
       words = resized(words, used + size)
       const texel = used / 4
-      slotOf = slotIn
+      // The textures the graph reads now, warmed in the atlas; not held past the add, so a graph
+      // let go keeps none of them reached.
+      if (maps) maps.warm(slots.current(program.graph, textures))
+      textures.length = 0
+      slotOf = maps ? maps.slotOf : NO_SLOT
       slots.fill(program.graph, words.buffer, used * 4, slotOrZero)
       used += size
       word[0] = ordinal
