@@ -59,7 +59,8 @@ export function releaseViewSky(gpu: { viewKey?: object }) {
  * before any light. Whether it held any: the image after is then drawn again.
  */
 export function releaseSky(rt: WebgpuPagesRuntime) {
-  let held = !!skyStateOf(rt)
+  // A word followed holds the sky's sources and what they made; one taken away already gave them back.
+  let held = !!skyStateOf(rt)?.given
   disposeSkyModule(rt)
   held = releaseSkyMeshes(rt) || held
   held = releaseEveryView(rt, releaseViewSky) || held
