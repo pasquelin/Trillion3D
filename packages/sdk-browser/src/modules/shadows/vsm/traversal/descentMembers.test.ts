@@ -16,7 +16,7 @@ import {
   NODE_KIND,
 } from '../../../../geometry/dag/nodeLayout.ts'
 import { TREE_CELL, TREE_GROUP } from '../../../../geometry/dag/placement/placementTree.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
 
 const VIEWS = vsmDescentWgsl({ ...SUNS_LAYOUT, prefilteredDistant: false })

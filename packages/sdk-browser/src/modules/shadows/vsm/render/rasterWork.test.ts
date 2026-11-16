@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeVsmRender, type VsmRenderScene } from './renderPass.ts'
 import { vsmRenderTiersDrawn } from '../../../../lighting/shadows/vsm/bytes/renderBytes.ts'
-import { sunSet } from '../../../../lighting/shadows/vsm/traversal/traversal.fixture.ts'
+import { sunSet } from '../traversal/traversal.fixture.ts'
 import type { VsmBoundLight } from '../../../../lighting/shadows/vsm/mapViews.ts'
 
 test('a set’s raster writes its stats and its work again at each frame, the same objects', () => {

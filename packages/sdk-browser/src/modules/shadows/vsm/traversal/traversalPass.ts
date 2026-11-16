@@ -1,6 +1,6 @@
 /**
  * THE SHADOW VIEWS' DESCENT ENCODED (`traversalWgsl.ts`), at the head of the raster's first compute
- * pass (`../../../../modules/shadows/vsm/render/renderEncode.ts`), as the camera's cut encodes its own (`../../../../geometry/dag/encode.ts`):
+ * pass (`../render/renderEncode.ts`), as the camera's cut encodes its own (`../../../../geometry/dag/encode.ts`):
  * the views listed, queue 0 written, the levels a resident page needs reached — level 0 flat, every
  * later level on what the one before it deposited, its arguments armed in the pass —, then the pages
  * it listed handed to the casters' kernel (`VSM_RENDER_COUNT_LISTED`), which dispatches on them.
@@ -43,7 +43,7 @@ import {
   flagShapeWords,
   type FlagShape,
 } from '../../../../geometry/dag/flagSections.ts'
-import { vsmComputePipe } from '../passKit.ts'
+import { vsmComputePipe } from '../../../../lighting/shadows/vsm/passKit.ts'
 import {
   vsmBindGroupEntries,
   vsmBindGroupLayoutEntries,
@@ -51,15 +51,15 @@ import {
   vsmPerFrameSet,
   type VsmPerFrameSet,
   type VsmResources,
-} from '../resources.ts'
+} from '../../../../lighting/shadows/vsm/resources.ts'
 import {
   createWebgpuBindIdentity,
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
-import { VSM_LIGHT_WORDS, VSM_RENDER_LIGHT_BYTES } from '../constants.ts'
-import type { VsmLayout } from '../layout.ts'
-import { vsmOcclusionEntries } from '../../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
-import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../../../../modules/shadows/vsm/render/renderParams.ts'
+import { VSM_LIGHT_WORDS, VSM_RENDER_LIGHT_BYTES } from '../../../../lighting/shadows/vsm/constants.ts'
+import type { VsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
+import { vsmOcclusionEntries } from '../occlusion/occlusionPass.ts'
+import { VSM_RENDER_FIRST_SLOT, vsmRenderParamsEntry } from '../render/renderParams.ts'
 import {
   VSM_DESCENT_ENTRY,
   VSM_DESCENT_SHAPE,
@@ -67,7 +67,7 @@ import {
   vsmDescentWgsl,
 } from './traversalWgsl.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
-import { descents, releaseVsmDescent } from '../setHeld.ts'
+import { descents, releaseVsmDescent } from '../../../../lighting/shadows/vsm/setHeld.ts'
 
 const LABEL = 'vsm.descent'
 

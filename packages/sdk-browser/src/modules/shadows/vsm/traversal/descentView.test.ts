@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { functionsOf, wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const DESCENT = vsmDescentWgsl(SUNS_LAYOUT)
 const C = wgslConstants(DESCENT)

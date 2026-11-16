@@ -46,7 +46,7 @@ import {
 const LABEL = `${VSM_PASS_PREFIX}occlusion`
 
 /** The occlusion's group (`VSM_OCCLUSION_GROUP`) of the culls and of the shadow views' descent
- *  (`../../../../lighting/shadows/vsm/traversal/traversalPass.ts`): the pyramid and the kept tables, by load. */
+ *  (`../traversal/traversalPass.ts`): the pyramid and the kept tables, by load. */
 export const vsmOcclusionEntries = () => [
   computeTextureEntry(0, 'unfilterable-float', '2d-array'),
   computeTextureEntry(1, 'uint'),

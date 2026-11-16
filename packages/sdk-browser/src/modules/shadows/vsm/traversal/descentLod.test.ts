@@ -1,7 +1,7 @@
 // The shadow views' descent judges the level of detail as the camera's cut does (`traversalWgsl.ts`):
 // the error of a placement is taken at its smallest axis scale, and the bounds of a placement are
 // grown by the reach of its offsets only in the maps that allow them (`vsmDescentGrowth`). Each
-// rule is the cull's own (`../../../../modules/shadows/vsm/render/renderCullWgsl.ts`), so no node the descent drops holds a
+// rule is the cull's own (`../render/renderCullWgsl.ts`), so no node the descent drops holds a
 // cluster the cull would draw.
 
 import test from 'node:test'
@@ -9,12 +9,12 @@ import assert from 'node:assert/strict'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES } from '../../mobilityBits.ts'
+import { MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES } from '../../../../lighting/shadows/mobilityBits.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
-import { vsmRenderCullWgsl } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import { FLOAT32_MAX } from '../../../../../../math/src/constants.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const DESCENT = vsmDescentWgsl(LAYOUT)

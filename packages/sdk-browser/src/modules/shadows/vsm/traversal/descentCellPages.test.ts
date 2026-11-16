@@ -15,16 +15,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { inputs } from '../bitsDigest.fixture.ts'
-import { lightView, run } from '../invalidation/boxCullTables.fixture.ts'
-import { VSM_PAGE_PRIMARY, VSM_PAGE_SECONDARY } from '../prefilteredConstants.ts'
+import { inputs } from '../../../../lighting/shadows/vsm/bitsDigest.fixture.ts'
+import { lightView, run } from '../../../../lighting/shadows/vsm/invalidation/boxCullTables.fixture.ts'
+import { VSM_PAGE_PRIMARY, VSM_PAGE_SECONDARY } from '../../../../lighting/shadows/vsm/prefilteredConstants.ts'
 import {
   MOBILITY_CHANNELS_SHIFT,
   MOBILITY_DEFORMS,
   MOBILITY_MOVING,
   MOBILITY_OFFSET_INVALIDATES,
-} from '../../mobilityBits.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+} from '../../../../lighting/shadows/mobilityBits.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
 
 type Fn = (...a: unknown[]) => unknown

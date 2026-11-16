@@ -1,27 +1,27 @@
-// The shadow views' descent (`traversalWgsl.ts`). Split from `../rasterSkips.test.ts` and
-// `../../../../modules/shadows/vsm/render/renderParams.test.ts` by subject, as the bound on a test file's lines asks.
+// The shadow views' descent (`traversalWgsl.ts`). Split from `../../../../lighting/shadows/vsm/rasterSkips.test.ts` and
+// `../render/renderParams.test.ts` by subject, as the bound on a test file's lines asks.
 
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { encodeVsmRender } from '../../../../modules/shadows/vsm/render/renderPass.ts'
-import { compiled, encodeRows } from '../recordingRaster.fixture.ts'
+import { encodeVsmRender } from '../render/renderPass.ts'
+import { compiled, encodeRows } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 import { DAG_ARGS } from '../../../../geometry/dag/shader/armWgsl.ts'
 import {
   countWord,
   priorityWord,
   SELECTION_HEADER_WORDS,
 } from '../../../../geometry/dag/readoutWords.ts'
-import { noteVsmRequestSet, vsmDescentRequestsSubmitted, vsmShadowRequestCuts } from './requests.ts'
+import { noteVsmRequestSet, vsmDescentRequestsSubmitted, vsmShadowRequestCuts } from '../../../../lighting/shadows/vsm/traversal/requests.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
-import { vsmRenderCullWgsl } from '../../../../modules/shadows/vsm/render/renderCullWgsl.ts'
+import { vsmRenderCullWgsl } from '../render/renderCullWgsl.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { FRAME_COUNTERS } from '../../../../geometry/dag/shader/floorWgsl.ts'
-import { vsmDescentWgsl } from '../traversal/traversalWgsl.ts'
-import { VSM_LIGHT_WORDS } from '../constants.ts'
+import { vsmDescentWgsl } from './traversalWgsl.ts'
+import { VSM_LIGHT_WORDS } from '../../../../lighting/shadows/vsm/constants.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 import { LIMITS, sunSet } from './traversal.fixture.ts'
 import { countedRequests } from '../../../../gpu/core/selection.fixture.ts'
 import { writtenBytes } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -100,7 +100,7 @@ test('a shadow view’s descent keeps every node a cluster under it could be dra
   assert.ok(shown > 50, `${shown} clusters showed an error`)
 })
 
-// The shadow views descend the cut's hierarchy with the camera's kernels (`../traversal/`), at the
+// The shadow views descend the cut's hierarchy with the camera's kernels (`./`), at the
 // head of the raster's first compute pass: the views, queue 0, level 0 flat, each later level on
 // the arguments armed in the pass, the close; the casters' kernel then runs on the argument the
 // descent armed for the pages it listed (`DAG_ARGS.cand`), not over every packed page.
@@ -127,7 +127,7 @@ test('the shadow views descend the hierarchy first, and the casters run over the
 
 // A leaf a shadow view keeps is asked for in the descent's readout, laid as the camera cut's; the
 // copy lands a few frames later, and the streaming reads it beside the views' readbacks, one list
-// made again only when it changes (`../traversal/requests.ts`).
+// made again only when it changes (`../../../../lighting/shadows/vsm/traversal/requests.ts`).
 test('the leaves the shadow views ask for reach the streaming beside the views’ readbacks', async () => {
   const { fake, res, raster, lights } = sunSet()
   encodeVsmRender(

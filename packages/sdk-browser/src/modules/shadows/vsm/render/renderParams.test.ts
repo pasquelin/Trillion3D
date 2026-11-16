@@ -27,7 +27,7 @@ import {
 import { vsmRenderCandidatesWgsl } from './renderCandidatesWgsl.ts'
 import { vsmLayout } from '../../../../lighting/shadows/vsm/layout.ts'
 import { vsmRenderComputePipes } from './renderPipes.ts'
-import { vsmDescentPipes } from '../../../../lighting/shadows/vsm/traversal/traversalPass.ts'
+import { vsmDescentPipes } from '../traversal/traversalPass.ts'
 import { bindingsOutsideLayouts } from '../../../../lighting/shadows/vsm/recordingRaster.fixture.ts'
 
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'

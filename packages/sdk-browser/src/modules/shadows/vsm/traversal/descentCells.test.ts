@@ -18,9 +18,9 @@ import {
   MOBILITY_MOVING,
   MOBILITY_OFFSET_INVALIDATES,
   MOBILITY_SHADOWLESS,
-} from '../../mobilityBits.ts'
+} from '../../../../lighting/shadows/mobilityBits.ts'
 import { vsmDescentWgsl } from './traversalWgsl.ts'
-import { SUNS_LAYOUT } from '../layout.fixture.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/vsm/layout.fixture.ts'
 
 type Descent = {
   vsmDescentMemberClass(k: number): number

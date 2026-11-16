@@ -38,7 +38,7 @@ export type CutTables = {
   infoShift: Uint32Array
   infoCount: number
   /** What a descent over other views reads of the cut (`../shader/descentShape.ts`,
-   *  `../../../lighting/shadows/vsm/traversal/`): the main view's uniform block as its last cut wrote
+   *  `../../../modules/shadows/vsm/traversal/`): the main view's uniform block as its last cut wrote
    *  it (`../viewLayout.ts`), the levels its descent dispatches (`../encode.ts`), the entries of
    *  queue 0 a view opens now and those no node budget bounds (`../flagSections.ts`,
    *  `liveQueueZeroEntries`, `instanceEntries`), the blocks of its pages' masks
@@ -64,7 +64,7 @@ export type CutTables = {
 const shapes = new WeakMap<PlacementTree, NonNullable<CutTables['descent']['tree']>>()
 
 /** The cells and the groups of `tree` (`CutTables.descent.tree`), made once a tree: the shadow
- *  views' descent reads it every frame (`../../../lighting/shadows/vsm/traversal/traversalPass.ts`). */
+ *  views' descent reads it every frame (`../../../modules/shadows/vsm/traversal/traversalPass.ts`). */
 function treeShape(tree?: PlacementTree) {
   if (!tree) return undefined
   let shape = shapes.get(tree)

@@ -148,7 +148,7 @@ fn vsmLevelHoldingRect(r:vec4i,spanTexels:i32)->i32{
  * shifted-to-clip matrix (a direction, w = 0) and handed with the extent one (`vsmBoxInView` reads
  * the edges as extent times axis). The cull's point is the centre, or the corner the centre less the
  * three half axes when a perspective map clips at the near plane (`vsmBoxCullPoint`). The cull of the
- * shadow views' descent (`../traversal/traversalWgsl.ts`) is this one, on a node's box.
+ * shadow views' descent (`../../../../modules/shadows/vsm/traversal/traversalWgsl.ts`) is this one, on a node's box.
  */
 export const VSM_CASTER_BOX_CULL_WGSL = wgslBlock(
   'VSM_CASTER_BOX_CULL_WGSL',

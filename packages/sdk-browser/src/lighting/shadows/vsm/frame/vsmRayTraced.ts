@@ -1,4 +1,4 @@
-// The ray traced shadow of the projection (`../../rayTraced/`): which lights cast theirs by rays this image, and how it is taken into the masks the projection reads.
+// The ray traced shadow of the projection (`../../../../modules/shadows/rayTraced/`): which lights cast theirs by rays this image, and how it is taken into the masks the projection reads.
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { sceneRaysOf, type SceneRays } from '../../../surfaceCache/lighting/surfaceLighting.ts'
