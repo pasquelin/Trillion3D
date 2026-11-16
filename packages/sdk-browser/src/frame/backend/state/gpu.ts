@@ -36,7 +36,7 @@ import type { FrameDifference } from '../../../diagnostic/see/frameDifference.ts
 import type { AtmosphereGpu } from '../../../lighting/atmosphere/gpu.ts'
 import type { FogVolumeState } from '../../render/encodeFogVolume.ts'
 import type { FogSeparateState } from '../../render/encodeFogSeparate.ts'
-import type { TranslucencyVolumeState } from '../../../lighting/translucency/frame.ts'
+import type { TranslucencyVolumeState } from '../../../lighting/translucency/read.ts'
 import type { TranslucencyGiState } from '../../../lighting/translucencyGi/gpu.ts'
 import { localFogBytes, type LocalFogGpu } from '../../render/localFogGpu.ts'
 import { viewStateBytes } from './viewState.ts'

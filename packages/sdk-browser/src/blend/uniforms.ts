@@ -21,7 +21,7 @@ import {
   switchOn,
   writeNormalCurvature,
 } from '../materials/surface/pixelModel.ts'
-import { writeTranslucencyVolumeView } from '../lighting/translucency/frame.ts'
+import { writeTranslucencyVolumeView } from '../lighting/translucency/read.ts'
 import { writeTranslucencyGiView } from '../lighting/translucencyGi/frame.ts'
 import { heterogeneousCameraOf } from '../modules/volumes/engine.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
