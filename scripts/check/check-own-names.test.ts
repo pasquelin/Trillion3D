@@ -205,6 +205,20 @@ test('a symbol of another engine cited in a comment or a doc is counted, a name 
   assert.deepEqual(hits('a.md', doc), [symbol(1), symbol(5)])
 })
 
+test('a shader file of another engine and a bare line citation in a comment are counted, our file:line is not', () => {
+  const known = { basenames: new Set(['volumeLod.ts']), declared: new Set<string>() }
+  const lines = (text: string, file = 'a.ts') =>
+    foreignSymbolHits(file, text, known).map((hit) => hit.line)
+  // Unticked file names, with or without a line range.
+  assert.deepEqual(lines('// the pass (Composite.usf:26-35, Common.ush)\n// and Other.usf'), [1, 1, 2])
+  // A lone ticked or parenthesised number, the first of a list or after a comma.
+  assert.deepEqual(lines('/** The factor (`:877`) and (:76, :81). */'), [1, 1, 1])
+  // Our own file and line, a time, a ratio and a type annotation are not citations.
+  assert.deepEqual(lines('// see volumeLod.ts:52 and (volumeLod.ts:52) at 12:30, a: 5, x:1'), [])
+  assert.deepEqual(lines('const a = (:9)\nconst b = { x:42 }\n'), [])
+  assert.deepEqual(lines('Read the pass (Composite.usf:26) and `:9`.', 'a.md'), [1, 1])
+})
+
 test('a name the code uses, or its end from an inner capital, is ours; a word of a comment is not', () => {
   const texts = new Map([
     ['a.ts', "const rayTracedShadowsPointLights = 'WorldNormal' // `GetFooBar`\n"],
