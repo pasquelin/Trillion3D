@@ -1,7 +1,7 @@
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { VIRTUAL_SHADOW_MAP_VIEWS } from '../../../../../../sdk-core/src/diagnostic/views.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import { retire, retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
+import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { colorMapInferno } from '../../../../../../math/src/wgsl/inferno.ts'
 import { debugColor } from '../../../../diagnostic/see/debugLines.ts'
@@ -18,6 +18,7 @@ import { modeConstant, VSM_VISUALIZE_RAY_COLOR_WGSL } from '../projection/visual
 import { vsmMapSettings } from '../frame/vsmMapSettings.ts'
 import { vsmGrayscale } from './pageColorWgsl.ts'
 import { vsmVisualizeStateOf } from '../projection/visualizePass.ts'
+import { disposeVsmVisualizeView, visualizeViewStates } from './visualizeHeld.ts'
 
 /** The pass that lays a view over the image. */
 const PASS = 'Trillion3D shadow map view'
@@ -85,26 +86,6 @@ export const viewTitle = (view: string) =>
     .map((word) => word[0]!.toUpperCase() + word.slice(1))
     .join(' ')
 
-/** What a runtime keeps of the screen pass. */
-interface ViewState {
-  pipeline: ReturnType<typeof screenPassPipeline>
-  params: GPUBuffer
-  copy?: GPUTexture
-  overlay: ReturnType<typeof createTextOverlay>
-}
-const states = new WeakMap<object, ViewState>()
-
-/** Gives the screen pass's resources back, its uniform and its copy of the image retired with the
- *  image that may still name them: the view is left while an image is encoded. */
-export function disposeVsmVisualizeView(rt: Pick<WebgpuPagesRuntime, 'gpu'>) {
-  const state = states.get(rt)
-  if (!state) return
-  retireOrDestroy(rt.gpu.device, state.params)
-  retireOrDestroy(rt.gpu.device, state.copy)
-  state.overlay.dispose()
-  states.delete(rt)
-}
-
 /**
  * THE VIRTUAL SHADOW MAP VIEWS (`virtual-shadow-map-shadow-factor` and the eight others, `VIRTUAL_SHADOW_MAP_VIEWS`), over the display image: what the projection of the frame drew
  * (`encodeVsmVisualize`) laid over the image in grey, by the layout of `shadowVisualizeLayout`, with the view's title, the name of the light it shows and its legend at the lower left.
@@ -128,9 +109,9 @@ export function encodeVsmVisualizeView(
   )
     return disposeVsmVisualizeView(rt)
   if (!shown) return
-  let state = states.get(rt)
+  let state = visualizeViewStates.get(rt)
   if (!state)
-    states.set(
+    visualizeViewStates.set(
       rt,
       (state = {
         pipeline: screenPassPipeline(device, PASS, CODE, 'fsVsmView'),
