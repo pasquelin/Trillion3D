@@ -43,7 +43,7 @@ export const subsurfaceReadingOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>) =>
   (rt.gpu.subsurface ??= createSubsurfaceReading())
 
 /** The view's settings read again from the session's, resolved where one moved: at the place of the image the passes read them, ahead of
- *  the pass slots' `litImage` point, whether their code arrived or not — so the lighting reads them as it read them when the passes
+ *  the pass slots' `beforeSky` point, whether their code arrived or not — so the lighting reads them as it read them when the passes
  *  were always loaded. */
 export function followSubsurfaceSettings(rt: WebgpuPagesRuntime) {
   const reading = subsurfaceReadingOf(rt)
