@@ -25,14 +25,17 @@ const FIXED_EXPOSURE = { exposure: 1 }
  *  displacement's row wants no image (`displacementWanted`). */
 const NO_DISPLACED = { materialTable: { displaced: { count: 0 } } }
 
+/** The world's word on the shadows: off, so the shadows' row wants no image (`shadowsAsked`). */
+const SHADOWS_OFF = { drawn: false }
+
 /** A runtime the occlusion's row reads (`modules/ambientOcclusion/wanted.ts`): its settings — the defaults, or
  *  `context` —, the bounce off, a lit store, its view lit or raw (`clusters`), and its lighting made;
- *  no surface of a resident cluster nor water item, a fixed exposure and no displaced surface, which
- *  the other rows' questions read (`wantsSubsurface`, `waterWanted`, `exposureMeasureWanted`,
- *  `displacementWanted`). */
+ *  no surface of a resident cluster nor water item, a fixed exposure, no displaced surface and the
+ *  shadows module off unless `context` says, which the other rows' questions read (`wantsSubsurface`,
+ *  `waterWanted`, `exposureMeasureWanted`, `displacementWanted`, `shadowsAsked`). */
 export const runtime = (lit = true, context: Record<string, unknown> = {}) =>
   ({
-    context,
+    context: { shadowsGate: SHADOWS_OFF, ...context },
     bounce: { wanted: false },
     run: { diagnostic: lit ? 'beauty' : 'clusters' },
     lights: { store: { unlit: false, environment: FIXED_EXPOSURE } },
