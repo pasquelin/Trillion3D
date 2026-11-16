@@ -1,3 +1,4 @@
+import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import type { IrradianceFieldSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
@@ -88,6 +89,7 @@ function createAtlases(
       occlusion: occlusionAtlas.createView(),
       valid,
     },
+    bytes: madeBytesOf([irradianceAtlas, occlusionAtlas, valid]),
     dispose() {
       irradianceAtlas.destroy()
       occlusionAtlas.destroy()
@@ -172,6 +174,9 @@ export function createFieldMaps(
     after,
     /** The border of the maps, in texels all round a probe's square. */
     border: FIELD_MAP_BORDER,
+    /** The atlases' and the validity's bytes: what a retire of the maps gives back (`retireDisposable`). */
+    bytes: atlases.bytes,
+    /** Destroys the atlases at once. */
     dispose() {
       disposed = true
       atlases.dispose()
