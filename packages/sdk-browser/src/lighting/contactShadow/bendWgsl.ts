@@ -1,7 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
-import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { vsmViewDepthOfDeviceZ } from '../shadows/vsm/projection/projectionDataWgsl.ts'
 import { BEND_WAVE } from './bendDispatches.ts'
 import { hitCastsContactShadow } from './contactShadowWgsl.ts'
@@ -46,7 +45,7 @@ override INTENSITY_MODE:u32=0u;
 ${BEND_PARAMS.wgsl}
 @group(0) @binding(${BEND_BINDING.params}) var<uniform> bend:BendParams;
 @group(0) @binding(${BEND_BINDING.depth}) var bendDepth:texture_depth_2d;
-@group(0) @binding(${BEND_BINDING.flags}) var bendFlags:texture_2d_array<u32>;
+@group(0) @binding(${BEND_BINDING.flags}) var bendFlags:texture_2d<u32>;
 @group(0) @binding(${BEND_BINDING.output}) var bendOut:texture_storage_2d<${BEND_OUTPUT_FORMAT},write>;
 var<workgroup> bendDepths:array<f32,${READS * BEND_WAVE}>;
 
@@ -112,7 +111,7 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
   var stored=(shadowing[i]-bend.light.z)/along[i];
   // A sample past the light's pixel is none.
   if(i!=0){stored=select(1e10,stored,along[i]>0.0);}
-  bendDepths[i*${BEND_WAVE}+lane]=stored;
+  bendDepths[u32(i)*${BEND_WAVE}u+lane]=stored;
  }
  workgroupBarrier();
  let first=lane+1u;
@@ -151,7 +150,7 @@ fn ${BEND_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_in
  if(INTENSITY_MODE==0u){
   let hit=vec2i(floor(startXY+f32(hitIndex)*(wave.delta*direction)/${BEND_WAVE}.0));
   let known=all(hit>=vec2i(0))&&all(hit<bend.wave.zw);
-  let flags=select(0u,textureLoad(bendFlags,hit,${SURFACE_WORDS.flags},0).r,known);
+  let flags=select(0u,textureLoad(bendFlags,hit,0).r,known);
   occlusion=select(bend.intensity.y,bend.intensity.x,hitCastsContactShadow(flags));
  }else if(INTENSITY_MODE==1u){
   let sceneDepth=vsmViewDepthOfDeviceZ(bendDepthAt(writeXY),bend.depthWords);
