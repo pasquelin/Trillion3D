@@ -20,7 +20,7 @@ import { releaseTranslucencyVolumeSpheres } from './debugSpheres.ts'
 export function releaseTranslucencyVolume(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   const held = releaseEveryView(rt, (share) =>
-    disposeTranslucencyVolume(share as WebgpuView['gpu'], (made) => retireOrDestroy(device, made)),
+    disposeTranslucencyVolume(share as WebgpuView['gpu'], device),
   )
   const spheres = releaseTranslucencyVolumeSpheres(rt, (buffer) => retireOrDestroy(device, buffer))
   if (device) holdVolumeMarks(rt, device, undefined)

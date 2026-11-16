@@ -2,6 +2,7 @@
 // whatever the volume's own passes do (`frame.ts`) — the texture the blends bind (the one-cell
 // stand-in where none is made), the view's words on it, whether its history still converges — and
 // the volume let go with its view.
+import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { clearVolumeView } from '../../gpu/core/standIns.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuGpuState } from '../../frame/backend/state/gpu.ts'
@@ -50,22 +51,16 @@ export function writeTranslucencyVolumeView(
 export const translucencyVolumeSettling = (gpu: Pick<WebgpuGpuState, 'translucencyVolume'>) =>
   !!gpu.translucencyVolume?.gpu?.settling
 
-/** A volume's GPU work, destroyed by whoever lets it go. */
-type HeldVolume = { destroy(): void }
-
-/** What lets a volume go without a retire list: its GPU work destroyed at once. */
-const destroyAtOnce = (held: HeldVolume) => held.destroy()
-
 /** The volume of the view `gpu` let go — its passes, its textures, its history —, the blends then
- *  binding the one-cell stand-in: its GPU work given to `destroy`, at once, or retired where an image
- *  still being encoded may name it (the module's stop). Whether it held one. */
+ *  binding the one-cell stand-in: its GPU work retired whole on `device` with the image that may
+ *  still name it, its bytes given back to the budget at once; destroyed at once where there is no
+ *  device. Whether it held one. */
 export function disposeTranslucencyVolume(
   gpu: Pick<WebgpuGpuState, 'translucencyVolume'>,
-  destroy: (held: HeldVolume) => void = destroyAtOnce,
+  device: GPUDevice | undefined,
 ) {
   const made = gpu.translucencyVolume?.gpu
   gpu.translucencyVolume = undefined
-  if (!made) return false
-  destroy({ destroy: () => made.dispose() })
-  return true
+  retireDisposable(device, made)
+  return !!made
 }
