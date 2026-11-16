@@ -34,16 +34,17 @@ const PAGE_CONTENT: readonly ShadowField[] = [
  *  lost patches the larger keeps), the scale of the level of detail (`shadowLodScale`) and the host's pixel error, which the casters' cut divides by it
  *  (`shadowSelectionPixelError`). */
 function contentKey(rt: WebgpuPagesRuntime, planned: ShadowValues, into: number[]) {
-  into.length = 0
-  for (const field of PAGE_CONTENT) into.push(Number(planned[field]))
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
+  for (let k = 0; k < PAGE_CONTENT.length; k++) into[n++] = Number(planned[PAGE_CONTENT[k]])
   const capacity = tessellationWanted(rt) ? tessellationAsked(rt) : undefined
-  into.push(
-    capacity?.candidate ?? 0,
-    capacity?.visible ?? 0,
-    capacity?.records ?? 0,
-    shadowLodScale(rt, planned),
-    rt.run.gate.pixelError,
-  )
+  into[n++] = capacity?.candidate ?? 0
+  into[n++] = capacity?.visible ?? 0
+  into[n++] = capacity?.records ?? 0
+  into[n++] = shadowLodScale(rt, planned)
+  into[n++] = rt.run.gate.pixelError
+  if (into.length !== n) into.length = n
   return into
 }
 
