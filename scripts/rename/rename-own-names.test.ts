@@ -108,6 +108,12 @@ test('a name joined by a dot is code even in a sentence: a label, a key, a membe
     ].join('\n'),
   )
   assert.equal(
+    renamed("const writes = ['src/modules/shadows/vsm/froxel/froxelMarking.ts st.mark']"),
+    "const writes = ['src/modules/shadows/pagedShadow/froxel/froxelMarking.ts st.mark']",
+    'a folder of a path in a sentence is code',
+  )
+  assert.equal(renamed('// the VSM/CSM split'), '// the paged shadow map/CSM split')
+  assert.equal(
     renamed('[sdk/sequencer.md](sdk/sequencer.md): the player', 'a.md'),
     '[sdk/sequence-player.md](sdk/sequence-player.md): the player',
     "a Markdown file's name is in kebab case wherever it is cited",
