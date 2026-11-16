@@ -2,6 +2,7 @@ import {
   createMobilityState,
   ensureLayout,
   holdsPose,
+  movesPages,
   parkRank,
   rearriveAll,
   touchRank,
@@ -38,10 +39,13 @@ function mobilityReaders(s: ReturnType<typeof createMobilityState>) {
     get count() {
       return s.count
     },
-    /** Whether a placement still moves in the cache's eyes, to turn static after the frames without a move (`settle`): the images drawn count
-     *  that age, so a view held before it ends would keep the caster cached as dynamic for good. */
+    /** Whether a placement still moves in the pages' eyes (`movesPages`), to turn static after the frames without a move (`settle`): the
+     *  images drawn count that age, so a view held before it ends would keep the caster cached as dynamic for good. One that casts no
+     *  shadow into the maps, or pins its shadows, asks no image: a view held before it settles shows the shadows it shows after. */
     get settling() {
-      return s.movingList.length > 0
+      const list = s.movingList
+      for (let k = 0; k < list.length; k++) if (movesPages(s, list[k]!)) return true
+      return false
     },
     get words() {
       return s.words
