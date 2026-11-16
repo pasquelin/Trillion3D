@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+// The density volumes' contract: the defaults, the refusals, the store
+// and the animation.
 import { DENSITY_VOLUME_RULES } from '../../contracts/densityVolumeOptions.ts'
 import { resolveSettings } from '../../contracts/settingRules.ts'
 import { densityVolumeBounds, resolveDensityVolume } from './contracts.ts'
