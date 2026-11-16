@@ -71,14 +71,14 @@ export function createMeasured(
     submitted: () => ring.submitted(),
     /** The basic method's setup for the scene's chain (`SceneChain.begin`'s `logLuma`). */
     logLuma: measure.logLuma,
-    /** All it holds given back: its buffers destroyed at once where `now` — the view let go —, else
-     *  retired with the image that may still name them — the module stopped while the view lives
-     *  on —; the readback's free staging buffers destroyed and one still to be submitted retired,
-     *  the basic method's image and the mask's texture retired, either way. */
-    giveBack(now: boolean) {
+    /** All it holds given back — the module stopped while the view lives on, or the view let go —:
+     *  its buffers retired with the image that may still name them; the readback's free staging
+     *  buffers destroyed and one still to be submitted retired, the basic method's image and the
+     *  mask's texture retired. */
+    giveBack() {
       ring.destroy()
       measure.dispose()
-      buffers.giveBack(now)
+      buffers.giveBack()
     },
   }
 }

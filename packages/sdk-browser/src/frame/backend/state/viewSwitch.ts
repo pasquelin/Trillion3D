@@ -1,4 +1,5 @@
 import { tradeCamera, tradeView } from '../../view/viewTrade.ts'
+import { retireDisposable } from '../../../gpu/core/frameRetire.ts'
 import { releaseTargets } from '../../prepare/targets.ts'
 import { disposeFogSeparate } from '../../render/encodeFogSeparate.ts'
 import { disposeFogVolume } from '../../render/encodeFogVolume.ts'
@@ -81,13 +82,19 @@ export function onView<T, A = undefined>(
  *  table its blends read, and the view's fog, translucency and light shafts. `device` is the
  *  session's, on which what an image may still name is retired. */
 export function disposeViewPasses(gpu: WebgpuView['gpu'], device: GPUDevice | undefined) {
-  gpu.temporal?.dispose()
-  gpu.velocity?.dispose()
+  // Each retired whole with the bytes it declares — the anti-aliaser its history's —, never
+  // destroyed under an image that may still name it; the exposure retires its own buffers.
+  const { temporal } = gpu
+  retireDisposable(
+    device,
+    temporal && { bytes: temporal.historyBytes, dispose: () => temporal.dispose() },
+  )
+  retireDisposable(device, gpu.velocity)
   gpu.exposure?.dispose()
-  gpu.finish?.dispose()
-  gpu.effects?.dispose()
-  gpu.postMaterials?.dispose()
-  gpu.screenProbes?.dispose()
+  retireDisposable(device, gpu.finish)
+  retireDisposable(device, gpu.effects)
+  retireDisposable(device, gpu.postMaterials)
+  retireDisposable(device, gpu.screenProbes)
   gpu.temporal = gpu.velocity = gpu.exposure = undefined
   // The view's reading of the subsurface scattering goes with it: CPU values alone.
   gpu.finish = gpu.effects = gpu.postMaterials = gpu.screenProbes = gpu.subsurface = undefined

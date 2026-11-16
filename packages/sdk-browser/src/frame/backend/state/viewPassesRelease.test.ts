@@ -1,6 +1,7 @@
-// A view let go gives back its fog volume, its cubemap, its fog textures and its translucency
-// volume retired whole on the session's device (`disposeViewPasses`, `disposeFogVolume`,
-// `disposeFogSeparate`, `disposeTranslucencyVolume`): an image still encoded may name them, so they
+// A view let go gives back its passes — the anti-aliaser, the velocity, the exposure, the finishing,
+// the effects, the post materials, the screen probes —, its fog volume, its cubemap, its fog
+// textures and its translucency volume retired whole on the session's device (`disposeViewPasses`,
+// `disposeFogVolume`, `disposeFogSeparate`, `disposeTranslucencyVolume`): an image still encoded may name them, so they
 // stand until it settles, none destroyed under it, while their bytes go back to the budget at once;
 // with no device, none can name them, and they go at once.
 import test from 'node:test'
@@ -10,6 +11,8 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
 import { disposeViewPasses } from './viewSwitch.ts'
+import { createExposureMeter } from '../../../post/exposure/meter.ts'
+import { EXPOSURE_BYTES } from '../../../post/exposure/meterLayout.ts'
 
 installGpuGlobals()
 
@@ -65,4 +68,47 @@ test("with no device, a view let go destroys its fogs' and its translucency volu
   gpu.texture.destroy = () => void (cubeDestroyed = true)
   disposeViewPasses(gpu as never, undefined)
   assert.deepEqual([[...disposed].sort(), cubeDestroyed], [PARTS, true])
+})
+
+test("a view let go retires its anti-aliaser, velocity, finishing, effects, post materials and screen probes whole, given back to the budget at once", () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
+  const disposed: string[] = []
+  const part = (name: string, size: number) => {
+    const buffer = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE })
+    return { bytes: size, dispose: () => (disposed.push(name), buffer.destroy()) }
+  }
+  const history = part('temporal', 100)
+  const gpu = {
+    temporal: { historyBytes: history.bytes, dispose: history.dispose },
+    velocity: part('velocity', 100),
+    finish: part('finish', 100),
+    effects: part('effects', 100),
+    postMaterials: part('post materials', 100),
+    screenProbes: part('screen probes', 100),
+  }
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  disposeViewPasses(gpu as never, device)
+  assert.deepEqual(disposed, [], 'standing while an image encoded may name them')
+  assert.deepEqual([ledger.bytes, ledger.room], [600, 10_000], 'live, their bytes given back')
+  destroyRetired(device, image)
+  assert.equal(disposed.length, 6, 'each destroyed once that image settled')
+  assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
+})
+
+test('a view let go retires its exposure meter\'s buffer, destroyed once the image that may name it settled', () => {
+  const { device } = fakeDevice()
+  const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
+  const gpu = { exposure: createExposureMeter(device, false) }
+  const live = ledger.bytes
+  assert.ok(live >= EXPOSURE_BYTES, 'its buffer counted live')
+  const image = openEncoder(device, () => device.createCommandEncoder())
+  disposeViewPasses(gpu as never, device)
+  assert.deepEqual(
+    [ledger.bytes, ledger.room],
+    [live, 10_000 - live + EXPOSURE_BYTES],
+    'standing, its bytes given back',
+  )
+  destroyRetired(device, image)
+  assert.equal(ledger.bytes, live - EXPOSURE_BYTES, 'destroyed once that image settled')
 })
