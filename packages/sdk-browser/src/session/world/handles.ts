@@ -6,6 +6,7 @@ import {
 import { hearGraphs } from '../../materials/graph/graphSaid.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import { diagnosticRefusal } from '../../api/diagnosticApi.ts'
+import { renamed } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
@@ -212,7 +213,9 @@ const diagnosticViewHandle = (state: DiagnosticState) => ({
   get mode() {
     return state.mode
   },
-  set mode(next: string) {
+  set mode(given: string) {
+    // A mode named as it was before it was renamed is shown, and read back, under its new name.
+    const next = renamed('diagnosticMode', given)
     const refusal = diagnosticRefusal(next)
     if (refusal) {
       warn(state, refusal)
