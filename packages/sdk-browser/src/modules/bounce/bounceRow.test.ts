@@ -16,9 +16,10 @@ const RESERVOIRS = {
   screenProbeHardwareRayTracing: true,
 }
 
-/** A runtime as the row reads it: the host's word on the bounce and the session's settings. */
-const runtimeOf = (wanted: boolean, context: object = {}) =>
-  ({ context, bounce: { wanted } }) as unknown as WebgpuPagesRuntime
+/** A runtime as the row reads it: the host's word on the bounce (`asked`) and the session's
+ *  settings, no world's word on the module (on). */
+const runtimeOf = (asked: boolean, context: object = {}) =>
+  ({ context, bounce: { asked } }) as unknown as WebgpuPagesRuntime
 
 test('the row wants every image the bounce is asked in, whatever gathers its pixels', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true)), true)

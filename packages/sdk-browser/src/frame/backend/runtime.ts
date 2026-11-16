@@ -190,7 +190,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
     gpu,
     vis,
     lights,
-    bounce: createWebgpuBounceState(explorerSwitch(context, 'bounce')),
+    bounce: createWebgpuBounceState(explorerSwitch(context, 'bounce'), context),
     run,
     capture: createWebgpuCaptureState(),
     views: createWebgpuViews({ run, gpu, vis, setup, timing }, scale),

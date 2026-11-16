@@ -103,4 +103,9 @@ export interface WorldModuleGates {
    *  `reflectionQuality: 'off'` and nothing is traced, the see-through surfaces drawn by the raster;
    *  on or absent (a measurement's session), the session's own `reflectionQuality` setting says. */
   reflectionsGate?: SlotGate
+  /** The bounce module's word on the world's images (`SlotGate`), read live by the session's word
+   *  on the bounce, the frame and by the code it asks: off, the image is the one `bounce: false`
+   *  draws and nothing of the bounce is held; on or absent (a measurement's session), the session's
+   *  own `bounce` switch and screen probes' settings say. */
+  bounceGate?: SlotGate
 }

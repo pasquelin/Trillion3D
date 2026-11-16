@@ -555,6 +555,10 @@ function finish(
   })
 }
 
+/** The gather's state of the view of `gpu` let go — its resources retired (`ReservoirResources.dispose`) —, the bounce module's
+ *  stop (`releaseBounce`): the next image that gathers makes it anew. Whether the view held one. */
+export const releaseReservoirGather = (gpu: { viewKey?: object }) => held.release(gpu)
+
 /** An image whose pixels the reservoirs did not gather: the gather's resources are given back after `KEEP_IMAGES` of them. */
 export function idleReservoirGather(rt: WebgpuPagesRuntime) {
   const state = held.get(rt.gpu)

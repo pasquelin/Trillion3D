@@ -36,8 +36,8 @@ const runtime = (parts: {
   ({
     context: {},
     lights: { store: { unlit: false } },
-    // No bounce asked: `askLobedPrograms` reads `bounce.wanted` to compile the bounce's lit program beside the probes' rigging.
-    bounce: { wanted: false },
+    // No bounce asked: `askLobedPrograms` reads the host's word (`bounce.asked`) to compile the bounce's lit program beside the probes' rigging.
+    bounce: { asked: false, wanted: false },
     gpu: { deferred: parts.deferred },
     vis: { blendPipelines: parts.blendPipelines, shadeCensus: parts.census },
     layout: { clusters: parts.clusters ?? clustersOf(false) },
