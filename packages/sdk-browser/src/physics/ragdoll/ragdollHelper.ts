@@ -1,5 +1,5 @@
 /**
- * A ragdoll drawn as guides (`helper.ragdoll`), as Unreal's Physics Asset editor shows one: each
+ * A ragdoll drawn as guides (`helper.ragdoll`): each
  * part's capsule, and the cone its joint's swing keeps its twist axis in, on its parent, from the
  * same frames the physics is made from (`ragdollRig.ts`). It follows the ragdoll's bodies, or the
  * model's bones, at each `update()` — made again first when the ragdoll's asset changed

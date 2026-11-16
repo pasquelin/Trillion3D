@@ -1,5 +1,4 @@
-// Forces a page holds on bodies of a world at rest, as Unreal's `AddForce` wakes a body (Chaos's
-//): one held each frame wakes the body it pushes and steps the world,
+// Forces a page holds on bodies of a world at rest: one held each frame wakes the body it pushes and steps the world,
 // however late the worker answers; a zero one, through the centre of mass, wakes nothing, through a
 // point it does. Run whole, page and worker, on the committed module (`liveWorld.fixture.ts`).
 import test from 'node:test'
@@ -54,7 +53,7 @@ test('a world at rest: a zero force wakes nothing, a force held each frame lifts
     const [x, , z] = slid.position.toArray()
     assert.ok(x > 6 && z < -11, `slid to x ${x.toFixed(2)}, z ${z.toFixed(2)}`)
     assert.ok(still.physics!.asleep, 'the zero force woke nothing as the world stepped')
-    // Through a point, it wakes the body, as Unreal's AddForceAtPosition does.
+    // Through a point, it wakes the body.
     world.late = false
     world.frames(2, () => still.physics!.applyForce(zero, still.position))
     assert.equal(still.physics!.asleep, false)

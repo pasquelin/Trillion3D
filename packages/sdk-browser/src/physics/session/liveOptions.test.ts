@@ -1,7 +1,6 @@
 // The options a session starts with, written on a live world (`WorldPhysicsOptions` `step`,
 // `restitutionThreshold`, `budget`): the restitution threshold and the fixed step reach the running
-// worker in order, the session kept, as Unreal's solver takes them (`SetRestitutionThreshold`,
-// `SetAsyncDeltaTime`); the envelopes, which size the module, open the session again on them.
+// worker in order, the session kept; the envelopes, which size the module, open the session again on them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIB } from '../../../../math/src/constants.ts'

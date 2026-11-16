@@ -3,8 +3,7 @@
  * session's scene is made in the module (`ragdollMake.ts`), then each frame its animated targets
  * and drive are sent with the frame's commands, the states a tick brought are drawn at the frame's
  * time (`ragdollStates.ts`) and its bones posed (`ragdollMade.ts`). A level of detail lets the
- * farthest go — past `world.budget.physics.ragdolls` simulated, or beyond the simulation range —,
- * as Unreal's significance manager does (`ragdollLod.ts`). Nothing per frame allocates.
+ * farthest go — past `world.budget.physics.ragdolls` simulated, or beyond the simulation range. Nothing per frame allocates.
  */
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import type { SessionRagdolls } from '../session/ragdollHook.ts'
@@ -41,8 +40,7 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
     list: Made[] = []
   const ids = createSimulatedIds<Made>()
   const states = createRagdollStates(c.budget.bodies, ids)
-  // A ragdoll is no part of its model's cook: `model.collision` false lets go of the cook alone,
-  // as Unreal's physics asset simulates apart from a component's collision preset.
+  // A ragdoll is no part of its model's cook: `model.collision` false lets go of the cook alone.
   const wanted = (r: RagdollHandle) => !r._disposed && hangsUnder(r.model, c.root)
   const drop = (m: Made, again: boolean) => {
     dropMade(c, ids, m, again)

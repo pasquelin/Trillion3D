@@ -233,8 +233,7 @@ function reopen(s: PhysicsState) {
 }
 
 /** The fixed step written live (`world.physics.fixedStep`): the running session takes it from its
- *  next step, in place (`setStep`), as Unreal sets its solver's
- * — its clock, its soft bodies' bend floors and its
+ *  next step, in place (`setStep`), its soft bodies' bend floors and its
  *  vehicles' anti-roll bars set again for it, no body made again. */
 export function setFixedStep(s: PhysicsState, seconds: number) {
   const step = physicsStepOf(seconds)
