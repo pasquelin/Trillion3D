@@ -112,7 +112,7 @@ function publishShadowMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.textureLiveBytes = from.textureLiveBytes ?? null
   into.lightsActive = from.lightsActive ?? null
   into.shadowPagedMapLights = from.shadowPagedMapLights ?? null
-  into.shadowPagedMapMaps = from.shadowPagedMapMaps ?? null
+  into.shadowPagedMapCount = from.shadowPagedMapCount ?? null
   into.shadowPagedMapPagesRequested = from.shadowPagedMapPagesRequested ?? null
   into.shadowPagedMapPagesAllocated = from.shadowPagedMapPagesAllocated ?? null
   into.shadowPagedMapPagesCached = from.shadowPagedMapPagesCached ?? null

@@ -132,7 +132,7 @@ type PagedShadowFrameMetrics = Pick<
   | 'shadowPoolBytes'
   | 'shadowResolutionBias'
   | 'shadowPagedMapLights'
-  | 'shadowPagedMapMaps'
+  | 'shadowPagedMapCount'
   | 'shadowPagedMapPagesRequested'
   | 'shadowPagedMapPagesAllocated'
   | 'shadowPagedMapPagesCached'
@@ -180,7 +180,7 @@ export function pagedShadowFrameMetrics(
   // every page at the level asked.
   out.shadowResolutionBias = s ? rt.lights.memory.bias + s.pressureBiasStat : null
   out.shadowPagedMapLights = s?.lights ?? null
-  out.shadowPagedMapMaps = s ? s.maps : null
+  out.shadowPagedMapCount = s ? s.maps : null
   writePageCounters(counted, out)
   out.shadowPagedMapFreePages = s?.freePages ?? null
   out.shadowPagedMapLodBias = s?.pressureBiasStat ?? null

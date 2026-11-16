@@ -19,7 +19,7 @@ export const STATS_COUNTERS = [
   { field: 'shadowPagedMapRenderMs', key: 'shadows.render', tab: 'shadows', unit: 'ms' },
   { field: 'shadowPagedMapProjectionMs', key: 'shadows.projection', tab: 'shadows', unit: 'ms' },
   { field: 'shadowPagedMapLights', key: 'shadows.lights', tab: 'shadows', unit: 'count' },
-  { field: 'shadowPagedMapMaps', key: 'shadows.maps', tab: 'shadows', unit: 'count' },
+  { field: 'shadowPagedMapCount', key: 'shadows.maps', tab: 'shadows', unit: 'count' },
   {
     field: 'shadowPagedMapPagesRequested',
     key: 'shadows.pagesRequested',

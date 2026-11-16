@@ -94,7 +94,7 @@ export const ENGINE_METRIC_KEYS = [
   'textureLiveBytes',
   'lightsActive',
   'shadowPagedMapLights',
-  'shadowPagedMapMaps',
+  'shadowPagedMapCount',
   'shadowPagedMapPagesRequested',
   'shadowPagedMapPagesAllocated',
   'shadowPagedMapPagesCached',
