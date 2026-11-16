@@ -262,9 +262,13 @@ The memory of the light, in ten lines (#1598):
   hit is one image's least of the one to four rays its noise lands in it, and on a wall seen aslant
   it ranged past a quarter of its distance from image to image, which dropped a still direction's
   history every few images. A probe on a mover itself (its own speed) reads its history whatever
-  the marks and keeps 7 images at most (`SP_MOVING_IMAGES`): the mover's own light follows it. It
-  writes every direction a mover's, so the image it stops its history is dropped: kept as a still
-  one's, a stopped block's own lit face took 7 to 10 images to settle (#1598). A texel no ray fell
+  the marks, each direction held to the images over which the probe moves across its hit by half
+  a texel at most (`spMovingImages`: half a texel's breadth times the hit's distance over the
+  probe's speed, one image at least): what it keeps was seen from places whose view of the hit
+  differs by less than the texel's own breadth. It writes its directions still, so the image it
+  stops it reads them on (#1598: held to seven images whatever its hits, a block stopped at 6 m/s
+  took 7 to 10 images to settle; every direction dropped where it stopped, its faces showed one
+  image of rays). A texel no ray fell
   in keeps its history's light and hit; one with neither knows nothing; one beside a texel a
   mover's ray met this image reads none, a ray in it or not (the composite's `SP_BESIDE_MOVER` on
   its code, `spBesideMover`): a ray lands in one of the four texels round its point, so a texel's
