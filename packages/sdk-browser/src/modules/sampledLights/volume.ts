@@ -313,7 +313,8 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
   let made: GridResources | undefined
   let turn = 0
   let lastImage = -2
-  /** The binding of the image, none while the domain holds no grid; `held` is the one record it is written into. */
+  /** The binding of the image, none while the domain holds no grid; `held` is the one record it is
+   *  written into while the grid stands, let go with it (`release`): it names the grid's views. */
   let binding: SampledVolumeBinding | undefined
   let held: SampledVolumeBinding | undefined
   // What an image writes, in place: the shape, the downsampled grid, the hash's tiles, the uniform's words.
@@ -325,7 +326,7 @@ function createDomain(device: GPUDevice, domain: 0 | 1) {
   const u = new Uint32Array(words)
   const f = new Float32Array(words)
   const release = () => {
-    binding = undefined
+    binding = held = undefined
     if (!made) return
     retire(device, made.samples)
     retire(device, made.rays)
