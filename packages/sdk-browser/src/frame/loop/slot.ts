@@ -109,8 +109,13 @@ export function presentAtSlot(
     }
     run.presentDue = run.delay.waiting = NaN
   }
-  if (!skips) run.presentFrom = slot ? at : NaN
-  rt.views.main.scale.flight.begun = skips ? NaN : at
+  const { flight } = rt.views.main.scale
+  if (!skips) {
+    run.presentFrom = slot ? at : NaN
+    // A frame begins: the wait past its cadence a missed refresh asked is spent (`behind`).
+    flight.shift = 0
+  }
+  flight.begun = skips ? NaN : at
   if (owed) followAside(rt, owed, !skips)
   return put
 }
