@@ -10,6 +10,11 @@ import { asksAside, swapAsideTargets } from '../../frame/prepare/targetsAside.ts
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { sortedTranslucencyArrived } from './kit.fixture.ts'
+
+// The sorting's family fetched: the targets' swap and room read its buffers through its code once it
+// arrived (`sortedTranslucencyCode`), as a session that holds buffers has it — only its code makes them.
+await sortedTranslucencyArrived()
 
 /** One image of `pixels` pixels: a new encoder, the buffers asked for it, the device's answers awaited. */
 async function imageAt(s: ReturnType<typeof session>, pixels: number) {
