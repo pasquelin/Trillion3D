@@ -2,11 +2,11 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import { VSM_CM_PER_UNIT } from '../../../../lighting/shadows/vsm/constants.ts'
+import type { Written } from '../../../../frame/frameRecord.ts'
 import {
   cascadeCount,
   createViewCascades,
   type SunCascadeSettings,
-  type Written,
 } from '../../../../lighting/shadows/classic/cascadeSplits.ts'
 import { viewCascadesOf } from '../../../../lighting/shadows/classic/classicView.ts'
 
