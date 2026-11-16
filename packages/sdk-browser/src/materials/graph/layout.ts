@@ -2,6 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { graphError } from '../../../../sdk-core/src/world/material/graph/valueType.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
 
 /** A parameter held in a vector slot of the values: a scalar reads its first component. */
 export interface VectorSlot {
@@ -70,17 +71,23 @@ export class Slots {
       .map((slot) => this.sourceOf(slot, graph))
   }
 
-  /** The texture each slot of `graph`, a graph of the program's text, reads now: the one written by
-   *  its parameter's name, else its own, which `graph` holds (`TextureSlot.texture`). */
-  current(graph: MaterialGraph) {
-    return this.textures
-      .filter((slot) => slot.source === undefined)
-      .map((slot) => {
-        const override = slot.name === undefined ? undefined : graph.values.get(slot.name)
-        return (override as Texture | undefined)?.isTexture
-          ? (override as Texture)
-          : slot.texture!.deref()!
-      })
+  /** The texture `slot`, a texture's, of `graph`, a graph of the program's text, reads now: the one
+   *  written by its parameter's name, else its own, which `graph` holds (`TextureSlot.texture`). */
+  private textureOf(slot: TextureSlot, graph: MaterialGraph) {
+    const override = slot.name === undefined ? undefined : graph.values.get(slot.name)
+    return (override as Texture | undefined)?.isTexture
+      ? (override as Texture)
+      : slot.texture!.deref()!
+  }
+
+  /** The texture each texture slot of `graph` reads now (`textureOf`), in the order of the slots,
+   *  written into `into` — a list the caller holds, which a frame refills making nothing. */
+  current(graph: MaterialGraph, into: Texture[] = []) {
+    into.length = 0
+    const { textures } = this
+    for (let i = 0; i < textures.length; i++)
+      if (textures[i].source === undefined) into.push(this.textureOf(textures[i], graph))
+    return into
   }
 
   /** The words of texture slots, rounded up to whole four-word slots. */
@@ -108,9 +115,11 @@ export class Slots {
   }
 
   /**
-   * Writes the values of `graph` into `out` at `offset`: each parameter its value (written by
-   * name with `graph.set`, else its node's), each texture the slot `slotOf` gives it in the colour
-   * atlas. False when a texture has no slot yet: nothing is drawable until it has.
+   * Writes the values of `graph` into `out` at `offset`, a byte offset of a word: each parameter its
+   * value (written by name with `graph.set`, else its node's), each texture the slot `slotOf` gives
+   * it in the colour atlas. False when a texture has no slot yet: nothing is drawable until it has.
+   * Through the word views `out` keeps (`wordViews`), with no list made: a frame that fills the
+   * values of a graph at each image allocates nothing.
    */
   fill(
     graph: MaterialGraph,
@@ -118,25 +127,30 @@ export class Slots {
     offset: number,
     slotOf: (texture: Texture) => number | undefined,
   ) {
-    const floats = new Float32Array(out, offset, this.bytes / 4)
-    const words = new Uint32Array(out, offset, this.bytes / 4)
-    floats.fill(0)
-    this.vectors.forEach((slot, i) => {
-      const given = graph.values.get(slot.name)
-      const value =
-        typeof given === 'number' ? [given] : Array.isArray(given) ? given : slot.initial
-      floats.set(value.slice(0, 4), i * 4)
-      if (value.length === 3 && !slot.scalar) floats[i * 4 + 3] = 1
-    })
-    const first = this.firstTexture
-    const textures = this.current(graph)
-    let next = 0
-    for (const [i, slot] of this.textures.entries()) {
+    const { f: floats, u: words } = wordViews(out)
+    const base = offset / 4
+    floats.fill(0, base, base + this.bytes / 4)
+    const { vectors, textures } = this
+    for (let i = 0; i < vectors.length; i++) {
+      const slot = vectors[i],
+        at = base + i * 4,
+        given = graph.values.get(slot.name)
+      if (typeof given === 'number') {
+        floats[at] = given
+        continue
+      }
+      const value = Array.isArray(given) ? (given as readonly number[]) : slot.initial
+      for (let k = 0; k < value.length && k < 4; k++) floats[at + k] = value[k]
+      if (value.length === 3 && !slot.scalar) floats[at + 3] = 1
+    }
+    const first = base + this.firstTexture
+    for (let i = 0; i < textures.length; i++) {
+      const slot = textures[i]
       if (slot.source !== undefined) {
         words[first + i] = this.sourceOf(slot, graph)
         continue
       }
-      const place = slotOf(textures[next++])
+      const place = slotOf(this.textureOf(slot, graph))
       if (place === undefined) return false
       words[first + i] = place
     }
