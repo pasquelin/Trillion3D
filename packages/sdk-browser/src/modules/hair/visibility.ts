@@ -233,12 +233,17 @@ function acquire(
   const { inputs, members, rect } = gpu
   const { size, depthView } = inputs
   hairUnionRect(rect, macroGroups)
-  members.length = gpu.macroGroups.length = 0
-  for (let rank = 0; rank < macroGroups.length; rank++)
-    for (const member of macroGroups[rank]!.members) {
-      members.push(member)
-      gpu.macroGroups.push(rank)
+  // Both written in place, cut to their count: emptied by `length = 0`, each gave its store back
+  // and the next write made one, at each image.
+  let n = 0
+  for (let rank = 0; rank < macroGroups.length; rank++) {
+    const grouped = macroGroups[rank]!.members
+    for (let k = 0; k < grouped.length; k++) {
+      members[n] = grouped[k]
+      gpu.macroGroups[n++] = rank
     }
+  }
+  if (members.length !== n) members.length = gpu.macroGroups.length = n
   if (!depthView || !members.length || (rect[2] - rect[0]) * (rect[3] - rect[1]) <= 0)
     return undefined
   if (members.length > HAIR_MAX_DRAWN) {
@@ -354,7 +359,9 @@ function writeImageBlock(gpu: HairViewGpu, record: HairViewRecord) {
 function writeInstanceBlocks(device: GPUDevice, gpu: HairViewGpu) {
   const { inputs } = gpu
   const { drawn, members } = gpu
-  drawn.length = 0
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  if (drawn.length !== members.length) drawn.length = members.length
   for (let material = 0; material < members.length; material++) {
     const instance = members[material]!
     const held = instanceGpu(device, gpu, instance)
@@ -367,7 +374,7 @@ function writeInstanceBlocks(device: GPUDevice, gpu: HairViewGpu) {
       inputs.flags,
     )
     held.block.send()
-    drawn.push(held.drawn)
+    drawn[material] = held.drawn
   }
 }
 
@@ -380,24 +387,41 @@ function writeGroupInstances(
   const { inputs, drawn, members } = gpu
   const { camera } = inputs
   const { voxelDrawn, groupInstances } = gpu
-  voxelDrawn.length = 0
-  for (const list of groupInstances) list.length = 0
-  if (!inputs.surfaces || !(inputs.voxel || inputs.deepShadow)) return
-  for (let rank = 0; rank < macroGroups.length; rank++) {
-    const list = (groupInstances[rank] ??= [])
-    for (const instance of macroGroups[rank]!.shadowMembers) {
-      const held = instanceGpu(device, gpu, instance)
-      writeHairInstanceBlock(held.block.words, instance, camera.eye, 0, rank, inputs.flags)
-      held.block.send()
-      list.push(held.drawn)
-      if (instance.supportsVoxelization) voxelDrawn.push(held.drawn)
+  // Every list written in place, each group's counted (`groupCounts`), and cut to its count:
+  // emptied by `length = 0`, each gave its store back and the next write made one, at each image.
+  const made = !!inputs.surfaces && !!(inputs.voxel || inputs.deepShadow)
+  let voxels = 0
+  if (made) {
+    for (let rank = 0; rank < macroGroups.length; rank++) {
+      const list = (groupInstances[rank] ??= []),
+        shadowMembers = macroGroups[rank]!.shadowMembers
+      let n = 0
+      for (let k = 0; k < shadowMembers.length; k++) {
+        const instance = shadowMembers[k]!
+        const held = instanceGpu(device, gpu, instance)
+        writeHairInstanceBlock(held.block.words, instance, camera.eye, 0, rank, inputs.flags)
+        held.block.send()
+        list[n++] = held.drawn
+        if (instance.supportsVoxelization) voxelDrawn[voxels++] = held.drawn
+      }
+      groupCounts[rank] = n
+    }
+    for (let material = 0; material < members.length; material++) {
+      const rank = gpu.macroGroups[material]!
+      groupInstances[rank]![groupCounts[rank]!++] = drawn[material]!
+      if (members[material]!.supportsVoxelization) voxelDrawn[voxels++] = drawn[material]!
     }
   }
-  for (let material = 0; material < members.length; material++) {
-    groupInstances[gpu.macroGroups[material]!]!.push(drawn[material]!)
-    if (members[material]!.supportsVoxelization) voxelDrawn.push(drawn[material]!)
+  if (voxelDrawn.length !== voxels) voxelDrawn.length = voxels
+  for (let rank = 0; rank < groupInstances.length; rank++) {
+    const list = groupInstances[rank]!,
+      count = made && rank < macroGroups.length ? groupCounts[rank]! : 0
+    if (list.length !== count) list.length = count
   }
 }
+
+/** How many instances each group's list holds as `writeGroupInstances` writes it. */
+const groupCounts: number[] = []
 
 /**
  * Writes the blocks of the image, only the words that changed: the view's (strands never thinner than
