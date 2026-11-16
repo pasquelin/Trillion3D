@@ -55,6 +55,18 @@ function volumeWorld(t: TestContext, settings: Record<string, unknown> = {}, lat
   return { served, gate, released, modules, open }
 }
 
+type VolumeWorld = ReturnType<typeof volumeWorld>
+
+/** `session` of `world` prepared, its family served, and three images drawn: its family never
+ *  asked, no volume built nor held. */
+async function drawnAskingNone(world: VolumeWorld, session: ReturnType<VolumeWorld['open']>) {
+  world.served.open()
+  await session.backend.prepare()
+  await session.draw(3)
+  assert.equal(world.served.asked(), 0, 'its family never asked')
+  assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
+}
+
 /** Images of `session` drawn a millisecond apart, so what it asks lands, until `done` or fifty. */
 async function until(session: ReturnType<typeof volumeSession>, done: () => boolean) {
   for (let image = 0; image < 50 && !done(); image++) {
@@ -114,11 +126,7 @@ test('a session opened after the stop, its setting on, is told so, asks no code 
   world.modules.page.set('translucencyVolume', false)
   const session = world.open()
   assert.deepEqual(world.released, [false], 'told as it opened, holding nothing yet')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
+  await drawnAskingNone(world, session)
 })
 
 test("the module on, the volume's setting off — as a saved scene, the page or the explorer wrote it: no volume asked nor made, as before the module", async (t) => {
@@ -126,11 +134,7 @@ test("the module on, the volume's setting off — as a saved scene, the page or 
   const world = volumeWorld(t, { translucencyVolume: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
-  world.served.open()
-  await session.backend.prepare()
-  await session.draw(3)
-  assert.equal(world.served.asked(), 0, 'its family never asked')
-  assert.deepEqual([session.volumeCommands(), session.alive()], [0, 0])
+  await drawnAskingNone(world, session)
 })
 
 test('opened with the module off, turned on after its first image: no frame held, the volume built once its programs landed', async (t) => {
@@ -193,13 +197,21 @@ const liveGrids = ({ gpu }: ReturnType<typeof volumeSession>) =>
   )
 const sampledGrids = (session: ReturnType<typeof volumeSession>) => liveGrids(session).length
 
-test("its setting off, then the module off, the sampled lighting gives back the samples of the volume's own cells, retired", async (t) => {
+/** A world of `OWN_SAMPLES` and its session, prepared and drawn until the volume's own cells are
+ *  sampled: the world, the session and the grids sampled then. */
+async function ownCellsSampled(t: TestContext) {
   const world = volumeWorld(t, OWN_SAMPLES)
   const session = world.open()
   world.served.open()
   await session.backend.prepare()
   await until(session, () => sampledGrids(session) > 0)
-  assert.ok(sampledGrids(session) > 0, "the volume's own cells sampled")
+  const own = liveGrids(session)
+  assert.ok(own.length > 0, "the volume's own cells sampled")
+  return { world, session, own }
+}
+
+test("its setting off, then the module off, the sampled lighting gives back the samples of the volume's own cells, retired", async (t) => {
+  const { world, session } = await ownCellsSampled(t)
   session.switchVolume(false)
   await session.draw(3)
   assert.equal(sampledGrids(session), 0, 'its setting off: given back')
@@ -212,13 +224,7 @@ test("its setting off, then the module off, the sampled lighting gives back the 
 })
 
 test("the volume sharing the fog's samples again, none drawn, the sampled lighting gives back those of its own cells, retired", async (t) => {
-  const world = volumeWorld(t, OWN_SAMPLES)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
-  await until(session, () => sampledGrids(session) > 0)
-  const own = liveGrids(session)
-  assert.ok(own.length > 0, "the volume's own cells sampled")
+  const { session, own } = await ownCellsSampled(t)
   // The volume's word that it shares the fog's samples, the fog's sampled volume itself off: no
   // fog's samples are drawn for it to read in place of its own, so that word alone gives them back.
   session.writeSampledLights('sampledLightsVolume', false)
@@ -230,13 +236,7 @@ test("the volume sharing the fog's samples again, none drawn, the sampled lighti
 })
 
 test("a fog's sampled volume drawn, which the volume's injection reads in place of its own samples: the sampled lighting gives those back, retired", async (t) => {
-  const world = volumeWorld(t, OWN_SAMPLES)
-  const session = world.open()
-  world.served.open()
-  await session.backend.prepare()
-  await until(session, () => sampledGrids(session) > 0)
-  const own = liveGrids(session)
-  assert.ok(own.length > 0, "the volume's own cells sampled")
+  const { session, own } = await ownCellsSampled(t)
   assert.equal(sampledVolumes(session), 0, 'no fog: no sampled volume of its own')
   // A volumetric height fog: its sampled volume drawn from now on, under the same labels.
   session.rt.context.sceneLights!.setEnvironment({
