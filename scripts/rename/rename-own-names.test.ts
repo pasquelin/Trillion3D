@@ -89,7 +89,10 @@ test('a minus before or after a name in code is no kebab name', () => {
   )
   assert.equal(renamed("const view = 'vsm-overdraw'"), "const view = 'paged-shadow-overdraw'")
   assert.equal(renamed("const view = 'mode-vsm'"), "const view = 'mode-paged-shadow'")
-  assert.equal(renamed('fn vsm_pages(a_vsm: u32) {}', 'a.rs'), 'fn paged_shadow_pages(a_paged_shadow: u32) {}')
+  assert.equal(
+    renamed('fn vsm_pages(a_vsm: u32) {}', 'a.rs'),
+    'fn paged_shadow_pages(a_paged_shadow: u32) {}',
+  )
 })
 
 test('a name joined by a dot is code even in a sentence: a label, a key, a member', () => {
@@ -122,7 +125,8 @@ test('a name joined by a dot is code even in a sentence: a label, a key, a membe
 })
 
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
-  // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab case.
+  // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab
+  // case.
   for (const [, to] of MAP.folders)
     if (to.startsWith('tests/gpu/')) assert.match(to, /^tests\/gpu\/[a-z0-9-]+(\/[a-z0-9-]+)*$/)
 })
