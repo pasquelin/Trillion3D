@@ -1,5 +1,6 @@
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import { worldSceneMethods } from './sceneMethods.ts'
+import { foliageDrawnIn } from '../../modules/foliage/world/engine.ts'
 import { awaitViewPages } from './session.ts'
 import { worldBudget } from './budget.ts'
 import { worldTelemetry } from './telemetry.ts'
@@ -48,6 +49,7 @@ export function worldMethods(parts: WorldParts) {
     mainRect,
     switches.guides,
     parts.modules.page,
+    () => foliageDrawnIn(switches.settings),
   )
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
