@@ -22,4 +22,5 @@ export const DISPLACEMENT_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { tessellation: false },
 })

@@ -17,4 +17,5 @@ export const SAMPLED_LIGHTS_MODULE = defineModule({
   enabledByDefault: false,
   requires: [],
   parts: [],
+  switches: { sampledLights: false },
 })

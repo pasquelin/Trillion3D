@@ -20,4 +20,5 @@ export const WORLD_PARTITION_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: ['hlod'],
+  switches: { hlodEnabled: false },
 })

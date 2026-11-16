@@ -22,4 +22,5 @@ export const TRANSLUCENCY_VOLUME_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { translucencyVolume: false },
 })

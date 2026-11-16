@@ -24,4 +24,5 @@ export const FOG_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { volumetricFogQuality: 'off', localFogVolumes: false },
 })

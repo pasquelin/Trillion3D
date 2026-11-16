@@ -18,4 +18,5 @@ export const PATH_TRACING_MODULE = defineModule({
   enabledByDefault: false,
   requires: [],
   parts: [],
+  switches: { pathTracing: false },
 })

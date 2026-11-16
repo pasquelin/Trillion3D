@@ -4,10 +4,14 @@
 // which the frame's entry and the preparation read ahead of —, none where nothing asks one — the
 // shadow maps' views of what the projection drew among them, which the renderer draws itself —,
 // and the screen probes' views read from the session's reader of their settings only where it
-// stands: the row never makes it, nor the store of their kernels.
+// stands: the row never makes it, nor the store of their kernels. The module's views
+// (`INSTRUMENTS_MODULE.views`), which an editor's list of views follows it by, are the modes the
+// row wants alone, every other mode none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { DIAGNOSTICS } from '../../../../sdk-core/src/diagnostic/views.ts'
+import { INSTRUMENTS_MODULE } from '../../../../sdk-core/src/modules/instruments/descriptor.ts'
 import { debugViewsWanted } from './wanted.ts'
 
 /** The facts of a session the row reads: its mode, its settings, the reader of its probes'
@@ -115,4 +119,11 @@ test('where no reader of the probes’ settings stands, their views are read fro
   assert.equal(debugViewsWanted(session({ context: { screenProbeGatherDebug: true } })), true)
   assert.equal(debugViewsWanted(session({ context: { radianceCacheVisualize: 2 } })), true)
   assert.equal(debugViewsWanted(session()), false)
+})
+
+test('the module’s views are the modes its row wants alone, in the order they are declared', () => {
+  const wanted = Object.keys(DIAGNOSTICS).filter((diagnostic) =>
+    debugViewsWanted(session({ diagnostic })),
+  )
+  assert.deepEqual([...INSTRUMENTS_MODULE.views], wanted)
 })

@@ -20,4 +20,5 @@ export const REFLECTIONS_MODULE = defineModule({
   enabledByDefault: true,
   requires: [],
   parts: [],
+  switches: { reflectionQuality: 'off' },
 })
