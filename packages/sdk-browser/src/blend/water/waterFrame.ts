@@ -17,9 +17,11 @@ import {
   waterFiltersSun,
   waterSceneGroups,
   waterSeparated,
+  writeWaterParams,
+} from './waterGroups.ts'
+import {
   waterTargetsOf,
   waterWanted,
-  writeWaterParams,
   type WaterSettings,
   type WaterTargets,
 } from './waterTargets.ts'

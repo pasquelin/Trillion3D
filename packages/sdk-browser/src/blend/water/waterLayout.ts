@@ -98,3 +98,12 @@ const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)
 export const WATER_PARAMS_WORDS = WATER_LAYOUT.words
 export const WATER_AT = WATER_LAYOUT.at
 export const WATER_PARAMS_WGSL = wgslBlock('WATER_PARAMS_WGSL', [], WATER_LAYOUT.wgsl)
+
+/** The format of the copy's linear depth, of the mask of the refraction and of the separated sun. */
+export const WATER_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
+export const WATER_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
+export const WATER_SUN_FORMAT: GPUTextureFormat = 'rgba16float'
+
+/** `GPUShaderStage`, written in the clear: the layouts are also read from Node, without that global. */
+export const STAGE = { vertex: 1, fragment: 2, compute: 4 } as const
+export const VERTEX_FRAGMENT = STAGE.vertex | STAGE.fragment

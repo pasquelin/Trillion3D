@@ -4,23 +4,19 @@ import { hasSubgroups } from '../../gpu/core/subgroups.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { preparedPipeline, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
+  STAGE,
+  VERTEX_FRAGMENT,
   WATER_COPY_BINDINGS as C,
+  WATER_DEPTH_FORMAT,
   WATER_MASK_BINDINGS as M,
+  WATER_MASK_FORMAT,
   WATER_SHADOW_BINDINGS as H,
+  WATER_SUN_FORMAT,
   WATER_TILE_BINDINGS as T,
 } from './waterLayout.ts'
 import { waterCopyShader, waterMaskShader } from './waterPassWgsl.ts'
 import { waterTileKernels } from './waterTileWgsl.ts'
 import { sunShadowStage } from './waterSunShadow.ts'
-
-/** The format of the copy's linear depth, of the mask of the refraction and of the separated sun. */
-export const WATER_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
-export const WATER_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
-export const WATER_SUN_FORMAT: GPUTextureFormat = 'rgba16float'
-
-/** `GPUShaderStage`, written in the clear: the layouts are also read from Node, without that global. */
-export const STAGE = { vertex: 1, fragment: 2, compute: 4 } as const
-export const VERTEX_FRAGMENT = STAGE.vertex | STAGE.fragment
 
 /** One full-screen (or tile-listed) pipeline of the water pass, with the layout of its group 0. */
 interface SceneStage {

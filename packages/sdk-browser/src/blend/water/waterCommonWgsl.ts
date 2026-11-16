@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { WATER_BINDINGS, WATER_GROUP } from './waterLayout.ts'
 import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
-import { waterTileVertexWgsl } from './waterTileWgsl.ts'
+import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
 
 /**
  * THE WATER PASS'S GROUP in the blend module (`waterLayout.ts`), the draw of its tiles and its two reads of the copy of the

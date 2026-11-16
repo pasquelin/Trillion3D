@@ -9,13 +9,15 @@ import { emptyLayout } from '../transmission/distortionGroups.ts'
 import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
 import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../variant.ts'
-import { WATER_BINDINGS, WATER_NORMALS_FORMAT, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 import {
   STAGE,
   VERTEX_FRAGMENT,
+  WATER_BINDINGS,
+  WATER_NORMALS_FORMAT,
+  WATER_SPECULAR_FORMAT,
   WATER_SUN_FORMAT,
-  waterScenePipelines,
-} from './waterSceneStages.ts'
+} from './waterLayout.ts'
+import { waterScenePipelines } from './waterSceneStages.ts'
 
 /** Every entry of the water's group (`WATER_GROUP`, `waterLayout.ts`) but the volumes' table. */
 const waterEntries = (): GPUBindGroupLayoutEntry[] => [
