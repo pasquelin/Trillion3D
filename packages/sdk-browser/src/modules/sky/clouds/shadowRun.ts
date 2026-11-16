@@ -51,7 +51,7 @@ export function createCloudShadowRun(
   const made = createCloudShadowPasses(device, failed, gate)
   const lookup = postSamplers(device).clamped
   const passes = createCloudShadowEncoders(device, made, lookup)
-  const occlusion = createSkyOcclusionRun(device, passes, lookup, failed)
+  const occlusion = createSkyOcclusionRun(device, passes, lookup, failed, gate)
   const block = uniformBlock(
     device,
     'Trillion3D cloud shadow lookups',
@@ -81,10 +81,12 @@ export function createCloudShadowRun(
     get ready() {
       return made.trace.ready && made.filtering.ready && made.blending.ready
     },
-    /** Whether every pipeline's compile ended, compiled or refused: a refused one makes no map
-     *  until its retry lands, and the sky shows without them meanwhile (`followSkyLanding`). */
+    /** Whether every pipeline's compile ended, compiled or refused — the sky occlusion's filter's
+     *  too —: a refused one makes no map until its retry lands, and the sky shows without them
+     *  meanwhile (`followSkyLanding`). */
     get settled() {
-      return ended(made.trace) && ended(made.filtering) && ended(made.blending)
+      const { trace, filtering, blending } = made
+      return ended(trace) && ended(filtering) && ended(blending) && ended(occlusion.filtering)
     },
     /** The maps of this image on `encoder`, for the lookups. */
     encode: (encoder: GPUCommandEncoder, input: CloudShadowRunInput) =>
