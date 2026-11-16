@@ -20,7 +20,7 @@ import {
   skyViewCapture,
 } from './faceWgsl.ts'
 import { cubeFilterLayouts, cubeFilterStages } from './cubeFilterPipelines.ts'
-import { askedPipelines, lazily } from './askedPipelines.ts'
+import { askedPipelines, lazily } from '../../../lighting/deferred/askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 

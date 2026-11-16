@@ -293,8 +293,8 @@ export const RENDERER_MODULES = [
   // descriptor's parts, the quality settings and the light fields), the world's word on its images
   // (`world/`), and the parts' the other families' code composes and no frame of the renderer reads:
   // the clouds' material and maps' debug text, which the path tracer and the instruments compose
-  // (`clouds/engine.ts`), and the sky light's capture, which the reflection captures and the planar
-  // reflections compose (`skyLight/engine.ts`). Tests read the rest through the kits
+  // (`clouds/engine.ts`), and the sky light's capture, which the reflection captures compose
+  // (`skyLight/engine.ts`). Tests read the rest through the kits
   // (`kit.fixture.ts`, `clouds/kit.fixture.ts`).
   {
     name: 'sky',

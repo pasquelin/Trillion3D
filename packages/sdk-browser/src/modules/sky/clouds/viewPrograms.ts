@@ -16,7 +16,7 @@ import { createCloudTracePass } from './trace.ts'
 import { createCloudEmptySpacePass } from './emptySpace.ts'
 import { cloudTraceKeyText, type CloudTraceKey } from './traceExtraLayout.ts'
 import type { CloudFramePlan } from './reconstruct.ts'
-import { askedPipelines } from '../skyLight/askedPipelines.ts'
+import { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 
 /**
  * THE VIEW'S CLOUD PROGRAMS, made once for a device and a shape of the air and kept: the scene's
