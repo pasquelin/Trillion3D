@@ -79,8 +79,13 @@ interface AfterLayer {
 const afterLayers = new WeakMap<VsmPerLightMask, AfterLayer>()
 
 function afterLayerOf(mask: VsmPerLightMask) {
-  let held = afterLayers.get(mask)
-  if (held) return held
+  return afterLayers.get(mask) ?? afterLayerMade(mask)
+}
+
+/** `mask`'s record (`afterLayers`), made and kept. Apart from the lookup: a function whose
+ *  variables a closure captures makes their context at each call, so the lookup that finds the
+ *  record made would allocate one at every frame. */
+function afterLayerMade(mask: VsmPerLightMask) {
   const made: AfterLayer = {
     device: undefined as never,
     denoise: undefined,
@@ -102,8 +107,8 @@ function afterLayerOf(mask: VsmPerLightMask) {
       for (let k = 0; k < contributors.length; k++) contributors[k].local?.(encoder, light, layer, rect)
     },
   }
-  afterLayers.set(mask, (held = made))
-  return held
+  afterLayers.set(mask, made)
+  return made
 }
 
 /** The key of the contributors the held projection compares: 0 for none. */
