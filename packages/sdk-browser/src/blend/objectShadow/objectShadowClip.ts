@@ -1,4 +1,4 @@
-import type { ObjectShadowProjection } from '../../modules/shadows/perObject/objectShadowSetup.ts'
+import type { ObjectShadowProjection } from '../../modules/shadows/engine.ts'
 
 /**
  * The matrix of a projection in the world in metres: the world in centimetres under the pre-translation, then the inner frame's clip. The frame's

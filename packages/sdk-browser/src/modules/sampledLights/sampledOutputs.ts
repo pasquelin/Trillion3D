@@ -12,10 +12,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
-import type {
-  VsmMarkingFrontSamples,
-  VsmMarkingSamples,
-} from '../shadows/vsm/markingPass.ts'
+import type { VsmMarkingFrontSamples, VsmMarkingSamples } from '../shadows/engine.ts'
 import type { Cascade } from '../translucencyVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'

@@ -12,7 +12,7 @@ import {
   PER_LIGHT_MASK_FORMAT,
   VSM_SUN_MASK_FORMAT,
 } from '../projection/maskFormat.ts'
-import type { EngineVsm } from '../../../../modules/shadows/vsm/frame/engineVsm.ts'
+import type { EngineVsm } from '../../../../modules/shadows/engine.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { viewGpu, type WebgpuView } from '../../../../frame/backend/state/view.ts'
 

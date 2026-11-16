@@ -11,29 +11,29 @@ import {
   vsmBindingsWgsl,
   type VsmBindingSpec,
 } from './resources.ts'
-import { VSM_INVALIDATION_SPECS } from '../../../modules/shadows/vsm/invalidationWgsl.ts'
+import {
+  keepOcclusionTables,
+  VSM_INVALIDATION_SPECS,
+  VSM_PROJECTION_VSM_SPECS,
+  VSM_RENDER_BIN_SPECS,
+  VSM_RENDER_CULL_SPECS,
+  VSM_RENDER_RASTER_FRAGMENT_SPECS,
+  VSM_RENDER_RASTER_SHARED_SPECS,
+  VSM_RENDER_RASTER_VERTEX_SPECS,
+  vsmPageManagementKernels,
+  vsmPhysicalPageKernels,
+} from '../../../modules/shadows/kit.fixture.ts'
 import {
   VSM_CLEAR_SPECS,
   VSM_COARSE_SPECS,
   VSM_INIT_RECT_SPECS,
   VSM_PIXELS_SPECS,
 } from './markingWgsl.ts'
-import { vsmPageManagementKernels } from '../../../modules/shadows/vsm/pageManagementWgsl.ts'
-import { vsmPhysicalPageKernels } from '../../../modules/shadows/vsm/physicalPagesWgsl.ts'
-import { VSM_PROJECTION_VSM_SPECS } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
-import { VSM_RENDER_CULL_SPECS } from '../../../modules/shadows/vsm/render/renderCullWgsl.ts'
-import { VSM_RENDER_BIN_SPECS } from '../../../modules/shadows/vsm/render/renderBinWgsl.ts'
-import {
-  VSM_RENDER_RASTER_FRAGMENT_SPECS,
-  VSM_RENDER_RASTER_SHARED_SPECS,
-  VSM_RENDER_RASTER_VERTEX_SPECS,
-} from '../../../modules/shadows/vsm/render/renderRasterWgsl.ts'
 import { SHADOW_POOL_BYTES } from '../../../session/memory/shadowBudgetBytes.ts'
 import { vsmLayout, type VsmResourceOptions } from './layout.ts'
 import { vsmResourceBytes } from './layoutBytes.ts'
 import { MIB } from '../../../../../math/src/constants.ts'
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
-import { keepOcclusionTables } from '../../../modules/shadows/vsm/occlusion/occlusionPass.ts'
 import { VSM_KEPT_RECTS_WIDTH } from './constants.ts'
 
 /** The shadows' GPU share in MiB (`SHADOW_POOL_BYTES`), the occlusion culling's resources in it, the receiver cover the default

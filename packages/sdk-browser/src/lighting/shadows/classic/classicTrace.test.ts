@@ -3,7 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vsmLayout } from '../vsm/layout.ts'
-import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../../../modules/shadows/vsm/projection/projectionWgsl.ts'
+import {
+  vsmLocalsProjectionWgsl,
+  vsmSunsProjectionWgsl,
+} from '../../../modules/shadows/kit.fixture.ts'
 
 const options = { coverMode: 'suns' as const, fullMapCapacity: 127, sunMapCapacity: 35 }
 

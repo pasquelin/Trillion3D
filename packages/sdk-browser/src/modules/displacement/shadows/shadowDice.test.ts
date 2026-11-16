@@ -29,8 +29,7 @@ import { shadowPageComputeEntries } from '../../../lighting/shadows/casters/page
 import { VSM_PAGE_TEXELS } from '../../../lighting/shadows/vsm/constants.ts'
 import { SUNS_LAYOUT } from '../../../lighting/shadows/vsm/layout.fixture.ts'
 import { VSM_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../lighting/shadows/vsm/bytes/renderBytes.ts'
-import { vsmRenderSoftwareWgsl } from '../../shadows/vsm/render/renderSoftwareWgsl.ts'
-import { VSM_SOFTWARE_SLOTS } from '../../shadows/vsm/render/windowRasterWgsl.ts'
+import { VSM_SOFTWARE_SLOTS, vsmRenderSoftwareWgsl } from '../../shadows/kit.fixture.ts'
 import { vsmBindGroupLayoutEntries } from '../../../lighting/shadows/vsm/resources.ts'
 import {
   DICE_LAYERS,

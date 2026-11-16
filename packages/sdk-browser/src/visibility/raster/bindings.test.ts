@@ -18,7 +18,7 @@ import { offsetting } from './offsetting.fixture.ts'
 import { moduleCode } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { wgslBindingNumbers } from '../../gpu/core/wgslBindings.fixture.ts'
 import { stageBindingCounts } from '../../../../../tests/kit/fakeDevice/limitRules.ts'
-import { shadowLodScale } from '../../modules/shadows/vsm/frame/shadowLodScale.ts'
+import { shadowLodScale } from '../../modules/shadows/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/vsm/layout.fixture.ts'
 import { shadowTessellationRig } from './shadowTessellation.fixture.ts'
 import {

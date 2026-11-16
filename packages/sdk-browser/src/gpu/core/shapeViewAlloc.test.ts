@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { shapeView } from './shapeView.ts'
 import { ensureDfaoView, type DfaoShape } from '../../lighting/distanceField/ao/view.ts'
-import { ensureCapsuleView, type CapsuleShape } from '../../modules/shadows/capsuleShadows/view.ts'
+import { type CapsuleShape, ensureCapsuleView } from '../../modules/shadows/kit.fixture.ts'
 import { ensureDfshView } from '../../lighting/distanceField/shadow/view.ts'
 import { createDfshState } from '../../lighting/distanceField/shadow/frame.ts'
 

@@ -8,7 +8,7 @@ import type { VolumetricLightmapGpu } from '../../modules/bakedLight/engine.ts'
 import type { ContactBendResources } from '../contactShadow/bendTarget.ts'
 import type { LightProfileResources } from '../lightProfile/profileBindings.ts'
 import type { DeferredPlaceholders } from './setup.ts'
-import type { PerLightLights } from '../../modules/shadows/vsm/projection/perLightPass.ts'
+import type { PerLightLights } from '../../modules/shadows/engine.ts'
 
 /** Direct-lighting contract resources the pass rereads; when absent, they are replaced. With them,
  *  the frame's key: what its program leaves out (`contractCuts.ts`). */

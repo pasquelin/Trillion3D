@@ -8,7 +8,7 @@ import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
 import { startObjectShadowStage } from './objectShadowDraw.ts'
 import { radianceMarkBlendLayout } from '../radianceMarkStage.ts'
-import type { ObjectShadowProjection } from '../../modules/shadows/perObject/objectShadowSetup.ts'
+import type { ObjectShadowProjection } from '../../modules/shadows/engine.ts'
 
 installGpuGlobals()
 

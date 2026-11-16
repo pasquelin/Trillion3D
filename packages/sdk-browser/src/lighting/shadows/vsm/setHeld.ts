@@ -4,13 +4,16 @@
 // invalidation, projection and throttle —, read by the memory plan, the stats and the session's
 // close whatever the maps draw. Numbers, types, stores and their release: no pass.
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
-import type { HairProjectionHeld } from '../../../modules/shadows/vsm/projection/hairProjectionPass.ts'
-import type { VsmPerLightState, VsmWaterProjectionState } from '../../../modules/shadows/vsm/projection/projectionStore.ts'
+import type {
+  HairProjectionHeld,
+  VsmDescent,
+  VsmPerLightState,
+  VsmRenderContext,
+  VsmThrottleState,
+  VsmWaterProjectionState,
+} from '../../../modules/shadows/engine.ts'
 import { VSM_PROJECTION_VIEW_BYTES } from './projection/projectionView.ts'
-import type { VsmRenderContext } from '../../../modules/shadows/vsm/render/renderPipes.ts'
 import type { VsmResources } from './resources.ts'
-import type { VsmThrottleState } from '../../../modules/shadows/vsm/throttle.ts'
-import type { VsmDescent } from '../../../modules/shadows/vsm/traversal/traversalPass.ts'
 import { releaseVsmDescentRequests } from './traversal/requests.ts'
 
 /** The descent of each set (`traversal/traversalPass.ts`), made at its first frame. */

@@ -10,7 +10,7 @@ import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shad
 import type { Object3D } from '../../../../../../sdk-core/src/world/object/object3d.ts'
 import { sameRange } from '../../../../../../math/src/matrix/matrixElements.ts'
 import { isZeroVector3 } from '../../../../../../math/src/vector/vector.ts'
-import type { VsmFrameLight } from '../../../../modules/shadows/vsm/frameSetup.ts'
+import type { VsmFrameLight } from '../../../../modules/shadows/engine.ts'
 import { vsmShadowed } from '../seenLights.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 
