@@ -42,7 +42,6 @@ import {
   oitSplit,
 } from '../../blend/oit/oitLayout.ts'
 
-/** The alpha the combination writes replaces the target's: the reference's separate pass writes its mean transmittance in place of the alpha. */
 const ALPHA_REPLACED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'zero', operation: 'add' }
 /** The dual-source draw: the light plus the target multiplied, per channel, by the second source (the transmittance). */
 const LIGHT_AND_SCALE: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'src1', operation: 'add' }
@@ -398,20 +397,14 @@ function madeBuffers(device: GPUDevice, shape: Ask, draw: OitPoolDraw): Grant {
 }
 
 /**
- * The buffers of the view drawn with `gpu` (its own, `ViewGpu`) for `pixels` pixels (the extent of its translucency targets: an image drawn smaller uses the first of them, with
- * a pitch of its own width, and moves nothing) keeping `samples` fragments each, made again when either changes — those in place serving meanwhile
- * where they hold the new extent's pixels and samples (`serves`). `encoder` is the image's: the first
- * pass prepared on an encoder starts the image. Every buffer comes from the engine's budget API: asked of the device apart from the frame, under its
- * out-of-memory scope and tentatively on the memory budget, and adopted at the start of an image once granted, never used before; until the first
- * buffers are granted the layers are blended in drawing order, the device's answer drawing the view again (`ask`, through `host`). The pool, sized by the demand the last images counted, is bounded to what a pixel's
- * list can ask (`oitPoolCeiling`) and to the device's binding limit; it grows when the demand reaches it and shrinks to twice the demand once the demand
- * has stayed under a quarter of it for 60 frames. A refusal is absorbed: the pool is asked at half the bytes again down to the floor (`oitPoolDraws`,
- * the rule of the other pools), the pool in place is kept where no larger one is granted, the cap lowered to what was granted, and the samples are
- * lowered (to the square below) only when not even the floor pool, with the head buffer and the slots a pixel owns, is granted. A refusal lasts until
- * the extent or the device changes, or 60 images later where the demand has grown (`oitRefusalHolds`): none is permanent. It is said once per device.
- * The slots are split over the head and the pool buffer (`oitSplit`) so that the samples asked fit a device's binding limit when the two together do;
- * where they do not, the pixels keep the most samples that fit (a square, as they are asked) with a warning once per device: the reference has no such
- * case, as it makes its sample textures of the size it asks (the texture creation in `CreateOITData`); none only where not even one sample fits.
+ * The buffers of the view drawn with `gpu` (its own, `ViewGpu`) for `pixels` pixels (the extent of its translucency targets: an image drawn smaller uses the first of them, with a pitch of its own width, and moves
+ * nothing) keeping `samples` fragments each, made again when either changes — those in place serving meanwhile where they hold the new extent's pixels and samples (`serves`). `encoder` is the image's: the first
+ * pass prepared on an encoder starts the image. Every buffer comes from the engine's budget API: asked of the device apart from the frame, under its out-of-memory scope and tentatively on the memory budget, and
+ * adopted at the start of an image once granted, never used before; until the first buffers are granted the layers are blended in drawing order, the device's answer drawing the view again (`ask`, through `host`).
+ * The pool, sized by the demand the last images counted, is bounded to what a pixel's list can ask (`oitPoolCeiling`) and to the device's binding limit; it grows when the demand reaches it and shrinks to twice the
+ * demand once the demand has stayed under a quarter of it for 60 frames. A refusal is absorbed: the pool is asked at half the bytes again down to the floor (`oitPoolDraws`, the rule of the other pools), the pool in
+ * place is kept where no larger one is granted, the cap lowered to what was granted, and the samples are lowered (to the square below) only when not even the floor pool, with the head buffer and the slots a pixel
+ * owns, is granted. A refusal lasts until the extent or the device changes, or 60 images later where the demand has grown (`oitRefusalHolds`): none is permanent. It is said once per device.
  */
 export function oitBuffersOf(
   device: GPUDevice,

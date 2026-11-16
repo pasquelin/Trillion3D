@@ -1,8 +1,7 @@
-// A terrain's grass grown again is drawn at every image, as the reference's grass: copies that hold
-// the piece's new ones are written in place (the reference's instanced mesh updates its
-// instances); copies that do not are drawn until the new ones, made with room to spare, join the
-// session and are shown — never an image with neither, the old ones let go in the image that draws
-// the new.
+// A terrain's grass grown again is drawn at every image: copies that hold the piece's new ones are
+// written in place; copies that do not are drawn until the new ones, made with room to spare, join
+// the session and are shown — never an image with neither, the old ones let go in the image that
+// draws the new.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'

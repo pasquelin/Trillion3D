@@ -18,7 +18,7 @@ test('a picture is held by the colour map’s rule: floats in half floats, bytes
   const { device } = gatedDevice(BACKEND)
   const viewOf = (map: ReturnType<typeof floats>) =>
     makeBackdropPicture(device, map).view as GPUTextureViewDescriptor
-  assert.equal(viewOf(floats()).format, 'rgba16float', 'floats held as half floats, as Unreal does')
+  assert.equal(viewOf(floats()).format, 'rgba16float', 'floats held as half floats')
   assert.equal(viewOf(texture.data(new Uint16Array(32), 4, 2, 'rgba16f')).format, 'rgba16float')
   const bytes = texture.data(new Uint8Array(32), 4, 2)
   assert.equal(bytes.colorSpace, 'linear', 'raw texels say linear')

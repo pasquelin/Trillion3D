@@ -21,9 +21,8 @@ import {
 } from './grassPieces.ts'
 import { letGo, nearestWanted } from './grassReach.ts'
 
-/** The room a piece's copies are made with past those it grew, as the reference's instance buffer
- *  grows with slack (`AllowSlackOnGrow`): a piece grown again with a few more copies writes them in
- *  place. */
+/** The room a piece's copies are made with past those it grew: a piece grown again with a few more
+ *  copies writes them in place. */
 const SLACK = 1.25
 /** The most frames copies a piece outgrew stand, waiting for its new ones to draw (a refused join
  *  never draws), as a hand-over is bounded. */
@@ -122,14 +121,13 @@ function copiesOf(field: GrassField, piece: FieldPiece, matrices: Float32Array) 
 }
 
 /**
- * `piece`'s copies of `matrices` placed under the field's node, as the reference's grass component.
- * Copies it grew before that hold them are written in place, as the reference's instanced mesh
- * updates its instances — the copies drawn at every image —; those that do not are made anew
+ * `piece`'s copies of `matrices` placed under the field's node. Copies it grew before that hold
+ * them are written in place — the copies drawn at every image —; those that do not are made anew
  * (`copiesOf`), the ones before drawn until the new ones are (`handOver`), the ones before that no
- * image drew let go at once. Copies the page destroyed itself under the field's node count as
- * none: no world draws them, so the piece's copies are made anew, never written into them. A
- * variety whose model was destroyed, or is copied no more, is left out (`leaveOut`): its copies,
- * this piece's among them, let go.
+ * image drew let go at once. Copies the page destroyed itself under the field's node count as none:
+ * no world draws them, so the piece's copies are made anew, never written into them. A variety
+ * whose model was destroyed, or is copied no more, is left out (`leaveOut`): its copies, this
+ * piece's among them, let go.
  */
 function place(field: GrassField, { piece, revision }: Growing, matrices: Float32Array) {
   const before = piece.grown?._alive ? piece.grown : undefined,
@@ -233,7 +231,7 @@ export function dropField(field: GrassField) {
 }
 
 /** `field` at a new density (`world.foliage.grassDensityScale`): let go whole and laid out again,
- *  grown anew over the next frames, as the reference flushes its grass at a new density. */
+ *  grown anew over the next frames. */
 export function fieldDensity(field: GrassField, density: number) {
   dropField(field)
   field.pieces = piecesOf(field.terrain.data, field.grass, density)

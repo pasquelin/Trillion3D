@@ -1,6 +1,6 @@
 // Painted layers: weights a sample, each component drawn with its own weights' textures in an
-// instance of the terrain's material, mixed as the reference's layer blend mixes them, and the
-// layer dominating a quad naming what the quad is made of.
+// instance of the terrain's material, mixed, and the layer dominating a quad naming what the
+// quad is made of.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -141,7 +141,7 @@ function numberGraph(painted: Record<string, number[]>) {
   } as unknown as Parameters<typeof blendLayers>[0]
 }
 
-test('the blend mixes as the reference does: by weight, by height renormalised, alpha laid over', () => {
+test('the blend mixes: by weight, by height renormalised, alpha laid over', () => {
   const inputs = [10, 20, 30, 40, 50] as unknown as Parameters<typeof blendLayers>[2]
   const g = numberGraph({ terrainWeights0: [0.5, 0.3, 0.2, 0], terrainWeights1: [0, 0, 0, 0] })
   const weightOnly: TerrainLayer[] = layers.map((layer) => ({ ...layer, blend: 'weight' }))

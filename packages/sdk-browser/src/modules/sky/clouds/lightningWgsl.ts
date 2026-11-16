@@ -24,23 +24,13 @@ export const LIGHTNING_LEVELS = 7
  *  neighbours merge. */
 const LIGHTNING_CELLS = 8
 
-/** The Gaussian's deviation in texels in the plane of x and y and along z, read off the mean profile
- *  around the reference volume's maxima (it falls to 0.38 at 3 texels in the plane, to 0.21 at 2
- *  along z). */
 const LIGHTNING_SIGMA_PLANE = 2.2
 const LIGHTNING_SIGMA_DEPTH = 1
 
-/** The median of a blob's height and the spread of its logarithm, and the seed that picks the
- *  heights' realisation (it moves the height hash's cell, which the jitter hash does not): fitted
- *  so that the volume's mean, deviation, exact-zero fraction, fractions above 0.01, 0.1 and 0.5, and
- *  greatest value come out at 0.0188, 0.0628, 0.169, 0.291, 0.039, 0.0030 and 2.73 against the
- *  reference's 0.0194, 0.0642, 0.166, 0.252, 0.0495, 0.0030 and 2.71. */
 const LIGHTNING_HEIGHT_MEDIAN = 0.05
 const LIGHTNING_HEIGHT_SPREAD = 1.4
 const LIGHTNING_HEIGHT_SEED = 300
 
-/** The deviations past which a blob is cut to zero, fitted to the reference's exact-zero fraction
- *  (a sixth of its texels). */
 const LIGHTNING_CUTOFF_SIGMAS = 3.3
 
 /** Texels a thread group covers along each axis. */

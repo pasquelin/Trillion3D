@@ -1,6 +1,6 @@
 // A terrain in a saved scene and in an export: saved as its own kind that reads back as the same
 // terrain, never its meshes, keepers and collision; exported as its components at their finest,
-// once each, as Unreal's glTF exporter writes a landscape.
+// once each.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'

@@ -40,8 +40,7 @@ import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
  *   (`SkyLightInputs.backdrop`): the picture read where the image behind the surfaces reads it
  *   (`BACKDROP_READ_WGSL`), at the mip whose texels span the cube's (a quarter of the picture's width a
  *   face side), times its intensity and the pre-exposure, held under the sky's most — the sky of the
- *   capture, as a sky material's mesh is Unreal's, the fog and the clouds laid over it as the view lays
- *   them.
+ *   capture, the fog and the clouds laid over it as the view lays them.
  * - `fogFaceMain` lays the distant height fog over it: the fog seen from the capture's position along the
  *   pixel's ray (no volume is bound, the capture holds no volumetric fog), its light, multiplied by the
  *   pre-exposure, added and what is under it multiplied by what the fog lets through. The ray is endless

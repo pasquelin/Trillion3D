@@ -55,7 +55,6 @@ fn fullResolutionShare(depth:f32,reach:f32,opacity:f32)->f32{
 }
 @fragment fn ${SSS_VISUALIZE_ENTRY}(@builtin(position) at:vec4f)->@location(0) vec4f{
  let local=at.xy/shown.xy*2.0-vec2f(1.0);
- // The reference's box test leaves the upper bound of x out: the image's own edge is its bound.
  if(local.x<0.0||local.y<0.0||local.y>=1.0){discard;}
  let p=clamp(vec2i(local*view.scene.xy),vec2i(0),vec2i(view.scene.xy)-vec2i(1));
  var colour=vec3f(0.5);

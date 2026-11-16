@@ -10,9 +10,7 @@ import type { TerrainState } from './state.ts'
 /**
  * A TERRAIN IN A SAVED SCENE OR AN EXPORT: saved as what makes it again — its options and what was
  * written into it (`SavedTerrain`) —, never as the meshes, keepers and collision it makes for
- * itself, as Unreal saves a landscape's heightmap and weightmaps and builds its render data again.
- * Exported, each present component is written at its finest level, as Unreal's glTF exporter
- * writes each landscape component at the landscape's export level, 0 by default
+ * itself. Exported, each present component is written at its finest level, 0 by default
  * (`FGLTFDelayedLandscapeTask`).
  */
 

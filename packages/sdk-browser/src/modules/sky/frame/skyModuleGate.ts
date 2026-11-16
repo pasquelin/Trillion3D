@@ -28,8 +28,7 @@ export function applySkyModule(
 
 /** What the main view's clouds' trace is told of its frame (neither a reflection nor the sky
  *  light's capture): the sun's opaque shadow is read by the march where the air's first light
- *  (`first`, the light held for index 0) asks for it (`cloudsReadOpaqueShadow`, which the reference
- *  keys on the first light's `GetCastShadowsOnClouds`) and has a shadow map to read (`shadowed`);
+ *  (`first`, the light held for index 0) asks for it and has a shadow map to read (`shadowed`);
  *  none without that light. `airless`: the scene has no atmosphere. */
 export const cloudTraceFrameOf = (
   first: SceneLight | undefined,

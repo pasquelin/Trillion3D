@@ -132,14 +132,13 @@ struct SkyRay{direction:vec3f,weight:f32,}
 /** Centimetres in a metre: the thickness of the hair's shadow is measured in them. */
 const CENTIMETRES = 100
 
-/** How far the strands' voxels are marched along a ray, in metres: 1000 centimetres, the reference's `DistanceThreshold`. */
+/** How far the strands' voxels are marched along a ray, in metres: 1000 centimetres. */
 const HAIR_DISTANCE = 10
 
 /**
- * THE STRANDS' VOXELS ON A SKY RAY (`skyHairHit`, the reference's `TraverseHair`, taking the ray's scene hit `hitT`, -1 for none, and giving the nearer of it and the strands'): the ray, shortened to
- * the scene's hit or to `HAIR_DISTANCE`, is marched through the voxels of each macro group, its start moved by the bias of a voxel along the ray and by a random vector of the voxel's size,
- * the march ending where the hair count passes the threshold (`params.model.z`, a float's bits, `rayTracedSkyLightHairOcclusionThreshold`). The two random numbers come from the pixel's sequence of the frame (`params.model.y` = 1, the time-random jitter) or from
- * the pixel alone. The density and the stepping are `params.more.z` and `params.more.w`.
+ * THE STRANDS' VOXELS ON A SKY RAY: the ray, shortened to the scene's hit or to `HAIR_DISTANCE`, is marched through the voxels of each macro group, its start moved by the bias of a voxel along the ray and by a random vector of the voxel's size, the march ending
+ * where the hair count passes the threshold (`params.model.z`, a float's bits, `rayTracedSkyLightHairOcclusionThreshold`). The two random numbers come from the pixel's sequence of the frame (`params.model.y` = 1, the time-random jitter) or from the pixel alone.
+ * The density and the stepping are `params.more.z` and `params.more.w`.
  */
 const hairVoxelBlock = () => {
   const names = voxelNamesOf('sky')

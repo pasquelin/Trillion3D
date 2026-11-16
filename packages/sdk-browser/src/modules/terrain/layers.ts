@@ -3,8 +3,6 @@ import { checkedRegion, terrainRefusal, type TerrainRegion } from './grid.ts'
 import { MAX_TERRAIN_LAYERS } from '../../../../sdk-core/src/modules/terrain/terrainOptions.ts'
 import type { TerrainSamples } from './samples.ts'
 
-/** What a quad is made of for the physics, rays and contacts: the reference's physical material
- * of a layer info. */
 export type TerrainPhysicalMaterial = {
   /** Its name, which `surfaceAt` gives back at the point a ray or a contact met: a footstep's
    *  sound, a tyre's grip. */
@@ -20,9 +18,8 @@ export type TerrainPhysicalMaterial = {
 export type TerrainLayer = {
   /** Its name. */
   name: string
-  /** How the surface mixes it (the reference's `LB_WeightBlend`, `LB_HeightBlend`,
-   *  `LB_AlphaBlend`): by its weight, by its weight raised by its height, or over the others by
-   *  its weight. @defaultValue "weight" */
+  /** How the surface mixes it: by its weight, by its weight raised by its height, or over the
+   *  others by its weight. @defaultValue "weight" */
   blend?: 'weight' | 'height' | 'alpha'
   /** What its quads are made of where it dominates. Left out, the terrain's. */
   physicalMaterial?: TerrainPhysicalMaterial

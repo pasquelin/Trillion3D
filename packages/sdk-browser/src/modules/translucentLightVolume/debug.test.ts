@@ -12,7 +12,7 @@ import {
   debugGroupSide,
 } from '../../lighting/translucency/debugWgsl.ts'
 
-test('the debug settings default to the reference', () => {
+test('the debug settings carry their defaults', () => {
   const s = resolveSettings(TRANSLUCENT_LIGHT_VOLUME_RULES, {})
   assert.equal(s.translucentLightVolumeVisualize, false)
   assert.equal(s.translucentLightVolumeVisualizeRadiusScale, 2)

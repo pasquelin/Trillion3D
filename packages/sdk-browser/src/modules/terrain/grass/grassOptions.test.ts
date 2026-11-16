@@ -1,9 +1,5 @@
-// What a terrain's grass is told, checked before anything grows: the reference's grass variety's
-// defaults (: 400 copies a 100 m², a jittered grid, 100 m cull distances, every
-// weight, uniform scale 1, turned and aligned, shadowed), its layer by name or rank, and every field
-// out of its range or of another kind refused by name; a model that cannot be copied refused as
-// `object.instances` refuses it. Each write of heights, weights or holes counts one more on the
-// components it meets, what grown grass reads to grow again.
+// Each write of heights, weights or holes counts one more on the components it meets, what grown
+// grass reads to grow again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadedModel, meshLinks } from '../../../session/world/models/models.fixture.ts'
@@ -13,7 +9,7 @@ import { checkedGrass, type GrassVariety } from './grassOptions.ts'
 const LAYERS = [{ name: 'grass' }, { name: 'flowers' }]
 const refused = { code: 'INVALID_GRASS' }
 
-test('a variety takes the reference’s defaults, its grass its layer’s name and the world’s density', () => {
+test('a variety takes its defaults, its grass its layer’s name and the world’s density', () => {
   const { loaded } = loadedModel(meshLinks(1))
   const grass = checkedGrass({ layer: 'flowers', varieties: [{ model: loaded }] }, LAYERS)
   assert.deepEqual(

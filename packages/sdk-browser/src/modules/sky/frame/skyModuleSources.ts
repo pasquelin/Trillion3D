@@ -27,8 +27,8 @@ export interface SkyModuleExtras {
 
 /** The clouds' shadow maps' source: the clouds part, once its material is there, and the sky light
  *  where it affects the world (the sky occlusion map is its). The maps are those of the air's two
- *  lights that cast cloud shadows, the light of each index taking its own (`encodeCloudShadow`), as
- *  the reference makes one for each atmosphere light, each with its history. */
+ *  lights that cast cloud shadows, the light of each index taking its own (`encodeCloudShadow`),
+ *  each with its history. */
 export function cloudShadowSourceOf(
   sky: ResolvedSky | undefined,
   extras: Pick<SkyModuleExtras, 'material' | 'time'>,

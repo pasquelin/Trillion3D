@@ -1,9 +1,9 @@
 // The sky module's backdrop is the sky of the real-time capture's faces where the frame hands its
-// picture, as a sky material's mesh is Unreal's: drawn in the place of the atmosphere, its turn and
-// intensity in each face's block, the lower hemisphere and the clouds laid over it in the same pass;
-// the air where none is handed; the scene's sky meshes laid over it, as the image's sky pass draws
-// them over it; the capture waits for its program rather than draw the air in its place; and a
-// picture handed, moved or taken back owes the view the cube that shows it.
+// picture: drawn in the place of the atmosphere, its turn and intensity in each face's block, the
+// lower hemisphere and the clouds laid over it in the same pass; the air where none is handed; the
+// scene's sky meshes laid over it, as the image's sky pass draws them over it; the capture waits for
+// its program rather than draw the air in its place; and a picture handed, moved or taken back owes
+// the view the cube that shows it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'

@@ -5,11 +5,11 @@ import {
 } from '../../../geometry/cluster/shippedBytes.ts'
 
 /**
- * THE TWO CLOUD TEXTURES THAT ARE FILES: the layout pattern and the noise volume, the reference
- * material's own texture data, shipped beside this module. Each file is read once, when the clouds
- * part starts; a read that fails or a file of another size is an error, never replaced by a
- * generated texture. The host may supply the bytes — Node cannot follow a file URL with `fetch`: the
- * tests hand them the repository's files (`cloudTextureFiles.fixture.ts`).
+ * THE TWO CLOUD TEXTURES THAT ARE FILES: the layout pattern and the noise volume, shipped beside
+ * this module. Each file is read once, when the clouds part starts; a read that fails or a file of
+ * another size is an error, never replaced by a generated texture. The host may supply the bytes —
+ * Node cannot follow a file URL with `fetch`: the tests hand them the repository's files
+ * (`cloudTextureFiles.fixture.ts`).
  */
 
 /** The pattern's texels along a side. */

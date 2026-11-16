@@ -26,12 +26,11 @@ import {
 import { CAPTURE_CLOUD_SETUP, type CloudSetup } from './cloudModes.ts'
 
 /**
- * THE VIEW TRACING'S OPTIONAL INPUTS, each a static variation of its program as the reference
- * compiles them: the empty-space table, the sun's opaque shadow, the lamps, the sky light's
- * harmonics (a scene with no air), the clouds' shadow maps (the material's own shade read, not
- * marched). A variation the frame
- * does not ask for is not compiled and binds nothing, so the plain program is the one of
- * `traceWgsl.ts` alone; the ones asked for bind their inputs in group 2, in this order of numbers.
+ * THE VIEW TRACING'S OPTIONAL INPUTS, each a static variation of its program: the empty-space
+ * table, the sun's opaque shadow, the lamps, the sky light's harmonics (a scene with no air), the
+ * clouds' shadow maps (the material's own shade read, not marched). A variation the frame does not
+ * ask for is not compiled and binds nothing, so the plain program is the one of `traceWgsl.ts`
+ * alone; the ones asked for bind their inputs in group 2, in this order of numbers.
  */
 export const CLOUD_TRACE_EXTRA_GROUP = 2
 

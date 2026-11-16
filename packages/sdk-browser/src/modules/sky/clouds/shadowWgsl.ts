@@ -61,7 +61,7 @@ export const CLOUD_SHADOW_AIR: AirBindings = { air: 'read', frame: true }
  *
  * The textures of the material are read at the level of the sample's footprint on the map: how far
  * the sample moves for a texel to the right and one below, the neighbouring texels' rays taken at the
- * same step (`shadowFootprint`), as the quad of a pixel shader gives the reference its derivatives.
+ * same step (`shadowFootprint`).
  *
  * Lengths are centimetres; the shell is intersected in kilometres from the planet's centre.
  */
@@ -184,10 +184,10 @@ export const CLOUD_SHADOW_FILTER_BINDING = { source: 0, destination: 1 } as cons
  * map it reads: the four texels of the map above it are reduced to one.
  *
  * The depth of a texel is the SUM of the four depths, less the mean of their distances from that
- * sum, as the reference does it: a sum, not a mean, so four equal depths d give 4d less 3d, which
- * is d, and unequal ones a value no mean-based filter gives. The mean extinction and the optical
- * depth are the means of the four. A texel reads the four of the larger map under it; the
- * smaller map is cut to a whole half, so none is read past its edge.
+ * sum: a sum, not a mean, so four equal depths d give 4d less 3d, which is d, and unequal ones a
+ * value no mean-based filter gives. The mean extinction and the optical depth are the means of
+ * the four. A texel reads the four of the larger map under it; the smaller map is cut to a whole
+ * half, so none is read past its edge.
  */
 export const CLOUD_SHADOW_FILTER_PROGRAM = wgslProgram(
   `

@@ -1,9 +1,8 @@
-// One piece of a terrain's grass grown as the reference's grass builder grows it
-//: its cells counted from the density (copies per 100 m², subsections past
-// 65 536 copies), each cell's point jittered by two numbers of the piece's, kept
-// where the layer's bilinear weight is not below the third, then each kept copy scaled, turned and
-// given its random in that order; the height on the triangle of its quad, the up along its normal,
-// none over a hole, the points of a Halton sequence when the grid is off.
+// One piece of a terrain's grass grown: its cells counted from the density (copies per 100 m²,
+//subsections past 65 536 copies), each cell's point jittered by two numbers of the piece's, kept
+//where the layer's bilinear weight is not below the third, then each kept copy scaled, turned and
+//given its random in that order; the height on the triangle of its quad, the up along its normal,
+//none over a hole, the points of a Halton sequence when the grid is off.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgFractions } from '../../../../../math/src/sequence/random.ts'
@@ -27,7 +26,6 @@ function field(
   return data
 }
 
-/** A variety of the reference's defaults, `overrides` over them; its model unread here. */
 const variety = (overrides: Partial<CheckedVariety> = {}): CheckedVariety => ({
   ...{ model: undefined as never, density: 400, useGrid: true, placementJitter: 1 },
   ...{ startCullDistance: 100, endCullDistance: 100, allowedDensityRange: [0, 1] },
@@ -59,7 +57,7 @@ const column = (matrices: Float32Array, k: number, c: number) => [
 const near = (a: readonly number[], b: readonly number[], tolerance = 1e-5) =>
   a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < tolerance)
 
-test('the cells a side are the reference’s count of the density, cut into subsections past 65 536', () => {
+test('the cells a side are the count of the density, cut into subsections past 65 536', () => {
   // 64 m a side at 400 a 100 m²: √(4096 · 4) = 128 a side, one piece.
   assert.deepEqual(pieceCells(64, 400), { cells: 128, subsections: 1 })
   // 256 m: 512 a side, two subsections a side of 256.
@@ -90,8 +88,8 @@ test('each cell draws its jitter, then its keep; each kept copy its scale, its a
     points.forEach(([x, z], k) => {
       const s = v === drawn ? 0.5 + next() : 2,
         angle = next() * 2 * Math.PI
-      next() // its random, drawn as the reference draws it: once for `SetInstance`'s argument,
-      next() // and once more within it
+      next()
+      next()
       assert.ok(near(column(matrices, k, 3), [x, 0, z]), `copy ${k} at its point`)
       assert.ok(near(column(matrices, k, 0), [Math.cos(angle) * s, 0, -Math.sin(angle) * s]))
       assert.ok(near(column(matrices, k, 1), [0, s, 0]), 'level ground: its up straight')
@@ -100,7 +98,7 @@ test('each cell draws its jitter, then its keep; each kept copy its scale, its a
   }
 })
 
-test('a cell whose weight is out of the range draws no number to keep it, as the reference’s', () => {
+test('a cell whose weight is out of the range draws no number to keep it', () => {
   // Unpainted below x 8: the first column's cells, at x 4, weigh nothing and draw their jitter
   // alone, two numbers each; the second column's three each.
   const half = field(undefined, (i) => (i >= 8 ? 255 : 0))
@@ -203,7 +201,6 @@ test('no copy stands over a hole', () => {
 })
 
 test('off the grid the copies stand at the Halton points from the piece’s base index', () => {
-  /** The reference's Halton point along one axis: `index`'s digits in `base` mirrored. */
   const halton = (index: number, base: number) =>
     [...index.toString(base)].reduceRight(
       (sum, digit, k, all) => sum + Number(digit) / base ** (all.length - k),

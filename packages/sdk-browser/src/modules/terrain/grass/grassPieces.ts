@@ -6,9 +6,6 @@ import type { TerrainState } from '../state.ts'
 import type { CheckedGrass } from './grassOptions.ts'
 import { pieceCells, type GrassPiece } from './grassBuild.ts'
 
-/** The reference's guard bands: a variety's copies grown within 1.3 times its end cull distance of
- *  an eye, let go past 1.4 times (`grass.GuardBandMultiplier`, `grass.GuardBandDiscardMultiplier`):
- *  between the two, as they are. */
 export const GROW_BAND = 1.3,
   DISCARD_BAND = 1.4
 
@@ -82,15 +79,15 @@ export type GrassField = {
   readonly reach: number
 }
 
-/** The seed of a piece, as the reference seeds a grass component: its grass's name, its component's
- *  place, its subsection's and its variety's rank, lower case, hashed; never 0. */
+/** The seed of a piece: its grass's name, its component's place, its subsection's and its variety's
+ *  rank, lower case, hashed; never 0. */
 const seedOf = (name: string, ...place: number[]) =>
   fnv1a([name, ...place].join('_').toLowerCase()) | 0 || 1
 
 /** The pieces of `grass` on `data` at `density` (the world's grass density, 1 for none): each
  *  component's, variety by variety, subsection by subsection — x, then z —, each piece's Halton
- *  points following the previous piece's of its component, as the reference's base index counts
- *  them. A variety with no end cull distance, or no density, has none. */
+ *  points following the previous piece's of its component. A variety with no end cull distance,
+ *  or no density, has none. */
 export function piecesOf(data: TerrainSamples, grass: CheckedGrass, density: number) {
   const { grain, quad, componentsX, componentsZ } = data.grid,
     metres = grain * quad
@@ -105,7 +102,7 @@ export function piecesOf(data: TerrainSamples, grass: CheckedGrass, density: num
         if (!layout) return
         const { cells, subsections } = layout,
           extent = metres / subsections,
-          // A grid variety leaves the Halton points to the next, as the reference's base index.
+          // A grid variety leaves the Halton points to the next.
           points = grass.varieties[variety].useGrid ? 0 : cells * cells
         for (let sx = 0; sx < subsections; sx++)
           for (let sz = 0; sz < subsections; sz++, halton += points)

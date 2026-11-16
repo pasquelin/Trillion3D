@@ -5,16 +5,15 @@ import {
 import { sameHeld, type Held, type SkyLightInputs } from './captureInputs.ts'
 
 /**
- * WHEN A CAPTURED SCENE IS CAPTURED. Pure: it decides, `captureScene.ts` draws. A capture is
- * asked — the light is dirty — when it is created, when the light first captures a scene, when its
- * cube or the angle of its cube changes, when its real-time capture is switched, when its cube is
- * made again, when its lower hemisphere's colour or coverage changes, when the backdrop the scene
- * shows takes another picture, and when the host asks for one (`recapture`). A change of the
- * light's colour, of its intensity, of its lower hemisphere's flag, of its distance threshold or of
- * its emissive flag, the light's moving, and the backdrop's turn, intensity or writes (a film's
- * frames, `writeRows`) ask for none: they show at the next capture, as Unreal dirties a captured
- * scene only by the light's own setters (`SetCubemap`, `SetSourceCubemapAngle`). A light that does
- * not affect the world is not captured, nor is a static one, which is baked.
+ * WHEN A CAPTURED SCENE IS CAPTURED. Pure: it decides, `captureScene.ts` draws. A capture is asked
+ * — the light is dirty — when it is created, when the light first captures a scene, when its cube
+ * or the angle of its cube changes, when its real-time capture is switched, when its cube is made
+ * again, when its lower hemisphere's colour or coverage changes, when the backdrop the scene shows
+ * takes another picture, and when the host asks for one (`recapture`). A change of the light's
+ * colour, of its intensity, of its lower hemisphere's flag, of its distance threshold or of its
+ * emissive flag, the light's moving, and the backdrop's turn, intensity or writes (a film's frames,
+ * `writeRows`) ask for none: they show at the next capture. A light that does not affect the world
+ * is not captured, nor is a static one, which is baked.
  */
 export interface SceneCaptureState {
   /** What the last look found: a different one asks a capture. */
