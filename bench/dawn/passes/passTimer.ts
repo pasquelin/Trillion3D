@@ -9,9 +9,10 @@ import {
   createSlotMemory,
   type Stale,
 } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/slotMemory.ts'
-import { readPasses, type FrameGpu, type NotWhole, type TimedPass } from './passSpans.ts'
+import type { FrameGpu, NotWhole, PassWork, TimedPass } from '../capture/frameGpu.ts'
+import { readPasses } from './passSpans.ts'
 import { attachmentBytes } from './passSizes.ts'
-import { emptyWork, type PassWork } from './passWorkHooks.ts'
+import { emptyWork } from './passWorkHooks.ts'
 
 /** Timestamps of one frame: two per pass. */
 const CAPACITY = 4096

@@ -3,12 +3,12 @@
 // (a), the global field's records of the root's placements (b) and the probe of the field and
 // the cards along its face (c, d: `vanPoseProbe.ts`). Nothing is written to the engine's
 // resources; every call is encoded in one validation scope, its error said in the report, never
-// raised, and uncounted (`BenchGpu.quiet`).
+// raised, and uncounted (`CaptureGpu.quiet`).
 import { fromF64Words } from '../../../packages/math/src/float/bits.ts'
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import {
   encodeProbe,
   PROBE_BYTES,
@@ -74,7 +74,7 @@ function objectBuffers(rt: WebgpuPagesRuntime) {
 /** Reads `ask` back from what the frame left on the device, in one submit after the frame's
  *  work. */
 export async function readPoseGpu(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   engine: Engine,
   rt: WebgpuPagesRuntime,
   probe: Probe,

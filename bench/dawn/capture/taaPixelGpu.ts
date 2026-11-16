@@ -4,7 +4,7 @@
 // group 0 (`getBindGroupLayout`) and a group of its own; dispatched after the image, over the groups
 // the engine bound for its last dispatch of each (`taaPixelCapture.ts`), in one submit, uncounted.
 // Neither program stores to a texture of the engine: each stops at its last cut before its stores.
-import type { BenchGpu } from '../machine/device.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import { taaDispatches, type TaaDispatch, type TaaKind } from './taaPixelCapture.ts'
 import {
   OWN_GROUP,
@@ -94,7 +94,7 @@ function pipelineOf(kind: TaaKind): { dispatch: TaaDispatch; made: Made } | stri
 /** Reads the display pixel `pixel` of a canvas `canvas` (its size), from what the image left, in one submit after its work,
  *  uncounted: encoded and submitted before it returns, ahead of the next frame, its words landing after. */
 export async function readTaa(
-  io: { gpu: BenchGpu; device: GPUDevice },
+  io: { gpu: CaptureGpu; device: GPUDevice },
   pixel: readonly number[],
   canvas: readonly number[],
 ): Promise<TaaWords> {
