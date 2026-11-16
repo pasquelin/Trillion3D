@@ -9,10 +9,7 @@ import { blueNoiseTextures } from '../../gpu/noise/blueNoiseTextures.ts'
 import { pipelinesCompiling, pipelinesSettled } from './compileLedger.ts'
 import { encodeProbeImage, probesRuntime, screenProbeWords } from './screenProbesRuntime.fixture.ts'
 import { closureTilesOf, encodeClosureTiles } from '../../visibility/closureTiles/closureTiles.ts'
-import {
-  placeScreenProbes,
-  traceScreenProbes,
-} from '../../modules/bounce/kit.fixture.ts'
+import { placeScreenProbes, traceScreenProbes } from '../../modules/bounce/kit.fixture.ts'
 
 /** The words the lighting is told are 32-bit floats: the setting's default foliage strength, as one holds it. */
 const FOLIAGE_STRENGTH = Math.fround(0.7)
