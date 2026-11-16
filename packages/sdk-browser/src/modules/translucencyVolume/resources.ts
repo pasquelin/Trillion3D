@@ -124,7 +124,7 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
   )
   const held = createHeldTextures<ReturnType<typeof volumeTextures>>(device)
   const { markStandIn, markView, listStandIn } = createMarkStandIns(device)
-  let ranks: GPUBuffer | undefined
+  const ranks = createRanks(device)
   return {
     frame,
     inject,
@@ -148,15 +148,7 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
       return clearVolumeView(device)
     },
     /** The buffer of ranks, at least `words` long: grown (the old one retired) where it is not. */
-    ranksOf(words: number) {
-      return (ranks = sizedBuffer(
-        device,
-        ranks,
-        Math.max(words, 64) * 4,
-        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        'Trillion3D translucency volume lights',
-      ))
-    },
+    ranksOf: ranks.of,
     release: held.release,
     /** The textures of `dim` cells a side, with the temporal filter's where `temporal` and the blur's where it makes the volume
      *  (`madeByBlur`): the held ones where they are those, else new ones — none where the device's budget refuses them. */
@@ -171,6 +163,27 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
       markStandIn.destroy()
       listStandIn.destroy()
       frame.buffer.destroy()
+      ranks.dispose()
+    },
+  }
+}
+
+/** The list of ranks the lights of the cascades are named in (`createTranslucencyResources`): one
+ *  buffer, grown where a frame names more, the old one retired. */
+function createRanks(device: GPUDevice) {
+  let ranks: GPUBuffer | undefined
+  return {
+    /** The buffer, at least `words` long. */
+    of(words: number) {
+      return (ranks = sizedBuffer(
+        device,
+        ranks,
+        Math.max(words, 64) * 4,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        'Trillion3D translucency volume lights',
+      ))
+    },
+    dispose() {
       if (ranks) retire(device, ranks)
     },
   }
