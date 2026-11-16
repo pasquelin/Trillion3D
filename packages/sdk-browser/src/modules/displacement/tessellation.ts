@@ -48,9 +48,10 @@ const RESUME_DISPATCHES = 2
 /** What a pass that tests no previous pyramid writes for its matrix. */
 const ZERO_MATRIX = new Float32Array(16)
 const NO_VIEW = [0, 0]
-/** A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a frame with
- *  no kept pyramid (`shadowSide`); the first value of every sight record. */
-const NO_SIGHT: Readonly<TessellationSight> = {
+/** @internal A chain that tests no pyramid: the cut in one pass, and the shadow maps' chain of a
+ *  frame with no kept pyramid (`shadowSide`); the first value of every sight record, and what the
+ *  uniform's fixture writes where a test names none (`uniform.fixture.ts`). */
+export const NO_SIGHT: Readonly<TessellationSight> = {
   mode: OCCLUSION_NONE,
   prevViewProj: ZERO_MATRIX,
   depthMap: NO_VIEW,
