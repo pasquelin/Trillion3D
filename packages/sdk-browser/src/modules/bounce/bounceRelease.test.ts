@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWebgpuBounceState } from '../../frame/backend/state/bounce.ts'
 import { createScreenProbeStore } from '../../lighting/bounce/screen/store.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { releaseBounce } from './release.ts'
 
 /** A session of one view and no device, its bounce state asked and holding the screen probes' store. */
@@ -55,4 +56,20 @@ test("the stop forgets a refused rig, tried again at the module's start; the hos
   bounce.reason = 'the bounce is switched off; create the explorer with bounce: true'
   releaseBounce(rt)
   assert.match(bounce.reason ?? '', /switched off/)
+})
+
+test('the stop lets the stand-ins go, destroyed, each made anew at its next ask, and what the groups named of the last image', () => {
+  const { rt, screen } = stoppedSession()
+  const gpu = fakeDevice()
+  const vectors = screen.noVectors(gpu.device)
+  screen.noPoses(gpu.device)
+  screen.noCache(gpu.device, 'r32uint')
+  screen.inputs = {} as never
+  const standIn = (made: { label?: string }) => !!made.label?.startsWith('Trillion3D empty')
+  const made = [...gpu.textures, ...gpu.buffers].filter(standIn).length
+  assert.ok(made > 0, 'stand-ins made')
+  assert.equal(releaseBounce(rt), true, 'it held some')
+  assert.equal(gpu.destroyed.filter(standIn).length, made, 'each destroyed once')
+  assert.equal(screen.inputs, undefined)
+  assert.notEqual(screen.noVectors(gpu.device), vectors, 'made anew at the next ask')
 })
