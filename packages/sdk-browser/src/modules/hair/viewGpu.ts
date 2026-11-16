@@ -83,10 +83,10 @@ export interface HairVisibilityView {
   readonly shadow: HairShadowSource
 }
 
-/** THE STRANDS AS THE SHADOW MAPS READ THEM, one record for the page marking and the projection, as the
- *  reference binds one block of the strands' view to both: the depth of the nearest strand of each pixel
- *  (0 for none) and the tiles with strands — the counts of the lists (also a uniform), the list of all
- *  of them, and the dispatch arguments over the lists (`HAIR_ALL_TILES_DISPATCH` that over it). */
+/** THE STRANDS AS THE SHADOW MAPS READ THEM, one record for the page marking and the projection: the
+ *  depth of the nearest strand of each pixel (0 for none) and the tiles with strands — the counts of the
+ *  lists (also a uniform), the list of all of them, and the dispatch arguments over the lists
+ *  (`HAIR_ALL_TILES_DISPATCH` that over it). */
 export interface HairShadowSource {
   readonly hairDepth: GPUTextureView
   readonly counts: GPUBuffer

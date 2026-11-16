@@ -36,10 +36,9 @@ export const HAIR_LIGHT_NO_SLOT = 0xffffffff
 
 const G = HAIR_LIGHT_GROUP
 
-/** The transmittance of the strands toward light `rank` along `L`, read from the mask of the sample and the
- *  light (`transmittance[(slot % perBatch) * samples + sample]`, the reference's index within the batch of lights the pass lights), replacing the neutral one the shading model
- *  holds (`hairTransmittanceFor`, weak there). The sample's colour, roughness and fibre direction are the pass's
- *  (`hairSampleState`); a light with no slot, or a sample the light has no mask for, is the empty mask. */
+/** The transmittance of the strands toward light `rank` along `L`, read from the mask of the sample and the light, replacing the neutral one the shading model holds
+ *  (`hairTransmittanceFor`, weak there). The sample's colour, roughness and fibre direction are the pass's (`hairSampleState`); a light with no slot, or a sample the light has
+ *  no mask for, is the empty mask. */
 const hairTransmittanceForWgsl = (sampled: boolean) =>
   wgslFn(
     'hairTransmittanceFor',
@@ -160,17 +159,15 @@ ${channelless ? '' : ' surfaceChannels=strand.channels;\n'}
 `
 
 /**
- * THE LIGHT OF THE STRANDS' SAMPLES: for each compacted sample (a pixel of a square grid that holds them
- * in order, as the reference lays them out: its side is the square root of their count, rounded up, the
- * triangle drawn over that grid only), the lights of the sample's cell of the light grid (`sliceLighting`,
- * the engine's one light loop, every light, the suns too) light a pixel the strands make: its point the
- * sample's depth carried into the world, its normal the fibre's direction, its model the hair's
- * (`setPixelModel`) with the sample's colour, roughness, specular and scatter, its light groups the
+ * THE LIGHT OF THE STRANDS' SAMPLES: for each compacted sample, the lights of the sample's cell of the light
+ * grid (`sliceLighting`, the engine's one light loop, every light, the suns too) light a pixel the strands
+ * make: its point the sample's depth carried into the world, its normal the fibre's direction, its model the
+ * hair's (`setPixelModel`) with the sample's colour, roughness, specular and scatter, its light groups the
  * sample's, its shadows read at the sample's screen pixel in the strands' own masks (group 0 binds them where
  * the opaque program binds its masks: `HAIR_LIGHT_BINDINGS`), and the transmittance toward each light the
- * mask buffers of the voxels or the deep shadows hold (`hairTransmittanceFor`). The result, multiplied by
- * the sample's coverage and by the exposure (`lightOut`), is the pixel's rgb; its alpha the coverage. Lit
- * with the occlusion of the screen set to 1: the strands' own occlusion is the transmittance's.
+ * mask buffers of the voxels or the deep shadows hold (`hairTransmittanceFor`). The result, multiplied by the
+ * sample's coverage and by the exposure (`lightOut`), is the pixel's rgb; its alpha the coverage. Lit with
+ * the occlusion of the screen set to 1: the strands' own occlusion is the transmittance's.
  *
  * Reads, in group 1: the samples (`nodeCoord`, `nodeData`, `nodeCounter`), the masks (`transmittance`, a light's
  * block after another, a sample a word) and the slot of each light's block (`slots`, by rank), the parameters
@@ -210,12 +207,7 @@ export const hairLightPassWgsl = (key: ContractKey, sampled = false) => {
 }
 
 /**
- * THE SKY LIGHT OF THE STRANDS' SAMPLES, the reference's default integration (the spherical harmonics one): the
- * sample read as the light pass reads it (`sampleStatements`), the environment's diffuse light (`environmentLighting`,
- * the sky light's, the ambient cube's with `cubed`) taken for the fibre's direction as the normal and weighed by
- * the hair's response to the light from the direction it is seen along (the model's `modelEnvironment`, which
- * `setPixelModel` set), under no occlusion. The result times the coverage and the exposure is the pixel's rgb,
- * its alpha the coverage. Group 0 is the lit program's indirect group. A sample that scatters the scene's light
+ * The result times the coverage and the exposure is the pixel's rgb, its alpha the coverage. Group 0 is the lit program's indirect group. A sample that scatters the scene's light
  * (`HAIR_FLAG.scatterSceneLight`) takes the lit image instead (`hairParams.scatter`, `hairScatterSceneLighting`), none of the sky's. `hairParams.environment` says where its light comes
  * from: 0 the sky light's, 1 the grid of the environment kernels (`hairEnvKernel`), 2 the sky light's with the baked light volume's static light (`hairStaticLightWgsl`) added.
  */

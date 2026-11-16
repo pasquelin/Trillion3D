@@ -50,16 +50,14 @@ export interface GuideHandle {
 }
 
 /** Where a guide is drawn: in the scene, hidden by what stands in front of it, or in the
- *  foreground — over the whole image, as Unreal draws its editor's gizmos (`SDPG_Foreground`) —,
- *  the guides of the foreground hiding one another only; by every view of the world, or only by
- *  those that look through one camera. */
+ *  foreground — over the whole image —, the guides of the foreground hiding one another only; by
+ *  every view of the world, or only by those that look through one camera. */
 interface GuideLayer {
   /** Over the whole image, hidden by no part of the scene. @defaultValue false */
   foreground?: boolean
   /** The camera of the only views that draw it — the world's own for its main view, a view's
-   *  (`world.addView`) for that view —, as Unreal's viewport draws its own widget: what is sized or
-   *  turned for one view, a gizmo's handles (`controls.transform`). Every view of the world draws
-   *  it when unset. */
+   *  (`world.addView`) for that view —: what is sized or turned for one view, a gizmo's handles
+   *  (`controls.transform`). Every view of the world draws it when unset. */
   camera?: Camera
 }
 /** Line segments to draw. */

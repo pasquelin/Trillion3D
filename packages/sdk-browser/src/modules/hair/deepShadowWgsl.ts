@@ -359,14 +359,12 @@ fn sampleSoft(position:vec3f,atlas:f32,bias:f32,layers:vec4f,apertureDegrees:f32
 )
 
 /**
- * THE TRANSMITTANCE OF EACH COMPACTED SAMPLE TOWARD A LIGHT, from its deep shadow: a thread a stored sample;
- * the sample's macro group names the slot (`slots`, one for each group of this light), the sample's place in
- * the world (the visibility's pixel centre at its depth) is carried into the slot's view, into the atlas's texels
- * by the tile's scale and bias, and the hair count is read by the kernel `kernelType` (0 and 4 none: a count of
- * nothing, 1 the 2x2 filter, 2 the wide one, 3 the soft one), less a bias of the first layer's depth times
- * `depthBiasScale`, times `densityScale`; the visibility is 1. A sample whose light groups the light
- * does not share gets nothing (the reference first leaves out a pixel the opaque surfaces' shadow of the light
- * wholly took; that light is nil at the sample whatever the mask, so the test is not made). The word is the voxel transmittance's (`packMask`).
+ * THE TRANSMITTANCE OF EACH COMPACTED SAMPLE TOWARD A LIGHT, from its deep shadow: a thread a stored sample; the sample's macro group names the
+ * slot (`slots`, one for each group of this light), the sample's place in the world (the visibility's pixel centre at its depth) is carried
+ * into the slot's view, into the atlas's texels by the tile's scale and bias, and the hair count is read by the kernel `kernelType` (0 and 4
+ * none: a count of nothing, 1 the 2x2 filter, 2 the wide one, 3 the soft one), less a bias of the first layer's depth times `depthBiasScale`,
+ * times `densityScale`; the visibility is 1. A sample whose light groups the light does not share gets nothing. The word is the voxel
+ * transmittance's (`packMask`).
  */
 export const DEEP_SHADOW_MASK_WGSL = wgslProgram(
   `struct DeepViewInfo{toClipScaledBiased:mat4x4f,toClip:mat4x4f,atlasScaleBias:vec4f,viewForward:vec3f,minRadius:f32}

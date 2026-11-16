@@ -17,11 +17,11 @@ export const HAIR_LUT_FORMAT: GPUTextureFormat = 'rgba16float'
  * THE TABLE OF THE FIBRE'S AVERAGE SCATTERING, a texel for each angle of the light along the fibre (the sine, x),
  * roughness (y) and absorption (z, a perceptual one, the square root of the absorption the strand holds): the
  * hair BSDF (`HAIR_BSDF_WGSL`) of a fibre of that colour seen from that angle, integrated over the sphere of
- * lights by a stratified sampling (the R2 sequence for the jitter), the half of the sphere the eye is on
- * (x of the light positive: the back, where R and TRT lie) apart from the other (the front, where TT lies),
- * each averaged and halved: x holds the front, y the back. The material is the table's own (no diffuse, a
- * specular of 0.5, the backlit whole) and the components R, TT and TRT with the separable R and the BSDF not
- * clamped. `sampleScale` multiplies the samples of an axis (the reference's 1).
+ * lights by a stratified sampling (the R2 sequence for the jitter), the half of the sphere the eye is on (x of
+ * the light positive: the back, where R and TRT lie) apart from the other (the front, where TT lies), each
+ * averaged and halved: x holds the front, y the back. The material is the table's own (no diffuse, a specular of
+ * 0.5, the backlit whole) and the components R, TT and TRT with the separable R and the BSDF not clamped.
+ * `sampleScale` multiplies the samples of an axis.
  */
 export const HAIR_LUT_WGSL = wgslProgram(
   `struct LutParams{angles:u32,roughnesses:u32,absorptions:u32,sampleScale:u32}

@@ -127,7 +127,7 @@ function createHandleFit(host: TransformHost, parts: Parts, state: TransformStat
       const pose = { position: at.clone(), quaternion: turn.clone(), scale: object!.scale.clone() }
       const up = new Vector3(0, 1, 0).applyQuaternion(host.camera.getWorldQuaternion(still.clone()))
       // Toward the object, whatever point was pressed: an outer ring pressed far from the centre
-      // turns about the view's axis through the object, as Unreal's and three.js's do.
+      // turns about the view's axis through the object.js's do.
       const view = viewToward(host.camera, at)
       return { ...pose, mode, handle, space, from, view, up, reach: root.scale.x }
     },

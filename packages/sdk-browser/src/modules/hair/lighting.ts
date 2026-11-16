@@ -595,12 +595,11 @@ function encodeSampledDraws(
 }
 
 /**
- * THE STRANDS LIT, once the surfaces are: the transmittance toward each light that casts a shadow through the strands (the
- * deep shadow of a light that draws one, else the voxels), a mask a sample; then the light of every compacted sample on a
- * square grid, the lights of its cell and then the sky's. The masks of a batch of lights, as many as one buffer binding holds,
- * are lit by a pass, the next batch by the next, added to it, as the reference lights each shadowed light by a pass of its own.
- * The strands are laid on the image later (`composeHairStrands`). Nothing is drawn while the image holds no strands, the table of
- * the fibre is not made or a pipeline compiles (the frames wait for it).
+ * THE STRANDS LIT, once the surfaces are: the transmittance toward each light that casts a shadow through the strands (the deep
+ * shadow of a light that draws one, else the voxels), a mask a sample; then the light of every compacted sample on a square grid,
+ * the lights of its cell and then the sky's. The masks of a batch of lights, as many as one buffer binding holds, are lit by a
+ * pass, the next batch by the next, added to it. The strands are laid on the image later (`composeHairStrands`). Nothing is drawn
+ * while the image holds no strands, the table of the fibre is not made or a pipeline compiles (the frames wait for it).
  */
 export function encodeHairLighting(
   rt: WebgpuPagesRuntime,
@@ -641,9 +640,6 @@ export function encodeHairLighting(
   set.lit = true
 }
 
-/** Where the strands are laid on the image (`hairStrandsComposition`): before the transparents are drawn, or — the reference's
- *  default and the other two of its choices, which our separate translucency, composed after the depth of field, makes one —
- *  after the standard ones. */
 type HairCompositionPlace = 'beforeTranslucent' | 'afterTranslucent'
 
 const PLACES: Record<string, HairCompositionPlace> = {
@@ -741,7 +737,7 @@ export function composeHairStrands(
 
 /** The lights whose transmittance is traced, the frame's lights in the order the deep shadows took them (`deepShadowLights`): a
  *  light that drew a deep shadow takes its mask from it, another from the voxels where there are some; the lights that cast a
- *  shadow alone, as the reference makes a mask for the shadowed lights alone. */
+ *  shadow alone. */
 function tracedLights(
   rt: WebgpuPagesRuntime,
   cam: EngineCamera,

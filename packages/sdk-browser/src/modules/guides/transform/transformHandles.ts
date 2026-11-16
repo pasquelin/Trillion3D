@@ -10,9 +10,6 @@ import { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { TransformHandle, TransformMode } from './transformMath.ts'
 import { transformLook, type TransformLook, type TransformStyle } from './transformStyle.ts'
 
-/** The axis colours of the `helper.axes` marks, and the plane handles' in the colour of the axis
- *  they face; the centre is white, the outer ring Unreal's screen axis colour, the active handle
- *  yellow. */
 const COLOURS = {
   x: 0xff0000,
   y: 0x00ff00,

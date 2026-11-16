@@ -5,7 +5,7 @@ import { MAX_MACRO_GROUPS } from './macroGroups.ts'
 /**
  * The numbers of the hair strands' virtual voxels: a sparse volume of pages of voxels, one page index
  * a macro group, in which every segment of a strand adds its share of coverage to the voxels it
- * crosses. Lengths are in metres, the reference's centimetres over a hundred.
+ * crosses. Lengths are in metres.
  */
 
 /** The greatest voxel, in metres (a voxel's width is stored on eleven bits of this range). */
@@ -37,9 +37,7 @@ export const HAIR_VOXEL_MAX_RASTER_COUNT = 32
 export const roundVoxelSize = (size: number) =>
   Math.round(size * VOXEL_SIZE_STEPS) / VOXEL_SIZE_STEPS
 
-/** The width of a page's side in voxels: a power of two from 8 to 256, the `requested` rounded up. The
- *  reference accepts 2 and 4 too, but its levels' pass (`hairVoxelMip`) counts the levels down by three and
- *  never ends on a page of fewer than 8 voxels: a page that small is held to 8 here. */
+/** The width of a page's side in voxels: a power of two from 8 to 256, the `requested` rounded up. */
 export const voxelPageResolution = (requested: number) =>
   nextPow2(clamp(Math.round(requested), 8, 256))
 
@@ -60,9 +58,8 @@ export function voxelPageStride(pageResolution: number) {
 
 /**
  * The pages a volume of `perDim` pages a side holds, cubed, held to what a storage binding of `limit`
- * bytes holds of pages of `pageResolution` voxels with their levels (the reference's volume is a
- * texture, which no binding limit cuts): an adaptive allocation makes the voxels larger where the pages
- * run out.
+ * bytes holds of pages of `pageResolution` voxels with their levels: an adaptive allocation makes the
+ * voxels larger where the pages run out.
  */
 export function voxelPageCount(perDim: number, pageResolution: number, limit: number) {
   const wanted = Math.max(1, Math.round(perDim)) ** 3

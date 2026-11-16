@@ -17,7 +17,6 @@ export interface HairRasterSettings {
   numRasterizersNaive: number
 }
 
-/** The settings a project that sets none has: the reference's. */
 export const HAIR_RASTER_DEFAULTS: HairRasterSettings = {
   naive: RULES.hairVisibilityNaiveRaster.default,
   tileCompaction: RULES.hairVisibilityTileCompaction.default,
@@ -117,7 +116,7 @@ export function sameRasterPlan(a: HairRasterPlan, b: HairRasterPlan) {
 export const clampInt = (value: number, least: number, most: number) =>
   clamp(Math.floor(value), least, most)
 
-/** The most tiles the raster may keep, and the most groups of each pass (the reference's bounds). */
+/** The most tiles the raster may keep, and the most groups of each pass. */
 export const HAIR_RASTER_BOUNDS = {
   tileSize: [8, 32],
   maxTiles: [1024, 262144],
@@ -180,7 +179,7 @@ export function hairRasterGeometry(
   into: HeldRasterGeometry = blankRasterGeometry(),
 ): HairRasterGeometry {
   const B = HAIR_RASTER_BOUNDS
-  // The tiles are squares of a power of two: the reference runs only the one size, the groups of threads cover any up to 32 by 32.
+  // The tiles are squares of a power of two: the groups of threads cover any up to 32 by 32.
   const shift = Math.floor(Math.log2(clampInt(settings.tileSize, B.tileSize[0], B.tileSize[1])))
   const tileSize = 2 ** shift
   const cellsX = ceilDiv(size[0], tileSize),

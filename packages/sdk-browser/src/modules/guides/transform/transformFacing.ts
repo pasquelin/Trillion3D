@@ -48,8 +48,7 @@ function eyeOf(camera: Camera, parts: Parts) {
  * Turns `part` toward the eye (`eye`, the handles' frame) and says whether it is drawn, as three.js
  * turns its rotate handles each frame: a ring of the screen faces the camera, always drawn; a half
  * ring turns about its axis until its middle faces the eye, drawn unless the view looks down that
- * axis — then the whole ring is drawn in its stead, as Unreal draws a full ring in an orthographic
- * view that faces it.
+ * axis — then the whole ring is drawn in its stead.
  */
 function faceEye(part: TransformPart, camera: Camera, parts: Parts) {
   const { mesh, facing, axis } = part
@@ -69,8 +68,7 @@ function faceEye(part: TransformPart, camera: Camera, parts: Parts) {
 
 /**
  * Shows, turns and hides the parts of `mode` as `camera` sees them. In an orthographic view the
- * parts seen end on or edge on are hidden, as Unreal does not draw the axis of its widget that
- * points at the camera (`ShouldDrawAxis`): an arrow, shaft or cube along an axis that points at
+ * parts seen end on or edge on are hidden: an arrow, shaft or cube along an axis that points at
  * the camera, a ring or square around an axis lying across the view; a perspective view shows them
  * all. A part that turns with the view (`TransformPart.facing`) is turned toward the eye
  * (`faceEye`). Only the parts of `mode`, the one drawn, are read. Returns whether a part of the

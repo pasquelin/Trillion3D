@@ -9,13 +9,12 @@ import type { TransformHandle } from './transformMath.ts'
 /**
  * THE HANDLE UNDER THE POINTER, picked by the guides' own pick (`pickGuides`) as any caller picks
  * a guide, on the control's guides alone (`own`: the handles of the mode drawn, and each part that
- * turns with the view, as `transformCode.ts` draws them in the foreground) — as Unreal's editor
- * picks its widget before the world (`HWidgetAxis`, at `HPP_UI` above `HPP_World`) —, the part
- * whose mesh drew the piece met naming the handle. The ray against the faces of the shown parts
- * and the lines (`stemWidth`) as wide as they are drawn, the nearest met winning, whatever of the
- * world stands in front; met by none, the handle nearest the pointer within `tolerance` CSS pixels
- * of the view (`PickView`). A handle not drawn — no object held, no room under the guides'
- * ceiling — is not taken. Synchronous, on the CPU.
+ * turns with the view, as `transformCode.ts` draws them in the foreground) —, the part whose mesh
+ * drew the piece met naming the handle. The ray against the faces of the shown parts and the lines
+ * (`stemWidth`) as wide as they are drawn, the nearest met winning, whatever of the world stands
+ * in front; met by none, the handle nearest the pointer within `tolerance` CSS pixels of the view
+ * (`PickView`). A handle not drawn — no object held, no room under the guides' ceiling — is not
+ * taken. Synchronous, on the CPU.
  */
 export function createHandlePick(
   guides: Guides,

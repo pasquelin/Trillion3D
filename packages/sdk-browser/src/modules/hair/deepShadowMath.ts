@@ -11,7 +11,6 @@ import type { BoxSphere } from './boxSphere.ts'
 export const HAIR_DEEP_SHADOW_MAX_SLOTS = 32
 /** The sizes of tile the atlas holds, a power of two each from the least: this many. */
 export const HAIR_DEEP_SHADOW_TILE_BINS = 6
-/** The least a light's frustum reaches in front of a group, in metres: the reference's centimetre. */
 export const HAIR_DEEP_SHADOW_MIN_NEAR = 0.01
 /** The words of a slot's light (`DeepLight`). */
 export const HAIR_DEEP_SHADOW_LIGHT_WORDS = 8

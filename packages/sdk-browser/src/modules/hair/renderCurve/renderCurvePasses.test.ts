@@ -83,7 +83,7 @@ test('the blocks and passes name nothing they do not declare', () => {
     assert.deepEqual(unresolvedNames(code), [])
 })
 
-test('the passes keep the reference steps: the count held to its room, the entries refused, the tile full at 1024', () => {
+test('the passes keep their steps: the count held to its room, the entries refused, the tile full at 1024', () => {
   assert.match(
     RENDER_CURVE_INDIRECT_ARGS_WGSL,
     /min\(atomicLoad\(&counters\[3\]\),curve\.maxVisibleClusters\)/,
@@ -123,7 +123,7 @@ test('the shared block holds the depth line of a perspective projection and the 
 test('the raster draws the z bins nearest first, a segment covering what the nearer ones left, and writes only the pixels a segment reached', () => {
   const code = RENDER_CURVE_RASTER_WGSL
   assert.match(code, /@workgroup_size\(256\)/)
-  // The pixel takes the coverage of a segment from the transmittance before it (the reference's own took the one after).
+  // The pixel takes the coverage of a segment from the transmittance before it.
   assert.match(
     code,
     /colour\+=transmittance\*0\.2\*segColour\[[^\]]+\]\.xyz;\n\s*transmittance\*=0\.8;/,

@@ -37,7 +37,7 @@ import {
 import type { HairViewGpu } from './viewGpu.ts'
 import { strandNodeEntries } from './strandBindings.ts'
 
-/** The pixels a strand's screen ray is marched over, the reference's `ScreenTraceLength` twice. */
+/** The pixels a strand's screen ray is marched over. */
 const SCREEN_TRACE_LENGTH = 256
 
 /** The grid the environment's light is written to (a texel a sample, the grid of the strands' light) and the parameters of the kernel. */

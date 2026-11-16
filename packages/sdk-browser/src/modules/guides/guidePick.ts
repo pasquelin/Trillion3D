@@ -221,18 +221,16 @@ function pickLayer(
 
 /**
  * THE GUIDE UNDER THE POINTER, picked as it is drawn in `view` — the pointer's place in it, the ray
- * through it —, as Unreal reads its hit proxies: of the guides of
- * `guides` that view draws — shown, every view's or its camera's own —, those `ask.only` lists or
- * every one, the foreground's first, which no part of the scene hides, then the scene's. On each
- * layer, the ray against the triangles of the faces, and the lines and dots as wide as they are
- * drawn, the nearest met along the ray winning; met by none, the element nearest the pointer
- * within `ask.tolerance` CSS pixels, as Unreal reads a square of hit proxies around the pointer
- * (`HitProxySize`) — a thin line taken a few pixels off, the nearest of two winning, never the
- * first met. Synchronous, on the CPU, paid when asked and never per frame: each guide where it was
- * last drawn (`GuideEntry.matrix`), its pieces in its own frame as drawn (`objectPieces`,
- * `shapePiece`), a piece whose box stands too far from the pointer passed by before its elements
- * are read (`passedBy`). A guide not drawn — hidden, removed, of another view or another world's —
- * is never met. None met: `null`.
+ * through it —: of the guides of `guides` that view draws — shown, every view's or its camera's own
+ * —, those `ask.only` lists or every one, the foreground's first, which no part of the scene hides,
+ * then the scene's. On each layer, the ray against the triangles of the faces, and the lines and
+ * dots as wide as they are drawn, the nearest met along the ray winning; met by none, the element
+ * nearest the pointer within `ask.tolerance` CSS pixels — a thin line taken a few pixels off, the
+ * nearest of two winning, never the first met. Synchronous, on the CPU, paid when asked and never
+ * per frame: each guide where it was last drawn (`GuideEntry.matrix`), its pieces in its own frame
+ * as drawn (`objectPieces`, `shapePiece`), a piece whose box stands too far from the pointer passed
+ * by before its elements are read (`passedBy`). A guide not drawn — hidden, removed, of another
+ * view or another world's — is never met. None met: `null`.
  */
 export function pickGuides(guides: Guides, ray: Ray, view: PickView, ask: GuidePickAsk) {
   const held = guidesHeld(guides)

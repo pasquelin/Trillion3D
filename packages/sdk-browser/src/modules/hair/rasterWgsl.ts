@@ -243,7 +243,6 @@ fn drawRibbon(ribbon:Ribbon,lane:vec2u,lanes:vec2u){
 
 /** The kernels: the small ribbons by thread, the large ones by workgroup and the dispatch over the listed ones. */
 const RASTER_KERNELS_TEXT = `// The naive raster: a fixed number of groups (rasterizersNaive) walk the segments of LIST (the software share, the hardware
-// share, or every segment) a batch of threads at a time, a thread a segment, the way the reference's naive rasterizer walks them.
 @compute @workgroup_size(WORKGROUP_THREADS) fn hairRaster(@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_index) lane:u32){
  var count=inst.ids.y;
  if(LIST!=LIST_ALL){count=atomicLoad(&lists[LIST]);}
@@ -308,12 +307,7 @@ fn hairRasterSegment(segment:u32){
  * that reach its rows alone; a thread walks the rows its triangle spans, and the pixels each row
  * spans, as the hardware rasterizer walks a triangle: its work follows the triangle's area.
  *
- * THE WORK OF A THREAD IS BOUNDED, as the reference's compute raster bounds it: a segment spanning
- * more than a tile of pixels (`HAIR_INLINE_PIXELS`) is not drawn by its thread but listed (`large`), and
- * the group that follows (`hairRasterLarge`, one workgroup a listed ribbon, over the arguments
- * `hairLargeArgs` wrote from the count, which it also empties) shares it: each thread takes every x-th
- * pixel of every y-th row of its triangles, the strided walk the reference's threads of a segment make
- * (`HAIR_LARGE_LANES`). A ribbon the list has no room for is drawn by its own thread.
+ * A ribbon the list has no room for is drawn by its own thread.
  *
  * A sample keeps the nearest strand written to it, and between strands at exactly that depth the
  * greatest identifier (a control point on the low 24 bits, the group's material on the high eight):

@@ -213,20 +213,14 @@ function transformBody(held: TransformHeld) {
 /**
  * A transform control: handles on one object that move, turn or scale it with the mouse, in the
  * world's or the object's own axes, rounded to `snap`, as thick and in the colours the options
- * ask — checked at once, the look refused by name (`transformLook`). As Unreal's editor draws its
- * widget, the handles (`transformHandles.ts`), kept at one screen size, are drawn over the whole
- * image, never in the scene: guides of the foreground (`Guides.add`), after the image's temporal
- * accumulation, so they neither tremble nor sink into an object; and a handle under the pointer
- * wins before the world, picked on the control's own guides by the guides' pick and lit
- * (`transformPick.ts`, `transformDrag.ts`), before the camera controller hears the press, so an
- * orbit rests while a handle is dragged and resumes after, with no page code. In an orthographic
- * view the parts seen end on or edge on are not drawn (`showParts`). A drag writes the object's
- * local pose from the world pose it asks for, through its parents. Nothing runs between frames:
- * the handles, and the hover under a still pointer, follow the view after a frame the world drew,
- * and a still scene draws none. Their body — the handles built, drawn, picked and dragged — is a
- * family fetched by the first control (`transformCode.ts`): until it arrives, `handles` is an
- * empty group, nothing is drawn nor taken, and what the page sets is kept and drawn once it has —
- * a frame or so later. So it stands too while its world's guides module, or the module's part
+ * ask — checked at once, the look refused by name (`transformLook`). In an orthographic view the
+ * parts seen end on or edge on are not drawn (`showParts`). A drag writes the object's local pose
+ * from the world pose it asks for, through its parents. Nothing runs between frames: the handles,
+ * and the hover under a still pointer, follow the view after a frame the world drew, and a still
+ * scene draws none. Their body — the handles built, drawn, picked and dragged — is a family
+ * fetched by the first control (`transformCode.ts`): until it arrives, `handles` is an empty
+ * group, nothing is drawn nor taken, and what the page sets is kept and drawn once it has — a
+ * frame or so later. So it stands too while its world's guides module, or the module's part
  * `transform`, is off: made and set all the same, no code fetched, drawn once the part runs.
  */
 export function createTransformControls(

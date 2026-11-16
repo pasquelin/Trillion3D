@@ -229,12 +229,12 @@ function createHover(
 /**
  * The pointer of a transform control. The handle under the pointer is picked on the control's own
  * guides as it moves (`createHandlePick`), at once, and lit: the handles are drawn over the whole
- * image, so a handle the pointer is on is the one it takes, inside an object or behind one, as
- * Unreal's widget wins before the world. A press — a capture listener, heard before the camera
- * controller on the same canvas — on a handle is kept from every later listener, the camera
- * resting for the whole drag, its controller never having heard it; a touch, which has no hover,
- * picks at its press. Each move writes the pose `dragTransform` asks for, through the object's
- * parents; the release lights what the pointer rests on. A press beside the handles is left alone.
+ * image, so a handle the pointer is on is the one it takes, inside an object or behind one. A
+ * press — a capture listener, heard before the camera controller on the same canvas — on a handle
+ * is kept from every later listener, the camera resting for the whole drag, its controller never
+ * having heard it; a touch, which has no hover, picks at its press. Each move writes the pose
+ * `dragTransform` asks for, through the object's parents; the release lights what the pointer
+ * rests on. A press beside the handles is left alone.
  */
 export function trackTransformDrag(
   host: TransformHost,

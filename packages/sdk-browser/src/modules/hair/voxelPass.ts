@@ -420,13 +420,12 @@ const cpuHigh = new Float64Array(3)
 const cpuPagesPerSide = new Float64Array(3)
 
 /**
- * The allocation of the page index by the CPU (the reference's allocation when it is not driven by the GPU):
- * each macro group's box is carried to the camera's translated world and scaled about its centre, cut in
- * pages of a page's width of voxels at the least width the settings name (the box's far corner snapped to
- * whole pages), and given the next entries of the page index where the index has room for it; every page of
- * a group is taken as touched. What the GPU passes would write is written here: the snapped boxes, the
- * groups' resolutions and offsets, the dispatches over their pages and their nodes; and the marks of the
- * page index. Returns the entries the groups take.
+ * The allocation of the page index by the CPU: each macro group's box is carried to the camera's translated
+ * world and scaled about its centre, cut in pages of a page's width of voxels at the least width the
+ * settings name (the box's far corner snapped to whole pages), and given the next entries of the page index
+ * where the index has room for it; every page of a group is taken as touched. What the GPU passes would
+ * write is written here: the snapped boxes, the groups' resolutions and offsets, the dispatches over their
+ * pages and their nodes; and the marks of the page index. Returns the entries the groups take.
  */
 function allocateOnCpu(device: GPUDevice, set: HairVoxelSet, frame: HairVoxelFrame) {
   const { settings, macroGroups, eye } = frame
@@ -763,12 +762,6 @@ function encodeMips(device: GPUDevice, { pass, set, pipelines }: VoxelRun) {
 }
 
 /**
- * Voxelizes the strands of the macro groups of an image on `encoder`, in the reference's order: the page
- * index of each macro group (its box cut in pages), the pages the instances touch marked, each group's node,
- * the marked pages allocated (a dispatch a group), the dispatches over the allocated pages, the voxel size
- * for the next image (where the allocation is adaptive); then the first level of the allocated pages
- * cleared, every segment of every instance stepped into the voxels it crosses, where the settings write it
- * the opaque surface marked in the voxels behind it, and the levels of the pages made from the first.
  * Where the allocation is the CPU's (`gpuDriven` off) the page index is written by the CPU. Returns the
  * volume, none while a program compiles, no macro group voxelizes or the volume cannot be made: the image's
  * (`HairVoxelState.encoded`).

@@ -29,10 +29,9 @@ export const HAIR_GBUFFER_WRITE = { none: 0, placeholder: 1, normal: 2, full: 3 
 const SURFACE_BUFFER_VIEWS: ReadonlySet<string> = new Set(['materials'])
 
 /**
- * What is written into the surfaces for the setting `hairWriteGBufferData` (`setting`, 0 to 3) in an image of the diagnostic view `diagnostic`, which is, or is not,
- * one of the views that show the surfaces' buffers: the placeholder (the setting 1, outside those views), the normal and the roughness (the setting 2, and the setting 1
- * inside those views, which show the real data), or the whole surface (the setting 3, and inside those views a setting 0). The reference's own selection
- * writes nothing for the settings 1 outside those views and 2, which its documentation says write; this one writes what the documentation says.
+ * What is written into the surfaces for the setting `hairWriteGBufferData` (`setting`, 0 to 3) in an image of the diagnostic view `diagnostic`, which is, or is not, one
+ * of the views that show the surfaces' buffers: the placeholder (the setting 1, outside those views), the normal and the roughness (the setting 2, and the setting 1
+ * inside those views, which show the real data), or the whole surface (the setting 3, and inside those views a setting 0).
  */
 export function hairGbufferWriteMode(setting: number, diagnostic: string) {
   const visualizeBuffer = SURFACE_BUFFER_VIEWS.has(diagnostic)

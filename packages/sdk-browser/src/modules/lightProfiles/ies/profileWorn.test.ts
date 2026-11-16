@@ -1,6 +1,6 @@
-// A light made in code wears a profile a page read from an IES file (`loader.lightProfile`), as an Unreal light takes an IES Texture:
-// its record names the profile and its brightness, the frame finds the profile by that id — never asking a cache for it —, its atlas
-// draws the texels while a lamp wears it and lets them go once none does.
+// A light made in code wears a profile a page read from an IES file (`loader.lightProfile`): its record names the profile and its
+// brightness, the frame finds the profile by that id — never asking a cache for it —, its atlas draws the texels while a lamp wears
+// it and lets them go once none does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setFlagsFromString } from 'node:v8'
@@ -107,7 +107,7 @@ function rewritesHeard(lamp: Light, id: string) {
   return heard.length - before
 }
 
-test('a lamp named a read profile’s id holds the profile itself, as Unreal’s light holds its IES texture: kept past every other holder, and a profile given after its id worn', async () => {
+test('a lamp named a read profile’s id holds the profile itself: kept past every other holder, and a profile given after its id worn', async () => {
   const named = new Light('spot', { distance: 5 })
   const { id, unworn } = namedOnly(named)
   assert.equal(recordedBrightness(named), 200, 'the id names the profile, which the lamp wears')
