@@ -69,9 +69,9 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
-  /** The shading's group in the variant for a world that holds exclusion volumes, made on the view of the session's table it names
-   *  (`waterExclusionsOf`, `WaterSessionTable`), again when that moves. */
-  exclusionShade?: { view: GPUTextureView; group: GPUBindGroup }
+  /** The groups of the variant for a world that holds exclusion volumes, the record `waterExclusionsOf` answers: the session's table
+   *  alone, and the shading's made on the view of that table it names (`WaterSessionTable`), again when that moves. */
+  exclusionShade?: { view: GPUTextureView; table: GPUBindGroup; shade: GPUBindGroup }
   /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
   sunShadow?: WeakMap<GPUTextureView, GPUBindGroup>
   /** The groups of the copy, the mask, the tiles' kernels and the identifiers' kernel, made on the views of the scene's
