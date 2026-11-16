@@ -22,6 +22,7 @@ import { atlasEntry } from '../atlas.ts'
 import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../tracedHitWgsl.ts'
 import { spCacheRead } from './cacheReadWgsl.ts'
+import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from './commonWgsl.ts'
 import { spProbeRecords, spReach } from './probesWgsl.ts'
 import { rayFogLayoutEntries, type RayFogBindings } from '../../reflections/rayFog.ts'
@@ -33,7 +34,8 @@ import { spLightChangesRead } from './lightChangesWgsl.ts'
 
 /** The scene stage's bindings: the probes' records and pixels, the ray words, the radiance and ends written (the ends read and
  *  written in place), the cascades' uniform, the lights (the sky they hold), the image's light changes (`lightChangesWgsl.ts`), the list
- *  of the rays the screen left, the engine's blue noise, and the radiance cache's maps. */
+ *  of the rays the screen left, the engine's blue noise, the radiance cache's maps and the gather of it each probe's rays share
+ *  (`SP_CACHE_RECORD`, the rays' pass's). */
 export const TRACE_SCENE_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   info: [1, { store: F.info, access: 'read-only' }],
@@ -50,6 +52,7 @@ export const TRACE_SCENE_BINDINGS = bindingTable({
   cacheFinal: [18, 'uint'],
   cacheRaw: [19, 'uint'],
   cacheSky: [20, 'float'],
+  cacheRecord: [21, 'uint'],
 })
 /** Where the stage reads the poses a hit's placement is carried by (`stHitVelocity`): the cut's worlds and the poses the last drawn frame drew, in group 0 after the fog's reads. */
 export const TRACE_SCENE_POSES = { worlds: 40, previous: 41 } as const
@@ -255,13 +258,27 @@ const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean)
           SCENE_POSES,
           spLightChangesRead(C.changes),
           rayFogWgsl(TRACE_SCENE_FOG),
+          SP_CACHE_RECORD,
         ]
-      : [spMarchWgsl(light, filterableMip), SCENE_POSES, spLightChangesRead(C.changes)],
+      : [
+          spMarchWgsl(light, filterableMip),
+          SCENE_POSES,
+          spLightChangesRead(C.changes),
+          SP_CACHE_RECORD,
+        ],
     `struct SpScene{radiance:vec3f,word:u32,}
-/** What the radiance cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, in the level the probe's number
- *  \`dither\` draws (\`spCacheDither\`), those on the side it leaves by kept, then what lies past the near scene. */
-fn spFarRay(probe:SpProbe,d:vec3f,side:f32,dither:f32)->SpFar{
- if(spFlag(SP_FLAG_CACHE)){spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),dither);}
+@group(0) @binding(${C.cacheRecord}) var cacheRecord:texture_2d<u32>;
+/** What the radiance cache answers along \`d\` from the probe at the atlas place \`atlas\`: its eight probes round it, in the level the probe's
+ *  number \`dither\` draws (\`spCacheDither\`), those on the side the ray leaves by kept, then what lies past the near scene. A probe on a
+ *  surface reads the gather its rays share, which the rays' pass kept where it ran (\`SP_FLAG_IMPORTANCE\`, \`SP_CACHE_RECORD\`); a leaf's
+ *  ray, which leaves by either face, and every ray where the rays' pass did not run, gathers its own. */
+fn spFarRay(probe:SpProbe,d:vec3f,side:f32,dither:f32,atlas:vec2u)->SpFar{
+ if(spFlag(SP_FLAG_CACHE)){
+  if(spFlag(SP_FLAG_IMPORTANCE)&&!probe.foliage){
+   let at=vec2i(atlas*vec2u(2u,1u));
+   spCacheFromRecord(array<vec4u,2>(textureLoad(cacheRecord,at,0),textureLoad(cacheRecord,at+vec2i(1,0),0)),probe.P,probe.N);
+  }else{spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),dither);}
+ }
  return spFarOf(probe.P,d,side);
 }
 /** The light of a ray of \`probe\` along \`d\` that reached \`end\` metres, whether it \`hit\` a surface: the \`radiance\` it found, the sky light that leaks onto it and, where the stage lays it, the height fog over the whole. */
@@ -282,7 +299,7 @@ fn spHitPlacementMoving(probe:SpProbe,instance:u32,point:vec3f)->bool{
 /** Whether the hit of the field's march moves: that of the object whose cards lit it (\`spHitPlacementMoving\`). The march keeps its reach as the
  *  hit's end, so this bit alone tells a direction that met a mover. */
 fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{return march.hit&&spHitPlacementMoving(probe,march.instance,march.point);}
-fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
+fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32,atlas:vec2u)->SpScene{
  let reach=spLocalReachBiased(probe.P,0u,dither);
  var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu,vec3f(0.0),0.0,false);
  if(spFlag(SP_FLAG_SCENE_TRACES)){march=spMarch(probe,d,max(sp.motion.w,missed-2.0*sp.scene.x),reach,coord,side);}
@@ -290,7 +307,7 @@ fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)-
  var end=march.distance;
  var stored=reach;
  if(!march.hit){
-  let far=spFarRay(probe,d,side,dither);
+  let far=spFarRay(probe,d,side,dither,atlas);
   radiance+=far.radiance;
   end=far.distance;
   stored=far.stored;
@@ -332,7 +349,7 @@ fn traceScene(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) g
  if((textureLoad(hitIo,texel).r&SP_MESH_HIT)!=0u){return;}
  let t=ray.at%SP_TRACE;
  let index=spIndexOf(ray.atlas);
- let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index));
+ let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
  textureStore(radianceOut,texel,vec4u(spTraceLight(scene.radiance,texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(scene.word,0u,0u,0u));
 }
@@ -345,7 +362,7 @@ fn traceFar(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) gro
  let t=ray.at%SP_TRACE;
  let index=spIndexOf(ray.atlas);
  let direction=spRayDirection(ray.atlas,t,index);
- let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index));
+ let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
  textureStore(radianceOut,texel,vec4u(spTraceLight(spRayLit(far.radiance,ray.probe,direction,far.distance,false),texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(spHitWord(far.stored,spCrossesLeft(ray.probe.P,ray.probe.P+direction*far.distance)),0u,0u,0u));
 }`,

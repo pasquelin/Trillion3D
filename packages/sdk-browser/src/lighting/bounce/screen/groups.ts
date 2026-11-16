@@ -78,6 +78,7 @@ function rayGroups(g: GroupParts, kernels: CastKernels) {
         cacheFinal: inputs.cacheFinal,
         cacheRaw: inputs.cacheRaw,
         cacheSky: inputs.cacheSky,
+        cacheRecord: r.cacheRecord,
         vectors: inputs.vectors,
         ...buffers({
           brdf: r.brdf,

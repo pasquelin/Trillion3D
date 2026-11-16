@@ -19,6 +19,7 @@ import { bounceBindingsWgsl } from '../gridWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from './commonWgsl.ts'
 import { spCacheRead } from './cacheReadWgsl.ts'
+import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
 import { SP_DIRECTION_WORD } from './probeFilterWgsl.ts'
 import { SP_CACHE_DITHER, spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
@@ -31,7 +32,7 @@ import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 /** The rays' bindings: the probes' records and pixels, the last image's probes, their filtered radiance and the radiance
  *  history of their directions, the probes' coefficients of the pixels' directions, the ray words written, the cascades and
  *  the radiance cache's maps the far light is read from, the light buffer (the sky it holds), the surfaces' vectors of the
- *  image. */
+ *  image, the world probes' lobes added to, and the gather of the cache each probe's rays share, written (`SP_CACHE_RECORD`). */
 export const RAYS_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -47,6 +48,7 @@ export const RAYS_BINDINGS = bindingTable({
   cacheSky: [15, 'float'],
   vectors: [17, 'uint'],
   lobes: [18, 'buffer'],
+  cacheRecord: [19, { store: F.cacheRecord }],
 })
 /** The atlas of the cascades' probes, which the rays' layout adds (`atlasEntry`). */
 export const RAYS_PROBES = 10
@@ -139,7 +141,8 @@ fn spInfoPdf(info:vec2u)->f32{return bitcast<f32>(info.y);}`,
  * `spBasis`), times the lighting's over the uniform one and the count of texels; held to `sp.weights.z` where the cosine lobes
  * did not leave it under it, so that a direction the pixels see is never starved of rays by the light's darkness. The lighting's
  * probability is the luminance of the light of its direction over the sum of the probe's (`spLightLuminance`, the far field
- * gathered once for the probe, `spCacheGather`). The rays are sorted by their probability (the workgroup's bitonic network),
+ * gathered once for the probe, `spCacheGather`, and kept for its rays where it stands on a surface, `SP_CACHE_RECORD`: a leaf's rays leave by
+ * either face and gather their own). The rays are sorted by their probability (the workgroup's bitonic network),
  * and for every three whose probability is under the minimum, the most probable one is traced as four, at twice the resolution
  * (`importanceLevels` one: the octahedron's texel and the next level down): the three rays the dark directions leave give
  * their share to the direction that wants it. A direction whose history holds a mover's light (`SpKeptLight.mover`, wherever
@@ -157,6 +160,7 @@ const RAYS_WGSL = wgslBlock(
   [SP_LIGHTING, SP_RAY_INFO],
   `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
+@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
 /** The rays of the probe, sorted by their probability. */
 var<workgroup> rays:array<vec2u,SP_RAYS>;
 var<workgroup> sums:array<f32,SP_RAYS>;
@@ -221,13 +225,16 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  if(lane==0u){atomicStore(&subdivided,0u);}
- let cached=live&&lit&&spFlag(SP_FLAG_CACHE);
- // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all.
+ // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
+ // its gather for its rays (\`SP_CACHE_RECORD\`), whether the light leads or not; a leaf's rays gather their own.
+ let recorded=live&&spFlag(SP_FLAG_CACHE)&&!probe.foliage;
+ let cached=recorded||(live&&lit&&spFlag(SP_FLAG_CACHE));
  let under=select(spCacheUnder(probe.P,probe.N),probe.P,probe.foliage);
  if(cached){spCacheGather(under,lane,spCacheDither(index));}
  workgroupBarrier();
- if(cached&&lane==0u&&!probe.foliage){spCacheKeepFacing(under,probe.N);}
+ if(recorded&&lane==0u){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
+ if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2i(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
  // What the last image kept of the direction: its light, where the lighting reads the history, and whether a mover's light is
  // in its history, wherever the history is read.
  var kept=SpKeptLight(vec4f(0.0,0.0,0.0,1.0),false);
@@ -305,6 +312,7 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       blueNoiseWgsl(0, B.blue),
       SP_CACHE_DITHER,
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
+      SP_CACHE_RECORD,
       workgroupSortWgsl('rays', count),
       RAYS_WGSL,
     ],
