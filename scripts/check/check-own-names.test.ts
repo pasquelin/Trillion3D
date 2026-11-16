@@ -29,6 +29,27 @@ test('a coined name is caught inside a camel, snake or kebab identifier', () => 
   ])
 })
 
+test('a part of a coined name is caught in an identifier, an English word in prose is not', () => {
+  const code = [
+    'planVirtualShadowFrame(sceneLocalFog, LOCAL_FOG_SLOT)',
+    'TRANSLUCENCY_LIGHTING_CODE.forward; translucencyLightingOf(flags)',
+    'publishHeterogeneousCamera(screenShortRange(), SHORT_RANGE, shortRange)',
+  ].join('\n')
+  assert.deepEqual(found(code), [
+    [1, 'virtual shadow'],
+    [1, 'local fog'],
+    [1, 'local fog'],
+    [2, 'translucency lighting'],
+    [2, 'translucency lighting'],
+    [3, 'heterogeneous'],
+    [3, 'short range'],
+    [3, 'short range'],
+    [3, 'short range'],
+  ])
+  const prose = '// a short-range ray, a short range, heterogeneous media; Heterogeneous at the start'
+  assert.deepEqual(found(prose), [])
+})
+
 test('the universal words of 3D are no hit', () => {
   const universal =
     'clipmap froxel hzb HZB_MIP distanceField finalGather bentNormal skyLight hairStrands ' +

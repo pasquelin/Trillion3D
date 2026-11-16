@@ -63,6 +63,11 @@ const sameWord = (spelt: string, word: string, plural = false) =>
 const glued = (text: string, start: number, end: number) =>
   /[\w-]/.test(text[start - 1] ?? '') || /[\w-]/.test(text[end] ?? '')
 
+/** Whether the one word at `start`..`end` is glued, as in a name of code, to a letter, a digit or
+ *  `_`. */
+const inCode = (text: string, start: number, end: number) =>
+  /\w/.test(text[start - 1] ?? '') || /\w/.test(text[end] ?? '')
+
 /** Whether the word at `start`..`end` lies in a long run of base-64 characters. */
 function inBlob(text: string, start: number, end: number) {
   while (start > 0 && BLOB.test(text[start - 1]!)) start--
@@ -82,16 +87,22 @@ function termAt(
   for (const { term, words } of openers) {
     let end = first.index + first[0].length
     let k = 1
+    // Whether every join is a name's: nothing (camel) or `_` (snake).
+    let named = true
     for (; k < words.length; k++) {
       const following = next(end)
-      if (!following || !JOINS.test(text.slice(end, following.index))) break
+      if (!following) break
+      const join = text.slice(end, following.index)
+      if (!JOINS.test(join)) break
       const last = k === words.length - 1
       if (!sameWord(following[0].toLowerCase(), words[k]!, last && term.plural)) break
+      named &&= join === '' || join === '_'
       end = following.index + following[0].length
     }
     if (k < words.length) continue
     if (term.proper && first[0] === first[0].toLowerCase() && !glued(text, first.index, end))
       continue
+    if (term.identifier && !(words.length > 1 ? named : inCode(text, first.index, end))) continue
     const after = term.notBefore && next(end)
     if (after && JOINS.test(text.slice(end, after.index)))
       if (term.notBefore!.has(after[0].toLowerCase())) continue
