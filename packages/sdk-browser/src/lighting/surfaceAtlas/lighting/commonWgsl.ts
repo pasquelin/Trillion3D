@@ -29,6 +29,8 @@ import {
  * and one that writes one of its layers are the same text here.
  */
 
+/** The exposure of the view the imprints' lights are strengthened under (\`lightStrength\`, \`lightStrengthWgsl.ts\`): the image's last measured one,
+ *  in the parameters. */
 export const VIEW_EXPOSURE = 'lp.exposure'
 
 /** The bindings a lighting program's common text names: the tables' (`tables`, read or written) and the context's, none

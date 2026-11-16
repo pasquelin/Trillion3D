@@ -7,7 +7,15 @@ import { INDIRECT_FORMAT } from './indirectWords.ts'
  * the tables a read walks and of the lists a capture is made from. Each is written here once, and
  * the shaders (`sampleWgsl.ts`, `copyWgsl.ts`) and their hosts (`tables.ts`, `copy.ts`) name them.
  *
- * THE ATLAS. The depth and the other layers are words and 8-bit channels, one kernel
+ * THE ATLAS. The pages of the imprints' captured surface, one texel of each layer a texel of the atlas:
+ * the depth (`depth`) as a sixteen-bit word, 1.0 — 65535 — for a
+ * texel with no surface; the albedo (`albedo`), the square root of the diffuse colour, and the
+ * normal (`normal`), the imprint-space direction's first two components as `x · 0.5 + 0.5`, both 8
+ * bits a channel (the capture atlas's normal holds the validity of the texel in its fourth); the
+ * emission (`emissive`) as the 11-11-10 word of a light (`packLight`); the direct and final lighting in the format
+ * the lighting data format asks (`lightAtlasFormat`: the word, which a device that grants `texture-formats-tier1`
+ * holds as `rg11b10ufloat`, the same four bytes, half floats or single floats), and the indirect lighting in the words that format
+ * takes (`indirectWords.ts`: the layer is read and written in place). The depth and the other layers are words and 8-bit channels, one kernel
  * text for every device: a device that grants `texture-formats-tier1` could hold the depth as `r16unorm` and the normal as `rg8unorm`
  * (64 MiB less at 4096), each a second variant of every kernel that touches a layer, to be taken where measured. `frames` is one word for
  * each tile of 8 × 8 texels, for the radiosity's accumulation.

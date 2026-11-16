@@ -1,3 +1,7 @@
+// The table the display value is baked into (`toneBakeWgsl.ts`), the shipped WGSL run as JavaScript: at its
+// defaults it is the display curve, and each setting of the white balance, the grade, the correction,
+// the display's transfer does what its name says (the method that is the standard output
+// transform is `aces/acesDisplay.test.ts`'s).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
@@ -45,6 +49,8 @@ test('the film curve gives the greys of the film response', () => {
 })
 
 test('a light the curve does not define shows 0 on the path that reads no table, as the table stores it', () => {
+  // The film curve of a black light divides by nothing's luminance and takes a minus infinity's logarithm: a value
+  // that is not a number, which `displayValue` writes 0.
   for (const rank of [R.filmic, R.none]) {
     assert.deepEqual(run.displayValue([0, 0, 0], rank), [0, 0, 0], `black, curve ${rank}`)
     assert.deepEqual(run.displayValue([NaN, 0.2, NaN], rank).map(Number.isNaN), [
@@ -158,6 +164,7 @@ test('the grade’s parts are smooth steps for any order of their bounds, and a 
   const [reversed, met] = [grade(0.8, 0.4), grade(0.5, 0.5)]
   assert.ok(reversed(greyAt(0.1))[0] > 1.9 * 0.1 * 0.99 && reversed(greyAt(0.9))[0] < 1.1 * 0.9)
   assert.ok(met(greyAt(0.4))[0] < 0.41 && met(greyAt(0.6))[0] > 1.19)
+  // A gamma of 0 divides by it: the float table holds no texel that is not a number, which trilinear reading would spread.
   const zero = bakeRun({ colorGammaMaster: 0 }, R.filmic)
   for (const code of [0, 0.3, 0.5, 0.7, 0.9, 1])
     assert.ok(

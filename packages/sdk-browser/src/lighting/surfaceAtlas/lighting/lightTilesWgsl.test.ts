@@ -110,6 +110,8 @@ const GIVEN: Given = {
   [lightSlot(2)]: 6,
 }
 
+/** The offsets of the prefix sum a walk makes: it walks the lights in `walked` — those that need a shadow mask and are not batched — and
+ *  then the batchable types, so that the slot of a light it does not walk keeps the offset it held. */
 function referenceOffsets(given: Given, walked: number[], held = 0) {
   const offsets = new Array<number>(SLOTS).fill(held)
   let offset = 0

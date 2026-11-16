@@ -1,3 +1,4 @@
+// The stochastic direct light's programs assemble, and their sample is packed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'

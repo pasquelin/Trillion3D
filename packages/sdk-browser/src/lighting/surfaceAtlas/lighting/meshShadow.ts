@@ -41,7 +41,7 @@ import {
 
 /**
  * THE MESHES' FIELDS THE SUNS' SHADOW ON THE IMPRINTS IS TRACED THROUGH (`fieldShadowMesh`, `fieldShadowWgsl.ts`), listed before the lighting.
- * For each sun with shadows, the meshes that
+ * For each sun with shadows (the first `DFSH_MAX_LIGHTS`, one pass of lists a directional light), the meshes that
  * cast one are culled to the volume the imprints are kept in — a cube round the eye, as far as the imprints reach — and the sun, and listed by tile
  * of the volume's shadow space across it (`encodeShadowTiles`, over a shadow space of the volume's bounds), the settings of its tiles
  * the view's (`dfshSettingsOf`), every mesh listed, the ones made of clusters too: the sun's shadow maps draw the clusters at any distance
