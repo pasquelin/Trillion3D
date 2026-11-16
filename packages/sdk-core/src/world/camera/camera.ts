@@ -186,8 +186,10 @@ export class Camera extends Object3D {
     listen(this.viewTarget, () => this._link?.pose(this))
   }
   /** `'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's
-   *  `left`, `right`, `top` and `bottom`.
-   *  Any other value is refused by name; a write of the one it holds costs nothing.
+   *  `left`, `right`, `top` and `bottom`. A write switches it on the camera as it stands: its `type`,
+   *  its projection matrix and its rays, and from the next image the views drawn through it — their
+   *  culling, shadows, guides and picking —, each view's temporal history broken once. Any other
+   *  value is refused by name; a write of the one it holds costs nothing.
    *  @defaultValue "perspective" */
   get projection(): CameraProjection {
     return this._projection
