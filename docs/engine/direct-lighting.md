@@ -139,12 +139,13 @@ surface, `SURFACE_EDGE`), the hit is at the crossing, interpolated; over a caste
 toward the eye), it is where the ray comes into the caster's first pixel (`contactEntryInto`), and the
 margin is weighed there, not at the point the halvings stopped. It meets the thing where it is no
 deeper than the margin (four steps' depth: twice the reference's tolerance) and the thing still holds
-it a step further, the depth under that point carried along the plane of its pixel and its neighbours
-toward it (`contactGapUnder`): a ray passing far behind an object, or behind one thinner along the
-ray than a step, meets nothing; method 1 is the exact one for thin casters. Own-texel reads never
-behind, off-screen hit = miss, two crossings weighed at most; the occlusion fades from 15/16 of the
-ray to the reach. Reads per ray: the pixel's depth and up to eight, and per crossing up to six
-halvings and three reads past it (the pixel and two neighbours); the hit's flags.
+it a step further: the pixel's own depth a step past where the ray came into the thing's first pixel,
+what the reads a step apart see from every start. A ray passing far behind an object, or behind one
+whose pixels hold it for less than a step (a rod under a pixel wide it crosses), meets nothing, from
+every start; method 1 is the exact one for thin casters. Own-texel reads never behind, off-screen hit
+= miss, two crossings weighed at most; the occlusion fades from 15/16 of the ray to the reach. Reads
+per ray: the pixel's depth and up to eight, and per crossing up to six halvings and one read past it;
+the hit's flags.
 
 - Share passing = `1 − intensity`: `contactShadowCastingIntensity` (1) where the hit casts contact
   shadows (all but eyes), `contactShadowNonCastingIntensity` (0) where not.
@@ -184,9 +185,12 @@ each workgroup a line toward it, each lane a pixel.
 - Intensity by `contactShadowIntensityMode`: 0 the hit's flags, 1 the pixel's depth, 2 casting.
 - Every pixel of the light's rectangle is written (sun: the screen; local: its sphere's box): no clear.
   Only the lights encoded get a rank in the layers' uniform.
-- Per pixel and light: 3 depth reads for its own wavefront; 3 more for each 64 steps the line's
-  farthest ray needs (none where no ray of the line reaches a step: sky, off the image), and a line's
-  entries about those held (before it, after them) 3 each, by one lane; one test per block of 8 entries
+- Per pixel and light: 4 depth reads for its own wavefront (the pixel, its two neighbours across, the
+  one past the neighbour on the point's side: a point is mixed where either three-pixel run is one
+  plane); 4 more for each 64 steps the line's farthest ray needs (none where no ray of the line reaches
+  a step: sky, off the image), and a line's entries about those held 4 each, by one lane; over a
+  caster's edge entered across its side behind the point, its pixel's own depth unless the pixel behind
+  lies on its plane (`BendPoint.edge`); one test per block of 8 entries
   its ray spans (the least and greatest ray its entries stop, `bendBlock`, drawn by 16 lanes, then 8 a
   later wavefront, after one barrier more) and one per entry of a block whose range holds the ray,
   stopping at the first hit — the whole list's answer; the hit's flags in mode 0; one write.
