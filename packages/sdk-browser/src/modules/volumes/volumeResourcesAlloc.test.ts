@@ -22,7 +22,7 @@ import type { SparseVolumeEntry, SparseVolumeFrame } from './file/sparseVolumeFi
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { State } from './liveShadingState.ts'
 import { volumeResourcesOf } from './liveShadingResources.ts'
-import { NO_LOD } from './volumeLod.ts'
+import { NO_LOD, type LodValue } from './volumeLod.ts'
 
 /** A frame of one level and no tile: its page table of one page, no attribute texture. */
 const frame = {
@@ -46,9 +46,14 @@ const frame = {
   data: new Uint8Array(0),
 } as unknown as SparseVolumeFrame
 
-test('the resources of a volume asked at each image allocate nothing', async () => {
+/** A volume of a graph that reads its sparse volume, asked by a view of the kit's device once its
+ *  kernels landed (`volumeResourcesOf`), at `lod`; the textures the device made. */
+async function askedVolume() {
   // Room for the graph's sparse volume beside the march's own textures (`sparseAllowed`).
   const { device } = fakeDevice({ limits: { maxSampledTexturesPerShaderStage: 32 } })
+  let textures = 0
+  const createTexture = device.createTexture.bind(device)
+  device.createTexture = (descriptor) => (textures++, createTexture(descriptor))
   const g = material.graph('volume')
   const sampled = g.channel(g.sparseVolumeTextureSample(0), 'rgb')
   g.output('emissive', g.multiply(sampled, g.scalarParameter('density', 2)))
@@ -84,9 +89,14 @@ test('the resources of a volume asked at each image allocate nothing', async () 
   const settings = () => 0
   const c = { held, rt, device, sparse, settings, beerFormat: 'rgba16float' as const }
   const placed = { volume, entry, index: 0 }
-  const ask = () => volumeResourcesOf(c, placed, NO_LOD, false, 'plain')
+  const ask = (lod: LodValue = NO_LOD) => volumeResourcesOf(c, placed, lod, false, 'plain')
   assert.equal(ask(), undefined, 'none while its kernels compile')
   for (let turn = 0; turn < 5; turn++) await new Promise((land) => setImmediate(land))
+  return { device, ask, textures: () => textures }
+}
+
+test('the resources of a volume asked at each image allocate nothing', async () => {
+  const { device, ask } = await askedVolume()
   const first = ask()
   assert.ok(first, 'its kernels landed')
   const cache = first.cache,
@@ -102,4 +112,23 @@ test('the resources of a volume asked at each image allocate nothing', async () 
   assert.deepEqual(first.resolution, [32, 32, 32])
   assert.deepEqual(first.cacheSize, [16, 16, 16], 'the cache at half the voxels a side')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
+})
+
+// The voxel grids and the image ask a volume's resources twice an image (`gridSourcesOf`, then
+// `encodeVolume`): its lighting cache is held at the level asked, so both ask at the volume's one
+// level of the image (`Placement.lod`) — a far volume asked at its full detail by the grids made its
+// cache again at each of the two asks.
+test("a volume's two asks of an image at its one level of detail hold one cache: no texture made", async () => {
+  const { ask, textures } = await askedVolume()
+  const far: LodValue = { lod: 2, bias: 0 }
+  const cache = ask(far)!.cache
+  const made = textures()
+  for (let image = 0; image < 3; image++) {
+    assert.equal(ask(far)!.cache, cache, 'the grids’ ask')
+    assert.equal(ask(far)!.cache, cache, 'the image’s ask')
+  }
+  assert.equal(textures(), made, 'no texture made')
+  // Asked at another level, the cache is made again: what the grids' ask at full detail did.
+  assert.notEqual(ask(NO_LOD)!.cache, cache)
+  assert.equal(textures(), made + 1)
 })

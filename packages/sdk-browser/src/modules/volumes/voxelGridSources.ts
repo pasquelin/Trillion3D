@@ -6,7 +6,7 @@ import { HV_GRID_SAMPLE_BINDING } from './gridSampleWgsl.ts'
 import { volumeBinds } from './liveShadingVolume.ts'
 import { storageBuffersOf, volumeResourcesOf } from './liveShadingResources.ts'
 import type { Program, placementOf } from './liveShadingState.ts'
-import { NO_LOD, worldBoundsOf } from './volumeLod.ts'
+import { worldBoundsOf } from './volumeLod.ts'
 import type { GridSource } from './voxelGrid/gridRasterize.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
@@ -65,7 +65,10 @@ function minimumVoxelSizeOf(item: Placed) {
 export function gridSourcesOf(c: FrameContext): GridSource[] | undefined {
   const sources: GridSource[] = []
   for (const item of c.placed) {
-    const resources = volumeResourcesOf(c, item, NO_LOD, false, 'plain')
+    // At the volume's level of detail in the image (`Placement.lod`), the one its passes of the
+    // image ask: its lighting cache, held at the level asked, is made once, where an ask at full
+    // detail made it again at each of the two asks of an image.
+    const resources = volumeResourcesOf(c, item, item.lod, false, 'plain')
     if (!resources) return undefined
     // The pass that samples binds one more storage buffer than the others.
     if (
@@ -75,7 +78,7 @@ export function gridSourcesOf(c: FrameContext): GridSource[] | undefined {
       return undefined
     const pipeline = samplePipelineOf(c, resources.program)
     if (!pipeline) return undefined
-    const group = volumeBinds(c, item, resources, false, NO_LOD).filling(
+    const group = volumeBinds(c, item, resources, false, item.lod).filling(
       'grid samples',
       undefined,
       {},
