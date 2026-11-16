@@ -35,7 +35,10 @@ import {
 import { releaseEnginePagedShadow } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowRelease.ts'
 import { shadowsOn } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { releaseTranslucentCasters } from '../../../../lighting/shadows/perObject/translucentCasters.ts'
-import { mapSlotsFor, wholeTableRows } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import {
+  mapSlotsFor,
+  wholeTableRows,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { PAGED_SHADOW_OVERFLOW_MAP_SLOTS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { pagedShadowCastMaps } from '../invalidation/castInvalidation.ts'
 import type { CompiledTiers } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
@@ -260,7 +263,12 @@ function readyPagedShadow(rt: WebgpuPagesRuntime, device: GPUDevice, cam: Engine
   // What a cached page holds moved (a setting of the pages, the tessellation's capacity, the scale of the level of detail): the cache is emptied here, before any page of this frame is marked or kept.
   followCacheContent(rt, pagedShadow.state.maps.shadows)
   // The passes' pipelines compiled, or no plan: the cache advances only for a frame that runs.
-  const tiers = framePipelinesCompiled(rt, device, pagedShadow.res.layout, pagedShadow.state.maps.shadows)
+  const tiers = framePipelinesCompiled(
+    rt,
+    device,
+    pagedShadow.res.layout,
+    pagedShadow.state.maps.shadows,
+  )
   if (!tiers) {
     unshadowLights(store)
     return undefined
@@ -338,7 +346,12 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   }
   applyCascades(rt, cam, plan, state.maps.shadows, device.limits.maxTextureDimension2D)
   commitPagedShadowMaps(state, plan)
-  keepFramePlan(pagedShadow, plan, tiers, throttleOn(rt, device, pagedShadow.res.layout, state.maps))
+  keepFramePlan(
+    pagedShadow,
+    plan,
+    tiers,
+    throttleOn(rt, device, pagedShadow.res.layout, state.maps),
+  )
   pagedShadow.pendingBoxes = boxes
   pagedShadow.pendingDiff = diff
   pagedShadow.pendingCastMaps = castMaps

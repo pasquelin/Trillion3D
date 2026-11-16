@@ -371,9 +371,7 @@ export const shadowResolutionScaleOf = (light: SceneLight) => light.shadowResolu
 
 /** The mask of the light groups a light is in: channel 0 alone when it names none. */
 export const lightGroupMaskOf = (light: SceneLight) =>
-  light.lightGroups
-    ? lightGroupMask(light.lightGroups)
-    : DEFAULT_LIGHT_GROUPS_MASK
+  light.lightGroups ? lightGroupMask(light.lightGroups) : DEFAULT_LIGHT_GROUPS_MASK
 
 /** The kind word of a light: its rank, plus the flag of each thing it does (`LIGHT_FLAG`), its light groups stored, its shadowed value under
  *  `shadows` (`shadowedBitsOf`, which a light pattern of `index` without a slot, 0, moves), its `profile` lane (the atlas slice plus one, 0 for

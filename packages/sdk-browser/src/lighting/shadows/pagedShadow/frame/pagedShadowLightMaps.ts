@@ -27,7 +27,8 @@ import {
 } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 /** The clipmap levels the sun of `entry` takes at most. */
-const sunLevelsOf = (entry: PagedShadowFrameLight) => entry.sunLevels ?? PAGED_SHADOW_DEFAULT_SUN_LEVELS
+const sunLevelsOf = (entry: PagedShadowFrameLight) =>
+  entry.sunLevels ?? PAGED_SHADOW_DEFAULT_SUN_LEVELS
 /** Room for `maps` page-table blocks, rounded up to whole page-table rows. */
 export const wholeTableRows = (maps: number) => alignUp(maps, PAGED_SHADOW_TABLES_PER_ROW)
 
@@ -49,11 +50,16 @@ const fullMapsOfSuns = (sunMaps: number) => wholeTableRows(2 * sunMaps + 16)
 export const mapSlotsFor = (projectionCount: number) =>
   projectionCount <= PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS
     ? projectionCount
-    : PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS + nextPow2(projectionCount - PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS)
+    : PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS +
+      nextPow2(projectionCount - PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS)
 
 /** The options of the set a scene with no casting light yet is first granted when its page adds one sun of `sunLevels` clipmap levels: the layout its pipelines are compiled for (`pagedShadowReserveSetLayout`). */
 export const reserveSetOptions = (asked: PagedShadowAsked, sunLevels: number) =>
-  enginePagedShadowOptions(fullMapsOfSuns(sunLevels), Math.max(PAGED_SHADOW_DEFAULT_SUN_LEVELS, sunLevels), asked)
+  enginePagedShadowOptions(
+    fullMapsOfSuns(sunLevels),
+    Math.max(PAGED_SHADOW_DEFAULT_SUN_LEVELS, sunLevels),
+    asked,
+  )
 
 /** The frame's lights it shadows (`pagedMapShadowed`). */
 export function castingCount(lights: readonly PagedShadowFrameLight[]) {
@@ -116,7 +122,10 @@ export function renderViewBound(lights: readonly PagedShadowFrameLight[], limit:
 
 /** The clipmap maps the frame's suns take at most, the receiver cover's size: those of `least`
  *  maps at least, a sun's own by default (the cover holds one sun when none casts). */
-export function sunMapsFor(lights: readonly PagedShadowFrameLight[], least = PAGED_SHADOW_DEFAULT_SUN_LEVELS) {
+export function sunMapsFor(
+  lights: readonly PagedShadowFrameLight[],
+  least = PAGED_SHADOW_DEFAULT_SUN_LEVELS,
+) {
   let maps = 0
   for (const entry of lights)
     if (pagedMapShadowed(entry) && entry.light.kind === 'directional') maps += sunLevelsOf(entry)
@@ -186,7 +195,10 @@ export const askedOfLayout = (layout: PagedShadowLayout): PagedShadowAsked => ({
 })
 
 /** What the set `pagedShadow` was asked: its layout's flags (`askedOfLayout`) at the pool it asked (`poolAsked`). */
-export const askedOfSet = (pagedShadow: { res: { layout: PagedShadowLayout }; poolAsked: number }): PagedShadowAsked => ({
+export const askedOfSet = (pagedShadow: {
+  res: { layout: PagedShadowLayout }
+  poolAsked: number
+}): PagedShadowAsked => ({
   ...askedOfLayout(pagedShadow.res.layout),
   poolPages: pagedShadow.poolAsked,
 })
@@ -208,7 +220,8 @@ export const enginePagedShadowOptions = (
 })
 
 /** The map slots past the blocks that a set of `layout` holds. */
-export const mapSlotsPastOf = (layout: PagedShadowLayout) => layout.mapSlots - layout.fullMapCapacity
+export const mapSlotsPastOf = (layout: PagedShadowLayout) =>
+  layout.mapSlots - layout.fullMapCapacity
 
 /** The clipmap maps the receiver cover of `options` holds (`enginePagedShadowOptions`). */
 export const sunMapsOf = (options: PagedShadowResourceOptions) => (options.sunMapCapacity ?? 1) - 1

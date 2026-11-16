@@ -1,6 +1,10 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { luminance } from '../../../../../math/src/wgsl/color.ts'
-import { DENSITY_VOLUME_FORMAT, DENSITY_VOLUME_PIXEL_RAY_READ, DENSITY_VOLUME_VIEW } from '../liveShadingProgram.ts'
+import {
+  DENSITY_VOLUME_FORMAT,
+  DENSITY_VOLUME_PIXEL_RAY_READ,
+  DENSITY_VOLUME_VIEW,
+} from '../liveShadingProgram.ts'
 import { VG_TRACKING_WGSL } from './gridTrackingWgsl.ts'
 
 /** @internal The ways the transmittance through the grids can be found, the debug mode less one (`RenderTransmittanceWithVoxelGridCS` permutations). */

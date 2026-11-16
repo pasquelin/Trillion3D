@@ -520,7 +520,8 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
   'surface-atlas-imprints': {
     group: 'surfaceAtlas',
     available: true,
-    reason: 'The whole atlas, one colour for each imprint, black where no page of the atlas is held',
+    reason:
+      'The whole atlas, one colour for each imprint, black where no page of the atlas is held',
   },
   'surface-atlas-fill': {
     group: 'surfaceAtlas',
@@ -789,8 +790,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
   'view-probe-gather-debug': {
     group: 'probes',
     available: true,
-    reason:
-      'The count of the view probes, uniform and adaptive, over the image; needs view probes',
+    reason: 'The count of the view probes, uniform and adaptive, over the image; needs view probes',
   },
   'view-probe-placement': {
     group: 'probes',

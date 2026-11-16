@@ -66,7 +66,10 @@ test('two tokens of code parted by a space or a line break are no prose term', (
     '// a light\n// pattern drawn',
     'a comment line broken in the term is prose',
   )
-  assert.equal(renamed("const code = 'light-function-refused'"), "const code = 'light-pattern-refused'")
+  assert.equal(
+    renamed("const code = 'light-function-refused'"),
+    "const code = 'light-pattern-refused'",
+  )
 })
 
 test('a minus before or after a name in code is no kebab name', () => {
@@ -261,7 +264,12 @@ test('a second run changes nothing; a file merged in with old names is renamed a
   assert.deepEqual(merged.moves, [])
   assert.deepEqual(
     merged.edits.map((edit) => [edit.from, edit.text]),
-    [['src/frame/late.ts', "import { viewProbeRays } from '../bounce/viewProbes/viewProbeRays.ts'\n"]],
+    [
+      [
+        'src/frame/late.ts',
+        "import { viewProbeRays } from '../bounce/viewProbes/viewProbeRays.ts'\n",
+      ],
+    ],
   )
 })
 

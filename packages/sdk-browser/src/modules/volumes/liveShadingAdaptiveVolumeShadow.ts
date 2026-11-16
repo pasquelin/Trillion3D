@@ -32,7 +32,8 @@ export const adaptiveVolumeShadowSettingsOf = (settings: Settings) => ({
 })
 
 /** The words before the first block of the pack, `top` the highest slice: the count of slices and the offset of each, padded to the alignment. */
-const headerWordsOf = (top: number) => alignUp(2 + Math.max(top, 0), ADAPTIVE_VOLUME_SHADOW_BLOCK_ALIGN)
+const headerWordsOf = (top: number) =>
+  alignUp(2 + Math.max(top, 0), ADAPTIVE_VOLUME_SHADOW_BLOCK_ALIGN)
 
 type Scene = {
   held: State
@@ -49,13 +50,19 @@ const STORAGE = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 const UNIFORM = () => GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
 
 /** The words of the parameters (`AdaptiveVolumeShadowBuildParams`) the lights' builds bind, filled from the settings at each build. */
-const adaptiveVolumeShadowParams = wordViews(new ArrayBuffer(ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES))
+const adaptiveVolumeShadowParams = wordViews(
+  new ArrayBuffer(ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES),
+)
 
 /** The keys in `held` of the buffers of the light of rank `rank` — its three lists, its combine's and its compress's uniforms —, made once a rank. */
 const LIGHT_KEYS: { lists: readonly string[]; combine: string; compress: string }[] = []
 const keysOf = (rank: number) =>
   (LIGHT_KEYS[rank] ??= {
-    lists: [`adaptiveVolumeShadow ${rank} list 0`, `adaptiveVolumeShadow ${rank} list 1`, `adaptiveVolumeShadow ${rank} list 2`],
+    lists: [
+      `adaptiveVolumeShadow ${rank} list 0`,
+      `adaptiveVolumeShadow ${rank} list 1`,
+      `adaptiveVolumeShadow ${rank} list 2`,
+    ],
     combine: `adaptiveVolumeShadow ${rank} combine`,
     compress: `adaptiveVolumeShadow ${rank} compress`,
   })
@@ -75,7 +82,10 @@ export function encodeAdaptiveVolumeShadowBuild(
   c: Scene & {
     pipeline: GPUComputePipeline
     uniformOf(rank: number): GPUBuffer
-    bindFor(adaptiveVolumeShadow: { list: GPUBuffer; params: GPUBuffer }, uniform: GPUBuffer): GPUBindGroup
+    bindFor(
+      adaptiveVolumeShadow: { list: GPUBuffer; params: GPUBuffer },
+      uniform: GPUBuffer,
+    ): GPUBindGroup
   },
 ) {
   const { held, device, encoder, resolution } = c
@@ -88,7 +98,13 @@ export function encodeAdaptiveVolumeShadowBuild(
   adaptiveVolumeShadowParams.i[1] = settings.compress ? 1 : 0
   adaptiveVolumeShadowParams.f[2] = settings.absoluteError
   adaptiveVolumeShadowParams.f[3] = settings.relativeError
-  const params = bufferOf(held, device, 'adaptive volume shadow map parameters', ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES, UNIFORM())
+  const params = bufferOf(
+    held,
+    device,
+    'adaptive volume shadow map parameters',
+    ADAPTIVE_VOLUME_SHADOW_BUILD_PARAMS_BYTES,
+    UNIFORM(),
+  )
   writeChanged(device, params, adaptiveVolumeShadowParams.u, 0, adaptiveVolumeShadowParams.u.length)
   for (const light of c.lights) {
     const bytes = adaptiveVolumeShadowListBytes(resolution, light.faces, settings.maxSampleCount)
@@ -146,9 +162,21 @@ export function packAdaptiveVolumeShadowMaps(c: Scene & { uniformOf(rank: number
   })
   const packed = bufferOf(held, device, 'adaptive volume shadow map pack', at * 4, STORAGE())
   device.queue.writeBuffer(packed, 0, header)
-  const allocator = bufferOf(held, device, 'adaptive volume shadow map compress allocator', 4, STORAGE())
+  const allocator = bufferOf(
+    held,
+    device,
+    'adaptive volume shadow map compress allocator',
+    4,
+    STORAGE(),
+  )
   for (const { light, layout, block } of placed) {
-    encoder.copyBufferToBuffer(c.uniformOf(light.rank), 0, packed, block * 4, BEER_MAP_UNIFORM_BYTES)
+    encoder.copyBufferToBuffer(
+      c.uniformOf(light.rank),
+      0,
+      packed,
+      block * 4,
+      BEER_MAP_UNIFORM_BYTES,
+    )
     encodeCompressVolumetricShadowMap({
       device,
       encoder,

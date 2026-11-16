@@ -77,9 +77,7 @@ export async function plane(
   const builder = batisseur()
   // A material made in code is lit from the translucent light volume by default (a medium: no highlight, no
   // lobe); the blend pass lights lobes light by light, so the blended plane names the forward lighting.
-  const shown = blend
-    ? { ...surface, transparent: true, opacity: 0.6, litFrom: 'lights' }
-    : surface
+  const shown = blend ? { ...surface, transparent: true, opacity: 0.6, litFrom: 'lights' } : surface
   const pass = blend ? 'clustered-blend' : 'exact-clusters'
   builder.place(G.physicalSurface(shown), pass, 1.2, [0, 0, 0], {}, geometry)
   const scene = builder.fini()

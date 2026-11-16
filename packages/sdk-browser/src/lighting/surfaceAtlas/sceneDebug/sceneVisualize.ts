@@ -1,5 +1,8 @@
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
-import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../gpu/bind/bindIdentity.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'

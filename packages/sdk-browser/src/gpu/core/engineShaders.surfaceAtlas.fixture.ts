@@ -163,9 +163,15 @@ export const SURFACE_ATLAS_SHADERS: Record<string, string> = {
   // The programs that read the translucent light volume (a scene with a surface whose material
   // sets `litFrom`), and the volume's own passes (`../../lighting/translucency/`).
   BLEND_TRANSLUCENT_LIGHT_VOLUME: blendShader({}, { translucentLightVolume: true }),
-  BLEND_TRANSLUCENT_LIGHT_VOLUME_LOBELESS: blendShader({ lobeless: true }, { translucentLightVolume: true }),
+  BLEND_TRANSLUCENT_LIGHT_VOLUME_LOBELESS: blendShader(
+    { lobeless: true },
+    { translucentLightVolume: true },
+  ),
   // The same reading its object's shadow (`../../blend/objectShadow/objectShadowSelfWgsl.ts`): the atlas as a texture, or from the packed table where the device cannot spare the sampled one.
-  BLEND_OBJECT_SHADOW_READ: blendShader({}, { translucentLightVolume: true, objectShadow: 'texture' }),
+  BLEND_OBJECT_SHADOW_READ: blendShader(
+    {},
+    { translucentLightVolume: true, objectShadow: 'texture' },
+  ),
   BLEND_OBJECT_SHADOW_READ_PACKED: blendShader(
     {},
     { translucentLightVolume: true, objectShadow: 'packed' },

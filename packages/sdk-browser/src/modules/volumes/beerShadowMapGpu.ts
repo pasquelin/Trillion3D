@@ -106,14 +106,12 @@ export function shadowLightsOf(
     const directional = store.kindOf(rank) === LIGHT_KIND.directional
     const record = store.light(store.ids[rank])
     const slice = store.sliceOf(rank)
-    if (
-      !(
-        slice >= 0 &&
-        kinds(store.kindOf(rank)) &&
-        record?.castsShadow &&
-        (record.shadowsFog ?? directional)
-      )
-    )
+    if (!(
+      slice >= 0 &&
+      kinds(store.kindOf(rank)) &&
+      record?.castsShadow &&
+      (record.shadowsFog ?? directional)
+    ))
       continue
     const faces = beerFacesOf(directional)
     const light = out[count] as Mutable<ShadowLight> | undefined

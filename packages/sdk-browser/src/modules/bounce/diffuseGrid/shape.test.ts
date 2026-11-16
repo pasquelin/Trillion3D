@@ -4,11 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { probePoolOf, probeRowOf } from '../../../../../sdk-core/src/bounce/contracts.ts'
-import {
-  diffuseGridAtlases,
-  diffuseGridCacheSettings,
-  diffuseGridShape,
-} from './shape.ts'
+import { diffuseGridAtlases, diffuseGridCacheSettings, diffuseGridShape } from './shape.ts'
 
 test('the field’s cache is shaped by the field’s settings: its levels, the cells and growth of them, and the pool of its atlas', () => {
   const field = viewProbeSettings({

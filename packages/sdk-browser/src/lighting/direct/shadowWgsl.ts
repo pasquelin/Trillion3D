@@ -20,7 +20,10 @@ import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { pagedShadowSampleMapLocalWgsl } from '../shadows/pagedShadow/sampleMapWgsl.ts'
 import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
-import { PAGED_SHADOW_TRACE_KINDS_BOTH, PAGED_SHADOW_TRACE_KINDS_SUN } from '../shadows/pagedShadow/trace/traceWgsl.ts'
+import {
+  PAGED_SHADOW_TRACE_KINDS_BOTH,
+  PAGED_SHADOW_TRACE_KINDS_SUN,
+} from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import {
   TRANSLUCENT_SHADOW_FLAG_SHIFT,
   TRANSLUCENT_SHADOW_MARK,
@@ -116,7 +119,11 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   const reads = localAny ? [sun, local] : [sun]
   const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
   if (!kinds) {
-    return wgslBlock(label, [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)], '')
+    return wgslBlock(
+      label,
+      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)],
+      '',
+    )
   }
   const traces = reads.some((read) => read !== 'false')
   const samples = reads.some((read) => read !== 'true')
@@ -125,8 +132,12 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
     [
       SHADOW_SLICE_WGSL,
       pagedShadowConsumerWgsl(pagedShadow),
-      ...(traces ? [pagedShadowFragmentTraceWgsl(pagedShadow.pool, trace, kinds, undefined, classic, edges)] : []),
-      ...(samples ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)] : []),
+      ...(traces
+        ? [pagedShadowFragmentTraceWgsl(pagedShadow.pool, trace, kinds, undefined, classic, edges)]
+        : []),
+      ...(samples
+        ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)]
+        : []),
       shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked),
     ],
     '',

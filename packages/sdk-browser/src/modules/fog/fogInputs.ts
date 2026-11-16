@@ -174,8 +174,7 @@ export function fogInputsOf(
   const pre = preExposureOf(rt)
   inputs.preExposure = pre.now
   inputs.exposure = pre.exposure
-  inputs.lightPattern =
-    lightPatternResources(rt, 'lightPatternFog') ?? placeholders.lightPattern
+  inputs.lightPattern = lightPatternResources(rt, 'lightPatternFog') ?? placeholders.lightPattern
   inputs.sunFunction = sunFogResources(rt, device)
   inputs.rectAtlas = rectAtlasResources(rt) ?? rectAtlasStandIn(device)
   inputs.cloudShadow = cloudShadowOf(rt) ?? cloudShadowStandIn(device)
@@ -208,6 +207,9 @@ export function clearFogInputs() {
     inputs.tracedKernel =
       undefined
   inputs.pagedShadow = undefined
-  pagedShadowInputs.pageTable = pagedShadowInputs.projectionData = pagedShadowInputs.uniforms = undefined
+  pagedShadowInputs.pageTable =
+    pagedShadowInputs.projectionData =
+    pagedShadowInputs.uniforms =
+      undefined
   pagedShadowInputs.pool = pagedShadowInputs.view = undefined
 }

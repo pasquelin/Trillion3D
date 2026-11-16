@@ -182,7 +182,12 @@ function setupLocalLights(
     if (light.kind === 'directional' || !light.position || !light.range) continue
     if (n === 0) pagedShadowLocalViewData(camera, viewport, (localViews[0] ??= emptyView()))
     locals[n] = light
-    setups[n++] = addPagedShadowLocalLightShadow(state.cache, localInputOf(light), localViews, state.maps)
+    setups[n++] = addPagedShadowLocalLightShadow(
+      state.cache,
+      localInputOf(light),
+      localViews,
+      state.maps,
+    )
   }
   if (locals.length !== n) locals.length = setups.length = n
 }

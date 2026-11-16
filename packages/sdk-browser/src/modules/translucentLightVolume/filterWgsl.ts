@@ -1,6 +1,9 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL, TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL } from '../../lighting/translucency/frameWgsl.ts'
+import {
+  TRANSLUCENT_LIGHT_VOLUME_FRAME_WGSL,
+  TRANSLUCENT_LIGHT_VOLUME_TEXEL_WGSL,
+} from '../../lighting/translucency/frameWgsl.ts'
 import { TRANSLUCENCY_WORKGROUP, VOLUME_FORMAT } from '../../lighting/translucency/layout.ts'
 
 /** Where the filters bind what they read and write, in group 0: the frame, the texture the injection wrote, a volume

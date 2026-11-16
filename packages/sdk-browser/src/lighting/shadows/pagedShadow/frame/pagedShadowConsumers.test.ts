@@ -82,12 +82,16 @@ test('the blends bind the bounds of the maps they bind exactly where their layou
     for (const pagedShadow of [maps, undefined]) {
       voidStaleBlendGroups(rt, blendLightResources(rt, { lights, pagedShadow }))
       sharedBlendGroup(rt, device)
-      const bound = storage === GRANTED ? (pagedShadow?.edges ?? placeholders.pagedShadowPool) : undefined
+      const bound =
+        storage === GRANTED ? (pagedShadow?.edges ?? placeholders.pagedShadowPool) : undefined
       const where = `${storage} storage buffers, ${pagedShadow ? 'maps' : 'none'}`
       const group = bindGroups.at(-1)!
       assert.equal(rt.blendState.lighting?.shadowEdges, bound, `${where}: the record`)
       assert.equal(boundAt(group, BLEND_SHADOW_EDGES_BINDING), bound, `${where}: the group`)
-      assert.equal(boundAt(group, BLEND_BINDINGS.shadowPool), pagedShadow?.pool ?? placeholders.pagedShadowPool)
+      assert.equal(
+        boundAt(group, BLEND_BINDINGS.shadowPool),
+        pagedShadow?.pool ?? placeholders.pagedShadowPool,
+      )
       assert.equal(binds(group, maps.edges), bound === maps.edges, `${where}: the bounds elsewhere`)
     }
   }
@@ -102,8 +106,11 @@ function volumeGroupOn(device: GPUDevice, pagedShadow: ReturnType<typeof pagedSh
   const { scene } = held
   const { TEXTURE_BINDING: sampled, STORAGE_BINDING: stored } = GPUTextureUsage
   const buffer = (usage: number) => device.createBuffer({ size: 256, usage })
-  const texture = (usage: number, format = DENSITY_VOLUME_FORMAT, dimension: GPUTextureDimension = '2d') =>
-    device.createTexture({ size: [1, 1, 1], format, usage, dimension })
+  const texture = (
+    usage: number,
+    format = DENSITY_VOLUME_FORMAT,
+    dimension: GPUTextureDimension = '2d',
+  ) => device.createTexture({ size: [1, 1, 1], format, usage, dimension })
   const layout = device.createBindGroupLayout({ entries: liveShadingLayoutEntries(0, false, beer) })
   const rt = {
     lights: { buffer: buffer(GPUBufferUsage.STORAGE) },
@@ -146,7 +153,11 @@ test('a density volume is handed the maps without the bounds and its group binds
     assert.equal('edges' in handed, false, `${storage}: the bounds handed`)
     volumeGroupOn(device, handed)
     const group = bindGroups.at(-1)!
-    assert.equal(boundAt(group, DENSITY_VOLUME_BINDING.shadowPool), maps.pool, `${storage}: the maps bound`)
+    assert.equal(
+      boundAt(group, DENSITY_VOLUME_BINDING.shadowPool),
+      maps.pool,
+      `${storage}: the maps bound`,
+    )
     assert.equal(binds(group, maps.edges), false, `${storage}: the bounds bound`)
   }
 })

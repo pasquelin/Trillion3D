@@ -24,11 +24,7 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
-import {
-  HIT_SHADING_RULES,
-  hitShadingOf,
-  type HitShadingSettings,
-} from './hitShadingOptions.ts'
+import { HIT_SHADING_RULES, hitShadingOf, type HitShadingSettings } from './hitShadingOptions.ts'
 import {
   TRACED_TRANSLUCENCY_RULES,
   type TracedTranslucencyValues,
@@ -282,11 +278,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     reflectionProbeCacheMinRoughness: number('reflectionProbeCacheMinRoughness', 0.2, [0, 1]),
     /** The roughness at which the reflected rays are shortest (0.35 by default), held to at least
      *  the minimum. Takes a number from 0 to 1. @defaultValue 0.35 */
-    reflectionProbeCacheMaxRoughness: number(
-      'reflectionProbeCacheMaxRoughness',
-      0.35,
-      [0, 1],
-    ),
+    reflectionProbeCacheMaxRoughness: number('reflectionProbeCacheMaxRoughness', 0.35, [0, 1]),
     /** Centimetres: the shortest a reflected ray that reads the probe cache goes, at the maximum
      *  roughness (1000 by default); never under the nearest the cache asks to be traced, never over
      *  the longest. Takes a finite number of centimetres of at least 0. @defaultValue 1000 */
@@ -897,11 +889,7 @@ function marchOf(values: ReflectionValues, probes: ViewProbeSettings, knobs: Ref
 
 /** The probe cache the rough reflections read, held on its numbers: the roughness it ends at not under the one it begins at, the
  *  longest ray not past the probes' longest (`viewProbeMaxTraceDistance`), the shortest not past the longest. */
-function probeCacheOf(
-  values: ReflectionValues,
-  probes: ViewProbeSettings,
-  knobs: ReflectionKnobs,
-) {
+function probeCacheOf(values: ReflectionValues, probes: ViewProbeSettings, knobs: ReflectionKnobs) {
   const least = values.reflectionProbeCacheMinRoughness
   const longest = Math.min(
     values.reflectionProbeCacheMaxTraceDistance / CENTIMETRES_PER_METRE,

@@ -70,7 +70,11 @@ export interface FieldOcclusion {
   readonly identity: ReturnType<typeof createWebgpuBindIdentity>
   /** What the pass answers of an image (`encodeTileOcclusion`): the amount it wrote, the pixels a texel stands for and whether it holds
    *  the bent normal, made with the resources. */
-  readonly answer: { readonly view: GPUTextureView; readonly reduction: number; readonly bent: boolean }
+  readonly answer: {
+    readonly view: GPUTextureView
+    readonly reduction: number
+    readonly bent: boolean
+  }
   dispose(): void
 }
 

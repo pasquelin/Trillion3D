@@ -164,11 +164,7 @@ test('a record holds the lightless rank in its model lane for a standard surface
   const hair = PIXEL_MODEL.hair
   assert.equal(lane({ shadingModel: hair }), LIGHTLESS_MODEL, 'hair in the default volume mode')
   assert.equal(lane({ shadingModel: hair, litFrom: 'volumeSurface' }), LIGHTLESS_MODEL)
-  assert.equal(
-    lane({ shadingModel: hair, litFrom: 'lights' }),
-    0,
-    'the lights mode lights it',
-  )
+  assert.equal(lane({ shadingModel: hair, litFrom: 'lights' }), 0, 'the lights mode lights it')
   assert.equal(
     lane({ shadingModel: PIXEL_MODEL.subsurface }),
     0,

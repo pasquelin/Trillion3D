@@ -84,7 +84,12 @@ const DENSITY_VOLUME_RAY = wgslStruct(
  *  transmittance (dv.flags.x). */
 export const DENSITY_VOLUME_RAY_MARCH_WGSL = wgslBlock(
   'DENSITY_VOLUME_RAY_MARCH_WGSL',
-  [DENSITY_VOLUME_UNIFORM, DENSITY_VOLUME_PIXEL_RAY, DENSITY_VOLUME_RAY, DENSITY_VOLUME_INTERSECT_AABB],
+  [
+    DENSITY_VOLUME_UNIFORM,
+    DENSITY_VOLUME_PIXEL_RAY,
+    DENSITY_VOLUME_RAY,
+    DENSITY_VOLUME_INTERSECT_AABB,
+  ],
   `
 /** The step along a local ray: the step size where it is set, else the smallest distance across a
  *  voxel along the ray times the step factor; held at 0.01 or more. */

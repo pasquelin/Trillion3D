@@ -70,7 +70,11 @@ function planImage(
   image: number,
 ) {
   const { state, camera } = set
-  const shadows = { ...PAGED_SHADOW_DEFAULT_MAPS.shadows, shadowDistantLightMode: 0, ...options.shadows }
+  const shadows = {
+    ...PAGED_SHADOW_DEFAULT_MAPS.shadows,
+    shadowDistantLightMode: 0,
+    ...options.shadows,
+  }
   const firstPerson = { active: options.firstPerson === true }
   const sceneFrame = options.sceneAt?.(image) ?? image
   state.maps = { ...PAGED_SHADOW_DEFAULT_MAPS, shadows, frame: image, sceneFrame, firstPerson }

@@ -54,7 +54,12 @@ export const DENSITY_VOLUME_SHADERS: Record<string, string> = {
   DENSITY_VOLUME: liveShadingProgram(compiled),
   DENSITY_VOLUME_HOLDOUT: liveShadingProgram(compiled, 'rgba16float', true),
   DENSITY_VOLUME_BOXES: liveShadingProgram(compiled, 'rgba16float', false, 'boxes'),
-  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD: liveShadingProgram(compiled, 'rgba16float', false, 'adaptiveVolumeShadow'),
+  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_BUILD: liveShadingProgram(
+    compiled,
+    'rgba16float',
+    false,
+    'adaptiveVolumeShadow',
+  ),
   DENSITY_VOLUME_COMPOSE: compositeProgram(),
   DENSITY_VOLUME_BEER_PACK: PACK_WGSL,
   DENSITY_VOLUME_PRESHADING_MIPS: DENSITY_VOLUME_PRESHADING_MIPS_WGSL,
@@ -77,8 +82,10 @@ export const DENSITY_VOLUME_SHADERS: Record<string, string> = {
   DENSITY_VOLUME_SPARSE_BLAS: SV_BLAS_WGSL,
   DENSITY_VOLUME_SPARSE_MIN_LEVEL: SV_MIN_LEVEL_WGSL,
   DENSITY_VOLUME_SPARSE_HIERARCHY: SV_BOX_HIERARCHY_WGSL,
-  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_TO_BEER_16: adaptiveVolumeShadowConvertToBeerProgram('rgba16float'),
-  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_TO_BEER_32: adaptiveVolumeShadowConvertToBeerProgram('rgba32float'),
+  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_TO_BEER_16:
+    adaptiveVolumeShadowConvertToBeerProgram('rgba16float'),
+  DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_TO_BEER_32:
+    adaptiveVolumeShadowConvertToBeerProgram('rgba32float'),
   DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_COMPRESS: ADAPTIVE_VOLUME_SHADOW_COMPRESS_WGSL,
   DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_COMBINE: ADAPTIVE_VOLUME_SHADOW_COMBINE_WGSL,
   DENSITY_VOLUME_ADAPTIVE_VOLUME_SHADOW_RENDER_16: adaptiveVolumeShadowRenderProgram('rgba16float'),

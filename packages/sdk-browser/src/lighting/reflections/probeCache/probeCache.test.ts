@@ -12,11 +12,7 @@ test('the cache is on by default, a declared deviation, and on only where the vi
   const read = createReflectionSettingsReader()
   const off = read({})
   assert.equal(off.probeCache, true)
-  assert.equal(
-    read({ reflectionProbeCache: false }).probeCache,
-    false,
-    'off',
-  )
+  assert.equal(read({ reflectionProbeCache: false }).probeCache, false, 'off')
   assert.deepEqual(
     [
       off.probeCacheMinRoughness,
@@ -34,10 +30,7 @@ test('the cache is on by default, a declared deviation, and on only where the vi
     false,
     'by default, none where the view probes keep no cache',
   )
-  assert.equal(
-    read({ reflectionProbeCache: true, viewProbeCache: false }).probeCache,
-    false,
-  )
+  assert.equal(read({ reflectionProbeCache: true, viewProbeCache: false }).probeCache, false)
 })
 
 test('the cache, on by default, leaves the far trace on: the rays that read it cast none, which the trace tells ray by ray', () => {

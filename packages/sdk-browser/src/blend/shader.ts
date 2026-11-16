@@ -173,7 +173,10 @@ const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined
         'translucentBounceSampler',
         self.fragment,
       )
-    : translucentLightVolumeReadWgsl(BLEND_BINDINGS.translucentLightVolume, 'translucentBounceSampler')
+    : translucentLightVolumeReadWgsl(
+        BLEND_BINDINGS.translucentLightVolume,
+        'translucentBounceSampler',
+      )
 
 /** The blend module; its light loop without the shadow or the rectangle code `key` leaves out
  *  (`declaredLightingWgsl`), the program of a scene that holds none (`pipelines.ts`). Without
@@ -187,7 +190,10 @@ const blendVolumeReadWgsl = (self: ReturnType<typeof selfShadowText> | undefined
 const blendProgram = (key: Partial<ContractKey>, variant: BlendVariant) => {
   const { clipping, programs, fogSphere, offsets, translucentShadow, volume, oit } = variant
   const { options, self } = blendStageOptions(key, variant)
-  const gi = translucentGiWgsl(BLEND_BINDINGS.translucentBounce, BLEND_BINDINGS.translucentBounceSampler)
+  const gi = translucentGiWgsl(
+    BLEND_BINDINGS.translucentBounce,
+    BLEND_BINDINGS.translucentBounceSampler,
+  )
   const graphs = programs.length ? blendGraphs(programs, stageLobes(options)) : undefined
   const bindings = blendBindings(variant)
   const variantLabels = blendVariantLabels(variant, !!self)
