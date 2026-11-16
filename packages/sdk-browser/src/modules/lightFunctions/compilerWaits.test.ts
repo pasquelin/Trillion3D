@@ -20,7 +20,10 @@ import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { newGraphClocks } from '../../materials/graph/clocks.ts'
 import { askGraphCompiler } from '../../materials/graph/graphCompiler.ts'
 import { inFrame } from '../../materials/graph/graphFrame.fixture.ts'
-import { readyStandalone } from '../../lighting/surfaceCache/lighting/standaloneMask.ts'
+import {
+  createStandaloneState,
+  readyStandalone,
+} from '../../lighting/surfaceCache/lighting/standaloneMask.ts'
 import { createLightFunctionAtlas } from './atlas.ts'
 import { lightFunctionsWaiting } from './frame.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
@@ -60,6 +63,7 @@ function lampAtRest() {
     skipped: 0,
   } as unknown as LightFunctionPlan
   const maps = { slotOf: () => 0, warm: () => true, entries: () => [] }
+  const standalone = createStandaloneState(device)
   /** The atlas drawn in the frame entered, its compiler asked at the entry first. */
   const encode = () => {
     askGraphCompiler(rt, device, false)
@@ -68,7 +72,7 @@ function lampAtRest() {
   const image = () =>
     inFrame(rt, () => {
       encode()
-      return readyStandalone(rt, device, 'colour', AT.slot)
+      return readyStandalone(standalone, rt, device, 'colour', AT.slot)
     })
   return { rt, causes, atlas, image, atlasImage: () => inFrame(rt, encode) }
 }

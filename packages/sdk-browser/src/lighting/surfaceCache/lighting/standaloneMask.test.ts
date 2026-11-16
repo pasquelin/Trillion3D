@@ -10,7 +10,9 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { destroyAllRetired } from '../../../gpu/core/frameRetire.ts'
 import { STANDALONE_LIGHT_BYTES } from '../../lightFunction/entries.ts'
-import { createStandaloneState, uploadStandalone } from './standaloneMask.ts'
+import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
+import { collectUntil } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { createStandaloneState, readyMaterial, uploadStandalone } from './standaloneMask.ts'
 
 const LAMP: SceneLight = {
   id: 'lamp',
@@ -51,4 +53,34 @@ test('the blocks’ buffer is given back by an image with no light ready, and ma
   assert.equal(blocks(), 0, 'the buffer given back')
   assert.ok(uploadStandalone(state, rt, device, ready).given, 'ready again: made anew')
   assert.equal(blocks(), 1)
+})
+
+test("a material the page keeps holds none of a runtime let go: its maps' entries go with the runtime", async () => {
+  const map = { transform: [1, 0, 0, 0, 1, 0, 0, 0, 1] }
+  // A plain light function that reads its map: its record names the maps' entries of each runtime.
+  const lamp = {
+    graph: undefined,
+    emissiveMap: map,
+    surface: () => ({ emissive: [1, 0.5, 0.25] }),
+  } as unknown as Material
+  const gone = (() => {
+    const sampler = {}
+    const rt = {
+      vis: {
+        mapLayer: new Map([[map, 0]]),
+        mapsSampler: sampler,
+        textures: { color: { pages: { buffer: {} }, views: [{}, {}, {}, {}] }, warm: () => true },
+      },
+      run: { frame: 1 },
+    } as unknown as WebgpuPagesRuntime
+    const ready = readyMaterial(rt, lamp, () => true, 8)
+    assert.ok(ready && ready !== 'waits', 'ready: its program and its map are')
+    assert.ok(
+      ready.entries.some((entry) => entry.resource === sampler),
+      "its entries name the runtime's sampler",
+    )
+    return new WeakRef(sampler)
+  })()
+  assert.ok(await collectUntil(() => gone.deref() === undefined), 'the sampler let go')
+  assert.ok(lamp.emissiveMap, 'while the page keeps the material')
 })
