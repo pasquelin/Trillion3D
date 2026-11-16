@@ -25,10 +25,10 @@ export const TOP = BODY_Y + BODY[1] / 2 + CABIN[1] + ROOF[1]
 /** How far the car reaches from its middle across its way, its wheels' outer faces. */
 export const CAR_HALF_WIDTH = BODY[2] / 2 + WHEEL_WIDTH / 2
 
-/** The car's box with its ground point at `x` on the lane z = 0: its wheels, its body, its cabin
- *  and roof. */
-export const carBox = (x: number): ChartBox => ({
-  centre: [x, TOP / 2, 0],
+/** The car's box with its ground point at `x` on the lane z = `lane`: its wheels, its body, its
+ *  cabin and roof. */
+export const carBox = (x: number, lane = 0): ChartBox => ({
+  centre: [x, TOP / 2, lane],
   half: [Math.max(BODY[0] / 2, AXLES + AXLE), TOP / 2, CAR_HALF_WIDTH],
 })
 
@@ -46,9 +46,12 @@ export function blockCar({ geometry, material, object }: ChartEngine, colour: st
   const roof = part(ROOF, paint)
   roof.position.set(-CABIN_BACK, BODY[1] / 2 + CABIN[1] + ROOF[1] / 2, 0)
   body.add(cabin, roof)
+  // The four wheels, one geometry and one material for all.
+  const wheelShape = geometry.box(WHEEL, WHEEL, WHEEL_WIDTH)
+  const tyre = matte('#1c1c1c', 0.8)
   const wheels: ChartNode[] = []
   for (let k = 0; k < 4; k++) {
-    const wheel = part([WHEEL, WHEEL, WHEEL_WIDTH], matte('#1c1c1c', 0.8))
+    const wheel = object.mesh(wheelShape, tyre)
     wheel.position.set(k < 2 ? AXLES : -AXLES, AXLE - BODY_Y, (k % 2 ? 1 : -1) * (BODY[2] / 2))
     body.add(wheel)
     wheels.push(wheel)

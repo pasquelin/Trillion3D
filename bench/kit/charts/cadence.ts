@@ -9,8 +9,8 @@
  *   covering the alcove, about a sixth of the image at the rest of the camera: every pane is lit
  *   and blended over the alcove's pixels at every image drawn, so the GPU's work grows about
  *   linearly with the panes and with the display's pixels — none at 0; measured on develop in
- *   Chrome at 8 MP, 256 panes cost about 75 ms, 10.4 images a second: the top, in steps of 2 —; the
- *   strafe slides the alcove partly off the image, the load with it;
+ *   a browser at 8 MP, 256 panes cost about 75 ms, 10.4 images a second: the top, in steps of 2 —;
+ *   the strafe slides the alcove partly off the image, the load with it;
  * - `cpuLoad`, milliseconds the page's own script spends in each frame's hook before it is drawn,
  *   as a game's logic would: a loop on the clock whose sum is kept, so no step of it is left out.
  * Every pass of the engine stays on at its defaults (no `keepOut`): the beat is judged on the frame
@@ -20,8 +20,7 @@
  */
 import { turned, type Chart, type ChartPose, type GhostDressed, type Vec3 } from './chart.ts'
 import { ghostDressed, WALK_CONTROLS } from './ghost.ts'
-import { boxOfHalf, keepFrom, room, shownNodes } from './room.ts'
-import type { Value } from '../controls.ts'
+import { boxOfHalf, room, shownNodes } from './room.ts'
 
 /** Where the crossing ends, the eye and its aim; where the bar starts; the strafe's start. */
 const REST: ChartPose = { mover: [1.5, 1.3, 0], eye: [0, 1.5, 6.5], target: [0, 1.2, 0] }
@@ -78,13 +77,13 @@ export const cadence: Chart<GhostDressed> = {
       boxOfHalf(geometry, BAR),
       material.meshStandard({ color: '#000000', emissive: '#ff8a1e', emissiveIntensity: 2 }),
     )
-    keepFrom(bar, { shadow: true })
+    bar.castShadow = false
     const glow = material.meshStandard({ color: '#000000', emissive: '#ffffff' })
     const [short, tall] = [geometry.box(0.03, 0.2, 0.02), geometry.box(0.03, 0.45, 0.02)]
     for (let x = RULER[0]; x <= RULER[1] + 1e-9; x += TICK) {
       const tick = object.mesh(Number.isInteger(x) ? tall : short, glow)
       tick.position.set(x, 1.3, WALL_Z + 0.02)
-      keepFrom(tick, { shadow: true })
+      tick.castShadow = false
       world.scene.add(tick)
     }
     world.scene.add(bar)
@@ -100,7 +99,7 @@ export const cadence: Chart<GhostDressed> = {
       const made = object.mesh(pane, frosted)
       const depth = ALCOVE.from + (k / (MOST_PANES - 1)) * (ALCOVE.to - ALCOVE.from)
       made.position.set(ALCOVE.x, ALCOVE.height / 2, depth)
-      keepFrom(made, { shadow: true })
+      made.castShadow = false
       return made
     })
     let cpuMs = 0
@@ -120,7 +119,7 @@ export const cadence: Chart<GhostDressed> = {
     })
     return {
       ...crossing,
-      onChange(values: Readonly<Record<string, Value>>, key?: string) {
+      onChange(values, key) {
         crossing.onChange(values, key)
         if (turned(key, 'gpuLoad')) panes.show(Number(values.gpuLoad))
         if (turned(key, 'cpuLoad')) cpuMs = Number(values.cpuLoad)

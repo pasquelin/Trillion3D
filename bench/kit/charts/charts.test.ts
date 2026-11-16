@@ -76,8 +76,8 @@ test('every chart has a unique kebab id, its module of that name, short words an
 
 // Mutant: a chart importing `node:fs`, or a module of `bench/dawn/`, is refused by name.
 test('a chart imports nothing but the engine’s packages and the bench’s kit', () => {
+  // The index imports every chart: one walk from it reads each, a refusal naming its importer.
   assert.deepEqual(importsOutside(`${FOLDER}/index.ts`), [])
-  for (const { id } of CHARTS) assert.deepEqual(importsOutside(`${FOLDER}/${id}.ts`), [], id)
 })
 
 test('every motion is a pure function of time, and a chart’s motions all end on one pose', async (t) => {
@@ -170,7 +170,6 @@ test('the page’s controls play the chosen motion and speed at the world’s ti
 test('the car’s page drives it at the speed chosen, a new speed going on from where it stands, and the pause stands it', async (t) => {
   freshPanels(t)
   const { world, dressed: chartWorld } = await dressed(t, car)
-  assert.ok(isGhost(chartWorld))
   controls(car.controls ?? {}, chartWorld.onChange)
   pressControl('speed', 2)
   const x = () => chartWorld.mover.position.x
@@ -205,7 +204,6 @@ test('the car’s switch keeps a pass out and gives it back to the world’s pre
 // Mutant: the car's walk without its `move` (the body set at the pose's place), red on the ride.
 test('the car placed at a pose rides on its wheels, turned by the way run', async (t) => {
   const { dressed: chartWorld } = await dressed(t, car)
-  assert.ok(isGhost(chartWorld))
   const { mover, motions, place } = chartWorld
   const wheel = mover.children.at(-1)!
   const at = (time: number) => {

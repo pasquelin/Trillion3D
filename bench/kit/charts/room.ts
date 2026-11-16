@@ -45,7 +45,7 @@ export const SKY = '#9fb4c8'
  *  indirect light (its screen probes off), the reflections (their level off), the short-range
  *  occlusion (off), the temporal antialiasing (off); and the bloom (off), which keeps no history but
  *  spreads a bright mover's hue round where it is now, past any box its proof reads that place by. */
-export interface KeptOut {
+interface KeptOut {
   indirect?: boolean
   reflections?: boolean
   occlusion?: boolean
@@ -123,7 +123,8 @@ export function isolation(world: ChartWorld, { passes, nodes }: Kept) {
 }
 
 /** The nodes `make` makes, the first `count` of which stand in `world`'s scene (`show`): each made
- *  as a count first asks it, kept out of the scene when a lower count takes it away. */
+ *  as a count first asks it, kept out of the scene when a lower count takes it away. A count's
+ *  nodes go in or out in one call, which the world hears once, not once a node. */
 export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) => ChartNode) {
   const nodes: ChartNode[] = []
   const shown = {
@@ -131,8 +132,11 @@ export function shownNodes(world: Pick<ChartWorld, 'scene'>, make: (k: number) =
     count: 0,
     show(count: number) {
       while (nodes.length < count) nodes.push(make(nodes.length))
-      for (; shown.count < count; shown.count++) world.scene.add(nodes[shown.count]!)
-      for (; shown.count > count; shown.count--) world.scene.remove(nodes[shown.count - 1]!)
+      const was = shown.count
+      if (count > was) world.scene.add(...nodes.slice(was, count))
+      // The last first: the scene seeks each from the end of its children, where it then stands.
+      if (count < was) world.scene.remove(...nodes.slice(count, was).reverse())
+      shown.count = count
     },
   }
   return shown
@@ -170,7 +174,7 @@ export function stage(
   world.exposure = 1
 }
 
-/** Builds the room in `world`; returns its floor, its wall, its sun and its sky light. */
+/** Builds the room in `world`; returns its sun, which a street's chart aims. */
 export function room(
   world: Pick<ChartWorld, 'scene' | 'exposure'>,
   { geometry, light, material, math, object }: ChartEngine,
@@ -205,5 +209,5 @@ export function room(
   const sky = light.hemisphere({ color: '#ffffff', groundColor: '#7a7a7a', intensity: 1 })
   stage(world, math, background)
   world.scene.add(floor, wall, sun, sky)
-  return { floor, wall, sun, sky }
+  return { sun }
 }

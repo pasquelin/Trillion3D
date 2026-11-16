@@ -25,7 +25,7 @@
  * bounce and the occlusion have their charts, and the chart of them all at once holds their
  * meeting. The block's mark is its two shadows: hidden, the block casts none.
  */
-import type { Chart, ChartPose, GhostDressed, Vec3 } from './chart.ts'
+import type { Chart, ChartBox, ChartPose, GhostDressed, Vec3 } from './chart.ts'
 import { GHOST_CONTROLS } from './ghost.ts'
 import { MAT, matChart } from './mat.ts'
 import { room, SUN_AT } from './room.ts'
@@ -36,18 +36,23 @@ const BLOCK_FROM: Vec3 = [2.2, 0.9, 0]
 const BLOCK: Vec3 = [0.2, 0.2, 0.2]
 /** Where the lamp overhead stands. */
 const LAMP: Vec3 = [0.5, 4, 0.5]
-/** How far round a shadow's middle its penumbra and its slant reach on the mat, metres. */
+/** How far round a shadow's middle its penumbra and its slant reach on the mat, metres: the half
+ *  sizes of the mat it may darken. */
 const SHADOW_HALF = 0.6
+const FOOTPRINT: Vec3 = [SHADOW_HALF, MAT[1], SHADOW_HALF]
 
 /** Where the shadow of the point `at` falls on the mat from a light at `from` — a point light's,
  *  or, for the sun, whose light comes from its place toward the origin, `parallel`. */
 function shadowOn(at: Vec3, from: Vec3, parallel: boolean): Vec3 {
-  const d = parallel
+  const d: Vec3 = parallel
     ? [-from[0], -from[1], -from[2]]
     : [at[0] - from[0], at[1] - from[1], at[2] - from[2]]
-  const t = (MAT[1] - at[1]) / d[1]!
-  return [at[0] + d[0]! * t, MAT[1], at[2] + d[2]! * t]
+  const t = (MAT[1] - at[1]) / d[1]
+  return [at[0] + d[0] * t, MAT[1], at[2] + d[2] * t]
 }
+
+/** The mat a shadow whose middle falls at `centre` may darken. */
+const footprint = (centre: Vec3): ChartBox => ({ centre, half: FOOTPRINT })
 
 export const shadowCache: Chart<GhostDressed> = {
   id: 'shadow-cache',
@@ -71,10 +76,6 @@ export const shadowCache: Chart<GhostDressed> = {
       castShadow: true,
     })
     world.scene.add(lamp)
-    const footprint = (centre: Vec3) => ({
-      centre,
-      half: [SHADOW_HALF, MAT[1], SHADOW_HALF] as Vec3,
-    })
     return matChart(world, engine, {
       rest: REST,
       from: BLOCK_FROM,

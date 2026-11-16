@@ -8,15 +8,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { CHARTS } from './index.ts'
-import {
-  isGhost,
-  type Carrier,
-  type Chart,
-  type ChartMover,
-  type ChartWorld,
-  type History,
-} from './chart.ts'
-import { colourOf, dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { isGhost, type Carrier, type Chart, type ChartWorld, type History } from './chart.ts'
+import { colourOf, dressed, freshPanels, headlessWorld, hueOf } from './charts.fixture.ts'
 import { controls, pressControl } from '../controls.ts'
 import { LIGHTING_SWITCHES } from './room.ts'
 
@@ -33,6 +26,15 @@ async function isolated(t: TestContext, chart: Chart) {
   return opened
 }
 
+/** Whether each history a ghost chart's world may keep runs, by the world's own switch: the shadow
+ *  maps' cache is every world's, judged by what its mover casts (`CARRIES`). */
+const RUNS: Record<Exclude<History, 'shadowMaps'> | 'occlusion', (world: ChartWorld) => boolean> = {
+  temporal: (world) => world.temporalAntialiasing !== 'off',
+  bounce: (world) => world.indirectLight.screenProbes !== 'off',
+  reflections: (world) => world.reflections.reflectionQuality !== 'off',
+  occlusion: (world) => world.ambientOcclusion.ambientOcclusion !== false,
+}
+
 // A chart may keep a pass out of its world, never the scene from a pass it leaves on: a node kept
 // from the cards or the fields is what a ray of the reflections or of the screen probes leaving
 // the screen meets nothing at — in a room with no sky, black (`reflection.ts`) —, one kept from
@@ -45,8 +47,8 @@ test('a chart keeps no node from the scene a pass it leaves on traces, by defaul
   for (const chart of CHARTS) {
     const views = { dressed: await dressed(t, chart), isolated: await isolated(t, chart) }
     for (const [view, { world }] of Object.entries(views)) {
-      const reflected = world.reflections.reflectionQuality !== 'off'
-      const traced = reflected || world.indirectLight.screenProbes !== 'off'
+      const reflected = RUNS.reflections(world)
+      const traced = reflected || RUNS.bounce(world)
       world.scene.traverse((node) => {
         const { affectIndirectLighting, affectDistanceFieldLighting } = node
         const { visibleInReflections, visibleInRayTracing } = node
@@ -109,15 +111,6 @@ test('a ghost chart shows every pass by default, every node in each', async (t) 
 })
 
 type ChartNodeOf = Parameters<Parameters<ChartWorld['scene']['traverse']>[0]>[0]
-
-/** Whether each history a ghost chart's world may keep runs, by the world's own switch: the shadow
- *  maps' cache is every world's, judged by what its mover casts (`CARRIES`). */
-const RUNS: Record<Exclude<History, 'shadowMaps'> | 'occlusion', (world: ChartWorld) => boolean> = {
-  temporal: (world) => world.temporalAntialiasing !== 'off',
-  bounce: (world) => world.indirectLight.screenProbes !== 'off',
-  reflections: (world) => world.reflections.reflectionQuality !== 'off',
-  occlusion: (world) => world.ambientOcclusion.ambientOcclusion !== false,
-}
 
 /** What the guard reads of a light. */
 type LightRead = { castShadow: boolean; contactShadowLength: number }
@@ -246,7 +239,7 @@ test('a ghost chart’s mark hides its signature and shows it again, isolated', 
     // A colour's signature, or the switches the mark turns.
     const read = () =>
       carrier === 'colour'
-        ? signatureOf(mover, chartWorld.signature)
+        ? hueOf(colourOf(mover), chartWorld.signature)
         : carrier === 'presence'
           ? presenceOf(mover)
           : [carrier === 'shadow' ? mover.castShadow : mover.castContactShadow]
@@ -264,9 +257,3 @@ test('a ghost chart’s mark hides its signature and shows it again, isolated', 
     }
   }
 })
-
-/** The signature `dot(colour, signature)` of the colour `mover` shows (`colourOf`). */
-function signatureOf(mover: ChartMover, signature: readonly number[]) {
-  const { r, g, b } = colourOf(mover)
-  return r * signature[0]! + g * signature[1]! + b * signature[2]!
-}

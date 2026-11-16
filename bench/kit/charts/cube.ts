@@ -41,7 +41,8 @@ export const cube: Chart = {
       const side = Math.ceil(Math.sqrt(count))
       cubes.show(count)
       for (let k = 0; k < count; k++) {
-        const [row, column] = [Math.floor(k / side), k % side]
+        const row = Math.floor(k / side)
+        const column = k % side
         const across = (column - (side - 1) / 2) * SPACING
         cubes.nodes[k]!.position.set(across, SIDE / 2, (row - (side - 1) / 2) * SPACING)
       }

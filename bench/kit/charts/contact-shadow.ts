@@ -34,6 +34,8 @@ const BLOCK_FROM: Vec3 = [2.4, 0.27, 0]
 /** The block's half sizes; how far beyond its foot its contact shadow may reach, metres. */
 const BLOCK: Vec3 = [0.25, 0.25, 0.25]
 const SHADOW_REACH = 0.4
+/** The half sizes of the mat its contact shadow may darken round the block's foot. */
+const SHADOW: Vec3 = [BLOCK[0] + SHADOW_REACH, MAT[1], BLOCK[2] + SHADOW_REACH]
 /** The sun's contact shadow, a share of the screen's height at the pixel's depth. */
 const CONTACT = 0.1
 
@@ -48,14 +50,11 @@ export const contactShadow: Chart<GhostDressed> = {
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     room(world, engine, { wallZ: -2.5, sunContact: CONTACT })
-    const reach = (half: number) => half + SHADOW_REACH
     return matChart(world, engine, {
       rest: REST,
       from: BLOCK_FROM,
       half: BLOCK,
-      marks: (mover) => [
-        { centre: [mover[0], MAT[1], mover[2]], half: [reach(BLOCK[0]), MAT[1], reach(BLOCK[2])] },
-      ],
+      marks: (mover) => [{ centre: [mover[0], MAT[1], mover[2]], half: SHADOW }],
       history: 'temporal',
       carrier: 'contactShadow',
       keeps: {

@@ -39,21 +39,24 @@ const RED: Vec3 = [1, -0.5, -0.5],
   GREEN: Vec3 = [-0.5, 1, -0.5],
   BLUE: Vec3 = [-0.5, -0.5, 1]
 
+/** Half the way from `a` to `b`, a millimetre at least: a face's thickness. */
+const halfOf = (a: number, b: number) => Math.max((b - a) / 2, 0.001)
+
 /** The box spanning `x0` to `x1`, `y0` to `y1`, `z0` to `z1`: a face where two are one. */
 function span(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): ChartBox {
-  const half = (a: number, b: number) => Math.max((b - a) / 2, 0.001)
   return {
     centre: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
-    half: [half(x0, x1), half(y0, y1), half(z0, z1)],
+    half: [halfOf(x0, x1), halfOf(y0, y1), halfOf(z0, z1)],
   }
 }
 
-/** What a situation's walk needs beside it: its pose's point with its mover at `x` on its way —
- *  the floor under it: only its place along the way moves (`SituationMover.along`), its height and
- *  its aim are its own, which its walk's `move` keeps —, how far the camera strafes, its hue, the
- *  boxes its image moves with it at `x`, where its hue shows with it resting at `x`. */
+/** What a situation's walk needs beside it: its way's depth, its pose's point with its mover at `x`
+ *  on its way being `[x, 0, lane]` — the floor under it: only its place along the way moves
+ *  (`SituationMover.along`), its height and its aim are its own, which its walk's `move` keeps —,
+ *  how far the camera strafes, its hue, the boxes its image moves with it at `x`, where its hue
+ *  shows with it resting at `x`. */
 export interface Walked {
-  at(x: number): Vec3
+  lane: number
   strafe: Vec3
   signature: Vec3
   boxes(x: number): readonly ChartBox[]
@@ -68,7 +71,7 @@ const [COLUMN_X, COLUMN_H, COLUMN_Z] = [COLUMN.size[0] / 2, COLUMN.size[1] / 2, 
  *  the back wall half a metre over its top (+50 % blue by the hand estimate), which the camera sees
  *  past it. */
 export const ROOM_WALK: Walked = {
-  at: (x) => [x, 0, COLUMN.z],
+  lane: COLUMN.z,
   strafe: [-1, 0, 0],
   signature: BLUE,
   boxes: (x) => [
@@ -86,7 +89,7 @@ const { wallZ: WALL, height: WALL_HIGH } = STREET
 /** The sunlit panel: the wall it faces, the ground between and its shadow past it, the sun behind
  *  the wall casting it a panel's height away at most; the camera craned down the corridor. */
 export const PANEL_WALK: Walked = {
-  at: (x) => [x, 0, PANEL_FACE],
+  lane: PANEL_FACE,
   strafe: [0, 0.6, 0],
   signature: GREEN,
   boxes: (x) => [
@@ -103,7 +106,7 @@ const POOL_Z = LAMPS.wallZ + LAMPS.before
 
 /** The lamps: the green's pool, the wall it tints up to the lamps' height. */
 export const LAMP_WALK: Walked = {
-  at: (x) => [x, 0, POOL_Z],
+  lane: POOL_Z,
   strafe: [-1.5, 0, 0],
   signature: GREEN,
   boxes: (x) => [
@@ -116,19 +119,22 @@ export const LAMP_WALK: Walked = {
 /** The car: the wall beside it, the ground between and its shadow past it, within its height; where
  *  its red shows, the wall over its roof, which the camera sees past it. */
 export const CAR_WALK: Walked = {
-  at: (x) => [x, 0, CAR_LANE],
+  lane: CAR_LANE,
   strafe: [-2.2, 0, 0],
   signature: RED,
   boxes: (x) => {
-    const { centre, half } = carBox(x)
-    const [x0, x1] = [x - half[0] - TINT, x + half[0] + TINT]
+    const car = carBox(x, CAR_LANE)
+    const [x0, x1] = [x - car.half[0] - TINT, x + car.half[0] + TINT]
     return [
-      { centre: [centre[0], centre[1], CAR_LANE], half },
+      car,
       span(x0, x1, 0, WALL_HIGH, WALL, WALL),
       span(x0, x1, 0, 0, WALL, CAR_LANE + CAR_HALF_WIDTH + TOP),
     ]
   },
-  showsAt: (x) => [span(x - carBox(x).half[0], x + carBox(x).half[0], 1, WALL_HIGH, WALL, WALL)],
+  showsAt: (x) => {
+    const { half } = carBox(x)
+    return [span(x - half[0], x + half[0], 1, WALL_HIGH, WALL, WALL)]
+  },
 }
 
 /** The ghost walk of `situation` by `walked`, its mover going from its way's start to its middle at
@@ -141,10 +147,11 @@ export function walkIn(
   speed: number,
 ): Omit<GhostDressed, 'onChange'> {
   const { mover, eye, target, fov } = situation
-  const rest: ChartPose = { mover: walked.at(mover.middle), eye, target }
+  const at = (x: number): Vec3 => [x, 0, walked.lane]
+  const rest: ChartPose = { mover: at(mover.middle), eye, target }
   const walk = ghostWalk(world, mover.node, {
     rest,
-    from: walked.at(mover.middle - mover.reach),
+    from: at(mover.middle - mover.reach),
     strafe: walked.strafe,
     seconds: mover.reach / speed,
     fov,
