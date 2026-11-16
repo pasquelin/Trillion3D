@@ -2,37 +2,22 @@
 // behind the renderer's pass slots (`packages/sdk-browser/src/frame/slots/`), fetched with its own
 // family by the first image that wants it. `coreSources` checks the renderer's files — its family's
 // chunk and every chunk it imports statically, what any page that draws downloads — against it as it
-// checks the core's (`scripts/check/check-bundle-size.ts`).
+// checks the core's (`scripts/check/check-bundle-size.ts`). The groups of the modules that light
+// the image stand in a table of their own (`not-in-renderer-lighting.ts`), taken in here.
 import type { NotInCore } from './not-in-core.ts'
+import { NOT_IN_RENDERER_LIGHTING } from './not-in-renderer-lighting.ts'
 
 export const NOT_IN_RENDERER: readonly NotInCore[] = [
-  {
-    // The ambient occlusion, fetched with its family (`modules/ambientOcclusion/aoCode.ts`); its sky
-    // occlusion of the strands, which its passes alone draw, with it.
-    name: 'the ambient occlusion',
-    under: [
-      'sdk-browser/src/modules/ambientOcclusion/',
-      'sdk-browser/src/modules/hair/skyAoPass.js',
-    ],
-    // Its row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`modules/ambientOcclusion/engine.ts`, `wanted.ts`), and whether an image casts its
-    // ray-traced rays, for which the surface cache's lighting keeps the scene trace
-    // (`rayTraced/rayTracedAoGate.ts`): settings read, no pass. The format of the stand-in the
-    // lighting binds in its place is the lighting's (`lighting/deferred/ambientOcclusionWgsl.ts`).
-    held: [
-      'sdk-browser/src/modules/ambientOcclusion/engine.js',
-      'sdk-browser/src/modules/ambientOcclusion/wanted.js',
-      'sdk-browser/src/modules/ambientOcclusion/rayTraced/rayTracedAoGate.js',
-    ],
-  },
   {
     // The path tracer, fetched with its family (`modules/pathTracing/pathTracingCode.ts`): its traced
     // image, its denoiser, its tables, clouds and air, and their programs.
     name: 'the path tracer',
     under: ['sdk-browser/src/modules/pathTracing/'],
     // Its row of the pass slots and the word that decides it, which the renderer reads while the
-    // code is absent (`engine.ts`, `enabled.ts`): a word read, no pass.
+    // code is absent (`engine.ts`, `enabled.ts`): a word read, no pass; and the world's gate on its
+    // views, which the core holds and the word reads (`world/worldPathTracing.ts`).
     held: [
+      'sdk-browser/src/modules/pathTracing/world/worldPathTracing.js',
       'sdk-browser/src/modules/pathTracing/engine.js',
       'sdk-browser/src/modules/pathTracing/enabled.js',
     ],
@@ -44,8 +29,10 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/volumes/'],
     // Their row of the pass slots and what decides it (`engine.ts`, `wanted.ts`), and the read side
     // the renderer's own programs bind: the camera's beer map and its stand-in, the lit passes' read
-    // of their shadows, and the shader text both read.
+    // of their shadows, and the shader text both read; and the world's gate on them, which the core
+    // holds and the row reads (`world/gate.ts`).
     held: [
+      'sdk-browser/src/modules/volumes/world/gate.js',
       'sdk-browser/src/modules/volumes/engine.js',
       'sdk-browser/src/modules/volumes/wanted.js',
       'sdk-browser/src/modules/volumes/cameraMap.js',
@@ -65,8 +52,13 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     name: 'the decals',
     under: ['sdk-browser/src/modules/decals/'],
     // Their row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`engine.ts`, `wanted.ts`): the scene's store and the module's word read, no pass.
-    held: ['sdk-browser/src/modules/decals/engine.js', 'sdk-browser/src/modules/decals/wanted.js'],
+    // absent (`engine.ts`, `wanted.ts`): the scene's store and the module's word read, no pass; and
+    // the world's gate that word is, which the core holds (`world/gate.ts`).
+    held: [
+      'sdk-browser/src/modules/decals/world/gate.js',
+      'sdk-browser/src/modules/decals/engine.js',
+      'sdk-browser/src/modules/decals/wanted.js',
+    ],
   },
   {
     // The subsurface scattering, fetched with its family (`modules/subsurface/subsurfaceCode.ts`) by
@@ -77,66 +69,11 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/subsurface/'],
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`engine.ts`, `wanted.ts`): the module's word, the settings and the surfaces read, no
-    // pass.
+    // pass; and the world's gate that word is, which the core holds (`world/gate.ts`).
     held: [
+      'sdk-browser/src/modules/subsurface/world/gate.js',
       'sdk-browser/src/modules/subsurface/engine.js',
       'sdk-browser/src/modules/subsurface/wanted.js',
-    ],
-  },
-  {
-    // The sampled lighting, fetched with its family (`modules/sampledLights/sampledLightsCode.ts`)
-    // by the first image its module lights: its passes, their programs, the views' histories and
-    // the debug views. What the lighting compiles of it whatever the module says is no part of it
-    // (`lighting/lightSampling/`).
-    name: 'the sampled lighting',
-    under: ['sdk-browser/src/modules/sampledLights/'],
-    // Its row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`engine.ts`, `wanted.ts`): its settings read through the module's word and what the
-    // frame decides from them (`sampledRead.ts`, the debug views' modes and the shadow caster views'
-    // rays), and what its code leaves the other owners and lends them as it loads
-    // (`sampledOutputs.ts`), none while it is absent: settings read and records kept, no pass.
-    held: [
-      'sdk-browser/src/modules/sampledLights/engine.js',
-      'sdk-browser/src/modules/sampledLights/wanted.js',
-      'sdk-browser/src/modules/sampledLights/sampledRead.js',
-      'sdk-browser/src/modules/sampledLights/sampledOutputs.js',
-      'sdk-browser/src/modules/sampledLights/debug/modes.js',
-      'sdk-browser/src/modules/sampledLights/debug/casters/castersGate.js',
-    ],
-  },
-  {
-    // The volumetric fog's and the local fog volumes' own passes, fetched with their family
-    // (`modules/fog/fogCode.ts`) by the first image of a session whose scene's fog builds a volume or
-    // that holds a local fog volume: the volume, its lights, static and traced terms, voxelisation
-    // and sun light function, the local volumes' plan, lists and sky term, and their programs. What
-    // the lighting, the transparents, the sky, the water and the other modules bind whatever the fog
-    // does is no part of it (`lighting/fog/`, `frame/render/encodeFogVolume.ts`, `localFogGpu.ts`).
-    name: 'the fog',
-    under: ['sdk-browser/src/modules/fog/'],
-    // Their row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`engine.ts`: the scene's fog, the settings and the scene's local volumes read, no
-    // pass), and the call their code lends the renderer's encode of the fog as it loads
-    // (`volumeLent.ts`).
-    held: ['sdk-browser/src/modules/fog/engine.js', 'sdk-browser/src/modules/fog/volumeLent.js'],
-  },
-  {
-    // The translucency lighting volume's own passes, fetched with their family
-    // (`modules/translucencyVolume/translucencyVolumeCode.ts`) by the first image of a session whose
-    // blended surfaces are lit from it, or by such layers as they join: the volume's GPU work, its
-    // injection, filters and marks' passes, the cascades' placement, the spheres of its debug view,
-    // and their programs. What the blends, the debug views and the other passes bind whatever the
-    // volume does is no part of it (`lighting/translucency/`: the read side, the read, mode and mark
-    // programs' text, the layout, the frame's harmonics, the debug table).
-    name: 'the translucency lighting volume',
-    under: ['sdk-browser/src/modules/translucencyVolume/'],
-    // Their row of the pass slots and what decides it, which the renderer reads while the code is
-    // absent (`engine.ts`: the scene's blend programs and the settings read, no pass), the call
-    // their code lends the renderer's light step as it loads (`marksLent.ts`), and the fetch of
-    // their code for the blended layers about to join (`ahead.ts`).
-    held: [
-      'sdk-browser/src/modules/translucencyVolume/engine.js',
-      'sdk-browser/src/modules/translucencyVolume/marksLent.js',
-      'sdk-browser/src/modules/translucencyVolume/ahead.js',
     ],
   },
   {
@@ -150,27 +87,11 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/sortedTranslucency/'],
     // Their row of the pass slots and what decides it, and the reading of their code once its
     // family arrived, which the renderer calls where it called it before (`engine.js`): the scene's
-    // blend programs read, no pass.
-    held: ['sdk-browser/src/modules/sortedTranslucency/engine.js'],
-  },
-  {
-    // The reflection captures' passes, fetched with their family
-    // (`modules/reflectionCaptures/reflectionCapturesCode.ts`) by the first image of a session whose
-    // scene holds a capture while the settings make them: the captures made and kept, their
-    // schedule, records, targets and programs, the diffuse light of a cube, how a run ends, the look
-    // at an image submitted and the start of the one due. What the lighting binds whatever the
-    // captures do is no part of it (`lighting/reflectionCapture/`: the read set and its stand-in, the
-    // composite's and the local light's program text, the layout), nor the runtime's held captures
-    // (`frame/render/reflectionCaptureState.ts`).
-    name: 'the reflection captures',
-    under: ['sdk-browser/src/modules/reflectionCaptures/'],
-    // Their row of the pass slots and what decides it, with the page's ask to capture again, which
-    // the renderer reads while the code is absent (`engine.ts`: the scene's store and the settings
-    // read, no pass), and the calls their code lends the sky light step as it loads
-    // (`capturesLent.ts`).
+    // blend programs read, no pass; and the world's gate on their images, which the core holds and
+    // the row and the blend programs read (`world/gate.ts`).
     held: [
-      'sdk-browser/src/modules/reflectionCaptures/engine.js',
-      'sdk-browser/src/modules/reflectionCaptures/capturesLent.js',
+      'sdk-browser/src/modules/sortedTranslucency/world/gate.js',
+      'sdk-browser/src/modules/sortedTranslucency/engine.js',
     ],
   },
   {
@@ -215,9 +136,13 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // own passes bind over a drawn view of the strands: the words of their visibility, the tiles'
     // pixel, the image's block, the voxels' texts a trace marches them by and the limits those
     // texts are laid by, which the shadow maps' marking and projection, the light that bounces, the
-    // sky light's trace and the temporal pass compile (`view/engine.ts`, `visibility/engine.ts`);
-    // and the debug lines every instrument draws its text with (`debugLines/engine.ts`).
+    // sky light's trace and the temporal pass compile, the samples' text, the boxes the macro
+    // groups are bounded by and how a kernel binds the strands' samples and voxels
+    // (`view/engine.ts`, `visibility/engine.ts`, `strandBindings.ts`); the debug lines every
+    // instrument draws its text with (`debugLines/engine.ts`); and the world's gate on their
+    // images, which the core holds and the row reads (`world/gate.ts`).
     held: [
+      'sdk-browser/src/modules/hair/world/gate.js',
       'sdk-browser/src/modules/hair/engine.js',
       'sdk-browser/src/modules/hair/wanted.js',
       'sdk-browser/src/modules/hair/surfaceShadowLent.js',
@@ -231,30 +156,15 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/modules/hair/voxelMath.js',
       'sdk-browser/src/modules/hair/boundsWgsl.js',
       'sdk-browser/src/modules/hair/macroGroups.js',
+      'sdk-browser/src/modules/hair/boxSphere.js',
+      'sdk-browser/src/modules/hair/sampleWgsl.js',
+      'sdk-browser/src/modules/hair/strandBindings.js',
       'sdk-browser/src/modules/hair/ribbonWgsl.js',
       'sdk-browser/src/modules/hair/ribbonCorners.js',
       'sdk-browser/src/modules/hair/materialMath.js',
       'sdk-browser/src/modules/hair/deepShadowMath.js',
       'sdk-browser/src/modules/hair/debugLinesPass.js',
       'sdk-browser/src/modules/hair/debugLinesWgsl.js',
-    ],
-  },
-  {
-    // The automatic exposure's measure, fetched with its family
-    // (`modules/autoExposure/autoExposureCode.ts`) by the first image whose exposure is measured:
-    // the histogram's and the basic method's programs, setup, texts and pass, the measure's buffers,
-    // its uniform's writer, its readback and the metering mask's texture. What the composition, the
-    // finishing and the lit passes read of the exposure whatever the measure does is no part of it
-    // (`post/exposure/`: the meter's exposure buffer, the held exposure, the pre-exposure).
-    name: 'the automatic exposure',
-    under: ['sdk-browser/src/modules/autoExposure/'],
-    // Its row of the pass slots (`engine.ts`), whose rule is the renderer's exposure's
-    // (`post/exposure/frame.ts`, `exposureMeasured`), and the measure its code lends the view's
-    // meter as it loads (`meter/engine.ts`, `meter/lent.ts`).
-    held: [
-      'sdk-browser/src/modules/autoExposure/engine.js',
-      'sdk-browser/src/modules/autoExposure/meter/engine.js',
-      'sdk-browser/src/modules/autoExposure/meter/lent.js',
     ],
   },
   {
@@ -270,12 +180,13 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // Its row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`engine.ts`, `wanted.ts`: the setting and the material table read, no pass), and the
     // follow of a raster's instance and the shadow maps' chain the code lends as it loads
-    // (`lent.ts`, the shadow maps' door `shadows/engine.ts`).
+    // (`lent.ts`, read through the shadow maps' door `shadows/engine.ts`, which only re-exports it),
+    // and the world's gate on its images, which the core holds and the row reads (`world/gate.ts`).
     held: [
+      'sdk-browser/src/modules/displacement/world/gate.js',
       'sdk-browser/src/modules/displacement/engine.js',
       'sdk-browser/src/modules/displacement/wanted.js',
       'sdk-browser/src/modules/displacement/lent.js',
-      'sdk-browser/src/modules/displacement/shadows/engine.js',
     ],
   },
   {
@@ -313,8 +224,10 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // (`eyeMarker.ts`); and the lines' sink the translucency volume's spheres, drawn into the lit
     // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
     // (`lighting/shadows/vsm/debug/visualizeView.ts`) are no part of the group: a census shape
-    // draws one.
+    // draws one. And the world's gate on their images, which the core holds and the row and the
+    // read sides that work for the views read (`world/gate.ts`).
     held: [
+      'sdk-browser/src/modules/instruments/world/gate.js',
       'sdk-browser/src/modules/instruments/engine.js',
       'sdk-browser/src/modules/instruments/wanted.js',
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/views.js',
@@ -324,4 +237,6 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/lighting/surfaceCache/sceneDebug/gpuLines.js',
     ],
   },
+  // The groups of the modules that light the image (`./not-in-renderer-lighting.ts`).
+  ...NOT_IN_RENDERER_LIGHTING,
 ]
