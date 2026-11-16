@@ -5,7 +5,10 @@ import {
   SUBSURFACE_SCATTERING_RULES,
   resolveSubsurfaceScattering,
 } from '../../../../sdk-core/src/contracts/subsurfaceScatteringOptions.ts'
-import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  settingsWatch,
+  type SettingsWatch,
+} from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsSubsurface } from '../../materials/surface/subsurface.ts'
 
@@ -18,7 +21,7 @@ export const subsurfaceRuns = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
 /** A runtime's reading of the settings' switch and scale: resolved again only when one moved, so a
  *  frame that reads them allocates nothing. */
 interface Reading {
-  readonly watch: ReturnType<typeof settingsWatch<typeof SUBSURFACE_SCATTERING_RULES>>
+  readonly watch: SettingsWatch<typeof SUBSURFACE_SCATTERING_RULES>
   enabled: boolean | undefined
 }
 const readings = new WeakMap<WebgpuPagesRuntime, Reading>()
