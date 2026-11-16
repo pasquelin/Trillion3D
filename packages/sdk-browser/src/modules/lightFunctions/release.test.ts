@@ -1,7 +1,8 @@
 // The light functions' atlas is given back at the session's close (`releaseLightFunctions`, a step
 // of `disposeLighting`): its texture and its parameters retired with the image that may still name
 // them, then destroyed, and the frame's record forgotten — where the atlas was never given back and
-// held its texture on the page's device past every session.
+// held its texture on the page's device past every session. The module's stop does the same at once
+// outside a frame, every lamp's entry set to none first (`followLightFunctions`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -11,7 +12,7 @@ import { newGraphClocks } from '../../materials/graph/clocks.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { LightFunctionMaps } from '../../lighting/lightFunction/maps.ts'
 import { createLightFunctionAtlas } from './atlas.ts'
-import { releaseLightFunctions } from './frame.ts'
+import { followLightFunctions, releaseLightFunctions } from './frame.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 
 /** One slot of 8 texels, the atlas's whole side. */
@@ -58,4 +59,26 @@ test("the session's close gives the light functions' atlas back, retired then de
   assert.equal(rt.lights.lightFunction, undefined, "the frame's record forgotten")
   destroyRetired(gpu.device)
   assert.equal(held(gpu), 0, 'all given back')
+})
+
+test("the module's stop sets every lamp's entry to none and gives the atlas back at once; its start asks the views again", async () => {
+  const gpu = fakeDevice()
+  const live = await drawnAtlas(gpu)
+  const entries = [1, 0, 2]
+  const gate = { drawn: true }
+  const rt = live as unknown as Record<string, unknown> & { lights: Record<string, unknown> }
+  rt.context = { lightFunctionsGate: gate }
+  rt.gpu = { device: gpu.device }
+  rt.lights.store = {
+    count: entries.length,
+    assignLightFunction: (slot: number, entry: number) => void (entries[slot] = entry),
+  }
+  assert.equal(followLightFunctions(live), true, 'on: the image may change')
+  assert.ok(held(gpu) > 0, 'on: the atlas kept')
+  gate.drawn = false
+  assert.equal(followLightFunctions(live), true, 'off, holding the atlas: the image changes')
+  assert.deepEqual(entries, [0, 0, 0], 'every lamp wears none')
+  assert.equal(live.lights.lightFunction, undefined, "the frame's record forgotten")
+  assert.equal(held(gpu), 0, 'given back and destroyed at once')
+  assert.equal(followLightFunctions(live), false, 'off again, holding nothing: no image')
 })
