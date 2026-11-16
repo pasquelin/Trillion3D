@@ -450,7 +450,11 @@ programs stay, which the device keeps for its life whatever drops them (`cachedB
 draws with them at once —;
 a session opened after the stop is told so as it opens (`SlotLife.opened`); a world being disposed
 leaves it to its session's close (`releaseSlotsHeld`). The start turns the gate on and has the open
-session draw its views again once (`Engine.passSlotStarted`). Its doors: `world/engine.ts` is the
+session draw its views again once (`Engine.passSlotStarted`). The passes' own programs are made
+where the image wants the water, as a program swapped in is (`compiledOrSwapped`): asked at the
+session's preparation, its first image waiting for them, and after it started with no frame held —
+a world that turns the water on later draws on without it, and their landing draws the view
+again. Its doors: `world/engine.ts` is the
 core's (the gate), `engine.ts` the renderer's (its row and its read side: the predicates the frame
 decides by, the camera's place against the water, the surface it shaded, the blend program's water
 stage and pipelines, the exclusion volumes and their table, the bytes and close of its targets),

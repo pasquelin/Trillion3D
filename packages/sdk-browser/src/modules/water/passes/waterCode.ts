@@ -30,13 +30,14 @@ export const passSlot: PassSlotCode = {
     countBlendDraws(rt, drawn)
     if (drawn) showWater(waterTargetsOf(rt, device).views.specular)
   },
-  // Where the scene may draw water with the programs that cut it, the pass's own programs asked as
-  // the blend program prepared them before they left it — the first image of a preparation has them
-  // made —, and its subgroup tile list started once they landed, never sharing the compiler with
-  // them.
+  // Where the scene may draw water with the programs that cut it, the pass's own programs made: asked
+  // at the preparation, as the blend program prepared them before they left it — its first image has
+  // them made —, started after it, no frame held, the image drawn without the water until they land
+  // and the landing drawing the view again (`landed`); its subgroup tile list started once they
+  // landed, never sharing the compiler with them.
   ask(rt, device) {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
-    if (waterScenePipelines(device).ask()) startWaterWaved(rt, device)
+    if (waterScenePipelines(device).landed(rt.run.gate)) startWaterWaved(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
   // (`releaseWater`). A view keeps no share of its own but the field shadow's mask, which the

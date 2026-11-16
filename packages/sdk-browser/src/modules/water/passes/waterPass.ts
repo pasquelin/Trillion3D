@@ -1,7 +1,6 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
-import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
-import { openWaterFrame, waterChain } from './waterFrame.ts'
+import { openWaterFrame, waterChainLanded } from './waterFrame.ts'
 import { waterDepthMarked } from '../waterTargets.ts'
 import {
   encodeColourCopy,
@@ -54,8 +53,9 @@ export function encodeWater(
 ) {
   const frame = openWaterFrame(rt, device, encoder, key)
   // One chain: each pass reads what the one before wrote (the depths, the tiles, the copies, the
-  // shaded surface), so none is encoded while a program of the chain compiles.
-  if (!frame || !chainReady(...waterChain(frame))) return 0
+  // shaded surface), so none is encoded while a program of the chain compiles — no frame held for it
+  // past the preparation (`waterChainLanded`).
+  if (!frame || !waterChainLanded(frame)) return 0
   const drawn =
     (waterDepthMarked(rt) ? 0 : encodeDepthPrepass(frame)) +
     encodeSceneDepth(frame) +
@@ -85,7 +85,7 @@ export function encodeWaterDepth(
   key?: Partial<ContractKey>,
 ) {
   const frame = openWaterFrame(rt, device, encoder, key)
-  if (!frame?.prepass || !chainReady(...waterChain(frame))) return 0
+  if (!frame?.prepass || !waterChainLanded(frame)) return 0
   frame.targets.depthAheadFor = rt.run.frame
   return encodeDepthPrepass(frame)
 }
