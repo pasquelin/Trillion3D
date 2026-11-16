@@ -3,7 +3,7 @@
 // works no probe whatever the bounce does, the bounce's release at its stop and the session's close
 // (`releaseBounce`), both by one rule (`releaseIrradianceField`), and the probes' sync restarts it,
 // reading no kernel of it.
-import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import type { ScreenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuBounceState } from '../../frame/backend/state/bounce.ts'
@@ -30,12 +30,12 @@ export interface IrradianceFieldHold extends ProbeHold {
   light: LightAtlasFormat | undefined
 }
 
-/** The probes given back, and any being made forgotten (the making ends with `hold.making` changed). */
-export function dropIrradianceField(hold: IrradianceFieldHold) {
-  hold.probes?.dispose()
-  hold.maps?.dispose()
-  hold.offsets?.dispose()
-  hold.pixels?.dispose()
+/** What `hold` keeps on the device — its probes, their maps and offsets, the pixels' gather — let
+ *  go now, a making under way forgotten (it ends with `hold.making` changed), and retired on
+ *  `device` (`retireOrDestroy`): an image held may still bind them, and what the hold makes next is
+ *  never given back with them. Nothing made where it kept none. */
+export function retireIrradianceField(hold: IrradianceFieldHold, device: GPUDevice | undefined) {
+  const { probes, maps, offsets, pixels } = hold
   hold.probes =
     hold.maps =
     hold.offsets =
@@ -44,10 +44,27 @@ export function dropIrradianceField(hold: IrradianceFieldHold) {
     hold.key =
     hold.making =
       undefined
+  if (probes || maps || offsets || pixels)
+    retireOrDestroy(device, {
+      destroy() {
+        probes?.dispose()
+        maps?.dispose()
+        offsets?.dispose()
+        pixels?.dispose()
+      },
+    })
 }
 
-/** The cache given back, let go whole — the next image that wants one makes it anew — and retired
- *  on `device` (`retireOrDestroy`): an image held may still bind its atlases. */
+/** The pixels' gather of `hold` let go now — made again at another size or reduction — and retired
+ *  on `device`: an image held may still bind it. */
+export function retireFieldPixels(hold: IrradianceFieldHold, device: GPUDevice) {
+  const { pixels } = hold
+  hold.pixels = hold.pixelsKey = undefined
+  if (pixels) retire(device, { destroy: () => pixels.dispose() })
+}
+
+/** The cache given back, let go whole — the next image that wants one makes it anew — and what it
+ *  keeps retired (`retireIrradianceField`). */
 export function releaseIrradianceField(
   bounce: Pick<WebgpuBounceState, 'irradianceField'>,
   device: GPUDevice | undefined,
@@ -55,7 +72,7 @@ export function releaseIrradianceField(
   const hold = bounce.irradianceField
   if (!hold) return
   bounce.irradianceField = undefined
-  retireOrDestroy(device, { destroy: () => dropIrradianceField(hold) })
+  retireIrradianceField(hold, device)
 }
 
 /** The world's placements moved or arrived: the field's cache holds the light of a scene that was. */

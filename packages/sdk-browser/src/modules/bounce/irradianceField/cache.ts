@@ -9,7 +9,8 @@ import type { WebgpuBounceState } from '../../../frame/backend/state/bounce.ts'
 import { indirectSourceOf } from '../../../lighting/bounce/screen/cast.ts'
 import { waterFrontOf } from '../../water/engine.ts'
 import {
-  dropIrradianceField,
+  retireFieldPixels,
+  retireIrradianceField,
   type IrradianceFieldHold,
 } from '../../../lighting/bounce/irradianceFieldHold.ts'
 import { createMarkSurface, type MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
@@ -124,7 +125,7 @@ function heldField(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const hold = fieldHold(rt.bounce)
   const screen = screenProbeSettingsOf(rt)
   if (!irradianceFieldWanted(screen) || indirectSourceOf(rt) !== 'field') {
-    if (idleExpired(hold)) dropIrradianceField(hold)
+    if (idleExpired(hold)) retireIrradianceField(hold, device)
     return undefined
   }
   hold.idle = 0
@@ -132,7 +133,7 @@ function heldField(rt: WebgpuPagesRuntime, device: GPUDevice) {
   followLeak(rt, hold)
   const key = hold.shapeKey!
   if (hold.key !== key) {
-    dropIrradianceField(hold)
+    retireIrradianceField(hold, device)
     if (rt.lights.buffer) start(rt, device, hold, key)
   }
   return hold
@@ -188,7 +189,7 @@ export function encodeFieldPixels(
   const { targetSize } = rt.gpu
   const key = `${targetSize[0]}x${targetSize[1]}:${field.interpolateDownsample}`
   if (hold.pixelsKey !== key) {
-    hold.pixels?.dispose()
+    retireFieldPixels(hold, device)
     hold.pixels = createFieldPixels(device, targetSize, field.interpolateDownsample)
     hold.pixelsKey = key
   }
