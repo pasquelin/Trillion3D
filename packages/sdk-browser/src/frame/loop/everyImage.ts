@@ -10,7 +10,7 @@ import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFra
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { slotDrawsAgain } from '../slots/run.ts'
-import { cloudsMoved } from '../render/encodeClouds.ts'
+import { cloudsMoved } from '../../modules/sky/clouds/encodeViewClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'

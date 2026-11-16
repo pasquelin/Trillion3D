@@ -16,7 +16,7 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 | Surface cache: the cards' texels lit, after the lights go up | `lighting/surfaceCache/lighting/frame.ts` |
 | Light buffer, bounce, light grid, virtual shadow maps | `src/frame/render/encodeLights.ts` |
 | Lit image: tile classes, colour, sun, local lights, indirect | `lighting/deferred/deferred.ts` |
-| Sky, height fog, haze on the surfaces, clouds | `src/frame/render/encodeClouds.ts` |
+| Sky, height fog, haze on the surfaces, clouds | `src/frame/render/encodeClouds.ts`, the clouds `src/modules/sky/clouds/encodeViewClouds.ts` |
 | Transparents, distortion, particles | `src/frame/render/encodeBlend.ts` |
 | Temporal resolve | `taa/frame.ts` |
 | Exposure: histogram and update of the image composed | `post/exposure/meter.ts`, the measure `modules/autoExposure/measured.ts` |

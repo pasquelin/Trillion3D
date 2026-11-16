@@ -232,7 +232,7 @@ export interface WebgpuGpuState {
    *  made at the first image that draws them (`../../../lighting/lightShafts/frame.ts`). */
   lightShafts?: LightShaftsGpu
   /** The view's clouds: the images they are traced and rebuilt into, with the state the rebuilding
-   *  keeps, made at the first image that draws them (`../../render/encodeClouds.ts`). */
+   *  keeps, made at the first image that draws them (`../../../modules/sky/clouds/encodeViewClouds.ts`). */
   clouds?: CloudViewGpu
   /** The view's hair strands: their visibility, macro groups and bounds, made at the first image that
    *  draws them (`../../../modules/hair/frame.ts`). */
