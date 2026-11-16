@@ -183,15 +183,17 @@ export const OCCLUSION_CONE_HALF_ANGLE = Math.acos(1 - 1 / 9)
 
 /**
  * The occlusion distances the sky light asks for, split between the meshes' own fields and the
- * global one: the distance held to 2 .. 3000, and the global field's from `startDistance` on — the
- * meshes' own up to it. With no global field the meshes' own are all of it.
+ * global one, written into `out`: the distance held to 2 .. 3000, and the global field's from
+ * `startDistance` on — the meshes' own up to it. With no global field the meshes' own are all of it.
  */
 export function occlusionDistances(
   settings: GlobalDistanceFieldSettings,
   occlusionMaxDistance: number,
+  out: { object: number; global: number } = { object: 0, global: 0 },
 ) {
   const distance = clamp(occlusionMaxDistance, 2, 3000)
-  if (!settings.globalDistanceField) return { object: distance, global: 0 }
   const start = settings.globalDistanceFieldStartDistance
-  return { object: Math.min(distance, start), global: distance >= start ? distance : 0 }
+  out.object = settings.globalDistanceField ? Math.min(distance, start) : distance
+  out.global = settings.globalDistanceField && distance >= start ? distance : 0
+  return out
 }
