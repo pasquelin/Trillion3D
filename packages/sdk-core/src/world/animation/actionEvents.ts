@@ -1,19 +1,4 @@
-// What an action tells of its clip's events over one move of its clock (`actionTime.ts`), as
-// Unreal's `TriggerAnimNotifies` does each frame, in its order within each stretch of the move:
-// each instant the stretch passes (`Action.onEvent`, a notify), in the clock's order; then each
-// window open (`ClipEvent.duration`, a notify state) the stretch no longer meets closed
-// (`onEventEnd`, its `NotifyEnd`); then each window the stretch overlaps opened unless it is open
-// already (its `NotifyBegin`), in the order the clock enters them — forward at their start,
-// backward at their end —: Unreal's `GetAnimNotifiesFromDeltaPositions` gathers a notify state
-// whose span the frame's range meets, however the clock came inside it: a seek, a play from its
-// middle, a fade in, a weight back above the threshold, a blend's new leader. Once the move is done,
-// each window open that does not hold the clock where it stands is closed (`leaveWindows`), the
-// diff of Unreal's `ActiveAnimNotifyState`: a window a repeat's seam passes through stays open.
-// What it tells is held until its update ended (`actionTell.ts`), as Unreal queues its notifies:
-// a listener that stops the action then finds the move whole, as one that stops a montage from
-// its notify, which Unreal dispatches once the montage advanced. An action that counted for
-// nothing tells none and overlaps no window, as Unreal fires a notify at its weight threshold and
-// above alone. A move is walked by the loop, the listeners and the weight its action had as it
+// A move is walked by the loop, the listeners and the weight its action had as it
 // moved (`modeOf`, `mixerLog.ts`), one an update logged while the rich update was on its way too.
 // The walk reads a clip's events as numbers made once a clip (`marksOf`), never the page's event
 // objects, whose shapes differ — an instant with no `duration`, one with —, and its stretch from
@@ -27,9 +12,6 @@ import { ENDS, EVENTS, PINGPONG, REPEAT, modeOf, tell, told } from './mixerLog.t
 import { flush } from './actionTell.ts'
 import { COUNTED, START, STOP, UNTIL, handed } from './handOver.ts'
 
-/** The weight by its fade an action tells its events from: Unreal's `ZERO_ANIMWEIGHT_THRESH`, a
- *  notify's default `TriggerWeightThreshold`, which a notify passes at that weight and above
- * ('s `TriggerWeightThreshold <= InstanceWeight`). */
 const TELLING_WEIGHT = 1e-5
 
 /** Whether a move of `action`'s clock tells its clip's events: it has some, its listeners as it
@@ -48,7 +30,7 @@ const clipMarks = new WeakMap<Clip, Float64Array>()
 /**
  * The events of `action`'s clip as its walk reads them (`Action._marks`), made once a clip and
  * kept, a clip's events as it was made: each event's start and end, at the clip's end at most —
- * one past it standing there, as the compiler moves it (Unreal's `ClampNotifiesAtEndOfSequence`),
+ * one past it standing there, as the compiler moves it,
  * told as each lap ends rather than never —, and whether it is a window (`isWindow`). Three numbers
  * an event, found by the clip on an action's first walk and kept on the action for the next.
  */
@@ -105,11 +87,6 @@ function crosses(marks: Float64Array, k: number, closed: boolean) {
   return (b >= a ? t >= a && t < b : t > b && t <= a) || (closed && t === b)
 }
 
-/** Whether the stretch of the clock from clip time `handed[START]` to `handed[STOP]`, going `back`
- *  or forward, meets the window of rank `k` in `marks`, from its start to its end: forward Unreal's
- *  `NotifyStartTime <= CurrentPosition && NotifyEndTime > PreviousPosition`, backward its
- *  `NotifyStartTime < PreviousPosition && NotifyEndTime >= CurrentPosition`; for a stretch of no
- *  length, whether it holds the clock there. */
 function meets(marks: Float64Array, k: number, back: boolean) {
   const a = handed[START],
     b = handed[STOP],
@@ -125,12 +102,6 @@ function isOpen(action: Action, k: number) {
 }
 
 /**
- * Closes each window of `action`'s clip it holds open that the stretch of its clock from clip time
- * `handed[START]` to `handed[STOP]`, going `back` or forward, does not meet — for a stretch of no
- * length, that does not hold the clock there —, in the order they opened, told to `onEventEnd`, as
- * Unreal ends each notify state its frame no longer gathers: each taken out of `_open` in place,
- * the later ones moved down, and held for its listener (`tell`) — `heard`, the one it had where that
- * changed since, else its own as it stands when told —, told at once outside an update (`flush`).
  * No stretch (`timed` false) — a stop, a pause, a scrub, a graph's leader let go, a move that tells
  * nothing — closes them all.
  */
@@ -160,10 +131,8 @@ export function endWindows(
  *  `handed[UNTIL]` seconds of its time (`endWindows`), its time going `back` there or forward: at
  *  the clip time of that by the loop `mode` gives (`modeOf`, the action's own by default), in the
  *  lap the clock stands in (`lapOf`), the clip's clock going the other way in a ping-pong's turned
- *  lap; all of them for no time (`NaN`, a stop's). The end of a move that tells its events
- *  (`actionTime.ts`), going its own way, and of a seek, going the way the action plays: a window it
- *  lands in stays open, as Unreal's `SetPosition` sets the time alone and the next frame keeps each
- *  notify state its range meets. */
+ *  lap; all of them for no time (`NaN`, a stop's).
+ */
 export function leaveWindows(action: Action, back: boolean, mode = modeOf(action)) {
   if (!action._opened) return
   const to = handed[UNTIL],
@@ -227,11 +196,7 @@ function openWindows(action: Action, back: boolean, mode: number) {
 }
 
 /**
- * Tells the events of `action`'s clip the stretch of its clock from clip time `handed[START]` to
- * `handed[STOP]` meets, either way, in Unreal's order (`TriggerAnimNotifies`): each instant it
- * crosses (`crosses`) — forward in the clock's order, backward from the latest down —, where `mode`
- * listens to them; then each window open it does not meet closed (`endWindows`); then each window it
- * meets that is not open opened (`openWindows`). All of it held until the update ends
+ * All of it held until the update ends
  * (`actionTell.ts`). Who closes the windows the stretch leaves is the move (`leaveWindows`).
  */
 export function tellEvents(action: Action, closed: boolean, mode: number) {

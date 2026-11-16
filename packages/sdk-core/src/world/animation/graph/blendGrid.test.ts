@@ -61,7 +61,7 @@ test('in two dimensions a reading outside the samples takes the nearest point of
   near(blendWeights(run, [-1, -1], 0, 1, w), [1, 0, 0], 'beyond a corner')
 })
 
-test('the axes are read in their box made unit, as Unreal normalises them', () => {
+test('the axes are read in their box made unit', () => {
   // A speed in metres a second against a direction in degrees: the triangulation of the unit box.
   const run = blendGridOf(
     [

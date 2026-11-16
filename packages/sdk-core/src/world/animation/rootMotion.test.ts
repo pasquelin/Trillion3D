@@ -136,7 +136,7 @@ test('a mixer naming no root bone takes none, and leaves the pose as the clip ha
   close(mixer.rootMotion.position.z, 0)
 })
 
-test("a listener that seeks during an update finds that update's root motion published and kept: what its clock passed is told once it ended, as Unreal dispatches its notifies, and a seek leaves the root motion as it stands", () => {
+test("a listener that seeks during an update finds that update's root motion published and kept: what its clock passed is told once it ended, and a seek leaves the root motion as it stands", () => {
   const { root, mixer } = rig()
   const cued = animation.clip('cued walk', 1, walk.tracks, { events: [{ time: 0.1, name: 'cue' }] })
   const action = Object.assign(mixer.play(cued), { rootMotion: true })
