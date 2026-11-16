@@ -230,7 +230,10 @@ export const awaitsClosure = (rec: PageRec) => {
 /** The records of `pages` whose bytes, or those of their closure, are still awaited, collected
  *  into `into`: what the host is asked to fetch, and what an image is still missing. */
 export function awaitedPages(pages: readonly PageRec[], into: PageRec[]) {
-  into.length = 0
-  for (let i = 0; i < pages.length; i++) if (awaitsClosure(pages[i])) into.push(pages[i])
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
+  for (let i = 0; i < pages.length; i++) if (awaitsClosure(pages[i])) into[n++] = pages[i]
+  if (into.length !== n) into.length = n
   return into
 }
