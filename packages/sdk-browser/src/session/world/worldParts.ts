@@ -23,7 +23,7 @@ import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benc
 import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
-import { createWorldModules } from './worldModules.ts'
+import { createWorldModules, type SlotGate } from './worldModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
 import { WorldListener } from '../../modules/audio/engine.ts'
 import { createWorldAnimation } from '../../modules/animation/engine.ts'
@@ -286,6 +286,14 @@ const slotTurned =
     if (on || held || !opened) session?.invalidate()
   }
 
+/** How the open session follows the word of a module the renderer's own frame fills for. */
+type FollowCall =
+  | 'followLightProfiles'
+  | 'followLightFunctions'
+  | 'followRectLightPictures'
+  | 'followBakedLight'
+  | 'followVirtualTextures'
+
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
  *  functions', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
  *  the world's open session follows the word (`call`: `Engine.followLightProfiles`,
@@ -300,12 +308,7 @@ const followTurned =
   (
     state: WorldState,
     runtime: () => WorldParts['runtime'],
-    call:
-      | 'followLightProfiles'
-      | 'followLightFunctions'
-      | 'followRectLightPictures'
-      | 'followBakedLight'
-      | 'followVirtualTextures',
+    call: FollowCall,
   ) =>
   () => {
     if (state.disposed) return
@@ -313,112 +316,49 @@ const followTurned =
     if (session?.engine[call]()) session.invalidate()
   }
 
-/** The lives of the world's path tracer, of its heterogeneous volumes, of its decals, of its
- *  subsurface scattering, of its sampled lighting, of its single-layer water, of its ambient
- *  occlusion, of its hair strands, of its fog, of its automatic exposure, of its displaced relief and
- *  of its instruments (`createSlotLife`), each over its gate (`pathTracingGate`, `volumesGate`,
- *  `decalsGate`, `subsurfaceGate`, `sampledLightsGate`, `waterGate`, `ambientOcclusionGate`,
- *  `hairGate`, `fogGate`, `autoExposureGate`, `displacementGate`, `instrumentsGate`), each turn told as a slot module's (`slotTurned`) — off
- *  also as a session opens after the stop (`SlotLife.opened`) —, and the lives of its light
- *  profiles, of its light functions, of its rect light pictures and of its virtual textures'
- *  streaming over theirs (`lightProfilesGate`, `lightFunctionsGate`, `rectLightPicturesGate`,
- *  `virtualTexturesGate`), and the life of its baked light over its own (`bakedLightGate`), each
- *  turn followed by the open session (`followTurned`). */
+/** The lives of the world's modules over their gates on its sessions (`createSlotLife`): those
+ *  behind a row of the pass slots, each turn told as a slot module's (`slotTurned`, the
+ *  instruments' row being the debug views') — off also as a session opens after the stop
+ *  (`SlotLife.opened`) —, and those the renderer's own frame fills for — the light profiles, the
+ *  light functions, the rect light pictures, the virtual textures' streaming and the baked light
+ *  —, each turn followed by the open session (`followTurned`). */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
-) => ({
-  pathTracing: createSlotLife(
-    switches.held.pathTracingGate,
-    slotTurned(state, runtime, 'pathTracing'),
-  ),
-  volumes: createSlotLife(switches.held.volumesGate, slotTurned(state, runtime, 'volumes')),
-  decals: createSlotLife(switches.held.decalsGate, slotTurned(state, runtime, 'decals')),
-  subsurface: createSlotLife(
-    switches.held.subsurfaceGate,
-    slotTurned(state, runtime, 'subsurface'),
-  ),
-  sampledLights: createSlotLife(
-    switches.held.sampledLightsGate,
-    slotTurned(state, runtime, 'sampledLights'),
-  ),
-  water: createSlotLife(switches.held.waterGate, slotTurned(state, runtime, 'water')),
-  ambientOcclusion: createSlotLife(
-    switches.held.ambientOcclusionGate,
-    slotTurned(state, runtime, 'ambientOcclusion'),
-  ),
-  hair: createSlotLife(switches.held.hairGate, slotTurned(state, runtime, 'hair')),
-  fog: createSlotLife(switches.held.fogGate, slotTurned(state, runtime, 'fog')),
-  autoExposure: createSlotLife(
-    switches.held.autoExposureGate,
-    slotTurned(state, runtime, 'autoExposure'),
-  ),
-  displacement: createSlotLife(
-    switches.held.displacementGate,
-    slotTurned(state, runtime, 'displacement'),
-  ),
-  lightProfiles: createSlotLife(
-    switches.held.lightProfilesGate,
-    followTurned(state, runtime, 'followLightProfiles'),
-  ),
-  lightFunctions: createSlotLife(
-    switches.held.lightFunctionsGate,
-    followTurned(state, runtime, 'followLightFunctions'),
-  ),
-  rectLightPictures: createSlotLife(
-    switches.held.rectLightPicturesGate,
-    followTurned(state, runtime, 'followRectLightPictures'),
-  ),
-  virtualTextures: createSlotLife(
-    switches.held.virtualTexturesGate,
-    followTurned(state, runtime, 'followVirtualTextures'),
-  ),
-  bakedLight: createSlotLife(
-    switches.held.bakedLightGate,
-    followTurned(state, runtime, 'followBakedLight'),
-  ),
-  instruments: createSlotLife(
-    switches.held.instrumentsGate,
-    slotTurned(state, runtime, 'debugViews'),
-  ),
-})
-
-/** The lives of the world's leaves of the lighting — its translucency lighting volume's, its
- *  reflection captures', its planar reflections', its sorted translucency's, its traced
- *  reflections', its light that bounces', its shadows' and its sky's (`createSlotLife`) — over
- *  their gates (`translucencyVolumeGate`, `reflectionCapturesGate`, `planarReflectionsGate`,
- *  `sortedTranslucencyGate`, `reflectionsGate`, `bounceGate`, `shadowsGate`, `skyGate`),
- *  each turn told as a slot module's (`slotTurned`) — off also as a
- *  session opens after the stop (`SlotLife.opened`) —, as those `worldSlotLivesOf` makes, beside
- *  it, whose bound it holds. */
-const worldLeafLivesOf = (
-  { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
-  runtime: () => WorldParts['runtime'],
-) => ({
-  translucencyVolume: createSlotLife(
-    switches.held.translucencyVolumeGate,
-    slotTurned(state, runtime, 'translucencyVolume'),
-  ),
-  reflectionCaptures: createSlotLife(
-    switches.held.reflectionCapturesGate,
-    slotTurned(state, runtime, 'reflectionCaptures'),
-  ),
-  planarReflections: createSlotLife(
-    switches.held.planarReflectionsGate,
-    slotTurned(state, runtime, 'planarReflections'),
-  ),
-  sortedTranslucency: createSlotLife(
-    switches.held.sortedTranslucencyGate,
-    slotTurned(state, runtime, 'sortedTranslucency'),
-  ),
-  reflections: createSlotLife(
-    switches.held.reflectionsGate,
-    slotTurned(state, runtime, 'reflections'),
-  ),
-  bounce: createSlotLife(switches.held.bounceGate, slotTurned(state, runtime, 'bounce')),
-  shadows: createSlotLife(switches.held.shadowsGate, slotTurned(state, runtime, 'shadows')),
-  sky: createSlotLife(switches.held.skyGate, slotTurned(state, runtime, 'sky')),
-})
+) => {
+  const { held } = switches
+  const row = (gate: SlotGate, family: PassSlotFamily) =>
+    createSlotLife(gate, slotTurned(state, runtime, family))
+  const filled = (gate: SlotGate, call: FollowCall) =>
+    createSlotLife(gate, followTurned(state, runtime, call))
+  return {
+    pathTracing: row(held.pathTracingGate, 'pathTracing'),
+    volumes: row(held.volumesGate, 'volumes'),
+    decals: row(held.decalsGate, 'decals'),
+    subsurface: row(held.subsurfaceGate, 'subsurface'),
+    sampledLights: row(held.sampledLightsGate, 'sampledLights'),
+    water: row(held.waterGate, 'water'),
+    ambientOcclusion: row(held.ambientOcclusionGate, 'ambientOcclusion'),
+    hair: row(held.hairGate, 'hair'),
+    fog: row(held.fogGate, 'fog'),
+    translucencyVolume: row(held.translucencyVolumeGate, 'translucencyVolume'),
+    reflectionCaptures: row(held.reflectionCapturesGate, 'reflectionCaptures'),
+    planarReflections: row(held.planarReflectionsGate, 'planarReflections'),
+    sortedTranslucency: row(held.sortedTranslucencyGate, 'sortedTranslucency'),
+    reflections: row(held.reflectionsGate, 'reflections'),
+    bounce: row(held.bounceGate, 'bounce'),
+    shadows: row(held.shadowsGate, 'shadows'),
+    sky: row(held.skyGate, 'sky'),
+    autoExposure: row(held.autoExposureGate, 'autoExposure'),
+    displacement: row(held.displacementGate, 'displacement'),
+    instruments: row(held.instrumentsGate, 'debugViews'),
+    lightProfiles: filled(held.lightProfilesGate, 'followLightProfiles'),
+    lightFunctions: filled(held.lightFunctionsGate, 'followLightFunctions'),
+    rectLightPictures: filled(held.rectLightPicturesGate, 'followRectLightPictures'),
+    virtualTextures: filled(held.virtualTexturesGate, 'followVirtualTextures'),
+    bakedLight: filled(held.bakedLightGate, 'followBakedLight'),
+  }
+}
 
 /** The world's listener (`world.listener`) on its scene, camera, frames and clock, its
  *  line-of-sight queries asking its physics and its session once they exist; made idle — nothing
@@ -445,13 +385,11 @@ type ListenerParts = Pick<WorldParts, 'scene' | 'frames' | 'state' | 'headless'>
 
 /** The world's particles (`worldParticlesOf`), its listener (`worldListenerOf`) and its modules,
  *  made with their lives — its benchmark's, made with its device (`worldDrawing`), its guides'
- *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), its path tracer's, its volumes',
- *  its decals', its subsurface scattering's, its sampled lighting's, its water's, its ambient
- *  occlusion's, its hair strands', its fog's, its translucency volume's, its reflection captures', its planar reflections' and its sorted translucency's (`worldLeafLivesOf`), its light profiles', its rect light pictures', its virtual textures', its baked light's and its instruments' (`worldSlotLivesOf`), its foliage's
- *  (`createFoliageLife`) and its partition's over the feed its sessions read (`createPartitionLife`,
- *  `partition`) among them —: a
- *  drawn module started, updated or stopped writes the lights again (`displayChanged`), a
- *  backdrop's picture written asks a frame (`pictured`). */
+ *  (`worldGuidesOf`), its deformation's (`worldDeformationOf`), those over a gate on its sessions
+ *  (`worldSlotLivesOf`), its foliage's (`createFoliageLife`) and its partition's over the feed its
+ *  sessions read (`createPartitionLife`, `partition`) among them —: a drawn module started, updated
+ *  or stopped writes the lights again (`displayChanged`), a backdrop's picture written asks a frame
+ *  (`pictured`). */
 function modulesWithLives(
   parts: Pick<WorldParts, 'canvas' | 'switches'> &
     ListenerParts & { benchmark: ReturnType<typeof worldDrawing>['benchmark'] },
@@ -460,7 +398,6 @@ function modulesWithLives(
 ) {
   const particles = worldParticlesOf(parts, runtime)
   const listener = worldListenerOf(parts, runtime)
-  const slots = worldSlotLivesOf(parts, runtime)
   // What its sessions read of its streaming sources, filled by `world.partition()`, and of its
   // partition module's word on the HLOD actors, which its life writes.
   const partition: PartitionFeed = { revision: 0 }
@@ -477,24 +414,7 @@ function modulesWithLives(
     benchmark: parts.benchmark?.life,
     guides: worldGuidesOf(parts, runtime),
     deformation: worldDeformationOf(parts, runtime),
-    pathTracing: slots.pathTracing,
-    volumes: slots.volumes,
-    decals: slots.decals,
-    subsurface: slots.subsurface,
-    sampledLights: slots.sampledLights,
-    water: slots.water,
-    ambientOcclusion: slots.ambientOcclusion,
-    hair: slots.hair,
-    fog: slots.fog,
-    ...worldLeafLivesOf(parts, runtime),
-    autoExposure: slots.autoExposure,
-    lightProfiles: slots.lightProfiles,
-    lightFunctions: slots.lightFunctions,
-    rectLightPictures: slots.rectLightPictures,
-    displacement: slots.displacement,
-    virtualTextures: slots.virtualTextures,
-    bakedLight: slots.bakedLight,
-    instruments: slots.instruments,
+    ...worldSlotLivesOf(parts, runtime),
     // The copies that scale with the density written again at each turn, the surfaces its
     // models hold let go at its stop.
     foliage: createFoliageLife(
