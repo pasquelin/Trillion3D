@@ -557,9 +557,11 @@ function drawDisplayMask(
   mask: BlendModePipelines['mask'],
 ) {
   const { gpu, run } = rt
-  maskTargets.length = 0
-  for (let slot = 0; slot < mask.slot; slot++) maskTargets.push(null)
-  maskTargets.push(filter.maskAttachment())
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  for (let slot = 0; slot < mask.slot; slot++) maskTargets[slot] = null
+  maskTargets[mask.slot] = filter.maskAttachment()
+  if (maskTargets.length !== mask.slot + 1) maskTargets.length = mask.slot + 1
   maskDepth.view = gpu.depthView!
   const pass = encoder.beginRenderPass(DISPLAY_MASK)
   pass.setViewport(0, 0, gpu.targetSize[0], gpu.targetSize[1], 0, 1)

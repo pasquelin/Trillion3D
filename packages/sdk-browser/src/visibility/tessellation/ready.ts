@@ -32,14 +32,19 @@ function fillPrograms(
   device: GPUDevice,
   into: PreparedPipeline<unknown>[],
 ) {
-  into.length = 0
+  // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
+  // next write made one, at each image.
+  let n = 0
   const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters)
-  if (kernels) for (const kernel of kernels) into.push(kernel)
+  if (kernels) for (let k = 0; k < kernels.length; k++) into[n++] = kernels[k]
   const classes = rt.vis.shadeClasses
-  if (classes)
-    for (const key of presentClassKeys(rt.vis.displacedClasses)) into.push(classes.displaced(key))
+  if (classes) {
+    const keys = presentClassKeys(rt.vis.displacedClasses)
+    for (let k = 0; k < keys.length; k++) into[n++] = classes.displaced(keys[k])
+  }
   const velocity = displacedVelocityProgram(rt, device)
-  if (velocity) into.push(velocity)
+  if (velocity) into[n++] = velocity
+  if (into.length !== n) into.length = n
 }
 
 /**
