@@ -66,13 +66,13 @@ function writeVoxelBlock(
 /** The group of the atlases' panel over its block and the two atlases, kept while they stay (`boundGroups`). */
 const atlasGroups = (block: GPUBuffer) =>
   boundGroups<GPUTextureView, GPUTextureView, undefined>(1, (device, pipeline, front, layers) =>
-    screenPassGroup(device, pipeline as GPURenderPipeline, [{ buffer: block }, front, layers]),
+    screenPassGroup(device, pipeline, [{ buffer: block }, front, layers]),
   )
 
 /** The group of the voxels' panel over the volume, the strands' view block, its block and the opaque depth, kept while they stay. */
 const voxelGroups = (block: GPUBuffer) =>
   boundGroups<HairVoxelSet, GPUBuffer, GPUTextureView>(1, (device, pipeline, set, view, depth) =>
-    screenPassGroup(device, pipeline as GPURenderPipeline, [
+    screenPassGroup(device, pipeline, [
       { buffer: set.paramsBuffer },
       { buffer: set.nodes },
       { buffer: set.pageIndex },

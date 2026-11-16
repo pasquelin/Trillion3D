@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
-import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
+import { screenPassGroup } from '../../../diagnostic/see/screenPass.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { retire, retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../../gpu/core/uniformBlock.ts'
@@ -375,17 +375,6 @@ function encodeRenderCurve(
 /** The one compute pass of an image's stages. */
 const PIPELINE_PASS: GPUComputePassDescriptor = { label: `${PREFIX}pipeline` }
 
-/** A bind group of the resources `resources` in order, on `pipeline`'s group 0. */
-const stageGroup = (
-  device: GPUDevice,
-  pipeline: GPUComputePipeline | GPURenderPipeline,
-  resources: readonly GPUBindingResource[],
-) =>
-  device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(0),
-    entries: sequentialEntries(resources),
-  })
-
 /** The bind groups of the stages (`createRenderCurve`) on `device`, each kept while the targets of the image's size, the scene's
  *  clusters, the scene's depth and the shared block it names stay (`boundGroups`): an image that finds them all makes none. */
 const stageGroups = (device: GPUDevice) => ({
@@ -402,7 +391,7 @@ function depthGroups(device: GPUDevice) {
     hzb: boundGroups<SizedTargets, GPUTextureView, GPUBuffer, GPUBuffer>(
       renderCurveHzbLevels(widest, widest),
       (device, pipeline, sized, sceneDepth, shared, level) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: level },
           sceneDepth,
@@ -412,7 +401,7 @@ function depthGroups(device: GPUDevice) {
     tileDepth: boundGroups<SizedTargets, GPUTextureView, GPUBuffer>(
       1,
       (device, pipeline, sized, sceneDepth, shared) =>
-        stageGroup(device, pipeline, [{ buffer: shared }, sceneDepth, sized.tileDepthView]),
+        screenPassGroup(device, pipeline, [{ buffer: shared }, sceneDepth, sized.tileDepthView]),
     ),
   }
 }
@@ -423,7 +412,7 @@ function cullGroups() {
     instanceCull: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: scene.instances },
           { buffer: buffers.instanceArgs },
@@ -435,7 +424,7 @@ function cullGroups() {
     clusterCull: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: scene.instances },
           { buffer: buffers.instanceArgs },
@@ -449,7 +438,7 @@ function cullGroups() {
     indirectArgs: boundGroups<SizedTargets, GPUBuffer, undefined>(
       1,
       (device, pipeline, { buffers }, shared) =>
-        stageGroup(device, pipeline, [{ buffer: shared }, { buffer: buffers.counters }]),
+        screenPassGroup(device, pipeline, [{ buffer: shared }, { buffer: buffers.counters }]),
     ),
   }
 }
@@ -460,7 +449,7 @@ function rasterGroups() {
     binning: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, sized, scene, shared) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: scene.instances },
           { buffer: scene.clusters },
@@ -475,7 +464,7 @@ function rasterGroups() {
     compaction: boundGroups<SizedTargets, GPUBuffer, undefined>(
       1,
       (device, pipeline, sized, shared) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: sized.buffers.counters },
           { buffer: sized.buffers.tileData },
@@ -489,7 +478,7 @@ function rasterGroups() {
     raster: boundGroups<SizedTargets, GPUTextureView, GPUBuffer>(
       1,
       (device, pipeline, { buffers, outputView }, sceneDepth, shared) =>
-        stageGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           { buffer: shared },
           { buffer: buffers.counters },
           { buffer: buffers.zBinData },

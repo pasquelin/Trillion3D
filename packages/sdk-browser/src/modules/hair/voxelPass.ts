@@ -2,7 +2,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
-import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
+import { screenPassGroup } from '../../diagnostic/see/screenPass.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
@@ -496,18 +496,6 @@ const VOXELIZATION_PASS: GPUComputePassDescriptor = {
 
 const buffer = (b: GPUBuffer): GPUBindingResource => ({ buffer: b })
 
-/** A bind group of `resources` in order, on `pipeline`'s group `index`. */
-const voxelGroup = (
-  device: GPUDevice,
-  pipeline: GPUComputePipeline | GPURenderPipeline,
-  resources: readonly GPUBindingResource[],
-  index = 0,
-) =>
-  device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(index),
-    entries: sequentialEntries(resources),
-  })
-
 /** The bind groups of a volume's passes, made with it, each kept while the pipeline and what it names stay (`boundGroups`): the
  *  bounds and the voxel sizes of the phase, a macro group's block, the opaque depth and the camera's block. An image that finds
  *  them all makes none. `levels`, the levels its pages are reduced to, a pipeline each (`voxelAggregateLevel` of the volume's
@@ -526,7 +514,7 @@ function allocationBinds() {
     allocatePageIndex: boundGroups<VoxelBuffers, HairBoundsGpu, GPUBuffer>(
       2,
       (device, pipeline, set, bounds, current) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(bounds.macroAabb),
           buffer(bounds.macroVoxelSize),
@@ -539,7 +527,7 @@ function allocationBinds() {
     markValid: boundGroups<VoxelBuffers, HairBoundsGpu, undefined>(
       1,
       (device, pipeline, set, bounds) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(bounds.groupAabb),
           buffer(set.alignedAabb),
@@ -552,7 +540,7 @@ function allocationBinds() {
     addNode: boundGroups<VoxelBuffers, HairBoundsGpu, GPUBuffer>(
       2,
       (device, pipeline, set, bounds, current) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(set.alignedAabb),
           buffer(bounds.macroVoxelSize),
@@ -570,7 +558,7 @@ function pageBinds() {
     allocatePages: boundGroups<VoxelBuffers, GPUBuffer, undefined>(
       MAX_MACRO_GROUPS,
       (device, pipeline, set, owner) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(set.pageIndexResolution),
           buffer(set.pageIndex),
@@ -581,7 +569,7 @@ function pageBinds() {
         ]),
     ),
     addIndirect: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
-      voxelGroup(device, pipeline, [
+      screenPassGroup(device, pipeline, [
         buffer(set.paramsBuffer),
         buffer(set.counter),
         buffer(set.voxelArgs),
@@ -590,7 +578,7 @@ function pageBinds() {
     feedback: boundGroups<VoxelBuffers, GPUBuffer, GPUBuffer>(
       2,
       (device, pipeline, set, current, next) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(set.counter),
           buffer(current),
@@ -598,7 +586,7 @@ function pageBinds() {
         ]),
     ),
     clearPages: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
-      voxelGroup(device, pipeline, [
+      screenPassGroup(device, pipeline, [
         buffer(set.paramsBuffer),
         buffer(set.counter),
         buffer(set.voxels),
@@ -611,7 +599,7 @@ function pageBinds() {
 function rasterBinds(levels: number) {
   return {
     raster: boundGroups<VoxelBuffers, GPUBuffer, undefined>(1, (device, pipeline, set, view) =>
-      voxelGroup(
+      screenPassGroup(
         device,
         pipeline,
         [
@@ -627,7 +615,7 @@ function rasterBinds(levels: number) {
     inject: boundGroups<VoxelBuffers, GPUTextureView, GPUBuffer, GPUBuffer>(
       MAX_MACRO_GROUPS,
       (device, pipeline, set, depth, view, owner) =>
-        voxelGroup(device, pipeline, [
+        screenPassGroup(device, pipeline, [
           buffer(set.paramsBuffer),
           buffer(set.nodes),
           buffer(set.pageIndex),
@@ -641,7 +629,7 @@ function rasterBinds(levels: number) {
         ]),
     ),
     mipArgs: boundGroups<VoxelBuffers, undefined, undefined>(1, (device, pipeline, set) =>
-      voxelGroup(device, pipeline, [
+      screenPassGroup(device, pipeline, [
         buffer(set.paramsBuffer),
         buffer(set.voxelArgs),
         buffer(set.mipArgs),
@@ -651,7 +639,7 @@ function rasterBinds(levels: number) {
     mip: boundGroups<VoxelBuffers, boolean, undefined>(
       Math.max(1, levels),
       (device, pipeline, set, aggregate) =>
-        voxelGroup(
+        screenPassGroup(
           device,
           pipeline,
           aggregate
