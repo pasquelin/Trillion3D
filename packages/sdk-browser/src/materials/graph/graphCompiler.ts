@@ -39,13 +39,23 @@ export function compileHeld(graph: MaterialGraph, options: CompileOptions): Comp
  *  neither waits for it, nor fetches it, nor draws again for it, whatever another session asks. */
 const askedBy = new WeakSet<WebgpuPagesRuntime>()
 
-/** The runtime whose frame is under way (`enterGraphFrame`): the one a pass's ask inside it is for. */
+/** The runtime whose frame is under way (`enterGraphFrame`): the one a pass's ask inside it is for;
+ *  none outside every frame, so nothing here holds a closed session. */
 let current: WebgpuPagesRuntime | undefined
 
-/** A frame of `rt` entered — an image's entry, the preparation's asks —: a pass that asks the
- *  compiler inside it asks it for `rt` (`compilerAbsent`). */
+/** A frame of `rt` entered — an image, the preparation's asks —: a pass that asks the compiler until
+ *  it is left (`leaveGraphFrame`) asks it for `rt` (`compilerAbsent`). Answers the runtime of the
+ *  frame it was entered within, none outside every frame, which leaving it gives back. */
 export function enterGraphFrame(rt: WebgpuPagesRuntime) {
+  const within = current
   current = rt
+  return within
+}
+
+/** The frame entered by `enterGraphFrame` left, in a `finally`: the frame it was entered `within`
+ *  under way again, or none — an ask outside every frame marks no runtime. */
+export function leaveGraphFrame(within: WebgpuPagesRuntime | undefined) {
+  current = within
 }
 
 /** Whether the compiler is absent, asked for `rt` where given (`askedBy`): its round started where none

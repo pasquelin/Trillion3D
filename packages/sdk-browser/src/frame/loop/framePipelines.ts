@@ -30,7 +30,11 @@ import { displacedKeys, startDisplacedClasses } from '../../visibility/tessellat
 import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
-import { askGraphCompiler, enterGraphFrame } from '../../materials/graph/graphCompiler.ts'
+import {
+  askGraphCompiler,
+  enterGraphFrame,
+  leaveGraphFrame,
+} from '../../materials/graph/graphCompiler.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
@@ -255,8 +259,17 @@ export function askFramePipelinesMoved(rt: WebgpuPagesRuntime) {
 function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
-  // A pass that asks the material graph's compiler from here on asks it for this runtime.
-  enterGraphFrame(rt)
+  // A pass that asks the material graph's compiler in these asks asks it for this runtime, none after.
+  const within = enterGraphFrame(rt)
+  try {
+    askEach(rt, device, preparing)
+  } finally {
+    leaveGraphFrame(within)
+  }
+}
+
+/** Every ask of a frame's entry (`askAll`), in their order, on the runtime's live `device`. */
+function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
   for (const reason of takeGraphRefusals())
     rt.diag.engineDiagnostic('material-graph-refused', 'A material graph was refused', { reason })
   askShadeClasses(rt, device)
