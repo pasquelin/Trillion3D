@@ -60,23 +60,65 @@ export interface VolumeFrameInputs {
   cloudShadow: CloudShadowSet
   lampSoftening: number
 }
-const shared = new WeakMap<WebgpuPagesRuntime, VolumeFrameInputs>()
+/** What a runtime's images write for its volumes, in place: what the frame gives them, the pass's
+ *  inputs, each domain's image and the camera they are placed by. The runtime's own, so a closed
+ *  session's resources go with it. */
+interface HeldFrame {
+  readonly inputs: VolumeFrameInputs
+  readonly passIn: VolumePassInputs
+  readonly fogImage: SampledVolumeImage
+  readonly cellsImage: SampledTranslucencyImage
+  readonly cascades: SampledTranslucencyImage['cascades']
+  readonly camera: SampledVolumeImage['camera']
+  readonly inverse: Float64Array
+  readonly forward: Float64Array
+}
+const frames = new WeakMap<WebgpuPagesRuntime, HeldFrame>()
 
-/** The record of `rt` the frame writes what it gives the volumes into, made at its first image. */
-export function volumeFrameInputsOf(rt: WebgpuPagesRuntime): VolumeFrameInputs {
-  let held = shared.get(rt)
-  if (!held)
-    shared.set(
-      rt,
-      (held = {
-        lightCells: [0, 0],
-        preExposure: 0,
-        cloudShadow: undefined as unknown as CloudShadowSet,
-        lampSoftening: 0,
-      }),
-    )
+/** The runtime's record, made at its first image. */
+function frameOf(rt: WebgpuPagesRuntime): HeldFrame {
+  let held = frames.get(rt)
+  if (held) return held
+  const inverse = new Float64Array(16)
+  const forward = new Float64Array(3)
+  const cascades: SampledTranslucencyImage['cascades'] = [
+    { corner: inverse, cell: 0 },
+    { corner: inverse, cell: 0 },
+  ]
+  held = {
+    inputs: {
+      lightCells: [0, 0],
+      preExposure: 0,
+      cloudShadow: undefined as unknown as CloudShadowSet,
+      lampSoftening: 0,
+    },
+    passIn: {
+      lights: undefined as unknown as GPUBuffer,
+      tiles: undefined as unknown as GPUBuffer,
+      lightFunction: undefined as unknown as GPUTextureView,
+      cloudShadow: undefined as unknown as CloudShadowSet,
+    },
+    fogImage: {} as SampledVolumeImage,
+    cellsImage: { cascades } as SampledTranslucencyImage,
+    cascades,
+    camera: {
+      eye: inverse,
+      forward,
+      viewProj: inverse,
+      inverseViewProj: inverse,
+      projection: inverse,
+      perspective: false,
+    },
+    inverse,
+    forward,
+  }
+  frames.set(rt, held)
   return held
 }
+
+/** The record of `rt` the frame writes what it gives the volumes into, made at its first image. */
+export const volumeFrameInputsOf = (rt: WebgpuPagesRuntime): VolumeFrameInputs =>
+  frameOf(rt).inputs
 
 /** The device's programs, made at their first image. */
 function programsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -113,20 +155,11 @@ function volumesOf(rt: WebgpuPagesRuntime, device: GPUDevice): ViewVolumes {
   )
 }
 
-/** The camera matrices a volume is placed by, rewritten each image. */
-const inverse = new Float64Array(16)
-const forward = new Float64Array(3)
-const camera: SampledVolumeImage['camera'] = {
-  eye: inverse,
-  forward,
-  viewProj: inverse,
-  inverseViewProj: inverse,
-  projection: inverse,
-  perspective: false,
-}
-function cameraOf(cam: EngineCamera) {
-  invertMatrix4(inverse, cam.viewProjection)
-  cameraForward(forward, cam.world)
+/** The camera matrices a volume is placed by, rewritten each image into `held`'s. */
+function cameraOf(held: HeldFrame, cam: EngineCamera) {
+  const { camera } = held
+  invertMatrix4(held.inverse, cam.viewProjection)
+  cameraForward(held.forward, cam.world)
   camera.eye = cam.eye
   camera.viewProj = cam.viewProjection
   camera.projection = cam.projection
@@ -134,23 +167,16 @@ function cameraOf(cam: EngineCamera) {
   return camera
 }
 
-/** The inputs both domains' passes read of the frame, written again at each ask. */
-const passIn: VolumePassInputs = {
-  lights: undefined as unknown as GPUBuffer,
-  tiles: undefined as unknown as GPUBuffer,
-  lightFunction: undefined as unknown as GPUTextureView,
-  cloudShadow: undefined as unknown as CloudShadowSet,
-}
-
-/** The inputs both domains' passes read of the frame, none while the lights or the light grid are not there; no depth pyramid. */
+/** The inputs both domains' passes read of the frame, written again at each ask into `held`'s, none while the lights or the light grid are not there; no depth pyramid. */
 function passInputs(
   rt: WebgpuPagesRuntime,
+  held: HeldFrame,
   withField: boolean,
-  inputs: VolumeFrameInputs,
 ): VolumePassInputs | undefined {
   const { device, deferred } = rt.gpu
   const direct = directLightResources(rt)
   if (!device || !deferred || !direct.lights) return undefined
+  const { passIn, inputs } = held
   passIn.lights = direct.lights
   passIn.tiles = direct.tiles ?? deferred.placeholders.tiles
   passIn.lightFunction =
@@ -161,28 +187,21 @@ function passInputs(
   return passIn
 }
 
-/** What an image hands each domain, written again at each image (`writeImage`, then the domain's own). */
-const fogImage = {} as SampledVolumeImage
-const cascadesIn: SampledTranslucencyImage['cascades'] = [
-  { corner: inverse, cell: 0 },
-  { corner: inverse, cell: 0 },
-]
-const cellsImage = { cascades: cascadesIn } as SampledTranslucencyImage
-
-/** What both domains read of the image alike, written into `into`. */
+/** What both domains read of the image alike, written into `into` (`held`'s image of the domain). */
 function writeImage(
   into: SampledVolumeImage | SampledTranslucencyImage,
   rt: WebgpuPagesRuntime,
+  held: HeldFrame,
   cam: EngineCamera,
   cut: boolean,
-  inputs: VolumeFrameInputs,
 ) {
   const previous = previousCameraOf(rt)
+  const { inputs } = held
   into.settings = followSampledLights(rt)
   into.image = rt.run.frame
   into.frame = noiseFrame(rt)
   into.cut = cut
-  into.camera = cameraOf(cam)
+  into.camera = cameraOf(held, cam)
   into.preExposure = inputs.preExposure
   into.previousViewProjection = (previous.image > 0 ? previous : NO_CAMERA).viewProjection
   into.ratios = powerOf(rt)
@@ -211,7 +230,7 @@ export function encodeSampledVolume(
 ) {
   holdVolumeFog(rt, undefined)
   const volumeOn = translucencyVolumeOn(rt.context)
-  encodeFogSamples(rt, device, encoder, cam, medium, volumeFrameInputsOf(rt), volumeOn)
+  encodeFogSamples(rt, device, encoder, cam, medium, frameOf(rt), volumeOn)
   if (!volumeOn || followSampledLights(rt).sampledLightsVolumeUnified || sampledVolumeFog(rt))
     findRecord(rt.gpu, device)?.volumes?.volume.releaseTranslucency()
 }
@@ -227,7 +246,7 @@ function encodeFogSamples(
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
   medium: SampledMedium,
-  frameInputs: VolumeFrameInputs,
+  held: HeldFrame,
   volumeOn: boolean,
 ) {
   const settings = followSampledLights(rt)
@@ -243,7 +262,7 @@ function encodeFogSamples(
   }
   const programs = programsOf(rt, device)
   const view = volumesOf(rt, device)
-  const inputs = passInputs(rt, settings.sampledLightsVolumeWorldSpaceTraces, frameInputs)
+  const inputs = passInputs(rt, held, settings.sampledLightsVolumeWorldSpaceTraces)
   if (!inputs) return
   inputs.hiz = settings.sampledLightsVolumeHzbOcclusionTest ? opaquePyramidOf(rt) : undefined
   if (!volumePassReady(programs, inputs)) return
@@ -252,11 +271,12 @@ function encodeFogSamples(
     rt.context,
     'translucencyVolumeOuterDistance',
   )
-  writeImage(fogImage, rt, cam, rt.run.gate.temporalRevision !== view.lastRevision, frameInputs)
+  const { fogImage } = held
+  writeImage(fogImage, rt, held, cam, rt.run.gate.temporalRevision !== view.lastRevision)
   fogImage.near = Math.max(cam.near, medium?.startAt ?? 0)
   fogImage.far = Math.max(medium?.farEnd ?? 0, sharesWithTranslucency ? outer : 0)
   fogImage.anisotropy = medium?.anisotropy ?? 0
-  fogImage.lampSoftening = frameInputs.lampSoftening
+  fogImage.lampSoftening = held.inputs.lampSoftening
   const binding = view.volume.prepare(fogImage)
   view.lastRevision = rt.run.gate.temporalRevision
   if (!binding) return
@@ -282,11 +302,12 @@ export function sampleTranslucencyCells(
   if (!device || !settings.sampledLights || settings.sampledLightsVolumeUnified) return undefined
   const programs = programsOf(rt, device)
   const view = volumesOf(rt, device)
-  const frameInputs = shared.get(rt)
-  const inputs =
-    frameInputs && passInputs(rt, settings.sampledLightsVolumeWorldSpaceTraces, frameInputs)
-  if (!frameInputs || !inputs || !volumePassReady(programs, inputs)) return undefined
-  writeImage(cellsImage, rt, cam, false, frameInputs)
+  // None before the frame gave the volumes what it owns (`encodeSampledVolume`).
+  const held = frames.get(rt)
+  const inputs = held && passInputs(rt, held, settings.sampledLightsVolumeWorldSpaceTraces)
+  if (!held || !inputs || !volumePassReady(programs, inputs)) return undefined
+  const { cellsImage, cascades: cascadesIn } = held
+  writeImage(cellsImage, rt, held, cam, false)
   cellsImage.dim = dim
   cascadesIn[0].corner = cascades[0]!.min
   cascadesIn[0].cell = cascades[0]!.voxel
