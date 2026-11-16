@@ -37,7 +37,7 @@ import {
   vsmShadowedLightGrid,
   vsmSunShadowMask,
 } from '../../lighting/shadows/vsm/frame/vsmConsumers.ts'
-import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
+import { shadowsOn, volumetricShadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { marksVolumeVoxels } from '../../blend/radianceMarkSetting.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
 import { skyOcclusionRead } from '../../lighting/distanceField/ao/state.ts'
@@ -57,7 +57,6 @@ import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { volumetricShadowsOn } from '../../modules/shadows/perObject/objectShadowFeed.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode, showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
