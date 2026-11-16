@@ -234,7 +234,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  workgroupBarrier();
  if(recorded&&lane==0u){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
- if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2i(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
+ if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
  // What the last image kept of the direction: its light, where the lighting reads the history, and whether a mover's light is
  // in its history, wherever the history is read.
  var kept=SpKeptLight(vec4f(0.0,0.0,0.0,1.0),false);

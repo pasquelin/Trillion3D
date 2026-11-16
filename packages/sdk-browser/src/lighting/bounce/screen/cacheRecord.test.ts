@@ -214,6 +214,6 @@ test('the rays’ pass keeps the gather of a probe on a surface once its facing 
   )
   assert.match(
     rays,
-    / workgroupBarrier\(\);\n if\(recorded&&lane==0u\)\{spCacheKeepFacing\(under,probe\.N\);\}\n workgroupBarrier\(\);\n if\(recorded&&lane<2u\)\{textureStore\(cacheRecordOut,vec2i\(group\.x\*2u\+lane,group\.y\),spCacheRecordWords\(\)\[lane\]\);\}\n/,
+    / workgroupBarrier\(\);\n if\(recorded&&lane==0u\)\{spCacheKeepFacing\(under,probe\.N\);\}\n workgroupBarrier\(\);\n if\(recorded&&lane<2u\)\{textureStore\(cacheRecordOut,vec2u\(group\.x\*2u\+lane,group\.y\),spCacheRecordWords\(\)\[lane\]\);\}\n/,
   )
 })
