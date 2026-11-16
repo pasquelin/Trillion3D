@@ -611,7 +611,11 @@ spread its second moment gives round its light — at the window's light (the hi
 light holds or grows, less as it falls, none on a light gone out): where the window's pixels share
 their rays its mean swings by one pixel's noise image after image, past its extent, and a converged
 still pixel was clamped, its count cut (7 of 12 for a swing of 0.8 deviation), at every image; a light
-gone out, halved or raised past that noise is held, its count cut, at once. The second moment is carried
+gone out, halved or raised past that noise is held, its count cut, at once. A history a restart wrote
+(none kept there: its count none, the last filter's youngest) counts one image of the next, the image it
+was written on: counted as none, the fresh light was taken whole and that image dropped — behind a fast
+mover each block's jitter pixel showed one image's rays beside neighbours keeping four fifths of the last,
+a grain. The second moment is carried
 with the light the clamp left the history at, its spread round its own luminance kept: a light that
 went down from 1 to 0.5 left a deviation of 0.72 where the noise was 0.1, which the last filter read as
 a noisy pixel to blur for a dozen images. A history SETTLED — read at rest, its hit not followed moving,
