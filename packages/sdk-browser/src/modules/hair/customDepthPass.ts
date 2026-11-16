@@ -1,7 +1,7 @@
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../gpu/core/frameRetire.ts'
+import { retire, retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
@@ -74,7 +74,7 @@ export function createHairCustomDepth(device: GPUDevice, image: GPUBuffer) {
     release: drop,
     dispose() {
       drop()
-      if (rule) retire(device, rule.buffer)
+      retireOrDestroy(device, rule?.buffer)
       rule = undefined
     },
     /**
