@@ -175,14 +175,19 @@ export const MODULES = [
     ],
     held: true,
   },
-  // The hair strands — grooms drawn strand by strand —, their folders named in place until their
-  // descriptor comes: the passes in the browser, their file's reader in the core. Their doors the
+  // The hair strands — grooms drawn strand by strand —, behind the renderer's pass slots too: their
+  // code the `hair` family; their file's reader in the core named in place. Their doors the
   // renderer's (`engine.ts`), the passes' that read a drawn view (`view/`) and its words
   // (`visibility/`), a session's reader of their file (`file/`), the ambient occlusion's pass over
-  // them (`skyAo/`) and the instruments' debug lines (`debugLines/`).
+  // them (`skyAo/`), the instruments' debug lines (`debugLines/`) and the world's word on their
+  // images (`world/`).
   {
     name: 'hair',
-    folders: ['packages/sdk-browser/src/modules/hair/', 'packages/sdk-core/src/hair/'],
+    folders: [
+      'packages/sdk-browser/src/modules/hair/',
+      'packages/sdk-core/src/hair/',
+      'packages/sdk-core/src/modules/hair/',
+    ],
     held: true,
   },
 ] as const satisfies readonly BorderedModule[]

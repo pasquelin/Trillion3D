@@ -1,7 +1,8 @@
 // The temporal pass's patch of the strands' velocity asked only where a session may draw strands
 // (`hairCode.ts`, the row's `ask`; `post/taa/velocityFrame.ts`, `askStrandsVelocity`): a session
 // whose cache carries none compiles no pipeline of it and makes no layout of the strands' group; a
-// session whose strands are on has them asked by the strands' code, its first images included.
+// session whose strands are on has them asked by the strands' code, its first images included; a
+// session whose hair module is off, none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -48,6 +49,27 @@ test("a session whose strands are on has their velocity's patch asked by their c
       await groom.session.backend.prepare()
       await draw(groom.session.backend, 2)
       assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 3, layouts: 1 })
+    } finally {
+      groom.session.close()
+    }
+  } finally {
+    served.restore()
+  }
+})
+
+test("a session whose hair module is off asks nothing of their velocity's patch, their code arrived and the strands on", async () => {
+  const served = servedFamily('hair', loadHairCode)
+  try {
+    served.open()
+    // Their code arrived, as another session of the page fetched it: its ask runs at every entry.
+    await served.demand.load()
+    const groom = groomSession(true, { hairGate: { drawn: false } })
+    try {
+      await groom.session.backend.prepare()
+      await draw(groom.session.backend, 3)
+      assert.ok(groom.session.rt.gpu.velocity, 'the velocity stage runs')
+      assert.deepEqual(strandsVelocity(groom.session.gpu), { pipelines: 0, layouts: 0 })
+      assert.equal(groom.reads(), 0, "the strands' file never read")
     } finally {
       groom.session.close()
     }

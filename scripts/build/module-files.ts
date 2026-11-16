@@ -108,6 +108,9 @@ export const MODULE_FILES = {
   // A world whose ambient occlusion is off asks it not, nor one whose settings, bounce and views
   // draw none: its row wants no image, the lighting applying none.
   ambientOcclusion: { families: ['ambientOcclusion'], workers: [], resources: [] },
+  // A world whose hair is off asks it not, nor one whose scene carries no strands or whose
+  // `hairStrands` setting is off: its row wants no image, the strands' file never read.
+  hair: { families: ['hair'], workers: [], resources: [] },
 } as const satisfies Readonly<Record<EngineModuleName, ModuleFiles>>
 
 /** An output file of a build, as an esbuild metafile lists it (`metafile.outputs[file]`): the
