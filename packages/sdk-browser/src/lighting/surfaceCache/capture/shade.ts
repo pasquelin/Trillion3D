@@ -182,7 +182,7 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
     },
     dispose() {
       surfaces.dispose()
-      retire(device, { destroy: () => uniform.destroy() })
+      retire(device, uniform)
       bins?.dispose()
     },
   })

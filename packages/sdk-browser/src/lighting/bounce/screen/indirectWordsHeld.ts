@@ -15,10 +15,11 @@ export interface IndirectWordsHeld {
   group: GPUBindGroup | undefined
   identity: ReturnType<typeof createWebgpuBindIdentity>
 }
-/** The view's words given back with it (retired: this image's commands may still name them). */
-export const heldIndirectWords = viewState<IndirectWordsHeld>((state) =>
-  retire(state.device, { destroy: () => (state.texture.destroy(), state.params.destroy()) }),
-)
+/** The view's words given back with it, each retired with its bytes (this image's commands may still name them). */
+export const heldIndirectWords = viewState<IndirectWordsHeld>((state) => {
+  retire(state.device, state.texture)
+  retire(state.device, state.params)
+})
 
 /** The words this image's writer wrote, none where it wrote none this image. */
 export function indirectWordsView(rt: WebgpuPagesRuntime) {

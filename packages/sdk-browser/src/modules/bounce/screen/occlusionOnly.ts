@@ -100,7 +100,8 @@ export function ensureFieldOcclusion(
     group: undefined,
     identity: createWebgpuBindIdentity(),
     dispose() {
-      retire(device, { destroy: () => (params.destroy(), texture.destroy()) })
+      retire(device, params)
+      retire(device, texture)
     },
   }
   return run
