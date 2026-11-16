@@ -65,6 +65,20 @@ export function held({ rt, gpu }: Session) {
   }
 }
 
+/** The probes' pool of `session` held at its compile — the pool's first kernel (`clearWork`) —
+ *  until the returned call lands it: its rig stays under way meanwhile. */
+export function holdPool({ gpu }: Session) {
+  const { device } = gpu
+  const compile = device.createComputePipelineAsync.bind(device)
+  let land = () => {}
+  const landed = new Promise<void>((resolve) => (land = resolve))
+  device.createComputePipelineAsync = async (descriptor) => {
+    if (descriptor.compute.entryPoint === 'clearWork') await landed
+    return compile(descriptor)
+  }
+  return land
+}
+
 /** Images of `session` drawn, a turn of the event loop after each, so what it asks lands, until its
  *  probes are rigged or fifty; at each image, whether its word on the bounce bounced while no probe
  *  stood — never, where it draws the module off's until they do —, and the compiles its frames
