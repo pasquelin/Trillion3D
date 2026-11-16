@@ -37,7 +37,7 @@ import { encodeSkyPass } from './encodeSkyPass.ts'
 import { encodeLightShaftBloom } from '../../lighting/lightShafts/frame.ts'
 import { encodePreLight } from './preLight.ts'
 import { encodePoint, slotSwitches, slotsReplaceLighting } from '../slots/run.ts'
-import { encodeSkyLightTraced } from '../../modules/sky/skyLightTraced/skyLightTracedFrame.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { encodeWebgpuGuides, guidesShown } from './encodeGuides.ts'
 import { encodeVolumetricLightmapVisualize } from '../../modules/bakedLight/samples/engine.ts'
 import { screenProbeStoreOf } from '../../lighting/bounce/screen/storeOf.ts'
@@ -528,7 +528,8 @@ export function encodeSurfaceLighting(
   // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)
   // The sky lit by rays, added to the lit image once the lights are on it (the reference composites it after the subsurface pass); the indirect pass cut the sky's diffuse for it.
-  encodeSkyLightTraced(rt, device, encoder, cam)
+  // The sky's code's: none while it is absent, as no light is set then.
+  skyCode()?.encodeSkyLightTraced(rt, device, encoder, cam)
   // The passes of the `afterSkyTraced` point: the hair strands lit with the lights, laid on the
   // image where `hairStrandsComposition` says (`encodeBlend`).
   encodePoint(rt, 'afterSkyTraced', device, encoder, cam)

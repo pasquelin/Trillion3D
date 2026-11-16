@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { shadowsOn } from '../../lighting/shadows/vsm/frame/vsmGates.ts'
 import { slotsSettling } from '../slots/run.ts'
-import { skyLightTracedSettling } from '../../modules/sky/skyLightTraced/skyLightTracedFrame.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
 import { keepsLitImage } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
@@ -136,7 +136,7 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   // probes', built over the frames they hold at most (`slotsSettling`).
   mask |= slotsSettling(rt, BIT)
   // The traced sky light's denoised history converges over the images it is traced on (`skyLightTracedSettling`).
-  if (skyLightTracedSettling(rt)) mask |= BIT.occlusion
+  if (skyCode()?.skyLightTracedSettling(rt) === true) mask |= BIT.occlusion
   return mask
 }
 /**

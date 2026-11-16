@@ -1,5 +1,5 @@
 import { SKY_LIGHT_READ_WORDS, writeSkyLightRead } from '../../modules/sky/read/engine.ts'
-import { skyLightDiffuseTraced } from '../../modules/sky/skyLightTraced/skyLightTracedFrame.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyOcclusionUse } from '../../lighting/distanceField/ao/state.ts'
 import { capturePreExposure } from './skyLightFog.ts'
@@ -33,7 +33,8 @@ export function writeSkyLightParams(rt: WebgpuPagesRuntime, device: GPUDevice) {
     skyOcclusionUse(rt),
     { layer: ready.layer, blend: ready.blend },
     capturePreExposure(rt),
-    skyLightDiffuseTraced(rt),
+    // The sky's code's: none while it is absent, as no light is set then.
+    skyCode()?.skyLightDiffuseTraced(rt) === true,
   )
   device.queue.writeBuffer(state.params, 0, words.buffer, words.byteOffset, words.byteLength)
 }
