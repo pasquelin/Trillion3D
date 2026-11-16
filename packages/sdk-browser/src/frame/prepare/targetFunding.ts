@@ -126,7 +126,7 @@ export function fundFrameTargets(
   const shadowHeld = shadowHeldBytes(rt)
   const shadowPool = shadowHeld + vsmAskedBytes(rt, size.renderWidth, size.renderHeight)
   const bounceProbes =
-    (bounce.probes?.tableBytes ?? 0) + (bounce.translucency?.probes?.tableBytes ?? 0)
+    (bounce.probes?.bytes ?? 0) + (bounce.translucency?.probes?.bytes ?? 0)
   const effectTargets = heldEffectBytes(gpu)
   const ledger = gpuDeviceLedgerOf(gpu.device)?.snapshot()
   if (ledger?.unknownFormats) throw new Error('GPU_BUDGET_UNKNOWN_FORMAT')

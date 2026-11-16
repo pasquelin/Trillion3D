@@ -45,8 +45,7 @@ function releaseState(
   bounce.sceneEpoch = -1
   bounce.probesUpdated = 0
   forgetBounceRefusal(bounce)
-  // Retired whole, the cell table's bytes declared (`retireDisposable`).
-  if (probes) retireDisposable(device, { bytes: probes.tableBytes, dispose: probes.dispose })
+  retireDisposable(device, probes)
   releaseIrradianceField(bounce, device)
   releaseTranslucencyCache(bounce, device)
   return releaseStore(device, bounce.screen, gridCulled) || held
