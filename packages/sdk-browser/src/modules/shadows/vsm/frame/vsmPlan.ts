@@ -49,7 +49,7 @@ import {
 } from '../../../../lighting/shadows/vsm/frame/vsmCastingLights.ts'
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
-import { framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'
+import { followMaskLights, framePipelinesCompiled, throttleOn } from './vsmPipelines.ts'
 
 /** A light as the projection pass reads it (`VsmProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
  *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
@@ -254,6 +254,8 @@ function readyVsm(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) 
   // The settings the frame plans and draws with (`planMapSettings`: a set held for a move keeps its
   // own), and the lights as the set was sized for under them: the last reading of `heldVsm`.
   const list = frameLights(rt, 'plan', cam)
+  // The mask's lights a pixel keeps, held at the format compiled while another's pipelines compile.
+  followMaskLights(rt, device, vsm)
   vsm.state.maps = planMapSettings(rt)
   // What a cached page holds moved (a setting of the pages, the tessellation's capacity, the scale of the level of detail): the cache is emptied here, before any page of this frame is marked or kept.
   followCacheContent(rt, vsm.state.maps.shadows)

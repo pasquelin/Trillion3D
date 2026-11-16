@@ -126,17 +126,42 @@ export function setMoveHolding(rt: WebgpuPagesRuntime) {
   return move && !move.landed && move.from === rt.lights.vsm ? move : undefined
 }
 
+/** The lights a pixel's one-pass mask keeps that a session's frames are planned with (`followMaskLights`,
+ *  `modules/shadows/vsm/frame/vsmPipelines.ts`): `planned`, the count of its last plan; while the
+ *  projection's pipelines of a count asked of another mask format compile, `maps`, a copy of the
+ *  session's settings at the count planned, which the frames of the set `from` plan and draw with —
+ *  the masks written, projected and lit in the format compiled, every light shadowed — until they
+ *  land, the format and its pipelines then swapped in one image. */
+export interface MaskLightsHold {
+  planned: number
+  maps: HeldMapSettings | undefined
+  from: object | undefined
+}
+
+/** The mask's hold of each session, by its lights' state. */
+const maskHolds = new WeakMap<object, MaskLightsHold>()
+
+/** The mask's hold of the session of `lights`, made at its first ask planned with `asked`. */
+export function maskLightsOf(lights: object, asked: number) {
+  let hold = maskHolds.get(lights)
+  if (!hold) maskHolds.set(lights, (hold = { planned: asked, maps: undefined, from: undefined }))
+  return hold
+}
+
 /** The map settings the frame's maps are planned and drawn with — the plan's, the cache's key, the
  *  frame's lights, the projection's, the raster's, the marking's —: while the set `rt` holds stays
- *  for a move (`SetMove`), the settings of its last plan at this frame's numbers; else the
- *  session's (`vsmMapSettings`). Allocation-free. */
+ *  for a move (`SetMove`), the settings of its last plan at this frame's numbers; while its mask's
+ *  format waits for its pipelines (`MaskLightsHold`), the session's settings at the lights it was
+ *  planned with; else the session's (`vsmMapSettings`). Allocation-free. */
 export function planMapSettings(rt: WebgpuPagesRuntime): VsmMapSettings {
   const maps = vsmMapSettings(rt)
-  const move = setMoveHolding(rt)
-  if (!move) return maps
-  move.maps.frame = maps.frame
-  move.maps.sceneFrame = maps.sceneFrame
-  return move.maps
+  const mask = maskHolds.get(rt.lights)
+  const held =
+    setMoveHolding(rt)?.maps ?? (mask?.from === rt.lights.vsm ? mask?.maps : undefined)
+  if (!held) return maps
+  held.frame = maps.frame
+  held.sceneFrame = maps.sceneFrame
+  return held
 }
 
 /** What may have moved this frame what a classic sun's cascades show (`VsmMapSettings.moves`), noted
