@@ -73,10 +73,47 @@ export interface CapsuleView {
   /** The windows' sizes in bytes. */
   readonly window: { readonly shapes: number; readonly lights: number; readonly casters: number }
   /** The bind groups the passes were made over, kept while what they name is the same (`frame.ts`). */
-  groups: Map<string, unknown>
+  readonly groups: CapsuleGroups
   readonly bytes: number
   dispose(): void
 }
+
+/** A bind group a view keeps while what it was made over is the same (`frame.ts`, `keptGroup`):
+ *  those values and the group. */
+export interface Kept {
+  readonly over: unknown[]
+  group: GPUBindGroup | undefined
+}
+
+/** The groups a view keeps: one of the lightmap, the sky light and the fields' scene; by slot those
+ *  of the light directions, the upsample and the composition into a sun's mask; by slot and program
+ *  those of the shadow passes (`slot * CAPSULE_KEY_COUNT + key.index`). */
+export interface CapsuleGroups {
+  readonly lightmap: Kept
+  readonly sky: Kept
+  readonly scene: Kept
+  readonly directions: Kept[]
+  readonly upsample: Kept[]
+  readonly compose: Kept[]
+  readonly shadow: Kept[]
+}
+
+/** A kept group, none made yet. */
+const kept = (): Kept => ({ over: [], group: undefined })
+
+/** The groups of a view, none made yet. */
+export const createCapsuleGroups = (): CapsuleGroups => ({
+  lightmap: kept(),
+  sky: kept(),
+  scene: kept(),
+  directions: [],
+  upsample: [],
+  compose: [],
+  shadow: [],
+})
+
+/** The kept group at `at` of `list`, made where none is. */
+export const keptAt = (list: Kept[], at: number) => (list[at] ??= kept())
 
 /** The factors' size: the image's extent over the downsample. */
 const factorsExtent = (shape: CapsuleShape) => capsuleFactorsSize(shape.extent, shape.downsample)
@@ -141,21 +178,43 @@ function makeView(device: GPUDevice, shape: CapsuleShape, bytes: number): Capsul
       lights: aligned(shape.records * LIGHT_DIRECTION_WORDS * 4),
       casters: aligned(shape.casters * 4),
     },
-    groups: new Map(),
+    groups: createCapsuleGroups(),
     bytes,
     dispose,
   }
 }
 
-/** The byte offsets of the windows of a slot: the uniforms' blocks are one stride a slot. */
-export const slotOffsets = (view: CapsuleView, slot: number) => ({
-  params: slot * aligned(CAPSULE_PARAM_BYTES),
-  upsampleParams: slot * aligned(UPSAMPLE_PARAM_BYTES),
-  shapes: slot * view.window.shapes,
-  lights: slot * view.window.lights,
-  casters: slot * view.window.casters,
-  directionParams: slot * aligned(LIGHT_DIRECTION_PARAM_FLOATS * 4),
-})
+/** The byte offsets of the windows of a slot. */
+export interface SlotOffsets {
+  params: number
+  upsampleParams: number
+  shapes: number
+  lights: number
+  casters: number
+  directionParams: number
+}
+
+/** The byte offsets of the windows of a slot, written into `out`: the uniforms' blocks are one stride a slot. */
+export function slotOffsets(
+  view: Pick<CapsuleView, 'window'>,
+  slot: number,
+  out: SlotOffsets = {
+    params: 0,
+    upsampleParams: 0,
+    shapes: 0,
+    lights: 0,
+    casters: 0,
+    directionParams: 0,
+  },
+) {
+  out.params = slot * aligned(CAPSULE_PARAM_BYTES)
+  out.upsampleParams = slot * aligned(UPSAMPLE_PARAM_BYTES)
+  out.shapes = slot * view.window.shapes
+  out.lights = slot * view.window.lights
+  out.casters = slot * view.window.casters
+  out.directionParams = slot * aligned(LIGHT_DIRECTION_PARAM_FLOATS * 4)
+  return out
+}
 
 /** The binding of the window of a buffer of `size` bytes at `offset`. */
 export const windowOf = (buffer: GPUBuffer, offset: number, size: number): GPUBufferBinding => ({
