@@ -112,8 +112,14 @@ function pivotOf(rig: CharacterRig, yaw: number, parent: CharacterRig['api']['ar
   if (parent) return nodeMount(rig, parent, api.armPivot, rig.arm.plan.readsParent)
   bodyParent(rig, yaw)
   if (!api.armPivot) return
-  const [x, y, z] = api.armPivot
-  rotateByQuaternion(pivot, mount.parent.quaternion, x, y - (api.eyeHeight - standOf(rig)), z)
+  const at = api.armPivot
+  rotateByQuaternion(
+    pivot,
+    mount.parent.quaternion,
+    at[0],
+    at[1] - (api.eyeHeight - standOf(rig)),
+    at[2],
+  )
   for (let k = 0; k < 3; k++) pivot[k] += feet[k]
 }
 
