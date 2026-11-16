@@ -1,8 +1,7 @@
 // What the water's code gives back when the water module stops (`PassSlotCode.release`).
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { releaseEveryView } from '../../../frame/backend/state/view.ts'
-import { releaseFieldWaterMask } from '../../shadows/classic/fieldShadow/fieldShadowKit.ts'
-import { releaseWaterSunProjection } from '../../shadows/vsm/projection/waterSunProjection.ts'
+import { shadowsCode } from '../../shadows/engine.ts'
 import { releaseWaterTargets } from '../waterTargets.ts'
 import { forgetWaterStandIn } from './waterGroups.ts'
 
@@ -21,10 +20,12 @@ import { forgetWaterStandIn } from './waterGroups.ts'
  * program's water stage, the blend program's own. Whether it held any.
  */
 export function releaseWater(rt: WebgpuPagesRuntime) {
-  let held = releaseEveryView(rt, releaseFieldWaterMask)
+  // The masks of the sun's shadows are the shadows' code's, none held while it is absent.
+  const shadows = shadowsCode()
+  let held = !!shadows && releaseEveryView(rt, shadows.releaseFieldWaterMask)
   const device = rt.gpu.device
   if (!device) return held
   held = releaseWaterTargets(rt.blendState, device) || held
-  held = releaseWaterSunProjection(rt.lights.vsm?.res, device) || held
+  held = !!shadows?.releaseWaterSunProjection(rt.lights.vsm?.res, device) || held
   return forgetWaterStandIn(device) || held
 }

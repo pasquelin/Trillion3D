@@ -1297,7 +1297,8 @@ the renderer, their barrier, hearing and word parts with doors of their own (abo
 light — `modules/bakedLight/` in the browser and in the core, no row of its own, its code riding with
 the renderer, its file and word parts with doors of their own (above) —, the instruments —
 `modules/instruments/` in the browser and in the core, behind the pass slots too, their word part
-with a door of its own (above) — and the animation, whose
+with a door of its own (above) —, the shadows — `modules/shadows/`, behind the pass slots too, the
+displaced relief's chain's part `vsm/` with a door of its own (below) — and the animation, whose
 trees are named in place: `world/animation/`, `world/sequence/` and `world/camera/cine/` in the core,
 `animation/` and `cinematics/` in the browser); a crossing fails it.
 
@@ -1701,11 +1702,19 @@ call the code where they called it before it moved, through the door's reading o
 (`shadowsCode`), nothing while it is absent; a view parked or disposed gives back its share
 through the row (`PassSlotCode.releaseView`). What the lighting, the blends and the debug views
 read of the shadows whatever they draw stays outside (`lighting/shadows/`: the gates, the maps'
-settings, layouts and bytes, the masks' formats, the traces' and samples' texts, the casters' feed,
-the held state's releases, the per-object shadows' rules, atlas packing, hold and density series;
-`lighting/capsuleShadows/`; `lighting/contactShadow/`). The types the frame holds for them cross
-through the door; tests read the rest through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for
-the fixtures that hold a device).
+settings, layouts and bytes, the masks' formats, the traces' and samples' texts, the per-object
+shadows' casters, which the blends' table is asked ahead by, the held state's releases — the
+per-object depth pass's among them, `blend/objectShadow/objectShadowDraw.ts` —, the per-object
+shadows' rules, atlas packing, hold and density series; `lighting/capsuleShadows/`;
+`lighting/contactShadow/`). The types the frame holds for them cross through the door; the water's
+and the strands' code read their share of the suns' shadows through the reading of the code (the
+water's sun projected and traced over its tiles and their masks let go, the strands' masks), none
+while it is absent; the displaced relief's chain, which draws into the maps the code made and only
+there, composes the maps' texts and binds their raster context through a door of its own
+(`modules/shadows/vsm/engine.ts`), which the displacement's code alone reads. Tests read the rest
+through the kit (`kit.fixture.ts`, `vsm/kit.fixture.ts` for the fixtures that hold a device). The
+renderer's chunk holds none of it but the door (`scripts/build/not-in-renderer-lighting.ts`), and
+`check:module-borders` holds the border.
 
 **The instruments.** The views drawn over the composed image that belong to no module behind a row
 of its own stand behind one row of the pass slots (`DEBUG_VIEWS_SLOT`,

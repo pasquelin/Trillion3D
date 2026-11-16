@@ -23,13 +23,14 @@ import {
   TESS_CHAIN_SHADOW_POST,
 } from '../../../visibility/tessellation/uniform.ts'
 import { readTessellationSetting } from '../../../../../sdk-core/src/contracts/tessellationOptions.ts'
-import { shadowLodScale } from '../../shadows/vsm/frame/shadowLodScale.ts'
-import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import {
+  shadowLodScale,
   VSM_RENDER_TESSELLATE_DIRECTIONAL,
   VSM_RENDER_TESSELLATE_LOCAL,
-} from '../../shadows/vsm/render/renderParamsWgsl.ts'
-import { vsmRenderContext, type VsmRenderContext } from '../../shadows/vsm/render/renderPipes.ts'
+  vsmRenderContext,
+  type VsmRenderContext,
+} from '../../shadows/vsm/engine.ts'
+import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import type { Tessellation } from '../tessellation.ts'
 import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
 import { VSM_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'

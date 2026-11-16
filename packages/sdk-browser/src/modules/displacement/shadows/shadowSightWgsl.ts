@@ -1,8 +1,10 @@
 import { wgslBlock, wgslVariants } from '../../../../../math/src/wgsl/decl.ts'
 import { OCCLUSION_MAIN, OCCLUSION_NONE } from '../../../visibility/tessellation/contract.ts'
-import { vsmOcclusionHiddenWgsl } from '../../shadows/vsm/occlusion/occlusionTestWgsl.ts'
-import { VSM_RENDER_RECORD_WGSL } from '../../shadows/vsm/render/renderParamsWgsl.ts'
-import { binMarksWgsl } from '../../shadows/vsm/render/renderBinWgsl.ts'
+import {
+  binMarksWgsl,
+  VSM_RENDER_RECORD_WGSL,
+  vsmOcclusionHiddenWgsl,
+} from '../../shadows/vsm/engine.ts'
 import { VSM_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 
 /** The group the occlusion's textures are bound at in the tessellation's programs: the pyramid, the kept page table, the marks and the stale rects. */

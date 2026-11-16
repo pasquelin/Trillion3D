@@ -12,7 +12,10 @@
 // layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
 // end, an image submitted or dropped (`finishVsmFrame`, `vsmSubmitted`, `vsmImageDropped`), the
 // programs asked ahead (`askPerLightLights`, `startOnePassVariants`) and the maps' debug view
-// (`encodeVsmVisualizeView`) —; and what a view parked or disposed gives back, as the pass slots call
+// (`encodeVsmVisualizeView`) —, the water's and the strands' share of the suns' shadows — the
+// water's sun projected and traced over its tiles (`waterSunLayer`, `encodeWaterSun`,
+// `forwardFieldSun`, `encodeFieldWaterSun`) and their masks let go (`releaseFieldWaterMask`,
+// `releaseWaterSunProjection`), the strands' masks (`vsmHairMasks`) —; and what a view parked or disposed gives back, as the pass slots call
 // it once the family arrived (`frame/slots/run.ts`). What the lighting reads of the shadows whatever
 // they draw — the gates, the maps' settings, layouts and bytes, the masks' formats, the traces' and
 // samples' texts, the casters' feed, the held state's releases — is the lighting's
@@ -26,6 +29,8 @@ import { releaseRayTracedLocal } from './rayTraced/rayTracedLocal.ts'
 
 export { capsuleSkyShadows, encodeCapsuleIndirectFactors } from './capsuleShadows/host.ts'
 export { capsulePrograms } from './capsuleShadows/pipelines.ts'
+export { releaseFieldWaterMask } from './classic/fieldShadow/fieldShadowKit.ts'
+export { encodeFieldWaterSun, forwardFieldSun } from './classic/fieldShadow/fieldShadowWater.ts'
 export { bendSettingsOf, bendStages, encodeBendContactShadow } from './contactShadow/bendPass.ts'
 export { encodeVsmVisualizeView } from './vsm/debug/visualizeView.ts'
 export { startOnePassVariants } from './vsm/frame/onePassAhead.ts'
@@ -39,6 +44,9 @@ export {
   prepareVsmPipelines,
 } from './vsm/frame/vsmPlan.ts'
 export { encodeHeldVsmProjection } from './vsm/frame/vsmProject.ts'
+export { encodeWaterSun, waterSunLayer } from './vsm/frame/vsmWaterSun.ts'
+export { vsmHairMasks } from './vsm/projection/hairProjectionPass.ts'
+export { releaseWaterSunProjection } from './vsm/projection/waterSunProjection.ts'
 
 export const passSlot: PassSlotCode = {
   // A view parked or disposed: the ray-traced local shadows', the first-person shadow's, the field
