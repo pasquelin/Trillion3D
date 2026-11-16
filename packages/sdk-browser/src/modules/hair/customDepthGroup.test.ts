@@ -53,3 +53,18 @@ test('after a dispose, the custom depth binds the rule made again, not the one g
   assert.notEqual(second, first, 'a rule made again')
   assert.ok(!gpu.destroyed.includes(second), 'the group names the live rule')
 })
+
+test('the custom depth given back names neither its depth nor what its group bound', () => {
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const image = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM })
+  const depth = createHairCustomDepth(device, image)
+  // An image whose pipeline still compiles: the pass clears the depth and draws no tile.
+  const targets = {} as Parameters<typeof depth.encode>[4]
+  depth.encode(device, device.createCommandEncoder(), {} as HairTiles, {} as HairNodes, targets, [4, 4], 0.5)
+  const pass = gpu.passDescriptors.at(-1) as GPURenderPassDescriptor
+  assert.ok(pass.depthStencilAttachment?.view, 'the image cleared its depth')
+  depth.release()
+  assert.equal(depth.view, undefined, 'the texture given back')
+  assert.equal(pass.depthStencilAttachment?.view, undefined, "the pass's depth names the retired view no more")
+})
