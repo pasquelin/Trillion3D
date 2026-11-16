@@ -1741,6 +1741,11 @@ preparation waits for the code; after it, the word while the session is ready �
 it draws with landed (`shadowsLanded`), which only the code lands —: a module turned on, a quality raised
 from 0 or a code refused at the preparation draws the image of `shadowQuality: 0`, no frame held,
 until the code's ask lands them (`askShadowPrograms`, `modules/shadows/life.ts`), told once. The
+ask waits for the preparation to decide the page group the maps draw through (a page group refused
+lands with no map, as the preparation lands it); asked before the first image, its round is one more
+program that image waits for; where every program it wants is compiled already, it lands at once and
+the frame that asked draws its shadows. A view that draws no shadow (a raw view) compiles none of
+the maps' programs at its preparation. The
 stop gives back all a session holds of the shadows whatever `shadowDynamicDeallocationMode` keeps
 — every view's share and per-object depth pass, the maps' pool, tables, mask and readbacks, the
 casters' words, diff and feed, retired, the denoise's scratch, tile lists and uniform ring, the
