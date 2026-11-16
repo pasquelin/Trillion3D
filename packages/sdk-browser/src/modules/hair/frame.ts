@@ -13,7 +13,7 @@ import type {
   HairVoxelSettings,
 } from './inputs.ts'
 import { HAIR_COMPONENT } from '../../lighting/direct/hairBsdfWgsl.ts'
-import { createHairLut, hairLutKey, type HairLutSettings } from './hairLutPass.ts'
+import { createHairLut, hairLutFor, type HairLutSettings } from './hairLutPass.ts'
 import {
   deepShadowLights,
   type HairDeepShadowSettings,
@@ -454,8 +454,7 @@ export function encodeHairStrands(
 function ensureHairLut(device: GPUDevice, encoder: GPUCommandEncoder, view: HairViewGpu) {
   const { inputs } = view
   if (!inputs.surfaces || !inputs.lut) return
-  const key = `scattering ${hairLutKey(inputs.lut)}`
-  if (view.lut?.key !== key) {
+  if (!hairLutFor(view.lut, inputs.lut)) {
     const made = createHairLut(device, encoder, inputs.lut)
     if (made) {
       view.lut?.dispose()
