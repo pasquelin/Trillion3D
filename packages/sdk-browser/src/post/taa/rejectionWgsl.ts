@@ -632,10 +632,11 @@ const outputsText = (
    }
   }
   let w=word[r];
+  let edge=reprojectionEdge(w);
   let total=select(saturate(1.0-blend[r]*4.0),1.0,isRestarted(w));
   let rejectedShare=max(${cast(F, 'view.rates.y')},1.0-blend[r]);
   let taken=max(rejectedShare,total);
-  textureStore(guideOut,g,vec4f(keptGuide(${cast('vec3f', 'input[r]')}*scale,guide[r].rgb,${cast('f32', 'taken')},g),reprojectionEdge(w)));
+  textureStore(guideOut,g,vec4f(keptGuide(${cast('vec3f', 'input[r]')}*scale,guide[r].rgb,${cast('f32', 'taken')},g),edge));
   let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
   var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lifts[r]-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raises[r]`)});
   if(analysisShown()){
