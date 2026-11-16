@@ -15,7 +15,7 @@ import { HARDWARE_HIT_FORMAT } from './traceWgsl.ts'
 const LABEL = 'Trillion3D debug scene visualization draw'
 
 /** The draw that lays the radiance the kernels wrote over the display: the pixels of the draw's rect, the corners of a tile rounded. */
-const BLIT_WGSL = wgslProgram(
+export const TARGET_BLIT_WGSL = wgslProgram(
   `${HARDWARE_PARAMS.wgsl}
 @group(0) @binding(0) var<uniform> scene:HardwareParams;
 @group(0) @binding(1) var shown:texture_2d<f32>;
@@ -36,7 +36,7 @@ const blitOf = oncePerDevice((device: GPUDevice) => {
       computeTextureEntry(1, 'float', '2d', FRAGMENT),
     ],
   })
-  const module = device.createShaderModule({ label: LABEL, code: BLIT_WGSL })
+  const module = device.createShaderModule({ label: LABEL, code: TARGET_BLIT_WGSL })
   return {
     layout,
     draw: preparedPipeline(

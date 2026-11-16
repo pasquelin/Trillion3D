@@ -3,6 +3,11 @@
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the radiance cache's traced rays, and the pass that culls the placements for the image.
 import { cacheTracedProgramOf } from '../../lighting/bounce/cache/cacheTraceWgsl.ts'
+import { kernelShapeOf } from '../../lighting/bounce/screen/kernels.ts'
+import { occlusionTrianglesProgram } from '../../lighting/bounce/screen/occlusionTrianglesWgsl.ts'
+import { compactMeshShader } from '../../lighting/bounce/screen/traceMeshWgsl.ts'
+import { traceGiTrianglesProgram } from '../../lighting/translucencyGi/traceTrianglesWgsl.ts'
+import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { MOVER_LIST_WGSL } from '../../lighting/movers/moverListWgsl.ts'
 import { reflectionTraceShader } from '../../lighting/reflections/trace/trace.ts'
 import {
@@ -28,6 +33,18 @@ import { VISUALIZE_MODE } from '../../lighting/surfaceCache/visualizeModes.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
+const SETTINGS = screenProbeSettings()
+const SHAPE = kernelShapeOf(SETTINGS)
+/** The occlusion through the triangles at the settings' rays and bias, with its list's overflow or not. */
+const occlusionTriangles = (overflow: boolean) =>
+  occlusionTrianglesProgram(
+    SHAPE.occlusion,
+    SHAPE.samples,
+    SETTINGS.occlusionTriangleRays,
+    SETTINGS.occlusionTriangleBias,
+    undefined,
+    overflow,
+  )
 
 export const SCENE_TRACE_SHADERS: Record<string, string> = {
   SCENE_TRACE_PROBE,
@@ -71,4 +88,12 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
   MESH_GRID_COMPACT_WGSL,
+  // The screen probes' short-range occlusion through the scene's triangles (with the overflow of its
+  // list, and without), the compaction of the probes' mesh rays in both forms, and the translucency
+  // volume's trace through the triangles, at the settings' defaults.
+  SCREEN_PROBE_OCCLUSION_TRIANGLES: occlusionTriangles(false),
+  SCREEN_PROBE_OCCLUSION_TRIANGLES_OVERFLOW: occlusionTriangles(true),
+  SCREEN_PROBE_COMPACT_MESHES: compactMeshShader(SHAPE.side, SHAPE.samples, 'native'),
+  SCREEN_PROBE_COMPACT_MESHES_POLYFILL: compactMeshShader(SHAPE.side, SHAPE.samples, 'polyfill'),
+  TRANSLUCENCY_GI_TRIANGLES: traceGiTrianglesProgram('rgba16float'),
 }

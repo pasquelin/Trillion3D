@@ -8,10 +8,12 @@ import {
   CLEAR_WGSL,
   COPY_WGSL,
   FILTER_WGSL,
+  PICTURE_MIP_WGSL,
 } from '../../lighting/rectLightAtlas/passWgsl.ts'
 
 export const RECT_LIGHT_ATLAS_SHADERS: Record<string, string> = {
   RECT_ATLAS_ADD: ADD_WGSL,
+  RECT_ATLAS_PICTURE_MIP: PICTURE_MIP_WGSL,
   RECT_ATLAS_COPY: COPY_WGSL,
   RECT_ATLAS_FILTER: FILTER_WGSL,
   RECT_ATLAS_CLEAR: CLEAR_WGSL,

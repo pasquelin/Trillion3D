@@ -48,7 +48,7 @@ const PASS_LABEL = `${VSM_PASS_PREFIX}accumulateStats`
 const ENTRY = 'vsmAccumulateStats'
 
 /** One thread takes the next row, and copies the frame's stats into it where the row is in room. */
-const ACCUMULATE_WGSL = `
+export const ACCUMULATE_WGSL = `
 @group(0) @binding(0) var<storage,read> frameStats:array<u32>;
 @group(0) @binding(1) var<storage,read_write> accumulated:array<atomic<u32>>;
 @compute @workgroup_size(1)

@@ -27,7 +27,7 @@ const PASS = 'Trillion3D shadow caster colours'
  * `casterClass`), shaded by the angle between its face normal — the cross product of the derivatives of its position, rebuilt from the depth — and the view (`abs(dot) * 0.7 + 0.3`). A pixel
  * that shows no placement is black. The identifier of the placement of each pixel is read from the visibility identifiers through their page rows, the class from the placements' mobility words.
  */
-const CODE = wgslProgram(
+export const CASTER_COLOR_WGSL = wgslProgram(
   `struct CasterView{display:vec2f,spare:vec2f,}
 @group(0) @binding(0) var<uniform> casterView:CasterView;
 @group(0) @binding(1) var ids:texture_2d<u32>;
@@ -60,9 +60,6 @@ fn shadowCasterColor(word:u32)->vec3f{
   [VIEW_WGSL, WORLD_AT_WGSL, PAGE_INFO_STRUCT_WGSL, visPageIndex, visRowIn, ROOT_WORDS_WGSL],
 )
 
-/** @internal The WGSL text of the false colour, for the tests. */
-export const CASTER_COLOR_WGSL = CODE
-
 const pipelines = new WeakMap<GPUDevice, ReturnType<typeof screenPassPipeline>>()
 const params = new WeakMap<GPUDevice, GPUBuffer>()
 
@@ -87,7 +84,10 @@ export function encodeShadowCasterColor(
     return
   let pipeline = pipelines.get(device)
   if (!pipeline)
-    pipelines.set(device, (pipeline = screenPassPipeline(device, PASS, CODE, 'fsCasterColor')))
+    pipelines.set(
+      device,
+      (pipeline = screenPassPipeline(device, PASS, CASTER_COLOR_WGSL, 'fsCasterColor')),
+    )
   if (!chainReady(pipeline)) return
   let block = params.get(device)
   if (!block)

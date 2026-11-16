@@ -55,7 +55,11 @@ ${SCREEN_PASS_VERTEX}
  return vec4f(mix(grey,colour.rgb,colour.a),scene.a);
 }`
 
-const CODE = wgslProgram(VIEW_WGSL, [VSM_VISUALIZE_RAY_COLOR_WGSL, vsmGrayscale, colorMapInferno])
+export const VSM_VIEW_PROGRAM = wgslProgram(VIEW_WGSL, [
+  VSM_VISUALIZE_RAY_COLOR_WGSL,
+  vsmGrayscale,
+  colorMapInferno,
+])
 
 /** The legend's entries of a view: a label and its colour, for the views that have one. */
 const LEGENDS: Readonly<Record<string, readonly (readonly [string, number])[]>> = {
@@ -132,7 +136,7 @@ export function encodeVsmVisualizeView(
     states.set(
       rt,
       (state = {
-        pipeline: screenPassPipeline(device, PASS, CODE, 'fsVsmView'),
+        pipeline: screenPassPipeline(device, PASS, VSM_VIEW_PROGRAM, 'fsVsmView'),
         params: device.createBuffer({
           label: PASS,
           size: 32,
