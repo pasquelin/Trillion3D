@@ -1,0 +1,55 @@
+// The custom depth gives its rule back with a `dispose` and makes another at its next image: the rule is part of what its
+// group is kept for (`customDepthBinds`), so that image binds the new rule — where the group made for the first, kept while
+// the tiles, the samples and the targets stayed, went on binding the rule given back.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import type { HairNodes } from './compactionPass.ts'
+import { createHairCustomDepth } from './customDepthPass.ts'
+import type { HairTiles } from './tilesPass.ts'
+import { HAIR_ALL_TILES_DRAW } from './visibilityMath.ts'
+
+test('after a dispose, the custom depth binds the rule made again, not the one given back', async () => {
+  const gpu = fakeDevice()
+  const device = gpu.device as unknown as GPUDevice
+  const storage = (size: number, usage = 0) =>
+    device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | usage })
+  const image = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM })
+  const tiles = {
+    data: storage(64),
+    drawArgs: storage(HAIR_ALL_TILES_DRAW + 16, GPUBufferUsage.INDIRECT),
+  } as unknown as HairTiles
+  const nodes = { nodeData: storage(64) } as unknown as HairNodes
+  const texture = device.createTexture({
+    size: [4, 4],
+    format: 'r32uint',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  })
+  const targets = { nodeIndexView: texture.createView(), coverageView: texture.createView() }
+  const depth = createHairCustomDepth(device, image)
+  /** The rule the group of the next image's draw binds, once the pipeline compiled. */
+  async function boundRule() {
+    for (let round = 0; round < 8; round++) {
+      const drawn = gpu.draws.length
+      depth.encode(device, device.createCommandEncoder(), tiles, nodes, targets, [4, 4], 0.5)
+      if (gpu.draws.length > drawn) {
+        const group = gpu.draws.at(-1)!.groups[0] as GPUBindGroupDescriptor
+        const rule = [...group.entries].find((entry) => entry.binding === 5)
+        return (rule!.resource as GPUBufferBinding).buffer
+      }
+      await pipelinesSettled(device)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    return assert.fail('the custom depth never drew')
+  }
+  const first = await boundRule()
+  depth.dispose()
+  // Retired with the image that may name it, then gone once none may.
+  destroyAllRetired(device)
+  assert.ok(gpu.destroyed.includes(first), 'the dispose gave the first rule back')
+  const second = await boundRule()
+  assert.notEqual(second, first, 'a rule made again')
+  assert.ok(!gpu.destroyed.includes(second), 'the group names the live rule')
+})
