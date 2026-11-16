@@ -66,15 +66,16 @@ export function held({ rt, gpu }: Session) {
 }
 
 /** The probes' pool of `session` held at its compile — the pool's first kernel (`clearWork`) —
- *  until the returned call lands it: its rig stays under way meanwhile. */
+ *  until the returned call lands it: its rig stays under way meanwhile. The kit's device compiles at
+ *  the call (`BACKEND`, no asynchronous compile): it is given one, over its own compile, before the
+ *  session's preparation makes its handle of the device. */
 export function holdPool({ gpu }: Session) {
   const { device } = gpu
-  const compile = device.createComputePipelineAsync.bind(device)
   let land = () => {}
   const landed = new Promise<void>((resolve) => (land = resolve))
   device.createComputePipelineAsync = async (descriptor) => {
     if (descriptor.compute.entryPoint === 'clearWork') await landed
-    return compile(descriptor)
+    return device.createComputePipeline(descriptor)
   }
   return land
 }
