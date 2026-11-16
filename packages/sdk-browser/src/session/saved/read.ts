@@ -6,6 +6,7 @@ import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute
 import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { RECIPES } from '../../../../sdk-core/src/world/geometry/recipes.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { WaterExclusionVolume } from '../../../../sdk-core/src/world/object/waterExclusionVolume.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Mesh, type Primitive } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -109,12 +110,15 @@ function savedIntensity(saved: NonNullable<SavedNode['light']>, version: number)
   return { intensity: radiance / 2, intensityUnits: 'nits' as const }
 }
 
-/** A light built again from what was saved of it, in a scene of `version`. */
+/** A light built again from what was saved of it, in a scene of `version`; what it saved under a
+ *  name it had before it was renamed read under its new one (`currentKeys`, its numbers by the
+ *  light's maker, `checkOptions`). */
 function readLight(
-  saved: NonNullable<SavedNode['light']>,
+  given: NonNullable<SavedNode['light']>,
   version: number,
   materials: readonly Material[],
 ) {
+  const saved = currentKeys(given)
   const { kind, color, groundColor, target, sh } = saved
   const { atmosphereSun, atmosphereSunIndex, shadowsFog, mobility } = saved
   const { useTemperature, shadowsAir, transmittancePerPixel, sunDiskTint, inverseSquared } = saved
