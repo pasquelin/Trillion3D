@@ -2,6 +2,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { HeterogeneousVolumeField } from '../../../../sdk-core/src/contracts/heterogeneousVolumeOptions.ts'
 import type { ResolvedHeterogeneousVolume } from '../../../../sdk-core/src/scene/heterogeneousVolume/contracts.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { letGoAll } from '../../../../math/src/sequence/lists.ts'
 import { fogGraphMaps } from '../../frame/render/fogGraphMaps.ts'
 import { heldLightingCache, lightingCacheResolution, volumeResolutionOf } from './liveShadingGpu.ts'
 import { lodFactorOfLevel, type LodValue } from './volumeLod.ts'
@@ -136,13 +137,14 @@ function uploadSlots(
   index: number,
 ) {
   const { nodes, reads } = held
+  // Written in place by index, never emptied by `length = 0`, which gives the list's store back.
   const slots = held.answer.slotsGpu
-  slots.length = 0
+  if (slots.length !== nodes.length) slots.length = nodes.length
   for (let k = 0; k < nodes.length; k++) {
     const node = nodes[k]
     const read = sparse.volumeOfNode(node)
     if (!read) {
-      slots.push(undefined)
+      slots[k] = undefined
       continue
     }
     const at = node === volume.source ? index : 0
@@ -154,7 +156,7 @@ function uploadSlots(
       slot.entry = read
       slot.gpu = gpu
     } else reads[k] = { frame: sparse.frame(read, at), at, entry: read, gpu }
-    slots.push(reads[k])
+    slots[k] = reads[k]
   }
 }
 
@@ -236,8 +238,9 @@ export function volumeResourcesOf(
   const maps = compiled.uses.textures ? fogGraphMaps(rt) : undefined
   const atlas = maps?.atlas()
   if (maps) maps.warm(compiled.slots.current(volume.graph!, held.textures))
-  // The textures are not held past the ask: a graph let go keeps none of them reached.
-  held.textures.length = 0
+  // The textures are not held past the ask: a graph let go keeps none of them reached, the list's
+  // store kept (`letGoAll`).
+  letGoAll(held.textures)
   if (maps && !atlas) return undefined
   const values = valuesOf(compiled)
   if (!compiled.slots.fill(volume.graph!, values, 0, maps ? maps.slotOf : NO_SLOT))
