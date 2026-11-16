@@ -1,7 +1,6 @@
 import { clipPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
-import { dotVector3, length3 } from '../../../../math/src/vector/vector.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
-import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 
 /**
  * THE VIEW'S PARAMETERS THE DISTANCE-FIELD PASSES WRITE ALIKE (the occlusion's `ao/params.ts`, the sun's shadow `shadow/params.ts`, the
@@ -37,6 +36,7 @@ export function putPlanes(out: Float32Array, at: number, clip: ArrayLike<number>
   let count = 0
   // Indexed, and the length by the engine's rule (`length3`), whose small readers the optimiser
   // inlines: a walk of the slots made an iterator, a call to `hypot3` boxed its numbers, at each view.
+  // The plane written here, no fraction handed to a call: one the optimiser leaves a call is boxed.
   for (let k = 0; k < PLANE_SLOTS.length; k++) {
     const slot = PLANE_SLOTS[k]
     const a = rawPlanes[4 * slot],
@@ -45,7 +45,11 @@ export function putPlanes(out: Float32Array, at: number, clip: ArrayLike<number>
       d = rawPlanes[4 * slot + 3]
     const length = length3(a, b, c)
     if (length < 1e-12) continue
-    putVec4(out, at + count * 4, -a / length, -b / length, -c / length, d / length)
+    const o = at + count * 4
+    out[o] = -a / length
+    out[o + 1] = -b / length
+    out[o + 2] = -c / length
+    out[o + 3] = d / length
     count++
   }
   return count
@@ -96,9 +100,12 @@ export function writeWorldToView(
   at: number,
   { axes, eye }: EyeFrame,
 ) {
+  // The products summed here, in `dotVector3`'s order: a fraction a call the optimiser leaves in
+  // place returns is boxed.
   for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) out[at + c * 4 + r] = axes[r][c]
-    out[at + 12 + r] = -dotVector3(axes[r], eye)
+    const axis = axes[r]
+    for (let c = 0; c < 3; c++) out[at + c * 4 + r] = axis[c]
+    out[at + 12 + r] = -(axis[0] * eye[0] + axis[1] * eye[1] + axis[2] * eye[2])
   }
   out[at + 15] = 1
 }

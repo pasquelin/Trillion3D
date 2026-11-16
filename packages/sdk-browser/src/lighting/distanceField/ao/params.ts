@@ -62,6 +62,9 @@ export interface DfaoScene {
 }
 
 const CM = CENTIMETRES_PER_METRE
+/** Metres in a centimetre, worked out once: a fraction made at each call and handed to one the
+ *  optimiser leaves in place is boxed. */
+const PER_CM = 1 / CM
 const scratch = new Float64Array(16)
 const inverse = new Float64Array(16)
 const current = new Float64Array(16)
@@ -95,36 +98,43 @@ function putMatrices(out: Float32Array, image: DfaoImage) {
   previous.set(image.previousViewProjection)
   invertMatrix4(inverse, current)
   putScaledRows(out, at.unprojectToWorld, inverse, CM)
-  putScaledColumns(out, at.viewProjection, current, 1 / CM)
+  putScaledColumns(out, at.viewProjection, current, PER_CM)
   multiplyMatrix4(scratch, previous, inverse)
   out.set(scratch, at.clipToPreviousClip)
   invertMatrix4(inverse, previous)
   putScaledRows(out, at.previousUnproject, inverse, CM)
   putViewFrames(out, image)
-  putScaledColumns(clipScaled, 0, image.viewProjection, 1 / CM)
+  putScaledColumns(clipScaled, 0, image.viewProjection, PER_CM)
   return putPlanes(out, at.planes, clipScaled)
 }
 
-/** The step the cones' samples start at and the spacing exponent gives: the farthest sample of a cone over the
- *  mesh-field occlusion distance (`AOStepScale`). */
-function stepScale(objectDistance: number, exponent: number) {
-  return objectDistance / (1 + Math.tan(CONE_HALF_ANGLE)) / 2 ** (exponent * (CONE_STEPS - 1))
-}
+/** The tangent of the cones' half angle, worked out once. */
+const CONE_HALF_ANGLE_TAN = Math.tan(CONE_HALF_ANGLE)
 
 /** How the last image's view falls in the history (`HistoryScreenPositionScaleBias`, `HistoryUVMinMax`), in cells
  *  of a grid of `grid`; with no last view the history is not read, and these are zeros. */
 function putHistoryView(out: Float32Array, last: DfaoHistory['lastView'], grid: readonly number[]) {
-  const at = DFAO_PARAMS.at
+  const scale = DFAO_PARAMS.at.historyScale,
+    uv = DFAO_PARAMS.at.historyUv
   if (!last) {
-    putVec4(out, at.historyScale, 0, 0, 0, 0)
-    putVec4(out, at.historyUv, 0, 0, 0, 0)
+    out.fill(0, scale, scale + 4)
+    out.fill(0, uv, uv + 4)
     return
   }
   const w = last[0],
     h = last[1]
-  putVec4(out, at.historyScale, w / grid[0] / 2, h / grid[1] / -2, h / 2 / grid[1], w / 2 / grid[0])
-  putVec4(out, at.historyUv, 0.5 / grid[0], 0.5 / grid[1], (w - 0.5) / grid[0], (h - 0.5) / grid[1])
+  out[scale] = w / grid[0] / 2
+  out[scale + 1] = h / grid[1] / -2
+  out[scale + 2] = h / 2 / grid[1]
+  out[scale + 3] = w / 2 / grid[0]
+  out[uv] = 0.5 / grid[0]
+  out[uv + 1] = 0.5 / grid[1]
+  out[uv + 2] = (w - 0.5) / grid[0]
+  out[uv + 3] = (h - 0.5) / grid[1]
 }
+
+/** The conservative radius scale of the bounding sphere (`BOUNDING_SPHERE_RINGS`), worked out once. */
+const SPHERE_RADIUS_SCALE = 1 / Math.cos(Math.PI / BOUNDING_SPHERE_RINGS)
 
 /** Writes the jitter, the history's weights, the view's bounds, the lens and the depth's range of the uniform. */
 function putImageParams(
@@ -136,28 +146,34 @@ function putImageParams(
 ) {
   const at = DFAO_PARAMS.at
   coneGridJitter(image.temporalIndex, settings.useJitter, settings.useHistory, jitter)
-  putVec4(floats, at.jitter, jitter[0], jitter[1], 1 / Math.cos(Math.PI / BOUNDING_SPHERE_RINGS))
-  putVec4(
-    floats,
-    at.history,
-    settings.historyWeight,
-    settings.historyDistanceThreshold,
-    settings.stabilityPass ? 1 : 0,
-  )
+  let o = at.jitter
+  floats[o] = jitter[0]
+  floats[o + 1] = jitter[1]
+  floats[o + 2] = SPHERE_RADIUS_SCALE
+  floats[o + 3] = 0
+  o = at.history
+  floats[o] = settings.historyWeight
+  floats[o + 1] = settings.historyDistanceThreshold
+  floats[o + 2] = settings.stabilityPass ? 1 : 0
+  floats[o + 3] = 0
   const viewX = Math.floor(image.view[0] / AO_DOWNSAMPLE),
     viewY = Math.floor(image.view[1] / AO_DOWNSAMPLE)
   putHistoryView(floats, history.lastView, grid)
-  putVec4(
-    floats,
-    at.uvMax,
-    (viewX - 0.51) / grid[0],
-    (viewY - 0.51) / grid[1],
-    (viewX - 0.5 - AO_DOWNSAMPLE) / grid[0],
-    (viewY - 0.5 - AO_DOWNSAMPLE) / grid[1],
-  )
-  putVec4(floats, at.lens, image.projection[0], image.projection[5], image.near * CM)
-  if (image.perspective) putVec4(floats, at.depth, image.near, 0, 1)
-  else putVec4(floats, at.depth, image.far - image.near, image.near, 0)
+  o = at.uvMax
+  floats[o] = (viewX - 0.51) / grid[0]
+  floats[o + 1] = (viewY - 0.51) / grid[1]
+  floats[o + 2] = (viewX - 0.5 - AO_DOWNSAMPLE) / grid[0]
+  floats[o + 3] = (viewY - 0.5 - AO_DOWNSAMPLE) / grid[1]
+  o = at.lens
+  floats[o] = image.projection[0]
+  floats[o + 1] = image.projection[5]
+  floats[o + 2] = image.near * CM
+  floats[o + 3] = 0
+  o = at.depth
+  floats[o] = image.perspective ? image.near : image.far - image.near
+  floats[o + 1] = image.perspective ? 0 : image.near
+  floats[o + 2] = image.perspective ? 1 : 0
+  floats[o + 3] = 0
 }
 
 /**
@@ -193,23 +209,19 @@ export function writeDfaoParams(
   putVec4(words, at.grid, grid[0], grid[1], image.view[0], image.view[1])
   putVec4(words, at.cones, cones[0], cones[1], tiles[0], tiles[1])
   putVec4(words, at.counts, planes, scene.objects, scene.sphereIndices, flags)
-  const exponent = settings.stepExponentScale
-  putVec4(
-    floats,
-    at.distances,
-    scene.distances.object,
-    stepScale(scene.distances.object, exponent),
-    exponent,
-    settings.maxViewDistance,
-  )
-  const fade = 1 / ((1 - settings.viewFadeDistanceScale) * settings.maxViewDistance)
-  putVec4(
-    floats,
-    at.global,
-    scene.distances.global,
-    Math.tan(CONE_HALF_ANGLE),
-    bentNormalFactorOf(settings.relaxedSampleSet),
-    fade,
-  )
+  // The fractions written here, none handed to a call: one the optimiser leaves a call is boxed.
+  const exponent = settings.stepExponentScale,
+    reach = scene.distances.object
+  let o = at.distances
+  floats[o] = reach
+  // The step the cones' samples start at: the farthest sample of a cone over the meshes' reach.
+  floats[o + 1] = reach / (1 + CONE_HALF_ANGLE_TAN) / 2 ** (exponent * (CONE_STEPS - 1))
+  floats[o + 2] = exponent
+  floats[o + 3] = settings.maxViewDistance
+  o = at.global
+  floats[o] = scene.distances.global
+  floats[o + 1] = CONE_HALF_ANGLE_TAN
+  floats[o + 2] = bentNormalFactorOf(settings.relaxedSampleSet)
+  floats[o + 3] = 1 / ((1 - settings.viewFadeDistanceScale) * settings.maxViewDistance)
   putImageParams(floats, image, settings, history, grid)
 }

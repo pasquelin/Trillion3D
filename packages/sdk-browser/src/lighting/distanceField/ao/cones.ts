@@ -2,7 +2,6 @@ import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { halton } from '../../../../../math/src/sequence/halton.ts'
 import { TAU } from '../../../../../math/src/constants.ts'
-import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 
 /**
  * THE CONES OF THE DISTANCE-FIELD OCCLUSION: nine of them over a surface's hemisphere, each covering an equal
@@ -138,15 +137,20 @@ const BENT_FACTORS = [
 /** The factor of the directions of the `relaxed` set or the original one, turned or not. */
 export const bentNormalFactorOf = (relaxed: boolean) => BENT_FACTORS[relaxed ? 1 : 0]
 
-/** Writes the directions as `vec4f`s into `out` from word `at` (`CONE_DIRECTIONS` of them). */
+/** Writes the directions as `vec4f`s into `out` from word `at` (`CONE_DIRECTIONS` of them), each
+ *  written here: a fraction handed to a call the optimiser leaves in place is boxed. */
 export function putConeDirections(
   out: Float32Array,
   at: number,
   directions: readonly (readonly number[])[],
 ) {
   for (let i = 0; i < directions.length; i++) {
-    const d = directions[i]
-    putVec4(out, at + i * 4, d[0], d[1], d[2])
+    const d = directions[i],
+      o = at + i * 4
+    out[o] = d[0]
+    out[o + 1] = d[1]
+    out[o + 2] = d[2]
+    out[o + 3] = 0
   }
 }
 
