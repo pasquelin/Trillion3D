@@ -244,7 +244,7 @@ const each =
 /** The grid at `hz` over `costs`: three tables, one a family of rules. */
 export function gridTests(hz: number, costs: readonly number[]) {
   table(
-    `at ${hz} Hz a steady or wobbling cost behind a CPU lead is shown at one delay, at the two whole intervals about its spacing, as fast as the unpaced loop where it shows every refresh and as any schedule that holds, at 95 % of what its cost allows, listed under it down to the floor`,
+    `at ${hz} Hz a steady or wobbling cost behind a CPU lead is shown at one delay, every interval the same whole number of refreshes, as fast as the unpaced loop where it shows every refresh and as any schedule that holds, at 95 % of what its cost allows, listed under it down to the floor`,
     each(hz, costs, ['steady', 'wobble'], (cost, lead, variant) =>
       settledRow(hz, cost, lead, variant as 'steady' | 'wobble'),
     ),
