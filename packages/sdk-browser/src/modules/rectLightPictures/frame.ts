@@ -170,14 +170,16 @@ function encodeUpdate(
   encodeFilter(device, encoder, frame.gpu, update.drawn, config)
 }
 
-/** The slot of each textured light written into its lanes (`LIGHT_FIELD.rectAtlasOriginX`): where its picture is in the atlas, none while it has no place. */
-function assignLanes(frame: RectLightAtlasFrame, store: SceneLightStore) {
+/** The slot of each textured light written into its lanes (`LIGHT_FIELD.rectAtlasOriginX`): where
+ *  its picture is in `frame`'s atlas, none while it has no place — every one none with no `frame`
+ *  (the module's stop, `stopRectLightPictures`). */
+function assignLanes(frame: RectLightAtlasFrame | undefined, store: SceneLightStore) {
   for (let at = 0; at < store.count; at++) {
     const id = store.ids[at]
     if (store.light(id)?.sourceTexture === undefined) continue
     // A light whose picture is not registered holds no slot: its lanes say none.
-    const entry = frame.held.get(id)
-    const place = entry ? frame.manager.placeOf(entry.slot) : undefined
+    const entry = frame?.held.get(id)
+    const place = entry ? frame!.manager.placeOf(entry.slot) : undefined
     const slot: RectAtlasSlot = place?.placed
       ? { x: place.x, y: place.y, width: place.width, height: place.height }
       : NO_RECT_ATLAS_SLOT
@@ -233,10 +235,7 @@ export function releaseRectLightAtlas(rt: Rt) {
  *  the session held them. */
 function stopRectLightPictures(rt: Rt) {
   if (!rt.lights.rectAtlas) return false
-  const { store } = rt.lights
-  for (let at = 0; at < store.count; at++)
-    if (store.light(store.ids[at])?.sourceTexture !== undefined)
-      store.assignRectAtlasSlot(at, NO_RECT_ATLAS_SLOT)
+  assignLanes(undefined, rt.lights.store)
   releaseRectLightAtlas(rt)
   // The atlas's programs (`gpu.ts`, `pictures.ts`), made once a device, stay: the device's own cache of pipelines holds them anyway.
   return true
