@@ -4,7 +4,7 @@
  */
 import { grownLength } from '../../../../../../math/src/sequence/resized.ts'
 import { sizedBuffer } from '../../../../gpu/core/sizedBuffer.ts'
-import { madeTextureBytes, textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
+import { textureBytesOf } from '../../../../gpu/core/textureBytes.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
 import {
   VSM_RENDER_CANDIDATE_BYTES,
@@ -120,14 +120,6 @@ function ensureList(
     held = ctx.buffers[name]
   if (held && held.size >= bytes) return
   ctx.buffers[name] = sizedBuffer(ctx.device, held, bytes, usage, `${label}.${name}`)
-}
-
-/** Bytes the raster's context of a set holds on the device: its lists and its dummy target. */
-export function vsmContextBytes(ctx: VsmRenderContext | undefined) {
-  if (!ctx) return 0
-  let bytes = madeTextureBytes(ctx.targetTexture)
-  for (const buffer of Object.values(ctx.buffers)) bytes += buffer?.size ?? 0
-  return bytes
 }
 
 /** The least bytes the raster's context takes beside a new set (`vsmGrant.ts`): its dummy target and

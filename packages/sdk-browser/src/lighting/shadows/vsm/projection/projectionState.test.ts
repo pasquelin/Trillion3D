@@ -16,9 +16,9 @@ import { VSM_PROJECTION_VIEW_WORD } from './projectionView.ts'
 import {
   releaseVsmProjection,
   vsmProjectionBytesToMake,
-  vsmProjectionHeldBytes,
   vsmProjectionReserve,
 } from './projectionStore.ts'
+import { vsmProjectionHeldBytes } from '../setHeld.ts'
 
 const OPTIONS = { coverMode: 'suns' as const, fullMapCapacity: 63, poolPages: 256 }
 

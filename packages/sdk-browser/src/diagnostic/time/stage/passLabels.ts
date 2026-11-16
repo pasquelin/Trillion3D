@@ -13,6 +13,10 @@ export const VSM_DENOISE_PASS = `${VSM_PASS_PREFIX}denoise`
 export const VSM_DENOISE_TILES_PASS = `${VSM_DENOISE_PASS}.tiles`
 /** The shadow maps' projection pass (`../../../lighting/shadows/vsm/projection/projectionPass.ts`), and its pipelines. */
 export const VSM_PROJECTION_PASS = `${VSM_PASS_PREFIX}projection`
+/** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../lighting/shadows/vsm/render/`). */
+export const RENDER_LABEL = `${VSM_PASS_PREFIX}render`
+/** The shadow maps' occlusion build's compute pass (`../../../lighting/shadows/vsm/occlusion/occlusionPass.ts`; its label is the shadow raster's budget's: `vsmRenderMs`). */
+export const BUILD_PASS: GPUComputePassDescriptor = { label: `${VSM_PASS_PREFIX}occlusion.build` }
 /** The placement's compute passes: the roots' world matrices (`../../../placement/compose/gpuCompose.ts`); their
  *  world boxes and stretches (`../../../placement/roots/rootBoxes.ts`), then the rows'; the leaf boxes of the
  *  placement tree (`../../../placement/tree/treeLeaves.ts`) and its refit (`../../../geometry/dag/tree/treeRefit.ts`). */

@@ -51,14 +51,13 @@ import {
 } from './renderParams.ts'
 import {
   heldRecords,
-  vsmContextBytes,
   vsmEnsureLists,
   vsmListGrowth,
   vsmListSizes,
   type VsmListSizes,
 } from './renderLists.ts'
+import { RENDER_LABEL } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
-  RENDER_LABEL,
   vsmReleaseContext,
   vsmRenderContext,
   type VsmRenderContext,
@@ -77,7 +76,6 @@ import { vsmOcclusionContext, vsmTwoPass } from '../occlusion/occlusionPass.ts'
 import {
   prepareVsmDescent,
   releaseVsmDescent,
-  vsmDescentBytes,
   vsmDescentGrowth,
   type DescentSizes,
   type VsmDescentScene,
@@ -212,10 +210,6 @@ export function releaseVsmRender(res: VsmResources) {
   releaseVsmDescentRequests(res)
   res.render = undefined
 }
-
-/** Bytes the raster's context of `res` holds on the device: its lists and its dummy target. */
-export const vsmRenderContextBytes = (res: VsmResources) =>
-  vsmContextBytes(res.render) + vsmDescentBytes(res)
 
 /** The frame's layout and list sizes, rewritten each frame. */
 const layout: VsmRenderLayout = {
