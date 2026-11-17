@@ -20,8 +20,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
-import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
-import { missing } from './volumeProgram.ts'
+import { stageSwapped, type PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { DEFERRED_BINDINGS } from '../../lighting/deferred/bindings.ts'
 import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
@@ -2197,7 +2196,7 @@ function prepareImage(
 }
 
 /**
- * Whether the pipelines the image asks for are compiled, every one not compiled swapped in (`missing`): asked for the session's first
+ * Whether the pipelines the image asks for are compiled, every one not compiled swapped in (`stageSwapped`): asked for the session's first
  * image, which waits for them; after it started, no frame held — the image lit without the sampled lighting, the lights walked one by
  * one by the passes it leaves (`litLast`) —, a page's read waiting for them and their landing drawing a view at rest again. Stage by
  * stage, every one followed whatever the others answer; nothing made.
@@ -2212,57 +2211,56 @@ function imageReady(
   const { fixed, clears, compacts } = k.stages
   const d = k.device,
     { gate } = inputs
-  let wanting =
-    missing(d, gate, fixed.bitmask) +
-    missing(d, gate, fixed.listView) +
-    missing(d, gate, fixed.listDown) +
-    missing(d, gate, fixed.args) +
-    missing(d, gate, fixed.hash) +
-    missing(d, gate, fixed.filterHash) +
-    missing(d, gate, clears) +
-    missing(d, gate, k.stages.clearResolved)
+  let ready = stageSwapped(d, fixed.bitmask, gate)
+  ready = stageSwapped(d, fixed.listView, gate) && ready
+  ready = stageSwapped(d, fixed.listDown, gate) && ready
+  ready = stageSwapped(d, fixed.args, gate) && ready
+  ready = stageSwapped(d, fixed.hash, gate) && ready
+  ready = stageSwapped(d, fixed.filterHash, gate) && ready
+  ready = stageSwapped(d, clears, gate) && ready
+  ready = stageSwapped(d, k.stages.clearResolved, gate) && ready
   const front = inputs.frontTiles && k.stages.frontTiles
-  if (front)
-    wanting +=
-      missing(d, gate, front.list) + missing(d, gate, front.args) + missing(d, gate, front.bitmask)
+  if (front) {
+    ready = stageSwapped(d, front.list, gate) && ready
+    ready = stageSwapped(d, front.args, gate) && ready
+    ready = stageSwapped(d, front.bitmask, gate) && ready
+  }
   for (let at = 0; at < SAMPLING_MODES.length; at++) {
     const { mode } = SAMPLING_MODES[at]!
-    wanting +=
-      missing(d, gate, family.stages.get(mode)) + missing(d, gate, family.shading.get(mode))
+    ready = stageSwapped(d, family.stages.get(mode), gate) && ready
+    ready = stageSwapped(d, family.shading.get(mode), gate) && ready
   }
-  if (tracing) {
-    const {
-      traceStage,
-      traceClosures,
-      softwareStage,
-      hairTrace,
-      pagedShadowStages,
-      pagedShadowClosures,
-    } = k.stages
-    const closures = !!inputs.key.closures
-    wanting += missing(d, gate, closures ? traceClosures() : traceStage)
-    wanting += missing(d, gate, compacts[0]!.list) + missing(d, gate, compacts[0]!.args)
-    if (inputs.field) {
-      wanting +=
-        missing(d, gate, compacts[1]!.list) +
-        missing(d, gate, compacts[1]!.args) +
-        missing(d, gate, softwareStage)
-      if (inputs.hairVoxels) wanting += missing(d, gate, hairTrace())
-    }
-    if (mapTrace) {
-      const classic = inputs.classicShadows ? 1 : 0
-      wanting += missing(d, gate, compacts[2]!.list) + missing(d, gate, compacts[2]!.args)
-      wanting += missing(
-        d,
-        gate,
-        closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!,
-      )
-    }
-    wanting += missing(d, gate, k.stages.temporalStage) + missing(d, gate, k.stages.spatialStage)
-    if (closures) wanting += missing(d, gate, k.spatialClosures())
-    if (inputs.debugPixels) wanting += missing(d, gate, k.spatialDebug(closures))
+  if (!tracing) return ready
+  const {
+    traceStage,
+    traceClosures,
+    softwareStage,
+    hairTrace,
+    pagedShadowStages,
+    pagedShadowClosures,
+  } = k.stages
+  const closures = !!inputs.key.closures
+  ready = stageSwapped(d, closures ? traceClosures() : traceStage, gate) && ready
+  ready = stageSwapped(d, compacts[0]!.list, gate) && ready
+  ready = stageSwapped(d, compacts[0]!.args, gate) && ready
+  if (inputs.field) {
+    ready = stageSwapped(d, compacts[1]!.list, gate) && ready
+    ready = stageSwapped(d, compacts[1]!.args, gate) && ready
+    ready = stageSwapped(d, softwareStage, gate) && ready
+    if (inputs.hairVoxels) ready = stageSwapped(d, hairTrace(), gate) && ready
   }
-  return wanting === 0
+  if (mapTrace) {
+    const classic = inputs.classicShadows ? 1 : 0
+    ready = stageSwapped(d, compacts[2]!.list, gate) && ready
+    ready = stageSwapped(d, compacts[2]!.args, gate) && ready
+    const paged = closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!
+    ready = stageSwapped(d, paged, gate) && ready
+  }
+  ready = stageSwapped(d, k.stages.temporalStage, gate) && ready
+  ready = stageSwapped(d, k.stages.spatialStage, gate) && ready
+  if (closures) ready = stageSwapped(d, k.spatialClosures(), gate) && ready
+  if (inputs.debugPixels) ready = stageSwapped(d, k.spatialDebug(closures), gate) && ready
+  return ready
 }
 
 /** What the light complexity view reads of the image: the sampling's own weighing layout, the guide, the noise and the vectors, and the pixel's layers and the light grid the cost reads. */

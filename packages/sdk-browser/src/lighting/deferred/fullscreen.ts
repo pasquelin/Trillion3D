@@ -284,12 +284,19 @@ export function listSwapped(
   gate: LandingGate,
 ) {
   let ready = true
-  for (let at = 0; at < chain.length; at++) {
-    const stage = chain[at]
-    if (stage && !programSwapped(device, stage, gate)) ready = false
-  }
+  for (let at = 0; at < chain.length; at++) if (!stageSwapped(device, chain[at], gate)) ready = false
   return ready
 }
+
+/** One stage of a chain (`listSwapped`): whether `stage` is compiled, swapped in on `device` while
+ *  it is not (`programSwapped`), its landing told `gate`; an absent one counts as compiled. A caller
+ *  of many with no list held from image to image ANDs them in turn, each asked whatever the others
+ *  answered (`ready = stageSwapped(…) && ready`): nothing allocated. */
+export const stageSwapped = (
+  device: GPUDevice,
+  stage: Parameters<typeof programSwapped>[1] | undefined,
+  gate: LandingGate,
+) => !stage || programSwapped(device, stage, gate)
 
 /** Whether every pipeline of a chain is compiled, each started now where it was not (`PreparedPipeline.start`) and none asked: no frame waits for it. The chain a pass will bind later, compiled ahead of it. */
 export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
