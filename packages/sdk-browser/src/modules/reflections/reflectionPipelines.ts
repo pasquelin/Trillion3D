@@ -105,23 +105,18 @@ const sceneStagesOf = <E extends string>(
  * through the screen and the field (`hardwareReflections`, `hardware.ts`).
  */
 const hardwareKernelsOver = oncePerDeviceOverPrograms(
-  (device: GPUDevice, key: `${LightAtlasFormat} ${boolean}`, programs) => {
-    const [light, litKey] = key.split(' ') as [LightAtlasFormat, string]
+  (device: GPUDevice, key: HardwareKey, programs) => {
+    const [light, marks] = hardwareKeyParts(key)
     const groups = hardwareGroupLayouts(device, light)
     // Where the hit lighting runs the program also marks the hits to light again, and is the very module its first pass runs (`hitLighting/traceKernels.ts`).
-    const module = reflectionTraceModule(
-      device,
-      light,
-      programs,
-      litKey === 'true' ? 'direct' : 'none',
-    )
+    const module = reflectionTraceModule(device, light, programs, marks ? 'direct' : 'none')
     const hit = sceneStagesOf(device, programs, module, groups.hit, [HIT_ENTRY])
     const answer = sceneStagesOf(device, programs, module, groups.answer, [SCENE_ENTRY])
     return {
       /** The format of the cache's final light the stage is for. */
       light,
       /** Whether its program marks the hits to light again, and so keeps the key of their material in the hits' records (`reflectionHitWords`). */
-      lit: litKey === 'true',
+      lit: marks,
       get ready() {
         return hit.ready && answer.ready
       },
@@ -197,8 +192,7 @@ function ownLitStagesOf(
  */
 const hardwareOwnKernelsOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: HardwareKey, programs) => {
-    const [light, litKey] = key.split(' ') as [LightAtlasFormat, string]
-    const marks = litKey === 'true'
+    const [light, marks] = hardwareKeyParts(key)
     const groups = hardwareGroupLayouts(device, light)
     const round = hardwareOwnRoundLayout(device)
     const module = reflectionTraceModule(device, light, programs, marks ? 'direct' : 'none')
@@ -249,6 +243,11 @@ export function hardwareKernelKey(light: LightAtlasFormat, lit: boolean): Hardwa
   let keys = hardwareKeys.get(light)
   if (!keys) hardwareKeys.set(light, (keys = [`${light} false`, `${light} true`]))
   return keys[lit ? 1 : 0]
+}
+/** The format of the cache's light and whether the hit lighting runs, read back from a key of `hardwareKernelKey`. */
+const hardwareKeyParts = (key: HardwareKey) => {
+  const [light, lit] = key.split(' ') as [LightAtlasFormat, `${boolean}`]
+  return [light, lit === 'true'] as const
 }
 
 /** @internal The scene stage over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns). */

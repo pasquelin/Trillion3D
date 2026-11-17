@@ -137,8 +137,6 @@ fn reflectionJitter(g:vec2u)->vec2u{
 fn reflectionPickedPixel(g:vec2u)->vec2u{
  return min(g*reflectionBlock()+reflectionJitter(g),reflectionViewport()-vec2u(1u));
 }
-/** Whether the pixel \`p\` is the one its block's ray is cast from this image (\`reflectionPickedPixel\`), along both axes. */
-fn reflectionPixelPicked(p:vec2u)->bool{return all(p==reflectionPickedPixel(p/reflectionBlock()));}
 /** The ray of grid texel \`g\`: its direction in \`xyz\` and its cone angle, signed, in \`w\`, from the words of the layers that hold them. */
 fn reflectionRayOf(direction:u32,cone:u32)->vec4f{return vec4f(unpack2x16float(direction),unpack2x16float(cone));}
 /** The words of a ray of direction \`R\` and signed cone angle \`cone\`, the layers' order. */
