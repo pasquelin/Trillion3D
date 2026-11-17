@@ -5,6 +5,7 @@ import { entriesReady } from '../../gpu/bind/bindIdentity.ts'
 import { shadeBindEntries } from '../../gpu/bind/bindEntries.ts'
 import { shadeResources } from '../../gpu/bind/shadeBindings.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import type { SceneMaskPrograms } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { cloudShadowLightsOf, cloudsKey, type PathTracingClouds } from './cloudFrame.ts'
@@ -133,22 +134,22 @@ export function writeRecords(
     state.classes = placed.classes
     state.passRounds = placed.passRounds
   }
-  if (!shadesReady(shade, state.classes)) return false
+  if (!shadesSwapped(device, rt.run.gate, shade, state.classes)) return false
   const { records } = state
   records.lights = lights
   records.resolve = state.resolve
   return records
 }
 
-/** Whether the shade of every class of `classes` is compiled, each not yet asked now (`chainReady`). */
-function shadesReady(shade: SettledImage['shade'], classes: ReadonlySet<number>) {
+/** Whether the shade of every class of `classes` is compiled, each that is not swapped in (`programSwapped`), whatever the others
+ *  answer: the normal lighting draws the image meanwhile, no frame held, and their landing tells `gate`. */
+function shadesSwapped(
+  device: GPUDevice,
+  gate: LandingGate,
+  shade: SettledImage['shade'],
+  classes: ReadonlySet<number>,
+) {
   let ready = true
-  for (const key of classes) {
-    const stage = shade.of(key)
-    if (!stage.ready) {
-      stage.get()
-      ready = false
-    }
-  }
+  for (const key of classes) if (!programSwapped(device, shade.of(key), gate)) ready = false
   return ready
 }
