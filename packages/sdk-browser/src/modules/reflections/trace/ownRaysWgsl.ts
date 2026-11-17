@@ -169,9 +169,9 @@ fn traceOwnAnswer(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
  * - ANSWER (`traceOwnAnswer`): each own ray answered as the grid's are, in the texel of the grid's textures that pixel owns
  *   (`reflectionOwnSlot`: the textures hold a texel a pixel, the grid using a block's share of them).
  *
- * The resolve then gives such a pixel its own ray alone (`resolveOwnRay`, `../../../lighting/reflections/resolveOwnWgsl.ts`), the accumulation
- * and the last filter treat it as a pixel of a block
- * of one (`resolvedOwn`). Cost: no memory of its own; a thread a sharp ray (its record, its ray and the 8 round it read, 57 loads at most); a
+ * The resolve then gives each pixel of such a block the ray it cast alone, the picked pixel the block's (`resolveOwnRay`,
+ * `../../../lighting/reflections/resolveOwnWgsl.ts`), the accumulation and the last filter treat it as a pixel of a block of one
+ * (`resolvedOwn`). Cost: no memory of its own; a thread a sharp ray (its record, its ray and the 8 round it read, 57 loads at most); a
  * tree walk and an answer for each pixel of a listed block but one; three indirect dispatches, of no workgroup where no block is listed.
  */
 export const REFLECTION_OWN_RAYS_WGSL = `${MARK_WGSL}\n${OWN_WGSL}`
