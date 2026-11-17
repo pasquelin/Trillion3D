@@ -83,7 +83,14 @@ const hashEntries = (): GPUBindGroupLayoutEntry[] => [
 export function createVolumePrograms(device: GPUDevice, failed: (error: unknown) => void) {
   const samples = new Map<boolean, ReturnType<typeof startedComputeProgram>>()
   const asked = (label: string, entries: GPUBindGroupLayoutEntry[], text: string, entry: string) =>
-    startedComputeProgram(device, failed, `Trillion3D sampled volume ${label}`, entries, text, entry)
+    startedComputeProgram(
+      device,
+      failed,
+      `Trillion3D sampled volume ${label}`,
+      entries,
+      text,
+      entry,
+    )
   let hash: ReturnType<typeof startedComputeProgram> | undefined
   let trace: ReturnType<typeof startedComputeProgram> | undefined
   let compactReset: ReturnType<typeof startedComputeProgram> | undefined

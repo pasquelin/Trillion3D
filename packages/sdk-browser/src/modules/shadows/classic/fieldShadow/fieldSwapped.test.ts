@@ -43,7 +43,7 @@ test("the cascade's stages made after the session's first image hold no frame: n
   noteFirstImage(device)
   const kit = kitOf(device)
   // Was: asked at their making and read by `get`, the frames held on them.
-  assert.equal(stagesOf(kit, device, rt), false, 'compiling: the image is drawn without the cascade')
+  assert.equal(stagesOf(kit, device, rt), false, 'compiling: drawn without the cascade')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   assert.ok(swapsSettled(device), "a page's read waits for them")
   await land()

@@ -2216,10 +2216,13 @@ function imageReady(
     missing(d, gate, clears) +
     missing(d, gate, k.stages.clearResolved)
   const front = inputs.frontTiles && k.stages.frontTiles
-  if (front) wanting += missing(d, gate, front.list) + missing(d, gate, front.args) + missing(d, gate, front.bitmask)
+  if (front)
+    wanting +=
+      missing(d, gate, front.list) + missing(d, gate, front.args) + missing(d, gate, front.bitmask)
   for (let at = 0; at < SAMPLING_MODES.length; at++) {
     const { mode } = SAMPLING_MODES[at]!
-    wanting += missing(d, gate, family.stages.get(mode)) + missing(d, gate, family.shading.get(mode))
+    wanting +=
+      missing(d, gate, family.stages.get(mode)) + missing(d, gate, family.shading.get(mode))
   }
   if (tracing) {
     const { traceStage, traceClosures, softwareStage, hairTrace, pagedShadowStages, pagedShadowClosures } =
@@ -2228,13 +2231,20 @@ function imageReady(
     wanting += missing(d, gate, closures ? traceClosures() : traceStage)
     wanting += missing(d, gate, compacts[0]!.list) + missing(d, gate, compacts[0]!.args)
     if (inputs.field) {
-      wanting += missing(d, gate, compacts[1]!.list) + missing(d, gate, compacts[1]!.args) + missing(d, gate, softwareStage)
+      wanting +=
+        missing(d, gate, compacts[1]!.list) +
+        missing(d, gate, compacts[1]!.args) +
+        missing(d, gate, softwareStage)
       if (inputs.hairVoxels) wanting += missing(d, gate, hairTrace())
     }
     if (mapTrace) {
       const classic = inputs.classicShadows ? 1 : 0
       wanting += missing(d, gate, compacts[2]!.list) + missing(d, gate, compacts[2]!.args)
-      wanting += missing(d, gate, closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!)
+      wanting += missing(
+        d,
+        gate,
+        closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!,
+      )
     }
     wanting += missing(d, gate, k.stages.temporalStage) + missing(d, gate, k.stages.spatialStage)
     if (closures) wanting += missing(d, gate, k.spatialClosures())
