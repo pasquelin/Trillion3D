@@ -242,7 +242,10 @@ test('a compile tracked with its outcome apart: a refusal is no landing, a throw
   const refuse = (error: unknown) => void refusals.push(error)
   let reject = (_error: unknown) => {}
   const refused = new Promise<number>((_resolve, fail) => (reject = fail))
-  trackSwapped(device, outcomeApart(refused, () => assert.fail('never landed'), refuse))
+  trackSwapped(
+    device,
+    outcomeApart(refused, () => assert.fail('never landed'), refuse),
+  )
   const waited = swapsSettled(device)
   reject(new Error('refused'))
   await waited

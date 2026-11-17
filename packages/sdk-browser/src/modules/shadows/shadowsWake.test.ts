@@ -8,7 +8,11 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { swapsLanded } from '../../lighting/deferred/compileLedger.ts'
-import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  landShadows,
+  shadowsLanded,
+  shadowsOn,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   compilesHeld,
   heard,
