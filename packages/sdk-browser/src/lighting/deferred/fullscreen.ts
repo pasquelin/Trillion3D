@@ -103,7 +103,7 @@ export type PreparedPipeline<P> = {
    *  frame — one that nothing prepared nor asked is asked now (the frames wait for it), a refused
    *  one left to its retry timer —, and the draw that binds it
    *  is skipped meanwhile. A step that writes what a later one reads is not skipped alone: its
-   *  chain is swapped in whole (`chainSwapped`). */
+   *  chain is swapped in whole (`listSwapped`). */
   get(): P | undefined
 }
 
@@ -263,21 +263,13 @@ export const preparedComputePipeline = (
 ) => prepared(device, descriptor, (d) => buildComputePipeline(device, d, owner))
 
 /**
- * Whether every pipeline of a chain is compiled, each missing one swapped in (`programSwapped`): asked for the session's first image,
- * which waits for it; started after it, no frame held — a chain whose steps write what the next read runs none of them while one is
- * missing, and leaves its outputs, history and flags as the last image left them —, a page's read waiting for it (`swapsSettled`) and its
- * landing telling `gate`, so a view at rest is drawn again with it. Every one followed, whatever the others answer; a compiled chain is
- * only read.
+ * Whether every pipeline of a chain a caller holds from image to image is compiled, each missing one swapped in (`programSwapped`):
+ * asked for the session's first image, which waits for it; started after it, no frame held — a chain whose steps write what the next
+ * read runs none of them while one is missing, and leaves its outputs, history and flags as the last image left them —, a page's read
+ * waiting for it (`swapsSettled`) and its landing telling `gate`, so a view at rest is drawn again with it. Every one followed, whatever
+ * the others answer; a compiled chain is only read. Nothing allocated: a caller with no list held asks each stage in turn
+ * (`stageSwapped`).
  */
-export function chainSwapped(
-  device: GPUDevice,
-  gate: LandingGate,
-  ...chain: readonly (PreparedPipeline<unknown> | undefined)[]
-) {
-  return listSwapped(device, chain, gate)
-}
-
-/** `chainSwapped` over a chain a caller holds from image to image: nothing allocated. */
 export function listSwapped(
   device: GPUDevice,
   chain: readonly (PreparedPipeline<unknown> | undefined)[],

@@ -6,7 +6,7 @@
  * the frame's view uniform they both read. Each pass is an indirect dispatch over the list of all the tiles
  * with strands. Gated on the strands being valid for the view: given none, the masks are given back.
  */
-import { chainSwapped } from '../../../../lighting/deferred/fullscreen.ts'
+import { stageSwapped } from '../../../../lighting/deferred/fullscreen.ts'
 import { type HeldGroup, heldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { ensureSet, type HeldSet } from '../../../../gpu/core/heldTextures.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
@@ -254,7 +254,9 @@ export function encodePagedShadowHairProjection(
   const locals = projectsLocals(lights, source, target)
   const suns = sunLayers ? sunsPipeline(p, 'strands') : undefined
   const local = locals ? localsPipeline(p, target.localFormat, 'strands') : undefined
-  if (!chainSwapped(device, frame.gate, suns, local?.pipeline)) return undefined
+  // Both asked, whatever the other answers (`stageSwapped`).
+  const swapped = stageSwapped(device, suns, frame.gate)
+  if (!(stageSwapped(device, local?.pipeline, frame.gate) && swapped)) return undefined
   const held = heldOf(res)
   const format = locals ? target.localFormat : undefined
   const masks = ensureHairMasks(device, held, target, width, height, sunLayers, format)

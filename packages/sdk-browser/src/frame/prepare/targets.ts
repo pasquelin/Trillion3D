@@ -346,7 +346,7 @@ function makeTranslucencyTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size
   )
   // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`).
   // One that is not is asked for the session's first image and started after it: the passes that bind
-  // it swap it in (`chainSwapped`), no frame held.
+  // it swap it in (`stageSwapped`), no frame held.
   const { active, reduced } = gpu.translucency
   for (const program of translucencyPrograms(device, active, !!reduced, late))
     askedWhileLoading(device, program)

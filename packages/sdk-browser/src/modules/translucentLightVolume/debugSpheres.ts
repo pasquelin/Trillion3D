@@ -12,7 +12,7 @@ import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { COLOUR_ONLY } from '../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import {
   askSpheresPipeline,
   beginSpheresPass,
@@ -125,7 +125,7 @@ export function encodeTranslucentLightVolumeSpheres(
   // The volume is not made this image (its pipelines compile, a cascade holds nothing): the view waits.
   if (!published?.view || !gpu.hdrView || !gpu.depthView) return
   const pipeline = spheresPipeline(device)
-  if (!chainSwapped(device, rt.run.gate, pipeline)) return
+  if (!stageSwapped(device, pipeline, rt.run.gate)) return
   let state = states.get(rt)
   if (!state) states.set(rt, (state = newState(device)))
   draw(rt, device, encoder, pipeline.get()!, state, published, cam)

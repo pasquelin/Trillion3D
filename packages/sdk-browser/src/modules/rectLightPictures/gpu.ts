@@ -8,9 +8,9 @@ import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
-  chainSwapped,
   preparedComputePipeline,
   preparedPipeline,
+  stageSwapped,
 } from '../../lighting/deferred/fullscreen.ts'
 import {
   RECT_ATLAS_ADD_PASS,
@@ -152,8 +152,8 @@ const clearProgram = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** Whether the pipelines an update with these settings draws with are compiled, those that are not swapped in (`chainSwapped`): no
- *  frame held, their landing told `gate`. */
+/** Whether the pipelines an update with these settings draws with are compiled, those that are not swapped in, each asked
+ *  whatever the others answer (`stageSwapped`): no frame held, their landing told `gate`. */
 export const rectAtlasProgramsReady = (
   device: GPUDevice,
   gate: LandingGate,
@@ -163,10 +163,11 @@ export const rectAtlasProgramsReady = (
   const p = programs(device, format)
   const picture = pictureProgram(device)
   const clear = debugClear && format === 'rgba16float' ? clearProgram(device).pipeline : undefined
-  // All compiled, as every image after the first finds them: nothing asked, no list made.
-  if (p.add.ready && p.copy.ready && p.filter.ready && picture.ready && (!clear || clear.ready))
-    return true
-  return chainSwapped(device, gate, p.add, p.copy, p.filter, picture, clear)
+  let swapped = stageSwapped(device, p.add, gate)
+  swapped = stageSwapped(device, p.copy, gate) && swapped
+  swapped = stageSwapped(device, p.filter, gate) && swapped
+  swapped = stageSwapped(device, picture, gate) && swapped
+  return stageSwapped(device, clear, gate) && swapped
 }
 
 /** Clears every mip level of the atlas to transparent, or to the magenta of the debug clear: by the compute shader where the texture is a storage
