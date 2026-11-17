@@ -34,7 +34,12 @@ import type { ShadeClasses } from '../../../visibility/passes/shadePipelines.ts'
 import type { VisRaster } from '../../../visibility/passes/pipelines.ts'
 import type { ClosureState } from '../../prepare/closures.ts'
 import type { ShadeCensus } from '../../../visibility/passes/shadeCensus.ts'
-import { NO_RASTERS, type GraphRasters } from '../../../materials/graph/graphRasters.ts'
+import {
+  NO_RASTERS,
+  noRefusals,
+  type GraphRasters,
+  type RefusedRasters,
+} from '../../../materials/graph/graphRasters.ts'
 import { createGraphFrame, type GraphFrame } from '../../render/graphFrame.ts'
 import { createRootOffsets, type RootOffsets } from '../../render/rootOffsets.ts'
 import type { FeedbackAside } from '../../prepare/feedbackVariant.ts'
@@ -99,11 +104,11 @@ export interface WebgpuVisState {
   /** The modules made aside over `rastersAside`, then swapped in, while it runs
    *  (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
-  /** The last set whose modules the device refused to make (`../../prepare/lateGraphs.ts`): while
-   *  it holds the programs surfaces wear, none starts a rebuild again — a record that moves a surface
-   *  onto them stays held, its surface drawn with its last graph, and an object that wears them is
-   *  refused its entry —; none once a later set is swapped in. */
-  rastersRefused: GraphRasters | undefined
+  /** The outputs whose modules the device refused to make for good, each for its own text
+   *  (`../../prepare/lateGraphs.ts`): no set made after holds one, none starts a rebuild again; a
+   *  record that moves a surface onto one stays held, the surface drawn with its last graph, and an
+   *  object that wears one is refused its entry. */
+  rastersRefused: RefusedRasters
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
   /** What each root's object says of its surfaces' offsets, by rank (`../../render/offsetReach.ts`). */
@@ -244,7 +249,7 @@ const graphState = () => ({
   rasters: NO_RASTERS,
   rastersAside: undefined,
   rasterRebuild: undefined,
-  rastersRefused: undefined,
+  rastersRefused: noRefusals(),
   graphFrame: createGraphFrame(),
   rootOffsets: createRootOffsets(),
 })
