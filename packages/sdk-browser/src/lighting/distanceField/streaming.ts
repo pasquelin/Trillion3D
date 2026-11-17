@@ -6,6 +6,7 @@ import { clipmapExtent } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
@@ -30,6 +31,8 @@ export interface StreamingInputs {
   readonly origin: readonly [number, number, number]
   readonly settings: WorldFieldSettings
   readonly assets: number
+  /** The session's frame gate: the fields' programs, swapped in, tell it as they land (`ComputeStages.swapped`). */
+  readonly gate: LandingGate
   readonly objects: number
 }
 
@@ -156,7 +159,7 @@ export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayo
     },
     /** Encodes the passes and the copy of the answer, on `encoder`, over the scene group. */
     encode(encoder: GPUCommandEncoder, scene: GPUBindGroup, inputs: StreamingInputs) {
-      if (!stages.ready || inputs.objects === 0 || !ring.available()) return
+      if (inputs.objects === 0 || !stages.swapped(inputs.gate) || !ring.available()) return
       const capacity = nextPow2(Math.max(1, inputs.assets))
       if (!wanted || wanted.size < capacity * 4) {
         if (wanted) retire(device, wanted)

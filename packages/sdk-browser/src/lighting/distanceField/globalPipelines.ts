@@ -7,6 +7,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
 import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
@@ -244,6 +245,14 @@ export function createGlobalPipelines(device: GPUDevice) {
     /** Whether every stage asked for is compiled. */
     get ready() {
       return Object.values(pipelines).every((stage) => stage.ready) && (grid?.ready ?? true)
+    },
+    /** Whether every stage asked for is compiled, each swapped in while it is not (`ComputeStages.swapped`): the session's
+     *  first image waits for them, a page's read too, and their landing tells `gate`. Every one asked; nothing allocated. */
+    swapped(gate: LandingGate) {
+      let landed = !grid || grid.swapped(gate)
+      for (const key in pipelines)
+        if (!pipelines[key as keyof typeof pipelines].swapped(gate)) landed = false
+      return landed
     },
   }
 }
