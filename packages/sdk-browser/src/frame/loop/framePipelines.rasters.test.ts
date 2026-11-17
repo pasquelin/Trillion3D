@@ -10,7 +10,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askFramePipelines } from './framePipelines.ts'
 import { armed, census, classes } from './framePipelines.fixture.ts'
-import { graphRastersOf, holdsPrograms } from '../../materials/graph/graphRasters.ts'
+import {
+  graphRastersOf,
+  holdsPrograms,
+  liveGraphRasters,
+} from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
@@ -393,6 +397,44 @@ test('programs refused together but not alone mark nothing for good: dropped and
   assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'another set in place: tried again')
   assert.equal(await joinedAfter(armedRt, [one]), undefined, 'one of them enters')
   assert.ok(holdsPrograms(rt.vis.rasters, [one]))
+})
+
+// A set swapped in that only reshuffles the programs the set in place held when two were refused
+// together brings nothing that could make them pass: they stay left out, a join wearing both
+// refused at once, nothing made nor said again. Before, any swap lifted the marks: the pair was
+// made together and refused again at each swap, said each time.
+test('programs refused together stay left out across a swap that only reshuffles the programs held', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  const kept = { graph: cutOut(37) },
+    gone = { graph: cutOut(38) }
+  await opened(armedRt, census([5]), [kept, gone])
+  noteFirstImage(device)
+  const one = { graph: cutOut(39) },
+    two = { graph: cutOut(40) }
+  const [first] = graphRastersOf([one]).pixelPrograms,
+    [second] = graphRastersOf([two]).pixelPrograms
+  refuseModules(device, (code) => code.includes(first.suffix) && code.includes(second.suffix))
+  assert.equal(await joinedAfter(armedRt, [one, two]), GRAPHS_REFUSED, 'wearing both: refused')
+  // A rebuild that happens anyway, over the programs worn alone: the one no surface wears left out.
+  rt.vis.rastersAside = liveGraphRasters([kept], rt.vis.rasters)
+  followGraphRasters(rt, device, { surfaces: [kept] })
+  await rebuilt(armedRt)
+  assert.deepEqual(
+    rt.vis.rasters.pixelPrograms,
+    graphRastersOf([kept]).pixelPrograms,
+    'the reshuffle swapped in',
+  )
+  assert.equal(rt.vis.rastersRefused.pixels.get(first.key), false, 'both still left out')
+  assert.equal(rt.vis.rastersRefused.pixels.get(second.key), false)
+  assert.equal(
+    await graphRastersJoined(rt, device, { surfaces: [one, two] }),
+    GRAPHS_REFUSED,
+    'a join wearing both refused at once',
+  )
+  assert.equal(rt.vis.rasterRebuild, undefined, 'nothing made again for them')
+  assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
 })
 
 // A join whose rebuild ended over a set that left its programs out — dropped for a set made after,
