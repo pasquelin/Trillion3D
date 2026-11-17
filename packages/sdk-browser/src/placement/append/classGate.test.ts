@@ -10,7 +10,7 @@ import {
   graphRastersOf,
   NO_RASTERS,
   noRefusals,
-  refuseRasters,
+  refuseVerdict,
 } from '../../materials/graph/graphRasters.ts'
 import { GRAPHS_REFUSED } from '../../frame/prepare/lateGraphs.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -217,10 +217,10 @@ test('a source wearing a graph the device refused is refused its entry at once, 
     of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
   })
-  // Its program, refused.
+  // Its program refused alone, for good, as a rebuild's verdict marks it (`refusedFor`).
   const program = graphRastersOf([cut])
   assert.ok(program.pixelPrograms.length, 'its graph cuts')
-  refuseRasters(rt.vis.rastersRefused, program)
+  refuseVerdict(rt.vis.rastersRefused, [program], [], program)
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), true, 'it never waits on the hold')
   assert.equal(await gate, GRAPHS_REFUSED, 'refused its entry, by name')
