@@ -36,6 +36,11 @@ function cutOut(stripes: number) {
   return g
 }
 
+/** The compiles landed until the rasters' rebuild ended, twenty rounds at most. */
+async function rebuilt({ rt, land }: ReturnType<typeof armed>) {
+  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await land()
+}
+
 test('a graph that joins makes the modules again over the programs worn alone, one edited away left out', async () => {
   const armedRt = armed(),
     { rt } = armedRt
@@ -61,7 +66,7 @@ test('a graph that joins makes the modules again over the programs worn alone, o
   scene.surfaces.push({ graph: fresh })
   scene.moved()
   askFramePipelines(rt)
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.equal(rt.vis.rasterRebuild, undefined)
   assert.deepEqual(
     rt.vis.rasters.pixelPrograms,
@@ -91,7 +96,7 @@ test('a rebuild another graph asks keeps the programs of a join on its way', asy
   scene.moved()
   askFramePipelines(rt)
   const both = graphRastersOf([{ graph: coming }, { graph: fresh }])
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the coming one kept')
   worn()
   assert.equal(rt.vis.rasterRebuild, undefined)
@@ -122,7 +127,7 @@ test('of two joins of one list on their way, the first that ends leaves the othe
   scene.moved()
   askFramePipelines(rt)
   const both = graphRastersOf([{ graph: coming }, { graph: fresh }])
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the other join’s kept')
   still()
   assert.equal(rt.vis.rasterRebuild, undefined)
@@ -173,7 +178,7 @@ test('a graph that joins after the first image is swapped in, no frame held, the
   assert.equal(rt.vis.rasters, before, 'the set in place until every reader’s programs landed')
   ensureGpuRaster(rt, device)
   assert.equal(rt.vis.gpuRaster, raster, 'and the raster over it')
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.equal(rt.vis.rasterRebuild, undefined)
   assert.deepEqual(
     rt.vis.rasters.pixelPrograms,
@@ -240,7 +245,7 @@ test('a graph written in place waits for the rasters holding its program, the se
   assert.equal(graphRastersHeld(rt, [surface]), false, 'the one written is not')
   assert.equal(pipelinesCompiling(device), false, 'no frame held')
   assert.equal(rt.vis.rasters, before, 'the set in place draws meanwhile')
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  await rebuilt(armedRt)
   assert.equal(graphRastersHeld(rt, [surface]), true, 'held once swapped in')
   const keys = rt.vis.rasters.pixelPrograms.map((program) => program.key)
   for (const { key } of before.pixelPrograms)

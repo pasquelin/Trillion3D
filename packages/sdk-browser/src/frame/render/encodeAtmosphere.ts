@@ -1,10 +1,10 @@
 import type { AirShadowMaps } from '../../lighting/atmosphere/bindings.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import { createAtmosphereGpu } from '../../lighting/atmosphere/gpu.ts'
+import { createAtmosphereGpu, type AtmosphereGpu } from '../../lighting/atmosphere/gpu.ts'
 import type { AirInputs } from '../../lighting/atmosphere/encode.ts'
 import { FRAME_FLOATS, writeAirFrame } from '../../lighting/atmosphere/frame.ts'
 import { FRAME_LAYOUT } from '../../lighting/atmosphere/frameLayout.ts'
-import { airShapeKey, type AirShape } from '../../lighting/atmosphere/shape.ts'
+import type { AirShape } from '../../lighting/atmosphere/shape.ts'
 import {
   pagedShadowConsumerResources,
   pagedShadowOrStandIns,
@@ -42,16 +42,32 @@ function atmosphereShown(rt: WebgpuPagesRuntime) {
   return on && litImageShown(rt) ? air : undefined
 }
 
-/** The atmosphere's GPU work over `shape` (`createAtmosphereGpu`), a failure of its programs said. */
-const atmosphereOver = (rt: WebgpuPagesRuntime, device: GPUDevice, shape: AirShape) =>
-  createAtmosphereGpu(device, shape, (error) =>
+/** The key of the shape each atmosphere's work was made over (`airShapeKey`), kept as it is made:
+ *  the work in place and the one aside are compared to the wanted shape at each ask, twice a frame,
+ *  without writing a shape's key again. */
+const workKeys = new WeakMap<AtmosphereGpu, string>()
+
+/** The atmosphere's GPU work over `shape`, keyed `key` (`createAtmosphereGpu`), a failure of its programs said. */
+function atmosphereOver(rt: WebgpuPagesRuntime, device: GPUDevice, { shape, key }: { shape: AirShape; key: string }) {
+  const work = createAtmosphereGpu(device, shape, (error) =>
     rt.diag.diagnosticFailure('atmosphere-program-failed', error),
   )
+  workKeys.set(work, key)
+  return work
+}
 
 /** The atmosphere's work over a shape the settings made since (`AirState.next`), made aside, let go. */
 function dropAside(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.atmosphereAside?.dispose()
   gpu.atmosphereAside = undefined
+}
+
+/** The atmosphere's work let go, the one made aside with it: a view that shows no air, a session's
+ *  image passes released (`../io/metrics.ts`). */
+export function dropAtmosphere(gpu: WebgpuPagesRuntime['gpu']) {
+  dropAside(gpu)
+  gpu.atmosphere?.dispose()
+  gpu.atmosphere = undefined
 }
 
 /**
@@ -70,22 +86,17 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     { gpu } = rt
   if (!atmosphereShown(rt)) {
     if (state.next) {
-      dropAside(gpu)
-      gpu.atmosphere?.dispose()
-      gpu.atmosphere = undefined
+      dropAtmosphere(gpu)
       takeNextAirShape(state)
     }
     return
   }
   const { gate } = rt.run,
     wanted = state.next ?? state
-  if (!gpu.atmosphere) {
-    takeNextAirShape(state)
-    gpu.atmosphere = atmosphereOver(rt, device, state.shape)
-  } else if (airShapeKey(gpu.atmosphere.shape) !== wanted.key) {
-    if (!gpu.atmosphereAside || airShapeKey(gpu.atmosphereAside.shape) !== wanted.key) {
+  if (gpu.atmosphere && workKeys.get(gpu.atmosphere) !== wanted.key) {
+    if (!gpu.atmosphereAside || workKeys.get(gpu.atmosphereAside) !== wanted.key) {
       dropAside(gpu)
-      gpu.atmosphereAside = atmosphereOver(rt, device, wanted.shape)
+      gpu.atmosphereAside = atmosphereOver(rt, device, wanted)
     }
     if (gpu.atmosphereAside.swapped(device, gate)) {
       gpu.atmosphere.dispose()
@@ -95,6 +106,7 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     }
   } else {
     dropAside(gpu)
+    gpu.atmosphere ??= atmosphereOver(rt, device, wanted)
     takeNextAirShape(state)
   }
   const air = gpu.atmosphere
