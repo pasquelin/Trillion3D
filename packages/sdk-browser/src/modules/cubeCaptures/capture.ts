@@ -166,11 +166,7 @@ const holdRead = ({ device, sampler, block }: CaptureState, cube: GPUTextureView
 
 /** How many captures a cube array of the device holds: six layers a capture. */
 const capacity = (device: GPUDevice) =>
-  clampLowWins(
-    Math.floor(device.limits.maxTextureArrayLayers / CUBE_FACES),
-    1,
-    MAX_CUBE_CAPTURES,
-  )
+  clampLowWins(Math.floor(device.limits.maxTextureArrayLayers / CUBE_FACES), 1, MAX_CUBE_CAPTURES)
 
 /** The cube array made for the settings' side and the captures' number, or made again when either changed. */
 function targetsFor(s: CaptureState, side: number, count: number) {

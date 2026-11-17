@@ -223,9 +223,7 @@ export const waterFiltersSun = (v: WaterSettings) =>
 /** Whether the sun's shadow on the water is the classic distance-field cascade's (`thinWaterFieldShadow`, with the programs that
  *  support it and a scene whose meshes have fields). */
 export const waterFiltersField = (v: WaterSettings, distanceFields: boolean) =>
-  v.thinWaterShadersSupportFieldShadow &&
-  v.thinWaterFieldShadow &&
-  distanceFields
+  v.thinWaterShadersSupportFieldShadow && v.thinWaterFieldShadow && distanceFields
 
 /** Whether the water keeps its sun apart this image (the separated sun): the programs hold the term and the
  *  field shadow (support, switch, and a scene whose meshes have fields) or the filtering is on. */

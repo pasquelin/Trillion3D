@@ -35,7 +35,11 @@ test('a volume removed from the store is let go by the view, one that stays kept
   assert.equal(scene.frames.has('smoke 2'), true)
   destroyRetired(device, image)
   const gave = (texture: object) => destroyed.includes(texture as never)
-  assert.deepEqual(goneTextures.map(gave), [true, true], 'retired, destroyed once the image settled')
+  assert.deepEqual(
+    goneTextures.map(gave),
+    [true, true],
+    'retired, destroyed once the image settled',
+  )
   assert.deepEqual(keptTextures.map(gave), [false, false])
   assert.notEqual(ask('smoke'), gone, 'added again, its record is made anew')
 })

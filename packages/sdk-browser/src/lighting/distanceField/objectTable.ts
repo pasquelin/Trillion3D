@@ -174,12 +174,7 @@ const measured = new Float64Array(BOX_VALUES)
 
 /** Whether the scene keeps a root's placement of `field`; its world box is written into `out`, unless
  *  its scale alone leaves it out. */
-function measureInto(
-  out: Float64Array,
-  root: TrackedRoot,
-  field: MeshField,
-  maxRadius: number,
-) {
+function measureInto(out: Float64Array, root: TrackedRoot, field: MeshField, maxRadius: number) {
   if (!(minimumAxisScale(root.world.elements) >= 0.0001)) return false
   objectWorldBox(out, root.world.elements, field)
   return length3(halfExtent(out, 0), halfExtent(out, 1), halfExtent(out, 2)) < maxRadius

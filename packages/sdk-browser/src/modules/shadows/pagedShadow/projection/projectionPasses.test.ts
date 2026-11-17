@@ -18,7 +18,10 @@ import {
   PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS,
   PAGED_SHADOW_PROJECTION_VIEW_BYTES,
 } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
-import { writePagedShadowProjectionFrame, type PagedShadowProjectionLight } from './projectionPass.ts'
+import {
+  writePagedShadowProjectionFrame,
+  type PagedShadowProjectionLight,
+} from './projectionPass.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
 import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
@@ -33,7 +36,9 @@ import { PAGED_SHADOW_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/con
 const LAYOUT = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const SUNS = pagedShadowSunsProjectionWgsl(LAYOUT)
 const LOCALS = pagedShadowLocalsProjectionWgsl(LAYOUT, 'rg32uint')
-const LONE = wgslSource(pagedShadowFragmentTraceWgsl(0, { view: 0, noise: 1 }, PAGED_SHADOW_TRACE_KINDS_BOTH))
+const LONE = wgslSource(
+  pagedShadowFragmentTraceWgsl(0, { view: 0, noise: 1 }, PAGED_SHADOW_TRACE_KINDS_BOTH),
+)
 
 test('the suns’ pass stores a layer a sun under the uniform sun count, and its occluder’s distance past them', () => {
   const entry = functionsOf(SUNS, ['pagedShadowProjectSuns'])
@@ -60,7 +65,10 @@ test('the local lights’ pass walks its pixel’s shadowed lights and packs fou
   assert.equal(entry.match(/textureStore\(/g)?.length, 2)
   assert.equal(entry.match(/textureStore\(pagedShadowLocalMask,pixel\.pos,mask\);/g)?.length, 2)
   assert.match(entry, /list=pagedMapShadowedList\(pixelCell\(/)
-  assert.match(entry, /if\(list\.y>pagedShadow\.onePassMaxLights\)\{pagedShadowStatsOr\(PAGED_SHADOW_OVERFLOW_FLAGS,/)
+  assert.match(
+    entry,
+    /if\(list\.y>pagedShadow\.onePassMaxLights\)\{pagedShadowStatsOr\(PAGED_SHADOW_OVERFLOW_FLAGS,/,
+  )
   assert.match(entry, /let own=min\(list\.y,pagedShadow\.onePassMaxLights\);/)
   assert.doesNotMatch(LOCALS, /fn pagedShadowPruneLightGrid\(/, 'the marking prunes the grid')
   assert.match(entry, /\(\*mask\)\[lane\/ONE_PASS_MASK_LANES\]\|=/)
@@ -87,8 +95,14 @@ test('the local lights’ pass walks its own list, no vote and no barrier tying 
   )
   assert.match(entry, /for\(var lane=0u;lane<own;lane\+\+\)\{/)
   // A pixel past its list traces as a no-op.
-  assert.match(entry, /let inLight=listed&&pagedShadowLightParticipates\(k,pixel\.info,pixel\.shifted\);/)
-  assert.match(entry, /pagedShadowTraceLight\(pagedShadowView\.lights\[k\],pixel,receiver,inLight\)/)
+  assert.match(
+    entry,
+    /let inLight=listed&&pagedShadowLightParticipates\(k,pixel\.info,pixel\.shifted\);/,
+  )
+  assert.match(
+    entry,
+    /pagedShadowTraceLight\(pagedShadowView\.lights\[k\],pixel,receiver,inLight\)/,
+  )
   for (const module of [SUNS, LOCALS, pagedShadowPerLightProjectionWgsl(LAYOUT)])
     assert.doesNotMatch(
       wgslSource(module),
@@ -126,7 +140,10 @@ test('nine lights: one pagedShadow.projection pass, each light at its offset of 
     assert.equal(f[o] + 0, k, `light ${k}'s position, the eye at the origin`)
   }
   assert.equal(u[PAGED_SHADOW_PROJECTION_VIEW_WORD.sunCount], 0, 'no sun among them')
-  const tooMany = Array.from({ length: PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS + 1 }, () => lights[0])
+  const tooMany = Array.from(
+    { length: PAGED_SHADOW_PROJECTION_MAX_PASS_LIGHTS + 1 },
+    () => lights[0],
+  )
   assert.throws(() => writePagedShadowProjectionFrame(res, { lights: tooMany } as never))
 })
 
@@ -155,7 +172,12 @@ test('a pass is encoded for the kind of light the frame holds: suns, local light
     [[sun, point], 2],
   ].entries()) {
     const before = dispatches()
-    project(pass as PagedShadowProjectionLight[], { width: 8, height: 8, camera, frameIndex: 2 + at })
+    project(pass as PagedShadowProjectionLight[], {
+      width: 8,
+      height: 8,
+      camera,
+      frameIndex: 2 + at,
+    })
     assert.equal(dispatches() - before, expected)
   }
 })
@@ -209,7 +231,11 @@ test('a blended trace given the bounds takes the suns’ test, which leaves a lo
   for (const kinds of [PAGED_SHADOW_TRACE_KINDS_SUN, PAGED_SHADOW_TRACE_KINDS_BOTH])
     assert.equal(functionsOf(traced(kinds), ['pagedShadowPcfEdge']), edge, `kinds ${kinds}`)
   const sunless = traced(PAGED_SHADOW_TRACE_KINDS_LOCAL)
-  assert.equal(sunless.includes('fn pagedShadowPcfEdge('), false, 'a trace of no sun holds the test')
+  assert.equal(
+    sunless.includes('fn pagedShadowPcfEdge('),
+    false,
+    'a trace of no sun holds the test',
+  )
   assert.match(functionsOf(sunless, ['pagedShadowPcfWindow']), /let edge=PAGED_SHADOW_PCF_TAPS;/)
 })
 
@@ -248,7 +274,11 @@ test('the view’s rays are the effective ones: the setting where the frame inte
     project([sun], { trace, integrates })
     const data = upload()!.data
     return [
-      ...new Uint32Array(data.buffer, data.byteOffset + 4 * PAGED_SHADOW_PROJECTION_VIEW_WORD.traceRays, 2),
+      ...new Uint32Array(
+        data.buffer,
+        data.byteOffset + 4 * PAGED_SHADOW_PROJECTION_VIEW_WORD.traceRays,
+        2,
+      ),
     ]
   }
   assert.deepEqual(rays([1, 4], true), [1, 4], 'an integrated frame: the setting')
@@ -267,9 +297,12 @@ test('the view’s rays are the effective ones: the setting where the frame inte
 test('a trace takes the view’s rays and steps for its kind of light, the filtered read where its rays are 0', () => {
   // A projection pass reads its rays from the kind of light it traces (the loop they bound); a
   // fragment's lone trace from the light itself.
-  const rays = (kind: string) => `let rays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,${kind});`
+  const rays = (kind: string) =>
+    `let rays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,${kind});`
   for (const pass of [SUNS, LOCALS, pagedShadowPerLightProjectionWgsl(LAYOUT)])
-    assert.ok(functionsOf(pass, ['pagedShadowTraceLight']).includes(rays('PAGED_SHADOW_TRACE_KINDS==1u')))
+    assert.ok(
+      functionsOf(pass, ['pagedShadowTraceLight']).includes(rays('PAGED_SHADOW_TRACE_KINDS==1u')),
+    )
   assert.ok(
     functionsOf(LONE, ['pagedShadowTraceLight']).includes(
       rays('directional').replace('let rays', 'let viewRays'),
@@ -285,5 +318,9 @@ test('a trace takes the view’s rays and steps for its kind of light, the filte
     'ditherUv=pagedShadowSunDitherUv(pd,length(viewPosition));',
   ])
     assert.ok(trace.includes(text), text)
-  assert.doesNotMatch(SUNS, /PAGED_SHADOW_TRACE_RAYS|PAGED_SHADOW_TRACE_STEPS/, 'no constant of the shader')
+  assert.doesNotMatch(
+    SUNS,
+    /PAGED_SHADOW_TRACE_RAYS|PAGED_SHADOW_TRACE_STEPS/,
+    'no constant of the shader',
+  )
 })

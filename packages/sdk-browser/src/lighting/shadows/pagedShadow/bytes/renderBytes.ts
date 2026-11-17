@@ -36,7 +36,8 @@ export const PAGED_SHADOW_RENDER_TIER_CORNERS = 96
 export const PAGED_SHADOW_RENDER_DOUBLE_BIT = 0x4000
 export const PAGED_SHADOW_RENDER_VOXEL_BIT = 0x8000
 export const PAGED_SHADOW_RENDER_FAMILY = { oneSided: 0, twoSided: 1, voxel: 2 } as const
-export const PAGED_SHADOW_RENDER_TIERS = Object.keys(PAGED_SHADOW_RENDER_FAMILY).length * PAGED_SHADOW_RENDER_CORNER_TIERS
+export const PAGED_SHADOW_RENDER_TIERS =
+  Object.keys(PAGED_SHADOW_RENDER_FAMILY).length * PAGED_SHADOW_RENDER_CORNER_TIERS
 /** The bins: the hardware tiers and the software raster's two. */
 export const PAGED_SHADOW_RENDER_BINS = PAGED_SHADOW_RENDER_TIERS + 2
 /** The software raster's bins (`renderSoftwareWgsl.ts`), the last two, after the hardware tiers:
@@ -52,7 +53,8 @@ export const PAGED_SHADOW_RENDER_SOFTWARE_STATIC_BIN = PAGED_SHADOW_RENDER_BINS 
 export const pagedShadowRenderTierCorners = (tier: number) =>
   PAGED_SHADOW_RENDER_TIER_CORNERS << (tier % PAGED_SHADOW_RENDER_CORNER_TIERS)
 /** The family of a hardware tier (`PAGED_SHADOW_RENDER_FAMILY`). */
-export const pagedShadowRenderTierFamily = (tier: number) => Math.floor(tier / PAGED_SHADOW_RENDER_CORNER_TIERS)
+export const pagedShadowRenderTierFamily = (tier: number) =>
+  Math.floor(tier / PAGED_SHADOW_RENDER_CORNER_TIERS)
 /** The raster's families a frame draws: the two-sided rows' where the session holds a two-sided
  *  surface (`FLAG_DOUBLE` on its rows), the voxel rows' where it holds voxel bricks. */
 export interface CompiledTiers {
@@ -70,7 +72,10 @@ const TIERS_DRAWN = Array.from({ length: drawnKey(true, true) + 1 }, (_, held) =
     ...(held & DRAWN_TWO_SIDED ? [PAGED_SHADOW_RENDER_FAMILY.twoSided] : []),
     ...(held & DRAWN_VOXEL ? [PAGED_SHADOW_RENDER_FAMILY.voxel] : []),
   ].flatMap((family) =>
-    Array.from({ length: PAGED_SHADOW_RENDER_CORNER_TIERS }, (_, t) => family * PAGED_SHADOW_RENDER_CORNER_TIERS + t),
+    Array.from(
+      { length: PAGED_SHADOW_RENDER_CORNER_TIERS },
+      (_, t) => family * PAGED_SHADOW_RENDER_CORNER_TIERS + t,
+    ),
   ),
 )
 /** The hardware tiers a frame draws: the one-sided rows', and those of the two-sided and the voxel
@@ -91,7 +96,8 @@ export const PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE = WINDOW_PAGE_SIDE
 export const PAGED_SHADOW_RENDER_ARGS_CULL = 0
 export const PAGED_SHADOW_RENDER_ARGS_BIN = 3
 export const PAGED_SHADOW_RENDER_ARGS_DRAW = 6
-export const PAGED_SHADOW_RENDER_ARGS_SOFTWARE = PAGED_SHADOW_RENDER_ARGS_DRAW + 4 * PAGED_SHADOW_RENDER_TIERS
+export const PAGED_SHADOW_RENDER_ARGS_SOFTWARE =
+  PAGED_SHADOW_RENDER_ARGS_DRAW + 4 * PAGED_SHADOW_RENDER_TIERS
 export const PAGED_SHADOW_RENDER_ARGS_SOFTWARE_STATIC = PAGED_SHADOW_RENDER_ARGS_SOFTWARE + 3
 export const PAGED_SHADOW_RENDER_ARGS_SOFTWARE_ALL = PAGED_SHADOW_RENDER_ARGS_SOFTWARE_STATIC + 3
 /** And the post cull's: a thread a caster the descent's post pass found, a listed map a z. */
@@ -117,10 +123,13 @@ export const PAGED_SHADOW_RENDER_COUNT_RECORDS = 6
 export const PAGED_SHADOW_RENDER_COUNT_TAKEN = 7
 export const PAGED_SHADOW_RENDER_COUNT_HELD = 8
 export const PAGED_SHADOW_RENDER_TIER_RECORDS = 9
-export const PAGED_SHADOW_RENDER_TIER_CURSOR = PAGED_SHADOW_RENDER_TIER_RECORDS + PAGED_SHADOW_RENDER_BINS
-export const PAGED_SHADOW_RENDER_COUNT_WORDS = PAGED_SHADOW_RENDER_TIER_CURSOR + PAGED_SHADOW_RENDER_BINS
+export const PAGED_SHADOW_RENDER_TIER_CURSOR =
+  PAGED_SHADOW_RENDER_TIER_RECORDS + PAGED_SHADOW_RENDER_BINS
+export const PAGED_SHADOW_RENDER_COUNT_WORDS =
+  PAGED_SHADOW_RENDER_TIER_CURSOR + PAGED_SHADOW_RENDER_BINS
 /** The counters' words with `feedbackWords` words of feedback past them (none: the counters alone). */
-export const pagedShadowCountWords = (feedbackWords = 0) => PAGED_SHADOW_RENDER_COUNT_WORDS + feedbackWords
+export const pagedShadowCountWords = (feedbackWords = 0) =>
+  PAGED_SHADOW_RENDER_COUNT_WORDS + feedbackWords
 /** The compute throttle's cluster counts past the counters: a header of the totals, then an entry
  *  for each map slot (`../../../../modules/shadows/pagedShadow/render/renderParamsWgsl.ts`,
  *  `PAGED_SHADOW_FEEDBACK_WGSL`). */
@@ -163,7 +172,10 @@ export const pagedShadowViewsLaid = (device: Pick<GPUDevice, 'limits'>) =>
 export const pagedShadowSoftwareOverdraw = (device: Pick<GPUDevice, 'limits'>, overdraw: boolean) =>
   overdraw &&
   device.limits.maxStorageBuffersPerShaderStage >=
-    SOFTWARE_STORAGE + 1 + (pagedShadowSoftwareMerged(device) ? 1 : 0) + (pagedShadowViewsLaid(device) ? 0 : 1)
+    SOFTWARE_STORAGE +
+      1 +
+      (pagedShadowSoftwareMerged(device) ? 1 : 0) +
+      (pagedShadowViewsLaid(device) ? 0 : 1)
 
 /**
  * A view pass's parameters (one slot each, the device's `uniformStride` apart, the same frame values
@@ -223,7 +235,8 @@ export const pagedShadowRenderParamSlots = (limits: Parameters<typeof uniformSlo
 
 /** The dummy attachment: one window. */
 export const PAGED_SHADOW_RENDER_TARGET_FORMAT: GPUTextureFormat = 'depth16unorm'
-const PAGED_SHADOW_RENDER_TARGET_TEXELS = PAGED_SHADOW_RENDER_WINDOW_PAGES * PAGED_SHADOW_PAGE_TEXELS
+const PAGED_SHADOW_RENDER_TARGET_TEXELS =
+  PAGED_SHADOW_RENDER_WINDOW_PAGES * PAGED_SHADOW_PAGE_TEXELS
 
 /** The raster's dummy target (`context`): one window of depth. */
 export const renderTarget = () => ({
@@ -276,7 +289,8 @@ export function pagedShadowListSizes(
   into.candidates = casters * PAGED_SHADOW_RENDER_CANDIDATE_BYTES
   into.counts = pagedShadowCountWords(feedbackWords) * 4
   into.records = records * PAGED_SHADOW_RENDER_RECORD_BYTES
-  into.sorted = (records + pagedShadowSortedExtraRecords(mostMaps, laid)) * PAGED_SHADOW_RENDER_RECORD_BYTES
+  into.sorted =
+    (records + pagedShadowSortedExtraRecords(mostMaps, laid)) * PAGED_SHADOW_RENDER_RECORD_BYTES
   into.args = PAGED_SHADOW_RENDER_ARGS_WORDS * 4
   return into
 }

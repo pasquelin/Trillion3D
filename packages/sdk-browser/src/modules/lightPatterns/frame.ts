@@ -88,9 +88,7 @@ export const lightPatternSlotSize = (rt: Rt, device: GPUDevice) => shapeOf(rt, d
 
 /** The shape last worked out, with the settings and the device's largest texture it was worked out
  *  of: read by every image, worked out again where one moved. */
-let shapeHeld:
-  | { size: number; resolution: number; most: number; shape: AtlasShape }
-  | undefined
+let shapeHeld: { size: number; resolution: number; most: number; shape: AtlasShape } | undefined
 
 /** The atlas's shape from the settings, the device's largest texture bounding the side. */
 function shapeOf(rt: Rt, device: GPUDevice): AtlasShape {
@@ -98,8 +96,7 @@ function shapeOf(rt: Rt, device: GPUDevice): AtlasShape {
     resolution = read(rt, 'lightPatternSlotResolution'),
     most = device.limits.maxTextureDimension2D,
     held = shapeHeld
-  if (held?.size === size && held.resolution === resolution && held.most === most)
-    return held.shape
+  if (held?.size === size && held.resolution === resolution && held.most === most) return held.shape
   const shape = lightPatternAtlasShape(
     { lightPatternAtlasSize: size, lightPatternSlotResolution: resolution },
     most,

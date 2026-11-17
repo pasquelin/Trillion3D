@@ -22,7 +22,11 @@ test('the legend of a view is one record written again at each image, allocating
   }, [legendOf])
   assert.equal(other, 0, 'the same record at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
-  assert.equal(legendOf(view, false, true, undefined).title, 'Cached Page', 'the light no longer shown')
+  assert.equal(
+    legendOf(view, false, true, undefined).title,
+    'Cached Page',
+    'the light no longer shown',
+  )
   assert.deepEqual(
     legendOf('paged-shadow-map-shadow-factor', false, false, undefined).entries.map(
       ([label]) => label,

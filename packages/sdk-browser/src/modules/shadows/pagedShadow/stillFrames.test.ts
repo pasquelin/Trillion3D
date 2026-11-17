@@ -32,7 +32,12 @@ const still = () => frames({ ...randomWorld(mulberry32(3), [0, 2, 0]), boxes: []
 
 test('a still scene makes no raster or marking group after its second frame', async () => {
   const run = await still()
-  const passes = ['pagedShadow.render', 'pagedShadow.resetPageTable', 'pagedShadow.initPageRects', 'pagedShadow.markCoarse']
+  const passes = [
+    'pagedShadow.render',
+    'pagedShadow.resetPageTable',
+    'pagedShadow.initPageRects',
+    'pagedShadow.markCoarse',
+  ]
   // The raster's seven; the marking's clears (every map's tables, the suns' receiver cover), rects
   // and coarse pages.
   assert.ok(only(run[0].groups, passes).length >= 7 + 4, 'the first frame makes them')
@@ -54,7 +59,12 @@ test('the same moved boxes every frame make their invalidation groups once a fra
 test('a still scene, its lights settled, writes none of the uploads of these passes', async () => {
   const run = await still()
   const uploads = [
-    ...['pagedShadow.nextMaps', 'pagedShadow.perPageIds', 'pagedShadow.marking.params', 'pagedShadow.marking.perPage'],
+    ...[
+      'pagedShadow.nextMaps',
+      'pagedShadow.perPageIds',
+      'pagedShadow.marking.params',
+      'pagedShadow.marking.perPage',
+    ],
     // Both frame sets' projection records.
     ...['pagedShadow.projectionData0', 'pagedShadow.projectionData1'],
     // The raster's parameters: its views the GPU lists (`render/renderViewsWgsl.ts`), no upload.

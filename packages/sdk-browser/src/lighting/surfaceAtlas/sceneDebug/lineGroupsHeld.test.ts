@@ -25,18 +25,18 @@ function kit() {
     })
   const view = () =>
     gpu.device
-      .createTexture({ size: [4, 4], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING })
+      .createTexture({
+        size: [4, 4],
+        format: 'rgba16float',
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+      })
       .createView()
   return { gpu, buffer, view }
 }
 
 /** Runs `image` until its kernel compiled and bound a group, then twice more: the groups made by
  *  those two, and by one more after `move`. */
-async function groupsMade(
-  gpu: ReturnType<typeof fakeDevice>,
-  image: () => void,
-  move: () => void,
-) {
+async function groupsMade(gpu: ReturnType<typeof fakeDevice>, image: () => void, move: () => void) {
   for (let turn = 0; turn < 100 && gpu.bindGroups.length === 0; turn++) {
     image()
     await new Promise((resolve) => setImmediate(resolve))
@@ -55,7 +55,11 @@ test("the lines' finishing kernel binds one group for the lines' life", async ()
   const { gpu } = kit()
   const lines = createGpuLines(gpu.device, 4)
   const encoder = gpu.device.createCommandEncoder()
-  const made = await groupsMade(gpu, () => lines.end(encoder), () => {})
+  const made = await groupsMade(
+    gpu,
+    () => lines.end(encoder),
+    () => {},
+  )
   assert.deepEqual(made, { kept: 0, moved: 0 })
   lines.dispose()
 })
@@ -103,7 +107,7 @@ test("the probes' placement keeps its group while the records stand, one more wh
   lines.dispose()
 })
 
-test("the material read under the cursor keeps its group while the surfaces stand, one more where one moved", async () => {
+test('the material read under the cursor keeps its group while the surfaces stand, one more where one moved', async () => {
   const { gpu, view } = kit()
   const encoder = gpu.device.createCommandEncoder()
   const surfaceViews = [view(), view(), view(), view()]

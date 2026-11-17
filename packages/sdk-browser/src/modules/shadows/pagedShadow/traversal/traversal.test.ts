@@ -63,7 +63,10 @@ test('a shadow view’s descent keeps every node a cluster under it could be dra
   const cull = shaderRun<{
     pagedShadowRenderEdgeScale(...a: unknown[]): number
     pagedShadowRenderErrorShows(...a: unknown[]): boolean
-  }>(CULL, ['pagedShadowRenderEdgeScale', 'pagedShadowRenderErrorShows'], { ...C, params: { threshold } })
+  }>(CULL, ['pagedShadowRenderEdgeScale', 'pagedShadowRenderErrorShows'], {
+    ...C,
+    params: { threshold },
+  })
   let shown = 0
   for (const viewToClip of [perspective, ortho]) {
     const isOrtho = viewToClip[3][3] >= 1
@@ -189,7 +192,11 @@ test('the descent’s groups are made once, its paged shadow map group once a fr
   }
   const made = (label: string) => fake.bindGroups.filter((g) => g.label === label).length
   assert.deepEqual(
-    ['pagedShadow.descent.culling', 'pagedShadow.descent.arm', 'pagedShadow.descent.pagedShadow'].map(made),
+    [
+      'pagedShadow.descent.culling',
+      'pagedShadow.descent.arm',
+      'pagedShadow.descent.pagedShadow',
+    ].map(made),
     [1, 1, 2],
   )
 })

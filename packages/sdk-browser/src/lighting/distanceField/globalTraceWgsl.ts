@@ -159,11 +159,7 @@ export function worldFieldTraceWgsl(
 ) {
   return wgslBlock(
     `WORLD_FIELD_TRACE_WGSL ${group}, ${first}, ${filterableMip}${near ? ', near' : ''}`,
-    [
-      worldFieldReadWgsl(group, first, filterableMip),
-      interleavedGradientNoise,
-      segmentBoxSpan,
-    ],
+    [worldFieldReadWgsl(group, first, filterableMip), interleavedGradientNoise, segmentBoxSpan],
     gdfTraceText(near),
   )
 }

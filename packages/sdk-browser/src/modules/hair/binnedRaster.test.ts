@@ -24,7 +24,7 @@ const settings = (over: Partial<typeof HAIR_RASTER_DEFAULTS>) => ({
   ...over,
 })
 
-test("the defaults bin the segments into tiles", () => {
+test('the defaults bin the segments into tiles', () => {
   assert.deepEqual(HAIR_RASTER_DEFAULTS, {
     naive: false,
     tileCompaction: false,

@@ -115,7 +115,10 @@ test('a clipmap that keeps no page cuts its depth range from the near side of th
   const record = clipmap.cacheEntry.mapCaches[0].projectionData
   assert.deepEqual(record.dynamicDepthCullRange, [0, FLOAT32_MAX], 'the range is the matrix’s own')
   assert.ok(clipmap.cacheEntry.isUncached && record.flags & PAGED_SHADOW_MAP_UNCACHED, 'uncached')
-  assert.ok(!renderedFrames(new PagedShadowCacheManager(), 3).cacheEntry.isUncached, 'otherwise cached')
+  assert.ok(
+    !renderedFrames(new PagedShadowCacheManager(), 3).cacheEntry.isUncached,
+    'otherwise cached',
+  )
   const loose = renderedFrames(
     new PagedShadowCacheManager(),
     3,
@@ -142,7 +145,9 @@ test('a first-person clipmap keeps no page and cuts its depth range tightly, bes
 
 test('a sun’s clipmap draws for the receivers’ cover unless the setting turns it off, which draws its pages again and cuts no depth range', () => {
   const covered = (clipmap: PagedShadowClipmap) =>
-    clipmap.cacheEntry.mapCaches.map((map) => !!(map.projectionData.flags & PAGED_SHADOW_MAP_COVERAGE))
+    clipmap.cacheEntry.mapCaches.map(
+      (map) => !!(map.projectionData.flags & PAGED_SHADOW_MAP_COVERAGE),
+    )
   const on = renderedFrames(new PagedShadowCacheManager(), 3)
   assert.ok(on.cacheEntry.useCover && covered(on).every(Boolean), 'by default')
   const near = on.cacheEntry.mapCaches[0].projectionData.dynamicDepthCullRange[0]
@@ -178,7 +183,12 @@ const localSpot = {
 test('a local light draws for the receivers’ cover only where the setting asks it, and is drawn again when that changes', () => {
   const cache = new PagedShadowCacheManager()
   const covers = (changes: Parameters<typeof mapsOf>[0]) => {
-    const entry = addPagedShadowLocalLightShadow(cache, localSpot, localViews, mapsOf(changes)).cacheEntry
+    const entry = addPagedShadowLocalLightShadow(
+      cache,
+      localSpot,
+      localViews,
+      mapsOf(changes),
+    ).cacheEntry
     entry.markRendered(cache.frameStamp)
     return [entry.useCover, !!(entry.mapCaches[0].projectionData.flags & PAGED_SHADOW_MAP_COVERAGE)]
   }

@@ -15,17 +15,22 @@ import {
   pagedShadowDefaultProjectionData,
   writePagedShadowProjectionData,
 } from './projectionData.ts'
-import { PAGED_SHADOW_PROJECTION_DATA_WGSL, PAGED_SHADOW_PROJECTION_RECORD_WGSL } from './projectionDataWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_DATA_WGSL,
+  PAGED_SHADOW_PROJECTION_RECORD_WGSL,
+} from './projectionDataWgsl.ts'
 import { wgslStructLayout } from '../wgslStructLayout.fixture.ts'
 
 /** Three flags apart from each other (bits 0, 2 and 4), so a word written shifted or merged shows. */
-const FLAGS = PAGED_SHADOW_MAP_UNCACHED | PAGED_SHADOW_MAP_COARSE | PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC
+const FLAGS =
+  PAGED_SHADOW_MAP_UNCACHED | PAGED_SHADOW_MAP_COARSE | PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC
 
 /** A matrix whose every float says where it is: `base + index`. */
 const counting = (base: number) => Float64Array.from({ length: 16 }, (_, k) => base + k)
 
 /** The byte offset of each field of `PagedShadowProjectionRecord`, and its size, by WGSL's layout rules. */
-const rawOffsets = () => wgslStructLayout(PAGED_SHADOW_PROJECTION_DATA_WGSL, 'PagedShadowProjectionRecord')
+const rawOffsets = () =>
+  wgslStructLayout(PAGED_SHADOW_PROJECTION_DATA_WGSL, 'PagedShadowProjectionRecord')
 
 test('a record is the shader struct: its size', () => {
   assert.equal(PAGED_SHADOW_PROJECTION_RECORD_BYTES, rawOffsets().size)

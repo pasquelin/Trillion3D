@@ -48,8 +48,7 @@ test('the voxelisation of objects whose graph reads a texture writes each image 
     atlas: () => atlas,
   }
   const buffers = createVoxelBuffers(device)
-  const write = () =>
-    buffers.write(store, camera, settings as never, medium as never, maps, clocks)
+  const write = () => buffers.write(store, camera, settings as never, medium as never, maps, clocks)
   assert.equal(write(), 2, 'both objects reach the volume')
   assert.ok(buffers.graphs?.textured, 'their graph read through the atlas')
   assert.equal(warmed, 2, 'the texture each graph reads warmed')

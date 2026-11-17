@@ -272,6 +272,11 @@ test('before the first frame every metric key is there: the totals zero, every m
   assert.ok(Object.isFrozen(NOT_DRAWN))
   for (const [key, value] of Object.entries(NOT_DRAWN))
     assert.equal(value, zero.has(key) ? 0 : null, key)
-  for (const key of ['displayRefreshMs', 'gpuPassMs', 'shadowPagedMapLights', 'textureResidentBytes'])
+  for (const key of [
+    'displayRefreshMs',
+    'gpuPassMs',
+    'shadowPagedMapLights',
+    'textureResidentBytes',
+  ])
     assert.ok(Object.hasOwn(NOT_DRAWN, key), `${key} held before any frame`)
 })

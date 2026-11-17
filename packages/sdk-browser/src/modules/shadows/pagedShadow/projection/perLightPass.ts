@@ -14,7 +14,10 @@
  * With the one-pass projection and `clusteredDeferredShading` false the lights are the same list with no mask of their own: the one-pass
  * projection projects them, and each light's draw reads its lane of the packed mask (`mask` absent, nothing to encode).
  */
-import { pagedShadowPerFrameSet, type PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { PAGED_SHADOW_PROJECTION_GROUP_SIZE } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { compiledOrSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
@@ -135,7 +138,11 @@ class PerLightFrame implements PerLightLights {
   }
 
   /** Fills the records of the lights of `inputs` that reach a pixel; the lights that do not are left out. */
-  begin(inputs: PerLightInputs, state: ReturnType<typeof pagedShadowPerLightState>, strideWords: number) {
+  begin(
+    inputs: PerLightInputs,
+    state: ReturnType<typeof pagedShadowPerLightState>,
+    strideWords: number,
+  ) {
     const { frame, ranks, mask } = inputs
     const { camera, lights } = frame
     const { ints } = state
@@ -207,7 +214,10 @@ class PerLightFrame implements PerLightLights {
     extras.perLight = this.records
     extras.hairShadow = hairShadow
     const compute = encoder.beginComputePass(PROJECT)
-    compute.setBindGroup(0, pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout))
+    compute.setBindGroup(
+      0,
+      pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
+    )
     compute.setPipeline(projection)
     compute.setBindGroup(
       1,

@@ -32,7 +32,10 @@ import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { TILE_WGSL, PAGED_SHADOW_FOLD_RASTER_MARKS_WGSL } from '../poolPagesWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 
 /** Levels the pyramid holds: 0 to 6. */
@@ -64,7 +67,9 @@ export const PYRAMID_BUILD_SPECS: readonly PagedShadowBindingSpec[] = [
   { resource: 'poolPageInfo', binding: 1 },
   { resource: 'pagePool', binding: 2 },
 ]
-export const PYRAMID_TOP_SPECS: readonly PagedShadowBindingSpec[] = [{ resource: 'uniforms', binding: 0 }]
+export const PYRAMID_TOP_SPECS: readonly PagedShadowBindingSpec[] = [
+  { resource: 'uniforms', binding: 0 },
+]
 
 /** The place of a thread in a 16x16 tile of 2x2 texels: the bits of
  *  its index dealt to x and y so that each halving reads banks of four. */
@@ -226,7 +231,10 @@ fn pagedShadowBuildPyramid(@builtin(local_invocation_index) lane:u32,@builtin(wo
  * The tile kernel: group 1 = 0 the listed pages, 1 on the levels 0 to `tileLevels` - 1 (storage, one
  * level each; `pyramidTileLevels`). Dispatch (16, pages, 1), indirect.
  */
-export const pagedShadowBuildPyramidWgsl = (layout: PagedShadowLayout, tileLevels = PYRAMID_TILE_LEVELS) =>
+export const pagedShadowBuildPyramidWgsl = (
+  layout: PagedShadowLayout,
+  tileLevels = PYRAMID_TILE_LEVELS,
+) =>
   wgslProgram(
     /* wgsl */ `
 ${pyramidTileHelpersText(tileLevels)}${pyramidTileKernelText(tileLevels)}
@@ -282,7 +290,10 @@ fn pagedShadowPyramidTopSecond(page:vec2u,local:vec2u,layer:u32){
  * levels past it (storage), 4 to 6 after the four levels of the tile kernel and 5 and 6 after its five
  * (`tileLevels`, `pyramidTileLevels`). Dispatch (pages, 1, 1), indirect.
  */
-export const pagedShadowBuildPyramidTopWgsl = (layout: PagedShadowLayout, tileLevels = PYRAMID_TILE_LEVELS) => {
+export const pagedShadowBuildPyramidTopWgsl = (
+  layout: PagedShadowLayout,
+  tileLevels = PYRAMID_TILE_LEVELS,
+) => {
   const fromLevel4 = tileLevels > PYRAMID_TILE_LEVELS
   return wgslProgram(
     /* wgsl */ `
@@ -313,6 +324,10 @@ fn pagedShadowBuildPyramidTop(@builtin(local_invocation_id) local:vec3u,@builtin
  }
 }
 `,
-    [PAGED_SHADOW_CONSTANTS_WGSL, pagedShadowBindingsWgsl(0, PYRAMID_TOP_SPECS, layout), PAGED_SHADOW_PAGE_ADDRESS_WGSL],
+    [
+      PAGED_SHADOW_CONSTANTS_WGSL,
+      pagedShadowBindingsWgsl(0, PYRAMID_TOP_SPECS, layout),
+      PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+    ],
   )
 }

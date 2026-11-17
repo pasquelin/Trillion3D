@@ -54,7 +54,13 @@ test('the occlusion pyramid of a page holds the farthest depth under each texel,
     levels.clear()
     const shared = new Array(256).fill(0)
     const scope = {
-      pagedShadow: { poolPages: 256, poolRowShift: 7, poolRowMask: 127, staticSlice: 1, hzbStaticLayer: 0 },
+      pagedShadow: {
+        poolPages: 256,
+        poolRowShift: 7,
+        poolRowMask: 127,
+        staticSlice: 1,
+        hzbStaticLayer: 0,
+      },
       pagedShadowPoolPageInfo: Array.from({ length: 256 }, () => ({
         flags: viewUncached ? C.PAGED_SHADOW_META_VIEW_UNCACHED : 0,
       })),
@@ -72,11 +78,18 @@ test('the occlusion pyramid of a page holds the farthest depth under each texel,
       pagedShadowPyramidHalve(level: number, t: object, lane: number, layer: number): void
     }>(
       pagedShadowBuildPyramidWgsl(LAYOUT, tileLevels),
-      ['pagedShadowPyramidTileOf', 'pagedShadowPyramidGather', 'pagedShadowPyramidFirst', 'pagedShadowPyramidHalve'],
+      [
+        'pagedShadowPyramidTileOf',
+        'pagedShadowPyramidGather',
+        'pagedShadowPyramidFirst',
+        'pagedShadowPyramidHalve',
+      ],
       scope,
     )
     for (let group = 0; group < 16; group++) {
-      const tiles = Array.from({ length: 256 }, (_, lane) => tile.pagedShadowPyramidTileOf(group, lane))
+      const tiles = Array.from({ length: 256 }, (_, lane) =>
+        tile.pagedShadowPyramidTileOf(group, lane),
+      )
       tiles.forEach((t, lane) => {
         const { texel, slice } = t as { texel: number[]; slice: number }
         tile.pagedShadowPyramidFirst(t, lane, 0, tile.pagedShadowPyramidGather(texel, slice))
@@ -152,7 +165,14 @@ test('the pyramid rebuilds the pages drawn since its last build, each its 16 til
     marks[3] = 1
     marks[pages + 4] = 1
     marks[pages + 5] = 1
-    const info = [W, W, W, W | C.PAGED_SHADOW_META_VIEW_UNCACHED, W | C.PAGED_SHADOW_META_UNSEEN, 0].map((flags) => ({
+    const info = [
+      W,
+      W,
+      W,
+      W | C.PAGED_SHADOW_META_VIEW_UNCACHED,
+      W | C.PAGED_SHADOW_META_UNSEEN,
+      0,
+    ].map((flags) => ({
       flags,
     }))
     const args = [16, 0, 1, 0, 0, 1, 1, 0],
@@ -174,7 +194,11 @@ test('the pyramid rebuilds the pages drawn since its last build, each its 16 til
       marks.every((m) => m === 0),
       'the marks cleared',
     )
-    assert.equal(info[1].flags & C.PAGED_SHADOW_META_STATIC_DRAWN, C.PAGED_SHADOW_META_STATIC_DRAWN, 'folded')
+    assert.equal(
+      info[1].flags & C.PAGED_SHADOW_META_STATIC_DRAWN,
+      C.PAGED_SHADOW_META_STATIC_DRAWN,
+      'folded',
+    )
     return { listed, args }
   }
   assert.deepEqual(run(0), { listed: [1, 3], args: [16, 2, 1, 0, 2, 1, 1, 0] })
@@ -197,9 +221,14 @@ test('the frame’s later build lists only the pages drawn since its first, each
     second = { static: [1, 2], dynamic: [3, 4] }
   const builds = (fullUpdate: number, hzbStaticLayer = 0) => {
     const marks = new Array(PAGED_SHADOW_DIRTY_SLICES * pages).fill(0)
-    const info = [W, W, W, W | C.PAGED_SHADOW_META_VIEW_UNCACHED, W, W | C.PAGED_SHADOW_META_STATIC_DRAWN].map(
-      (flags) => ({ flags }),
-    )
+    const info = [
+      W,
+      W,
+      W,
+      W | C.PAGED_SHADOW_META_VIEW_UNCACHED,
+      W,
+      W | C.PAGED_SHADOW_META_STATIC_DRAWN,
+    ].map((flags) => ({ flags }))
     const listed: number[] = [],
       init = [16, 0, 1, 0, 0, 1, 1, 0],
       args = [...init]

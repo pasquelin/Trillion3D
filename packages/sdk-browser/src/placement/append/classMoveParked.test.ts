@@ -63,7 +63,11 @@ test('the last item the pass drew moved out of blend turns the pass off, and the
   rt.blendState.runCount = 2
   assert.equal(writeMode(rt, [surface], 'opaque'), undefined, 'moved back, in the write')
   assert.equal(drawnBlendItems(rt.blendState), 0, 'no item drawn: no image prepares the pass')
-  assert.equal(rt.blendState.runCount, 0, 'no run left for the water nor the translucent light volume')
+  assert.equal(
+    rt.blendState.runCount,
+    0,
+    'no run left for the water nor the translucent light volume',
+  )
   assert.equal(writeMode(rt, [surface], 'blend', 0.5), undefined, 'blended again, in the write')
   assert.equal(drawnBlendItems(rt.blendState), 1, 'its item drawn again: the pass prepared again')
   assert.equal(rt.blendState.retiredItems, 0, 'none of its items retired')

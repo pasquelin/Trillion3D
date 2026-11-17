@@ -87,7 +87,8 @@ function holdingTwins(world: World) {
 
 /** The imprint raster passes `world`'s device was handed so far. */
 const rasters = (world: World) =>
-  world.gpu.computePasses.filter(({ label }) => label === 'Trillion3D imprint capture raster').length
+  world.gpu.computePasses.filter(({ label }) => label === 'Trillion3D imprint capture raster')
+    .length
 
 test("the capture of the first mesh's imprints draws nothing while the twins it shades them with compile, no image held, and draws once they landed", async (t) => {
   const world = engineWorld(t, undefined, { ...BACKEND, asyncPipelines: true })

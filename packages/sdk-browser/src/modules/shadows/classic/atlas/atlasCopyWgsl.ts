@@ -20,7 +20,10 @@ import {
   PAGED_SHADOW_TABLE_ORIGIN_WGSL,
 } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowBindingsWgsl,
+  type PagedShadowBindingSpec,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { atlasTileWgsl } from './atlasTileWgsl.ts'
 
 /** The groups of a copy: the atlas buffer at `ATLAS_COPY_ATLAS_BINDING`, the paged shadow map tables at group 0 and the depth texture (out) at group 1. */
@@ -30,7 +33,9 @@ const ATLAS_COPY_THREADS = 64
 export const ATLAS_COPY_GROUPS_ACROSS = 64
 
 /** The paged shadow map tables a copy reads (and in the out, the pool it joins to). */
-export const atlasCopySpecs = (poolAccess: 'read' | 'atomic'): readonly PagedShadowBindingSpec[] => [
+export const atlasCopySpecs = (
+  poolAccess: 'read' | 'atomic',
+): readonly PagedShadowBindingSpec[] => [
   { resource: 'uniforms', binding: 1 },
   { resource: 'projectionData', binding: 2 },
   { resource: 'pageTable', binding: 3 },

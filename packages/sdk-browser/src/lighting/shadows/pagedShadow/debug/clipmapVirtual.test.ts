@@ -6,7 +6,11 @@ import { clipmapVirtualSpaceWgsl } from './clipmapVirtual.ts'
 const code = clipmapVirtualSpaceWgsl(pagedShadowLayout({ fullMapCapacity: 0, coverMode: 'none' }))
 
 test('the view reads the maps’ records, the page table and the allocated rects, and draws two fragment stages', () => {
-  for (const name of ['pagedShadowProjectionData', 'pagedShadowMappedRects', 'pagedShadowPageTableLoad'])
+  for (const name of [
+    'pagedShadowProjectionData',
+    'pagedShadowMappedRects',
+    'pagedShadowPageTableLoad',
+  ])
     assert.match(code, new RegExp(name))
   assert.match(code, /fn fsClipmapDesaturate\(/)
   assert.match(code, /fn fsClipmapVirtualSpace\(/)

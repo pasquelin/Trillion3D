@@ -27,7 +27,12 @@ export const PAGED_SHADOW_PAGE_MARKS_GATHER_WGSL = wgslBlock(
   'PAGED_SHADOW_PAGE_MARKS_GATHER_WGSL',
   [
     PAGED_SHADOW_PAGE_ADDRESS_WGSL,
-    gatherWgsl('pagedShadowGatherPageMarks', 'pagedShadowPageMarkInBounds', 'pagedShadowPageMarksLoad', 'pagedShadowPageMarkIndex'),
+    gatherWgsl(
+      'pagedShadowGatherPageMarks',
+      'pagedShadowPageMarkInBounds',
+      'pagedShadowPageMarksLoad',
+      'pagedShadowPageMarkIndex',
+    ),
   ],
   `fn pagedShadowPageMarkWord(o:PagedShadowTableCell)->u32{return pagedShadowPageMarksLoad(pagedShadowPageMarkIndex(o.tableXY,0u));}
 `,

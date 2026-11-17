@@ -146,7 +146,11 @@ export async function encodeLights(
     limits: { maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 27, ...limits },
   })
   const { device } = fake
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const raster = recordingRaster(device, 20_000)
   const frame = { device, lights, lightCount: lights.length },
     drawn = { ...raster.scene, ...scene }

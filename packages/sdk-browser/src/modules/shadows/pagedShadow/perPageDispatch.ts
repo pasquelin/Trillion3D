@@ -95,7 +95,10 @@ export class PagedShadowPerPageDispatcher {
   /** This frame's `all` bins and, where the dispatcher holds a second set, its directional-only ones
    *  (ids already in `res.perPageIds`); the slots that changed go up by queue write, before this
    *  frame's submit (`writeChangedSlots`). */
-  setBins(bins: readonly PagedShadowPerPageBin[], directionalBins: readonly PagedShadowPerPageBin[] = []) {
+  setBins(
+    bins: readonly PagedShadowPerPageBin[],
+    directionalBins: readonly PagedShadowPerPageBin[] = [],
+  ) {
     const { args, slots } = this
     // A bin this frame does not have holds zeros; the padding is never compared.
     pagedShadowWritePerPageSlots(args, slots, [bins, directionalBins])

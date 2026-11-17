@@ -33,7 +33,11 @@ test('every cluster of a placement whose offset invalidates its shadows is drawn
   assert.equal(layerOf(always, 100, 101), 'dynamic', 'a surface that always evaluates it')
   const bare = C.PAGED_SHADOW_RENDER_CAND_PLACEMENT_ALWAYS
   assert.equal(layerOf(bare, 100, 101), 'static', 'the always bit alone')
-  assert.equal(layerOf(C.PAGED_SHADOW_RENDER_CAND_DYNAMIC, 0, 0), 'dynamic', 'a placement that moves')
+  assert.equal(
+    layerOf(C.PAGED_SHADOW_RENDER_CAND_DYNAMIC, 0, 0),
+    'dynamic',
+    'a placement that moves',
+  )
 })
 
 // The map's dynamic depth range cuts the casters that move: one whose far end (the box's highest
@@ -70,7 +74,11 @@ test('the cull tests the caster’s oriented box: a thin turned box off the frus
     pagedShadowCasterBoxInView(...a: unknown[]): { inMapView: boolean }
     pagedShadowBoxCullPoint(...a: unknown[]): number[]
     pagedShadowBoxInView(...a: unknown[]): { inMapView: boolean }
-  }>(CULL, ['pagedShadowCasterBoxInView', 'pagedShadowBoxCullPoint', 'pagedShadowBoxInView'], wgslConstants(CULL))
+  }>(
+    CULL,
+    ['pagedShadowCasterBoxInView', 'pagedShadowBoxCullPoint', 'pagedShadowBoxInView'],
+    wgslConstants(CULL),
+  )
   // Half axes in the world: 50 along the box's length (the map's x), 0.5 across it, 0.5 in z.
   const along = 50 * c,
     across = 0.5 * c

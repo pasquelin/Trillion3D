@@ -36,31 +36,33 @@ function walks(b: number, count: number, xs: number) {
     PAGED_SHADOW_PER_PAGE_BIN_COUNT,
     PAGED_SHADOW_PER_PAGE_BIN_WORDS,
   )
-  const bins = Array.from({ length: PAGED_SHADOW_PER_PAGE_BIN_COUNT }, () => ({ offset: 0, count: 0 }))
+  const bins = Array.from({ length: PAGED_SHADOW_PER_PAGE_BIN_COUNT }, () => ({
+    offset: 0,
+    count: 0,
+  }))
   bins[b] = { offset: idStart, count }
   const params = new Uint32Array(slots.bytes / 4)
   pagedShadowWritePerPageSlots(params, slots, [bins])
   const at = b * slots.strideWords
   const slot = params.subarray(at, at + PAGED_SHADOW_PER_PAGE_BIN_WORDS)
   const [idStartWord, idCount, gridWidth, threadPerId] = slot
-  const { pagedShadowMapWalkOf } = shaderRun<{ pagedShadowMapWalkOf: (id: number[], n: number[]) => Walk }>(
-    PAGED_SHADOW_PER_PAGE_DISPATCH_WGSL,
-    ['pagedShadowMapWalkOf', 'flatIndex'],
-    {
-      pagedShadowPerPage: { idStart: idStartWord, idCount, gridWidth, threadPerId },
-      pagedShadowPerPageIds: Array.from({ length: idStart + count }, (_, i) => i - idStart),
-      pagedShadowHandleFromId: (id: number) => ({ id }),
-      pagedShadowHandleInvalid: () => ({ id: -1 }),
-      // Every map's projection: its mips from the finest, a local light's whole chain.
-      pagedShadowProjectionData: new Proxy({}, { get: () => ({ finestMip: 0, lightKind: 1 }) }),
-      PAGED_SHADOW_MIPS: 8,
-    },
-  )
+  const { pagedShadowMapWalkOf } = shaderRun<{
+    pagedShadowMapWalkOf: (id: number[], n: number[]) => Walk
+  }>(PAGED_SHADOW_PER_PAGE_DISPATCH_WGSL, ['pagedShadowMapWalkOf', 'flatIndex'], {
+    pagedShadowPerPage: { idStart: idStartWord, idCount, gridWidth, threadPerId },
+    pagedShadowPerPageIds: Array.from({ length: idStart + count }, (_, i) => i - idStart),
+    pagedShadowHandleFromId: (id: number) => ({ id }),
+    pagedShadowHandleInvalid: () => ({ id: -1 }),
+    // Every map's projection: its mips from the finest, a local light's whole chain.
+    pagedShadowProjectionData: new Proxy({}, { get: () => ({ finestMip: 0, lightKind: 1 }) }),
+    PAGED_SHADOW_MIPS: 8,
+  })
   const n = grid(b, count),
     out: { id: number[]; walk: Walk }[] = []
   for (let z = 0; z < n[2]; z++)
     for (let y = 0; y < n[1] * PAGED_SHADOW_PER_PAGE_GROUP_XY; y++)
-      for (let x = 0; x < xs; x++) out.push({ id: [x, y, z], walk: pagedShadowMapWalkOf([x, y, z], n) })
+      for (let x = 0; x < xs; x++)
+        out.push({ id: [x, y, z], walk: pagedShadowMapWalkOf([x, y, z], n) })
   return { out, gridWidth }
 }
 

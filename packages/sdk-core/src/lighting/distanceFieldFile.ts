@@ -174,10 +174,7 @@ function readMip(
  * file is read by `parts`, `bytes` are its head and records alone: no mip holds its table or
  * bricks, each reads them (`DistanceFieldMip.read`) when asked.
  */
-export function parseDistanceFields(
-  bytes: Uint8Array,
-  parts?: DistanceFieldParts,
-): MeshField[] {
+export function parseDistanceFields(bytes: Uint8Array, parts?: DistanceFieldParts): MeshField[] {
   const version = checkSidecarHead(bytes, {
     magic: DISTANCE_FIELD_MAGIC,
     version: DISTANCE_FIELD_VERSIONS,

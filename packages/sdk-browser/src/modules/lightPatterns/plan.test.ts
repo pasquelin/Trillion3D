@@ -22,8 +22,7 @@ test('lamps whose distances cross under a limit keep their cells, entries, table
   // Lamps a, b and c along the axis at 1, 2 and 10, each its own material; three entries, entry 0 among them: two lamps granted.
   const { store, materialOf, entries } = lampsAlong([1, 2, 10])
   const planner = createLightPatternPlanner()
-  const plan = (x: number) =>
-    planLightPatterns(planner, store, AT, 3, [x, 0, 0], false, materialOf)
+  const plan = (x: number) => planLightPatterns(planner, store, AT, 3, [x, 0, 0], false, materialOf)
   const first = plan(0)
   assert.equal(first.skipped, 1, 'a limit leaves c out')
   assert.deepEqual(cellsOf(first), { a: 0, b: 1 })

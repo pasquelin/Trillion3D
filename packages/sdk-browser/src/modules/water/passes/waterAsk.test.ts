@@ -10,7 +10,11 @@ import {
   directLightResources,
   heldDirectLightResources,
 } from '../../../frame/prepare/contractLight.ts'
-import { cutsIn, withoutContactSet, type ContractKey } from '../../../lighting/deferred/contractCuts.ts'
+import {
+  cutsIn,
+  withoutContactSet,
+  type ContractKey,
+} from '../../../lighting/deferred/contractCuts.ts'
 import { loadWaterCode } from '../kit.fixture.ts'
 import { waterSession } from '../waterSession.fixture.ts'
 

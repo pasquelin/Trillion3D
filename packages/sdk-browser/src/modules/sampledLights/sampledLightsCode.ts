@@ -28,11 +28,7 @@ import { encodeSampledHair, sampledHairReady } from './hairFrame.ts'
 import { findRecord, releaseSampledLightsView } from './release.ts'
 import { lendSampledLights, letGoEarlySamples } from './sampledOutputs.ts'
 import { releaseSampledLights } from './stop.ts'
-import {
-  encodeSampledVolume,
-  sampleTranslucencyCells,
-  volumeFrameInputsOf,
-} from './volumeFrame.ts'
+import { encodeSampledVolume, sampleTranslucencyCells, volumeFrameInputsOf } from './volumeFrame.ts'
 
 /** The fog's volume of the image sampled before the fog is built (`encodeSampledVolume`), over the
  *  medium the image's pre-light step resolved (`imageFogMedium`) and what the frame gives it of the

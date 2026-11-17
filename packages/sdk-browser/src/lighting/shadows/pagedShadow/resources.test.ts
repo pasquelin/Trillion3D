@@ -131,13 +131,18 @@ test('destroy frees every buffer once, the shared ones included, and the occlusi
 })
 
 test("a swap exchanges the doubled members and keeps the shared ones; prev binds last frame's", () => {
-  const res = createPagedShadowResources(deviceFor().device, { coverMode: 'suns', fullMapCapacity: 127 })
+  const res = createPagedShadowResources(deviceFor().device, {
+    coverMode: 'suns',
+    fullMapCapacity: 127,
+  })
   const [a, b] = res.frames
   res.swapFrames()
   assert.equal(res.current, b)
   assert.equal(res.prev, a)
   const bound = (specs: PagedShadowBindingSpec[]) =>
-    pagedShadowBindGroupEntries(res, specs).map(({ resource }) => (resource as GPUBufferBinding).buffer)
+    pagedShadowBindGroupEntries(res, specs).map(
+      ({ resource }) => (resource as GPUBufferBinding).buffer,
+    )
   assert.deepEqual(
     bound([
       { resource: 'pageRequests', binding: 0, prev: true },

@@ -3,7 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { packGridParams } from '../voxelGrid/gridPack.ts'
 import { VG_GRID_PARAMS_BYTES } from '../voxelGrid/gridEvalWgsl.ts'
-import { adaptiveVolumeShadowRenderProgram, ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES } from './renderVolumetricShadowMapWgsl.ts'
+import {
+  adaptiveVolumeShadowRenderProgram,
+  ADAPTIVE_VOLUME_SHADOW_RENDER_PARAMS_BYTES,
+} from './renderVolumetricShadowMapWgsl.ts'
 import {
   orthographicShadowToWorld,
   perspectiveShadowToWorld,
@@ -113,5 +116,8 @@ test('the render kernel binds the grids, the lists, the debug strip and the nois
   // A ray that meets no grid is one sample at distance 0; a march ends with the transmittance of its end, as a luminance.
   assert.match(text, /adaptiveVolumeShadowSample\(0\.0,luminance\(transmittance\)\)/)
   assert.match(text, /adaptiveVolumeShadowSample\(measured\+hitT,luminance\(transmittance\)\)/)
-  assert.match(adaptiveVolumeShadowRenderProgram('rgba32float'), /texture_storage_2d<rgba32float,write>/)
+  assert.match(
+    adaptiveVolumeShadowRenderProgram('rgba32float'),
+    /texture_storage_2d<rgba32float,write>/,
+  )
 })

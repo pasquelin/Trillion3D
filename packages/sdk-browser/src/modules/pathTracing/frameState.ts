@@ -11,7 +11,12 @@ import type { PathTracingGpu } from './gpuState.ts'
 import { pathTracingRefused, releasePathTracingRays } from './ownRays.ts'
 import { hasRayTracing } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import type { PathTracingCounters, PathTracingInputs, PathTracingRun } from './restart.ts'
-import { newFrame, type PathTracingFrame, type PathTracingProgress, type PathTracingSettings } from './framePlan.ts'
+import {
+  newFrame,
+  type PathTracingFrame,
+  type PathTracingProgress,
+  type PathTracingSettings,
+} from './framePlan.ts'
 import type { PathTracingRoom } from './frameAdmit.ts'
 import type { DenoiseNeeds } from './denoiseGpu.ts'
 import { newShownImage, type ShownImage, type TracedPlan } from './frameShown.ts'

@@ -68,7 +68,11 @@ export function askTranslucentBounce(rt: WebgpuPagesRuntime, device: GPUDevice) 
  *  scene's triangles where it can (`translucentBounceHardwareRayTracing`, with the march of the cells on) and the frame holds what the volume needs — a
  *  perspective camera, a grid that fits the device, its four kernels compiled. The lighting then keeps the scene trace for the image (`sceneRaysOf`),
  *  as it does for the view probes and the probe cache. */
-export function translucentBounceTraced(rt: WebgpuPagesRuntime, device: GPUDevice, cam: EngineCamera) {
+export function translucentBounceTraced(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  cam: EngineCamera,
+) {
   const v = translucentBounceSettings(rt)
   if (
     !v.translucentBounceHardwareRayTracing ||
@@ -274,10 +278,14 @@ export function encodeTranslucentBounce(
 ) {
   const { gpu } = rt
   const v = translucentBounceSettings(rt)
-  if (!wanted(rt, v)) return void (gpu.translucentBounce && unpublish(device, gpu.translucentBounce))
+  if (!wanted(rt, v))
+    return void (gpu.translucentBounce && unpublish(device, gpu.translucentBounce))
   const held = (gpu.translucentBounce ??= newGiState(rt))
   // The four kernels are made whole, asked at the frame's entry (`askTranslucentBounce`): none, no pass.
-  const coneFormat = translucentBounceConeFormat(device.features, translucentBounceFormatSetting(rt, v))
+  const coneFormat = translucentBounceConeFormat(
+    device.features,
+    translucentBounceFormatSetting(rt, v),
+  )
   const light = translucencyCacheLight(rt, device, v)
   const kernels = translucentBounceKernels(device, coneFormat, light)
   const probes = gpu.viewProbes

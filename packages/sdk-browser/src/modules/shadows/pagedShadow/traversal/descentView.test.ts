@@ -28,7 +28,10 @@ test('the view of a node is built by the level before its tests, once', () => {
     descentMap: () => 3,
     descentMip: () => 2,
     pagedShadowHandleFromId: (id: number) => ({ id }),
-    pagedShadowProjectionOf: () => (built.records++, { lightViewToClip: 'projection', wpoThreshold: 4 }),
+    pagedShadowProjectionOf: () => (
+      built.records++,
+      { lightViewToClip: 'projection', wpoThreshold: 4 }
+    ),
     pagedShadowDescentGrowth: (_w: number, threshold: number) => threshold / 8,
     pagedShadowDescentBoxOf: (...a: unknown[]) => (
       built.boxes++,
@@ -57,23 +60,21 @@ test('the view of a node is built by the level before its tests, once', () => {
 
 test('the edge scales of a node are projected once for the hooks that ask them', () => {
   let projected = 0
-  const { pagedShadowDescentScales } = shaderRun<{ pagedShadowDescentScales(...a: unknown[]): number[] }>(
-    DESCENT,
-    ['pagedShadowDescentScales'],
-    {
-      ...C,
-      framesStretchBits: () => 0x3f800000,
-      pagedShadowDescentBall: () => [0, 0, 0],
-      pagedShadowRenderEdgeScales: () => (projected++, [2, 3]),
-      descentHeld: {
-        scaled: false,
-        scales: [0, 0],
-        pd: { lightViewToClip: 'projection' },
-        box: { shiftedToClip: 'clip' },
-        lens: {},
-      },
+  const { pagedShadowDescentScales } = shaderRun<{
+    pagedShadowDescentScales(...a: unknown[]): number[]
+  }>(DESCENT, ['pagedShadowDescentScales'], {
+    ...C,
+    framesStretchBits: () => 0x3f800000,
+    pagedShadowDescentBall: () => [0, 0, 0],
+    pagedShadowRenderEdgeScales: () => (projected++, [2, 3]),
+    descentHeld: {
+      scaled: false,
+      scales: [0, 0],
+      pd: { lightViewToClip: 'projection' },
+      box: { shiftedToClip: 'clip' },
+      lens: {},
     },
-  )
+  })
   const node = { sphere: [0, 0, 0, 1] }
   assert.deepEqual(pagedShadowDescentScales(node, 7), [2, 3])
   assert.deepEqual(pagedShadowDescentScales(node, 7), [2, 3])

@@ -9,7 +9,10 @@
  */
 export { DRAW_LIFT_WGSL, atlasTileWgsl } from '../classic/atlas/atlasTileWgsl.ts'
 export { shadowLodScale } from './frame/shadowLodScale.ts'
-export { PAGED_SHADOW_BOX_VIEW_WGSL, PAGED_SHADOW_VIEW_LENS_WGSL } from './invalidation/boxCullWgsl.ts'
+export {
+  PAGED_SHADOW_BOX_VIEW_WGSL,
+  PAGED_SHADOW_VIEW_LENS_WGSL,
+} from './invalidation/boxCullWgsl.ts'
 export { pagedShadowOcclusionEntries } from './occlusion/occlusionPass.ts'
 export { pagedShadowOcclusionHiddenWgsl } from './occlusion/occlusionTestWgsl.ts'
 export { binMarksWgsl } from './render/renderBinWgsl.ts'

@@ -85,8 +85,7 @@ export const createHolds = () => ({
   pinned: new Map<number, number>(),
   letGo: new Map<number, Texture | undefined>(),
   giveBack: undefined as
-    | ((kind: 'color' | 'data', slot: number, texture: Texture | undefined) => void)
-    | undefined,
+    ((kind: 'color' | 'data', slot: number, texture: Texture | undefined) => void) | undefined,
   /** The surfaces whose rows took the values they were held from since the last
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),

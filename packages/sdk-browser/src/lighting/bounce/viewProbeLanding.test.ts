@@ -54,7 +54,10 @@ test('kernels no image waited for, or that land for a device the store no longer
 
 test('the image marks what it drew without, and the view’s store moves the resources when they land', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-  assert.match(read('../../modules/bounce/viewProbes/frame.ts'), /store\.drawnWithout \|\|= !kernels/)
+  assert.match(
+    read('../../modules/bounce/viewProbes/frame.ts'),
+    /store\.drawnWithout \|\|= !kernels/,
+  )
   assert.match(
     read('./screen/storeOf.ts'),
     /rt\.run\.gate\.resourcesChanged\(CAUSE\.viewProbes\)[\s\S]*createViewProbeStore\(\s*\(\) => kernelsLanded\(rt\),/,

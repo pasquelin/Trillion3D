@@ -8,7 +8,11 @@
  */
 import { pagedShadowProjectionSampleWgsl } from '../projection/projectionSampleWgsl.ts'
 import { PAGED_SHADOW_UNIT_PER_CM } from '../constants.ts'
-import { PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL, PAGED_SHADOW_STRUCTS_WGSL } from '../pageTableWgsl.ts'
+import {
+  PAGED_SHADOW_HANDLE_WGSL,
+  PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+  PAGED_SHADOW_STRUCTS_WGSL,
+} from '../pageTableWgsl.ts'
 import {
   PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
   PAGED_SHADOW_PROJECTION_DATA_WGSL,

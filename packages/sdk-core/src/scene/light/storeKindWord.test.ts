@@ -78,11 +78,7 @@ test('the kind word’s parts each sit above the one below: the rank, the flags,
     LIGHT_PROFILE_SHIFT + LIGHT_PROFILE_BITS,
     'the undrawn bit sits above the profile',
   )
-  assert.equal(
-    LIGHT_PATTERN_SHIFT,
-    LIGHT_UNDRAWN_SHIFT + 1,
-    'the index sits above the undrawn bit',
-  )
+  assert.equal(LIGHT_PATTERN_SHIFT, LIGHT_UNDRAWN_SHIFT + 1, 'the index sits above the undrawn bit')
   assert.equal(
     LIGHT_PATTERN_SHIFT + LIGHT_PATTERN_BITS,
     LIGHT_PAYLOAD_BITS,
@@ -213,8 +209,7 @@ test('a rectangle that casts, and shadows the fog, carries both flags and counts
 test('a light’s light groups sit stored in the bits of its kind word above the flags, under its shadowed value, and leave its rank and flags as they are', () => {
   const store = createSceneLightStore()
   const word = (id: string) => kindWord(store, id)
-  const channelsOf = (id: string) =>
-    (word(id) >>> LIGHT_CHANNELS_SHIFT) % 2 ** LIGHT_GROUP_COUNT
+  const channelsOf = (id: string) => (word(id) >>> LIGHT_CHANNELS_SHIFT) % 2 ** LIGHT_GROUP_COUNT
   store.add({ ...LIGHT, id: 'default' })
   const second = { channel0: false, channel1: true, channel2: false }
   store.add({ ...LIGHT, id: 'one', lightGroups: second })

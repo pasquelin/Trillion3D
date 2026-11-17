@@ -70,7 +70,7 @@ test("with no device, a view let go destroys its fogs' and its translucent light
   assert.deepEqual([[...disposed].sort(), cubeDestroyed], [PARTS, true])
 })
 
-test("a view let go retires its anti-aliaser, velocity, finishing, effects, post materials and view probes whole, given back to the budget at once", () => {
+test('a view let go retires its anti-aliaser, velocity, finishing, effects, post materials and view probes whole, given back to the budget at once', () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
   const disposed: string[] = []
@@ -102,7 +102,7 @@ test("a view let go retires its anti-aliaser, velocity, finishing, effects, post
   assert.deepEqual([ledger.bytes, ledger.room], [0, 10_000], 'given back once')
 })
 
-test('a view let go retires its exposure meter\'s buffer, destroyed once the image that may name it settled', () => {
+test("a view let go retires its exposure meter's buffer, destroyed once the image that may name it settled", () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 10_000 })
   const gpu = { exposure: createExposureMeter(device, false) }

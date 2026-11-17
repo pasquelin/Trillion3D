@@ -10,7 +10,10 @@
  */
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import { PER_LIGHT_RECORD_AT, recordOffset } from '../shadows/pagedShadow/projection/perLightRecord.ts'
+import {
+  PER_LIGHT_RECORD_AT,
+  recordOffset,
+} from '../shadows/pagedShadow/projection/perLightRecord.ts'
 import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import type { ContractKey } from './contractCuts.ts'
 import { preparedPipeline, type PreparedPipeline } from './fullscreen.ts'

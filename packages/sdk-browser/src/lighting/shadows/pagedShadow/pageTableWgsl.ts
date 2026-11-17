@@ -135,7 +135,12 @@ fn pagedShadowTableEntryOf(h:PagedShadowHandle,level:u32,pageAddress:vec2u)->Pag
 /** Page lookups, through the module's `pagedShadowPageTableLoad(index:u32)->u32` (`pagedShadowBindingsWgsl`). */
 export const PAGED_SHADOW_PAGE_LOOKUP_WGSL = wgslBlock(
   'PAGED_SHADOW_PAGE_LOOKUP_WGSL',
-  [PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL, PAGED_SHADOW_TABLE_ORIGIN_WGSL],
+  [
+    PAGED_SHADOW_CONSTANTS_WGSL,
+    PAGED_SHADOW_HANDLE_WGSL,
+    PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+    PAGED_SHADOW_TABLE_ORIGIN_WGSL,
+  ],
   `
 /** The entry's word, undecoded: what a reader keeps to decode it again. */
 fn pagedShadowTableWord(o:PagedShadowTableCell)->u32{return pagedShadowPageTableLoad(pagedShadowTableIndex(o.tableXY));}

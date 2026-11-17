@@ -670,10 +670,7 @@ function encodeGpuAllocation(
   const { binds } = set
   const current = set.sizes[phase]
   pass.setPipeline(gpu.allocatePageIndex)
-  pass.setBindGroup(
-    0,
-    binds.allocatePageIndex(device, gpu.allocatePageIndex, set, bounds, current),
-  )
+  pass.setBindGroup(0, binds.allocatePageIndex(device, gpu.allocatePageIndex, set, bounds, current))
   pass.dispatchWorkgroups(1)
 
   if (bounds.update.registeredCount > 0) {

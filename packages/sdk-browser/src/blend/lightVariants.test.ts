@@ -162,7 +162,9 @@ test('the translucent layers draw with the program of the frame’s key', async 
       const text = code(blendPipelines.lit(key, true)?.at(0))
       const kinds =
         pagedShadowTraceKindsOf(key) &
-        (TRANSLUCENT_SHADOW_DEFAULT.localShadows ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
+        (TRANSLUCENT_SHADOW_DEFAULT.localShadows
+          ? PAGED_SHADOW_TRACE_KINDS_BOTH
+          : PAGED_SHADOW_TRACE_KINDS_SUN)
       if (kinds) assert.ok(text.includes(`override PAGED_SHADOW_TRACE_KINDS:u32=${kinds}u`), label)
       else assert.ok(!text.includes('override PAGED_SHADOW_TRACE_KINDS'), label)
     }

@@ -58,7 +58,12 @@ function touches(
 }
 
 test("the flag mask test and the overlap of a page rect keep the invalidation's golden bits", () => {
-  const names = ['pagedShadowTouchesMappedPage', 'pagedShadowMarksMatch', 'pagedShadowLevelHoldingRect', 'floorLog2']
+  const names = [
+    'pagedShadowTouchesMappedPage',
+    'pagedShadowMarksMatch',
+    'pagedShadowLevelHoldingRect',
+    'floorLog2',
+  ]
   const is = run(INVALIDATION, [...names, 'pagedShadowRectMarks'])
   const hex = touches(is, 0, (d, digest) => {
     const flags = d.int(0, 1) ? d.int(0, 2 ** 32 - 1) : d.pick([0, 1, 7, 8, 9, 15])
@@ -72,7 +77,12 @@ test("the flag mask test and the overlap of a page rect keep the invalidation's 
 test("the overlap of a pixel rect with valid pages keeps the render cull's golden, receiver cover and all", () => {
   const names = ['pagedShadowTouchesMappedPage', 'pagedShadowMaskRectHits', 'pagedShadowBitRun']
   const shared = ['pagedShadowMarksMatch', 'pagedShadowLevelHoldingRect', 'floorLog2']
-  const is = run(RENDER, [...names, 'pagedShadowTouchesMappedPixels', ...shared, 'pagedShadowRectMarks'])
+  const is = run(RENDER, [
+    ...names,
+    'pagedShadowTouchesMappedPixels',
+    ...shared,
+    'pagedShadowRectMarks',
+  ])
   const hex = touches(
     is,
     10 ** 5,

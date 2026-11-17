@@ -120,7 +120,12 @@ export function reallocAtlasSurface(
   if (mip.spanSize > 0 && mip.locked !== lockPages) relock(cache, mip, lockPages)
   else if (mip.spanSize === 0) makeMip(cache, imprint, imprintIndex, resLevel, mip, lockPages)
   if (cache.allowImprintSharing && lockPages && imprint.sharingId >= 0)
-    cache.sharing.queueAddition(imprint.sharingId, imprintIndex, imprint.minResLevel, imprint.axisXFlipped)
+    cache.sharing.queueAddition(
+      imprint.sharingId,
+      imprintIndex,
+      imprint.minResLevel,
+      imprint.axisXFlipped,
+    )
 }
 
 /** Gives the pool page of a mapped page back, and takes it out of the heaps that name it. */

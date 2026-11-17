@@ -262,7 +262,6 @@ function writeParams(
   writeChanged(device, set.params, params.u, 0, HAIR_SURFACE_PARAM_WORDS)
 }
 
-
 /** The bind group of the pass, kept while the resources it names stay. A volume or deep shadows the frame has not made are stood in for by blank buffers: no light of the kind reads them. */
 function bindSurfaceShadow(
   device: GPUDevice,

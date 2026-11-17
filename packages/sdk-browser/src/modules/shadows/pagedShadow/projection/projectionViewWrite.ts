@@ -114,14 +114,20 @@ function writeViewHeader(view: ViewWords, inputs: ViewInputs, count: number, sun
   // scaled as a homogeneous matrix (×0.25: M[3][3] = 0.25 for an orthographic one) would fail it.
   const perspective = inputs.camera.perspective
   u[PAGED_SHADOW_PROJECTION_VIEW_WORD.isOrtho] = perspective ? 0 : 1
-  for (let k = 0; k < 3; k++) f[PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedEye + k] = eye[12 + k] + shift[k]
+  for (let k = 0; k < 3; k++)
+    f[PAGED_SHADOW_PROJECTION_VIEW_WORD.shiftedEye + k] = eye[12 + k] + shift[k]
   u[PAGED_SHADOW_PROJECTION_VIEW_WORD.lightCount] = count
   u[PAGED_SHADOW_PROJECTION_VIEW_WORD.sunCount] = suns
   // The view's forward axis: its +Z (row 2 of shiftedToView).
   f[PAGED_SHADOW_PROJECTION_VIEW_WORD.viewForward] = s.shiftedToView[2]
   f[PAGED_SHADOW_PROJECTION_VIEW_WORD.viewForward + 1] = s.shiftedToView[6]
   f[PAGED_SHADOW_PROJECTION_VIEW_WORD.viewForward + 2] = s.shiftedToView[10]
-  pagedShadowWriteDepthFromDeviceZ(f, PAGED_SHADOW_PROJECTION_VIEW_WORD.depthFromDeviceZ, s.viewToClip, perspective)
+  pagedShadowWriteDepthFromDeviceZ(
+    f,
+    PAGED_SHADOW_PROJECTION_VIEW_WORD.depthFromDeviceZ,
+    s.viewToClip,
+    perspective,
+  )
   writeScreenWords(view, inputs, s.viewToClip, perspective)
   // The rays and steps of a sun's trace, then a local light's.
   const rays = PAGED_SHADOW_PROJECTION_VIEW_WORD.traceRays,

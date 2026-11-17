@@ -138,7 +138,10 @@ const KERNEL_INPUT = {
     once: '',
     each: '\n  let receiver=pagedShadowStrandReceiverOf(pixel,pagedShadowView.lights[k],inLight);',
   },
-} as const satisfies Record<PagedShadowInputType, Record<'groups' | 'pixel' | 'once' | 'each', string>>
+} as const satisfies Record<
+  PagedShadowInputType,
+  Record<'groups' | 'pixel' | 'once' | 'each', string>
+>
 
 /** A sun's trace with the shadow its first-person clipmap casts (`PagedShadowProjectionLight.firstPersonMapId`)
  *  merged in: the clipmap holds the objects that stand for a first-person one alone, so it shades the

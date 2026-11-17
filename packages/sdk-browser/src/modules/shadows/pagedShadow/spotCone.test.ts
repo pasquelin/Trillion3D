@@ -124,10 +124,19 @@ const tessView = shaderRun<{
   pagedShadowPatchRecordOf(raw: object, record: number[]): object
   pagedShadowPatchBox(box: object, world: Mat, rec: object): object
   pagedShadowTessOnWindow(placed: object, rec: object): boolean
-}>(TESS_VIEW, ['pagedShadowTessView', 'pagedShadowPatchRecordOf', 'pagedShadowPatchBox', 'pagedShadowTessOnWindow'], {
-  ...wgslConstants(TESS_VIEW),
-  tu: { edgesPerPixel: 0.5, lodScale: 1 },
-})
+}>(
+  TESS_VIEW,
+  [
+    'pagedShadowTessView',
+    'pagedShadowPatchRecordOf',
+    'pagedShadowPatchBox',
+    'pagedShadowTessOnWindow',
+  ],
+  {
+    ...wgslConstants(TESS_VIEW),
+    tu: { edgesPerPixel: 0.5, lodScale: 1 },
+  },
+)
 /** Whether the box, placed by `world` on the map of `raw`, reaches the window `record` draws. */
 const onWindow = (box: object, world: Mat, raw: object, record: number[]) =>
   tessView.pagedShadowTessOnWindow(
@@ -142,8 +151,8 @@ function spotRecord() {
     ...{ id: 'spot', kind: 'spot' as const, position: [0, 3, -20], direction: [0, -1, 0] },
     ...{ range: 6, outerCone: 0.601 },
   }
-  const d = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view]).cacheEntry.mapCaches[0]
-    .projectionData
+  const d = addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [view]).cacheEntry
+    .mapCaches[0].projectionData
   return {
     lightViewToClip: new Mat(Array.from(Float32Array.from(d.lightViewToClip))),
     shiftedToMapUv: new Mat(Array.from(Float32Array.from(d.shiftedToMapUv))),

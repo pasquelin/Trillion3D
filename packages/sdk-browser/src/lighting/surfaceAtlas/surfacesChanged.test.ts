@@ -18,7 +18,8 @@ test('a paused world’s pages are not captured again for a graph on its time, t
     run: { drawnTime: 2 },
     vis: { graphsAnimated: WORLD_TIME },
   }
-  const changed = (imprints = false) => surfacesChanged(rt as unknown as WebgpuPagesRuntime, imprints)
+  const changed = (imprints = false) =>
+    surfacesChanged(rt as unknown as WebgpuPagesRuntime, imprints)
   assert.equal(changed(), false, 'paused: the time stood since the view’s last image')
   assert.equal(changed(true), true, 'imprints made again')
   now[0] = 2.016

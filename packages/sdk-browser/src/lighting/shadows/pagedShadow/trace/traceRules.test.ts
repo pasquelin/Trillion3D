@@ -121,9 +121,13 @@ test('the local mip of a pixel: footprint, biases, mode and finest', () => {
     pagedShadow: { pressureBias: number; mipModeLocal: number },
     extraBias: number,
   ) =>
-    shaderRun<{ pagedShadowLocalMipAt: (...args: unknown[]) => number }>(CODE, ['pagedShadowLocalMipAt'], {
-      pagedShadow,
-    }).pagedShadowLocalMipAt(
+    shaderRun<{ pagedShadowLocalMipAt: (...args: unknown[]) => number }>(
+      CODE,
+      ['pagedShadowLocalMipAt'],
+      {
+        pagedShadow,
+      },
+    ).pagedShadowLocalMipAt(
       { shiftedToMapUv: identity, lightViewToClip: identity, levelBias: 0, finestMip: 0, ...over },
       [0, 0, 0],
       0,
@@ -145,8 +149,13 @@ test('the local mip of a pixel: footprint, biases, mode and finest', () => {
 
 test("the depth of field bias is on a pixel's read of a sun's level, off a translucent one-sample read", () => {
   assert.match(trace, /pagedShadowLightMapAt\(light,P,pixel\.sceneDepth\)/)
-  assert.match(functionsOf(CODE, ['pagedShadowLightMapAt']), /pagedShadowSampledLevel\(base,d2,sceneDepth\)/)
-  const sample = functionsOf(wgslSource(pagedShadowSampleLightWgsl(forwardPool(0))), ['pagedShadowSampleLight'])
+  assert.match(
+    functionsOf(CODE, ['pagedShadowLightMapAt']),
+    /pagedShadowSampledLevel\(base,d2,sceneDepth\)/,
+  )
+  const sample = functionsOf(wgslSource(pagedShadowSampleLightWgsl(forwardPool(0))), [
+    'pagedShadowSampleLight',
+  ])
   assert.match(sample, /pagedShadowLightMapAt\(light,shifted,-1\.0\)/)
 })
 
@@ -164,17 +173,23 @@ test("a sun's ray is its axis moved across by the disk point times its radius, n
 test('only a fragment’s own trace takes a floor of unfiltered rays: a projection trace reads the view’s count, a light of no ray keeps its tap', () => {
   const floor = `let rays=select(viewRays,max(viewRays,${PAGED_SHADOW_UNFILTERED_RAYS}u),viewRays>0u);`
   assert.ok(
-    trace.includes('let rays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,PAGED_SHADOW_TRACE_KINDS==1u);'),
+    trace.includes(
+      'let rays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,PAGED_SHADOW_TRACE_KINDS==1u);',
+    ),
   )
   assert.ok(!trace.includes('viewRays'))
   // A fragment's own trace is never filtered by the mask denoise: it takes the floor whatever the frame.
   const lone = functionsOf(
-    wgslSource(pagedShadowFragmentTraceWgsl(0, { view: 0, noise: 1 }, PAGED_SHADOW_TRACE_KINDS_BOTH)),
+    wgslSource(
+      pagedShadowFragmentTraceWgsl(0, { view: 0, noise: 1 }, PAGED_SHADOW_TRACE_KINDS_BOTH),
+    ),
     ['pagedShadowTraceLight'],
   )
   assert.ok(lone.includes(floor))
   assert.ok(
-    lone.includes('let viewRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,directional);'),
+    lone.includes(
+      'let viewRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,directional);',
+    ),
   )
   // The filtered read tests the effective count, so no ray stays no ray.
   for (const text of [trace, lone])

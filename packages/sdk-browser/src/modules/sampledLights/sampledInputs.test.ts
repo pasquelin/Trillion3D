@@ -8,7 +8,7 @@ import { sampledInputsOf } from './frame.ts'
 
 // Fails where one key of the module serves every session and both layers: the front layer's ask
 // rewrites the key the surfaces' inputs still name.
-test("each layer of each session writes its own key", () => {
+test('each layer of each session writes its own key', () => {
   const one = sampledInputsOf({} as WebgpuPagesRuntime),
     other = sampledInputsOf({} as WebgpuPagesRuntime)
   const keys = [one.surface.key, one.front.key, other.surface.key, other.front.key]

@@ -2,7 +2,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { pagedShadowLocalsProjectionWgsl, PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
+import {
+  pagedShadowLocalsProjectionWgsl,
+  PAGED_SHADOW_PROJECTION_BINDING,
+} from './projectionWgsl.ts'
 
 const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 

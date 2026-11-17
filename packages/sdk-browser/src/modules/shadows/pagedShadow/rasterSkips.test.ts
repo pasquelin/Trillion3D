@@ -12,7 +12,10 @@ import { functionsOf, wgslConstants } from '../../../materials/texture/shaderRul
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { FLAG_MASK } from '../../../visibility/types.ts'
 import { pagedShadowBindingsWgsl } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS, pagedShadowRenderRasterWgsl } from './render/renderRasterWgsl.ts'
+import {
+  PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS,
+  pagedShadowRenderRasterWgsl,
+} from './render/renderRasterWgsl.ts'
 import { pagedShadowRenderSoftwareWgsl } from './render/renderSoftwareWgsl.ts'
 import { maskGraphSets } from '../../../gpu/core/engineShaders.mask.fixture.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
@@ -76,7 +79,9 @@ test('a masked caster’s dither is read at the map’s virtual pixel, whatever 
 })
 
 test('the pool max writes only a greater depth, and every word ends the max of its depths', () => {
-  const pool = wgslModule(pagedShadowBindingsWgsl(1, PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS, LAYOUT))
+  const pool = wgslModule(
+    pagedShadowBindingsWgsl(1, PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS, LAYOUT),
+  )
   const accessor = functionsOf(pool, ['pagedShadowPoolAtomicMax'])
   const parts = [...accessor.matchAll(/^ case \d+u:\{(.*)\}$/gm)].map((m) => m[1])
   assert.ok(parts.length >= 2, 'a part a slice at least')

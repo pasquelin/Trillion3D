@@ -62,7 +62,17 @@ test('a composite over the views it bound the image before creates nothing', () 
   } as unknown as ScreenSpaceInputs
   const target = {} as GPUTextureView
   const image = () =>
-    encodePlanarComposite(device, encoder, pipelines, gpu, reflection, plane, inputs, target, 'scene')
+    encodePlanarComposite(
+      device,
+      encoder,
+      pipelines,
+      gpu,
+      reflection,
+      plane,
+      inputs,
+      target,
+      'scene',
+    )
   image()
   assert.equal(groups, 2, 'the prefilter’s group and the composite’s, made once')
   const bytes = grown(image, [image, encodePlanarComposite]) / SAMPLES

@@ -51,10 +51,7 @@ test('each setting takes what its rule says, and nothing else', () => {
   const rules = SAMPLED_LIGHTS_RULES
   assert.equal(resolveSetting(rules.sampledLights, true), true)
   assert.throws(() => resolveSetting(rules.sampledLights, 1 as never), /true or false/)
-  assert.equal(
-    resolveSetting(rules.sampledLightsShadowMethod, 'pagedShadowMap'),
-    'pagedShadowMap',
-  )
+  assert.equal(resolveSetting(rules.sampledLightsShadowMethod, 'pagedShadowMap'), 'pagedShadowMap')
   assert.throws(
     () => resolveSetting(rules.sampledLightsShadowMethod, 'other' as never),
     /rayTracing/,

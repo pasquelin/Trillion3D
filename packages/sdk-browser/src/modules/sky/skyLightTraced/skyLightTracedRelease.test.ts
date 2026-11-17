@@ -9,11 +9,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { destroyRetired, openEncoder } from '../../../gpu/core/frameRetire.ts'
 import { createSkyTable } from '../../../lighting/skyTable/skyTable.ts'
-import {
-  releaseSkyLightTraced,
-  skyLightTracedViewOf,
-  skyTableAt,
-} from './skyLightTracedState.ts'
+import { releaseSkyLightTraced, skyLightTracedViewOf, skyTableAt } from './skyLightTracedState.ts'
 
 test("a view's ray-traced sky light is given back whole to the ledger at its release", () => {
   installGpuGlobals()

@@ -175,11 +175,7 @@ export const placeAt = (settings: WorldFieldSettings, index: number, origin: Vec
   placedAt(settings, index, origin.map((c) => Math.round(c / pageSizeOf(settings, index))) as Vec3)
 
 /** Where clipmap `index` stands centred on the page `pages`. */
-export function placedAt(
-  settings: WorldFieldSettings,
-  index: number,
-  pages: Vec3,
-): Placed {
+export function placedAt(settings: WorldFieldSettings, index: number, pages: Vec3): Placed {
   const extent = clipmapExtent(settings, index)
   const voxel = (2 * extent) / clipmapResolution(settings)
   const pageSize = PAGE * voxel

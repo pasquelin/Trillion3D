@@ -24,10 +24,17 @@ const PARTS = ['marking', 'feedback', 'set', 'lightIds', 'directionalIds', 'stat
 test('the maps let go during an image are retired, destroyed once that image is submitted', () => {
   const { device } = fakeDevice()
   const gone: string[] = []
-  const rt = { lights: { pagedShadow: heldSet(gone) as EnginePagedShadow | undefined }, gpu: { device } }
+  const rt = {
+    lights: { pagedShadow: heldSet(gone) as EnginePagedShadow | undefined },
+    gpu: { device },
+  }
   const encoder = openEncoder(device, () => device.createCommandEncoder())
   releaseEnginePagedShadow(rt as never)
-  assert.equal(rt.lights.pagedShadow, undefined, 'forgotten at once: the next frame makes a set anew')
+  assert.equal(
+    rt.lights.pagedShadow,
+    undefined,
+    'forgotten at once: the next frame makes a set anew',
+  )
   destroyRetired(device)
   assert.deepEqual(gone, [], 'the image encoded may still bind them')
   destroyRetired(device, encoder)
@@ -36,7 +43,10 @@ test('the maps let go during an image are retired, destroyed once that image is 
 
 test('with no device, the maps go at once; with none held, nothing', () => {
   const gone: string[] = []
-  const rt = { lights: { pagedShadow: heldSet(gone) as EnginePagedShadow | undefined }, gpu: { device: undefined } }
+  const rt = {
+    lights: { pagedShadow: heldSet(gone) as EnginePagedShadow | undefined },
+    gpu: { device: undefined },
+  }
   releaseEnginePagedShadow(rt as never)
   assert.deepEqual([rt.lights.pagedShadow, gone], [undefined, PARTS])
   releaseEnginePagedShadow(rt as never)

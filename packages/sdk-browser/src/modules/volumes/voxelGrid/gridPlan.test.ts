@@ -102,10 +102,7 @@ test('the top-level resolution covers the bounds with the cells of the bottom an
   )
   const huge = { origin: [0, 0, 0] as const, extent: [1000, 1000, 1000] as const }
   assert.deepEqual(highGridResolution(huge, 0.1, SETTINGS), [128, 128, 256])
-  assert.deepEqual(
-    highGridResolution({ ...bounds, extent: [0, 0, 0] }, 0.1, SETTINGS),
-    [1, 1, 1],
-  )
+  assert.deepEqual(highGridResolution({ ...bounds, extent: [0, 0, 0] }, 0.1, SETTINGS), [1, 1, 1])
 })
 
 test('a negative near or far takes the distance the sphere of the bounds begins or ends at; the near is held to 0.01, the far past the sphere', () => {

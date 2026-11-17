@@ -26,15 +26,19 @@ function cleared(flags: readonly number[]) {
     clearArgs = [16, 0, 1, 0],
     toClear: number[] = []
   const pages = flags.map((word) => ({ flags: word }))
-  const list = shaderRun<{ pagedShadowListClears(id: number[]): void }>(LIST, ['pagedShadowListClears'], {
-    ...K,
-    pagedShadow: { poolPages: pages.length },
-    pagedShadowPm: { fullClears: 0 },
-    pagedShadowPoolPageInfo: pages,
-    pagedShadowClearArgs: clearArgs,
-    pagedShadowPagesToClearStore: (slot: number, page: number) => void (toClear[slot] = page),
-    pagedShadowStats: stats,
-  })
+  const list = shaderRun<{ pagedShadowListClears(id: number[]): void }>(
+    LIST,
+    ['pagedShadowListClears'],
+    {
+      ...K,
+      pagedShadow: { poolPages: pages.length },
+      pagedShadowPm: { fullClears: 0 },
+      pagedShadowPoolPageInfo: pages,
+      pagedShadowClearArgs: clearArgs,
+      pagedShadowPagesToClearStore: (slot: number, page: number) => void (toClear[slot] = page),
+      pagedShadowStats: stats,
+    },
+  )
   for (let k = 0; k <= pages.length; k++) list.pagedShadowListClears([k, 0, 0])
   return { stats, toClear, listed: clearArgs[1] }
 }

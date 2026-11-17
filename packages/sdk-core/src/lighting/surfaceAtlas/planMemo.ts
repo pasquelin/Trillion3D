@@ -167,7 +167,8 @@ function says(
       limits,
     ) === level &&
     (level < 0 ||
-      imprintResLevel(distance + slack, maxExtent, resolutionScale, minResolution, limits) === level)
+      imprintResLevel(distance + slack, maxExtent, resolutionScale, minResolution, limits) ===
+        level)
   )
 }
 

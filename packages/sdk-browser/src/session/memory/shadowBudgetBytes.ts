@@ -1,8 +1,14 @@
 import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
 import { tableBytes, tableExtent } from '../../lighting/bounce/atlas.ts'
-import { pagedShadowCoverModeOfSettings, pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  pagedShadowCoverModeOfSettings,
+  pagedShadowLayout,
+} from '../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowResourceBytes } from '../../lighting/shadows/pagedShadow/layoutBytes.ts'
-import { PAGED_SHADOW_RENDER_RECORD_BYTES, pagedShadowRecordCapacity } from '../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_RENDER_RECORD_BYTES,
+  pagedShadowRecordCapacity,
+} from '../../lighting/shadows/pagedShadow/constants.ts'
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'

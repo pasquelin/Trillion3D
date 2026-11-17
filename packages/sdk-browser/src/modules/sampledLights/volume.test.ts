@@ -64,7 +64,9 @@ test("a fog volume let go names none of its grid's views", async () => {
   const views = (() => {
     const binding = volume.prepare(image())
     assert.ok(binding, 'the fog volume prepared')
-    return [binding.samplesWrite, binding.samplesRead, binding.rays].map((view) => new WeakRef(view))
+    return [binding.samplesWrite, binding.samplesRead, binding.rays].map(
+      (view) => new WeakRef(view),
+    )
   })()
   volume.releaseFog()
   destroyRetired(device)

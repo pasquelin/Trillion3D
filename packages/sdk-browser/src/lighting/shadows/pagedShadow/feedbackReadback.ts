@@ -6,7 +6,10 @@ import {
   PAGED_SHADOW_FEEDBACK_POOL,
   PAGED_SHADOW_OVERFLOW_PAGE_POOL,
 } from './constants.ts'
-import type { PagedShadowCacheManager, PagedShadowOverflowLog } from '../../../modules/shadows/engine.ts'
+import type {
+  PagedShadowCacheManager,
+  PagedShadowOverflowLog,
+} from '../../../modules/shadows/engine.ts'
 import type { PagedShadowViewSettles } from '../../../frame/backend/state/pagedShadowSettle.ts'
 
 /** Bytes of one readback: the 3-word message, then the overflow flags word of the frame. */
@@ -41,7 +44,11 @@ export function landPoolFeedback(
     pagesShort = Math.max(0, -freePages)
     if (pagesShort === 0) overflow.poolServed()
   }
-  overflow.note(words[FLAGS_WORD] | (pagesShort > 0 ? PAGED_SHADOW_OVERFLOW_PAGE_POOL : 0), now, pagesShort)
+  overflow.note(
+    words[FLAGS_WORD] | (pagesShort > 0 ? PAGED_SHADOW_OVERFLOW_PAGE_POOL : 0),
+    now,
+    pagesShort,
+  )
 }
 
 /**

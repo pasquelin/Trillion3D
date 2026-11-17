@@ -53,7 +53,11 @@ test('throttled, the marking adds the bias of the clipmap map the level falls in
 function sampledLevel(distanceLevel: number, base: object, biases: Record<number, number>) {
   const run = shaderRun<{ pagedShadowSampledLevel(...a: unknown[]): number }>(
     pagedShadowProjectionSampleWgsl(
-      wgslFn('pagedShadowPoolLoad', [], 'fn pagedShadowPoolLoad(t:vec2u,slice:u32)->u32{return 0u;}'),
+      wgslFn(
+        'pagedShadowPoolLoad',
+        [],
+        'fn pagedShadowPoolLoad(t:vec2u,slice:u32)->u32{return 0u;}',
+      ),
     ),
     ['pagedShadowSampledLevel'],
     {
@@ -84,16 +88,22 @@ test('the cull counts a cluster once a map and a mip, in the totals and the mapâ
   const emitter = (throttled: boolean) => {
     const code = pagedShadowRenderCullWgsl(PLAIN, throttled),
       C = wgslConstants(code)
-    const counts = new Array(PAGED_SHADOW_RENDER_COUNT_WORDS + pagedShadowFeedbackWords(mapSlots)).fill(0)
-    const emit = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(code, ['pagedShadowRenderEmit'], {
-      ...C,
-      counts,
-      records: Array.from({ length: room }, () => [-1, -1, -1, -1]),
-      params: { recordCapacity: room },
-      pagedShadowTableLevelOrigin: () => ({}),
-      pagedShadowTableEntryAt: () => ({}),
-      pagedShadowPageMarkWord: () => 0xffffffff,
-    })
+    const counts = new Array(
+      PAGED_SHADOW_RENDER_COUNT_WORDS + pagedShadowFeedbackWords(mapSlots),
+    ).fill(0)
+    const emit = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(
+      code,
+      ['pagedShadowRenderEmit'],
+      {
+        ...C,
+        counts,
+        records: Array.from({ length: room }, () => [-1, -1, -1, -1]),
+        params: { recordCapacity: room },
+        pagedShadowTableLevelOrigin: () => ({}),
+        pagedShadowTableEntryAt: () => ({}),
+        pagedShadowPageMarkWord: () => 0xffffffff,
+      },
+    )
     return { counts, emit: emit.pagedShadowRenderEmit, C }
   }
   const plain = emitter(false)
@@ -104,10 +114,17 @@ test('the cull counts a cluster once a map and a mip, in the totals and the mapâ
     'the records are drawn all the same',
   )
   const past = plain.counts.slice(PAGED_SHADOW_RENDER_COUNT_WORDS)
-  assert.deepEqual(past, new Array(pagedShadowFeedbackWords(mapSlots)).fill(0), 'and none is counted')
+  assert.deepEqual(
+    past,
+    new Array(pagedShadowFeedbackWords(mapSlots)).fill(0),
+    'and none is counted',
+  )
   const { counts, emit, C } = emitter(true)
   const feedback = (index: number) =>
-    counts.slice(PAGED_SHADOW_RENDER_COUNT_WORDS + index, PAGED_SHADOW_RENDER_COUNT_WORDS + index + 2)
+    counts.slice(
+      PAGED_SHADOW_RENDER_COUNT_WORDS + index,
+      PAGED_SHADOW_RENDER_COUNT_WORDS + index + 2,
+    )
   const entryOf = (id: number) => pagedShadowFeedbackWords(id)
   // Three windows of one page for one caster in map 3's mip: the hardware raster, counted once.
   emit(9, 0, 0, { id: 3 }, 0, [0, 0, 2, 0], 1, 1)

@@ -12,7 +12,13 @@ import { PagedShadowCacheManager } from '../cacheManager.ts'
 import { createPagedShadowProjectionHold } from './pagedShadowProjectionHold.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
 import { pagedShadowImageDropped } from './pagedShadowFrameEnd.ts'
-import { drawnRaster, drawnScratch, imageInputs, LET_GO, namedBy } from './pagedShadowFrameEnd.fixture.ts'
+import {
+  drawnRaster,
+  drawnScratch,
+  imageInputs,
+  LET_GO,
+  namedBy,
+} from './pagedShadowFrameEnd.fixture.ts'
 
 // The shadows' code held, as a session that planned a frame holds it: an image dropped reaches its
 // frame end's drop through the family (`shadowsCode`, `abandonFrameEncoder`).
@@ -34,7 +40,9 @@ test('an image dropped between its shadow plan and its frame end lets go of what
     frameScratch: scratch,
     rasterScene: raster,
   } as unknown as EnginePagedShadow
-  pagedShadowImageDropped({ lights: { pagedShadow } } as unknown as Parameters<typeof pagedShadowImageDropped>[0])
+  pagedShadowImageDropped({ lights: { pagedShadow } } as unknown as Parameters<
+    typeof pagedShadowImageDropped
+  >[0])
   assert.deepEqual(namedBy(scratch, raster), LET_GO)
 })
 

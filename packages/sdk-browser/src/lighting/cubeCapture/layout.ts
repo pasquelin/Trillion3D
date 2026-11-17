@@ -14,8 +14,7 @@ export const CAPTURE_RECORD_WORDS = 32
 export const CAPTURE_HEADER_WORDS = 4
 
 /** The words of the whole block. */
-export const CAPTURE_BLOCK_WORDS =
-  CAPTURE_HEADER_WORDS + MAX_CUBE_CAPTURES * CAPTURE_RECORD_WORDS
+export const CAPTURE_BLOCK_WORDS = CAPTURE_HEADER_WORDS + MAX_CUBE_CAPTURES * CAPTURE_RECORD_WORDS
 
 /** The shapes' codes in a record's properties. */
 export const CAPTURE_SHAPE_CODE = { sphere: 0, box: 1 } as const

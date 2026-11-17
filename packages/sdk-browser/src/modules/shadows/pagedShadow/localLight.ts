@@ -33,7 +33,11 @@ import {
   type PagedShadowLightCache,
   type PagedShadowLocalShape,
 } from './lightCache.ts'
-import { PAGED_SHADOW_LIGHT_SHADOW, type PagedShadowCameraInput, type PagedShadowViewport } from './clipmap.ts'
+import {
+  PAGED_SHADOW_LIGHT_SHADOW,
+  type PagedShadowCameraInput,
+  type PagedShadowViewport,
+} from './clipmap.ts'
 import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 
 /** What every local light's setup reads (metres, world). */
@@ -201,7 +205,11 @@ const mapFields: MapFields = { radius: 0, levelBias: 0, flags: 0, finestMip: 0 }
 /** Each map's record of a light: its projection matrices, rewritten only when something
  *  invalidated the light, then the fields of the light, its source's size the one its shape words
  *  hold (`writeLocalShape`): read off the light once, not once a map. */
-function writeMapRecords(entry: PagedShadowLightCache, light: PagedShadowLocalLightInput, fields: MapFields) {
+function writeMapRecords(
+  entry: PagedShadowLightCache,
+  light: PagedShadowLocalLightInput,
+  fields: MapFields,
+) {
   const updateMatrices = entry.isInvalidated()
   for (let index = 0; index < entry.mapCaches.length; index++) {
     const map = entry.mapCaches[index]

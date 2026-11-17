@@ -113,7 +113,12 @@ export const destroyMask = (mask: PagedShadowMask | undefined) => {
 
 /** Bytes the masks ask beyond the ones `pagedShadow` holds, to be made at `width` × `height` for exactly
  *  `needs` (`ensureMask` frees the held ones first). */
-function maskGrowth(pagedShadow: EnginePagedShadow, width: number, height: number, needs: PagedShadowMaskNeeds) {
+function maskGrowth(
+  pagedShadow: EnginePagedShadow,
+  width: number,
+  height: number,
+  needs: PagedShadowMaskNeeds,
+) {
   const held = pagedShadow.mask
   const keepSuns = !!held && fitsSuns(held.suns, width, height, needs, true),
     keepLocals = !!held && fitsLocals(held, width, height, needs, true),

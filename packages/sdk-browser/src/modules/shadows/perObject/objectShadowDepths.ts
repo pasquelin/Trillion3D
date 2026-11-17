@@ -556,8 +556,7 @@ function handedOf(state: ObjectShadowDrawState) {
       materialWords: state.materialWords,
       ints: new Uint32Array(0),
       words: 0,
-      materialRank: (i) =>
-        input.ints[i * input.words + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK,
+      materialRank: (i) => input.ints[i * input.words + ITEM_MATERIAL_WORD]! & FACING_MATERIAL_MASK,
     }
     const key: Handed['key'] = {
       animated: false,

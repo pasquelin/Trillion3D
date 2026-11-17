@@ -60,10 +60,14 @@ function unread(fields: string[], texts: string[], receivers: string[]) {
 
 const texts = () => Object.values(COMPOSED).map((t) => without(t, 'pagedShadowUnpackProjection'))
 const UNIFORM_FIELDS = fieldsOf(wgslSource(PAGED_SHADOW_UNIFORMS_WGSL), 'PagedShadowUniforms'),
-  RAW_FIELDS = fieldsOf(wgslSource(PAGED_SHADOW_PROJECTION_DATA_WGSL), 'PagedShadowProjectionRecord'),
-  RECORD_FIELDS = fieldsOf(wgslSource(PAGED_SHADOW_PROJECTION_DATA_WGSL), 'PagedShadowProjectionData').filter(
-    (f) => f !== 'handle',
-  )
+  RAW_FIELDS = fieldsOf(
+    wgslSource(PAGED_SHADOW_PROJECTION_DATA_WGSL),
+    'PagedShadowProjectionRecord',
+  ),
+  RECORD_FIELDS = fieldsOf(
+    wgslSource(PAGED_SHADOW_PROJECTION_DATA_WGSL),
+    'PagedShadowProjectionData',
+  ).filter((f) => f !== 'handle')
 
 test('every field of the uniform block and of the projection record is read by a shader', () => {
   assert.equal(
@@ -72,7 +76,10 @@ test('every field of the uniform block and of the projection record is read by a
     'every engine shader is checked, and the two direct reads',
   )
   // The parse read every field: the fields it found fill the block and the record the host writes.
-  assert.equal(bytesOf(wgslSource(PAGED_SHADOW_UNIFORMS_WGSL), 'PagedShadowUniforms'), PAGED_SHADOW_UNIFORMS_BYTES)
+  assert.equal(
+    bytesOf(wgslSource(PAGED_SHADOW_UNIFORMS_WGSL), 'PagedShadowUniforms'),
+    PAGED_SHADOW_UNIFORMS_BYTES,
+  )
   assert.equal(
     bytesOf(wgslSource(PAGED_SHADOW_PROJECTION_DATA_WGSL), 'PagedShadowProjectionRecord'),
     PAGED_SHADOW_PROJECTION_RECORD_BYTES,
@@ -109,10 +116,13 @@ test("every field of the passes' parameter blocks and per-item records is read b
 })
 
 test('the guard names a field no shader reads, in the block and in the record', () => {
-  assert.deepEqual(unread([...UNIFORM_FIELDS, 'unreadField'], texts(), ['pagedShadow']), ['unreadField'])
+  assert.deepEqual(unread([...UNIFORM_FIELDS, 'unreadField'], texts(), ['pagedShadow']), [
+    'unreadField',
+  ])
   assert.deepEqual(unread([...RECORD_FIELDS, 'unreadField'], texts(), []), ['unreadField'])
   // A field the decode alone reads is unread: the decode is left out.
-  const decoded = 'fn pagedShadowUnpackProjection(raw:R)->R{var r:R;r.onlyHere=raw.onlyHere;return r;}'
+  const decoded =
+    'fn pagedShadowUnpackProjection(raw:R)->R{var r:R;r.onlyHere=raw.onlyHere;return r;}'
   assert.deepEqual(unread(['onlyHere'], [without(decoded, 'pagedShadowUnpackProjection')], []), [
     'onlyHere',
   ])

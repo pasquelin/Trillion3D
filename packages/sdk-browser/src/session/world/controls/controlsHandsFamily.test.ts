@@ -91,7 +91,11 @@ test('before the avatar family as after: taken at the call, refused at the call,
   assert.deepEqual(early.arms(), [7, 5], 'each arm written while its avatar was in hand')
   const avatars = controlsLoop(early.controls)
   // Its controls wait for it, its frames never: they draw on with no controller (`frameFamilies`).
-  assert.deepEqual([avatars.waiting, frameFamilies(sessionOf(avatars))], [true, []], 'no frame waits')
+  assert.deepEqual(
+    [avatars.waiting, frameFamilies(sessionOf(avatars))],
+    [true, []],
+    'no frame waits',
+  )
   assert.equal(plainLoop.waiting, false, 'another world’s controls wait for nothing')
   plain.controls.dispose()
   // Disposed before it comes — a new camera followed from the avatar's `onUnpossessed` meanwhile —:

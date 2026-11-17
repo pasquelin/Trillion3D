@@ -220,9 +220,17 @@ for (const prefilteredDistant of [false, true]) {
         (exact ? 0 : d.pick([0, 0, C.CELL_DYNAMIC!, C.CELL_TURNED!]))
       const outside = f.pagedShadowDescentCellOutside!(CELL, lo, hi) as boolean
       // The kept group's word, and its member's gate: the cell's rule on the member's own class.
-      const tested = f.pagedShadowDescentMemberTested!(MEMBER, f.pagedShadowDescentGroupDraws!(CELL)) as boolean
+      const tested = f.pagedShadowDescentMemberTested!(
+        MEMBER,
+        f.pagedShadowDescentGroupDraws!(CELL),
+      ) as boolean
       const own = f.pagedShadowDescentMemberClass!(MEMBER)
-      const rule = f.pagedShadowDescentCellDraws!({ id: MAP }, pd, f.pagedShadowDescentCellBox!(pd, lo, hi), own)
+      const rule = f.pagedShadowDescentCellDraws!(
+        { id: MAP },
+        pd,
+        f.pagedShadowDescentCellBox!(pd, lo, hi),
+        own,
+      )
       assert.equal(tested, rule, `case ${k}: the member's gate is the cell's rule on its class`)
       if (kept) assert.ok(tested, `case ${k}: a member kept, left at its group`)
       else if (!tested) counts.left++

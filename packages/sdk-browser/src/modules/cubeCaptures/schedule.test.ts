@@ -60,10 +60,7 @@ test('a moved point or another face setting asks a capture again; a brightness a
     1,
     'side',
   )
-  assert.equal(
-    due(a, resolveSettings(CUBE_CAPTURE_RULES, { cubeCaptureSupersample: 2 })),
-    1,
-  )
+  assert.equal(due(a, resolveSettings(CUBE_CAPTURE_RULES, { cubeCaptureSupersample: 2 })), 1)
   recaptureAll(held)
   assert.equal(due(a), 1, 'asked by the host')
 })

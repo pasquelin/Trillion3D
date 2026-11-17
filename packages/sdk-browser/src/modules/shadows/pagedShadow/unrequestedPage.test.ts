@@ -25,24 +25,28 @@ function keptUnrequested(flags: number, age: number) {
   const previous = new Array<number>(8).fill(0)
   previous[K.PM_LIST_REQUESTED! * 2 + 1] = 1
   const pool = [{ flags, mapId: 1, pageAddress: [0, 0], mipLevel: 0, lastWantedStamp: 100 - age }]
-  shaderRun<{ pagedShadowKeepPages: (index: { x: number }) => void }>(code, ['pagedShadowKeepPages'], {
-    pagedShadow: { poolPages: 1, frameStamp: 100, pageKeepFrames: 10, deferredBudget: 0 },
-    pagedShadowPm: { hasPrevFrame: 1, lruAllocation: 1, skipDynamicInvalidation: 0 },
-    pagedShadowFreePages: lists,
-    pagedShadowPrevFreePages: previous,
-    pagedShadowPoolPageInfo: pool,
-    pagedShadowHandleFromId: () => ({ id: 1 }),
-    pagedShadowTableEntryOf: () => ({ tableXY: [0, 0] }),
-    pagedShadowTableIndex: () => 0,
-    pagedShadowPageMarkIndex: () => 0,
-    pagedShadowPageRequestsLoad: () => 0,
-    pagedShadowProjectionOf: () => ({ lightUnseen: false }),
-    pagedShadowPageMarksStore: (_at: number, value: number) => void marks.push(value),
-    pagedShadowPageTableStore: () => {},
-    pagedShadowPackTableEntry: () => 0,
-    pagedShadowPoolPageOf: () => 0,
-    pagedShadowCount: () => {},
-  }).pagedShadowKeepPages({ x: 0 })
+  shaderRun<{ pagedShadowKeepPages: (index: { x: number }) => void }>(
+    code,
+    ['pagedShadowKeepPages'],
+    {
+      pagedShadow: { poolPages: 1, frameStamp: 100, pageKeepFrames: 10, deferredBudget: 0 },
+      pagedShadowPm: { hasPrevFrame: 1, lruAllocation: 1, skipDynamicInvalidation: 0 },
+      pagedShadowFreePages: lists,
+      pagedShadowPrevFreePages: previous,
+      pagedShadowPoolPageInfo: pool,
+      pagedShadowHandleFromId: () => ({ id: 1 }),
+      pagedShadowTableEntryOf: () => ({ tableXY: [0, 0] }),
+      pagedShadowTableIndex: () => 0,
+      pagedShadowPageMarkIndex: () => 0,
+      pagedShadowPageRequestsLoad: () => 0,
+      pagedShadowProjectionOf: () => ({ lightUnseen: false }),
+      pagedShadowPageMarksStore: (_at: number, value: number) => void marks.push(value),
+      pagedShadowPageTableStore: () => {},
+      pagedShadowPackTableEntry: () => 0,
+      pagedShadowPoolPageOf: () => 0,
+      pagedShadowCount: () => {},
+    },
+  ).pagedShadowKeepPages({ x: 0 })
   const emptyAt = K.PM_LIST_EMPTY * 2,
     emptyCount = lists[emptyAt + 1]
   return {
@@ -58,7 +62,11 @@ test('an unrequested page held within its age is stored wanted and fine as it wa
   const drawn = K.PAGED_SHADOW_PAGE_FINE | K.PAGED_SHADOW_META_STATIC_STALE
   const kept = keptUnrequested(drawn, 3)
   assert.deepEqual(kept.marks, [K.PAGED_SHADOW_PAGE_WANTED | K.PAGED_SHADOW_PAGE_FINE])
-  assert.equal(kept.flags, (drawn | K.PAGED_SHADOW_META_UNSEEN) >>> 0, 'its words, stale bits included')
+  assert.equal(
+    kept.flags,
+    (drawn | K.PAGED_SHADOW_META_UNSEEN) >>> 0,
+    'its words, stale bits included',
+  )
   assert.equal(kept.lru, 0, 'it keeps its place in the LRU list')
   assert.equal(kept.emptyCount, 0)
 })

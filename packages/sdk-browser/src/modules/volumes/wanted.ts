@@ -8,10 +8,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** What a session's context says of its volumes: the store its page declares them in, and its
  *  world's word on the module (`EngineContext.volumesGate`), none for a session no world opened. */
-type VolumesContext = Pick<
-  WebgpuPagesRuntime['context'],
-  'sceneDensityVolumes' | 'volumesGate'
->
+type VolumesContext = Pick<WebgpuPagesRuntime['context'], 'sceneDensityVolumes' | 'volumesGate'>
 
 /** Whether the volumes module lets the session draw its volumes: its world's word, read live
  *  (`SlotGate.drawn`); a session no world opened draws them. */

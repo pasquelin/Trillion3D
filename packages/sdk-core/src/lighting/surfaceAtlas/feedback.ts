@@ -2,7 +2,12 @@ import { ceilDiv, floorLog2, nextPow2 } from '../../../../math/src/scalar/intege
 import { reversedMortonOffset } from '../../../../math/src/sequence/reversedMorton.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceAtlasSettings } from '../../contracts/surfaceAtlasOptions.ts'
-import { MAX_IMPRINT_LEVEL, MIN_IMPRINT_LEVEL, distanceBin, pagesAlong } from './imprintResolution.ts'
+import {
+  MAX_IMPRINT_LEVEL,
+  MIN_IMPRINT_LEVEL,
+  distanceBin,
+  pagesAlong,
+} from './imprintResolution.ts'
 import { imprintDistance } from './imprintScene.ts'
 import { mipOf, servesFinePage, type Vec3 } from './imprintTypes.ts'
 import { surfaceAtlasFrozen } from './lightingMath.ts'
@@ -117,7 +122,8 @@ export function feedbackRequests(
     }
     if (!(hits > cache.settings.surfaceAtlasFeedbackMinPageHits)) continue
     // A page asked for is served after the coarse mips, the sooner the more it was hit.
-    const distance = nearestEye(cache, imprintIndex, origins) + 2500 + 2500 * (1 - hits / bufferSize)
+    const distance =
+      nearestEye(cache, imprintIndex, origins) + 2500 + 2500 * (1 - hits / bufferSize)
     const bin = distanceBin(distance)
     histogram[bin]++
     const request = (requests[written++] ??= { imprint: 0, resLevel: 0, localPage: 0, bin: 0 })

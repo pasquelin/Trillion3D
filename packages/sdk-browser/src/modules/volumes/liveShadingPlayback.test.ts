@@ -54,7 +54,8 @@ const smoke = (frame: number, more: Partial<ResolvedDensityVolume> = {}) =>
   }) as ResolvedDensityVolume
 
 /** A view's state whose volumes show no frame yet. */
-const heldNone = () => ({ scene: { frames: new Map() }, animated: 0, placed: [] }) as unknown as State
+const heldNone = () =>
+  ({ scene: { frames: new Map() }, animated: 0, placed: [] }) as unknown as State
 
 test('a volume plays on while its frame moves with the world’s time: looping, or short of its end', () => {
   /** Whether a volume that starts where `frame` is, none shown yet, plays on. */

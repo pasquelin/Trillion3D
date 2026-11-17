@@ -43,8 +43,10 @@ function copyView(to: PagedShadowOcclusionView, from: PagedShadowOcclusionView) 
 }
 
 /** The previous view becomes the current one: what every update of a map's entry opens with. */
-export const moveOcclusionView = (views: { current: PagedShadowOcclusionView; prev: PagedShadowOcclusionView }) =>
-  copyView(views.prev, views.current)
+export const moveOcclusionView = (views: {
+  current: PagedShadowOcclusionView
+  prev: PagedShadowOcclusionView
+}) => copyView(views.prev, views.current)
 
 /**
  * A map drawn this frame with the culling on, as id `mapId`: its record takes the previous view —

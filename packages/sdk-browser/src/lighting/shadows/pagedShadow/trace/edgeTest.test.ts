@@ -176,7 +176,8 @@ test('a window the receiver’s own lift keeps lit is answered lit by the edge t
     const reads = Object.fromEntries(
       MODES.map((mode) => [
         mode,
-        shaderRun<Reads>(CODE[mode], ['pagedShadowSunFiltered'], world.scope).pagedShadowSunFiltered,
+        shaderRun<Reads>(CODE[mode], ['pagedShadowSunFiltered'], world.scope)
+          .pagedShadowSunFiltered,
       ]),
     ) as Record<EdgeProof, Reads['pagedShadowSunFiltered']>
     // Tiles inside the level's page (125, 21), off its borders: a window's first texel is its tile's (`pagedShadowPcfEdge`).
@@ -215,7 +216,8 @@ test('a window the receiver’s own lift keeps lit is answered lit by the edge t
 test('a window the edge test answers in umbra holds its occluder at the tiles’ farthest depth: the taps’ distance', () => {
   const world = edgeWorld(1558, [0, 0], { still: ['occluder'], moving: ['none'] })
   const [tested, taps, flipped] = MODES.map(
-    (mode) => shaderRun<Reads>(CODE[mode], ['pagedShadowSunFiltered'], world.scope).pagedShadowSunFiltered,
+    (mode) =>
+      shaderRun<Reads>(CODE[mode], ['pagedShadowSunFiltered'], world.scope).pagedShadowSunFiltered,
   ) as Reads['pagedShadowSunFiltered'][]
   // Windows over one tile, and one over two along u (its first texel the third of its tile).
   for (const [i, j, along] of [

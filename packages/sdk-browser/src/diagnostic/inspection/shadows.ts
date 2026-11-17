@@ -119,7 +119,8 @@ export function decodeShadowMap(
       const word = words[(oy + y) * width + ox + x] ?? 0
       const mapped = (word & PAGED_SHADOW_ENTRY_MAPPED_BIT) !== 0,
         coarser = (word >>> PAGED_SHADOW_ENTRY_COARSER_SHIFT) & PAGED_SHADOW_ENTRY_COARSER_MASK
-      if (mapped && coarser === 0) found.push(x, y, (word & PAGED_SHADOW_ENTRY_DRAWABLE_BIT) !== 0 ? 1 : 0)
+      if (mapped && coarser === 0)
+        found.push(x, y, (word & PAGED_SHADOW_ENTRY_DRAWABLE_BIT) !== 0 ? 1 : 0)
     }
   const count = found.length / 3,
     placed = map.sun ? count : 0

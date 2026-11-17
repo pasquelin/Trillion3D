@@ -15,7 +15,11 @@ import {
   PAGED_SHADOW_PRESSURE_BIAS_STEP,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
-import { PagedShadowLightCache, pagedShadowCacheKey, type PagedShadowMapType } from './lightCache.ts'
+import {
+  PagedShadowLightCache,
+  pagedShadowCacheKey,
+  type PagedShadowMapType,
+} from './lightCache.ts'
 import type { PagedShadowMapIds } from './mapIds.ts'
 import { PagedShadowWorldWatch } from './distantWorld.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'

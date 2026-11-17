@@ -15,7 +15,10 @@ test('a frame that runs the throttle hands the marking its hook with nothing all
   const frame = { throttle: {} } as unknown as PagedShadowFrame
   const hook = throttleAfterRects(frame)
   assert.ok(hook, 'the throttle runs')
-  assert.equal(throttleAfterRects({ throttle: undefined } as unknown as PagedShadowFrame), undefined)
+  assert.equal(
+    throttleAfterRects({ throttle: undefined } as unknown as PagedShadowFrame),
+    undefined,
+  )
   let other = 0
   const bytes = grown(() => {
     if (throttleAfterRects(frame) !== hook) other++

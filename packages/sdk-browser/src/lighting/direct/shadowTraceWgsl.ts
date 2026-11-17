@@ -1,6 +1,9 @@
 // The shadow read's pieces past the maps (`shadowWgsl.ts`): a blend's own trace, the masks the
 // opaque resolve reads.
-import { ONE_PASS_MASK_WGSL, PAGED_SHADOW_SUN_MASK_FORMAT } from '../shadows/pagedShadow/projection/maskFormat.ts'
+import {
+  ONE_PASS_MASK_WGSL,
+  PAGED_SHADOW_SUN_MASK_FORMAT,
+} from '../shadows/pagedShadow/projection/maskFormat.ts'
 import { PAGED_SHADOW_LIGHT_GRID_WGSL } from '../shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { PAGED_SHADOW_MAP_FILTER_WGSL } from '../shadows/pagedShadow/trace/shadowFilterWgsl.ts'
 import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
@@ -11,8 +14,15 @@ import { PAGED_SHADOW_PROJECTION_VIEW_STRUCT } from '../shadows/pagedShadow/proj
 import { pagedShadowTraceLightWgsl } from '../shadows/pagedShadow/trace/traceWgsl.ts'
 import { pagedShadowSampleLightWgsl } from '../shadows/pagedShadow/sampleLightWgsl.ts'
 import { REFLECTION_DEPTH_BINDING, REFLECTION_GROUP } from '../rays/view/viewLayout.ts'
-import { forwardPool, pagedShadowTraceBindingsLabel, type PagedShadowTraceBindings } from './shadowBindings.ts'
-import { PAGED_SHADOW_FORWARD_LAYOUT, pagedShadowBindingsWgsl } from '../shadows/pagedShadow/resources.ts'
+import {
+  forwardPool,
+  pagedShadowTraceBindingsLabel,
+  type PagedShadowTraceBindings,
+} from './shadowBindings.ts'
+import {
+  PAGED_SHADOW_FORWARD_LAYOUT,
+  pagedShadowBindingsWgsl,
+} from '../shadows/pagedShadow/resources.ts'
 
 /** The shadow projection's view uniform (`PagedShadowProjectionView`) at `binding` of group `group`: what a
  *  fragment's trace reads. */
@@ -54,7 +64,13 @@ export const pagedShadowFragmentTraceWgsl = (
       blueNoiseWgsl(0, t.noise, t.loadOnly),
       ...(edges === undefined
         ? []
-        : [pagedShadowBindingsWgsl(0, [{ resource: 'edgeBounds', binding: edges }], PAGED_SHADOW_FORWARD_LAYOUT)]),
+        : [
+            pagedShadowBindingsWgsl(
+              0,
+              [{ resource: 'edgeBounds', binding: edges }],
+              PAGED_SHADOW_FORWARD_LAYOUT,
+            ),
+          ]),
       pagedShadowReceiverTraceWgsl({
         pool: forwardPool(pool),
         noise: blueNoiseWgsl(0, t.noise, t.loadOnly),
@@ -91,7 +107,11 @@ fn pagedShadowTraceFactor(channel:u32,P:vec3f,N:vec3f)->f32{
 
 /** The trace's pixel setter (`pagedShadowFragmentTraceWgsl`) where no read takes a pixel: a sample, or no
  *  read at all. */
-export const PAGED_SHADOW_NO_PIXEL_WGSL = wgslFn('pagedShadowTraceAt', [], 'fn pagedShadowTraceAt(pixel:vec2f){}')
+export const PAGED_SHADOW_NO_PIXEL_WGSL = wgslFn(
+  'pagedShadowTraceAt',
+  [],
+  'fn pagedShadowTraceAt(pixel:vec2f){}',
+)
 
 /**
  * A blended surface's one-sample read (`pagedShadowSampleFactor`), the default for translucency
@@ -136,7 +156,10 @@ const SUN_MASK_TYPE = `texture_storage_2d_array<${PAGED_SHADOW_SUN_MASK_FORMAT},
 export const pagedShadowMaskWgsl = (sun: number, local?: number, grid?: number) =>
   wgslBlock(
     `pagedShadowMaskWgsl(${sun}, ${local ?? null}, ${grid ?? null})`,
-    [SHADOW_SLICE_WGSL, ...(local === undefined ? [] : [PAGED_SHADOW_LIGHT_GRID_WGSL, ONE_PASS_MASK_WGSL])],
+    [
+      SHADOW_SLICE_WGSL,
+      ...(local === undefined ? [] : [PAGED_SHADOW_LIGHT_GRID_WGSL, ONE_PASS_MASK_WGSL]),
+    ],
     `
 @group(0) @binding(${sun}) var pagedShadowSunMask:${SUN_MASK_TYPE};
 /** The resolve's pixel: the masks are read there; (−1, −1) in a pass that reads none. */

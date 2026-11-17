@@ -42,5 +42,8 @@ test('an image dropped unsubmitted lets go its sources as a frame end does, with
   const drawn = new WeakRef(depth())
   drawDepth()
   pagedShadowImageDropped(rt)
-  assert.ok(await collectUntil(() => drawn.deref() === undefined), 'the dropped image’s depth let go')
+  assert.ok(
+    await collectUntil(() => drawn.deref() === undefined),
+    'the dropped image’s depth let go',
+  )
 })

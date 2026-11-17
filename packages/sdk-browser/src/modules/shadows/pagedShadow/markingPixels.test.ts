@@ -39,7 +39,10 @@ test('the pixel pass marks the translucent front layer in a program of its own, 
       'pagedShadowMarkPageDirectional(pagedShadowHandleFromId(pagedShadowDirectionalLightIds[index]),position,hasMargin,marginOffset,0.0,-10000);',
     ),
   )
-  const mark = front.slice(front.indexOf('fn pagedShadowMarkTranslucent'), front.indexOf('@compute'))
+  const mark = front.slice(
+    front.indexOf('fn pagedShadowMarkTranslucent'),
+    front.indexOf('@compute'),
+  )
   assert.ok(mark.includes('pagedShadowMarkSunsAt('))
   assert.ok(mark.includes('if(!(previous.w>0.0)){return;}'))
   assert.ok(mark.includes('if(!(frontZ>0.0)){return;}'))
@@ -64,7 +67,10 @@ test('an unlit or as-is pixel marks no page, as the deferred format leaves unlit
 test("the front layer is read at the pixel's texel where it is the image's own, reprojected where it is the image before's", () => {
   const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
   const front = pagedShadowPixelPageMarkingWgsl(layout, true)
-  const mark = front.slice(front.indexOf('fn pagedShadowMarkTranslucent'), front.indexOf('@compute'))
+  const mark = front.slice(
+    front.indexOf('fn pagedShadowMarkTranslucent'),
+    front.indexOf('@compute'),
+  )
   // The pixel's texel first; the reprojection and its bounds only while the flag is 0.
   const texel = mark.indexOf('var texel=vec2i(svPosition);')
   const history = mark.indexOf('if(pagedShadowMarking.frontSameImage==0u){')

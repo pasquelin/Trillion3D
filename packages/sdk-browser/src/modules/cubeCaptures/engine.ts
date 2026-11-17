@@ -50,6 +50,5 @@ export const CUBE_CAPTURES_SLOT: PassSlot = {
  *  no history is dropped. While the module is off (`cubeCapturesRun`) nothing is drawn for it:
  *  the ask stays held in the scene's store, and the captures its start makes are all due. */
 export function recaptureReflections(rt: WebgpuPagesRuntime) {
-  if (cubeCapturesRun(rt.context))
-    breakHeldFrame(rt, rt.views.main, CAUSE.reflectionRecapture)
+  if (cubeCapturesRun(rt.context)) breakHeldFrame(rt, rt.views.main, CAUSE.reflectionRecapture)
 }

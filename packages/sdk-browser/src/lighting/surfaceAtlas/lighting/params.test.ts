@@ -1,4 +1,3 @@
-
 // The lighting's sizes (`params.ts`): what the defaults light, and the memory that follows the shape.
 import test from 'node:test'
 import assert from 'node:assert/strict'

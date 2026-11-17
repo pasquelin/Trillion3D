@@ -110,7 +110,11 @@ type VisualizeLocals = 'grid' | 'each' | undefined
 const sunsEntries = () => [
   ...sharedEntries(),
   computeUniformEntry(PAGED_SHADOW_PROJECTION_BINDING.visualize),
-  computeStorageTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.visualizeOut, VIEW_FORMAT, 'write-only'),
+  computeStorageTextureEntry(
+    PAGED_SHADOW_PROJECTION_BINDING.visualizeOut,
+    VIEW_FORMAT,
+    'write-only',
+  ),
 ]
 
 /** The bindings of the per-light kernel: the suns' and the suns' colour. */
@@ -243,11 +247,17 @@ export function pagedShadowVisualizeCompiles(
 }
 
 /** The views' state of `res`, if the views ever ran for it. */
-export const pagedShadowVisualizeStateOf = (res: PagedShadowResources): PagedShadowProjectionState['visualize'] =>
-  res.projection?.visualize
+export const pagedShadowVisualizeStateOf = (
+  res: PagedShadowResources,
+): PagedShadowProjectionState['visualize'] => res.projection?.visualize
 
 /** The views' state of the projection state `held`, made at its first ask, its targets of `width` × `height`. */
-function stateOf(device: GPUDevice, held: PagedShadowProjectionState, width: number, height: number) {
+function stateOf(
+  device: GPUDevice,
+  held: PagedShadowProjectionState,
+  width: number,
+  height: number,
+) {
   const state = (held.visualize ??= {
     params: device.createBuffer({
       label: 'pagedShadow.visualize.params',
@@ -312,7 +322,13 @@ export function encodePagedShadowVisualize(
   const pass = steps.pass(VISUALIZE_STEP)
   pass.setBindGroup(
     0,
-    pagedShadowSpecGroup(device, p.pagedShadowLayout, res, pagedShadowVisualizeSpecs(res.layout), 'pagedShadow.visualize.pagedShadow'),
+    pagedShadowSpecGroup(
+      device,
+      p.pagedShadowLayout,
+      res,
+      pagedShadowVisualizeSpecs(res.layout),
+      'pagedShadow.visualize.pagedShadow',
+    ),
   )
   const shared = {
     view: { buffer: projection.uniform! },
@@ -340,7 +356,11 @@ export function encodePagedShadowVisualize(
       ],
     }),
   )
-  const groups = [pagedShadowProjectionGroups(width), pagedShadowProjectionGroups(height), 1] as const
+  const groups = [
+    pagedShadowProjectionGroups(width),
+    pagedShadowProjectionGroups(height),
+    1,
+  ] as const
   pass.dispatchWorkgroups(...groups)
   let shown = state.suns!
   if (locals) {

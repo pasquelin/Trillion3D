@@ -11,7 +11,10 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
-import { pagedShadowPerFrameSet, type PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING } from './projectionWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesFor, sunsPipeline, tablesGroup } from './projectionPipelines.ts'
@@ -39,7 +42,11 @@ const WATER_PASS: GPUComputePassDescriptor = { label: PAGED_SHADOW_PROJECTION_PA
  *  (`compiledOrSwapped`): asked before the session's first image, the first image waiting for it,
  *  and after it started with no frame held — the water turned on later never freezes the image —,
  *  the water's sun drawn unshadowed by the maps until it lands and the landing telling `gate`. */
-export function waterSunProjectionReady(device: GPUDevice, res: PagedShadowResources, gate: LandingGate) {
+export function waterSunProjectionReady(
+  device: GPUDevice,
+  res: PagedShadowResources,
+  gate: LandingGate,
+) {
   const p = pipelinesFor(device, res.layout)
   return compiledOrSwapped(device, sunsPipeline(p, 'water'), gate, CAUSE.programLanded)
 }
@@ -117,7 +124,10 @@ export function encodeWaterSunProjection(
       ],
     })
   const pass = steps.pass(WATER_PASS)
-  pass.setBindGroup(0, pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout))
+  pass.setBindGroup(
+    0,
+    pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
+  )
   pass.setPipeline(compiled)
   pass.setBindGroup(1, group.group!)
   pass.dispatchWorkgroupsIndirect(source.dispatch, 0)
@@ -126,7 +136,10 @@ export function encodeWaterSunProjection(
 
 /** The water module stopped: the mask of the water's sun shadow of `res` given back, retired with the image that may still name it, the
  *  pass's group with it; made again by the first image that projects the suns onto the water. Whether it held one. */
-export function releaseWaterSunProjection(res: PagedShadowResources | undefined, device: GPUDevice) {
+export function releaseWaterSunProjection(
+  res: PagedShadowResources | undefined,
+  device: GPUDevice,
+) {
   const state = res?.projection
   const mask = state?.water?.mask
   if (!state || !mask) return false

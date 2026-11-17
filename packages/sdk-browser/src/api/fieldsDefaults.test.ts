@@ -87,10 +87,7 @@ test('a default is read once a kind, then shared and frozen: a call allocates no
   const color = byName.defaultOf(one, 'color')
   assert.deepEqual(color, [1, 1, 1])
   assert.equal(byName.defaultOf(other, 'color'), color, 'the same array')
-  assert.equal(
-    byName.defaultOf(one, 'lightGroups'),
-    byName.defaultOf(other, 'lightGroups'),
-  )
+  assert.equal(byName.defaultOf(one, 'lightGroups'), byName.defaultOf(other, 'lightGroups'))
   assert.ok(Object.isFrozen(color))
   assert.throws(() => (color as number[]).push(1), TypeError)
   assert.deepEqual(light.spot().color.toArray(), [1, 1, 1], 'the kind’s own untouched')

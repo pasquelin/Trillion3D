@@ -59,7 +59,10 @@ test('the first lit frame creates no shadow pipeline at once: prepare compiled t
     // A scene with no voxel brick compiles no tier of theirs.
     for (let tier = 0; tier < PAGED_SHADOW_RENDER_SOFTWARE_BIN; tier++)
       if (!drawn.includes(tier))
-        assert.ok(!prepared.includes(`pagedShadow.render.raster${tier}`), `no raster of tier ${tier}`)
+        assert.ok(
+          !prepared.includes(`pagedShadow.render.raster${tier}`),
+          `no raster of tier ${tier}`,
+        )
     made.sync.length = made.async.length = 0
     backend.render(camera())
     await backend.flush()

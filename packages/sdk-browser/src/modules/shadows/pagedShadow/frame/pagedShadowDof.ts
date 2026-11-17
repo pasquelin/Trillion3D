@@ -2,7 +2,10 @@ import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { compileCocModel } from '../../../effects/depthOfField/engine.ts'
 import { drawnDepthOfField } from '../../../effects/engine.ts'
-import { setDofBias, type PagedShadowDofBias } from '../../../../lighting/shadows/pagedShadow/dofBias.ts'
+import {
+  setDofBias,
+  type PagedShadowDofBias,
+} from '../../../../lighting/shadows/pagedShadow/dofBias.ts'
 
 /** The model last compiled and what it was compiled from: an image whose lens and view stand as the one
  *  before compiles none. */

@@ -161,11 +161,7 @@ function mipGroups(device: GPUDevice, pipelines: GlobalPipelines, res: GlobalRes
     })
   return {
     intoMip: make(res.mipTemp, res.mip, 'Trillion3D world field mip into the mip'),
-    intoTemp: make(
-      res.mip,
-      res.mipTemp,
-      'Trillion3D world field mip into the volume beside it',
-    ),
+    intoTemp: make(res.mip, res.mipTemp, 'Trillion3D world field mip into the volume beside it'),
   }
 }
 

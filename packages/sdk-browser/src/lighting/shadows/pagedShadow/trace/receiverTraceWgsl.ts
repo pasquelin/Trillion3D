@@ -17,7 +17,11 @@
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../constants.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import { type PagedShadowTraceHost, pagedShadowTraceLightWgsl, pagedShadowTraceWgsl } from './traceWgsl.ts'
+import {
+  type PagedShadowTraceHost,
+  pagedShadowTraceLightWgsl,
+  pagedShadowTraceWgsl,
+} from './traceWgsl.ts'
 import { PAGED_SHADOW_TRACE_RESULT_WGSL } from './traceCommonWgsl.ts'
 
 /**

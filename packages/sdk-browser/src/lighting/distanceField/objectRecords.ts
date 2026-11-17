@@ -90,11 +90,7 @@ const extent = new Float64Array(3)
 
 /** The world box of the placement in centimetres, six numbers (`min` then `max`) written into
  *  `out`: its mesh's box carried by its world. */
-export function objectWorldBox(
-  out: Float64Array,
-  world: ArrayLike<number>,
-  field: MeshField,
-) {
+export function objectWorldBox(out: Float64Array, world: ArrayLike<number>, field: MeshField) {
   const { min, max } = field
   for (let k = 0; k < 3; k++) {
     fieldBox[k] = min[k]

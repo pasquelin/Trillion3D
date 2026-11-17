@@ -77,7 +77,11 @@ const IMPRINT_WINDING = wgslFn(
   'fn imprintWinding(page:PageInfo)->f32{return -determinant(worldMatrix3(page.world));}',
 )
 
-const IMPRINT_FRAME = wgslFn('rasterViewport', [], 'fn rasterViewport()->vec2f{return imprintFrame;}')
+const IMPRINT_FRAME = wgslFn(
+  'rasterViewport',
+  [],
+  'fn rasterViewport()->vec2f{return imprintFrame;}',
+)
 /** The widest box a triangle keeps in an imprint's picture: the whole of a page, 128 pixels, less the first. */
 const IMPRINT_BOX = wgslFn('rasterSpan', [], `fn rasterSpan()->i32{return ${VIRTUAL_PAGE_SIZE};}`)
 

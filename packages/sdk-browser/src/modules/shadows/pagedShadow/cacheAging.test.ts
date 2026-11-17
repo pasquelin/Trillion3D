@@ -20,7 +20,8 @@ import { createShadowMobility } from '../../../lighting/shadows/casters/mobility
 import { MOVE_NONE } from '../../../placement/update.ts'
 
 const PAGED_SHADOW_STILL_FRAMES = PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheFramesStaticThreshold,
-  PAGED_SHADOW_LIGHT_KEEP_FRAMES = PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
+  PAGED_SHADOW_LIGHT_KEEP_FRAMES =
+    PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
 
 test('the global LOD bias: down fast past 85 % of the pool, up slowly after 10 calm frames, in [0, 2]', () => {
   const cache = new PagedShadowCacheManager()
@@ -31,7 +32,10 @@ test('the global LOD bias: down fast past 85 % of the pool, up slowly after 10 c
     Math.fround(
       Math.max(
         0,
-        last + Math.log2(Math.fround(Math.fround(1 - Math.fround(free / PAGED_SHADOW_POOL_PAGES)) / fit)),
+        last +
+          Math.log2(
+            Math.fround(Math.fround(1 - Math.fround(free / PAGED_SHADOW_POOL_PAGES)) / fit),
+          ),
       ),
     )
   // Full pool: allocation 1 > 0.85 → half way to log2(1 / (0.85 × 15/16)).
@@ -48,11 +52,19 @@ test('the global LOD bias: down fast past 85 % of the pool, up slowly after 10 c
   // Half the pool free: under budget, but for 10 frames nothing moves.
   for (let n = 40; n <= 39 + PAGED_SHADOW_PRESSURE_CALM_FRAMES; n++) {
     cache.frameStamp = n
-    assert.equal(cache.readPoolFeedback(PAGED_SHADOW_POOL_PAGES / 2, bias), 2, `frame ${n}: too soon`)
+    assert.equal(
+      cache.readPoolFeedback(PAGED_SHADOW_POOL_PAGES / 2, bias),
+      2,
+      `frame ${n}: too soon`,
+    )
   }
   cache.frameStamp = 40 + PAGED_SHADOW_PRESSURE_CALM_FRAMES
   const up = cache.readPoolFeedback(PAGED_SHADOW_POOL_PAGES / 2, bias)
-  assert.equal(up, Math.fround(2 + (target(PAGED_SHADOW_POOL_PAGES / 2, 2) - 2) * 0.1), 'a tenth of the way')
+  assert.equal(
+    up,
+    Math.fround(2 + (target(PAGED_SHADOW_POOL_PAGES / 2, 2) - 2) * 0.1),
+    'a tenth of the way',
+  )
   assert.ok(up < 2 && up > 1.9)
   // An empty pool lets it fall to 0, not below.
   for (let n = 51; n < 400; n++) {
@@ -113,7 +125,8 @@ test('a moving placement turns static after resting more than the 100-frame thre
   const pose = new Float64Array(16)
   mobility.ensure(2, () => pose)
   mobility.move(1, pose, true)
-  for (let frame = 1; frame <= PAGED_SHADOW_STILL_FRAMES; frame++) mobility.settle(PAGED_SHADOW_STILL_FRAMES)
+  for (let frame = 1; frame <= PAGED_SHADOW_STILL_FRAMES; frame++)
+    mobility.settle(PAGED_SHADOW_STILL_FRAMES)
   assert.ok(mobility.moves(1), '100 frames at rest: still moving')
   mobility.settle(PAGED_SHADOW_STILL_FRAMES)
   assert.ok(!mobility.moves(1), 'the 101st: static, its word written anew')
@@ -144,7 +157,8 @@ test('a placement parked while moving goes back to static: a placement that reus
     Float64Array.from({ length: 16 }, (_, i) => (i === 12 ? 5 : 0)),
   )
   assert.ok(mobility.moves(1))
-  for (let frame = 0; frame <= PAGED_SHADOW_STILL_FRAMES + 1; frame++) mobility.settle(PAGED_SHADOW_STILL_FRAMES)
+  for (let frame = 0; frame <= PAGED_SHADOW_STILL_FRAMES + 1; frame++)
+    mobility.settle(PAGED_SHADOW_STILL_FRAMES)
   assert.ok(!mobility.moves(1), 'static again after the threshold')
 })
 
@@ -169,7 +183,11 @@ test('each view keeps its own sun clipmap and the local maps are shared; all age
     claimFrame(cache, ids, [cache.lightEntryFor('sun', 17, 'side')])
     cache.keepFrameForNext(null)
     const kept = cache.entries.get(mainKey) === main
-    assert.equal(kept, n - 1 <= PAGED_SHADOW_LIGHT_KEEP_FRAMES, `scene frame ${n}: the main view's clipmap`)
+    assert.equal(
+      kept,
+      n - 1 <= PAGED_SHADOW_LIGHT_KEEP_FRAMES,
+      `scene frame ${n}: the main view's clipmap`,
+    )
   }
   cache.dropView('side')
   assert.equal(cache.entries.has(side.key), false, 'a released view’s clipmap goes')

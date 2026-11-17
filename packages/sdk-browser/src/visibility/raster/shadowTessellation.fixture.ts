@@ -16,7 +16,11 @@ import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.t
 export function shadowTessellationRig() {
   const { device, raster } = rasterOf(true)
   raster.followTessellation(device, { candidate: 1000, visible: 1000, records: 192 })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 7,
+    poolPages: 64,
+  })
   const pageLayout = shadowPageLayout(device)
   const landings: number[] = []
   const gate = { pixelError: 1, resourcesChanged: (cause: number) => void landings.push(cause) }
@@ -45,7 +49,11 @@ export function shadowTessellationRig() {
     noteTessellating(rt, tessellationDrawable(rt))
     return rt
   }
-  const pagedShadow = { res, renderedStamp: 7, state: { maps: { shadows: { shadowGeometryLodBias: 0 } } } }
+  const pagedShadow = {
+    res,
+    renderedStamp: 7,
+    state: { maps: { shadows: { shadowGeometryLodBias: 0 } } },
+  }
   const ask = (context: object) => {
     // The maps planned with the settings of `context`, as the frame's plan leaves them (`state.maps`).
     const bias = readSetting(SHADOW_RULES, context as never, 'shadowGeometryLodBias')

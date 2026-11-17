@@ -11,7 +11,10 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { integrateGiProgram } from './integrateWgsl.ts'
 import { GI_LIGHT_WGSL } from '../../../lighting/translucentBounce/frameWgsl.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
-import { translucentBounceEndDistanceOf, wanted } from '../../../lighting/translucentBounce/settings.ts'
+import {
+  translucentBounceEndDistanceOf,
+  wanted,
+} from '../../../lighting/translucentBounce/settings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   clipmapsCovering,
@@ -174,7 +177,9 @@ test('the volume’s own cache holds three levels of 24 cells over 2.08 m that c
     [true, 8, 3, 100, 8, false, 1],
   )
   // The rays start closer to the probes where the cells march no distance field themselves.
-  const unmarched = resolveSettings(TRANSLUCENT_BOUNCE_RULES, { translucentBounceTraceFromVolume: false })
+  const unmarched = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {
+    translucentBounceTraceFromVolume: false,
+  })
   assert.equal(translucencyCacheSettings(viewProbeSettings(), unmarched).cache.minTraceScale, 0.1)
   // The trace, filter and tile settings stay the view probes’: one set of settings for every cache.
   assert.equal(

@@ -36,13 +36,7 @@ export interface DiffuseGridHold extends ProbeHold {
  *  none. */
 export function retireDiffuseGrid(hold: DiffuseGridHold, device: GPUDevice | undefined) {
   const { probes, maps, offsets, pixels } = hold
-  hold.probes =
-    hold.maps =
-    hold.offsets =
-    hold.pixels =
-    hold.key =
-    hold.making =
-      undefined
+  hold.probes = hold.maps = hold.offsets = hold.pixels = hold.key = hold.making = undefined
   // Each retired whole with the bytes it declares (`retireDisposable`); the offsets hold no GPU
   // resource, their dispose forgets the kernel they make.
   retireDisposable(device, probes)

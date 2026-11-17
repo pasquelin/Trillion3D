@@ -58,9 +58,7 @@ const BY_MASK: readonly Readonly<LightGroups>[] = /* @__PURE__ */ (() =>
     { length: ALL_LIGHT_GROUPS_MASK + 1 },
     (_, mask) =>
       Object.freeze(
-        Object.fromEntries(
-          LIGHT_GROUP_NAMES.map((name, bit) => [name, (mask & (1 << bit)) !== 0]),
-        ),
+        Object.fromEntries(LIGHT_GROUP_NAMES.map((name, bit) => [name, (mask & (1 << bit)) !== 0])),
       ) as LightGroups,
   ))()
 

@@ -3,7 +3,10 @@
 // (`../../../../modules/shadows/pagedShadow/frame/pagedShadowGrant.ts`); the projection's reserve each frame makes
 // before any other shadow bytes is the plan's (`../../../../modules/shadows/pagedShadow/frame/pagedShadowPlanSteps.ts`).
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
-import type { EnginePagedShadow, PagedShadowFrameLight } from '../../../../modules/shadows/engine.ts'
+import type {
+  EnginePagedShadow,
+  PagedShadowFrameLight,
+} from '../../../../modules/shadows/engine.ts'
 import {
   enginePagedShadowSideBytes,
   PAGED_SHADOW_CAST_PARAMS_BYTES,
@@ -21,7 +24,11 @@ import {
 } from './pagedShadowLightMaps.ts'
 import { masksGrowth, sharedMaskSize } from './pagedShadowMask.ts'
 import { pagedShadowRenderContextBytes } from '../setHeld.ts'
-import { pagedShadowRenderFloorBytes, pagedShadowRenderParamSlots, pagedShadowViewsLaid } from '../bytes/renderBytes.ts'
+import {
+  pagedShadowRenderFloorBytes,
+  pagedShadowRenderParamSlots,
+  pagedShadowViewsLaid,
+} from '../bytes/renderBytes.ts'
 import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
 import { INITIAL_VISIBLE } from '../../../../geometry/dag/visible/layout.ts'
 import { pagedShadowViewsPerPass } from '../render/renderViewPasses.ts'
@@ -50,7 +57,10 @@ export function bytesBeside(
   mask = true,
 ) {
   const [width, height] = sharedMaskSize(rt, ...rt.gpu.allocatedSize)
-  const limit = pagedShadowViewsPerPass(device.limits, readShadowSetting(rt, 'shadowMultipassViews'))
+  const limit = pagedShadowViewsPerPass(
+    device.limits,
+    readShadowSetting(rt, 'shadowMultipassViews'),
+  )
   const { lights: lightCount, raster: views } = renderViewBound(lights, limit)
   const raster = pagedShadowRenderFloorBytes(
     pagedShadowRenderParamSlots(device.limits),
@@ -78,8 +88,13 @@ export function bytesBeside(
 
 /** The layout of the first set of `lights` (`grantEnginePagedShadow`, from `planPagedShadowFrame`): the maps they
  *  want at every pool page the view asks (`pagedShadowAsked`). */
-export const pagedShadowFirstSetLayout = (rt: WebgpuPagesRuntime, lights: readonly PagedShadowFrameLight[]) =>
-  pagedShadowLayout(enginePagedShadowOptions(fullMapsFor(lights), sunMapsFor(lights), pagedShadowAsked(rt)))
+export const pagedShadowFirstSetLayout = (
+  rt: WebgpuPagesRuntime,
+  lights: readonly PagedShadowFrameLight[],
+) =>
+  pagedShadowLayout(
+    enginePagedShadowOptions(fullMapsFor(lights), sunMapsFor(lights), pagedShadowAsked(rt)),
+  )
 
 /** The layout of the first set of a scene with no casting light yet, laid out for the one sun its page adds (`reserveSetOptions`): the shadow maps' pipelines are compiled for it at the
  *  opening. */

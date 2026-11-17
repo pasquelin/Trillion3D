@@ -16,7 +16,11 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
 import { groupWidth } from '../../../../gpu/dispatch/grid.ts'
 import { PAGED_SHADOW_RECORD_MAP_COUNT } from '../constants.ts'
-import { pagedShadowLightMaps, pagedShadowLightMips, type PagedShadowViewLight } from '../mapViews.ts'
+import {
+  pagedShadowLightMaps,
+  pagedShadowLightMips,
+  type PagedShadowViewLight,
+} from '../mapViews.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** @internal The most passes a frame takes on any device: every map id a frame holds (`PAGED_SHADOW_RECORD_MAP_COUNT`)
@@ -27,8 +31,10 @@ export const PAGED_SHADOW_MAX_VIEW_PASSES = ceilDiv(PAGED_SHADOW_RECORD_MAP_COUN
 /** The maps a view pass takes at most on a device of `limits`: the rows of its dispatch — its
  *  lights are at most its maps —, none past the ids a map takes; unbounded when `multipass` is
  *  off. */
-export const pagedShadowViewsPerPass = (limits: Parameters<typeof groupWidth>[0], multipass: boolean) =>
-  multipass ? Math.min(groupWidth(limits), PAGED_SHADOW_RECORD_MAP_COUNT) : Infinity
+export const pagedShadowViewsPerPass = (
+  limits: Parameters<typeof groupWidth>[0],
+  multipass: boolean,
+) => (multipass ? Math.min(groupWidth(limits), PAGED_SHADOW_RECORD_MAP_COUNT) : Infinity)
 
 /** One view pass: its maps are the ids `first` to `first + maps`, and `mips` the mip views the raster
  *  draws of them (what its lists are sized for). */

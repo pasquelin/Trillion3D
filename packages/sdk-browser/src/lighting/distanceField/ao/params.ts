@@ -192,12 +192,7 @@ export function writeDfaoParams(
 ) {
   const at = DFAO_PARAMS.at
   const planes = putMatrices(floats, image)
-  coneDirections(
-    settings.relaxedSampleSet,
-    settings.jitterConeDirections,
-    image.frame,
-    directions,
-  )
+  coneDirections(settings.relaxedSampleSet, settings.jitterConeDirections, image.frame, directions)
   putConeDirections(floats, at.directions, directions)
   const { grid, cones } = occlusionBuffers(image.extent, sized)
   const tiles = tileCounts(image.view[0], image.view[1], tiled)

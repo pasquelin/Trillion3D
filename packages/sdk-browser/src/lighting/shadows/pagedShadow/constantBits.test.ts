@@ -53,8 +53,11 @@ function assertDistinctBelow(counters: [string, number][], count: number) {
 
 const projection = () => exported('PAGED_SHADOW_MAP_')
 const extended = () =>
-  Object.entries(shader).filter(([name]) => name.startsWith('PAGED_SHADOW_META_') && !name.includes('_ANY_'))
-const stats = () => exported('PAGED_SHADOW_COUNT_').filter(([name]) => name !== 'PAGED_SHADOW_COUNTERS')
+  Object.entries(shader).filter(
+    ([name]) => name.startsWith('PAGED_SHADOW_META_') && !name.includes('_ANY_'),
+  )
+const stats = () =>
+  exported('PAGED_SHADOW_COUNT_').filter(([name]) => name !== 'PAGED_SHADOW_COUNTERS')
 
 test('the projection flags are distinct bits of the record’s 32-bit word', () => {
   // Seven: the cache state's four (uncached, unseen, coarse, coverage), the coarse pages keeping their
@@ -78,7 +81,10 @@ test('the page counters are distinct indices of the stats row', () => {
 })
 
 test('the guards fail on a repeated bit, an overlap, a bit out of range or a repeated counter', () => {
-  assert.throws(() => assertDistinctBits([...projection(), ['PAGED_SHADOW_MAP_X', 1]], 2 ** 31), /repeats/)
+  assert.throws(
+    () => assertDistinctBits([...projection(), ['PAGED_SHADOW_MAP_X', 1]], 2 ** 31),
+    /repeats/,
+  )
   assert.throws(
     () => assertDistinctBits([...projection(), ['PAGED_SHADOW_MAP_X', 2 ** 31]], 2 ** 31),
     /not below/,
@@ -96,24 +102,33 @@ test('the guards fail on a repeated bit, an overlap, a bit out of range or a rep
     /not below/,
   )
   assert.throws(
-    () => assertDistinctBelow([...stats(), ['PAGED_SHADOW_COUNT_X', 2]], constants.PAGED_SHADOW_COUNTERS),
+    () =>
+      assertDistinctBelow(
+        [...stats(), ['PAGED_SHADOW_COUNT_X', 2]],
+        constants.PAGED_SHADOW_COUNTERS,
+      ),
     /repeats/,
   )
   assert.throws(
-    () => assertDistinctBelow([...stats(), ['PAGED_SHADOW_COUNT_X', 8]], constants.PAGED_SHADOW_COUNTERS),
+    () =>
+      assertDistinctBelow(
+        [...stats(), ['PAGED_SHADOW_COUNT_X', 8]],
+        constants.PAGED_SHADOW_COUNTERS,
+      ),
     /not below/,
   )
 })
 
 test('the prefiltered distant shadow’s record flag and level index sit clear of the other flags', () => {
-  const flag = ['PAGED_SHADOW_MAP_PREFILTERED_DISTANT', prefiltered.PAGED_SHADOW_MAP_PREFILTERED_DISTANT] as [
-    string,
-    number,
-  ]
+  const flag = [
+    'PAGED_SHADOW_MAP_PREFILTERED_DISTANT',
+    prefiltered.PAGED_SHADOW_MAP_PREFILTERED_DISTANT,
+  ] as [string, number]
   // The flag is one more bit among the record's, below the level index's byte.
   assertDistinctBits([...projection(), flag], 1 << prefiltered.PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT)
   assert.equal(projection().length, 7, 'the plain flags are the seven they are')
-  const index = prefiltered.PAGED_SHADOW_MAP_LEVEL_INDEX_MASK << prefiltered.PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT
+  const index =
+    prefiltered.PAGED_SHADOW_MAP_LEVEL_INDEX_MASK << prefiltered.PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT
   for (const [name, value] of [...projection(), flag])
     assert.equal(value & index, 0, `${name} overlaps the level index`)
   assert.ok(index < 2 ** 31, 'the level index stays below the sign bit')
@@ -132,7 +147,9 @@ test('the request bits sit above the page marks and the pool page info’s own b
   }
   assert.equal(
     prefiltered.PAGED_SHADOW_PAGE_AUX_MASK,
-    shader.PAGED_SHADOW_PAGE_FINE | prefiltered.PAGED_SHADOW_PAGE_PRIMARY | prefiltered.PAGED_SHADOW_PAGE_SECONDARY,
+    shader.PAGED_SHADOW_PAGE_FINE |
+      prefiltered.PAGED_SHADOW_PAGE_PRIMARY |
+      prefiltered.PAGED_SHADOW_PAGE_SECONDARY,
   )
 })
 

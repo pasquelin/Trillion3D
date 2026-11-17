@@ -17,7 +17,10 @@ import {
   PAGED_SHADOW_CONSTANTS_WGSL,
   PAGED_SHADOW_STALE_RECT_INDEX_WGSL,
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_VIEW_LENS_WGSL } from '../invalidation/boxCullWgsl.ts'
 import { PAGED_SHADOW_RENDER_PARAMS_WGSL } from './renderParamsWgsl.ts'

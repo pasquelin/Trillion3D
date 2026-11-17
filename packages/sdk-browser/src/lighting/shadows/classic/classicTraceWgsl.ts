@@ -227,7 +227,13 @@ fn pagedShadowClassicShadow(light:PagedShadowProjectionLight,P:vec3f,n:vec3f,axi
 const CLASSIC_PROGRAM = (pool: WgslDecl) =>
   wgslBlock(
     'CLASSIC_TRACE_WGSL',
-    [PAGED_SHADOW_CONSTANTS_WGSL, CLASSIC_PCF_WGSL, pagedShadowTraceRayWgsl(pool), perspectiveDivide, NO_INDEX],
+    [
+      PAGED_SHADOW_CONSTANTS_WGSL,
+      CLASSIC_PCF_WGSL,
+      pagedShadowTraceRayWgsl(pool),
+      perspectiveDivide,
+      NO_INDEX,
+    ],
     `${classicConstantsText()}\n${classicFilterText()}\n${classicSunText()}\n${classicResidentText()}\n${classicPointText()}\n${classicSpotText()}`,
   )
 

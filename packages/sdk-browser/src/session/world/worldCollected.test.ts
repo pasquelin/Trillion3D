@@ -107,7 +107,8 @@ test("a world refused for its 'avatar' controls, none in hand before it exists, 
   const asked = countedGpu(t)
   // Its physics started, a session would open on a world nobody holds, never disposed.
   const physics = t.mock.method(families.physics, 'load', () => new Promise(() => {}))
-  const make = () => createWorld(canvas(), { interactive: false, controls: 'avatar', physics: true })
+  const make = () =>
+    createWorld(canvas(), { interactive: false, controls: 'avatar', physics: true })
   assert.throws(make, { code: 'NO_AVATAR' })
   await turns()
   assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')

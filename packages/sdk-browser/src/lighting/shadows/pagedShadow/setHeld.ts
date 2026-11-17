@@ -32,7 +32,8 @@ function pagedShadowDescentBytes(res: PagedShadowResources) {
 export const HAIR_STATES = new WeakMap<PagedShadowResources, HairProjectionHeld>()
 
 /** The bytes the strands' masks of `res` hold. */
-export const pagedShadowHairProjectionBytes = (res: PagedShadowResources) => HAIR_STATES.get(res)?.masks?.bytes ?? 0
+export const pagedShadowHairProjectionBytes = (res: PagedShadowResources) =>
+  HAIR_STATES.get(res)?.masks?.bytes ?? 0
 
 /** Bytes the raster's context of a set holds on the device — its lists, its dummy target, its
  *  zero bias and the classic maps' depth atlas with its second sort's buffers —: what freeing it
