@@ -33,7 +33,7 @@ interface Consumer<K = unknown> {
 
 /** Whether a pass's kernels are compiled, told the gate the hold was settled with (`settle`): a kernel swapped in reads
  *  it (`isSwapped`). */
-export type HeldReady<K> = (kernel: K, gate: LandingGate | undefined) => boolean
+export type HeldReady<K> = (kernel: K, gate: LandingGate) => boolean
 
 /** The kernels of a pass for a set of programs, and that set: what the pass keys its own history on. */
 export interface HeldKernel<K> {
@@ -49,22 +49,18 @@ export const stagesPending = (kernel: { readonly stages: { readonly pending: boo
   kernel.stages.pending
 
 /** Kernels swapped in (`ComputeStages.swapped`): what a `swapped` read asks of them. */
-type Swapped = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
+type Swapped = { swapped(gate: LandingGate): boolean }
 
 /**
  * Whether a kernel swapped in has finished (`ComputeStages.swapped`), given the gate the hold was settled with (`settle`): a set
  * compiling — the held one's or a candidate's — is asked for the session's first image, followed after it, a page's read
- * waiting for it, and its landing tells the gate, so a view at rest is drawn again and the hold swaps to it. A hold settled
- * with no gate (a test's) reads `ready` alone.
+ * waiting for it, and its landing tells the gate, so a view at rest is drawn again and the hold swaps to it.
  */
-export const isSwapped = (kernel: Swapped, gate: LandingGate | undefined) =>
-  gate ? kernel.swapped(gate) : kernel.ready
+export const isSwapped = (kernel: Swapped, gate: LandingGate) => kernel.swapped(gate)
 
 /** `isSwapped` for kernels that hold their compile in `stages`. */
-export const stagesSwapped = (
-  kernel: { readonly stages: Swapped },
-  gate: LandingGate | undefined,
-) => isSwapped(kernel.stages, gate)
+export const stagesSwapped = (kernel: { readonly stages: Swapped }, gate: LandingGate) =>
+  kernel.stages.swapped(gate)
 
 /** The group of the passes whose results are read together, as the rays of the hardware reflections and the lighting of their hits (`MaskHold.use`). */
 export const REFLECTION_HIT_GROUP = 'reflection hits'
@@ -72,6 +68,9 @@ export const REFLECTION_HIT_GROUP = 'reflection hits'
 /** What a pass that says nothing of its compile is taken as while its kernels are not ready
  *  (`use`): compiling. One function for every call. */
 const compiling = () => true
+
+/** The gate of a hold not settled yet (`settle`): told nothing. */
+const UNSETTLED: LandingGate = { resourcesChanged() {} }
 
 /** The settlings a pass may stay away before the hold forgets it (and what its closures name). */
 const IDLE_SETTLINGS = 600
@@ -101,8 +100,9 @@ export function createMaskHold() {
   let settled = -1
   let disposed = false
   /** The frame gate of the session the hold was last settled for (`settle`): what the passes' kernels swapped in tell as
-   *  they land (`isSwapped`). */
-  let gate: LandingGate | undefined
+   *  they land (`isSwapped`). None is known before the first settling, which comes before the passes ask (`tracedNeeds`):
+   *  a landing until then tells nothing. */
+  let gate: LandingGate = UNSETTLED
   const reportOnce = (
     name: string,
     programs: SceneMaskPrograms,
@@ -300,8 +300,8 @@ export function createMaskHold() {
     settle(
       wanted: SceneMaskPrograms,
       frame: number,
-      report?: (pass: string) => void,
-      landing?: LandingGate,
+      report: ((pass: string) => void) | undefined,
+      landing: LandingGate,
     ) {
       gate = landing
       if (frame === settled && held) return held

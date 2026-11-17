@@ -5,21 +5,22 @@ import assert from 'node:assert/strict'
 import { createMaskHold } from './sceneMaskHold.ts'
 import type { SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { isReady, next, old, pass } from './sceneMaskHold.fixture.ts'
+import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 
 test('the maker of a pass is released when the last pass naming it is forgotten, not before', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   let released = 0
   const make = Object.assign(pass({ next: true }), { release: () => released++ })
   hold.use('a', 'k', make, isReady)
   // b keeps running for a while after a is forgotten (a pass is forgotten after 600 settlings away).
   for (let frame = 2; frame < 400; frame++) {
     hold.use('b', 'k', make, isReady)
-    hold.settle(old, frame)
+    hold.settle(old, frame, undefined, NO_GATE)
   }
-  for (let frame = 400; frame < 800; frame++) hold.settle(old, frame)
+  for (let frame = 400; frame < 800; frame++) hold.settle(old, frame, undefined, NO_GATE)
   assert.equal(released, 0, 'a is forgotten, b still names the maker')
-  for (let frame = 800; frame < 1100; frame++) hold.settle(old, frame)
+  for (let frame = 800; frame < 1100; frame++) hold.settle(old, frame, undefined, NO_GATE)
   assert.equal(released, 1, 'released once, with the last pass that names the maker')
 })
 
@@ -66,33 +67,33 @@ test('a maker shared by two holds frees its bookkeeping only when the last hold 
   const first = createMaskHold(),
     second = createMaskHold()
   for (const hold of [first, second]) {
-    hold.settle(old, 1)
+    hold.settle(old, 1, undefined, NO_GATE)
     hold.use('a', 'k', make, () => true)
   }
   // The first hold forgets its pass (600 settlings away); the second keeps using it.
   for (let frame = 2; frame < 700; frame++) {
-    first.settle(old, frame)
+    first.settle(old, frame, undefined, NO_GATE)
     second.use('a', 'k', make, () => true)
-    second.settle(old, frame)
+    second.settle(old, frame, undefined, NO_GATE)
   }
   assert.equal(freed, 0, 'the second hold still names the maker')
-  for (let frame = 700; frame < 1400; frame++) second.settle(old, frame)
+  for (let frame = 700; frame < 1400; frame++) second.settle(old, frame, undefined, NO_GATE)
   assert.equal(freed, 1, 'freed once, with the last hold')
 })
 
 test('a group is decided from the passes that run: a member back after a pause gets nothing until its kernels are ready on the set the group runs on', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const rays = { next: true },
     lighting = { next: false }
   const use = (name: string, done: { next: boolean }) =>
     hold.use(name, '', pass(done), isReady, undefined, 'hits')
   use('rays', rays)
   use('lighting', lighting)
-  hold.settle(old, 2)
+  hold.settle(old, 2, undefined, NO_GATE)
   // The lighting pauses for an image; the swap is made without it, as for any pass that did not run.
   use('rays', rays)
-  assert.equal(hold.settle(next, 3), next)
+  assert.equal(hold.settle(next, 3, undefined, NO_GATE), next)
   // It comes back: its kernels are ready only on the old set, so it does not run; the group is not kept on the old set for it.
   assert.equal(use('lighting', lighting), undefined)
   assert.equal(
@@ -103,32 +104,32 @@ test('a group is decided from the passes that run: a member back after a pause g
   lighting.next = true
   use('rays', rays)
   use('lighting', lighting)
-  hold.settle(next, 4)
+  hold.settle(next, 4, undefined, NO_GATE)
   assert.equal(use('rays', rays)?.programs, next)
   assert.equal(use('lighting', lighting)?.programs, next)
 })
 
 test('a group member idle since a set was held does not keep the running members on it when the held set changes', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const both = { next: true },
     idle = { next: false }
   const use = (name: string, done: { next: boolean }) =>
     hold.use(name, '', pass(done), isReady, undefined, 'hits')
   use('running', both)
   use('idle', idle)
-  hold.settle(old, 2)
+  hold.settle(old, 2, undefined, NO_GATE)
   // From here on only one member runs; the other has `old` as its last ready set and never compiles `next`.
   use('running', both)
-  hold.settle(old, 3)
+  hold.settle(old, 3, undefined, NO_GATE)
   use('running', both)
-  assert.equal(hold.settle(next, 4), next)
+  assert.equal(hold.settle(next, 4, undefined, NO_GATE), next)
   assert.equal(use('running', both)?.programs, next)
 })
 
 test('a pass whose maker changes releases the old one and acquires the new one, once each while a pass names them', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const events: string[] = []
   const maker = (name: string) =>
     Object.assign(pass({ next: true }), {
@@ -150,7 +151,7 @@ test('a pass whose maker changes releases the old one and acquires the new one, 
 
 test('a hold dropped releases the maker of every pass, once per maker', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const events: string[] = []
   const shared = Object.assign(pass({ next: true }), { release: () => events.push('shared') }),
     alone = Object.assign(pass({ next: true }), { release: () => events.push('alone') })
@@ -165,7 +166,7 @@ test('a hold dropped releases the maker of every pass, once per maker', () => {
 
 test('a pass whose maker changes (a replaced device) forgets what the old maker made: no kernel of the old device is returned', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const device = (name: string, ready: boolean) => (programs: SceneMaskPrograms) => ({
     ready,
     programs,
@@ -173,7 +174,7 @@ test('a pass whose maker changes (a replaced device) forgets what the old maker 
   })
   const ready = (kernel: { ready: boolean }) => kernel.ready
   assert.equal(hold.use('a', 'k', device('first', true), ready)?.kernel.name, 'first')
-  hold.settle(old, 2)
+  hold.settle(old, 2, undefined, NO_GATE)
   const second = hold.use('a', 'k', device('second', false), ready)
   assert.equal(second?.kernel.name, 'second', 'the old device kernels are not the fallback')
   assert.equal(second?.programs, old)
@@ -181,7 +182,7 @@ test('a pass whose maker changes (a replaced device) forgets what the old maker 
 
 test('a hold dropped serves no pass and acquires nothing', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   hold.dispose()
   const events: string[] = []
   const maker = Object.assign(pass({ next: true }), {
@@ -195,7 +196,7 @@ test('a hold dropped serves no pass and acquires nothing', () => {
 
 test('a pass whose maker changes has its refusals forgotten: the refusal of the new maker is said again', () => {
   const hold = createMaskHold()
-  hold.settle(old, 1)
+  hold.settle(old, 1, undefined, NO_GATE)
   const said: string[] = []
   const report = (name: string) => said.push(name)
   // Another pass keeps compiling, so the set `next` stays a candidate while the refusals are told.
@@ -206,10 +207,10 @@ test('a pass whose maker changes has its refusals forgotten: the refusal of the 
   }
   const ready = (programs: SceneMaskPrograms) => ({ ready: programs === old, programs })
   refusedOver('p', ready)
-  hold.settle(next, 2, report)
+  hold.settle(next, 2, report, NO_GATE)
   assert.deepEqual(said, ['p|'])
   // A replaced device: a new maker, with the same refusal over the same set.
   refusedOver('p', (programs) => ({ ready: programs === old, programs }))
-  hold.settle(next, 3, report)
+  hold.settle(next, 3, report, NO_GATE)
   assert.deepEqual(said, ['p|', 'p|'], 'said again for the new maker')
 })

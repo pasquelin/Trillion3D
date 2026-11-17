@@ -26,7 +26,8 @@ import type { SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
-import { createMaskHold, isSwapped, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { allSwapped } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import {
   sceneMaskProgramsOf,
@@ -534,14 +535,17 @@ function allReady(kernels: Record<string, { readonly ready: boolean }>) {
 }
 
 /** A kernel swapped in (`Kernel.swapped`). */
-type SwappedKernel = Parameters<typeof isSwapped>[0]
+type SwappedKernel = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
 
-/** Whether every one of `kernels` has compiled, each swapped in while it is not (`isSwapped`) under `gate` — the hold's,
- *  none for a hold settled without one —: every one asked, whatever the others answer; read at each image, it makes nothing. */
-function kernelsSwapped(kernels: Record<string, SwappedKernel>, gate: LandingGate | undefined) {
-  let landed = true
-  for (const name in kernels) if (!isSwapped(kernels[name]!, gate)) landed = false
-  return landed
+/** Each record of kernels' members as a list, made at its first ask: the records are made once a device and set. */
+const kernelLists = new WeakMap<object, readonly SwappedKernel[]>()
+
+/** Whether every one of `kernels` has compiled, each swapped in while it is not (`allSwapped`) under `gate`, the hold's:
+ *  read at each image, it makes nothing past a record's first. */
+function kernelsSwapped(kernels: Record<string, SwappedKernel>, gate: LandingGate) {
+  let list = kernelLists.get(kernels)
+  if (!list) kernelLists.set(kernels, (list = Object.values(kernels)))
+  return allSwapped(list, gate)
 }
 
 /** `kernels` where every one of them has compiled, else none. */

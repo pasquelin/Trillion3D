@@ -5,13 +5,14 @@ import assert from 'node:assert/strict'
 import { createMaskHold, isPending } from './sceneMaskHold.ts'
 import { isReady } from './sceneMaskHold.fixture.ts'
 import { NO_SCENE_MASKS } from './sceneMaskPrograms.ts'
+import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 
 // A pass that asks its kernels of the held set each image (the traced reflections three times an
 // image) finds itself by its id then its kernel key: no name is made for the asking, and a pass
 // that says nothing of its compile is given one function for it.
 test("a pass's ask of its held kernels, each image, allocates nothing", () => {
   const hold = createMaskHold()
-  hold.settle(NO_SCENE_MASKS, 1)
+  hold.settle(NO_SCENE_MASKS, 1, undefined, NO_GATE)
   const kernel = { ready: true, pending: false }
   const make = () => kernel
   const asked = hold.use('reflection hits', 'r32uint', make, isReady, isPending)
