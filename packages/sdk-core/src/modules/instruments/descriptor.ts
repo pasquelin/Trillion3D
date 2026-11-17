@@ -37,6 +37,8 @@ export const INSTRUMENTS_MODULE = defineModule({
     'view-probe-placement',
     'view-probe-traces',
     'reflection-traces',
+    'reflection-stages',
+    'reflection-history',
     'probe-cache-probes',
     'scene-visualization',
     'material-properties',
