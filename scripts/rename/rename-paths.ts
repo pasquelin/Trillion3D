@@ -3,7 +3,8 @@
 // link, a path from the repository's root, a partial path into a moved folder — written to where
 // its target goes, from where its own file goes.
 import { posix } from 'node:path'
-import { escape, renameText, type Form, type Matcher } from './rename-text.ts'
+import { escape, type Form, type Matcher } from './rename-matcher.ts'
+import { renameText } from './rename-text.ts'
 import type { Regions, Span } from '../check/cited-symbols.ts'
 
 /** Where a path goes; the same path once renamed goes nowhere else. */
@@ -72,7 +73,7 @@ export type PathContext = {
 
 /** `spec`, a path relative to `file`'s folder, rewritten for `next`, the file's new path; a link
  *  into an excluded file keeps its anchor, as the file keeps its headings. */
-export function rewriteSpec(spec: string, file: string, next: string, context: PathContext) {
+function rewriteSpec(spec: string, file: string, next: string, context: PathContext) {
   const cut = spec.search(/[?#]/)
   const path = cut < 0 ? spec : spec.slice(0, cut)
   if (/^[a-z][\w+.-]*:/i.test(path) || path.startsWith('/')) return spec
