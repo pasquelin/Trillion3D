@@ -472,6 +472,37 @@ test('a program put aside during a round refused together is swapped in with the
   assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
 })
 
+// A page's read waits for the rebuild through a round refused for good: the refusal handled and its
+// rest swapped in are one compile with the round in the ledger (`swapsSettled`), so a read asked
+// at the refusal settles with the program that passes in place. Before, each round was tracked
+// alone: the refused round's entry settled, and a read or a capture asked then ended before the
+// rest was swapped in.
+test('a read asked while a round refused for good is handled waits for its rest swapped in', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  await opened(armedRt, census([5]), [{ graph: cutOut(56) }])
+  noteFirstImage(device)
+  const bad = { graph: cutOut(57) },
+    good = { graph: cutOut(58) }
+  const [badProgram] = graphRastersOf([bad]).pixelPrograms
+  refuseModules(device, (code) => code.includes(badProgram.suffix))
+  let read: Promise<unknown> | undefined,
+    heldAtRead: boolean | undefined
+  Object.assign(rt.diag, {
+    engineDiagnostic() {},
+    diagnosticFailure(name: string) {
+      if (!name.startsWith('material-graph-rebuild-refused') || read) return
+      read = swapsSettled(device)?.then(() => (heldAtRead = holdsPrograms(rt.vis.rasters, [good])))
+    },
+  })
+  const join = graphRastersJoined(rt, device, { surfaces: [bad, good] })
+  await rebuilt(armedRt)
+  assert.equal(await join, GRAPHS_REFUSED)
+  assert.ok(read, 'a read asked at the refusal waits')
+  await read
+  assert.equal(heldAtRead, true, 'until the program that passes is in place')
+})
+
 // A refusal together keeps the keys of the set it is weighed over, never a set: a set keys the
 // modules made of it (`rastersOwner`) — its shadow rasters' pipelines among them —, which it would
 // keep alive once let go. Before, the set in place itself was kept.
