@@ -93,15 +93,40 @@ export function askedComputeStage(
   return stage
 }
 
-/** The stage `entry` of `code` on the bind-group layouts `layouts`, started now off the thread and
- *  held by no frame (`started`): a candidate compiled ahead of the pass that will bind it. */
-export const startedComputeStage = (
+/**
+ * The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled `label`,
+ * started now off the thread and held by no frame (`started`), `failed` hearing a refusal to compile
+ * where given: a candidate compiled ahead of the pass that will bind it. The pass swaps it in at each
+ * image that runs it (`programSwapped`) before it reads it — `get` would hold the frames on it —: the
+ * session's first image waits for it, a later one is drawn without it until it lands.
+ */
+export function startedComputeStage(
   device: GPUDevice,
   layouts: readonly GPUBindGroupLayout[],
   code: string,
   entry: string,
   label: string,
-) => started(stageOver(device, layouts, code, entry, label))
+  failed?: (error: unknown) => void,
+) {
+  const stage = stageOver(device, layouts, code, entry, label)
+  if (!failed) return started(stage)
+  stage.prepare().catch(failed)
+  return stage
+}
+
+/** The stage `entry` of `code` on one bind-group layout made from `entries`, started as
+ *  `startedComputeStage` starts it; the layout comes with it, for the groups the stage runs over. */
+export function startedComputeProgram(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  label: string,
+  entries: GPUBindGroupLayoutEntry[],
+  code: string,
+  entry: string,
+) {
+  const layout = device.createBindGroupLayout({ entries })
+  return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
+}
 
 /** The stage `entry` of `code` on one bind-group layout made from `entries`, asked as
  *  `askedComputeStage` asks it; the layout comes with it, for the groups the stage runs over. */
