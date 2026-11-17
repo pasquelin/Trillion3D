@@ -24,7 +24,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
-import { compileMatcher, renameText, type Form, type Group, type Matcher } from './rename-text.ts'
+import { compileMatcher, type Form, type Group, type Matcher } from './rename-matcher.ts'
+import { renameText } from './rename-text.ts'
 import { deleteCitations } from './rename-regions.ts'
 import { knownNames, regionsOf, type Known, type Span } from '../check/cited-symbols.ts'
 import { excludedNames, keeper, type Keeper } from './rename-kept.ts'
@@ -108,7 +109,7 @@ function allowedSpans(
 
 /** What every file's steps need: the names, the tree's own names, the gate's allowed lines, the
  *  paths, the names and keys kept for the cooked formats. */
-export type Context = {
+type Context = {
   matcher: Matcher
   known: Known
   allowed: readonly Allowed[]
@@ -117,7 +118,7 @@ export type Context = {
 }
 
 /** `text`, the content of `file` going to `next`, through the steps: citations, paths, names. */
-export function transformFile(context: Context, text: string, file: string, next: string): Edit {
+function transformFile(context: Context, text: string, file: string, next: string): Edit {
   const { matcher, known, allowed, paths, keep } = context
   const kept = allowedSpans(allowed, file, paths.rename, text)
   const cited = deleteCitations(text, regionsOf(text, file).comments, known, kept)
@@ -239,7 +240,7 @@ export function applyPlan(plan: Plan) {
 }
 
 /** The repository holding `folder`. */
-export const repositoryOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trim()
+const repositoryOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trim()
 
 const valueOf = (args: readonly string[], flag: string) => {
   const at = args.indexOf(flag)

@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Form, Group, Matcher } from './rename-text.ts'
+import type { Form, Group, Matcher } from './rename-matcher.ts'
 import type { PathRenamer } from './rename-paths.ts'
 
 /** A public name the map renames: what it is (a module, a setting family...), old and new. */

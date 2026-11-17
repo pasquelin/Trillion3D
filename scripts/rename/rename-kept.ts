@@ -7,7 +7,8 @@
 // only by strings, which are such keys.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { escape, renameText, spanWalker, type Matcher } from './rename-text.ts'
+import { escape, type Matcher } from './rename-matcher.ts'
+import { renameText, spanWalker } from './rename-text.ts'
 import { regionsOf, type Span } from '../check/cited-symbols.ts'
 import type { PathRenamer } from './rename-paths.ts'
 import type { KeptKey } from './rename-map.ts'

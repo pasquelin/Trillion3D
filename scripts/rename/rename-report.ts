@@ -115,7 +115,7 @@ export function writeDelta(root: string, delta: Delta) {
 /** The identifiers two old names would share after the rename, or an old one already holds:
  *  `old, old -> new`, the names kept for the cooked formats apart. In a tree renamed in part, a
  *  name and its own rename both present show here too. */
-export function collisions(plan: Plan) {
+function collisions(plan: Plan) {
   const tokens = new Set<string>()
   for (const text of plan.texts.values())
     for (const [token] of text.matchAll(/[A-Za-z_$][\w$]*/g))
