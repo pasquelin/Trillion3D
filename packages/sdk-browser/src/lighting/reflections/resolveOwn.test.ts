@@ -1,7 +1,7 @@
-// A pixel that cast its own ray this image (`resolveOwnRay`, `resolvePixel`, run in JavaScript by `shaderRun`): a pixel of a block whose other
-// pixels cast their own rays (`reflectionBlockOwnRays`), not its picked one, takes the ray it cast alone, read in its own texel
-// (`reflectionOwnSlot`), told so in the green half's sign of the resolved texel (`resolvedOwn`), which no light sets and the light is read
-// without; every other pixel blends the grid's rays as before.
+// A pixel that cast its own ray this image (`resolveOwnRay`, `resolvePixel`, run in JavaScript by `shaderRun`): a pixel of a block whose
+// pixels cast their own rays (`reflectionBlockOwnRays`) takes the ray it cast alone, read in its own texel (`reflectionOwnSlot`) — the
+// picked pixel's the block's —, told so in the green half's sign of the resolved texel (`resolvedOwn`), which no light sets and the light is
+// read without; every other pixel blends the grid's rays as before.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -58,11 +58,21 @@ function resolved(coord: number[], marked: boolean, own?: number[]) {
 }
 
 // Mutants: the block's mark not read (the unmarked block's pixel takes a ray it did not cast this image); the picked pixel sent to an own texel
-// it never wrote; the resolved texel not told (the accumulation would hold it as a reconstructed sample).
-test('a pixel of a marked block takes the ray it cast alone, told so; its picked pixel, a pixel of a block not marked, or one that cast none blend the grid’s rays', () => {
+// it never wrote, or left to the blend (a neighbour's ray that met a mover made its light a mover's in part: the accumulation kept what the
+// mover left at one pixel of an outline in four); the resolved texel not told (the accumulation would hold it as a reconstructed sample).
+test('a pixel of a marked block takes the ray it cast alone, told so, its picked pixel the block’s; a pixel of a block not marked, or one that cast none, blends the grid’s rays', () => {
   const RED = [1, 0.25, 0]
   assert.deepEqual(resolved([5, 5], true, RED), { own: true, light: RED, hit: 3 })
-  assert.deepEqual(resolved([4, 4], true, RED), { own: false, light: GREY, hit: 20 }, 'picked')
+  assert.deepEqual(
+    resolved([4, 4], true, RED),
+    { own: true, light: GREY, hit: 20 },
+    'picked: the block’s ray, alone',
+  )
+  assert.deepEqual(
+    resolved([4, 4], false, RED),
+    { own: false, light: GREY, hit: 20 },
+    'picked, its block not marked',
+  )
   assert.deepEqual(resolved([5, 5], false, RED), { own: false, light: GREY, hit: 20 }, 'not marked')
   assert.deepEqual(resolved([5, 5], true), { own: false, light: GREY, hit: 20 }, 'cast none')
 })

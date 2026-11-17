@@ -536,8 +536,9 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   hundredths of the eye's way past the mirror, the block's ray sent whole by its noise as before. Every other pixel of a marked block
   then draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its
   lobe shows sharp by its block's noise, and the triangles answer it as a sharp ray (`traceOwnHit`, `traceOwnAnswer`); the resolve
-  gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), told so (`resolvedOwn`, the green half's sign of
-  the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
+  gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), the block's picked pixel the block's ray alone
+  as well (blended, a neighbour's ray that met a mover made its light a mover's in part, and the accumulation kept what the mover left
+  at one pixel of an outline in four), told so (`resolvedOwn`, the green half's sign of the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
   window nor slow blend, the short law). All in the image the blocks were answered in: a mesh that jumps or appears is outlined on its
   first image. Storage: none of its own. The grid's textures hold a texel a pixel whatever the block; an own ray and its answer take
   the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in their blocks before its own,
