@@ -56,6 +56,34 @@ test('a term inside an unrelated word is no term', () => {
   assert.equal(renamed('ImpostorCard'), 'ImpostorCard')
 })
 
+test("a renamed setting key's Pascal, SCREAMING and snake forms follow it, and a longer key holding it keeps its name", () => {
+  const code = [
+    'setLightingDataFormat: FamilyWriter<LightingDataFormatOptions>',
+    'readSetting(LIGHTING_DATA_FORMAT_RULES, DEFAULT_DEPTH_BUCKETS_MIN_Z, setDepthBucketing)',
+    "settingTool('trillion3d_set_lighting_data_format')",
+    'const params: RenderCurveParams = RENDER_CURVE_PARAMS_WGSL',
+  ].join('\n')
+  assert.equal(
+    renamed(code),
+    [
+      'setLightDataPacking: FamilyWriter<LightDataPackingOptions>',
+      'readSetting(LIGHT_DATA_PACKING_RULES, DEFAULT_DEPTH_BINS_MIN_Z, setDepthBinning)',
+      "settingTool('trillion3d_set_light_data_packing')",
+      'const params: CurveDrawingParams = CURVE_DRAWING_PARAMS_WGSL',
+    ].join('\n'),
+  )
+  assert.equal(
+    renamed('let on = read.boolean(ALLOW_ASSEMBLIES_SETTING); build.allow_assemblies = on', 'a.rs'),
+    'let on = read.boolean(ALLOW_MESH_ASSEMBLIES_SETTING); build.allow_mesh_assemblies = on',
+  )
+  const others = [
+    'translucentBounceLightingDataFormat TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS',
+    'sampledLightsDebugCursorX motionBlurTargetFpsOverride',
+    'reducedOcclusionQueries MOTION_BLUR_SCATTER',
+  ].join('\n')
+  assert.equal(renamed(others), others)
+})
+
 test('two tokens of code parted by a space or a line break are no prose term', () => {
   const code = [
     '  function make(): SceneMaterial',
