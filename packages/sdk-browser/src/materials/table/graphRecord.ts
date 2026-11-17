@@ -5,7 +5,7 @@ import { maskClipValue, maskOf } from '../graph/maskProgram.ts'
 import { depthOffsetOf } from '../graph/pdoProgram.ts'
 import { displacementOf } from '../graph/displacementProgram.ts'
 import { altSetOf } from '../graph/uses.ts'
-import { isProgram, programOf, type SurfaceProgram } from '../graph/surfaceProgram.ts'
+import { isProgram, wornProgramOf, type SurfaceProgram } from '../graph/surfaceProgram.ts'
 import { closureCountOf } from '../closures/viewClosures.ts'
 import { limitOf } from '../closures/closureLimit.ts'
 import {
@@ -71,8 +71,7 @@ export function writeGraphRecord(
   entry: MaterialEntry,
   layers: MaterialLayers,
 ) {
-  const { keepsProgram } = entry
-  const program = keepsProgram ? keepsProgram.program : programOf(mat, undefined, limitOf(layers))
+  const program = wornProgramOf(mat, entry.keepsProgram, limitOf(layers))
   if (!isProgram(program)) {
     freeGraphBlock(p, entry)
     return { word: 0, channels: 0, clip: undefined, changed: false }

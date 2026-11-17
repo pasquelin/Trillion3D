@@ -156,3 +156,11 @@ export function programOf(
   const key = `${kind}:${reading.blend}:${readingKey(reading)}${tree}`
   return compileKept(graph, key, () => compileFor(graph, kind, reading, closures))
 }
+
+/** The program `surface` is read as wearing: `worn`'s where given (`WornProgram`), else its graph's
+ *  (`programOf`) for the closures `closures`. */
+export const wornProgramOf = (
+  surface: GraphSurface,
+  worn: WornProgram | undefined,
+  closures: number,
+) => (worn ? worn.program : programOf(surface, undefined, closures))
