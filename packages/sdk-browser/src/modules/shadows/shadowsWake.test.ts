@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { swapsLanded } from '../../lighting/deferred/compileLedger.ts'
+import { swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import {
   landShadows,
   shadowsLanded,
@@ -143,6 +143,8 @@ test("started after the first image, maps' programs all refused: no landing in t
   // What landed before the refusal taken, as an image entered takes it.
   swapsLanded(device)
   refuse()
+  // Every compile the refusal ends out of the ledger first: the read below is of their outcome.
+  await swapsSettled(device)
   for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
   assert.equal(
     shadowsLanded(session.rt.lights),
