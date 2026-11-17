@@ -1,3 +1,4 @@
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 
 /** How a pass makes its kernels over a set. The maker of a pass keyed by a text (`heldMakerOf`) may carry what frees the bookkeeping kept for that key, counted by the holds that use it: a hold calls `acquire` when its first pass naming the maker comes and `release` when its last is forgotten, and the bookkeeping is freed when no hold is left (several holds share a device). */
@@ -14,7 +15,7 @@ interface Consumer<K = unknown> {
   readonly key: string
   readonly name: string
   make: HeldMake<K>
-  ready: (kernel: K) => boolean
+  ready: HeldReady<K>
   pending: (kernel: K) => boolean
   /** The kernels this consumer made, by set: an older candidate is looked up here, never made. */
   made: WeakMap<SceneMaskPrograms, K>
@@ -29,6 +30,10 @@ interface Consumer<K = unknown> {
   /** The refusals not said yet because the kernels of the set held before were not ready either, one for each refused set that is still held or a candidate: each is said once those kernels are ready, if the refused ones are neither ready nor compiling. */
   owed: { refused: SceneMaskPrograms; before: SceneMaskPrograms }[]
 }
+
+/** Whether a pass's kernels are compiled, told the gate the hold was settled with (`settle`): a kernel swapped in reads
+ *  it (`isSwapped`), one that is only read ignores it (`isReady`). */
+export type HeldReady<K> = (kernel: K, gate: LandingGate | undefined) => boolean
 
 /** The kernels of a pass for a set of programs, and that set: what the pass keys its own history on. */
 export interface HeldKernel<K> {
@@ -49,6 +54,24 @@ export const stagesReady = (kernel: { readonly stages: { readonly ready: boolean
 /** `isPending` for kernels that hold their compile in `stages`. */
 export const stagesPending = (kernel: { readonly stages: { readonly pending: boolean } }) =>
   kernel.stages.pending
+
+/** Kernels swapped in (`ComputeStages.swapped`): what a `swapped` read asks of them. */
+type Swapped = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
+
+/**
+ * `isReady` for kernels swapped in (`ComputeStages.swapped`), given the gate the hold was settled with (`settle`): a set
+ * compiling — the held one's or a candidate's — is asked for the session's first image, followed after it, a page's read
+ * waiting for it, and its landing tells the gate, so a view at rest is drawn again and the hold swaps to it. A hold settled
+ * with no gate (a test's) reads `ready` alone.
+ */
+export const isSwapped = (kernel: Swapped, gate: LandingGate | undefined) =>
+  gate ? kernel.swapped(gate) : kernel.ready
+
+/** `isSwapped` for kernels that hold their compile in `stages`. */
+export const stagesSwapped = (
+  kernel: { readonly stages: Swapped },
+  gate: LandingGate | undefined,
+) => isSwapped(kernel.stages, gate)
 
 /** The group of the passes whose results are read together, as the rays of the hardware reflections and the lighting of their hits (`MaskHold.use`). */
 export const REFLECTION_HIT_GROUP = 'reflection hits'
@@ -84,6 +107,9 @@ export function createMaskHold() {
   let held: SceneMaskPrograms | undefined
   let settled = -1
   let disposed = false
+  /** The frame gate of the session the hold was last settled for (`settle`): what the passes' kernels swapped in tell as
+   *  they land (`isSwapped`). */
+  let gate: LandingGate | undefined
   const reportOnce = (
     name: string,
     programs: SceneMaskPrograms,
@@ -117,13 +143,13 @@ export function createMaskHold() {
     if (kernel === undefined && start)
       consumer.made.set(programs, (kernel = consumer.make(programs)))
     // Not ready and none of their own compiles in flight is a refusal, which the kernels try again themselves.
-    if (kernel === undefined || consumer.ready(kernel)) return kernel !== undefined
+    if (kernel === undefined || consumer.ready(kernel, gate)) return kernel !== undefined
     if (consumer.failed.has(programs)) return true
     if (consumer.pending(kernel)) return false
     consumer.failed.add(programs)
     // A refusal the pass met just as well over the set held (its kernels not ready either) is not the mask's: the pipeline's own refusal is already said. It is said later if those kernels get ready while this one stays refused.
     const before = held && consumer.made.get(held)
-    if (before !== undefined && consumer.ready(before)) reportOnce(name, programs, report)
+    if (before !== undefined && consumer.ready(before, gate)) reportOnce(name, programs, report)
     else if (held) consumer.owed.push({ refused: programs, before: held })
     return true
   }
@@ -141,12 +167,12 @@ export function createMaskHold() {
   }
   /** The kernels of `consumer` over `programs` if they are ready, made now where it did not yet and `start`. */
   const readyOver = (consumer: Consumer, programs: SceneMaskPrograms, start: boolean) => {
-    if (consumer.lastReady?.programs === programs && consumer.ready(consumer.lastReady.kernel))
+    if (consumer.lastReady?.programs === programs && consumer.ready(consumer.lastReady.kernel, gate))
       return consumer.lastReady.kernel
     let kernel = consumer.made.get(programs)
     if (kernel === undefined && start)
       consumer.made.set(programs, (kernel = consumer.make(programs)))
-    return kernel !== undefined && consumer.ready(kernel) ? kernel : undefined
+    return kernel !== undefined && consumer.ready(kernel, gate) ? kernel : undefined
   }
   /** Whether a pass names `make`. */
   const named = (make: HeldMake<unknown>) =>
@@ -186,14 +212,14 @@ export function createMaskHold() {
     id: string,
     key: string,
     make: HeldMake<K>,
-    ready: (kernel: K) => boolean,
+    ready: HeldReady<K>,
     pending?: (kernel: K) => boolean,
   ): HeldKernel<K> | undefined
   function use<K>(
     id: string,
     key: string,
     make: HeldMake<K>,
-    ready: (kernel: K) => boolean,
+    ready: HeldReady<K>,
     pending: ((kernel: K) => boolean) | undefined,
     group: string,
   ): HeldKernel<K> | undefined
@@ -201,7 +227,7 @@ export function createMaskHold() {
     id: string,
     key: string,
     make: HeldMake<K>,
-    ready: (kernel: K) => boolean,
+    ready: HeldReady<K>,
     pending: (kernel: K) => boolean = compiling,
     group?: string,
   ): HeldKernel<K> | undefined {
@@ -262,7 +288,7 @@ export function createMaskHold() {
       return consumer.lastReady
     }
     const last = consumer.lastReady
-    if (ready(kernel)) {
+    if (ready(kernel, gate)) {
       if (last?.programs !== programs || last.kernel !== kernel)
         consumer.lastReady = { programs, kernel }
       return consumer.lastReady!
@@ -273,8 +299,15 @@ export function createMaskHold() {
     /**
      * The set for the image `frame` out of the `wanted` one (the rasters'): `wanted` where nothing is held yet, else the newest of the sets wanted since the last swap for which every pass that
      * ran since the last settling has its kernels settled, else the set held. Asked again in the same image, it answers the same. `report` hears the name of a pass whose kernels failed to compile.
+     * `landing` is the session's frame gate, which the passes' kernels swapped in tell as they land (`isSwapped`).
      */
-    settle(wanted: SceneMaskPrograms, frame: number, report?: (pass: string) => void) {
+    settle(
+      wanted: SceneMaskPrograms,
+      frame: number,
+      report?: (pass: string) => void,
+      landing?: LandingGate,
+    ) {
+      gate = landing
       if (frame === settled && held) return held
       settled = frame
       decided.clear()
@@ -301,10 +334,10 @@ export function createMaskHold() {
         consumer.owed = consumer.owed.filter(({ refused, before }) => {
           const refusedKernel = consumer.made.get(refused),
             beforeKernel = consumer.made.get(before)
-          if (refusedKernel === undefined || consumer.ready(refusedKernel)) return false
+          if (refusedKernel === undefined || consumer.ready(refusedKernel, gate)) return false
           if (refused !== held && !candidates.includes(refused)) return false
           if (consumer.pending(refusedKernel) || beforeKernel === undefined) return true
-          if (!consumer.ready(beforeKernel)) return true
+          if (!consumer.ready(beforeKernel, gate)) return true
           reportOnce(name, refused, report)
           return false
         })

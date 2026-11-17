@@ -64,6 +64,7 @@ export function pathTracingRays(
     sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
     rt.run.frame,
     own.report,
+    rt.run.gate,
   )
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
