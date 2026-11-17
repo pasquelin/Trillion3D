@@ -92,8 +92,12 @@ export interface WebgpuVisState {
    *  the programs its surfaces wear, held at its open (`../../prepare/visibility.ts`), none until it
    *  prepares; the temporal pass makes its own over the same ones. */
   rasters: GraphRasters
-  /** The modules made again over the masks and offsets that joined after the session opened, while
-   *  it runs (`../../prepare/lateGraphs.ts`). */
+  /** The set made aside once a graph joined after the session opened, while every reader's programs
+   *  over it compile, `rasters` drawn meanwhile; none while none is made
+   *  (`../../prepare/lateGraphs.ts`). */
+  rastersAside: GraphRasters | undefined
+  /** The modules made aside over `rastersAside`, then swapped in, while it runs
+   *  (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
@@ -230,9 +234,10 @@ const classState = () => ({
   graphsAnimated: 0,
 })
 
-/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the three after it). */
+/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the four after it). */
 const graphState = () => ({
   rasters: NO_RASTERS,
+  rastersAside: undefined,
   rasterRebuild: undefined,
   graphFrame: createGraphFrame(),
   rootOffsets: createRootOffsets(),

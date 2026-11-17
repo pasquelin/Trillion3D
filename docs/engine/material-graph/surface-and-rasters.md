@@ -68,8 +68,15 @@ held in `WebgpuVisState.rasters` from its open (`holdGraphRasters`): `cameraMask
 `GraphRasters.textures`: a vertex stage may read the colour atlas (`grantsVertexTextures`).
 
 A graph joining the session later is taken at the frame entry that retakes the census
-(`followGraphRasters`, `frame/prepare/lateGraphs.ts`): the set is extended, the visibility module,
-pipelines, software raster (`ensureGpuRaster`), shadow rasters and tessellation (`pagedShadowRenderContext`)
-are remade, and where an offset joined, the temporal pass too (`rigTemporalAgain`, history
-restarted, compiled off the thread under a held frame: `track`, `deviceAnswering`); the session is not reopened. The
+(`followGraphRasters`, `frame/prepare/lateGraphs.ts`), before an object wearing it enters
+(`classGate.ts`), or before a record written in place carries it (`graphRastersHeld`, read by the
+material hold): the extended set is made aside (`WebgpuVisState.rastersAside`) while the set in place
+draws, and every reader's programs over it compiled off the frame — the visibility module and
+pipelines, the software raster's pipelines (`rasterStagesOf`) and its tessellation's, the shadow maps'
+(`rastersCompiles`), and where an offset joined the velocity stage, its programs and the temporal
+pass (`temporalAside`, history restarted). Then it is swapped in, the software raster made again over
+it (`ensureGpuRaster`) and what the old set held retired. Before the first image the frames wait for
+it; after it none does: a page's read waits (`trackSwapped`, `swapsSettled`) and its landing draws a
+view at rest again. Meanwhile a joining object stays outside the scene and a record written in place
+keeps its last graph's look, its programs kept in the set. The session is not reopened. The
 transparent pass takes it for new copies (`growth.ts`).

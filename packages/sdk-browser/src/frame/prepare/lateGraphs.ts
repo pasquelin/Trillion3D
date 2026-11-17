@@ -1,64 +1,121 @@
-import { track } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { limitOf } from '../../materials/closures/closureLimit.ts'
 import {
   graphRastersOf,
+  holdsPrograms,
   liveGraphRasters,
   type GraphRasters,
 } from '../../materials/graph/graphRasters.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { rigTemporalAgain } from '../../post/taa/prepare.ts'
-import type { ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import { temporalAside } from '../../post/taa/prepare.ts'
 import { createVisModule } from '../../visibility/passes/shaders.ts'
 import { cameraMasks } from '../../visibility/shader/maskSets.ts'
 import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { visibilityWpo } from '../../visibility/shader/wpoSets.ts'
+import { rasterStagesOf } from '../../visibility/raster/raster.ts'
+import { tessellationDrawable } from '../../visibility/tessellation/wanted.ts'
+import { tessellationPrograms } from '../../modules/displacement/engine.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
+import { hairWanted } from '../../modules/hair/wanted.ts'
+import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { prepareRasterPipelines } from './visibilitySteps.ts'
+import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
+
+/** The name the rebuild is tracked under (`heldCompiles`). */
+const REBUILD = 'material graph rebuild'
 
 /**
  * THE GRAPH OUTPUTS OF A SESSION THAT GREW. The cutouts and offsets the rasters evaluate are those of
  * the programs the session's surfaces wear (`WebgpuVisState.rasters`), held at its open; a surface
  * whose graph joined since — a material assigned, a graph edited — brings a program no module holds.
- * A source about to join brings its own before it enters (`../../placement/append/classGate.ts`);
- * at the frame's entry that retakes the census, the programs it counts that the set lacks join it, and
- * the modules that hold the set are made again while the frames wait (`track`, `deviceAnswering`),
- * showing the previous image, the session not opened again:
+ * A source about to join brings its own before it enters (`../../placement/append/classGate.ts`), a
+ * graph written in place before its record carries it (`graphRastersHeld`); at the frame's entry that
+ * retakes the census, the programs it counts that the set lacks join it. The set that holds them is
+ * made aside (`WebgpuVisState.rastersAside`), and every reader's programs over it compiled off the
+ * frame while the set in place draws — the session not opened again:
  * - the visibility raster's module and its pipelines, the voxel slots' with them;
- * - the software raster, its tessellation with it (`ensureGpuRaster`, which sees the set moved);
- * - the shadow maps' rasters and tessellation, which follow the set they are handed;
- * - where an offset joined: the resolve's frame cache and the temporal pass, whose programs place the
- *   vertices of a pixel's triangle (its history starts again).
- * The classes of the resolve are asked after, over the set (`framePipelines.ts`); the transparent
- * pass takes the set when it builds its programs for the copies a session gains (`growth.ts`).
- * The set made then holds the programs the session's surfaces wear alone (`liveSurfaces`): one no
- * surface wears any more — a graph edited away, a source let go — is left out, the modules made of
- * the set that held it going with that set (`rastersOwner`); a program that leaves alone makes no
+ * - the software raster's pipelines (`rasterStagesOf`), and its tessellation's where the image may
+ *   tessellate;
+ * - the shadow maps' rasters, software and classic, and every pipeline their frame waits for
+ *   (`rastersCompiles`);
+ * - where an offset joined: the velocity stage and the temporal pass of every view that holds them,
+ *   and the stage's programs, whose vertices are placed by the offsets (`temporalAside`; the pass's
+ *   history starts again).
+ * The set is then swapped in, in one step between two images: the visibility raster's pipelines
+ * taken, the set put in place, the stages and passes made aside put in theirs; the software raster
+ * is made again over it by the next frame's entry (`ensureGpuRaster`), whose asks find every program
+ * made. Before the session's first image the frames wait for the rebuild; after it none does — a
+ * page's read waits for it (`swapsSettled`) and its landing draws a view at rest again
+ * (`materialGraphs`). Meanwhile no surface wears a program the set in place lacks: an object waits
+ * outside the scene for the swap (`classGate`), and a record written in place keeps the values it
+ * held, its surface drawn with its last graph (`graphRastersHeld`). What the set in place held goes
+ * with it: its pipelines let go, the raster, the stages and the passes it replaced retired with the
+ * image that may still bind them, the modules made of it going with the set (`rastersOwner`). The
+ * classes of the resolve are asked after, over the set (`framePipelines.ts`); the transparent pass
+ * takes the set when it builds its programs for the copies a session gains (`growth.ts`).
+ * The set made holds the programs the session's surfaces wear alone (`liveSurfaces`): one no surface
+ * wears any more — a graph edited away, a source let go — is left out, the modules made of the set
+ * that held it going with that set; but while a record written in place is held, whose rows carry a
+ * program the set in place holds, none is left out (`keep`). A program that leaves alone makes no
  * module again, and holds no frame.
  */
-export function followGraphRasters(rt: WebgpuPagesRuntime, device: GPUDevice, census: ShadeCensus) {
+export function followGraphRasters(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  worn: Worn,
+  keep = false,
+) {
   const { vis } = rt,
-    held = vis.rasters,
+    base = vis.rastersAside ?? vis.rasters,
     closures = limitOf(vis)
-  if (graphRastersOf(census.surfaces, held, closures) === held) return
-  const next = liveGraphRasters(liveSurfaces(rt, census), held, closures)
-  vis.rasters = next
+  if (holdsPrograms(base, worn.surfaces, closures)) return
+  const live = liveSurfaces(rt, worn.surfaces)
+  const next =
+    keep || vis.materialTable.holding
+      ? graphRastersOf(live, base, closures)
+      : liveGraphRasters(live, base, closures)
+  vis.rastersAside = next
   rt.diag.engineDiagnostic(
     'material-graph-rasters-late',
-    'A graph joined the session: the modules that hold its masks and offsets are made again',
+    'A graph joined the session: the modules that hold its masks and offsets are made aside, then swapped in',
     { pixelPrograms: next.pixelPrograms.length, offsets: next.offsets.length },
   )
-  // One rebuild at a time: it takes the set as it stands when it begins a round, and rounds again
-  // while it moved.
-  if (!vis.rasterRebuild) {
-    const rebuild = rebuildRasters(rt, device, held).finally(() => (vis.rasterRebuild = undefined))
-    vis.rasterRebuild = rebuild
-    track(device, rebuild, true, 'material graph rebuild')
-  }
+  // One rebuild at a time: it takes the set aside as it stands when it begins a round, and rounds
+  // again while it moved.
+  if (vis.rasterRebuild) return
+  // Its first round waits for the modules before it can end: it is in place before it clears itself.
+  const rebuild = rebuildRasters(rt, device)
+  vis.rasterRebuild = rebuild
+  if (firstImageShown(device)) trackSwapped(device, rebuild, REBUILD)
+  else track(device, rebuild, true, REBUILD)
 }
+
+/**
+ * Whether the rasters in place hold the programs `surfaces` wear — those a value written in place
+ * moves a surface onto, whose record is held until then (`../../materials/table/materialHold.ts`):
+ * a row that carried a program the modules in place lack would be drawn without its cutout or its
+ * offset, as each module chooses the program by its id, and a class of it made over them would lack
+ * its offset (`shadeWpo`). Where they do not, the set holding them is made aside, the programs of the
+ * set in place kept (`followGraphRasters`), no frame held: false until it is swapped in.
+ */
+export function graphRastersHeld(rt: WebgpuPagesRuntime, surfaces: readonly GraphSurface[]) {
+  const { vis } = rt,
+    { rastersAside: aside } = vis,
+    device = rt.gpu.device,
+    closures = limitOf(vis)
+  if (holdsPrograms(vis.rasters, surfaces, closures)) return true
+  if (device && !(aside && holdsPrograms(aside, surfaces, closures)))
+    followGraphRasters(rt, device, { surfaces }, true)
+  return false
+}
+
+/** What a graph rebuild reads the surfaces of (`followGraphRasters`): a census, read anew at each
+ *  read — its surfaces are walked once a read. */
+type Worn = { readonly surfaces: Iterable<GraphSurface> }
 
 /** A join on its way and the records it brings: one for each call, whatever its list — two joins
  *  of one list each hold it until their own end. */
@@ -79,44 +136,98 @@ export function wornWhileJoining(rt: WebgpuPagesRuntime, pages: readonly PageRec
   return () => void held.delete(join)
 }
 
-/** The surfaces `census` counts, and those the session's records wear — every one not let go for
- *  good (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) — and the records
- *  of its joins on their way (`wornWhileJoining`) wear, each once. */
-function liveSurfaces(rt: WebgpuPagesRuntime, census: ShadeCensus) {
-  const surfaces = new Set<GraphSurface>(census.surfaces)
-  for (const rec of rt.setup.allPages) if (!rec.left) surfaces.add(rec.material)
-  for (const { pages } of joining.get(rt) ?? []) for (const rec of pages) surfaces.add(rec.material)
-  return surfaces
+/** `surfaces`, and those the session's records wear — every one not let go for good
+ *  (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) — and the records of its
+ *  joins on their way (`wornWhileJoining`) wear, each once. */
+function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) {
+  const live = new Set<GraphSurface>(surfaces)
+  for (const rec of rt.setup.allPages) if (!rec.left) live.add(rec.material)
+  for (const { pages } of joining.get(rt) ?? []) for (const rec of pages) live.add(rec.material)
+  return live
 }
 
-/** The modules made again over the set in place, until it stands still. */
-async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice, made: GraphRasters) {
+/** The set aside made and swapped in, round after round while it moved, until none is aside. A
+ *  round whose set moved while it was made lets go of what it made. A refusal drops the set aside:
+ *  the set in place draws on, and the next graph that joins makes one again. The rebuild leaves
+ *  `rasterRebuild` in the step that finds none aside: a set put aside after starts its own. */
+async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   try {
-    while (made !== vis.rasters) {
-      const held = vis.rasters
-      const masks = cameraMasks(held)
-      const visModule = await createVisModule(
-        device,
-        rt.context?.diagnosticGpuVariant,
-        rt.setup.clipping,
-        masks,
-        visibilityWpo(held),
-      )
-      await prepareRasterPipelines(
-        rt,
-        device,
-        { visModule, visBindGroupLayout: vis.visBindGroupLayout! },
-        rt.context?.diagnosticGpuVariant,
-        maskMovesDepth(masks),
-      )
-      if (held.offsets !== made.offsets) {
-        await rigTemporalAgain(rt, device)
+    for (let next = vis.rastersAside; next; next = vis.rastersAside) {
+      const made = await rastersOver(rt, device, next)
+      if (vis.rastersAside !== next) {
+        made.drop()
+        continue
       }
-      made = held
+      vis.rastersAside = undefined
+      made.swap()
+      rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
     }
-    rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
   } catch (error) {
+    vis.rastersAside = undefined
     if (!isCancelled(rt.signal)) rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
+  } finally {
+    vis.rasterRebuild = undefined
   }
+}
+
+/** Every reader's programs over `next`, made aside (`followGraphRasters`): `swap` puts the set in
+ *  place with them, `drop` lets them go. A session closed meanwhile keeps none. */
+async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
+  const { vis } = rt,
+    variant = rt.context?.diagnosticGpuVariant,
+    masks = cameraMasks(next)
+  const visModule = await createVisModule(
+    device,
+    variant,
+    rt.setup.clipping,
+    masks,
+    visibilityWpo(next),
+  )
+  const raster = await rasterPipelinesOver(
+    rt,
+    device,
+    { visModule, visBindGroupLayout: vis.visBindGroupLayout! },
+    variant,
+    maskMovesDepth(masks),
+    next,
+  )
+  let temporal: Awaited<ReturnType<typeof temporalAside>> | undefined
+  const drop = () => {
+    releasePipelines(raster.raster)
+    temporal?.drop()
+  }
+  try {
+    const reach = { displaced: tessellationDrawable(rt), strands: hairWanted(rt) }
+    ;[temporal] = await Promise.all([
+      temporalAside(rt, device, next.offsets, reach),
+      Promise.allSettled(readerCompiles(rt, device, next)),
+    ])
+    if (isCancelled(rt.signal)) rt.signal.throwIfAborted()
+  } catch (error) {
+    drop()
+    throw error
+  }
+  return {
+    drop,
+    swap() {
+      takeRasterPipelines(vis, raster)
+      vis.rasters = next
+      temporal?.swap()
+    },
+  }
+}
+
+/** The compiles of the programs the readers of the set ask over `next` beside the visibility
+ *  raster's and the temporal pass's (`rastersOver`), each started off the frame, none asked: the
+ *  software raster's, its tessellation's where the image may tessellate, the shadow maps'. A refused
+ *  one is waited for as one landed: what binds it draws without it, as it would have. */
+function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
+  const compiles: Promise<unknown>[] = rasterStagesOf(device, next).map((stage) => stage.prepare())
+  if (tessellationDrawable(rt))
+    for (const kernel of tessellationPrograms(device, !!rt.setup.clipping, next) ?? [])
+      compiles.push(kernel.prepare())
+  for (const compile of shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
+    compiles.push(compile)
+  return compiles
 }

@@ -1,4 +1,4 @@
-import { pixelOf, type PixelProgram } from './pixelProgram.ts'
+import { pixelKeyOf, pixelOf, type PixelProgram } from './pixelProgram.ts'
 import type { RasterProgram } from './outputProgram.ts'
 import { isProgram, programOf, type GraphSurface, type SurfaceProgram } from './surfaceProgram.ts'
 import { wpoOf } from './wpoProgram.ts'
@@ -66,6 +66,33 @@ export function graphRastersOf(
   return pixelPrograms === held.pixelPrograms && offsets === held.offsets
     ? held
     : { pixelPrograms, offsets, textures: held.textures, closures }
+}
+
+/** Whether `programs` holds one of key `key`. */
+function holdsKey(programs: readonly RasterProgram[], key: number) {
+  for (let at = 0; at < programs.length; at++) if (programs[at].key === key) return true
+  return false
+}
+
+/**
+ * Whether `held` holds the outputs of every program `surfaces` wear (compiling them where not yet):
+ * `graphRastersOf(surfaces, held, closures) === held`, read without making a list — what a reader
+ * that asks at each frame while a set is made aside reads (`../../frame/prepare/lateGraphs.ts`).
+ */
+export function holdsPrograms(
+  held: GraphRasters,
+  surfaces: Iterable<GraphSurface>,
+  closures = held.closures,
+) {
+  for (const surface of surfaces) {
+    const program = surface.graph && programOf(surface, undefined, closures)
+    if (!isProgram(program)) continue
+    const pixel = pixelKeyOf(program),
+      offset = wpoOf(program, held.textures)
+    if (pixel !== undefined && !holdsKey(held.pixelPrograms, pixel)) return false
+    if (offset && !holdsKey(held.offsets, offset.key)) return false
+  }
+  return true
 }
 
 /** Whether two lists hold the programs of the same keys, in order. */
