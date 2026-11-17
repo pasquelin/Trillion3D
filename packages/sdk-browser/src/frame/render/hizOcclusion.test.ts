@@ -23,6 +23,12 @@ import { farFieldOf } from './primeFarField.ts'
 import { previousPyramid, pyramidSources } from './pyramidSources.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 
 test('webgpu Hi-Z remaining pages stay a subset of the CPU selection oracle', async () => {
   installGpuGlobals()
@@ -242,4 +248,24 @@ test('a cut of the view leaves the previous image’s pyramid standing for nothi
   renderWebgpuPages(whenMissing.rt, camera())
   await flushWebgpuPages(whenMissing.rt)
   assert.ok(builtOfLastImage(whenMissing.rt), 'no pyramid of this view before: primed')
+})
+
+test("a primed pyramid asked after the session's first image holds no frame while its kernel compiles: the image cut without it, a page's read waiting for it, then built", async () => {
+  const { rt } = await drawnQuad({})
+  const device = rt.gpu.device!
+  noteFirstImage(device)
+  Object.assign(rt.context, { hizPrime: 'always', hizPrimeFarFieldOnly: false })
+  settingsWritten(rt.context)
+  renderWebgpuPages(rt, camera())
+  assert.deepEqual(
+    heldCompiles(device).filter((label) => label === 'Trillion3D Hi-Z primed build'),
+    [],
+    'no frame waits for its kernel',
+  )
+  assert.equal(builtOfLastImage(rt), undefined, 'the image cut without a primed pyramid')
+  assert.ok(swapsSettled(device), "a page's read waits for its kernel")
+  await flushWebgpuPages(rt)
+  renderWebgpuPages(rt, camera())
+  await flushWebgpuPages(rt)
+  assert.ok(builtOfLastImage(rt), 'landed: the next image primes')
 })
