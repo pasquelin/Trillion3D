@@ -49,7 +49,9 @@
       "packages/physics-jolt-wasm/src/softSettings.h",
       "packages/physics-jolt-wasm/src/words.h",
       "packages/sdk-node/src/messages/messages.json",
-      "packages/sdk-core/src/physics/layout.ts"
+      "packages/sdk-core/src/physics/layout.ts",
+      "packages/sdk-core/src/contracts/renamedNames.test.ts",
+      "packages/sdk-browser/src/api/renamedFields.test.ts"
     ],
     "keys": ["BUILT_IN_FILTER.pawn"]
   },
@@ -1121,7 +1123,10 @@
         ["pathTracingTemporalDenoiser", "pathTracingHistoryDenoise"],
         ["pathTracingTemporalDenoiserAlpha", "pathTracingHistoryDenoiseBlend"],
         ["pathTracingTemporalDenoiserDeltaE", "pathTracingHistoryDenoiseColourGap"],
-        ["pathTracingTemporalDenoiserDeltaEHighFrequency", "pathTracingHistoryDenoiseColourGapDetail"],
+        [
+          "pathTracingTemporalDenoiserDeltaEHighFrequency",
+          "pathTracingHistoryDenoiseColourGapDetail"
+        ],
         ["pathTracingTemporalDenoiserDistanceMetrics", "pathTracingHistoryDenoiseMetrics"],
         ["pathTracingTemporalDenoiserEta", "pathTracingHistoryDenoiseStep"],
         ["pathTracingTemporalDenoiserKappa", "pathTracingHistoryDenoiseSharpness"],
@@ -1129,7 +1134,10 @@
         ["pathTracingTemporalDenoiserMotionOperation", "pathTracingHistoryDenoiseMotionStep"],
         ["pathTracingTemporalDenoiserPatchCount", "pathTracingHistoryDenoiseWindowCount"],
         ["pathTracingTemporalDenoiserSource", "pathTracingHistoryDenoiseInput"],
-        ["pathTracingTemporalDenoiserSubPixelOffsetStartMip", "pathTracingHistoryDenoiseSubPixelFirstLevel"],
+        [
+          "pathTracingTemporalDenoiserSubPixelOffsetStartMip",
+          "pathTracingHistoryDenoiseSubPixelFirstLevel"
+        ],
         ["pathTracingTemporalDenoiserTotalVariation", "pathTracingHistoryDenoiseVariationWeight"],
         ["pathTracingTemporalDenoiserVisualizeMotionVector", "pathTracingHistoryDenoiseMotionView"],
         ["pathTracingUseAnalyticTransmittance", "pathTracingClosedFormTransmittance"],
@@ -1150,7 +1158,10 @@
         ["rayTracedTranslucencyMaxRayIntensity", "tracedTranslucencyRayClamp"],
         ["rayTracedTranslucencyMaxSecondaryHitEvents", "tracedTranslucencySecondaryHitLimit"],
         ["rayTracedTranslucencyPathThroughputThreshold", "tracedTranslucencyThroughputCutoff"],
-        ["rayTracedTranslucencySampleTranslucentReflectionInReflections", "tracedTranslucencyNestedReflections"],
+        [
+          "rayTracedTranslucencySampleTranslucentReflectionInReflections",
+          "tracedTranslucencyNestedReflections"
+        ],
         ["rayTracingCulling", "atlasTraceCulling"],
         ["rayTracingCullingAngle", "atlasTraceCullingAngle"],
         ["rayTracingCullingRadius", "atlasTraceCullingRadius"],
