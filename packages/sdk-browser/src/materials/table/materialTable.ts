@@ -317,21 +317,13 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
  *  after is written with the program kept (`refresh`), until the graph's own is no longer refused:
  *  another graph written, or the marks lifted (`rereadAccepted`). */
 function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
-  entry.keepsProgram = { program: programWorn(p, entry) }
+  // The program the record was last written for, which a hold leaves as it was (`GraphBlock`):
+  // the one its wearers wore — never one a wearer first read during the hold took into its rows.
+  entry.keepsProgram = { program: entry.graph?.program }
   p.accepted.add(entry)
   return !recordWaits(p, entry, layers)
 }
 
-/** The program the rows of `entry`'s wearers wear — one for all, its record's —: none where they
- *  wear no graph. */
-function programWorn(p: MaterialRecords, entry: MaterialEntry): SurfaceProgram | undefined {
-  for (const worn of entry.wornBy) {
-    const mat = worn.deref(),
-      seen = mat && p.seen.get(mat)
-    if (seen?.version !== undefined) return seen.row.graph
-  }
-  return undefined
-}
 
 /** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own. */
 function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
