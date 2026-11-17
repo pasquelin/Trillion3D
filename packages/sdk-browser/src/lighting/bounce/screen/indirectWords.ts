@@ -82,7 +82,13 @@ const writerKernels = oncePerDevice((device: GPUDevice) => {
     const layout = device.createBindGroupLayout({ label, entries: indirectWordsEntries(bent) })
     return {
       layout,
-      stage: startedComputeStage(device, [layout], indirectWordsProgram(bent), 'indirectWords', label),
+      stage: startedComputeStage(
+        device,
+        [layout],
+        indirectWordsProgram(bent),
+        'indirectWords',
+        label,
+      ),
     }
   }
   return { amount: make(false), bent: make(true) }
