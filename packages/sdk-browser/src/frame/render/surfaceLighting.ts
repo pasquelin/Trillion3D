@@ -25,7 +25,12 @@ import {
 import { displayBlendablesDrawn, noteToneSource } from './encodeBlendables.ts'
 import { encodeSsrInputBlendables, encodeTranslucencyBlendables } from './encodeLocations.ts'
 import { clearResponsive } from '../prepare/responsiveTarget.ts'
-import { bounceViewOf, directLightResources, readsAsIs } from '../prepare/contractLight.ts'
+import {
+  bounceViewOf,
+  directLightResources,
+  imageSampledCuts,
+  readsAsIs,
+} from '../prepare/contractLight.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { SHADING } from '../../materials/surface/pixelModel.ts'
 import {
@@ -205,6 +210,17 @@ function lightSurfaces(
   const deferred = gpu.deferred!
   const [width, height] = gpu.targetSize
   const resources = directLightResources(rt)
+  // The passes of the `litPass` point (`../slots/table.ts`), after the reflection view is staged
+  // (`encodePreLight`) and before the lit passes, over the lit image's resources resolved here: the
+  // sampled lighting's samples and their screen traces, then the nearest translucent layer the
+  // transparents' front pass wrote (`encodeFrontPass`), lit by the same lighting with its own histories.
+  // They read the lit image's resources resolved above (`heldDirectLightResources`); the light they
+  // leave the local lights' pass is their row's to fill (`PassSlot.fills`): none where their code
+  // is absent.
+  encodePoint(rt, 'litPass', device, encoder, cam)
+  // The program bound after them, its sampled cuts from the light they left this image
+  // (`imageSampledCuts`): an image they could not light walks its lights, never adds a black stand-in.
+  imageSampledCuts(rt, resources)
   deferred.bind(
     gpu.surfaces!,
     gpu.depthView!,
@@ -222,14 +238,6 @@ function lightSurfaces(
   deferred.setModelSwitches(run.shading[SHADING.switches] | slotSwitches(rt))
   deferred.setSubsurfaceDistance(subsurfaceTransmittanceDistance(rt))
   deferred.update(inverseViewProj, cameraWorldArray, width, height, clear, raw, direct)
-  // The passes of the `litPass` point (`../slots/table.ts`), after the reflection view is staged
-  // (`encodePreLight`) and before the lit passes, over the lit image's resources resolved here: the
-  // sampled lighting's samples and their screen traces, then the nearest translucent layer the
-  // transparents' front pass wrote (`encodeFrontPass`), lit by the same lighting with its own histories.
-  // They read the lit image's resources resolved above (`heldDirectLightResources`); the light they
-  // leave the local lights' pass is their row's to fill (`PassSlot.fills`): none where their code
-  // is absent.
-  encodePoint(rt, 'litPass', device, encoder, cam)
   if (draw) {
     // The size of the lit image's target, which the toon data's targets share (`ContractKey.toonData`).
     const { width: targetWidth, height: targetHeight } = gpu.hdrTexture!

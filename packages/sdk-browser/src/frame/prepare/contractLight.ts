@@ -1,4 +1,8 @@
-import { sampledLightsKey, lightsFrontLayer } from '../../modules/sampledLights/engine.ts'
+import {
+  sampledLightsKey,
+  lightsFrontLayer,
+  unlitSampledCutsOff,
+} from '../../modules/sampledLights/engine.ts'
 import { indirectWordsView } from '../../lighting/bounce/screen/indirectWordsHeld.ts'
 import {
   askLightPatternPrograms,
@@ -502,4 +506,16 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
   fogResources(rt, active)
   litPassResources(rt, lit)
   return contractResources
+}
+
+/**
+ * The sampled cuts of the lit program the image binds, read once its `litPass` point encoded the
+ * sampled lighting: turned off where it did not light this image (`unlitSampledCutsOff`; a kernel
+ * compiling, an input missing), its local lights then walked, with the toon choice that reads the key
+ * (`toonUnifiedOf`). Taken at the resolve alone, they were the last image's: the first image a
+ * lighting that was ready could not light bound a program that adds its light, over the black
+ * stand-in, and drew the local lights black.
+ */
+export function imageSampledCuts(rt: WebgpuPagesRuntime, into: DirectLightResources) {
+  if (unlitSampledCutsOff(rt, into)) into.toonUnified = toonUnifiedOf(rt, litView(rt), into)
 }

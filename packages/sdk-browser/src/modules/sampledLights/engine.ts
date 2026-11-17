@@ -18,6 +18,7 @@ export {
   drawsFrontBeforeSampledMarking,
   lightsFrontLayer,
   sampledLightsKey,
+  unlitSampledCutsOff,
 } from './sampledRead.ts'
 export {
   encodeHairSamples,
@@ -34,7 +35,7 @@ export type { SampledVolumeBinding } from './volume.ts'
 /** The sampled lighting's row of the pass slots: drawn at five points — the lights' power at the head
  *  of the lighting (`lightingHead`), the samples before the shadow maps' pages are marked
  *  (`beforeMarking`), the fog's volume before the fog is built (`beforeFog`), the surfaces and the
- *  nearest translucent layer once the lit pass is bound, before it draws (`litPass`), and its debug
+ *  nearest translucent layer once the lit pass's resources are resolved, before its program is bound (`litPass`), and its debug
  *  views over the image (`overImage`) —; wanted where the view is lit by it (`sampledLightsWanted`).
  *  It fills the light it leaves the local lights' pass (`DirectLightResources.sampledLight`): none
  *  while its code is absent, else the light its code last left the view, which its `litPass` point
