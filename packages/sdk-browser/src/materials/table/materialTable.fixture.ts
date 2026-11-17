@@ -24,18 +24,19 @@ type Asked = { mat: object; worn: [boolean, boolean]; ahead: [boolean, boolean] 
 /**
  * Classes `table` reads the moves of a write in place by (`takeClassesBy`), in place of the
  * session's: one class, of key 1, waited on for every move told, landed once the test sets
- * `compiled`. What they were told is kept: each move (`asked`), and how many times they were asked
- * whether the classes landed (`landedAsked`).
+ * `compiled`; the program a move brings refused once it sets `refused`. What they were told is
+ * kept: each move (`asked`), and how many times they were asked whether the classes landed
+ * (`landedAsked`).
  */
 export function landWhenTold(table: Pick<MaterialTable, 'takeClassesBy'>) {
-  const told = { compiled: false, asked: [] as Asked[], landedAsked: 0 }
+  const told = { compiled: false, refused: false, asked: [] as Asked[], landedAsked: 0 }
   table.takeClassesBy({
     added(mat, worn, ahead, waits) {
       told.asked.push({ mat, worn: facts(worn), ahead: facts(ahead) })
       if (!waits.keys.includes(1)) waits.keys.push(1)
     },
     landed: () => (told.landedAsked++, told.compiled),
-    refused: () => false,
+    refused: () => told.refused,
   })
   return told
 }
