@@ -358,17 +358,23 @@ export function stagesPending(chain: readonly (PreparedPipeline<unknown> | undef
   return false
 }
 
-/** The compile of `stage` asked off the frame, none where it is compiled: the compiles of a list of
- *  programs, none where every one is. */
-export const compileOf = (stage: { readonly ready: boolean; prepare(): Promise<unknown> }) =>
-  stage.ready ? undefined : stage.prepare().then(() => undefined)
+/** A stage as a compile asked ahead reads it (`compileOf`). */
+type AheadStage = Pick<PreparedPipeline<unknown>, 'ready' | 'pending' | 'refused' | 'prepare'>
+
+/** The compile of `stage` asked off the frame; none where it is compiled, nor where it was refused
+ *  and no compile of it is in flight — refused for good, or waiting for its retry, whose wait is the
+ *  retry's timer's alone (`Prepared.prepare`): a list that held that wait in the ledger would keep a
+ *  page's read (`swapsSettled`), or the first image, waiting it out. The frame that first needs the
+ *  stage asks it again. */
+export const compileOf = (stage: AheadStage) =>
+  stage.ready || (stage.refused && !stage.pending)
+    ? undefined
+    : stage.prepare().then(() => undefined)
 
 /** The compiles of the stages of `stages` not compiled yet (`compileOf`), none where every one is:
  *  a compiled stage's ask lands at once, so a list that held it would count a landing for a set
  *  whose new programs were all refused (`swapsLanded`). */
-export function compilesOf(
-  stages: readonly { readonly ready: boolean; prepare(): Promise<unknown> }[],
-) {
+export function compilesOf(stages: readonly AheadStage[]) {
   const compiles: Promise<undefined>[] = []
   for (const stage of stages) {
     const compile = compileOf(stage)
