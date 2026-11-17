@@ -73,3 +73,19 @@ export function sampledLightsKey(
   key.sampled = on
   key.sampledSun = on && values.sampledLightsDirectional
 }
+
+/**
+ * The sampled cuts of the key the opaque lit pass binds (`sampledLightsKey`, taken at the resolve
+ * from the last image) turned off where the sampled lighting did not light this image: read after
+ * the `litPass` point, which encodes it and tells whether it lit (`holdLit`). Only turned off, never
+ * on: the first image it lights keeps the program its resolve asked, whose lights are walked, and the
+ * next takes the cut. Whether it turned them off.
+ */
+export function unlitSampledCutsOff(
+  rt: WebgpuPagesRuntime,
+  key: { sampled?: boolean; sampledSun?: boolean },
+) {
+  if (!key.sampled || litLast(rt)) return false
+  key.sampled = key.sampledSun = false
+  return true
+}
