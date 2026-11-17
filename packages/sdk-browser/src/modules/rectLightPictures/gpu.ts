@@ -8,9 +8,9 @@ import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
+  listSwapped,
   preparedComputePipeline,
   preparedPipeline,
-  stageSwapped,
 } from '../../lighting/deferred/fullscreen.ts'
 import {
   RECT_ATLAS_ADD_PASS,
@@ -152,23 +152,32 @@ const clearProgram = oncePerDevice((device: GPUDevice) => {
   }
 })
 
+/** The pipelines an update of an atlas in `format` draws with, held once a device and format. */
+const updateChain = oncePerDeviceKey((device: GPUDevice, format: GPUTextureFormat) => {
+  const p = programs(device, format)
+  return [p.add, p.copy, p.filter, pictureProgram(device)]
+})
+
+/** `updateChain` of the storage format with the debug clear's, held once a device: the one format
+ *  the clear writes. */
+const clearedChain = oncePerDevice((device: GPUDevice) => [
+  ...updateChain(device, 'rgba16float'),
+  clearProgram(device).pipeline,
+])
+
 /** Whether the pipelines an update with these settings draws with are compiled, those that are not swapped in, each asked
- *  whatever the others answer (`stageSwapped`): no frame held, their landing told `gate`. */
+ *  whatever the others answer (`listSwapped`): no frame held, their landing told `gate`. */
 export const rectAtlasProgramsReady = (
   device: GPUDevice,
   gate: LandingGate,
   format: GPUTextureFormat,
   debugClear: boolean,
-) => {
-  const p = programs(device, format)
-  const picture = pictureProgram(device)
-  const clear = debugClear && format === 'rgba16float' ? clearProgram(device).pipeline : undefined
-  let swapped = stageSwapped(device, p.add, gate)
-  swapped = stageSwapped(device, p.copy, gate) && swapped
-  swapped = stageSwapped(device, p.filter, gate) && swapped
-  swapped = stageSwapped(device, picture, gate) && swapped
-  return stageSwapped(device, clear, gate) && swapped
-}
+) =>
+  listSwapped(
+    device,
+    debugClear && format === 'rgba16float' ? clearedChain(device) : updateChain(device, format),
+    gate,
+  )
 
 /** Clears every mip level of the atlas to transparent, or to the magenta of the debug clear: by the compute shader where the texture is a storage
  *  texture, else by clearing the levels as render targets. */
