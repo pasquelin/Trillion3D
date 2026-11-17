@@ -34,6 +34,10 @@ export interface GraphBlock {
   /** The first record place of the block, and how many it takes. */
   rank: number
   count: number
+  /** The program whose values the block holds, the one its header names (`SurfaceProgram.id`):
+   *  what the record was last written for, which a hold keeps as its wearers wore it. None until
+   *  first written. */
+  program?: SurfaceProgram
 }
 
 /** The words of a block's header: one texel. */
@@ -84,6 +88,7 @@ export function writeGraphRecord(
   if (scratch.length < words) scratch = new Uint32Array(words)
   scratch.fill(0, 0, HEADER_WORDS)
   const { rank } = entry.graph
+  entry.graph.program = program
   const mask = maskOf(program)
   scratch[0] = program.id
   scratch[GRAPH_CLOSURES_WORD] = closureCountOf(program.compiled) - 1
