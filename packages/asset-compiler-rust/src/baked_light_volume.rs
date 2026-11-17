@@ -2,9 +2,9 @@
 //!
 //! The world is cut by an indirection volume, one texel a brick of the finest level; each texel
 //! names a brick of the brick atlas and how many finest bricks that brick spans (a coarse brick
-//! covers a whole block of texels). Every brick holds `BrickSize`³ lighting samples of the
+//! covers a whole block of texels). Every brick holds `BRICK_SIZE`³ lighting samples of the
 //! third-order spherical harmonics, plus one row of padding on its three upper faces so a
-//! trilinear read at a brick's edge never leaves it: a padded brick is `BrickSize + 1` texels
+//! trilinear read at a brick's edge never leaves it: a padded brick is `BRICK_SIZE + 1` texels
 //! wide. A sample is the ambient (the zeroth coefficient, as a packed float colour), six layers of
 //! the higher coefficients — each divided by the ambient and by its basis function's scale, then
 //! mapped from [-1, 1] to [0, 1] —, the sky's bent normal (its length is the sky's visibility;
