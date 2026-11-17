@@ -198,7 +198,7 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
     gpuDevice = gpu.device
   // A barrier of its own: what its answers note they wait for is the scene as it is now, never what
   // a barrier before noted and ended without reaching (`cubesAwaited`). Its number taken as it
-  // begins: a capture begun meanwhile raises the count, never its own.
+  // begins: a flush begun meanwhile, newer, notes what both wait for.
   const barrier = ++run.barriers
   // A frame holding its submit for its last image's slot is sent: the wait is for its work too —
   // not for that image, drawn aside for its own slot (`../loop/slot.ts` `releaseHeld`), never put

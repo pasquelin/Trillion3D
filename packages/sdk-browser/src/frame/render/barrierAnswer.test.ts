@@ -18,7 +18,12 @@ import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { skyCubeOwed } from './barrierAnswer.ts'
 import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
-import { cubesAwaited, newCaptureState } from '../../modules/sky/skyLight/schedule.ts'
+import {
+  advanceCapture,
+  cubesAwaited,
+  newCaptureState,
+  oweCubes,
+} from '../../modules/sky/skyLight/schedule.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A lamp the scene opens lit by: the layers' first program leaves the rectangle code out. */
@@ -102,6 +107,11 @@ test('a capture of one image right after a rectangle light is added reads the la
   assert.equal(seen.lit, programs.lit(directLightResources(rt), rt.blendState.lobed))
 })
 
+/** A capture sliced as the defaults slice it: a cube in 16 frames, swapped in at the 17th. */
+const SLICED = { timeSlice: true, facesPerFrame: 2, mips: 8 }
+/** The most images a barrier is let draw here: one that chases what moves after it never ends. */
+const BOUND = 200
+
 /** A runtime whose sky light's capture answers a barrier from `state` (`cubesAwaited`), its view the
  *  one that makes the capture, its camera, device and sky as `run` and `views` say. */
 function skyBarrier(state: ReturnType<typeof newCaptureState>) {
@@ -173,24 +183,32 @@ test('a barrier ended through a guard after noting leaves the next read waiting 
   assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'ended on the cube that holds it')
 })
 
-// A barrier asks the sky light's capture by the number it began with: one begun meanwhile — a flush
-// started while a capture's read waits — raises the count, never what the earlier one waits for.
-// Before, each answer read the count as it stood: the capture's next answer noted the moves made
-// since as its own, and waited for a later cube.
-test('a barrier asks the capture by the number it began with, not by the count a later barrier raised', () => {
+// Two flushes under way at once — a page's wait for its pages and the lifecycle's flush, neither
+// waiting for the other — under a sun the page moves at every image: their loops ask the sky light's
+// capture in turn, each by the number it began with. Before, each answer of the other barrier
+// noted the moves counted then again: the cube the next answer waited for was always one begun
+// later, and neither flush ended.
+test('two flushes under way at once under a sky moved at every image both end', () => {
   const state = newCaptureState()
-  state.changes = 1
+  // A sliced capture past its first whole frames.
+  for (let frame = 0; frame < 2; frame++) advanceCapture(state, SLICED)
+  // The sun moved before both began: the ready cube does not hold it.
+  oweCubes(state, 'change')
   const { rt, run } = skyBarrier(state)
   run.lost = false
   run.lastCamera = {}
-  const capture = run.barriers
-  assert.equal(skyCubeOwed(rt, capture), NEXT_IMAGE, 'the capture waits on the cube')
-  assert.equal(state.target, 1, 'the move counted then noted')
-  // A flush begins while the capture waits, and the sun moves again.
-  run.barriers++
-  state.changes = 2
-  // The cube that holds the first move made ready.
-  state.stamps[state.ready] = 1
-  assert.equal(skyCubeOwed(rt, capture), undefined, 'the capture ends on the cube it waited for')
-  assert.equal(state.target, 1, 'its count kept')
+  const first = run.barriers
+  const second = ++run.barriers
+  const open = new Set([first, second])
+  let images = 0
+  for (; open.size > 0 && images < BOUND; images++) {
+    // Each flush asks before its image; one answered nothing has ended.
+    for (const barrier of [...open]) if (!skyCubeOwed(rt, barrier)) open.delete(barrier)
+    if (open.size === 0) break
+    // The image: the sun moved, the capture stepped.
+    oweCubes(state, 'change')
+    advanceCapture(state, SLICED)
+  }
+  assert.equal(open.size, 0, `both flushes ended: ${images} images`)
+  assert.ok(images <= 2 * 17, `within the cubes of the newest one's first answer: ${images} images`)
 })
