@@ -224,7 +224,7 @@ export function drawBlendPass(
   // Nothing to encode without runs, or without the arguments the GPU wrote for them.
   if (!blendState.runCount || !blendState.argsBuffer || !gpu.translucency?.active) return false
   // The smaller layers wait for their depth, made here (`layersReady`).
-  if (!layersReady(gpu, device, encoder)) return false
+  if (!layersReady(gpu, device, rt.run.gate, encoder)) return false
   // Lit with the code the frame's lights need, on the opaque resolve's key (`pipelines.ts`), and
   // with lobe code while an item's surface carries a lobe (`physicalWgsl.ts`).
   const pipelines = litBlendPipelines(rt, device, key)
@@ -443,7 +443,8 @@ function drawResponsive(
   pass.setViewport(0, 0, width, height, 0, 1)
   const encoded = drawBlendRuns(rt, device, pass, pipelines.responsive, { reflected: false, view })
   pass.end()
-  if (target.apart) upsampleResponsive(device, encoder, set, responsive.view, gpu.targetSize)
+  if (target.apart)
+    upsampleResponsive(device, rt.run.gate, encoder, set, responsive.view, gpu.targetSize)
   return encoded
 }
 

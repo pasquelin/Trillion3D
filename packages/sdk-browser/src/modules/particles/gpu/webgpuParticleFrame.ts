@@ -102,7 +102,7 @@ export function drawParticles(
   const eye = run.gate.cam.eye
   if (!anyDrawn(pools, passes)) return
   // The smaller layers wait for their depth, made here (`layersReady`).
-  if (!holdout && !layersReady(rt.gpu, rt.gpu.device!, encoder)) return
+  if (!holdout && !layersReady(rt.gpu, rt.gpu.device!, run.gate, encoder)) return
   // Into the alpha holdout's target the pools draw into no translucency target of their own.
   const target = holdout ?? openTranslucency(rt, encoder)
   if (!target) return

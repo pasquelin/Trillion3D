@@ -1,5 +1,6 @@
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { chainReady } from '../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { RESPONSIVE_FORMAT, RESPONSIVE_TARGET } from './responsive.ts'
 import { FEEDBACK_FORMAT } from '../scene/targetFormats.ts'
 import { TRANSPARENTS_PASS } from '../diagnostic/time/stage/passLabels.ts'
@@ -100,9 +101,10 @@ const DESCRIPTOR: GPURenderPassDescriptor = {
 }
 
 /** Lays the marks of `set` in `marks` over `target`, the attachment of the image's target of `size` pixels, with `made`'s pass. Nothing while the pipeline
- *  compiles (the marks are then lost for this image). Returns the draws. */
+ *  compiles (the marks are then lost for this image): swapped in, no frame held, its landing told `gate` (`chainSwapped`). Returns the draws. */
 function lay(
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   made: PointPass,
   set: TranslucencyTargets,
@@ -110,7 +112,7 @@ function lay(
   target: GPURenderPassColorAttachment,
   size: readonly [number, number],
 ) {
-  if (!marks || !chainReady(made.pipeline)) return 0
+  if (!marks || !chainSwapped(device, gate, made.pipeline)) return 0
   writePoint(
     device,
     made,
@@ -133,6 +135,7 @@ function lay(
 /** Lays the responsiveness `set` marked over `target`, the image's responsiveness target of `size` pixels. Returns the draws. */
 export function upsampleResponsive(
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   set: TranslucencyTargets,
   target: GPUTextureView,
@@ -141,6 +144,7 @@ export function upsampleResponsive(
   responsiveOver.view = target
   return lay(
     device,
+    gate,
     encoder,
     laying(device).responsive,
     set,
@@ -155,8 +159,10 @@ export function upsampleResponsive(
  *  own passes stand. Returns the draws. */
 export const layFeedback = (
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   set: TranslucencyTargets,
   target: GPURenderPassColorAttachment,
   size: readonly [number, number],
-) => lay(device, encoder, laying(device).feedback, set, set.reduced?.feedbackView, target, size)
+) =>
+  lay(device, gate, encoder, laying(device).feedback, set, set.reduced?.feedbackView, target, size)

@@ -4,7 +4,7 @@ import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
 import {
-  chainReady,
+  chainSwapped,
   fullscreenDescriptor,
   preparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
@@ -291,8 +291,16 @@ function composeSet(
     first = count === 1 && pipelines[4] ? 4 : (count - 1) * 2,
     draws = first === 4 ? 1 : 2
   // The two draws of a pair are one composition (the scale, then the add): none is encoded, and the
-  // layers stay unsettled, while one compiles.
-  if (count && !chainReady(pipelines[first], draws === 2 ? pipelines[first + 1] : undefined))
+  // layers stay unsettled, while one compiles — swapped in, no frame held (`chainSwapped`).
+  if (
+    count &&
+    !chainSwapped(
+      device,
+      run.gate,
+      pipelines[first],
+      draws === 2 ? pipelines[first + 1] : undefined,
+    )
+  )
     return 0
   settle(set)
   if (!count) return 0
@@ -402,11 +410,11 @@ export function composeLateImage(
   if (late?.phase !== 'drawn' || !image) return undefined
   const made = latePipeline(device),
     apart = layersApart(late),
-    pipelineAsked = apart ? made.upsample : made.pipeline
-  // Not compiled: the layers stay unsettled and the image is left as it is, the frames waiting for it.
-  if (!chainReady(pipelineAsked)) return undefined
+    pipelineWanted = apart ? made.upsample : made.pipeline
+  // Not compiled: the layers stay unsettled and the image is left as it is, swapped in, no frame held (`chainSwapped`).
+  if (!chainSwapped(device, run.gate, pipelineWanted)) return undefined
   settle(late)
-  const pipeline = pipelineAsked.get()!
+  const pipeline = pipelineWanted.get()!
   const [width, height] = size,
     [drawnWidth, drawnHeight] = apart ? late.drawn : gpu.targetSize,
     extent = [late.color.width, late.color.height]
