@@ -9,7 +9,7 @@ import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
-  programSwapped,
+  swappedPipeline,
   type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { GUIDE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -122,7 +122,7 @@ function createGuidePrograms(device: GPUDevice, gate: LandingGate) {
    *  waiting for it and its landing telling `gate`, so a view at rest is drawn again with it. */
   const program = (faces: boolean, front: boolean, blend = false) => {
     const way = made.of(WAYS[wayId({ faces, front, blend })]!)
-    return programSwapped(device, way, gate) ? way.get() : undefined
+    return swappedPipeline(device, way, gate)
   }
   const segments = made.of(WAYS[wayId({ faces: false, front: false, blend: false })]!).start()
   return { layout, program, segments }
