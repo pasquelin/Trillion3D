@@ -74,7 +74,7 @@ export const SDK_EXPORTS: Readonly<Record<string, string>> = {
 
 /** The section each table of `RENAMED_NAMES` is written under; its `key` table is split apart, a
  *  setting key where a family's rules name it, an object field elsewhere. */
-const TABLE_KINDS: Readonly<Record<string, string>> = {
+export const TABLE_KINDS: Readonly<Record<string, string>> = {
   family: 'setting family',
   module: 'module',
   diagnosticMode: 'diagnostic mode',

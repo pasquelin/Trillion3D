@@ -4,15 +4,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RENAMED, RENAMED_VALUES } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { sceneWithLoads } from './savedScene.fixture.ts'
 
-/** The old name of each new one of `table`. */
-const oldNames = (table: Readonly<Record<string, string>>) =>
-  new Map(Object.entries(table).map(([old, name]) => [name, old]))
 const OLD_KEY = oldNames(RENAMED.key)
 const OLD_DOMAIN = oldNames(RENAMED.materialDomain)
 const OLD_VALUE = new Map(

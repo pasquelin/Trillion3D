@@ -6,8 +6,10 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { RENAMED, RENAMED_VALUES } from '../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 import type { SettingRule } from '../../../sdk-core/src/contracts/settingRules.ts'
 import {
+  familyOfSetting,
   memberOf,
   SETTING_FAMILIES,
   type FamilyTable,
@@ -24,21 +26,13 @@ before(async () => {
 })
 
 const TABLE: FamilyTable = SETTING_FAMILIES
-/** The family of each setting, by its name. */
-const FAMILY_OF = new Map(
-  Object.entries(TABLE).flatMap(([family, { rules }]) =>
-    Object.keys(rules).map((field) => [field, family] as const),
-  ),
-)
 /** Each renamed setting as `[family, old, name]`: every row of `RENAMED.key` a family's rule took. */
 const ROWS = Object.entries(RENAMED.key).flatMap(([old, name]) => {
-  const family = FAMILY_OF.get(name)
+  const family = familyOfSetting(name)
   return family ? [[family, old, name] as const] : []
 })
 /** The old name of each family renamed, by its new name. */
-const OLD_FAMILY = new Map<string, string>(
-  Object.entries(RENAMED.family).map(([old, name]) => [name, old]),
-)
+const OLD_FAMILY = oldNames(RENAMED.family)
 
 const ruleOf = (family: string, field: string) =>
   (TABLE[family as keyof FamilyTable].rules as Record<string, SettingRule>)[field]!
@@ -63,7 +57,8 @@ function givenByFamily() {
 
 test('the table renames settings the families hold', () => {
   assert.ok(ROWS.length > 600, `${ROWS.length} renamed settings a family holds`)
-  for (const [, old] of ROWS) assert.equal(FAMILY_OF.has(old), false, `${old}: no rule keeps it`)
+  for (const [, old] of ROWS)
+    assert.equal(familyOfSetting(old), undefined, `${old}: no rule keeps it`)
 })
 
 test('an old name and its new one both given: the new one holds, the old one said', (t) => {
@@ -139,7 +134,7 @@ test('a setting’s renamed value, given to createWorld, in its family’s objec
   t.mock.method(console, 'warn', () => {})
   let read = 0
   for (const [field, values] of Object.entries(RENAMED_VALUES)) {
-    const family = FAMILY_OF.get(field)
+    const family = familyOfSetting(field)
     if (!family) continue
     const { named, world: carried } = TABLE[family as keyof FamilyTable]
     for (const [old, value] of Object.entries(values)) {

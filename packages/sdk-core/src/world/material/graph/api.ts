@@ -3,9 +3,7 @@ import { functionsFromJSON, functionsToJSON } from './functions.ts'
 import { HOLD_VALUE, ownParameter, type GraphData, type Pin } from './graph.ts'
 import { flattenClosures } from './closureFlatten.ts'
 import { MAX_CLOSURES, assertClosureTree, type ClosureOutput, type Operand } from './closures.ts'
-import { isGraphDomain } from './outputs.ts'
 import { graphError } from './valueType.ts'
-import { renamed } from '../../../contracts/renamedNames.ts'
 
 /**
  * THE MATERIAL GRAPH: the nodes of a material wired into its outputs (`output`), written as calls
@@ -69,12 +67,8 @@ export class MaterialGraph extends CallGraph {
    *  written to its parameters held as they were saved, drawn as they were; a collection it reads
    *  that is made gives its live value over the one saved (`followCollection`). */
   static fromJSON(data: GraphData) {
-    if (
-      !data ||
-      !isGraphDomain(renamed('materialDomain', data.domain)) ||
-      !Array.isArray(data.nodes)
-    )
-      throw graphError('not a saved graph')
+    // The domain is renamed and checked where every graph is made, the constructor.
+    if (!data || !Array.isArray(data.nodes)) throw graphError('not a saved graph')
     const graph = new MaterialGraph(data.domain)
     graph.replay(functionsFromJSON(data.functions), data.nodes)
     for (const [name, pin] of Object.entries(data.outputs ?? {})) graph.output(name, pin)
