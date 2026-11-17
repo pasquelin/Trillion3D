@@ -163,7 +163,7 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
   } as never
   const state = newMeshStageState()
   // Compiled: swapped in as it stands, nothing followed.
-  const kernel = { ready: true, swapped: () => true } as never
+  const kernel = { swapped: () => true } as never
   const settings = meshTraceSettingsOf({ context: {}, diag: {} } as never, device)
   for (let turn = 0; turn < 40 && !told.length; turn++) {
     const stage = meshStageOf(

@@ -75,23 +75,21 @@ export function meshTraceSettingsOf(
 
 /** What the stage of either caller is drawn with (`meshStageOf`): the view probes' kernels
  *  (`meshStageKernel`, the bounce's code) or the reflections' (`reflectionMeshKernel`) — the layouts
- *  of the group 2 and of the grid, and the two stages, each read once `ready`. */
+ *  of the group 2 and of the grid, and the two stages, each read once `swapped`. */
 export interface MeshStageKernel {
   group: GPUBindGroupLayout
   paramsGroup: GPUBindGroupLayout
   compact: MeshStageHalf
   trace: MeshStageHalf
-  readonly ready: boolean
   /** Whether both stages are compiled, each swapped in while it is not (`ComputeStages.swapped`): their landing tells
    *  `gate`, a page's read waits for them. */
   swapped(gate: LandingGate): boolean
 }
 
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
- *  compiled off the frame and read once `ready`. */
+ *  compiled off the frame and read once `swapped`. */
 interface MeshStageHalf {
   list: GPUBindGroupLayout
-  readonly ready: boolean
   swapped(gate: LandingGate): boolean
   pipeline(): GPUComputePipeline
 }
