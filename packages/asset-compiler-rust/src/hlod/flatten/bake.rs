@@ -48,10 +48,8 @@ pub(crate) use maps::{Coverage, Maps, MASK_CUTOFF, METALLIC, ROUGHNESS};
 /// floats, none for a merged mesh, whose normal map is baked in the frame the engine rebuilds from
 /// a triangle —, a simplified shell's its colour where its layer carries the sources' colours
 /// onto it (`allowVertexColors`) — four floats, none otherwise —, its triangles, and, a merged
-/// mesh's, the end of each source's triangles among them, in order — none for a source whose every
-/// triangle its bake folded into a part seen through (`merge/flat/folded.rs`) —: the pieces whose
-/// own boxes the border a cut made is read on (`dag::DagSettings::pieces`); none for a shell made
-/// anew.
+/// mesh's, the end of each source's triangles among them, in order: the pieces whose own boxes
+/// the border a cut made is read on (`dag::DagSettings::pieces`); none for a shell made anew.
 /// `deviation` is how far a merged mesh stands off its sources, measured (`merge::merged`); zero
 /// for a shell, which nothing measures.
 #[derive(Default)]
