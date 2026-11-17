@@ -215,6 +215,21 @@ test('a velocity stage that starts after the first image on an image that draws 
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
 })
 
+test('a flat velocity stage that starts after the first image swaps its program and the water patch in, no frame held', () => {
+  const { rt, device, computePipelines } = runtime()
+  const entries = () =>
+    computePipelines
+      .map(({ compute }) => compute.entryPoint)
+      .filter((entry) => entry === 'surfaceVelocity' || entry === 'waterVelocity')
+      .sort()
+  // The session showed its first image; a pass that reads the vectors starts, no displaced surface
+  // in the scene: the stage draws flat.
+  noteFirstImage(device)
+  askVelocity(rt, device)
+  assert.deepEqual(entries(), ['surfaceVelocity', 'waterVelocity'], 'both compile')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
+})
+
 test("an image that draws flat while its displaced programs are swapped in swaps the water's velocity patch in too, no frame held", () => {
   const { rt, device, computePipelines } = runtime()
   const waters = () =>
