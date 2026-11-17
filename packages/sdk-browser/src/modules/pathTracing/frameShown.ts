@@ -1,7 +1,8 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { stagesReady } from '../../lighting/deferred/fullscreen.ts'
+import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { denoisePipelinesOf } from './denoisePipelines.ts'
 import { drawDenoiseViews } from './drawDenoiseViews.ts'
 import {
@@ -43,13 +44,15 @@ export interface TracedPlan {
 }
 
 /** The plan of `image`'s sample: the denoiser's resources where it is on and its pipelines compiled — the plan otherwise reads it
- *  off —, and the stages the plan runs (`planPathTracingFrame`). */
+ *  off: its pipelines are swapped in (`listSwapped`), the sample shown undenoised meanwhile, no frame held, their landing told
+ *  `gate` —, and the stages the plan runs (`planPathTracingFrame`). */
 export function planOf(
   device: GPUDevice,
+  gate: LandingGate,
   { state, settings, size }: SettledImage,
 ): Omit<TracedPlan, 'traced'> {
   const denoiser =
-    settings.pathTracingDenoiser && stagesReady(denoisePipelinesOf(device).all)
+    settings.pathTracingDenoiser && listSwapped(device, denoisePipelinesOf(device).all, gate)
       ? denoiseGpuOf(device, state.denoise, size, needsOf(state, settings))
       : undefined
   const planned = denoiser ? settings : denoiserOff(state, settings)
