@@ -11,6 +11,8 @@ import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
 import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { REFLECTION_CONSTANTS } from '../../lighting/reflections/constants.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 
 /** The depth of the mirror, a plane z = 0 facing +z, in the last view. */
@@ -52,12 +54,18 @@ function stored({
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
 
+/** Half a mirror's roughness as the program declares it (`REFLECTION_CONSTANTS_WGSL`: the nine digits that name the f32 of 0.05,
+ *  `0.0500000007`, which the runner reads as that decimal): the f32 the device holds for 0.025, exactly half the device's threshold
+ *  as it is exactly half the runner's, its share a half to the bit on both. A roughness of 0.025 written as a double is not half the
+ *  runner's threshold: 0.025 / 0.0500000007 lerps to 6.499999923, where the device's f32 lerp gives 6.5. */
+const HALF_MIRROR = Number(wgslF32(REFLECTION_CONSTANTS.REFLECTION_MIRROR_ROUGHNESS)) / 2
+
 test('a true mirror’s light that is a mover’s is this image’s alone, its mark kept; a near mirror’s lerped up to the setting’s by its rough share; a rough lobe’s the setting’s', () => {
   const mirror = stored({})
   assert.deepEqual([mirror.count, mirror.mover], [1, true], 'a true mirror')
   near(mirror.light[0]!, 0.5, 'its own image’s light')
   // Roughness 0.025, half a mirror: 1 + 11 · 0.5 = 6.5, where its hit read at rest held the setting's twelve.
-  near(stored({ rough: 0.025 }).count, 6.5, 'a near mirror')
+  near(stored({ rough: HALF_MIRROR }).count, 6.5, 'a near mirror')
   assert.equal(stored({ rough: 0.2 }).count, 12, 'a rough lobe: its eleven images and this one')
 })
 
