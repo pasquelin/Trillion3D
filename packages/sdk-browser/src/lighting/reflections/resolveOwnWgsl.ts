@@ -9,9 +9,11 @@ export const RESOLVE_OWN_RAY_WGSL = `/** The resolved texel of the pixel \`coord
  *  (\`reflectionOwnSlot\`), the block's picked pixel's in the block's — the block's ray is its own. Its light that ray's alone, told so
  *  (\`resolvedOwn\`); a mover's where that ray met one, and told where it went through a place a mover left. The picked pixel as the
  *  others: blended, it weighed its neighbours' rays beside its own, a mover's among them made its light a mover's in part, and the
- *  accumulation kept there what the mover had left — one pixel of an outline in four, by the jitter's turn. */
+ *  accumulation kept there what the mover had left — one pixel of an outline in four, by the jitter's turn. On an image that casts no own
+ *  ray (\`REFLECTION_OWN_RAYS\`, the view's word for the whole image: the front surface's, a ray a pixel, no triangles' stage, the hit
+ *  lighting asked) no texel is read. */
 fn resolveOwnRay(coord:vec2i)->vec4u{
- if(REFLECTION_LAYER!=0u||all(reflectionBlock()==vec2u(1u))){return vec4u(0u);}
+ if(!reflectionDone(REFLECTION_OWN_RAYS)){return vec4u(0u);}
  let home=coord/vec2i(reflectionBlock());
  if(!reflectionBlockOwnRays(home)){return vec4u(0u);}
  let slot=select(vec2i(reflectionOwnSlot(vec2u(coord))),home,all(vec2u(coord)==reflectionPickedPixel(vec2u(home))));

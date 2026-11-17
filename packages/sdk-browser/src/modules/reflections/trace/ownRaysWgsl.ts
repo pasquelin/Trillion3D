@@ -1,7 +1,20 @@
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
+import { REFLECTION_OWN_ROUND } from '../../../lighting/reflections/trace/traceBindings.ts'
 
 /** The threads of a workgroup of the own rays' kernels. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
+
+/** Whether an image casts the own rays of the pixels of the blocks on an outline, where the triangles answer its sharp rays: the opaque
+ *  surface's blocks are larger than a pixel, and the grid holds them exactly — the front layer's blocks no finer, whose grid would lay its texels
+ *  over the own rays' (`reflectionOwnSlot`) —; and the hit lighting is not asked (`lit`). It lights the rays sent whole again after their answer
+ *  — under the forced hit lighting every hit, with refractions the panes their trace then meets —, where an own ray would keep the cards' light
+ *  or stop on the glass, its block's picked pixel showing another light than its other pixels: such an image's outlines keep the blend of the
+ *  grid's rays, as before the own rays. */
+export const ownRaysRun = (
+  block: readonly [number, number],
+  frontBlock: readonly [number, number],
+  lit: boolean,
+) => !lit && block[0] * block[1] > 1 && frontBlock[0] >= block[0] && frontBlock[1] >= block[1]
 
 /** The marking (`markOwnRays`): which blocks' other pixels cast their own rays this image. */
 const MARK_WGSL = `/** What the marking reads of the ray of grid texel g where it went whole to the scene's triangles this image (valid, \`reflectionRayWhole\`):
@@ -70,46 +83,38 @@ fn reflectionOwnWanted(g:vec2i)->bool{
  }
  return false;
 }
-/** One thread a ray the scene's triangles answered whole this image (\`pendingIn\`, their list): its block listed (\`pendingOut\`) where its other
- *  pixels cast their own rays (\`reflectionOwnWanted\`), the list's dispatch raised to a thread for each pixel of the blocks it holds. */
+/** One thread a ray the scene's triangles answered whole this image (\`pendingIn\`, their list): where its block's other pixels cast their own
+ *  rays (\`reflectionOwnWanted\`), its texel tells the resolve so (\`REFLECTION_RAY_OWN\` in its distance layer, which no stage reads after its
+ *  answer and which no neighbour's thread reads) and its block is listed (\`pendingOut\`), the list's dispatch raised to a thread a block. */
 @compute @workgroup_size(${THREADS})
 fn markOwnRays(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let at=flatIndex(thread,groups,${THREADS}u);
  if(at>=pendingIn.count){return;}
  let x=pendingIn.entries[at].x;
- if(!reflectionOwnWanted(vec2i(vec2u(x&0xffffu,x>>16u)))){return;}
- let slot=pendingOutAppend(1u,${THREADS}u/reflectionOwnArea());
- pendingOut.entries[slot]=vec2u(x,0u);
+ let g=vec2u(x&0xffffu,x>>16u);
+ if(!reflectionOwnWanted(vec2i(g))){return;}
+ textureStore(surfaceRays,vec2i(g),REFLECTION_RAY_DISTANCE,vec4u(REFLECTION_RAY_OWN,0u,0u,0u));
+ pendingOut.entries[pendingOutAppend(1u,${THREADS}u)]=vec2u(x,0u);
 }`
 
-/** The own rays' trace (`traceOwnHit`) and answer (`traceOwnAnswer`), a thread a pixel of a listed block. */
-const OWN_WGSL = `/** The pixels of a block. */
-fn reflectionOwnArea()->u32{let b=reflectionBlock();return b.x*b.y;}
-/** A pixel of a block the marking listed, as the own rays' kernels take it, a thread each: the thread's rank (\`at\`: the block's rank in the list
- *  times its pixels, plus the pixel's place in it, \`reflectionBlockPixel\`), the block's texel and the pixel; whether the thread has a pixel (\`go\`:
- *  its block listed and served, the pixel inside the viewport) and whether that pixel is the block's picked one, whose ray is the block's. A block
- *  past the hits' buffer's records (\`reflectionOwnRecord\`: a record for each pixel of the blocks before it) is not served: its pixels keep the
- *  blend of the grid's rays. */
-struct ReflectionOwnPixel{at:u32,g:vec2u,p:vec2u,go:bool,picked:bool,}
+/** The own rays' trace (`traceOwnHit`) and answer (`traceOwnAnswer`) of a round, a thread a listed block. */
+const OWN_WGSL = `/** The round of the own rays a dispatch serves, from one to a block's pixels less one: a plain uniform, bound for each dispatch. */
+@group(${REFLECTION_OWN_ROUND.group}) @binding(${REFLECTION_OWN_ROUND.binding}) var<uniform> reflectionOwnRound:u32;
+/** The pixel the thread of a round serves (\`reflectionOwnRound\`): its block, the marking's entry of rank \`at\` (\`pendingIn\`), and the pixel the
+ *  round's count of places on past the block's picked pixel's (\`reflectionBlockPixel\`'s order, round about) names — the block's other pixels one a
+ *  round, the picked pixel never, its ray the block's —; and whether there is one (\`go\`: the thread's block listed, the pixel inside the viewport). */
+struct ReflectionOwnPixel{g:vec2u,p:vec2u,go:bool,}
 fn reflectionOwnPixelOf(thread:vec3u,groups:vec3u)->ReflectionOwnPixel{
- let area=reflectionOwnArea();
+ var own=ReflectionOwnPixel(vec2u(0u),vec2u(0u),false);
  let at=flatIndex(thread,groups,${THREADS}u);
- var own=ReflectionOwnPixel(at,vec2u(0u),vec2u(0u),false,false);
- let rank=at/area;
- let grid=reflectionGridSize();
- if(rank>=min(pendingIn.count,grid.x*grid.y/area)){return own;}
- let x=pendingIn.entries[rank].x;
+ if(at>=pendingIn.count){return own;}
+ let x=pendingIn.entries[at].x;
  own.g=vec2u(x&0xffffu,x>>16u);
- own.p=reflectionBlockPixel(own.g,at%area);
- own.picked=all(own.p==reflectionPickedPixel(own.g));
+ let block=reflectionBlock();
+ let picked=reflectionPickedPixel(own.g)-own.g*block;
+ own.p=reflectionBlockPixel(own.g,(picked.y*block.x+picked.x+reflectionOwnRound)%(block.x*block.y));
  own.go=all(own.p<reflectionViewport());
  return own;
-}
-/** The grid texel whose place in the hits' buffer (\`reflectionHitAt\`) keeps the triangle the own ray of \`own\` meets: the records of the listed
- *  blocks' pixels in turn, a thread's at its rank, over those of the grid's rays, which their answer and the hit lighting have read. */
-fn reflectionOwnRecord(own:ReflectionOwnPixel)->vec2u{
- let width=reflectionGridSize().x;
- return vec2u(own.at%width,own.at/width);
 }
 /** The two numbers the own ray of the pixel \`p\` is drawn from this image: a hash of the pixel and the image's turn — the grid's blue noise is
  *  laid on the grid's texels and is not bound to the trace through the triangles. */
@@ -118,11 +123,10 @@ fn reflectionOwnSample(p:vec2u)->vec2f{
 }
 /** The own ray of the pixel of \`own\`: drawn from its lobe as the grid's rays are (\`reflectionStoreRay\`) where it reflects, traces and goes whole
  *  to the triangles by its block's noise (\`reflectionTrianglesWhole\` at the block's texel, as the block's own ray went), kept in its own texel
- *  (\`reflectionOwnSlot\`) with its pixel's depth, and traced through the scene's triangles from its start, the triangle it meets kept in its
- *  record (\`reflectionSceneHitStore\`); a pixel that casts none keeps no ray there. The block's picked pixel tells the block's texel that its other
- *  pixels hold their own rays (\`REFLECTION_RAY_OWN\`): its ray is answered, and no stage reads its distance any more. */
+ *  (\`reflectionOwnSlot\`) with its pixel's depth, and traced through the scene's triangles from its start, the triangle it meets kept in its block's
+ *  record (\`reflectionSceneHitStore\`), which the marking has read and the round's answer reads before the next round's trace; a pixel that casts
+ *  none keeps no ray there. */
 fn traceOwnHitAt(own:ReflectionOwnPixel){
- if(own.picked){textureStore(surfaceRays,vec2i(own.g),REFLECTION_RAY_DISTANCE,vec4u(REFLECTION_RAY_OWN,0u,0u,0u));return;}
  let slot=vec2i(reflectionOwnSlot(own.p));
  let coord=vec2i(own.p);
  let flags=surfaceFlagsAt(coord);
@@ -137,14 +141,14 @@ fn traceOwnHitAt(own:ReflectionOwnPixel){
   return;
  }
  let R=reflectionStoreRay(slot,pixel,reflectionOwnSample(own.p),false);
- reflectionSceneHitStore(pixel.P,pixel.topN,R,0.0,reflectionOwnRecord(own),isFirstPerson(pixel.flags));
+ reflectionSceneHitStore(pixel.P,pixel.topN,R,0.0,own.g,isFirstPerson(pixel.flags));
 }
-/** The answer to the own ray of the pixel of \`own\`, written in its own texel as a grid texel's is: what the triangle its record keeps shows,
- *  lit as a ray sent whole to them is (\`reflectionSceneStage\`, \`../sceneTraceHardware.ts\`: the lit image's light where it shows the point,
- *  else the cards'), a mover's where that triangle stands in the box of a placement that moved (\`reflectionTrianglesFresh\`, \`trace.ts\`); none (no
- *  valid texel) where it cast none. */
+/** The answer to the own ray of the pixel of \`own\`, written in its own texel as a grid texel's is: what the triangle its block's record keeps
+ *  shows (\`reflectionOwnRay\`, \`reflectionRecordOf\`), lit as a ray sent whole to them is (\`reflectionSceneStage\`, \`../sceneTraceHardware.ts\`:
+ *  the lit image's light where it shows the point, else the cards'), its draws seeded by its pixel — the pixels of a block share a record, never a
+ *  draw —, a mover's where that triangle stands in the box of a placement that moved (\`reflectionTrianglesFresh\`, \`trace.ts\`); none (no valid
+ *  texel) where it cast none. */
 fn traceOwnAnswerAt(own:ReflectionOwnPixel){
- if(own.picked){return;}
  let slot=vec2i(reflectionOwnSlot(own.p));
  if(!reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,slot,REFLECTION_RAY_DEPTH).r))){
   textureStore(traceOut,slot,vec4u(0u));
@@ -152,7 +156,8 @@ fn traceOwnAnswerAt(own:ReflectionOwnPixel){
  }
  let here=reflectingPointAt(0u,vec2i(own.p));
  let stored=reflectionStoredRay(slot);
- let ended=reflectionSceneStage(here.P,here.topN,stored.ray,0.0,reflectionOwnRecord(own),stored.cone,stored.firstPerson);
+ reflectionOwnRay=true;
+ let ended=reflectionSceneStage(here.P,here.topN,stored.ray,0.0,own.p,stored.cone,stored.firstPerson);
  textureStore(traceOut,slot,reflectionTrianglesFresh(here,stored,ended));
 }
 @compute @workgroup_size(${THREADS})
@@ -168,23 +173,25 @@ fn traceOwnAnswer(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
 
 /**
  * THE OWN RAYS OF THE OUTLINES of what a sharp lobe shows, in the program through the scene's triangles (`../sceneTraceHardware.ts`), where a
- * grid texel stands for a block of pixels larger than one: the resolve blends the four nearest blocks' rays at a pixel, each cast from its
- * block's jitter pixel (`resolveWgsl.ts`), a 2× upscale of jittered rays that steps an outline by a block as the jitter turns, image after
- * image — a moving block's reflection toothed where the block seen directly is not. Inside the reflection of one surface the blocks' rate is
- * fine; on its outlines, a pixel casts its own ray.
+ * grid texel stands for a block of pixels larger than one (`ownRaysRun`): the resolve blends the four nearest blocks' rays at a pixel, each cast
+ * from its block's jitter pixel (`resolveWgsl.ts`), a 2× upscale of jittered rays that steps an outline by a block as the jitter turns, image
+ * after image — a moving block's reflection toothed where the block seen directly is not. Inside the reflection of one surface the blocks' rate
+ * is fine; on its outlines, a pixel casts its own ray. In a pass of their own (`REFLECTION_OWN_RAYS_PASS`), after the hit lighting's and the
+ * clear's, before the resolve:
  *
- * - MARK (`markOwnRays`, a thread a ray the triangles answered whole, over their list, after their answer and the hit lighting): a block whose
- *   hit and a neighbour's show two surfaces where its lobe spreads under the block (`reflectionOwnWanted`) is listed, over the list of the rays
- *   the screen missed, which the scene stage has run over (`pending`).
- * - TRACE (`traceOwnHit`, a thread a pixel of a listed block): every pixel but the picked one draws its own ray, from its own point, and traces
- *   it through the triangles, the records it keeps taking the places of the grid's in the hits' buffer, which no stage reads any more; the
- *   picked pixel marks the block's texel (`REFLECTION_RAY_OWN`).
- * - ANSWER (`traceOwnAnswer`): each own ray answered as the grid's are, in the texel of the grid's textures that pixel owns
- *   (`reflectionOwnSlot`: the textures hold a texel a pixel, the grid using a block's share of them).
+ * - MARK (`markOwnRays`, a thread a ray the triangles answered whole, over their list): a block whose hit and a neighbour's show two surfaces
+ *   where its lobe spreads under the block (`reflectionOwnWanted`) marks its texel (`REFLECTION_RAY_OWN`) and is listed, over the list of the
+ *   rays the screen missed, which the scene stage has run over (`pending`).
+ * - ROUNDS, one for each pixel of a block but one (three at 2 × 2, one at 2 × 1), each a TRACE (`traceOwnHit`) then an ANSWER (`traceOwnAnswer`),
+ *   a thread a listed block (`reflectionOwnRound`, `reflectionOwnPixelOf`): the round's pixel of the block draws its own ray from its own point
+ *   and traces it through the triangles, the triangle it meets kept in the block's own record of the hits' buffer — the grid texel's, which the
+ *   marking has read —; the answer reads it, before the next round's trace writes it again, and writes the ray's answer in the texel of the grid's
+ *   textures that pixel owns (`reflectionOwnSlot`: the textures hold a texel a pixel, the grid using a block's share of them).
  *
- * The resolve then gives each pixel of such a block the ray it cast alone, the picked pixel the block's (`resolveOwnRay`,
- * `../../../lighting/reflections/resolveOwnWgsl.ts`), the accumulation and the last filter treat it as a pixel of a block of one
- * (`resolvedOwn`). Cost: no memory of its own; a thread a sharp ray (its record, its ray and the 8 round it read, 57 loads at most); a
- * tree walk and an answer for each pixel of a listed block but one; three indirect dispatches, of no workgroup where no block is listed.
+ * Every marked block is served, in every image, whatever their count. The resolve then gives each pixel of such a block the ray it cast alone,
+ * the picked pixel the block's (`resolveOwnRay`, `../../../lighting/reflections/resolveOwnWgsl.ts`), the accumulation and the last filter treat
+ * it as a pixel of a block of one (`resolvedOwn`). Cost: no memory of its own but a word a round; a thread a sharp ray (its record, its ray and
+ * the 8 round it read, 57 loads at most); a tree walk and an answer for each pixel of a marked block but one; one indirect dispatch and two a
+ * round, of no workgroup where no block is marked.
  */
 export const REFLECTION_OWN_RAYS_WGSL = `${MARK_WGSL}\n${OWN_WGSL}`

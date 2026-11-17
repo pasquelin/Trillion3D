@@ -118,7 +118,8 @@ export const REFLECTION_TRACE_BINDINGS = {
   overflow: 70,
   marks: 71,
   marked: 72,
-  refinedOut: 73,
+  // The rays the ray generation sends whole to the scene's triangles, which it lists for them.
+  triangleRaysOut: 73,
   // The layers' motion the last image drew (`../../../blend/layerMotion.ts`), which the accumulation tells the front surface's own motion
   // by, pixel by pixel (`frontStillAt`).
   layerMotion: 74,
@@ -182,8 +183,8 @@ const rays = () =>
 const raysRead = () => computeTextureEntry(B.raysRead, 'uint', '2d-array')
 
 /** The surface every kernel after the classification reads, its rays (`words`: sampled but in
- *  the kernels that trace them, which read them as storage), and the tiles it runs over — all but the scene stage, which
- *  runs over the rays the screen missed (`tiles` false). */
+ *  the kernels that trace them, which read them as storage), and the tiles it runs over — all but the scene stages, which run
+ *  over a list of rays (`tiles` false): the field's over the rays the screen missed, the triangles' over the rays sent whole to them. */
 const surface = (words = raysRead(), tiles = true) => [
   ...pixels(),
   words,
@@ -280,8 +281,11 @@ function rayLayouts(
   const census = statistics ? [computeBufferEntry(B.census, 'storage')] : []
   return {
     // The lights are read for the lobes the pixel's ray is drawn from (`lobesAt`, a cloth's sheen); the rays sent whole to the scene's triangles are
-    // listed for them (`refinedOut`).
-    generate: layout([...field(), noise(), computeBufferEntry(B.refinedOut, 'storage')], rays()),
+    // listed for them (`triangleRaysOut`).
+    generate: layout(
+      [...field(), noise(), computeBufferEntry(B.triangleRaysOut, 'storage')],
+      rays(),
+    ),
     screen: layout(
       [
         ...field(),
@@ -460,10 +464,23 @@ export const hardwareTraceLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
+/** The group of the round of the own rays a dispatch serves (`../../../modules/reflections/trace/ownRaysWgsl.ts`), past the scene trace's, and its
+ *  one binding: the round, a plain uniform, a group a round. */
+export const REFLECTION_OWN_ROUND = { group: 3, binding: 0 } as const
+
+/** The layout of the group of a round of the own rays (`REFLECTION_OWN_ROUND`), once a device: the round's uniform alone. */
+export const hardwareOwnRoundLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D reflection own rays round',
+    entries: [computeUniformEntry(REFLECTION_OWN_ROUND.binding)],
+  }),
+)
+
 /** The layout of group 0 of the trace that casts the scene stage's rays through the scene's triangles (`hardwareReflectionKernels`, the kernel `traceSceneHit`), once a device: the surface's pixels and its rays, the lights, the cut's tables, the list of
  *  the rays it traces and the buffer the triangles they meet are kept in; and the list the marking of the blocks whose other pixels cast their own rays
- *  fills (`markOwnRays`, `../../../modules/reflections/trace/ownRaysWgsl.ts`, which runs over the same group and reads the rays as this storage). It holds
- *  neither the cache nor the fog's cubemap, so that the any-hit test's colour atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
+ *  fills (`markOwnRays`, `../../../modules/reflections/trace/ownRaysWgsl.ts`, which runs over the same group and reads the rays as this storage, as the own
+ *  rays' trace does with the round's group, `hardwareOwnRoundLayout`). It holds neither the cache nor the fog's cubemap, so that the any-hit test's colour
+ *  atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
 export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D reflection scene trace hits',
@@ -497,7 +514,7 @@ export const hardwareLitLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The layout of group 0 of the hit lighting's second pass (`litFinish`): the answer's, over the indirect light of the cache, less the list of the rays missed, with the hits, the lists and the first pass's radiance read: eight storage buffers, the scene trace's group (`hardwareFinishSceneLayout`) holding none. */
+/** The layout of group 0 of the hit lighting's second pass (`litFinish`): the answer's, over the indirect light of the cache, less the list of the rays it answers, with the hits, the lists and the first pass's radiance read: eight storage buffers, the scene trace's group (`hardwareFinishSceneLayout`) holding none. */
 export const hardwareFinishLayout = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
   hardwareAnswerLayout(device, light, REFLECTION_INDIRECT_BINDINGS, [
     computeBufferEntry(B.hits, 'storage'),

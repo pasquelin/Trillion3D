@@ -8,8 +8,13 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'
 import { reflectionSceneRays } from '../../lighting/reflections/frame.ts'
-import { hardwareKernelKey, hardwareReflectionMaker } from './reflectionPipelines.ts'
+import {
+  hardwareKernelKey,
+  hardwareOwnRayMaker,
+  hardwareReflectionMaker,
+} from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
+import type { SceneRays } from '../../lighting/surfaceCache/lighting/surfaceLighting.ts'
 
 /** The scene trace of this image and the compiled scene stage that casts the reflections' rays through it, none where the image's rays are
  *  marched through the field instead: the settings or the view say so, the lighting made no scene trace for them (the scene has no acceleration
@@ -34,6 +39,28 @@ export function hardwareReflections(
   )?.kernel
   noteMirrorProgram(rt, reflection, stage)
   return stage?.ready ? { rays, stage } : undefined
+}
+
+/** The kernels of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`) where this image casts them, none elsewhere: asked of the
+ *  scene trace `rays` the image casts its sharp rays through only where the image may cast them (`runs`: its triangles' stage runs, `ownRaysRun`),
+ *  over the set of programs the scene stage runs on (`REFLECTION_HIT_GROUP`: the own rays keep their triangles in its records, and cut the same
+ *  masks); never waited for — until they are compiled, the outlines keep the blend of the grid's rays. */
+export function hardwareOwnRays(
+  rays: SceneRays,
+  device: GPUDevice,
+  light: LightAtlasFormat,
+  runs: boolean,
+) {
+  if (!runs) return undefined
+  const stage = rays.sceneTrace.maskHold.use(
+    'own rays',
+    light,
+    hardwareOwnRayMaker(device, light),
+    isReady,
+    isPending,
+    REFLECTION_HIT_GROUP,
+  )?.kernel
+  return stage?.ready ? stage : undefined
 }
 
 /** A still view is not held while the mirror rays' program compiles, nor on the one image that first casts them: their history starts

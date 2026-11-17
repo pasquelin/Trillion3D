@@ -152,8 +152,9 @@ function writeFrame(
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
-  // Whether the triangles answer this image's sharp rays whole: told by the trace once their stage is known to run (`traceReflections`).
+  // Whether the triangles answer this image's sharp rays whole, and it casts its outlines' own rays: told by the trace once known (`traceReflections`).
   frame.sceneTriangles = false
+  frame.ownRays = false
   stageReflectionImage(reflection, frame)
   reflection.stagedFrame = run.frame
 }

@@ -8,7 +8,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { REFLECTION_COUNTED_STORAGE } from '../../../lighting/reflections/constants.ts'
+import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
 import { REFLECTION_RAY_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { reflectionTraceShader } from './trace.ts'
 import {
@@ -35,7 +35,7 @@ for (const statistics of [false, true]) {
 }
 
 // Seven: the rays sent whole to the triangles are listed by the ray generation, not by this stage. Mutant: the list bound here again.
-test('the field’s scene stage holds one storage buffer under the guarantee, and the guarantee’s to count', () => {
+test('the field’s scene stage holds one storage buffer under the guarantee, and the guarantee’s to count: every device counts', () => {
   const buffers = (statistics: boolean) => {
     const { scene } = traceLayouts(device, statistics) as unknown as Record<
       string,
@@ -43,9 +43,10 @@ test('the field’s scene stage holds one storage buffer under the guarantee, an
     >
     return scene.entries.filter(({ buffer }) => buffer?.type?.endsWith('storage')).length
   }
-  assert.equal(buffers(false), 7)
-  assert.equal(buffers(true), REFLECTION_COUNTED_STORAGE)
-  assert.equal(REFLECTION_COUNTED_STORAGE, 8)
+  // A device that lists no limit of its own grants WebGPU's guarantee.
+  const guarantee = stageStorageGranted({ limits: {} } as never, 'compute')
+  assert.equal(buffers(false), guarantee - 1)
+  assert.equal(buffers(true), guarantee)
 })
 
 test('the scene stage reads the cache’s depth, direct, indirect and final layers, the feedback and the tables, and no other layer', () => {

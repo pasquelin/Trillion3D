@@ -1,7 +1,7 @@
 // The own rays of the outlines of what a sharp lobe shows (`ownRaysWgsl.ts`), the shipped WGSL run in JavaScript by `shaderRun`: the texel each
-// pixel's own ray takes past the grid (`reflectionOwnSlot`), the rule that marks a block (`reflectionOneSurface`, `reflectionOwnWanted`), the
-// pixels and records their kernels take (`reflectionOwnPixelOf`, `reflectionOwnRecord`), what their trace and answer write, the layouts they
-// run over, and the images that cast them (`ownRaysRun`).
+// pixel's own ray takes past the grid (`reflectionOwnSlot`), the rule that marks a block (`reflectionOneSurface`, `reflectionOwnWanted`), what
+// their trace and answer write and the record they keep their triangle in, the layouts they run over, and the images that cast them
+// (`ownRaysRun`); their rounds and their marking, `ownRayRounds.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -14,7 +14,7 @@ import {
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { device, reached } from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
 import { reflectionTraceShader } from './trace.ts'
-import { ownRaysRun } from './traceEncode.ts'
+import { ownRaysRun } from './ownRaysWgsl.ts'
 
 const HARDWARE = reflectionTraceShader(false, true)
 type Pair = [number, number]
@@ -132,37 +132,8 @@ test('a block marks its pixels where a neighbour whose ray went whole shows anot
   assert.equal(wanted(0.1, { '6,6': near }), true, 'a contact’s outline')
 })
 
-/** The pixel of thread `at` of the own rays' kernels and its record, over blocks of 2 × 2 on a grid of 4 × 4 in a viewport of 7 × 8, `count`
- *  blocks listed — (1, 2), then (3, 0), … —, each block's picked pixel its second. */
-function ownPixel(at: number, count = 6) {
-  const run = shaderRun<{
-    reflectionOwnPixelOf: (thread: number[], groups: number[]) => Record<string, unknown>
-    reflectionOwnRecord: (own: object) => number[]
-  }>(HARDWARE, ['reflectionOwnPixelOf', 'reflectionOwnRecord'], {
-    reflectionBlock: () => [2, 2],
-    reflectionGridSize: () => [4, 4],
-    reflectionViewport: () => [7, 8],
-    reflectionPickedPixel: (g: number[]) => [g[0]! * 2 + 1, g[1]! * 2],
-    pendingIn: { count, entries: [[1 | (2 << 16), 0], ...Array(5).fill([3, 0])] },
-  })
-  const own = run.reflectionOwnPixelOf([at, 0, 0], [1, 1, 1])
-  return { ...own, record: run.reflectionOwnRecord(own) }
-}
-
-// Mutant: the hits' buffer's capacity not read (the fifth block listed is served, its records past the buffer's).
-test('a thread a pixel of a listed block: the picked one told, a pixel past the viewport or a block past the hits’ records not served, each record in turn', () => {
-  const first = ownPixel(0)
-  assert.deepEqual([first.g, first.p, first.go, first.picked], [[1, 2], [2, 4], true, false])
-  assert.deepEqual([ownPixel(1).picked, ownPixel(1).go], [true, true], 'the block’s own ray')
-  assert.equal(ownPixel(5).go, false, 'pixel (7, 0) of block (3, 0), past the viewport')
-  assert.deepEqual(ownPixel(6).record, [2, 1], 'rank 1’s third pixel: record 4 + 2, rows of 4')
-  assert.equal(ownPixel(16).go, false, 'a fifth block: four fill the records of a grid of 16')
-  assert.equal(ownPixel(8, 2).go, false, 'a rank past the list')
-})
-
-/** What the trace of the own ray of the pixel (3, 4) of block (1, 2) writes and traces, the picked pixel's lane where `picked`, its lobe sharp
- *  where `sharp`; its own texel (9, 1), its record's (6, 0). */
-function traced(picked: boolean, sharp: boolean) {
+/** What the trace of the own ray of the pixel (3, 4) of block (1, 2) writes and traces, its lobe sharp where `sharp`; its own texel (9, 1). */
+function traced(sharp: boolean) {
   const stores: unknown[][] = []
   const walks: unknown[][] = []
   shaderRun<{ traceOwnHitAt: (own: object) => void }>(HARDWARE, ['traceOwnHitAt'], {
@@ -177,27 +148,29 @@ function traced(picked: boolean, sharp: boolean) {
     reflectionTrianglesWhole: () => sharp,
     reflectionStoreRay: (texel: number[]) => (stores.push(['ray', texel]), [0, 0, 1]),
     reflectionOwnSample: () => [0.5, 0.5],
-    reflectionOwnRecord: () => [6, 0],
     isFirstPerson: () => false,
     reflectionSceneHitStore: (...args: unknown[]) => walks.push(args),
-  }).traceOwnHitAt({ at: 1, g: [1, 2], p: [3, 4], go: true, picked })
+  }).traceOwnHitAt({ g: [1, 2], p: [3, 4], go: true })
   return { stores, walks }
 }
 
-// Mutants: the picked lane not marking its block; the own ray kept at its block's texel; a pixel whose lobe is not sharp traced all the same.
-test('the picked pixel marks its block; another pixel keeps its own ray in its own texel and walks it from its record, or keeps none', () => {
-  assert.deepEqual(traced(true, true), { stores: [[[1, 2], 3, 0xfffffffd]], walks: [] }, 'mark')
-  const cast = traced(false, true)
+// Mutants: the own ray kept at its block's texel; a pixel whose lobe is not sharp traced all the same; its triangle kept in its pixel's record.
+test('a pixel keeps its own ray in its own texel and walks it from its start, the triangle kept in its block’s record; a lobe not sharp keeps none', () => {
+  const cast = traced(true)
   assert.deepEqual(cast.stores, [['ray', [9, 1]]])
-  assert.deepEqual(cast.walks[0]!.slice(2, 5), [[0, 0, 1], 0, [6, 0]], 'from its start')
-  assert.deepEqual(traced(false, false), { stores: [[[9, 1], 0, 0xbf800000]], walks: [] }, 'none')
+  assert.deepEqual(cast.walks[0]!.slice(2, 5), [[0, 0, 1], 0, [1, 2]], 'its block’s record')
+  assert.deepEqual(traced(false), { stores: [[[9, 1], 0, 0xbf800000]], walks: [] }, 'none')
 })
 
-/** What the answer of the own ray of the pixel (3, 4) writes, its texel's depth word `word`; and what it asked the stage. */
+/** What the answer of the own ray of the pixel (3, 4) of block (1, 2), blocks of 2 × 2, writes, its texel's depth word `word`; and what it asked
+ *  the stage: where the ray starts, the texel its draws are seeded by and the record the stage reads the triangle in (`reflectionRecordOf`). */
 function answered(word: number) {
   const stores: unknown[][] = []
   const asked: unknown[][] = []
-  shaderRun<{ traceOwnAnswerAt: (own: object) => void }>(HARDWARE, ['traceOwnAnswerAt'], {
+  const run = shaderRun<{
+    traceOwnAnswerAt: (own: object) => void
+    reflectionRecordOf: (coord: number[]) => number
+  }>(HARDWARE, ['traceOwnAnswerAt', 'reflectionRecordOf'], {
     surfaceRays: undefined,
     traceOut: undefined,
     reflectionOwnSlot: () => [9, 1],
@@ -205,9 +178,11 @@ function answered(word: number) {
     textureStore: (_: unknown, at: number[], value: unknown) => stores.push([at, value]),
     reflectingPointAt: () => ({ P: [0, 0, 0], topN: [0, 0, 1] }),
     reflectionStoredRay: () => ({ ray: { R: [0, 0, 1] }, cone: 0.001, firstPerson: false }),
-    reflectionOwnRecord: () => [6, 0],
+    reflectionBlock: () => [2, 2],
+    // A record's first word as a number that tells its grid texel: (1, 2) is 201, the pixel (3, 4) would be 403.
+    reflectionHitAt: (g: number[]) => g[0]! + 100 * g[1]!,
     reflectionSceneStage: (...args: unknown[]) => (
-      asked.push(args),
+      asked.push([args[3], args[4], run.reflectionRecordOf(args[4] as number[])]),
       { radiance: [1, 2, 3], hit: true, distance: 4 }
     ),
     reflectionAnswerMoves: () => false,
@@ -215,12 +190,14 @@ function answered(word: number) {
     makeFinite3: (c: number[]) => c,
     reflectionShownBy: (c: number[]) => c,
     freshPack: (r: number[], d: number, moves: boolean) => ['fresh', r, d, moves],
-  }).traceOwnAnswerAt({ at: 0, g: [1, 2], p: [3, 4], go: true, picked: false })
+  })
+  run.traceOwnAnswerAt({ g: [1, 2], p: [3, 4], go: true })
   return { stores, asked }
 }
 
-// Mutant: a texel whose pixel cast no ray left as an earlier image wrote it — the resolve would read that image's ray.
-test('the own ray’s answer is written in its own texel as a ray sent whole is answered; a pixel that cast none writes no valid texel', () => {
+// Mutants: a texel whose pixel cast no ray left as an earlier image wrote it — the resolve would read that image's ray; the answer not told it is
+// an own ray's (the record of its pixel read); its draws seeded by its block, which the block's other pixels share.
+test('the own ray’s answer is written in its own texel as a ray sent whole is answered, its draws its pixel’s, its triangle its block’s record’s; a pixel that cast none writes no valid texel', () => {
   const lit = answered(0x3e800000)
   assert.deepEqual(lit.stores, [
     [
@@ -228,7 +205,7 @@ test('the own ray’s answer is written in its own texel as a ray sent whole is 
       ['fresh', [1, 2, 3], 4, false],
     ],
   ])
-  assert.deepEqual(lit.asked[0]!.slice(3, 5), [0, [6, 0]], 'from its start, its record')
+  assert.deepEqual(lit.asked[0], [0, [3, 4], 201], 'its start, its pixel, its block’s record')
   assert.deepEqual(answered(0xbf800000), {
     stores: [
       [
@@ -259,13 +236,15 @@ test('the marking and the own rays’ trace run over the trace’s layout, readi
   assert.ok(!reached(HARDWARE, 'markOwnRays').has(B.raysRead), 'no sampled rays in that stage')
 })
 
-// Mutant: the front layer's blocks not compared — a water's finer grid would lay its texels over the own rays'.
-test('an image casts own rays where the opaque blocks are larger than a pixel and the grid holds them exactly', () => {
-  assert.equal(ownRaysRun([2, 2], [2, 2]), true)
-  assert.equal(ownRaysRun([2, 1], [2, 1]), true, 'the checkerboard')
-  assert.equal(ownRaysRun([2, 2], [4, 4]), true, 'a coarser front layer')
-  assert.equal(ownRaysRun([1, 1], [1, 1]), false, 'a ray a pixel already')
-  assert.equal(ownRaysRun([2, 2], [1, 1]), false, 'a finer front layer’s grid')
+// Mutants: the front layer's blocks not compared — a water's finer grid would lay its texels over the own rays'; the hit lighting not read — it
+// lights the rays sent whole again (every hit where forced, through the panes with refractions), an own ray the cards' light or stopped on glass.
+test('an image casts own rays where the opaque blocks are larger than a pixel, the grid holds them exactly and the hit lighting is not asked', () => {
+  assert.equal(ownRaysRun([2, 2], [2, 2], false), true)
+  assert.equal(ownRaysRun([2, 1], [2, 1], false), true, 'the checkerboard')
+  assert.equal(ownRaysRun([2, 2], [4, 4], false), true, 'a coarser front layer')
+  assert.equal(ownRaysRun([1, 1], [1, 1], false), false, 'a ray a pixel already')
+  assert.equal(ownRaysRun([2, 2], [1, 1], false), false, 'a finer front layer’s grid')
+  assert.equal(ownRaysRun([2, 2], [2, 2], true), false, 'the hit lighting asked: the blend')
 })
 
 /** Whether the block of a grid texel whose depth word is `depth` and whose distance word is `distance` holds its pixels' own rays. */

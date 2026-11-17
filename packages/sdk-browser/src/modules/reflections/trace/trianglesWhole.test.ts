@@ -72,14 +72,16 @@ test('the screen stage marches no ray whose depth the ray generation marked whol
 
 test('a whole ray is listed by its tile’s one append, which neither the screen stage nor the field’s scene stage holds; the triangles’ walk is whole', () => {
   assert.ok(
-    PROGRAM.includes('if(whole){refinedOut.entries[listedBase+slot]=vec2u(id.x|(id.y<<16u),0u);}'),
+    PROGRAM.includes(
+      'if(whole){triangleRaysOut.entries[listedBase+slot]=vec2u(id.x|(id.y<<16u),0u);}',
+    ),
     'the generation lists it',
   )
-  assert.ok(reached(PROGRAM, 'generateRays').has(B.refinedOut))
+  assert.ok(reached(PROGRAM, 'generateRays').has(B.triangleRaysOut))
   // The field's program with the meshes' fields stage too.
   for (const program of [PROGRAM, MESHES_PROGRAM])
     for (const entry of ['traceScreen', 'traceScene'])
-      assert.ok(!reached(program, entry).has(B.refinedOut), `${entry} lists none`)
+      assert.ok(!reached(program, entry).has(B.triangleRaysOut), `${entry} lists none`)
   const triangles = reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT)
   assert.doesNotMatch(
     triangles,
