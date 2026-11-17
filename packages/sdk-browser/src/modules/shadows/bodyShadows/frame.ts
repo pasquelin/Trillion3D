@@ -435,7 +435,7 @@ function shadowGroup(
   derived: boolean,
   receiver: GPUTextureView | undefined,
 ) {
-  const { device, view, slot, key, sources } = pass
+  const { view, slot, key, sources } = pass
   const held = keptAt(view.groups.shadow, slot * CAPSULE_KEY_COUNT + key.index)
   asked[0] = sources.depth
   asked[1] = sources.flags

@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { gitPathsSync } from '../git/git-paths.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 /** A half-open range of a text. */
 export type Span = readonly [start: number, end: number]
@@ -50,7 +51,7 @@ function codeRegions(text: string, quotes: string, comments: boolean): Regions {
       const close = text[k + 1] === '/' ? text.indexOf('\n', k) : text.indexOf('*/', k + 2)
       const end = close < 0 ? text.length : text[k + 1] === '/' ? close : close + 2
       regions.comments.push([k, end])
-      regions.prose.push(...outsideTicks(text, k, end))
+      appendAll(regions.prose, outsideTicks(text, k, end))
       k = end - 1
     } else if (quotes.includes(ch)) {
       const end = stringEnd(text, k, ch)
@@ -71,7 +72,7 @@ function markdownRegions(text: string): Regions {
     if (/^\s*(?:```|~~~)/.test(line)) fenced = !fenced
     else if (!fenced) {
       regions.comments.push([at, end])
-      regions.prose.push(...outsideTicks(text, at, end))
+      appendAll(regions.prose, outsideTicks(text, at, end))
     }
     at = end + 1
   }

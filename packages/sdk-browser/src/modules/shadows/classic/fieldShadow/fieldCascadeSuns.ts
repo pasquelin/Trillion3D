@@ -158,6 +158,7 @@ export function cascadeSuns(
     // The sun's angle, a full angle, is held between `MIN_ANGLE` and `MAX_ANGLE` before the tangent,
     // clamped here: a number handed back from a call the optimiser leaves in place is boxed.
     entry.tanLight = Math.tan(
+      // eslint-disable-next-line no-restricted-syntax -- `clamp` called here boxes its number (`fieldShadowAlloc.test.ts`)
       Math.min(MAX_ANGLE * DEG2RAD, Math.max(MIN_ANGLE * DEG2RAD, 2 * (light.angularRadius ?? 0))),
     )
     for (let c = 0; c < 3; c++) entry.toLight[c] = -direction[c]

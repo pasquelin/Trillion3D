@@ -121,7 +121,8 @@ function createMaps(rt: WebgpuPagesRuntime): LightPatternMaps {
         same = named[2 + lane] === atlas.views[lane]
       if (same) return entries
       named.length = 0
-      named.push(sampler, atlas.pages.buffer, ...lanes.map((_, lane) => atlas.views[lane]))
+      named.push(sampler, atlas.pages.buffer)
+      for (let lane = 0; lane < lanes.length; lane++) named.push(atlas.views[lane])
       return (entries = [
         ...lanes.map((binding, lane) => ({ binding, resource: atlas.views[lane] })),
         { binding: MAP_BINDINGS.pages, resource: { buffer: atlas.pages.buffer } },
