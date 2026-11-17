@@ -1,4 +1,4 @@
-import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { limitOf } from '../../materials/closures/closureLimit.ts'
 import {
   graphRastersOf,
@@ -90,8 +90,7 @@ export function followGraphRasters(
   // Its first round waits for the modules before it can end: it is in place before it clears itself.
   const rebuild = rebuildRasters(rt, device)
   vis.rasterRebuild = rebuild
-  if (firstImageShown(device)) trackSwapped(device, rebuild, REBUILD)
-  else track(device, rebuild, true, REBUILD)
+  trackWhileLoading(device, rebuild, REBUILD)
 }
 
 /**
@@ -203,7 +202,7 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
       temporalAside(rt, device, next.offsets, reach),
       Promise.allSettled(readerCompiles(rt, device, next)),
     ])
-    if (isCancelled(rt.signal)) rt.signal.throwIfAborted()
+    rt.signal.throwIfAborted()
   } catch (error) {
     drop()
     throw error

@@ -2,6 +2,7 @@ import { disposePlanarReflections } from '../../modules/planarReflections/engine
 import { disposeTiming } from '../prepare/timing.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { disposeMarkedDepth } from '../render/encodeMarkedDepth.ts'
+import { dropAtmosphere } from '../render/encodeAtmosphere.ts'
 import { DEFORMATION_PASS } from '../../modules/deformation/labels/engine.ts'
 import { releaseLightProfiles } from '../../modules/lightProfiles/engine.ts'
 import { releaseLightPatterns } from '../../modules/lightPatterns/engine.ts'
@@ -282,10 +283,7 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   releaseParticles(gpu)
   gpu.frameDifference?.dispose()
   gpu.frameDifference = undefined
-  gpu.atmosphere?.dispose()
-  gpu.atmosphere = undefined
-  gpu.atmosphereAside?.dispose()
-  gpu.atmosphereAside = undefined
+  dropAtmosphere(gpu)
 }
 
 /** Runs each of `steps` on `rt`, whatever another threw (`runAll`: the first error thrown once all

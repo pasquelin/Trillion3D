@@ -105,9 +105,6 @@ const kernels = oncePerDevice((device: GPUDevice) => {
     averageLayout,
     filter,
     average,
-    get ready() {
-      return filter.ready && average.ready
-    },
     /** Whether both are compiled, each swapped in while it is not (`allSwapped`): their landing tells `gate`, a page's
      *  read waits for them. */
     swapped: (gate: LandingGate) => allSwapped(both, gate),

@@ -515,10 +515,8 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
  * sampled lighting: turned off where it did not light this image (`unlitSampledCutsOff`; a kernel
  * compiling, an input missing), or where the program that holds them still compiles
  * (`sampledProgramSwapped`), its local lights then walked, with the toon choice that reads the key
- * (`toonUnifiedOf`). Taken at the resolve alone, they were the last image's: the first image a
- * lighting that was ready could not light bound a program that adds its light, over the black
- * stand-in, and drew the local lights black. The hold reads the same cuts (`litProgramPending`):
- * the frame waits for exactly the program it binds.
+ * (`toonUnifiedOf`): each image binds the cuts it lit with, never the last image's. The hold reads
+ * the same cuts (`litProgramPending`): the frame waits for exactly the program it binds.
  */
 export function imageSampledCuts(rt: WebgpuPagesRuntime, into: DirectLightResources) {
   if (unlitSampledCutsOff(rt, into) || sampledProgramSwapped(rt, into))
@@ -533,9 +531,8 @@ const SAMPLED_PROGRAM = 'sampled lit program'
  * that program is asked — its compile started, its landing telling the frame gate as a lit
  * program's does (`createDeferredLighting`'s `onReady`) — and swapped in, in the ledger as such so
  * a page's read waits for it (`trackSwapped`), the image walking its local lights meanwhile with the
- * program already compiled. No image before the sampled lighting first lit one asked it (the cuts
- * follow `litLast`), so the image after that one found none: it drew the unlit stand-in, and the
- * frames after it were held empty on its compile. Whether it turned them off.
+ * program already compiled: asked by the first image the sampled lighting lights (the cuts follow
+ * `litLast`), no frame held on it. Whether it turned them off.
  */
 function sampledProgramSwapped(rt: WebgpuPagesRuntime, into: DirectLightResources) {
   const { deferred, device } = rt.gpu

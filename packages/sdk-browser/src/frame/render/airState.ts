@@ -65,9 +65,8 @@ export function airStateOf(rt: WebgpuPagesRuntime) {
     states.set(rt, state)
   }
   // Read at every ask, a stamp's look where nothing was written (`settingsWatch`): a write between
-  // two images reaches the next reader, where the reading kept for an image's number held what an
-  // ask after that image (a barrier's, `deviceAnswer`) read, and a sky light held at the page's
-  // write took the settings before it (`applySkyToRuntime`).
+  // two images reaches the next reader — an ask after an image (a barrier's, `deviceAnswer`), a sky
+  // light held at the page's write (`applySkyToRuntime`).
   const values = state.watch.read(rt.context as SkyQualityOptions)
   if (state.watch.moved || !state.shape) {
     state.quality = { ...values }

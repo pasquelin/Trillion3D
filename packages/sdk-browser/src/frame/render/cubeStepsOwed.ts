@@ -1,10 +1,8 @@
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { cubeStepsOf } from '../../modules/sky/read/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-
-/** What a barrier awaits for an image it owes at once: nothing, the image drawn. */
-const NEXT_IMAGE = Promise.resolve()
 
 /** The cube steps counted on a session's device when the barrier last drew an image for them. */
 const answered = new WeakMap<WebgpuPagesRuntime, number>()
