@@ -7,7 +7,7 @@ import {
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
-import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { trackSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { arrayLevelView } from '../../../gpu/core/textureViews.ts'
@@ -214,6 +214,9 @@ function reduce(device: GPUDevice, measure: Measure, size: number) {
   encoder.copyBufferToBuffer(out, 0, staging, 0, 4)
   device.queue.submit([encoder.finish()])
   ring.submitted()
+  // The light drawn before the peak is back is not the scene's (no cube handed, no ambient chain): a page's read and a flush wait
+  // for it as for a program swapped in, no frame held. It ends mapped or refused; the images drawn meanwhile (`pending`) see it land.
+  trackSwapped(device, ring.settled(), 'Trillion3D cube peak')
   // Destroyed after the submit that names them: the device frees them once that work is done.
   out.destroy()
   measure.reduced = true
