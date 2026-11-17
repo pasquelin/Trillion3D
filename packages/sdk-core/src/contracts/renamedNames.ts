@@ -889,6 +889,14 @@ export function defineRenamedFields(proto: object) {
   }
 }
 
+/** The name the field `field` of an object by name took (`RENAMED.key`), `field` itself where it
+ *  kept it; nothing said: what `currentKeys` reads `field` as, for a caller to name the field the
+ *  page wrote beside it. */
+export const currentKey = (field: string): string => {
+  const keys: Readonly<Record<string, string>> = RENAMED.key
+  return Object.hasOwn(keys, field) ? keys[field]! : field
+}
+
 /**
  * `options`, an object of fields by name, with each field the engine renamed under its new name
  * (`RENAMED.key`) and each value renamed under its field (`renamedValue`), each said once; the new
@@ -898,10 +906,9 @@ export function defineRenamedFields(proto: object) {
 export function currentKeys<T extends object>(options: T): T {
   let current: Record<string, unknown> | undefined
   const given = options as Readonly<Record<string, unknown>>
-  const keys: Readonly<Record<string, string>> = RENAMED.key
   for (const field in given) {
     if (!Object.hasOwn(given, field)) continue
-    const name = Object.hasOwn(keys, field) ? keys[field]! : field
+    const name = currentKey(field)
     // The old name given beside its new one is left out, its value never read: none said of it.
     if (name !== field && Object.hasOwn(given, name)) {
       current ??= { ...given }
