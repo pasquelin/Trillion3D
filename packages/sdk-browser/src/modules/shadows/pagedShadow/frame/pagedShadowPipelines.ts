@@ -31,6 +31,7 @@ import { pagedShadowDescentPipes } from '../traversal/traversalPass.ts'
 import { pagedShadowThrottleStages } from '../throttle.ts'
 import { pagedShadowCountsClusters, pagedShadowThrottled } from '../../../../lighting/shadows/pagedShadow/throttleRules.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
+import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import {
   type CompiledTiers,
   pagedShadowRenderTiersDrawn,
@@ -210,12 +211,13 @@ function framePipelines(
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
   viewMarks: PagedShadowViewMarking,
+  rasters: GraphRasters = rt.vis.rasters,
 ) {
   const marking = pagedShadowMarkingPipes(device, layout),
     render = pagedShadowRenderComputePipes(device, layout)
   const casts = pagedShadowCastPipes(device, layout)
   const { fronts, froxels, waters } = markingVariants(rt, viewMarks)
-  const raster = pagedShadowRasterPipe(device, layout, pageLayout, rt.vis.rasters)
+  const raster = pagedShadowRasterPipe(device, layout, pageLayout, rasters)
   const pipes = [
     casts.args,
     casts.stale,
@@ -240,7 +242,7 @@ function framePipelines(
     // The views the software raster reads where it binds no projection data (`pagedShadowViewsLaid`).
     ...(pagedShadowViewsLaid(device) ? [render.layViews] : []),
     // The software half of the raster, on the session's graphs as the raster's tiers.
-    ...Object.values(pagedShadowSoftwarePipes(device, layout, rt.vis.rasters)),
+    ...Object.values(pagedShadowSoftwarePipes(device, layout, rasters)),
     // The shadow views' descent.
     ...descentPipes(device, layout),
     ...Object.values(render.args),
@@ -443,10 +445,11 @@ function layoutStages(
   voxels: boolean,
   marking: PagedShadowViewMarking,
   maskFormat: MaskFormat,
+  rasters?: GraphRasters,
 ) {
   return [
-    ...framePipelines(rt, device, layout, pageLayout, voxels, marking),
-    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat),
+    ...framePipelines(rt, device, layout, pageLayout, voxels, marking, rasters),
+    ...setStages(rt, device, layout, pageLayout, voxels, maskFormat, rasters),
   ]
 }
 
@@ -456,8 +459,14 @@ function layoutStages(
  *  before it replaces the set held (`pagedShadowSetMove.ts`): under the settings it will be planned with
  *  (`planMapSettings`, the session's once no move holds the set), its mask format among them, with
  *  the passes beside the projection that write or read that mask (`maskFormatStages`, the one pass
- *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`). */
-export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) {
+ *  the set held last named): the set swapped in follows the mask at once (`followMaskLights`). Over
+ *  the session's graph outputs, or `rasters`, a set made aside (`rastersCompiles`). */
+export function layoutCompiles(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  rasters?: GraphRasters,
+) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return undefined
   const { shadows } = planMapSettings(rt)
@@ -466,11 +475,21 @@ export function layoutCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, layout
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
   const stages = [
-    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat),
+    ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
     ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
   ]
   if (stages.every((stage) => stage.ready)) return undefined
   return stages.map((stage) => stage.prepare())
+}
+
+/** The compiles of every pipeline a frame of the session's maps waits for over the graph outputs
+ *  `rasters`, a set made aside while the session draws over its own
+ *  (`../../../../frame/prepare/lateGraphs.ts`): the set swapped in then finds its maps' raster made,
+ *  and the frame after the swap plans as the one before (`framePipelinesCompiled`). None where the
+ *  session holds no maps, or each is compiled. */
+export function rastersCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, rasters: GraphRasters) {
+  const layout = rt.lights.pagedShadow?.res.layout
+  return layout && layoutCompiles(rt, device, layout, rasters)
 }
 
 /** The pipelines a frame over `layout` binds after its plan, swapped in with its passes' at once
@@ -485,13 +504,14 @@ function setStages(
   pageLayout: GPUBindGroupLayout,
   voxels: boolean,
   maskFormat: MaskFormat,
+  rasters: GraphRasters = rt.vis.rasters,
 ) {
   const projection = pagedShadowProjectionStages(device, layout, maskFormat)
   if (!layout.classic) return projection
   const layers = layout.cacheEnabled ? 2 : 1
   const tiers = atlasTiers(pagedShadowRenderTiersDrawn({ twoSided: true, voxels }))
   const atlas = { layers, buckets: layers, tiers }
-  return [...projection, ...atlasStages(device, layout, pageLayout, rt.vis.rasters, atlas)]
+  return [...projection, ...atlasStages(device, layout, pageLayout, rasters, atlas)]
 }
 
 /** The shadow views' descent's kernels (`pagedShadowDescentPipes`). */

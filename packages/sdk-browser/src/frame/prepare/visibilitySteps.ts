@@ -69,13 +69,32 @@ export async function prepareRasterPipelines(
   variant: Variant,
   depthMoves: boolean,
 ) {
-  const { vis } = rt,
-    shown = vis.raster
+  const made = await rasterPipelinesOver(rt, gpuDevice, shaders, variant, depthMoves, rt.vis.rasters)
+  takeRasterPipelines(rt.vis, made)
+}
+
+/** The visibility raster's pipelines over the graph outputs `rasters`, made aside — none of the
+ *  session's replaced (`takeRasterPipelines`) —, refused by name; `depthMoves`, whether a surface
+ *  of the masks `shaders.visModule` was made from moves its depth (`maskMovesDepth`). */
+export async function rasterPipelinesOver(
+  rt: WebgpuPagesRuntime,
+  gpuDevice: GPUDevice,
+  shaders: Pick<Shaders, 'visModule' | 'visBindGroupLayout'>,
+  variant: Variant,
+  depthMoves: boolean,
+  rasters: WebgpuPagesRuntime['vis']['rasters'],
+) {
   const rasterPipelines = await createWebgpuVisibilityRasterPipelines(
     gpuDevice,
     shaders.visModule,
     shaders.visBindGroupLayout,
-    { variant, clipping: rt.setup.clipping, wpo: voxelWpo(vis.rasters), depthMoves, shown },
+    {
+      variant,
+      clipping: rt.setup.clipping,
+      wpo: voxelWpo(rasters),
+      depthMoves,
+      shown: rt.vis.raster,
+    },
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
@@ -85,13 +104,22 @@ export async function prepareRasterPipelines(
     releasePipelines(rasterPipelines.raster)
     rt.signal.throwIfAborted()
   }
+  return rasterPipelines
+}
+
+/** The visibility raster's pipelines `made` (`rasterPipelinesOver`) put in place of the session's,
+ *  whose own are let go once these hold those they share with them. */
+export function takeRasterPipelines(
+  vis: WebgpuPagesRuntime['vis'],
+  made: Awaited<ReturnType<typeof rasterPipelinesOver>>,
+) {
+  const shown = vis.raster
   ;({
     visPipelineBack: vis.visPipelineBack,
     visPipelineNone: vis.visPipelineNone,
     visPipelineFront: vis.visPipelineFront,
     raster: vis.raster,
-  } = rasterPipelines)
-  // The last preparation's pipelines let go, once this one's hold those it shares with them.
+  } = made)
   if (shown) releasePipelines(shown)
 }
 
