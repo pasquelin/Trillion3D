@@ -98,7 +98,7 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
       dropAside(gpu)
       gpu.atmosphereAside = atmosphereOver(rt, device, wanted)
     }
-    if (gpu.atmosphereAside.swapped(device, gate)) {
+    if (gpu.atmosphereAside.swapped(gate)) {
       gpu.atmosphere.dispose()
       gpu.atmosphere = gpu.atmosphereAside
       gpu.atmosphereAside = undefined
@@ -110,11 +110,11 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     takeNextAirShape(state)
   }
   const air = gpu.atmosphere
-  if (!air.swapped(device, gate)) return
+  if (!air.swapped(gate)) return
   const { requests } = state
-  if (requests.separate) air.variantSwapped(device, gate, 'hazeSeparate')
-  if (requests.capture360) air.variantSwapped(device, gate, 'capture360')
-  if (atmosphereHoldout(rt)) air.holdoutSwapped(device, gate)
+  if (requests.separate) air.variantSwapped(gate, 'hazeSeparate')
+  if (requests.capture360) air.variantSwapped(gate, 'capture360')
+  if (atmosphereHoldout(rt)) air.holdoutSwapped(gate)
 }
 
 /** The paged shadow maps and the blue noise the sky and the haze are drawn with: the engine's where it

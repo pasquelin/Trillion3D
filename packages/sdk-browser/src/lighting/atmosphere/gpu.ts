@@ -42,12 +42,12 @@ export function createAtmosphereGpu(
     /** Whether every pipeline is compiled, each not compiled swapped in (`listSwapped`): asked for the
      *  session's first image, which waits for it; started after it, no frame held, a page's read
      *  waiting for it and its landing telling `gate`, so a view at rest is drawn again with it. */
-    swapped: (device: GPUDevice, gate: LandingGate) => listSwapped(device, stages, gate),
+    swapped: (gate: LandingGate) => listSwapped(device, stages, gate),
     /** Whether the sky's draw that holds its light out is compiled, swapped in as `swapped`: the
      *  sky is drawn by no image that holds it out until it landed. */
-    holdoutSwapped: (device: GPUDevice, gate: LandingGate) =>
+    holdoutSwapped: (gate: LandingGate) =>
       programSwapped(device, resources.skyHoldoutPipeline(), gate),
-    ...airVariants(resources),
+    ...airVariants(device, resources),
     /** The tables and the volume of this image, built on `encoder`: the air's tables when the air
      *  changed, the sky around the eye and the haze every image — and the copy of the harmonics,
      *  read back once the image is submitted. */
@@ -88,14 +88,14 @@ export function createAtmosphereGpu(
 
 /** The air's variants (`createAtmosphereGpu`), the haze apart and the capture's volume the clouds
  *  ask, each compiled only where it is wanted. */
-function airVariants(resources: AirResources) {
+function airVariants(device: GPUDevice, resources: AirResources) {
   return {
     /** Whether the variant `name` (the haze apart, the capture's volume) the clouds ask is compiled,
      *  swapped in where it is not (`programSwapped`): asked for the session's first image, which
      *  waits for it; started after it, no frame held — the image builds the air as the last one did
      *  until it landed, the plain haze in place of the one apart, the capture's volume left as the
      *  last build wrote it —, its landing telling `gate`. */
-    variantSwapped: (device: GPUDevice, gate: LandingGate, name: 'hazeSeparate' | 'capture360') =>
+    variantSwapped: (gate: LandingGate, name: 'hazeSeparate' | 'capture360') =>
       programSwapped(device, resources.pass(name).pipeline, gate),
     /** The pipeline of the variant `name`, its compile started now off the frame where it was not,
      *  no frame waiting for it: what a sky not shown yet warms before any image asks it
