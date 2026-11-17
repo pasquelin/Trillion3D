@@ -46,6 +46,7 @@ import {
 import { shadePipelinesFor } from './shadeHitPipelines.ts'
 import { classesReadCopies } from '../../materials/graph/surfaceClasses.ts'
 import { supportsMultipleClosures } from '../../frame/prepare/closures.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The path tracer's settings, by name. */
 const PATH_TRACING_FIELDS = Object.keys(PATH_TRACING_RULES) as (keyof typeof PATH_TRACING_RULES)[]
@@ -248,10 +249,13 @@ function settledImage(
   return image
 }
 
-/** What an image of the path tracer is encoded from (`encodePathTracingImage`): one record, written by each image before it encodes. */
-const CONTEXT = { air: { packed: new Float32Array(0), version: 0 } } as {
+/** What an image of the path tracer is encoded from (`encodePathTracingImage`), its fields written in place. */
+type ImageContext = {
   -readonly [K in keyof PathTracingImageContext]: PathTracingImageContext[K]
 } & { readonly air: { packed: Float32Array; version: number } }
+
+/** The image's context: one record, written by each image before it encodes, let go at a session's close. */
+const CONTEXT = frameRecord({ air: { packed: new Float32Array(0), version: 0 } } as ImageContext)
 
 /**
  * THE IMAGE OF A PATH-TRACED VIEW, its work encoded on `encoder` in the order `planPathTracingFrame` gives: at a restart (`followRun`)

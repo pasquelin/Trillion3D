@@ -124,8 +124,8 @@ const ROW = {
 const NO_READING: Float32Array = new Float32Array(0)
 
 /** The table being written: the text it goes to, the pixel's reading and the line it is at — one
- *  record, written in place by each image that shows it. */
-const table = { lines: undefined as unknown as DebugLines, found: NO_READING, line: 0 }
+ *  record, written in place by each image that shows it and let go at a session's close. */
+const table = frameRecord({ lines: undefined as unknown as DebugLines, found: NO_READING, line: 0 })
 
 /** `text` on the table's next line. */
 function tableLine(text: string, color: number) {

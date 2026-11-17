@@ -9,6 +9,7 @@ import type { DiffuseGridHold } from '../../../lighting/bounce/diffuseGridHold.t
 import type { TranslucencyCacheHold } from '../../../lighting/translucentBounce/cacheHold.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
 import { bounceRuns } from '../../../modules/bounce/world/engine.ts'
+import { frameRecord } from '../../frameRecord.ts'
 
 /** What the image's probe pass is encoded with, taken when the image's lights are encoded: the lights lit, what the rays' hits read,
  *  the scene trace the rays may be cast through (none where the image made none) and what the image drew. */
@@ -88,8 +89,8 @@ export interface WebgpuBounceState {
 }
 
 /** What a read of the bounce's metrics takes in, written in place: compared with the record last
- *  published, and copied into a new one only where a value moved. */
-const read: BounceFrameMetrics = {
+ *  published, and copied into a new one only where a value moved; let go at a session's close. */
+const read: BounceFrameMetrics = frameRecord({
   rigged: false,
   loading: false,
   unavailable: null,
@@ -104,7 +105,7 @@ const read: BounceFrameMetrics = {
   converged: null,
   placements: null,
   screen: undefined,
-}
+})
 
 /** Whether the bounce's metrics `a` and `b` say the same. */
 const sameBounce = (a: BounceFrameMetrics, b: BounceFrameMetrics) =>
