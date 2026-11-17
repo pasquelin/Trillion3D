@@ -516,7 +516,7 @@ export function encodeHoldout(
   if (!targets?.active || !gpu.hdrView) return 0
   // The start, the accumulation and the application are one chain: none is encoded (the image keeps
   // its alpha, `particles` lay nothing) while a pass of it compiles.
-  if (!holdoutPassesReady(device)) return 0
+  if (!holdoutPassesReady(device, rt.run.gate)) return 0
   const pipelines = litBlendPipelines(rt, device, key)
   const held = holdoutTargetOf(device, targets)
   copyHoldoutStart(device, encoder, gpu.hdrView, held, gpu.targetSize)
