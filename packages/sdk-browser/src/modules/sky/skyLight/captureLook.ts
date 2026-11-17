@@ -54,13 +54,11 @@ export function createSkyLook() {
       hold(10, input.atmosphere)
       hold(11, input.clouds?.part)
       hold(13, input.skyMeshes?.revision)
-      const time = timeRead(input),
-        drifting = time !== undefined && held[12] !== undefined
-      if (!drifting) hold(12, time)
-      const changed = moved
+      const time = timeRead(input)
+      const changed = moved || (time === undefined) !== (held[12] === undefined)
       moved = false
       hold(3, input.preExposure)
-      if (drifting) hold(12, time)
+      hold(12, time)
       return changed ? 'change' : moved ? 'renewed' : 'still'
     },
   }

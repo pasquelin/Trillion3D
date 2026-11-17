@@ -1,6 +1,5 @@
 import { layersDepth, layersReady, layersSize } from '../../../blend/reducedView.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { anyMoving } from './poolStates.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
 import { routedFilter } from '../../../blend/display/displayFilter.ts'
@@ -18,10 +17,14 @@ import { frameRecord } from '../../../frame/frameRecord.ts'
 export const particlesMoved = (rt: WebgpuPagesRuntime) => anyMoving(rt.context.particles)
 
 /** What the step culls the pools against and collides them with (`SeenView`), rewritten at each
- *  image, the runtime's gate given before each use (`encodeParticles`): none named at rest. */
-/** The record's gate before an image gives it the runtime's: told nothing. */
-const UNGIVEN: LandingGate = { resourcesChanged() {} }
-const seen: SeenView = frameRecord({ viewProj, eye: [0, 0, 0], time: 0, gate: UNGIVEN })
+ *  image, the runtime's gate given before each use (`encodeParticles`): none named at rest, an
+ *  inert gate until then. */
+const seen: SeenView = frameRecord({
+  viewProj,
+  eye: [0, 0, 0],
+  time: 0,
+  gate: { resourcesChanged() {} },
+})
 
 /** The world's pools on this image, stepped in the image's command buffer ahead of its
  *  transparent stage, which draws them into the translucency target (#755, `drawParticles`), once

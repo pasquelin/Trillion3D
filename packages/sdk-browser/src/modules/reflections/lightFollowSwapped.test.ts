@@ -76,13 +76,8 @@ test("the kernels taken before the session's first image tell the gate nothing: 
 // and a page's read draws no image for it. Before, the ledger was handed the compile with its
 // refusal handled, which settled as landed: the barrier drew one image for nothing.
 test("refused kernels are no landing: a page's read draws no image for them", async () => {
-  const { device } = fakeDevice()
   // The trace's module refused by the compiler: the kernels are refused.
-  const make = device.createShaderModule.bind(device)
-  device.createShaderModule = (descriptor) =>
-    Object.assign(make(descriptor), {
-      getCompilationInfo: async () => ({ messages: [{ type: 'error', message: 'refused' }] }),
-    }) as GPUShaderModule
+  const { device } = fakeDevice({ failCompile: true })
   const { rt, told, refused } = session()
   noteFirstImage(device)
   followReflectionLight(rt, device)

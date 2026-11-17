@@ -4,6 +4,7 @@ import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { COMPUTE, computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { dispatchOn, startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import { LOCAL_CULL_TILE_SIDE, LOCAL_CULL_VOLUME_GROUP } from './localCullWgsl.ts'
@@ -70,6 +71,8 @@ function createLocalCull(device: GPUDevice) {
     pyramid: made(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullMain'),
     volumes: made(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullVolumesMain'),
   }
+  // The two programs over the depth pyramid, held as one chain (`listSwapped`): nothing allocated.
+  const pyramidChain = [stages.pyramid, stages.volumes]
   const groupOf = heldGroups(device, layouts)
   const cull = {
     /** Where a refusal to compile is said: the diagnostics of the runtime that last asked for the pass. */
@@ -96,7 +99,7 @@ function createLocalCull(device: GPUDevice) {
     ) {
       if (!stages.plain.ready) return
       // Both followed, whatever the first answers: one round of compiles, one landing.
-      const pyramid = !!hiz && pyramidSwapped(device, stages, gate)
+      const pyramid = !!hiz && listSwapped(device, pyramidChain, gate)
       const kind = pyramid ? 'pyramid' : 'plain'
       const group = groupOf(kind, lights, tiles, pyramid ? hiz : undefined)
       const pass = steps.pass(CULL_PASS)
@@ -111,18 +114,6 @@ function createLocalCull(device: GPUDevice) {
     },
   }
   return cull
-}
-
-/** Whether the culling's two programs over the depth pyramid are compiled, each swapped in while it
- *  is not (`programSwapped`): both followed, whatever the first answers, so they compile in one
- *  round and land at once; compiled, only read. */
-function pyramidSwapped(
-  device: GPUDevice,
-  { pyramid, volumes }: Record<'pyramid' | 'volumes', Parameters<typeof programSwapped>[1]>,
-  gate: LandingGate,
-) {
-  const tiles = programSwapped(device, pyramid, gate)
-  return programSwapped(device, volumes, gate) && tiles
 }
 
 /** The fog spheres' culling pass of one device (`createLocalCull`). */

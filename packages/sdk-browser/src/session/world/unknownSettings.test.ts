@@ -19,9 +19,13 @@ function familiesOfAWorld() {
 
 const CUT = `world.${memberOf('cut')}`
 
+/** What `console.warn`, mocked as `warned`, was told, in order. */
+const saidOf = (warned: { mock: { calls: readonly { arguments: readonly unknown[] }[] } }) =>
+  warned.mock.calls.map(({ arguments: [text] }) => String(text))
+
 test('a field none of a family’s rules hold is said once by name, a world, the object’s other fields taken, nothing thrown', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
-  const said = () => warned.mock.calls.map(({ arguments: [text] }) => String(text))
+  const said = () => saidOf(warned)
   const { cut } = familiesOfAWorld()
   const held = cut.get('cutClipPlaneCulling')
   cut.set({ cutClipPlaneCulling: !held, cutFog: 1 })
@@ -41,10 +45,7 @@ test('a field none of a family’s rules hold is said once by name, a world, the
 
 test('a renamed field none of a family’s rules hold is said by the name the page wrote, with the one it took', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
-  const said = () =>
-    warned.mock.calls
-      .map(({ arguments: [text] }) => String(text))
-      .filter((text) => text.includes(CUT))
+  const said = () => saidOf(warned).filter((text) => text.includes(CUT))
   const { cut } = familiesOfAWorld()
   cut.set({ contactShadowBendMaxLights: 4 })
   assert.deepEqual(said(), [
@@ -57,10 +58,7 @@ test('a renamed field none of a family’s rules hold is said by the name the pa
 test('a world option placed in a family, written in its object, is told the world member that writes it', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
   familiesOfAWorld().cut.set({ pixelError: 2 })
-  assert.deepEqual(
-    warned.mock.calls.map(({ arguments: [text] }) => String(text)),
-    [
-      `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
-    ],
-  )
+  assert.deepEqual(saidOf(warned), [
+    `[trillion3d] "pixelError" is not a setting of ${CUT}: it is written through world.pixelError; the object's other settings are taken`,
+  ])
 })

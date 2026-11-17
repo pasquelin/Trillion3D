@@ -336,9 +336,9 @@ export class Material {
    *  reads refused, the material unchanged; then held. */
   private write(key: string, given: unknown) {
     const kind = fieldKind('Material', key)
-    if (kind === undefined && (DECLARED_MAPS as readonly string[]).includes(key))
-      this.refuseUnread(key, given)
-    const value = kind === undefined ? given : checkValue('Material', key, kind, given)
+    let value = given
+    if (kind !== undefined) value = checkValue('Material', key, kind, given)
+    else if ((DECLARED_MAPS as readonly string[]).includes(key)) this.refuseUnread(key, given)
     this.assign(key, value, kind === 'color')
   }
   /** @internal Holds `value` as `key` as a copy holds what its material holds: never checked again

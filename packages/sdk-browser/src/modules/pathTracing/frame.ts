@@ -148,10 +148,14 @@ function readyStagesOf(
  *  (`listSwapped`: the session's first image waits for them, after it no frame is held, a page's read waits for them and their
  *  landing draws the view again); and whether any compile is in flight. One pair for each variant of the stages (the view's
  *  finish, the air, the clouds: `stagesKey`), made once a device; `asked` and `answer` the pipelines `compiled` last walked and
- *  what it found, read by the image after the hold (`heldStagesSwapped`) — the one walk of its stages. */
+ *  what it found, read by the image after the hold (`held`) — the one walk of its stages. */
 type StageTests = {
   compiled: (pipelines: PathTracingPipelines, gate: LandingGate) => boolean
   pending: (pipelines: PathTracingPipelines) => boolean
+  /** Whether the stages of `pipelines`, the set the hold handed, are compiled, each swapped in where it is not: the answer
+   *  `compiled` gave them this image, read — one walk an image —; a set the hold fell back on, ready under the stages of
+   *  another view, walked here. */
+  held: (pipelines: PathTracingPipelines, gate: LandingGate) => boolean
   asked: PathTracingPipelines | undefined
   answer: boolean
 }
@@ -169,36 +173,19 @@ export function stageTestsOf(
   const key = stagesKey(visualize, air, clouds)
   const made = tests[key]
   if (made) return made
+  const walk = (pipelines: PathTracingPipelines, gate: LandingGate) =>
+    listSwapped(device, readyStagesOf(pipelines, visualize, air, clouds), gate)
   const test: StageTests = {
     compiled: (pipelines, gate) => {
       test.asked = pipelines
-      return (test.answer = listSwapped(
-        device,
-        readyStagesOf(pipelines, visualize, air, clouds),
-        gate,
-      ))
+      return (test.answer = walk(pipelines, gate))
     },
     pending: (pipelines) => stagesPending(readyStagesOf(pipelines, visualize, air, clouds)),
+    held: (pipelines, gate) => (test.asked === pipelines ? test.answer : walk(pipelines, gate)),
     asked: undefined,
     answer: false,
   }
   return (tests[key] = test)
-}
-
-/** @internal Whether the stages of `pipelines`, the set the hold handed, are compiled for the image of `visualize`, `air` and
- *  `clouds`, each swapped in where it is not: the answer the hold's test gave them this image (`tests.compiled`, asked of the set
- *  it holds), read — one walk an image —; a set it fell back on, ready under the stages of another view, walked here. */
-export function heldStagesSwapped(
-  device: GPUDevice,
-  tests: StageTests,
-  pipelines: PathTracingPipelines,
-  visualize: string,
-  air: boolean,
-  clouds: boolean,
-  gate: LandingGate,
-) {
-  if (tests.asked === pipelines) return tests.answer
-  return listSwapped(device, readyStagesOf(pipelines, visualize, air, clouds), gate)
 }
 
 /** The inverse of the image's view and projection, written in place by each image. */
@@ -249,7 +236,7 @@ function settledImage(
   // The finish of a view whose pixels hold several closures reads the weight of the closure the shade of the hits chose.
   const variant = VARIANTS[(clouds ? 4 : 0) + (multiple ? 2 : 0) + (copies ? 1 : 0)]!
   const tests = stageTestsOf(device, settings, air, !!clouds)
-  // What the hold's test walks this image, and only this image's (`heldStagesSwapped`).
+  // What the hold's test walks this image, and only this image's (`tests.held`).
   tests.asked = undefined
   const heldKernels = rays.sceneTrace.maskHold.use(
     'path tracing',
@@ -261,9 +248,7 @@ function settledImage(
   if (!heldKernels) return undefined
   const { kernel: pipelines, programs: cutBy } = heldKernels
   // The held set compiling is swapped in: the normal lighting draws the image, no sample is traced, no frame held.
-  const { pathTracingVisualize: visualize } = settings
-  if (!heldStagesSwapped(device, tests, pipelines, visualize, air, !!clouds, rt.run.gate))
-    return undefined
+  if (!tests.held(pipelines, rt.run.gate)) return undefined
   const image = state.settled
   image.state = state
   image.gpu = state.gpu!
