@@ -2,9 +2,9 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMaskHold, isReady } from './sceneMaskHold.ts'
+import { createMaskHold } from './sceneMaskHold.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
-import { newest, next, old, pass } from './sceneMaskHold.fixture.ts'
+import { isReady, newest, next, old, pass } from './sceneMaskHold.fixture.ts'
 
 /** A program maker that notes what it made; what it made is ready once `ready` holds it. */
 const makerOf =
