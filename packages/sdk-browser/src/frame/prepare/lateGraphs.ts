@@ -23,6 +23,7 @@ import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** The name the rebuild is tracked under (`heldCompiles`). */
@@ -72,7 +73,8 @@ export function followGraphRasters(
   const { vis } = rt,
     base = vis.rastersAside ?? vis.rasters,
     closures = limitOf(vis)
-  if (rastersHold(vis, base, worn.surfaces, closures)) return
+  // A closed session makes nothing again.
+  if (isCancelled(rt.signal) || rastersHold(vis, base, worn.surfaces, closures)) return
   const live = liveSurfaces(rt, worn.surfaces)
   const next =
     keep || vis.materialTable.holding
@@ -166,14 +168,21 @@ function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) 
  * (`../../placement/append/classGate.ts`). Each rebuild it waits for is followed again where it
  * ended without them — its set dropped for one that left them out —; a refusal ends the wait, the
  * object entering over the set in place, its surfaces drawn without the cutout or offset it lacks.
+ * A session closed meanwhile ends it at the next turn, `SESSION_CLOSED` answered and no rebuild
+ * started again; `undefined` otherwise.
  */
-export async function graphRastersJoined(rt: WebgpuPagesRuntime, device: GPUDevice, worn: Worn) {
+export async function graphRastersJoined(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  worn: Worn,
+): Promise<string | undefined> {
   const { vis } = rt
   for (;;) {
-    if (rastersHold(vis, vis.rasters, worn.surfaces, limitOf(vis))) return
+    if (rastersHold(vis, vis.rasters, worn.surfaces, limitOf(vis))) return undefined
+    if (isCancelled(rt.signal)) return SESSION_CLOSED
     followGraphRasters(rt, device, worn)
     const rebuild = vis.rasterRebuild
-    if (!rebuild) return
+    if (!rebuild) return undefined
     await rebuild
   }
 }

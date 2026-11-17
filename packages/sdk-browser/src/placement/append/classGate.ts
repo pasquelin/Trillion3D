@@ -88,12 +88,16 @@ export function joiningClasses(
  *  compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
  *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
  *  and again where one came to be held while its classes compiled: its rows never carry values
- *  ahead of a record laid out for the classes worn. */
-export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) {
+ *  ahead of a record laid out for the classes worn. `undefined` once they are, else what ended the
+ *  wait for the rasters by name (`graphRastersJoined`): the session closed, no class compiled. */
+export async function objectClassesCompiled(
+  rt: WebgpuPagesRuntime,
+  pages: readonly PageRec[],
+): Promise<string | undefined> {
   const { vis, gpu } = rt
   for (;;) {
     const device = gpu.device
-    if (!vis.shadeClasses || !device) return
+    if (!vis.shadeClasses || !device) return undefined
     const joining = createShadeCensus(pages, vis.geometryBlocks, vis, tableRows(vis))
     const held = vis.materialTable.holdEnds(joining.surfaces)
     if (held) {
@@ -101,13 +105,14 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
       continue
     }
     // Its graphs' programs in the rasters first, swapped in: its classes are made over them.
-    await graphRastersJoined(rt, device, joining)
+    const ended = await graphRastersJoined(rt, device, joining)
+    if (ended) return ended
     // Its own displaced classes where the session tessellates, as the material table's hold waits
     // for them (`sessionClasses`).
     const own = displacementOn(rt) ? [...joining.displaced] : []
     const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt), own)
     await compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced)
-    if (!vis.materialTable.holdEnds(joining.surfaces)) return
+    if (!vis.materialTable.holdEnds(joining.surfaces)) return undefined
   }
 }
 

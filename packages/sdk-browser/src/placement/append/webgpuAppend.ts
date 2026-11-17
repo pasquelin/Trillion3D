@@ -116,12 +116,15 @@ export async function joinCatalogued(
   // Its programs stay in the modules a rebuild makes meanwhile (`wornWhileJoining`): no await
   // comes between their release and the catalogue taking its records.
   const worn = wornWhileJoining(rt, into.allPages)
+  let ended: string | undefined
   try {
-    await objectClassesCompiled(rt, into.allPages)
+    ended = await objectClassesCompiled(rt, into.allPages)
   } finally {
     worn()
   }
   if (closed(rt)) return CLOSED
+  // Before the catalogue took its records: nothing of it to let go.
+  if (ended) return ended
   // The last wait before the catalogue takes its pages: from here on, it lands.
   if (overtaken?.()) return LET_GO
   const { grown, cover } = growCatalogue(rt, into)
