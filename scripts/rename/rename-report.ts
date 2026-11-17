@@ -4,6 +4,7 @@
 // functions on the renamed texts.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import { renameText } from './rename-text.ts'
 import { exportedNames } from './rename-kept.ts'
 import { OUTPUT_ONLY, SDK_EXPORTS, TABLE_KINDS } from './rename-delta-names.ts'
@@ -163,8 +164,8 @@ async function projectGate(plan: Plan) {
   for (const [file, text] of plan.texts) {
     if (!counted(file)) continue
     const edit = edits.get(file)
-    before.push(...gate.ownNameHits(file, text))
-    after.push(...gate.ownNameHits(edit?.to ?? file, edit?.text ?? text))
+    appendAll(before, gate.ownNameHits(file, text))
+    appendAll(after, gate.ownNameHits(edit?.to ?? file, edit?.text ?? text))
   }
   const allowedAfter = plan.allowed.map((entry) => ({ ...entry, file: plan.rename(entry.file) }))
   return {

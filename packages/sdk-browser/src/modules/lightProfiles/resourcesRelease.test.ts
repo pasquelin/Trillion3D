@@ -12,20 +12,22 @@ test('the atlas let go, the view the programs last bound is let go with it', asy
   // A device for the rect lights' pictures, which no light names: their stand-in is bound.
   installGpuGlobals()
   const { device } = fakeDevice()
-  let view: object | undefined = {}
-  const seen = new WeakRef(view)
-  const rt = {
-    context: {},
-    gpu: { device },
-    lights: {
-      store: { profiled: 1, sourceTextured: 0 },
-      lightProfile: {
-        atlas: { view, sampler: {}, destroy: () => {} },
-        reads: new AbortController(),
+  // The session made in its own scope: only its atlas holds the view.
+  const { rt, seen } = (() => {
+    const view = {}
+    const session = {
+      context: {},
+      gpu: { device },
+      lights: {
+        store: { profiled: 1, sourceTextured: 0 },
+        lightProfile: {
+          atlas: { view, sampler: {}, destroy: () => {} },
+          reads: new AbortController(),
+        },
       },
-    },
-  } as unknown as WebgpuPagesRuntime
-  view = undefined
+    } as unknown as WebgpuPagesRuntime
+    return { rt: session, seen: new WeakRef(view) }
+  })()
   assert.equal(lightProfileResources(rt)?.view, seen.deref())
   releaseLightProfiles(rt)
   assert.equal(await collectUntil(() => !seen.deref()), true, 'nothing holds the view')

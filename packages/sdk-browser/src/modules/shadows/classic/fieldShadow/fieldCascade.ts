@@ -68,7 +68,9 @@ export function fieldCascade(
   // worked here: a number handed back from a call the optimiser leaves in place is boxed.
   const near = count > 0 ? cascadesDistance(sun, view) : view.near
   if (!(count > 0 ? reach > near : reach > 0)) return undefined
+  // eslint-disable-next-line no-restricted-syntax -- `clamp` called here boxes its number (`fieldShadowAlloc.test.ts`)
   const transition = sun.transitionFraction * Math.min(2, Math.max(0, view.transitionScale))
+  // eslint-disable-next-line no-restricted-syntax -- `clamp` called here boxes its number (`fieldShadowAlloc.test.ts`)
   const fadeLength = (reach - near) * transition * Math.min(1, Math.max(0, farTransitionScale))
   let nearFadeLength = 0
   if (count > 0) {

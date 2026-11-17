@@ -17,10 +17,12 @@ test('an image with no lightmap lets go the one the static light bound last', as
   } as unknown as GPUDevice
   const pipeline = { getBindGroupLayout: () => ({}) } as unknown as GPUComputePipeline
   const binds = staticLightBinds()
-  let lightmap: { entries(first: number): GPUBindGroupEntry[] } | undefined = { entries: () => [] }
-  const bound = new WeakRef(lightmap)
-  binds.lightmap(device, pipeline, lightmap, undefined, undefined)
-  lightmap = undefined
+  // Bound in its own scope: once bound, nothing here holds the lightmap.
+  const bound = (() => {
+    const lightmap: { entries(first: number): GPUBindGroupEntry[] } = { entries: () => [] }
+    binds.lightmap(device, pipeline, lightmap, undefined, undefined)
+    return new WeakRef(lightmap)
+  })()
   const view = {
     environment: { staticBinds: binds, ran: false, mode: 'sh' },
   } as unknown as HairViewGpu
