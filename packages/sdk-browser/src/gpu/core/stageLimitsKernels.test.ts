@@ -100,6 +100,20 @@ test("the reflections' hit lighting fits WebGPU's defaults: the scene stage with
     )
 })
 
+// Mutant: a second group of the round bound by a round's lit passes (`extra: [round, round]`) — a fifth group, past the four a device grants.
+test("the own rays' rounds under the hit lighting fit WebGPU's defaults: past their marking, trace and answer, a round's list passes and its two lit passes on the hit lighting's groups with the round's (four groups, eight storage buffers each at most)", () => {
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
+  hardwareOwnRayKernels(device, WORD_LIGHT_FORMAT, undefined, true)
+  assert.deepEqual(entriesOf(computePipelines).slice(-2), ['litDirectOwn', 'litFinishOwn'])
+  assert.deepEqual(
+    layouts.map(({ bindGroupLayouts }) => [...bindGroupLayouts].length),
+    [3, 4, 4, 1, 1, 1, 1, 1, 1, 4, 4],
+  )
+  withinDefaults(layouts, 'the own rays under the hit lighting')
+  for (const layout of layouts.slice(-2))
+    assert.ok((storageBufferCount(layout) ?? 0) <= 8, 'a round’s lit pass binds at most eight')
+})
+
 test("the cut's programs fit WebGPU's default limits, whatever the world", () => {
   // The culling's one layout, whatever the device splits nothing: its tables are record tables.
   withinDefaults([{ bindGroupLayouts: [{ entries: dagBindEntries() }] as never }], 'the culling')

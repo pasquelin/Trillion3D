@@ -29,6 +29,8 @@ import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTr
 import type { RadianceCacheStage } from '../radianceCache/stage.ts'
 import {
   encodeHitLighting,
+  encodeOwnHitLighting,
+  ownHitLighting,
   resetHitLighting,
   type HitLightingRun,
   type LitSide,
@@ -296,7 +298,8 @@ function dispatchReflectionMeshes(
  *  rays sent whole to the triangles (`triangleRays`, over their trace's group `hits`), marking their texels and listing the blocks over the rays
  *  the screen missed (`pending`, emptied before the pass, `resetOwnLists`); then a round for each pixel of a block but one, the trace and the
  *  answer of a pixel of each listed block over that list (`own`), the round's group bound (`ownRoundGroup`), and where the image lights hits
- *  again (`TraceRun.lit`), the round's hits lit as the grid's rays' were (`encodeHitLighting` with the round's kernels `stage.lit`). Each
+ *  again (`TraceRun.lit`), the round's hits lit as the grid's rays' were (`encodeOwnHitLighting` with the round's kernels `stage.lit`, the surface's hit
+ *  lighting made ready once for them all, `ownHitLighting`). Each
  *  dispatch sees the writes of the one before: a round's answer and hit lighting read the records its trace wrote before the next round's trace
  *  writes them. @internal */
 export function dispatchOwnRays(
@@ -314,22 +317,15 @@ export function dispatchOwnRays(
   pass.setBindGroup(0, groups.hits)
   pass.dispatchWorkgroupsIndirect(grids.triangleRays, 0)
   const kernels = [stage.hit(), stage.answer()] as const
+  const lights = stage.lit
+  const rounds =
+    lit && lights && inputs.rays
+      ? ownHitLighting(lit, reflection, inputs, inputs.rays, side, traced.groups, run.grid)
+      : undefined
   for (let round = 1; round < run.block[0] * run.block[1]; round++) {
     pass.setBindGroup(REFLECTION_OWN_ROUND.group, ownRoundGroup(reflection.device, round))
     dispatchHardwareScene(pass, traced, groups.own.hits, groups.own.answer, grids.pending, kernels)
-    if (lit && stage.lit && inputs.rays)
-      encodeHitLighting(
-        pass,
-        lit,
-        reflection,
-        inputs,
-        inputs.rays,
-        side,
-        traced.groups,
-        run.grid,
-        run.depthGroup,
-        stage.lit,
-      )
+    if (lit && lights && rounds) encodeOwnHitLighting(pass, lit, rounds, run.depthGroup, lights)
   }
 }
 
