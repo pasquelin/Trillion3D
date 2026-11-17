@@ -438,6 +438,30 @@ test('programs refused together stay left out across a swap that only reshuffles
   assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
 })
 
+// A set aside that brings no program the set in place lacks — it only leaves out one no surface
+// wears —, refused for good, blames none: dropped and said by its own name, nothing marked, the set
+// in place drawing on. Before, it was said as programs refused together, a cause it never had.
+test('a set that brings no program, refused for good, is dropped and said by its own name, nothing marked', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  const kept = { graph: cutOut(43) },
+    gone = { graph: cutOut(44) }
+  await opened(armedRt, census([5]), [kept, gone])
+  noteFirstImage(device)
+  const before = rt.vis.rasters
+  const [keptProgram] = graphRastersOf([kept]).pixelPrograms
+  refuseModules(device, (code) => code.includes(keptProgram.suffix))
+  // A rebuild that happens anyway, over the programs worn alone: the one no surface wears left out.
+  rt.vis.rastersAside = liveGraphRasters([kept], rt.vis.rasters)
+  followGraphRasters(rt, device, { surfaces: [kept] })
+  await rebuilt(armedRt)
+  assert.deepEqual(said, ['material-graph-rebuild-dropped'], 'said by its own name')
+  assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'nothing marked')
+  assert.equal(rt.vis.rastersAside, undefined, 'the set dropped')
+  assert.equal(rt.vis.rasters, before, 'the set in place kept')
+})
+
 // A join whose rebuild ended over a set that left its programs out — dropped for a set made after,
 // over the programs worn alone — follows its graphs again: it never enters over rasters lacking them.
 test('a join whose rebuild swapped in a set without its programs waits for the next one holding them', async () => {
