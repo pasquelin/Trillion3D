@@ -59,7 +59,7 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rastersHeld: RastersHeld)
     if (!classes) return true
     const { surfaces } = waits,
       { rasters } = rt.vis
-    if (surfaces?.length && waits.rastersFound !== rasters) {
+    if (surfaces.length && waits.rastersFound !== rasters) {
       if (!rastersHeld(surfaces)) return false
       waits.rastersFound = rasters
     }

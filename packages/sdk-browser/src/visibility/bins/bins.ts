@@ -50,6 +50,9 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
     scatter: stage('binScatter', pass),
     finalize: stage('binFinalize', pass),
   }))
+  // Each pass's stages in their order, made once (`chain`), and every one (`all`).
+  const chains = stages.map((s) => [s.count, s.reserve, s.scatter, s.finalize] as const)
+  const all = chains.flat()
   return joined({
     layout,
     stages,
@@ -57,20 +60,12 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
     slots: slotCount(layerSlots),
     /** Whether every stage is compiled. */
     get ready() {
-      return stages.every(
-        (s) => s.count.ready && s.reserve.ready && s.scatter.ready && s.finalize.ready,
-      )
+      return all.every((p) => p.ready)
     },
-    /** The stages of `pass`'s bins, for `chainSwapped`. */
-    chain: (pass: RasterPass) => {
-      const s = stages[pass]!
-      return [s.count, s.reserve, s.scatter, s.finalize]
-    },
+    /** The stages of `pass`'s bins, for `listSwapped`: the same list at each frame. */
+    chain: (pass: RasterPass) => chains[pass]!,
     /** Settles once every stage is compiled; rejects when the device refuses one. */
-    prepare: () =>
-      Promise.all(
-        stages.flatMap((s) => [s.count, s.reserve, s.scatter, s.finalize].map((p) => p.prepare())),
-      ),
+    prepare: () => Promise.all(all.map((p) => p.prepare())),
   })
 }
 export type BinStages = ReturnType<typeof createBinStages>
