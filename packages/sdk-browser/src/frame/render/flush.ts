@@ -166,8 +166,9 @@ async function settleFlushed(
   // maps, and starts again as long as a drain redrew something (`settlePose`): a drained pose is
   // a pose served as well as the pool can give, whose shadow describes the image. Its images are
   // the view as it stands (`redraw`). What one of them swapped in — the clouds, once the images
-  // before made their volumes — is waited for in turn and the pose settled again: the flush ends
-  // on the image drawn with every program its scene asks.
+  // before made their volumes — is waited for in turn, or drawn where it landed during the settle's
+  // own waits on the device (`swapsLanded`), and the pose settled again: the flush ends on the
+  // image drawn with every program its scene asks.
   let answer = barrierAnswer(rt)
   do {
     for (; answer; answer = barrierAnswer(rt)) {
