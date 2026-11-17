@@ -10,6 +10,9 @@ import { tileLayout } from '../../../packages/sdk-browser/src/materials/texture/
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
+/** The frame gate the reduction's programs tell as they land: no view here to draw again. */
+const NO_GATE = { resourcesChanged() {} }
+
 /** A target of `width × height` pixels: the first `read` ask a level-0 tile each, the others the
  *  missing child its ancestor stands in for; `frames` images, every pixel speaking. */
 export type TileEvictCase = { width: number; height: number; read: number; frames: number }
@@ -67,7 +70,7 @@ export async function run(kase: TileEvictCase) {
   for (let frame = 0; frame < kase.frames; frame++) {
     for (const each of [color, data]) each.flush(device)
     const encoder = device.createCommandEncoder()
-    published.publish(encoder, view, [width, height], true)
+    published.publish(encoder, view, [width, height], true, NO_GATE)
     device.queue.submit([encoder.finish()])
     feedback.submitted()
     await feedback.settled()
