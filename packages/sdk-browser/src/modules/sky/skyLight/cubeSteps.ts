@@ -9,7 +9,8 @@
 const steps = new WeakMap<GPUDevice, number>()
 
 /** One step of cube work done on `device` this image. Allocation-free. */
-export const noteCubeStep = (device: GPUDevice) => void steps.set(device, (steps.get(device) ?? 0) + 1)
+export const noteCubeStep = (device: GPUDevice) =>
+  void steps.set(device, (steps.get(device) ?? 0) + 1)
 
 /** The steps of cube work done on `device` so far, none for no device. */
 export const cubeStepsOf = (device: GPUDevice | undefined) => (device && steps.get(device)) || 0

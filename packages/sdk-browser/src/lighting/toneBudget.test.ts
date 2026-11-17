@@ -57,7 +57,7 @@ test('a cube too large for the budget is made at the largest side the room holds
   assert.equal(lut.side, 64)
   assert.equal(lut.why, undefined)
   assert.equal(toneTableMetrics(lut)?.why, null)
-  assert.equal(held?.side, 40, 'a result held is the caller\'s own: not rewritten')
+  assert.equal(held?.side, 40, "a result held is the caller's own: not rewritten")
   assert.equal(toneTableMetrics(lut), toneTableMetrics(lut), 'nothing moved: the same record')
 })
 

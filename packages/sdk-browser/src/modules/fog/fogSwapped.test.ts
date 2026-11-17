@@ -49,7 +49,10 @@ test("the volume's programs made after the session's first image hold no frame: 
   assert.equal(volume.ready, true, 'landed: the volume is built')
   assert.deepEqual(failed, [])
   assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })
 

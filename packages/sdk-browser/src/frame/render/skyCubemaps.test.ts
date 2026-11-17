@@ -105,7 +105,8 @@ const converted = (gpu: ReturnType<typeof fakeDevice>) =>
 /** Takes the float cube of `cube` away as the ambient cubemap does, once its peak is back: the light has to write the cube from the CPU. */
 async function takeFloats(device: GPUDevice, cube: SkyLightCubemap) {
   for (let image = 0; image < 10_000; image++) {
-    if (cubePeak(device, NO_GATE, cube, TAKER, true) !== undefined) return takeFloatCube(device, cube)
+    if (cubePeak(device, NO_GATE, cube, TAKER, true) !== undefined)
+      return takeFloatCube(device, cube)
     await new Promise((resolve) => setTimeout(resolve))
   }
   throw new Error('the peak never came back')
@@ -227,7 +228,11 @@ test('while a peak is pending the cubes already held are kept, the image drawn a
   assert.equal(held.pending, true)
   // The whole old configuration is kept, the share of a blend that is new included, until the new pair is ready.
   const blending = skyLightOf(1, () => 3, { size: 1, texels: new Float32Array(18).fill(4) })
-  assert.deepEqual(followSkyCubemaps(device, NO_GATE, held, blending), first, 'no new blend meanwhile')
+  assert.deepEqual(
+    followSkyCubemaps(device, NO_GATE, held, blending),
+    first,
+    'no new blend meanwhile',
+  )
 })
 
 test('a picture given up before its peak is back destroys its measure at once', () => {

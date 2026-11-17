@@ -607,7 +607,8 @@ function stagesOf(ctx: CaptureContext) {
       inputs: ResampleInputs,
       settings: CaptureSettings,
     ) {
-      if (!pages.length || (!settings.resample && !pages.some((page) => page.copyImprint >= 0))) return
+      if (!pages.length || (!settings.resample && !pages.some((page) => page.copyImprint >= 0)))
+        return
       const laid = lay(ctx, 'resample', pages, settings.dilate)
       dispatchKernels(ctx, 'resample', open, laid, inputs, settings)
     },
@@ -656,7 +657,8 @@ export function createCaptureKernels(
      *  nothing allocated. */
     swapped(gate: LandingGate) {
       let landed = clear?.swapped(gate) ?? true
-      for (const name in kernels) if (!kernels[name as keyof typeof kernels].swapped(gate)) landed = false
+      for (const name in kernels)
+        if (!kernels[name as keyof typeof kernels].swapped(gate)) landed = false
       return landed
     },
     ...stagesOf(ctx),

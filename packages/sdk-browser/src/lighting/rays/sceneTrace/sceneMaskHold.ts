@@ -163,7 +163,10 @@ export function createMaskHold() {
   }
   /** The kernels of `consumer` over `programs` if they are ready, made now where it did not yet and `start`. */
   const readyOver = (consumer: Consumer, programs: SceneMaskPrograms, start: boolean) => {
-    if (consumer.lastReady?.programs === programs && consumer.ready(consumer.lastReady.kernel, gate))
+    if (
+      consumer.lastReady?.programs === programs &&
+      consumer.ready(consumer.lastReady.kernel, gate)
+    )
       return consumer.lastReady.kernel
     let kernel = consumer.made.get(programs)
     if (kernel === undefined && start)

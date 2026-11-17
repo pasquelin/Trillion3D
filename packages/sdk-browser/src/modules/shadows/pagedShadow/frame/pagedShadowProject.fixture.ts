@@ -58,7 +58,11 @@ export function camera(i: number, active = true) {
 }
 
 const { device, writes } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } }),
-  res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
 
 /** The f32 view header the projection pass uploads for `projection` (`PagedShadowProjectionView`):
  *  shiftedToClip at word 0, shiftedToView 16, viewToClip 32, clipToShifted 48, the screen's
@@ -80,7 +84,11 @@ function header(projection: Float64Array, width: number, height: number) {
   const bytes = writes.find(
     (w) => (w.buffer as { label?: string }).label === 'pagedShadow.projection.view',
   )!.data as Uint8Array
-  return new Float32Array(bytes.buffer, bytes.byteOffset, PAGED_SHADOW_PROJECTION_HEADER_WORDS).slice()
+  return new Float32Array(
+    bytes.buffer,
+    bytes.byteOffset,
+    PAGED_SHADOW_PROJECTION_HEADER_WORDS,
+  ).slice()
 }
 
 /** `m · (x, y, z, w)` as the shader multiplies it, in f32: each product and sum rounded. */

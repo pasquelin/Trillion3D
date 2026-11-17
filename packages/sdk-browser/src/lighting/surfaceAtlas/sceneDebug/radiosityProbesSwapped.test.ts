@@ -5,11 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { gatedDevice } from '../../deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-} from '../../deferred/compileLedger.ts'
+import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createRadiosityProbes } from './radiosityProbes.ts'
@@ -51,9 +47,16 @@ test("the radiosity's spheres compiling hold no frame: drawn without them, a pag
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   assert.ok(swapsSettled(device), "a page's read waits for them")
   assert.equal(encode(), false)
-  assert.equal(pipelinesCompiling(device), false, 'asked again by the next image: still no frame held')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
   for (let tries = 0; tries < 5 && swapsSettled(device); tries++) await land()
   assert.equal(swapsSettled(device), undefined, 'landed: nothing left for a read to wait for')
   assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
 })

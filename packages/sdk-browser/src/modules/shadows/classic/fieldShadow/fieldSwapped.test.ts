@@ -49,7 +49,10 @@ test("the cascade's stages made after the session's first image hold no frame: n
   await land()
   assert.equal(stagesOf(kit, device, rt), true, 'landed: the cascade is traced')
   assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })
 

@@ -90,8 +90,7 @@ export const skyStateOf = (rt: WebgpuPagesRuntime) => states.get(rt)
 /** Whether the sky light's cubes are not yet the light's: their peak measured or a cube written
  *  over the images (`followSkyCubemaps`). What a barrier draws on for while its images step them
  *  (`cubeStepsOwed`). */
-export const skyCubesPending = (rt: WebgpuPagesRuntime) =>
-  states.get(rt)?.cubemaps.pending === true
+export const skyCubesPending = (rt: WebgpuPagesRuntime) => states.get(rt)?.cubemaps.pending === true
 
 /** Whether a cube of the sky light is still being written, face by face over the images
  *  (`skyCubesPending`), or the backdrop's picture moved past what the device or the light holds
@@ -208,9 +207,7 @@ function refillCapture(rt: WebgpuPagesRuntime, state: SkyState, capture: Capture
   const scales = capture.air.lightScales
   for (let index = 0; index < scales.length; index++) {
     const light = store.atmosphereLight(index)
-    scales[index] = light
-      ? cloudShadowOfLight(light).cloudScatteredLuminanceScale
-      : WHITE
+    scales[index] = light ? cloudShadowOfLight(light).cloudScatteredLuminanceScale : WHITE
   }
   const channel = sunChannelOf(rt)
   capture.air.sunShadowChannel = channel === NO_INDEX ? undefined : channel

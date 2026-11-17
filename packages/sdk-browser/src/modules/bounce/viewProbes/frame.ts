@@ -86,12 +86,7 @@ import {
   SCREEN_CLOSURES_GATHERED,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
-import {
-  admitYoungWords,
-  ensureViewProbeView,
-  imageGeometry,
-  type ViewProbeView,
-} from './view.ts'
+import { admitYoungWords, ensureViewProbeView, imageGeometry, type ViewProbeView } from './view.ts'
 import { viewProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
 
@@ -268,20 +263,14 @@ function handOver(
     needed.deferred,
     settings,
     (settings.backfaceDiffuse ? 0 : 2) +
-      (settings.occlusion && settings.values.viewProbeNearOcclusionApplyDuringIntegration
-        ? 4
-        : 0) +
+      (settings.occlusion && settings.values.viewProbeNearOcclusionApplyDuringIntegration ? 4 : 0) +
       (state.closures > 1 ? SCREEN_CLOSURES_GATHERED : 0),
   )
   const { closures } = state.resources
   state.indirect = state.resources.history[state.turn]
   state.indirectClosures = closures?.history[state.turn]
-  state.nearBounce = settings.nearBounce
-    ? state.resources.nearBounceHistory[state.turn]
-    : undefined
-  state.nearBounceClosures = settings.nearBounce
-    ? closures?.nearBounce[state.turn]
-    : undefined
+  state.nearBounce = settings.nearBounce ? state.resources.nearBounceHistory[state.turn] : undefined
+  state.nearBounceClosures = settings.nearBounce ? closures?.nearBounce[state.turn] : undefined
   state.viewProjection.set(needed.reflection.frame.viewProjection)
   state.turn = (1 - state.turn) as 0 | 1
   followHistory(state, ready)
@@ -307,8 +296,7 @@ interface PlacedProbes {
  *  the probe cache where it is on, and the thickness and depth settings. */
 function writeImageParameters(
   rt: WebgpuPagesRuntime,
-  state: Pick<ViewProbeView, 'write' | 'previousInverse'> &
-    Partial<Pick<ViewProbeView, 'young'>>,
+  state: Pick<ViewProbeView, 'write' | 'previousInverse'> & Partial<Pick<ViewProbeView, 'young'>>,
   geometry: ViewProbeGeometry,
   settings: ViewProbeSettings,
   reflection: Needed['reflection'],
@@ -670,7 +658,12 @@ function fieldOcclusionGroup(
 
 /** What the occlusion alone reads of the last image (`writeImageParameters`): no history, no vectors, no traced rays; the screen
  *  where it is traced, written at each image. */
-const TILE_READ: PlacedProbes['read'] = { history: false, screen: false, velocity: false, traced: false }
+const TILE_READ: PlacedProbes['read'] = {
+  history: false,
+  screen: false,
+  velocity: false,
+  traced: false,
+}
 
 /**
  * THE NEAR OCCLUSION of this image for a gather that casts no probes, over the settings `settingsOf` makes of the probes' (none where the gather searches none): the view probes' occlusion pass alone, no probe cast and no temporal blend.

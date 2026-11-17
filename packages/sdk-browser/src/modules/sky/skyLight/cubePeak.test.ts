@@ -114,7 +114,11 @@ test('the peak is reduced on the GPU once for a cube’s texels: every mip, then
   const texels = new Float32Array(6 * size * size * 3).fill(0.5)
   texels[100] = 40
   const cube = { size, texels }
-  assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), undefined, 'not known the image it is asked')
+  assert.equal(
+    cubePeak(gpu.device, NO_GATE, cube, OWNER),
+    undefined,
+    'not known the image it is asked',
+  )
   assert.equal(await peakOf(gpu.device, cube), 40)
   // The cube's mips: three downsamplings (4, 2, 1 texels), one dispatch a mip, the six faces along z, and the last mip's kernel.
   assert.deepEqual(

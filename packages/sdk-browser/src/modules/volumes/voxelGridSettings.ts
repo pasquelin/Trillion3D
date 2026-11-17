@@ -31,9 +31,7 @@ const planOf = (settings: Settings) => ({
 /** The settings of the ortho grid's build. */
 export const orthoSettingsOf = (settings: Settings): OrthoGridSettings => ({
   ...planOf(settings),
-  bottomLevelMemoryMegabytes: settings(
-    'densityVolumesOrthoGridMaxBottomLevelMemoryInMegabytes',
-  ),
+  bottomLevelMemoryMegabytes: settings('densityVolumesOrthoGridMaxBottomLevelMemoryInMegabytes'),
   homogeneousThreshold: settings('densityVolumesBottomLevelGridHomogeneousAggregation')
     ? settings('densityVolumesBottomLevelGridHomogeneousAggregationThreshold')
     : undefined,
@@ -47,9 +45,7 @@ export const frustumSettingsOf = (settings: Settings): FrustumGridSettings => ({
   ...planOf(settings),
   nearPlaneDistance: settings('densityVolumesFrustumGridNearPlaneDistance'),
   farPlaneDistance: settings('densityVolumesFrustumGridFarPlaneDistance'),
-  bottomLevelMemoryMegabytes: settings(
-    'densityVolumesFrustumGridMaxBottomLevelMemoryInMegabytes',
-  ),
+  bottomLevelMemoryMegabytes: settings('densityVolumesFrustumGridMaxBottomLevelMemoryInMegabytes'),
 })
 
 /**

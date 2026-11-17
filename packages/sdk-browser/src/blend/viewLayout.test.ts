@@ -65,7 +65,7 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
 
 // Fails where a fragment read the nearest translucent layer's packed light at any image: one that
 // packed none read the light a past image left, still marked lit.
-test("the layers read the sampled front light only where the image packed it, and walk their lights otherwise", () => {
+test('the layers read the sampled front light only where the image packed it, and walk their lights otherwise', () => {
   const code = blendShader({}, { scene: { ...DEFAULT_TRANSLUCENT_SCENE, sampledFront: true } })
   assert.match(code, /fn frontLitHere\(position:vec4f\)->bool\{\s*return uni\.frontLit!=0u&&/)
   assert.ok(!blendShader().includes('frontLitHere'), 'a module without it reads none')

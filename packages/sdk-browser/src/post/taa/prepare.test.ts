@@ -200,7 +200,10 @@ test('the temporal pass is made aside over the offsets a session gained, swapped
     'drawn with those in place while the set is made aside',
   )
   const disposed: string[] = []
-  for (const [name, part] of [['pass', temporal], ['stage', velocity]] as const)
+  for (const [name, part] of [
+    ['pass', temporal],
+    ['stage', velocity],
+  ] as const)
     Object.defineProperty(part, 'dispose', { value: () => void disposed.push(name) })
   const retired = retireBacklog(device).retired
   rt.vis.rasters = next

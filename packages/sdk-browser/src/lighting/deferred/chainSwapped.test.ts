@@ -27,16 +27,28 @@ test("a chain swapped in after the session's first image holds no frame: a page'
   const first = preparedPipeline(device, triangle('chain first')),
     second = preparedPipeline(device, triangle('chain second'))
   const { told, gate } = telling()
-  assert.equal(chainSwapped(device, gate, first, undefined, second), false, 'compiling: the pass draws without it')
+  assert.equal(
+    chainSwapped(device, gate, first, undefined, second),
+    false,
+    'compiling: the pass draws without it',
+  )
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.ok(first.pending && second.pending, 'every program started, whatever the first answers')
   assert.ok(swapsSettled(device), "a page's read waits for it")
   assert.equal(chainSwapped(device, gate, first, second), false)
-  assert.equal(pipelinesCompiling(device), false, 'asked again by the next image: still no frame held')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
   for (let tries = 0; tries < 5 && !(first.ready && second.ready); tries++) await land()
   await land()
   assert.ok(first.ready && second.ready, 'landed')
-  assert.deepEqual(told, [CAUSE.programLanded, CAUSE.programLanded], 'each landing told once, as a program landed')
+  assert.deepEqual(
+    told,
+    [CAUSE.programLanded, CAUSE.programLanded],
+    'each landing told once, as a program landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
   assert.equal(listSwapped(device, [first, second], gate), true, 'landed: the pass draws with it')
   assert.equal(told.length, 2, 'a compiled chain is only read')

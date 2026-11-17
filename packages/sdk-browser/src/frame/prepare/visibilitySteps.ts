@@ -69,7 +69,14 @@ export async function prepareRasterPipelines(
   variant: Variant,
   depthMoves: boolean,
 ) {
-  const made = await rasterPipelinesOver(rt, gpuDevice, shaders, variant, depthMoves, rt.vis.rasters)
+  const made = await rasterPipelinesOver(
+    rt,
+    gpuDevice,
+    shaders,
+    variant,
+    depthMoves,
+    rt.vis.rasters,
+  )
   takeRasterPipelines(rt.vis, made)
 }
 

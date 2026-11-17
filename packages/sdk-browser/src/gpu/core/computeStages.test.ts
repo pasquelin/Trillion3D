@@ -56,7 +56,7 @@ test("started stages compiling after the first image hold no frame: a page's rea
   let settled = false
   void read.then(() => (settled = true))
   await new Promise((tick) => setImmediate(tick))
-  assert.equal(settled, false, "the read does not end before they land")
+  assert.equal(settled, false, 'the read does not end before they land')
   for (let tries = 0; tries < 5 && told.length === 0; tries++) await land()
   assert.deepEqual(told, [CAUSE.programLanded], 'their landing draws the view again, once')
   assert.equal(settled, true, 'the read ends once they landed')

@@ -41,11 +41,7 @@ export function createDistanceFieldScene(
     field,
     /** Brings the fields level with the frame and encodes their passes on `encoder`: whether the
      *  global field was composited whole (`globalField.ts`). */
-    update(
-      encoder: GPUCommandEncoder,
-      frame: DistanceFieldFrame,
-      settings: WorldFieldSettings,
-    ) {
+    update(encoder: GPUCommandEncoder, frame: DistanceFieldFrame, settings: WorldFieldSettings) {
       if (!pipelines.swapped(frame.gate)) return false
       const state = meshes.update(encoder, frame, settings)
       return field.update(encoder, state, { ...frame, occlusionDistance }, settings)

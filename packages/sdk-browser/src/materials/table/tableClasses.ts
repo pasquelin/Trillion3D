@@ -63,7 +63,11 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rastersHeld: RastersHeld)
       if (!rastersHeld(surfaces)) return false
       waits.rastersFound = rasters
     }
-    let landed = classesLanded(classes, waits.keys, rt.surfaceAtlas ? classes.imprints() : undefined)
+    let landed = classesLanded(
+      classes,
+      waits.keys,
+      rt.surfaceAtlas ? classes.imprints() : undefined,
+    )
     const { displaced } = waits
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)

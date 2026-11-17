@@ -158,8 +158,7 @@ export const cacheLitResourcesFor = (
   device: GPUDevice,
   held: LitListResources | undefined,
   tiles: number,
-) =>
-  admitLitListResources(device, held, 'Trillion3D probe cache hit shading', tiles * TILE_RAYS)
+) => admitLitListResources(device, held, 'Trillion3D probe cache hit shading', tiles * TILE_RAYS)
 
 /**
  * The binder of the probe cache's hit shading: `(kernels, storage, queued, rays, hit, atlas, resources)` the run of the image, whose groups over the kernels' layouts, the scene trace of the image and the lists are made again only where a resource they name moved; the run is one object the binder keeps, written over each image. The groups of the passes that
