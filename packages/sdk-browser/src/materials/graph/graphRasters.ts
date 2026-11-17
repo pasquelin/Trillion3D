@@ -202,11 +202,7 @@ export function rastersAdded(set: GraphRasters, held: GraphRasters): GraphRaster
 /** Every output `set` holds named in `refused`: for good where no set in place is given, else
  *  together over `inPlace` until a set swapped in brings an output it lacks (`forgetTogether`) —
  *  one refused for good stays so. */
-export function refuseRasters(
-  refused: RefusedRasters,
-  set: GraphRasters,
-  inPlace?: GraphRasters,
-) {
+export function refuseRasters(refused: RefusedRasters, set: GraphRasters, inPlace?: GraphRasters) {
   for (const { key } of set.pixelPrograms)
     refused.pixels.set(key, !inPlace || refused.pixels.get(key) === true)
   for (const { key } of set.offsets)

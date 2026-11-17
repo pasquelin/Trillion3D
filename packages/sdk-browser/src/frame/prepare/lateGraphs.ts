@@ -230,7 +230,9 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
       } catch (error) {
         if (ended(rt, device)) break
         const added = rastersAdded(next, vis.rasters)
-        const alone = refusedFinal(error, device) ? await refusedAlone(rt, device, added) : undefined
+        const alone = refusedFinal(error, device)
+          ? await refusedAlone(rt, device, added)
+          : undefined
         if (ended(rt, device)) break
         if (!alone) await retried(rt, device, row, error)
         else if (alone.length) refusedFor(rt, alone, true, error)
