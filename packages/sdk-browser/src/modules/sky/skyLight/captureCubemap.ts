@@ -114,12 +114,10 @@ export function createCubemapCapture(
     get owed() {
       return (source.sliced?.owed ?? 0) > 0
     },
-    /** Whether a barrier draws one more image for the picture's cube (`cubesAwaited`): the cube
-     *  that holds the writes counted at its first answer — a film writes the picture at each image,
-     *  which no barrier chases. */
-    get awaited() {
-      return !!source.sliced && cubesAwaited(source.sliced, true)
-    },
+    /** Whether the barrier `barrier` draws one more image for the picture's cube (`cubesAwaited`):
+     *  the cube that holds the writes counted at its first answer — a film writes the picture at
+     *  each image, which no barrier chases. */
+    awaited: (barrier: number) => !!source.sliced && cubesAwaited(source.sliced, true, barrier),
     ...copyPrograms(shared),
     get done() {
       return source.done

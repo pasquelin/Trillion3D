@@ -146,12 +146,14 @@ export const makesCapture = (rt: WebgpuPagesRuntime) =>
 export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
   makesCapture(rt) && skyLightStateOf(rt).capture?.owed === true
 
-/** Whether an image of the view that makes the sky light's capture (`makesCapture`) steps a cube a
- *  barrier draws for (`SkyLightCapture.awaited`): a barrier's term (`barrierAnswer`), where
- *  `skyCaptureOwed` is the view at rest's. None while the sky is not shown (`skyShown`): the image a
- *  barrier ends on reads no cube of it. */
+/** Whether an image of the view that makes the sky light's capture (`makesCapture`) steps a cube
+ *  the barrier under way (`WebgpuRunState.barriers`) draws for (`SkyLightCapture.awaited`): a
+ *  barrier's term (`barrierAnswer`), where `skyCaptureOwed` is the view at rest's. None while the
+ *  sky is not shown (`skyShown`): the image a barrier ends on reads no cube of it. */
 export const skyCubeAwaited = (rt: WebgpuPagesRuntime) =>
-  makesCapture(rt) && skyShown(rt) && skyLightStateOf(rt).capture?.awaited === true
+  makesCapture(rt) &&
+  skyShown(rt) &&
+  skyLightStateOf(rt).capture?.awaited(rt.run.barriers) === true
 
 /**
  * Whether the bounce probes must wait for the sky: the scene has a sky light that captures in real time and no
