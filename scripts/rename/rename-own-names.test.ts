@@ -42,7 +42,7 @@ test('camel, Pascal and SCREAMING forms are renamed inside identifiers, prose as
 test('the universal words of 3D are left as they are', () => {
   const universal = [
     'clipmap shadowClipmapLevels hzb HZB_MIP hzbOcclusion froxel FROXEL_TILE_SIZE',
-    'finalGather final gather finalGatherMethod bentNormal skyLight hairStrands',
+    'finalGather final gather finalGatherAlgorithm bentNormal skyLight hairStrands',
     'lightShafts hlod radiosity reservoir ReSTIR distanceField virtualTexture shadowCascades',
   ].join('\n')
   assert.equal(renamed(universal), universal)

@@ -1031,15 +1031,15 @@ export const RENAMED_VALUES: Readonly<Record<string, Readonly<Record<string, str
     volumetricNonDirectional: 'volumeAmbient',
   },
   shadingModel: { singleLayerWater: 'thinWater' },
-  finalGatherMethod: { screenProbes: 'viewProbes', irradianceField: 'diffuseGrid' },
-  hardwareRayTracingLightingMode: {
+  finalGatherAlgorithm: { screenProbes: 'viewProbes', irradianceField: 'diffuseGrid' },
+  hardwareTraceShadingMode: {
     surfaceCache: 'surfaceAtlas',
     hitLighting: 'hitShading',
     hitLightingForReflections: 'hitShadingForReflections',
   },
   probeCacheIrradianceProbeOffsetMode: { globalDistanceField: 'worldField' },
   sampledLightsShadowMethod: { virtualShadowMap: 'pagedShadowMap' },
-  pathTracingVisualize: { LightingChannelMask: 'LightGroupMask' },
+  pathTracingDebugView: { LightingChannelMask: 'LightGroupMask' },
 }
 
 /** The old names said already, by kind, a plain rename apart from one whose new name held: each is

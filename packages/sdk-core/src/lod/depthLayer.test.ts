@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEPTH_LAYER_BIAS_UNITS, depthLayerUnits } from './depthLayer.ts'
 import { assertFormat } from '../contracts/cache.ts'
-import { CLUSTERED_BLEND_FORMAT_VERSION, FORMAT_VERSION } from '../contracts/base.ts'
+import {
+  CLUSTERED_BLEND_FORMAT_VERSION,
+  FORMAT_VERSION,
+  PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+  PREVIOUS_FORMAT_VERSION,
+} from '../contracts/base.ts'
 
 // Behavior 14: depthLayerUnits returns 0 for 0/undefined/negative and 16 × layer otherwise
 test('depthLayerUnits returns 0 for undefined or non-positive layers', () => {
@@ -33,8 +38,13 @@ test('assertFormat accepts the clustered-blend format', () => {
   assert.doesNotThrow(() => assertFormat(CLUSTERED_BLEND_FORMAT_VERSION))
 })
 
-test('assertFormat rejects every format below the one it reads', () => {
-  for (let version = 1; version < FORMAT_VERSION; version++)
+test('assertFormat reads the two formats before them, written under the names before the rename', () => {
+  assert.doesNotThrow(() => assertFormat(PREVIOUS_FORMAT_VERSION))
+  assert.doesNotThrow(() => assertFormat(PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION))
+})
+
+test('assertFormat rejects every format below the earliest it reads', () => {
+  for (let version = 1; version < PREVIOUS_FORMAT_VERSION; version++)
     assert.throws(() => assertFormat(version), /cache format/i)
 })
 

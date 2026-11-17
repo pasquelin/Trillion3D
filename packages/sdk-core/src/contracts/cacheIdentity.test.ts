@@ -75,7 +75,10 @@ test('identity refuses whole meshes and stale primitives with actionable identit
     { ...identity, primitives: [blend] },
     'UNSUPPORTED_FORMAT',
     { formatVersion: FORMAT_VERSION },
-    ['clustered-blend', `format ${CLUSTERED_BLEND_FORMAT_VERSION}`],
+    [
+      'clustered-blend',
+      `format ${PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION} or ${CLUSTERED_BLEND_FORMAT_VERSION}`,
+    ],
   )
   // A whole mesh a compiler left outside the DAG, no cluster: refused, the runtime draws pages.
   const whole = { mesh: 3, primitive: 7, pass: 'shared-blend', pages: [] }
