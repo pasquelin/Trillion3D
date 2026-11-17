@@ -8,6 +8,7 @@ import { abandonCubePeak, cubePeak, floatCubeOf } from './cubePeak.ts'
 import { CONVERT_BUDGET } from './cubeFloatUpload.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
 import { sceneCubeFace } from './cubeTurn.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { CUBE_FACES } from './layout.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
@@ -58,15 +59,17 @@ export function openSkyCubemap(
 /**
  * `upload`'s texture made from the float cube the peak was found over, still on the GPU (`floatCubeOf`), in one dispatch: the cube is not
  * written from the CPU a second time. False, nothing done, where that cube is gone (the ambient cubemap took it, the pair's scale changed
- * after it was let go of) or the kernel is still compiling: the faces are written by `writeSkyCubemapFaces` then.
+ * after it was let go of) or the kernel is still compiling: the faces are written by `writeSkyCubemapFaces` then. The kernel's landing
+ * tells `gate` (`convertCubeHalf`).
  */
 export function convertSkyCubemap(
   device: GPUDevice,
   upload: SkyCubemapUpload,
   cube: SkyLightCubemap,
+  gate: LandingGate,
 ) {
   const floats = floatCubeOf(device, cube)
-  if (!floats || !convertCubeHalf(device, floats, upload.texture, cube, upload.fit.cube))
+  if (!floats || !convertCubeHalf(device, floats, upload.texture, cube, upload.fit.cube, gate))
     return false
   upload.written = CUBE_FACES
   return true
@@ -107,15 +110,17 @@ export function writeSkyCubemapFaces(
 
 /**
  * The fit of a pair of cubes: one scale for both, from the brighter, none until the GPU has returned both peaks (`cubePeak`). Both
- * reductions are started in the same image, so the pair waits for the slower of the two, not for one after the other.
+ * reductions are started in the same image, so the pair waits for the slower of the two, not for one after the other. The kernels'
+ * landing tells `gate` (`cubePeak`).
  */
 export function cubemapPairFit(
   device: GPUDevice,
+  gate: LandingGate,
   owner: object,
   keep: (cube: SkyLightCubemap) => boolean,
   ...cubes: (SkyLightCubemap | undefined)[]
 ) {
-  const peaks = cubes.map((cube) => (cube ? cubePeak(device, cube, owner, keep(cube)) : 0))
+  const peaks = cubes.map((cube) => (cube ? cubePeak(device, gate, cube, owner, keep(cube)) : 0))
   const found = peaks.filter((peak) => peak !== undefined)
   return found.length === peaks.length
     ? skyLightCubemapScales(Math.max(0, maxOf(found)))

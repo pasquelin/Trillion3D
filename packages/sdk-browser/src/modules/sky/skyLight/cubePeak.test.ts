@@ -18,6 +18,10 @@ import {
   cubeMaxLuminanceShader,
 } from './cubePeakWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+
+/** A frame gate that hears nothing: what the kernels tell as they land is not what is tested here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A mip of `side` texels a face: four channels a texel, six faces, row by row. */
 type Mip = { side: number; texels: number[][] }
@@ -94,7 +98,7 @@ async function peakOf(
   keep = false,
 ) {
   for (let image = 0; image < 10_000; image++) {
-    const peak = cubePeak(device, cube, owner, keep)
+    const peak = cubePeak(device, NO_GATE, cube, owner, keep)
     if (peak !== undefined) return peak
     await new Promise((resolve) => setTimeout(resolve))
   }
@@ -110,7 +114,7 @@ test('the peak is reduced on the GPU once for a cube’s texels: every mip, then
   const texels = new Float32Array(6 * size * size * 3).fill(0.5)
   texels[100] = 40
   const cube = { size, texels }
-  assert.equal(cubePeak(gpu.device, cube, OWNER), undefined, 'not known the image it is asked')
+  assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), undefined, 'not known the image it is asked')
   assert.equal(await peakOf(gpu.device, cube), 40)
   // The cube's mips: three downsamplings (4, 2, 1 texels), one dispatch a mip, the six faces along z, and the last mip's kernel.
   assert.deepEqual(
@@ -124,7 +128,7 @@ test('the peak is reduced on the GPU once for a cube’s texels: every mip, then
   assert.equal(peak.format, 'rgba32float')
   assert.equal(peak.mipLevelCount, cubemapMipCount(size))
   // Found once: asked again, it reduces nothing more.
-  assert.equal(cubePeak(gpu.device, cube, OWNER), 40)
+  assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), 40)
   assert.equal(gpu.dispatches.length, cubemapMipCount(size))
   assert.equal(gpu.textures.length, 1)
 })
@@ -137,7 +141,7 @@ test('a readback the device refuses is not waited for forever: the reduction is 
   })
   const cube = { size: 4, texels: new Float32Array(6 * 4 * 4 * 3).fill(1) }
   for (let image = 0; image < 200; image++) {
-    assert.equal(cubePeak(gpu.device, cube, OWNER), undefined)
+    assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), undefined)
     await new Promise((resolve) => setTimeout(resolve))
   }
   const reductions = gpu.dispatches.filter((d) => d.entryPoint === CUBE_MAX_LUMINANCE_ENTRY)
@@ -147,7 +151,7 @@ test('a readback the device refuses is not waited for forever: the reduction is 
 test('a measure given up before the GPU returns it destroys its float cube at once', () => {
   const gpu = fakeDevice(BACKEND)
   const cube = { size: 4, texels: new Float32Array(6 * 4 * 4 * 3) }
-  assert.equal(cubePeak(gpu.device, cube, OWNER), undefined)
+  assert.equal(cubePeak(gpu.device, NO_GATE, cube, OWNER), undefined)
   const measure = gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')!
   assert.ok(!gpu.destroyed.includes(measure))
   abandonCubePeak(gpu.device, cube, OWNER)
@@ -158,8 +162,8 @@ test('a measure shared by two owners is destroyed when the last lets go, not the
   const gpu = fakeDevice(BACKEND)
   const cube = { size: 4, texels: new Float32Array(6 * 4 * 4 * 3) }
   const other = {}
-  cubePeak(gpu.device, cube, OWNER)
-  cubePeak(gpu.device, cube, other)
+  cubePeak(gpu.device, NO_GATE, cube, OWNER)
+  cubePeak(gpu.device, NO_GATE, cube, other)
   const measure = gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')!
   abandonCubePeak(gpu.device, cube, OWNER)
   assert.ok(!gpu.destroyed.includes(measure), 'the other owner still waits for it')
@@ -175,12 +179,12 @@ test('the float cube is kept for an owner that asks for it and handed over once,
   const cube = { size: 4, texels: new Float32Array(6 * 4 * 4 * 3).fill(1) }
   const sky = {}
   await peakOf(gpu.device, cube, OWNER, true)
-  cubePeak(gpu.device, cube, sky)
+  cubePeak(gpu.device, NO_GATE, cube, sky)
   const measure = gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')!
   assert.ok(!gpu.destroyed.includes(measure), 'kept for the owner that wants it')
   assert.equal(takeFloatCube(gpu.device, cube), measure)
   assert.equal(takeFloatCube(gpu.device, cube), undefined, 'handed over once')
-  assert.equal(cubePeak(gpu.device, cube, sky), 1, 'the peak stays known')
+  assert.equal(cubePeak(gpu.device, NO_GATE, cube, sky), 1, 'the peak stays known')
   assert.equal(gpu.textureWrites.length, 6)
 })
 
@@ -206,7 +210,7 @@ test('the float cube is kept whatever order the owners first asked in: the one t
   const ambient = {}
   // The sky does not keep and asks first; the reduction is submitted before the ambient cubemap asks.
   for (let image = 0; image < 10_000 && !gpu.dispatches.length; image++) {
-    cubePeak(gpu.device, cube, sky)
+    cubePeak(gpu.device, NO_GATE, cube, sky)
     await new Promise((resolve) => setTimeout(resolve))
   }
   const measure = gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')!
@@ -215,7 +219,7 @@ test('the float cube is kept whatever order the owners first asked in: the one t
     'the peak is not back: the cube waits for every owner',
   )
   await peakOf(gpu.device, cube, ambient, true)
-  cubePeak(gpu.device, cube, sky)
+  cubePeak(gpu.device, NO_GATE, cube, sky)
   assert.equal(takeFloatCube(gpu.device, cube), measure)
 })
 
@@ -231,8 +235,8 @@ test('a measure is of one device: two devices measuring the same texels do not r
   const cube = { size: 4, texels: new Float32Array(6 * 4 * 4 * 3).fill(3) }
   const a = {}
   const b = {}
-  cubePeak(first.device, cube, a, true)
-  cubePeak(second.device, cube, b, true)
+  cubePeak(first.device, NO_GATE, cube, a, true)
+  cubePeak(second.device, NO_GATE, cube, b, true)
   assert.equal(await peakOf(first.device, cube, a, true), 3)
   assert.equal(await peakOf(second.device, cube, b, true), 3)
   const own = first.textures.find((texture) => texture.label === 'Trillion3D cube peak')

@@ -4,6 +4,7 @@ import {
 } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { SkyLightCubemap } from '../../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import {
   convertSkyCubemap,
   cubemapPairFit,
@@ -52,9 +53,11 @@ export interface SkyCubes {
 }
 
 /** The cube of `data`: the held one where it is the same picture rescaled the same, made again, the
- *  old one retired, where it is not; none for no picture. Its next faces are written. */
+ *  old one retired, where it is not; none for no picture. Its next faces are written; the landing of
+ *  the kernel that converts it tells `gate`. */
 function cubeOf(
   device: GPUDevice,
+  gate: LandingGate,
   held: HeldCube | undefined,
   data: SkyLightCubemap | undefined,
   fit: NonNullable<ReturnType<typeof cubemapPairFit>>,
@@ -64,7 +67,7 @@ function cubeOf(
     if (held) retire(device, held.texture)
     cube = data && { data, ...openSkyCubemap(device, data, fit) }
   }
-  if (cube && cube.written === 0) convertSkyCubemap(device, cube, cube.data)
+  if (cube && cube.written === 0) convertSkyCubemap(device, cube, cube.data, gate)
   if (cube && cube.written < CUBE_FACES) writeSkyCubemapFaces(device, cube, cube.data)
   return cube
 }
@@ -95,9 +98,12 @@ function cubesOf(held: SkyCubemaps, part: SkyLightPart | undefined): SkyCubes {
 }
 
 /** The light's cubes of this image: the textures of the part's pictures where its source is a
- *  specified cubemap, both rescaled by the brighter of the two (one scale for the pair). */
+ *  specified cubemap, both rescaled by the brighter of the two (one scale for the pair). The kernels
+ *  that measure and convert them are swapped in while they compile: a page's read waits for them,
+ *  and their landing tells `gate`, so a view at rest is drawn again with the cubes they make. */
 export function followSkyCubemaps(
   device: GPUDevice,
+  gate: LandingGate,
   held: SkyCubemaps,
   part: SkyLightPart | undefined,
 ): SkyCubes {
@@ -117,13 +123,13 @@ export function followSkyCubemaps(
   // A cube not held yet keeps its float cube on the GPU until it is converted from it.
   const unconverted = (cube: SkyLightCubemap) =>
     held.source?.data !== cube && held.destination?.data !== cube
-  const fit = cubemapPairFit(device, held, unconverted, source, destinationData)
+  const fit = cubemapPairFit(device, gate, held, unconverted, source, destinationData)
   if (!fit) {
     held.pending = true
     return (held.handed ??= cubesOf(held, part))
   }
-  held.source = cubeOf(device, held.source, source, fit)
-  held.destination = cubeOf(device, held.destination, destinationData, fit)
+  held.source = cubeOf(device, gate, held.source, source, fit)
+  held.destination = cubeOf(device, gate, held.destination, destinationData, fit)
   held.pending = unwhole(held.source) || unwhole(held.destination)
   return (held.handed = cubesOf(held, part))
 }
