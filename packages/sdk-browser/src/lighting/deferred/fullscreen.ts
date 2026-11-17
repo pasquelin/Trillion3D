@@ -358,6 +358,25 @@ export function stagesPending(chain: readonly (PreparedPipeline<unknown> | undef
   return false
 }
 
+/** The compile of `stage` asked off the frame, none where it is compiled: the compiles of a list of
+ *  programs, none where every one is. */
+export const compileOf = (stage: { readonly ready: boolean; prepare(): Promise<unknown> }) =>
+  stage.ready ? undefined : stage.prepare().then(() => undefined)
+
+/** The compiles of the stages of `stages` not compiled yet (`compileOf`), none where every one is:
+ *  a compiled stage's ask lands at once, so a list that held it would count a landing for a set
+ *  whose new programs were all refused (`swapsLanded`). */
+export function compilesOf(
+  stages: readonly { readonly ready: boolean; prepare(): Promise<unknown> }[],
+) {
+  const compiles: Promise<undefined>[] = []
+  for (const stage of stages) {
+    const compile = compileOf(stage)
+    if (compile) compiles.push(compile)
+  }
+  return compiles.length ? compiles : undefined
+}
+
 /** `pipeline`, its compile started now off the thread with nothing awaiting it — neither a frame
  *  nor prepare's end (`pipelinesSettled` of the held alone) —; a use before it lands asks it
  *  (`PreparedPipeline.get`). */

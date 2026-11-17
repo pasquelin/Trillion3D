@@ -1,5 +1,5 @@
-import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
-import { refusedFinal, RetryRow } from '../../lighting/deferred/fullscreen.ts'
+import { trackOutcome } from '../../lighting/deferred/compileLedger.ts'
+import { compilesOf, refusedFinal, RetryRow } from '../../lighting/deferred/fullscreen.ts'
 import { deviceLost, lostSignal } from '../../gpu/core/deviceOwners.ts'
 import { limitOf } from '../../materials/closures/closureLimit.ts'
 import {
@@ -222,9 +222,9 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
     for (let next = vis.rastersAside; next && !ended(rt, device); next = vis.rastersAside) {
       try {
         const round = roundOver(rt, device, next)
-        trackWhileLoading(device, round, REBUILD)
+        // Its refusal is the loop's own to read: the ledger's outcome ends the row alone.
+        trackOutcome(device, round, 'whileLoading', REBUILD, () => row.landed(), ownRefusal)
         await round
-        row.landed()
       } catch (error) {
         if (ended(rt, device)) break
         const added = rastersAdded(next, vis.rasters)
@@ -240,6 +240,9 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
     if (ended(rt, device)) vis.rastersAside = undefined
   }
 }
+
+/** A round's refusal, read by the rebuild that awaits it (`rebuildRasters`), not by the ledger. */
+const ownRefusal = () => undefined
 
 /** One round over `next` (`rebuildRasters`): every reader's programs made aside (`rastersOver`),
  *  swapped in where `next` is still the set aside, let go where it moved. Rejects with the making's
@@ -386,14 +389,16 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
 }
 
 /** The compiles of the programs the readers of the set ask over `next` beside the visibility
- *  raster's and the temporal pass's (`rastersOver`), each started off the frame, none asked: the
- *  software raster's, its tessellation's where the image may tessellate, the shadow maps'. A refused
- *  one is waited for as one landed: what binds it draws without it, as it would have. */
+ *  raster's and the temporal pass's (`rastersOver`), each not compiled yet started off the frame,
+ *  none asked (`compilesOf`): the software raster's, its tessellation's where the image may
+ *  tessellate, the shadow maps'. A refused one is waited for as one landed: what binds it draws
+ *  without it, as it would have. */
 function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
-  const compiles: Promise<unknown>[] = rasterStagesOf(device, next).map((stage) => stage.prepare())
-  if (tessellationDrawable(rt))
-    for (const kernel of tessellationPrograms(device, !!rt.setup.clipping, next) ?? [])
-      compiles.push(kernel.prepare())
+  const compiles: Promise<unknown>[] = [...(compilesOf(rasterStagesOf(device, next)) ?? [])]
+  const kernels = tessellationDrawable(rt)
+    ? tessellationPrograms(device, !!rt.setup.clipping, next)
+    : undefined
+  if (kernels) compiles.push(...(compilesOf(kernels) ?? []))
   for (const compile of shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
     compiles.push(compile)
   return compiles
