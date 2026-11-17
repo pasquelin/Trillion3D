@@ -10,6 +10,7 @@ import { convertCubeHalf } from './cubeHalf.ts'
 import { sceneCubeFace } from './cubeTurn.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { CUBE_FACES } from './layout.ts'
+import { noteCubeStep } from './cubeSteps.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** `GPUTextureUsage`'s flags, written in the clear. */
@@ -72,6 +73,7 @@ export function convertSkyCubemap(
   if (!floats || !convertCubeHalf(device, floats, upload.texture, cube, upload.fit.cube, gate))
     return false
   upload.written = CUBE_FACES
+  noteCubeStep(device)
   return true
 }
 
@@ -90,6 +92,7 @@ export function writeSkyCubemapFaces(
   upload.turned ??= new Float32Array(faceTexels * 3)
   const { rgba, turned, fit, texture } = upload
   let budget = CONVERT_BUDGET
+  if (upload.written < CUBE_FACES) noteCubeStep(device)
   while (upload.written < CUBE_FACES && (budget > 0 || upload.written === 0)) {
     const face = upload.written
     rgbToHalfRgba(rgba, sceneCubeFace(turned, texels, size, face), 0, faceTexels, fit.cube)

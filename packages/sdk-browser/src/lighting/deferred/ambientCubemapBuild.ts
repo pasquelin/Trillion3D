@@ -7,7 +7,7 @@ import {
 } from '../../../../sdk-core/src/lighting/ambientCubemapMips.ts'
 import { cubemapMipCount } from '../../../../sdk-core/src/scene/core/fogCubemap.ts'
 import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import { uploadCubeFloats, CUBE_FACES } from '../../modules/sky/read/engine.ts'
+import { noteCubeStep, uploadCubeFloats, CUBE_FACES } from '../../modules/sky/read/engine.ts'
 import {
   COMPUTE,
   computeTextureEntry,
@@ -339,6 +339,8 @@ export function advanceCubeBuild(
   if (!kernels(device).swapped(gate)) return false
   if (!scratch.averaged) average(device, data.size, scratch)
   filter(device, data, build, scale)
+  // A step of the cube work (`noteCubeStep`): a barrier draws on while the images filter the levels left.
+  noteCubeStep(device)
   if (build.level < cubemapMipCount(data.size)) return false
   closeCubeBuild(device, build)
   return true

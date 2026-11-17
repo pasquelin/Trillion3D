@@ -1,5 +1,6 @@
 import type { SkyLightCubemap } from '../../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 import { CUBE_FACES } from './layout.ts'
+import { noteCubeStep } from './cubeSteps.ts'
 
 /** The channels uploaded in one image, at most, past the first face: a cube of a big side goes up face by face, not in one stall. */
 export const CONVERT_BUDGET = 1 << 20
@@ -24,6 +25,8 @@ export function uploadCubeFloats(
   const faceTexels = size * size
   const rgba = (state.rgba ??= new Float32Array(faceTexels * 4))
   let budget = CONVERT_BUDGET
+  // A face up is a step of the cube work (`noteCubeStep`): a barrier draws on while the images put the others up.
+  if (state.uploaded < CUBE_FACES) noteCubeStep(device)
   while (state.uploaded < CUBE_FACES && (budget > 0 || state.uploaded === 0)) {
     const face = state.uploaded
     for (let i = 0; i < faceTexels; i++) {

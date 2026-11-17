@@ -12,6 +12,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { arrayLevelView } from '../../../gpu/core/textureViews.ts'
 import { uploadCubeFloats, type FloatUpload } from './cubeFloatUpload.ts'
+import { noteCubeStep } from './cubeSteps.ts'
 import {
   CUBE_DOWNSAMPLE_MAX_BINDINGS,
   CUBE_DOWNSAMPLE_MAX_ENTRY,
@@ -221,6 +222,7 @@ function reduce(device: GPUDevice, measure: Measure, size: number) {
   out.destroy()
   measure.reduced = true
   measure.ring = ring
+  noteCubeStep(device)
 }
 
 /** The measure of `cube` on `device`, none before it is asked. */
