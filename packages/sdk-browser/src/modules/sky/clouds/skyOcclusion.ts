@@ -5,7 +5,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
-import { cloudShadowStages } from './shadow.ts'
+import { cloudShadowStage } from './shadow.ts'
 import { CLOUD_SHADOW_FORMAT } from './shadowLayout.ts'
 import {
   SKY_OCCLUSION_FILTER_BINDING as F,
@@ -35,7 +35,7 @@ const skyOcclusionFilterEntries = (): GPUBindGroupLayoutEntry[] => [
 ]
 
 /** The filter's layout and pipeline, compiled now, off the frame, as the shadow maps' own are
- *  (`cloudShadowStages`: asked before the session's first image, swapped in after it, `gate` told
+ *  (`cloudShadowStage`: asked before the session's first image, swapped in after it, `gate` told
  *  at its landing); `failed` hears a failure to compile. */
 export function createSkyOcclusionPasses(
   device: GPUDevice,
@@ -43,7 +43,10 @@ export function createSkyOcclusionPasses(
   gate: LandingGate,
 ) {
   const filter = device.createBindGroupLayout({ entries: skyOcclusionFilterEntries() })
-  const pipeline = cloudShadowStages(device, failed, gate)(
+  const pipeline = cloudShadowStage(
+    device,
+    failed,
+    gate,
     [filter],
     SKY_OCCLUSION_FILTER_PROGRAM,
     SKY_OCCLUSION_FILTER_ENTRY,
