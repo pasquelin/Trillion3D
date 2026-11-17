@@ -131,19 +131,26 @@ test('of two joins of one list on their way, the first that ends leaves the othe
 // After the first image a graph that joins holds no frame: the set in place draws until every
 // reader's programs over the new one landed — the raster made over it asks none then —, a page's
 // read waits for it, its landing draws a view at rest again, and the raster over the set replaced
-// is retired with the image that may still bind it.
+// is retired with the image that may still bind it. The set swapped in holds the programs worn alone
+// (`liveGraphRasters`): a surface that wore a graph before draws the same program after, by the same
+// id — the modules choose a row's program by it (`maskGraphWgsl.ts`) —, one no surface wears left out.
 test('a graph that joins after the first image is swapped in, no frame held, the view drawn again once, the old set let go', async () => {
   const armedRt = armed(),
     { rt, device, destroyed } = armedRt
   // The rebuild is said (`material-graph-rasters-late`).
   Object.assign(rt.diag, { engineDiagnostic() {} })
   const scene = census([5])
+  const worn = { graph: cutOut(8) },
+    gone = { graph: cutOut(12) }
+  scene.surfaces.push(worn)
   Object.assign(rt.vis, {
     shadeCensus: scene,
     shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(8) }]),
+    rasters: graphRastersOf([worn, gone]),
     visBindGroupLayout: {},
   })
+  // The program each surface wears before the swap, by its id.
+  const wornBefore = scene.surfaces.map((surface) => graphRastersOf([surface]).pixelPrograms[0])
   Object.assign(rt.gpu, { allocatedSize: [8, 8] })
   Object.assign(rt.layout, { rasterCapacity: 64 })
   const before = rt.vis.rasters
@@ -170,9 +177,31 @@ test('a graph that joins after the first image is swapped in, no frame held, the
   assert.equal(rt.vis.rasterRebuild, undefined)
   assert.deepEqual(
     rt.vis.rasters.pixelPrograms,
-    graphRastersOf([{ graph: fresh }], before).pixelPrograms,
-    'swapped in',
+    graphRastersOf([worn, { graph: fresh }]).pixelPrograms,
+    'swapped in: the programs worn alone, the one no surface wears left out',
   )
+  const [goneProgram] = graphRastersOf([gone]).pixelPrograms
+  assert.ok(before.pixelPrograms.some(({ key }) => key === goneProgram.key), 'held before')
+  assert.ok(
+    rt.vis.rasters.pixelPrograms.every(({ key }) => key !== goneProgram.key),
+    'and left out after',
+  )
+  assert.equal(wornBefore.length, 1)
+  wornBefore.forEach((program, at) => {
+    const surface = scene.surfaces[at]
+    assert.equal(
+      graphRastersOf([surface]).pixelPrograms[0].key,
+      program.key,
+      'a surface that wore a graph before keeps its program’s id',
+    )
+    const drawn = rt.vis.rasters.pixelPrograms.find(({ key }) => key === program.key)
+    assert.ok(drawn, 'the set swapped in holds it')
+    assert.deepEqual(
+      drawn,
+      before.pixelPrograms.find(({ key }) => key === program.key),
+      'and draws the same program after the swap as before',
+    )
+  })
   assert.equal(rt.vis.rastersAside, undefined)
   assert.equal(holdWebgpuFrame(rt, device), false, 'its landing draws the view again')
   drawFinalImage(rt, device)
