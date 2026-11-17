@@ -327,14 +327,11 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 
 (`flickerMeasureWgsl.ts`.) First stage of the shading rejection, on its grid, run where the level
 rejects by it (or an analysis view is shown); writes the flicker history (two textures taking turns),
-passes error and count on. As the reference keeps it, the gradient the history keeps fades by a
-twentieth over every image without a flicker and is dropped at one, so a swing back meets the last
-swing however many images lie between, at any frame rate; a moving texel keeps it too, and drops
-only the totals it held. A lone step — a shadow crossing a still road — counts one flicker, which
-the count's fade-in over the flicker period leaves without error. A still quad (`standsStill`) is
-measured on the images alone: the image as composed against the last image's luma, which its
-flicker history keeps there, its gradient how far each lies past the other's 3 × 3 box, no luma
-modification taken off; its count settles it where it recurs (see "The shading rejection").
+passes error and count on. A flicker is a swing back within the flicker period: the gradient the
+history keeps is carried over one image without a swing where the period, rounded to whole images,
+holds two, and dropped else (its eight bits mark it, the gradient held to ±63/127), so a step held
+past the period — a shadow leaving a still road, a lamp switched — counts none and widens no clamp,
+where the reference carries the gradient of the change before it until it fades.
 
 ## The shading rejection
 
@@ -367,8 +364,7 @@ it, the lift would be whole and the update would keep the band past its box unti
 shadow printed where a block stood. As it stands, the history keeps its lift where the image spans
 it: its value in the image's filtered 3 × 3 box (an edge or a line shifted by a texel), within the
 flicker error's spread, or where the thin geometry relaxes the box toward it. The flicker measure
-holds its own luma pair the same way off a still quad, so it counts no swing two texels wide or less
-there: a still line
+holds its own luma pair the same way, so it counts no swing two texels wide or less: a still line
 under a render texel is, on each image whose jitter misses it in every texel around, darker in the
 history than every input texel there, as a band that left is — the two are one in an image. They
 differ in time: a band leaves on an image where something moved; the line comes back within the
@@ -401,32 +397,11 @@ history past the line's reach; a change of the light leaves the wall's history t
 before. A still line seen at some phase of each cycle keeps its lift on every image; a band that
 leaves a still floor is cut the image it leaves, as before. It costs a 4-byte load a render texel
 (the texel's last word), a few operations in the three passes, nothing stored more, and in a tile of
-the rejection that holds a settled texel one exchange of the history's boxes. Left: a
+the rejection that holds a settled texel one exchange of the history's boxes. Left: a line
+of texture under a render texel while something moves elsewhere (no depth tells it from a band), a
 band of shading over a still line's own texels, and a still line that leaves on an image whose
 jitter misses it, unseen by the parallax test, kept where it stood for the images its witness had
 left (`stillWitness.test.ts`, `witnessedLine.test.ts`).
-
-Detail under a render texel that is no ridge of the depth — a perforated cladding's dots or holes, a
-glazing's lines, a gap of sky between two towers — is told from a band that left by coming back. At
-a still quad the flicker measure compares the image with the last image, each past the other's
-3 × 3 box: the images the jitter meets the detail at are past every value the neighbourhood showed at
-those that missed it, and back — a swing either way, of the images alone. Measured against the
-history instead, the swing hid where it was needed: a history the band's law cut every image no
-longer lay past the image's box, and the quad never settled. The replay of the rejection on the
-flicker history's own luma, which the update's kernel never spreads, keeps one sign there and
-counts none. A still quad whose count holds two flickers, a swing and its return (`swingsRecur`,
-`RECURRENT_SWINGS`), is settled as a witnessed one, where the level rejects by the flicker. A band
-moving under two texels an image lies within the last image's box and swings none; a faster one
-swings where it leaves, under two once faded; a broad change is cut by the 5 × 5 box as before.
-What crosses a still quad back and forth past the box — a narrow highlight or shadow passing it
-again within a few images — is held as the jitter's detail is, for up to the history's samples,
-as the reference's flicker error holds it. The swings are counted image by image, so the settling
-holds at any frame rate, where the flicker error's fade-in, over a period in time, arms almost never
-under thirty images a second; and it reads no luma modification, the layers over a still quad
-standing in both. It costs, a still quad where the measure runs, one bilinear tap fewer (the flicker
-luma is not read there) and a few operations; no exchange, target or pass more
-(`stillDots.test.ts`). Left: the levels whose rejection does not take the flicker (`low`,
-`medium`).
 
 The validity's drop is the clamp's measure too, the 3 × 3 least of the lift's medians; but where the
 update holds a history whole to its box — its lift none —, a texel around it that restarts gives it
@@ -561,10 +536,8 @@ average at a ratio of 1.76 (`historyKernel.test.ts`). So it reaches those four s
 Where it showed: `taa-validity` holds the resurrected frame's validity from the first image a pixel
 is resurrected (white at once where that frame was whole), and `taa-rejection` the resurrected
 frame's rejection there. The views 4 to 9 (`taa-flicker` to `taa-material-history`) run the
-level's analysis on its grid, the flicker measure with it (`workOf`): they show what the grid of
-2 × 2 decides for the page's own image, its history kept. The thin geometry's view (`taa-thin`)
-alone runs the detection, on the render texels (the step 1), its history started again at the
-swap. `taa-flicker` shows in blue whether a quad stands still (a half) and is settled (whole).
+analysis on the render texels (the step 1) and restart the history: they never show what the grid
+of 2 × 2 decides for the page's own image.
 
 ## What the update's views show
 
