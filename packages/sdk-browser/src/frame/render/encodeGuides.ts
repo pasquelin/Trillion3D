@@ -53,7 +53,8 @@ function madeAhead(rt: WebgpuPagesRuntime) {
  *  every guide is hidden (`frameFamilies` waits for it once one is shown), and its pipeline started
  *  once it arrived, before a camera or a show draws one (`createGuidePrograms`; a world that holds
  *  none fetches none) — made as the code lands where it was asked before it had (`madeAhead`) —;
- *  asked once one is shown, the frames held where it has not landed — the last resort. None, and
+ *  once one is shown, asked for the session's first image, which waits for it, and after it swapped
+ *  in by the image that draws it, no frame held (`WebgpuGuidePass.askShown`). None, and
  *  nothing fetched, while the guides module is off (`guidesGate`). A growth of its buffers the
  *  memory budget refuses is said by name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -62,7 +63,9 @@ export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides ??= families.guides
     .get()
-    ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
+    ?.createWebgpuGuidePass(device, rt.run.gate, (reason) =>
+      context.onContentRefused?.('guides', reason),
+    )
   if (!gpu.guides && !awaitingCode.has(rt)) {
     awaitingCode.add(rt)
     families.guides.waitArrival(rt, madeAhead)

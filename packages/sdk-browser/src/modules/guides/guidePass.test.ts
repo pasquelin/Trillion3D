@@ -17,10 +17,20 @@ import {
   guidesShown,
 } from '../../frame/render/encodeGuides.ts'
 import { families } from '../../session/host/families.ts'
-import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+
+/** A gate no landing is heard by: these images are drawn before the session's first. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 // The guides' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.guides.load()
@@ -65,7 +75,7 @@ test('guides draw over the display target, depth read and never written', async 
   const { device, encoder, renderPipelines, buffers, bindGroups, passDescriptors, draws } =
     recorder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   assert.equal(
     pipelinesCompiling(device),
     false,
@@ -98,11 +108,32 @@ test('guides draw over the display target, depth read and never written', async 
   assert.equal([...again.entries][1]?.resource, resized, 'a resized depth is bound anew')
 })
 
+test("a guide shown after the session's first image holds no frame while its program compiles: the image drawn without it, a page's read waiting for it, its landing drawing the view again", async () => {
+  const { device, encoder } = recorder()
+  noteFirstImage(device)
+  const told: number[] = []
+  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(device, gate)
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
+  pass.askShown()
+  const encode = () =>
+    pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
+  assert.equal(encode(), false, 'compiling: the image drawn without the guides')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  const read = swapsSettled(device)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  assert.equal(encode(), true, 'drawn with it')
+  assert.equal(told.length, 1, 'a compiled program is only read')
+})
+
 test('the foreground draws over everything after the scene’s guides, in a depth of its own', async () => {
   const { device, encoder, renderPipelines, passDescriptors, draws, textures, destroyed } =
     recorder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   const front = object.mesh(geometry.box(1, 1, 1))
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.add(front, { faces: true, foreground: true })
@@ -141,7 +172,7 @@ test('the foreground draws over everything after the scene’s guides, in a dept
 test('outgrown instances live until the frame is submitted: the image encoded names them', async () => {
   const { device, encoder, buffers, destroyed } = recorder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
   const draw = () =>
     pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0])
