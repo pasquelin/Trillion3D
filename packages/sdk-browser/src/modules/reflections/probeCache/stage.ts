@@ -9,6 +9,7 @@ import {
   REFLECTION_TRACE_BINDINGS,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { probeCacheKernels } from './kernels.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   PROBE_CACHE_BINDINGS,
   PROBE_CACHE_PROBES,
@@ -59,7 +60,8 @@ const stageOver = (held: Bound): ProbeCacheStage => ({
 /**
  * THE REFLECTIONS' PROBE CACHE of this image (`reflectionProbeCache`, `../../../lighting/reflections/probeCache/wgsl.ts`): its two kernels over the world's cache, none while the
  * setting is off, the view is not the main one's, the view probes made no cache this image or the program is still compiling — the rays then go their
- * whole length.
+ * whole length. The program is swapped in (`programSwapped`): the session's first image waits for it, an image after it draws without it while a page's
+ * read waits for it (`swapsSettled`), and its landing draws the view again, a still one too.
  */
 export function probeCacheStage(
   rt: WebgpuPagesRuntime,
@@ -74,7 +76,7 @@ export function probeCacheStage(
   const params = screen?.indirect && screen.resources.params
   if (!probes || !cache || !params) return undefined
   const kernels = probeCacheKernels(reflection.device, cache.light)
-  if (!kernels.ready) return undefined
+  if (!programSwapped(reflection.device, kernels.programs, rt.run.gate)) return undefined
   const { grids, device } = reflection
   const who = reflection.trace
   let held = bound.get(who)
