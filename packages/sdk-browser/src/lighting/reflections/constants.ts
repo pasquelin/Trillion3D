@@ -66,6 +66,11 @@ export const REFLECTION_CONSTANTS = {
   REFLECTION_STEP_DITHER_CONE: HALF_PI / 128,
   /** The least angle of the cone of a ray, whatever its lobe's sampling density says. */
   REFLECTION_MIN_CONE: 0.00001,
+  /** The share of their distance apart by which two neighbouring hits through the scene's triangles may stand off each other's plane and
+   *  still show one surface (`reflectionOneSurface`, `../../modules/reflections/trace/ownRaysWgsl.ts`): the sine of about 14.5°. Two hits on a
+   *  surface whose normal turns by α between them stand off by sin(α / 2) of their distance apart where they lie alike about the turn — a
+   *  curve's, or a crease's —, by up to sin α where one lies at a crease's edge: one surface under a turn of 14.5° to 29°, two past it. */
+  REFLECTION_ONE_SURFACE: 0.25,
 } as const
 
 /** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`, `viewWrite.ts`),
@@ -75,8 +80,9 @@ export const REFLECTION_CONSTANTS = {
  *  averaged over every turn as often as the setting asks. */
 export const REFLECTION_NOISE_TURNS = 8
 
-/** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`), one past WebGPU's guarantee. */
-export const REFLECTION_COUNTED_STORAGE = 9
+/** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`): WebGPU's guarantee, the rays sent whole
+ *  to the scene's triangles being listed by the ray generation, not by it. */
+export const REFLECTION_COUNTED_STORAGE = 8
 
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
@@ -90,7 +96,8 @@ export const REFLECTION_COUNTS = {
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
    *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
    *  in place of its ray's light; and this image's triangles stage runs (the opaque layer's flags alone): a ray whose lobe they show sharp
-   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`). */
+   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`), and the pixels of a block on an outline of
+   *  what it shows cast their own (`../../modules/reflections/trace/ownRaysWgsl.ts`). */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,

@@ -22,6 +22,7 @@ import {
 import { REFLECTING_PIXEL_WGSL, REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
 import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
+import { RESOLVE_OWN_RAY_WGSL } from './resolveOwnWgsl.ts'
 
 /** The fresh grid as the kernels after the trace read it, a texel a block's ray (`freshPack`): the resolve's, and the accumulation's where a
  *  history restarts (`temporalRaysSpread`). */
@@ -112,11 +113,10 @@ fn reflectionReuseWeight(P:vec3f,N:vec3f,V:vec3f,f:ReflectionFrame,widths:vec2f,
 )
 
 /**
- * THE RESOLVE of a surface (`resolveSurface`), a thread a pixel of a resolve tile (`tiles.ts`): every
- * pixel whose
- * lobe traces resolves its own reflection from the rays around it, into the resolved pixels the
- * accumulation and the last pass read (`resolvedOut`), the hit's distance beside it.
+ * THE RESOLVE of a surface (`resolveSurface`), a thread a pixel of a resolve tile (`tiles.ts`): every pixel whose lobe traces resolves its
+ * own reflection from the rays around it, into the resolved pixels the accumulation and the last pass read (`resolvedOut`), the hit's distance beside it.
  *
+ * - OWN RAY (`resolveOwnWgsl.ts`): a pixel that cast its own ray this image takes it alone, as a pixel of a block of one: nothing below is read.
  * - CENTRE (2 × 2): the four grid texels whose blocks surround the pixel, each whose picked pixel
  *   traced weighed by how near that pixel lies, (b − |dx|)(b − |dy|) for blocks of `b` pixels a side,
  *   normalised; the hit and the ray of the nearest stand for the centre. The jitter pixel of its block reads its own
@@ -180,10 +180,13 @@ fn resolveCentreWeight(centred:bool,centreTexel:vec2i,N:vec3f,V:vec3f,frame:Refl
  let ray=reflectionRayAt(centreTexel);
  return max(reflectionRayWeight(N,V,frame,widths,ray.xyz,reflectionPdfOfCone(ray.w)),1e-3);
 }
+${RESOLVE_OWN_RAY_WGSL}
 fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let flags=surfaceFlagsAt(coord);
  if(!surfaceReflects(flags)){return vec4u(0u);}
  if(!reflectionPixelTraces(coord,flags)){return vec4u(0u);}
+ let ownRay=resolveOwnRay(coord);
+ if(freshValid(ownRay.xy)){return ownRay;}
  let top=surfaceTopAt(coord,flags);
  let alpha=lobeAlpha(top.w);
  let size=vec2i(reflectionGridSize());
