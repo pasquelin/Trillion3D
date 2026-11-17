@@ -119,10 +119,10 @@ fn reflectionReuseWeight(P:vec3f,N:vec3f,V:vec3f,f:ReflectionFrame,widths:vec2f,
  * - OWN RAY (`resolveOwnWgsl.ts`): a pixel that cast its own ray this image takes it alone, as a pixel of a block of one: nothing below is read.
  * - CENTRE (2 × 2): the four grid texels whose blocks surround the pixel, each whose picked pixel
  *   traced weighed by how near that pixel lies, (b − |dx|)(b − |dy|) for blocks of `b` pixels a side,
- *   normalised; the hit and the ray of the nearest stand for the centre. The jitter pixel of its block reads its own
+ *   normalised; the hit and the ray of the nearest stand for the centre. The pixel its block's ray is cast from (`reflectionPickedPixel`) reads its own
  *   ray whole — every pixel's, of a block of one, which reads that texel alone —; the others reconstruct it from their
  *   neighbours' (the temporal accumulation's reconstructed samples, `temporalWgsl.ts`).
- *   CENTRE (2 × 1, the checkerboard): the jitter pixel of its block still reads its own texel whole; the others take a
+ *   CENTRE (2 × 1, the checkerboard): the pixel its block's ray is cast from still reads its own texel whole; the others take a
  *   quarter of each of four texels, their own, the one beside it on the side of their column (left at an even column,
  *   right at an odd one), the one above and the one below, whose picked pixels lie one pixel from them.
  * - RECONSTRUCTION, past a mirror — a lobe rougher than `REFLECTION_MIRROR_ROUGHNESS`, whose radius, the blocks' mean
