@@ -21,8 +21,9 @@ interface Consumer<K = unknown> {
   made: WeakMap<SceneMaskPrograms, K>
   used: boolean
   idle: number
-  /** The kernels the pass last had ready, and their set: it runs on them while the held set's kernels compile (the layouts do not depend on the programs). */
-  lastReady: { programs: SceneMaskPrograms; kernel: K } | undefined
+  /** The kernels the pass last had ready, and their set: it runs on them while the held set's kernels compile (the layouts do not depend on the programs). Handed
+   *  back as they are (`HeldKernel`), whether they are ready written at each hand. */
+  lastReady: { programs: SceneMaskPrograms; kernel: K; ready: boolean } | undefined
   /** The group of passes that must run on one set (`use`), none for a pass that stands alone. */
   group: string | undefined
   /** The sets whose kernels this pass failed to compile: dropped with the pass. */
@@ -35,10 +36,12 @@ interface Consumer<K = unknown> {
  *  it (`isSwapped`). */
 export type HeldReady<K> = (kernel: K, gate: LandingGate) => boolean
 
-/** The kernels of a pass for a set of programs, and that set: what the pass keys its own history on. */
+/** The kernels of a pass for a set of programs, and that set: what the pass keys its own history on; and whether they are
+ *  ready as `use` hands them (`HeldReady`, asked once): a pass runs on them only then. */
 export interface HeldKernel<K> {
   readonly kernel: K
   readonly programs: SceneMaskPrograms
+  readonly ready: boolean
 }
 
 /** Whether the compile of a kernel (or a stage) that compiles off the frame is still in flight, neither finished nor refused. */
@@ -68,6 +71,15 @@ export const REFLECTION_HIT_GROUP = 'reflection hits'
 /** What a pass that says nothing of its compile is taken as while its kernels are not ready
  *  (`use`): compiling. One function for every call. */
 const compiling = () => true
+
+/** `consumer`'s kernels `kernel` over `programs`, ready as `use` hands them: its last ready ones, kept the same object while
+ *  they are. */
+function lastReadyOf<K>(consumer: Consumer<K>, programs: SceneMaskPrograms, kernel: K) {
+  const last = consumer.lastReady
+  if (last?.programs === programs && last.kernel === kernel) last.ready = true
+  else consumer.lastReady = { programs, kernel, ready: true }
+  return consumer.lastReady!
+}
 
 /** The gate of a hold not settled yet (`settle`): told nothing. */
 const UNSETTLED: LandingGate = { resourcesChanged() {} }
@@ -279,17 +291,15 @@ export function createMaskHold() {
       const set = decided.has(group) ? decided.get(group) : decideGroup(group, programs)
       const common = set && (readyOver(consumer as Consumer, set, false) as K | undefined)
       if (set === undefined || common === undefined) return undefined
-      if (consumer.lastReady?.programs !== set || consumer.lastReady.kernel !== common)
-        consumer.lastReady = { programs: set, kernel: common }
-      return consumer.lastReady
+      return lastReadyOf(consumer, set, common)
     }
+    if (ready(kernel, gate)) return lastReadyOf(consumer, programs, kernel)
     const last = consumer.lastReady
-    if (ready(kernel, gate)) {
-      if (last?.programs !== programs || last.kernel !== kernel)
-        consumer.lastReady = { programs, kernel }
-      return consumer.lastReady!
-    }
-    return last ?? { kernel, programs }
+    if (!last) return { kernel, programs, ready: false }
+    // Ready when they were last handed, maybe under another test (a view whose stages differ under the same key): asked
+    // again, once, where they are not the kernels just found not ready.
+    last.ready = last.kernel !== kernel && ready(last.kernel, gate)
+    return last
   }
   return {
     /**
