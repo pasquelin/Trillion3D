@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, stageOver } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { TILE_CLASSIFICATION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createPassGroup } from './passGroup.ts'
@@ -17,14 +17,16 @@ function classificationParts(device: GPUDevice, failed: (error: unknown) => void
       computeBufferEntry(3, 'storage'),
     ],
   })
-  const stage = askedComputeStage(
+  // Made with the deferred lighting, at prepare, before the session's first image, which waits for
+  // it: asked, the frames held on it. No stand-in: without its lists the lit passes draw nothing.
+  const stage = stageOver(
     device,
     [layout],
     CLASSIFY_WGSL,
     'classifyMain',
     TILE_CLASSIFICATION_PASS,
-    failed,
-  )
+  ).ask()
+  stage.prepare().catch(failed)
   const group = createPassGroup(device, layout)
   const draws = device.createBuffer({
     label: 'Trillion3D tile draws',
