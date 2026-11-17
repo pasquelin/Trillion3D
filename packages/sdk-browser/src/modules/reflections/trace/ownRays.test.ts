@@ -267,3 +267,30 @@ test('an image casts own rays where the opaque blocks are larger than a pixel an
   assert.equal(ownRaysRun([1, 1], [1, 1]), false, 'a ray a pixel already')
   assert.equal(ownRaysRun([2, 2], [1, 1]), false, 'a finer front layer’s grid')
 })
+
+/** Whether the block of a grid texel whose depth word is `depth` and whose distance word is `distance` holds its pixels' own rays. */
+const holdsOwnRays = (depth: number, distance: number) =>
+  shaderRun<{ reflectionBlockOwnRays: (g: number[]) => boolean }>(
+    wgslModule(REFLECTION_SURFACES_WGSL),
+    ['reflectionBlockOwnRays'],
+    {
+      surfaceRaysRead: undefined,
+      textureLoad: (_: unknown, _g: number[], layer: number) => [
+        layer === 3 ? distance : depth,
+        0,
+        0,
+        0,
+      ],
+    },
+  ).reflectionBlockOwnRays([1, 2])
+
+// Mutant: the mark read without this image's whole bit — a texel that casts no ray this image, or one the screen marches, keeps in its
+// distance layer the word an earlier image left there, and its pixels would read rays of that image.
+test('a block holds its pixels’ own rays where its ray went whole this image and its distance word says so: a mark an earlier image left is not read', () => {
+  const DEPTH = 0x3e800000
+  const OWN = 0xfffffffd
+  assert.equal(holdsOwnRays(DEPTH | 1, OWN), true)
+  assert.equal(holdsOwnRays(DEPTH | 1, 0), false, 'whole, its other pixels blended')
+  assert.equal(holdsOwnRays(DEPTH, OWN), false, 'the screen marches it: an earlier image’s mark')
+  assert.equal(holdsOwnRays(0xbf800000, OWN), false, 'no ray this image')
+})
