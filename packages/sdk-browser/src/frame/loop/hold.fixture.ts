@@ -168,6 +168,9 @@ export function settledRt() {
     },
     // A session without traces: a drawn frame says nothing (`traceDrawnFrame`).
     diag: { traceEnabled: false },
+    // A session open: what is made off the frame checks it was not closed meanwhile
+    // (`rt.signal.throwIfAborted()`, `../prepare/lateGraphs.ts`).
+    signal: new AbortController().signal,
   }
   return rt as unknown as WebgpuPagesRuntime & typeof rt
 }
