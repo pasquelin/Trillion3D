@@ -2,6 +2,7 @@
 // another engine deleted. The plan over a repository is in `rename-own-names-plan.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
