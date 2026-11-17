@@ -1,5 +1,5 @@
 // The sorted translucency is a module, on by default, a switch over the project switch
-// `oitSortedPixels`: a world that says nothing draws as it always did — the switch off by default,
+// `sortedTranslucentPixels`: a world that says nothing draws as it always did — the switch off by default,
 // the code never fetched —, and the switch, as every layer resolves it, still decides while the
 // module runs. Off, no layer is sorted — the blend programs built without the stage that collects,
 // the row wanting no image, so its code is never asked —; the stop gives back what the session holds
@@ -149,7 +149,7 @@ test('a session opened after the stop, its switch on, is told so, asks no code a
 })
 
 test('the module on, the switch off — its default, a world that says nothing: no code asked, nothing sorted nor held, as before the module', async (t) => {
-  const world = sortedWorld(t, { oitSortedPixels: false })
+  const world = sortedWorld(t, { sortedTranslucentPixels: false })
   const session = world.open()
   assert.equal(world.gate.drawn, true, 'the module runs')
   world.served.open()

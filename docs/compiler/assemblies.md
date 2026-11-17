@@ -1,7 +1,7 @@
 # Assemblies
 
 An assembly is one mesh made of other meshes (parts) placed by nodes; far levels merge the copies into
-one surface. Built only if allowed (`allowAssemblies`, `false` by default; cache key unchanged
+one surface. Built only if allowed (`allowMeshAssemblies`, `false` by default; cache key unchanged
 without it). The import report counts meshes left unbuilt (`assembly-not-built`) and node groups
 left out of the upper levels (`assembly-group-not-merged`).
 
@@ -49,14 +49,14 @@ Allow it per scene, mesh or object, like any mesh build setting:
 ```json
 {
   "meshBuild": {
-    "objects": [{ "match": { "node": { "regex": "^Facade" } }, "allowAssemblies": true }]
+    "objects": [{ "match": { "node": { "regex": "^Facade" } }, "allowMeshAssemblies": true }]
   }
 }
 ```
 
-or on the command line `trillion3d-compile '--mesh-build={"allowAssemblies":true}' …`, from Node
-`prepare(source, cache, 'slice', budget, { resourceBaseUrl, meshBuild: { allowAssemblies: true } })`,
-or on the mesh itself, `"extras": { "allowAssemblies": true, "assembly": { … } }`.
+or on the command line `trillion3d-compile '--mesh-build={"allowMeshAssemblies":true}' …`, from Node
+`prepare(source, cache, 'slice', budget, { resourceBaseUrl, meshBuild: { allowMeshAssemblies: true } })`,
+or on the mesh itself, `"extras": { "allowMeshAssemblies": true, "assembly": { … } }`.
 
 Build: each part once. Each node becomes a scene node under every node placing the assembly's
 mesh, drawing the part at the node's transform. Upper levels: the mesh's own triangles are

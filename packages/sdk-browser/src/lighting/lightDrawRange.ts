@@ -4,7 +4,7 @@
  *
  *   (min(0.02, lightMinScreenRadius / W) * factor * d)^2 < 1
  *
- * and, if it names a `maxDrawDistance` above 0, while `d < maxDrawDistance * lightMaxDrawDistanceScale`, `d` the distance from the
+ * and, if it names a `maxDrawDistance` above 0, while `d < maxDrawDistance * lightCutoffDistanceScale`, `d` the distance from the
  * eye to the centre of the light's bounding sphere, `W` its radius. The share and the greatest distance are the store's draw lanes (`SceneLightStore.draw`);
  * `factor` is the view's: its horizontal field of view in degrees over 90 where the setting `lightDrawRangeFollowsFieldOfView` is on,
  * else 1. An orthographic view draws every light, and so does any view a directional light.

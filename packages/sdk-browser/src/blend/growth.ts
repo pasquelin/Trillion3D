@@ -41,7 +41,10 @@ import {
   coversTranslucentShadow,
   translucentShadowOf,
 } from './pipelines.ts'
-import { contactShadowsOf, translucentLightVolumeOf } from '../materials/surface/blendLightSource.ts'
+import {
+  contactShadowsOf,
+  translucentLightVolumeOf,
+} from '../materials/surface/blendLightSource.ts'
 import { readThinWaterSetting } from '../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
@@ -154,7 +157,7 @@ export function followBlendGraphs(rt: WebgpuPagesRuntime, surfaces: ReadonlySet<
 
 /**
  * Keeps the programs in step with the world, at an image's entry: a water exclusion volume that appears or goes while the session runs, or the switch
- * `translucentObjectShadows` or `oitSortedPixels` turned on or off, asks the programs built again over the items the session holds (`buildGranted`), off the
+ * `translucentObjectShadows` or `sortedTranslucentPixels` turned on or off, asks the programs built again over the items the session holds (`buildGranted`), off the
  * frame, the transmissive stages it holds kept, the programs in place drawing meanwhile (no frame is held: the layers sorted by a switch turned off are drawn
  * blended at once, `oitAsked`). A change of either switch builds the group layouts again with them (the read's bindings are in the layouts of the programs that
  * read, their form following the sorting's), and the groups are listed again (`voidStaleBlendGroups`). They land only if nothing replaced the programs meanwhile (a feedback variant, a grant,

@@ -1,14 +1,14 @@
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import type { SkyLightFogUse } from '../../lighting/fog/viewBlock.ts'
-import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../post/exposure/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { effectiveSkyLightColor, skyLightReady, skyLightStateOf } from './skyLightState.ts'
 import { skyShown } from '../../modules/sky/read/engine.ts'
 
 /** The number the real-time capture is written multiplied by: the cached lighting's pre-exposure, one for
- *  every image and every view (`cachedLightingPreExposureOf`). */
-export const capturePreExposure = cachedLightingPreExposureOf
+ *  every image and every view (`storedLightExposureOf`). */
+export const capturePreExposure = storedLightExposureOf
 
 /** The sky light as the fog reads it this image: what the view block carries (`SkyLightFogUse`)
  *  and the cube of the ready layer, which the programs that lay the fog read through the place of

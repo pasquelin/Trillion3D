@@ -133,8 +133,8 @@ export interface HairFrameInputs {
   readonly raster?: HairRasterSettings
   /** The coverage from which a pixel writes the marked depth (`hairMarkedDepthCoverageThreshold`), none while the strands render none (`hairRenderMarkedDepth`). */
   readonly markedDepthCoverage?: number
-  /** The curve raster pipeline's settings (`renderCurve` with `renderCurveSwRaster`, `renderCurveRasterNumBinners`, `renderCurveRasterNumRasterizers`, `renderCurveRasterMinCoverage`), none while it is off. */
-  readonly renderCurve?: {
+  /** The curve raster pipeline's settings (`curveDrawing` with `curveDrawingSoftwareRaster`, `curveDrawingBinnerCount`, `curveDrawingRasterizerCount`, `curveDrawingMinCoverage`), none while it is off. */
+  readonly curveDrawing?: {
     readonly binners: number
     readonly rasterizers: number
     readonly minCoverage: number

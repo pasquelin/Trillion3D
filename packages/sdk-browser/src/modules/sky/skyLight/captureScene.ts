@@ -43,7 +43,7 @@ export interface SceneCaptureHost {
 function skyLightCaptureOverrides(part: SkyLightPart): ViewOverrides {
   const { light, quality } = part
   const emissiveOnly = light.captureEmissiveOnly
-  const scale = quality.skyLightCaptureLodDistanceScale
+  const scale = quality.skyLightCaptureDetailDistanceScale
   return {
     skyLighting: false,
     lighting: !emissiveOnly,

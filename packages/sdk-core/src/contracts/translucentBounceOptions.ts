@@ -35,7 +35,12 @@ import {
 
 /** The formats of the cones' light and of the ambient volume (0 1 2):
  *  `r11g11b10` the 11-11-10 floats, `rgba16` half floats (more precision, on purpose), `rgba32` single floats. */
-const TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16', 'rgba32'] as const
+const TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS = [
+  'global',
+  'r11g11b10',
+  'rgba16',
+  'rgba32',
+] as const
 
 /** The volume's settings by field, each with its default:
  *  `translucentBounce`, on — the volume is made at all; off, a surface reads the sky light's irradiance alone;
@@ -57,7 +62,7 @@ const TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS = ['global', 'r11g11b10', 'rgba16
  *  `translucentBounceProbeCacheProbeAtlasResolutionInProbes`, 128 — the probes along a side of the atlas of the maps, 1 to 255, which sets the pool;
  *  `translucentBounceProbeCacheReprojectionRadiusScale`, 10 — the multiple of a probe's nearest ray start that the sphere its map is read through is as wide as;
  *  `translucentBounceLightingDataFormat`, `rgba16` — the format of the cones' light and of the ambient volume the surfaces read
- *  (`TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS`; `global` follows the shared `lightingDataFormat`; the directional volume is always half floats): the half floats keep more precision than the
+ *  (`TRANSLUCENT_BOUNCE_LIGHTING_DATA_FORMATS`; `global` follows the shared `lightDataPacking`; the directional volume is always half floats): the half floats keep more precision than the
  *  11-11-10 floats (`r11g11b10`), on purpose; a device without the storage textures of the 11-11-10 format keeps half floats;
  *  `translucentBounceGridPixelSize`, 32 — pixels, the side of a cell across the image (the largest power of two within it is used);
  *  `translucentBounceGridDistributionLogZScale`, 1 — per metre, the depth slices' logarithm's scale;
@@ -90,7 +95,7 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     translucentBounceHardwareRayTracing: gatedFlag(
       'translucentBounceHardwareRayTracing',
       true,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Whether the cells read a probe cache for the light the march leaves; true by default.
      *  @defaultValue true */
@@ -156,7 +161,7 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
       10,
     ),
     /** One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows
-     *  lightingDataFormat). Takes one of 'global', 'r11g11b10', 'rgba16', 'rgba32'. @defaultValue
+     *  lightDataPacking). Takes one of 'global', 'r11g11b10', 'rgba16', 'rgba32'. @defaultValue
      *  "rgba16" */
     translucentBounceLightingDataFormat: choice(
       'translucentBounceLightingDataFormat',
@@ -209,7 +214,11 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     translucentBounceSpatialFilter: flag('translucentBounceSpatialFilter', true),
     /** Cells either side of the filter centre, a whole number from 1; 3 by default (a 7 tap
      *  filter). Takes a whole number of at least 1. @defaultValue 3 */
-    translucentBounceSpatialFilterSampleCount: count('translucentBounceSpatialFilterSampleCount', 3, 1),
+    translucentBounceSpatialFilterSampleCount: count(
+      'translucentBounceSpatialFilterSampleCount',
+      3,
+      1,
+    ),
     /** Cells, from 0.1; 5 by default. Takes a number of at least 0.1. @defaultValue 5 */
     translucentBounceSpatialFilterStandardDeviation: number(
       'translucentBounceSpatialFilterStandardDeviation',
@@ -224,9 +233,17 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     translucentBounceTemporalJitter: flag('translucentBounceTemporalJitter', true),
     /** Share of the history kept each image, 0 to 1; 0.9 by default. Takes a number from 0 to 1.
      *  @defaultValue 0.9 */
-    translucentBounceTemporalHistoryWeight: number('translucentBounceTemporalHistoryWeight', 0.9, [0, 1]),
+    translucentBounceTemporalHistoryWeight: number(
+      'translucentBounceTemporalHistoryWeight',
+      0.9,
+      [0, 1],
+    ),
     /** Whole number from 1; 8 by default. Takes a whole number of at least 1. @defaultValue 8 */
-    translucentBounceTemporalMaxRayDirections: count('translucentBounceTemporalMaxRayDirections', 8, 1),
+    translucentBounceTemporalMaxRayDirections: count(
+      'translucentBounceTemporalMaxRayDirections',
+      8,
+      1,
+    ),
   }))()
 /** What each quality preset writes over the defaults: the second level (`balanced`) makes
  *  cells of 128 pixels, marches no distance field from them, filters nothing and shares the world's probes' cache; the third (`fine`) cells of

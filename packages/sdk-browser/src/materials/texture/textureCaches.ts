@@ -71,7 +71,7 @@ interface Cook {
 export function createTextureCaches(
   cache: Pick<PageCache, 'readRange'> & TextureLevelStore,
   signal?: AbortSignal,
-  /** How many times a level read that failed is tried again (`streamingNumRetries`). */
+  /** How many times a level read that failed is tried again (`streamingRetryCount`). */
   retries?: () => number,
 ) {
   const cooks: Cook[] = []

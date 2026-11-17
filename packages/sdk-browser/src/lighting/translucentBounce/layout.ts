@@ -1,5 +1,5 @@
 import type { TranslucentBounceValues } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
-import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { ceilDiv, floorLog2 } from '../../../../math/src/scalar/integers.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'

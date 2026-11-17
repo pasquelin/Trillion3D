@@ -59,8 +59,8 @@ distance `d`, is drawn while `min(0.02, lightMinScreenRadius / W) * factor * d <
 `lightMinScreenRadius` 0.03, `factor` the horizontal field of view in degrees over 90, or 1 where
 `lightDrawRangeFollowsFieldOfView` is `false` (default `true`); so a light of 1.5 m or less, or no
 range, is left out past 50 m, a larger one past `W / 0.03`. With a `maxDrawDistance` above 0
-(`SceneLight.maxDrawDistance`, metres) also while `d < maxDrawDistance * lightMaxDrawDistanceScale`
-(`lightMaxDrawDistanceScale` 1; 0 leaves out every light naming a distance); 0 is no limit.
+(`SceneLight.maxDrawDistance`, metres) also while `d < maxDrawDistance * lightCutoffDistanceScale`
+(`lightCutoffDistanceScale` 1; 0 leaves out every light naming a distance); 0 is no limit.
 Directional lights and orthographic views always draw. `lightMinScreenRadius` 0 leaves no light out
 by size.
 

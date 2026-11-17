@@ -239,7 +239,7 @@ function thinTransmission(g: CompiledGraph, call: OutputCall) {
  * number, its iris mask (the `clearCoat` output, as one minus it in the opacity) and either its distance
  * (`clearCoatRoughness`, left in the metalness) and the iris direction the `tangent` output gives in the world's
  * axes (octahedral, two values; (0, 0, -1) where it is not wired), or, where the iris has a normal of its own
- * (`irisNormal`, `uni.irisNormal`), the iris normal — the `clearCoatBottomNormal` output, in tangent space, the plane
+ * (`eyeNormal`, `uni.eyeNormal`), the iris normal — the `clearCoatBottomNormal` output, in tangent space, the plane
  * normal where it is not wired — and the caustic normal as their differences from the surface's, in octahedral
  * coordinates, the caustic's first left in the metalness and its second in the specular.
  */
@@ -267,7 +267,7 @@ function pixelModels(g: CompiledGraph, held: Held, call: OutputCall) {
     let mgMask=saturate(${call('clearCoat')});
     let mgDistance=saturate(${call('clearCoatRoughness')});
     thinOpacity=quantise8(1.0-mgMask);
-    if(uni.irisNormal==0u){
+    if(uni.eyeNormal==0u){
      let mgIris=quantise8x2(octEncode(${tangent})*0.5+0.5);
      thinOut=vec3f(subsurfaceProfileOfModel(m.model),mgIris.x,mgIris.y);
      metal=quantise8(mgDistance);
@@ -296,13 +296,13 @@ const BOTTOM_FRAME = `     var mgBottomT=tangents.T;var mgBottomB=tangents.B;
      }`
 
 /**
- * The clear coat's bottom normal (`clearCoatNormal`, `uni.clearCoatNormal`), where the graph wires one: the pixel's
+ * The clear coat's bottom normal (`coatLayerNormal`, `uni.coatLayerNormal`), where the graph wires one: the pixel's
  * normal is the coat's, the base's the `clearCoatBottomNormal` output carried to the world, as the surface buffer
  * keeps it — a difference of octahedral coordinates a quarter as large, in an 8-bit channel each.
  */
 function clearCoatBottom(g: CompiledGraph, call: OutputCall) {
   if (!g.functions.clearCoatBottomNormal) return ''
-  return `  if(mgModel==${GRAPH_SHADING_MODELS.clearCoat}&&uni.clearCoatNormal!=0u){
+  return `  if(mgModel==${GRAPH_SHADING_MODELS.clearCoat}&&uni.coatLayerNormal!=0u){
 ${BOTTOM_FRAME}
    let mgTopOct=octEncode(N);
    let mgBottom=normalize(bendNormal(coatBase,mgBottomT,mgBottomB,select(1.0,face,DOUBLE_SIDED&&HAS_VERTEX_NORMAL),${call('clearCoatBottomNormal')}));
@@ -342,7 +342,7 @@ export function shadeGraph(g: CompiledGraph, copy = PIXEL_COPY): ShadeGraph {
       : '',
     lobes: lobesHook(g, call),
     specular: g.functions.specular
-      ? `  if((page.flags&${FLAG_LIT}u)!=0u${g.functions.shadingModel ? `&&!(mgModel==${PIXEL_MODEL.eye}&&uni.irisNormal!=0u)` : ''}){flag|=specularFlag(${held.specular});}\n`
+      ? `  if((page.flags&${FLAG_LIT}u)!=0u${g.functions.shadingModel ? `&&!(mgModel==${PIXEL_MODEL.eye}&&uni.eyeNormal!=0u)` : ''}){flag|=specularFlag(${held.specular});}\n`
       : '',
     thin: thinTransmission(g, call),
     closures: writer,

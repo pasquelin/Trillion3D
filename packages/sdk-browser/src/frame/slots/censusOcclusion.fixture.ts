@@ -29,7 +29,7 @@ import { turn } from './passSlot.fixture.ts'
 /** The occlusion's settings of the census of its own passes: the default method, and the horizon. */
 export const OCCLUSION_METHODS: Readonly<Record<string, Record<string, unknown>>> = {
   disc: {},
-  horizon: { ambientOcclusionMethod: 'horizon' },
+  horizon: { ambientOcclusionAlgorithm: 'horizon' },
 }
 
 /**
@@ -100,7 +100,7 @@ export function combinationInto(
   rt.context = {
     ambientOcclusion: has('on'),
     ambientOcclusionIntensity: has('intensity') ? 1 : 0,
-    ambientOcclusionMethod: has('horizon') ? 'horizon' : 'disc',
+    ambientOcclusionAlgorithm: has('horizon') ? 'horizon' : 'disc',
     rayTracedAmbientOcclusion: has('rayTraced') ? 'on' : 'off',
     viewProbeNearOcclusion: has('nearOcclusion'),
     ambientOcclusionWithViewProbes: has('withProbes'),

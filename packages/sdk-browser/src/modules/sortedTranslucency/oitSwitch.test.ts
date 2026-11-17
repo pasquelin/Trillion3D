@@ -51,7 +51,7 @@ async function sortingDevice() {
 /** A view of a session whose project sorts, one translucent layer in its scene, its settings `context` (the session's, shared by its views). */
 function view(
   { device, gate }: Awaited<ReturnType<typeof sortingDevice>>,
-  context: Record<string, unknown> = { oitSortedPixels: true },
+  context: Record<string, unknown> = { sortedTranslucentPixels: true },
 ) {
   const rt = {
     context,
@@ -93,7 +93,7 @@ test('turned on at a still view: asked at the frame entry, blended until the lan
   }
 })
 
-for (const field of ['oitSortedPixels', 'oitSortedPixelsEnable'])
+for (const field of ['sortedTranslucentPixels', 'sortedTranslucentPixelsEnabled'])
   // The frame's entry gives them back (`askOit`); so does the draw, for a view drawn inside another image, which asks nothing at an entry.
   for (const by of ['frame entry', 'draw'])
     test(`${field} turned off: the next ${by} gives the view's buffers back, the layers drawn blended`, async () => {
@@ -127,12 +127,12 @@ test('turned off then on while the first buffers are in flight: asked anew at on
     assert.ok(old, 'in flight')
     const asked = d.ledger.bytes
     assert.ok(asked > start, 'the set in flight is counted from its ask')
-    context.oitSortedPixelsEnable = false
+    context.sortedTranslucentPixelsEnabled = false
     askOit(rt, d.device)
     assert.equal(oitBuffersLanding(rt.gpu), undefined, 'given back: nothing waited for')
     destroyRetired(d.device)
     assert.equal(d.ledger.bytes, start, 'its set given back at once, before its answer lands')
-    context.oitSortedPixelsEnable = true
+    context.sortedTranslucentPixelsEnabled = true
     askOit(rt, d.device)
     const anew = oitBuffersLanding(rt.gpu)
     assert.ok(anew && anew !== old, 'asked anew at once, not after the old answer')
@@ -153,13 +153,13 @@ test('ten toggles, every other one while the grant is in flight, leave the ledge
   const start = d.ledger.bytes
   const { rt, context } = view(d)
   for (let toggle = 0; toggle < 10; toggle++) {
-    context.oitSortedPixels = true
+    context.sortedTranslucentPixels = true
     askOit(rt, d.device)
     if (toggle % 2 === 0) {
       await oitBuffersLanding(rt.gpu)
       assert.ok(image(rt), `toggle ${toggle}: sorting`)
     }
-    context.oitSortedPixels = false
+    context.sortedTranslucentPixels = false
     askOit(rt, d.device)
     assert.equal(oitHeld(rt.gpu), false, `toggle ${toggle}: given back`)
   }
@@ -170,14 +170,14 @@ test('ten toggles, every other one while the grant is in flight, leave the ledge
 
 test('two views: each gives back its own buffers at its own frame entry, the other view keeping its own till then', async () => {
   const d = await sortingDevice()
-  const context = { oitSortedPixels: true } as Record<string, unknown>
+  const context = { sortedTranslucentPixels: true } as Record<string, unknown>
   const main = view(d, context).rt,
     side = view(d, context).rt
   try {
     for (const rt of [main, side]) askOit(rt, d.device)
     await settle()
     assert.ok(image(main) && image(side), 'both sorting')
-    context.oitSortedPixelsEnable = false
+    context.sortedTranslucentPixelsEnabled = false
     askOit(main, d.device)
     assert.equal(oitHeld(main.gpu), false, 'the main view gave its own back')
     assert.equal(oitHeld(side.gpu), true, 'the second view keeps its own till its entry')
@@ -192,7 +192,7 @@ test('the packed table keeps the depth rows for an image that sorts alone: none 
   const { device } = fakeDevice()
   startDepthFold(device)
   await pipelinesSettled(device)
-  const context: Record<string, unknown> = { oitSortedPixels: true }
+  const context: Record<string, unknown> = { sortedTranslucentPixels: true }
   const rt = {
     context,
     run: {},
@@ -200,7 +200,7 @@ test('the packed table keeps the depth rows for an image that sorts alone: none 
     vis: { blendPipelines: { oit: {} } },
   } as never as WebgpuPagesRuntime
   assert.equal(sortsFoldedDepth(rt, device), true, 'sorting: the rows kept')
-  context.oitSortedPixels = false
+  context.sortedTranslucentPixels = false
   assert.equal(
     sortsFoldedDepth(rt, device),
     false,

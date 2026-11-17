@@ -17,19 +17,19 @@ import {
  * Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  *
  * - `bodyShadows` (on): the master switch; off, neither kind is cast;
- * - `capsuleDirectShadows` (on): the lights' shadows; needs `bodyShadows`;
- * - `capsuleIndirectShadows` (on): the indirect light's and the sky's shadows; needs `bodyShadows`;
+ * - `bodyDirectShadows` (on): the lights' shadows; needs `bodyShadows`;
+ * - `bodyIndirectShadows` (on): the indirect light's and the sky's shadows; needs `bodyShadows`;
  * - `bodyShadowsFullResolution` (off): the shadow factors are computed at the image's resolution
  *   instead of half of it each way;
- * - `capsuleMaxDirectOcclusionDistance` (4 m): how far from a capsule a light's shadow reaches;
- * - `capsuleMaxIndirectOcclusionDistance` (2 m): how far the indirect shadow reaches;
+ * - `bodyMaxDirectOcclusionDistance` (4 m): how far from a capsule a light's shadow reaches;
+ * - `bodyMaxIndirectOcclusionDistance` (2 m): how far the indirect shadow reaches;
  * - `bodyShadowFadeAngleFromVertical` (π/3, radians, from 0 to π): the angle from straight up at
  *   which the indirect shadow starts to fade out, to hide the object's shadow on itself;
- * - `capsuleIndirectConeAngle` (π/8, radians): the angle of the light source when the indirect
+ * - `bodyIndirectConeAngle` (π/8, radians): the angle of the light source when the indirect
  *   shadow's direction is read from the place's indirect light (no stationary sky light);
- * - `capsuleSkyAngleScale` (0.6): the factor on the angle read from the sky's unoccluded direction
+ * - `bodySkyAngleScale` (0.6): the factor on the angle read from the sky's unoccluded direction
  *   (stationary sky light);
- * - `capsuleMinSkyAngle` (15, degrees): the least angle read from the sky's unoccluded direction;
+ * - `bodyMinSkyAngle` (15, degrees): the least angle read from the sky's unoccluded direction;
  * - `capsuleIndirectSelfShadowingIntensity` (0.8, from 0 to 1): how much of the indirect body shadow an object's own surface keeps.
  */
 export const BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
@@ -40,19 +40,19 @@ export const BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
     bodyShadows: flag('bodyShadows', true),
     /** Whether the lights' body shadows are cast (true, the default), by the objects that set
      *  castCapsuleDirectShadow. @defaultValue true */
-    capsuleDirectShadows: flag('capsuleDirectShadows', true),
+    bodyDirectShadows: flag('bodyDirectShadows', true),
     /** Whether the body shadows of the sky and the indirect light are cast (true, the default),
      *  by the objects that set castCapsuleIndirectShadow. @defaultValue true */
-    capsuleIndirectShadows: flag('capsuleIndirectShadows', true),
+    bodyIndirectShadows: flag('bodyIndirectShadows', true),
     /** Whether the body shadows are computed at the image's resolution (true) instead of half of
      *  it each way (false, the default): sharper, and four times the pixels. @defaultValue false */
     bodyShadowsFullResolution: flag('bodyShadowsFullResolution', false),
     /** How far from a capsule, in metres, a light's body shadow reaches (4 by default). Takes a
      *  finite number above 0. @defaultValue 4 */
-    capsuleMaxDirectOcclusionDistance: positive('capsuleMaxDirectOcclusionDistance', 4),
+    bodyMaxDirectOcclusionDistance: positive('bodyMaxDirectOcclusionDistance', 4),
     /** How far from a capsule, in metres, the indirect body shadow reaches (2 by default). Takes
      *  a finite number above 0. @defaultValue 2 */
-    capsuleMaxIndirectOcclusionDistance: positive('capsuleMaxIndirectOcclusionDistance', 2),
+    bodyMaxIndirectOcclusionDistance: positive('bodyMaxIndirectOcclusionDistance', 2),
     /** The angle from straight up, in radians (π/3 by default), at which the indirect body
      *  shadow starts to fade out, so an object does not shadow itself under a light that comes from
      *  above. Takes a number from 0 to 3.141592653589793. @defaultValue 1.0471975511965976 */
@@ -63,15 +63,15 @@ export const BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** The angle, in radians (π/8 by default), of the light source of the indirect body shadow
      *  where its direction comes from the place's indirect light. Takes a finite number above 0.
      *  @defaultValue 0.39269908169872414 */
-    capsuleIndirectConeAngle: positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
+    bodyIndirectConeAngle: positive('bodyIndirectConeAngle', 22.5 * DEG2RAD),
     /** The factor (0.6 by default) on the angle of the indirect body shadow where its direction
      *  comes from the sky's unoccluded direction. Takes a finite number of at least 0.
      *  @defaultValue 0.6 */
-    capsuleSkyAngleScale: nonNegative('capsuleSkyAngleScale', 0.6),
+    bodySkyAngleScale: nonNegative('bodySkyAngleScale', 0.6),
     /** The least angle, in degrees (15 by default), of the indirect body shadow where its
      *  direction comes from the sky's unoccluded direction. Takes a finite number above 0.
      *  @defaultValue 15 */
-    capsuleMinSkyAngle: positive('capsuleMinSkyAngle', 15),
+    bodyMinSkyAngle: positive('bodyMinSkyAngle', 15),
     /** How much of the indirect body shadow the surface of an object that casts it keeps (0.8 by
      *  default, from 0 to 1): below 1, an object shadows its own surface less than the rest of the
      *  scene. Takes a number from 0 to 1. @defaultValue 0.8 */
@@ -89,13 +89,13 @@ export type BodyShadowSettings = SettingValues<typeof BODY_SHADOW_RULES>
 
 /** Whether the lights' body shadows are cast. */
 export const capsuleDirectOn = (
-  settings: Pick<BodyShadowSettings, 'bodyShadows' | 'capsuleDirectShadows'>,
-) => settings.bodyShadows && settings.capsuleDirectShadows
+  settings: Pick<BodyShadowSettings, 'bodyShadows' | 'bodyDirectShadows'>,
+) => settings.bodyShadows && settings.bodyDirectShadows
 
 /** Whether the indirect body shadows are cast. */
 export const capsuleIndirectOn = (
-  settings: Pick<BodyShadowSettings, 'bodyShadows' | 'capsuleIndirectShadows'>,
-) => settings.bodyShadows && settings.capsuleIndirectShadows
+  settings: Pick<BodyShadowSettings, 'bodyShadows' | 'bodyIndirectShadows'>,
+) => settings.bodyShadows && settings.bodyIndirectShadows
 
 /**
  * THE BODY SHADOW SETTINGS OF AN OBJECT: whether a skinned object casts them, and the shapes it casts them with.
@@ -108,10 +108,10 @@ export const capsuleIndirectOn = (
 export const OBJECT_BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights
-     *  (`capsuleDirectShadows`); `false` by default. @defaultValue false */
+     *  (`bodyDirectShadows`); `false` by default. @defaultValue false */
     castCapsuleDirectShadow: flag('castCapsuleDirectShadow', false),
     /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
-     *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
+     *  (`bodyIndirectShadows`); `false` by default. @defaultValue false */
     castCapsuleIndirectShadow: flag('castCapsuleIndirectShadow', false),
     /** The share of the indirect light that stays under the object's indirect body shadow, from
      *  0 to 1; 0.1 by default. Takes a number from 0 to 1. @defaultValue 0.1 */

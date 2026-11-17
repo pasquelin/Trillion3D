@@ -27,7 +27,7 @@ pub const VOXEL_BACK_UP_SETTING: &str = "voxelBackUp";
 pub const VOXEL_SEPARABLE_SETTING: &str = "voxelSeparable";
 pub const VOXEL_NDF_SETTING: &str = "voxelNdf";
 pub const VOXEL_OPACITY_SETTING: &str = "voxelOpacity";
-pub const ALLOW_ASSEMBLIES_SETTING: &str = "allowAssemblies";
+pub const ALLOW_ASSEMBLIES_SETTING: &str = "allowMeshAssemblies";
 pub const MAX_MESH_IMPRINTS_SETTING: &str = "maxMeshImprints";
 pub const MESH_IMPRINT_MIN_DENSITY_SETTING: &str = "meshImprintMinDensity";
 pub const MESH_IMPRINT_NORMAL_THRESHOLD_SETTING: &str = "meshImprintNormalThreshold";
@@ -53,7 +53,7 @@ pub const MESH_BUILD_SETTINGS: [&str; 33] = [
     "voxelSeparable",
     "voxelNdf",
     "voxelOpacity",
-    "allowAssemblies",
+    "allowMeshAssemblies",
     "distanceField",
     "distanceFieldScale",
     "distanceFieldTwoSided",

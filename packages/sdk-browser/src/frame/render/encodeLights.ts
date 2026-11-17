@@ -9,7 +9,7 @@ import {
   tonemapperSharpness,
 } from '../../../../sdk-core/src/contracts/filmOptions.ts'
 import { beginPreExposure } from '../../post/exposure/pre.ts'
-import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../post/exposure/frame.ts'
 import { DIRECT_AT } from '../../lighting/deferred/view.ts'
 import { directParams } from './directTiles.ts'
 import { uploadSceneLights } from '../backend/state/lightBuffer.ts'
@@ -27,10 +27,7 @@ import {
   type MarkProbes,
   type PoolMarker,
 } from '../../lighting/bounce/pool/marks.ts'
-import {
-  releaseDiffuseGrid,
-  restartDiffuseGrid,
-} from '../../lighting/bounce/diffuseGridHold.ts'
+import { releaseDiffuseGrid, restartDiffuseGrid } from '../../lighting/bounce/diffuseGridHold.ts'
 import { bounceLitOwed, viewProbesCast } from '../../lighting/bounce/screen/cast.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { releaseTranslucencyCache } from '../../lighting/translucentBounce/cacheHold.ts'
@@ -186,7 +183,7 @@ function encodeAir(
 /** Hands the simple lights the run's settings, at the image's entry: whether the view is lit (`unlit`) and the program's key read their count. */
 export function followSimpleLights(rt: WebgpuPagesRuntime) {
   rt.lights.store.simple.configure(
-    readSimpleLightSetting(rt, 'allowSimpleLights'),
+    readSimpleLightSetting(rt, 'allowCheapLights'),
     readSimpleLightSetting(rt, 'hairSimpleLights'),
     readSimpleLightSetting(rt, 'sampledSimpleLights'),
   )
@@ -500,7 +497,7 @@ function encodeBounce(
   orthographic = cam.viewPoint[3] === 0
   for (let axis = 0; axis < 3; axis++) viewForward[axis] = -cam.viewPoint[axis]
   // The cache and the levels follow it now, before the view probes and the reflections read them, whenever the pass is encoded.
-  probes.track(viewpoint, cachedLightingPreExposureOf(rt), bounceHitShadingFollowOf(rt))
+  probes.track(viewpoint, storedLightExposureOf(rt), bounceHitShadingFollowOf(rt))
   // The rays marched through the field read the surface atlas at their hits: it is made for the images to come.
   demandSurfaceAtlas(rt)
   const queued = queuedBounce(rt, device, probes, prepared)
@@ -527,7 +524,7 @@ function encodeBouncePass(
     viewpoint,
     skyLightReadOf(rt),
     reads,
-    cachedLightingPreExposureOf(rt),
+    storedLightExposureOf(rt),
     surface,
     rays,
     orthographic ? viewForward : undefined,

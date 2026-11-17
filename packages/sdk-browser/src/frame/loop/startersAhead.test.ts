@@ -56,7 +56,7 @@ function aheadScene() {
       front: (outputs: number) => stage(`front ${outputs}`),
       world: { objectShadow: true },
       objectShadow: stage('object shadow'),
-      // The project sorts its translucency (`oitSortedPixels`).
+      // The project sorts its translucency (`sortedTranslucentPixels`).
       oit: {},
     },
   })

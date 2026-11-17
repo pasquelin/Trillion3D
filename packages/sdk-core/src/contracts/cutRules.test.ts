@@ -78,7 +78,7 @@ test('an orthographic view’s planes are worked out by default, its origin move
 
 test('the cut’s GPU time budget is off, its lowest scale 30 % from 1 to 100, the streaming’s bandwidth unlimited', () => {
   const { cutEdgeScaleBudgetMs: budget, cutEdgeScaleMinPercent: lowest } = CUT_RULES
-  const { streamingBandwidthLimit: bandwidth } = STREAMING_RULES
+  const { streamingByteRateLimit: bandwidth } = STREAMING_RULES
   assert.deepEqual(
     [budget, lowest, bandwidth].map((rule) => resolveSetting(rule)),
     [0, 30, -1],

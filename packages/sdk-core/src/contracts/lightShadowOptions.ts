@@ -27,7 +27,7 @@ import {
  * - `shadowDistance` (400 metres): how far from the eye the light's shadow maps are asked to
  *   reach; `true` is the default, `false` none;
  * - `shadowCascades` (4): the near levels it is cut into, at most the view's `shadowNearLevels`
- *   (a classic shadow's, `shadowCsmMaxCascades`); `shadowCascadeExponent` (3, from 1): how many
+ *   (a classic shadow's, `shadowCascadeLimit`); `shadowCascadeExponent` (3, from 1): how many
  *   times the span of the one before each takes; `shadowCascadeTransition` (0.1, 0 to 1): the
  *   share of its span a level overlaps into the next. No far level is drawn by either shadow, so
  *   the light has none;
@@ -47,7 +47,7 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 400 */
     shadowDistance: distance('shadowDistance', 400),
     /** Directional only: how many near levels its shadows are cut into: the cascades a classic
-     *  shadow (shadowVirtualEnable off) draws, at most the view's shadowCsmMaxCascades, and the
+     *  shadow (shadowVirtualEnable off) draws, at most the view's shadowCascadeLimit, and the
      *  levels of the far-shadow test's edge, at most its shadowNearLevels. Takes a whole number of
      *  at least 0. @defaultValue 4 */
     shadowCascades: count('shadowCascades', 4, 0),
@@ -59,7 +59,7 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
       takes: 'a finite number of at least 1',
     },
     /** Directional only: the share of its span a near level overlaps into the next, 0 to 1: a
-     *  classic cascade fades into the next over it, times the view's shadowCsmTransitionScale.
+     *  classic cascade fades into the next over it, times the view's shadowCascadeBlendScale.
      *  Takes a number from 0 to 1. @defaultValue 0.1 */
     shadowCascadeTransition: number('shadowCascadeTransition', 0.1, [0, 1]),
     /** Directional only: whether the cascade of the distance fields follows its near levels, where
@@ -82,10 +82,7 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** Directional only: the share of a pixel's distance from the camera that its distance-field
      *  ray starts off the surface by, 0.003 by default, over a fixed 2 centimeters: raise it where
      *  far surfaces shadow themselves. Takes a finite number of at least 0. @defaultValue 0.003 */
-    fieldShadowRayStartOffsetDepthScale: nonNegative(
-      'fieldShadowRayStartOffsetDepthScale',
-      0.003,
-    ),
+    fieldShadowRayStartOffsetDepthScale: nonNegative('fieldShadowRayStartOffsetDepthScale', 0.003),
     /** Directional only: the share, 0 to 1, of the distance its classic shadow (shadowVirtualEnable
      *  off) reaches over the end of which that shadow fades out to the light unshadowed, 0.1 by
      *  default: 0 cuts it at its end. Takes a number from 0 to 1. @defaultValue 0.1 */

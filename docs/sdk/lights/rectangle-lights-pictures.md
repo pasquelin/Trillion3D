@@ -17,19 +17,19 @@ without `sourceTexture`: `INVALID_SCENE_LIGHT`. `world.setRectLightTexture(id, i
 share.
 
 Read by: diffuse, specular, thin transmission, surface atlas imprints, sampled lighting; fog with
-`volumetricFogRectLightTexture` on (`false`); translucent forward programs with 17 sampled textures
+`volumetricFogAreaLightTexture` on (`false`); translucent forward programs with 17 sampled textures
 a stage (16: plain). Not the translucent light volume; reflection and bounce rays use surface
 atlas light.
 
 `world.rectLightAtlas` settings (also `createWorld` options), reference defaults:
 
-- `rectLightAtlasMaxResolution` (`4096`, 64 to 16384): texels a side; past it, mips pack smaller.
-- `rectLightAtlasFilterQuality`: `0` 2 by 2 box, `1` Gaussian.
-- `rectLightAtlasMaxTextureRatio` (`2`, 1 to 16): most aspect ratio unstretched.
-- `rectLightAtlasFormat`: `0` 11/11/10 bits (16-bit floats if undrawable); `1` four 16-bit floats.
+- `rectLightAtlasSizeLimit` (`4096`, 64 to 16384): texels a side; past it, mips pack smaller.
+- `rectLightAtlasSmoothing`: `0` 2 by 2 box, `1` Gaussian.
+- `rectLightAtlasTextureShareLimit` (`2`, 1 to 16): most aspect ratio unstretched.
+- `rectLightAtlasTexelFormat`: `0` 11/11/10 bits (16-bit floats if undrawable); `1` four 16-bit floats.
 - `sampledLightsTexturedRectLights` (`true`).
-- Off/0 switches: `rectLightAtlasForceUpdate`, `rectLightAtlasResetOnChange`, `rectLightAtlasClear`,
-  `rectLightAtlasDebugClear`, `rectLightAtlasDebug`, `rectLightAtlasDebugMipLevel`.
+- Off/0 switches: `rectLightAtlasRebuildNow`, `rectLightAtlasClearOnChange`, `rectLightAtlasClear`,
+  `rectLightAtlasViewClear`, `rectLightAtlasView`, `rectLightAtlasViewLevel`.
 
 ```js
 world.setRectLightTexture('window', await createImageBitmap(blob))
@@ -46,9 +46,9 @@ world.addLight({
   sourceTextureScale: [0.5, 1], // the left half of it
   sourceTextureOffset: [0, 0],
 })
-world.rectLightAtlas = { rectLightAtlasMaxResolution: 2048, rectLightAtlasFilterQuality: 1 }
-world.rectLightAtlas = { rectLightAtlasDebug: true } // draws the atlas over the image
-world.volumetricFogRectLightTexture = true // the fog's cells tint a rectangle's light by its picture
+world.rectLightAtlas = { rectLightAtlasSizeLimit: 2048, rectLightAtlasSmoothing: 1 }
+world.rectLightAtlas = { rectLightAtlasView: true } // draws the atlas over the image
+world.volumetricFogAreaLightTexture = true // the fog's cells tint a rectangle's light by its picture
 ```
 
 The pictures are the `rectLightPictures` module ([Modules](../modules.md)), on by default: a page

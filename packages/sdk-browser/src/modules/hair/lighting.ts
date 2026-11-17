@@ -614,7 +614,7 @@ export function encodeHairLighting(
   cam: EngineCamera,
 ) {
   // The curve raster's image goes on the lit surfaces whatever the strands do.
-  if (rt.gpu.hdrView) rt.gpu.hair?.renderCurve.compose(encoder, rt.gpu.hdrView)
+  if (rt.gpu.hdrView) rt.gpu.hair?.curveDrawing.compose(encoder, rt.gpu.hdrView)
   const ready = hairLightingReady(rt, device)
   if (!ready) return
   const { view, program, sky, nodes, sampled } = ready

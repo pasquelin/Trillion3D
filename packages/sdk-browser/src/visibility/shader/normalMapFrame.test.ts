@@ -87,7 +87,7 @@ const { physicalValues } = shaderRun<{
   physicalTangent: [0, 0, 0],
   // The deltas along the edges the test passes: v along the first, u along the second.
   physicalCoords: [{ uv: [0, 0], ddx: [1, 0], ddy: [0, 1], d1: [0, 1], d2: [1, 0] }],
-  uni: { clearCoatNormal: 1 },
+  uni: { coatLayerNormal: 1 },
   ROUGHNESS_FLOOR: 0.045,
   HAS_SAMPLING: true,
   dataSample: () => coatTexel,

@@ -80,7 +80,7 @@ export function createGaussianGlow(
     encode(encoder: GPUCommandEncoder, bloom: Bloom, post: PostFrame, settings: ValuesOf<'bloom'>) {
       const finest = finestLevel(bloom.levels, writeBlur(blur, settings))
       if (finest < 0) return 0
-      const local = post.local && settings.bloomApplyLocalExposure
+      const local = post.local && settings.bloomFollowsLocalExposure
       const withSetup = bloom.threshold > -1 || local
       const { scene } = post
       scene.need(withSetup ? 1 : BLOOM_LEVEL_COUNT)

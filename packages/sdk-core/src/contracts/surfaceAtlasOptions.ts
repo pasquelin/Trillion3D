@@ -344,7 +344,7 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
     surfaceAtlasDirectLightingHardwareRayTracing: gatedFlag(
       'surfaceAtlasDirectLightingHardwareRayTracing',
       false,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Centimetres a shadow ray of the traced direct light starts off its texel (1 by default),
      *  three times that where the surface grazes the light. Takes a finite number of at least 0.
@@ -429,30 +429,30 @@ const RAY_CULLING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Which placements of the scene an image leaves out of the rays that go through the scene's
      *  triangles (3 by default, from 0 to 3): 0 none; 1 the objects behind the camera that are both
-     *  far (rayTracingCullingRadius) and small (rayTracingCullingAngle); 2 all objects that are
+     *  far (atlasTraceCullingRadius) and small (atlasTraceCullingAngle); 2 all objects that are
      *  both far and small; 3 all objects that are far or small. Takes a whole number from 0 to 3.
      *  @defaultValue 3 */
-    rayTracingCulling: integer('rayTracingCulling', 3, [0, 3]),
+    atlasTraceCulling: integer('atlasTraceCulling', 3, [0, 3]),
     /** Centimetres from the eye past which an object is far for the culling (30000 by default), the
-     *  distance taken to its box or its sphere (rayTracingCullingUseDistanceToBox); it is also
-     *  where the screen's far trace of a reflection begins; used only with rayTracingCulling above
+     *  distance taken to its box or its sphere (atlasTraceCullingBoxDistance); it is also
+     *  where the screen's far trace of a reflection begins; used only with atlasTraceCulling above
      *  0. Takes a finite number of at least 0. @defaultValue 30000 */
-    rayTracingCullingRadius: nonNegative('rayTracingCullingRadius', 30000),
+    atlasTraceCullingRadius: nonNegative('atlasTraceCullingRadius', 30000),
     /** Degrees (1 by default, held under 89.99) under which the sphere around an object subtends an
-     *  angle small enough to cull it, with rayTracingCulling above 0. Takes a finite number of at
+     *  angle small enough to cull it, with atlasTraceCulling above 0. Takes a finite number of at
      *  least 0. @defaultValue 1 */
-    rayTracingCullingAngle: nonNegative('rayTracingCullingAngle', 1),
+    atlasTraceCullingAngle: nonNegative('atlasTraceCullingAngle', 1),
     /** Whether an object nearer to the eye than its least draw distance is culled (on by default);
-     *  used only with rayTracingCulling above 0. @defaultValue true */
-    rayTracingCullingUseMinDrawDistance: flag('rayTracingCullingUseMinDrawDistance', true),
+     *  used only with atlasTraceCulling above 0. @defaultValue true */
+    atlasTraceCullingNearDrawDistance: flag('atlasTraceCullingNearDrawDistance', true),
     /** Whether the distance to an object is taken to its box (on by default) rather than to its
-     *  bounding sphere; used only with rayTracingCulling above 0. @defaultValue true */
-    rayTracingCullingUseDistanceToBox: flag('rayTracingCullingUseDistanceToBox', true),
+     *  bounding sphere; used only with atlasTraceCulling above 0. @defaultValue true */
+    atlasTraceCullingBoxDistance: flag('atlasTraceCullingBoxDistance', true),
     /** Whether the primitives of a sky material (the materials flagged sky) are left out of the
      *  rays that go through the scene's triangles (true by default; excluding the sky makes them
      *  faster): on, no ray of the view probes, the probe cache, the reflections, the shadows
      *  or the radiosity meets a sky dome; off, they meet it. @defaultValue true */
-    rayTracingExcludeSky: flag('rayTracingExcludeSky', true),
+    atlasTraceSkipSky: flag('atlasTraceSkipSky', true),
   }))()
 
 /** The indirect light: the probes, their rays through the global field or the scene's triangles, their filter and their
@@ -542,7 +542,7 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
     surfaceAtlasRadiosityHardwareRayTracing: gatedFlag(
       'surfaceAtlasRadiosityHardwareRayTracing',
       false,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Centimetres along a radiosity ray before it can hit a triangle (0.1 by default), for
      *  triangles that differ from the imprints' surface. Takes a finite number of at least 0.
@@ -648,7 +648,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
      *  in yellow, for debugging (off by default); the tile under the cursor
      *  (surfaceAtlasCursorImprint) is purple. @defaultValue false */
     surfaceAtlasViewTiles: flag('surfaceAtlasViewTiles', false),
-    /** Finds the imprint under the cursor (debugCursorX, debugCursorY; nothing where none is set) with
+    /** Finds the imprint under the cursor (debugPixelX, debugPixelY; nothing where none is set) with
      *  a ray through the scene, for debugging (off by default): draws its box in red, the tile of
      *  it under the cursor in purple, and, at the bottom left of the image, a preview of the imprint
      *  in a yellow frame showing the layer surfaceAtlasCursorImprintLayer. @defaultValue false */
@@ -798,12 +798,12 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * nearer than `surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance` (5) centimetres or a two-sided hit nearer than
  * `surfaceAtlasHardwareRayTracingSkipTwoSidedHitDistance` (1), 2 passes such hits as it traverses, 3 takes 2 (the
  * traversal here is inline). Every ray through the scene's triangles — the view probes', the probe cache's, the reflections', the surface atlas's — leaves out the
- * primitives flagged translucent while `surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest` (on) tests the visibility of the mesh sections; off, it meets those of a mesh that has an opaque primitive as opaque ones. A mesh all of whose primitives are translucent is left out of every such ray, whatever that option is. The primitives of a sky material (`sky`) are left out of them too while `rayTracingExcludeSky` (on) is on, the path tracer's rays excepted. Each image leaves out of the scene the rays go through the placements it culls
- * (`rayTracingCulling`, 3, from 0 to 3): 0 none, 1 those behind the camera that are far and small, 2 all that are both far and
+ * primitives flagged translucent while `surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest` (on) tests the visibility of the mesh sections; off, it meets those of a mesh that has an opaque primitive as opaque ones. A mesh all of whose primitives are translucent is left out of every such ray, whatever that option is. The primitives of a sky material (`sky`) are left out of them too while `atlasTraceSkipSky` (on) is on, the path tracer's rays excepted. Each image leaves out of the scene the rays go through the placements it culls
+ * (`atlasTraceCulling`, 3, from 0 to 3): 0 none, 1 those behind the camera that are far and small, 2 all that are both far and
  * small, 3 all that are far or small. A placement is far when its distance to the eye — to its box, or to its sphere where
- * `rayTracingCullingUseDistanceToBox` is off — exceeds `rayTracingCullingRadius` (30000) centimetres, and small when its
- * sphere subtends under `rayTracingCullingAngle` (1) degrees; a placement nearer than its least draw distance is culled too
- * (`rayTracingCullingUseMinDrawDistance`, on). The screen's far trace of a reflection begins at that radius, nowhere with no
+ * `atlasTraceCullingBoxDistance` is off — exceeds `atlasTraceCullingRadius` (30000) centimetres, and small when its
+ * sphere subtends under `atlasTraceCullingAngle` (1) degrees; a placement nearer than its least draw distance is culled too
+ * (`atlasTraceCullingNearDrawDistance`, on). The screen's far trace of a reflection begins at that radius, nowhere with no
  * culling. No ray is brighter than
  * `surfaceAtlasRadiosityMaxRayIntensity` (40) times the exposure; a probe's rays are filtered with those of its
  * neighbours' probes (`surfaceAtlasRadiositySpatialFilterProbes`, on, a kernel of
@@ -834,7 +834,7 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
  * direct light's, 2 the indirect's — the histogram of the tiles by priority bucket, the bucket the budget ends in and its tiles, the
  * pages and the tiles the image lights —, 3 the lights the direct update gathers (batched and standalone, rect, light patterns, IES), the atlas and the update's size, the trace method and count and the imprints and tiles it lights, `surfaceAtlasSceneStats` (off) the counts of the placements, mesh imprints and imprints in the scene,
  * `surfaceAtlasVisualizePrimitiveGroups` (off) the box of every placement that has mesh imprints, `surfaceAtlasViewImprints` (off) the box of every imprint the direct update lights, `surfaceAtlasViewTiles` (off) the box of every tile it lights,
- * and `surfaceAtlasCursorImprint` (off) the imprint under the cursor (`debugCursorX`, `debugCursorY`): its box in red, the tile under the cursor in purple and a preview of the imprint's layer `surfaceAtlasCursorImprintLayer` (3, from 0 to 4),
+ * and `surfaceAtlasCursorImprint` (off) the imprint under the cursor (`debugPixelX`, `debugPixelY`): its box in red, the tile under the cursor in purple and a preview of the imprint's layer `surfaceAtlasCursorImprintLayer` (3, from 0 to 4),
  * and `surfaceAtlasRadiosityVisualizeProbes` (off) a sphere at each radiosity probe of the imprints, `surfaceAtlasRadiosityVisualizeProbeRadius` (10) centimetres across its radius, coloured by the light the probe's harmonics give along the sphere's normal,
  * and, with `surfaceAtlasRadiosityVisualizeProbesShowInvalid` (off), a pink sphere at each probe that lies on no surface. The diagnostic modes
  * `surface-atlas-direct-stats`, `surface-atlas-indirect-stats`, `surface-atlas-direct-lighting-stats`, `surface-atlas-scene-stats` and `surface-atlas-primitive-groups` show the same.

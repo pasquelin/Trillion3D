@@ -70,7 +70,7 @@ export function followRun(
   if (reason) {
     state.run = runOf(inputs)
     // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.
-    const keepHistory = settings.pathTracingTemporalDenoiserMode === 2 && reason !== 'size'
+    const keepHistory = settings.pathTracingHistoryDenoiseMode === 2 && reason !== 'size'
     if (!keepHistory) forgetDenoiseHistory(state.denoise)
     restartCounters(state.counters)
     state.latest = undefined

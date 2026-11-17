@@ -50,10 +50,7 @@ const ANIMATED: readonly Animated[] = [
       num(held, 'tonemapperQuality') >= 4 &&
       ['Shadows', 'Midtones', 'Highlights'].some((zone) => num(held, `filmGrainIntensity${zone}`)),
     says: [
-      [
-        'filmGrainSequenceLength',
-        "The number of images after which the film grain's pattern repeats",
-      ],
+      ['filmGrainLoopLength', "The number of images after which the film grain's pattern repeats"],
       ['filmGrainIntensity', '0 by default: none'],
       ['filmGrainIntensity', 'It is read as 0 when tonemapperQuality is under 4'],
       ['filmGrainIntensityHighlights', 'All three shares at 0 draw no grain'],
@@ -67,13 +64,13 @@ const SETTLING: Readonly<Record<string, Settling>> = {
   // switched off, they fade out over their duration, never delayed: seconds of the real clock.
   'lightShape.visualizeLightShape': {
     images: (held) =>
-      ticksOf(num(held, 'visualizeLightShapeFadeDuration')) +
-      (held('visualizeLightShape') ? ticksOf(num(held, 'visualizeLightShapeMaxDelay')) : 0),
+      ticksOf(num(held, 'lightShapeViewFadeTime')) +
+      (held('visualizeLightShape') ? ticksOf(num(held, 'lightShapeViewMaxWait')) : 0),
     says: [
       ['visualizeLightShape', 'Switching it fades the shapes in or out'],
-      ['visualizeLightShapeFadeDuration', 'Seconds the shapes take to fade in or out'],
-      ['visualizeLightShapeMaxDelay', 'Seconds of the longest delay of a fade in'],
-      ['visualizeLightShapeMaxDelay', 'the fade out is never delayed'],
+      ['lightShapeViewFadeTime', 'Seconds the shapes take to fade in or out'],
+      ['lightShapeViewMaxWait', 'Seconds of the longest delay of a fade in'],
+      ['lightShapeViewMaxWait', 'the fade out is never delayed'],
     ],
   },
   // Switched off, the classic maps' programs compile together, the atlas's raster asked beside the
@@ -90,15 +87,12 @@ const SETTLING: Readonly<Record<string, Settling>> = {
   // finds it reached, the progress bar gone; off, nothing.
   'pathTracing.pathTracing': {
     images: (held) =>
-      held('pathTracing') ? Math.max(num(held, 'pathTracingSamplesPerPixel'), 1) + 1 : 0,
+      held('pathTracing') ? Math.max(num(held, 'pathTracingPixelSamples'), 1) + 1 : 0,
     says: [
       ['pathTracing', 'keeps adding the samples of each image to those of the one before'],
-      ['pathTracing', 'until pathTracingSamplesPerPixel is reached'],
-      [
-        'pathTracingSamplesPerPixel',
-        'samples each pixel gathers before the image stops accumulating',
-      ],
-      ['pathTracingProgressDisplay', 'it goes away when the count is reached'],
+      ['pathTracing', 'until pathTracingPixelSamples is reached'],
+      ['pathTracingPixelSamples', 'samples each pixel gathers before the image stops accumulating'],
+      ['pathTracingProgressBar', 'it goes away when the count is reached'],
     ],
   },
 }

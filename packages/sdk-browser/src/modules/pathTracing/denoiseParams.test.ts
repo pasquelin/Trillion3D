@@ -32,14 +32,14 @@ test('the blending factors default to one just-noticeable difference of eta and 
   assert.equal(eta, 1)
   assert.equal(alpha, 1)
   assert.ok(Math.abs(kappa - 1 / (Math.log2(2 + 5 * DN_DELTA_E_SCALE) - 1)) < 1e-9)
-  const derived = blendingFactors(settings({ pathTracingTemporalDenoiserEta: -1 }))
+  const derived = blendingFactors(settings({ pathTracingHistoryDenoiseStep: -1 }))
   assert.equal(derived.eta, Math.log2(2 + 1 * DN_DELTA_E_SCALE))
-  assert.equal(blendingFactors(settings({ pathTracingTemporalDenoiserKappa: 3 })).kappa, 3)
+  assert.equal(blendingFactors(settings({ pathTracingHistoryDenoiseSharpness: 3 })).kappa, 3)
 })
 
 test('a delta E under one is raised to just over one, so that kappa stays finite', () => {
   const { kappa } = blendingFactors(
-    settings({ pathTracingTemporalDenoiserDeltaE: 0, pathTracingTemporalDenoiserEta: -1 }),
+    settings({ pathTracingHistoryDenoiseColourGap: 0, pathTracingHistoryDenoiseStep: -1 }),
   )
   assert.ok(Number.isFinite(kappa) && kappa > 0)
 })
@@ -54,28 +54,26 @@ test('the sub-pixel fit, the image’s own motion and the total variation follow
   const on = settings()
   assert.ok(removesSelfOffset(on, 4) && usesSubPixel(on, 0))
   assert.ok(usesTotalVariation(on, 0) && !usesTotalVariation(on, 2))
-  const off = settings({ pathTracingTemporalDenoiserSubPixelOffset: false })
+  const off = settings({ pathTracingHistoryDenoiseSubPixelOffset: false })
   assert.ok(!removesSelfOffset(off, 0) && !usesSubPixel(off, 0) && !usesTotalVariation(off, 0))
-  assert.ok(
-    !removesSelfOffset(settings({ pathTracingTemporalDenoiserSubPixelOffsetStartMip: 3 }), 4),
-  )
-  assert.ok(!removesSelfOffset(settings({ pathTracingTemporalDenoiserMotionOperation: 0 }), 4))
+  assert.ok(!removesSelfOffset(settings({ pathTracingHistoryDenoiseSubPixelFirstLevel: 3 }), 4))
+  assert.ok(!removesSelfOffset(settings({ pathTracingHistoryDenoiseMotionStep: 0 }), 4))
 })
 
 test('the variance map is kept for the spatial stage and the fusion, the image for the spatial stage or on demand', () => {
   assert.ok(wantsVarianceMap(settings()) && wantsVarianceTexture(settings()))
-  const none = settings({ pathTracingSpatialDenoiser: false })
+  const none = settings({ pathTracingNeighbourDenoise: false })
   assert.ok(!wantsVarianceMap(none) && !wantsVarianceTexture(none))
   const fusion = settings({
-    pathTracingSpatialDenoiser: false,
-    pathTracingTemporalDenoiserSource: 7,
+    pathTracingNeighbourDenoise: false,
+    pathTracingHistoryDenoiseInput: 7,
   })
   assert.ok(wantsVarianceMap(fusion) && !wantsVarianceTexture(fusion))
   assert.ok(
     wantsVarianceTexture(
       settings({
-        pathTracingSpatialDenoiser: false,
-        pathTracingDenoiserOutputVarianceTexture: true,
+        pathTracingNeighbourDenoise: false,
+        pathTracingDenoiseKindOutputVarianceTexture: true,
       }),
     ),
   )

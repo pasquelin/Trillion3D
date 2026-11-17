@@ -82,7 +82,7 @@ texture (128 × 128, `rgba8unorm`, generated once, `post/finish/grain.ts`) times
 over channel sum; mean 1). `w` = strength times pixel zone share: `1 − smoothstep(0, shadowsMax, l)`
 dark, `smoothstep(highlightsMin, highlightsMax, l)` bright, rest middle; `l` = exposed luminance with
 weights 0.0406, 0.7330, −0.0316. Texture coordinates `uv · (1920 / 128, 1920 · h / w / 128) / scale +
-(halton(i + 1, 2), halton(i + 1, 3))`, `i` = image number modulo `filmGrainSequenceLength`, bilinear,
+(halton(i + 1, 2), halton(i + 1, 3))`, `i` = image number modulo `filmGrainLoopLength`, bilinear,
 repeated; a texel = one pixel of a 1920-wide image.
 
 Grain texture, per channel: mean 0.5, spread 0.070, 0.056, 0.078, skew (0.5,
@@ -165,7 +165,7 @@ subtractive, and normal/additive where a filter surface covers the pixel) and pa
 
 `tonemappingMethod: 'standardAces'`, `lighting/aces/`. Replaces the
 film curve after white balance, gamut expansion, grade: light in grading gamut cut to [0, 100], times
-`acesSceneColorMultiplier`; then by `acesVersion`:
+`acesSceneColourGain`; then by `acesVersion`:
 
 - **Version 2** (default). Colour appearance model (white 100 nits, background 20, dim
   surround: `acesCam.ts`); tone scale (18 % grey = 10 nits, light 128 reaches peak); colour pulled into display gamut along constant-hue line (`acesHull.ts`); sRGB primaries, cut
@@ -182,7 +182,7 @@ film curve after white balance, gamut expansion, grade: light in grading gamut c
   white. Glow measures = film curve's (`RRT_MEASURES_WGSL`). Test: `aces/aces13.test.ts`.
 
 Default transfer after either version: power 2.4 (`sdrInverseEotf: 'default'`), table scale 1. At
-`acesSceneColorMultiplier` 1.5, version 2 shows 18 % grey 118 of 255 (as film curve), light 1 201 (film
+`acesSceneColourGain` 1.5, version 2 shows 18 % grey 118 of 255 (as film curve), light 1 201 (film
 221), light 4 238 (249).
 
 ## The background

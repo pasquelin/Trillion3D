@@ -15,13 +15,13 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * ordered right at every pixel, not by object. Run-time settings, as `./settingRules.ts` says: no compiler job names them, so no manifest
  * carries them; each is read again at each image but the first.
  *
- * - `oitSortedPixels` (off): the project switch that makes the programs of the translucent layers able to collect; read at each image too:
+ * - `sortedTranslucentPixels` (off): the project switch that makes the programs of the translucent layers able to collect; read at each image too:
  *   written after the open, the programs are built again with the stage or without it, off the frame, the layers drawn blended meanwhile and
  *   sorted once the programs, the combination and the buffers have landed; turned off, the layers are blended at once and the buffers given
  *   back. A device whose fragment stage binds fewer than ten storage buffers, or too few sampled textures for the collect's depth beside the
  *   blends' own (WebGPU's sixteen, unless the translucent object shadows fold it into their table), keeps the layers blended in the order they
  *   are drawn, and says so once;
- * - `oitSortedPixelsEnable` (on): the run-time switch, read each image, that sorts the layers of the programs `oitSortedPixels` made;
+ * - `sortedTranslucentPixelsEnabled` (on): the run-time switch, read each image, that sorts the layers of the programs `sortedTranslucentPixels` made;
  * - `oitPassType` (3, from 0 to 3): the passes sorted, the bits of 1 the standard translucency, 2 the separate translucency; every layer
  *   of the engine is drawn apart from the lit image (the separate translucency), so the bit 2 decides and the bit 1 changes nothing;
  * - `oitMaxSampleCount` (4, from 1 to 16): the fragments a pixel keeps, rounded down to a square (4 stays 4, 8 keeps 4, 16 stays 16);
@@ -35,10 +35,10 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  *   column writes the figures of no pixel, as a cursor out of the view does.
  * The settings that take a number are held to their ranges where they are read.
  *
- * The sorted translucency module (`world.modules`, `sortedTranslucency`, on by default) is a switch over `oitSortedPixels`, never in its
- * place: off, no layer is sorted whatever the settings say — the image is the one `oitSortedPixels: false` draws, the programs built without
+ * The sorted translucency module (`world.modules`, `sortedTranslucency`, on by default) is a switch over `sortedTranslucentPixels`, never in its
+ * place: off, no layer is sorted whatever the settings say — the image is the one `sortedTranslucentPixels: false` draws, the programs built without
  * the stage that collects —, and every setting stays as written; on, they decide. Its passes' code is fetched by the first image whose
- * programs collect, never by a page that leaves `oitSortedPixels` off.
+ * programs collect, never by a page that leaves `sortedTranslucentPixels` off.
  */
 export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -46,10 +46,10 @@ export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
      *  collected per pixel and composed front to back, so that layers that cross are ordered right
      *  at every pixel; written while the world runs, the layers are drawn blended until what it
      *  asks is ready, then sorted; false by default. @defaultValue false */
-    oitSortedPixels: flag('oitSortedPixels', false),
-    /** The run-time switch, read each image, of the sorting the programs oitSortedPixels made
+    sortedTranslucentPixels: flag('sortedTranslucentPixels', false),
+    /** The run-time switch, read each image, of the sorting the programs sortedTranslucentPixels made
      *  allow; true by default. @defaultValue true */
-    oitSortedPixelsEnable: flag('oitSortedPixelsEnable', true),
+    sortedTranslucentPixelsEnabled: flag('sortedTranslucentPixelsEnabled', true),
     /** The passes sorted, as bits: 1 the standard translucency, 2 the separate translucency; 3 by
      *  default. Takes a whole number from 0 to 3. @defaultValue 3 */
     oitPassType: integer('oitPassType', 3, [0, 3]),

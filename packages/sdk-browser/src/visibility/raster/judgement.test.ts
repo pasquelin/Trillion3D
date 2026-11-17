@@ -1,4 +1,4 @@
-// The cut writes each cutout cluster's depth bucket wherever the `depthBucketing` option is on, on a
+// The cut writes each cutout cluster's depth bucket wherever the `depthBinning` option is on, on a
 // scene of plain triangles as on one with voxels. Defect this test catches: the order gated
 // on a voxel class among the resident clusters', a scene without one drawing its cutouts unordered.
 // The edge a cluster goes to the hardware raster at is `hardwareRasterEdgePixels` held to the widest box
@@ -41,12 +41,12 @@ test('the cutout clusters are ordered by depth bucket on a scene without voxels,
       `classes ${JSON.stringify(keys)}: the buckets span the default depths`,
     )
     assert.equal(
-      bucketsOf(runtime({ depthBucketing: false }, keys)),
+      bucketsOf(runtime({ depthBinning: false }, keys)),
       undefined,
       `classes ${JSON.stringify(keys)}: the option off leaves them unordered`,
     )
   }
-  assert.deepEqual(bucketsOf(runtime({ depthBucketsMinZ: 2, depthBucketsMaxZ: 50 }, [])), {
+  assert.deepEqual(bucketsOf(runtime({ depthBinsMinZ: 2, depthBinsMaxZ: 50 }, [])), {
     minZ: 2,
     maxZ: 50,
   })

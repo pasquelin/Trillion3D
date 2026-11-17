@@ -1,4 +1,4 @@
-// The project switch of the sorted translucency (`oitSortedPixels`) written while the session runs is applied: the world asks programs of the
+// The project switch of the sorted translucency (`sortedTranslucentPixels`) written while the session runs is applied: the world asks programs of the
 // other verdict (`worldVariant`), built again off the frame (`followBlendWorld`) while those in place go on drawing, their landing drawing the view
 // again; a barrier waits for them (`blendWorldLanding`). A device that cannot bind the sorted buffers, or the collect's depth beside the blends'
 // textures, is asked nothing, at the open or written since: said once, the layers blended.
@@ -46,7 +46,7 @@ test('the project switch written while the session runs builds the programs agai
     causes.push(cause)
     told(cause)
   }
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   const landing = blendWorldLanding(rt)
   assert.ok(landing, 'built again for the switch')
   assert.equal(rt.vis.blendPipelines, opened, 'off the frame: those in place draw meanwhile')
@@ -56,7 +56,7 @@ test('the project switch written while the session runs builds the programs agai
   assert.equal(sorting.world.oit, true)
   assert.ok(causes.includes(CAUSE.blendPipelines), 'their landing draws the view again')
   assert.equal(blendWorldLanding(rt), undefined, 'in step: nothing built again')
-  Object.assign(rt.context, { oitSortedPixels: false })
+  Object.assign(rt.context, { sortedTranslucentPixels: false })
   await blendWorldLanding(rt)
   assert.notEqual(rt.vis.blendPipelines, sorting)
   assert.equal(rt.vis.blendPipelines?.oit, undefined, 'turned off: built again without it')
@@ -64,7 +64,7 @@ test('the project switch written while the session runs builds the programs agai
 
 test('programs built for another cause while the switch waits — a grant, a feedback variant — keep the verdict of those in place, whose layout is bound', async () => {
   const { rt, gpu } = await drawnQuad({}, undefined, GRANTS)
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   const built = await buildBlendPipelines(rt, gpu.device, rt.blendState.blendGpu)
   assert.ok(built, 'built')
   assert.equal(built.blendPipelines.world.oit, false, 'the verdict in place')
@@ -91,7 +91,7 @@ test('a barrier after the switch is written waits for the programs built for it:
     if (label.startsWith('BLEND')) blendCompiles.push(label)
     return gated(descriptor)
   }
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   let atEnd: unknown = 'not ended'
   const flushed = flushWebgpuPages(rt).then(() => void (atEnd = rt.vis.blendPipelines?.oit))
   for (let turn = 0; turn < 10; turn++) await new Promise((next) => setImmediate(next))
@@ -110,14 +110,14 @@ test('a device that cannot bind the sorted buffers is asked no programs for the 
     warn = console.warn
   console.warn = (text: string) => void warnings.push(text)
   try {
-    Object.assign(rt.context, { oitSortedPixels: true })
+    Object.assign(rt.context, { sortedTranslucentPixels: true })
     assert.equal(blendWorldLanding(rt), undefined, 'nothing built: the layers stay blended')
     assert.equal(blendWorldLanding(rt), undefined)
   } finally {
     console.warn = warn
   }
   assert.equal(rt.vis.blendPipelines, opened)
-  const said = warnings.filter((text) => text.includes('oitSortedPixels'))
+  const said = warnings.filter((text) => text.includes('sortedTranslucentPixels'))
   assert.equal(said.length, 1, `said once: ${warnings}`)
   assert.match(said[0]!, /binds 8\b/, 'the storage buffers the device binds')
 })
@@ -127,14 +127,18 @@ test('a device that binds the collect’s buffers and not its depth beside the b
   const said = () =>
     warned.mock.calls
       .map(({ arguments: [text] }) => String(text))
-      .filter((text) => text.includes('oitSortedPixels'))
+      .filter((text) => text.includes('sortedTranslucentPixels'))
   // Asked at the open, a translucent layer in the scene.
-  const { rt, gpu, events } = await drawnQuad({ oitSortedPixels: true }, paneScene(), SIXTEEN)
+  const { rt, gpu, events } = await drawnQuad(
+    { sortedTranslucentPixels: true },
+    paneScene(),
+    SIXTEEN,
+  )
   assert.equal(rt.blendState.blendGpu.length, 1, 'one translucent layer')
   assert.equal(rt.vis.blendPipelines?.oit, undefined, 'opened without the stage that collects')
   // Written since: off, then on again.
   for (const on of [false, true]) {
-    Object.assign(rt.context, { oitSortedPixels: on })
+    Object.assign(rt.context, { sortedTranslucentPixels: on })
     await flushWebgpuPages(rt)
   }
   assert.equal(rt.vis.blendPipelines?.oit, undefined, 'written since: still none')
@@ -151,7 +155,7 @@ test('a device that binds the collect’s buffers and not its depth beside the b
 })
 
 test('the device the engine asks of an adapter sorts as the switch says, at the open', async () => {
-  const { rt, events } = await drawnQuad({ oitSortedPixels: true }, paneScene(), GRANTS)
+  const { rt, events } = await drawnQuad({ sortedTranslucentPixels: true }, paneScene(), GRANTS)
   assert.ok(rt.vis.blendPipelines?.oit, 'opened with the stage that collects')
   await flushWebgpuPages(rt)
   assert.ok(

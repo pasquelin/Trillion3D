@@ -141,7 +141,7 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   drawnTime: number
   /** The shading settings this image reads, once (`readShading`, `SHADING`,
    *  `../../../materials/surface/pixelModel.ts`): the normal curvature's curve and the models' switches
-   *  (`irisNormal`, `clearCoatNormal`). Read at the image's start (`followModelSwitches`,
+   *  (`eyeNormal`, `coatLayerNormal`). Read at the image's start (`followModelSwitches`,
    *  `../../prepare/lobesTarget.ts`); every uniform that carries them copies these words. */
   shading: Float64Array
   /** The shading words the last drawn image wrote in its uniform: a setting that turned since moves the

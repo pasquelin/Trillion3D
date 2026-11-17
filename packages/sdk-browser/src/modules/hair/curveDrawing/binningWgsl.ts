@@ -18,7 +18,7 @@ import {
   RENDER_CURVE_ENTRY_WORDS,
   RENDER_CURVE_MAX_POINTS_PER_CURVE,
   RENDER_CURVE_SEGMENTS_PER_ENTRY,
-} from './renderCurveMath.ts'
+} from './curveDrawingMath.ts'
 
 /** The invocations of a binner's group: a batch of segments is this many, and a cluster is binned in as many batches as it takes. */
 const RENDER_CURVE_BIN_LANES = 256

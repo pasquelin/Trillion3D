@@ -39,8 +39,8 @@ import { BLEND_SAMPLED_TEXTURES_ALL } from '../../gpu/core/stageLimits.fixture.t
 test('the settings carry their defaults', () => {
   const defaults = Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.default]))
   assert.deepEqual(defaults, {
-    oitSortedPixels: false,
-    oitSortedPixelsEnable: true,
+    sortedTranslucentPixels: false,
+    sortedTranslucentPixelsEnabled: true,
     oitPassType: 3,
     oitMaxSampleCount: 4,
     oitMethod: 1,

@@ -1004,7 +1004,7 @@ the page and the editor wrote before it, and the fog module over the fog's setti
 scene, a quality level and the page wrote before it, and the translucent light volume module over the
 volume's `translucentLightVolume`, which a saved scene, a quality level and the page wrote before it, and the
 cube captures module over their `cubeCaptures`, which a saved scene and the page wrote before it, and the
-sorted translucency module over the project switch `oitSortedPixels`, which a saved scene and the page wrote before it. The light profiles had no switch before
+sorted translucency module over the project switch `sortedTranslucentPixels`, which a saved scene and the page wrote before it. The light profiles had no switch before
 their module: its word is their one switch, over the atlas's settings (`lightProfileAtlas…`). The
 planar reflections had none either: its word is their one switch, each mirror's own settings
 (`screenPercentage`, `hidden`…) staying the page's words on how it is drawn. The
@@ -1181,7 +1181,7 @@ alone — the volume's (`volumetricFog…`) and the fog spheres' (`fogSphere…`
 one module's whole or none, and its other rows act whatever the fog module says — the height fog's
 analytic law reads `fogEnabled`, `fogReadsAtmosphere`, `fogMatchesVolume`,
 `fogOrthoHeightAdjustment` and `fogReadsSkyLight`, the fog drawn into textures of its own
-`fogSeparateComposition` and `fogScreenSpaceScattering…`, and a session reads
+`fogOwnComposite` and `fogScatterInScreenSpace…`, and a session reads
 `fogSphereSupport` at its opening, which shapes the text of every program that lays the fog.
 The translucent light volume's (`translucentLightVolume`) is no module's either: its row
 `translucentLightVolumeMarkVoxels` keys the blend programs' radiance mark stage and its row
@@ -1250,9 +1250,9 @@ The planar reflections have no family: each mirror's settings are fields of its 
 the scene's store (`ScenePlanarReflection`), kept declared while their module is off.
 The sorted translucency's (`orderIndependentTranslucency`) is no module's: its row `oitDebug` asks
 the debug views' family whatever the sorted translucency module says, as it does while
-`oitSortedPixels` is off — the image the module off draws —, though its other rows act through the
+`sortedTranslucentPixels` is off — the image the module off draws —, though its other rows act through the
 stage that collects and the sorting's passes alone, none while it is off; the module is a switch over
-`oitSortedPixels`, not that setting.
+`sortedTranslucentPixels`, not that setting.
 The reflections' (`reflections`) is no module's: the traced reflections module is a switch over its
 `reflectionQuality`, and while it is off the look of the light a surface reflects
 (`reflectionContrast`, `reflectionSpecularScale`), the lobes the lighting resolves and the rows the
@@ -1265,7 +1265,7 @@ and the near occlusion the ambient occlusion reads are read all the same. The tr
 probe cache, its trace, filter and format are made by the bounce's code alone, and the
 see-through surfaces read the volume's stand-in where none is made.
 The instruments have no family of their own: the debug settings their views read
-(`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`, `translucentLightVolumeDebug`,
+(`shadowShowStats`, `lightGridHeatmap`, `oitDebug`, `cloudShadowMapDebug`, `translucentLightVolumeDebug`,
 `worldFieldDebugShowStats`, the atlases', the surface atlas's and the probes' debug rows…)
 are rows of the families of what they show, whose other rows act whatever the instruments say.
 The world streaming's (`worldStreaming`) is no module's: the camera streams a partitioned scene's
@@ -1591,7 +1591,7 @@ settings family (above).
 default, and stand behind a row of the pass slots (`SORTED_TRANSLUCENCY_SLOT`,
 `modules/sortedTranslucency/engine.ts`), held to its doors (`check:module-borders`: the renderer's
 `engine.ts`, the core's `world/engine.ts`, the tests' kit). The module is a switch over the project
-switch `oitSortedPixels`, not in its place: the switch is off by default, so a world that says
+switch `sortedTranslucentPixels`, not in its place: the switch is off by default, so a world that says
 nothing sorts nothing and never fetches the code, exactly as before the module, and a saved scene or
 the page that sets it on still sorts while the module runs. The gate is one record for the world's
 life, handed by reference to every session it opens (`EngineContext.sortedTranslucencyGate`, held
@@ -1600,7 +1600,7 @@ one reader (`sortedTranslucencyRuns`, `world/gate.ts`) is read by the world's va
 programs (`worldVariant`, `frame/prepare/contractLight.ts`), the row's `wanted`, and the one
 reading of the sorting asked beside it (`oitAsked`, `world/gate.ts`), which the code's own ask and
 draw and the object shadow's fold of the depth into its table (`sortsFoldedDepth`) share — off, the programs are built again without the stage that collects, as for
-`oitSortedPixels: false`, the layers blended at once in drawing order meanwhile; on, or in a session
+`sortedTranslucentPixels: false`, the layers blended at once in drawing order meanwhile; on, or in a session
 no world opened, the switch decides. No call is refused: the settings (`oit…`) are declarations,
 kept as written while it is off and read again at its start. The stop gives back at once, through
 the open session (`Engine.releasePassSlot`, the code's `releaseSortedTranslucency`), every view's

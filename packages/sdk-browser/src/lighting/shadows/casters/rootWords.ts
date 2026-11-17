@@ -18,7 +18,7 @@ export type RootWordsSource = {
   /** The placements' count the buffer holds after its sections, as last written. */
   count: number
   /** Whether the primitives that wear an offset or a displacement are cached as still ones
-   *  (`shadowCacheWpoPrimitives`), as the last upload read it. */
+   *  (`shadowCacheMovedVertexPrimitives`), as the last upload read it. */
   cachesWpo: boolean
   castFlags: (rank: number) => number
   /** Whether a banked root reads its rest pose: no deformation moves its vertices. */
@@ -132,7 +132,7 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
   mobility.ensure(selectionRoots.length, pose)
   const source = sourceOf(rt, device)
   // The option turned: the primitives that wear an offset are made anew, and each arrives as a new one.
-  const cachesWpo = readShadowSetting(rt, 'shadowCacheWpoPrimitives')
+  const cachesWpo = readShadowSetting(rt, 'shadowCacheMovedVertexPrimitives')
   if (cachesWpo !== source.cachesWpo) {
     source.cachesWpo = cachesWpo
     mobility.rearrive()

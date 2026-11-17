@@ -14,7 +14,7 @@ import {
  * scene's lights with a shadow ray each, plus the surface atlas's indirect light (or, with `hardwareRayTracingHitShadingSkylight`, the sky light's).
  *
  * - `reflectionHardwareRayTracingHitShading`, off — the second trace for the hits the surface atlas cannot light (no imprint gave any light);
- * - `hardwareRayTracingLightingMode`, `'surfaceAtlas'` — `'hitShading'` and `'hitShadingForReflections'` light every hit of the reflections
+ * - `hardwareTraceShadingMode`, `'surfaceAtlas'` — `'hitShading'` and `'hitShadingForReflections'` light every hit of the reflections
  *   where it stands, `'surfaceAtlas'` leaves it to the setting above; `'hitShading'` alone lights the hits of the view probes' rays and of the probe cache's too,
  *   the other two keep the surface atlas for them;
  * - `hardwareRayTracingHitShadingAllowed`, on — the scalability switch that lets any of them be on;
@@ -29,15 +29,15 @@ import {
  * - `reflectionMaxBounces`, 1 — the reflection rays that continue from a lit hit, a mirror seen in a mirror: 1 is a single ray, more follow the hit's own specular reflection (the surfaces rougher than the reflections trace keep the rough approximation of the light), each hit lit as the first;
  * - `reflectionRayTracedTranslucentRefractions`, on — the project's switch that lets the translucent surfaces be traced through;
  * - `reflectionMaxRefractionBounces`, 0 — the refraction events of a path: with 1 or more, the hit shading meets the translucent surfaces (they are no longer passed by) and the path goes on through each, weighed by what the surface lets through, up to that many times;
- * - `rayTracingLightGridResolution`, 256 — the cells a side of the 2D light grid that culls the lights out of the hit shading's loop (the lights that reach a hit are found in its cell; the suns are always looped over);
- * - `rayTracingLightGridMaxCount`, 128 — the most lights a cell keeps (the lesser of it and the number of local lights is used);
- * - `rayTracingLightGridAxis`, -1 — the axis the grid is projected along: 0 to 2 forces one, -1 picks, cell by cell, the axis whose cell keeps the fewest lights.
+ * - `hitLightCellCount`, 256 — the cells a side of the 2D light grid that culls the lights out of the hit shading's loop (the lights that reach a hit are found in its cell; the suns are always looped over);
+ * - `hitLightCellMaxLights`, 128 — the most lights a cell keeps (the lesser of it and the number of local lights is used);
+ * - `hitLightCellAxis`, -1 — the axis the grid is projected along: 0 to 2 forces one, -1 picks, cell by cell, the axis whose cell keeps the fewest lights.
  */
 
 /** The reflection bounces the hit shading follows: the most a path is given. */
 const HIT_SHADING_MAX_BOUNCES = 64
 
-/** The modes of `hardwareRayTracingLightingMode`. */
+/** The modes of `hardwareTraceShadingMode`. */
 const HIT_SHADING_MODES = ['surfaceAtlas', 'hitShading', 'hitShadingForReflections'] as const
 /** The shadow modes of the hit shading. */
 const HIT_SHADING_SHADOW_MODES = ['off', 'hard', 'soft'] as const
@@ -68,11 +68,7 @@ export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
    *  'hitShading' alone lights the hits of the view probes' rays and of the probe cache's
    *  rays the same way (the other two keep the surface atlas for them). Takes one of
    *  'surfaceAtlas', 'hitShading', 'hitShadingForReflections'. @defaultValue "surfaceAtlas" */
-  hardwareRayTracingLightingMode: choice(
-    'hardwareRayTracingLightingMode',
-    'surfaceAtlas',
-    HIT_SHADING_MODES,
-  ),
+  hardwareTraceShadingMode: choice('hardwareTraceShadingMode', 'surfaceAtlas', HIT_SHADING_MODES),
   /** Scalability switch (on by default): false forbids the hit shading whatever the other settings
    *  say. @defaultValue true */
   hardwareRayTracingHitShadingAllowed: flag('hardwareRayTracingHitShadingAllowed', true),
@@ -103,10 +99,7 @@ export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
   /** With the sky light on, whether the hit's specular is its reflectance on the reflected ray's
    *  reading of the filtered sky cube (the cube captures' only source here) in place of the
    *  rough share of the irradiance (off by default). @defaultValue false */
-  hardwareRayTracingHitShadingCubeCaptures: flag(
-    'hardwareRayTracingHitShadingCubeCaptures',
-    false,
-  ),
+  hardwareRayTracingHitShadingCubeCaptures: flag('hardwareRayTracingHitShadingCubeCaptures', false),
   /** Whether the trace of the hit shading that meets the hit again skips the any-hit test of the
    *  masks (off by default). @defaultValue false */
   hardwareRayTracingHitShadingForceOpaque: flag('hardwareRayTracingHitShadingForceOpaque', false),
@@ -141,21 +134,15 @@ export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
    *  out of the hit shading's loop: the box that holds the local lights' reach is cut in that many
    *  cells a side along each axis, and a hit loops over the suns and the lights of its cell alone.
    *  Takes a whole number from 1 to 2048. @defaultValue 256 */
-  rayTracingLightGridResolution: integer('rayTracingLightGridResolution', 256, [
-    1,
-    LIGHT_GRID_MAX_RESOLUTION,
-  ]),
+  hitLightCellCount: integer('hitLightCellCount', 256, [1, LIGHT_GRID_MAX_RESOLUTION]),
   /** The most lights a cell of the light grid keeps (128 by default, from 1 to 65536; the lesser of
    *  it and the number of local lights is used). Takes a whole number from 1 to 65536.
    *  @defaultValue 128 */
-  rayTracingLightGridMaxCount: integer('rayTracingLightGridMaxCount', 128, [
-    1,
-    LIGHT_GRID_MAX_COUNT,
-  ]),
+  hitLightCellMaxLights: integer('hitLightCellMaxLights', 128, [1, LIGHT_GRID_MAX_COUNT]),
   /** The axis the light grid is projected along: 0 (x), 1 (y) or 2 (z) forces one, -1 (the default)
    *  or 3 picks, cell by cell, the axis whose cell keeps the fewest lights. Takes a whole number
    *  from -1 to 3. @defaultValue -1 */
-  rayTracingLightGridAxis: integer('rayTracingLightGridAxis', -1, [-1, 3]),
+  hitLightCellAxis: integer('hitLightCellAxis', -1, [-1, 3]),
 })
 
 /** The fields of `HIT_SHADING_RULES`. */
@@ -165,7 +152,7 @@ export type HitShadingField = keyof typeof HIT_SHADING_RULES
 export interface HitShadingValues {
   reflectionHardwareRayTracingHitShading: boolean
   reflectionHardwareRayTracingBucketMaterials: boolean
-  hardwareRayTracingLightingMode: (typeof HIT_SHADING_MODES)[number]
+  hardwareTraceShadingMode: (typeof HIT_SHADING_MODES)[number]
   hardwareRayTracingHitShadingAllowed: boolean
   hardwareRayTracingHitShadingDirectLighting: boolean
   hardwareRayTracingHitShadingShadowMode: (typeof HIT_SHADING_SHADOW_MODES)[number]
@@ -176,9 +163,9 @@ export interface HitShadingValues {
   reflectionMaxBounces: number
   reflectionRayTracedTranslucentRefractions: boolean
   reflectionMaxRefractionBounces: number
-  rayTracingLightGridResolution: number
-  rayTracingLightGridMaxCount: number
-  rayTracingLightGridAxis: number
+  hitLightCellCount: number
+  hitLightCellMaxLights: number
+  hitLightCellAxis: number
 }
 
 /** The light grid's settings: the cells a side, the most lights a cell keeps, and the axis the grid is built along (0 to 2 forces one, 3 picks the best cell by cell). */
@@ -220,7 +207,7 @@ export interface HitShadingSettings {
 /** The hit shading of the reflections' values: its gates and the numbers its kernels read. */
 export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   const allowed = values.hardwareRayTracingHitShadingAllowed
-  const forced = allowed && values.hardwareRayTracingLightingMode !== 'surfaceAtlas'
+  const forced = allowed && values.hardwareTraceShadingMode !== 'surfaceAtlas'
   const skylight = values.hardwareRayTracingHitShadingSkylight
   // The path's refraction stretches, the first included, are at most `HIT_SHADING_MAX_BOUNCES`: the setting's bound.
   const refractions = values.reflectionRayTracedTranslucentRefractions
@@ -229,7 +216,7 @@ export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
   return {
     on: forced || (allowed && values.reflectionHardwareRayTracingHitShading),
     forced,
-    probes: allowed && values.hardwareRayTracingLightingMode === 'hitShading',
+    probes: allowed && values.hardwareTraceShadingMode === 'hitShading',
     bucket: values.reflectionHardwareRayTracingBucketMaterials,
     direct: values.hardwareRayTracingHitShadingDirectLighting,
     shadowMode: HIT_SHADING_SHADOW_MODES.indexOf(values.hardwareRayTracingHitShadingShadowMode),
@@ -243,10 +230,10 @@ export function hitShadingOf(values: HitShadingValues): HitShadingSettings {
     refractions,
     vertices: values.reflectionMaxBounces * (1 + refractions),
     lightGrid: {
-      resolution: values.rayTracingLightGridResolution,
-      maxCount: values.rayTracingLightGridMaxCount,
+      resolution: values.hitLightCellCount,
+      maxCount: values.hitLightCellMaxLights,
       // A negative axis is the automatic one: the builder takes any axis from 3 up as that.
-      axis: values.rayTracingLightGridAxis < 0 ? 3 : values.rayTracingLightGridAxis,
+      axis: values.hitLightCellAxis < 0 ? 3 : values.hitLightCellAxis,
     },
   }
 }

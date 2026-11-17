@@ -114,7 +114,7 @@ fn an_assembly_extra_of_another_tool_changes_nothing_where_assemblies_are_not_al
 fn a_part_is_cooked_once_however_many_nodes_place_it() {
     let cooked = |count: usize| {
         let (root, mut options) = fixture();
-        options.mesh_build = MeshBuildOptions::read(Some(&json!({"allowAssemblies": true})));
+        options.mesh_build = MeshBuildOptions::read(Some(&json!({"allowMeshAssemblies": true})));
         // The levels above the instances exist where the build makes coarse levels, and the node
         // tables carry each instance's parent where the scene is published whole.
         options.simplification = "qem-endpoints".into();

@@ -18,7 +18,7 @@ import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
  *  - `previous`: the last image's scale and bias, clip position to texture coordinate (`previousScreenScaleBias`);
  *  - `reduced`: the reduced colour's scale and bias of a screen texture coordinate (`reducedColorScaleBias`);
  *  - `reducedLimit`: the last texel of the reduced colour a hit may read `xy`; the pixel's step from the tracing grid to the image `z` and
- *    its offset `w` (`diffuseIndirectHalfRes`: 2 and a half pixel, else 1);
+ *    its offset `w` (`diffuseBounceHalfResolution`: 2 and a half pixel, else 1);
  *  - `frame`: the frame index modulo 8 `x`, the frame's turn of the reflections (`screenReflectionParams`) `y`, the frame number `z`, the
  *    reflections' quality code `w`;
  *  - `reflection`: the reflections' intensity in 0..1 `x`, the roughness mask's scale `y`, the discard `z`, the pre-exposure correction of

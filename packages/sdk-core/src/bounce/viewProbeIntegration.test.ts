@@ -177,9 +177,12 @@ test('the diffuse grid gather is a setting with its names and defaults, the view
     probeOffsetMode: 'gbuffer',
     maxRoughnessToEvaluateRoughSpecular: 0.8,
   })
-  assert.equal(viewProbeSettings({ finalGatherMethod: 'diffuseGrid' }).finalGather, 'diffuseGrid')
+  assert.equal(
+    viewProbeSettings({ finalGatherAlgorithm: 'diffuseGrid' }).finalGather,
+    'diffuseGrid',
+  )
   for (const refused of [
-    { finalGatherMethod: 'restir' },
+    { finalGatherAlgorithm: 'restir' },
     { diffuseGridNumClipmaps: 0 },
     { diffuseGridProbeAtlasResolutionInProbes: 256 },
     { diffuseGridInterpolateDownsampleFactor: 3 },

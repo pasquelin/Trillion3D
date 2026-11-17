@@ -20,7 +20,7 @@ export const FILM_MEANINGS: Readonly<Record<FilmField, string>> = {
   filmGrainScaleX:
     'The width of a film grain, as a multiple of a texel (default 1): a texel is one pixel on an image 1920 wide, and the grain grows with the image.',
   filmGrainScaleY: 'The height of a film grain, as filmGrainScaleX is its width (default 1).',
-  filmGrainSequenceLength:
+  filmGrainLoopLength:
     "The number of images after which the film grain's pattern repeats (default 97, preferably a prime number); a whole number from 1.",
   chromaticAberration:
     "The colour fringe's intensity, in percent of the distance to the centre, 0 by default: none. The red and the green of a pixel are read nearer the centre of the image than its blue, by their wavelengths, which fringes edges toward the corners. An intensity of 0.01 or less draws nothing.",
@@ -57,6 +57,6 @@ export const FILM_MEANINGS: Readonly<Record<FilmField, string>> = {
     'Whether the image carries an alpha channel, false by default: the colour is shown opaque and the alpha is read by nothing. True makes the alpha the share of the background the image leaves visible, an inverse opacity (1 where nothing is drawn, 0 on a surface, multiplied by the transmittance of the sky, the fog, the clouds and the translucent layers), carried through the post stages beside a colour they read as it is, and written to the image a capture takes.',
   primitiveAlphaHoldout:
     "Whether the engine supports the alpha holdout, false by default; it takes effect only with propagateAlpha on. The translucent layers are then drawn once more to accumulate the share of the background they hold out, and laid over the image's alpha, so that a holdout layer (blending 'alphaHoldout') punches a hole in it.",
-  translucencyHoldoutLocation:
+  translucentHoldoutStage:
     "Where the accumulated holdout is laid over the image's alpha: 'beforeDepthOfField' (default), with the translucent layers, or 'afterDepthOfField', with the post stages.",
 }

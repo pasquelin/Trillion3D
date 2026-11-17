@@ -71,7 +71,7 @@ test('the view probes default to their ultra level with every pass on, and a lev
       values.viewProbeMaxIterations,
       values.viewProbeFixedJitterIndex,
       values.viewProbeFixedStateFrameIndex,
-      values.stochasticLightingFixedStateFrameIndex,
+      values.randomLightingFrozenFrame,
       values.viewProbeNearOcclusionDownsampleFactor,
       values.viewProbeIntegrateDownsampleFactor,
     ],
@@ -131,7 +131,7 @@ test('each level holds its own row of the table, and true and false are the defa
     Object.values(VIEW_PROBE_PRESET_LEVELS).map((preset) => preset.viewProbes),
     ['off', 'high', 'high', 'cinematic'],
   )
-  assert.equal(VIEW_PROBE_PRESET_LEVELS.balanced.finalGatherMethod, 'diffuseGrid')
+  assert.equal(VIEW_PROBE_PRESET_LEVELS.balanced.finalGatherAlgorithm, 'diffuseGrid')
   const medium = viewProbeSettings(
     Object.fromEntries(
       Object.entries(VIEW_PROBE_PRESET_LEVELS.balanced).filter(

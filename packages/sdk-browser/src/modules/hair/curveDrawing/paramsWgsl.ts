@@ -3,7 +3,7 @@ import {
   RENDER_CURVE_BIN_TILE_SIZE,
   RENDER_CURVE_CLUSTER_HEADER_BYTES,
   RENDER_CURVE_CURVES_PER_CLUSTER,
-} from './renderCurveMath.ts'
+} from './curveDrawingMath.ts'
 
 /** The bytes of the block the curve raster's passes share (`RenderCurveParams`). */
 export const RENDER_CURVE_PARAMS_BYTES = 144
@@ -23,7 +23,7 @@ export const RENDER_CURVE_COUNTER = {
 } as const
 export const RENDER_CURVE_COUNTER_WORDS = 16
 
-/** The block every pass of the curve raster reads: the translated world to clip transform, the sizes and the limits (`renderCurveCommon`). Bound as `curve`. */
+/** The block every pass of the curve raster reads: the translated world to clip transform, the sizes and the limits (`curveDrawingCommon`). Bound as `curve`. */
 export const RENDER_CURVE_PARAMS_WGSL = wgslStruct(
   'RenderCurveParams',
   [],

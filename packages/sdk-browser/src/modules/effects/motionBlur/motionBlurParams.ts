@@ -43,7 +43,7 @@ export interface MotionBlurInput {
 
 /**
  * Whether the largest motion of each tile is spread over the tiles it crosses by drawing it: when
- * the view asks for it (`scatter`, `motionBlurScatter`), or when the longest streak — `max`
+ * the view asks for it (`scatter`, `motionBlurSplat`), or when the longest streak — `max`
  * percent of the image's width, half of it a side, in tiles of `FLATTEN_TILE` pixels — is longer
  * than the tiles the reading of the neighbours reaches (`GATHER_REACH`).
  */
@@ -76,7 +76,7 @@ export function writeMotionBlurParams(
     image,
     grid,
     timeScale,
-    halfInput = settings.motionBlurHalfResInput,
+    halfInput = settings.motionBlurHalfResolutionInput,
     half = false,
     layers,
     drawn = grid,
@@ -99,7 +99,7 @@ export function writeMotionBlurParams(
   ints[AT.tiles + 2] = filterTiles(width)
   ints[AT.tiles + 3] = filterTiles(height)
   into[AT.knobs] = samples
-  into[AT.knobs + 1] = Number(settings.motionBlurHalfResGather)
+  into[AT.knobs + 1] = Number(settings.motionBlurHalfResolutionGather)
   into[AT.knobs + 2] = Number(halfInput)
   into[AT.knobs + 3] = Number(!blur.cameraMotion)
   into[AT.grid] = grid[0]

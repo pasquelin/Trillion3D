@@ -4,7 +4,7 @@ import { PT_VIEW_WGSL } from './viewWgsl.ts'
 
 /**
  * THE LIGHT A PATH ADDS (`ptAccumulate(path, rgb, camera)`): `rgb` under the pre-exposure the accumulation was begun with, held to the brightest a path off the camera's ray adds
- * (`pathTracingMaxPathIntensity`, a half float for the camera's own).
+ * (`pathTracingPathClamp`, a half float for the camera's own).
  */
 export const PT_RADIANCE_WGSL = wgslBlock(
   'PT_RADIANCE_WGSL',

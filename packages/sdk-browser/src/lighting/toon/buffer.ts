@@ -117,10 +117,10 @@ function writeHeader(device: GPUDevice, buffer: GPUBuffer, layout: ToonLayout, r
   device.queue.writeBuffer(buffer, TOON_BUFFER_HEADER_WORDS * 4, ggxMaxSpecWords())
 }
 
-/** The resolution the ramps and patterns are baked at: the setting `toonProfileResolution`, held to the least and to a multiple of 8. */
+/** The resolution the ramps and patterns are baked at: the setting `toonRampSize`, held to the least and to a multiple of 8. */
 export const toonTexelsOf = (rt: Parameters<typeof readShadingSetting>[0]) =>
-  toonResolutionOf(readShadingSetting(rt, 'toonProfileResolution'))
+  toonResolutionOf(readShadingSetting(rt, 'toonRampSize'))
 
-/** Whether the frame writes the toon data (`ContractKey.toonData`): the toon diffuse is applied once to the sum of the lights (`toonUnifiedDiffuse`) and a material is toon. */
+/** Whether the frame writes the toon data (`ContractKey.toonData`): the toon diffuse is applied once to the sum of the lights (`toonSingleDiffuse`) and a material is toon. */
 export const toonDataOn = (rt: Parameters<typeof readShadingSetting>[0]) =>
-  readShadingSetting(rt, 'toonUnifiedDiffuse') && toonNeeds().rows > 0
+  readShadingSetting(rt, 'toonSingleDiffuse') && toonNeeds().rows > 0

@@ -14,7 +14,7 @@ export const grantsTranslucentReflection = (device: Pick<GPUDevice, 'limits'>) =
 
 /**
  * The format the cache's final maps are read in by the forward programs: the one the lighting data format's default stores them in on this device. A
- * session that sets another (`lightingDataFormat`) has its forward programs bind a stand-in cache, which covers no point (they reflect the front layer's
+ * session that sets another (`lightDataPacking`) has its forward programs bind a stand-in cache, which covers no point (they reflect the front layer's
  * trace or the environment), said in the options' documentation.
  */
 export const translucentReflectionLight = (device: Pick<GPUDevice, 'features'>): LightAtlasFormat =>

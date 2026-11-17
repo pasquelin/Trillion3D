@@ -234,7 +234,7 @@ function drawPasses(
 }
 
 /**
- * THE HORIZON SEARCH (`ambientOcclusionMethod: 'horizon'`): the passes of the settings (`horizonPasses`) over a view whose
+ * THE HORIZON SEARCH (`ambientOcclusionAlgorithm: 'horizon'`): the passes of the settings (`horizonPasses`) over a view whose
  * textures are the search's, the spatial filter's, the history's pair and the occlusion's. A frame reads the history, which the
  * view's state keeps through any change of settings, where the view holds an image of the last frame — never after a cut or in a
  * view made again — or a white texel, and draws the passes in order, each reading the one before; the history then holds this

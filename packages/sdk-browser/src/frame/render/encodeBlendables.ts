@@ -77,8 +77,8 @@ export function callOf(
     stencilAllocated: markedDepthWritesStencil(readMarkedDepthSetting(rt, 'markedDepth')),
     clocks: run.graphClocks,
     preExposure: preExposureOf(rt).now,
-    allowStencil: readPostProcessMaterialSetting(rt, 'postProcessAllowStencilTest'),
-    allowBlend: readPostProcessMaterialSetting(rt, 'postProcessAllowBlendModes'),
+    allowStencil: readPostProcessMaterialSetting(rt, 'postProcessPermitStencilTest'),
+    allowBlend: readPostProcessMaterialSetting(rt, 'postProcessPermitBlendModes'),
   }
 }
 

@@ -99,7 +99,7 @@ test('with the bounce on, at any level of the view probes, the occlusion draws n
 })
 
 test('the occlusion draws as many resolutions as its settings ask, and gives its textures back when it draws none', async () => {
-  const one = await occlusionRuntime({ ambientOcclusionLevels: 1 })
+  const one = await occlusionRuntime({ ambientOcclusionPassCount: 1 })
   await one.encode()
   assert.deepEqual(one.labels(), ['2fn'], 'the last pass alone: the taps read the depth pyramid')
   const three = await occlusionRuntime({ ambientOcclusionQuality: 90 })
@@ -115,14 +115,14 @@ test('the occlusion draws as many resolutions as its settings ask, and gives its
 })
 
 test('the compute pass draws one resolution and smooths it, unless the image accumulates in time', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionCompute: 1 })
+  const run = await occlusionRuntime({ ambientOcclusionAsCompute: 1 })
   await run.encode()
   assert.deepEqual(
     run.labels(),
     ['2fnd', 'smooth'],
     'the depth’s normals; the smoothing a pass of its own',
   )
-  const accumulating = await occlusionRuntime({ ambientOcclusionCompute: 1 })
+  const accumulating = await occlusionRuntime({ ambientOcclusionAsCompute: 1 })
   accumulating.rt.gpu.temporal = { frame: { active: true, stochasticSample: 0 } } as never
   await accumulating.encode()
   assert.deepEqual(accumulating.labels(), ['2fnd'], 'the temporal pass smooths it already')

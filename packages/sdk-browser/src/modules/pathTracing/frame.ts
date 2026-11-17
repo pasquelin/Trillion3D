@@ -157,11 +157,11 @@ const stageTests = new WeakMap<GPUDevice, StageTests[]>()
 /** @internal The tests of the stages an image of `settings` runs on `device` (`StageTests`). */
 export function stageTestsOf(
   device: GPUDevice,
-  settings: Pick<PathTracingSettings, 'pathTracingVisualize'>,
+  settings: Pick<PathTracingSettings, 'pathTracingDebugView'>,
   air: boolean,
   clouds: boolean,
 ) {
-  const { pathTracingVisualize: visualize } = settings
+  const { pathTracingDebugView: visualize } = settings
   let tests = stageTests.get(device)
   if (!tests) stageTests.set(device, (tests = []))
   const key = stagesKey(visualize, air, clouds)

@@ -70,7 +70,7 @@ test('the occlusion draws as many resolutions as its quality asks, each a half o
   // The setups hold eight bytes a pixel, the occlusions one, and each pass a uniform; one resolution holds the occlusion alone.
   installGpuGlobals()
   const bytes = (levels: number) =>
-    aoViewBytes(discMethod(settingsOf({ ambientOcclusionLevels: levels })).spec([64, 32], false))
+    aoViewBytes(discMethod(settingsOf({ ambientOcclusionPassCount: levels })).spec([64, 32], false))
   assert.equal(bytes(2), 32 * 16 * 8 + 32 * 16 + 64 * 32 + 3 * AO_PARAMS_BYTES)
   assert.equal(bytes(1), 64 * 32 + AO_PARAMS_BYTES)
 })

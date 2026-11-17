@@ -43,8 +43,8 @@ A weight under 1 mixes parameters with the nodes' starting values. View settings
 | - | - | - |
 | `postProcessMaterials` | `true` | show |
 | `postProcessDisableMaterials` | `false` | all off whatever the show flag |
-| `postProcessAllowStencilTest` | `true` | off, draw every pixel |
-| `postProcessAllowBlendModes` | `true` | off, replace the pixel |
+| `postProcessPermitStencilTest` | `true` | off, draw every pixel |
+| `postProcessPermitBlendModes` | `true` | off, replace the pixel |
 
 ```js
 // Tints the objects the custom stencil marks with 7, and leaves the others as they are.

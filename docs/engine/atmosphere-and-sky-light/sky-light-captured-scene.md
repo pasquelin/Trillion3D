@@ -16,7 +16,7 @@ mips, harmonics, filter (`captureFilter.ts`).
   face; 4π × sphere-share-weighted radiance × basis / weight sum. Cube at pre-exposure 1.
 
 Faces use `ViewOverrides` (`frame/backend/state/viewOverrides.ts`): no sky light, roughness 1, no
-particle, shaft, light pattern, effect, exposure, tone curve, temporal pass or reflection; cut at `skyLightCaptureLodDistanceScale` (1; <= 0 = 1). `captureEmissiveOnly`: no lights, probes,
+particle, shaft, light pattern, effect, exposure, tone curve, temporal pass or reflection; cut at `skyLightCaptureDetailDistanceScale` (1; <= 0 = 1). `captureEmissiveOnly`: no lights, probes,
 reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOverride.ts`). The
 rewrite's program is one of the scene's, asked with the copy of its faces at the first look that
 wants them (`surfaceRewritePipeline`): before the first image the frames wait for them, after it

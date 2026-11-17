@@ -49,7 +49,7 @@ import type { EngineContext } from '../../session/engine/types.ts'
 import { budgetRefused } from '../../gpu/core/deviceLedger.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
-import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../post/exposure/frame.ts'
 import { createNoFieldRead } from '../distanceField/view.ts'
 import { imprintRootVisible } from '../distanceField/objectTable.ts'
 import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
@@ -384,7 +384,7 @@ export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceAtlasFrame
  *  clipmap's box, whose corner is the farthest it meets one; a mirror ray through the scene's triangles — the scene has acceleration structures
  *  and the reflections cast them (`castsSceneRays`) — goes its whole length, the culled objects met as the others
  *  (`ST_MEET_CULLED`); the other rays through the triangles, which do not meet the culled objects, as far as the culling radius where they
- *  are culled (`rayTracingCulling` over 0, `rayTracingCullingRadius`). The field's view distance where it makes no clipmap. */
+ *  are culled (`atlasTraceCulling` over 0, `atlasTraceCullingRadius`). The field's view distance where it makes no clipmap. */
 export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) {
   // Read from the view's reflection's one reader of its settings, as its trace reads them.
   const reflections = rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt))
@@ -393,7 +393,7 @@ export function reachOf(rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) {
   const traced = scene && reflections && castsSceneRays(reflections) ? longestRay : 0
   // The other rays through the triangles meet nothing past the culling radius, where it culls.
   const culled =
-    scene && state.settings.rayTracingCulling > 0 ? state.settings.rayTracingCullingRadius : 0
+    scene && state.settings.atlasTraceCulling > 0 ? state.settings.atlasTraceCullingRadius : 0
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)
   if (clipmaps === 0) return Math.max(traced, culled, settings.worldFieldViewDistance)
@@ -838,7 +838,7 @@ function updateImage(
     state.busy = true
     return
   }
-  const preExposure = cachedLightingPreExposureOf(rt)
+  const preExposure = storedLightExposureOf(rt)
   const colorBoost = 1 / state.settings.surfaceAtlasDiffuseColorBoost
   state.tables.update(cache, preExposure, colorBoost, encoder)
   const gate = captureGate(rt, state)

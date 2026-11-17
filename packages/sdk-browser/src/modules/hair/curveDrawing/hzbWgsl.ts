@@ -4,7 +4,7 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { RENDER_CURVE_PARAMS_WGSL } from './paramsWgsl.ts'
 
 /** The levels of the furthest-depth pyramid of an image `width` by `height`: the first holds half the pixels a side, the last one texel. */
-export const renderCurveHzbLevels = (width: number, height: number) =>
+export const curveDrawingHzbLevels = (width: number, height: number) =>
   Math.max(1, Math.ceil(Math.log2(Math.max(width, height, 2))))
 
 /** The size of a level of the pyramid, its offset in the buffer `hzb` (the levels one after another, row after row): read by the build and by the culls. */
@@ -26,9 +26,9 @@ fn hzbOffset(level:u32)->u32{
 )
 
 /** The words the pyramid of an image holds. */
-export function renderCurveHzbWords(width: number, height: number) {
+export function curveDrawingHzbWords(width: number, height: number) {
   let words = 0
-  const levels = renderCurveHzbLevels(width, height)
+  const levels = curveDrawingHzbLevels(width, height)
   for (let level = 0; level < levels; level++) {
     const side = 2 ** (level + 1)
     words += ceilDiv(width, side) * ceilDiv(height, side)

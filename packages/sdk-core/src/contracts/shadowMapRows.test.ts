@@ -71,7 +71,7 @@ test('the shadow maps’ settings refuse what they cannot take, in words', () =>
   refuses('shadowPrefilteredDistantHistoryBlendFactor', 1.5, /from 0 to 1/)
   refuses('shadowCache', 0, /true or false/)
   refuses('shadowCacheAllocateViaLru', 1, /true or false/)
-  refuses('shadowCacheWpoPrimitives', 1, /true or false/)
+  refuses('shadowCacheMovedVertexPrimitives', 1, /true or false/)
   refuses('shadowForceInvalidateLocal', 3, /from 0 to 2/)
   refuses('shadowForceInvalidateLocal', 0.5, /whole/)
   refuses('shadowForceFullPageClears', 1, /true or false/)

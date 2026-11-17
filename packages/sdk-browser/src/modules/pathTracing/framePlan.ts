@@ -5,24 +5,24 @@ import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 /** The path tracer's settings of the view, as resolved. */
 export type PathTracingSettings = SettingValues<typeof PATH_TRACING_RULES>
 
-/** The view that is the path tracer itself, with no air or cloud, no denoiser and no adaptive sampling (`pathTracingVisualize`). */
+/** The view that is the path tracer itself, with no air or cloud, no denoiser and no adaptive sampling (`pathTracingDebugView`). */
 const PRIMARY_RAYS_VIEW = 'PrimaryRays'
 
-/** Whether `mode` (`pathTracingVisualize`) is a view of the payload of the first hit, which takes the finish of the bounce's place and traces the camera's bounce alone: any but none and the path tracer's own `PrimaryRays`. */
+/** Whether `mode` (`pathTracingDebugView`) is a view of the payload of the first hit, which takes the finish of the bounce's place and traces the camera's bounce alone: any but none and the path tracer's own `PrimaryRays`. */
 export const isPayloadView = (mode: string) => mode !== 'none' && mode !== PRIMARY_RAYS_VIEW
 
-/** The settings a view (`pathTracingVisualize`) is traced with: no adaptive sampling and no denoiser, which would filter the colours; one sample, but for `PrimaryRays`, which takes `pathTracingVisualizeSamplesPerPixel`; the others as they are. */
+/** The settings a view (`pathTracingDebugView`) is traced with: no adaptive sampling and no denoiser, which would filter the colours; one sample, but for `PrimaryRays`, which takes `pathTracingDebugViewSamples`; the others as they are. */
 export const visualizedSettings = (settings: PathTracingSettings): PathTracingSettings =>
-  settings.pathTracingVisualize === 'none'
+  settings.pathTracingDebugView === 'none'
     ? settings
     : {
         ...settings,
-        pathTracingSamplesPerPixel:
-          settings.pathTracingVisualize === PRIMARY_RAYS_VIEW
-            ? settings.pathTracingVisualizeSamplesPerPixel
+        pathTracingPixelSamples:
+          settings.pathTracingDebugView === PRIMARY_RAYS_VIEW
+            ? settings.pathTracingDebugViewSamples
             : 1,
-        pathTracingAdaptiveSampling: false,
-        pathTracingDenoiser: false,
+        pathTracingNoiseDrivenSampling: false,
+        pathTracingDenoiseKind: false,
       }
 
 /** The settings with the sides of the air's optical depth table and of the clouds' acceleration map held to what the device makes a 2D texture of (`maxTextureDimension2D`); the contract holds the cloud map to its range. The same object where both fit. */
@@ -30,26 +30,20 @@ export const fittedToDevice = (
   settings: PathTracingSettings,
   textureSide: number,
 ): PathTracingSettings =>
-  settings.pathTracingAtmosphereOpticalDepthLUTResolution <= textureSide &&
-  settings.pathTracingCloudAccelerationMapResolution <= textureSide
+  settings.pathTracingSkyDepthTableSize <= textureSide &&
+  settings.pathTracingCloudSkipMapSize <= textureSide
     ? settings
     : {
         ...settings,
-        pathTracingAtmosphereOpticalDepthLUTResolution: Math.min(
-          settings.pathTracingAtmosphereOpticalDepthLUTResolution,
-          textureSide,
-        ),
-        pathTracingCloudAccelerationMapResolution: Math.min(
-          settings.pathTracingCloudAccelerationMapResolution,
-          textureSide,
-        ),
+        pathTracingSkyDepthTableSize: Math.min(settings.pathTracingSkyDepthTableSize, textureSide),
+        pathTracingCloudSkipMapSize: Math.min(settings.pathTracingCloudSkipMapSize, textureSide),
       }
 
 /** What the tracer holds from one image to the next. */
 export interface PathTracingProgress {
   /** The samples gathered so far; 0 at the first image of a view that restarts. */
   iteration: number
-  /** The mode (`pathTracingDenoiser`, 0 or 1) the denoiser had when it last ran. */
+  /** The mode (`pathTracingDenoiseKind`, 0 or 1) the denoiser had when it last ran. */
   lastDenoiserMode: number
   /** Whether a denoised image of the size of this view is held (the temporal stage needs one). */
   hasHistory: boolean
@@ -86,7 +80,7 @@ export const varianceLevels = (size: readonly [number, number]) =>
  * The image of a path-traced view, as the tracer orders it: clear what accumulates, the mask of the pixels adaptive sampling still traces
  * (from the second sample), the sample, the error's mip chain when samples were traced (adaptive sampling), the denoiser's prepass,
  * the denoiser itself when this is the last sample or, the accumulation having stopped, when the denoiser was just turned on (or at every image,
- * `pathTracingTemporalDenoiserMode` 2), and the display.
+ * `pathTracingHistoryDenoiseMode` 2), and the display.
  */
 export function planPathTracingFrame(
   settings: PathTracingSettings,
@@ -94,12 +88,12 @@ export function planPathTracingFrame(
   viewSize: readonly [number, number],
   into: PathTracingFrame = newFrame(),
 ): PathTracingFrame {
-  const maxSamples = Math.max(settings.pathTracingSamplesPerPixel, 1)
-  const adaptive = settings.pathTracingExperimental && settings.pathTracingAdaptiveSampling
+  const maxSamples = Math.max(settings.pathTracingPixelSamples, 1)
+  const adaptive = settings.pathTracingUnstableFeatures && settings.pathTracingNoiseDrivenSampling
   const varianceMips = varianceLevels(viewSize)
   const needsMoreRays = progress.iteration < maxSamples
-  const denoiserMode = settings.pathTracingDenoiser ? 1 : 0
-  const online = settings.pathTracingTemporalDenoiserMode === 2
+  const denoiserMode = settings.pathTracingDenoiseKind ? 1 : 0
+  const online = settings.pathTracingHistoryDenoiseMode === 2
   const denoiseNow =
     denoiserMode !== 0 &&
     (progress.iteration + 1 === maxSamples ||
@@ -118,11 +112,11 @@ export function planPathTracingFrame(
   if (denoiserMode !== 0) {
     stages[n++] = 'denoiserPrepass'
     if (denoise) {
-      if (settings.pathTracingSpatialDenoiser) {
-        if (settings.pathTracingDenoiserNormalSpace !== 0) stages[n++] = 'normalSpace'
+      if (settings.pathTracingNeighbourDenoise) {
+        if (settings.pathTracingDenoiseNormalFrame !== 0) stages[n++] = 'normalSpace'
         stages[n++] = 'spatialDenoiser'
       }
-      if (settings.pathTracingTemporalDenoiser && progress.hasHistory)
+      if (settings.pathTracingHistoryDenoise && progress.hasHistory)
         stages[n++] = 'temporalDenoiser'
     }
   }

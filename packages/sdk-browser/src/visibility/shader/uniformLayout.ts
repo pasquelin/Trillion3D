@@ -45,7 +45,7 @@ export const VIS_UNIFORM = fieldLayout('Uniforms', [
  *  of the view (`../../materials/graph/resolveWgsl.ts`): the camera's place in the world the rows
  *  are placed in and the world's time in seconds —, the image's index the voxels' shading normals are
  *  drawn with (`voxelSampledNormal`) and the wall clock in seconds, which runs on through a pause
- *  (`../../materials/graph/clocks.ts`), then whether an eye's iris has a normal of its own (`irisNormal`, 1 or 0) and whether a clear coat keeps a bottom normal (`clearCoatNormal`, 1 or 0), then whether the alpha holdout is in effect (`holdout`, 1 or 0): a held-out primitive's pixels are then black, then the curve a material's `normalCurvatureToRoughness` takes its roughness by (`normalCurvature`: scale, bias, exponent). */
+ *  (`../../materials/graph/clocks.ts`), then whether an eye's iris has a normal of its own (`eyeNormal`, 1 or 0) and whether a clear coat keeps a bottom normal (`coatLayerNormal`, 1 or 0), then whether the alpha holdout is in effect (`holdout`, 1 or 0): a held-out primitive's pixels are then black, then the curve a material's `normalCurvatureToRoughness` takes its roughness by (`normalCurvature`: scale, bias, exponent). */
 export const SHADE_UNIFORM = fieldLayout('ShadeUni', [
   ['viewProj', 'mat4x4f'],
   ['viewport', 'vec2f'],
@@ -61,8 +61,8 @@ export const SHADE_UNIFORM = fieldLayout('ShadeUni', [
   ['time', 'f32'],
   ['frameIndex', 'u32'],
   ['realTime', 'f32'],
-  ['irisNormal', 'u32'],
-  ['clearCoatNormal', 'u32'],
+  ['eyeNormal', 'u32'],
+  ['coatLayerNormal', 'u32'],
   ['holdout', 'u32'],
   ['normalCurvature', 'vec3f'],
 ] as const)

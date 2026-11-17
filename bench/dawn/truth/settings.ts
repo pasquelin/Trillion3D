@@ -36,7 +36,7 @@ const TRUTH_MAXIMA = {
     shadowRayCountLocal: 16,
     shadowSamplesPerRayLocal: 64,
     // The shadow maps' resolution and the levels of detail they take of the geometry.
-    shadowMaxCsmResolution: 8192,
+    shadowCascadeMaxResolution: 8192,
     shadowResolutionLodBiasDirectional: -2,
     shadowResolutionLodBiasLocal: -2,
     shadowGeometryLodBias: 0,

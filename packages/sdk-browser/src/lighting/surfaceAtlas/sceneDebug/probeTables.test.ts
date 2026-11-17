@@ -18,8 +18,8 @@ const values = (changes: Partial<Parameters<typeof probeDebugOf>[0]> = {}) => ({
   viewProbeGatherDebugProbePlacement: 0 as number,
   viewProbeGatherVisualizeTraces: false,
   viewProbeGatherVisualizeTracesFreeze: false,
-  visualizeUseShaderPrintForTraces: true,
-  visualizeToneMap: true,
+  showTracesInText: true,
+  showToneMapped: true,
   visualizeMode: 0,
   visualizeSurfaceAtlasFeedback: false,
   reflectionVisualizeTraces: false,
@@ -27,13 +27,13 @@ const values = (changes: Partial<Parameters<typeof probeDebugOf>[0]> = {}) => ({
   probeCacheVisualizeRadiusScale: 1,
   probeCacheVisualizeClipmapIndex: -1,
   visualizeSceneTraceProbeCache: false,
-  visualizeHiResSurface: true,
-  visualizeMinTraceDistance: 0,
-  visualizeMaxTraceDistance: 100000,
+  showFineSurface: true,
+  showTraceDistanceMin: 0,
+  showTraceDistanceMax: 100000,
   visualizeHardwareRayTracing: true,
-  visualizeCullingMode: 0,
-  debugCursorX: -1,
-  debugCursorY: -1,
+  showCullingMode: 0,
+  debugPixelX: -1,
+  debugPixelY: -1,
   ...changes,
 })
 
@@ -81,7 +81,7 @@ test('a probe view shows when its setting is on or its mode is chosen, and none 
     probeDebugOf(values({ visualizeHardwareRayTracing: false }), 'beauty').sceneHardware,
     false,
   )
-  assert.equal(probeDebugOf(values({ visualizeCullingMode: 2 }), 'beauty').sceneCulling, 2)
+  assert.equal(probeDebugOf(values({ showCullingMode: 2 }), 'beauty').sceneCulling, 2)
   assert.equal(
     probeDebugOf(values({ viewProbeGatherVisualizeTraces: true }), 'beauty').traces,
     true,
@@ -151,11 +151,11 @@ test('the tile table writes the tiles of each mode from the counts after the arg
 })
 
 test('the traces are drawn against the depth where the shader print path is off, and tone mapped through the table unless the setting says otherwise', () => {
-  const printed = probeDebugOf(values({ visualizeToneMap: false }), 'beauty')
+  const printed = probeDebugOf(values({ showToneMapped: false }), 'beauty')
   assert.equal(printed.tracesDepthTested, false)
   assert.equal(printed.tracesTonemapped, false)
   const triangles = probeDebugOf(
-    values({ visualizeUseShaderPrintForTraces: false, visualizeToneMap: false }),
+    values({ showTracesInText: false, showToneMapped: false }),
     'beauty',
   )
   assert.equal(triangles.tracesDepthTested, true)

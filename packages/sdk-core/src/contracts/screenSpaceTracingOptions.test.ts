@@ -17,14 +17,14 @@ const defaults = () =>
 
 test('the defaults are: the scene answers, the screen traces are off', () => {
   const values = defaults()
-  assert.equal(values.reflectionMethod, 'scene')
+  assert.equal(values.reflectionTraceKind, 'scene')
   assert.equal(values.globalIlluminationMethod, 'scene')
   assert.equal(values.screenReflectionLevel, 3)
   assert.equal(values.screenReflectionQuality, 50)
   assert.equal(values.screenReflectionIntensity, 100)
   assert.equal(values.screenReflectionMaxRoughness, 0.6)
   assert.equal(values.screenGiLevel, 4)
-  assert.equal(values.diffuseIndirectHalfRes, true)
+  assert.equal(values.diffuseBounceHalfResolution, true)
   assert.equal(values.screenReflectionTemporal, false)
   assert.equal(values.screenReflectionTiles, false)
   // The denoiser of the reflections replaces their temporal filter only when asked; the indirect light's runs.
@@ -38,10 +38,13 @@ test('the defaults are: the scene answers, the screen traces are off', () => {
 })
 
 test('a method is one of its names, true its default and false off', () => {
-  assert.equal(resolveSetting(RULES.reflectionMethod, 'screen'), 'screen')
-  assert.equal(resolveSetting(RULES.reflectionMethod, false), 'off')
+  assert.equal(resolveSetting(RULES.reflectionTraceKind, 'screen'), 'screen')
+  assert.equal(resolveSetting(RULES.reflectionTraceKind, false), 'off')
   assert.equal(resolveSetting(RULES.globalIlluminationMethod, true), 'scene')
-  assert.throws(() => resolveSetting(RULES.reflectionMethod, 'probes' as never), /reflectionMethod/)
+  assert.throws(
+    () => resolveSetting(RULES.reflectionTraceKind, 'probes' as never),
+    /reflectionTraceKind/,
+  )
 })
 
 test('the level of the reflections follows the view quality under the cap', () => {
@@ -72,7 +75,7 @@ test('the reflections run with a level, an intensity of at least 1 and a history
   assert.equal(screenReflectionsOn(values, false), false)
   assert.equal(screenReflectionsOn({ ...values, screenReflectionIntensity: 0.5 }, true), false)
   assert.equal(screenReflectionsOn({ ...values, screenReflectionLevel: 0 }, true), false)
-  assert.equal(screenReflectionsOn({ ...values, reflectionMethod: 'off' }, true), false)
+  assert.equal(screenReflectionsOn({ ...values, reflectionTraceKind: 'off' }, true), false)
   assert.equal(screenIndirectOn(values, true), false)
   const screen = { ...values, globalIlluminationMethod: 'screen' as const }
   assert.equal(screenIndirectOn(screen, true), true)

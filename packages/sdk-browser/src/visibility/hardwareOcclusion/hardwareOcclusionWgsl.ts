@@ -24,7 +24,7 @@ export const BOX_VERTICES = 36
 /** The most queries a query set holds. */
 export const MAX_QUERIES = 4096
 
-/** @internal The factor the depth the boxes are tested against is smaller than the image's by on each side (`downsampledOcclusionQueries`). */
+/** @internal The factor the depth the boxes are tested against is smaller than the image's by on each side (`reducedOcclusionQueries`). */
 export const SMALL_DEPTH_FACTOR = 2
 
 /** The size of the smaller depth for an image of `size`: each side divided by the factor, rounded up. */

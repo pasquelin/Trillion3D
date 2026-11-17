@@ -20,11 +20,11 @@ export const RENDER_CURVE_CLUSTERS_PER_INSTANCE = 8 * 1024
 const RENDER_CURVE_MAX_ENTRIES = 0xffff
 
 /** The bytes of a cluster whose curves hold `pointsPerCurve` points. */
-export const renderCurveClusterStride = (pointsPerCurve: number) =>
+export const curveDrawingClusterStride = (pointsPerCurve: number) =>
   RENDER_CURVE_CLUSTER_HEADER_BYTES +
   RENDER_CURVE_CURVES_PER_CLUSTER * pointsPerCurve * RENDER_CURVE_CLUSTER_POINT_BYTES
 
-/** The sizes the curve raster pipeline works at for an image of `width` × `height` render pixels (`renderCurveCommon`). */
+/** The sizes the curve raster pipeline works at for an image of `width` × `height` render pixels (`curveDrawingCommon`). */
 export interface RenderCurveCommon {
   readonly resolution: readonly [number, number]
   readonly numBinners: number
@@ -43,12 +43,12 @@ export interface RenderCurveCommon {
 
 /**
  * The sizes of the pipeline's shared block: the bin and raster tile counts, the binners and rasterizers
- * (`renderCurveRasterNumBinners` held to 1 to 256, `renderCurveRasterNumRasterizers` to 1 to 1024), the room for tile data and
+ * (`curveDrawingBinnerCount` held to 1 to 256, `curveDrawingRasterizerCount` to 1 to 1024), the room for tile data and
  * segments a binner may fill (a tile holds at most `max(binners, 8)` times 128 segments in 2 tile entries each), the
- * z bins' and the raster work's, and the coverage under which a raster step stops (`renderCurveRasterMinCoverage`, 0 to 1).
+ * z bins' and the raster work's, and the coverage under which a raster step stops (`curveDrawingMinCoverage`, 0 to 1).
  * `segmentCap`, the most segments a storage buffer of the device holds: the room for segments is held to it.
  */
-export function renderCurveCommon(
+export function curveDrawingCommon(
   width: number,
   height: number,
   numBinners: number,

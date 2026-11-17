@@ -36,7 +36,7 @@ import type { SkyQualityOptions } from '../../../sdk-core/src/modules/sky/engine
 import type { ViewProbeOptions } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import type { ReflectionOptions } from '../../../sdk-core/src/contracts/reflectionOptions.ts'
 import type { VolumetricFogOptions } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import type { LightingDataFormatOptions } from '../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormatOptions } from '../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import type { RayTracingOptions } from '../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import type { ClosureOptions } from '../../../sdk-core/src/contracts/closureOptions.ts'
 import type { MeshFieldTraceOptions } from '../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'

@@ -55,7 +55,7 @@ restores the default or quality level's. Albedo views, diagnostic views, capture
 | `filmGrainShadowsMax` | `0.09` | Luminance up to which a pixel is dark. |
 | `filmGrainHighlightsMin`, `filmGrainHighlightsMax` | `0.5`, `1` | Luminance where bright starts / is wholly so. |
 | `filmGrainScaleX`, `filmGrainScaleY` | `1` | Grain size per axis. |
-| `filmGrainSequenceLength` | `97` | Images before the pattern repeats. |
+| `filmGrainLoopLength` | `97` | Images before the pattern repeats. |
 | `chromaticAberration` | `0` | Fringe, percent of distance to centre; 0.01 or less none. |
 | `chromaticAberrationStartOffset` | `0` | Centre distance (0 to 1) where it starts. |
 | `chromaticAberrationQuality` | `'high'` | `'off'`: no fringe. |
@@ -70,7 +70,7 @@ restores the default or quality level's. Albedo views, diagnostic views, capture
 | `quantizationDitheringBits` | `0` | Triangular dither, one display level. 0 or less: target's step (1/255 for 8-bit); bits: 1/(2^bits − 1). |
 | `propagateAlpha` | `false` | On: alpha = share of background left visible (1 nothing drawn, 0 surface) times transmittance of sky, fog, clouds, translucent layers; captures hold it. Off: opaque. |
 | `primitiveAlphaHoldout` | `false` | With `propagateAlpha`: a layer of blending `'alphaHoldout'`, or sky, clouds, height fog with `holdout`, punches a hole in alpha. |
-| `translucencyHoldoutLocation` | `'beforeDepthOfField'` | Where accumulated alpha is laid: `'beforeDepthOfField'` or `'afterDepthOfField'`. |
+| `translucentHoldoutStage` | `'beforeDepthOfField'` | Where accumulated alpha is laid: `'beforeDepthOfField'` or `'afterDepthOfField'`. |
 
 ```js
 world.film = { filmGrainIntensity: 0.3, filmGrainScaleX: 1.5, filmGrainScaleY: 1.5 } // a coarser grain

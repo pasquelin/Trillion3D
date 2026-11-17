@@ -71,7 +71,7 @@ export interface PathTracingPipelines {
   readonly traceLayouts: readonly [GPUBindGroupLayout, GPUBindGroupLayout]
   readonly finishLayouts: readonly [GPUBindGroupLayout, GPUBindGroupLayout]
   readonly finish: PreparedPipeline<GPUComputePipeline>
-  /** The view of the payload that takes the finish's place (`pathTracingVisualize`); compiled only when a view is asked for, as is the finish only when none is (`finishStageOf`). */
+  /** The view of the payload that takes the finish's place (`pathTracingDebugView`); compiled only when a view is asked for, as is the finish only when none is (`finishStageOf`). */
   readonly visualize: PreparedPipeline<GPUComputePipeline>
   readonly argsLayouts: readonly [GPUBindGroupLayout, GPUBindGroupLayout]
   readonly args: PreparedPipeline<GPUComputePipeline>

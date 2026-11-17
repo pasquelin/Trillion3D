@@ -213,7 +213,7 @@ export function encodeHzbOcclusion(
     !hiz ||
     !roots ||
     !rt.rootWorlds?.boxes ||
-    (readHizSetting(rt, 'hzbOcclusion') === 0 && !readHizSetting(rt, 'occlusionQueries'))
+    (readHizSetting(rt, 'hzbOcclusion') === 0 && !readHizSetting(rt, 'instanceOcclusionTests'))
   )
     return release(rt)
   // The depth pyramid's test stands in for the queries where it is on, and the queries are made once it is off.
@@ -264,7 +264,7 @@ export function encodeHzbOcclusion(
         encoder,
         held.queries,
         roots,
-        readHizSetting(rt, 'downsampledOcclusionQueries'),
+        readHizSetting(rt, 'reducedOcclusionQueries'),
       )
     )
       return

@@ -39,7 +39,7 @@ import { hostPages, paceFrame, pumpOn, refuseUnit } from './queueInstalls.ts'
  * 5. Installs (`run`, `./queueInstalls.ts`): the started streaming pages, in the order started,
  *    each once its pages' bytes are in — none passes one still waiting —, at most
  *    `maxInstallsPerFrame` a frame, and no clock but the simulated bandwidth's
- *    (`streamingBandwidthLimit`): a page costs a frame what it costs. One whose
+ *    (`streamingByteRateLimit`): a page costs a frame what it costs. One whose
  *    object went invalid while its bytes came — another page of it failed for good — is dropped.
  * A streaming page whose bytes fail for good is never started again; one the pool had no slot for
  * after all is asked by a later update. A loss withdraws the device and ends the loop.

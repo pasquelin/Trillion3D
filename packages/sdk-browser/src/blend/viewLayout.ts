@@ -15,8 +15,8 @@ import { lightStrengthWgsl } from '../lighting/direct/lightStrengthWgsl.ts'
  * feedback leaves; `eye` the
  * point the fog is measured from, `pixelError` the cut's threshold the screen-error view measures
  * against (`diagnosticScreenError`), `time` the world's seconds and `realTime` the wall clock's, which
- * a material graph reads (`../materials/graph/clocks.ts`); `clearCoatNormal` whether a clear
- * coat keeps a bottom normal (`clearCoatNormal`, 1 or 0, `../materials/surface/pixelModel.ts`); `clipPlane` the view's clip plane in the world, `dot(xyz, p) + w`
+ * a material graph reads (`../materials/graph/clocks.ts`); `coatLayerNormal` whether a clear
+ * coat keeps a bottom normal (`coatLayerNormal`, 1 or 0, `../materials/surface/pixelModel.ts`); `clipPlane` the view's clip plane in the world, `dot(xyz, p) + w`
  * at least 0 drawn, all zero for a view that clips nothing (`../frame/render/viewClip.ts`); `bake`
  * a copy of the tone table's baking words (`../lighting/toneBakeWgsl.ts`), from which the layers
  * drawn on display values give the colours the table gives (`displayRoute`); `volumeCorner` and `volumeScale` the two
@@ -58,7 +58,7 @@ const BLEND_VIEW_FIELDS = [
   ['pixelError', 'f32'],
   ['time', 'f32'],
   ['realTime', 'f32'],
-  ['clearCoatNormal', 'u32'],
+  ['coatLayerNormal', 'u32'],
   ['clipPlane', 'vec4f'],
   ['bake', { wgsl: BAKE_LAYOUT.name, words: BAKE_LAYOUT.words, align: BAKE_LAYOUT.align }],
   ['volumeCorner', vec4Array(2)],

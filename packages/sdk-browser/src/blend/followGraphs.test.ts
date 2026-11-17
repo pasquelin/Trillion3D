@@ -27,7 +27,7 @@ function glassRuntime() {
     context: {
       shadowVirtualEnable: false,
       translucentObjectShadows: false,
-      oitSortedPixels: false,
+      sortedTranslucentPixels: false,
     },
     gpu: { device },
     vis: {

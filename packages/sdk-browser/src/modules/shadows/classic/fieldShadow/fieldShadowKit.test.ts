@@ -63,7 +63,7 @@ test('a sun with the cascade fades its shadow out from the last share of the cas
   } as unknown as PagedShadowFrame
   const shadows = {
     ...PAGED_SHADOW_DEFAULT_SHADOWS,
-    distanceFieldShadowing: true,
+    fieldShadowing: true,
     fieldShadowQuality: 1,
   }
   const into = createCascadeSuns()

@@ -50,7 +50,7 @@ test('a pass field written by name is the write its member makes: the same value
     ['DepthOfField', 'petzvalExclusionBox', [0.25, 0.5]],
     ['DepthOfField', 'enabled', false],
     ['MotionBlur', 'amount', 0.5],
-    ['MotionBlur', 'targetFps', 60],
+    ['MotionBlur', 'motionBlurTargetFrameRate', 60],
     ['MotionBlur', 'cameraMotion', false],
     ['Outline', 'thickness', 4],
   ]
@@ -132,7 +132,12 @@ const REFUSED: [PassType, string, unknown, RegExp][] = [
     2,
     /^TypeError: motionBlur\.amount: must be a number from 0 to 1, got 2$/,
   ],
-  ['MotionBlur', 'targetFps', 30.5, /motionBlur\.targetFps: must be a whole number from 0 to 120/],
+  [
+    'MotionBlur',
+    'motionBlurTargetFrameRate',
+    30.5,
+    /motionBlur\.motionBlurTargetFrameRate: must be a whole number from 0 to 120/,
+  ],
   [
     'Outline',
     'thickness',

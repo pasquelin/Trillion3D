@@ -16,7 +16,7 @@ const worstOf = (a: number[][], b: number[][]) =>
   maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 test('the horizon history counts the images drawn on it: a cut or a remade view starts the count again, a change of intensity does not', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
   const images = () => occlusions.get(run.rt.gpu)?.history.images
   const settling = () => ambientOcclusionSettling(run.rt)
   for (let n = 1; n <= 21; n++) {
@@ -67,7 +67,7 @@ test('the spatial filter stores the occlusion held from 0 to 1, so that the sky 
 })
 
 test('the camera of the image before is kept once for the view: a history reads it where its last image is that one, and starts again where it skipped one', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
   const images = () => occlusions.get(run.rt.gpu)?.history.images
   await run.encode()
   await run.encode()

@@ -53,7 +53,7 @@ export interface PostCall {
   readonly clocks: { time: number; realTime: number }
   /** The pre-exposure of the image (`PreExposure.now`). */
   readonly preExposure: number
-  /** The settings (`postProcessAllowStencilTest`, `postProcessAllowBlendModes`). */
+  /** The settings (`postProcessPermitStencilTest`, `postProcessPermitBlendModes`). */
   readonly allowStencil: boolean
   readonly allowBlend: boolean
 }

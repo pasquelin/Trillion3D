@@ -2,7 +2,7 @@ import type { ScreenSpaceTracingField } from '../contracts/screenSpaceTracingOpt
 
 /** What each setting of the screen-space traces means (`../contracts/screenSpaceTracingOptions.ts`). The defaults and the ranges are the schema's own. */
 export const SCREEN_SPACE_TRACING_MEANINGS: Readonly<Record<ScreenSpaceTracingField, string>> = {
-  reflectionMethod:
+  reflectionTraceKind:
     "What answers the reflections: scene (the default), the rays traced through the scene; screen, a ray marched through the depth the image drew, which reads the last lit image where it meets a surface; off, nothing, so a surface reflects the captures and the sky light alone. The screen answers where the method is screen and where it is scene but the scene's reflections are not on. true is the default, false is off.",
   globalIlluminationMethod:
     "What answers the indirect diffuse light: scene (the default), the view probes and the world's light; screen, cosine rays marched through the depth the image drew, which read the last lit image; off, none. The screen answers only where the method is screen. true is the default, false is off.",
@@ -47,7 +47,7 @@ export const SCREEN_SPACE_TRACING_MEANINGS: Readonly<Record<ScreenSpaceTracingFi
     'The quality of the screen indirect light, used from 1 to 4 (4 by default; a value above 4 is clamped to 4): 4, 8, 16 or 32 rays a pixel; below 1 it is off.',
   screenGiSkyDistance:
     'Metres (100 000 by default): a pixel of the last lit image farther than this is sky and brings no light to the screen indirect light; 0 turns the test off.',
-  diffuseIndirectHalfRes:
+  diffuseBounceHalfResolution:
     'Whether the screen indirect light is traced at half the size of the image (on by default).',
   screenGiDenoiser:
     'Whether the screen indirect light goes through the screen denoiser (on by default): a reconstruction that mixes the neighbouring pixels of the same surface, then the accumulation over the images. Off, the mean of the rays is the light and no surface is occluded.',

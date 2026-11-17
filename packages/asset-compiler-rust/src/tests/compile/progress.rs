@@ -103,7 +103,7 @@ fn every_event_carries_the_process_peak_rss() {
     fs::remove_dir_all(root).expect("cleanup");
 }
 
-/// A facade of three windows laid out as an assembly (`allowAssemblies`) over a plain triangle.
+/// A facade of three windows laid out as an assembly (`allowMeshAssemblies`) over a plain triangle.
 /// The facade turns off the rebuilding of normals its windows keep by default, so that its levels
 /// cannot carry what its windows' roots do. A window takes the material slot of the facade's
 /// triangle (`part_meshes`), so the two differ by their attributes alone. With `shared_key` the
@@ -147,7 +147,7 @@ fn assembly_scene(tag: &str, shared_key: bool) -> (std::path::PathBuf, Options) 
     ]);
     gltf["scenes"] = json!([{"nodes": [0]}]);
     let (root, options) = gltf_fixture(tag, &gltf, &bin);
-    let allowed = json!({"allowAssemblies": true});
+    let allowed = json!({"allowMeshAssemblies": true});
     let mesh_build = crate::MeshBuildOptions::read(Some(&allowed));
     (
         root,

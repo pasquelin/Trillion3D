@@ -28,11 +28,11 @@ export const texel = (...rgba: number[]) => G.dataTexture(new Uint8Array(rgba), 
 /** How a proof's plane is drawn: `blend`, a transparent surface the blend pass lights; its
  *  `geometry`; `compiled`, read from quantized geometry pages (`compiledPages.ts`); its
  *  `sceneLights`, one lamp before its centre by default; `trace`, the engine's traces on;
- *  `clearCoatNormal`, the coat keeping a normal of its own (the shading setting, off by default). */
+ *  `coatLayerNormal`, the coat keeping a normal of its own (the shading setting, off by default). */
 export type PlaneOptions = {
   blend?: boolean
   trace?: boolean
-  clearCoatNormal?: boolean
+  coatLayerNormal?: boolean
   geometry?: Geometry
   compiled?: boolean
   sceneLights?: ReturnType<typeof createSceneLightStore>
@@ -68,7 +68,7 @@ export async function plane(
   {
     blend = false,
     trace = false,
-    clearCoatNormal = false,
+    coatLayerNormal = false,
     geometry = G.planeGeometry(2.4, 2.4),
     compiled = false,
     sceneLights = lampsAt(0),
@@ -84,7 +84,7 @@ export async function plane(
   const readGeometryPage = compiled ? compilePages(scene) : undefined
   const { backend, canvas } = engine(scene, device, (event) => void events.push(event), {
     sceneLights,
-    clearCoatNormal,
+    coatLayerNormal,
     // The local exposure's neutral contrasts: it pulls each pixel toward the light around it.
     localExposureHighlightContrast: 1,
     localExposureShadowContrast: 1,
@@ -203,7 +203,7 @@ export const anisotropy = () =>
 export const clearcoat = () => opaque(CLEARCOAT_CASES)
 
 /** The coat's roughness map, sharp and rough, and its normal map, flat and tilted along x — read
- *  with the coat keeping a normal of its own (`clearCoatNormal`), the only setting its normal map bends it under. */
+ *  with the coat keeping a normal of its own (`coatLayerNormal`), the only setting its normal map bends it under. */
 export const coatMaps = () => {
   const coat = { ...MATTE, clearcoat: 1, clearcoatRoughness: 1 }
   const sharp = { ...coat, clearcoatRoughnessMap: texel(0, 20, 0, 255) }
@@ -214,6 +214,6 @@ export const coatMaps = () => {
       flat: { ...sharp, clearcoatNormalMap: texel(128, 128, 255, 255) },
       tilted: { ...sharp, clearcoatNormalMap: texel(172, 128, 247, 255) },
     },
-    { clearCoatNormal: true },
+    { coatLayerNormal: true },
   )
 }

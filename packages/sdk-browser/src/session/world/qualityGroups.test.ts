@@ -99,7 +99,7 @@ test("the indirect light's levels write the view probes' level, the medium one t
     const medium = preset === 'balanced'
     assert.deepEqual(
       [
-        settings.get('finalGatherMethod'),
+        settings.get('finalGatherAlgorithm'),
         settings.get('viewProbeOcclusionSlices'),
         settings.get('viewProbeNearOcclusionDownsampleFactor'),
         settings.get('viewProbeOcclusionFoliageStrength'),
@@ -131,7 +131,7 @@ test("the image effects' levels write the motion blur's quality and gather, the 
   }
   const names = [
     'motionBlurQuality',
-    'motionBlurHalfResGather',
+    'motionBlurHalfResolutionGather',
     'tonemapperQuality',
     'chromaticAberrationQuality',
   ]
@@ -144,24 +144,28 @@ test("the image effects' levels write the motion blur's quality and gather, the 
     )
   }
   // The half-resolution input, the second pass and the drawn spread are no level's.
-  settings.set('motionBlurSeparable', true, 'page')
+  settings.set('motionBlurTwoPass', true, 'page')
   q.set('imageEffects', 'fine')
   q.set('imageEffects', 'preset')
-  assert.equal(settings.get('motionBlurSeparable'), true)
-  assert.equal(settings.get('motionBlurHalfResInput'), true)
+  assert.equal(settings.get('motionBlurTwoPass'), true)
+  assert.equal(settings.get('motionBlurHalfResolutionInput'), true)
   settings.set('motionBlurQuality', 'low', 'page')
   q.preset = 'smooth'
   assert.equal(settings.get('motionBlurQuality'), 'low', 'the page, over the preset')
-  assert.equal(settings.get('motionBlurHalfResGather'), true, 'the preset, under no page value')
+  assert.equal(
+    settings.get('motionBlurHalfResolutionGather'),
+    true,
+    'the preset, under no page value',
+  )
 })
 
 test("the image effects' levels write the occlusion's resolutions, ceiling, climb and radius scale, the page's holds", () => {
   const { settings, quality: q } = quality()
   const read = () => [
-    settings.get('ambientOcclusionLevels'),
-    settings.get('ambientOcclusionMaxQuality'),
-    settings.get('ambientOcclusionMipLevelFactor'),
-    settings.get('ambientOcclusionRadiusScale'),
+    settings.get('ambientOcclusionPassCount'),
+    settings.get('ambientOcclusionQualityCap'),
+    settings.get('ambientOcclusionCoarseLevelBias'),
+    settings.get('ambientOcclusionRadiusFactor'),
   ]
   // The five post-process levels; `max` is the registry's defaults.
   const levels = {
@@ -180,9 +184,9 @@ test("the image effects' levels write the occlusion's resolutions, ceiling, clim
   q.preset = 'smooth'
   assert.equal(settings.get('ambientOcclusionIntensity'), 0.8)
   assert.equal(settings.get('ambientOcclusionRadius'), 2)
-  settings.set('ambientOcclusionLevels', 2, 'page')
-  assert.equal(settings.get('ambientOcclusionLevels'), 2, 'the page, over the preset')
-  assert.equal(settings.get('ambientOcclusionRadiusScale'), 1.2, 'the preset, under no page value')
+  settings.set('ambientOcclusionPassCount', 2, 'page')
+  assert.equal(settings.get('ambientOcclusionPassCount'), 2, 'the page, over the preset')
+  assert.equal(settings.get('ambientOcclusionRadiusFactor'), 1.2, 'the preset, under no page value')
 })
 
 test('levels() names the family of every setting the groups write, those outside the families included', () => {

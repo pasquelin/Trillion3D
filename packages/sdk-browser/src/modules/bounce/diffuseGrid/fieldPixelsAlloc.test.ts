@@ -10,7 +10,7 @@ import { encodeFieldPixels } from './cache.ts'
 import { silentEncoder, tileRuntime, turn } from '../viewProbes/tileRuntime.fixture.ts'
 
 test('an image of the field’s gather of the pixels creates nothing', async () => {
-  const options = { viewProbes: 'ultra', finalGatherMethod: 'diffuseGrid' } as const
+  const options = { viewProbes: 'ultra', finalGatherAlgorithm: 'diffuseGrid' } as const
   const { rt, device, silence } = tileRuntime(options)
   const settings = viewProbeSettings(options)
   const view = rt.gpu.surfaces!.views()[0]!

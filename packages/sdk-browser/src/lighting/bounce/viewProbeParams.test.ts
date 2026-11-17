@@ -256,12 +256,12 @@ test('the view probes parameters are the words of the settings and the image, an
     'the jitter index holds the jitter, the state frame index the gather state',
   )
   assert.deepEqual(
-    held12({ stochasticLightingFixedStateFrameIndex: 7, viewProbeFixedStateFrameIndex: 5 }),
+    held12({ randomLightingFrozenFrame: 7, viewProbeFixedStateFrameIndex: 5 }),
     [12, 7, 7, 7, 7, 7, 7],
     'the stochastic lighting’s index wins over the probes’ state frame index, and holds the jitter too',
   )
   assert.deepEqual(
-    held12({ stochasticLightingFixedStateFrameIndex: 7, viewProbeFixedJitterIndex: 6 }),
+    held12({ randomLightingFrozenFrame: 7, viewProbeFixedJitterIndex: 6 }),
     [12, 7, 6, 7, 6, 6, 6],
     'the jitter index wins over the stochastic lighting’s for the jitter alone',
   )

@@ -15,7 +15,7 @@ import {
  *
  * - `translucencyScreenPercentage` (100, from 0 to 100): the share of the resolution the translucent layers are drawn at; 100 draws them at
  *   the image's size, over the scene's own depth;
- * - `translucencyScreenPercentageBasis` (0, 0 or 1): the resolution the share is of — 0 the render size, which follows the render scale;
+ * - `translucencyResolutionBasis` (0, 0 or 1): the resolution the share is of — 0 the render size, which follows the render scale;
  *   1 the display's size, the share then divided by the render scale, so that the layers keep the display's resolution while the render
  *   scale drops;
  * - `translucencyUpsampleMode` (1, 0 or 1): how the smaller targets are scaled up when composed — 0 bilinear; 1 the nearest depth
@@ -34,7 +34,7 @@ export const SEPARATE_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
      *  scale; 1 the display size, the share divided by the render scale so the layers keep the
      *  display resolution while the render scale drops. Takes a whole number from 0 to 1.
      *  @defaultValue 0 */
-    translucencyScreenPercentageBasis: integer('translucencyScreenPercentageBasis', 0, [0, 1]),
+    translucencyResolutionBasis: integer('translucencyResolutionBasis', 0, [0, 1]),
     /** How the smaller translucency targets are scaled up when composed: 0 bilinear; 1, the
      *  default, the nearest depth neighbour of the four texels around a pixel, used with a share of
      *  50 only (any other share composes bilinear), except in the depth of field recombine, which

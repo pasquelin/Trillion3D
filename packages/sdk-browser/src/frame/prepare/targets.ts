@@ -296,7 +296,7 @@ export function followTranslucency(rt: WebgpuPagesRuntime) {
     old = gpu.translucency
   if (!device || !old) return
   scratch[0] = readSeparateTranslucencySetting(rt, 'translucencyScreenPercentage')
-  scratch[1] = readSeparateTranslucencySetting(rt, 'translucencyScreenPercentageBasis')
+  scratch[1] = readSeparateTranslucencySetting(rt, 'translucencyResolutionBasis')
   scratch[2] = Number(!!readFilmSetting(rt, 'propagateAlpha'))
   scratch[3] = Number(!!rt.blendState.filtersDisplay)
   scratch[4] = gpu.allocatedSize[0]

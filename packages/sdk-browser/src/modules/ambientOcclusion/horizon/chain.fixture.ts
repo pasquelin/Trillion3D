@@ -143,7 +143,7 @@ export function runHorizon(
   options: AmbientOcclusionOptions,
   run: HorizonRun = {},
 ) {
-  const s = settingsOf({ ambientOcclusionMethod: 'horizon', ...options })
+  const s = settingsOf({ ambientOcclusionAlgorithm: 'horizon', ...options })
   const { downscale } = s.horizon
   const clip = new Float32Array(16)
   clip[0] = clip[5] = clip[10] = clip[15] = 1

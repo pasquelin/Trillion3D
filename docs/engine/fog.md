@@ -61,7 +61,7 @@ is reference's:
   pre-exposure divided out). Capture's fog pass reads none, the views drawn for a capture have no
   sky lighting (`ViewOverrides.skyLighting`), reflection rays get none; volume cells and fog spheres not lit this way.
 - **Fog in own textures.** If scene fog asks `screenSpaceScattering` (and run's
-  `fogSeparateComposition` is `auto` or `on`) (`planSeparateFog`,
+  `fogOwnComposite` is `auto` or `on`) (`planSeparateFog`,
   `frame/render/encodeFogSeparate.ts`), fog pass writes two image-size textures before sky
   (`fogSeparateMain`, `lighting/fog/separateWgsl.ts`):
   - colour (`rgba16float`, with levels): fog light + share
@@ -72,8 +72,8 @@ is reference's:
 
   Clouds' composition draws into colour's first level; blur chain `lighting/fog/separate.ts`.
   - Second level = first through temporal filter (`lighting/fog/separateTemporal.ts`, share
-    `fogScreenSpaceScatteringTemporalWeight`); `fogScreenSpaceScatteringTemporal` off: 4x4 box.
-  - Levels filtered with 5x5 Gaussian (texels held to `fogScreenSpaceScatteringMaxLuminance`), blended
+    `fogScatterInScreenSpaceTemporalWeight`); `fogScatterInScreenSpaceTemporal` off: 4x4 box.
+  - Levels filtered with 5x5 Gaussian (texels held to `fogScatterInScreenSpaceMaxLuminance`), blended
     with next coarser by `blurControl`.
   - Upsample reads each pixel at level `coverage · spreadScale · clamp(log2(width / 2), 1, last)`
     (trilinear), faded by `saturate(width)`, laid over lit image: light added, image × unblurred

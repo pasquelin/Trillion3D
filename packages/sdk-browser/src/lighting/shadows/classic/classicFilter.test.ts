@@ -44,7 +44,7 @@ const writeView = (out: Float32Array, suns: ClassicSun[], settings: ClassicSetti
     suns,
     settings,
     nearCentimetres: 10,
-    cascadeResolution: settings.shadowMaxCsmResolution,
+    cascadeResolution: settings.shadowCascadeMaxResolution,
   })
 
 /** The shipped unpacking of a record holding `word`. */
@@ -108,7 +108,7 @@ test('a sun’s shadow fades out over the last share of its reach: its cascades�
 
 test('the view’s block holds each sun’s fade-out, its start and inverse length in the shader’s units', () => {
   const out = new Float32Array(4 * CLASSIC_VEC4S)
-  const noField = { ...PAGED_SHADOW_DEFAULT_SHADOWS, distanceFieldShadowing: false }
+  const noField = { ...PAGED_SHADOW_DEFAULT_SHADOWS, fieldShadowing: false }
   writeView(out, [{ mapId: 3 }], noField)
   assert.ok(Math.abs(out[6]! - 36000 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
   assert.ok(Math.abs(out[7]! - 1 / (4000 * PAGED_SHADOW_UNIT_PER_CM)) < 1e-6)
@@ -117,7 +117,7 @@ test('the view’s block holds each sun’s fade-out, its start and inverse leng
   assert.ok(Math.abs(out[6]! - 46080 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
   writeView(out, [{ mapId: 3, cascades: { ...DEFAULT_SUN_CASCADES, fieldDistance: 60000 } }], {
     ...PAGED_SHADOW_DEFAULT_SHADOWS,
-    distanceFieldShadowing: true,
+    fieldShadowing: true,
     fieldShadowQuality: 1,
   })
   assert.ok(Math.abs(out[6]! - 54000 * PAGED_SHADOW_UNIT_PER_CM) < 1e-3)
@@ -125,6 +125,8 @@ test('the view’s block holds each sun’s fade-out, its start and inverse leng
   assert.equal(out[7], 0)
   // The sun's classic trace reads its fade-out from that slot.
   assert.ok(
-    program.includes('return classicFadedOut(visible,depth,pagedShadowView.classic[2u*slot+1u].zw);'),
+    program.includes(
+      'return classicFadedOut(visible,depth,pagedShadowView.classic[2u*slot+1u].zw);',
+    ),
   )
 })

@@ -324,13 +324,13 @@ const LEAST_OVERRIDE = 16
 /**
  * The side of the captured cube. The light's `cubemapResolution` is made a power of two, at least
  * 8 and at most the device's largest cube side `deviceCubeMax` — or, when the quality's
- * `skyLightCubemapMaxResolution` is above 0, that value held between 8 and the device's. Where the
+ * `skyLightCubemapSizeLimit` is above 0, that value held between 8 and the device's. Where the
  * light captures its sky in real time (`skyLightSource`), a `skyLightResolutionOverride` of 16 or
  * more replaces the light's side as it is, not made a power of two, held to the device's largest
  * side alone; a captured scene and a specified cubemap keep the light's own side.
  */
 export function skyLightCubeWidth(part: SkyLightPart, deviceCubeMax: number) {
-  const { skyLightCubemapMaxResolution: cubemapMaxResolution, skyLightResolutionOverride } =
+  const { skyLightCubemapSizeLimit: cubemapMaxResolution, skyLightResolutionOverride } =
     part.quality
   if (skyLightSource(part) === 'realTime' && skyLightResolutionOverride >= LEAST_OVERRIDE)
     return Math.min(Math.trunc(skyLightResolutionOverride), deviceCubeMax)
@@ -359,7 +359,7 @@ export const skyLightShines = (part: SkyLightPart) =>
 /**
  * The colour the sky light gives what it lights: the light's colour times its intensity, times
  * the quality's `skyLightIntensityScale`. A real-time capture is written multiplied by
- * `capturePreExposure` (`cachedPreExposure`, the exposure options' `cachedLightingPreExposure`),
+ * `capturePreExposure` (`cachedPreExposure`, the exposure options' `storedLightExposure`),
  * so the colour is multiplied by its inverse there, once, for every reader of the cube and the
  * harmonics; any other source is written at a pre-exposure of 1 and the colour applies as it is.
  * Black when the sky lighting is off (`skyLighting`). `cubemapScale` is the rescale of a cubemap

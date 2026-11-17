@@ -39,7 +39,7 @@ function putWords(
   const view = image.frame
   const { viewProbeFixedJitterIndex: jitterIndex, viewProbeFixedStateFrameIndex: stateIndex } =
     values
-  const lighting = values.stochasticLightingFixedStateFrameIndex
+  const lighting = values.randomLightingFrozenFrame
   let fixed = lighting >= 0 ? lighting : stateIndex
   if (jitterIndex >= 0) fixed = jitterIndex
   const jitter = fixed >= 0 ? fixed : view
@@ -143,7 +143,7 @@ function putTraced(staged: Float32Array, settings: ViewProbeSettings, image: Vie
   staged[at.traced] = v.viewProbeHardwareRayTracingBias
   staged[at.traced + 1] = v.viewProbeHardwareRayTracingNormalBias
   staged[at.traced + 2] = v.viewProbeHardwareRayTracingHairBias
-  staged[at.traced + 3] = v.hardwareRayTracingPullbackBias
+  staged[at.traced + 3] = v.hardwareTraceBackoffBias
   staged[at.tracedHit] = rays?.depthBias ?? 0
   staged[at.tracedHit + 1] = rays?.minHitDistance ?? 0
   staged[at.tracedHit + 2] = rays?.selfIntersections ?? 0

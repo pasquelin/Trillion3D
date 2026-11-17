@@ -78,7 +78,7 @@ const lightFrame: { direction: readonly [number, number, number]; rotation: Arra
 
 /**
  * THE CLASSIC CASCADES' MAPS AND THEIR CACHE (`shadowVirtualEnable` off): each cascade of a sun is a shadow map of its own, one past the sun's clipmap levels (`pagedShadowClipmapCascadeMap`),
- * made over the geometry of the level its sphere's texels fit and keeping its own pages and cache state. With `shadowCsmCaching`, the mode the cache takes for each cascade this frame
+ * made over the geometry of the level its sphere's texels fit and keeping its own pages and cache state. With `shadowCascadeCaching`, the mode the cache takes for each cascade this frame
  * (`planCascadeCaches`) and the cascades whose pages are not carried from the frame before (the cascade's cache is drawn again). Run once for a kept plan, before its next-map data goes up.
  * What it works with is held and written in place, the doubles handed in records: a frame makes nothing.
  */
@@ -92,7 +92,7 @@ export function applyCascades(
   if (shadows.shadowVirtualEnable || cam.perspective <= 0.5) return
   const store = rt.lights?.store
   if (!store) return
-  cacheSettings.overlapAreaThrottle = shadows.shadowCsmScrollingOverlapAreaThrottle
+  cacheSettings.overlapAreaThrottle = shadows.shadowCascadeScrollOverlapLimit
   cacheSettings.maxExtraStaticSubjects = shadows.shadowMaxCsmScrollingStaticSubjects
   viewCascadesAt(shadows, cam, view)
   const wpoInvalidates = pagedShadowClipmapConfig(shadows).wpoInvalidatesOnScale
@@ -128,7 +128,7 @@ export function applyCascades(
     }
     // A slot past the cascades planned holds no level: it is noted anew when a cascade takes it again.
     if (levels.length !== n) levels.length = n
-    if (!shadows.shadowCsmCaching) continue
+    if (!shadows.shadowCascadeCaching) continue
     let records = held.get(lane.entry)
     if (!records) held.set(lane.entry, (records = []))
     lightFrame.direction = clipmap.lightDirection

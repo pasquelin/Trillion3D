@@ -19,7 +19,7 @@ mode needs shadows and paged shadow maps; set it with `await engine.setDiagnosti
 | `paged-shadow-map-merged-page` | grey; red where the static layer was drawn this image and merged into the dynamic one, green elsewhere |
 | `paged-shadow-map-overdraw` | grey; times the shadow raster drew the texel this image, inferno, scaled by `shadowVisualizeOverdrawScale` |
 | `indirect-diffuse` | indirect light alone: lit surfaces get probe bounce, environment, sky light and ambient cubemap as if diffuse were grey 0.18 (metals too; their colours stay for reflections); no direct light or emission, black elsewhere |
-| `rect-light-atlas` | rectangle lights' atlas at mip `rectLightAtlasDebugMipLevel`; green border used slots, red packing horizon lines, yellow free rectangles; figures as text (same as `rectLightAtlasDebug`) |
+| `rect-light-atlas` | rectangle lights' atlas at mip `rectLightAtlasViewLevel`; green border used slots, red packing horizon lines, yellow free rectangles; figures as text (same as `rectLightAtlasView`) |
 | `sampled-lights-overview` | shadow caster views side by side in rounded tiles |
 | `sampled-lights-shadow-casters` | one ray a pixel from the eye through the scene's triangles (`sampledLightsHardwareRayTracing`), each instance in its own colour under a fixed light; label `Shadow Casters, Materials:0, FarField:0, HairVoxels:0` (`Materials` 1 with `sampledLightsEvaluateMaterialMode` above 0; `HairVoxels` 1 while strand voxels are traced (`sampledLightsHairVoxelTraces`); `FarField` always 0); without rays, surface in grey |
 | `sampled-lights-shadow-caster-quality` | surface in grey; orange to red where the ray meets something farther than the surface by more than `sampledLightsVisualizeShadowCasterMissingDistance` (missing caster), blue where nearer by more than `sampledLightsVisualizeShadowCasterPoorDistance` (mismatching); both relaxed at grazing angles |
@@ -33,7 +33,7 @@ mode needs shadows and paged shadow maps; set it with `await engine.setDiagnosti
 | `sampledLightsVisualize` | `0` | Numbered view instead of a mode (wins): 1 overview, 2 shadow casters, 3 their quality, 4 and 5 denoiser overviews, 6 shading confidence, 7 frames accumulated (red invalid, yellow first), 8 upsample mask (yellow: no history), 9 and 10 diffuse and specular demodulation, 11 and 12 light deviation over its mean (red disocclusion, blue spatial filter, violet both), 13 and 14 history deviation (blue above `sampledLightsSpatialHistoryDeviation`), 15 and 16 history clamp (yellow fully rejected) |
 | `sampledLightsVisualizeShadowCasterMissingDistance` | `0.5` | Metres a traced surface may lie behind the drawn one before it is missing |
 | `sampledLightsVisualizeShadowCasterPoorDistance` | `0.25` | Metres it may lie in front before it is mismatching |
-| `sampledLightsHardwareRayTracing` | `true` | Caster views cast one ray a pixel through the scene's triangles. `false`, `rayTracingEnable` off, or no triangles: surface only |
+| `sampledLightsHardwareRayTracing` | `true` | Caster views cast one ray a pixel through the scene's triangles. `false`, `rayTracingAllowed` off, or no triangles: surface only |
 | `sampledLightsEvaluateMaterialMode` | `0` | 0 rays meet every triangle whole; 1 and 2 honour cut-out masks |
 | `sampledLightsForceTwoSided` | `true` | Rays meet backs of one-sided triangles; `false` culls them |
 | `sampledLightsVisualizeTileClassification` | `0` | Classification tiles: 1 surface, 2 downsampled (3 to 6 hair strands' and nearest layer's, own images); coloured by type, with count table |

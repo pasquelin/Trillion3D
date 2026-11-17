@@ -98,7 +98,7 @@ for the site and the editor to follow in the same merge.
 | `VirtualShadowMapView` | `PagedShadowMapView` |
 | `WorldPartition` | `WorldGrid` |
 
-## setting family (12)
+## setting family (13)
 
 | Old | New |
 | --- | --- |
@@ -107,6 +107,7 @@ for the site and the editor to follow in the same merge.
 | `globalDistanceField` | `worldField` |
 | `heterogeneousVolumeRendering` | `densityVolumeRendering` |
 | `lightFunction` | `lightPattern` |
+| `lightingDataFormat` | `lightDataPacking` |
 | `meshDistanceFieldTrace` | `meshFieldTrace` |
 | `reflectionCapture` | `cubeCapture` |
 | `singleLayerWater` | `thinWater` |
@@ -115,14 +116,14 @@ for the site and the editor to follow in the same merge.
 | `translucencyVolume` | `translucentLightVolume` |
 | `volumetricLightmap` | `bakedLightVolume` |
 
-## setting key (803)
+## setting key (813)
 
 | Old | New |
 | --- | --- |
 | `acesSceneColorMultiplier` | `acesSceneColourGain` |
 | `allowSimpleLights` | `allowCheapLights` |
 | `ambientOcclusionCompute` | `ambientOcclusionAsCompute` |
-| `ambientOcclusionComputeSmooth` | `ambientOcclusionComputeSoftening` |
+| `ambientOcclusionComputeSmooth` | `ambientOcclusionAsComputeSoftening` |
 | `ambientOcclusionLevels` | `ambientOcclusionPassCount` |
 | `ambientOcclusionMaxQuality` | `ambientOcclusionQualityCap` |
 | `ambientOcclusionMethod` | `ambientOcclusionAlgorithm` |
@@ -185,6 +186,9 @@ for the site and the editor to follow in the same merge.
 | `filmGrainSequenceLength` | `filmGrainLoopLength` |
 | `finalGatherMethod` | `finalGatherAlgorithm` |
 | `fogScreenSpaceScattering` | `fogScatterInScreenSpace` |
+| `fogScreenSpaceScatteringMaxLuminance` | `fogScatterInScreenSpaceMaxLuminance` |
+| `fogScreenSpaceScatteringTemporal` | `fogScatterInScreenSpaceTemporal` |
+| `fogScreenSpaceScatteringTemporalWeight` | `fogScatterInScreenSpaceTemporalWeight` |
 | `fogSeparateComposition` | `fogOwnComposite` |
 | `globalDistanceField` | `worldField` |
 | `globalDistanceFieldAverageCulledObjectsPerCell` | `worldFieldAverageCulledObjectsPerCell` |
@@ -353,6 +357,7 @@ for the site and the editor to follow in the same merge.
 | `lightFunctionTranslucent` | `lightPatternTranslucent` |
 | `lightGridDebug` | `lightGridHeatmap` |
 | `lightGridDebugMaxThreshold` | `lightGridHeatmapMax` |
+| `lightGridDebugSlice` | `lightGridHeatmapSlice` |
 | `lightingDataFormat` | `lightDataPacking` |
 | `lightMaxDrawDistanceScale` | `lightCutoffDistanceScale` |
 | `lightShaftBlurPasses` | `lightShaftSmoothPasses` |
@@ -412,6 +417,9 @@ for the site and the editor to follow in the same merge.
 | `pathTracingCompactionDepth` | `pathTracingPackDepth` |
 | `pathTracingDenoiser` | `pathTracingDenoiseKind` |
 | `pathTracingDenoiserNormalSpace` | `pathTracingDenoiseNormalFrame` |
+| `pathTracingDenoiserOutputVarianceTexture` | `pathTracingDenoiseKindOutputVarianceTexture` |
+| `pathTracingDenoiserRankedLuminanceVariance` | `pathTracingDenoiseKindRankedLuminanceVariance` |
+| `pathTracingDenoiserVarianceType` | `pathTracingDenoiseKindVarianceType` |
 | `pathTracingDispatchSize` | `pathTracingTileSize` |
 | `pathTracingEnableAtmosphereGround` | `pathTracingSkyGround` |
 | `pathTracingEnableEmissive` | `pathTracingEmissiveLight` |
@@ -445,9 +453,11 @@ for the site and the editor to follow in the same merge.
 | `pathTracingTemporalDenoiserMotionOperation` | `pathTracingHistoryDenoiseMotionStep` |
 | `pathTracingTemporalDenoiserPatchCount` | `pathTracingHistoryDenoiseWindowCount` |
 | `pathTracingTemporalDenoiserSource` | `pathTracingHistoryDenoiseInput` |
+| `pathTracingTemporalDenoiserSubPixelOffset` | `pathTracingHistoryDenoiseSubPixelOffset` |
 | `pathTracingTemporalDenoiserSubPixelOffsetStartMip` | `pathTracingHistoryDenoiseSubPixelFirstLevel` |
 | `pathTracingTemporalDenoiserTotalVariation` | `pathTracingHistoryDenoiseVariationWeight` |
 | `pathTracingTemporalDenoiserVisualizeMotionVector` | `pathTracingHistoryDenoiseMotionView` |
+| `pathTracingTemporalDenoiserVisualizeWarp` | `pathTracingHistoryDenoiseVisualizeWarp` |
 | `pathTracingUseAnalyticTransmittance` | `pathTracingClosedFormTransmittance` |
 | `pathTracingVisibleLights` | `pathTracingShownLights` |
 | `pathTracingVisualize` | `pathTracingDebugView` |
@@ -482,6 +492,7 @@ for the site and the editor to follow in the same merge.
 | `rayTracingLightGridMaxCount` | `hitLightCellMaxLights` |
 | `rayTracingLightGridResolution` | `hitLightCellCount` |
 | `rectLightAtlasDebug` | `rectLightAtlasView` |
+| `rectLightAtlasDebugClear` | `rectLightAtlasViewClear` |
 | `rectLightAtlasDebugMipLevel` | `rectLightAtlasViewLevel` |
 | `rectLightAtlasFilterQuality` | `rectLightAtlasSmoothing` |
 | `rectLightAtlasForceUpdate` | `rectLightAtlasRebuildNow` |

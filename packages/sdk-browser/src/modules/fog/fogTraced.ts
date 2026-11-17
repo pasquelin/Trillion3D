@@ -16,7 +16,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 const heldByView = new WeakMap<object, { words: Uint32Array<ArrayBuffer>; owners: string[] }>()
 
 /**
- * The lights whose shadow the fog's volume holds by a ray traced from each cell (`volumetricFogInjectRaytracedLights`), as a bit a rank of the light buffer, 32 ranks a word: every light that casts its
+ * The lights whose shadow the fog's volume holds by a ray traced from each cell (`volumetricFogTracedLightInjection`), as a bit a rank of the light buffer, 32 ranks a word: every light that casts its
  * shadow by rays (`rayTracedSamples`) and shadows the fog (`shadowsFog`), the sun only if it is the fog's directional light. None, written into `into` (the volume's inputs,
  * nothing allocated but the words' growth): `tracedLights` the words, `tracedOwners` the ids of the lights they name (a rank can change hands), `tracedWords` how many hold a bit, while the setting is off or the pass that traces them is still compiling (asked from the first image the
  * setting is on). `rays` is the scene trace the lighting made for this image and `tracedKernel` the pass that traces over it (asked of the hold once for the image, and ready), none where it made none: the volume is then not traced again.
@@ -37,7 +37,7 @@ export function writeFogTracedLights(
   into.rays = undefined
   into.tracedKernel = undefined
   const shadows = rt.lights.pagedShadow?.state.maps.shadows
-  if (!settings.volumetricFogInjectRaytracedLights || !shadows) return
+  if (!settings.volumetricFogTracedLightInjection || !shadows) return
   // The pass is asked of the programs the scene trace holds, as the pass that runs it is, and only in an image the lighting settled them for (it made the scene trace's rays): nothing is compiled
   // outside the hold, and none before a scene trace exists. An image with no rays names the lights all the same (below).
   const trace = rt.surfaceAtlas?.lighting?.sceneTrace

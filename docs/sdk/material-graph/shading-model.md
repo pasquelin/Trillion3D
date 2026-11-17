@@ -20,7 +20,7 @@ surface (translucent: the material's). Rounded reference numbers (`GRAPH_SHADING
 - `eye`: dielectric specular; sclera and iris (caustic) replace diffuse, mixed by the iris mask.
   Mask and iris distance are `clearCoat` and `clearCoatRoughness`; iris direction is
   `tangent` in world axes (unwired `(0, 0, -1)`); metalness is not read.
-  `world.shading = { irisNormal: true }` (default `false`, reference): iris normal
+  `world.shading = { eyeNormal: true }` (default `false`, reference): iris normal
   is `clearCoatBottomNormal` (float3, tangent space; unwired `tangent`, else the surface normal),
   caustic normal bent away from it by iris mask times `clearCoatRoughness`; specular held at 0.25.
 - `subsurfaceProfile`: `defaultLit` with Burley diffuse and two specular lobes, then scattered (see

@@ -1,7 +1,7 @@
 import { BOUNCE_MAX_LEVELS } from './contracts.ts'
 import { nextPow2 } from '../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
-import type { LightingDataFormat } from '../contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormat } from '../contracts/lightDataPackingOptions.ts'
 import {
   ANY_NUMBER,
   INT32_RANGE,
@@ -71,7 +71,7 @@ const DOWNSAMPLE_RANGE = [4, 64] as const
 /** The least and the most the occluders in front of a horizon weigh by (`viewProbeOcclusionForegroundPower`). */
 const FOREGROUND_POWER_RANGE = [0.1, 10] as const
 
-/** The ways the indirect light of the opaque surfaces is gathered (`finalGatherMethod`): by view probes, the default, by a diffuse grid — the world's probes placed round the pixels, their irradiance
+/** The ways the indirect light of the opaque surfaces is gathered (`finalGatherAlgorithm`): by view probes, the default, by a diffuse grid — the world's probes placed round the pixels, their irradiance
  *  and occlusion precomputed, interpolated to the pixels —, or by reservoirs: one ray a tile of pixels, its hit kept in a reservoir that is resampled in time and in space, then upsampled to the pixels. */
 const FINAL_GATHER_METHODS = ['viewProbes', 'diffuseGrid', 'reservoirs'] as const
 
@@ -240,12 +240,12 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     viewProbeGatherVisualizeTracesFreeze: flag('viewProbeGatherVisualizeTracesFreeze', false),
     /** Whether the traces views draw their lines over everything (true, the default), or against
      *  the depth, a ray behind a surface hidden by it. @defaultValue true */
-    visualizeUseShaderPrintForTraces: flag('visualizeUseShaderPrintForTraces', true),
+    showTracesInText: flag('showTracesInText', true),
     /** Whether the debug views that colour a light (the traces views, drawn over everything) show
      *  it through the table the image is composed with, the colour grade and the display curve at
      *  the image's exposure (true, the default), or through the display's transfer alone.
      *  @defaultValue true */
-    visualizeToneMap: flag('visualizeToneMap', true),
+    showToneMapped: flag('showToneMapped', true),
     /** The scene view the image shows, as the number of its mode: 0 (the default) none unless the
      *  diagnostic mode 'scene-visualization' is chosen, which shows mode 3; 1 the overview (the
      *  geometry normals, the reflection view and the surface atlas coverage side by side, tiles of
@@ -262,8 +262,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  the modes 18 and 19 (the last use of the pages) need to show anything but the oldest colour
      *  (false, the default). @defaultValue false */
     visualizeSurfaceAtlasFeedback: flag('visualizeSurfaceAtlasFeedback', false),
-    /** Draws over the image the reflection ray of the pixel under the cursor (debugCursorX,
-     *  debugCursorY; nothing where none is set), for debugging (off by default): a line from the
+    /** Draws over the image the reflection ray of the pixel under the cursor (debugPixelX,
+     *  debugPixelY; nothing where none is set), for debugging (off by default): a line from the
      *  surface along the ray, as long as the distance it reached, in the radiance it brought back
      *  as it is, with a yellow cross at its end, and the grid texel, the distance and the radiance
      *  written as text, read back from the GPU a few images late. @defaultValue false */
@@ -290,33 +290,37 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     visualizeSceneTraceProbeCache: flag('visualizeSceneTraceProbeCache', false),
     /** Whether the 'scene-visualization' view reads the finest page of the surface atlas at a hit
      *  (true, the default) or the coarse pages that are always resident. @defaultValue true */
-    visualizeHiResSurface: flag('visualizeHiResSurface', true),
+    showFineSurface: flag('showFineSurface', true),
     /** The distance, in centimetres, the 'scene-visualization' view starts its trace at (0 by
      *  default). Takes a number from 0 to 1000. @defaultValue 0 */
-    visualizeMinTraceDistance: number('visualizeMinTraceDistance', 0, [0, 1000]),
+    showTraceDistanceMin: number('showTraceDistanceMin', 0, [0, 1000]),
     /** The longest trace, in centimetres, of the 'scene-visualization' view (100000 by default).
      *  Takes a number from 0.01 to 1048576. @defaultValue 100000 */
-    visualizeMaxTraceDistance: number('visualizeMaxTraceDistance', 100000, [0.01, 1048576]),
+    showTraceDistanceMax: number('showTraceDistanceMax', 100000, [0.01, 1048576]),
     /** Whether the 'scene-visualization' view traces its rays through the scene's triangles (true,
      *  the default) in place of marching the world field, where the scene has
      *  acceleration structures: the tiles of 8 by 8 pixels of the view are listed, a ray is listed
      *  for each pixel of them, each ray is traced through the triangles and the light of the
-     *  surface atlas at its hit is shown. visualizeCullingMode, visualizeMinTraceDistance and
-     *  visualizeMaxTraceDistance apply to it; visualizeSceneTraceProbeCache does not (the
+     *  surface atlas at its hit is shown. showCullingMode, showTraceDistanceMin and
+     *  showTraceDistanceMax apply to it; visualizeSceneTraceProbeCache does not (the
      *  probes' light past the trace belongs to the march). @defaultValue true */
-    visualizeHardwareRayTracing: gatedFlag('visualizeHardwareRayTracing', true, 'rayTracingEnable'),
+    visualizeHardwareRayTracing: gatedFlag(
+      'visualizeHardwareRayTracing',
+      true,
+      'rayTracingAllowed',
+    ),
     /** The faces the rays of the 'scene-visualization' view traced through the triangles
      *  (visualizeHardwareRayTracing) pass through: 0 (the default) none, 1 the back faces, 2 the
      *  front faces. Takes a whole number from 0 to 2. @defaultValue 0 */
-    visualizeCullingMode: integer('visualizeCullingMode', 0, [0, 2]),
+    showCullingMode: integer('showCullingMode', 0, [0, 2]),
     /** The column of the display's pixels the debug views read as the cursor, -1 (the default) for
      *  none: the views that follow the cursor take the middle of the image for the view probes'
      *  rays and draw nothing for the reflection rays. Takes a whole number from -1 to 16384.
      *  @defaultValue -1 */
-    debugCursorX: integer('debugCursorX', -1, [-1, 16384]),
+    debugPixelX: integer('debugPixelX', -1, [-1, 16384]),
     /** The row of the display's pixels the debug views read as the cursor, -1 (the default) for
-     *  none; see debugCursorX. Takes a whole number from -1 to 16384. @defaultValue -1 */
-    debugCursorY: integer('debugCursorY', -1, [-1, 16384]),
+     *  none; see debugPixelX. Takes a whole number from -1 to 16384. @defaultValue -1 */
+    debugPixelY: integer('debugPixelY', -1, [-1, 16384]),
     // These name the level's row by a negative value (`namedOr`).
     /** Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4
      *  is raised to 4, and the rule takes up to 64); -1 takes the level's row. Takes a whole number
@@ -824,7 +828,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeCacheSkyVisibility: flag('viewProbeCacheSkyVisibility', false),
     /** Whether a world probe's rays are cast through the scene's triangles (where the scene has
      *  acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less
-     *  hardwareRayTracingPullbackBias, passing the translucent primitives and culling no face; the
+     *  hardwareTraceBackoffBias, passing the translucent primitives and culling no face; the
      *  light of a hit is the surface atlas's, read at its point from the imprints of the placement it
      *  met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a
      *  one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that
@@ -833,17 +837,17 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeCacheHardwareRayTracing: gatedFlag(
       'viewProbeCacheHardwareRayTracing',
       true,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by
      *  default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with
      *  viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost
      *  it a view probe's ray resumes (with viewProbeHardwareRayTracing). Takes a finite number
      *  of at least 0. @defaultValue 0.08 */
-    hardwareRayTracingPullbackBias: nonNegative('hardwareRayTracingPullbackBias', 0.08),
+    hardwareTraceBackoffBias: nonNegative('hardwareTraceBackoffBias', 0.08),
     /** Whether the rays the screen left are cast through the scene's triangles (where the scene has
      *  acceleration structures, once the program is compiled) instead of marched through the world field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled
-     *  back by hardwareRayTracingPullbackBias, to the reach of the probe's cell, off the probe's
+     *  back by hardwareTraceBackoffBias, to the reach of the probe's cell, off the probe's
      *  surface along its normal by viewProbeHardwareRayTracingNormalBias (the normal turned
      *  toward the ray on a thin double-sided sheet) and no nearer along the ray than
      *  viewProbeHardwareRayTracingBias (viewProbeHardwareRayTracingHairBias for a hair pixel),
@@ -855,7 +859,11 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  one-sided primitive, dithered into the ray's word; a ray that stopped after
      *  surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit; the rays
      *  that hit nothing are answered by the probe cache. @defaultValue true */
-    viewProbeHardwareRayTracing: gatedFlag('viewProbeHardwareRayTracing', true, 'rayTracingEnable'),
+    viewProbeHardwareRayTracing: gatedFlag(
+      'viewProbeHardwareRayTracing',
+      true,
+      'rayTracingAllowed',
+    ),
     /** Metres: the nearest along its direction a view probe's ray through the scene's triangles
      *  starts (0.001 by default, a tenth of a centimetre); used only with
      *  viewProbeHardwareRayTracing. Takes a finite number of at least 0. @defaultValue 0.001 */
@@ -877,7 +885,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeNearOcclusionHardwareRayTracing: gatedFlag(
       'viewProbeNearOcclusionHardwareRayTracing',
       false,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Metres: how far off its surface, along the pixel's normal, a ray of the near occlusion through the scene's triangles starts (0.001 by default, a tenth of a centimetre);
      *  used only with viewProbeNearOcclusionHardwareRayTracing. Takes a finite number of at least
@@ -965,7 +973,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue -1 */
     viewProbeFixedJitterIndex: integer('viewProbeFixedJitterIndex', -1, [-1, INT32_RANGE[1]]),
     /** From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the last blend of the light is drawn at is this index held, for debugging
-     *  (-1 by default: it moves with the image; stochasticLightingFixedStateFrameIndex wins over
+     *  (-1 by default: it moves with the image; randomLightingFrozenFrame wins over
      *  it). Takes a whole number from -1 to 2147483647. @defaultValue -1 */
     viewProbeFixedStateFrameIndex: integer('viewProbeFixedStateFrameIndex', -1, [
       -1,
@@ -975,16 +983,13 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  held, for debugging (-1 by default: it moves with the image): the pixels' history test and
      *  the texel of the occlusion each pixel reads. Takes a whole number from -1 to 2147483647.
      *  @defaultValue -1 */
-    stochasticLightingFixedStateFrameIndex: integer('stochasticLightingFixedStateFrameIndex', -1, [
-      -1,
-      INT32_RANGE[1],
-    ]),
+    randomLightingFrozenFrame: integer('randomLightingFrozenFrame', -1, [-1, INT32_RANGE[1]]),
   }))()
 
 /** The diffuse grid gather's settings. */
 const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    // The diffuse grid gather (`finalGatherMethod` 'diffuseGrid'): distances in metres.
+    // The diffuse grid gather (`finalGatherAlgorithm` 'diffuseGrid'): distances in metres.
     /** How the indirect light of the opaque surfaces is gathered: 'viewProbes' (the default),
      *  probes placed on the screen that trace the screen and the scene, filtered in space and time,
      *  or 'diffuseGrid', the world's probes placed round the pixels, their irradiance and
@@ -993,7 +998,7 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
      *  resampled in time and space and upsampled to the pixels: needs the scene traces and their
      *  hardware ray tracing. Takes one of 'viewProbes', 'diffuseGrid', 'reservoirs'.
      *  @defaultValue "viewProbes" */
-    finalGatherMethod: choice('finalGatherMethod', 'viewProbes', FINAL_GATHER_METHODS),
+    finalGatherAlgorithm: choice('finalGatherAlgorithm', 'viewProbes', FINAL_GATHER_METHODS),
     /** The levels of probes of the diffuse grid, from 1 (4 by default); each is wider than the
      *  one before by diffuseGridClipmapDistributionBase. Takes a whole number from 1 to 6.
      *  @defaultValue 4 */
@@ -1094,7 +1099,7 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
     ),
   }))()
 
-/** The resampled gather's settings (`finalGatherMethod` 'reservoirs'): their defaults; distances in metres. */
+/** The resampled gather's settings (`finalGatherAlgorithm` 'reservoirs'): their defaults; distances in metres. */
 const RESAMPLED_GATHER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The reduction from the image at which a ray is traced and a reservoir made and resampled,
@@ -1388,7 +1393,7 @@ interface ProbeCacheSettings {
    *  the light, as the share of a ray that left the scene, to be read from the sky itself. */
   mipmaps: number
   skyVisibility: boolean
-  /** The format the maps' light is stored at (`lightingDataFormat`, the one setting every family that keeps light shares). */
+  /** The format the maps' light is stored at (`lightDataPacking`, the one setting every family that keeps light shares). */
   light: LightingDataFormat
   /** The scale of the nearest a probe's ray starts at, over its cell's diagonal. */
   minTraceScale: number
@@ -1660,7 +1665,7 @@ export function resolveViewProbes(
     integrateDownsample: integrateDownsampleOf(values, knobs.occlusionDownsample, casts, occlusion),
     ...switchesOf(values, knobs, casts, occlusion),
     bentNormal,
-    finalGather: values.finalGatherMethod,
+    finalGather: values.finalGatherAlgorithm,
     diffuseGrid: diffuseGridOf(values),
     // Only the spherical harmonics turn the normal toward the bent one, so an occlusion applied during the integration with it takes them.
     irradianceFormat:

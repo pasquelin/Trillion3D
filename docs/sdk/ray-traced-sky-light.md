@@ -9,7 +9,7 @@ the capture's harmonics. The sky light asks with its fields `castRayTracedShadow
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `rayTracedSkyLight` | `false` | the sky lights that follow the view are lit by rays |
-| `rayTracedSkyLightAllowed` | `true` | the project's switch; reads off while `rayTracingEnable` is off |
+| `rayTracedSkyLightAllowed` | `true` | the project's switch; reads off while `rayTracingAllowed` is off |
 | `rayTracedSkyLightSamplesPerPixel` | `-1` | rays a pixel; `-1` leaves it to the sky light |
 | `rayTracedSkyLightMaxRayDistance` | `10000000` | centimetres, the longest a ray goes |
 | `rayTracedSkyLightMaxShadowThickness` | `1000` | centimetres, the start of the ray that measures a hair pixel's thickness |

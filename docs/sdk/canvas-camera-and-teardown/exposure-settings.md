@@ -29,8 +29,8 @@ Three pre-exposure settings apply to a lit view whatever its exposure:
 
 - `preExposure` (`true`): lights written multiplied by the previous image's exposure; `false`
   writes them as is.
-- `preExposureOverride` (`0`): above 0, the multiplier instead of the previous exposure.
-- `cachedLightingPreExposure` (`4`, −16 to 16): stops the sky light's real-time capture is
+- `forcedPreExposure` (`0`): above 0, the multiplier instead of the previous exposure.
+- `storedLightExposure` (`4`, −16 to 16): stops the sky light's real-time capture is
   pre-exposed by (1/16 at 4); written times 2 to the minus that number, read back times its inverse: half-float
   range about −8 to +12 stops at 4, −4 to +16 at 8.
 
@@ -96,8 +96,8 @@ const world = createWorld('viewer', { exposureBias: 0.5 })
 world.exposure = 'auto' // the default: measured each frame
 world.exposureSettings = { exposureSpeedUp: 8, exposureSpeedDown: 4 } // adapts faster, next frame
 world.exposureSettings = { preExposure: false } // every light written as it is, the same picture
-world.exposureSettings = { preExposureOverride: 0.25 } // lights written multiplied by 0.25
-world.exposureSettings = { cachedLightingPreExposure: 8 } // the sky light's capture kept for -4 to +16 stops
+world.exposureSettings = { forcedPreExposure: 0.25 } // lights written multiplied by 0.25
+world.exposureSettings = { storedLightExposure: 8 } // the sky light's capture kept for -4 to +16 stops
 world.exposure = 1.5 // a fixed exposure, whatever the image holds
 ```
 

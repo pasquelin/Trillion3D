@@ -71,10 +71,10 @@ test('blended and transmissive surfaces, lit or unlit, are fogged from the eye o
   // the pixel ratio a line's width is scaled by (#348), the texture level offset (#816) and the display
   // layers' exposure, the image's pre-exposure and the curve (#558) follow it, then the cut's pixel
   // error, the clocks a material graph reads (`time` and `realTime`) and the clear coat's switch
-  // (`clearCoatNormal`), in the gap before the clip plane, in the struct's 16-byte alignment.
+  // (`coatLayerNormal`), in the gap before the clip plane, in the struct's 16-byte alignment.
   assert.match(
     wgslSource(BLEND_VIEW_WGSL),
-    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,\}/,
+    /pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,coatLayerNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,\}/,
   )
   // The clip plane of the view's, a vec4 behind them at the next 16 bytes (`clipPlane`): 240 bytes, the
   // clock in the gap the plane's alignment left, then the copy of the tone table's baking words, then the translucent

@@ -25,14 +25,14 @@ import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 
 test('the settings default to the full resolution, the render basis, the nearest depth upsample', () => {
   assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyScreenPercentage.default, 100)
-  assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyScreenPercentageBasis.default, 0)
+  assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyResolutionBasis.default, 0)
   assert.equal(SEPARATE_TRANSLUCENCY_RULES.translucencyUpsampleMode.default, 1)
 })
 
 /** A runtime that holds the two settings. */
 const settings = (percentage: number, basis: number) =>
   ({
-    context: { translucencyScreenPercentage: percentage, translucencyScreenPercentageBasis: basis },
+    context: { translucencyScreenPercentage: percentage, translucencyResolutionBasis: basis },
   }) as never
 
 test('a side is the image’s side times the fraction, cut to a whole number, one at the least, held to the targets', () => {

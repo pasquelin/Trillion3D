@@ -15,7 +15,7 @@ import {
  * image is spread by a kernel, the picture of how a lens scatters a point of light, through a
  * Fourier transform — the glow of a camera, with its star and its haze, where the Gaussian sum has
  * only a bell. Cinematic: it costs a transform of the image at a fraction of its size
- * (`bloomScreenPercentage`, `./bloomRules.ts`), so it is off by default.
+ * (`bloomResolutionShare`, `./bloomRules.ts`), so it is off by default.
  *
  * The kernel is a picture the host gives (`kernel`): the engine draws none of its own, as it draws
  * none of the dirt mask's, and a convolution without one is refused by name (`./bloomOptions.ts`).
@@ -26,7 +26,7 @@ import {
  * intensity` of the energy, and the image itself is dimmed by the same share: the convolution
  * moves light, it does not add it. The kernel is resized to `size` of the image's width, repeated
  * around its centre and padded (`bufferScale`) so the glow does not wrap from one edge to the
- * other, and its transform is kept while nothing it depends on moves (`bloomCacheKernel`).
+ * other, and its transform is kept while nothing it depends on moves (`bloomKeptKernel`).
  *
  * Before the transform, the pixels brighter than `preFilterMin` (a luminance in the image's exposed
  * radiance) are boosted: their luminance becomes `preFilterMult × (luminance − min) + min`, no more

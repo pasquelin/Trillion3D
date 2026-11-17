@@ -16,7 +16,7 @@ import { placementStoredChannelsOf } from '../../geometry/dag/info/placementInfo
  *  whatever the distance says (`alwaysEvaluateWorldPositionOffset`); its object is often moving
  *  (`mobility` `'movable'`, a skin or a morph that deforms it, unless it says otherwise, or a surface
  *  that wears an offset or a displacement unless the session caches the primitives that wear one,
- *  `shadowCacheWpoPrimitives`), so that it arrives cached as dynamic; its object's light groups,
+ *  `shadowCacheMovedVertexPrimitives`), so that it arrives cached as dynamic; its object's light groups,
  *  stored (`storedChannelsOf`, zero for the default), from `MOBILITY_CHANNELS_SHIFT`: a light's maps
  *  draw it only where they share a channel. One word a placement, never a word a cluster: what a
  *  cluster adds (a cutout, its corners) is read where it is drawn. */

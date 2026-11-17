@@ -41,7 +41,7 @@ export function followLobes(rt: WebgpuPagesRuntime) {
 
 /**
  * At every image's start, before the hold: the shading settings are read once for the image (`readShading`), and the
- * models' switches (`irisNormal`, `clearCoatNormal`) and the normal curvature's curve are the
+ * models' switches (`eyeNormal`, `coatLayerNormal`) and the normal curvature's curve are the
  * ones the last drawn image was shaded with, or the scene moves in place as a material written does
  * (`gate.movedInPlace`): the image of every surface that wears an eye or a clear coat changes, so the
  * frame is no longer held. Nothing before the first image.

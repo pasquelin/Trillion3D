@@ -50,7 +50,7 @@ export interface LightShaftPlanInput {
   /** The sky's quality settings: the switch, the reduction, the temporal filter and the blur passes. */
   readonly quality: Pick<
     SkyQualityValues,
-    'lightShafts' | 'lightShaftDownsample' | 'lightShaftTemporalFilter' | 'lightShaftBlurPasses'
+    'lightShafts' | 'lightShaftDownsample' | 'lightShaftTemporalFilter' | 'lightShaftSmoothPasses'
   >
   /** The target the lit image is allocated at, and the view's pixels. */
   readonly allocated: Size
@@ -124,7 +124,7 @@ function writeChain(
  * The frame's light shafts, written into `plan`: nothing when they are off; else, for each
  * directional light in front of the eye (`origin.w` above 0), an occlusion chain if it occludes, in
  * `occlusion`, and a bloom chain if it blooms, in `bloom`. Each chain's steps are: the reduction, the
- * temporal filter when it applies, one blur pass per `lightShaftBlurPasses`, then the end.
+ * temporal filter when it applies, one blur pass per `lightShaftSmoothPasses`, then the end.
  */
 export function planLightShafts(input: LightShaftPlanInput, plan: LightShaftPlan) {
   const { quality, lights } = input
@@ -132,7 +132,7 @@ export function planLightShafts(input: LightShaftPlanInput, plan: LightShaftPlan
   plan.occlusions = plan.blooms = 0
   if (!quality.lightShafts) return plan
   const temporal = input.temporal && quality.lightShaftTemporalFilter,
-    blurs = quality.lightShaftBlurPasses
+    blurs = quality.lightShaftSmoothPasses
   for (let light = 0; light < input.count; light++) {
     const { settings, origin } = lights[light]
     if (origin.w <= 0) continue

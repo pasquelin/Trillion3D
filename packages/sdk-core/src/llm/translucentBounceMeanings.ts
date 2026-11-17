@@ -32,7 +32,7 @@ export const TRANSLUCENT_BOUNCE_MEANINGS: Readonly<Record<TranslucentBounceField
   translucentBounceProbeCacheReprojectionRadiusScale:
     "From 0; 10 by default. A probe of the volume's own probe cache is read along a direction moved onto a sphere round it, this many times the nearest its rays start: a larger sphere moves the direction less.",
   translucentBounceLightingDataFormat:
-    "One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows lightingDataFormat). The format of the cones' light the volume traces and filters before it projects it, and of the ambient volume the surfaces read: half floats (eight bytes a texel), 11-11-10 floats (four bytes a texel) or single floats (the ambient volume keeps half floats for it). The 11-11-10 format needs the device feature texture-formats-tier1; a device without it keeps half floats. The directional volume the surfaces read is always half floats.",
+    "One of global, r11g11b10, rgba16 or rgba32; rgba16 by default (global follows lightDataPacking). The format of the cones' light the volume traces and filters before it projects it, and of the ambient volume the surfaces read: half floats (eight bytes a texel), 11-11-10 floats (four bytes a texel) or single floats (the ambient volume keeps half floats for it). The 11-11-10 format needs the device feature texture-formats-tier1; a device without it keeps half floats. The directional volume the surfaces read is always half floats.",
   translucentBounceGridPixelSize:
     'Pixels, a whole number from 1 to 1024; 32 by default. The side of a cell across the image (the largest power of two within it is used). Smaller cells resolve the light finer and cost more.',
   translucentBounceGridDistributionLogZScale:

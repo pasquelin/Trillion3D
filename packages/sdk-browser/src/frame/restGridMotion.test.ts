@@ -40,12 +40,12 @@ function changes(grid: Grid): [string, () => unknown][] {
     ["the caster's material moved, opaque to masked", () => materials.setMaterial(paint, cut)],
     ['a lamp added', () => lights.addLight(FRONT_LAMP)],
     ['a page view added', () => addSide(grid)],
+    ['a cube capture added', () => captures.addCubeCapture({ id: 'hall', influenceRadius: 5 })],
     [
-      'a cube capture added',
-      () => captures.addCubeCapture({ id: 'hall', influenceRadius: 5 }),
+      'the sorted translucency switched off',
+      setting(grid, 'sortedTranslucentPixelsEnabled', false),
     ],
-    ['the sorted translucency switched off', setting(grid, 'oitSortedPixelsEnable', false)],
-    ['the sorted translucency switched on', setting(grid, 'oitSortedPixelsEnable', true)],
+    ['the sorted translucency switched on', setting(grid, 'sortedTranslucentPixelsEnabled', true)],
     ["the shadows' quality written to 0", setting(grid, 'shadowQuality', 0)],
   ]
 }

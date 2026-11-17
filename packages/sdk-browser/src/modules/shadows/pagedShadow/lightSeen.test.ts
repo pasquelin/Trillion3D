@@ -199,8 +199,8 @@ test('the shadow fade: none at the least resolution, rising to the whole one by 
   for (const exponent of [0.25, 0.5, 1]) {
     const range = {
       shadowMinResolution: 32,
-      shadowFadeResolution: 64,
-      shadowFadeExponent: exponent,
+      shadowFadeStartSize: 64,
+      shadowFadeCurve: exponent,
     }
     const first = (1 / 32) ** exponent
     // fade(r) = 1/256  <=>  ((r - 32) / 32) ^ exponent = first + (1 - first) / 256.
@@ -211,7 +211,7 @@ test('the shadow fade: none at the least resolution, rising to the whole one by 
     assert.equal(taken(64.5, range), true, 'past the whole one: whole')
   }
   // A least resolution at or past the whole one leaves no range between: 0 or 1.
-  const none = { shadowMinResolution: 35, shadowFadeResolution: 30 }
+  const none = { shadowMinResolution: 35, shadowFadeStartSize: 30 }
   assert.deepEqual([taken(40, none), taken(20, none)], [true, false])
 })
 
@@ -229,7 +229,7 @@ test('a local light takes a shadow while its resolution on the screen is past th
   assert.equal(gate(lampAt('rect', 20), { shadowTexelsPerPixelRect: 3 }), true)
   assert.equal(gate(lampAt('spot', 20), { shadowTexelsPerPixelSpot: 40 }), true)
   assert.equal(gate(lampAt('point', 15), { shadowMinResolution: 50 }), false)
-  assert.equal(gate(lampAt('point', 20), { shadowMinResolution: 0, shadowFadeResolution: 0 }), true)
+  assert.equal(gate(lampAt('point', 20), { shadowMinResolution: 0, shadowFadeStartSize: 0 }), true)
   const sun: SceneLight = { ...lamp([0, 0, 0], 1), kind: 'directional', direction: [0, -1, 0] }
   assert.equal(gate(sun, { shadowMinResolution: 1e6 }), true, 'a sun has none')
 })

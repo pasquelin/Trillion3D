@@ -136,7 +136,7 @@ function closureLobes(
   const { flags } = sink
   const given = wired('specular') ? `${flags}|=specularFlag(${held.specular});` : ''
   const specular = model
-    ? `if(mgModel==${PIXEL_MODEL.eye}&&uni.irisNormal!=0u){${flags}|=flag&${SPECULAR_FLAG_MASK}u;}${given ? `else{${given}}` : ''}`
+    ? `if(mgModel==${PIXEL_MODEL.eye}&&uni.eyeNormal!=0u){${flags}|=flag&${SPECULAR_FLAG_MASK}u;}${given ? `else{${given}}` : ''}`
     : given
   const lobed = lobes
     ? `   if(HAS_PHYSICAL&&physicalOn){

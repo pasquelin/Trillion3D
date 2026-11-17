@@ -34,7 +34,7 @@ import {
   sceneTraceParamsWgsl,
 } from './sceneTraceWgsl.ts'
 
-/** The culling modes (`rayTracingCulling`): none, the objects behind the camera by distance and solid angle, all objects
+/** The culling modes (`atlasTraceCulling`): none, the objects behind the camera by distance and solid angle, all objects
  *  by distance and solid angle, all objects by distance or solid angle. */
 export const SCENE_CULL_MODE = {
   disabled: 0,
@@ -44,8 +44,8 @@ export const SCENE_CULL_MODE = {
 } as const
 
 /** The bits of the parameters' `cullFlags`: the distance to an object taken to its box rather than its sphere
- *  (`rayTracingCullingUseDistanceToBox`), the least draw distance of a primitive tested
- *  (`rayTracingCullingUseMinDrawDistance`), and the draw distances of the instances of an instanced mesh tested, as the
+ *  (`atlasTraceCullingBoxDistance`), the least draw distance of a primitive tested
+ *  (`atlasTraceCullingNearDrawDistance`), and the draw distances of the instances of an instanced mesh tested, as the
  *  cut tests them while the host's switch is on (`cutDrawDistanceCulling`). */
 export const SCENE_CULL_FLAGS = {
   distanceToBox: 1,

@@ -39,7 +39,7 @@ export interface ViewProbeImage {
   posesMoving: boolean
   /** The eye the poses of a hit's placement are taken at, three doubles (`stHitVelocity`): the camera's. */
   eye: ArrayLike<number>
-  /** The light is kept unrounded to the 11-11-10 floats' precision (`lightingDataFormat` is not `r11g11b10`): the filtered radiance keeps what the half floats of its texture hold. */
+  /** The light is kept unrounded to the 11-11-10 floats' precision (`lightDataPacking` is not `r11g11b10`): the filtered radiance keeps what the half floats of its texture hold. */
   exactLight: boolean
   /** The rays the screen left are cast through the scene's triangles this image (`TracedSceneGroups`), the scene trace the lighting made for it
    *  (`SceneRays`) held, not marched through the world field. */

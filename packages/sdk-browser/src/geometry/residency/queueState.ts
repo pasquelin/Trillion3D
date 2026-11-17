@@ -102,7 +102,7 @@ export type Started = {
   failed: boolean
   error: unknown
   /** The bytes of its pages the simulated bandwidth has not let it take yet
-   *  (`streamingBandwidthLimit`, `./queueInstalls.ts`): none counted until it is asked. */
+   *  (`streamingByteRateLimit`, `./queueInstalls.ts`): none counted until it is asked. */
   bytesLeft?: number
 }
 
@@ -125,14 +125,14 @@ const createInstallPacing = () => ({
 export function limitsOf(settings: StreamingOptions, into: Limits = {} as Limits): Limits {
   const read = <F extends keyof typeof STREAMING_RULES>(field: F) =>
     readSetting(STREAMING_RULES, settings, field)
-  const maxPendingPages = read('streamingMaxPendingPages'),
+  const maxPendingPages = read('streamingPendingPageLimit'),
     minPoolPercent = read('streamingQualityMinPoolPercent')
   into.maxPendingPages = maxPendingPages
   into.maxInstallsPerFrame = Math.min(read('streamingMaxInstallsPerFrame'), maxPendingPages)
   into.minPoolPercent = minPoolPercent
   into.maxPoolPercent = Math.max(minPoolPercent, read('streamingQualityMaxPoolPercent'))
   into.minScale = read('streamingQualityMinScale')
-  into.bandwidthLimit = read('streamingBandwidthLimit')
+  into.bandwidthLimit = read('streamingByteRateLimit')
   return into
 }
 

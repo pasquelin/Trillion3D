@@ -6,7 +6,7 @@ import {
   RENDER_CURVE_SEGMENT_WGSL,
   RENDER_CURVE_TILE_PACK_WGSL,
 } from './paramsWgsl.ts'
-import { RENDER_CURVE_ENTRY_WORDS, RENDER_CURVE_SEGMENTS_PER_ENTRY } from './renderCurveMath.ts'
+import { RENDER_CURVE_ENTRY_WORDS, RENDER_CURVE_SEGMENTS_PER_ENTRY } from './curveDrawingMath.ts'
 
 /** The invocations of a compaction group: also the depth slices a tile's segments are sorted into. */
 const RENDER_CURVE_COMPACT_LANES = 256

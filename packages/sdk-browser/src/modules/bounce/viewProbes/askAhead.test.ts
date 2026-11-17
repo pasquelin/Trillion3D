@@ -11,14 +11,14 @@ import { askViewProbes } from './frame.ts'
 
 test('a bounced image the field or the reservoirs gather: the ask answers at once, no store made', () => {
   const { device } = fakeDevice()
-  for (const finalGatherMethod of ['diffuseGrid', 'reservoirs']) {
+  for (const finalGatherAlgorithm of ['diffuseGrid', 'reservoirs']) {
     const rt = gatherRuntime(device, {
-      finalGatherMethod,
+      finalGatherAlgorithm,
       viewProbeSceneTraces: true,
       viewProbeHardwareRayTracing: true,
     })
-    assert.equal(askViewProbes(rt, device), true, `${finalGatherMethod}: nothing owed`)
-    assert.equal(rt.bounce.screen, undefined, `${finalGatherMethod}: no store read`)
+    assert.equal(askViewProbes(rt, device), true, `${finalGatherAlgorithm}: nothing owed`)
+    assert.equal(rt.bounce.screen, undefined, `${finalGatherAlgorithm}: no store read`)
   }
 })
 
@@ -27,7 +27,7 @@ test("the reservoirs' scene trace kept while the session wakes for the bounce's 
   const rt = gatherRuntime(
     device,
     {
-      finalGatherMethod: 'reservoirs',
+      finalGatherAlgorithm: 'reservoirs',
       viewProbeSceneTraces: true,
       viewProbeHardwareRayTracing: true,
     },

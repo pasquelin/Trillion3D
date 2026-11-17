@@ -23,12 +23,12 @@ export const grantsPathTracedClouds = (device: GPUDevice) =>
 
 /** The settings the traced clouds read. */
 export interface PathTracingCloudSettings {
-  readonly pathTracingEnableReferenceClouds: boolean
-  readonly pathTracingCloudAccelerationMapResolution: number
-  readonly pathTracingCloudAccelerationMapNumSamples: number
-  readonly pathTracingCloudAccelerationMapVisualize: boolean
-  readonly pathTracingCloudMultipleScatterMode: number
-  readonly pathTracingCloudRoughnessCutoff: number
+  readonly pathTracingExactClouds: boolean
+  readonly pathTracingCloudSkipMapSize: number
+  readonly pathTracingCloudSkipMapSamples: number
+  readonly pathTracingCloudSkipMapView: boolean
+  readonly pathTracingCloudBounceMode: number
+  readonly pathTracingCloudRoughnessLimit: number
 }
 
 /** What the paths trace of the clouds in an image: the clouds part of the sky, the bindings of its material (the textures generated), and the time in seconds the material is read at. */
@@ -49,8 +49,7 @@ export function tracedCloudsOf(
   air: boolean,
   into: HeldClouds,
 ): PathTracingClouds | undefined {
-  if (!air || !settings.pathTracingEnableReferenceClouds || !grantsPathTracedClouds(device))
-    return undefined
+  if (!air || !settings.pathTracingExactClouds || !grantsPathTracedClouds(device)) return undefined
   const sky = skyCode()?.skyStateOf(rt)
   const entries = sky?.material?.entries
   if (!sky?.part || !entries || !sky.part.settings.inMainView || !skyShown(rt)) return undefined
@@ -155,11 +154,11 @@ export function cloudUniform(
   const topKm = bottomKm + layer.thicknessKm
   const fromEye = layer.marchLengthFrom === 'eye'
   const reachKm = Math.min(layer.farthestEntryKm, fromEye ? layer.marchLengthKm : Infinity, topKm)
-  const side = settings.pathTracingCloudAccelerationMapResolution
+  const side = settings.pathTracingCloudSkipMapSize
   const widthM = (2 * reachKm * 1000) / side
-  const cutoff = settings.pathTracingCloudRoughnessCutoff
-  const visualize = settings.pathTracingCloudAccelerationMapVisualize
-  const mode = settings.pathTracingCloudMultipleScatterMode
+  const cutoff = settings.pathTracingCloudRoughnessLimit
+  const visualize = settings.pathTracingCloudSkipMapView
+  const mode = settings.pathTracingCloudBounceMode
   const floats = new Float32Array(PT_CLOUD_BYTES / 4)
   const words = new Uint32Array(floats.buffer)
   floats.set([...x, eye[0], ...y, eye[1], ...z, eye[2], ...centre, clouds.time], 0)
@@ -179,7 +178,7 @@ export function cloudUniform(
       PT_CLOUD_FLAG.on |
         (visualize ? PT_CLOUD_FLAG.visualize : 0) |
         (mode === 1 && !visualize ? PT_CLOUD_FLAG.approximate : 0),
-      settings.pathTracingCloudAccelerationMapNumSamples,
+      settings.pathTracingCloudSkipMapSamples,
       iteration,
     ],
     24,
@@ -233,7 +232,7 @@ export function encodeCloudMap(
   eye: readonly [number, number, number],
   iteration: number,
 ) {
-  const side = settings.pathTracingCloudAccelerationMapResolution
+  const side = settings.pathTracingCloudSkipMapSize
   device.queue.writeBuffer(gpu.cloud, 0, cloudUniform(clouds, settings, packed, eye, iteration))
   const read = gpu.cloudWritten
   gpu.cloudWritten = read === 0 ? 1 : 0

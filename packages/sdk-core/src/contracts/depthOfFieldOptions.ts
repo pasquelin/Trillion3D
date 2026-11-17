@@ -41,7 +41,7 @@ import { refusal } from './nameMatch.ts'
  *  - `bladeCount` (5): blades of the diaphragm, 4 to 16;
  *  - `sensorWidth` (24.576 mm, an APS-C sensor), `squeezeFactor` (1, an anamorphic lens' ratio) and
  *    `aspectRatioScalar` (1): the sensor the field of view lies on;
- *  - `depthBlurAmount` (1 km) and `depthBlurRadius` (0): a blur that grows with distance whatever
+ *  - `blurByDepthAmount` (1 km) and `depthBlurRadius` (0): a blur that grows with distance whatever
  *    the focus — the depth at which it reaches half its radius, and its radius in pixels of a
  *    1920-pixel image; a radius above 0 turns the pass on without a focus;
  *  - `petzvalBokeh` (0), `petzvalFalloff` (1), `petzvalExclusionBoxWidth` and `…Height` (0),
@@ -80,7 +80,7 @@ export const DEPTH_OF_FIELD_VOLUME_RULES = /* @__PURE__ */ (() =>
     aspectRatioScalar: nonNegative('aspectRatioScalar', 1),
     /** The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.
      *  Takes a number from 0.000001 to 100. @defaultValue 1 */
-    depthBlurAmount: number('depthBlurAmount', 1, [0.000001, 100]),
+    blurByDepthAmount: number('blurByDepthAmount', 1, [0.000001, 100]),
     /** The radius of the depth blur, in pixels of a 1920-pixel image, 0 or more; above 0 it turns
      *  the pass on. Takes a finite number of at least 0. @defaultValue 0 */
     depthBlurRadius: nonNegative('depthBlurRadius', 0),

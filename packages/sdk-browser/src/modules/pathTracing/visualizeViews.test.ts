@@ -24,17 +24,17 @@ const settings = (options: Parameters<typeof resolveSettings<typeof PATH_TRACING
 
 test('a view of the payload takes one sample, no denoiser and no adaptive sampling; the primary rays take the samples asked, with the same restrictions', () => {
   const view = visualizedSettings(
-    settings({ pathTracingVisualize: 'WorldNormal', pathTracingSamplesPerPixel: 64 }),
+    settings({ pathTracingDebugView: 'WorldNormal', pathTracingPixelSamples: 64 }),
   )
-  assert.equal(view.pathTracingSamplesPerPixel, 1)
-  assert.equal(view.pathTracingDenoiser, false)
+  assert.equal(view.pathTracingPixelSamples, 1)
+  assert.equal(view.pathTracingDenoiseKind, false)
   const primary = visualizedSettings(
-    settings({ pathTracingVisualize: 'PrimaryRays', pathTracingVisualizeSamplesPerPixel: 4 }),
+    settings({ pathTracingDebugView: 'PrimaryRays', pathTracingDebugViewSamples: 4 }),
   )
-  assert.equal(primary.pathTracingSamplesPerPixel, 4)
-  assert.equal(primary.pathTracingAdaptiveSampling, false)
-  assert.equal(primary.pathTracingDenoiser, false)
-  const lit = settings({ pathTracingSamplesPerPixel: 64 })
+  assert.equal(primary.pathTracingPixelSamples, 4)
+  assert.equal(primary.pathTracingNoiseDrivenSampling, false)
+  assert.equal(primary.pathTracingDenoiseKind, false)
+  const lit = settings({ pathTracingPixelSamples: 64 })
   assert.equal(visualizedSettings(lit), lit)
 })
 
@@ -51,25 +51,25 @@ test('only the views of the payload end the bounce by the view stage; the lit im
 test('a view traces no air nor cloud', () => {
   const packed = new Float32Array(ATMOSPHERE_SLOTS * 4)
   packed[ATMOSPHERE_SLOT.planet * 4] = 1
-  const on = settings({ pathTracingEnableReferenceAtmosphere: 1 })
+  const on = settings({ pathTracingExactSky: 1 })
   assert.equal(airTraced(on, packed), true)
-  assert.equal(airTraced({ ...on, pathTracingVisualize: 'PrimaryRays' }, packed), false)
-  assert.equal(airTraced({ ...on, pathTracingVisualize: 'Roughness' }, packed), false)
+  assert.equal(airTraced({ ...on, pathTracingDebugView: 'PrimaryRays' }, packed), false)
+  assert.equal(airTraced({ ...on, pathTracingDebugView: 'Roughness' }, packed), false)
   // The view only suspends the air: its table stays held.
-  assert.equal(airHeld({ ...on, pathTracingVisualize: 'Roughness' }, packed), true)
-  assert.equal(airHeld(settings({ pathTracingEnableReferenceAtmosphere: 0 }), packed), false)
+  assert.equal(airHeld({ ...on, pathTracingDebugView: 'Roughness' }, packed), true)
+  assert.equal(airHeld(settings({ pathTracingExactSky: 0 }), packed), false)
   assert.equal(airHeld(on, new Float32Array(ATMOSPHERE_SLOTS * 4)), false)
 })
 
 test('the sides of the air’s table and of the clouds’ map are held to the device, and counted in what the tracer asks of the budget', () => {
   const big = settings({
-    pathTracingAtmosphereOpticalDepthLUTResolution: 100000,
-    pathTracingCloudAccelerationMapResolution: 4096,
+    pathTracingSkyDepthTableSize: 100000,
+    pathTracingCloudSkipMapSize: 4096,
   })
   const fitted = fittedToDevice(big, 8192)
-  assert.equal(fitted.pathTracingAtmosphereOpticalDepthLUTResolution, 8192)
-  assert.equal(fitted.pathTracingCloudAccelerationMapResolution, 4096)
-  assert.equal(fittedToDevice(big, 2048).pathTracingCloudAccelerationMapResolution, 2048)
+  assert.equal(fitted.pathTracingSkyDepthTableSize, 8192)
+  assert.equal(fitted.pathTracingCloudSkipMapSize, 4096)
+  assert.equal(fittedToDevice(big, 2048).pathTracingCloudSkipMapSize, 2048)
   assert.equal(fittedToDevice(big, 100000), big)
   assert.equal(volumeTablesBytes(0, 0), 0)
   assert.equal(airBytesOf(0), 0)
@@ -78,26 +78,22 @@ test('the sides of the air’s table and of the clouds’ map are held to the de
 })
 
 test('the cloud map’s side and samples are held to their ranges by the contract', () => {
-  assert.equal(
-    settings({ pathTracingCloudAccelerationMapResolution: 4096 })
-      .pathTracingCloudAccelerationMapResolution,
-    4096,
-  )
-  assert.throws(() => settings({ pathTracingCloudAccelerationMapResolution: 4097 }), TypeError)
-  assert.throws(() => settings({ pathTracingCloudAccelerationMapNumSamples: 65537 }), TypeError)
-  assert.throws(() => settings({ pathTracingCloudAccelerationMapNumSamples: 0 }), TypeError)
+  assert.equal(settings({ pathTracingCloudSkipMapSize: 4096 }).pathTracingCloudSkipMapSize, 4096)
+  assert.throws(() => settings({ pathTracingCloudSkipMapSize: 4097 }), TypeError)
+  assert.throws(() => settings({ pathTracingCloudSkipMapSamples: 65537 }), TypeError)
+  assert.throws(() => settings({ pathTracingCloudSkipMapSamples: 0 }), TypeError)
 })
 
 test('the options of the views hold their defaults', () => {
   const defaults = settings({})
-  assert.equal(defaults.pathTracingVisualizeIncludeTranslucent, true)
-  assert.equal(defaults.pathTracingVisualizeSamplesPerPixel, 1)
+  assert.equal(defaults.pathTracingDebugViewTranslucent, true)
+  assert.equal(defaults.pathTracingDebugViewSamples, 1)
 })
 
 test('the view’s flags say what the trace keeps: the field of the views only it knows, the translucent meshes left out, the back faces kept for the kind of hit', () => {
   assert.equal(viewFlagsOf(settings({})), 0)
   const capture = (name: string) =>
-    viewFlagsOf(settings({ pathTracingVisualize: name as never })) >> PT_CAPTURE_SHIFT
+    viewFlagsOf(settings({ pathTracingDebugView: name as never })) >> PT_CAPTURE_SHIFT
   assert.equal(capture('TriangleID'), PT_CAPTURE.triangle)
   assert.equal(capture('InstanceID'), PT_CAPTURE.instance)
   assert.equal(capture('ClusterID'), PT_CAPTURE.cluster)
@@ -110,15 +106,15 @@ test('the view’s flags say what the trace keeps: the field of the views only i
     'TriangleID',
   ])
   const without = viewFlagsOf(
-    settings({ pathTracingVisualize: 'Roughness', pathTracingVisualizeIncludeTranslucent: false }),
+    settings({ pathTracingDebugView: 'Roughness', pathTracingDebugViewTranslucent: false }),
   )
   assert.equal(without & PT_VIEW_FLAG.skipTranslucent, PT_VIEW_FLAG.skipTranslucent)
   assert.equal(
-    viewFlagsOf(settings({ pathTracingVisualize: 'HitKind' })) & PT_VIEW_FLAG.keepBackFaces,
+    viewFlagsOf(settings({ pathTracingDebugView: 'HitKind' })) & PT_VIEW_FLAG.keepBackFaces,
     PT_VIEW_FLAG.keepBackFaces,
   )
   assert.equal(
-    viewFlagsOf(settings({ pathTracingVisualize: 'Roughness' })) & PT_VIEW_FLAG.keepBackFaces,
+    viewFlagsOf(settings({ pathTracingDebugView: 'Roughness' })) & PT_VIEW_FLAG.keepBackFaces,
     0,
   )
 })

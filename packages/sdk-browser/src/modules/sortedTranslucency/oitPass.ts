@@ -91,7 +91,7 @@ const samplesOf = (rt: WebgpuPagesRuntime) => oitSampleCount(read(rt, 'oitMaxSam
 
 /**
  * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): where the session's programs collect the layers a pixel sorts — the
- * project's switch (`oitSortedPixels`), at the open or since, once the programs built for it landed (`followBlendWorld`) —, the combination's pipelines, and the pass that
+ * project's switch (`sortedTranslucentPixels`), at the open or since, once the programs built for it landed (`followBlendWorld`) —, the combination's pipelines, and the pass that
  * folds the depth into the packed table where the device binds it there (`foldsDepth`), started with what no frame waits for: the first transparent, at load or brought
  * after the first image, finds them made.
  */

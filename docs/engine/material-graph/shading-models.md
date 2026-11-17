@@ -50,7 +50,7 @@ reads beyond surface values is left in thin transmission target, texel written w
   `subsurfaceProfileOfModel`) and `opacity` (pixel at or under `SUBSURFACE_OPACITY_THRESHOLD`, 0.1,
   keeps plain model);
 - eye: profile number in `x`, one minus iris mask in opacity, distance in metalness, octahedral iris
-  direction in `y`, `z`; or, with `irisNormal` (`uni.irisNormal`, `MODEL_SWITCH` bits of
+  direction in `y`, `z`; or, with `eyeNormal` (`uni.eyeNormal`, `MODEL_SWITCH` bits of
   `view.views.w`), iris normal and caustic normal as octahedral differences from surface's, caustic's
   first in metalness and second in specular byte (lobe held at 0.25).
 
@@ -70,8 +70,8 @@ Indirect diffuse colour passes through `modelDiffuse` beside cloth hook (`clothD
 its subsurface colour, hair is its response to environment. Hair reflects nothing
 (`surfaceReflects`). Eye iris values and clear coat bottom normal are `unorm8` steps of 1/255, iris
 and caustic normals' octahedral differences halved (`*0.5 + 128/255`), coat bottom-normal difference
-quartered (`*0.25 + 128/255`, `clearCoatNormal`, `uni.clearCoatNormal`: pixel normal then coat's,
-`coatBase`; `MODEL_SWITCH.clearCoatNormal`, `sphereNoNewton`). Skin shadow, as thin transmission's,
+quartered (`*0.25 + 128/255`, `coatLayerNormal`, `uni.coatLayerNormal`: pixel normal then coat's,
+`coatBase`; `MODEL_SWITCH.coatLayerNormal`, `sphereNoNewton`). Skin shadow, as thin transmission's,
 is shadow maps' own with the light a subsurface receiver lets through (`pagedShadowSubsurfaceShadow`,
 `docs/SHADOWS.md`); subsurface profile, hair, eye read from any side, not back-face culled
 (`pagedShadowSubsurfaceModel`).

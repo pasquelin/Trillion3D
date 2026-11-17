@@ -59,7 +59,7 @@ function image(rt: WebgpuPagesRuntime, cam: EngineCamera, size: [number, number]
   const settled = { state, settings: SETTINGS, size, air: false, sky: false, rays }
   followRun(rt, cam, settled as unknown as SettledImage, NO_SCENE_MASKS)
   advanceCounters(state.counters, true, 0)
-  state.accumulating = state.counters.iteration < SETTINGS.pathTracingSamplesPerPixel
+  state.accumulating = state.counters.iteration < SETTINGS.pathTracingPixelSamples
   return state
 }
 

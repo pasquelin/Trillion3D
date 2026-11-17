@@ -18,7 +18,7 @@ import type { ShadowValues } from './shadowOptions.ts'
  *
  * The distance-field cascade is no longer traced on the view (the shadow maps draw every cluster at
  * any distance); it only counts for the edge. It is counted where the view's `shadowFarField` and
- * `distanceFieldShadowing` are on and its `fieldShadowQuality` is above 0, the light's
+ * `fieldShadowing` are on and its `fieldShadowQuality` is above 0, the light's
  * `fieldShadowCascade` is, the scene has distance fields, and the light's
  * `fieldShadowDistance` times the view's `distanceFieldDistanceScale` is past the near
  * levels' (or above 0, where there is none).
@@ -62,7 +62,7 @@ export function sunCascades(
       : 0
   const hasField =
     view.shadowFarField &&
-    view.distanceFieldShadowing &&
+    view.fieldShadowing &&
     view.fieldShadowQuality > 0 &&
     (nearCount > 0 ? fieldReach > reach : fieldReach > 0)
   const total = nearCount + (hasField ? 1 : 0)

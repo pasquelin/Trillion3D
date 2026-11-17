@@ -1,5 +1,5 @@
 /**
- * A CLASSIC SUN'S CASCADES WITHOUT `shadowCsmCaching` keep no page across a change of what they
+ * A CLASSIC SUN'S CASCADES WITHOUT `shadowCascadeCaching` keep no page across a change of what they
  * show: they are drawn whole again on each frame anything they show moved, and kept as drawn on a
  * frame nothing did, so a still view at rest draws them no more. What they show is the view's
  * cascades (its eye, its turn, its projection, its target and its size), the sun's resolution bias

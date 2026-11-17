@@ -1,4 +1,4 @@
-// A classic sun without `shadowCsmCaching` (`stillCascades.ts`): its cascades are drawn whole on each frame anything
+// A classic sun without `shadowCascadeCaching` (`stillCascades.ts`): its cascades are drawn whole on each frame anything
 // they show moved — the view, its size, its target, the camera's kind, the sun, its own light, its far shadow's edge,
 // its moving bias, the lights added or removed, a setting, a caster, a texture atlas's texels, the casters' cut — and
 // kept as drawn on a frame nothing did, another light's change among them, so a still classic world's shadows settle:
@@ -238,8 +238,8 @@ test('a sun with no plan saying what moved is drawn whole every frame; one that 
       `${name}: no cause`,
     )
   }
-  // The cascades `shadowCsmCaching` keeps, and the virtual maps, follow the cache as before.
-  const cached = { ...CLASSIC, shadowCsmCaching: true }
+  // The cascades `shadowCascadeCaching` keeps, and the virtual maps, follow the cache as before.
+  const cached = { ...CLASSIC, shadowCascadeCaching: true }
   assert.deepEqual(
     wholes(4, () => still(cached)),
     [true, true, false, false],

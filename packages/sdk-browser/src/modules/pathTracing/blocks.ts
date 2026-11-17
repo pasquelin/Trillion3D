@@ -36,7 +36,7 @@ export interface PathTracingBlockImage {
   readonly passRounds: number
 }
 
-/** The last bounce whose paths are compacted (`pathTracingCompactionDepth`): a value under one or past the last bounce compacts every bounce; the bounces after it go on over the list of the one that was last compacted. */
+/** The last bounce whose paths are compacted (`pathTracingPackDepth`): a value under one or past the last bounce compacts every bounce; the bounces after it go on over the list of the one that was last compacted. */
 export const compactionDepthOf = (setting: number, maxBounces: number) =>
   !(setting >= 1) || setting > maxBounces ? maxBounces : Math.floor(setting)
 
@@ -113,7 +113,14 @@ export function writeBlock(
 }
 
 /** Writes four lanes of `out` from `at`: a block's vector, written for every dispatch of every image with no list made. */
-function four(out: Float32Array | Uint32Array, at: number, x: number, y: number, z: number, w: number) {
+function four(
+  out: Float32Array | Uint32Array,
+  at: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+) {
   out[at] = x
   out[at + 1] = y
   out[at + 2] = z

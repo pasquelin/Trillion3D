@@ -34,7 +34,7 @@ as `transparent` does.
 
 The property rides everywhere the material goes. Each ray-tracing record of a primitive that wears a
 sky material carries the sky flag (`RAY_TRACING_FLAG_SKY`), so that the rays through the scene's
-triangles leave the dome out unless the project includes the sky (`rayTracingExcludeSky`,
+triangles leave the dome out unless the project includes the sky (`atlasTraceSkipSky`,
 [SDK.md](../SDK.md)). The HLOD proxies keep it: a merged layer that keeps its materials wears the
 sources' own, and never collapses a sky material into a plain one that happens to be the same
 definition (`collapseEquivalentMaterials`); an actor with its own flattened material (a shell, a

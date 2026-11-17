@@ -22,7 +22,7 @@ invalidates no cache, shadow map or cube capture.
 
 `world.simpleLight` (also `createWorld` options), reference defaults:
 
-- `allowSimpleLights` (`true`); `hairSimpleLights` (`true`): lights hair.
+- `allowCheapLights` (`true`); `hairSimpleLights` (`true`): lights hair.
 - `sampledSimpleLights` (`1`): in sampled views, `0` none, `1` entries with `allowSampledLighting`,
   `2` all go sampled; the rest use the classic local pass.
 
@@ -40,6 +40,6 @@ world.setSimpleLights(
   })),
 )
 world.simpleLight = { hairSimpleLights: false } // the strands ignore them
-world.simpleLight = { allowSimpleLights: false } // none are lit
+world.simpleLight = { allowCheapLights: false } // none are lit
 world.simpleLight = { sampledSimpleLights: 2 } // the sampled lighting takes every simple light
 ```

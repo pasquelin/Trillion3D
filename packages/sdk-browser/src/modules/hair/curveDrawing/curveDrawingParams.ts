@@ -1,6 +1,6 @@
 import type { wordViews } from '../../../gpu/core/wordViews.ts'
-import { renderCurveHzbLevels } from './hzbWgsl.ts'
-import type { RenderCurveCommon } from './renderCurveMath.ts'
+import { curveDrawingHzbLevels } from './hzbWgsl.ts'
+import type { RenderCurveCommon } from './curveDrawingMath.ts'
 
 /** The most bin tiles a side that a tile's coordinates, on eight bits, can name. */
 export const RENDER_CURVE_MAX_TILES_PER_SIDE = 256
@@ -46,6 +46,6 @@ export function writeRenderCurveParams(
   u[30] = common.maxZBinDataCount
   u[31] = common.maxRasterWorkCount
   u[32] = common.maxZBinSegmentDataCount
-  u[33] = renderCurveHzbLevels(common.resolution[0], common.resolution[1])
+  u[33] = curveDrawingHzbLevels(common.resolution[0], common.resolution[1])
   f[34] = common.minCoverageThreshold
 }

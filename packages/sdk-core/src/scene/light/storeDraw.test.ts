@@ -98,13 +98,13 @@ test('a light’s draw range sits in the store’s draw lanes, the CPU’s alone
     [0, 20, 0],
   )
   const epoch = store.epoch
-  store.setRangeView({ lightMinScreenRadius: 0.06, lightMaxDrawDistanceScale: 2 })
+  store.setRangeView({ lightMinScreenRadius: 0.06, lightCutoffDistanceScale: 2 })
   assert.equal(store.epoch, epoch + 1, 'a new view is published')
   assert.equal(share('large'), Math.fround(0.06 / 10))
   assert.equal(lane('large', 'maxDrawDistance'), 40)
-  store.setRangeView({ lightMinScreenRadius: 0.06, lightMaxDrawDistanceScale: 2 })
+  store.setRangeView({ lightMinScreenRadius: 0.06, lightCutoffDistanceScale: 2 })
   assert.equal(store.epoch, epoch + 1, 'the same view is no change')
-  store.setRangeView({ lightMinScreenRadius: 0, lightMaxDrawDistanceScale: 0 })
+  store.setRangeView({ lightMinScreenRadius: 0, lightCutoffDistanceScale: 0 })
   assert.equal(share('small'), 0, 'a setting of 0 leaves no light out by its size')
   assert.ok(
     lane('large', 'maxDrawDistance') > 0,

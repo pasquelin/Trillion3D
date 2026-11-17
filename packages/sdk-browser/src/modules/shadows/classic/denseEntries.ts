@@ -186,7 +186,7 @@ export function writeDenseEntries(
   view: ViewCascadeSettings,
   biases: DrawBiasSettings,
   tiles: DenseTiles = createDenseTiles(),
-  cascadeResolution = biases.shadowMaxCsmResolution,
+  cascadeResolution = biases.shadowCascadeMaxResolution,
 ) {
   let count = 0
   tiles.count = 0

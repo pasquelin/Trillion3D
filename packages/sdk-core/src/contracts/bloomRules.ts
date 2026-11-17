@@ -43,12 +43,12 @@ export const BLOOM_QUALITY_STAGES: Readonly<Record<Exclude<BloomQualityLevel, 'o
  *   blurs nothing, and the level's own enlargement shows): above 0 both passes do, a cross of
  *   light with arms along both axes; below 0 only the vertical pass does, by the absolute value, a
  *   streak along the horizontal; 0 is the plain blur;
- * - `bloomScreenPercentage` (50): the resolution the convolution runs at, in percent of the
+ * - `bloomResolutionShare` (50): the resolution the convolution runs at, in percent of the
  *   image's width, from 10 to 100 (a value outside is read as the nearer end); lower is much
  *   cheaper and softer, 100 the cinematic setting;
- * - `bloomApplyLocalExposure` (on): whether the local exposure is applied to the image the bloom
+ * - `bloomFollowsLocalExposure` (on): whether the local exposure is applied to the image the bloom
  *   reads, so what glows is what the image will show;
- * - `bloomCacheKernel` (on): whether the convolution keeps the transform of its kernel while the
+ * - `bloomKeptKernel` (on): whether the convolution keeps the transform of its kernel while the
  *   kernel, its size and the image's size hold; off, it is made again at every image.
  */
 export const BLOOM_RULES = /* @__PURE__ */ (() =>
@@ -67,14 +67,14 @@ export const BLOOM_RULES = /* @__PURE__ */ (() =>
      *  to 100 (a value outside is clamped to it, the top also to what the device holds), 50 by
      *  default: lower is much cheaper and softer, 100 the cinematic setting. Takes a finite number
      *  of at least 0. @defaultValue 50 */
-    bloomScreenPercentage: nonNegative('bloomScreenPercentage', 50),
+    bloomResolutionShare: nonNegative('bloomResolutionShare', 50),
     /** Whether the local exposure is applied to the image the bloom reads, so that what glows is
      *  what the image will show; on by default. @defaultValue true */
-    bloomApplyLocalExposure: flag('bloomApplyLocalExposure', true),
+    bloomFollowsLocalExposure: flag('bloomFollowsLocalExposure', true),
     /** Whether the convolution bloom keeps the transform of its kernel while the kernel, its size
      *  and the image's size hold, on by default; off, it is made again at every image.
      *  @defaultValue true */
-    bloomCacheKernel: flag('bloomCacheKernel', true),
+    bloomKeptKernel: flag('bloomKeptKernel', true),
   }))()
 /** The field of one setting of how the bloom is drawn. */
 export type BloomField = keyof typeof BLOOM_RULES
@@ -91,8 +91,8 @@ export type BloomValues = SettingValues<typeof BLOOM_RULES>
  *  `cinematic` all six and the whole width. The blur's own settings are
  *  the Gaussian blur's (`./gaussianBlurRules.ts`). */
 export const BLOOM_PRESET_LEVELS = {
-  smooth: { bloomQuality: 'high', bloomScreenPercentage: 25 },
-  balanced: { bloomQuality: 'high', bloomScreenPercentage: 35.355 },
-  fine: { bloomQuality: 'highest', bloomScreenPercentage: 50 },
-  cinematic: { bloomQuality: 'highest', bloomScreenPercentage: 100 },
+  smooth: { bloomQuality: 'high', bloomResolutionShare: 25 },
+  balanced: { bloomQuality: 'high', bloomResolutionShare: 35.355 },
+  fine: { bloomQuality: 'highest', bloomResolutionShare: 50 },
+  cinematic: { bloomQuality: 'highest', bloomResolutionShare: 100 },
 } as const

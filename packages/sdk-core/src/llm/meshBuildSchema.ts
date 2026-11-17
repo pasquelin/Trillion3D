@@ -104,9 +104,9 @@ const VOXEL_AND_ASSEMBLY_SETTINGS = /* @__PURE__ */ (() =>
       rules.voxelOpacity,
       `Whether the coverage stays with its voxels, none handed over to the neighbours of a voxel dropped and every voxel a ray hit kept; false hands the coverage over until no more voxels are left than it sums to. The voxel record holds no opacity (default ${rules.voxelOpacity.default}).`,
     ),
-    allowAssemblies: ruleSchema(
-      rules.allowAssemblies,
-      `Whether the assembly the mesh's glTF extras.assembly names is built: parts (meshes by their rank, each with an optional materialRemap, a glTF material for each of its primitives) and nodes (a part and a glTF node's matrix, or translation, rotation and scale each); each node of the assembly is then a node of the scene under every node that places the mesh, carrying its part's mesh, whose pages are written once however many nodes name it. False draws the mesh's own triangles alone and the import report counts the assembly (default ${rules.allowAssemblies.default}).`,
+    allowMeshAssemblies: ruleSchema(
+      rules.allowMeshAssemblies,
+      `Whether the assembly the mesh's glTF extras.assembly names is built: parts (meshes by their rank, each with an optional materialRemap, a glTF material for each of its primitives) and nodes (a part and a glTF node's matrix, or translation, rotation and scale each); each node of the assembly is then a node of the scene under every node that places the mesh, carrying its part's mesh, whose pages are written once however many nodes name it. False draws the mesh's own triangles alone and the import report counts the assembly (default ${rules.allowMeshAssemblies.default}).`,
     ),
   }) satisfies Partial<Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>>)()
 

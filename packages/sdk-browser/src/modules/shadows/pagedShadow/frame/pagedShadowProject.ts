@@ -617,7 +617,7 @@ function writeProjectionHold(
   }
   field.generation = rt.distanceFields?.scene?.meshes.generation ?? 0
   field.revision = rt.distanceFields?.scene?.meshes.revision ?? 0
-  field.shadowing = shadows.distanceFieldShadowing
+  field.shadowing = shadows.fieldShadowing
   field.quality = shadows.fieldShadowQuality
   field.fullResolution = shadows.fieldShadowFullResolution
   field.distanceScale = shadows.distanceFieldDistanceScale

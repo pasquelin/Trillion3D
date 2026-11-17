@@ -130,7 +130,7 @@ function transformKernel(
 /**
  * THE KERNEL'S TRANSFORM, made at the first image that draws a convolution and kept while nothing
  * it depends on moves, made again where the frame that made it was dropped (`createSpectrumSlot`)
- * (`bloomCacheKernel`; off, it is made again at every image, through the
+ * (`bloomKeptKernel`; off, it is made again at every image, through the
  * textures and the buffer it kept): the kernel's picture uploaded for each rebuild and given back
  * with the rest of what the rebuild drew through (`prepareKernel`, then `transformKernel`, in one
  * compute pass of the frame's encoder). What the passes need of the kernel — its centre, the haze, the light that stays

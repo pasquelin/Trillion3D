@@ -1,8 +1,8 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { HairScene, HairInstance } from '../scene.ts'
-import { buildRenderCurveClusters, renderCurvePointsPerCurve } from './clusterBuild.ts'
-import { RENDER_CURVE_INSTANCE_WORDS, renderCurveClusterStride } from './renderCurveMath.ts'
+import { buildRenderCurveClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
+import { RENDER_CURVE_INSTANCE_WORDS, curveDrawingClusterStride } from './curveDrawingMath.ts'
 
 /** The clusters of every group of a scene on the GPU, the record of each instance, and where each group's clusters begin. */
 export interface RenderCurveSceneGpu {
@@ -29,8 +29,8 @@ export function createRenderCurveScene(
   capBytes: number,
 ): RenderCurveSceneGpu {
   const { groups } = scene.strands
-  const pointsPerCurve = renderCurvePointsPerCurve(groups)
-  const stride = renderCurveClusterStride(pointsPerCurve)
+  const pointsPerCurve = curveDrawingPointsPerCurve(groups)
+  const stride = curveDrawingClusterStride(pointsPerCurve)
   const fits = Math.max(1, Math.floor(capBytes / stride))
   const offsets: number[] = []
   const counts: number[] = []

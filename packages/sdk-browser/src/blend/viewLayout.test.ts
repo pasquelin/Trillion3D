@@ -14,7 +14,7 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   // structure it names.
   assert.ok(
     wgslSource(BLEND_VIEW_WGSL).endsWith(
-      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,}',
+      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,coatLayerNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,}',
     ),
   )
   assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 10 * 16)
@@ -58,7 +58,7 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   // The clocks a material graph reads — the world's time, then the wall clock's — and the clear
   // coat's switch fill the gap before the clip plane, a vec4 on its own boundary.
   assert.deepEqual(
-    [VIEW.pixelError, VIEW.time, VIEW.realTime, VIEW.clearCoatNormal, VIEW.clipPlane],
+    [VIEW.pixelError, VIEW.time, VIEW.realTime, VIEW.coatLayerNormal, VIEW.clipPlane],
     [52, 53, 54, 55, 56],
   )
 })

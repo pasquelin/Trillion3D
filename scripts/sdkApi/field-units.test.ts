@@ -92,8 +92,8 @@ test('a compound unit never counts as its part', () => {
 test('a world setting’s unit is inside its property, the tool’s option plain; a unit table names fields that stand', () => {
   const counted = Object.values(LLM.WORLD_SETTINGS_SCHEMA).filter(({ property }) => property.unit)
   assert.ok(counted.length > 170, 'every setting counted in a unit')
-  assert.equal(LLM.WORLD_SETTINGS_SCHEMA.depthBucketsMinZ!.property.unit, 'metres')
-  assert.equal(LLM.EXPLORER_OPTIONS_SCHEMA.properties.depthBucketsMinZ!.unit, undefined)
+  assert.equal(LLM.WORLD_SETTINGS_SCHEMA.depthBinsMinZ!.property.unit, 'metres')
+  assert.equal(LLM.EXPLORER_OPTIONS_SCHEMA.properties.depthBinsMinZ!.unit, undefined)
   assert.equal(LLM.CAMERA_POST_PROCESS_SCHEMA.whiteTemperature!.property.unit, 'kelvin')
   const properties = { radius: { type: 'number', description: 'Metres.' } } as const
   assert.equal(withUnits(properties, { radius: 'metres' }).radius!.unit, 'metres')

@@ -2,7 +2,7 @@ import { clipmapExtent } from '../../../../../sdk-core/src/lighting/worldField.t
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { cameraForward } from '../../../camera/forward.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
 import type { SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import { probeCacheTraced } from '../../bounce/wanted.ts'
@@ -118,7 +118,7 @@ export function lightSurfaceAtlas(
         eye: frame.cam.eye,
         viewProjection: frame.viewProjection,
         other: keptStreamingView(),
-        preExposure: cachedLightingPreExposureOf(rt),
+        preExposure: storedLightExposureOf(rt),
         exposure: preExposureOf(rt).exposure,
         viewPreExposure: frame.viewPreExposure,
         firstClipmapExtent: clipmapExtent(field, 0),

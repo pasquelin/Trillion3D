@@ -47,7 +47,7 @@ test('an image continues the run it is the same view of, and starts over for wha
   const run = runOf(base)
   assert.equal(restartReason(undefined, base), 'first image')
   assert.equal(restartReason(run, inputs()), undefined)
-  assert.equal(restartReason(run, inputs({ pathTracingMaxBounces: 4 })), 'settings')
+  assert.equal(restartReason(run, inputs({ pathTracingBounceLimit: 4 })), 'settings')
   assert.equal(restartReason(run, inputs({}, { size: [641, 480] })), 'size')
   assert.equal(restartReason(run, inputs({}, { scene: 2 })), 'scene')
   assert.equal(restartReason(run, inputs({}, { lights: 2 })), 'lights')
@@ -68,9 +68,9 @@ test('the denoiser, the bar and the wiper do not restart; the exposure does only
     restartReason(
       run,
       inputs({
-        pathTracingDenoiser: false,
-        pathTracingProgressDisplay: false,
-        pathTracingWiperMode: true,
+        pathTracingDenoiseKind: false,
+        pathTracingProgressBar: false,
+        pathTracingSweepMode: true,
       }),
     ),
     undefined,
@@ -154,20 +154,20 @@ test('a block holds the image’s numbers at the offsets of the layout, a stride
 
 test('the traced atmosphere’s settings restart the accumulation', () => {
   const run = runOf(inputs())
-  assert.equal(restartReason(run, inputs({ pathTracingEnableReferenceAtmosphere: 1 })), 'settings')
-  assert.equal(restartReason(run, inputs({ pathTracingMaxRaymarchSteps: 100 })), 'settings')
-  assert.equal(restartReason(run, inputs({ pathTracingVolumeMISMode: 0 })), 'settings')
+  assert.equal(restartReason(run, inputs({ pathTracingExactSky: 1 })), 'settings')
+  assert.equal(restartReason(run, inputs({ pathTracingMarchStepLimit: 100 })), 'settings')
+  assert.equal(restartReason(run, inputs({ pathTracingVolumeSampleWeighting: 0 })), 'settings')
 })
 
 test('the traced clouds’ settings restart the accumulation', () => {
   const run = runOf(inputs())
   for (const change of [
-    { pathTracingEnableReferenceClouds: false },
-    { pathTracingCloudAccelerationMapResolution: 256 },
-    { pathTracingCloudAccelerationMapNumSamples: 8 },
-    { pathTracingCloudAccelerationMapVisualize: true },
-    { pathTracingCloudMultipleScatterMode: 2 },
-    { pathTracingCloudRoughnessCutoff: 0.5 },
+    { pathTracingExactClouds: false },
+    { pathTracingCloudSkipMapSize: 256 },
+    { pathTracingCloudSkipMapSamples: 8 },
+    { pathTracingCloudSkipMapView: true },
+    { pathTracingCloudBounceMode: 2 },
+    { pathTracingCloudRoughnessLimit: 0.5 },
   ])
     assert.equal(restartReason(run, inputs(change)), 'settings')
 })

@@ -81,7 +81,7 @@ const light = world.addLight({ kind: 'spot', castRayTracedShadow: 'enabled', ray
 const world = await createWorld({ rayTracedShadows: true, rayTracedShadowsSamplesPerPixel: 2, rayTracedShadowsDirectionalLights: false })
 ```
 
-`volumetricFogInjectRaytracedLights` (`false`, `world.volumetricFog…`): each fog cell casts one ray
+`volumetricFogTracedLightInjection` (`false`, `world.volumetricFog…`): each fog cell casts one ray
 toward every light-buffer light that casts by rays and shadows the fog (`shadowsFog`), the sun when
 it is the fog's directional light. One bit per light in a volume (a depth layer per 32 lights; a
 device with too shallow 3D textures leaves the last lights to their maps). A sun's ray multiplies its
@@ -89,7 +89,7 @@ other shadows; a local light's replaces its map.
 
 ```js
 // The fog is shadowed by the rays of the lights that cast by rays.
-const world = await createWorld({ rayTracedShadows: true, volumetricFogInjectRaytracedLights: true })
+const world = await createWorld({ rayTracedShadows: true, volumetricFogTracedLightInjection: true })
 ```
 
 ```js

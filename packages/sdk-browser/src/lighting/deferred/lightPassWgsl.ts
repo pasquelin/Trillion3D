@@ -289,7 +289,7 @@ export function sunPassWgsl(key: ContractKey, tileClass: TileClass, furnace = fa
 /**
  * The local lights' pass for the tiles of `tileClass`, under the key's cuts: the entry `localMain`,
  * which adds the pre-exposed light of the lights of the pixel's cell to the pixel, those `loop` names (`LocalLoop`). The program of the
- * `single` class (the models, no lobe) holds `toonMain` besides where the program writes the toon data (`ContractKey.toonData`, `toonUnifiedDiffuse`),
+ * `single` class (the models, no lobe) holds `toonMain` besides where the program writes the toon data (`ContractKey.toonData`, `toonSingleDiffuse`),
  * which the pass after the lights draws the tiles of the toon pixels with: the toon data every light's draw added (`TOON_DATA_OUT_WGSL`) read, the ramp
  * applied once to the sum of the diffuse light (`toonApplyDiffuse`); and `visibilityMain`, which the view of the shadows
  * (`LIT_VIEWS`) draws the tiles of every class with: it sums every light of the cell, the directional

@@ -1,7 +1,7 @@
 /**
  * WHAT THE WORLD ASKS OF THE BLEND PROGRAMS, as one value: the water's cut for a world that holds an exclusion volume (the programs hold the volumes' lane and
  * table), the project switch `translucentObjectShadows` (the programs read their object's shadow, their group-0 layouts holding the read's bindings), and the
- * project switch `oitSortedPixels` on a device that grants its buffer (`oit`: the programs hold the stage that collects the layers a pixel sorts; with the object
+ * project switch `sortedTranslucentPixels` on a device that grants its buffer (`oit`: the programs hold the stage that collects the layers a pixel sorts; with the object
  * shadow read, the read takes the form that leaves the collect group its storage). Programs are made for one variant and built again when the world asks another
  * (`followBlendWorld`, `followFeedback`): "the programs follow it", "a build was refused for it" and "the feedback set aside was asked for it" are each
  * `sameVariant`, the one definition of two variants being the same.

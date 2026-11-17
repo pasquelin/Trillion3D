@@ -25,11 +25,11 @@ const ALWAYS: ReadonlySet<ColorGradingField> = new Set([
   'displayGamma',
   'tonemapperGamma',
   'sdrInverseEotf',
-  'acesSceneColorMultiplier',
+  'acesSceneColourGain',
   'acesVersion',
   'acesGamutCompression',
   'lutSize',
-  'lutShaper',
+  'colourTableShaper',
 ])
 /** The defaults of the settings the switch turns off, by field. */
 const SWITCHED = Object.fromEntries(
@@ -118,13 +118,20 @@ export function writeBake(words: Float32Array, values: ColorGradingValues, rank:
     v.tonemapperGamma > 0 ? 1 : 0,
     tableScale(rank, v.tonemapperGamma > 0, aces),
   )
-  putVec4(words, AT.lattice, 1 / (v.lutSize - 1), v.lutSize, rank, v.lutShaper === 'pq' ? 1 : 0)
+  putVec4(
+    words,
+    AT.lattice,
+    1 / (v.lutSize - 1),
+    v.lutSize,
+    rank,
+    v.colourTableShaper === 'pq' ? 1 : 0,
+  )
   const first = v.acesVersion === 1
   putVec4(
     words,
     AT.aces,
     aces ? 1 : 0,
-    v.acesSceneColorMultiplier,
+    v.acesSceneColourGain,
     first ? 1 : 0,
     first ? v.acesGamutCompression : 0,
   )

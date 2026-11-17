@@ -176,9 +176,9 @@ test('the light direction pass is told its records, the sky light’s mode and t
   assert.equal(skyLightMode({ wantsStaticShadowing: true, realTimeCapture: true }), 2)
   const out = new Float32Array(LIGHT_DIRECTION_PARAM_FLOATS)
   writeLightDirectionParams(out, 5, 2, {
-    capsuleIndirectConeAngle: 0.5,
-    capsuleSkyAngleScale: 0.6,
-    capsuleMinSkyAngle: 15,
+    bodyIndirectConeAngle: 0.5,
+    bodySkyAngleScale: 0.6,
+    bodyMinSkyAngle: 15,
   })
   const words = new Uint32Array(out.buffer)
   assert.deepEqual([words[0], words[1]], [5, 2])

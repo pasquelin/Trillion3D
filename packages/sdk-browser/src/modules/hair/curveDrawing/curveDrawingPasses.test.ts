@@ -6,15 +6,15 @@ import { wordViews } from '../../../gpu/core/wordViews.ts'
 import type { HairStrandsGroup } from '../../../../../sdk-core/src/hair/hairStrandsFile.ts'
 import { toHalf } from '../../../../../math/src/float/half.ts'
 import { RENDER_CURVE_BINNING_WGSL } from './binningWgsl.ts'
-import { buildRenderCurveClusters, renderCurvePointsPerCurve } from './clusterBuild.ts'
+import { buildRenderCurveClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
 import { RENDER_CURVE_COMPACTION_WGSL } from './compactionWgsl.ts'
 import { RENDER_CURVE_CLUSTER_CULL_WGSL, RENDER_CURVE_INSTANCE_CULL_WGSL } from './cullWgsl.ts'
-import { RENDER_CURVE_HZB_WGSL, renderCurveHzbWords } from './hzbWgsl.ts'
+import { RENDER_CURVE_HZB_WGSL, curveDrawingHzbWords } from './hzbWgsl.ts'
 import { RENDER_CURVE_INDIRECT_ARGS_WGSL } from './indirectArgsWgsl.ts'
 import { RENDER_CURVE_COMPOSE_WGSL, RENDER_CURVE_RASTER_WGSL } from './rasterWgsl.ts'
 import { RENDER_CURVE_PARAMS_BYTES } from './paramsWgsl.ts'
-import { renderCurveCommon, renderCurveClusterStride } from './renderCurveMath.ts'
-import { writeRenderCurveParams } from './renderCurveParams.ts'
+import { curveDrawingCommon, curveDrawingClusterStride } from './curveDrawingMath.ts'
+import { writeRenderCurveParams } from './curveDrawingParams.ts'
 
 /** A group of two strands, of 5 and 20 points, along x. */
 function group(): HairStrandsGroup {
@@ -48,10 +48,10 @@ function group(): HairStrandsGroup {
 
 test('a strand of any length is cut into curves of at most the points a cluster allows, sharing their joints', () => {
   const g = group()
-  assert.equal(renderCurvePointsPerCurve([g]), 16)
+  assert.equal(curveDrawingPointsPerCurve([g]), 16)
   const { data, clusterCount } = buildRenderCurveClusters(g, 16)
   assert.equal(clusterCount, 1)
-  assert.equal(data.byteLength, renderCurveClusterStride(16))
+  assert.equal(data.byteLength, curveDrawingClusterStride(16))
   const view = new DataView(data.buffer)
   // 64 curves a cluster, 16 points a curve, three curves (5 points, then 16 and 5).
   assert.equal(view.getUint32(12, true), 64 | (16 << 8) | (3 << 16))
@@ -95,9 +95,9 @@ test('the passes keep their steps: the count held to its room, the entries refus
 })
 
 test('the entries that can be given out are held to the segments room and to a tile info', () => {
-  assert.equal(renderCurveCommon(7680, 4320, 32, 256, 0.05, 1 << 30).maxTileAllocCount, 0xffff)
-  assert.equal(renderCurveCommon(1920, 1080, 32, 256, 0.05, 1 << 30).maxTileAllocCount, 8160)
-  assert.equal(renderCurveCommon(1920, 1080, 32, 256, 0.05, 5000).maxTileAllocCount, 4)
+  assert.equal(curveDrawingCommon(7680, 4320, 32, 256, 0.05, 1 << 30).maxTileAllocCount, 0xffff)
+  assert.equal(curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1 << 30).maxTileAllocCount, 8160)
+  assert.equal(curveDrawingCommon(1920, 1080, 32, 256, 0.05, 5000).maxTileAllocCount, 4)
 })
 
 test('the shared block holds the depth line of a perspective projection and the pyramid levels', () => {
@@ -106,7 +106,7 @@ test('the shared block holds the depth line of a perspective projection and the 
   projection[10] = 0
   projection[11] = -1
   projection[14] = 0.1
-  const common = renderCurveCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
+  const common = curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
   writeRenderCurveParams(
     words,
     common,
@@ -117,7 +117,7 @@ test('the shared block holds the depth line of a perspective projection and the 
   assert.equal(words.f[21], Math.fround(0.1))
   assert.deepEqual([...words.u.subarray(16, 20)], [1920, 1080, 60, 34])
   assert.equal(words.u[33], 11)
-  assert.equal(renderCurveHzbWords(4, 4), 4 + 1)
+  assert.equal(curveDrawingHzbWords(4, 4), 4 + 1)
 })
 
 test('the raster draws the z bins nearest first, a segment covering what the nearer ones left, and writes only the pixels a segment reached', () => {
@@ -141,7 +141,7 @@ test('the raster draws the z bins nearest first, a segment covering what the nea
 
 test('the shared block holds the coverage under which the raster stops', () => {
   const words = wordViews(new ArrayBuffer(RENDER_CURVE_PARAMS_BYTES))
-  const common = renderCurveCommon(64, 64, 32, 256, 0.05, 1 << 30)
+  const common = curveDrawingCommon(64, 64, 32, 256, 0.05, 1 << 30)
   writeRenderCurveParams(
     words,
     common,

@@ -333,7 +333,7 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property paged-shadow-map-gpu-invalidated-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was invalidated by the casters that moved, green where its dynamic layer was; needs shadows and paged shadow maps.
  * @property paged-shadow-map-merged-page - Over the image in grey, the virtual page each pixel reads, red where its static layer was drawn this image and merged into the dynamic one, green elsewhere; needs shadows and paged shadow maps.
  * @property paged-shadow-map-overdraw - Over the image in grey, how many times the shadow raster (the hardware one and the software one) drew the texel each pixel reads this image, in an inferno colour map scaled by `shadowVisualizeOverdrawScale`; needs shadows and paged shadow maps. Choosing it makes the pool again with one more slice for the counts, so the cached pages are drawn again.
- * @property rect-light-atlas - Over the image, the atlas of the pictures the rectangle lights name, drawn small at the chosen mip level (`rectLightAtlasDebugMipLevel`) with a green border round each slot in use, a red one round the horizon lines of the packing and a yellow one round the free rectangles, and its figures as text (resolution, mip levels, occupancy, pictures, source mip bias, format, the switches); the same as `rectLightAtlasDebug` shows.
+ * @property rect-light-atlas - Over the image, the atlas of the pictures the rectangle lights name, drawn small at the chosen mip level (`rectLightAtlasViewLevel`) with a green border round each slot in use, a red one round the horizon lines of the packing and a yellow one round the free rectangles, and its figures as text (resolution, mip levels, occupancy, pictures, source mip bias, format, the switches); the same as `rectLightAtlasView` shows.
  * @property light-profile-atlas - Over the image, the atlas of the light profiles drawn small as a grid of slices, a green border round each slice a profile is in and a grey one round each free slice, the profile's values in red, and its figures as text (resolution, slices used, occupancy, profiles held, the force-update switch, format); the same as `lightProfileAtlasDebug` shows.
  * @property surface-atlas-direct-stats - Over the image, the table of the surface atlas’s direct light update as `surfaceAtlasLightingStats` 1 writes it: the tiles of each of the 16 priority buckets, the bucket the budget ends in and its tiles, the pages and the tiles the image lights; read back from the GPU a few images late.
  * @property surface-atlas-indirect-stats - Over the image, the same table for the surface atlas’s indirect light update (`surfaceAtlasLightingStats` 2).
@@ -346,10 +346,10 @@ export type DiagnosticCapabilities = Record<DiagnosticMode, DiagnosticCapability
  * @property view-probe-placement - Over the image, a small quad at the pixel of every view probe, yellow for the uniform ones and magenta for the adaptive ones, as `viewProbeGatherDebugProbePlacement` 1 draws it.
  * @property view-probe-traces - Over the image, the rays of the view probe nearest to the cursor (to the middle of the image where none is set) as lines as long as the distance each reached, in the colour of the radiance it brought back, as `viewProbeGatherVisualizeTraces` draws them.
  * @property view-probe-history-frames - In place of the image, raw, the images each pixel's view probe history holds over the most it keeps (`viewProbeMaxFramesAccumulated`): its light's in red, its occlusion's in green, and blue where the young history's filter stands in for the history (either under eight images); the lighting reads the counts in place of the probes' light, the history itself left as it is; where the budget refuses the young history's words, it shows the bounced light.
- * @property reflection-traces - Over the image, the reflection ray of the pixel under the cursor (`debugCursorX`, `debugCursorY`; nothing where none is set) as a line as long as the distance it reached, in the radiance it brought back, with a yellow cross at its end and the grid texel, the distance and the radiance as text, as `reflectionVisualizeTraces` draws it.
+ * @property reflection-traces - Over the image, the reflection ray of the pixel under the cursor (`debugPixelX`, `debugPixelY`; nothing where none is set) as a line as long as the distance it reached, in the radiance it brought back, with a yellow cross at its end and the grid texel, the distance and the radiance as text, as `reflectionVisualizeTraces` draws it.
  * @property probe-cache-probes - Over the image, a sphere at every probe of the world’s probes, coloured by the irradiance it holds along its surface at an albedo of 0.3 (a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan), or by its radiance where the probe cache is the indirect light, hidden by the surfaces in front of it, as `probeCacheVisualize` draws it.
- * @property material-properties - Over the image, a table of the material of the pixel under the cursor (`debugCursorX`, `debugCursorY`; the middle of the image where none is set): the material mode and its closure count, the ambient occlusion and top roughness, then the closure's diffuse and specular colours, roughness, anisotropy, clear coat, cloth and emission, read back from the GPU a few images late.
- * @property scene-visualization - Over the image, the scene traced from the camera through the world field and lit by what the surface atlas holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceProbeCache` ends the trace at the world’s probes’ coverage and reads their light past it, `visualizeToneMap` picks the colour curve, `visualizeMinTraceDistance` and `visualizeMaxTraceDistance` bound the trace (centimetres).
+ * @property material-properties - Over the image, a table of the material of the pixel under the cursor (`debugPixelX`, `debugPixelY`; the middle of the image where none is set): the material mode and its closure count, the ambient occlusion and top roughness, then the closure's diffuse and specular colours, roughness, anisotropy, clear coat, cloth and emission, read back from the GPU a few images late.
+ * @property scene-visualization - Over the image, the scene traced from the camera through the world field and lit by what the surface atlas holds at the hit, the sky where the ray leaves the scene; `visualizeSceneTraceProbeCache` ends the trace at the world’s probes’ coverage and reads their light past it, `showToneMapped` picks the colour curve, `showTraceDistanceMin` and `showTraceDistanceMax` bound the trace (centimetres).
  */
 export const DIAGNOSTICS: DiagnosticCapabilities = {
   beauty: { group: 'render', available: true, reason: 'glTF materials' },
@@ -814,7 +814,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'probes',
     available: true,
     reason:
-      'The reflection ray of the pixel under the cursor (debugCursorX, debugCursorY), a line coloured by its radiance and a cross at its end, with the distance and radiance as text, over the image; needs reflections',
+      'The reflection ray of the pixel under the cursor (debugPixelX, debugPixelY), a line coloured by its radiance and a cross at its end, with the distance and radiance as text, over the image; needs reflections',
   },
   'probe-cache-probes': {
     group: 'probes',
@@ -832,7 +832,7 @@ export const DIAGNOSTICS: DiagnosticCapabilities = {
     group: 'materials',
     available: true,
     reason:
-      'The material of the pixel under the cursor (debugCursorX, debugCursorY), a table of text over the image; needs the lit surfaces',
+      'The material of the pixel under the cursor (debugPixelX, debugPixelY), a table of text over the image; needs the lit surfaces',
   },
   'view-probe-tile-stats': {
     group: 'probes',

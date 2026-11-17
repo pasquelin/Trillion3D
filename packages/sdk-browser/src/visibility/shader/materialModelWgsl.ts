@@ -25,7 +25,7 @@ const delta = (v: string) => `quantise8x2((${v})*0.5+128.0/255.0)`
  * - The preintegrated skin: its `subsurfaceColor` and its opacity (the byte of the record's model word, `subsurfaceOpacityOfModel`).
  * - The subsurface profile: its number (`subsurfaceProfileOfModel`) and that opacity; at or under the threshold the plain model.
  * - The eye: its profile, one minus its iris mask in the opacity byte, its distance (`irisDistance`, in the metalness) and the iris direction
- *   the graph's default gives, (0, 0, -1) — or, with `irisNormal`, the iris and the caustic normal as the
+ *   the graph's default gives, (0, 0, -1) — or, with `eyeNormal`, the iris and the caustic normal as the
  *   surface's own.
  * - The hair: its fibre direction is the page's tangent, in the normal's place (the surface's normal where the page stores no tangent); its
  *   scatter amount the metalness.
@@ -63,7 +63,7 @@ export const materialModelStatements = (graphDecides: boolean) =>
   }
   if(mmModel==${PIXEL_MODEL.eye}u){
    mmAlpha=quantise8(mmAlpha);
-   if(uni.irisNormal==0u){
+   if(uni.eyeNormal==0u){
     let mmIris=quantise8x2(octEncode(vec3f(0.0,0.0,-1.0))*0.5+0.5);
     mmThin=vec3f(subsurfaceProfileOfModel(m.model),mmIris.x,mmIris.y);
     metal=quantise8(m.irisDistance);

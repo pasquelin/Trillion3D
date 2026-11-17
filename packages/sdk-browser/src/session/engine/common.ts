@@ -18,7 +18,7 @@ export const DEFAULT_FOV = 55,
   DEFAULT_WIDTH = 960,
   DEFAULT_HEIGHT = 540,
   /** Page reads running at once: as many as the streaming may keep pending
-   *  (`streamingMaxPendingPages`, `../../geometry/residency/queue.ts`), so the reads are never what
+   *  (`streamingPendingPageLimit`, `../../geometry/residency/queue.ts`), so the reads are never what
    *  bounds how many streaming pages are on their way. */
   DEFAULT_PAGE_WORKERS = DEFAULT_STREAMING_MAX_PENDING_PAGES,
   /** Bytes the transfer queue holds in flight: the pending streaming pages at their most bytes

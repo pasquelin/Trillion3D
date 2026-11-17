@@ -62,7 +62,7 @@ export function openExplorerPageSources(
   progress: Progress,
   stalled: Stalled = () => {},
   /** How many times a read that failed is tried again before its page is given up, read at each
-   *  failure (`streamingNumRetries`): the session's setting, written in place. */
+   *  failure (`streamingRetryCount`): the session's setting, written in place. */
   numRetries?: () => number,
 ) {
   const { pages, geometryPages, pageIdByUrl } = indexManifestPages(metadata)

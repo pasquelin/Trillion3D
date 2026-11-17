@@ -40,9 +40,9 @@ export const EXPOSURE_MEANINGS: Readonly<Record<ExposureField, string>> = {
     "The camera lens' attenuation, 0.01 or more: 0.78 makes lighting unitless (a luminance of 1 is EV100 0, the exposure's EV100s being read from 0.78 over this number times a luminance of 1); a lower one raises the luminance the EV100s are read from.",
   preExposure:
     'Whether every light is written to the image already multiplied by the exposure of the image before, and the composition divides it back out: the picture is the same, the half floats keep their range at any exposure, and the histories (temporal pass, fog volume, clouds, reflections) are brought to the new number by the ratio of the two. false writes every light as it is.',
-  preExposureOverride:
+  forcedPreExposure:
     'When above 0, the pre-exposure every light is multiplied by, in place of the exposure of the image before; 0 keeps that exposure. Only read where preExposure is true.',
-  cachedLightingPreExposure:
+  storedLightExposure:
     "Stops, from -16 to 16: the lighting kept from one image to the next (the sky light's real-time capture) is written multiplied by 2 to the minus this number and read multiplied by its inverse, so the half floats it is stored in neither clip nor lose precision over the exposure range: 4 covers about -8 to +12 stops of exposure, 8 about -4 to +16. Read whether preExposure is on or off.",
   localExposureHighlightContrast:
     'Scale of the smooth light of the neighbourhood above middle grey, from 0 up: under 1 the highlights come down, 1 leaves them; 0.8 by default, which turns the local exposure on; 1 for both contrasts with a detail strength of 1 turns it off.',

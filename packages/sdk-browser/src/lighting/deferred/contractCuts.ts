@@ -41,7 +41,7 @@ export type ContractKey = {
   /** The view's pixels hold several closures (`supportsMultipleClosures`): the opaque lit passes loop over a pixel's closures and sum them by coverage
    *  (`closureTail`, `litSurfaceWgsl.ts`). Left out, false: the passes light the one closure, their text unchanged. Kept by the twin, as `sampled` is. */
   closures?: boolean
-  /** The lit passes write the toon data (`toonUnifiedDiffuse`): the diffuse light of each toon pixel, unramped, with its weight and weighted cosine, in two more targets
+  /** The lit passes write the toon data (`toonSingleDiffuse`): the diffuse light of each toon pixel, unramped, with its weight and weighted cosine, in two more targets
    *  of the lit image's pass, which the step after the lights applies the ramp to. Not a cut: a program of its own, made when the frame asks (`createContractVariants`). Left out, false. */
   toonData?: boolean
 }

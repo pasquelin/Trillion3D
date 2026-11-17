@@ -1,6 +1,6 @@
 // The visibility raster's lots of the second FPS train (#1339, track A), on a real world runtime on Dawn, on a device without the
 // 64-bit atomic maximum (`inWorld`, `ownDepthPage.ts`: Chrome's path, the only one the lots act on): a world drawn as the lots draw
-// it, against the same world drawn without one of their steps — its cutout clusters unordered (`unordered`, `depthBucketing` off),
+// it, against the same world drawn without one of their steps — its cutout clusters unordered (`unordered`, `depthBinning` off),
 // or a module the engine makes given back the text a step replaced (`REWRITES`: each the step's text and the one before it, put
 // back as the module is made) —, and against itself (the witness). The scene (`populateCutouts`), its surfaces the software raster
 // draws tiled as the own-depth proof's are (`ownDepthScene.ts`, `mosaic`: tiles of six centimetres a gap apart, which the cut keeps
@@ -83,7 +83,7 @@ const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
   unseeded: [UNSEEDED],
   before: [READS_OPAQUE, ATOMIC_IDS, UNSEEDED],
 }
-/** The variants whose cutout clusters are drawn unordered (`depthBucketing` off). */
+/** The variants whose cutout clusters are drawn unordered (`depthBinning` off). */
 const UNORDERED: readonly RasterVariant[] = ['unordered', 'before']
 
 /** The rewrites of the world opening now, and what its device made and set. */
@@ -137,9 +137,9 @@ const TIE: [[number, number, number], [number, number, number]] = [
 
 /** The cutout scene (above), its clusters ordered by depth bucket unless `unordered`. */
 export function populateCutouts(world: ReturnType<typeof createWorld>, unordered: boolean) {
-  world.depthBucketsMinZ = 0.5
-  world.depthBucketsMaxZ = 20
-  world.depthBucketing = !unordered
+  world.depthBinsMinZ = 0.5
+  world.depthBinsMaxZ = 20
+  world.depthBinning = !unordered
   place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
   place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
   // Software against hardware in one plane: a fragment of each at the same depth. The strip is the own-depth proof's

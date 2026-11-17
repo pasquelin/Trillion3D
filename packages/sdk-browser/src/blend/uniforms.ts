@@ -154,7 +154,7 @@ function writeViewFrame(rt: WebgpuPagesRuntime, tiles: ReturnType<typeof directT
   packed[VIEW.time] = run.graphClocks.time
   packed[VIEW.realTime] = run.graphClocks.realTime
   // Whether a clear coat keeps a bottom normal, the opaque resolve's (`../visibility/passes/uniforms.ts`).
-  ints[VIEW.clearCoatNormal] = switchOn(run.shading[SHADING.switches], 'clearCoatNormal')
+  ints[VIEW.coatLayerNormal] = switchOn(run.shading[SHADING.switches], 'coatLayerNormal')
   // Whether the surfaces' diffuse light is the rough diffuse (`shadingRoughDiffuse`).
   ints[VIEW.roughDiffuse] = switchOn(run.shading[SHADING.switches], 'roughDiffuse')
   // Whether the specular lobes' visibility is the exact one (`shadingAccurate`).

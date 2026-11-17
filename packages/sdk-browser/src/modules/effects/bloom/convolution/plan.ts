@@ -1,7 +1,7 @@
 /**
  * THE SIZES OF A CONVOLUTION BLOOM, on the CPU: at what fraction of the image it runs, which level of
  * the scene's chain it reads, how big the transform is and in which direction it goes first. The
- * image is convolved at `bloomScreenPercentage` of its size, read from the level of the scene's chain
+ * image is convolved at `bloomResolutionShare` of its size, read from the level of the scene's chain
  * nearest above that fraction and brought down to it by one bilinear read; the transform is the
  * image padded by half the kernel's reach — so the glow of the left edge does not come back in at the
  * right — and by zeros up to a power of two.
@@ -184,7 +184,7 @@ const FIT_FACTOR = 0.93
 interface ConvolutionAsk {
   /** The image the chain was handed. */
   view: readonly number[]
-  /** `bloomScreenPercentage`. */
+  /** `bloomResolutionShare`. */
   percent: number
   /** The kernel's size, `convolution.size`. */
   size: number

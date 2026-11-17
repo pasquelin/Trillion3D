@@ -95,7 +95,7 @@ function createInputPass(device: GPUDevice, programs: Programs, targets: Convolu
       settings: BloomValues,
       source: GPUTextureView,
     ) {
-      const layers = post.local && settings.bloomApplyLocalExposure
+      const layers = post.local && settings.bloomFollowsLocalExposure
       if (!layers && plan.image[0] === plan.input[0] && plan.image[1] === plan.input[1]) {
         targets.dropInput()
         return source
@@ -263,7 +263,7 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
       image: GPUTextureView,
     ): ConvolutionGlow | undefined {
       const conv = bloom.convolution
-      const plan = planFor(post.scene.imageSize, settings.bloomScreenPercentage, conv)
+      const plan = planFor(post.scene.imageSize, settings.bloomResolutionShare, conv)
       // The transform's programs for this plan's line: started at the first sight of a size, no
       // frame held on them, the kind's `arriving` told. The kernel's, the input's and the
       // transform's run whole or not at all, no glow drawn meanwhile: a kernel made by a missing
@@ -271,7 +271,7 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
       const line = programs.transforms.of(transformLineOf(plan), false)
       if (!startConvolution(device, programs, line)) return undefined
       // The method requires the kernel (`resolveBloom`).
-      const spectrum = kernel.ensure(encoder, plan, conv.kernel!, settings.bloomCacheKernel)
+      const spectrum = kernel.ensure(encoder, plan, conv.kernel!, settings.bloomKeptKernel)
       if (!spectrum.buffer) return undefined
       const source = levelOf(post, plan, image)
       const scatter = conv.scatterDispersion * bloom.intensity * conv.intensity

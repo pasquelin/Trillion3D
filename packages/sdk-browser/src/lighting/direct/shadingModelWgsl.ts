@@ -125,7 +125,7 @@ const EYE_WGSL = wgslBlock(
   [SHADING_MODEL_STATE_WGSL, SURFACE_F0_WGSL, INVERSE_PI, LAMP_LOBE_WGSL, pow5, clampNoV],
   `
 fn eyeTransmission(rgb:vec3f,N:vec3f,V:vec3f,L:vec3f,cosine:f32,sine:f32,rect:bool)->vec3f{
- let irisNoL=saturate(dot(irisNormal,L));
+ let irisNoL=saturate(dot(eyeNormal,L));
  let power=mix(12.0,1.0,irisNoL);
   let caustic=0.8+0.2*(power+1.0)*pow(saturate(dot(irisCaustic,L)),power);
  let iris=irisNoL*caustic;
@@ -192,12 +192,12 @@ fn setPixelModel(model:u32,data:vec4f,base:vec4f,N:vec3f,V:vec3f,rough:f32,irisD
    // The iris normal and the caustic normal as differences from the surface's, in octahedral coordinates, 8 bits each; the
    // caustic's second travelled in the specular, which the lobe holds at its own value.
    let oct=octEncode(N);
-   irisNormal=octDecode(oct+quantise8x2(data.yz)*2.0-256.0/255.0);
+   eyeNormal=octDecode(oct+quantise8x2(data.yz)*2.0-256.0/255.0);
    irisCaustic=octDecode(oct+vec2f(quantise8(base.a),surfaceSpecular)*2.0-256.0/255.0);
    surfaceSpecular=0.25;
   }else{
-   irisNormal=octDecode(quantise8x2(data.yz)*2.0-1.0);
-   irisCaustic=normalize(mix(irisNormal,-N,irisMask*quantise8(base.a)));
+   eyeNormal=octDecode(quantise8x2(data.yz)*2.0-1.0);
+   irisCaustic=normalize(mix(eyeNormal,-N,irisMask*quantise8(base.a)));
   }
   lit.a=0.0;
  }

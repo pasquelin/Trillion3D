@@ -7,10 +7,7 @@ import type { SceneLightLamp } from './lightLampFields.ts'
 import type { SceneLightProfile } from './lightProfileFields.ts'
 import type { SceneLightSourceTexture } from './lightSourceTexture.ts'
 import type { LightUnits } from './lightUnits.ts'
-import {
-  LIGHT_GROUP_COUNT,
-  type LightGroups,
-} from '../../contracts/lightGroupsAbi.ts'
+import { LIGHT_GROUP_COUNT, type LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { SceneLightShadow } from './lightShadowFields.ts'
 /** The indices of the air's lights: two are held, a sun and a moon, or two suns. */
 export const ATMOSPHERE_SUN_INDICES = [0, 1] as const
@@ -145,7 +142,7 @@ export interface SceneLight
   shadowSharpen?: number
   /** Point, spot and rect only: the factor on the resolution its shadow is given, a number of at
    *  least 0; absent, 1. It acts on whether the light takes a shadow and how it fades
-   *  (`shadowFadeResolution`, `shadowResolutionScaleZeroDisables`), 0 taking the shadow away. */
+   *  (`shadowFadeStartSize`, `shadowResolutionScaleZeroDisables`), 0 taking the shadow away. */
   shadowResolutionScale?: number
   /** Whether its colour is multiplied by the colour of a black body at `temperatureKelvin`
    *  (`scene/light/temperatureColour.ts`): the light's colour then follows its temperature; absent, off. */
@@ -389,7 +386,6 @@ export const LIGHT_KIND_MARKER = /* @__PURE__ */ (() => 2 ** LIGHT_PAYLOAD_BITS)
 /** What the readers keep of the kind word: everything but the marker. */
 export const LIGHT_PAYLOAD_MASK = /* @__PURE__ */ (() => LIGHT_KIND_MARKER - 1)()
 /** The bits of the kind word that hold the index of a light's light pattern. */
-export const LIGHT_PATTERN_BITS = /* @__PURE__ */ (() =>
-  LIGHT_PAYLOAD_BITS - LIGHT_PATTERN_SHIFT)()
+export const LIGHT_PATTERN_BITS = /* @__PURE__ */ (() => LIGHT_PAYLOAD_BITS - LIGHT_PATTERN_SHIFT)()
 /** The entries of the light pattern table a light can name, entry 0 (none) included. */
 export const LIGHT_PATTERN_ENTRIES = /* @__PURE__ */ (() => 2 ** LIGHT_PATTERN_BITS)()

@@ -17,7 +17,7 @@ into its bin's range (the sixteen lanes of an 8 × 8 square all of the voted bin
 A bin holds pixels (one word: coordinates and write mask) or quads (two words: top-left pixel and a
 nibble a pixel): a class whose shading reads a neighbour's derivative is binned by quad, any other
 by pixel. Gradients are the triangle's own, analytic (`uvGradients`, from the steps of
-`pixelBarycentric`), so bins hold pixels unless `shadeBinningMode` forces quads; a quad's lane on a
+`pixelBarycentric`), so bins hold pixels unless `shadeBatchMode` forces quads; a quad's lane on a
 pixel of another class does nothing (`shadesPixel`). Each class the resident clusters wear
 (`PresentClasses`) shades its bin (`shade_cs`, `visibility/shader/shadeEntryWgsl.ts`) and stores its
 pixels (`storeSurface`, `visibility/shader/shadeOutputsWgsl.ts`), decoding each pixel's own triangle
@@ -37,16 +37,16 @@ quality preset (no preset level writes them), changed later by `world.shading` f
 (`packages/sdk-core/src/contracts/shadingOptions.ts`); a value they do not take is refused:
 
 ```ts
-const world = createWorld(canvas, { shadeBinningMode: 'quad' })
-world.shading = { shadeBinningMode: null } // back to the preset's, here the default
-world.shading = { clearCoatNormal: true } // a clear coat keeps a bottom normal
+const world = createWorld(canvas, { shadeBatchMode: 'quad' })
+world.shading = { shadeBatchMode: null } // back to the preset's, here the default
+world.shading = { coatLayerNormal: true } // a clear coat keeps a bottom normal
 ```
 
 | Field | Meaning | Default |
 | - | - | - |
-| `shadeBinningMode` | `'auto'` as each class asks, `'pixel'` every pixel alone, `'quad'` by 2 × 2 quad | `'auto'` |
-| `irisNormal` | `false`: iris by the eye's `tangent` direction; `true`: by an iris normal of its own | `false` |
-| `clearCoatNormal` | `false`: a clear coat shares its base's normal; `true`: it keeps a bottom normal | `false` |
+| `shadeBatchMode` | `'auto'` as each class asks, `'pixel'` every pixel alone, `'quad'` by 2 × 2 quad | `'auto'` |
+| `eyeNormal` | `false`: iris by the eye's `tangent` direction; `true`: by an iris normal of its own | `false` |
+| `coatLayerNormal` | `false`: a clear coat shares its base's normal; `true`: it keeps a bottom normal | `false` |
 | `normalCurvatureScale` | scale of the roughness a `normalCurvatureToRoughness` material takes from its vertex normal; any number, held to [0, 2] where read | `1` |
 | `normalCurvatureBias` | bias added to that roughness; any number, held to [-1, 1] where read | `0` |
 | `normalCurvatureExponent` | exponent on the normal's change across a pixel; any number, held to [0.05, 20] where read | `0.333` |
@@ -84,7 +84,7 @@ above zero keeps its coat in the lobes target (`PHYSICAL_SURFACE_FLAG`: weight, 
   `clothDiffuse`, `indirectF0`); reflections combine base and coat (`reflectionShare`: base times `1 − F`, plus the
   coat's reflection times `F`, `F = c ·` the coat's energy at its roughness and view angle; the
   base's grazing term scaled by `1 − c`; `coatLayerKeep` is `1 − F`).
-- The coat's normal is the base's unless `clearCoatNormal` is on (`uni.clearCoatNormal`, `ShadeUni`,
+- The coat's normal is the base's unless `coatLayerNormal` is on (`uni.coatLayerNormal`, `ShadeUni`,
   `BlendView`): then the surface normal is the coat's and the base's the graph's
   `clearCoatBottomNormal` (or the material's normal map), their octahedral difference stored in 8
   bits quartered, and the coat's highlight is found without the Newton step.

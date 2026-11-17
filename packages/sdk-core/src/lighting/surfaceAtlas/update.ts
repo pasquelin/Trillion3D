@@ -30,9 +30,9 @@ export interface UpdateView extends ImprintView {
   readonly ready?: (placement: number) => boolean
   /** Whether the atlas the pages go to keeps its albedo, normal and emission in blocks; false by default. */
   readonly compressed?: boolean
-  /** The pre-exposure the imprints' light is stored under (`cachedLightingPreExposure`); the atlas is made again when it changes. Unchanged by default. */
+  /** The pre-exposure the imprints' light is stored under (`storedLightExposure`); the atlas is made again when it changes. Unchanged by default. */
   readonly preExposure?: number
-  /** The format the atlas stores its light in (`lightingDataFormat` on the device: a name the host chooses); the atlas is made again, and the imprints leave it, when it changes. Unchanged by default. */
+  /** The format the atlas stores its light in (`lightDataPacking` on the device: a name the host chooses); the atlas is made again, and the imprints leave it, when it changes. Unchanged by default. */
   readonly light?: string
   /** Whether the debugging reset is asked for this image (`surfaceAtlasReset` turned on, or an image that is a multiple of `surfaceAtlasResetEveryNthFrame`): the atlas and the imprints are emptied. */
   readonly reset?: boolean

@@ -79,7 +79,7 @@ export const resolvedMobility = (root?: CastRoot, wpoMoves = false) =>
  *  that may invalidate them, one of which evaluates it whatever the distance says, and whether it is
  *  often moving: its object says so (`mobility`), a skin or a morph deforms it, or `wpoMoves` — a
  *  surface of it wears an offset or a displacement and the session does not cache the primitives that
- *  wear one (`shadowCacheWpoPrimitives`, decided where the words are written, `rootWords.ts`).
+ *  wear one (`shadowCacheMovedVertexPrimitives`, decided where the words are written, `rootWords.ts`).
  *  A root that is banked and reads its rest pose this frame (`resting`) deforms nothing now; one
  *  that a deformation moves sets the deforming bit, which caches its pages as dynamic.
  *  The object's light groups go with them, stored as the object holds them. */

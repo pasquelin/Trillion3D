@@ -121,7 +121,7 @@ const asked = new WeakMap<
 >()
 
 /**
- * What the world asks of the blend programs now (`BlendVariant`): the project switch `oitSortedPixels` while the sorted translucency module runs (`sortedTranslucencyRuns`), so a write of it, or a turn of the module, after the open is
+ * What the world asks of the blend programs now (`BlendVariant`): the project switch `sortedTranslucentPixels` while the sorted translucency module runs (`sortedTranslucencyRuns`), so a write of it, or a turn of the module, after the open is
  * followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says so once
  * (`oitProgramsAsked`). Read at every frame's entry, it is kept while nothing it reads moved — the settings' revision (`settingsRevision`),
  * the water's exclusion volumes, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
@@ -142,7 +142,7 @@ export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
     // The read folds the sorting's depth into its table where the device's textures are short (`grantsOit`).
     // The sorted translucency module off asks no stage, as the switch off does (`sortedTranslucencyRuns`).
     oit: oitProgramsAsked(
-      sortedTranslucencyRuns(rt.context) && readOitSetting(rt, 'oitSortedPixels'),
+      sortedTranslucencyRuns(rt.context) && readOitSetting(rt, 'sortedTranslucentPixels'),
       device,
       objectShadow,
     ),

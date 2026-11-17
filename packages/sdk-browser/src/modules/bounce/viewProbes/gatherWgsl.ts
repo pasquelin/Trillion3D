@@ -68,7 +68,7 @@ const MOVING_WORD = 5
 
 /**
  * WHAT A TARGET OF 11-11-10 BITS HOLDS, and the 8-bit code of a hit distance. The gathered texels are kept in a half-float texture, which holds
- * what the 11-11-10 target holds exactly: `spQuantize` is a colour dithered by the number `e` of [0, 1) and rounded to that format's mantissas, or, with the light kept at more precision (`lightingDataFormat` other than `r11g11b10`, `SP_FLAG_EXACT_LIGHT`), the colour as it is. The
+ * what the 11-11-10 target holds exactly: `spQuantize` is a colour dithered by the number `e` of [0, 1) and rounded to that format's mantissas, or, with the light kept at more precision (`lightDataPacking` other than `r11g11b10`, `SP_FLAG_EXACT_LIGHT`), the colour as it is. The
  * gathered texel's hit distance is kept as the whole number `spHitCode` makes of it, the square root of its share of the greatest
  * (`VIEW_PROBE_CONSTANTS.radianceMaxHitDistance`) in the 254 steps above the first, rounded to the 255 an 8-bit unsigned normalised target has — the distance
  * `-1` of a texel no ray fell in is the code 0, the greatest distance the code 255 —, and `spHitFromCode` is the filter's reading of it.

@@ -12,8 +12,8 @@ import type { EngineModuleName } from './table.ts'
  * tiles and depth (`fogSphere…` but its project switch): a family is one module's whole or
  * none, and its other rows act whatever the fog module says — the height fog's analytic law reads
  * `fogEnabled`, `fogReadsAtmosphere`, `fogMatchesVolume`, `fogOrthoHeightAdjustment` and
- * `fogReadsSkyLight`, the fog drawn into textures of its own `fogSeparateComposition` and
- * `fogScreenSpaceScattering…`, and a session reads `fogSphereSupport` at its opening, which
+ * `fogReadsSkyLight`, the fog drawn into textures of its own `fogOwnComposite` and
+ * `fogScatterInScreenSpace…`, and a session reads `fogSphereSupport` at its opening, which
  * shapes the text of every program that lays the fog. The motion blur's, the depth of field's and the bloom's
  * are the effects': only the passes of their kind read them, and what reads them beside the image —
  * the temporal pass's flattened motion, the shadows' bias and the translucency's split by the depth
@@ -86,7 +86,7 @@ import type { EngineModuleName } from './table.ts'
  * and no row of the family changes an image; its field `cubeCaptures` stays the captures' own
  * switch beneath the module's word.
  * The instruments have no family of their own: the debug settings their views read
- * (`shadowShowStats`, `lightGridDebug`, `oitDebug`, `cloudShadowMapDebug`,
+ * (`shadowShowStats`, `lightGridHeatmap`, `oitDebug`, `cloudShadowMapDebug`,
  * `translucentLightVolumeDebug`, `worldFieldDebugShowStats`, the atlases' and the surface
  * atlas's and probes' debug rows…) are rows of the families of what they show, whose other rows act
  * whatever the instruments module says — a family is one module's whole or none.
@@ -103,8 +103,8 @@ import type { EngineModuleName } from './table.ts'
  * a switch, still turns the HLOD actors off while the part runs.
  * The sorted translucency's (`orderIndependentTranslucency`) is no module's: its row `oitDebug`
  * asks the debug views' family whatever the sorted translucency module says, as it does while
- * `oitSortedPixels` is off, the image the module off draws; its other rows act through the stage
- * that collects and the sorting's passes alone, none while it is off — `oitSortedPixels` shapes the
+ * `sortedTranslucentPixels` is off, the image the module off draws; its other rows act through the stage
+ * that collects and the sorting's passes alone, none while it is off — `sortedTranslucentPixels` shapes the
  * blend programs only while it runs —; the module is a switch over that setting, not that setting.
  * The reflections' (`reflections`) is no module's: the traced reflections module is a switch over its
  * `reflectionQuality`, and while it is off the look of the light a surface reflects

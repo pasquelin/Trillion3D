@@ -118,7 +118,7 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
   const { written, runtime } = rec
   const switches = worldSwitches({ motionBlurQuality: 'medium' }, () => runtime, unseen)
   assert.deepEqual(
-    [switches.motionBlur.motionBlurQuality, switches.motionBlur.motionBlurHalfResInput],
+    [switches.motionBlur.motionBlurQuality, switches.motionBlur.motionBlurHalfResolutionInput],
     ['medium', true],
     'the page’s quality, the default for the rest',
   )
@@ -138,12 +138,12 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
   const at = (...fields: (keyof typeof switches.motionBlur)[]) =>
     fields.map((field) => switches.motionBlur[field])
   assert.deepEqual(
-    at('motionBlurDirections', 'motionBlurScale', 'motionBlurMaxOverride'),
+    at('motionBlurDirectionCount', 'motionBlurScale', 'motionBlurMaxOverride'),
     [1, 1, -1],
   )
-  switches.motionBlur = { motionBlurDirections: 2, motionBlurScale: 50 }
-  assert.deepEqual(at('motionBlurDirections', 'motionBlurScale'), [2, 50])
-  for (const bad of [{ motionBlurDirections: 3 }, { motionBlurScale: 51 }])
+  switches.motionBlur = { motionBlurDirectionCount: 2, motionBlurScale: 50 }
+  assert.deepEqual(at('motionBlurDirectionCount', 'motionBlurScale'), [2, 50])
+  for (const bad of [{ motionBlurDirectionCount: 3 }, { motionBlurScale: 51 }])
     assert.throws(() => (switches.motionBlur = bad), /motionBlur(Directions|Scale)/)
 })
 
@@ -168,7 +168,7 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
   switches.ambientOcclusion = { ambientOcclusionPower: null }
   assert.equal(switches.ambientOcclusion.ambientOcclusionPower, 2, 'given back: the default')
   assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionIntensity: 2 }), /Intensity/)
-  assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionLevels: 4 }), /Levels/)
+  assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionPassCount: 4 }), /Levels/)
 })
 
 // The volumetric fog's settings are a family by rule too (`VOLUMETRIC_FOG_RULES`), in the shadows'
@@ -242,9 +242,9 @@ test('a switch the session reads once as it opens is given by the creation optio
   const runtime = idleRuntime()
   const off = worldSwitches({}, () => runtime, unseen)
   assert.equal(off.ruled().reflectionStatistics, false, 'off unless asked')
-  const options = { reflectionStatistics: true, oitSortedPixels: true }
+  const options = { reflectionStatistics: true, sortedTranslucentPixels: true }
   const on = worldSwitches(options, () => runtime, unseen)
   const given = sessionOptions(options, { ...on.held, ...on.ruled() })
   assert.equal(given.reflectionStatistics, true)
-  assert.equal(given.oitSortedPixels, true)
+  assert.equal(given.sortedTranslucentPixels, true)
 })

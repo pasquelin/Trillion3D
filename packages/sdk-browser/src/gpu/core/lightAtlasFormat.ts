@@ -1,10 +1,10 @@
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { ditherLight, packLight, unpackLight } from './smallFloatWgsl.ts'
 import { hasTextureFormatsTier1, TEXTURE_FORMATS_TIER1_WGSL } from './textureFormatsTier.ts'
 
 /**
- * THE FORMAT AN ATLAS OF LIGHT IS STORED IN, from the one setting every family that keeps light between passes reads (`lightingDataFormat`):
+ * THE FORMAT AN ATLAS OF LIGHT IS STORED IN, from the one setting every family that keeps light between passes reads (`lightDataPacking`):
  * - `r11g11b10`: the device's own storage format `rg11b10ufloat` where it has `texture-formats-tier1`; else the 11-11-10 word in an `r32uint` texel
  *   (`packLight`, `unpackLight`), which is the same format written by hand — a texel holds the same value either way, the word's
  *   rounding made by the program (`ditherLight`, then `packLight`) in both, so that the native format stores what the word decodes to;

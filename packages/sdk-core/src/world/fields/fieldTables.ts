@@ -304,7 +304,7 @@ export const FIELD_KINDS = {
     sensorWidth: 'number',
     squeezeFactor: 'number',
     aspectRatioScalar: 'number',
-    depthBlurAmount: 'number',
+    blurByDepthAmount: 'number',
     depthBlurRadius: 'number',
     petzvalBokeh: 'number',
     petzvalFalloff: 'number',
@@ -316,7 +316,7 @@ export const FIELD_KINDS = {
   MotionBlur: {
     amount: 'number',
     max: 'number',
-    targetFps: 'number',
+    motionBlurTargetFrameRate: 'number',
     cameraMotion: 'boolean',
   },
   Outline: {

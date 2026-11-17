@@ -146,7 +146,7 @@ test('a graph of one closure compiles as it did: no closures, the text of the ou
 })
 
 test("the views keep the most closures any material in view has, within the project's", () => {
-  assert.equal(CLOSURE_RULES.closuresPerPixel.default, 4)
+  assert.equal(CLOSURE_RULES.surfaceLayersPerPixel.default, 4)
   assert.equal(CLOSURES_MAX, MAX_CLOSURES, 'the contract and the format hold the same bound')
   assert.equal(effectiveMaxClosures(true, 6, 4), 4)
   assert.equal(effectiveMaxClosures(true, 2, 4), 2)

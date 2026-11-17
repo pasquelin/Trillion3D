@@ -137,10 +137,10 @@ const PHYSICAL_VALUES_LOBES_TEXT = (sampled: string) => `if(cloth>0.0){strength=
    direction=cos(rotation)*T+sin(rotation)*B;
   }
  }
- // The coat shares the base's normal unless the clear coat keeps a bottom normal (\`clearCoatNormal\`): then the surface's
+ // The coat shares the base's normal unless the clear coat keeps a bottom normal (\`coatLayerNormal\`): then the surface's
  // own is the base's, the coat's the geometry's, bent by its own map.
- var coatN=select(N,coatBase,uni.clearCoatNormal!=0u);
- if(coat>0.0&&r.maps[3]!=0u&&uni.clearCoatNormal!=0u){
+ var coatN=select(N,coatBase,uni.coatLayerNormal!=0u);
+ if(coat>0.0&&r.maps[3]!=0u&&uni.coatLayerNormal!=0u){
   let n=unitToSigned3(physicalSample(3u).xyz);
   let bent=vec3f(n.x*r.coatNormalScale.x,n.y*select(r.coatNormalScale.y,r.coatNormalScale.z,stored),n.z);
   // The map's frame through its UV transform (\`dataMapFrame\`): the stored one, or the frame

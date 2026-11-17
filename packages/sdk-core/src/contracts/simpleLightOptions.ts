@@ -11,7 +11,7 @@ import {
  * an image that the scene does not hold (a particle's, an effect's). Run-time settings, as `./settingRules.ts` says:
  * no compiler job names them; each is read again at each image.
  *
- * - `allowSimpleLights` (on): whether the simple lights are taken at all; off, an image lights nothing by them;
+ * - `allowCheapLights` (on): whether the simple lights are taken at all; off, an image lights nothing by them;
  * - `hairSimpleLights` (on): whether the hair strands are lit by the simple lights;
  * - `sampledSimpleLights` (1): which simple lights the sampled lighting takes, where a view lights with it: 0 none (the classic pass lights them all), 1 those
  *   whose entry says `allowSampledLighting` (none, unless it does), 2 all.
@@ -20,7 +20,7 @@ export const SIMPLE_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the simple lights the host hands to an image (particle and effect lights the scene
      *  does not hold) are taken; true by default. @defaultValue true */
-    allowSimpleLights: flag('allowSimpleLights', true),
+    allowCheapLights: flag('allowCheapLights', true),
     /** Whether the hair strands are lit by the simple lights; true by default. @defaultValue
      *  true */
     hairSimpleLights: flag('hairSimpleLights', true),

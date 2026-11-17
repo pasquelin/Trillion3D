@@ -5,7 +5,7 @@ export const RAY_TRACED_SKY_LIGHT_MEANINGS: Readonly<Record<RayTracedSkyLightFie
   rayTracedSkyLight:
     "Whether the sky lights that follow the view (castRayTracedShadow 'useProjectSetting', a sky light's default) are lit by rays cast through the scene's triangles toward the sky instead of the capture's harmonics (false, the default). Only a device that traces rays through triangles takes it; elsewhere the harmonics stay.",
   rayTracedSkyLightAllowed:
-    "The project's switch for the ray-traced sky light (true, the default); it reads false while rayTracingEnable is false.",
+    "The project's switch for the ray-traced sky light (true, the default); it reads false while rayTracingAllowed is false.",
   rayTracedSkyLightSamplesPerPixel:
     "The rays a pixel casts to the sky (-1, the default, leaves it to the sky light's samplesPerPixel, 4 by default and never fewer than 2).",
   rayTracedSkyLightMaxRayDistance:

@@ -56,24 +56,23 @@ export interface ClassicSun {
 export type ClassicSettings = Pick<
   ShadowValues,
   | 'shadowDistanceScale'
-  | 'shadowCsmMaxCascades'
-  | 'shadowCsmTransitionScale'
-  | 'shadowMaxCsmResolution'
-  | 'shadowCsmDepthBias'
-  | 'shadowCsmReceiverBias'
-  | 'shadowPointLightDepthBias'
-  | 'shadowPointLightSlopeScaleDepthBias'
-  | 'shadowSpotLightTransitionScale'
-  | 'shadowSpotLightReceiverBias'
+  | 'shadowCascadeLimit'
+  | 'shadowCascadeBlendScale'
+  | 'shadowCascadeMaxResolution'
+  | 'shadowCascadeDepthBias'
+  | 'shadowCascadeReceiverBias'
+  | 'shadowPointDepthOffset'
+  | 'shadowPointSlopeOffset'
+  | 'shadowSpotBlendScale'
+  | 'shadowSpotReceiverOffset'
   | FieldReachSettings
 >
 
 /** The view's settings a sun's distance-field cascade reaches by. */
-type FieldReachSettings =
-  'distanceFieldShadowing' | 'fieldShadowQuality' | 'distanceFieldDistanceScale'
+type FieldReachSettings = 'fieldShadowing' | 'fieldShadowQuality' | 'distanceFieldDistanceScale'
 
 /** Where a sun's distance-field cascade ends under the view's settings, centimetres, into `into.reach`: its distance (`fieldDistance`) times
- *  the view's scale, 0 where the view draws no field shadow (`distanceFieldShadowing`, `fieldShadowQuality`). Written into
+ *  the view's scale, 0 where the view draws no field shadow (`fieldShadowing`, `fieldShadowQuality`). Written into
  *  the caller's record: a reach handed back from a call the optimiser leaves in place would be boxed. */
 export function writeFieldReach(
   sun: SunCascadeSettings,
@@ -81,7 +80,7 @@ export function writeFieldReach(
   into: { reach: number },
 ) {
   into.reach =
-    shadows.distanceFieldShadowing && shadows.fieldShadowQuality > 0
+    shadows.fieldShadowing && shadows.fieldShadowQuality > 0
       ? (sun.fieldDistance ?? 0) * shadows.distanceFieldDistanceScale
       : 0
 }
@@ -93,8 +92,8 @@ export function viewCascadesOf(
   into: Written<ViewCascadeSettings>,
 ): ViewCascadeSettings {
   into.distanceScale = shadows.shadowDistanceScale
-  into.maxCascades = shadows.shadowCsmMaxCascades
-  into.transitionScale = shadows.shadowCsmTransitionScale
+  into.maxCascades = shadows.shadowCascadeLimit
+  into.transitionScale = shadows.shadowCascadeBlendScale
   return into
 }
 
@@ -142,7 +141,9 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
     out[o + 4] = -1
     if (!sun) continue
     const settings = sun.cascades ?? DEFAULT_SUN_CASCADES
-    out[o] = !(view.maxCascades > 0) ? 0 : cascadesDistance(settings, view) * PAGED_SHADOW_UNIT_PER_CM
+    out[o] = !(view.maxCascades > 0)
+      ? 0
+      : cascadesDistance(settings, view) * PAGED_SHADOW_UNIT_PER_CM
     out[o + 1] = settings.exponent
     out[o + 2] = settings.transitionFraction * transitionScale
     out[o + 3] = cascadeCount(settings, view)
@@ -156,12 +157,12 @@ export function writeClassicView(out: Float32Array, at: number, classic: Classic
     out[o + 7] = far > near ? 1 / ((far - near) * PAGED_SHADOW_UNIT_PER_CM) : 0
   }
   const bias = at + 4 * 16
-  out[bias] = shadows.shadowCsmDepthBias
-  out[bias + 2] = shadows.shadowCsmReceiverBias
+  out[bias] = shadows.shadowCascadeDepthBias
+  out[bias + 2] = shadows.shadowCascadeReceiverBias
   out[bias + 3] = classic.cascadeResolution
-  out[bias + 4] = shadows.shadowPointLightDepthBias
-  out[bias + 5] = shadows.shadowPointLightSlopeScaleDepthBias
-  out[bias + 10] = shadows.shadowSpotLightTransitionScale
-  out[bias + 11] = shadows.shadowSpotLightReceiverBias
+  out[bias + 4] = shadows.shadowPointDepthOffset
+  out[bias + 5] = shadows.shadowPointSlopeOffset
+  out[bias + 10] = shadows.shadowSpotBlendScale
+  out[bias + 11] = shadows.shadowSpotReceiverOffset
   out[bias + 12] = classic.nearCentimetres * PAGED_SHADOW_UNIT_PER_CM
 }

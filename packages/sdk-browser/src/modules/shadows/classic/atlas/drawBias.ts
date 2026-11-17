@@ -1,5 +1,8 @@
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
-import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_UNIT_PER_CM } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_LEVEL0_TEXELS,
+  PAGED_SHADOW_UNIT_PER_CM,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { BIAS_FACTOR_MAX } from '../../../../lighting/shadows/classic/classicView.ts'
 import { DEFAULT_SHADOW_BIAS } from '../../../../../../sdk-core/src/scene/light/fields.ts'
 import type { DrawBias } from '../../../../lighting/shadows/classic/atlas/atlasPlan.ts'
@@ -8,18 +11,18 @@ import type { Written } from '../../../../frame/frameRecord.ts'
 /**
  * THE DEPTH BIAS A CLASSIC MAP'S CASTERS ARE DRAWN WITH (`atlasRasterWgsl.ts` applies it per vertex): a sun's cascade and a spot light's map take a constant bias grown by the slope of
  * the surface; a point light's cube takes none at the draw (its receivers carry the bias, `classicTraceWgsl.ts`). Distances are in the engine's units. The slope factor of a cascade is
- * left out while the cascades are cached (`shadowCsmCaching`): a cached depth must not depend on the normals it was drawn with.
+ * left out while the cascades are cached (`shadowCascadeCaching`): a cached depth must not depend on the normals it was drawn with.
  */
 
 /** The settings the biases are made from. */
 export interface DrawBiasSettings {
-  readonly shadowCsmDepthBias: number
-  readonly shadowCsmSlopeScaleDepthBias: number
-  readonly shadowMaxCsmResolution: number
-  readonly shadowCsmCaching: boolean
-  readonly shadowSpotLightDepthBias: number
+  readonly shadowCascadeDepthBias: number
+  readonly shadowCascadeSlopeBias: number
+  readonly shadowCascadeMaxResolution: number
+  readonly shadowCascadeCaching: boolean
+  readonly shadowSpotDepthOffset: number
   readonly shadowSpotLightSlopeScaleDepthBias: number
-  readonly shadowMaxSlopeScaleDepthBias: number
+  readonly shadowSlopeBiasCap: number
 }
 
 /** A light's own factors on the constant bias and on the slope bias (`SceneLight.shadowBias`, `shadowSlopeBias`), held to the range the shader's word holds. */
@@ -41,12 +44,12 @@ export function cascadeDrawBias(
   radius: number,
   s: DrawBiasSettings,
   user: UserBias = NO_USER_BIAS,
-  resolution = s.shadowMaxCsmResolution,
+  resolution = s.shadowCascadeMaxResolution,
   into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
-  into.constant = s.shadowCsmDepthBias * (radius / resolution) * factor(user.bias)
-  into.slope = s.shadowCsmCaching ? 0 : s.shadowCsmSlopeScaleDepthBias * factor(user.slope)
-  into.maxSlope = s.shadowMaxSlopeScaleDepthBias
+  into.constant = s.shadowCascadeDepthBias * (radius / resolution) * factor(user.bias)
+  into.slope = s.shadowCascadeCaching ? 0 : s.shadowCascadeSlopeBias * factor(user.slope)
+  into.maxSlope = s.shadowSlopeBiasCap
   return into
 }
 
@@ -58,11 +61,11 @@ export function spotDrawBias(
   into: Written<DrawBias> = { constant: 0, slope: 0, maxSlope: 0 },
 ): DrawBias {
   into.constant =
-    ((s.shadowSpotLightDepthBias * 512) / (PAGED_SHADOW_LEVEL0_TEXELS >> mip)) *
+    ((s.shadowSpotDepthOffset * 512) / (PAGED_SHADOW_LEVEL0_TEXELS >> mip)) *
     PAGED_SHADOW_UNIT_PER_CM *
     2 *
     factor(user.bias)
   into.slope = s.shadowSpotLightSlopeScaleDepthBias * factor(user.slope)
-  into.maxSlope = s.shadowMaxSlopeScaleDepthBias
+  into.maxSlope = s.shadowSlopeBiasCap
   return into
 }

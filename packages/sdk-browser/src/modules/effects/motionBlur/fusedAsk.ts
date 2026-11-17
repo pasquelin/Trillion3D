@@ -22,7 +22,7 @@ const VARIANTS = ([1, 2] as const).map((directions) =>
 export function askFusedVelocity(rt: WebgpuPagesRuntime) {
   const { temporal, kindSettings } = rt.gpu
   if (!temporal || !motionWanted(rt)) return
-  const directions = kindSettings.peek('motionBlur', rt.context).motionBlurDirections
+  const directions = kindSettings.peek('motionBlur', rt.context).motionBlurDirectionCount
   // The frame's own reading of the projection (`describeImage`), which keys the variant it binds.
   const perspective =
     rt.run.lastCamera !== undefined

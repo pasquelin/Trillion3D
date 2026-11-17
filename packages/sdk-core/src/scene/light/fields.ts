@@ -454,7 +454,7 @@ export const DRAW_STRENGTH = 3
 /** A light's draw range under the view, into the lanes `draw` holds for light slot `slot` (`DRAW_LANES` a slot, the CPU's alone: the shaders read
  *  the decision, in the kind word, `lightDrawn`, and the fade, in the strength, `lightFade`): the share of the screen per metre of distance under
  *  which a view leaves it out (`drawShareOf`, folded with the view's settings), the distance past which it does (`maxDrawDistanceFor`; 0 for no
- *  limit) and the range before it over which it fades out (0 for none), both scaled by the view's `lightMaxDrawDistanceScale` — all 0 for a sun, which
+ *  limit) and the range before it over which it fades out (0 for none), both scaled by the view's `lightCutoffDistanceScale` — all 0 for a sun, which
  *  every view draws whole —, and its whole strength. */
 export function writeDrawRange(
   draw: Float32Array,
@@ -469,7 +469,7 @@ export function writeDrawRange(
   // Scaled as the draw distance it ends at.
   draw[at + DRAW_FADE_RANGE] = sun
     ? 0
-    : maxDistanceFadeRangeOf(light) * view.lightMaxDrawDistanceScale
+    : maxDistanceFadeRangeOf(light) * view.lightCutoffDistanceScale
   draw[at + DRAW_STRENGTH] = brightnessOf(light)
 }
 

@@ -20,7 +20,7 @@ const worstOf = (a: number[][], b: number[][]) =>
   maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 test('the horizon method draws its search, its spatial filter as a compute pass, its temporal filter and its upsample', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
   await run.encode()
   // The search, the temporal filter and the upsample are fullscreen draws into one byte a pixel; the spatial filter, between the
   // first two, is one dispatch over 16 × 8 groups of the rectangle, into a float texture it writes as storage.
@@ -38,7 +38,7 @@ test('the horizon method draws its search, its spatial filter as a compute pass,
   assert.equal(occlusions.get(run.rt.gpu)!.bytes, (4 + 4) * 64 * 64 + 4 * HORIZON_PARAMS_BYTES)
   // With both filters off the search is followed by the upsample alone, and no compute pass runs.
   const plain = await occlusionRuntime({
-    ambientOcclusionMethod: 'horizon',
+    ambientOcclusionAlgorithm: 'horizon',
     ambientOcclusionHorizonTemporal: false,
     ambientOcclusionHorizonSpatial: false,
   })
@@ -48,7 +48,7 @@ test('the horizon method draws its search, its spatial filter as a compute pass,
 })
 
 test('the horizon history is the view’s: it turns between two textures, survives a change of settings, and goes with a cut or a remade view', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
   await run.encode()
   // The uniform of the temporal pass (the third) as the device holds it: every write replayed, a word that did not move never sent again.
   const rectangle = () => {
@@ -88,7 +88,7 @@ test('the horizon history is the view’s: it turns between two textures, surviv
 })
 
 test('a budget that leaves no room refuses the view once, says why in the metrics, and is asked again when room holds the view', async () => {
-  const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
+  const run = await occlusionRuntime({ ambientOcclusionAlgorithm: 'horizon' })
   let limit = 100
   installGpuDeviceLedger(run.h.device, { limit: () => limit })
   const state = () => occlusions.get(run.rt.gpu)
@@ -245,7 +245,7 @@ test('the horizon search leaves an open wall whole, darkens a crease, and fades 
 
 test('a surface with no normal, as the G-buffer holds it where nothing was drawn, leaves the setup finite: the one guard kept', () => {
   const scene = createScene({ floor: 1.5 })
-  const uniform = uniformOf(2, 0, settingsOf({ ambientOcclusionLevels: 2 }))
+  const uniform = uniformOf(2, 0, settingsOf({ ambientOcclusionPassCount: 2 }))
   const nonFinite = (text: string) => {
     const { aoSetup } = shaderRun<{ aoSetup: (at: number[]) => number[] }>(
       text,

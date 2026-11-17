@@ -43,7 +43,7 @@ const REGIONS = ['lamp', 'bulbs', 'wall'] as const
  *  the march of the last lit image on, so that its reflection is that march's. */
 const floorWorld = (kind: 'floor' | 'raw' | 'pane') => (world: World) => {
   lampWorld(false)(world)
-  world.screenSpaceTracing = { reflectionMethod: 'scene' }
+  world.screenSpaceTracing = { reflectionTraceKind: 'scene' }
   if (kind === 'raw') world.reflections = { reflectionTemporal: false }
   if (kind === 'pane')
     world.reflections = { reflectionFrontLayer: false, reflectionTranslucencyScreenQuality: 1 }

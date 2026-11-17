@@ -4,7 +4,7 @@ export const hit = (over = {}) =>
   hitShadingOf({
     reflectionHardwareRayTracingHitShading: false,
     reflectionHardwareRayTracingBucketMaterials: true,
-    hardwareRayTracingLightingMode: 'hitShading',
+    hardwareTraceShadingMode: 'hitShading',
     hardwareRayTracingHitShadingAllowed: true,
     hardwareRayTracingHitShadingDirectLighting: true,
     hardwareRayTracingHitShadingShadowMode: 'soft',
@@ -15,8 +15,8 @@ export const hit = (over = {}) =>
     reflectionMaxBounces: 5,
     reflectionRayTracedTranslucentRefractions: true,
     reflectionMaxRefractionBounces: 3,
-    rayTracingLightGridResolution: 256,
-    rayTracingLightGridMaxCount: 128,
-    rayTracingLightGridAxis: -1,
+    hitLightCellCount: 256,
+    hitLightCellMaxLights: 128,
+    hitLightCellAxis: -1,
     ...over,
   })

@@ -93,19 +93,19 @@ export const cloudShadowMapAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
 export const cloudSkyMapAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   readSetting(SKY_QUALITY_RULES, rt.context as SkyQualityOptions, 'cloudSkyAODebug')
 
-/** The light grid's view (`lightGridDebug`, 0 off, `lighting/tiles/debug/gridDebug.ts`). */
+/** The light grid's view (`lightGridHeatmap`, 0 off, `lighting/tiles/debug/gridDebug.ts`). */
 export const lightGridMode = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
-  readHizSetting(rt, 'lightGridDebug')
+  readHizSetting(rt, 'lightGridHeatmap')
 
 /** The world field's page statistics (`worldFieldDebugShowStats`,
  *  `lighting/distanceField/debug/pageStats.ts`). */
 export const globalFieldStatsAsked = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   readSetting(WORLD_FIELD_RULES, rt.context, 'worldFieldDebugShowStats')
 
-/** The rectangle lights' atlas (`rectLightAtlasDebug`, or the mode `rect-light-atlas`,
+/** The rectangle lights' atlas (`rectLightAtlasView`, or the mode `rect-light-atlas`,
  *  `lighting/rectLightAtlas/debug.ts`). */
 export const rectLightAtlasAsked = (rt: Pick<WebgpuPagesRuntime, 'run' | 'context'>) =>
-  readRectLightAtlasSetting(rt, 'rectLightAtlasDebug') || rt.run.diagnostic === 'rect-light-atlas'
+  readRectLightAtlasSetting(rt, 'rectLightAtlasView') || rt.run.diagnostic === 'rect-light-atlas'
 
 /** The light profiles' atlas (`lightProfileAtlasDebug`, or the mode `light-profile-atlas`,
  *  `lighting/lightProfile/debug.ts`). */
@@ -160,7 +160,7 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
 /**
  * Whether the image asks a debug view the row's code draws over the composed image: the shadow
  * casters, the clipmap in virtual space, the shadow maps' statistics, the sorted translucency's
- * figures (`oitDebug`), the clouds' maps, the light grid (`lightGridDebug`), the translucent light volume's table, the world field's page statistics
+ * figures (`oitDebug`), the clouds' maps, the light grid (`lightGridHeatmap`), the translucent light volume's table, the world field's page statistics
  * (`worldFieldDebugShowStats`), the two atlases, the surface atlas's and the probes'
  * views. A SUPERSET of what the code draws: each view draws only where its own further conditions
  * hold — a display, the resources it reads made, its programs compiled —, and gives back what it

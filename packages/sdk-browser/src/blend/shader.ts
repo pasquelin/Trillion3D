@@ -259,7 +259,7 @@ interface BlendShaderOptions {
   rectPictures?: boolean
   /** The format the probe cache's final maps are read in where the forward fragments reflect the scene (`grantsTranslucentReflection`); else they reflect the environment. */
   reflectScene?: LightAtlasFormat
-  /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `oitSortedPixels` on a device that grants it. */
+  /** Whether it holds the stage that collects the layers a pixel sorts (`./oit/oitWgsl.ts`), the project switch `sortedTranslucentPixels` on a device that grants it. */
   oit?: boolean
   /** How it reads its object's shadow in the volume read (`objectShadowAtlasRead`), none by default: the program holds none of that code (`selfShadowText`). */
   objectShadow?: ObjectShadowAtlasRead

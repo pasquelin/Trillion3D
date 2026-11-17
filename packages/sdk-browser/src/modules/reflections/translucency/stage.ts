@@ -297,16 +297,14 @@ function writeParams(
   putVec4(paramWords, P.size, trace[0], trace[1], block, lightingPhase(rt) & 0xffff)
   const flags =
     (tracedRefractionOn(v) ? RTT_FLAG.refraction : 0) |
-    (v.rayTracedTranslucencySampleTranslucentReflectionInReflections
-      ? RTT_FLAG.sampleReflection
-      : 0) |
-    (v.rayTracedTranslucencyForceOpaque ? RTT_FLAG.forceOpaque : 0)
+    (v.tracedTranslucencyNestedReflections ? RTT_FLAG.sampleReflection : 0) |
+    (v.tracedTranslucencyAsOpaque ? RTT_FLAG.forceOpaque : 0)
   putVec4(paramWords, P.events, tracedPrimaryEventsOf(v), tracedSecondaryEventsOf(v), flags, 0)
   putVec4(
     paramFloats,
     P.limits,
-    v.rayTracedTranslucencyPathThroughputThreshold,
-    v.rayTracedTranslucencyMaxRayIntensity,
+    v.tracedTranslucencyThroughputCutoff,
+    v.tracedTranslucencyRayClamp,
     reflection.frame.preExposure ?? 1,
     0,
   )

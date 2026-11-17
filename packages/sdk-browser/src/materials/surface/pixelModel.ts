@@ -108,12 +108,12 @@ const SHADING_MODEL_OF_NAME: ReadonlyMap<string | undefined, number> = new Map([
 export const shadingModelOfName = (name: string | undefined): number | undefined =>
   SHADING_MODEL_OF_NAME.get(name)
 
-/** The shading models' switches as the bits the passes read them by: an eye's iris with a normal of its own (`irisNormal`), a clear
- *  coat with a bottom normal (`clearCoatNormal`), the rough diffuse (`shadingRoughDiffuse`), the exact visibility of the specular lobes (`shadingAccurate`), the toon diffuse applied once to the sum of the lights (`toonUnifiedDiffuse`), the toon reflections quantised by the profile's ramp (`toonReflectionQuantization`), and the two the subsurface scattering sets (`subsurfaceSwitches`): whether it runs
+/** The shading models' switches as the bits the passes read them by: an eye's iris with a normal of its own (`eyeNormal`), a clear
+ *  coat with a bottom normal (`coatLayerNormal`), the rough diffuse (`shadingRoughDiffuse`), the exact visibility of the specular lobes (`shadingAccurate`), the toon diffuse applied once to the sum of the lights (`toonSingleDiffuse`), the toon reflections quantised by the profile's ramp (`toonReflectionQuantization`), and the two the subsurface scattering sets (`subsurfaceSwitches`): whether it runs
  *  this image, and whether the lit image holds its checkerboard. */
 export const MODEL_SWITCH = {
-  irisNormal: 1,
-  clearCoatNormal: 2,
+  eyeNormal: 1,
+  coatLayerNormal: 2,
   subsurfaceScattering: 4,
   subsurfaceCheckerboard: 8,
   roughDiffuse: 16,
@@ -123,13 +123,13 @@ export const MODEL_SWITCH = {
 } as const
 export type ModelSwitch = keyof typeof MODEL_SWITCH
 
-/** The settings' switches of the shading models (`irisNormal`, `clearCoatNormal`, `shadingRoughDiffuse`, `shadingAccurate`, `toonUnifiedDiffuse`, `toonReflectionQuantization`), as one word of `MODEL_SWITCH` bits. */
+/** The settings' switches of the shading models (`eyeNormal`, `coatLayerNormal`, `shadingRoughDiffuse`, `shadingAccurate`, `toonSingleDiffuse`, `toonReflectionQuantization`), as one word of `MODEL_SWITCH` bits. */
 const modelSwitches = (rt: Parameters<typeof readShadingSetting>[0]) =>
-  (readShadingSetting(rt, 'irisNormal') ? MODEL_SWITCH.irisNormal : 0) |
-  (readShadingSetting(rt, 'clearCoatNormal') ? MODEL_SWITCH.clearCoatNormal : 0) |
+  (readShadingSetting(rt, 'eyeNormal') ? MODEL_SWITCH.eyeNormal : 0) |
+  (readShadingSetting(rt, 'coatLayerNormal') ? MODEL_SWITCH.coatLayerNormal : 0) |
   (readShadingSetting(rt, 'shadingRoughDiffuse') ? MODEL_SWITCH.roughDiffuse : 0) |
   (readShadingSetting(rt, 'shadingAccurate') ? MODEL_SWITCH.accurate : 0) |
-  (readShadingSetting(rt, 'toonUnifiedDiffuse') ? MODEL_SWITCH.toonUnified : 0) |
+  (readShadingSetting(rt, 'toonSingleDiffuse') ? MODEL_SWITCH.toonUnified : 0) |
   (readShadingSetting(rt, 'toonReflectionQuantization') ? MODEL_SWITCH.toonQuantize : 0)
 
 /** Whether the switch `name` is set in the word `switches`, as 1 or 0 (a uniform's value). */

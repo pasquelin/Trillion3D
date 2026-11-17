@@ -117,18 +117,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     densityVolumesComposition: integer('densityVolumesComposition', 0, [0, 1]),
     /** The side, in texels, of a face of the beer shadow map the volumes' cast shadows are read
      *  from (512 by default). Takes a whole number from 1 to 4096. @defaultValue 512 */
-    densityVolumesShadowsResolution: integer(
-      'densityVolumesShadowsResolution',
-      512,
-      [1, 4096],
-    ),
+    densityVolumesShadowsResolution: integer('densityVolumesShadowsResolution', 512, [1, 4096]),
     /** The precision of the beer shadow map: 0 sixteen bits a channel, 1 thirty-two (0 by default).
      *  Takes a whole number from 0 to 1. @defaultValue 0 */
-    densityVolumesShadowsPrecision: integer(
-      'densityVolumesShadowsPrecision',
-      0,
-      [0, 1],
-    ),
+    densityVolumesShadowsPrecision: integer('densityVolumesShadowsPrecision', 0, [0, 1]),
     /** The distance from a local light at which the rays of its beer shadow map start, in metres (1
      *  by default). Takes a number from 0 to 1000000. @defaultValue 1 */
     densityVolumesShadowsNearClippingDistance: number(
@@ -138,18 +130,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** The step, in local units, of the rays that build the beer shadow map (2 by default). Takes a
      *  number from 0.001 to 1000000. @defaultValue 2 */
-    densityVolumesShadowsStepSize: number(
-      'densityVolumesShadowsStepSize',
-      2,
-      [0.001, 1e6],
-    ),
+    densityVolumesShadowsStepSize: number('densityVolumesShadowsStepSize', 2, [0.001, 1e6]),
     /** The image of the density volumes is rendered at 1 over this many pixels a side, from 1
      *  to 8, and upsampled (1 by default). Takes a whole number from 1 to 8. @defaultValue 1 */
-    densityVolumesDownsampleFactor: integer(
-      'densityVolumesDownsampleFactor',
-      1,
-      [1, 8],
-    ),
+    densityVolumesDownsampleFactor: integer('densityVolumesDownsampleFactor', 1, [1, 8]),
     /** Whether the march of a volume starts at a point jittered by blue noise; true by default.
      *  @defaultValue true */
     densityVolumesJitter: flag('densityVolumesJitter', true),
@@ -161,18 +145,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     densityVolumesStepSize: number('densityVolumesStepSize', -1, ANY_NUMBER),
     /** The step of a shadow ray in local units; -1, the default, takes the voxel's size times the
      *  volume's shadow step factor. @defaultValue -1 */
-    densityVolumesShadowStepSize: number(
-      'densityVolumesShadowStepSize',
-      -1,
-      ANY_NUMBER,
-    ),
+    densityVolumesShadowStepSize: number('densityVolumesShadowStepSize', -1, ANY_NUMBER),
     /** The farthest a view ray is marched, in metres (30000 by default). Takes a number from 0 to
      *  1000000000. @defaultValue 30000 */
-    densityVolumesMaxTraceDistance: number(
-      'densityVolumesMaxTraceDistance',
-      30000,
-      [0, 1e9],
-    ),
+    densityVolumesMaxTraceDistance: number('densityVolumesMaxTraceDistance', 30000, [0, 1e9]),
     /** The farthest a shadow ray is marched, in metres (30000 by default). Takes a number from 0 to
      *  1000000000. @defaultValue 30000 */
     densityVolumesMaxShadowTraceDistance: number(
@@ -204,18 +180,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     densityVolumesFogInscattering: integer('densityVolumesFogInscattering', 2, [0, 2]),
     /** Where the indirect light enters a volume: 0 not at all, 1 in the lighting cache, 2 at each
      *  step (0 by default). Takes a whole number from 0 to 2. @defaultValue 0 */
-    densityVolumesIndirectLightingMode: integer(
-      'densityVolumesIndirectLightingMode',
-      0,
-      [0, 2],
-    ),
+    densityVolumesIndirectLightingMode: integer('densityVolumesIndirectLightingMode', 0, [0, 2]),
     /** The factor on the indirect light of the density volumes, 0 or more (0 by default:
      *  none). Takes a number from 0 to 1000000. @defaultValue 0 */
-    densityVolumesIndirectLighting: number(
-      'densityVolumesIndirectLighting',
-      0,
-      [0, 1e6],
-    ),
+    densityVolumesIndirectLighting: number('densityVolumesIndirectLighting', 0, [0, 1e6]),
     /** The scalability of the density volumes: 0 low, 1 high, 2 higher, 3 cinematic (3 by
      *  default). Takes a whole number from 0 to 3. @defaultValue 3 */
     densityVolumesScalability: integer('densityVolumesScalability', 3, [0, 3]),
@@ -268,19 +236,11 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** The level of the baked textures the march reads (0 by default); the baked textures keep the
      *  levels down to it, each filtered from the one above. Takes a whole number from 0 to 10.
      *  @defaultValue 0 */
-    densityVolumesPreshadingMipLevel: integer(
-      'densityVolumesPreshadingMipLevel',
-      0,
-      [0, 10],
-    ),
+    densityVolumesPreshadingMipLevel: integer('densityVolumesPreshadingMipLevel', 0, [0, 10]),
     /** What the baked textures keep of each texel, a whole number from 0 to 3: 0 the red channel
      *  alone, 1, 2 or 3 the three colour channels (2 by default). Takes a whole number from 0 to 3.
      *  @defaultValue 2 */
-    densityVolumesPreshadingPixelFormat: integer(
-      'densityVolumesPreshadingPixelFormat',
-      2,
-      [0, 3],
-    ),
+    densityVolumesPreshadingPixelFormat: integer('densityVolumesPreshadingPixelFormat', 2, [0, 3]),
     /** The resolution of the baked textures: 0 the volume's, 1 the volume's over the continuous
      *  level of detail's factor, 2 the lighting cache's (1 by default). Takes a whole number from 0
      *  to 2. @defaultValue 1 */
@@ -295,27 +255,15 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** Where above 0, the resolution along the first axis the baked textures, the lighting cache
      *  and the occlusion take in place of the volume's (0 by default: the volume's own). Takes a
      *  whole number from 0 to 1024. @defaultValue 0 */
-    densityVolumesVolumeResolutionX: integer(
-      'densityVolumesVolumeResolutionX',
-      0,
-      [0, 1024],
-    ),
+    densityVolumesVolumeResolutionX: integer('densityVolumesVolumeResolutionX', 0, [0, 1024]),
     /** Where above 0, the resolution along the second axis the baked textures, the lighting cache
      *  and the occlusion take in place of the volume's (0 by default: the volume's own). Takes a
      *  whole number from 0 to 1024. @defaultValue 0 */
-    densityVolumesVolumeResolutionY: integer(
-      'densityVolumesVolumeResolutionY',
-      0,
-      [0, 1024],
-    ),
+    densityVolumesVolumeResolutionY: integer('densityVolumesVolumeResolutionY', 0, [0, 1024]),
     /** Where above 0, the resolution along the third axis the baked textures, the lighting cache
      *  and the occlusion take in place of the volume's (0 by default: the volume's own). Takes a
      *  whole number from 0 to 1024. @defaultValue 0 */
-    densityVolumesVolumeResolutionZ: integer(
-      'densityVolumesVolumeResolutionZ',
-      0,
-      [0, 1024],
-    ),
+    densityVolumesVolumeResolutionZ: integer('densityVolumesVolumeResolutionZ', 0, [0, 1024]),
     /** Whether the directional light lights the density volumes; true by default.
      *  @defaultValue true */
     densityVolumesLightDirectional: flag('densityVolumesLightDirectional', true),
@@ -378,11 +326,7 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     densityVolumesOrthoGrid: flag('densityVolumesOrthoGrid', true),
     /** The ortho grid's voxels are this many pixels wide on the screen (4 by default). Takes a
      *  number from 0.1 to 1000000. @defaultValue 4 */
-    densityVolumesOrthoGridShadingRate: number(
-      'densityVolumesOrthoGridShadingRate',
-      4,
-      [0.1, 1e6],
-    ),
+    densityVolumesOrthoGridShadingRate: number('densityVolumesOrthoGridShadingRate', 4, [0.1, 1e6]),
     /** The voxels along a side of one cell of the grids' bottom level, 1 to 4 (4 by default). Takes
      *  a whole number from 1 to 4. @defaultValue 4 */
     densityVolumesBottomLevelGridResolution: integer(
@@ -416,10 +360,7 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether the frustum grid's far plane stops where its voxels would be smaller than the
      *  smallest voxel the ortho grid takes over from; true by default. @defaultValue true */
-    densityVolumesFarPlaneAutoTransition: flag(
-      'densityVolumesFarPlaneAutoTransition',
-      true,
-    ),
+    densityVolumesFarPlaneAutoTransition: flag('densityVolumesFarPlaneAutoTransition', true),
     /** Whether a bitmask of the occupied top-level cells speeds up the walk through the grid; false
      *  by default. @defaultValue false */
     densityVolumesTopLevelBitmask: flag('densityVolumesTopLevelBitmask', false),
@@ -441,16 +382,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether the sparse voxels are culled per screen tile; false by default. @defaultValue
      *  false */
-    densityVolumesSparseVoxelPerTileCulling: flag(
-      'densityVolumesSparseVoxelPerTileCulling',
-      false,
-    ),
+    densityVolumesSparseVoxelPerTileCulling: flag('densityVolumesSparseVoxelPerTileCulling', false),
     /** Whether neighbouring sparse voxels are merged into one of the next coarser mip while all
      *  eight are filled; false by default. @defaultValue false */
-    densityVolumesSparseVoxelRefinement: flag(
-      'densityVolumesSparseVoxelRefinement',
-      false,
-    ),
+    densityVolumesSparseVoxelRefinement: flag('densityVolumesSparseVoxelRefinement', false),
     /** The camera's volumetric shadow map is this many times smaller than the view (2 by default).
      *  Takes a whole number from 1 to 16. @defaultValue 2 */
     densityVolumesShadowsCameraDownsampleFactor: integer(
@@ -460,11 +395,7 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** The most samples a texel of the volumetric shadow map keeps along its ray (8 by default).
      *  Takes a whole number from 1 to 64. @defaultValue 8 */
-    densityVolumesShadowsMaxSampleCount: integer(
-      'densityVolumesShadowsMaxSampleCount',
-      8,
-      [1, 64],
-    ),
+    densityVolumesShadowsMaxSampleCount: integer('densityVolumesShadowsMaxSampleCount', 8, [1, 64]),
     /** The absolute error under which the compression of the volumetric shadow map drops a sample
      *  (0 by default). Takes a number from 0 to 1000000. @defaultValue 0 */
     densityVolumesShadowsAbsoluteErrorThreshold: number(
@@ -487,18 +418,10 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** A number the volumetric shadow map's kernels read to try a variant, 0 for none (0 by
      *  default). Takes a whole number from 0 to 1024. @defaultValue 0 */
-    densityVolumesShadowsDebugTweak: integer(
-      'densityVolumesShadowsDebugTweak',
-      0,
-      [0, 1024],
-    ),
+    densityVolumesShadowsDebugTweak: integer('densityVolumesShadowsDebugTweak', 0, [0, 1024]),
     /** The shading rate, in pixels, of the grids built for the shadows inside the view (1 by
      *  default). Takes a number from 0.1 to 1000000. @defaultValue 1 */
-    densityVolumesShadowsShadingRate: number(
-      'densityVolumesShadowsShadingRate',
-      1,
-      [0.1, 1e6],
-    ),
+    densityVolumesShadowsShadingRate: number('densityVolumesShadowsShadingRate', 1, [0.1, 1e6]),
     /** The shading rate, in pixels, of the grids built for the shadows outside the view (2 by
      *  default). Takes a number from 0.1 to 1000000. @defaultValue 2 */
     densityVolumesShadowsOutOfFrustumShadingRate: number(
@@ -538,10 +461,7 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether the directional light casts a volumetric shadow from the density volumes; true
      *  by default. @defaultValue true */
-    densityVolumesShadowsLightDirectional: flag(
-      'densityVolumesShadowsLightDirectional',
-      true,
-    ),
+    densityVolumesShadowsLightDirectional: flag('densityVolumesShadowsLightDirectional', true),
     /** Whether the point lights cast a volumetric shadow from the density volumes; true by
      *  default. @defaultValue true */
     densityVolumesShadowsLightPoint: flag('densityVolumesShadowsLightPoint', true),
@@ -568,14 +488,12 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     densityVolumesHardwareRayTracing: gatedFlag(
       'densityVolumesHardwareRayTracing',
       false,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
   }))()
 /** The density volume setting `field` of a runtime's context (`contextReader`): its default
  *  where the context holds none. */
-export const readDensityVolumeSetting = /* @__PURE__ */ contextReader(
-  DENSITY_VOLUME_RULES,
-)
+export const readDensityVolumeSetting = /* @__PURE__ */ contextReader(DENSITY_VOLUME_RULES)
 /** The field of one setting of the density volumes. */
 export type DensityVolumeField = keyof typeof DENSITY_VOLUME_RULES
 /** The density volume settings as a host writes them, by their fields. */

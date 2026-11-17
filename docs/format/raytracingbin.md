@@ -80,7 +80,7 @@ Flags (word 2):
 | 7 (`128`) | `RAY_TRACING_FLAG_ATTRIBUTES` | triangle corners carry attributes |
 | 8-10 | `RAY_TRACING_FLAG_MASK_SET` | texture set (1 to 7) its alpha mask is read at, coordinates in the cutout's table; zero for the first |
 | 4 (`16`) | `RAY_TRACING_FLAG_ACTOR` | HLOD actor's record, over its material's flags (bits 0 to 2, 7 to 11); word 14 the cell, word 1 the material rank |
-| 11 (`2048`) | `RAY_TRACING_FLAG_SKY` | sky material: left out of rays through the scene's triangles unless the project includes the sky (`rayTracingExcludeSky`) or the ray is a path tracer's camera ray |
+| 11 (`2048`) | `RAY_TRACING_FLAG_SKY` | sky material: left out of rays through the scene's triangles unless the project includes the sky (`atlasTraceSkipSky`) or the ray is a path tracer's camera ray |
 
 A primitive whose cut holds no triangle has no record; a skinned or morphed one has one, at rest pose.
 

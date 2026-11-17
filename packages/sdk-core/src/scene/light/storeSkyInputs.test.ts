@@ -164,7 +164,7 @@ test('the sun’s slice, its function and the view’s settings folded into its 
     ASKED,
     'contacts',
   )
-  const ranges = { ...NO_LIGHT_RANGE_VIEW, lightMaxDrawDistanceScale: 2 }
+  const ranges = { ...NO_LIGHT_RANGE_VIEW, lightCutoffDistanceScale: 2 }
   assert.deepEqual(
     moved(store, () => store.setRangeView(ranges)),
     DRAWN,

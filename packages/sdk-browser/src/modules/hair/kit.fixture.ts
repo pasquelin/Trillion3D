@@ -44,16 +44,16 @@ export { hairUnitByte, unpackHairDepth, unpackHairPoint } from './materialMath.f
 export { MATERIAL_WGSL, SAMPLE_COVERAGE_WGSL } from './materialWgsl.ts'
 export { MSAA_FILL_WGSL, MSAA_WGSL, msaaResolveWgsl } from './msaaWgsl.ts'
 export { clearWgsl, rasterWgsl } from './rasterWgsl.ts'
-export { RENDER_CURVE_BINNING_WGSL } from './renderCurve/binningWgsl.ts'
-export { RENDER_CURVE_COMPACTION_WGSL } from './renderCurve/compactionWgsl.ts'
+export { RENDER_CURVE_BINNING_WGSL } from './curveDrawing/binningWgsl.ts'
+export { RENDER_CURVE_COMPACTION_WGSL } from './curveDrawing/compactionWgsl.ts'
 export {
   RENDER_CURVE_CLUSTER_CULL_WGSL,
   RENDER_CURVE_INSTANCE_CULL_WGSL,
-} from './renderCurve/cullWgsl.ts'
-export { RENDER_CURVE_HZB_WGSL } from './renderCurve/hzbWgsl.ts'
-export { RENDER_CURVE_INDIRECT_ARGS_WGSL } from './renderCurve/indirectArgsWgsl.ts'
-export { RENDER_CURVE_COMPOSE_WGSL, RENDER_CURVE_RASTER_WGSL } from './renderCurve/rasterWgsl.ts'
-export { RENDER_CURVE_SCENE_TILE_DEPTH_WGSL } from './renderCurve/sceneTileDepthWgsl.ts'
+} from './curveDrawing/cullWgsl.ts'
+export { RENDER_CURVE_HZB_WGSL } from './curveDrawing/hzbWgsl.ts'
+export { RENDER_CURVE_INDIRECT_ARGS_WGSL } from './curveDrawing/indirectArgsWgsl.ts'
+export { RENDER_CURVE_COMPOSE_WGSL, RENDER_CURVE_RASTER_WGSL } from './curveDrawing/rasterWgsl.ts'
+export { RENDER_CURVE_SCENE_TILE_DEPTH_WGSL } from './curveDrawing/sceneTileDepthWgsl.ts'
 export { createHairScene, encodeHairScene, pixelSizeAtDepth1, planHairView } from './scene.ts'
 export { hairSkyAoWgsl } from './skyAoWgsl.ts'
 export { hairStaticLightWgsl } from './staticLightWgsl.ts'

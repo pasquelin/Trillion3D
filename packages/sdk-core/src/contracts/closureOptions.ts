@@ -13,10 +13,10 @@ export const CLOSURES_MAX = 8
  * THE CLOSURES OF A PIXEL, the project's settings for materials built from several closures (a closure tree: `MaterialGraph.slab`,
  * `horizontalMix`, `verticalLayer`, `addClosures`, `weightClosure`, `closures`; a surface without a tree is one closure):
  *
- * - `closuresPerPixel`, 4 — the most closures a material keeps (1 to 8): a material whose tree flattens to more is simplified, the deepest
+ * - `surfaceLayersPerPixel`, 4 — the most closures a material keeps (1 to 8): a material whose tree flattens to more is simplified, the deepest
  *   operators first, each blended into one closure, until it fits;
- * - `closureCountFromMaterial`, on — a view keeps as many closures a pixel as the most any material in view has (up to `closuresPerPixel`);
- *   off, every view keeps `closuresPerPixel`;
+ * - `closureCountFromMaterial`, on — a view keeps as many closures a pixel as the most any material in view has (up to `surfaceLayersPerPixel`);
+ *   off, every view keeps `surfaceLayersPerPixel`;
  * - `stochasticClosureLighting`, off — how the sampled lighting (`sampledLights`) lights a pixel of several closures: off, it lights every closure and sums
  *   them by their weight; on, it picks ONE closure at random for each pixel, each equally likely, lights that one and divides its light by the chance of the
  *   pick, the denoiser averaging the picks over the frames (cheaper, noisier).
@@ -27,9 +27,9 @@ export const CLOSURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The most closures a material keeps per pixel, from 1 to 8 (4 by default). Takes a whole
      *  number from 1 to 8. @defaultValue 4 */
-    closuresPerPixel: integer('closuresPerPixel', 4, [1, CLOSURES_MAX]),
+    surfaceLayersPerPixel: integer('surfaceLayersPerPixel', 4, [1, CLOSURES_MAX]),
     /** Whether a view keeps as many closures a pixel as the most any material in view has, up to
-     *  closuresPerPixel (true by default); false, every view keeps closuresPerPixel. @defaultValue
+     *  surfaceLayersPerPixel (true by default); false, every view keeps surfaceLayersPerPixel. @defaultValue
      *  true */
     closureCountFromMaterial: flag('closureCountFromMaterial', true),
     /** How the sampled lighting lights a pixel of several closures (false by default): false, every

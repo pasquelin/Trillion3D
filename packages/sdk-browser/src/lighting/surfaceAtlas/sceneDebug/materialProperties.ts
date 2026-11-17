@@ -17,7 +17,7 @@ import {
 } from './materialPropertiesText.ts'
 
 /**
- * THE MATERIAL OF THE PIXEL UNDER THE CURSOR printed over the image (`material-properties`). One thread reads the pixel the cursor (`debugCursorX`, `debugCursorY`; the middle of the
+ * THE MATERIAL OF THE PIXEL UNDER THE CURSOR printed over the image (`material-properties`). One thread reads the pixel the cursor (`debugPixelX`, `debugPixelY`; the middle of the
  * image where none is set) falls on in the surfaces the lighting reads — the base colour and metalness, the normal and roughness, the emission and occlusion, the flags — and the physical
  * lobes' texel (anisotropy, clear coat, cloth), and writes what it found to a small buffer. The buffer is read back a few images late and written as text (`materialPropertiesLines`).
  */

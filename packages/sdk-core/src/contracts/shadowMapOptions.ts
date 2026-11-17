@@ -364,7 +364,7 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  its shadows cached in the static layer, as a still object (false, the default: it arrives in
      *  the dynamic layer, as an often-moving object does, unless its shadowCacheInvalidation is
      *  'static'). @defaultValue false */
-    shadowCacheWpoPrimitives: flag('shadowCacheWpoPrimitives', false),
+    shadowCacheMovedVertexPrimitives: flag('shadowCacheMovedVertexPrimitives', false),
     /** Which local lights draw their pages again each frame, uncached (0, the default): 0 none, 1
      *  those that are not distant, 2 all of them, the distant ones too. Takes a whole number from 0
      *  to 2. @defaultValue 0 */
@@ -494,7 +494,10 @@ const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
      *  clipmap level at the receiver's distance, which hides aliasing from too little resolution;
      *  too high leaks light near occluders; 0 shows the texels. Takes a finite number of at least
      *  0. @defaultValue 2 */
-    shadowMarchTexelDitherScaleDirectional: nonNegative('shadowMarchTexelDitherScaleDirectional', 2),
+    shadowMarchTexelDitherScaleDirectional: nonNegative(
+      'shadowMarchTexelDitherScaleDirectional',
+      2,
+    ),
     /** The largest receiver-plane depth slope bias (50, the default) of a ray of a point, spot or
      *  rectangle light: low values show artifacts where the shadow resolution is short, high ones
      *  worsen light leaks near occluders and sparkles in shadow. Takes a finite number of at least
@@ -602,45 +605,45 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     shadowVirtualEnable: atOpen(flag('shadowVirtualEnable', true), 'the translucent surfaces'),
     /** The most cascades a sun's classic shadow is drawn in (10, the default, from 0 to 10; 0 gives
      *  a sun no classic shadow). Takes a whole number from 0 to 10. @defaultValue 10 */
-    shadowCsmMaxCascades: integer('shadowCsmMaxCascades', 10, [0, 10]),
+    shadowCascadeLimit: integer('shadowCascadeLimit', 10, [0, 10]),
     /** The scale of the fade between a sun's cascades (1, the default, from 0 to 2; 0, none). Takes
      *  a number from 0 to 2. @defaultValue 1 */
-    shadowCsmTransitionScale: number('shadowCsmTransitionScale', 1, [0, 2]),
+    shadowCascadeBlendScale: number('shadowCascadeBlendScale', 1, [0, 2]),
     /** The most texels a side a sun's cascade is drawn in (2048, the default). Takes a whole number
      *  from 1 to 8192. @defaultValue 2048 */
-    shadowMaxCsmResolution: integer('shadowMaxCsmResolution', 2048, [1, 8192]),
+    shadowCascadeMaxResolution: integer('shadowCascadeMaxResolution', 2048, [1, 8192]),
     /** The constant depth bias of a sun's cascades, in the depth units of the shadow maps (10, the
      *  default). Takes a finite number of at least 0. @defaultValue 10 */
-    shadowCsmDepthBias: nonNegative('shadowCsmDepthBias', 10),
+    shadowCascadeDepthBias: nonNegative('shadowCascadeDepthBias', 10),
     /** The slope-scaled depth bias of a sun's cascades (3, the default). Takes a finite number of
      *  at least 0. @defaultValue 3 */
-    shadowCsmSlopeScaleDepthBias: nonNegative('shadowCsmSlopeScaleDepthBias', 3),
+    shadowCascadeSlopeBias: nonNegative('shadowCascadeSlopeBias', 3),
     /** The receiver bias of a sun's cascades, from 0 to 1 (0.9, the default). Takes a number from 0
      *  to 1. @defaultValue 0.9 */
-    shadowCsmReceiverBias: number('shadowCsmReceiverBias', 0.9, [0, 1]),
+    shadowCascadeReceiverBias: number('shadowCascadeReceiverBias', 0.9, [0, 1]),
     /** The scale of the penumbra at the splits of a sun's cascades (0.5, the default). Takes a
      *  finite number of at least 0. @defaultValue 0.5 */
-    shadowCsmSplitPenumbraScale: nonNegative('shadowCsmSplitPenumbraScale', 0.5),
+    shadowCascadeSplitSoftness: nonNegative('shadowCascadeSplitSoftness', 0.5),
     /** How sharply a classic shadow fades in from its caster (60, the default): a larger value
      *  makes a smaller fade region and more self-shadowing. Takes a finite number of at least 0.
      *  @defaultValue 60 */
-    shadowTransitionScale: nonNegative('shadowTransitionScale', 60),
+    shadowBlendScale: nonNegative('shadowBlendScale', 60),
     /** The depth bias of a point light's classic shadow (0.02, the default). Takes a finite number
      *  of at least 0. @defaultValue 0.02 */
-    shadowPointLightDepthBias: nonNegative('shadowPointLightDepthBias', 0.02),
+    shadowPointDepthOffset: nonNegative('shadowPointDepthOffset', 0.02),
     /** The slope-scaled depth bias of a point light's classic shadow (3, the default). Takes a
      *  finite number of at least 0. @defaultValue 3 */
-    shadowPointLightSlopeScaleDepthBias: nonNegative('shadowPointLightSlopeScaleDepthBias', 3),
+    shadowPointSlopeOffset: nonNegative('shadowPointSlopeOffset', 3),
     /** The depth bias of a spot light's classic shadow (3, the default). Takes a finite number of
      *  at least 0. @defaultValue 3 */
-    shadowSpotLightDepthBias: nonNegative('shadowSpotLightDepthBias', 3),
+    shadowSpotDepthOffset: nonNegative('shadowSpotDepthOffset', 3),
     /** The slope-scaled depth bias of a spot light's classic shadow (3, the default). Takes a
      *  finite number of at least 0. @defaultValue 3 */
     shadowSpotLightSlopeScaleDepthBias: nonNegative('shadowSpotLightSlopeScaleDepthBias', 3),
     /** The most the slope of a surface to the light adds to the depth bias of a classic shadow, as
      *  a number of times its slope bias (1, the default), for every light. Takes a finite number of
      *  at least 0. @defaultValue 1 */
-    shadowMaxSlopeScaleDepthBias: nonNegative('shadowMaxSlopeScaleDepthBias', 1),
+    shadowSlopeBiasCap: nonNegative('shadowSlopeBiasCap', 1),
     /** The index (0 for the first, -1 the default: off) of the sun's shadow clipmap whose
      *  statistics are written over the image: for each level the rect of pages it has allocated,
      *  its width, height and area, and the total area. Takes a whole number from -1 to 2147483647.
@@ -675,17 +678,13 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  cascade that slides with the view reuses the pages it still covers (false, the default: a
      *  still sun's cascades are kept as drawn, and drawn again whole on an image that moves what
      *  they show). @defaultValue false */
-    shadowCsmCaching: flag('shadowCsmCaching', false),
-    /** With shadowCsmCaching on, the share (0 to 1, 0.75 the default) of a cascade's cached area
+    shadowCascadeCaching: flag('shadowCascadeCaching', false),
+    /** With shadowCascadeCaching on, the share (0 to 1, 0.75 the default) of a cascade's cached area
      *  that its map must still cover for the cached depths to be reused as they slide with the
      *  view; below it the cascade's cache is drawn again. Takes a number from 0 to 1. @defaultValue
      *  0.75 */
-    shadowCsmScrollingOverlapAreaThrottle: number(
-      'shadowCsmScrollingOverlapAreaThrottle',
-      0.75,
-      [0, 1],
-    ),
-    /** With shadowCsmCaching on, the most static casters (5, the default) that a sliding cascade
+    shadowCascadeScrollOverlapLimit: number('shadowCascadeScrollOverlapLimit', 0.75, [0, 1]),
+    /** With shadowCascadeCaching on, the most static casters (5, the default) that a sliding cascade
      *  may have to draw again, in the strip it newly covers, before its cache is drawn again whole.
      *  Takes a whole number from 0 to 2147483647. @defaultValue 5 */
     shadowMaxCsmScrollingStaticSubjects: integer('shadowMaxCsmScrollingStaticSubjects', 5, [
@@ -718,12 +717,12 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  keep their static depths (true, the default); false leaves them out of those lights'
      *  shadows. @defaultValue true */
     shadowCachedCastFromMovable: flag('shadowCachedCastFromMovable', true),
-    /** The same as shadowTransitionScale for a spot light (60, the default). Takes a finite number
+    /** The same as shadowBlendScale for a spot light (60, the default). Takes a finite number
      *  of at least 0. @defaultValue 60 */
-    shadowSpotLightTransitionScale: nonNegative('shadowSpotLightTransitionScale', 60),
+    shadowSpotBlendScale: nonNegative('shadowSpotBlendScale', 60),
     /** The receiver bias of a spot light's classic shadow, from 0 to 1 (0.5, the default). Takes a
      *  number from 0 to 1. @defaultValue 0.5 */
-    shadowSpotLightReceiverBias: number('shadowSpotLightReceiverBias', 0.5, [0, 1]),
+    shadowSpotReceiverOffset: number('shadowSpotReceiverOffset', 0.5, [0, 1]),
     /** Whether point and rectangle lights take a shadow at all (true, the default); off, only spot
      *  and directional lights do. @defaultValue true */
     shadowPointLightShadows: flag('shadowPointLightShadows', true),
@@ -743,13 +742,13 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     /** The resolution, in texels, above which a local light's shadow is whole (64, the default);
      *  below it the shadow fades to nothing at shadowMinResolution, and a light whose fade is 1/256
      *  or less takes no shadow. Takes a whole number of at least 0. @defaultValue 64 */
-    shadowFadeResolution: count('shadowFadeResolution', 64, 0),
+    shadowFadeStartSize: count('shadowFadeStartSize', 64, 0),
     /** The resolution, in texels, at and below which a local light takes no shadow (32, the
      *  default). Takes a whole number of at least 0. @defaultValue 32 */
     shadowMinResolution: count('shadowMinResolution', 32, 0),
-    /** The exponent of the fade between shadowMinResolution and shadowFadeResolution (0.25, the
+    /** The exponent of the fade between shadowMinResolution and shadowFadeStartSize (0.25, the
      *  default): a lower one keeps the shadow whole longer. @defaultValue 0.25 */
-    shadowFadeExponent: number('shadowFadeExponent', 0.25, ANY_NUMBER),
+    shadowFadeCurve: number('shadowFadeCurve', 0.25, ANY_NUMBER),
     /** Whether the fade reads the resolution after the light's own shadowResolutionScale (true, the
      *  default), so that a scale moves the fade out of its range as well; off, the fade reads the
      *  resolution before it. @defaultValue true */
@@ -799,7 +798,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
     /** The factor on every light's own maxDrawDistance (1, the default): a light past its distance
      *  times this is dropped, in a perspective view. Takes a finite number of at least 0.
      *  @defaultValue 1 */
-    lightMaxDrawDistanceScale: nonNegative('lightMaxDrawDistanceScale', 1),
+    lightCutoffDistanceScale: nonNegative('lightCutoffDistanceScale', 1),
     /** Whether the distance lights are judged at for lightMinScreenRadius scales with the view's
      *  horizontal field of view over 90 degrees (true, the default; a narrower view, a zoom, keeps
      *  small lights nearer the eye longer) or is not scaled (false). @defaultValue true */
@@ -873,7 +872,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowAllowScreenOverflowMessages` | true | |
  * | `shadowCache` | true | |
  * | `shadowCacheAllocateViaLru` | true | |
- * | `shadowCacheWpoPrimitives` | false | |
+ * | `shadowCacheMovedVertexPrimitives` | false | |
  * | `shadowForceInvalidateLocal` | 0 | |
  * | `shadowForceFullPageClears` | false | |
  * | `shadowCacheDebugSkipDynamicPageInvalidation` | false | |
@@ -914,42 +913,42 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowDistantLightMode` | 1 | |
  * | `shadowMaxDistantUpdatePerFrame` | 1 | |
  * | `shadowVirtualEnable` | true | |
- * | `shadowCsmMaxCascades` | 10 | |
- * | `shadowCsmTransitionScale` | 1 | |
- * | `shadowMaxCsmResolution` | 2048 | |
- * | `shadowCsmDepthBias` | 10 | |
- * | `shadowCsmSlopeScaleDepthBias` | 3 | |
- * | `shadowCsmReceiverBias` | 0.9 | |
- * | `shadowCsmSplitPenumbraScale` | 0.5 | |
- * | `shadowTransitionScale` | 60 | |
- * | `shadowPointLightDepthBias` | 0.02 | |
- * | `shadowPointLightSlopeScaleDepthBias` | 3 | |
- * | `shadowSpotLightDepthBias` | 3 | |
+ * | `shadowCascadeLimit` | 10 | |
+ * | `shadowCascadeBlendScale` | 1 | |
+ * | `shadowCascadeMaxResolution` | 2048 | |
+ * | `shadowCascadeDepthBias` | 10 | |
+ * | `shadowCascadeSlopeBias` | 3 | |
+ * | `shadowCascadeReceiverBias` | 0.9 | |
+ * | `shadowCascadeSplitSoftness` | 0.5 | |
+ * | `shadowBlendScale` | 60 | |
+ * | `shadowPointDepthOffset` | 0.02 | |
+ * | `shadowPointSlopeOffset` | 3 | |
+ * | `shadowSpotDepthOffset` | 3 | |
  * | `shadowSpotLightSlopeScaleDepthBias` | 3 | |
- * | `shadowMaxSlopeScaleDepthBias` | 1 | |
+ * | `shadowSlopeBiasCap` | 1 | |
  * | `shadowShowClipmapStats` | -1 | |
  * | `shadowShowStats` | `''` | |
  * | `shadowVisualizeLayout` | 0 | |
  * | `shadowVisualizeCachedPagesOnly` | false | |
  * | `shadowVisualizeLightName` | `''` | |
  * | `shadowVisualizeOverdrawScale` | 15 | |
- * | `shadowCsmCaching` | false | |
- * | `shadowCsmScrollingOverlapAreaThrottle` | 0.75 | |
+ * | `shadowCascadeCaching` | false | |
+ * | `shadowCascadeScrollOverlapLimit` | 0.75 | |
  * | `shadowMaxCsmScrollingStaticSubjects` | 5 | |
  * | `shadowCacheWholeScene` | true | |
  * | `shadowMaxPointCacheUpdatesPerFrame` | -1 | |
  * | `shadowMaxSpotCacheUpdatesPerFrame` | -1 | |
  * | `shadowWholeSceneCacheMb` | 150 | |
  * | `shadowCachedCastFromMovable` | true | |
- * | `shadowSpotLightTransitionScale` | 60 | |
- * | `shadowSpotLightReceiverBias` | 0.5 | |
+ * | `shadowSpotBlendScale` | 60 | |
+ * | `shadowSpotReceiverOffset` | 0.5 | |
  * | `shadowPointLightShadows` | true | |
  * | `shadowPointLightCubemaps` | true | |
  * | `shadowResolutionScaleZeroDisables` | true | |
  * | `shadowMaxResolution` | 2048 | 512 1024 1024 4096 |
- * | `shadowFadeResolution` | 64 | |
+ * | `shadowFadeStartSize` | 64 | |
  * | `shadowMinResolution` | 32 | |
- * | `shadowFadeExponent` | 0.25 | |
+ * | `shadowFadeCurve` | 0.25 | |
  * | `shadowFadeUsesResolutionScale` | true | |
  * | `shadowTexelsPerPixelPoint` | 1.27324 | |
  * | `shadowTexelsPerPixelSpot` | 2.54648 | |
@@ -959,7 +958,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowTranslucentLocalLights` | false | |
  * | `translucentRectLights` | false | |
  * | `lightMinScreenRadius` | 0.03 | |
- * | `lightMaxDrawDistanceScale` | 1 | |
+ * | `lightCutoffDistanceScale` | 1 | |
  * | `lightDrawRangeFollowsFieldOfView` | true | |
  *
  * `shadowCoarsePagePixelThresholdStatic` and `shadowCoarsePagePixelThresholdDynamicClusters` are the pixel
@@ -1042,7 +1041,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * that enters or leaves residency, or a colour tile that arrives, invalidates no page, and the pages show what they were
  * drawn with until a placement, a surface or a cell changes them (a node moved, a surface whose alpha moved, a cell that
  * switched between its placements and its HLOD actor).
- * `shadowCacheWpoPrimitives` keeps the shadows of an object whose surfaces wear a world position offset or a
+ * `shadowCacheMovedVertexPrimitives` keeps the shadows of an object whose surfaces wear a world position offset or a
  * displacement in the static layer when it arrives, as any still object; off (the default) it arrives in the dynamic
  * layer, as an often-moving object (`mobility`) does, whatever its `shadowCacheInvalidation` but `'static'`, which
  * keeps it out of the dynamic layer. Turning it makes every object arrive anew; the offset still invalidates its
@@ -1141,7 +1140,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * `shadowPointLightShadows` and `shadowPointLightCubemaps` are on; a light takes one while its
  * resolution — its radius on the screen, times its kind's texels per pixel, times its own
  * `shadowResolutionScale` (held to `shadowMaxResolution` less the map's border) — is past
- * `shadowMinResolution`, fading in up to `shadowFadeResolution` by the exponent `shadowFadeExponent`
+ * `shadowMinResolution`, fading in up to `shadowFadeStartSize` by the exponent `shadowFadeCurve`
  * (`shadowFadeUsesResolutionScale` off, the fade reads the resolution before the light's scale),
  * and a scale of 0 takes none where `shadowResolutionScaleZeroDisables` is on. A light of a pixel
  * footprint small enough that one page holds its map (`shadowDistantLightMode` 1; 2 all of them, 0
@@ -1168,11 +1167,11 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * rectangle: off, it lights it as a point light at its centre and the translucent programs hold none
  * of the rectangle shading.
  *
- * `lightMinScreenRadius`, `lightMaxDrawDistanceScale` and `lightDrawRangeFollowsFieldOfView` decide which point, spot and
+ * `lightMinScreenRadius`, `lightCutoffDistanceScale` and `lightDrawRangeFollowsFieldOfView` decide which point, spot and
  * rectangle lights a perspective view draws, their lighting and their shadow both: a light of bounding radius `W`
  * metres (0 for a light of no range) at the distance `d` is drawn while `min(0.02, lightMinScreenRadius / W) * factor * d < 1`
  * (a light of 1.5 m or less, a light of no range among them, is dropped past 50 m, a larger one past `W / 0.03`) and, if it
- * names a `maxDrawDistance` above 0, while `d < maxDrawDistance * lightMaxDrawDistanceScale`; an orthographic view and a
+ * names a `maxDrawDistance` above 0, while `d < maxDrawDistance * lightCutoffDistanceScale`; an orthographic view and a
  * directional light always draw. The `factor` is the view's horizontal field of view, in degrees, over 90 where
  * `lightDrawRangeFollowsFieldOfView` is on (a narrower view keeps the lights nearer its eye longer than far ones),
  * else 1. 0 for `lightMinScreenRadius` drops no light by its size.

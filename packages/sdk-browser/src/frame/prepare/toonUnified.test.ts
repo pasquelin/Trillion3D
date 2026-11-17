@@ -9,7 +9,7 @@ import { bounceViewOf, toonUnifiedOf } from './contractLight.ts'
 
 function runtime({ setting = true, diagnostic = 'beauty', view = 'lit', ready = false } = {}) {
   return {
-    context: { toonUnifiedDiffuse: setting },
+    context: { toonSingleDiffuse: setting },
     lights: { store: { lightingView: view } },
     gpu: { deferred: { bounceReady: () => ready } },
     run: { diagnostic },

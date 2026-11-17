@@ -529,7 +529,7 @@ export function encodeHoldout(
   particles?.(held)
   // Laid over the lit image at once, or, as the setting says, once the depth of field has drawn
   // (`applyPendingHoldout`) — where the image shows no effect there is none to wait for.
-  const later = readFilmSetting(rt, 'translucencyHoldoutLocation') === 'afterDepthOfField'
+  const later = readFilmSetting(rt, 'translucentHoldoutStage') === 'afterDepthOfField'
   if (later && effectsShown(rt)) targets.holdout!.pending = true
   else applyHoldout(device, encoder, gpu.hdrView, held, gpu.targetSize)
   return encoded

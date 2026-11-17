@@ -6,10 +6,10 @@ import { PT_STATE_WGSL } from './pathWgsl.ts'
 import { PT_VOLUME_LIGHT_WGSL } from './volumeLightWgsl.ts'
 
 /**
- * THE LAMPS' LIGHT OF A VOLUME BY A POINT DRAWN ON THE RAY (`ptVolumeLights(path, hit, camera)`, `pathTracingVolumeMISMode` 1), once the trace of the bounce has found what the ray meets: the stretch of the ray the walk went through (from where it enters the air to
+ * THE LAMPS' LIGHT OF A VOLUME BY A POINT DRAWN ON THE RAY (`ptVolumeLights(path, hit, camera)`, `pathTracingVolumeSampleWeighting` 1), once the trace of the bounce has found what the ray meets: the stretch of the ray the walk went through (from where it enters the air to
  * the surface, the planet or the air's top) is found again from the ray and the hit, the throughput the walk began with is the path's (`PtPath.segment`). Each lamp or rectangle that reaches the stretch (`ptPrepareVolumeLight`) weighs in the choice of one by the light it gives
  * along it times its share of scattering in a volume; the point is drawn with the density that lamp asks, the transmittance of the air (and, where the clouds are traced, the clouds) up to it is taken, and the light is gathered there as at a scattering event: the lamp
- * sampled and weighed against the phase function's own density (`pathTracingMISMode`), the phase function sampled toward the lamp and weighed against the lamp's, the shadow of either kept where the lamp's shadow also shadows a volume. The scattering events the walk
+ * sampled and weighed against the phase function's own density (`pathTracingSampleWeighting`), the phase function sampled toward the lamp and weighed against the lamp's, the shadow of either kept where the lamp's shadow also shadows a volume. The scattering events the walk
  * kept then light by the suns and the sky alone (the finish limits the lights of a medium event to those at infinity).
  */
 export const PT_VOLUME_LIGHTING_WGSL = (clouds: boolean) =>

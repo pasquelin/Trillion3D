@@ -27,7 +27,7 @@ test('the defaults are: off, soft shadows, sky light for standalone reflections 
 test('the setting turns the pass on, a lighting mode forces every hit, the scalability switch forbids both', () => {
   const v = { ...defaults(), reflectionHardwareRayTracingHitShading: true }
   assert.deepEqual([hitShadingOf(v).on, hitShadingOf(v).forced], [true, false])
-  const forced = { ...defaults(), hardwareRayTracingLightingMode: 'hitShading' as const }
+  const forced = { ...defaults(), hardwareTraceShadingMode: 'hitShading' as const }
   assert.deepEqual([hitShadingOf(forced).on, hitShadingOf(forced).forced], [true, true])
   const barred = { ...v, ...forced, hardwareRayTracingHitShadingAllowed: false }
   assert.deepEqual([hitShadingOf(barred).on, hitShadingOf(barred).forced], [false, false])
@@ -52,11 +52,11 @@ test('the refraction events default to none, need the project switch, and size t
 
 test('the view probes and the probe cache light their hits only in the mode that is hit shading, not the reflections-only one, and only where it is allowed', () => {
   assert.equal(hitShadingOf(defaults()).probes, false)
-  const lit = { ...defaults(), hardwareRayTracingLightingMode: 'hitShading' as const }
+  const lit = { ...defaults(), hardwareTraceShadingMode: 'hitShading' as const }
   assert.equal(hitShadingOf(lit).probes, true)
   const reflectionsOnly = {
     ...defaults(),
-    hardwareRayTracingLightingMode: 'hitShadingForReflections' as const,
+    hardwareTraceShadingMode: 'hitShadingForReflections' as const,
   }
   assert.deepEqual(
     [hitShadingOf(reflectionsOnly).forced, hitShadingOf(reflectionsOnly).probes],
@@ -76,6 +76,6 @@ test('the view probes and the probe cache light their hits only in the mode that
 test('the light grid defaults are: 256 cells a side, 128 lights a cell, the automatic axis', () => {
   const { lightGrid } = hitShadingOf(defaults())
   assert.deepEqual(lightGrid, { resolution: 256, maxCount: 128, axis: 3 })
-  assert.equal(hitShadingOf({ ...defaults(), rayTracingLightGridAxis: 2 }).lightGrid.axis, 2)
-  assert.deepEqual(HIT_SHADING_RULES.rayTracingLightGridResolution.range, [1, 2048])
+  assert.equal(hitShadingOf({ ...defaults(), hitLightCellAxis: 2 }).lightGrid.axis, 2)
+  assert.deepEqual(HIT_SHADING_RULES.hitLightCellCount.range, [1, 2048])
 })

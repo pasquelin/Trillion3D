@@ -6,7 +6,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
  *  being the setting's default (clamped 1 to the format's most). */
 export const clampClosureLimit = (value: number | undefined) =>
   clamp(
-    Number.isFinite(value) ? Math.trunc(value!) : CLOSURE_RULES.closuresPerPixel.default,
+    Number.isFinite(value) ? Math.trunc(value!) : CLOSURE_RULES.surfaceLayersPerPixel.default,
     1,
     MAX_CLOSURES,
   )

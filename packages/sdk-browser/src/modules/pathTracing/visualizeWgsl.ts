@@ -28,7 +28,7 @@ export const visualizeWords = (view: string, maxCount: number, distance: number)
 }
 
 /**
- * THE VIEWS OF THE PAYLOAD (`ptShowHit(path, bounce, index)`, `pathTracingVisualize`): in place of the lighting of the first bounce, the pixel takes the colour of a field of what its ray found (the surface that `ptHitSurface` gives, taken as its material gives it, and,
+ * THE VIEWS OF THE PAYLOAD (`ptShowHit(path, bounce, index)`, `pathTracingDebugView`): in place of the lighting of the first bounce, the pixel takes the colour of a field of what its ray found (the surface that `ptHitSurface` gives, taken as its material gives it, and,
  * where a class shades it, the material the shade of the hits wrote), held to one sample. A ray that meets nothing leaves the pixel black; a field that is a vector is drawn as `0.5 + 0.5 · v` (normals, the tangent) or as it is (colours, the roughness, the index
  * of refraction); a count is the ramp from blue to red up to `visualizeMax` and pink past it; the position is a hue by the hash of its 10 cm cell; the shading model a colour by its kind; the instance, triangle and cluster a colour by their hash, and the light groups a
  * colour by their mask (these two kept by the trace, `PT_CAPTURED_VIEW`). Where the material has no such field (the anisotropy, the profile and the radius of a subsurface scattering), the view shows the value a material without it has.

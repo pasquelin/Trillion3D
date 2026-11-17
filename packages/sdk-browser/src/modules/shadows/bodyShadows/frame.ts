@@ -257,7 +257,10 @@ const NO_ATTACHMENTS: readonly GPURenderPassColorAttachment[] = []
 export function letGoCapsulePass() {
   pass.device = pass.encoder = pass.view = pass.key = undefined as never
   pass.image = pass.sources = pass.data = pass.settings = undefined as never
-  cameraWords.viewToWorld = cameraWords.preViewTranslation = cameraWords.scissor = undefined as never
+  cameraWords.viewToWorld =
+    cameraWords.preViewTranslation =
+    cameraWords.scissor =
+      undefined as never
   cameraWords.light = undefined
   upsampleWords.scissor = upsampleWords.viewport = upsampleWords.extent = undefined as never
   upsampleWords.grid = undefined as never
@@ -365,7 +368,11 @@ function directionsGroup({ device, view, slot, at }: Pass, layout: GPUBindGroupL
     entries: [
       {
         binding: L.params,
-        resource: windowOf(view.directionParams, at.directionParams, LIGHT_DIRECTION_PARAM_FLOATS * 4),
+        resource: windowOf(
+          view.directionParams,
+          at.directionParams,
+          LIGHT_DIRECTION_PARAM_FLOATS * 4,
+        ),
       },
       { binding: L.input, resource: windowOf(view.lights, at.lights, view.window.lights) },
       {
@@ -377,7 +384,12 @@ function directionsGroup({ device, view, slot, at }: Pass, layout: GPUBindGroupL
 }
 
 /** The group of the sky light's harmonics `sky`, kept while they are the same. */
-function skyGroup(view: CapsuleView, device: GPUDevice, layout: GPUBindGroupLayout, sky: SkyLightReadSet) {
+function skyGroup(
+  view: CapsuleView,
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  sky: SkyLightReadSet,
+) {
   const held = view.groups.sky
   held.used = true
   asked[0] = sky.harmonics
@@ -798,8 +810,15 @@ export function encodeCapsuleDirectShadows(
   if (!stage) return false
   state.slot++
   upload(pass)
-  runCamera(pass, scissor, light, settings.capsuleMaxDirectOcclusionDistance, downsample, tiles)
-  dispatchShadow(pass, stage, shadowGroup(pass, program.layouts[0], false, undefined), undefined, tiles, true)
+  runCamera(pass, scissor, light, settings.bodyMaxDirectOcclusionDistance, downsample, tiles)
+  dispatchShadow(
+    pass,
+    stage,
+    shadowGroup(pass, program.layouts[0], false, undefined),
+    undefined,
+    tiles,
+    true,
+  )
   if (isSunOutput(output)) compose(pass, programs, output, tiles, scissor)
   else upsample(pass, programs, output, tiles, scissor, viewOf(image), true)
   return true
@@ -824,7 +843,7 @@ function traceIndirect(
     pass,
     scissor,
     undefined,
-    pass.settings.capsuleMaxIndirectOcclusionDistance,
+    pass.settings.bodyMaxIndirectOcclusionDistance,
     downsample,
     tiles,
   )

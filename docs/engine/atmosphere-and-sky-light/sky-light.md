@@ -28,7 +28,7 @@ override is off.
   scattering.
 
 **Real-time capture.** Read from the first frame the cube is drawn whole in; until then no sky light,
-bounce waits. One capture per frame, from the main view's air and clouds. Faces written × capture pre-exposure (`cachedLightingPreExposure`,
+bounce waits. One capture per frame, from the main view's air and clouds. Faces written × capture pre-exposure (`storedLightExposure`,
 [Pre-exposure](../exposure-and-the-display-curve.md#exposure-and-the-display-curve)); light colour
 holds its inverse. Capture sky is held to 32256 per channel after pre-exposure (not clouds, lower
 hemisphere). Sky marched from the light's height (>= 5 m). No sun disk. Cube side = `cubemapResolution` (power of two), or quality's

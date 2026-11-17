@@ -22,23 +22,23 @@ export const airParameterBytes = (side: number) => airSlicesOf(side).slices * PT
 
 /** The settings the traced atmosphere reads. */
 export interface PathTracingAirSettings {
-  readonly pathTracingEnableReferenceAtmosphere: number
-  readonly pathTracingAtmosphereOpticalDepthLUTResolution: number
-  readonly pathTracingAtmosphereOpticalDepthLUTNumSamples: number
-  readonly pathTracingEnableAtmosphereGround: boolean
-  readonly pathTracingUseAnalyticTransmittance: boolean
-  readonly pathTracingMaxRaymarchSteps: number
-  readonly pathTracingVolumeMISMode: number
-  readonly pathTracingVisualize: string
+  readonly pathTracingExactSky: number
+  readonly pathTracingSkyDepthTableSize: number
+  readonly pathTracingSkyDepthTableSamples: number
+  readonly pathTracingSkyGround: boolean
+  readonly pathTracingClosedFormTransmittance: boolean
+  readonly pathTracingMarchStepLimit: number
+  readonly pathTracingVolumeSampleWeighting: number
+  readonly pathTracingDebugView: string
 }
 
 /** Whether the scene's air is held by the tracer: the setting (-1 follows the view's post process setting, which is off where it sets none) and the scene's atmosphere being on (the first float of its block). Its table stays built while a view of the payload suspends the trace. */
 export const airHeld = (settings: PathTracingAirSettings, packed: Float32Array) =>
-  settings.pathTracingEnableReferenceAtmosphere === 1 && packed[ATMOSPHERE_SLOT.planet * 4] === 1
+  settings.pathTracingExactSky === 1 && packed[ATMOSPHERE_SLOT.planet * 4] === 1
 
 /** Whether the paths trace the air: it is held and no view of the payload is being drawn (it traces no volume, and so no cloud). */
 export const airTraced = (settings: PathTracingAirSettings, packed: Float32Array) =>
-  airHeld(settings, packed) && settings.pathTracingVisualize === 'none'
+  airHeld(settings, packed) && settings.pathTracingDebugView === 'none'
 
 /**
  * The traced atmosphere's uniform (`PtAtmo`): the atmosphere's block, then the flags, the most steps of a ray in a volume and the table's side. Written at each image; the table is made again, in slices of rows,
@@ -56,20 +56,20 @@ export function encodeAir(
   const on = airTraced(settings, packed)
   // The table was made with the tracer's resources, at the side the settings asked while the air is held (one texel when it is not).
   const side = gpu.airDepth.width
-  const samples = settings.pathTracingAtmosphereOpticalDepthLUTNumSamples
+  const samples = settings.pathTracingSkyDepthTableSamples
   const flags =
     (on ? PT_AIR_FLAG.enabled : 0) |
-    (settings.pathTracingUseAnalyticTransmittance ? PT_AIR_FLAG.analytic : 0) |
-    (settings.pathTracingEnableAtmosphereGround ? PT_AIR_FLAG.ground : 0) |
-    (settings.pathTracingVolumeMISMode !== 0 ? PT_AIR_FLAG.volumeLights : 0)
+    (settings.pathTracingClosedFormTransmittance ? PT_AIR_FLAG.analytic : 0) |
+    (settings.pathTracingSkyGround ? PT_AIR_FLAG.ground : 0) |
+    (settings.pathTracingVolumeSampleWeighting !== 0 ? PT_AIR_FLAG.volumeLights : 0)
   // The uniform is written when what it holds changed: the air (its version), the flags, the steps, the table's side.
-  const uniformKey = `${version}|${flags}|${settings.pathTracingMaxRaymarchSteps}|${side}`
+  const uniformKey = `${version}|${flags}|${settings.pathTracingMarchStepLimit}|${side}`
   if (gpu.airUniformKey !== uniformKey) {
     const uniform = new ArrayBuffer(packed.byteLength + 16)
     new Float32Array(uniform).set(packed)
     new Uint32Array(uniform, packed.byteLength).set([
       flags,
-      settings.pathTracingMaxRaymarchSteps,
+      settings.pathTracingMarchStepLimit,
       side,
       0,
     ])

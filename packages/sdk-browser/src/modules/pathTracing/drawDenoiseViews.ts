@@ -5,8 +5,8 @@ import type { PathTracingSettings } from './framePlan.ts'
 
 /**
  * THE DENOISER'S VIEWS drawn over the lit image `target` after the display (a full-screen triangle each, loaded and replaced): the motion the temporal stage found
- * (`pathTracingTemporalDenoiserVisualizeMotionVector`: a colour wheel by direction and length, arrows on a grid, the wheel's key in the corner) and the history warped by it
- * (`pathTracingTemporalDenoiserVisualizeWarp`). In the wiper mode they cover the left of the view, where the display does not draw.
+ * (`pathTracingHistoryDenoiseMotionView`: a colour wheel by direction and length, arrows on a grid, the wheel's key in the corner) and the history warped by it
+ * (`pathTracingHistoryDenoiseVisualizeWarp`). In the wiper mode they cover the left of the view, where the display does not draw.
  */
 export function drawDenoiseViews(
   device: GPUDevice,
@@ -18,8 +18,8 @@ export function drawDenoiseViews(
   exposure: number,
   target: GPUTextureView,
 ) {
-  const motion = settings.pathTracingTemporalDenoiserVisualizeMotionVector
-  const warp = settings.pathTracingTemporalDenoiserVisualizeWarp !== 0
+  const motion = settings.pathTracingHistoryDenoiseMotionView
+  const warp = settings.pathTracingHistoryDenoiseVisualizeWarp !== 0
   if (!motion && !warp) return
   const width = dgpu.size[0],
     height = dgpu.size[1]
@@ -28,7 +28,7 @@ export function drawDenoiseViews(
   VIEW_BLOCK[4] = exposure
   device.queue.writeBuffer(dgpu.view, 0, VIEW_BLOCK)
   const group = viewGroup(device, pipelines, dgpu, views)
-  const wiper = settings.pathTracingWiperMode
+  const wiper = settings.pathTracingSweepMode
   if (motion)
     drawView(encoder, pipelines.motionView.get(), MOTION_LABEL, target, group, width, height, wiper)
   if (warp)
@@ -44,7 +44,12 @@ const WARP_LABEL = 'Trillion3D path tracer denoiser warp view'
 /** The views' group last made for each denoiser, with what it names: the same while they stand. */
 const viewGroups = new WeakMap<
   DenoiseGpu,
-  { layout: GPUBindGroupLayout; motion: GPUTextureView; history: GPUTextureView; group: GPUBindGroup }
+  {
+    layout: GPUBindGroupLayout
+    motion: GPUTextureView
+    history: GPUTextureView
+    group: GPUBindGroup
+  }
 >()
 
 function viewGroup(

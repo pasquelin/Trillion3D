@@ -128,7 +128,7 @@ test('the kernels are asked only where the settings light the probes’ hits, th
   })
   const asked = (queued: object, traced = true) =>
     cacheLitKernelsOf({} as GPUDevice, queued as never, WORD_LIGHT_FORMAT, traced)
-  const reflectionsOnly = hit({ hardwareRayTracingLightingMode: 'hitShadingForReflections' })
+  const reflectionsOnly = hit({ hardwareTraceShadingMode: 'hitShadingForReflections' })
   assert.equal(asked({ rays: {} }), undefined, 'no hit shading inputs')
   assert.equal(asked({ hit: given(hit()).hit }), undefined, 'no scene trace in the image')
   assert.equal(asked(given(reflectionsOnly)), undefined, 'a mode for the reflections alone')

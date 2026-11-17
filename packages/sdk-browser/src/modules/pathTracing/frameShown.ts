@@ -28,7 +28,7 @@ import { advanceCounters } from './restart.ts'
 
 /** What a path-traced image leaves for the lit image to be drawn with. */
 export interface PathTracedImage {
-  /** Whether only the right of the view is the tracer's, the frame's own lighting drawn first (`pathTracingWiperMode`). */
+  /** Whether only the right of the view is the tracer's, the frame's own lighting drawn first (`pathTracingSweepMode`). */
   readonly wiper: boolean
   /** Draws the tracer's image into `target`, the lit image, and its depth into `depth`, the frame's, on the encoder it was prepared on. */
   draw(target: GPUTextureView, depth: GPUTextureView): void
@@ -52,7 +52,7 @@ export function planOf(
   { state, settings, size }: SettledImage,
 ): Omit<TracedPlan, 'traced'> {
   const denoiser =
-    settings.pathTracingDenoiser && listSwapped(device, denoisePipelinesOf(device).all, gate)
+    settings.pathTracingDenoiseKind && listSwapped(device, denoisePipelinesOf(device).all, gate)
       ? denoiseGpuOf(device, state.denoise, size, needsOf(state, settings))
       : undefined
   const planned = denoiser ? settings : denoiserOff(state, settings)
@@ -79,7 +79,7 @@ function needsOf(state: PathTracingState, settings: PathTracingSettings) {
 function denoiserOff(state: PathTracingState, settings: PathTracingSettings) {
   const held = state.settings
   if (held.off?.from !== settings)
-    held.off = { from: settings, to: { ...settings, pathTracingDenoiser: false } }
+    held.off = { from: settings, to: { ...settings, pathTracingDenoiseKind: false } }
   return held.off.to
 }
 
@@ -136,8 +136,8 @@ export function shownImage(
   shown.settings = settings
   shown.denoiser = denoiser
   shown.views = denoised?.views
-  shown.wiper = settings.pathTracingWiperMode
-  advanceCounters(counters, traced !== undefined, planned.pathTracingDenoiser ? 1 : 0)
+  shown.wiper = settings.pathTracingSweepMode
+  advanceCounters(counters, traced !== undefined, planned.pathTracingDenoiseKind ? 1 : 0)
   state.accumulating = frame.needsMoreRays || frame.denoise
   return shown
 }

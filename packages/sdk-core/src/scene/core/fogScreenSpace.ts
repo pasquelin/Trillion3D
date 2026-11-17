@@ -5,8 +5,8 @@
  * Off by default: `screenSpaceScattering: true` turns it on with every field at its default, an
  * object turns it on with the fields it names. The fog is then drawn into textures of its own and
  * laid over the image by a last pass (`packages/sdk-browser/src/lighting/fog/separate*`); the run
- * settings `fogSeparateComposition`, `fogScreenSpaceScattering` and
- * `fogScreenSpaceScatteringMaxLuminance` (`../../contracts/volumetricFogOptions.ts`) say whether
+ * settings `fogOwnComposite`, `fogScatterInScreenSpace` and
+ * `fogScatterInScreenSpaceMaxLuminance` (`../../contracts/volumetricFogOptions.ts`) say whether
  * that happens and how bright a texel may be when it is blurred.
  */
 import { clamp } from '../../../../math/src/scalar/reals.ts'

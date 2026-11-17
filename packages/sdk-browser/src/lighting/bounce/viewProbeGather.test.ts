@@ -160,7 +160,7 @@ test('the octahedral irradiance is the harmonics evaluated as they are, never cl
   assert.match(body, /return max\(coefficients\[0u\]/)
 })
 
-test('a light kept at more precision (lightingDataFormat other than r11g11b10) is not rounded to the 11-11-10 mantissas', () => {
+test('a light kept at more precision (lightDataPacking other than r11g11b10) is not rounded to the 11-11-10 mantissas', () => {
   const run = shaderRun<{ spQuantize: (c: number[], e: number) => number[] }>(
     wgslModule(SP_QUANTIZE),
     ['spQuantize'],

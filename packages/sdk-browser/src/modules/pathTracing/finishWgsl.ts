@@ -48,7 +48,7 @@ fn ptVisibleRgb(path:ptr<function,PtPath>,origin:vec3f,direction:vec3f,tMax:f32,
  *    approximated, `ptView.limits.y`; a surface no class shades is a dielectric of reflectance 0.04, roughness 1, colour one half); the camera's hit also keeps its depth, as the frame stores it, for the depth the display writes. A camera ray that meets nothing escapes (its depth stays 0, the far plane); any other ray that meets nothing ends the path, as does the last bounce with
  *    emissive surfaces off. A surface whose opacity is under one covers the ray in that proportion of its hits (a draw of the path's sequence); a ray it does not cover goes on from the other side of the surface, along the same direction, in the next round of the same bounce (`ptPassedThrough`: the draw decides the coverage and the
  *    rounds are the loop, at most `PT_PASS_ROUNDS` of them and none where no surface of the scene has an opacity under one: a wavefront encodes a bound), and still counts as the camera's.
- * 2. What the camera sees of the lights (`pathTracingVisibleLights`): a light in front of the first surface adds its radiance (the sun and the sky behind nothing are seen by a ray
+ * 2. What the camera sees of the lights (`pathTracingShownLights`): a light in front of the first surface adds its radiance (the sun and the sky behind nothing are seen by a ray
  *    that escapes); an escaped ray adds the background alpha.
  * 3. The emission of the surface, the albedo and normal the denoiser gets, and the end of the path on a surface that gives no light back (black).
  * 4. The light by sampling the lights (mode 1 and 2): the lights the grid keeps at the point and the lights at infinity are weighed by `ptEstimateLight` (and by their indirect factor once the
@@ -60,7 +60,7 @@ fn ptVisibleRgb(path:ptr<function,PtPath>,origin:vec3f,direction:vec3f,tMax:f32,
  * 6. The light by the material's sample (mode 0 and 2): every light the new ray meets (`ptTraceLight`, in front of nothing: a light is not geometry) adds its radiance by the new throughput,
  *    weighed in mode 2 against the density sampling that light would have had (the table's share of the light times its density), the shadow tested as above.
  * 7. The first scatter that is not a refraction is kept (a path refracted into a glass counts as the camera's until it scatters off something else); the path goes on if this is not the bounce before the last, or if emissive surfaces light the scene.
- * Where the lamps light the volume by a point drawn on the ray (`pathTracingVolumeMISMode` 1, `ptVolumeLights`), that light is gathered first, whatever the ray meets, and the event of the air lights by the lights at infinity alone.
+ * Where the lamps light the volume by a point drawn on the ray (`pathTracingVolumeSampleWeighting` 1, `ptVolumeLights`), that light is gathered first, whatever the ray meets, and the event of the air lights by the lights at infinity alone.
  * Where the view's pixels hold several closures (`weighted`), the material of a hit carries the weight of the closure the shade of the hits chose among those of the material, and the surface's light is multiplied by it (`PtSurface.selection`).
  * Where the clouds are traced (`clouds`), the event of the air can be one of the clouds: its phase is the four lobes of `PT_CLOUD_PHASE_WGSL`, a shadow ray toward a light that casts cloud shadows (or from the medium) also crosses the clouds (`ptCloudVisible`), and the octave of the approximation of
  * multiple scattering an event stands for lights its point and ends the path.

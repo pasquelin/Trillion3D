@@ -25,12 +25,12 @@ import {
 import { finishLayoutEntries } from './pipelines.ts'
 
 const settings: PathTracingCloudSettings = {
-  pathTracingEnableReferenceClouds: true,
-  pathTracingCloudAccelerationMapResolution: 512,
-  pathTracingCloudAccelerationMapNumSamples: 64,
-  pathTracingCloudAccelerationMapVisualize: false,
-  pathTracingCloudMultipleScatterMode: 1,
-  pathTracingCloudRoughnessCutoff: 0.05,
+  pathTracingExactClouds: true,
+  pathTracingCloudSkipMapSize: 512,
+  pathTracingCloudSkipMapSamples: 64,
+  pathTracingCloudSkipMapView: false,
+  pathTracingCloudBounceMode: 1,
+  pathTracingCloudRoughnessLimit: 0.05,
 }
 const layer = {
   baseAltitudeKm: 5,
@@ -91,15 +91,14 @@ test('the march reach is the part’s from the layer’s entry, else the clip bo
 
 test('the roughness cutoff is the setting, lifted to one when multiple scattering is left to the paths', () => {
   assert.ok(Math.abs(uniform().floats[23]! - 0.05) < 1e-7)
-  assert.equal(uniform(cloudsOf(), { pathTracingCloudMultipleScatterMode: 2 }).floats[23], 1)
+  assert.equal(uniform(cloudsOf(), { pathTracingCloudBounceMode: 2 }).floats[23], 1)
   assert.ok(
-    Math.abs(uniform(cloudsOf(), { pathTracingCloudMultipleScatterMode: 0 }).floats[23]! - 0.05) <
-      1e-7,
+    Math.abs(uniform(cloudsOf(), { pathTracingCloudBounceMode: 0 }).floats[23]! - 0.05) < 1e-7,
   )
   assert.equal(
     uniform(cloudsOf(), {
-      pathTracingCloudMultipleScatterMode: 2,
-      pathTracingCloudRoughnessCutoff: 0,
+      pathTracingCloudBounceMode: 2,
+      pathTracingCloudRoughnessLimit: 0,
     }).floats[23],
     0,
   )
@@ -111,16 +110,10 @@ test('the options hold the map’s side, the flags, the samples and the sample t
     [...on.slice(24, 28)],
     [512, PT_CLOUD_FLAG.on | PT_CLOUD_FLAG.approximate, 64, 3],
   )
+  assert.equal(uniform(cloudsOf(), { pathTracingCloudBounceMode: 0 }).words[25], PT_CLOUD_FLAG.on)
+  assert.equal(uniform(cloudsOf(), { pathTracingCloudBounceMode: 2 }).words[25], PT_CLOUD_FLAG.on)
   assert.equal(
-    uniform(cloudsOf(), { pathTracingCloudMultipleScatterMode: 0 }).words[25],
-    PT_CLOUD_FLAG.on,
-  )
-  assert.equal(
-    uniform(cloudsOf(), { pathTracingCloudMultipleScatterMode: 2 }).words[25],
-    PT_CLOUD_FLAG.on,
-  )
-  assert.equal(
-    uniform(cloudsOf(), { pathTracingCloudAccelerationMapVisualize: true }).words[25],
+    uniform(cloudsOf(), { pathTracingCloudSkipMapView: true }).words[25],
     PT_CLOUD_FLAG.on | PT_CLOUD_FLAG.visualize,
   )
 })

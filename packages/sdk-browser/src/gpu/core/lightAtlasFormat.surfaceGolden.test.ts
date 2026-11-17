@@ -1,4 +1,4 @@
-// The surface atlas and the passes that read its light, in the word format, write the text, layouts and textures they held before `lightingDataFormat` moved them: golden digests taken before the setting reached them.
+// The surface atlas and the passes that read its light, in the word format, write the text, layouts and textures they held before `lightDataPacking` moved them: golden digests taken before the setting reached them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { digest } from './lightAtlasFormat.digest.fixture.ts'

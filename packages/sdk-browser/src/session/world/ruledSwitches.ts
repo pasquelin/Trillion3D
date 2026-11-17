@@ -171,9 +171,9 @@ const WRITERS: Readonly<Record<string, Write>> = {
         return session.setSoftwareRaster(value as boolean)
       case 'hardwareRasterEdgePixels':
         return session.setHardwareRasterEdgePixels(value as number)
-      case 'depthBucketing':
+      case 'depthBinning':
         return session.setDepthBucketing(value as boolean)
-      case 'depthBucketsMinZ':
+      case 'depthBinsMinZ':
         return session.setDepthBucketsMinZ(value as number)
       default:
         return session.setDepthBucketsMaxZ(value as number)

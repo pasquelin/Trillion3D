@@ -17,7 +17,7 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { blueNoiseNow } from '../../../gpu/noise/blueNoiseTextures.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
-import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { vectorsReach } from '../../../lighting/reflections/litImage.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceAtlasLightOf } from '../../../lighting/surfaceAtlas/light.ts'
@@ -465,7 +465,7 @@ const lightEntries = (
 ]
 
 /**
- * THE RESAMPLED GATHER OF THE PIXELS' INDIRECT LIGHT (`finalGatherMethod` 'reservoirs'): the last image's reservoirs validated every N images (their rays traced again),
+ * THE RESAMPLED GATHER OF THE PIXELS' INDIRECT LIGHT (`finalGatherAlgorithm` 'reservoirs'): the last image's reservoirs validated every N images (their rays traced again),
  * the first rays — one for each texel of the reservoir view, a uniform direction of the hemisphere, traced through the scene's triangles and lit by the imprints the hit meets —, the temporal resampling (or,
  * without history, a cleared history), the spatial passes, the upsampling and integration to the pixels, the temporal accumulation, the bilateral filter, then the one write of the lighting's words
  * (`writeIndirectWords`). Nothing while a kernel compiles or the frame lacks the scene trace of the image, the imprints, the surfaces or the vectors' reach: the lighting then takes the sky light's irradiance. Nothing either, the
@@ -741,7 +741,7 @@ function finish(
   words.openReduction = occlusion?.reduction ?? 0
   words.openBent = occlusion?.bent ?? false
   // The light is written under the image's pre-exposure: the words are under the cached lighting's.
-  words.exposure = cachedLightingPreExposureOf(rt) / r.pre
+  words.exposure = storedLightExposureOf(rt) / r.pre
   words.appliesOcclusion = !!occlusion
   writeIndirectWords(rt, device, encoder, words)
 }

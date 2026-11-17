@@ -785,7 +785,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'DepthOfField', field: 'sensorWidth', default: 24.576 },
     { type: 'DepthOfField', field: 'squeezeFactor', default: 1 },
     { type: 'DepthOfField', field: 'aspectRatioScalar', default: 1 },
-    { type: 'DepthOfField', field: 'depthBlurAmount', default: 1 },
+    { type: 'DepthOfField', field: 'blurByDepthAmount', default: 1 },
     { type: 'DepthOfField', field: 'depthBlurRadius', default: 0 },
     { type: 'DepthOfField', field: 'petzvalBokeh', default: 0 },
     { type: 'DepthOfField', field: 'petzvalFalloff', default: 1 },
@@ -796,7 +796,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'DepthOfField', field: 'idle', default: true },
     { type: 'MotionBlur', field: 'amount', default: 0.05 },
     { type: 'MotionBlur', field: 'max', default: 5 },
-    { type: 'MotionBlur', field: 'targetFps', default: 30 },
+    { type: 'MotionBlur', field: 'motionBlurTargetFrameRate', default: 30 },
     { type: 'MotionBlur', field: 'cameraMotion', default: true },
     { type: 'MotionBlur', field: 'idle', default: false },
     {
@@ -1740,7 +1740,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       shadowCascades: {
         type: 'integer',
         description:
-          "Directional only: the near levels its shadows are cut into, at most the view's `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.",
+          "Directional only: the near levels its shadows are cut into, at most the view's `shadowNearLevels`, a classic shadow's cascades at most `shadowCascadeLimit`.",
         minimum: 0,
       },
       shadowCascadeExponent: {
@@ -1898,7 +1898,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -1908,7 +1908,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -2098,7 +2098,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -2108,7 +2108,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -2264,7 +2264,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -2274,7 +2274,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -2461,7 +2461,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -2471,7 +2471,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -3020,7 +3020,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -3030,7 +3030,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -3576,7 +3576,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleDirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow.",
       },
       castVolumetricTranslucentShadow: {
         type: 'boolean',
@@ -3586,7 +3586,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       castCapsuleIndirectShadow: {
         type: 'boolean',
         description:
-          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`bodyIndirectShadows`); `false` by default.",
       },
       capsuleIndirectShadowMinVisibility: {
         type: 'number',
@@ -4308,7 +4308,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "A multiplier of the image's aspect ratio the sensor's is taken from, 0 or more.",
         minimum: 0,
       },
-      depthBlurAmount: {
+      blurByDepthAmount: {
         type: 'number',
         description:
           'The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.',
@@ -4382,7 +4382,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         maximum: 100,
         unit: 'percent',
       },
-      targetFps: {
+      motionBlurTargetFrameRate: {
         type: 'integer',
         description:
           "The frame rate the streak is relative to, a whole number from 0 to 120; 0 follows the page's own rate.",

@@ -27,7 +27,7 @@ import type { SkyQualityOptions } from '../../../../sdk-core/src/modules/sky/eng
 import type { TemporalOptions } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { TessellationOptions } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import type { TextureFilteringOptions } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
-import type { LightingDataFormatOptions } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormatOptions } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import type { RayTracingOptions } from '../../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import type { ClosureOptions } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import type { MeshFieldTraceOptions } from '../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
@@ -112,37 +112,37 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   set lightProfile(options: LightProfileOptions)
   /** The light shapes' visualization settings, each by its field (`WorldOptions`), resolved over the page and the quality preset:
    *  `visualizeLightShape` (false) — each point, spot and rectangle light drawn as a wireframe of its reach over the lit image —,
-   *  `visualizeLightShapeFadeDuration` (0.5 seconds), `visualizeLightShapeMaxDelayDistance` (4000 centimetres), `visualizeLightShapeMaxDelay`
-   *  (2.5 seconds) and `visualizeLightShapeMaxOpacity` (0.1).
+   *  `lightShapeViewFadeTime` (0.5 seconds), `lightShapeViewMaxWaitDistance` (4000 centimetres), `lightShapeViewMaxWait`
+   *  (2.5 seconds) and `lightShapeViewMaxOpacity` (0.1).
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;
    *  one a setting does not take is refused. */
   get lightShape(): FamilyValues<'lightShape'>
   set lightShape(options: LightShapeOptions)
   /** The per-pixel sorted translucency settings, each by its field (`WorldOptions`), resolved over the page and the quality preset:
-   *  `oitSortedPixels` (false) — the project switch that lets the `normal` and `additive` layers be collected per pixel; written after the open, the layers are drawn
+   *  `sortedTranslucentPixels` (false) — the project switch that lets the `normal` and `additive` layers be collected per pixel; written after the open, the layers are drawn
    *  blended until the programs, the combination and the buffers it asks have landed, then sorted, and blended at once when it is turned off —,
-   *  `oitSortedPixelsEnable` (true), `oitPassType` (3), `oitMaxSampleCount` (4, from 1 to 16), `oitMethod` (1: multi-layer alpha blending; 0: k-buffer, a name the debug text shows: the fragments are kept the same way),
+   *  `sortedTranslucentPixelsEnabled` (true), `oitPassType` (3), `oitMaxSampleCount` (4, from 1 to 16), `oitMethod` (1: multi-layer alpha blending; 0: k-buffer, a name the debug text shows: the fragments are kept the same way),
    *  `oitTransmittanceThreshold` (0.05), `oitDebug` (0) with `oitDebugCursorX` and `oitDebugCursorY` (-1, the pixel whose samples are written).
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;
    *  one a setting does not take is refused. */
   get orderIndependentTranslucency(): FamilyValues<'orderIndependentTranslucency'>
   set orderIndependentTranslucency(options: OrderIndependentTranslucencyOptions)
   /** The resolution of the translucent layers, each setting by its field (`WorldOptions`), resolved over the page and the quality preset:
-   *  `translucencyScreenPercentage` (100, from 0 to 100: the share of the resolution they are drawn at), `translucencyScreenPercentageBasis`
+   *  `translucencyScreenPercentage` (100, from 0 to 100: the share of the resolution they are drawn at), `translucencyResolutionBasis`
    *  (0 the render size, 1 the display size) and `translucencyUpsampleMode` (1 the nearest depth neighbour with a share of 50, 0 bilinear).
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;
    *  one a setting does not take is refused. */
   get separateTranslucency(): FamilyValues<'separateTranslucency'>
   set separateTranslucency(options: SeparateTranslucencyOptions)
   /** The rectangle lights' source-texture atlas settings, each by its field (`WorldOptions`), resolved over the page and the quality
-   *  preset: `rectLightAtlasMaxResolution` (4096) — the largest side of the atlas —, `rectLightAtlasFilterQuality` (0, a box; 1, a Gaussian),
-   *  `rectLightAtlasMaxTextureRatio` (2), `rectLightAtlasFormat` (0, 11/11/10 bits; 1, 16-bit floats), `sampledLightsTexturedRectLights` (true), and the debug and repack switches (`rectLightAtlasDebug`, `rectLightAtlasDebugMipLevel`,
-   *  `rectLightAtlasForceUpdate`, `rectLightAtlasResetOnChange`, `rectLightAtlasClear`, `rectLightAtlasDebugClear`, all off).
+   *  preset: `rectLightAtlasSizeLimit` (4096) — the largest side of the atlas —, `rectLightAtlasSmoothing` (0, a box; 1, a Gaussian),
+   *  `rectLightAtlasTextureShareLimit` (2), `rectLightAtlasTexelFormat` (0, 11/11/10 bits; 1, 16-bit floats), `sampledLightsTexturedRectLights` (true), and the debug and repack switches (`rectLightAtlasView`, `rectLightAtlasViewLevel`,
+   *  `rectLightAtlasRebuildNow`, `rectLightAtlasClearOnChange`, `rectLightAtlasClear`, `rectLightAtlasViewClear`, all off).
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;
    *  one a setting does not take is refused. */
   get rectLightAtlas(): FamilyValues<'rectLightAtlas'>
   set rectLightAtlas(options: RectLightAtlasOptions)
-  /** The simple lights' settings, each by its field (`WorldOptions`), resolved over the page and the quality preset: `allowSimpleLights` (true) —
+  /** The simple lights' settings, each by its field (`WorldOptions`), resolved over the page and the quality preset: `allowCheapLights` (true) —
    *  whether the lights the host hands to an image are taken —, `hairSimpleLights` (true) — whether the hair strands are lit by them — and
    *  `sampledSimpleLights` (1) — which of them the sampled lighting takes: 0 none, 1 those whose entry allows it, 2 all.
    *  Written, the settings named apply from the next frame over the preset — one `null` gives it back to it, one left out stays —;
@@ -201,8 +201,8 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   set shadows(options: ShadowOptions)
   /** How the motion blur is drawn, each setting by its field (`WorldOptions`), resolved over the
    *  page and the quality preset: `motionBlurQuality` (`'off'`, `'low'`, `'medium'`, `'high'`,
-   *  `'veryHigh'`), `motionBlurHalfResGather`, `motionBlurHalfResInput`, `motionBlurSeparable`,
-   *  `motionBlurScatter` and `motionBlurDirections`. The blur's strength, longest streak and frame rate are the effect's
+   *  `'veryHigh'`), `motionBlurHalfResolutionGather`, `motionBlurHalfResolutionInput`, `motionBlurTwoPass`,
+   *  `motionBlurSplat` and `motionBlurDirectionCount`. The blur's strength, longest streak and frame rate are the effect's
    *  (`world.effects`, `effect.motionBlur`). Written, the settings named apply from the next
    *  frame over the preset — one `null` gives it back to it, one left out stays —; one a setting
    *  does not take is refused. */
@@ -219,8 +219,8 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   set depthOfField(options: DepthOfFieldSettings)
   /** How the bloom is drawn, each setting by its field (`WorldOptions`), resolved over the page
    *  and the quality preset: `bloomQuality` (`'off'`, `'lowest'`, `'low'`, `'medium'`, `'high'`,
-   *  `'highest'`), `bloomCross`, `bloomScreenPercentage`,
-   *  `bloomApplyLocalExposure` and `bloomCacheKernel`. The glow's method, intensity, levels, convolution and dirt mask are the
+   *  `'highest'`), `bloomCross`, `bloomResolutionShare`,
+   *  `bloomFollowsLocalExposure` and `bloomKeptKernel`. The glow's method, intensity, levels, convolution and dirt mask are the
    *  effect's (`world.effects`, `effect.bloom`). Written, the settings named apply from the next
    *  frame over the preset — one `null` gives it back to it, one left out stays —; one a setting
    *  does not take is refused. */
@@ -251,7 +251,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
    *  `colorContrast…`, `colorGamma…`, `colorGain…`, `colorOffset…`, and where the parts end), the
    *  correction (`colorMin`, `colorMid`, `colorMax`), the display's gamma and transfer
    *  (`displayGamma`, `tonemapperGamma`, `sdrInverseEotf`) and the table the colour is baked into
-   *  (`lutSize`, `lutShaper`). Written, the settings named apply from the next frame over the
+   *  (`lutSize`, `colourTableShaper`). Written, the settings named apply from the next frame over the
    *  preset — one `null` gives it back to it, one left out stays —; one a setting does not take is
    *  refused. */
   get colorGrading(): FamilyValues<'colorGrading'>
@@ -259,8 +259,8 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   /** The screen-space ambient occlusion's settings, each by its field (`WorldOptions`), resolved
    *  over the page and the quality preset: `ambientOcclusion`, the master switch, its
    *  `ambientOcclusionIntensity` (0 is off), radius, fade distance and radius, power and bias, its quality
-   *  and the resolutions and ceiling that follow it, `ambientOcclusionMethod` (the disc search or the horizon search, whose
-   *  own settings are `ambientOcclusionHorizon…`), `ambientOcclusionCompute` and `ambientOcclusionWithViewProbes`.
+   *  and the resolutions and ceiling that follow it, `ambientOcclusionAlgorithm` (the disc search or the horizon search, whose
+   *  own settings are `ambientOcclusionHorizon…`), `ambientOcclusionAsCompute` and `ambientOcclusionWithViewProbes`.
    *  It applies where no global illumination is on (the bounce off). Written, the settings named apply from the next
    *  frame over the preset — one `null` gives it back to it, one left out stays —; one a setting
    *  does not take is refused. */
@@ -309,19 +309,19 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   get reflections(): FamilyValues<'reflections'>
   set reflections(options: ReflectionOptions)
   /** The screen-space traces' settings, each by its field (`WorldOptions`), resolved over the page: what answers the reflections and the indirect
-   *  diffuse light (`reflectionMethod`, `globalIlluminationMethod`: `'scene'`, `'screen'` or `'off'`) and the quality, roughness fade, tiles, stencil,
+   *  diffuse light (`reflectionTraceKind`, `globalIlluminationMethod`: `'scene'`, `'screen'` or `'off'`) and the quality, roughness fade, tiles, stencil,
    *  compute path and temporal filter of the screen reflections, the rays and sky distance of the screen indirect light (`screenSpaceTracingOptions.ts`). */
   get screenSpaceTracing(): FamilyValues<'screenSpaceTracing'>
   set screenSpaceTracing(options: ScreenSpaceTracingOptions)
-  /** The lighting data format's setting (`lightingDataFormat`, `r11g11b10` by default), resolved over the page: the format the light is kept at between the passes of the indirect light (`lightingDataFormatOptions.ts`). */
-  get lightingDataFormat(): FamilyValues<'lightingDataFormat'>
-  set lightingDataFormat(options: LightingDataFormatOptions)
-  /** The project's ray tracing switch (`rayTracingEnable`, on by default, as a new project has it), resolved over the page: off, every feature that traces the scene's triangles (the reflections, the view probes and their probe cache, the surface atlas's direct light and radiosity, the translucent light volume, the density volumes, the scene view) reads its own ray tracing setting off and marches the distance fields instead (`rayTracingOptions.ts`).
-   *  `world.rayTracing = { rayTracingEnable: false } // every feature traces the distance fields, as a project with ray tracing off` */
+  /** The lighting data format's setting (`lightDataPacking`, `r11g11b10` by default), resolved over the page: the format the light is kept at between the passes of the indirect light (`lightDataPackingOptions.ts`). */
+  get lightDataPacking(): FamilyValues<'lightDataPacking'>
+  set lightDataPacking(options: LightingDataFormatOptions)
+  /** The project's ray tracing switch (`rayTracingAllowed`, on by default, as a new project has it), resolved over the page: off, every feature that traces the scene's triangles (the reflections, the view probes and their probe cache, the surface atlas's direct light and radiosity, the translucent light volume, the density volumes, the scene view) reads its own ray tracing setting off and marches the distance fields instead (`rayTracingOptions.ts`).
+   *  `world.rayTracing = { rayTracingAllowed: false } // every feature traces the distance fields, as a project with ray tracing off` */
   get rayTracing(): FamilyValues<'rayTracing'>
   set rayTracing(options: RayTracingOptions)
-  /** The closures' settings (`closuresPerPixel`, 4; `closureCountFromMaterial`, on; `stochasticClosureLighting`, off), resolved over the page: the most closures a material built from a closure tree keeps a pixel, whether a view counts them from the materials in view, and whether the sampled lighting lights one closure picked at random a pixel in place of all of them (`closureOptions.ts`).
-   *  `world.closures = { closuresPerPixel: 2 } // a tree of more closures is simplified to two` */
+  /** The closures' settings (`surfaceLayersPerPixel`, 4; `closureCountFromMaterial`, on; `stochasticClosureLighting`, off), resolved over the page: the most closures a material built from a closure tree keeps a pixel, whether a view counts them from the materials in view, and whether the sampled lighting lights one closure picked at random a pixel in place of all of them (`closureOptions.ts`).
+   *  `world.closures = { surfaceLayersPerPixel: 2 } // a tree of more closures is simplified to two` */
   get closures(): FamilyValues<'closures'>
   set closures(options: ClosureOptions)
   /** The meshes' fields trace's settings, each by its field (`WorldOptions`), resolved over the page: whether the rays of the indirect light, the reflections and the surface atlas's
@@ -389,7 +389,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   get markedDepth(): FamilyValues<'markedDepth'>
   set markedDepth(options: MarkedDepthOptions)
   /** The post-process materials' settings, each by its field (`WorldOptions`), resolved over the page: `postProcessMaterials` (true), `postProcessDisableMaterials` (false),
-   *  `postProcessAllowStencilTest` (true) and `postProcessAllowBlendModes` (true). Written, the settings named apply from the next frame — one `null` gives it back its
+   *  `postProcessPermitStencilTest` (true) and `postProcessPermitBlendModes` (true). Written, the settings named apply from the next frame — one `null` gives it back its
    *  default, one left out stays —; one a setting does not take is refused. */
   get postProcessMaterial(): FamilyValues<'postProcessMaterial'>
   set postProcessMaterial(options: PostProcessMaterialOptions)

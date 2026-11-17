@@ -16,7 +16,7 @@ import type { RecordLayout } from '../../gpu/core/recordLayout.ts'
  * (`SHADE_BIN_QUAD`): a pixel of a class whose shading reads no derivative of a neighbour is binned
  * alone, one of a class whose shading does, with its quad of 2 × 2. Every class of ours takes its
  * gradients from its own triangle (`uvGradients`), so its bin holds quads only where the
- * `shadeBinningMode` setting asks them (`../../materials/classes/shadeBins.ts`). A pixel element is
+ * `shadeBatchMode` setting asks them (`../../materials/classes/shadeBins.ts`). A pixel element is
  * one word: `x` in the low `SHADE_BIN_PIXEL_BITS` bits, `y` above, its write mask above both — one,
  * the pixel itself. A quad element is two: its top-left pixel so, then a nibble a pixel of the quad
  * in the quad's order (top-left, top-right, bottom-left, bottom-right), one where that pixel is the

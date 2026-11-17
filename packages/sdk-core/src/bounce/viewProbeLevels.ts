@@ -18,13 +18,13 @@ export type CastingLevel = Exclude<ViewProbeLevel, 'off'>
 
 /** What each quality preset below the top writes of the level, from the lowest of the global illumination's quality rows to its cinematic one: the lowest
  *  lights nothing (the bounce is off: that row gathers no diffuse global illumination), the second is the medium one — the diffuse grid gathers the opaque surfaces' light
- *  (`finalGatherMethod: 'diffuseGrid'`) over the high level's probes for the cache, with the near occlusion at one slice and full reduction, foliage strength 1,
+ *  (`finalGatherAlgorithm: 'diffuseGrid'`) over the high level's probes for the cache, with the near occlusion at one slice and full reduction, foliage strength 1,
  *  and the smaller surface atlas (a smaller atlas at half the imprints' density and resolution) — the third is `high` (`runtime/qualityLevels.ts`); `max` writes nothing, the default `ultra`; `cinematic` is the level of its own name, the fifth row. */
 export const VIEW_PROBE_PRESET_LEVELS = {
   smooth: { viewProbes: 'off', bounce: false },
   balanced: {
     viewProbes: 'high',
-    finalGatherMethod: 'diffuseGrid',
+    finalGatherAlgorithm: 'diffuseGrid',
     viewProbeNearOcclusionDownsampleFactor: 1,
     viewProbeOcclusionSlices: 1,
     viewProbeOcclusionFoliageStrength: 1,

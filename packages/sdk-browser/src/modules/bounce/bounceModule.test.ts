@@ -177,7 +177,7 @@ test("the session's close gives back the probes and their caches through the bou
 
 test("the stop gives back the reservoirs' gather of a view they gather", async (t) => {
   const world = bouncedWorld(t, {
-    finalGatherMethod: 'reservoirs',
+    finalGatherAlgorithm: 'reservoirs',
     viewProbeSceneTraces: true,
     viewProbeHardwareRayTracing: true,
   })

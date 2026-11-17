@@ -1,4 +1,4 @@
-// The translucent layers sorted per pixel (`oitSortedPixels`) on a real device (`sortedLayersPage.ts`): three half-transparent
+// The translucent layers sorted per pixel (`sortedTranslucentPixels`) on a real device (`sortedLayersPage.ts`): three half-transparent
 // panes, red, green and blue, crossed so that left of the middle the red one is the nearest, then the green, then the blue, and right
 // of it the reverse; an opaque grey bar before their lower part; a world over black with nothing of the display chain that moves a
 // colour.

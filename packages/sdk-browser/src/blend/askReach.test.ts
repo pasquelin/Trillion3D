@@ -72,8 +72,8 @@ test('every item retired, a frame entry asks no sorted translucency buffer, no f
   // The view's buffers are held under its key (`viewKey`).
   const gpu = { translucency: { extent: [64, 32] }, viewKey: {} }
   const rt = {
-    // The project's switch on (`oitSortedPixels`), read at each image: the programs sort.
-    context: { oitSortedPixels: true },
+    // The project's switch on (`sortedTranslucentPixels`), read at each image: the programs sort.
+    context: { sortedTranslucentPixels: true },
     run: { gate: { resourcesChanged: () => undefined } },
     vis: { blendPipelines: { oit: {} } },
     blendState: { blendGpu: [{}], retiredItems: 1 },

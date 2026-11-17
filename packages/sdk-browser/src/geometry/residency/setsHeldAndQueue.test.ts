@@ -126,7 +126,7 @@ function slowLink(
     clock = { now: 1000 }
   t.mock.method(performance, 'now', () => clock.now)
   t.after(() => void (link.s.lost = new Error('end of the test')))
-  Object.assign(link.s.o.settings, { streamingBandwidthLimit: 1 })
+  Object.assign(link.s.o.settings, { streamingByteRateLimit: 1 })
   link.s.limits = limitsOf(link.s.o.settings)
   for (const url of urls)
     Object.assign(link.w.tracking.units.records(link.unit(url))[0], { indexBytes: bytes })
@@ -199,14 +199,14 @@ test(
       url.startsWith('r/'),
     )
     arrive()
-    Object.assign(s.o.settings, { streamingBandwidthLimit: 0 })
+    Object.assign(s.o.settings, { streamingByteRateLimit: 0 })
     s.limits = limitsOf(s.o.settings)
     pace(0)
     s.gate.frame()
     pace(1000)
     await turns()
     assert.deepEqual(installed, ['r/p0'], 'the root page is not slowed, the other never comes')
-    Object.assign(s.o.settings, { streamingBandwidthLimit: -1 })
+    Object.assign(s.o.settings, { streamingByteRateLimit: -1 })
     s.limits = limitsOf(s.o.settings)
     s.gate.frame()
     pace(1500)
@@ -216,12 +216,12 @@ test(
       'no limit: no share, the clock read',
     )
     // A limit set again has the real time of its first frame: 0.25 s at 1 MiB/s.
-    Object.assign(s.o.settings, { streamingBandwidthLimit: 1 })
+    Object.assign(s.o.settings, { streamingByteRateLimit: 1 })
     s.limits = limitsOf(s.o.settings)
     s.gate.frame()
     pace(1750)
     assert.equal(s.pacing.share, 1048576 / 4)
-    Object.assign(s.o.settings, { streamingBandwidthLimit: -1 })
+    Object.assign(s.o.settings, { streamingByteRateLimit: -1 })
     s.limits = limitsOf(s.o.settings)
     s.gate.frame()
     await s.pump

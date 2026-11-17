@@ -54,7 +54,7 @@ world.scene.sky = {
 ```
 
 Quality: `skyLightCaptureSupersample` (1, 1 to 8) draws faces larger and averages down,
-`skyLightCaptureLodDistanceScale` (1) asks more scene detail. Faces trace no scene reflection. Model:
+`skyLightCaptureDetailDistanceScale` (1) asks more scene detail. Faces trace no scene reflection. Model:
 [sky light, captured scene](../../engine/atmosphere-and-sky-light.md#atmosphere-and-sky-light).
 
 ```js

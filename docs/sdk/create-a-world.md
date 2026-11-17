@@ -144,7 +144,7 @@ Every model file read over HTTP (manifest, tables, binary, images, lights, pages
 WebAssembly modules) goes through one loader. A failure that may pass (network, 408, 429, 5xx) is
 asked again once after its `Retry-After` wait (ten seconds at most), or by the reader's own retry
 (a physics tile's next update). The page streamer and HTTP page source ask a page again
-`streamingNumRetries` times (3 by default, negative: without end), at once, with no wait but the
+`streamingRetryCount` times (3 by default, negative: without end), at once, with no wait but the
 server's `Retry-After`; a page past its last try fails for good, its object invalid. Baked texture
 levels follow the same count, asked again by each frame that wants them. A request that brings
 nothing for 30 s — no answer, then no byte of its body — fails as the network does (`TimeoutError`); a slow body that keeps coming is

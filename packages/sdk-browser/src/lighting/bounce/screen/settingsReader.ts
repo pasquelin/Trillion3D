@@ -4,7 +4,7 @@ import { settingsWatch } from '../../../../../sdk-core/src/contracts/settingRule
 import {
   LIGHTING_DATA_FORMAT_RULES,
   type LightingDataFormatOptions,
-} from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+} from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import {
   VIEW_PROBE_RULES,
   resolveViewProbes,
@@ -19,9 +19,9 @@ export function createSettingsReader() {
   let settings: ViewProbeSettings | undefined
   return (options: ViewProbeOptions & LightingDataFormatOptions) => {
     const values = watch.read(options)
-    const { lightingDataFormat } = lightWatch.read(options)
+    const { lightDataPacking } = lightWatch.read(options)
     if (watch.moved || lightWatch.moved || !settings)
-      settings = resolveViewProbes(values, lightingDataFormat)
+      settings = resolveViewProbes(values, lightDataPacking)
     return settings
   }
 }

@@ -44,11 +44,11 @@ that cannot be held there (an older cache's) transforms each triangle's corners 
 list holds each cluster once; the dispatch is read from its header.
 
 Five raster settings are run-time ones (`packages/sdk-core/src/contracts/rasterOptions.ts`):
-`softwareRaster`, `hardwareRasterEdgePixels`, `depthBucketing`, `depthBucketsMinZ`,
-`depthBucketsMaxZ`; world options and render settings (`session/world/settings.ts`; no preset level
+`softwareRaster`, `hardwareRasterEdgePixels`, `depthBinning`, `depthBinsMinZ`,
+`depthBinsMaxZ`; world options and render settings (`session/world/settings.ts`; no preset level
 writes them), session options. Depth bucketing (on by default): software cutout clusters are rastered
 nearest first, each under the bucket of its box's view depth, 256 buckets spread by log depth between
-`depthBucketsMinZ` (10 m) and `depthBucketsMaxZ` (1000 m), after the
+`depthBinsMinZ` (10 m) and `depthBinsMaxZ` (1000 m), after the
 clusters that read no texture, by a counting sort in the bins' reservation (`visPasses`, before
 `maskKeep`). The cull writes the bucket into the record's tag, on every scene: the engine's tag always holds it. Hardware cutout and voxel
 groups use the same buckets. The order changes no software pixel (both maxima are order-free); two

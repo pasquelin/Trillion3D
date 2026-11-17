@@ -87,20 +87,23 @@ test('meshBuild names the six voxel settings, for the scene and by object, schem
 })
 
 test('meshBuild names whether a mesh builds its assembly, off by default, schema and resolver alike', () => {
-  assert.equal(MESH_BUILD_RULES.allowAssemblies.default, false)
-  const meshBuild = { allowAssemblies: true, objects: [{ match: 'Tower', allowAssemblies: false }] }
+  assert.equal(MESH_BUILD_RULES.allowMeshAssemblies.default, false)
+  const meshBuild = {
+    allowMeshAssemblies: true,
+    objects: [{ match: 'Tower', allowMeshAssemblies: false }],
+  }
   assert.equal(validate({ ...job, meshBuild }), true)
   const resolved = resolveMeshBuild(meshBuild)
-  assert.equal(resolved?.allowAssemblies, true)
-  assert.equal(resolved?.objects?.[0]?.allowAssemblies, false)
+  assert.equal(resolved?.allowMeshAssemblies, true)
+  assert.equal(resolved?.objects?.[0]?.allowMeshAssemblies, false)
   // A setting left out is written nowhere: a job naming none keeps its cache key.
-  assert.equal(resolveMeshBuild({ keptTriangles: 1 })?.allowAssemblies, undefined)
-  for (const patch of [{ allowAssemblies: 1 }, { allowAssemblies: 'yes' }] as const) {
+  assert.equal(resolveMeshBuild({ keptTriangles: 1 })?.allowMeshAssemblies, undefined)
+  for (const patch of [{ allowMeshAssemblies: 1 }, { allowMeshAssemblies: 'yes' }] as const) {
     const named = JSON.stringify(patch)
     assert.equal(validate({ ...job, meshBuild: patch }), false, named)
     assert.throws(
       () => resolveMeshBuild(patch as never),
-      /allowAssemblies must be true or false/,
+      /allowMeshAssemblies must be true or false/,
       named,
     )
   }

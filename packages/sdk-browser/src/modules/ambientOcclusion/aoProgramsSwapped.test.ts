@@ -18,7 +18,7 @@ import type { AoMethod } from './method.ts'
 const METHODS: Record<string, () => AoMethod> = {
   disc: () => discMethod(settingsOf()),
   horizon: () =>
-    horizonMethod(settingsOf({ ambientOcclusionMethod: 'horizon' }), createHorizonHistory()),
+    horizonMethod(settingsOf({ ambientOcclusionAlgorithm: 'horizon' }), createHorizonHistory()),
 }
 
 for (const [name, make] of Object.entries(METHODS))

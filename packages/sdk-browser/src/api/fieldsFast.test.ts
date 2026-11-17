@@ -120,7 +120,7 @@ test('a write by name installs nothing: a mesh, a light, a material and each eff
   bothWrite(byName, 'Light', lamps, 'lightGroups', channels)
   bothWrite(byName, 'Bloom', [...passes.Bloom], 'intensity', 1.5)
   bothWrite(byName, 'DepthOfField', [...passes.DepthOfField], 'petzvalExclusionBox', [0.25, 0.5])
-  bothWrite(byName, 'MotionBlur', [...passes.MotionBlur], 'targetFps', 60)
+  bothWrite(byName, 'MotionBlur', [...passes.MotionBlur], 'motionBlurTargetFrameRate', 60)
   bothWrite(byName, 'Outline', [...passes.Outline], 'thickness', 6)
   byName.set(passes.Outline[0], 'color', '#00ff00')
   byName.physics.set(world, 'timeScale', 0.5)

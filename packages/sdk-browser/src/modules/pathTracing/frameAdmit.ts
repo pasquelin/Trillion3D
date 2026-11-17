@@ -32,15 +32,15 @@ export function resourcesOf(
   weighted: boolean,
   copies = false,
 ) {
-  const tile = tileSideOf(device, settings.pathTracingDispatchSize)
+  const tile = tileSideOf(device, settings.pathTracingTileSize)
   const tiles = tilesOf(size, tile)
-  const bounces = settings.pathTracingMaxBounces
+  const bounces = settings.pathTracingBounceLimit
   const capacity = lightRoom(lightCount)
-  const grid = clampLowWins(settings.pathTracingLightGridMaxCount, 1, capacity)
-  const resolution = nextPow2(settings.pathTracingLightGridResolution)
+  const grid = clampLowWins(settings.pathTracingLightCellMaxLights, 1, capacity)
+  const resolution = nextPow2(settings.pathTracingLightCellCount)
   const sky = skySize === 0 ? 2 : skyTableSize(skySize, device.limits.maxTextureDimension2D)
   // The held air's table and its parameters are made as the settings ask, so the table's side is part of the key and of what the ledger is asked for. The clouds' map is made again in place and admitted on its own (`admitCloudMap`; its bytes follow the tables, `PathTracingGpu.inPlaceBytes`), so that the clouds' textures arriving, or a refusal of the map, does not make the view again.
-  const airSide = airHeld ? settings.pathTracingAtmosphereOpticalDepthLUTResolution : 0
+  const airSide = airHeld ? settings.pathTracingSkyDepthTableSize : 0
   const tables = airBytesOf(airSide)
   const key = [
     size,
@@ -159,7 +159,7 @@ export function admitClouds(
   air: boolean,
 ) {
   const gpu = state.gpu!
-  const cloudSide = settings.pathTracingCloudAccelerationMapResolution
+  const cloudSide = settings.pathTracingCloudSkipMapSize
   const wanted = tracedCloudsOf(rt, device, settings, held, state.tracedClouds)
   const refused = wanted && cloudRefusalHolds(state.cloudsRefused, cloudSide, ledgerRoom(device))
   const mapped = !!wanted && !refused && admitCloudMap(device, gpu, cloudSide)

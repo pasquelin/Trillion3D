@@ -21,7 +21,7 @@ import { SP_LIT_MARK, traceTracedShader } from './traceTracedWgsl.ts'
 test('the probes light their hits only in the hit shading mode, with one bounce, no refraction and no cube capture whatever the reflections ask', () => {
   assert.equal(hitShadingProbesRun(hit()), true)
   assert.equal(
-    hitShadingProbesRun(hit({ hardwareRayTracingLightingMode: 'hitShadingForReflections' })),
+    hitShadingProbesRun(hit({ hardwareTraceShadingMode: 'hitShadingForReflections' })),
     false,
   )
   const word = singleBounceLightWord(hit())
@@ -35,8 +35,10 @@ test('the probes light their hits only in the hit shading mode, with one bounce,
 test('the hit shading a view kept is given back when the mode turns off, and the view counts it in its bytes', () => {
   let disposed = 0
   const kept = { dispose: () => disposed++, bytes: 64 } as unknown as LitListResources
-  const state = { hitShaded: kept, resources: {} } as unknown as Parameters<typeof probeHitShadedOf>[1]
-  const off = hit({ hardwareRayTracingLightingMode: 'hitShadingForReflections' })
+  const state = { hitShaded: kept, resources: {} } as unknown as Parameters<
+    typeof probeHitShadedOf
+  >[1]
+  const off = hit({ hardwareTraceShadingMode: 'hitShadingForReflections' })
   const none = probeHitShadedOf(
     {} as GPUDevice,
     state,

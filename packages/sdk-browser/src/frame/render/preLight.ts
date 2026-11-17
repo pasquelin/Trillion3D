@@ -6,7 +6,7 @@ import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
 import { castNoProbes, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
-import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../post/exposure/frame.ts'
 import { encodePoint } from '../slots/run.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { writeSkyLightParams } from './skyLightParams.ts'
@@ -118,7 +118,7 @@ function encodeIndirectWords(
     openBent: false,
     appliesOcclusion: false,
     // The light is the held image's, divided by its pre-exposure: this image's lighting is written under its own.
-    exposure: cachedLightingPreExposureOf(rt),
+    exposure: storedLightExposureOf(rt),
   })
 }
 

@@ -16,7 +16,17 @@ import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
-import { imprint, emitter, flat, held, LAMP, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
+import {
+  imprint,
+  emitter,
+  flat,
+  held,
+  LAMP,
+  openWorld,
+  pixelOf,
+  SUN,
+  wall,
+} from './referenceWorld.ts'
 
 type World = ReturnType<typeof createWorld>
 
@@ -48,7 +58,7 @@ export const lampWorld = (bounce: boolean) => (world: World) => {
   emitter(world)
   world.bounce = bounce
   world.exposure = 1.8
-  world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
+  world.screenSpaceTracing = { reflectionTraceKind: 'off', globalIlluminationMethod: 'off' }
   world.ambientOcclusion = { ambientOcclusion: false }
   world.film = { quantizationDitheringBits: 32 }
 }

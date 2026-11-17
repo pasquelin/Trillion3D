@@ -15,7 +15,7 @@ declare module './light.ts' {
      *  makes the light's shadows again. @defaultValue 400 @unit metres */
     shadowDistance: number
     /** Directional only: the near levels its shadows are cut into, at most the view's
-     *  `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.
+     *  `shadowNearLevels`, a classic shadow's cascades at most `shadowCascadeLimit`.
      *  @defaultValue 4 */
     shadowCascades: number
     /** Directional only: how many times the span of the one before each near level takes, from

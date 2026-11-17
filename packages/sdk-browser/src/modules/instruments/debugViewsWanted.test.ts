@@ -55,9 +55,9 @@ test('each view asked by its mode is wanted', () => {
 test('each view asked by its setting is wanted', () => {
   for (const context of [
     { oitDebug: 2 },
-    { lightGridDebug: 1 },
+    { lightGridHeatmap: 1 },
     { translucentLightVolumeDebug: true },
-    { rectLightAtlasDebug: true },
+    { rectLightAtlasView: true },
     { lightProfileAtlasDebug: true },
   ])
     assert.equal(debugViewsWanted(session({ context })), true, JSON.stringify(context))
