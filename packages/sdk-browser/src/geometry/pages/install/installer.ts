@@ -11,12 +11,15 @@ export const isGeometryPage = (bytes: Uint8Array) => opensWithMagic(bytes, GEOME
  *  there, the byte its streaming page starts at, and `dependencies`, which gives the byte each
  *  streaming page of that streaming page's list of dependencies starts at — `undefined` for one not
  *  resident, whose vertices no page names. The list is the streaming page's, not the page's: it is
- *  asked once for each streaming page of a batch, by its first page. */
+ *  asked once for each streaming page of a batch, by its first page. `named` are the streaming pages
+ *  of that list the page names vertices of, by their rank in it from 1, as its load read them from
+ *  its bytes (`../pool/namedRanks.ts`); `undefined` for a page that names no vertex. */
 export type PageInstall = {
   bytes: Uint8Array
   offset: number
   room: number
   unit: number
+  named: readonly number[] | undefined
   dependencies: () => readonly (number | undefined)[]
 }
 

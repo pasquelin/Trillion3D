@@ -64,9 +64,8 @@ while its cell is visible and the cell it stands for is not.
   nearest —, 16 bundles asked at once at most for all held files), so the swap draws them finer
   than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
-- Actor whose layer asks no cluster DAG (`clusterDag`, on by default for a merged mesh, off for an
-  approximated or simplified one) = level 0 alone, drawn whole, no error cut
-  (`geometry/hlod/worldHlod.ts`).
+- Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
+  or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
   `hlodInstance`, every object that moves) = its rows (`geometry/hlod/hlodRows.ts`): linked to its
   cell (`ACTOR_ROW`, `geometry/dag/worlds/worldLinks.ts`), drawn while that cell draws the actor,

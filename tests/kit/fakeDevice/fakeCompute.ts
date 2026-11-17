@@ -59,7 +59,7 @@ import {
   PAGE_JOB_WORDS,
   PAGE_JOBS_HEADER_WORDS,
 } from '../../../packages/sdk-browser/src/geometry/pages/install/installLayout.ts'
-import { namedRanks } from '../../../packages/sdk-browser/src/geometry/pages/install/namedRanks.ts'
+import { namedRanks } from '../../../packages/sdk-browser/src/geometry/pages/pool/namedRanks.ts'
 
 /** The camera cut's kernel the double replays, on the selection's bind group: the cluster cull,
  *  which judges every cluster and writes the list of visible clusters, the readout and the

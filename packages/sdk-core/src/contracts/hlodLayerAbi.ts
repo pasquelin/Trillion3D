@@ -174,11 +174,9 @@ export interface HlodLayer {
    *  `true` the default, `false` `black`. Left out, `DEFAULT_HLOD_EMPTY_TEXELS`. */
   emptyTexels?: HlodEmptyTexels | boolean
   /** Whether the mesh of each actor an `approximate`, `merge` or `simplify` layer builds gets a
-   *  cluster DAG, its coarser levels drawn within the pixel error; `false`, one level drawn whole
-   *  at every distance. `true` by default for a `merge` layer: every merged level merges every
-   *  object under its cell, the same triangles at each, so a mesh drawn whole would draw no fewer
-   *  at a coarser level, only in larger cells. `false` by default for an `approximate` or
-   *  `simplify` layer, as the reference builds an approximated or simplified mesh. */
+   *  cluster DAG, its coarser levels drawn within the pixel error; `false`, the default, one level
+   *  drawn whole at every distance, as the reference builds a merged, approximated or simplified
+   *  mesh by default. @defaultValue false */
   clusterDag?: boolean
   /** Whether the mesh of each actor an `approximate`, `merge` or `simplify` layer builds gets a
    *  distance field (a setting of each of the reference's builders): the
