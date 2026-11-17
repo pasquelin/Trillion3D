@@ -259,8 +259,19 @@ fn actors_record_how_far_their_leaves_stand_off(sources: &[(SourceCover, u64)], 
     assert_eq!(climbs.len(), 3, "every actor's DAG climbs: {climbs:?}");
 }
 
-// Behaviour: under the simple form — each source's fallback merged, materials and all, into one
-// actor a level —, every error an actor's DAG records above its leaves is at least how far those
+/// A chain of three merged levels taking each source's fallback, each asking its mesh a cluster
+/// DAG (`clusterDag`: a merged mesh is drawn whole unless its layer asks one), their materials
+/// merged into one atlas when `flat`.
+fn climbing(flat: bool) -> crate::Hlod {
+    merged_levels(|level| {
+        json!({"name": format!("hlod{level}"), "builder": "merge", "lodSelection": "lowest",
+            "mergeMaterials": flat, "clusterDag": true})
+    })
+}
+
+// Behaviour: where its layers ask a cluster DAG — each source's fallback merged, materials and
+// all, into one actor a level —, every error an actor's DAG records above its leaves is at least
+// how far those
 // leaves, the fallbacks, stand off the sources, measured; its leaves' own error zero, as the
 // runtime draws a leaf wherever its parent's shows. A stone on a square: the DAG built on the
 // fallbacks alone recorded only what simplifying them further cost — the stone halved in a region
@@ -271,10 +282,8 @@ fn actors_record_how_far_their_leaves_stand_off(sources: &[(SourceCover, u64)], 
 // this fails; so does `floored` raising a leaf's own error.
 #[test]
 fn an_actor_of_merged_fallbacks_records_how_far_they_stand_off_its_sources() {
-    let simple = json!({"levels": 4});
     for sources in [stone_on_square(), facade()] {
-        let hlod = crate::Hlod::read(Some(&simple)).expect("the simple form reads");
-        actors_record_how_far_their_leaves_stand_off(&sources, hlod);
+        actors_record_how_far_their_leaves_stand_off(&sources, climbing(true));
     }
 }
 
@@ -283,11 +292,5 @@ fn an_actor_of_merged_fallbacks_records_how_far_they_stand_off_its_sources() {
 // for `deviation` (`merged_actors`, `chain/builds/actors.rs`), and this fails.
 #[test]
 fn actors_keeping_their_materials_record_how_far_their_fallbacks_stand_off() {
-    let merged_lowest = json!({"builder": "merge", "lodSelection": "lowest"});
-    let hlod = merged_levels(|level| {
-        let mut layer = merged_lowest.clone();
-        layer["name"] = json!(format!("hlod{level}"));
-        layer
-    });
-    actors_record_how_far_their_leaves_stand_off(&stone_on_square(), hlod);
+    actors_record_how_far_their_leaves_stand_off(&stone_on_square(), climbing(false));
 }
