@@ -11,8 +11,7 @@
 //! reads; under `hashSet` they name nothing, its levels on the main grid's doubled —, the last
 //! streamed on its grid like any layer: the first instanced — the objects themselves, batched —,
 //! every coarser level merged (`merged`) — one mesh per cell, its objects at their lowest LOD
-//! wearing one atlas, given a cluster DAG, so that each level, first drawn twice as far as the one
-//! below, draws a coarser cut of it.
+//! wearing one atlas.
 use super::fields::counted;
 use super::*;
 use crate::compiler::args::name_match::present;
@@ -22,14 +21,11 @@ use serde_json::json;
 /// The fields the simple form may hold.
 const SIMPLE_FIELDS: [&str; 3] = ["levels", "default", "assign"];
 
-/// The settings of every merged level of the chain: a merged layer at its defaults, its mesh
-/// simplified. The LOD of each source is its lowest, the materials merge into one atlas sized by
-/// the distance its actor is first drawn, no flattened material draws both faces, and the normal,
-/// roughness, metallic, specular and emissive images are baked beside the base colour; the mesh
-/// gets a cluster DAG (`clusterDag`), which every level's actor is cut from at the error its
-/// distance allows — every level merges every object under its cell, the same triangles at each, so
-/// a mesh drawn whole would draw no fewer at a coarser level, only in larger cells —; every other
-/// setting its default.
+/// The settings of every merged level of the chain. The LOD of each source is its lowest, the
+/// materials merge into one atlas sized by the distance its actor is first drawn, no flattened
+/// material draws both faces, and the normal, roughness, metallic, specular and emissive images are
+/// baked beside the base colour; every other setting its default — the mesh drawn whole at every
+/// distance, no cluster DAG asked for it (`clusterDag`).
 fn merged() -> Map<String, Value> {
     let maps = json!({"normal": true, "roughness": true, "metallic": true, "specular": true,
                       "emissive": true});
@@ -39,7 +35,6 @@ fn merged() -> Map<String, Value> {
         ("textureSizing".into(), json!("drawDistance")),
         ("allowDoubleSided".into(), json!(false)),
         ("maps".into(), maps),
-        ("clusterDag".into(), json!(true)),
     ])
 }
 
@@ -117,8 +112,7 @@ mod tests {
                  "lodSelection": "lowest", "mergeMaterials": true, "textureSizing": "drawDistance",
                  "allowDoubleSided": false,
                  "maps": {"normal": true, "roughness": true, "metallic": true, "specular": true,
-                          "emissive": true},
-                 "clusterDag": true},
+                          "emissive": true}},
             ],
             "default": "hlod0",
             "assign": [{"match": {"node": "Tree"}, "layer": "hlod1"}],
