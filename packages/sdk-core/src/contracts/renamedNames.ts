@@ -1,8 +1,9 @@
 /**
  * THE NAMES THE ENGINE RENAMED, each by its old name: what a page, a saved scene, an editor's project
  * or a quality file wrote under an old name is read under the new one, where it enters the engine —
- * `createWorld`'s options (`openWorld`), a family's object (`ruledSwitches`), `Fields.settings` and
- * `Fields.set`, a material's and a light's parameters (`Material`, `checkOptions`), a saved node's
+ * `createWorld`'s options (`openWorld`), a family's object (`ruledSwitches`), a family written on the
+ * world (`familyMembers`), `Fields.settings` and `Fields.set`, a material's and a light's parameters
+ * (`Material`, `checkOptions`), a node's and a light's field written on it (`defineRenamedFields`), a saved node's
  * switches (`offsetSwitchValues`) and light (`readLight`), a module's word (`resolveModuleOption`,
  * the module manager), a material graph (`MaterialGraph`, `addNode`), a body's collision
  * (`resolveCollision`, `channelIndex`) and the view mode (`world.diagnostic.mode`,
@@ -862,6 +863,30 @@ export function renamedValue(field: string, value: unknown): unknown {
   return Object.hasOwn(RENAMED_VALUES, field)
     ? renamedIn(RENAMED_VALUES[field]!, field, value)
     : value
+}
+
+/**
+ * Gives `proto`, a class's prototype (a node's, a light's), each field the engine renamed
+ * (`RENAMED.key`) that it holds under its new name under its old one too: an accessor, never
+ * enumerable, that says the old name once (`renamed`) and reads and writes the new member, the value
+ * written renamed under it (`renamedValue`) — a page's `mesh.renderCustomDepth = true` is the mesh's
+ * `renderMarkedDepth`, never an inert field of its own. Called once the prototype holds its members;
+ * a name it holds already, its own or inherited, is left as it is.
+ */
+export function defineRenamedFields(proto: object) {
+  for (const [old, name] of Object.entries(RENAMED.key)) {
+    if (!(name in proto) || old in proto) continue
+    Object.defineProperty(proto, old, {
+      configurable: true,
+      get(this: Record<string, unknown>) {
+        return this[renamed('key', old)]
+      },
+      set(this: Record<string, unknown>, value: unknown) {
+        const key = renamed('key', old)
+        this[key] = renamedValue(key, value)
+      },
+    })
+  }
 }
 
 /**

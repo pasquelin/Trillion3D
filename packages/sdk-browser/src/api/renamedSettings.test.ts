@@ -114,6 +114,35 @@ test('every renamed setting written in its family’s object under its old name 
   assert.ok(written > 0, 'some family is written as an object')
 })
 
+test('every renamed family written and read on the world under its old name is its new one', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const fresh = createWorld()
+  let written = 0
+  for (const [old, family] of Object.entries(RENAMED.family)) {
+    const { named, world: carried, rules } = TABLE[family]
+    if (!carried) continue
+    const world = createWorld()
+    const page = memberIn(world)
+    assert.deepEqual(page[old], page[memberOf(family)], `world.${old} read`)
+    if (!named) {
+      const [field, value] = Object.keys(rules)
+        .map((name) => {
+          const now = byName.settings.get(fresh, family, name)
+          return [name, another(ruleOf(family, name), now)] as const
+        })
+        .find(([, taken]) => taken !== undefined)!
+      page[old] = { [field]: value }
+      assert.deepEqual(byName.settings.get(world, family, field), value, `world.${old}`)
+      assert.deepEqual(page[old], page[memberOf(family)], `world.${old} read back`)
+      written++
+    }
+    assert.equal(Object.hasOwn(page, old), false, `world.${old} held as no field of its own`)
+    world.dispose()
+  }
+  fresh.dispose()
+  assert.ok(written >= 10, `${written} renamed families written on the world`)
+})
+
 test('every renamed setting written by name under its old name, in its family under its old name, reads as its new one', (t) => {
   t.mock.method(console, 'warn', () => {})
   for (const [family, rows] of givenByFamily()) {
