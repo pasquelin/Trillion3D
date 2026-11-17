@@ -70,10 +70,11 @@ export function composesFinish(rt: WebgpuPagesRuntime) {
 /** Asks the programs an image needs of `device` off the frame: the tone table's baking once the
  *  lighting is made (`askToneTable`), the local exposure's once its settings ask for it, known
  *  ahead — the session's first image waits for them, after it they are swapped in, no frame held
- *  (`askedWhileLoading`, `../../frame/loop/framePipelines.ts`) —; and the compositions that finish the lit image,
- *  once its program is composed: at prepare (`held`) the first image waits for them, drawn whole,
- *  never without its dither or vignette and then again; at a frame's entry — a lit program composed
- *  since — started, the image drawn without the finishing until they land (`finishedGroup`). */
+ *  (`askedWhileLoading`, `../../frame/loop/framePipelines.ts`) —; and the compositions that
+ *  finish the lit image, once its program is composed: at prepare (`held`) the first image waits
+ *  for them, drawn whole, never without its dither or vignette and then again; at a frame's entry
+ *  — a lit program composed since — started, the image drawn without the finishing until they land
+ *  (`finishedGroup`). */
 export function askFinish(rt: WebgpuPagesRuntime, device: GPUDevice, held: boolean) {
   askToneTable(rt, device)
   if (!wanted(rt)) return

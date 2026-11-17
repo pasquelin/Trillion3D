@@ -14,7 +14,10 @@ import { installGpuDeviceLedger } from '../gpu/core/deviceLedger.ts'
 import { destroyRetired } from '../gpu/core/frameRetire.ts'
 import { toneBakeShader, toneTableFormat } from './toneBakeWgsl.ts'
 import { askToneBake, createToneLut, toneTableMetrics } from './toneLut.ts'
-import { pipelinesSettled } from './deferred/compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from './deferred/compileLedger.ts'
+
+/** A gate no landing is heard by: the bake is asked before the session's first image. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 installGpuGlobals()
 
@@ -27,7 +30,7 @@ test('a cube too large for the budget is made at the largest side the room holds
   let limit = 1e12
   const ledger = installGpuDeviceLedger(device, { limit: () => limit })
   const lut = createToneLut(device)
-  askToneBake(device)
+  askToneBake(device, NO_GATE)
   await pipelinesSettled(device)
   const encoder = device.createCommandEncoder()
   // Without a limit the setting is the side, whatever it is (here a megabyte of texels short of the device's).
@@ -63,7 +66,7 @@ test('a budget that leaves no room for the cube makes the least one, which a lit
   let limit = 1e12
   installGpuDeviceLedger(device, { limit: () => limit })
   const lut = createToneLut(device)
-  askToneBake(device)
+  askToneBake(device, NO_GATE)
   await pipelinesSettled(device)
   const encoder = device.createCommandEncoder()
   lut.encode(encoder, values({}), rank)
@@ -77,7 +80,7 @@ test('a budget that leaves no room for the cube makes the least one, which a lit
 test('a tone cube the device cannot make larger than its 3D textures is held to them', async () => {
   const { device } = fakeDevice({ limits: { maxTextureDimension3D: 24 } })
   const lut = createToneLut(device)
-  askToneBake(device)
+  askToneBake(device, NO_GATE)
   await pipelinesSettled(device)
   lut.encode(device.createCommandEncoder(), values({ lutSize: 64 }), rank)
   assert.equal(lut.side, 24)
