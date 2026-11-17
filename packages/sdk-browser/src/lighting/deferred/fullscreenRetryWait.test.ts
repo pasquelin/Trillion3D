@@ -1,14 +1,16 @@
 // The wait of a refused compile: time and not frames, who hears the retry, who is settled, and a lost device.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preparedComputePipeline } from './fullscreen.ts'
+import { compileOf, compilesOf, preparedComputePipeline } from './fullscreen.ts'
 import { JITTER, MAX_RETRY_MS, RETRY_MS } from '../../gpu/core/backoff.ts'
 import {
   onRetryLanded,
   pipelinesCompiling,
   pipelinesSettled,
   retryAfter,
+  swapsSettled,
   takeRefusals,
+  trackOutcome,
 } from './compileLedger.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
@@ -52,6 +54,41 @@ test('a prepare asked within the wait is not followed by pipelinesSettled: prepa
   tick(2 * RETRY_MS)
   await second
   assert.equal(pipeline.ready, true, 'the retry that lands resolves it')
+  takeRefusals(device)
+})
+
+test('a stage waiting for its retry is no compile asked ahead: a set move tracked over its list settles a page’s read before the retry’s timer fires', async (t) => {
+  const tick = fakeClock(t)
+  const { device } = fakeDevice()
+  const compile = refusingDevice(device)
+  const waiting = preparedComputePipeline(device, computeDescriptor).start()
+  await pipelinesSettled(device)
+  assert.equal(waiting.refused && !waiting.pending, true, 'refused, its retry waiting')
+  compile.refuse = false
+  const other = preparedComputePipeline(device, {
+    ...computeDescriptor,
+    compute: { ...computeDescriptor.compute, entryPoint: 'other' },
+  })
+  // The move's compiles, tracked as programs swapped in (`setMoveHeld`).
+  let landed = 0
+  trackOutcome(
+    device,
+    compilesOf([waiting, other]) ?? [],
+    'swapped',
+    'move',
+    () => landed++,
+    () => undefined,
+  )
+  let settled = false
+  void swapsSettled(device)?.then(() => (settled = true))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, true, 'a page’s read waits for no retry')
+  assert.equal(landed, 1, 'the move lands with the compile it asked')
+  assert.equal(compileOf(waiting), undefined, 'the stage waiting asks nothing')
+  assert.equal(compile.asked, 2, 'nor is it compiled before its timer')
+  tick(RETRY_MS)
+  await pipelinesSettled(device)
+  assert.equal(waiting.ready, true, 'its timer retries it, and it lands')
   takeRefusals(device)
 })
 
