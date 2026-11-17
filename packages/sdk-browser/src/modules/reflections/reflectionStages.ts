@@ -3,7 +3,7 @@
  *  the traced reflections' code (`askReflectionKernels`, its row's ask). */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { surfaceAtlasLightOf } from '../../lighting/surfaceAtlas/light.ts'
 import { reflectionKernelsWanted } from './wanted.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
@@ -122,7 +122,7 @@ const KERNELS_REFUSED = 'reflection-kernels-refused'
  * entry once their code arrived and at the preparation's end — where the preparation did not make
  * them (`makeReflectionKernels`): the module turned on, or its code arrived, after the depth
  * pyramid was made. Asked before the session's first image,
- * the frames wait for them (`track`, held) — the preparation's end waits, so its first image traces
+ * the frames wait for them (`trackWhileLoading`, held) — the preparation's end waits, so its first image traces
  * as when the preparation made them —; after it, the image draws on as with the module off (its
  * settings read `reflectionQuality: 'off'` until they landed, `reflectionsTraceReady`), the compile a
  * program swapped in (`trackSwapped`), and its landing, told once, draws the view again, traced
@@ -146,8 +146,7 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
     },
     kernelsRefusal(rt, light),
   )
-  if (swapped) trackSwapped(device, made, KERNELS_LABEL)
-  else track(device, made, true, KERNELS_LABEL)
+  trackWhileLoading(device, made, KERNELS_LABEL)
 }
 
 /** @internal What the refusal of the kernels of the session `rt` asked now for the format `light`
@@ -203,6 +202,5 @@ export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice)
     },
     (error: unknown) => rt.diag.diagnosticFailure(KERNELS_REFUSED, error),
   )
-  if (firstImageShown(device)) trackSwapped(device, made, KERNELS_LABEL)
-  else track(device, made, true, KERNELS_LABEL)
+  trackWhileLoading(device, made, KERNELS_LABEL)
 }
