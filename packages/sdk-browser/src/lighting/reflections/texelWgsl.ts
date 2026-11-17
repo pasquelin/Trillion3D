@@ -10,6 +10,7 @@ import {
 } from '../rays/view/viewLayout.ts'
 import { luminance } from '../../../../math/src/wgsl/color.ts'
 import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
+import { slabPerspective } from '../../../../math/src/wgsl/projection.ts'
 
 /**
  * THE TEXELS OF THE REFLECTIONS' TEXTURES (`grids.ts`), two words each. A texel holds the radiance of the lobe a pixel traces — its top layer's,
@@ -26,8 +27,9 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *   (`reflectionMoverHolds`, `moversWgsl.ts`), the resolve's where any texel it weighs for the pixel is — the light a pixel borrows from its
  *   neighbours' rays is theirs, not its own ray's, and the accumulation drops a history that reflected a mover where the mover's light
  *   left it (`temporalPixel`); in the red half's sign bit, a resolved pixel's alone, whether a ray it weighs went through a place a mover
- *   left this image (`resolvedLeft`, `reflectionThroughLeft`), which the accumulation reads round each pixel (`temporalLeftAround`); a
- *   traced texel's ray
+ *   left this image (`resolvedLeft`, `reflectionThroughLeft`), which the accumulation reads round each pixel (`temporalLeftAround`); in the
+ *   green half's sign bit, a resolved pixel's alone, whether its light is its own ray's alone (`resolvedOwn`, `resolveOwnRay`), which the
+ *   accumulation and the last filter treat as a pixel of a block of one; a traced texel's ray
  *   beside it, in the layers of `REFLECTION_RAY_FORMAT`: the depth of the block's pixel the ray generation picked and the ray's direction and its cone angle
  *   (`surfaceRays`, `surfacesWgsl.ts`);
  * - a HISTORY texel, four words (`REFLECTION_HISTORY_FORMAT`), the temporal accumulation's
@@ -51,7 +53,14 @@ import { weightedTonemap } from '../../../../math/src/wgsl/youngHistory.ts'
  *
  * THE LAW OF A HISTORY (`reflectionHistoryLaw`): the images a history of a lobe of roughness `rough` holds where it does not follow what a
  * mirror shows, the setting's — two lerped up to it by the roughness over `REFLECTION_MIRROR_ROUGHNESS` (`reflectionMaxFrames`) where its
- * surface traces a ray a pixel (`full`). The accumulation's and the last filters' one law: the roughness the lobe is traced with.
+ * pixel holds its own ray (`full`: its surface traces a ray a pixel, or its light is its own ray's, `resolvedOwn`). The accumulation's and
+ * the last filters' one law: the roughness the lobe is traced with.
+ *
+ * THE FOOTPRINT OF A LOBE (`reflectionLobeFootprint`): the pixels a lobe of roughness `rough` spreads over on the screen where its ray met the
+ * scene `hit` metres on, from a pixel `depth` deep: the hit's distance times the tangent of the lobe's half angle (`reflectionLobeTangent`)
+ * over the size of a pixel where the reflection seems to lie, at the depth plus the hit's distance under a perspective, anywhere under an
+ * orthographic projection. The last filter's radius (`bilateralFootprint`) and the marking of the blocks whose pixels cast their own rays
+ * (`reflectionOwnWanted`) read it.
  */
 export const REFLECTION_TEXEL_WGSL = wgslBlock(
   'REFLECTION_TEXEL_WGSL',
@@ -60,6 +69,7 @@ export const REFLECTION_TEXEL_WGSL = wgslBlock(
     lowHalf,
     luminance,
     weightedTonemap,
+    slabPerspective,
     REFLECTION_CONSTANTS_WGSL,
     REFLECTION_LINEAR_DEPTH_WGSL,
     reflectionBindingsWgsl(REFLECTION_GROUP),
@@ -69,14 +79,17 @@ export const REFLECTION_TEXEL_WGSL = wgslBlock(
 const REFLECTION_FRESH_MOVER:u32=0x8000u;
 /** The bit of \`x\` that tells a resolved pixel weighed a ray that went through a place a mover left (\`resolvedLeft\`): the red half's sign. */
 const REFLECTION_RESOLVED_LEFT:u32=0x8000u;
-fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x&~REFLECTION_RESOLVED_LEFT),unpack2x16float(t.y&~REFLECTION_FRESH_MOVER).x);}
-/** A texel's words: the radiance \`r\`, held from zero to the halves' range, the red's and the blue's sign bits clear whatever zero the
- *  hold gives, and the high half \`high\`. */
+/** The bit of \`x\` that tells a resolved pixel's light is its own ray's alone (\`resolvedOwn\`): the green half's sign. */
+const REFLECTION_RESOLVED_OWN:u32=0x80000000u;
+fn texelRadiance(t:vec2u)->vec3f{return vec3f(unpack2x16float(t.x&~(REFLECTION_RESOLVED_LEFT|REFLECTION_RESOLVED_OWN)),unpack2x16float(t.y&~REFLECTION_FRESH_MOVER).x);}
+/** A texel's words: the radiance \`r\`, held from zero to the halves' range, the red's, the green's and the blue's sign bits clear whatever
+ *  zero the hold gives, and the high half \`high\`. */
 fn texelWords(r:vec3f,high:u32)->vec4u{
  let c=clamp(r,vec3f(0.0),vec3f(HALF_MAX));
- return vec4u(pack2x16float(c.xy)&~REFLECTION_RESOLVED_LEFT,(lowHalf(pack2x16float(vec2f(c.z,0.0)))&~REFLECTION_FRESH_MOVER)|(high<<16u),0u,0u);
+ return vec4u(pack2x16float(c.xy)&~(REFLECTION_RESOLVED_LEFT|REFLECTION_RESOLVED_OWN),(lowHalf(pack2x16float(vec2f(c.z,0.0)))&~REFLECTION_FRESH_MOVER)|(high<<16u),0u,0u);
 }
 fn resolvedLeft(t:vec2u)->bool{return (t.x&REFLECTION_RESOLVED_LEFT)!=0u;}
+fn resolvedOwn(t:vec2u)->bool{return (t.x&REFLECTION_RESOLVED_OWN)!=0u;}
 fn texelHalf(x:f32)->u32{return lowHalf(pack2x16float(vec2f(min(x,HALF_MAX),0.0)));}
 fn texelHalfOf(w:u32)->f32{return unpack2x16float(lowHalf(w)).x;}
 const REFLECTION_FRESH_VALID:u32=0x8000u;
@@ -126,6 +139,12 @@ fn reflectionHistoryLaw(rough:f32,full:bool)->f32{
 /** The tangent of the half angle of a lobe of roughness \`r\`: the reference's angle that holds three quarters of the lobe's energy,
  *  r² · 0.75 / 0.25. */
 fn reflectionLobeTangent(r:f32)->f32{return 3.0*r*r;}
+/** The pixels a lobe of roughness \`rough\` spreads over where its ray met the scene \`hit\` metres on from a pixel \`depth\` deep (the file's
+ *  THE FOOTPRINT OF A LOBE). */
+fn reflectionLobeFootprint(rough:f32,depth:f32,hit:f32)->f32{
+ let perspective=slabPerspective(reflectionView.slab);
+ return hit*reflectionLobeTangent(rough)/(reflectionView.slab.x*select(1.0,depth+hit,perspective));
+}
 /** The radius, in pixels, of the disc of neighbours whose rays the resolve reads for a pixel of a lobe of roughness \`rough\`
  *  (\`resolvePixel\`): past a mirror, the blocks' mean side times the setting's radius, widening with the roughness up to an eighth of one,
  *  where the reconstruction runs and the disc is wider than a block's longer side; none elsewhere. */

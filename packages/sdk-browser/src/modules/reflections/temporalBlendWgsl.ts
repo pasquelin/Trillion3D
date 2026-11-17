@@ -68,9 +68,10 @@ export const REFLECTION_TEMPORAL_BLEND_WGSL = wgslBlock(
  *  mirror's ray is its own pixel's, exact, and its history either resampled where the moving reflection's image stood, each image blurring
  *  its edges, or read where it no longer stands: one image, lerped up to the setting's by the roughness over the mirror's. Held to two,
  *  the image after a mover stopped kept a third of the motion's blurred edges, which the 3 × 3's least and most of an edge hold, and
- *  forgot them as one over the count: the reflected block's outline more than four images after it stopped. */
-fn temporalMostImages(rough:f32,still:bool,mover:bool)->f32{
- let full=all(reflectionBlock()==vec2u(1u));
+ *  forgot them as one over the count: the reflected block's outline more than four images after it stopped. Full resolution is a pixel's
+ *  whose surface traces a ray a pixel, or whose light is its own ray's alone (\`own\`, \`resolvedOwn\`). */
+fn temporalMostImages(rough:f32,still:bool,mover:bool,own:bool)->f32{
+ let full=own||all(reflectionBlock()==vec2u(1u));
  let most=reflectionView.denoise.x;
  if(mover&&full){return mix(min(1.0,most),most,saturate(rough/REFLECTION_MIRROR_ROUGHNESS));}
  return select(reflectionHistoryLaw(rough,full),most,still&&full&&rough>0.0);

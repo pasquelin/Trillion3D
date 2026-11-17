@@ -165,14 +165,14 @@ const parities = (make: (p: number) => GPUBindGroup) => [make(0), make(1)]
 const shared = (group: GPUBindGroup) => [group, group]
 
 /** The groups of the classification and of the kernels that trace: the ray generation, the screen stage, the clear of the
- *  unused tracing tiles and the scene stage. */
+ *  unused tracing tiles and the scene stage. The classification fills the four lists and keeps the marks of the empty tiles of its parity's
+ *  history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture and lists those it sends whole to the
+ *  scene's triangles; the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and
+ *  lists the rays it missed, which the scene stage finishes into the fresh grid. */
 function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
   const { device, layouts, scene, surface, grids, field, past, group } = kit
   const { rays } = grids
   return {
-    // The classification fills the four lists and keeps the marks of the empty tiles of its parity's history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
-    // the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and lists the rays it
-    // missed, which the scene stage finishes into the fresh grid.
     classify: parities((p) =>
       classifyGroup(device, layouts.classify, surface, grids, kit.resolved, p),
     ),
@@ -182,6 +182,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
         ...field,
         tiles: list(grids.tracing),
         blue: scene.blue,
+        refinedOut: list(grids.refined),
       }),
     ),
     screen: shared(
@@ -206,7 +207,6 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
           rays,
           traceOut: grids.fresh,
           pendingIn: list(grids.pending),
-          refinedOut: list(grids.refined),
         },
         sceneEntries.all,
       ),

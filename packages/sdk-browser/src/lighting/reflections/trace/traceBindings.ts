@@ -279,8 +279,9 @@ function rayLayouts(
 ) {
   const census = statistics ? [computeBufferEntry(B.census, 'storage')] : []
   return {
-    // The lights are read for the lobes the pixel's ray is drawn from (`lobesAt`, a cloth's sheen).
-    generate: layout([...field(), noise()], rays()),
+    // The lights are read for the lobes the pixel's ray is drawn from (`lobesAt`, a cloth's sheen); the rays sent whole to the scene's triangles are
+    // listed for them (`refinedOut`).
+    generate: layout([...field(), noise(), computeBufferEntry(B.refinedOut, 'storage')], rays()),
     screen: layout(
       [
         ...field(),
@@ -301,7 +302,6 @@ function rayLayouts(
         ...census,
         storageEntry(B.traceOut),
         computeBufferEntry(B.pendingIn, 'read-only-storage'),
-        computeBufferEntry(B.refinedOut, 'storage'),
       ],
       rays(),
       false,
@@ -461,7 +461,9 @@ export const hardwareTraceLayout = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The layout of group 0 of the trace that casts the scene stage's rays through the scene's triangles (`hardwareReflectionKernels`, the kernel `traceSceneHit`), once a device: the surface's pixels and its rays, the lights, the cut's tables, the list of
- *  the rays the screen missed and the buffer the triangles they meet are kept in. It holds neither the cache nor the fog's cubemap, so that the any-hit test's colour atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
+ *  the rays it traces and the buffer the triangles they meet are kept in; and the list the marking of the blocks whose other pixels cast their own rays
+ *  fills (`markOwnRays`, `../../../modules/reflections/trace/ownRaysWgsl.ts`, which runs over the same group and reads the rays as this storage). It holds
+ *  neither the cache nor the fog's cubemap, so that the any-hit test's colour atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
 export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D reflection scene trace hits',
@@ -471,6 +473,7 @@ export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
       ...dagReadLayoutEntries(),
       computeBufferEntry(B.pendingIn, 'read-only-storage'),
       computeBufferEntry(B.hits, 'storage'),
+      computeBufferEntry(B.pendingOut, 'storage'),
     ],
   }),
 )
