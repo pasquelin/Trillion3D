@@ -8,6 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import { createSurfaceLighting, encodeLighting } from './surfaceLighting.ts'
 import { fixedKernels, stochasticKernels } from './kernels.ts'
@@ -28,6 +29,9 @@ const traced = {
   surfaceAtlasDirectLightingStochastic: true,
 }
 
+/** The frame's gate the kernels swapped in tell their landing; none listens here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
+
 /** The first image of a cache lit with `settings` in a scene with acceleration structures or none, on a device whose
  *  budget admits nothing where `refused`: what it answered and the programs it asked, by name. */
 function firstImage(
@@ -40,6 +44,7 @@ function firstImage(
   const rt = {
     context: { rayTracingFile: structures ? () => new Promise(() => {}) : undefined },
     layout: { selectionRoots: [] },
+    run: { gate: NO_GATE },
   } as unknown as WebgpuPagesRuntime
   const atlases = { side: 128, compressed: false, light: WORD_LIGHT_FORMAT } as SurfaceAtlases
   const unread = undefined as never
