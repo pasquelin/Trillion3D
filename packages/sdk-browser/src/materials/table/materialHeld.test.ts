@@ -15,6 +15,7 @@ import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
+import { FLAG_DOUBLE } from '../../visibility/types.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
@@ -159,32 +160,34 @@ test('a hold ended on a refused program keeps the program worn and writes every 
   assert.equal(thickness(worn), 0.75)
 })
 
-// One write in place replaces the graph, whose program the device refuses, and turns the vertex
-// colours on, as an editor replacing a material does: the hold moves onto the program worn, whose
-// class with vertex colours was never asked — the classes gathered were the refused program's.
-// Before, the hold ended at once: the rows moved into a class not compiled yet.
+// One write in place replaces the graph, whose program the device refuses, and draws both sides, as
+// an editor replacing a material does: the hold moves onto the program worn, whose two-sided class
+// was never asked — the classes gathered were the refused program's. (Vertex colours would move
+// none: a row that wears a graph reads them through it, `wearGraph`.) Before, the hold ended at
+// once: the rows moved into a class not compiled yet.
 test('a hold ended on a refused program waits for the classes the program worn moves into with the other values the write brought', () => {
   const { table, state, l, drawn } = recordAndRows()
   const worn = wearing(paint())
   const tinted = programId(worn)
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted })
   worn.graph = paint(3)
-  Object.assign(worn, { vertexColors: true })
+  worn.side = 'double'
   worn.version++
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'held')
   const told = state.asked.length
+  /** Whether `worn`'s rows draw both sides. */
+  const twoSided = () => (table.surface(worn, l).row.bits & FLAG_DOUBLE) !== 0
   state.refused = true
   table.follow(l)
-  assert.equal(table.holding, true, 'held on: the class of the program worn with vertex colours')
+  assert.equal(table.holding, true, 'held on: the two-sided class of the program worn')
   assert.ok(state.asked.length > told, 'its move onto the program worn told')
-  assert.deepEqual(state.asked.at(-1)!.ahead, [true, false], 'with the vertex colours')
-  assert.deepEqual(facts(table.surface(worn, l).row), [false, false], 'its rows as worn')
+  assert.equal(twoSided(), false, 'its rows as worn')
   assert.equal(releasedOf(table), undefined, 'none released')
   state.compiled = true
   table.follow(l)
   assert.equal(table.holding, false, 'the hold ends once it landed')
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'on the program worn')
-  assert.deepEqual(facts(table.surface(worn, l).row), [true, false], 'with the vertex colours')
+  assert.equal(twoSided(), true, 'drawn on both sides')
   assert.deepEqual(releasedOf(table), [worn], 'released')
 })
 
