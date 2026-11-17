@@ -16,7 +16,7 @@ import {
 } from './compactionPass.ts'
 import { createHairMarkedDepth, type HairMarkedDepth } from './markedDepthPass.ts'
 import { gbufferBinds, gbufferDepthPass } from './gbufferPass.ts'
-import { createRenderCurve, type RenderCurve } from './curveDrawing/curveDrawingPass.ts'
+import { createCurveDrawing, type CurveDrawing } from './curveDrawing/curveDrawingPass.ts'
 import { HAIR_IMAGE_WORDS } from './imageBlock.ts'
 import type { HairFrameInputsWritable } from './inputs.ts'
 import { materialBinds } from './materialPass.ts'
@@ -170,7 +170,7 @@ export interface HairViewGpu {
   /** The depth of the strands that render marked depth. */
   readonly markedDepth: HairMarkedDepth
   /** The curve raster pipeline (`curveDrawing`). */
-  readonly curveDrawing: RenderCurve
+  readonly curveDrawing: CurveDrawing
   /** The sets of resources the image holds, made when it asks for more than they hold. */
   targets?: HairImageTargets & HeldSet
   buffers?: HairImageBuffers & HeldSet
@@ -316,7 +316,7 @@ export function createHairViewGpu(
     gbufferBinds: gbufferBinds(imageBlock.buffer),
     depthPass: gbufferDepthPass(),
     markedDepth: createHairMarkedDepth(device, imageBlock.buffer),
-    curveDrawing: createRenderCurve(device),
+    curveDrawing: createCurveDrawing(device),
     voxel: createHairVoxelState(),
     voxelDrawn: [],
     deepShadow: createHairDeepShadowState(),

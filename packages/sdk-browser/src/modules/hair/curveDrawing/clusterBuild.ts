@@ -4,21 +4,21 @@ import type { HairStrandsGroup } from '../../../../../sdk-core/src/hair/hairStra
 import { HAIR_STRANDS_POINT_BYTES } from '../../../../../sdk-core/src/contracts/hairStrandsAbi.ts'
 import { fromHalf, halfCeilBits, toHalf } from '../../../../../math/src/float/half.ts'
 import {
-  RENDER_CURVE_CLUSTER_HEADER_BYTES,
-  RENDER_CURVE_CLUSTER_POINT_BYTES,
-  RENDER_CURVE_CURVES_PER_CLUSTER,
-  RENDER_CURVE_MAX_POINTS_PER_CURVE,
+  CURVE_DRAWING_CLUSTER_HEADER_BYTES,
+  CURVE_DRAWING_CLUSTER_POINT_BYTES,
+  CURVE_DRAWING_CURVES_PER_CLUSTER,
+  CURVE_DRAWING_MAX_POINTS_PER_CURVE,
   curveDrawingClusterStride,
 } from './curveDrawingMath.ts'
 
-/** The points a curve of a cluster holds for `groups`: the most points a strand has, held to `RENDER_CURVE_MAX_POINTS_PER_CURVE`. */
+/** The points a curve of a cluster holds for `groups`: the most points a strand has, held to `CURVE_DRAWING_MAX_POINTS_PER_CURVE`. */
 export function curveDrawingPointsPerCurve(groups: readonly HairStrandsGroup[]) {
   let most = 2
   for (const group of groups) {
     const words = new Uint32Array(group.curves.buffer, group.curves.byteOffset, group.curveCount)
     for (const word of words) most = Math.max(most, word >>> 24)
   }
-  return Math.min(most, RENDER_CURVE_MAX_POINTS_PER_CURVE)
+  return Math.min(most, CURVE_DRAWING_MAX_POINTS_PER_CURVE)
 }
 
 /** The strand points the curves of `group` are cut into: runs of at most `pointsPerCurve` points, each sharing its first point with the end of the run before, so a strand of any length is a few curves. */
@@ -48,14 +48,14 @@ const spread = (x: number) => {
 
 /**
  * THE CLUSTERS OF A GROUP: its strands cut into curves of at most `pointsPerCurve` points (`curveRuns`), the curves ordered along a
- * Morton curve by their first point so that a cluster holds curves that lie together, and every `RENDER_CURVE_CURVES_PER_CLUSTER`
+ * Morton curve by their first point so that a cluster holds curves that lie together, and every `CURVE_DRAWING_CURVES_PER_CLUSTER`
  * of them written as a cluster of `curveDrawingClusterStride(pointsPerCurve)` bytes: a header (the centre of the cluster, which the
  * points are relative to, the counts, the greatest length and radius as halves, then the box of the cluster, its centre relative to
  * the cluster's and its extent, as halves) and the points, point after point, a point of each curve (the position as halves, the
  * distance along the strand, the radius over the greatest, and whether the point exists). The positions are those of the group's space:
  * relative to the centre of its box.
  */
-export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve: number) {
+export function buildCurveDrawingClusters(group: HairStrandsGroup, pointsPerCurve: number) {
   const { first, count } = curveRuns(group, pointsPerCurve)
   const { points } = group
   const pointView = new DataView(points.buffer, points.byteOffset, points.byteLength)
@@ -78,7 +78,7 @@ export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve
   }
   const order = Uint32Array.from(keys.keys()).sort((a, b) => keys[a]! - keys[b]!)
   const stride = curveDrawingClusterStride(pointsPerCurve)
-  const clusterCount = ceilDiv(order.length, RENDER_CURVE_CURVES_PER_CLUSTER)
+  const clusterCount = ceilDiv(order.length, CURVE_DRAWING_CURVES_PER_CLUSTER)
   const data = new Uint8Array(clusterCount * stride)
   const view = new DataView(data.buffer)
   const low = new Float64Array(3)
@@ -87,8 +87,8 @@ export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve
   for (let cluster = 0; cluster < clusterCount; cluster++) {
     const base = cluster * stride
     const members = order.subarray(
-      cluster * RENDER_CURVE_CURVES_PER_CLUSTER,
-      (cluster + 1) * RENDER_CURVE_CURVES_PER_CLUSTER,
+      cluster * CURVE_DRAWING_CURVES_PER_CLUSTER,
+      (cluster + 1) * CURVE_DRAWING_CURVES_PER_CLUSTER,
     )
     low.fill(Infinity)
     high.fill(-Infinity)
@@ -105,7 +105,7 @@ export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve
     for (let axis = 0; axis < 3; axis++) view.setFloat32(base + axis * 4, origin[axis]!, true)
     view.setUint32(
       base + 12,
-      RENDER_CURVE_CURVES_PER_CLUSTER | (pointsPerCurve << 8) | (members.length << 16),
+      CURVE_DRAWING_CURVES_PER_CLUSTER | (pointsPerCurve << 8) | (members.length << 16),
       true,
     )
     view.setUint32(base + 16, toHalf(group.maxLength) | (toHalf(group.maxRadius) << 16), true)
@@ -119,8 +119,8 @@ export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve
         position(first[run]! + k, at)
         const word =
           base +
-          RENDER_CURVE_CLUSTER_HEADER_BYTES +
-          (RENDER_CURVE_CURVES_PER_CLUSTER * k + curve) * RENDER_CURVE_CLUSTER_POINT_BYTES
+          CURVE_DRAWING_CLUSTER_HEADER_BYTES +
+          (CURVE_DRAWING_CURVES_PER_CLUSTER * k + curve) * CURVE_DRAWING_CLUSTER_POINT_BYTES
         view.setUint32(
           word,
           toHalf(at[0]! - origin[0]!) | (toHalf(at[1]! - origin[1]!) << 16),

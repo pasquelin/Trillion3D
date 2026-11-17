@@ -775,12 +775,12 @@ const gridOf = (
 }
 
 /**
- * ONE LIGHT'S BODY SHADOW (`encodeCapsuleDirectShadows`), after the light's shadow mask is drawn and before it is read: the shapes of the objects that
+ * ONE LIGHT'S BODY SHADOW (`encodeBodyDirectShadows`), after the light's shadow mask is drawn and before it is read: the shapes of the objects that
  * cast it, culled by tile and traced toward the light at a fraction of the image, then upsampled into `output` by the minimum
  * (`CAPSULE_BLENDS.attenuation`). Returns whether it was drawn; false where the settings are off, there is no shape, the programs are still
  * compiling or the budget refused the view. Nothing made once the view's groups stand.
  */
-export function encodeCapsuleDirectShadows(
+export function encodeBodyDirectShadows(
   state: CapsuleState,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -859,11 +859,11 @@ function traceIndirect(
 }
 
 /**
- * THE INDIRECT BODY SHADOW (`encodeCapsuleIndirectShadows`): the shapes (and, over `sources.objects`, the meshes with a distance field)
+ * THE INDIRECT BODY SHADOW (`encodeBodyIndirectShadows`): the shapes (and, over `sources.objects`, the meshes with a distance field)
  * of the objects that cast it, traced toward the direction of the place's light each carries, then multiplied into the scene's colour
  * and the ambient occlusion by `output` (`CAPSULE_BLENDS.modulate`). Where `data.derive` is set the directions are derived on the GPU first.
  */
-export function encodeCapsuleIndirectShadows(
+export function encodeBodyIndirectShadows(
   state: CapsuleState,
   device: GPUDevice,
   encoder: GPUCommandEncoder,

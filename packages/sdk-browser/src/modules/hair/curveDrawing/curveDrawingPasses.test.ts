@@ -5,16 +5,16 @@ import { unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import { wordViews } from '../../../gpu/core/wordViews.ts'
 import type { HairStrandsGroup } from '../../../../../sdk-core/src/hair/hairStrandsFile.ts'
 import { toHalf } from '../../../../../math/src/float/half.ts'
-import { RENDER_CURVE_BINNING_WGSL } from './binningWgsl.ts'
-import { buildRenderCurveClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
-import { RENDER_CURVE_COMPACTION_WGSL } from './compactionWgsl.ts'
-import { RENDER_CURVE_CLUSTER_CULL_WGSL, RENDER_CURVE_INSTANCE_CULL_WGSL } from './cullWgsl.ts'
-import { RENDER_CURVE_HZB_WGSL, curveDrawingHzbWords } from './hzbWgsl.ts'
-import { RENDER_CURVE_INDIRECT_ARGS_WGSL } from './indirectArgsWgsl.ts'
-import { RENDER_CURVE_COMPOSE_WGSL, RENDER_CURVE_RASTER_WGSL } from './rasterWgsl.ts'
-import { RENDER_CURVE_PARAMS_BYTES } from './paramsWgsl.ts'
+import { CURVE_DRAWING_BINNING_WGSL } from './binningWgsl.ts'
+import { buildCurveDrawingClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
+import { CURVE_DRAWING_COMPACTION_WGSL } from './compactionWgsl.ts'
+import { CURVE_DRAWING_CLUSTER_CULL_WGSL, CURVE_DRAWING_INSTANCE_CULL_WGSL } from './cullWgsl.ts'
+import { CURVE_DRAWING_HZB_WGSL, curveDrawingHzbWords } from './hzbWgsl.ts'
+import { CURVE_DRAWING_INDIRECT_ARGS_WGSL } from './indirectArgsWgsl.ts'
+import { CURVE_DRAWING_COMPOSE_WGSL, CURVE_DRAWING_RASTER_WGSL } from './rasterWgsl.ts'
+import { CURVE_DRAWING_PARAMS_BYTES } from './paramsWgsl.ts'
 import { curveDrawingCommon, curveDrawingClusterStride } from './curveDrawingMath.ts'
-import { writeRenderCurveParams } from './curveDrawingParams.ts'
+import { writeCurveDrawingParams } from './curveDrawingParams.ts'
 
 /** A group of two strands, of 5 and 20 points, along x. */
 function group(): HairStrandsGroup {
@@ -49,7 +49,7 @@ function group(): HairStrandsGroup {
 test('a strand of any length is cut into curves of at most the points a cluster allows, sharing their joints', () => {
   const g = group()
   assert.equal(curveDrawingPointsPerCurve([g]), 16)
-  const { data, clusterCount } = buildRenderCurveClusters(g, 16)
+  const { data, clusterCount } = buildCurveDrawingClusters(g, 16)
   assert.equal(clusterCount, 1)
   assert.equal(data.byteLength, curveDrawingClusterStride(16))
   const view = new DataView(data.buffer)
@@ -71,27 +71,27 @@ test('a strand of any length is cut into curves of at most the points a cluster 
 
 test('the blocks and passes name nothing they do not declare', () => {
   for (const code of [
-    RENDER_CURVE_HZB_WGSL,
-    RENDER_CURVE_INSTANCE_CULL_WGSL,
-    RENDER_CURVE_CLUSTER_CULL_WGSL,
-    RENDER_CURVE_INDIRECT_ARGS_WGSL,
-    RENDER_CURVE_BINNING_WGSL,
-    RENDER_CURVE_COMPACTION_WGSL,
-    RENDER_CURVE_RASTER_WGSL,
-    RENDER_CURVE_COMPOSE_WGSL,
+    CURVE_DRAWING_HZB_WGSL,
+    CURVE_DRAWING_INSTANCE_CULL_WGSL,
+    CURVE_DRAWING_CLUSTER_CULL_WGSL,
+    CURVE_DRAWING_INDIRECT_ARGS_WGSL,
+    CURVE_DRAWING_BINNING_WGSL,
+    CURVE_DRAWING_COMPACTION_WGSL,
+    CURVE_DRAWING_RASTER_WGSL,
+    CURVE_DRAWING_COMPOSE_WGSL,
   ])
     assert.deepEqual(unresolvedNames(code), [])
 })
 
 test('the passes keep their steps: the count held to its room, the entries refused, the tile full at 1024', () => {
   assert.match(
-    RENDER_CURVE_INDIRECT_ARGS_WGSL,
+    CURVE_DRAWING_INDIRECT_ARGS_WGSL,
     /min\(atomicLoad\(&counters\[3\]\),curve\.maxVisibleClusters\)/,
   )
-  assert.match(RENDER_CURVE_BINNING_WGSL, /let fits=entry<curve\.maxTileAllocCount;/)
-  assert.match(RENDER_CURVE_BINNING_WGSL, /select\(filled,1024u,filled==0u\)/)
-  assert.match(RENDER_CURVE_COMPACTION_WGSL, /primOffset\+total>curve\.maxZBinSegmentDataCount/)
-  assert.match(RENDER_CURVE_COMPACTION_WGSL, /base\+bins<=curve\.maxZBinDataCount/)
+  assert.match(CURVE_DRAWING_BINNING_WGSL, /let fits=entry<curve\.maxTileAllocCount;/)
+  assert.match(CURVE_DRAWING_BINNING_WGSL, /select\(filled,1024u,filled==0u\)/)
+  assert.match(CURVE_DRAWING_COMPACTION_WGSL, /primOffset\+total>curve\.maxZBinSegmentDataCount/)
+  assert.match(CURVE_DRAWING_COMPACTION_WGSL, /base\+bins<=curve\.maxZBinDataCount/)
 })
 
 test('the entries that can be given out are held to the segments room and to a tile info', () => {
@@ -101,13 +101,13 @@ test('the entries that can be given out are held to the segments room and to a t
 })
 
 test('the shared block holds the depth line of a perspective projection and the pyramid levels', () => {
-  const words = wordViews(new ArrayBuffer(RENDER_CURVE_PARAMS_BYTES))
+  const words = wordViews(new ArrayBuffer(CURVE_DRAWING_PARAMS_BYTES))
   const projection = new Float32Array(16)
   projection[10] = 0
   projection[11] = -1
   projection[14] = 0.1
   const common = curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
-  writeRenderCurveParams(
+  writeCurveDrawingParams(
     words,
     common,
     { viewProjection: new Float32Array(16), projection, perspective: true, eye: [0, 0, 0] },
@@ -121,7 +121,7 @@ test('the shared block holds the depth line of a perspective projection and the 
 })
 
 test('the raster draws the z bins nearest first, a segment covering what the nearer ones left, and writes only the pixels a segment reached', () => {
-  const code = RENDER_CURVE_RASTER_WGSL
+  const code = CURVE_DRAWING_RASTER_WGSL
   assert.match(code, /@workgroup_size\(256\)/)
   // The pixel takes the coverage of a segment from the transmittance before it.
   assert.match(
@@ -140,9 +140,9 @@ test('the raster draws the z bins nearest first, a segment covering what the nea
 })
 
 test('the shared block holds the coverage under which the raster stops', () => {
-  const words = wordViews(new ArrayBuffer(RENDER_CURVE_PARAMS_BYTES))
+  const words = wordViews(new ArrayBuffer(CURVE_DRAWING_PARAMS_BYTES))
   const common = curveDrawingCommon(64, 64, 32, 256, 0.05, 1 << 30)
-  writeRenderCurveParams(
+  writeCurveDrawingParams(
     words,
     common,
     {

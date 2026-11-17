@@ -1,15 +1,15 @@
 import { wgslBlock, wgslFn, wgslStruct } from '../../../../../math/src/wgsl/decl.ts'
 import {
-  RENDER_CURVE_BIN_TILE_SIZE,
-  RENDER_CURVE_CLUSTER_HEADER_BYTES,
-  RENDER_CURVE_CURVES_PER_CLUSTER,
+  CURVE_DRAWING_BIN_TILE_SIZE,
+  CURVE_DRAWING_CLUSTER_HEADER_BYTES,
+  CURVE_DRAWING_CURVES_PER_CLUSTER,
 } from './curveDrawingMath.ts'
 
-/** The bytes of the block the curve raster's passes share (`RenderCurveParams`). */
-export const RENDER_CURVE_PARAMS_BYTES = 144
+/** The bytes of the block the curve raster's passes share (`CurveDrawingParams`). */
+export const CURVE_DRAWING_PARAMS_BYTES = 144
 
 /** The words of the counters buffer the passes share: the nearest and furthest depth of the visible clusters (as float bits), the number of visible clusters, the binners' queue, and the allocations of the tile data, the z bins, their segments and the raster work, and the raster's queue of that work. */
-export const RENDER_CURVE_COUNTER = {
+export const CURVE_DRAWING_COUNTER = {
   minZ: 0,
   maxZ: 1,
   visibleClusters: 2,
@@ -21,13 +21,13 @@ export const RENDER_CURVE_COUNTER = {
   rasterWork: 8,
   rasterQueue: 9,
 } as const
-export const RENDER_CURVE_COUNTER_WORDS = 16
+export const CURVE_DRAWING_COUNTER_WORDS = 16
 
 /** The block every pass of the curve raster reads: the translated world to clip transform, the sizes and the limits (`curveDrawingCommon`). Bound as `curve`. */
-export const RENDER_CURVE_PARAMS_WGSL = wgslStruct(
-  'RenderCurveParams',
+export const CURVE_DRAWING_PARAMS_WGSL = wgslStruct(
+  'CurveDrawingParams',
   [],
-  `struct RenderCurveParams{
+  `struct CurveDrawingParams{
  toClip:mat4x4f,
  resolution:vec2u,
  binTileRes:vec2u,
@@ -51,16 +51,16 @@ export const RENDER_CURVE_PARAMS_WGSL = wgslStruct(
 )
 
 /** The packing of a bin tile's coordinates in eight bits each, and the pairs of halves. */
-export const RENDER_CURVE_TILE_PACK_WGSL = wgslBlock(
-  'RENDER_CURVE_TILE_PACK_WGSL',
+export const CURVE_DRAWING_TILE_PACK_WGSL = wgslBlock(
+  'CURVE_DRAWING_TILE_PACK_WGSL',
   [],
   `fn packTile(c:vec2u)->u32{return (c.x&0xFFu)|((c.y&0xFFu)<<8u);}
 fn unpackTile(p:u32)->vec2u{return vec2u(p&0xFFu,(p>>8u)&0xFFu);}`,
 )
 
-/** The instance record at `index` (`RENDER_CURVE_INSTANCE_WORDS` words, read from the buffer `instances`): its clusters, the box in its space and its transform to the translated world. */
-export const RENDER_CURVE_INSTANCE_WGSL = wgslBlock(
-  'RENDER_CURVE_INSTANCE_WGSL',
+/** The instance record at `index` (`CURVE_DRAWING_INSTANCE_WORDS` words, read from the buffer `instances`): its clusters, the box in its space and its transform to the translated world. */
+export const CURVE_DRAWING_INSTANCE_WGSL = wgslBlock(
+  'CURVE_DRAWING_INSTANCE_WGSL',
   [],
   `struct CurveInstance{clusterOffset:u32,clusterCount:u32,center:vec3f,extent:vec3f,localToWorld:mat4x4f}
 fn loadInstance(index:u32)->CurveInstance{
@@ -79,13 +79,13 @@ fn loadInstance(index:u32)->CurveInstance{
 }`,
 )
 
-const CURVES = RENDER_CURVE_CURVES_PER_CLUSTER
-const HEADER_WORDS = RENDER_CURVE_CLUSTER_HEADER_BYTES / 4
+const CURVES = CURVE_DRAWING_CURVES_PER_CLUSTER
+const HEADER_WORDS = CURVE_DRAWING_CLUSTER_HEADER_BYTES / 4
 
 /** The header of cluster `index` and the point `pointIndex` of its curve `curveIndex`, read from the buffer `clusterData` (`clusterBuild.ts` lays it out). */
-export const RENDER_CURVE_CLUSTER_WGSL = wgslBlock(
-  'RENDER_CURVE_CLUSTER_WGSL',
-  [RENDER_CURVE_PARAMS_WGSL],
+export const CURVE_DRAWING_CLUSTER_WGSL = wgslBlock(
+  'CURVE_DRAWING_CLUSTER_WGSL',
+  [CURVE_DRAWING_PARAMS_WGSL],
   `struct ClusterHeader{center:vec3f,curveCount:u32,pointsPerCurve:u32,maxRadius:f32,boundCenter:vec3f,boundExtent:vec3f}
 fn loadClusterHeader(index:u32)->ClusterHeader{
  let at=index*curve.clusterStrideWords;
@@ -116,8 +116,8 @@ fn loadCurvePoint(header:ClusterHeader,index:u32,curveIndex:u32,pointIndex:u32)-
 )
 
 /** The scene's depth range of the visible clusters, normalised to a bin tile's segments, and the 64 bit segment: the position in the tile on 7 bits and the depth on 18 bits for each end, and the colour of the curve. */
-export const RENDER_CURVE_SEGMENT_WGSL = wgslBlock(
-  'RENDER_CURVE_SEGMENT_WGSL',
+export const CURVE_DRAWING_SEGMENT_WGSL = wgslBlock(
+  'CURVE_DRAWING_SEGMENT_WGSL',
   [],
   `struct DepthRange{minZ:f32,range:f32,invRange:f32}
 fn depthRange(a:u32,b:u32,sceneMinZ:f32)->DepthRange{
@@ -136,9 +136,9 @@ fn packColor(c:vec3f)->u32{
  return r|g|b;
 }
 fn packSegment(tile:vec2u,range:DepthRange,p0:vec3f,p1:vec3f,color:vec3f)->vec4u{
- let base=vec2f(tile*${RENDER_CURVE_BIN_TILE_SIZE}u);
- let n0=(p0.xy-base)/${RENDER_CURVE_BIN_TILE_SIZE}.0;
- let n1=(p1.xy-base)/${RENDER_CURVE_BIN_TILE_SIZE}.0;
+ let base=vec2f(tile*${CURVE_DRAWING_BIN_TILE_SIZE}u);
+ let n0=(p0.xy-base)/${CURVE_DRAWING_BIN_TILE_SIZE}.0;
+ let n1=(p1.xy-base)/${CURVE_DRAWING_BIN_TILE_SIZE}.0;
  let z0=(p0.z-range.minZ)*range.invRange;
  let z1=(p1.z-range.minZ)*range.invRange;
  return vec4u(packR7(n0.x)|(packR7(n0.y)<<7u)|(packR18(z0)<<14u),packR7(n1.x)|(packR7(n1.y)<<7u)|(packR18(z1)<<14u),packColor(color),0u);
@@ -153,10 +153,10 @@ fn unpackColor(v:u32)->vec3f{
   unpack2x16float((v&0x000003FFu)<<5u).x);
 }
 fn unpackSegment(tile:vec2u,range:DepthRange,s:vec4u)->CurveSegment{
- let base=vec2f(tile*${RENDER_CURVE_BIN_TILE_SIZE}u);
+ let base=vec2f(tile*${CURVE_DRAWING_BIN_TILE_SIZE}u);
  var out:CurveSegment;
- out.p0=vec3f(unpackR7(s.x)*${RENDER_CURVE_BIN_TILE_SIZE}.0+base.x,unpackR7(s.x>>7u)*${RENDER_CURVE_BIN_TILE_SIZE}.0+base.y,unpackR18(s.x>>14u)*range.range+range.minZ);
- out.p1=vec3f(unpackR7(s.y)*${RENDER_CURVE_BIN_TILE_SIZE}.0+base.x,unpackR7(s.y>>7u)*${RENDER_CURVE_BIN_TILE_SIZE}.0+base.y,unpackR18(s.y>>14u)*range.range+range.minZ);
+ out.p0=vec3f(unpackR7(s.x)*${CURVE_DRAWING_BIN_TILE_SIZE}.0+base.x,unpackR7(s.x>>7u)*${CURVE_DRAWING_BIN_TILE_SIZE}.0+base.y,unpackR18(s.x>>14u)*range.range+range.minZ);
+ out.p1=vec3f(unpackR7(s.y)*${CURVE_DRAWING_BIN_TILE_SIZE}.0+base.x,unpackR7(s.y>>7u)*${CURVE_DRAWING_BIN_TILE_SIZE}.0+base.y,unpackR18(s.y>>14u)*range.range+range.minZ);
  out.color=unpackColor(s.z);
  return out;
 }
@@ -166,7 +166,7 @@ fn unpackSegmentZ(range:DepthRange,s:vec4u)->vec2f{
 )
 
 /** The viridis colour of `t`, the colour of a curve by its place in the scene. */
-export const RENDER_CURVE_COLOR_WGSL = wgslFn(
+export const CURVE_DRAWING_COLOR_WGSL = wgslFn(
   'curveViridis',
   [],
   `fn curveViridis(t:f32)->vec3f{

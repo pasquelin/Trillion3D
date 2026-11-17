@@ -77,7 +77,7 @@ pub(crate) fn expand_assemblies(o: &Options, loaded: &mut RuntimeSource) -> Resu
     }
     let builds = o.mesh_build()?.meshes(&loaded.g)?;
     let (allowed, left): (Vec<usize>, Vec<usize>) =
-        (named.into_iter()).partition(|&mesh| builds[mesh].allow_assemblies);
+        (named.into_iter()).partition(|&mesh| builds[mesh].allow_mesh_assemblies);
     if let Some(&mesh) = allowed.iter().find(|mesh| loaded.bent.contains(mesh)) {
         return Err(crate::compiler::source::spline::refuse_bent_assembly(mesh));
     }

@@ -28,7 +28,7 @@ const overlay = createDebugOverlay({
 })
 
 /** Gives the debug view's resources back; whether it held them. */
-export const disposeRectLightAtlasDebug = overlay.dispose
+export const disposeRectLightAtlasView = overlay.dispose
 
 /** A boolean as a figure: its text and its colour. */
 const flag = (on: boolean): readonly [string, number] => [on ? 'TRUE' : 'FALSE', switchColour(on)]
@@ -69,13 +69,13 @@ function figureRows(rt: WebgpuPagesRuntime, used: number, occupied: number) {
  * slots, horizon lines and free rectangles (a compute pass writing a texture of the picture's size), laid over the image. Resources are
  * given back while the setting is off; nothing is drawn while no light has a picture in the atlas.
  */
-export function encodeRectLightAtlasDebug(
+export function encodeRectLightAtlasView(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
 ) {
-  if (!rectLightAtlasAsked(rt)) return void disposeRectLightAtlasDebug(rt)
+  if (!rectLightAtlasAsked(rt)) return void disposeRectLightAtlasView(rt)
   const frame = rt.lights.rectAtlas
   if (!frame?.gpu.texture) return
   overlay.encode(rt, device, encoder, cam, ({ width, shown, picture, upload }) => {

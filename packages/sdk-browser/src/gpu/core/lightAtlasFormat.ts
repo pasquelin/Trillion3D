@@ -1,5 +1,5 @@
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
-import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import type { LightDataPacking } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { ditherLight, packLight, unpackLight } from './smallFloatWgsl.ts'
 import { hasTextureFormatsTier1, TEXTURE_FORMATS_TIER1_WGSL } from './textureFormatsTier.ts'
 
@@ -20,7 +20,7 @@ export const WORD_LIGHT_FORMAT: LightAtlasFormat = 'r32uint'
 
 /** The format an atlas of light is stored in for the setting `setting` on a device of `features`. */
 export const lightAtlasFormat = (
-  setting: LightingDataFormat,
+  setting: LightDataPacking,
   features: { has(name: string): boolean },
 ): LightAtlasFormat => {
   if (setting === 'rgba32') return 'rgba32float'

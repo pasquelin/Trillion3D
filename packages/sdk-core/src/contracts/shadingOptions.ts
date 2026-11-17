@@ -1,4 +1,4 @@
-import { TOON_PROFILE_RESOLUTION } from '../lighting/toonProfile/rows.ts'
+import { TOON_RAMP_SIZE } from '../lighting/toonProfile/rows.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 import {
   ANY_NUMBER,
@@ -23,9 +23,9 @@ import {
  *  every class of the engine takes its gradients from its own triangle, so by pixel —, `pixel`
  *  every class's pixels one by one, `quad` every class's by quad, a quad's lanes on pixels of
  *  another class idle. The image is the same in each mode. */
-const SHADE_BINNING_MODES = ['auto', 'pixel', 'quad'] as const
+const SHADE_BATCH_MODES = ['auto', 'pixel', 'quad'] as const
 /** One binning mode. */
-export type ShadeBinningMode = (typeof SHADE_BINNING_MODES)[number]
+export type ShadeBatchMode = (typeof SHADE_BATCH_MODES)[number]
 
 /** The shading's settings by field, each with its default: the bins' mode as the
  *  classes ask, the eye's iris lit by the iris direction
@@ -43,7 +43,7 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
      *  material's shading asks (by pixel for every material of the engine, whose gradients are its
      *  triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. Takes
      *  one of 'auto', 'pixel', 'quad'. @defaultValue "auto" */
-    shadeBatchMode: choice('shadeBatchMode', 'auto', SHADE_BINNING_MODES),
+    shadeBatchMode: choice('shadeBatchMode', 'auto', SHADE_BATCH_MODES),
     /** Whether the eye shading model lights its iris by an iris normal of its own: true, the
      *  graph's clearCoatBottomNormal output (the surface's normal where it is not wired) is the
      *  iris normal, the caustic normal is the tangent output bent toward the opposite of the normal
@@ -101,7 +101,7 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
      *  the finer a pattern image and a ramp with sharp keys, and the more memory the toon tables
      *  take (a pattern is 2 x resolution x resolution words). Takes a whole number from 64 to 512.
      *  @defaultValue 64 */
-    toonRampSize: integer('toonRampSize', TOON_PROFILE_RESOLUTION, [TOON_PROFILE_RESOLUTION, 512]),
+    toonRampSize: integer('toonRampSize', TOON_RAMP_SIZE, [TOON_RAMP_SIZE, 512]),
     /** Whether the GPU timing goes inside the material pass: true, a frame sampled for the timing
      *  encodes the shading bins and each material class's shading as passes of their own
      *  ('Trillion3D material bins', 'Trillion3D material shading <class key>'), each with its own

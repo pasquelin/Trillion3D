@@ -1,26 +1,26 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import {
-  RENDER_CURVE_COUNTER,
-  RENDER_CURVE_PARAMS_WGSL,
-  RENDER_CURVE_SEGMENT_WGSL,
-  RENDER_CURVE_TILE_PACK_WGSL,
+  CURVE_DRAWING_COUNTER,
+  CURVE_DRAWING_PARAMS_WGSL,
+  CURVE_DRAWING_SEGMENT_WGSL,
+  CURVE_DRAWING_TILE_PACK_WGSL,
 } from './paramsWgsl.ts'
-import { RENDER_CURVE_PROJECT_WGSL } from './projectWgsl.ts'
+import { CURVE_DRAWING_PROJECT_WGSL } from './projectWgsl.ts'
 import { gridWalkAdvance } from '../gridWalkWgsl.ts'
-import { RENDER_CURVE_BIN_TILE_SIZE } from './curveDrawingMath.ts'
+import { CURVE_DRAWING_BIN_TILE_SIZE } from './curveDrawingMath.ts'
 
 /** The invocations of a rasterizer's group: a quarter of a bin tile's pixels, each invocation drawing four of them (a device's group holds 256 at least). */
-const RENDER_CURVE_RASTER_LANES = 256
+const CURVE_DRAWING_RASTER_LANES = 256
 /** The format of the image the raster draws: the strands' colour premultiplied by their coverage, and the coverage. */
-export const RENDER_CURVE_OUTPUT_FORMAT: GPUTextureFormat = 'rgba16float'
+export const CURVE_DRAWING_OUTPUT_FORMAT: GPUTextureFormat = 'rgba16float'
 /** The side of a raster tile, the raster tiles of a bin tile (a side, then all), the rounds over a bin tile's pixels, and the segments a step takes. */
 const RASTER_TILE = 8
-const TILES_PER_SIDE = RENDER_CURVE_BIN_TILE_SIZE / RASTER_TILE
+const TILES_PER_SIDE = CURVE_DRAWING_BIN_TILE_SIZE / RASTER_TILE
 const RASTER_TILES = TILES_PER_SIDE * TILES_PER_SIDE
-const PIXELS = RENDER_CURVE_BIN_TILE_SIZE * RENDER_CURVE_BIN_TILE_SIZE
-const ROUNDS = PIXELS / RENDER_CURVE_RASTER_LANES
-const TILES_PER_ROUND = RENDER_CURVE_RASTER_LANES / (RASTER_TILE * RASTER_TILE)
+const PIXELS = CURVE_DRAWING_BIN_TILE_SIZE * CURVE_DRAWING_BIN_TILE_SIZE
+const ROUNDS = PIXELS / CURVE_DRAWING_RASTER_LANES
+const TILES_PER_ROUND = CURVE_DRAWING_RASTER_LANES / (RASTER_TILE * RASTER_TILE)
 const SEGMENTS_PER_STEP = 32
 /** The (segment, raster tile) pairs a step takes: a thread each. */
 const STEP_PAIRS = SEGMENTS_PER_STEP * TILES_PER_ROUND
@@ -29,7 +29,7 @@ const MAX_TURNS = 4096
 const MAX_SEGMENTS_PER_Z_BIN = 1024
 const SEGMENT_COVERAGE = 0.2
 const NO_WORK = 0xffffffff
-const COUNTER = RENDER_CURVE_COUNTER
+const COUNTER = CURVE_DRAWING_COUNTER
 
 /**
  * THE CURVE RASTER: a group a rasterizer, which takes the raster work from the queue until it is empty. A piece of work is a bin tile of
@@ -42,14 +42,14 @@ const COUNTER = RENDER_CURVE_COUNTER
  * Group 0: the shared block (0), the counters (1), the z bins (2), the compacted segments (3), the raster work (4), the scene's depth (5),
  * the output (6).
  */
-export const RENDER_CURVE_RASTER_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_RASTER_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<storage,read_write> counters:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read> zBinData:array<vec2u>;
 @group(0) @binding(3) var<storage,read> zBinSegments:array<vec4u>;
 @group(0) @binding(4) var<storage,read> rasterWork:array<vec2u>;
 @group(0) @binding(5) var sceneDepth:texture_depth_2d;
-@group(0) @binding(6) var colourOut:texture_storage_2d<${RENDER_CURVE_OUTPUT_FORMAT},write>;
+@group(0) @binding(6) var colourOut:texture_storage_2d<${CURVE_DRAWING_OUTPUT_FORMAT},write>;
 var<workgroup> workIndex:u32;
 var<workgroup> job:vec4u;
 var<workgroup> zInfo:vec2u;
@@ -86,7 +86,7 @@ fn segmentBits(origin:vec2u,begin:vec2f,finish:vec2f,z0:f32,z1:f32,test:bool)->v
  }
  return bits;
 }
-@compute @workgroup_size(${RENDER_CURVE_RASTER_LANES})
+@compute @workgroup_size(${CURVE_DRAWING_RASTER_LANES})
 fn rasterize(@builtin(local_invocation_index) lane:u32){
  let range=depthRange(atomicLoad(&counters[${COUNTER.minZ}]),atomicLoad(&counters[${COUNTER.maxZ}]),0.0);
  for(var turn=0u;turn<${MAX_TURNS}u;turn++){
@@ -103,15 +103,15 @@ fn rasterize(@builtin(local_invocation_index) lane:u32){
   }
   if(workgroupUniformLoad(&workIndex)==${NO_WORK}u){return;}
   let piece=workgroupUniformLoad(&job);
-  let origin=piece.zw*${RENDER_CURVE_BIN_TILE_SIZE}u;
+  let origin=piece.zw*${CURVE_DRAWING_BIN_TILE_SIZE}u;
   for(var round=0u;round<${ROUNDS}u;round++){
-   let p=round*${RENDER_CURVE_RASTER_LANES}u+lane;
+   let p=round*${CURVE_DRAWING_RASTER_LANES}u+lane;
    let pixel=origin+pixelOf(p);
    if(all(pixel<curve.resolution)){atomicMax(&sceneNearest[p/${RASTER_TILE * RASTER_TILE}u],bitcast<u32>(textureLoad(sceneDepth,vec2i(pixel),0)));}
   }
   workgroupBarrier();
   for(var round=0u;round<${ROUNDS}u;round++){
-   let p=round*${RENDER_CURVE_RASTER_LANES}u+lane;
+   let p=round*${CURVE_DRAWING_RASTER_LANES}u+lane;
    let pixel=origin+pixelOf(p);
    let inside=all(pixel<curve.resolution);
    let cellBit=p%${RASTER_TILE * RASTER_TILE}u;
@@ -173,10 +173,10 @@ fn rasterize(@builtin(local_invocation_index) lane:u32){
  }
 }`,
   [
-    RENDER_CURVE_PARAMS_WGSL,
-    RENDER_CURVE_SEGMENT_WGSL,
-    RENDER_CURVE_TILE_PACK_WGSL,
-    RENDER_CURVE_PROJECT_WGSL,
+    CURVE_DRAWING_PARAMS_WGSL,
+    CURVE_DRAWING_SEGMENT_WGSL,
+    CURVE_DRAWING_TILE_PACK_WGSL,
+    CURVE_DRAWING_PROJECT_WGSL,
     gridWalkAdvance,
   ],
 )
@@ -185,7 +185,7 @@ fn rasterize(@builtin(local_invocation_index) lane:u32){
  * THE CURVE RASTER'S IMAGE LAID ON THE LIT IMAGE: the strands' colour premultiplied by their coverage is added over what the coverage leaves of
  * the image (a blend of one and one minus the source's alpha). Group 0: the raster's output (0).
  */
-export const RENDER_CURVE_COMPOSE_WGSL = wgslProgram(
+export const CURVE_DRAWING_COMPOSE_WGSL = wgslProgram(
   `@group(0) @binding(0) var curveColour:texture_2d<f32>;
 @fragment fn composeCurves(@builtin(position) position:vec4f)->@location(0) vec4f{
  return textureLoad(curveColour,vec2i(position.xy),0);

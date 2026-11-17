@@ -30,9 +30,9 @@ import {
 const CM = CENTIMETRES_PER_METRE
 
 /** The methods the occlusion is found by, the default first. */
-const AMBIENT_OCCLUSION_METHODS = ['disc', 'horizon'] as const
+const AMBIENT_OCCLUSION_ALGORITHMS = ['disc', 'horizon'] as const
 /** A method of the ambient occlusion. */
-export type AmbientOcclusionMethod = (typeof AMBIENT_OCCLUSION_METHODS)[number]
+export type AmbientOcclusionAlgorithm = (typeof AMBIENT_OCCLUSION_ALGORITHMS)[number]
 
 /**
  * The rules of the method and of the horizon search:
@@ -58,7 +58,7 @@ export const AMBIENT_OCCLUSION_HORIZON_RULES = /* @__PURE__ */ (() =>
     ambientOcclusionAlgorithm: choice(
       'ambientOcclusionAlgorithm',
       'disc',
-      AMBIENT_OCCLUSION_METHODS,
+      AMBIENT_OCCLUSION_ALGORITHMS,
     ),
     /** Whether the horizon method reads the surfaces' own normals rather than the normals the depth
      *  gives; false by default. @defaultValue false */

@@ -26,7 +26,7 @@ import { SIMPLE_LIGHT_RULES } from '../contracts/simpleLightOptions.ts'
 import { MOTION_BLUR_RULES } from '../contracts/motionBlurOptions.ts'
 import { RASTER_RULES } from '../contracts/rasterOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
+import { LIGHT_DATA_PACKING_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
@@ -132,7 +132,7 @@ export const SETTING_FAMILIES = {
   indirectLight: { rules: VIEW_PROBE_RULES, group: 'indirectLight', world: 'image' },
   reflections: { rules: REFLECTION_RULES, group: 'indirectLight', world: 'image' },
   screenSpaceTracing: { rules: SCREEN_SPACE_TRACING_RULES, group: 'indirectLight', world: 'image' },
-  lightDataPacking: { rules: LIGHTING_DATA_FORMAT_RULES, group: 'indirectLight', world: 'image' },
+  lightDataPacking: { rules: LIGHT_DATA_PACKING_RULES, group: 'indirectLight', world: 'image' },
   rayTracing: { rules: RAY_TRACING_RULES, group: 'indirectLight', world: 'image' },
   closures: { rules: CLOSURE_RULES, group: 'effects', world: 'image' },
   meshFieldTrace: {

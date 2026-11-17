@@ -31,8 +31,8 @@ import {
   encodeCloudShadowDebug,
 } from '../../frame/render/encodeCloudShadowDebug.ts'
 import {
-  disposeLightGridDebug,
-  encodeLightGridDebug,
+  disposeLightGridHeatmap,
+  encodeLightGridHeatmap,
 } from '../../lighting/tiles/debug/gridDebug.ts'
 import {
   disposeTranslucentLightVolumeDebug,
@@ -45,8 +45,8 @@ import {
   pageStatsSubmitted,
 } from '../../lighting/distanceField/debug/pageStats.ts'
 import {
-  disposeRectLightAtlasDebug,
-  encodeRectLightAtlasDebug,
+  disposeRectLightAtlasView,
+  encodeRectLightAtlasView,
 } from '../../lighting/rectLightAtlas/debug.ts'
 import {
   disposeLightProfileDebug,
@@ -75,10 +75,10 @@ const RELEASES: readonly ((rt: WebgpuPagesRuntime) => boolean)[] = [
   disposeOitDebug,
   disposeClusterStats,
   disposeCloudShadowDebug,
-  disposeLightGridDebug,
+  disposeLightGridHeatmap,
   disposeTranslucentLightVolumeDebug,
   disposePageStats,
-  disposeRectLightAtlasDebug,
+  disposeRectLightAtlasView,
   disposeLightProfileDebug,
   disposeSceneDebug,
 ]
@@ -112,10 +112,10 @@ export const passSlot: PassSlotCode = {
     encodeOitDebug(rt, device, encoder, cam)
     encodeClusterStats(rt, device, encoder, cam)
     encodeCloudShadowDebug(rt, device, encoder, cam)
-    encodeLightGridDebug(rt, device, encoder)
+    encodeLightGridHeatmap(rt, device, encoder)
     encodeTranslucentLightVolumeDebug(rt, device, encoder, cam)
     encodeGlobalFieldStats(rt, device, encoder, cam)
-    encodeRectLightAtlasDebug(rt, device, encoder, cam)
+    encodeRectLightAtlasView(rt, device, encoder, cam)
     encodeLightProfileDebug(rt, device, encoder, cam)
     encodeSceneDebug(rt, device, encoder, cam)
   },

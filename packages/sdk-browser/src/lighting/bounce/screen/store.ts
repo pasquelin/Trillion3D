@@ -1,4 +1,4 @@
-import type { LightingDataFormatOptions } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import type { LightDataPackingOptions } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import type {
   ViewProbeOptions,
   ViewProbeSettings,
@@ -36,7 +36,7 @@ export interface ViewProbeStore {
   /** What the last image counted (`BounceFrameMetrics.screen`), none while none was drawn. */
   metrics: ViewProbeFrameMetrics | undefined
   /** The settings `options` hold, read again at each image and resolved only where a value moved. */
-  read(options: ViewProbeOptions & LightingDataFormatOptions): ViewProbeSettings
+  read(options: ViewProbeOptions & LightDataPackingOptions): ViewProbeSettings
   /** What the kernels the store asks answer to (`ViewProbeHearers`). */
   readonly hearers: ViewProbeHearers
   /** The probes' kernels the bounce's code keeps for the store (`viewProbeKernelsOf`), made at

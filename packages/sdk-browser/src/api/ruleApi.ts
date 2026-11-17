@@ -271,13 +271,13 @@ export interface ExplorerRuleApi {
   setHardwareRasterEdgePixels(pixels: number): void
   /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket, from
    *  the next frame (`depthBinning`, `rasterOptions.ts`). */
-  setDepthBucketing(on: boolean): void
+  setDepthBinning(on: boolean): void
   /** The depth in metres the buckets start at, from the next frame (`depthBinsMinZ`,
    *  `rasterOptions.ts`). */
-  setDepthBucketsMinZ(metres: number): void
+  setDepthBinsMinZ(metres: number): void
   /** The depth in metres the buckets end at, from the next frame (`depthBinsMaxZ`,
    *  `rasterOptions.ts`). */
-  setDepthBucketsMaxZ(metres: number): void
+  setDepthBinsMaxZ(metres: number): void
 }
 
 /** The rectangles' pictures' writers: what the world's lights hand this session (`syncLightPictures`). A picture registered, replaced,
@@ -347,8 +347,8 @@ export function createExplorerRuleApi(inputs: Inputs): ExplorerRuleApi {
     },
     setSoftwareRaster: (on) => raster('softwareRaster', on),
     setHardwareRasterEdgePixels: (pixels) => raster('hardwareRasterEdgePixels', pixels),
-    setDepthBucketing: (on) => raster('depthBinning', on),
-    setDepthBucketsMinZ: (metres) => raster('depthBinsMinZ', metres),
-    setDepthBucketsMaxZ: (metres) => raster('depthBinsMaxZ', metres),
+    setDepthBinning: (on) => raster('depthBinning', on),
+    setDepthBinsMinZ: (metres) => raster('depthBinsMinZ', metres),
+    setDepthBinsMaxZ: (metres) => raster('depthBinsMaxZ', metres),
   }
 }

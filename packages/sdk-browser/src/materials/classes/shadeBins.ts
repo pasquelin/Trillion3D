@@ -28,7 +28,7 @@ import {
   SHADE_BINS_SUBGROUP_SHADERS,
 } from '../../visibility/shader/shadeBinKernelsWgsl.ts'
 import { uniformSubgroupLanes } from '../../gpu/core/subgroups.ts'
-import type { ShadeBinningMode } from '../../../../sdk-core/src/contracts/shadingOptions.ts'
+import type { ShadeBatchMode } from '../../../../sdk-core/src/contracts/shadingOptions.ts'
 import { shadeOutputLayout } from '../../visibility/passes/shadeLayout.ts'
 import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { createRecordTexture, type RecordTexture } from '../../gpu/core/recordTexture.ts'
@@ -247,7 +247,7 @@ export async function createShadeBins(device: GPUDevice) {
  * evaluated a pixel over (`NEIGHBOURS`, `../../materials/graph/state.ts`) — so under `auto` every
  * bin holds pixels, and only `quad` asks quads.
  */
-export const shadeBinningQuads = (mode: ShadeBinningMode) => mode === 'quad'
+export const shadeBinningQuads = (mode: ShadeBatchMode) => mode === 'quad'
 
 type Bins = {
   device: GPUDevice

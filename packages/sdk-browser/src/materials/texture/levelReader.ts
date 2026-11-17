@@ -54,7 +54,7 @@ export type TextureLevelReader = ((request: TextureLevelRequest) => Promise<Text
   /** The cook the reader was made for: its levels are held in `store` under it. */
   readonly key: string
   /** How many times a read that failed is tried again before it is given up, read at each failure
-   *  (`streamingRetryCount`); negative, without end; absent, `DEFAULT_STREAMING_NUM_RETRIES`. */
+   *  (`streamingRetryCount`); negative, without end; absent, `DEFAULT_STREAMING_RETRY_COUNT`. */
   readonly retries?: () => number
 }
 

@@ -101,7 +101,7 @@ export interface PageStreamerOptions {
    *  failure (`./failures.ts`). */
   onStalled?: (failure: { key: string; cause: unknown; givenUp: boolean }) => void
   /** How many times a read that failed is tried again before its page is given up, read at each
-   *  failure (`streamingRetryCount`); negative, without end. `DEFAULT_STREAMING_NUM_RETRIES` by
+   *  failure (`streamingRetryCount`); negative, without end. `DEFAULT_STREAMING_RETRY_COUNT` by
    *  default. */
   numRetries?: () => number
   /** The object a page's url belongs to, when it belongs to one: a page given up makes its object

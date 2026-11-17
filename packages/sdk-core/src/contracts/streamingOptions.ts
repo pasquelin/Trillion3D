@@ -21,7 +21,7 @@ import {
  */
 
 /** The pending pages' default: 128. */
-export const DEFAULT_STREAMING_MAX_PENDING_PAGES = 128
+export const DEFAULT_STREAMING_PENDING_PAGE_LIMIT = 128
 /** The installs' default: 128. */
 export const DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME = 128
 /** The low mark's default: 70 %. */
@@ -31,13 +31,13 @@ export const DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT = 85
 /** The lowest scale's default: 0.3. */
 export const DEFAULT_STREAMING_QUALITY_MIN_SCALE = 0.3
 /** The tries again of a failed read of a streaming page: 3 by default. */
-export const DEFAULT_STREAMING_NUM_RETRIES = 3
+export const DEFAULT_STREAMING_RETRY_COUNT = 3
 /** The least requests the readout holds: 65 536 by default. */
 export const DEFAULT_STREAMING_MIN_REQUESTS = 65_536
 /** The most requests the readout holds: 1 048 576 by default. */
 export const DEFAULT_STREAMING_MAX_REQUESTS = 1_048_576
 /** The simulated bandwidth's default: −1, none — a negative limit is no limit. */
-export const DEFAULT_STREAMING_BANDWIDTH_LIMIT = -1
+export const DEFAULT_STREAMING_BYTE_RATE_LIMIT = -1
 
 /** How many times a failed read of a streaming page is tried again: a whole number a 32-bit
  *  counter holds; negative tries without end. A texture level is not counted: it is asked again,
@@ -66,7 +66,7 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
      *  (default 128). Takes a whole number of at least 1. @defaultValue 128 */
     streamingPendingPageLimit: count(
       'streamingPendingPageLimit',
-      DEFAULT_STREAMING_MAX_PENDING_PAGES,
+      DEFAULT_STREAMING_PENDING_PAGE_LIMIT,
       1,
     ),
     /** Streaming pages of 128 KiB a frame installs at most, in the order they were started (default
@@ -108,7 +108,7 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
      *  no wait unless the server asks one (Retry-After) (default 3); after the last, the object the
      *  page belongs to is given up: no page of it is asked for again. Takes a whole number from
      *  -2147483648 to 2147483647. @defaultValue 3 */
-    streamingRetryCount: integer('streamingRetryCount', DEFAULT_STREAMING_NUM_RETRIES, NUM_RETRIES),
+    streamingRetryCount: integer('streamingRetryCount', DEFAULT_STREAMING_RETRY_COUNT, NUM_RETRIES),
     /** Least requests the readout of the camera's cut holds (default 65536, from 4096 to 1048576);
      *  a request is a leaf the cut keeps and sees, and the readout also bounds the clusters listed
      *  drawn. Takes a whole number from 4096 to 1048576. @defaultValue 65536 */
@@ -132,7 +132,7 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
      *  pages behind it wait; a root page is never slowed. @defaultValue -1 */
     streamingByteRateLimit: number(
       'streamingByteRateLimit',
-      DEFAULT_STREAMING_BANDWIDTH_LIMIT,
+      DEFAULT_STREAMING_BYTE_RATE_LIMIT,
       ANY,
     ),
   }))()

@@ -2,44 +2,44 @@ import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { gridWalkAdvance } from '../gridWalkWgsl.ts'
 import {
-  RENDER_CURVE_CLUSTER_WGSL,
-  RENDER_CURVE_COLOR_WGSL,
-  RENDER_CURVE_COUNTER,
-  RENDER_CURVE_INSTANCE_WGSL,
-  RENDER_CURVE_PARAMS_WGSL,
-  RENDER_CURVE_SEGMENT_WGSL,
-  RENDER_CURVE_TILE_PACK_WGSL,
+  CURVE_DRAWING_CLUSTER_WGSL,
+  CURVE_DRAWING_COLOR_WGSL,
+  CURVE_DRAWING_COUNTER,
+  CURVE_DRAWING_INSTANCE_WGSL,
+  CURVE_DRAWING_PARAMS_WGSL,
+  CURVE_DRAWING_SEGMENT_WGSL,
+  CURVE_DRAWING_TILE_PACK_WGSL,
 } from './paramsWgsl.ts'
-import { RENDER_CURVE_DDA_MAX_STEPS, RENDER_CURVE_PROJECT_WGSL } from './projectWgsl.ts'
+import { CURVE_DRAWING_DDA_MAX_STEPS, CURVE_DRAWING_PROJECT_WGSL } from './projectWgsl.ts'
 import {
-  RENDER_CURVE_BIN_TILE_SIZE,
-  RENDER_CURVE_BINNER_LAYERS,
-  RENDER_CURVE_CURVES_PER_CLUSTER,
-  RENDER_CURVE_ENTRY_WORDS,
-  RENDER_CURVE_MAX_POINTS_PER_CURVE,
-  RENDER_CURVE_SEGMENTS_PER_ENTRY,
+  CURVE_DRAWING_BIN_TILE_SIZE,
+  CURVE_DRAWING_BINNER_LAYERS,
+  CURVE_DRAWING_CURVES_PER_CLUSTER,
+  CURVE_DRAWING_ENTRY_WORDS,
+  CURVE_DRAWING_MAX_POINTS_PER_CURVE,
+  CURVE_DRAWING_SEGMENTS_PER_ENTRY,
 } from './curveDrawingMath.ts'
 
 /** The invocations of a binner's group: a batch of segments is this many, and a cluster is binned in as many batches as it takes. */
-const RENDER_CURVE_BIN_LANES = 256
+const CURVE_DRAWING_BIN_LANES = 256
 /** The clusters a binner takes at most, and the tiles a batch asks entries of at most. */
 const MAX_CLUSTER_ROUNDS = 4096
 const MAX_TILES_TO_ALLOCATE = 1024
 /** The entry's words: the segments it holds, its tile, and the index of the first segment of its tile it takes. */
-export const RENDER_CURVE_ENTRY = { primCount: 0, coord: 1, minWrite: 2 } as const
+export const CURVE_DRAWING_ENTRY = { primCount: 0, coord: 1, minWrite: 2 } as const
 /** The tile index a refused tile is given instead of an entry. */
 const NO_ENTRY = 0xffff
 const BATCHES =
-  (RENDER_CURVE_CURVES_PER_CLUSTER * RENDER_CURVE_MAX_POINTS_PER_CURVE) / RENDER_CURVE_BIN_LANES
-const COUNTER = RENDER_CURVE_COUNTER
-const ENTRY = RENDER_CURVE_ENTRY
+  (CURVE_DRAWING_CURVES_PER_CLUSTER * CURVE_DRAWING_MAX_POINTS_PER_CURVE) / CURVE_DRAWING_BIN_LANES
+const COUNTER = CURVE_DRAWING_COUNTER
+const ENTRY = CURVE_DRAWING_ENTRY
 
 /** The index of layer `layer` of binner `binner` at `tile` in the buffer `tileSegments` (the layers of a binner: segments counted, segments written, tile info, first index of a refused tile). */
-const RENDER_CURVE_TILE_LAYER_WGSL = wgslBlock(
-  'RENDER_CURVE_TILE_LAYER_WGSL',
-  [RENDER_CURVE_PARAMS_WGSL],
+const CURVE_DRAWING_TILE_LAYER_WGSL = wgslBlock(
+  'CURVE_DRAWING_TILE_LAYER_WGSL',
+  [CURVE_DRAWING_PARAMS_WGSL],
   `fn layerAt(binner:u32,layer:u32,tile:vec2u)->u32{
- return ((binner*${RENDER_CURVE_BINNER_LAYERS}u+layer)*curve.binTileRes.y+tile.y)*curve.binTileRes.x+tile.x;
+ return ((binner*${CURVE_DRAWING_BINNER_LAYERS}u+layer)*curve.binTileRes.y+tile.y)*curve.binTileRes.x+tile.x;
 }`,
 )
 
@@ -53,8 +53,8 @@ const RENDER_CURVE_TILE_LAYER_WGSL = wgslBlock(
  * the instances (1), the clusters (2), the visible clusters (3), the counters (4), the tile counts (5), the tile data (6), the
  * segments (7), the scene's depth per tile (8).
  */
-export const RENDER_CURVE_BINNING_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_BINNING_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<storage,read> instances:array<u32>;
 @group(0) @binding(2) var<storage,read> clusterData:array<u32>;
 @group(0) @binding(3) var<storage,read> visibleClusters:array<vec2u>;
@@ -74,8 +74,8 @@ fn tileAt(coord:vec2f)->vec2u{
 fn tileNearest(tile:vec2u)->f32{return bitcast<f32>(textureLoad(sceneTileDepth,vec2i(tile),0).x);}
 fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
  let header=loadClusterHeader(cluster);
- let curveIndex=lane%${RENDER_CURVE_CURVES_PER_CLUSTER}u;
- let row=lane/${RENDER_CURVE_CURVES_PER_CLUSTER}u+batch*${RENDER_CURVE_BIN_LANES / RENDER_CURVE_CURVES_PER_CLUSTER}u;
+ let curveIndex=lane%${CURVE_DRAWING_CURVES_PER_CLUSTER}u;
+ let row=lane/${CURVE_DRAWING_CURVES_PER_CLUSTER}u+batch*${CURVE_DRAWING_BIN_LANES / CURVE_DRAWING_CURVES_PER_CLUSTER}u;
  var valid=false;
  var sp0=vec3f(0.0);
  var sp1=vec3f(0.0);
@@ -97,16 +97,16 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
  if(lane==0u){atomicStore(&toAllocateCount,0u);}
  workgroupBarrier();
  let nearestZ=min(sp0.z,sp1.z);
- let first=sp0.xy/${RENDER_CURVE_BIN_TILE_SIZE}.0;
- let last=sp1.xy/${RENDER_CURVE_BIN_TILE_SIZE}.0;
+ let first=sp0.xy/${CURVE_DRAWING_BIN_TILE_SIZE}.0;
+ let last=sp1.xy/${CURVE_DRAWING_BIN_TILE_SIZE}.0;
  let end=tileAt(last);
  if(valid){
   var dda=ddaCreate(first,last);
-  for(var walk=0u;walk<${RENDER_CURVE_DDA_MAX_STEPS}u;walk++){
+  for(var walk=0u;walk<${CURVE_DRAWING_DDA_MAX_STEPS}u;walk++){
    let tile=tileAt(dda.coord);
    if(nearestZ>=tileNearest(tile)){
     let old=atomicAdd(&tileSegments[layerAt(binner,0u,tile)],1u);
-    if(old%${RENDER_CURVE_SEGMENTS_PER_ENTRY}u==0u){
+    if(old%${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u==0u){
      let at=atomicAdd(&toAllocateCount,1u);
      if(at<${MAX_TILES_TO_ALLOCATE}u){toAllocate[at]=packTile(tile);}
     }
@@ -117,7 +117,7 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
  }
  workgroupBarrier();
  let allocations=min(atomicLoad(&toAllocateCount),${MAX_TILES_TO_ALLOCATE}u);
- for(var i=lane;i<allocations;i+=${RENDER_CURVE_BIN_LANES}u){
+ for(var i=lane;i<allocations;i+=${CURVE_DRAWING_BIN_LANES}u){
   let packed=toAllocate[i];
   let tile=unpackTile(packed);
   let totalNew=atomicLoad(&tileSegments[layerAt(binner,0u,tile)]);
@@ -126,12 +126,12 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
   let info=layerAt(binner,2u,tile);
   let previous=atomicLoad(&tileSegments[info])&0xFFFFu;
   let fits=entry<curve.maxTileAllocCount;
-  if(totalOld>0u&&previous!=${NO_ENTRY}u){tileData[previous*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.primCount}u]=${RENDER_CURVE_SEGMENTS_PER_ENTRY}u;}
+  if(totalOld>0u&&previous!=${NO_ENTRY}u){tileData[previous*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.primCount}u]=${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u;}
   if(fits){
-   tileData[entry*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.coord}u]=packed;
-   tileData[entry*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.minWrite}u]=totalNew&~${RENDER_CURVE_SEGMENTS_PER_ENTRY - 1}u;
+   tileData[entry*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.coord}u]=packed;
+   tileData[entry*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.minWrite}u]=totalNew&~${CURVE_DRAWING_SEGMENTS_PER_ENTRY - 1}u;
   }else{
-   atomicStore(&tileSegments[layerAt(binner,3u,tile)],totalNew&~${RENDER_CURVE_SEGMENTS_PER_ENTRY - 1}u);
+   atomicStore(&tileSegments[layerAt(binner,3u,tile)],totalNew&~${CURVE_DRAWING_SEGMENTS_PER_ENTRY - 1}u);
   }
   atomicStore(&tileSegments[info],(previous<<16u)|select(${NO_ENTRY}u,entry&0xFFFFu,fits));
  }
@@ -140,30 +140,30 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
  let range=depthRange(atomicLoad(&counters[${COUNTER.minZ}]),atomicLoad(&counters[${COUNTER.maxZ}]),0.0);
  if(valid){
   var dda=ddaCreate(first,last);
-  let color=curveViridis(f32(cluster*${RENDER_CURVE_CURVES_PER_CLUSTER}u+curveIndex)/2048.0);
-  for(var walk=0u;walk<${RENDER_CURVE_DDA_MAX_STEPS}u;walk++){
+  let color=curveViridis(f32(cluster*${CURVE_DRAWING_CURVES_PER_CLUSTER}u+curveIndex)/2048.0);
+  for(var walk=0u;walk<${CURVE_DRAWING_DDA_MAX_STEPS}u;walk++){
    let tile=tileAt(dda.coord);
    if(nearestZ>=tileNearest(tile)){
     let info=atomicLoad(&tileSegments[layerAt(binner,2u,tile)]);
     let current=info&0xFFFFu;
     let previous=info>>16u;
     let old=atomicAdd(&tileSegments[layerAt(binner,1u,tile)],1u);
-    let boundary=select(tileData[current*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.minWrite}u],atomicLoad(&tileSegments[layerAt(binner,3u,tile)]),current==${NO_ENTRY}u);
+    let boundary=select(tileData[current*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.minWrite}u],atomicLoad(&tileSegments[layerAt(binner,3u,tile)]),current==${NO_ENTRY}u);
     let toCurrent=old>=boundary;
     let slot=select(previous,current,toCurrent);
     if(slot!=${NO_ENTRY}u){
-     let at=slot*${RENDER_CURVE_SEGMENTS_PER_ENTRY}u+old%${RENDER_CURVE_SEGMENTS_PER_ENTRY}u;
+     let at=slot*${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u+old%${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u;
      if(at<curve.maxSegmentDataCount){
       var q0=sp0;
       var q1=sp1;
-      let corner=vec2f(tile*${RENDER_CURVE_BIN_TILE_SIZE}u);
-      clipSegment(corner,corner+vec2f(${RENDER_CURVE_BIN_TILE_SIZE}.0),&q0,&q1);
+      let corner=vec2f(tile*${CURVE_DRAWING_BIN_TILE_SIZE}u);
+      clipSegment(corner,corner+vec2f(${CURVE_DRAWING_BIN_TILE_SIZE}.0),&q0,&q1);
       segmentData[at]=packSegment(tile,range,q0,q1,color);
      }
     }
     if(toCurrent&&current!=${NO_ENTRY}u&&old+1u==atomicLoad(&tileSegments[layerAt(binner,0u,tile)])){
-     let filled=(old+1u)%${RENDER_CURVE_SEGMENTS_PER_ENTRY}u;
-     tileData[current*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.primCount}u]=select(filled,${RENDER_CURVE_SEGMENTS_PER_ENTRY}u,filled==0u);
+     let filled=(old+1u)%${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u;
+     tileData[current*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.primCount}u]=select(filled,${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u,filled==0u);
     }
    }
    if(all(tile==end)){break;}
@@ -172,7 +172,7 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
  }
  workgroupBarrier();
 }
-@compute @workgroup_size(${RENDER_CURVE_BIN_LANES})
+@compute @workgroup_size(${CURVE_DRAWING_BIN_LANES})
 fn binning(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  let binner=group.x;
  for(var turn=0u;turn<${MAX_CLUSTER_ROUNDS}u;turn++){
@@ -193,14 +193,14 @@ fn binning(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  }
 }`,
   [
-    RENDER_CURVE_PARAMS_WGSL,
-    RENDER_CURVE_INSTANCE_WGSL,
-    RENDER_CURVE_CLUSTER_WGSL,
-    RENDER_CURVE_SEGMENT_WGSL,
-    RENDER_CURVE_COLOR_WGSL,
-    RENDER_CURVE_TILE_PACK_WGSL,
-    RENDER_CURVE_PROJECT_WGSL,
+    CURVE_DRAWING_PARAMS_WGSL,
+    CURVE_DRAWING_INSTANCE_WGSL,
+    CURVE_DRAWING_CLUSTER_WGSL,
+    CURVE_DRAWING_SEGMENT_WGSL,
+    CURVE_DRAWING_COLOR_WGSL,
+    CURVE_DRAWING_TILE_PACK_WGSL,
+    CURVE_DRAWING_PROJECT_WGSL,
     gridWalkAdvance,
-    RENDER_CURVE_TILE_LAYER_WGSL,
+    CURVE_DRAWING_TILE_LAYER_WGSL,
   ],
 )
