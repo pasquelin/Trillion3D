@@ -37,9 +37,11 @@ import { REFLECTION_TEMPORAL_BLEND_WGSL } from './temporalBlendWgsl.ts'
  * - the CLAMP of each to the neighbourhood's box and the BLEND (`temporalBlendWgsl.ts`).
  *
  * A RECONSTRUCTED SAMPLE is a pixel that is not its 2 × 2 block's jitter pixel
- * (`reflectionJitter`): its resolved value was interpolated from its neighbours' rays, so its window,
- * less precise, is twice as wide, and it takes its resolved value at one over the count
- * plus four — over a few images it converges to a properly upscaled result.
+ * (`reflectionJitter`) and holds no ray of its own (`resolvedOwn`, `temporalReconstructed`): its resolved value was interpolated from
+ * its neighbours' rays, so its window, less precise, is twice as wide, and it takes its resolved value at one over the count
+ * plus four — over a few images it converges to a properly upscaled result. A pixel whose light is its own ray's alone — a block's
+ * other pixel where the block casts their own rays (`../../lighting/reflections/resolveWgsl.ts`, `resolveOwnRay`) — is held and blended
+ * as a pixel of a block of one, and keeps the law of a pixel that holds its own ray (`temporalMostImages`).
  */
 export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
   'REFLECTION_TEMPORAL_WGSL',
@@ -63,6 +65,10 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     REFLECTION_TEMPORAL_BLEND_WGSL,
   ],
   `@group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${REFLECTION_HISTORY_FORMAT},write>;
+/** Whether the pixel \`coord\`, its resolved texel \`resolved\`, is a reconstructed sample: not its block's jitter pixel, its light not its own ray's. */
+fn temporalReconstructed(coord:vec2i,resolved:vec2u)->bool{
+ return !resolvedOwn(resolved)&&any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
+}
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  let mine=temporalShare(vec2i(local)+vec2i(${TEMPORAL_BORDER}));
@@ -164,7 +170,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    if(fromHit.mover&&!moverHit&&moved){fromHit.valid=false;}
   }
   if(fromSurface.valid||fromHit.valid){
-   let reconstructed=any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
+   let reconstructed=temporalReconstructed(coord,resolved);
    let window=temporalWindow(local,mine.xyz);
    let hitY=toYcocg(fromHit.radiance);
    let surfaceY=toYcocg(fromSurface.radiance);
@@ -211,7 +217,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
    let chosen=max(select(fromHit.count,fromSurface.count,surfaceChosen),1.0);
    // Whichever history is chosen, no more images than the hit's read can hold: the count never flips with the chooser; a mirror's light
    // that is a mover's, its own image (\`temporalMostImages\`).
-   let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen,moverHit),held);
+   let most=min(temporalMostImages(top.w,known&&fromHit.still&&!surfaceChosen,moverHit,resolvedOwn(resolved)),held);
    // Settled: read at rest, the hit not followed moving, the surface's own stillness told (the front surface's where its layer moves
    // by nothing of its own, \`frontStillAt\`), the box this image alone draws leaving it where it was. Its rays' answers turn image after image between what
    // the per-image draws pick — a hit or the next stage, the screen's light or the cache's, a step of the march — and a still eye's jitter, whose cycle is prime, never

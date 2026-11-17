@@ -30,6 +30,8 @@ function generate(pixel: { reflects: boolean; traces: boolean; firstPerson?: boo
     surfaceReflects: () => pixel.reflects,
     reflectionPixelTraces: () => pixel.traces,
     reflectingPixelAt: (_: number, __: number[], flags: number) => ({ z: 0.25, flags }),
+    // The screen marches the ray (`trianglesWhole.test.ts` holds the rays sent whole to the triangles).
+    reflectionTrianglesWhole: () => false,
     reflectionSampleAt: () => [0.5, 0.5],
     reflectionCastRay: () => ({ R: [0.6, 0, 0.8] }),
     reflectionCastCone: () => 0.5,
@@ -108,12 +110,13 @@ test('the clear of an unused tracing tile leaves the depth negative, as the refe
   assert.equal(REFLECTION_CONSTANTS.REFLECTION_MIN_CONE, 0.00001)
 })
 
-test('the ray generation is a kernel of its own over the tracing tiles, and it alone draws a ray: the stages read the stored one', () => {
+test('the ray generation is a kernel of its own over the tracing tiles, and it alone draws a grid texel’s ray: the stages read the stored one', () => {
   assert.ok(PROGRAM.includes('fn generateRays('))
   assert.ok(KERNELS.indexOf('generate') < KERNELS.indexOf('screen'))
-  // The direction is drawn at one place: the declaration and one call.
+  // The direction is drawn at one place, the ray kept (`reflectionStoreRay`): the declaration and one call.
   assert.equal([...PROGRAM.matchAll(/reflectionCastRay\(/g)].length, 2)
-  assert.ok(PROGRAM.includes('let ray=reflectionCastRay(own,reflectionSampleAt(g));'))
+  assert.ok(PROGRAM.includes('let ray=reflectionCastRay(own,u);'))
+  assert.ok(PROGRAM.includes('reflectionStoreRay(texel,own,reflectionSampleAt(g),whole);'))
   assert.ok(
     PROGRAM.includes(
       'reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g)',

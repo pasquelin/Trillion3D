@@ -332,7 +332,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
       scene[3] = scene[3]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
     }
-    // The opaque layer's alone: it is the one whose rays the scene stage lists for the triangles (`reflectionListTriangles`).
+    // The opaque layer's alone: it is the one whose rays the ray generation sends whole to the triangles (`reflectionTrianglesWhole`).
     if (frame.sceneTriangles) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)

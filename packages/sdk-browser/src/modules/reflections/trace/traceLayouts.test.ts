@@ -34,7 +34,8 @@ for (const statistics of [false, true]) {
   })
 }
 
-test('the field’s scene stage holds the guarantee’s storage buffers, and one more to count', () => {
+// Seven: the rays sent whole to the triangles are listed by the ray generation, not by this stage. Mutant: the list bound here again.
+test('the field’s scene stage holds one storage buffer under the guarantee, and the guarantee’s to count', () => {
   const buffers = (statistics: boolean) => {
     const { scene } = traceLayouts(device, statistics) as unknown as Record<
       string,
@@ -42,8 +43,9 @@ test('the field’s scene stage holds the guarantee’s storage buffers, and one
     >
     return scene.entries.filter(({ buffer }) => buffer?.type?.endsWith('storage')).length
   }
-  assert.equal(buffers(false), 8)
+  assert.equal(buffers(false), 7)
   assert.equal(buffers(true), REFLECTION_COUNTED_STORAGE)
+  assert.equal(REFLECTION_COUNTED_STORAGE, 8)
 })
 
 test('the scene stage reads the cache’s depth, direct, indirect and final layers, the feedback and the tables, and no other layer', () => {

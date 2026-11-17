@@ -19,10 +19,6 @@ import { REFLECTION_STAGE_VIEW_WGSL } from '../../../lighting/reflections/stageV
  *  pattern no distance has (a NaN). */
 export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
 
-/** The word a ray's entry takes where the screen stage sends the ray whole to the scene's triangles (`reflectionTrianglesWhole`, `trace.ts`): this
- *  stage leaves it, and the scene stage lists it for them from its start. Another pattern no distance has. */
-export const REFLECTION_TRIANGLES_WHOLE = '0xfffffffeu'
-
 /** The mark an entry's distance takes in its lowest bit where the screen met a surface at that distance (`reflectionScreenMet`): a mark, not the
  *  distance, which loses a unit of its last place. */
 export const REFLECTION_SCREEN_MET = '1u'
@@ -85,8 +81,7 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
  if(at<pendingSeen.count){
   let entry=pendingSeen.entries[at];
   let depth=bitcast<f32>(textureLoad(surfaceRays,vec2i(vec2u(entry.x&0xffffu,entry.x>>16u)),REFLECTION_RAY_DEPTH).r);
-  // A ray the triangles answer whole is none of this stage's.
-  wants=entry.y!=${REFLECTION_TRIANGLES_WHOLE}&&viewDepthCmOfDevice(msdf.depth,depth)<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
+  wants=viewDepthCmOfDevice(msdf.depth,depth)<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
  }
  let slot=spCompactRank(wants,lane);
  workgroupBarrier();

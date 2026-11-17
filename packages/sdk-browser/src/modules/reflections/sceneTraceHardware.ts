@@ -36,6 +36,10 @@ const REFLECTION_HIT_STEPS_SHIFT = 1
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
+/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+ *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
+export const TRIANGLE_HIT_REACH = '0.001'
+
 /** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel). */
 const HITS_DECLARATION = `const REFLECTION_HIT_FOUND:u32=${REFLECTION_HIT_FOUND}u;
 const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
@@ -58,7 +62,7 @@ const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)-
 
 /**
  * The scene's answer to a sharp ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
- * structures: the ray the screen sent whole to the triangles (`reflectionTrianglesWhole`, `trace/trace.ts`), traced against the primitives'
+ * structures: the ray the ray generation sent whole to the triangles (`reflectionTrianglesWhole`, `trace/trace.ts`), traced against the primitives'
  * triangles from its start (`../../lighting/rays/sceneTrace/sceneTraceWgsl.ts`, in group `REFLECTION_HARDWARE_SCENE.group`), the light of the
  * triangle it meets the lit image's where the image shows that point, else read in the surface cache's final lighting from the cards of the
  * placement it met (`scHitPlacement`, `scEvaluateMeshCards`, `../../lighting/surfaceCache/hitWgsl.ts`, in group 0 with the feedback the finer page
@@ -83,7 +87,8 @@ const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)-
  * (`open`, the stage then looking at the screen past it and at the sky); a walk a bound ended answers what it found. How the ray ended
  * and the triangles it tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
  *
- * THE TWO KERNELS: the trace and the answer are two passes over the rays the screen missed, so that the trace — which reads the colour atlas of the masked surfaces (`rays/sceneTrace/sceneMaskWgsl.ts`) — and the
+ * THE TWO KERNELS: the trace and the answer are two passes over the rays sent whole to the triangles (and over the own rays of the blocks on
+ * an outline, `trace/ownRaysWgsl.ts`, which keep their records in the places of these once read), so that the trace — which reads the colour atlas of the masked surfaces (`rays/sceneTrace/sceneMaskWgsl.ts`) — and the
  * answer — which reads the surface cache and the fog's cubemap — do not hold their sampled textures in one stage. `reflectionSceneHitStore` (the kernel `traceSceneHit`) casts the ray of a grid texel and keeps the triangle it met
  * in the hits' buffer at the texel (`reflectionHitWords` words: the found bit with the steps the walk took, the distance, the normal packed as two 16-bit octahedral coordinates and the object); `reflectionSceneTrace` (the kernel `traceScene`) reads it back and answers.
  */

@@ -503,8 +503,9 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   acceleration structures without a read — `rayTracingHeld`, the meshes cut at run time always, a compiled scene's file only once
   the page or the level read it, nothing fetched — and the meshes' fields are traced, or the project asks, `reflectionHardwareRayTracing`;
   and their program is compiled): a ray of the opaque layer whose pixel roughness is at most 0.1 (none past 0.15), its pixel within
-  50 m of the eye (none past 150 m), drawn by the noise between (`reflectionShownSharp`, `reflectionTrianglesWhole`). The screen
-  marches none of it, the meshes' fields stage leaves it, the triangles answer it from its start, their walk whole; its light is
+  50 m of the eye (none past 150 m), drawn by the noise between (`reflectionShownSharp`, `reflectionTrianglesWhole`). The ray
+  generation marks it (its depth's lowest bit, `REFLECTION_RAY_WHOLE`) and lists it for them, one append a tracing tile: the screen,
+  the meshes' fields stage and the field's scene stage never see it, the triangles answer it from its start, their walk whole; its light is
   the lit image's where the image shows the point they met (on the screen, its depth there within the threshold, facing the eye,
   shown by the last image), else the cards' (`reflectionLitHolds`, `reflectionHardwareHit`). The outline of what a mirror
   shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its
@@ -513,7 +514,41 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
   the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
   projection, one depth read and the last image's test for its light, in place of the screen's march; the cards are read only
-  where the lit image does not show the point whole.
+  where the lit image does not show the point whole. Listed by the ray generation, it holds no entry of the rays the screen missed,
+  no thread of the meshes' fields stage's compaction nor of the field's scene stage, and no append of its own (the field's scene
+  stage appended each with an atomic of its own): the field's scene stage holds seven storage buffers, eight where it counts.
+- Own rays of the outlines (`modules/reflections/trace/ownRaysWgsl.ts`), where a grid texel stands for a block of pixels (2 × 2 at
+  `high`, or the 2 × 1 checkerboard) and the triangles answer the image's sharp rays (`ownRaysRun`: the front layer's blocks no finer than
+  the opaque one's): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
+  upscale of jittered rays that steps the outline of what a sharp lobe shows by a block as the jitter turns — a moving block's
+  reflection toothed (on the chart of a block sliding over a mirror, rows an image whose edge stands 2 px or more off the median of
+  nine, left / right: 0.45 / 0.63 at `high` with the triangles answering, 0.02 / 0.09 at `cinematic`). After the
+  hit lighting, a thread a ray they answered whole marks its block (`markOwnRays`, `reflectionOwnWanted`) where its hit and the hit of
+  one of the 8 blocks round it whose ray went whole too show two surfaces (`reflectionOneSurface`: one met a triangle and the other
+  nothing, or either point stands off the other's plane by more than a quarter of their distance apart, `REFLECTION_ONE_SURFACE`) and
+  the lobe, of the picked pixel's roughness, spreads under the block's side at the nearer of the two hits (`reflectionLobeFootprint`).
+  Points of one plane stand on each other's however far apart (a wall met at a grazing angle); two hits on a surface whose normal
+  turns by α between them stand off by sin(α / 2) of their distance apart where they lie alike about the turn (a curve's, a crease's),
+  by up to sin α where one lies at a crease's edge — one surface under a turn of 14.5° to 29° —; a block and the wall behind it stand
+  off by about their distance apart. The test reads the same from either side, so both sides of an outline are marked, and nothing
+  inside the reflection of one plane is, whatever placements or textures it holds. A lobe that spreads wider than a block at its hit
+  blurs the step away: in the band where a lobe turns rough (0.1 to 0.15) only a contact's outline is marked, its nearer hit a few
+  hundredths of the eye's way past the mirror, the block's ray sent whole by its noise as before. Every other pixel of a marked block
+  then draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its
+  lobe shows sharp by its block's noise, and the triangles answer it as a sharp ray (`traceOwnHit`, `traceOwnAnswer`); the resolve
+  gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), told so (`resolvedOwn`, the green half's sign of
+  the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
+  window nor slow blend, the short law). All in the image the blocks were answered in: a mesh that jumps or appears is outlined on its
+  first image. Storage: none of its own. The grid's textures hold a texel a pixel whatever the block; an own ray and its answer take
+  the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in their blocks before its own,
+  then its block's rank, a block's first pixel in the place of its picked pixel); the marked blocks are listed in the list of the rays
+  the screen missed, emptied again; an own ray's triangle is kept in the hits' buffer in the places of the grid's records, which the
+  answer and the hit lighting have read (a quarter of the grid's blocks at most at 2 × 2, past it a block's pixels keep the blend);
+  the block's mark is its distance layer's word (`REFLECTION_RAY_OWN`), its ray answered. Cost: a thread a sharp ray, its record and
+  ray and those of the 8 round it read (57 loads at most); a tree walk and an answer a pixel of a marked block but one; three indirect
+  dispatches before the resolve, of no workgroup where no block is marked, none encoded where the image traces a ray a pixel or the
+  triangles do not run; the resolve reads a pixel's block texel's mark (its depth, which its blend reads too, and its distance where
+  its ray went whole), and a pixel with its own ray reads one texel in place of four.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
@@ -593,8 +628,8 @@ then held to the box as any other. The tower's panes beside the window settle as
 the window keeps the short law. Under a camera that moves, the motion drawn holds the camera's of the
 image before, which no view keeps: the image's word alone, as before. +1 load at a front pixel, only
 where a see-through surface moves.
-History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
-to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
+History holds `reflectionMaxFramesAccumulated` images; at full resolution — a ray a pixel, or a pixel whose light is its own ray's
+(`resolvedOwn`) — the short law, two widening to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
 (0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
 nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone
 — on the front surface, which has no vector, where its layer moves by nothing of its own (`frontStillAt`) —, or its
@@ -675,7 +710,8 @@ space's pole.
 Last filter (`bilateralTop`) runs on a noisy pixel or a young one on the engine's one law of a young
 history (`youngHistory.ts`, `REFLECTION_YOUNG_FILTER_WGSL`, both surfaces and the traced translucency):
 share young 1 − images / the images the accumulation's law holds (`reflectionHistoryLaw` of the traced
-roughness, the setting's for a block of pixels; at least `reflectionBilateralDisocclusionFrames`) — the
+roughness, the setting's for a block of pixels but a pixel whose light is its own ray's, its resolved texel read only where the
+setting's law finds the history young, `bilateralShare`; at least `reflectionBilateralDisocclusionFrames`) — the
 lake's 0.02 traced 0.00208 at the bias 0.1, 2.42 images in motion, for both —; a quiet pixel only while
 its neighbours outweigh its own mean's noise, taps · share² · √(images + 1) ≥ 1 (a history the clamp
 shortened to 10.6 of 12 weighs 0.19: its own, no tap read); radius the lobe's footprint on screen (hit
