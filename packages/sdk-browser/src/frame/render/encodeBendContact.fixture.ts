@@ -55,6 +55,8 @@ export function bendScene(maxLights: number) {
       deferred: {},
       targetSize: [64, 32],
     },
+    // The frame gate the march's kernels swapped in tell as they land (`listSwapped`).
+    run: { gate: { resourcesChanged() {} } },
   } as unknown as WebgpuPagesRuntime
   const cam = {
     viewProjection: IDENTITY,
