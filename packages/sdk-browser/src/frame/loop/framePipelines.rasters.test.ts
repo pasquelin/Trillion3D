@@ -29,6 +29,7 @@ import {
 } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/index.ts'
+import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 
 /** A surface graph cut in `stripes` stripes along its first texture axis: a program of its own. */
 function cutOut(stripes: number) {
@@ -377,4 +378,38 @@ test('a join whose rebuild swapped in a set without its programs waits for the n
     holdsPrograms(rt.vis.rasters, [joining]),
     'it entered over rasters holding its programs',
   )
+})
+
+// A session closed while a join waits for its rebuild ends the join at its next turn
+// (`graphRastersJoined`): the rebuild, aborted, keeps no set aside, and the join answers the close,
+// no rebuild started again on the closed session — where it followed its graphs again, and made a
+// set over them, for ever.
+test('a join whose session closes during its rebuild answers the close, no rebuild started again', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  // Each set put aside is said (`material-graph-rasters-late`).
+  let follows = 0
+  Object.assign(rt.diag, { engineDiagnostic: () => void follows++ })
+  const session = new AbortController()
+  Object.assign(rt, { signal: session.signal })
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: cutOut(22) }]),
+    visBindGroupLayout: {},
+  })
+  noteFirstImage(device)
+  let answer: string | undefined | null = null
+  void graphRastersJoined(rt, device, { surfaces: [{ graph: cutOut(23) }] }).then(
+    (said) => (answer = said),
+  )
+  assert.ok(rt.vis.rasterRebuild, 'its rebuild started')
+  assert.equal(follows, 1)
+  session.abort()
+  await rebuilt(armedRt)
+  await armedRt.land()
+  assert.equal(answer, SESSION_CLOSED, 'the join answers the close')
+  assert.equal(follows, 1, 'no set put aside again on the closed session')
+  assert.equal(rt.vis.rasterRebuild, undefined, 'nor a rebuild started')
+  assert.equal(rt.vis.rastersAside, undefined)
 })
