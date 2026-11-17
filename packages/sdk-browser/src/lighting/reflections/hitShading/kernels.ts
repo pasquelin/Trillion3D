@@ -4,7 +4,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { SORT_BINDINGS, SORT_TRACES_WGSL } from '../translucency/sortWgsl.ts'
 import type { LitListResources } from '../../rays/hit/listPasses.ts'
@@ -175,6 +176,8 @@ export function litListKernels<C extends string, D extends string, F extends str
     get pending() {
       return all.some((s) => s.pending)
     },
+    /** Whether every pass is compiled, each swapped in while it is not (`allSwapped`): what the frame that runs them reads. */
+    swapped: (gate: LandingGate) => allSwapped(all, gate),
   }
 }
 

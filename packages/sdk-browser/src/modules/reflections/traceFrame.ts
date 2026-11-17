@@ -70,7 +70,12 @@ function bindTraceInputs(
   const cache = settings.marchesField ? readableCache(rt) : undefined
   if (settings.marchesField) demandSurfaceAtlas(rt)
   const writes = rt.views.active === rt.views.main ? cache : undefined
-  writes?.feedback.begin(writes.cache, gpu.targetSize, rt.surfaceAtlas?.lighting?.begunFeedback)
+  writes?.feedback.begin(
+    writes.cache,
+    gpu.targetSize,
+    rt.run.gate,
+    rt.surfaceAtlas?.lighting?.begunFeedback,
+  )
   inputs.hit = surfaceHitOf(rt, reflection.device, light)
   // The hit shading reads the light patterns and profiles as the bounce's lights do (`lightPatternBounce`).
   inputs.lightPattern =
@@ -118,7 +123,7 @@ function hitShadingOf(
   const { reflection, stages, depth, lightView, settings, sceneRays } = staged
   const { traced } = reflection
   const lit = !!sceneRays && hitShadingFits(reflection.device, settings.hit, grid)
-  const hardware = hardwareReflections(rt, traced, sceneRays, stages.light, lit)
+  const hardware = hardwareReflections(traced, sceneRays, stages.light, lit)
   traced.inputs.rays = hardware?.rays
   const hitRun = hitShadingRun(
     traced,

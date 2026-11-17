@@ -836,8 +836,10 @@ function updateImage(
   syncPlacements(rt, state)
   const eyes = eyesOf(rt, cam, state)
   // The clocks wait for the capture's shading and kernels to compile: the cache's evolution counts the images it could
-  // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image.
-  if (!state.shading?.ready || !state.kernels?.ready) {
+  // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image. The kernels
+  // are swapped in, asked whatever the shading answers: their landing draws a view at rest again, a page's read waits for them.
+  const kernelsLanded = !!state.kernels?.swapped(rt.run.gate)
+  if (!state.shading?.ready || !kernelsLanded) {
     state.metrics = metricsOf(state, NO_WORK)
     state.busy = true
     return
@@ -865,7 +867,13 @@ function updateImage(
     feedback: state.feedback.take(),
     sceneOps: gpuDriven?.begin(),
   })
-  gpuDriven?.encode(encoder, cache, eyes, imprintLimits(state.settings, orthographic, reach))
+  gpuDriven?.encode(
+    encoder,
+    cache,
+    eyes,
+    imprintLimits(state.settings, orthographic, reach),
+    rt.run.gate,
+  )
   const settings = captureSettingsOf(state, preExposure)
   if (work.reset || !atlases.cleared) clearAtlases(encoder, state)
   // The pages' copied texels and carried light read the imprints as they were, before the image's tables go up.

@@ -279,7 +279,7 @@ function encodeRadiosityProbes(
   if (!deferred || !tone || !atlas.tables.buffer || !atlas.cache.pages.length) return false
   const listing = listingOf(device)
   const draw = drawOf(device).draw.get()
-  if (!listing.ready || !draw) return false
+  if (!listing.swapped(rt.run.gate) || !draw) return false
   const { spacing } = shapeOf(
     atlas.settings,
     atlases.side,

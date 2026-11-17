@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { pipelinesSettled } from '../../deferred/compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from '../../deferred/compileLedger.ts'
 import { lightingSettings } from './params.fixture.ts'
 import { shapeOf } from './params.ts'
 import { ensureStochastic } from './resources.ts'
@@ -31,11 +31,14 @@ const settings = {
   surfaceAtlasDirectLightingStochasticTemporal: true,
 } as SurfaceAtlasSettings
 
+/** The frame gate the kernels' landing tells: nothing to draw again here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
+
 test('the stochastic light an image hands its passes is the state’s record, written in place: it allocates nothing', async () => {
   const device = fakeDevice({ limits: LIMITS }).device as unknown as GPUDevice
   const state = createSurfaceLighting()
   const shape = shapeOf(settings, 1024, false, WORD_LIGHT_FORMAT, state.shape)
-  const image = () => stochasticOf(state, device, shape, settings, 'grey', true)
+  const image = () => stochasticOf(state, device, shape, settings, 'grey', true, NO_GATE)
   for (;;) {
     image()
     const pending = pipelinesSettled(device)
@@ -55,6 +58,6 @@ test('the stochastic light an image hands its passes is the state’s record, wr
   }, [stochasticOf, ensureStochastic])
   assert.equal(other, 0, 'the same record at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
-  assert.equal(stochasticOf(state, device, shape, settings, 'grey', false), undefined)
+  assert.equal(stochasticOf(state, device, shape, settings, 'grey', false, NO_GATE), undefined)
   assert.equal(state.stochastic, undefined, 'the record goes with the memory it names')
 })

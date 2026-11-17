@@ -13,6 +13,7 @@ import { SHADING_ENERGY_ALONG_NORMAL } from '../../../../sdk-core/src/lighting/s
 import type { OpenPass } from '../../gpu/core/lazyComputePass.ts'
 import type { SurfaceAtlases } from './atlases.ts'
 import { createKernel, type Kernel as CacheKernel } from './kernel.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { copyBlockPages, createBlockClear } from './compress.ts'
 import { ENCODE_ENTRIES, ENCODE_WGSL, TILES_PER_GROUP } from './compressWgsl.ts'
 import {
@@ -649,6 +650,14 @@ export function createCaptureKernels(
     /** Whether every kernel is compiled. */
     get ready() {
       return Object.values(kernels).every((k) => k.ready) && (clear?.ready ?? true)
+    },
+    /** Whether every kernel is compiled, each swapped in while it is not (`ComputeStages.swapped`): the session's first
+     *  image waits for them, a page's read too, and their landing tells `gate`. Every one asked, whatever the first answers;
+     *  nothing allocated. */
+    swapped(gate: LandingGate) {
+      let landed = clear?.swapped(gate) ?? true
+      for (const name in kernels) if (!kernels[name as keyof typeof kernels].swapped(gate)) landed = false
+      return landed
     },
     ...stagesOf(ctx),
     /**

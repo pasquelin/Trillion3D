@@ -8,7 +8,8 @@ import {
   type SceneMaskPrograms,
 } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace/trace.ts'
 import {
@@ -85,6 +86,7 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
       )
     const hit = stageOf('hit', HIT_ENTRY)
     const answer = stageOf('answer', SCENE_ENTRY)
+    const both = [hit, answer]
     return {
       /** The format of the cache's final light the stage is for. */
       light,
@@ -96,6 +98,8 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
       get pending() {
         return hit.pending || answer.pending
       },
+      /** Whether both stages are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
+      swapped: (gate: LandingGate) => allSwapped(both, gate),
       /** The compiled pipeline of the trace of the rays: read once `ready`. */
       hit: () => hit.pipelineOf(HIT_ENTRY),
       /** The compiled pipeline of the answer: read once `ready`. */

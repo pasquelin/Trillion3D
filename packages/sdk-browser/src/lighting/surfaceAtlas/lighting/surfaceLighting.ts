@@ -26,7 +26,8 @@ import type { SkyLightReadSet } from '../../../modules/sky/read/engine.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
-import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import { createMaskHold, isSwapped, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import {
   sceneMaskProgramsOf,
   type SceneMaskPrograms,
@@ -404,6 +405,7 @@ function prepared(
   device: GPUDevice,
   shape: LightingShape,
   format: AtlasFormat,
+  gate: LandingGate,
 ) {
   const made = ensureLighting(state.resources, device, shape)
   state.why = made.why ?? null
@@ -411,8 +413,11 @@ function prepared(
   state.resources = made.resources
   if (!state.resources) return undefined
   const fixed = kernelsFor(state, device, shape, format)
-  const ready = state.shaped!.cull.ready && state.shaped!.combine.ready
-  return ready && allReady(fixed)
+  // Every kernel swapped in, each asked whatever the others answer: their landing draws the view again, a page's read waits for them.
+  const cull = state.shaped!.cull.swapped(gate),
+    combine = state.shaped!.combine.swapped(gate),
+    landed = kernelsSwapped(fixed, gate)
+  return cull && combine && landed
     ? {
         resources: state.resources,
         shaped: state.shaped!,
@@ -447,6 +452,7 @@ export function stochasticOf(
   settings: SurfaceAtlasSettings,
   format: AtlasFormat,
   traced: boolean,
+  gate: LandingGate,
 ) {
   if (
     !traced ||
@@ -457,7 +463,7 @@ export function stochasticOf(
     return undefined
   }
   const kernels = stochasticKernels(device, format, shape.light)
-  if (!allReady(kernels)) return undefined
+  if (!kernelsSwapped(kernels, gate)) return undefined
   const made = ensureStochastic(
     state.stochasticBuffers,
     device,
@@ -527,6 +533,17 @@ function allReady(kernels: Record<string, { readonly ready: boolean }>) {
   return true
 }
 
+/** A kernel swapped in (`Kernel.swapped`). */
+type SwappedKernel = Parameters<typeof isSwapped>[0]
+
+/** Whether every one of `kernels` has compiled, each swapped in while it is not (`isSwapped`) under `gate` — the hold's,
+ *  none for a hold settled without one —: every one asked, whatever the others answer; read at each image, it makes nothing. */
+function kernelsSwapped(kernels: Record<string, SwappedKernel>, gate: LandingGate | undefined) {
+  let landed = true
+  for (const name in kernels) if (!isSwapped(kernels[name]!, gate)) landed = false
+  return landed
+}
+
 /** `kernels` where every one of them has compiled, else none. */
 const compiled = <K extends Record<string, { readonly ready: boolean }>>(kernels: K | undefined) =>
   kernels && allReady(kernels) ? kernels : undefined
@@ -550,14 +567,12 @@ function kernelsPending(kernels: Record<string, { readonly pending: boolean }>) 
 }
 
 /** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled. */
-const heldKernels = <
-  K extends Record<string, { readonly ready: boolean; readonly pending: boolean }>,
->(
+const heldKernels = <K extends Record<string, SwappedKernel & { readonly pending: boolean }>>(
   hold: MaskHold,
   id: string,
   key: string,
   make: (programs: SceneMaskPrograms) => K,
-) => compiled(hold.use(id, key, make, allReady, kernelsPending)?.kernel)
+) => compiled(hold.use(id, key, make, kernelsSwapped, kernelsPending)?.kernel)
 
 /** Whether the settings trace the direct light's shadows through the scene's triangles. */
 const shadowsTraced = (settings: SurfaceAtlasSettings) =>
@@ -626,7 +641,7 @@ function tracedNeeds(
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)
-  maskHold.settle(wanted, rt.run.frame, state.holdReport)
+  maskHold.settle(wanted, rt.run.frame, state.holdReport, rt.run.gate)
   const traced = {
     shadows: shadowsFit
       ? heldKernels(maskHold, 'surface shadows', format, shadowKernelsMaker(device, format))
@@ -764,7 +779,7 @@ export function meshShadowOf(
   inputs: LightingInputs,
 ): FieldShadows['mesh'] {
   let lists: MeshShadow | undefined
-  if (kernel?.ready) {
+  if (kernel?.swapped(rt.run.gate)) {
     const volume = state.meshVolume
     volume.eye = inputs.image.eye
     volume.reach = inputs.meshReach
@@ -796,7 +811,7 @@ function fieldShadowsOf(
     return undefined
   }
   const kernels = fieldShadowKernels(device, format)
-  if (!allReady(kernels)) return 'waiting'
+  if (!kernelsSwapped(kernels, rt.run.gate)) return 'waiting'
   // The masks alone are sized by the light tiles the shape holds (`directTiles` of at most `maxLights`): 16 words a tile (32 coloured), under
   // the 128 MiB a binding is granted at the largest atlas, so that no device the lighting runs on lacks room for a binding.
   const held = ensureFieldShadowMasks(
@@ -962,7 +977,7 @@ function lightStep(step: LightingStep) {
   if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views, rt.vis.fadesCopies)
   const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
-  const stochastic = stochasticOf(state, device, shape, settings, format, !!traced)
+  const stochastic = stochasticOf(state, device, shape, settings, format, !!traced, rt.run.gate)
   // The image's own history flag, which the upload clears.
   const historyLost = state.historyLost
   uploadParams(state, device, step.ready.resources.params, cache, settings, shape, inputs, {
@@ -1009,7 +1024,7 @@ export function encodeLighting(
 ) {
   const shape = shapeOf(settings, atlases.side, atlases.compressed, atlases.light, state.shape)
   const format = lightPatternFormatOf(rt)
-  const ready = prepared(state, device, shape, format)
+  const ready = prepared(state, device, shape, format, rt.run.gate)
   // The lighting whose memory the budget refused lights nothing, and asks no program it would not run.
   if (!state.resources) return 'none'
   const mesh = askLaterKernels(rt, device, settings, shape, format)
