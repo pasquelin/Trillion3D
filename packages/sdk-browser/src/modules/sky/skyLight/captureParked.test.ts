@@ -278,6 +278,67 @@ test('a barrier under a sun moved or a film written at each image ends on the cu
   }
 })
 
+// A still picture written into the backdrop's texture while the clouds drift — the cubes owed at
+// each image —: a page's read after it waits for the cube that holds it. Before, any write of the
+// same texture was taken for a film's frame, a debt the images renew, counted only while none was
+// owed: under drifting clouds the write raised nothing, and the read ended on a cube lit by the old
+// picture.
+test('over drifting clouds, a still picture written into the backdrop is awaited by a page read', async () => {
+  const { kit, capture, shown, frame, base } = capturing({ realTimeCapture: true })
+  const over = cloudsOver(kit.device, base)
+  const clouds = cloudsOf({})
+  let time = 0
+  /** An image of `backdrop` under the drifting clouds, the world's clock moved by an image. */
+  const image = (backdrop = shown) =>
+    frame(backdrop, { ...(over(clouds, (time += 1 / 60)) as object), lit: 1 })
+  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image()
+  for (let at = 0; at < 120; at++) await image()
+  assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
+  assert.equal(capture.awaited(1), false, 'the drift alone: no barrier image')
+  const written = { ...shown, version: 2 }
+  await image(written)
+  assert.equal(capture.awaited(2), true, 'the picture written awaited by the read')
+  let images = 0
+  for (; capture.awaited(2) && images <= TWO_CUBES; images++) await image(written)
+  assert.ok(images <= TWO_CUBES, `ended within two cubes: ${images} images`)
+  capture.dispose()
+})
+
+// A specified cubemap given no cube, its picture written twice: the second write lands once the
+// cube begun after the first is under way. A page's read after it ends on a cube begun after the
+// second. Before, a write made while the cubes of another were owed was taken for a film's frame
+// and not counted: the read ended on the cube begun after the first write.
+test('a picture written again while the cubes of a write are made is awaited whole by a page read', async () => {
+  const { capture, shown, frame } = capturing({
+    sourceType: 'specifiedCubemap',
+    realTimeCapture: false,
+    skyDistanceThreshold: 150000,
+    sourceCubemapAngle: 0,
+  })
+  for (let tries = 0; tries < 40 && !capture.read(); tries++) await frame()
+  for (let at = 0; at < 3; at++) await frame()
+  const first = { ...shown, version: 2 }
+  let layer = capture.read()!.layer
+  await frame(first)
+  // The cube under way at the first write swapped in: the one begun after it is under way.
+  for (let at = 0; at < 60 && capture.read()!.layer === layer; at++) await frame(first)
+  assert.notEqual(capture.read()!.layer, layer, 'the cube under way at the first write ready')
+  assert.equal(capture.owed, true, 'the cube begun after it still owed')
+  const second = { ...shown, version: 3 }
+  await frame(second)
+  layer = capture.read()!.layer
+  let swaps = 0,
+    images = 0
+  for (; capture.awaited(1) && images < 200; images++) {
+    await frame(second)
+    const now = capture.read()!.layer
+    if (now !== layer) swaps++
+    layer = now
+  }
+  assert.equal(swaps, 2, `until a cube begun after the second write is ready: ${images} images`)
+  capture.dispose()
+})
+
 test('a film written into a specified cubemap given no cube is made again on the slices, the ready cube read meanwhile', async () => {
   const { kit, capture, shown, frame } = capturing({
     sourceType: 'specifiedCubemap',

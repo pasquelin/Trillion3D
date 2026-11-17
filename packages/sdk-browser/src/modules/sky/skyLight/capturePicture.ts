@@ -28,9 +28,11 @@ function drawerOf(h: CubemapHolds) {
  * the faces copied where it draws its sky, at 1, the intensity carried by the light's colour
  * (`skyLightColorScale`). Another picture, turn, side or lower hemisphere (`cubemapKey`) is made whole
  * in its frame and lands (`landed`: a light the rays have not read); a write of the same picture (its
- * version: a film's frame, `writeRows`) owes the cubes that show it, made over the frames on the
- * capture's slices while the ready one is read — sliced where the light asks it and no blend reads the
- * other cube —, and lands once the last of them is made: its light too is one the rays have not read.
+ * version, `writeRows`: a still picture or a film's frame alike) is a change that owes the cubes that
+ * show it — a barrier draws for it, never chasing a film's later frames (`cubesAwaited`) —, made over
+ * the frames on the capture's slices while the ready one is read — sliced where the light asks it and
+ * no blend reads the other cube —, and lands once the last of them is made: its light too is one the
+ * rays have not read.
  * At rest nothing is done, nothing told. Whether its cube is read (`h.done`).
  */
 export function encodePicture(
@@ -48,7 +50,7 @@ export function encodePicture(
   if (landing) {
     h.key = key
     h.sliced = newCaptureState()
-  } else if (h.version !== picture.version) oweCubes(h.sliced!, 'renewed')
+  } else if (h.version !== picture.version) oweCubes(h.sliced!, 'change')
   h.version = picture.version
   const state = h.sliced!
   if (state.complete && state.owed === 0) return

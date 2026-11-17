@@ -8,7 +8,7 @@ import { createSkyLook } from './captureLook.ts'
 import { createSceneCapture, type SceneCaptureHost } from './captureScene.ts'
 import { createFilterStage } from './captureFilter.ts'
 import { encodeRealTime } from './captureRealTime.ts'
-import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
+import type { SkyLightInputs } from './captureInputs.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
 import {
   cubesAwaited,
@@ -259,18 +259,6 @@ function awaitedOf(held: CaptureHeld, barrier: number) {
   return drawn || copied
 }
 
-/** Whether `now` is a new frame of the picture `before` showed — a film's: the same chain, turn and
- *  intensity, written again (`version`) —, a debt the images themselves renew (`CubeDebt`), as a
- *  specified cubemap's film is (`capturePicture.ts`). */
-const refilled = (before: SkyLightBackdrop | undefined, now: SkyLightBackdrop | undefined) =>
-  !!before &&
-  !!now &&
-  before.view === now.view &&
-  before.version !== now.version &&
-  before.scale === now.scale &&
-  before.turn[0] === now.turn[0] &&
-  before.turn[1] === now.turn[1]
-
 /** Makes the program the light of `part` reads the backdrop's picture with — a real-time capture's
  *  face, a specified cubemap's copy —, compiled while its picture goes up, held only before the
  *  session's first image (`askedPipelines`): the sky module shows one; none for a captured scene,
@@ -291,8 +279,7 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   // drops the slices owed, and makes whole in this image the cube that holds what they owed.
   const owed = held.state.owed > 0
   const { t, now } = held.followed.follow(input)
-  const before = held.pictured,
-    handed = input.backdrop !== before
+  const handed = input.backdrop !== held.pictured
   held.pictured = input.backdrop
   // What a cube made whole tells: what was owed before this image's look — a move told (`owe`), a
   // landing heard, the slices under way — or the backdrop handed, written, turned, scaled or taken
@@ -303,9 +290,11 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   if (now === 'realTime') {
     // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
     const moved = input.backdrop !== undefined ? held.look.moved(input) : 'still'
-    // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds
-    // it whole; a barrier draws for it but where the images renew it (`CubeDebt`: a film's frame).
-    if (handed) oweCubes(held.state, refilled(before, input.backdrop) ? 'renewed' : 'change')
+    // The backdrop's picture handed, taken back, written or moved, or what lies over it: the next
+    // cube holds it whole. A picture handed is a change, a still one written into the same texture
+    // as a film's frame: a barrier draws for it, and never chases a film, whose frames come after its
+    // first answer (`cubesAwaited`).
+    if (handed) oweCubes(held.state, 'change')
     else if (moved !== 'still') oweCubes(held.state, moved)
     // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
