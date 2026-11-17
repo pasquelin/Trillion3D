@@ -10,8 +10,8 @@ import {
   CAPSULE_BLENDS,
   beginCapsuleImage,
   createCapsuleState,
-  encodeCapsuleDirectShadows,
-  encodeCapsuleIndirectShadows,
+  encodeBodyDirectShadows,
+  encodeBodyIndirectShadows,
   type CapsuleImage,
   type CapsuleSources,
 } from './frame.ts'
@@ -95,8 +95,8 @@ function frameOf() {
   /** An image: the light's pass, then the indirect one; whether both were drawn. */
   const drawImage = () => {
     beginCapsuleImage(state)
-    const lit = encodeCapsuleDirectShadows(state, device, encoder, direct)
-    return encodeCapsuleIndirectShadows(state, device, encoder, indirect) && lit
+    const lit = encodeBodyDirectShadows(state, device, encoder, direct)
+    return encodeBodyIndirectShadows(state, device, encoder, indirect) && lit
   }
   return { device, draw: drawImage }
 }
@@ -111,7 +111,7 @@ test("an image's body shadow passes are encoded allocating nothing once the view
   let other = 0
   const bytes = grown(() => {
     if (!draw()) other++
-  }, [encodeCapsuleDirectShadows, encodeCapsuleIndirectShadows])
+  }, [encodeBodyDirectShadows, encodeBodyIndirectShadows])
   assert.equal(other, 0, 'both passes drawn at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })

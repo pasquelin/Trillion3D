@@ -4,10 +4,7 @@
 // landing draws the view again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  TOON_PROFILE_RESOLUTION,
-  toonLayout,
-} from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
+import { TOON_RAMP_SIZE, toonLayout } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { gatedDevice, tellingGate } from '../deferred/gatedDevice.fixture.ts'
 import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -25,7 +22,7 @@ function baker(device: GPUDevice) {
       device.createCommandEncoder(),
       buffer,
       0,
-      toonLayout(TOON_PROFILE_RESOLUTION),
+      toonLayout(TOON_RAMP_SIZE),
       [],
     )
   return { bake, told }

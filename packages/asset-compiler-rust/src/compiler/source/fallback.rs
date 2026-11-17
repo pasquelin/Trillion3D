@@ -112,7 +112,7 @@ pub(crate) fn build_of(source: &MeshBuild) -> MeshBuild {
             ..source.imprints
         },
         displacement: crate::displace::DisplacementSettings::default(),
-        allow_assemblies: false,
+        allow_mesh_assemblies: false,
         ..source.clone()
     }
 }

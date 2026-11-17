@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {
   TOON_PATTERN_SLOTS,
   TOON_PARAM,
-  TOON_PROFILE_RESOLUTION,
+  TOON_RAMP_SIZE,
   TOON_ROWS_AT,
   toonBufferWords,
   toonLayout,
@@ -22,7 +22,7 @@ import {
 import { recorder, run } from './follow.fixture.ts'
 
 const image = (id: string) => ({ isTexture: true, id, version: 0 }) as never
-const layout = toonLayout(TOON_PROFILE_RESOLUTION)
+const layout = toonLayout(TOON_RAMP_SIZE)
 
 test('a material that names no profile wears row 0, the default profile', () => {
   assert.equal(toonProfileRow(undefined), 0)
@@ -51,7 +51,7 @@ const toonRecord = { released: new Set<() => void>() }
 
 test('the toon tables exist as long as a record is toon, whether it names a profile or not', () => {
   const { device, made, rows } = recorder()
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+  followToonProfiles(device, TOON_RAMP_SIZE, run)
   assert.equal(rows().length, 0, 'no record is toon: no row written')
   assert.equal(made[0].size, 16, 'a header alone')
   assert.equal(toonShadowExtinctions(), undefined)
@@ -61,8 +61,8 @@ test('the toon tables exist as long as a record is toon, whether it names a prof
 
 test('the rows are written once for a buffer, the default profile’s first, and again when the collection grows', () => {
   const { device, writes, made, rows } = recorder()
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+  followToonProfiles(device, TOON_RAMP_SIZE, run)
+  followToonProfiles(device, TOON_RAMP_SIZE, run)
   assert.equal(rows().length, 1, 'once')
   assert.equal(made.length, 1, 'one buffer')
   assert.equal(made[0].size, toonBufferWords(layout, 4, 0) * 4, 'three rows of room four')
@@ -80,11 +80,11 @@ test('the rows are written once for a buffer, the default profile’s first, and
   assert.ok(Math.abs(indirect(1) - 0.3) < 1e-6)
   assert.ok(Math.abs(indirect(2) - 0.4) < 1e-6)
   toonProfileRow({ diffuseIndirectScale: 0.5 })
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+  followToonProfiles(device, TOON_RAMP_SIZE, run)
   assert.equal(rows().length, 2, 'again')
   assert.equal(rows()[1].words.length, 4 * layout.rowWords)
   assert.equal(made.length, 1, 'the room of four holds them')
-  assert.equal(toonTablesOf(device, TOON_PROFILE_RESOLUTION, run).rows, 4)
+  assert.equal(toonTablesOf(device, TOON_RAMP_SIZE, run).rows, 4)
 })
 
 test('the extinction of each row is the profile’s per centimetre, the default profile’s for a row nobody holds', () => {

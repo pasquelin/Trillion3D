@@ -2,7 +2,7 @@ import { wgslBlock, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
 import { luminance } from '../../../../math/src/wgsl/color.ts'
 import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { frameAround, outOfFrame } from '../../../../math/src/wgsl/basis.ts'
-import { PATH_TRACING_VISUALIZE_MODES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
+import { PATH_TRACING_DEBUG_VIEW_MODES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { sheenFuzzRoughness } from '../../lighting/direct/sheenLobeWgsl.ts'
 import { PT_HIT_KIND } from './hitRecordWgsl.ts'
 import { PT_MATERIAL_FLAG, ptHitMaterialStride } from './hitMaterialWgsl.ts'
@@ -16,11 +16,11 @@ export { PT_CAPTURED_VIEW } from './visualizeColoursWgsl.ts'
 /** The entry of the view of the payload, run in place of the finish of the bounce (`ptFinish`). */
 export const PT_VISUALIZE_ENTRY = 'ptVisualize'
 
-/** The words of the view drawn, as the grid's parameters carry them: the number of its name in `PATH_TRACING_VISUALIZE_MODES`, the count its ramps end at and the length of its occlusion ray. */
+/** The words of the view drawn, as the grid's parameters carry them: the number of its name in `PATH_TRACING_DEBUG_VIEW_MODES`, the count its ramps end at and the length of its occlusion ray. */
 export const visualizeWords = (view: string, maxCount: number, distance: number) => {
   const words = new ArrayBuffer(12)
   new Uint32Array(words).set([
-    Math.max(PATH_TRACING_VISUALIZE_MODES.indexOf(view as never), 0),
+    Math.max(PATH_TRACING_DEBUG_VIEW_MODES.indexOf(view as never), 0),
     maxCount,
   ])
   new Float32Array(words)[2] = distance

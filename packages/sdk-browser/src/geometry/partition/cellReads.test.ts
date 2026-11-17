@@ -189,7 +189,7 @@ test('a reader that refuses a cell’s read is asked again at once, with no wait
   const gaps = [...asked.values()].flatMap((times) => times.slice(1).map((at, i) => at - times[i]))
   assert.ok(gaps.length > 0 && gaps.every((gap) => gap === 0), 'no wait between its asks')
   // A failure asked again may pass, and is no news (`../streaming/failures.ts`): each read here
-  // passes at its third ask, within the session's tries (`DEFAULT_STREAMING_NUM_RETRIES`), and none
+  // passes at its third ask, within the session's tries (`DEFAULT_STREAMING_RETRY_COUNT`), and none
   // is given up.
   assert.deepEqual(said, [], 'no failure said')
 })

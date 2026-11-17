@@ -161,8 +161,8 @@ type Write = (session: MeasuredWorld, field: string, value: never) => void
 
 /** The families whose session writer is not the method `setterOf` names, which takes `(field, value)`:
  *  the cluster raster has one method for each of its settings (`setSoftwareRaster`,
- *  `setHardwareRasterEdgePixels`, `setDepthBucketing`, `setDepthBucketsMinZ`,
- *  `setDepthBucketsMaxZ`), told apart by the field. Every other family is written by
+ *  `setHardwareRasterEdgePixels`, `setDepthBinning`, `setDepthBinsMinZ`,
+ *  `setDepthBinsMaxZ`), told apart by the field. Every other family is written by
  *  `writerOf`. */
 const WRITERS: Readonly<Record<string, Write>> = {
   raster: (session, field, value) => {
@@ -172,11 +172,11 @@ const WRITERS: Readonly<Record<string, Write>> = {
       case 'hardwareRasterEdgePixels':
         return session.setHardwareRasterEdgePixels(value as number)
       case 'depthBinning':
-        return session.setDepthBucketing(value as boolean)
+        return session.setDepthBinning(value as boolean)
       case 'depthBinsMinZ':
-        return session.setDepthBucketsMinZ(value as number)
+        return session.setDepthBinsMinZ(value as number)
       default:
-        return session.setDepthBucketsMaxZ(value as number)
+        return session.setDepthBinsMaxZ(value as number)
     }
   },
 }

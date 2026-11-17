@@ -4,7 +4,7 @@
  * cause (the network, a timeout, a rate limit, a server error, a missing file), is asked again at
  * once, by the next turn of the loop, with no wait in between, as many times as its owner's
  * `retries` allow (`streamingRetryCount`: a negative count tries without end; none given,
- * `DEFAULT_STREAMING_NUM_RETRIES`); a wait only where its server asked one
+ * `DEFAULT_STREAMING_RETRY_COUNT`); a wait only where its server asked one
  * (`Retry-After`, capped: `retryAfterOf`). One that failed past its tries is given up: its key is
  * refused at once, no request ever sent for it, and the object it belongs to (`objectOf`) is
  * invalid: every key of that object is refused too, the ones waiting included, none asked again for
@@ -25,7 +25,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { retryAfterOf } from '../cluster/checked.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
-import { DEFAULT_STREAMING_NUM_RETRIES } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
+import { DEFAULT_STREAMING_RETRY_COUNT } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
 
 /** Where a key's failures in a row stand: the wait its server asked runs, no request sent for it
  *  (`waiting`); no wait runs, its key asked again, the failure remembered till it passes (`over`);
@@ -49,7 +49,7 @@ type Blocked = { readonly error: Error; readonly state: Exclude<FailureState, 'o
 
 /** How the failures are weighed and who hears them: `retries`, how many times a read that failed
  *  is tried again before its key is given up, read at each failure — negative: without end;
- *  absent: `DEFAULT_STREAMING_NUM_RETRIES` —; `objectOf`, the object a key belongs to, the one a key given
+ *  absent: `DEFAULT_STREAMING_RETRY_COUNT` —; `objectOf`, the object a key belongs to, the one a key given
  *  up makes invalid, if the keys belong to objects; `ended`, each wait over; `onStalled`, a failure
  *  said, once: its key given up (`givenUp`), or, tried without end, its first in a row. */
 type FailurePolicy = {
@@ -127,7 +127,7 @@ const fresh = (key: string): ReadFailure => ({
  *  tries are within what the policy allows — and the wait before it: the one its server asked, 0
  *  else, and none ever when it is not tried again. */
 function nextWait(policy: FailurePolicy, cause: unknown, tries: number) {
-  const allowed = policy.retries?.() ?? DEFAULT_STREAMING_NUM_RETRIES,
+  const allowed = policy.retries?.() ?? DEFAULT_STREAMING_RETRY_COUNT,
     endless = allowed < 0,
     again = endless || tries <= allowed
   return { again, endless, wait: again ? retryAfterOf(cause) : Infinity }

@@ -341,8 +341,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
  *  the software raster, on by default, the projected edge in pixels from which a cluster is
  *  the hardware rasterizer's, and the ordering of its cutout clusters by depth bucket
  *  (`../../../../sdk-core/src/contracts/rasterOptions.ts`), written by
- *  `setSoftwareRaster`, `setHardwareRasterEdgePixels`, `setDepthBucketing`, `setDepthBucketsMinZ`
- *  and `setDepthBucketsMaxZ` and read each image by the cluster split
+ *  `setSoftwareRaster`, `setHardwareRasterEdgePixels`, `setDepthBinning`, `setDepthBinsMinZ`
+ *  and `setDepthBinsMaxZ` and read each image by the cluster split
  *  (`../../visibility/passes/uniforms.ts`); the geometry streaming's settings
  *  (`../../../../sdk-core/src/contracts/streamingOptions.ts`), written by `setStreaming` and read
  *  by each update of the streaming (`../../geometry/residency/queue.ts`). */

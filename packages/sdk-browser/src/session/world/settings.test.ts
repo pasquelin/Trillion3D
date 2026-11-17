@@ -8,11 +8,11 @@ import {
 } from '../../../../sdk-core/src/contracts/rasterOptions.ts'
 import {
   DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME,
-  DEFAULT_STREAMING_MAX_PENDING_PAGES,
-  DEFAULT_STREAMING_BANDWIDTH_LIMIT,
+  DEFAULT_STREAMING_PENDING_PAGE_LIMIT,
+  DEFAULT_STREAMING_BYTE_RATE_LIMIT,
   DEFAULT_STREAMING_MAX_REQUESTS,
   DEFAULT_STREAMING_MIN_REQUESTS,
-  DEFAULT_STREAMING_NUM_RETRIES,
+  DEFAULT_STREAMING_RETRY_COUNT,
   DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT,
   DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT,
   DEFAULT_STREAMING_QUALITY_MIN_SCALE,
@@ -47,7 +47,7 @@ import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contrac
 import { TRANSLUCENT_BOUNCE_RULES } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import { VIEW_PROBE_RULES } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import { LIGHT_DATA_PACKING_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
@@ -84,15 +84,15 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   depthBinning: RASTER_RULES.depthBinning.default,
   depthBinsMinZ: RASTER_RULES.depthBinsMinZ.default,
   depthBinsMaxZ: RASTER_RULES.depthBinsMaxZ.default,
-  streamingPendingPageLimit: DEFAULT_STREAMING_MAX_PENDING_PAGES,
+  streamingPendingPageLimit: DEFAULT_STREAMING_PENDING_PAGE_LIMIT,
   streamingMaxInstallsPerFrame: DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME,
   streamingQualityMinPoolPercent: DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT,
   streamingQualityMaxPoolPercent: DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT,
   streamingQualityMinScale: DEFAULT_STREAMING_QUALITY_MIN_SCALE,
-  streamingRetryCount: DEFAULT_STREAMING_NUM_RETRIES,
+  streamingRetryCount: DEFAULT_STREAMING_RETRY_COUNT,
   streamingMinRequests: DEFAULT_STREAMING_MIN_REQUESTS,
   streamingMaxRequests: DEFAULT_STREAMING_MAX_REQUESTS,
-  streamingByteRateLimit: DEFAULT_STREAMING_BANDWIDTH_LIMIT, // none: no read is simulated slower
+  streamingByteRateLimit: DEFAULT_STREAMING_BYTE_RATE_LIMIT, // none: no read is simulated slower
   // The partition's streaming and the HLOD warm-up: each its contract's default.
   ...resolveSettings(WORLD_STREAMING_RULES, {}),
   // The cut's occlusion, culls and level-of-detail bias: each its contract's default.
@@ -153,7 +153,7 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   // The screen-space traces: the scene answers the reflections and the indirect light.
   ...resolveSettings(SCREEN_SPACE_TRACING_RULES, {}),
   // The lighting data format.
-  ...resolveSettings(LIGHTING_DATA_FORMAT_RULES, {}),
+  ...resolveSettings(LIGHT_DATA_PACKING_RULES, {}),
   // The ray tracing switch: on, a new project's value.
   ...resolveSettings(RAY_TRACING_RULES, {}),
   // The closures of a pixel: four, counted from the materials in view.

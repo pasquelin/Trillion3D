@@ -2,7 +2,7 @@ import { CENTIMETRES_PER_METRE } from '../page/format.ts'
 import {
   AMBIENT_OCCLUSION_HORIZON_RULES,
   resolveHorizon,
-  type AmbientOcclusionMethod,
+  type AmbientOcclusionAlgorithm,
   type HorizonSettings,
 } from './ambientOcclusionHorizon.ts'
 import {
@@ -237,7 +237,7 @@ export interface AmbientOcclusionSettings {
   shaderQuality: number
   withViewProbes: boolean
   /** The method that finds the occlusion, and the horizon search's own numbers (`./ambientOcclusionHorizon.ts`). */
-  method: AmbientOcclusionMethod
+  method: AmbientOcclusionAlgorithm
   horizon: HorizonSettings
   /** The ray-traced occlusion, which replaces the method where `rayTraced.wanted`. */
   rayTraced: RayTracedAmbientOcclusionSettings

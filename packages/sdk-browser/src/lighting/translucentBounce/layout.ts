@@ -1,5 +1,5 @@
 import type { TranslucentBounceValues } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
-import type { LightingDataFormat } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import type { LightDataPacking } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { ceilDiv, floorLog2 } from '../../../../math/src/scalar/integers.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
@@ -47,7 +47,7 @@ export const TRANSLUCENT_BOUNCE_VOLUME_FORMAT: GPUTextureFormat = 'rgba16float'
  */
 export function translucentBounceConeFormat(
   features: { has(name: string): boolean },
-  setting: LightingDataFormat,
+  setting: LightDataPacking,
 ): GPUTextureFormat {
   if (setting === 'rgba32') return 'rgba32float'
   return setting === 'r11g11b10' && hasTextureFormatsTier1(features)

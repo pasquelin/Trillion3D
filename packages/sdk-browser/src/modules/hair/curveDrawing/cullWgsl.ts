@@ -1,15 +1,15 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { RENDER_CURVE_HZB_LEVEL_WGSL } from './hzbWgsl.ts'
+import { CURVE_DRAWING_HZB_LEVEL_WGSL } from './hzbWgsl.ts'
 import {
-  RENDER_CURVE_CLUSTER_WGSL,
-  RENDER_CURVE_COUNTER,
-  RENDER_CURVE_INSTANCE_WGSL,
-  RENDER_CURVE_PARAMS_WGSL,
+  CURVE_DRAWING_CLUSTER_WGSL,
+  CURVE_DRAWING_COUNTER,
+  CURVE_DRAWING_INSTANCE_WGSL,
+  CURVE_DRAWING_PARAMS_WGSL,
 } from './paramsWgsl.ts'
 
 /** The invocations of a cull's group. */
-export const RENDER_CURVE_CULL_LANES = 64
+export const CURVE_DRAWING_CULL_LANES = 64
 
 /**
  * The cull of a box: `cullBox` projects the box of `center` and `extent` in the space `localToClip` takes to clip space (its eight
@@ -18,9 +18,9 @@ export const RENDER_CURVE_CULL_LANES = 64
  * does not cross the near plane lies in front of the scene's furthest depth over the pixels it covers (the nearest of 4 by 4 texels of
  * the level that covers it, from the buffer `hzb`).
  */
-const RENDER_CURVE_BOX_CULL_WGSL = wgslBlock(
-  'RENDER_CURVE_BOX_CULL_WGSL',
-  [RENDER_CURVE_PARAMS_WGSL, RENDER_CURVE_HZB_LEVEL_WGSL],
+const CURVE_DRAWING_BOX_CULL_WGSL = wgslBlock(
+  'CURVE_DRAWING_BOX_CULL_WGSL',
+  [CURVE_DRAWING_PARAMS_WGSL, CURVE_DRAWING_HZB_LEVEL_WGSL],
   `struct BoxCull{rectMin:vec3f,rectMax:vec3f,crossesNear:bool,visible:bool}
 fn cullBox(center:vec3f,extent:vec3f,localToClip:mat4x4f)->BoxCull{
  var cull:BoxCull;
@@ -100,21 +100,21 @@ fn boxVisible(center:vec3f,extent:vec3f,localToClip:mat4x4f)->BoxCull{
 }`,
 )
 
-const COUNTER = RENDER_CURVE_COUNTER
+const COUNTER = CURVE_DRAWING_COUNTER
 
 /**
  * THE CULL OF THE INSTANCES: one invocation an instance, which stays when its box is in the frustum and in front of the scene's
  * depth; the first invocation sets the arguments of the cluster cull's dispatch (one group an instance) and the depth range to empty.
  * Group 0: the shared block (0), the instances (1), the arguments (2), the visible instances (3), the counters (4), the pyramid (5).
  */
-export const RENDER_CURVE_INSTANCE_CULL_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_INSTANCE_CULL_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<storage,read> instances:array<u32>;
 @group(0) @binding(2) var<storage,read_write> instanceArgs:array<atomic<u32>>;
 @group(0) @binding(3) var<storage,read_write> visibleInstances:array<u32>;
 @group(0) @binding(4) var<storage,read_write> counters:array<atomic<u32>>;
 @group(0) @binding(5) var<storage,read> hzb:array<f32>;
-@compute @workgroup_size(${RENDER_CURVE_CULL_LANES})
+@compute @workgroup_size(${CURVE_DRAWING_CULL_LANES})
 fn instanceCulling(@builtin(global_invocation_id) id:vec3u){
  if(id.x==0u){
   atomicStore(&instanceArgs[1],1u);
@@ -130,7 +130,7 @@ fn instanceCulling(@builtin(global_invocation_id) id:vec3u){
   visibleInstances[at]=id.x;
  }
 }`,
-  [RENDER_CURVE_PARAMS_WGSL, RENDER_CURVE_INSTANCE_WGSL, RENDER_CURVE_BOX_CULL_WGSL],
+  [CURVE_DRAWING_PARAMS_WGSL, CURVE_DRAWING_INSTANCE_WGSL, CURVE_DRAWING_BOX_CULL_WGSL],
 )
 
 /**
@@ -140,8 +140,8 @@ fn instanceCulling(@builtin(global_invocation_id) id:vec3u){
  * Group 0: the shared block (0), the instances (1), the arguments (2), the visible instances (3), the visible clusters (4), the
  * counters (5), the clusters (6), the pyramid (7).
  */
-export const RENDER_CURVE_CLUSTER_CULL_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_CLUSTER_CULL_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<storage,read> instances:array<u32>;
 @group(0) @binding(2) var<storage,read> instanceArgs:array<u32>;
 @group(0) @binding(3) var<storage,read> visibleInstances:array<u32>;
@@ -149,13 +149,13 @@ export const RENDER_CURVE_CLUSTER_CULL_WGSL = wgslProgram(
 @group(0) @binding(5) var<storage,read_write> counters:array<atomic<u32>>;
 @group(0) @binding(6) var<storage,read> clusterData:array<u32>;
 @group(0) @binding(7) var<storage,read> hzb:array<f32>;
-@compute @workgroup_size(${RENDER_CURVE_CULL_LANES})
+@compute @workgroup_size(${CURVE_DRAWING_CULL_LANES})
 fn clusterCulling(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  if(group.x>=instanceArgs[0]){return;}
  let index=visibleInstances[group.x];
  let instance=loadInstance(index);
  let localToClip=curve.toClip*instance.localToWorld;
- for(var it=lane;it<instance.clusterCount;it+=${RENDER_CURVE_CULL_LANES}u){
+ for(var it=lane;it<instance.clusterCount;it+=${CURVE_DRAWING_CULL_LANES}u){
   let cluster=instance.clusterOffset+it;
   let header=loadClusterHeader(cluster);
   let cull=boxVisible(header.boundCenter,header.boundExtent,localToClip);
@@ -168,9 +168,9 @@ fn clusterCulling(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_i
  }
 }`,
   [
-    RENDER_CURVE_PARAMS_WGSL,
-    RENDER_CURVE_INSTANCE_WGSL,
-    RENDER_CURVE_CLUSTER_WGSL,
-    RENDER_CURVE_BOX_CULL_WGSL,
+    CURVE_DRAWING_PARAMS_WGSL,
+    CURVE_DRAWING_INSTANCE_WGSL,
+    CURVE_DRAWING_CLUSTER_WGSL,
+    CURVE_DRAWING_BOX_CULL_WGSL,
   ],
 )

@@ -2,8 +2,8 @@
 // makes no store, and the store reads through the view's one reader (`settingsOf.ts`).
 import { settingsWatch } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import {
-  LIGHTING_DATA_FORMAT_RULES,
-  type LightingDataFormatOptions,
+  LIGHT_DATA_PACKING_RULES,
+  type LightDataPackingOptions,
 } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import {
   VIEW_PROBE_RULES,
@@ -15,9 +15,9 @@ import {
 /** The settings of the probes, read again where an option moved. */
 export function createSettingsReader() {
   const watch = settingsWatch(VIEW_PROBE_RULES)
-  const lightWatch = settingsWatch(LIGHTING_DATA_FORMAT_RULES)
+  const lightWatch = settingsWatch(LIGHT_DATA_PACKING_RULES)
   let settings: ViewProbeSettings | undefined
-  return (options: ViewProbeOptions & LightingDataFormatOptions) => {
+  return (options: ViewProbeOptions & LightDataPackingOptions) => {
     const values = watch.read(options)
     const { lightDataPacking } = lightWatch.read(options)
     if (watch.moved || lightWatch.moved || !settings)

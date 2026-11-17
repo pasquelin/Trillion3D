@@ -3,7 +3,7 @@
  * reads a host object, so this module names no rendering library — the host-library objects a
  * witness publishes live in the witness library.
  */
-import { DEFAULT_STREAMING_MAX_PENDING_PAGES } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
+import { DEFAULT_STREAMING_PENDING_PAGE_LIMIT } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
 import { STREAMING_PAGE_BYTES } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 /** The ratio a session's drawing buffer was sized at (`devicePixels`): read live, a resize
  *  rewrites it. Unset, the screen's of `view` (the canvas's window) when one is given, else 1:
@@ -20,18 +20,18 @@ export const DEFAULT_FOV = 55,
   /** Page reads running at once: as many as the streaming may keep pending
    *  (`streamingPendingPageLimit`, `../../geometry/residency/queue.ts`), so the reads are never what
    *  bounds how many streaming pages are on their way. */
-  DEFAULT_PAGE_WORKERS = DEFAULT_STREAMING_MAX_PENDING_PAGES,
+  DEFAULT_PAGE_WORKERS = DEFAULT_STREAMING_PENDING_PAGE_LIMIT,
   /** Bytes the transfer queue holds in flight: the pending streaming pages at their most bytes
    *  each (`STREAMING_PAGE_BYTES`), so the bytes in flight never bound them either
    *  (`../../geometry/streaming/pageStreamer.ts`). */
-  DEFAULT_PAGE_TRANSFER_BYTES = DEFAULT_STREAMING_MAX_PENDING_PAGES * STREAMING_PAGE_BYTES,
+  DEFAULT_PAGE_TRANSFER_BYTES = DEFAULT_STREAMING_PENDING_PAGE_LIMIT * STREAMING_PAGE_BYTES,
   /** Root pages the geometry pool's root region opens with,
    *  within the root pages the catalogue has; it grows past them as HLOD cells hold theirs
    *  (`../../frame/prepare/rootCover.ts`, `rootRegionOf`). */
   DEFAULT_INITIAL_ROOT_PAGES = 2048,
   /** Addresses a frame issues at most, taken from the head of the priority-ordered list: the
    *  pages pending at once, a page still lacked keeping its read. */
-  PAGE_REQUEST_BATCH = DEFAULT_STREAMING_MAX_PENDING_PAGES,
+  PAGE_REQUEST_BATCH = DEFAULT_STREAMING_PENDING_PAGE_LIMIT,
   /** Cache pages a frame queues at most in the arrival queue, and pages its drain installs at
    *  most: as many as may be pending (`PAGE_REQUEST_BATCH`). Pages alone count, never bytes:
    *  what a page's bytes cost is the frame's clock's to bound (`MAIN_THREAD_FRAME_MS`). */
