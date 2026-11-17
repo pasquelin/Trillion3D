@@ -4,8 +4,9 @@
 // residency at its share's cluster record (`recordWgsl.ts`); the scene trace's culling and the
 // placement tree's leaves are develop's texts. The copies' variants, which cull a copy at its whole
 // copy's centre, are other texts (`copyCull.test.ts`, `treeLeavesWgsl.test.ts`). The cut's text is
-// pinned without the bench's cut lines (`selectionCuts.test.ts`), comments the program does not read:
-// the rest of it is develop's, byte for byte.
+// pinned without the bench's cut lines (`selectionCuts.test.ts`), comments the program does not read.
+// The cut's and the candidates' digests are retaken here and develop still pins their earlier ones;
+// the culling's and the leaves' are develop's, byte for byte.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { textsDigest } from '../../../gpu/core/textsDigest.fixture.ts'
@@ -23,7 +24,9 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
   // The plain cut holds the asked rows' and the floor's code (`askingWgsl.ts`, `floorWgsl.ts`), its
   // counters from a base aligned for a binding's offset (`counterBase`), a level's thread reading
   // its held words once (`DAG_HELD_WORDS_WGSL`), four lanes an entry (`LEVEL_LANES`), and a level
-  // reading its slot's start and count once before its guard (`levelStep`, e68226f6dd).
+  // reading its slot's start and count once before its guard (`levelStep`, e68226f6dd). Retaken
+  // (#1527) when the engine came to speak its own names (e088fd8213): the text built before the
+  // rename and renamed by its map is the text the tree builds now (c8361be5ac).
   assert.equal(
     textsDigest([dagSelectionShader(false), dagSelectionShader(true)].map(withoutCutLines)),
     '1b1febc999befb6b3cbfc80d803793c039e2cce50332fa575ca687e2ecd5783f',
@@ -32,6 +35,8 @@ test('a session that draws no copy runs its cut’s and its casters’ texts, an
   // The candidates draw a skin's cluster in a sun's map at the pages its posed box reaches, which it
   // weighs only while it deforms (`PAGED_SHADOW_RENDER_CAND_TIGHT`, `PAGED_SHADOW_RENDER_CAND_DEFORMING`), the box read
   // in the placements' words (`ROOT_SECTION.posedLoX`…); develop's side left this text as it was.
+  // Retaken (#1527) when the engine came to speak its own names (e088fd8213): the text built before
+  // the rename and renamed by its map is the text the tree builds now (c8361be5ac).
   assert.equal(
     textsDigest([pagedShadowRenderCandidatesWgsl()]),
     '3278d55ead95cd9a2409b29a10d1bb197b50d5f859fbc4630c48f2371888be4e',

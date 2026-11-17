@@ -1,8 +1,8 @@
-// The path tracer's programs of a session that draws no copy of a model's instances are develop's
+// The path tracer's programs of a session that draws no copy of a model's instances are pinned
 // texts, byte for byte: the trace and the finish, with and without clouds, the finish with the
 // weight of a closure chosen too, the shade of a hit with no graph, and the programs that hold
-// nothing of a copy — accumulation, arguments, air depth, light grid, sky table. Each digest is
-// develop's, printed there by a one-off run of the same calls; a deliberate change of one of these
+// nothing of a copy — accumulation, arguments, air depth, light grid, sky table. Each digest was
+// first printed on develop by a one-off run of the same calls; a deliberate change of one of these
 // texts takes a new digest. The copies' variants are other texts, which name the copies' words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,17 +17,19 @@ import { ptFinishProgram, ptTraceProgram } from './traceProgram.ts'
 
 const BOTH = [false, true]
 
-/** Develop's digests of the same texts, printed there; the trace's and the finish's recorded again
+/** The digests of the same texts, first printed on develop; the trace's and the finish's recorded again
  *  at develop ddd6f045a0, whose texts had moved since the first print, and equal at the head of the
- *  path tracing module's branch. */
-const DEVELOP = {
+ *  path tracing module's branch. The trace's and the finish's retaken (#1527) when the engine came to
+ *  speak its own names (e088fd8213): each text built before the rename and renamed by its map is the
+ *  text the tree builds now (c8361be5ac); develop still pins the earlier two. */
+const PINNED = {
   trace: '9a6edaa752c04e4b588a32f8ff8e4fdf2f441b1eecd36e7527bc490269d0c82e',
   finish: '1b0e53f15b69a5f158094322f6187803ed5bd5fd85af022c93fb3f3f06e5a214',
   shade: '70e2815ff1880077fb0deb55ec8e0c517ee7fe9e63760201100b358d0b1ea903',
   others: '7595bb34277d67ffe5e37f9c7514f7dbf0737e49ec97ec07dc49207db1150f97',
 }
 
-test('the path tracer’s programs of a session that draws no copy are develop’s texts', () => {
+test('the path tracer’s programs of a session that draws no copy are the pinned texts', () => {
   const finishes = BOTH.flatMap((clouds) =>
     BOTH.map((weighted) => ptFinishProgram(undefined, clouds, weighted)),
   )
@@ -45,7 +47,7 @@ test('the path tracer’s programs of a session that draws no copy are develop�
       shade: textsDigest(BOTH.map((weighted) => shadeHitProgram(undefined, weighted))),
       others: textsDigest(others),
     },
-    DEVELOP,
+    PINNED,
   )
 })
 

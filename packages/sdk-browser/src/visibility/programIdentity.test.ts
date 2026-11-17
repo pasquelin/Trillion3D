@@ -1,9 +1,9 @@
-// The visibility's programs of a session that draws no copy of a model's instances are develop's
+// The visibility's programs of a session that draws no copy of a model's instances are pinned
 // texts, byte for byte: the decode and its plan, the bins of one coplanar layer and of three, the
 // rasters (plain, wide, with subgroups, masked by graphs, their exports) and the clusters' measure,
 // the tessellation's stages, the resolve's shade and its bins, the visibility stage and the marked
 // depth. A program that reads no word of a copy declares the records with those words left in their
-// padding (`PAGE_INFO_STRUCT_WGSL`, `PLACEMENT_INFO_PLAIN`). Each digest is develop's, printed there
+// padding (`PAGE_INFO_STRUCT_WGSL`, `PLACEMENT_INFO_PLAIN`). Each digest was first printed on develop
 // by a one-off run of the same calls; a deliberate change of one of these texts takes a new digest.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,11 +25,14 @@ import { VIS_SHADER } from './shader/visShader.fixture.ts'
 import { maskGraphSets } from '../gpu/core/engineShaders.mask.fixture.ts'
 import { MARKED_DEPTH_SHADERS } from '../gpu/core/engineShaders.markedDepth.fixture.ts'
 
-/** Develop's digests of the same texts, printed there. Decode, raster and shade pinned again 14/11 for
+/** The digests of the same texts, first printed on develop. Decode, raster and shade pinned again 14/11 for
  *  the coplanar layers of placed objects (f5a0fae2b7, fb9c3da4ca, b8701ccde4): the decode lifts a
  *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads an
- *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. */
-const DEVELOP = {
+ *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. Retaken when
+ *  the engine came to speak its own names (#1527, e088fd8213): the decode, the shade and the marked
+ *  depth (`customDepth` before) move, each text built before the rename and renamed by its map being
+ *  the text the tree builds now (c8361be5ac); develop still pins the old ones. */
+const PINNED = {
   decode: 'fc76be5fa1de18922061884c7c554006dcfa5cfb515e40a722eaa6d13cf1c765',
   bins: '2d6dde383c1fd6a11d2d4cc629ce1b4b339b43bf8384383913b63b927f17d1a7',
   raster: '1f22bfd735d630055b3dd2748ae5aaacbed1e8fad1c901fbae9f0d8b1c4e6da3',
@@ -38,7 +41,7 @@ const DEVELOP = {
   markedDepth: '36b7a36a657f2883686a1716176ee6bf46796812b85ece6a910e558d090713a0',
 }
 
-test('the visibility’s programs of a session that draws no copy are develop’s texts', () => {
+test('the visibility’s programs of a session that draws no copy are the pinned texts', () => {
   const masks = maskGraphSets()
   const raster = [
     rasterSource(),
@@ -77,6 +80,6 @@ test('the visibility’s programs of a session that draws no copy are develop’
       shade: textsDigest(shade),
       markedDepth: textsDigest(Object.values(MARKED_DEPTH_SHADERS)),
     },
-    DEVELOP,
+    PINNED,
   )
 })

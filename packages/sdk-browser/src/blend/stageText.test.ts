@@ -1,7 +1,7 @@
-// The translucent programs of a session that draws no copy of a model's instances are develop's
+// The translucent programs of a session that draws no copy of a model's instances are pinned
 // texts, byte for byte, where their graphs read no copy word: the blend module with graphs, the front
 // stage, the object shadow, the radiance mark, the transmissive and the water stages, and a graph's
-// own block. Each digest is develop's, printed there by a one-off run of the same calls (the graphs
+// own block. Each digest was first printed on develop by a one-off run of the same calls (the graphs
 // built the same way); a deliberate change of one of these texts takes a new digest. The module
 // without graphs is pinned beside, in `programText.test.ts`.
 import '../materials/graph/compilerHeld.fixture.ts'
@@ -40,7 +40,7 @@ function water() {
   return program
 }
 
-/** Develop's digests of the same texts, printed there; the front stage's, the object shadow's and the
+/** The digests of the same texts, first printed on develop; the front stage's, the object shadow's and the
  *  radiance mark's retaken when the vertex stage they share came to carry the item's rank in its fourth
  *  flat word (`ITEM_WORD`, 13951859de), the layers' motion stage reading its item's motion at it. Every
  *  one but the graphs' blocks retaken (#1598) at the digests the head that merged develop printed —
@@ -48,8 +48,13 @@ function water() {
  *  (`vsMoved`, 076b5b2617), and the view gained the view of the lit image (`BlendView.lightView`) and every
  *  lit layer — the blend's, the transmissive stages', the water's — came to show that view's term in place of
  *  its light (`litViewWgsl.ts`, dda6d53e9f). The water's to retake once more: its reflectance written as the
- *  bytes of an integer target (`waterSpecularBytes`). */
-const DEVELOP = {
+ *  bytes of an integer target (`waterSpecularBytes`). The six from the module to the water, which
+ *  develop still pins at their earlier values: retaken when the engine came to speak its own names
+ *  (#1527, e088fd8213), each text built before the rename and renamed by its map being the text the
+ *  tree builds now (c8361be5ac); retaken again when the blend view came to carry the front light's
+ *  lit word (`BlendView.frontLit`, db4b8fb701), the layer's sampled light read only where the image
+ *  packed it (500032ae79). */
+const PINNED = {
   module: 'ead593b6e7d925cf4feed8bd237d910fa4ca8006b7be9805f87a797ced7dd3ec',
   front: '0df5bb6c2243c8118660d8546b28bcc933ffce1d8d2a077606b834ee5c52f8a8',
   objectShadow: 'fb321cbccd728ed61cd41653f4e0be4d2ce72afb5fb56a29607bc958a0df6f31',
@@ -59,7 +64,7 @@ const DEVELOP = {
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
 }
 
-test('the translucent stages of a session that draws no copy are develop’s texts, its graphs’ too', () => {
+test('the translucent stages of a session that draws no copy are the pinned texts, its graphs’ too', () => {
   const own = translucent(),
     body = water()
   const graphs = [own],
@@ -99,5 +104,5 @@ test('the translucent stages of a session that draws no copy are develop’s tex
   const digests = Object.fromEntries(
     Object.entries(texts).map(([name, list]) => [name, textsDigest(list)]),
   )
-  assert.deepEqual(digests, DEVELOP)
+  assert.deepEqual(digests, PINNED)
 })
