@@ -24,6 +24,7 @@ export type { CloudViewGpu } from './clouds/viewTargets.ts'
 export { giveSky, skyCode } from './given.ts'
 export type { SkyLightCapture, SkyLightInputs } from './skyLight/capture.ts'
 export type { SceneCaptureHost } from './skyLight/captureScene.ts'
+export type { CubeBarrier } from './skyLight/schedule.ts'
 
 /** Whether an image of the session `rt` would draw with the sky's code: its view draws the lit
  *  image (`drawsLit`: a raw view draws none of the sky) and the module runs (`skyRuns`). A view that

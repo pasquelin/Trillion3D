@@ -12,6 +12,7 @@ import { barrierAnswer } from './barrierAnswer.ts'
 import { releaseHeld } from '../loop/slot.ts'
 import { waitOutCaptures } from '../io/captureSlot.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { CubeBarrier } from '../../modules/sky/engine.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
@@ -146,7 +147,7 @@ async function adoptFlushedCut(
   }
 }
 
-/** One settle of a flush, the barrier `barrier` (`barrierAnswer`): what the device answers waited
+/** One settle of a flush, over the target `barrier` it holds (`barrierAnswer`): what the device answers waited
  *  for and the pose drawn after each, then the pose's textures and shadows (`settlePose`), the
  *  residency, the timing and the cut's readback adopted. */
 async function settleFlushed(
@@ -154,7 +155,7 @@ async function settleFlushed(
   gpuDevice: GPUDevice | undefined,
   pictured: boolean,
   redraw: () => void,
-  barrier: number,
+  barrier: CubeBarrier,
 ) {
   const { run, timing, services } = rt
   // A frame held on a device answer (`holdWebgpuFrame`) drew nothing, no cut to adopt below: the
@@ -197,9 +198,9 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   const { run, gpu, capture } = rt,
     gpuDevice = gpu.device
   // A barrier of its own: what its answers note they wait for is the scene as it is now, never what
-  // a barrier before noted and ended without reaching (`cubesAwaited`). Its number taken as it
-  // begins: a flush begun meanwhile, newer, notes what both wait for.
-  const barrier = ++run.barriers
+  // a barrier before noted and ended without reaching, nor what one begun meanwhile notes
+  // (`cubesAwaited`): each flush holds its own target.
+  const barrier: CubeBarrier = new Map()
   // A frame holding its submit for its last image's slot is sent: the wait is for its work too —
   // not for that image, drawn aside for its own slot (`../loop/slot.ts` `releaseHeld`), never put
   // on the canvas at once, a refresh early.

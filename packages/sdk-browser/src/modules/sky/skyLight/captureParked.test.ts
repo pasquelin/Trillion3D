@@ -17,6 +17,7 @@ import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import { CUBE_FACES, TIME_SLICE_COUNT } from './layout.ts'
+import type { CubeBarrier } from './schedule.ts'
 
 /** A turn of the loop the programs compile in. */
 const settle = () => new Promise((done) => setImmediate(done))
@@ -223,16 +224,17 @@ test('over drifting clouds, a page read after a drag waits for the cube that hol
   for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(1)
   for (let at = 0; at < 120; at++) await image(1)
   assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
-  assert.equal(capture.awaited(1), false, 'the drift alone: no barrier image')
+  assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')
   // The drag: a sun moved at each image.
   for (let at = 0; at < 5; at++) await image(2 + at)
   // Its last position, then the drag stopped, the clouds drifting on.
   await image(7)
   const last = capture.schedule.changes
-  assert.equal(capture.awaited(2), true, 'the last position awaited by a barrier')
+  const read: CubeBarrier = new Map()
+  assert.equal(capture.awaited(read), true, 'the last position awaited by a barrier')
   let images = 0
-  for (; capture.awaited(2) && images < 200; images++) await image(7)
-  assert.equal(capture.awaited(2), false, `ended as the clouds drift: ${images} images`)
+  for (; capture.awaited(read) && images < 200; images++) await image(7)
+  assert.equal(capture.awaited(read), false, `ended as the clouds drift: ${images} images`)
   const { stamps, ready, changes } = capture.schedule
   assert.ok(
     stamps[ready] >= last,
@@ -260,9 +262,10 @@ test('a barrier under a sun moved or a film written at each image ends on the cu
     const image = () =>
       moving === 'sun' ? frame(undefined, { lit: ++at }) : frame({ ...shown, version: ++at })
     await image()
-    assert.equal(capture.awaited(1), true, `${moving}: the read begins on a sky that moved`)
+    const read: CubeBarrier = new Map()
+    assert.equal(capture.awaited(read), true, `${moving}: the read begins on a sky that moved`)
     let images = 0
-    for (; capture.awaited(1) && images < 200; images++) await image()
+    for (; capture.awaited(read) && images < 200; images++) await image()
     assert.ok(images <= TWO_CUBES, `${moving}: ended within two cubes, ${images} images`)
     assert.equal(capture.owed, true, `${moving}: still moving, the view at rest drawn on`)
     capture.dispose()
@@ -285,12 +288,13 @@ test('over drifting clouds, a still picture written into the backdrop is awaited
   for (let tries = 0; tries < 40 && !capture.ready; tries++) await image()
   for (let at = 0; at < 120; at++) await image()
   assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
-  assert.equal(capture.awaited(1), false, 'the drift alone: no barrier image')
+  assert.equal(capture.awaited(new Map()), false, 'the drift alone: no barrier image')
   const written = { ...shown, version: 2 }
   await image(written)
-  assert.equal(capture.awaited(2), true, 'the picture written awaited by the read')
+  const read: CubeBarrier = new Map()
+  assert.equal(capture.awaited(read), true, 'the picture written awaited by the read')
   let images = 0
-  for (; capture.awaited(2) && images <= TWO_CUBES; images++) await image(written)
+  for (; capture.awaited(read) && images <= TWO_CUBES; images++) await image(written)
   assert.ok(images <= TWO_CUBES, `ended within two cubes: ${images} images`)
   capture.dispose()
 })
@@ -318,9 +322,10 @@ test('a picture written again while the cubes of a write are made is awaited who
   const second = { ...shown, version: 3 }
   await frame(second)
   layer = capture.read()!.layer
+  const read: CubeBarrier = new Map()
   let swaps = 0,
     images = 0
-  for (; capture.awaited(1) && images < 200; images++) {
+  for (; capture.awaited(read) && images < 200; images++) {
     await frame(second)
     const now = capture.read()!.layer
     if (now !== layer) swaps++

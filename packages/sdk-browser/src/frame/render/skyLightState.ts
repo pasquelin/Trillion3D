@@ -5,7 +5,12 @@ import {
   type SkyLightPart,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
-import type { SceneCaptureHost, SkyLightCapture, SkyLightInputs } from '../../modules/sky/engine.ts'
+import type {
+  CubeBarrier,
+  SceneCaptureHost,
+  SkyLightCapture,
+  SkyLightInputs,
+} from '../../modules/sky/engine.ts'
 import {
   SKY_LIGHT_READ_WORDS,
   type SkyLightReadSet,
@@ -147,11 +152,11 @@ export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
   makesCapture(rt) && skyLightStateOf(rt).capture?.owed === true
 
 /** Whether an image of the view that makes the sky light's capture (`makesCapture`) steps a cube
- *  the barrier `barrier` (`WebgpuRunState.barriers`, the number it began with) draws for
+ *  the barrier `barrier` (`CubeBarrier`, the flush's own) draws for
  *  (`SkyLightCapture.awaited`): a barrier's term (`barrierAnswer`), where `skyCaptureOwed` is the
  *  view at rest's. None while the sky is not shown (`skyShown`): the image a barrier ends on reads
  *  no cube of it. */
-export const skyCubeAwaited = (rt: WebgpuPagesRuntime, barrier: number) =>
+export const skyCubeAwaited = (rt: WebgpuPagesRuntime, barrier: CubeBarrier) =>
   makesCapture(rt) && skyShown(rt) && skyLightStateOf(rt).capture?.awaited(barrier) === true
 
 /**

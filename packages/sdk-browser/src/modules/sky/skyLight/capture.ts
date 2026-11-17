@@ -16,6 +16,7 @@ import {
   oweCubes,
   restartCube,
   type CaptureState,
+  type CubeBarrier,
 } from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { readCaptured } from './readCaptured.ts'
@@ -126,7 +127,7 @@ export function createSkyLightCapture(
     },
     /** Whether the next image steps a cube the barrier `barrier` draws for (`awaitedOf`): a
      *  barrier's answer, its first noting what it waits for (`cubesAwaited`). */
-    awaited: (barrier: number) => awaitedOf(held, barrier),
+    awaited: (barrier: CubeBarrier) => awaitedOf(held, barrier),
     /** The real-time capture's slices: the moves counted and the count each cube was begun at.
      *  @internal Read by captureParked.test.ts. */
     get schedule(): Readonly<CaptureState> {
@@ -257,7 +258,7 @@ function owedOf(held: CaptureHeld) {
  *  compiles: the ledger waits for that (`swapsSettled`), then its landing begins the cube the
  *  barrier draws for (`restartCube`). Both asked, each noting its count for `barrier` at the same
  *  answer. */
-function awaitedOf(held: CaptureHeld, barrier: number) {
+function awaitedOf(held: CaptureHeld, barrier: CubeBarrier) {
   heard(held)
   const drawn = cubesAwaited(held.state, held.stepped, barrier),
     copied = held.parts.cubemap.awaited(barrier)

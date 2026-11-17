@@ -34,9 +34,6 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   occluded: number
   postHidden: number
   frame: number
-  /** The flushes begun (`../../render/flush.ts`), raised as each begins: the sky light's capture
-   *  notes what the newest waits for (`cubesAwaited`), never keeps what an earlier one noted. */
-  barriers: number
   imageRevision: number
   /** The timing samples closed so far: each closed image, abandoned or waiting ones included, takes the next number, whatever `imageRevision` is. */
   timedSamples: number

@@ -157,8 +157,8 @@ export async function drawCaptureImages(
  * however close, the capture drew. Bounded: a grant refused for good settles, the image keeps the
  * layers blended and the pool says the refusal by name (`gpu-out-of-memory`); past `CAPTURE_ROUNDS`
  * answers the capture is refused by name (`CAPTURE_LANDINGS_UNENDING`), never a wait for ever. It
- * takes no barrier number (`WebgpuRunState.barriers`): the only answer that reads one is the sky
- * light's capture, which a capture's view never makes (`makesCapture`).
+ * holds no sky target (`CubeBarrier`): the only answer that reads one is the sky light's capture,
+ * which a capture's view never makes (`makesCapture`).
  */
 export async function drawLanded(rt: WebgpuPagesRuntime, draw: () => Promise<void>) {
   for (let round = 0, answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt), round++) {
