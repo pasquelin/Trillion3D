@@ -11,7 +11,7 @@ import {
   NO_CONTACT_SHADOW_VIEW,
   type ContactShadowView,
 } from '../../../../sdk-core/src/scene/light/contactShadowView.ts'
-import { stagesReady } from '../../lighting/deferred/fullscreen.ts'
+import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
 import { shadowsCode, type BendSettings, type ShadowsCode } from '../../modules/shadows/engine.ts'
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
@@ -289,8 +289,8 @@ export function encodeBendContactShadows(
     dropBendTarget(rt, device)
     return 0
   }
-  if (!stagesReady(code.bendStages(device))) {
-    // A shadow of an earlier image would be served stale while the kernels compile.
+  if (!listSwapped(device, code.bendStages(device), rt.run.gate)) {
+    // A shadow of an earlier image would be served stale while the kernels compile, swapped in, no frame held.
     dropBendTarget(rt, device)
     return 0
   }
