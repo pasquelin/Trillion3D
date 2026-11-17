@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { loadMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { knownNames, regionsOf } from '../check/cited-symbols.ts'
-import { compileMatcher, renameText } from './rename-text.ts'
+import { compileMatcher } from './rename-matcher.ts'
+import { renameText } from './rename-text.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
 const matcher = compileMatcher(MAP.identifiers, MAP.keep)

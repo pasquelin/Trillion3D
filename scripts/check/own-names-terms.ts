@@ -185,6 +185,7 @@ export const ALLOWED: readonly Allowed[] = [
   { file: 'scripts/rename/rename-own-names.test.ts' },
   { file: 'scripts/rename/rename-own-names-plan.test.ts' },
   { file: 'scripts/rename/rename-text.ts' },
+  { file: 'scripts/rename/rename-article.ts' },
   // The engine reads what a page or a saved file still writes under a name the rename replaced: its
   // table spells each old name beside the new one it is read as.
   { file: 'packages/sdk-core/src/contracts/renamedNames.ts' },
