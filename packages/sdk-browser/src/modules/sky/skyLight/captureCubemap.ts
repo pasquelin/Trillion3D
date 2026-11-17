@@ -11,6 +11,7 @@ import {
   type CubemapShared,
 } from './cubemapCopy.ts'
 import { encodePicture } from './capturePicture.ts'
+import { cubesAwaited } from './schedule.ts'
 
 /**
  * THE CAPTURE OF A SPECIFIED CUBEMAP: the host's cube taken to the filtered cube and the harmonics,
@@ -113,10 +114,11 @@ export function createCubemapCapture(
     get owed() {
       return (source.sliced?.owed ?? 0) > 0
     },
-    /** Whether those owed cubes are ones a barrier draws for (`CaptureState.awaited`): a film whose
-     *  every frame writes the picture owes them at each image, which no barrier waits out. */
+    /** Whether a barrier draws one more image for the picture's cube (`cubesAwaited`): the cube
+     *  that holds the writes counted at its first answer — a film writes the picture at each image,
+     *  which no barrier chases. */
     get awaited() {
-      return (source.sliced?.awaited ?? 0) > 0
+      return !!source.sliced && cubesAwaited(source.sliced, true)
     },
     ...copyPrograms(shared),
     get done() {
