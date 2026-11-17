@@ -25,19 +25,28 @@ export const SELF_SHADOW_GROUP = 8
 const MAX_PIXEL_DISTANCE = 64
 const MAX_VALID_HIT = 254 / 255
 
-/** The bindings of group 0, by kernel: the uniform, the surfaces, and the self shadow's own textures. */
+/** The bindings of group 0, by kernel: the uniform, the surfaces, and the self shadow's own textures:
+ *  four storage textures, the most WebGPU guarantees a stage (`maxStorageTexturesPerShaderStage`), as
+ *  the downsample's two words share one (`SELF_SHADOW_DOWN_LAYERS`). */
 export const SELF_SHADOW_BINDINGS = {
   params: 0,
   normals: 1,
   flags: 2,
-  downInputs: 3,
-  downDepth: 4,
-  raw: 5,
-  blurred: 6,
-  lightMask: 7,
-  lights: 8,
+  down: 3,
+  raw: 4,
+  blurred: 5,
+  lightMask: 6,
+  lights: 7,
 } as const
 const B = SELF_SHADOW_BINDINGS
+
+/** The layers of the downsample's texture (`down`, `r32uint`): the depth, as its float's bits
+ *  (`bitcast`, read back exactly), and the packed normal and offset. One texture where two held them
+ *  (an `r32float` and an `r32uint`): the stage's fifth storage texture, which a device granted
+ *  WebGPU's four refused. */
+export const SELF_SHADOW_DOWN_LAYERS = 2
+const DOWN_DEPTH = 0,
+  DOWN_INPUTS = 1
 
 export const SELF_SHADOW_ENTRIES = {
   downsample: 'selfShadowDownsample',
@@ -84,14 +93,14 @@ const PARAMS_WGSL = wgslBlock(
 @group(0) @binding(${B.params}) var<uniform> params:SelfShadow;
 @group(0) @binding(${B.normals}) var normals:texture_2d<f32>;
 @group(0) @binding(${B.flags}) var flags:texture_2d<u32>;
-@group(0) @binding(${B.downInputs}) var downInputs:texture_storage_2d<r32uint,read_write>;
-@group(0) @binding(${B.downDepth}) var downDepth:texture_storage_2d<r32float,read_write>;
+@group(0) @binding(${B.down}) var down:texture_storage_2d_array<r32uint,read_write>;
 @group(0) @binding(${B.raw}) var rawShadow:texture_storage_2d_array<r32float,read_write>;
 @group(0) @binding(${B.blurred}) var blurred:texture_storage_2d_array<r32float,read_write>;
 @group(0) @binding(${B.lightMask}) var lightMask:texture_storage_2d_array<r32float,read_write>;
 @group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
 fn selfFirstPerson(pixel:vec2i)->bool{return isFirstPerson(textureLoad(flags,pixel,0).r);}
-fn selfLow(p:vec2u)->bool{return all(p<params.sizes.zw);}`,
+fn selfLow(p:vec2u)->bool{return all(p<params.sizes.zw);}
+fn selfDownDepth(p:vec2i)->f32{return bitcast<f32>(textureLoad(down,p,${DOWN_DEPTH}).x);}`,
 )
 
 const DOWNSAMPLE_WGSL = `
@@ -118,14 +127,14 @@ fn ${SELF_SHADOW_ENTRIES.downsample}(@builtin(global_invocation_id) id:vec3u){
   default:{}
  }
  let z=select(maxZ,minZ,lowest);
- textureStore(downDepth,id.xy,vec4f(z,0.0,0.0,0.0));
- if(z==0.0){textureStore(downInputs,id.xy,vec4u(0u));return;}
+ textureStore(down,id.xy,${DOWN_DEPTH},vec4u(bitcast<u32>(z),0u,0u,0u));
+ if(z==0.0){textureStore(down,id.xy,${DOWN_INPUTS},vec4u(0u));return;}
  let at=select(maxAt,minAt,lowest);
  let n=normalize(textureLoad(normals,vec2i(at),0).xyz);
  let oct=octEncode(n)*0.5+vec2f(0.5);
  let offset=at-min(id.xy*2u,last);
  let q=vec2u(round(saturate(oct)*255.0));
- textureStore(downInputs,id.xy,vec4u(q.x|(q.y<<8u)|(offset.x<<16u)|(offset.y<<24u),0u,0u,0u));
+ textureStore(down,id.xy,${DOWN_INPUTS},vec4u(q.x|(q.y<<8u)|(offset.x<<16u)|(offset.y<<24u),0u,0u,0u));
 }`
 
 const TRACE_WGSL = (lanes: MarchLanes) => `
@@ -138,8 +147,8 @@ fn selfInputs(id:vec2u)->SelfInputs{
   return SelfInputs(id,z,normalize(textureLoad(normals,vec2i(id),0).xyz),ok);
  }
  if(!selfLow(id)||any(id>=params.ends.xy)){return SelfInputs(id,0.0,vec3f(0.0),false);}
- let z=textureLoad(downDepth,id).x;
- let word=textureLoad(downInputs,id).x;
+ let z=selfDownDepth(vec2i(id));
+ let word=textureLoad(down,id,${DOWN_INPUTS}).x;
  let oct=vec2f(f32(word&255u),f32((word>>8u)&255u))/255.0*2.0-vec2f(1.0);
  let pixel=min(id*2u+vec2u((word>>16u)&255u,(word>>24u)&255u),params.sizes.xy-vec2u(1u));
  return SelfInputs(pixel,z,octDecode(oct),z!=0.0);
@@ -205,7 +214,7 @@ const BLUR_WGSL = `
 struct BlurIn{z:f32,depth:f32,hit:f32,shadow:f32,}
 fn blurIn(p:vec2i,layer:i32)->BlurIn{
  if(any(p<vec2i(0))||any(vec2u(p)>=params.sizes.zw)){return BlurIn(0.0,0.0,0.0,0.0);}
- let z=textureLoad(downDepth,p).x;
+ let z=selfDownDepth(p);
  if(z==0.0){return BlurIn(0.0,0.0,0.0,0.0);}
  let packed=textureLoad(rawShadow,p,layer).x;
  return BlurIn(z,reflectionLinearOfDevice(z),select(-1.0,packed/${MAX_VALID_HIT},packed!=1.0),select(1.0,0.0,packed!=1.0));
@@ -248,7 +257,7 @@ fn ${SELF_SHADOW_ENTRIES.upsample}(@builtin(global_invocation_id) gid:vec3u){
  var depthWeights=vec4f(0.0);var shadows=vec4f(1.0);
  for(var k=0;k<4;k++){
   let q=clamp(at[k],vec2i(0),vec2i(params.sizes.zw)-vec2i(1));
-  let z=textureLoad(downDepth,q).x;
+  let z=selfDownDepth(q);
   if(z!=0.0){depthWeights[k]=min(1.0,1.0/(params.trace.w*abs(sceneDepth-reflectionLinearOfDevice(z))+1e-4));}
   shadows[k]=textureLoad(blurred,q,layer).x;
  }
