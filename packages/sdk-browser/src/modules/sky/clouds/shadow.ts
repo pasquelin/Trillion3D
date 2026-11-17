@@ -6,7 +6,7 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { stageOver } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { airLayoutEntries } from '../../../lighting/atmosphere/programs.ts'
 import { cloudMaterialLayoutEntries } from './materialWgsl.ts'
@@ -87,8 +87,7 @@ export const cloudShadowDispatch = (size: Size) => ({
 export const cloudShadowStages =
   (device: GPUDevice, failed: (error: unknown) => void, gate: LandingGate) =>
   (layouts: GPUBindGroupLayout[], code: string, entry: string, label: string) => {
-    const made = stageOver(device, layouts, code, entry, label)
-    made.prepare().catch(failed)
+    const made = startedComputeStage(device, layouts, code, entry, label, failed)
     programSwapped(device, made, gate)
     return made
   }

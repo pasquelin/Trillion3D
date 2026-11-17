@@ -1,6 +1,6 @@
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../deferred/fullscreen.ts'
-import { stageOver } from '../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import type { AirBindingName } from './binding.ts'
 import { FRAME_FLOATS } from './frame.ts'
@@ -54,7 +54,7 @@ function createAirTables(device: GPUDevice, shape: AirShape) {
 export interface AirPass {
   readonly program: AirProgram
   readonly layout: GPUBindGroupLayout
-  readonly pipeline: ReturnType<typeof stageOver>
+  readonly pipeline: ReturnType<typeof startedComputeStage>
 }
 
 /** The compute passes, each made when first wanted: its layout, and its entry's pipeline started
@@ -81,8 +81,7 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
         entries: airLayoutEntries(program.bindings, GPUShaderStage.COMPUTE, shape),
       })
       const [entry, label] = entries[name]
-      const pipeline = stageOver(device, [layout], program.code, entry, label)
-      pipeline.prepare().catch(failed)
+      const pipeline = startedComputeStage(device, [layout], program.code, entry, label, failed)
       pass = { program, layout, pipeline }
       made.set(name, pass)
     }
