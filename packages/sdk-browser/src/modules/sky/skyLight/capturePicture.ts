@@ -48,7 +48,7 @@ export function encodePicture(
   if (landing) {
     h.key = key
     h.sliced = newCaptureState()
-  } else if (h.version !== picture.version) oweCubes(h.sliced!)
+  } else if (h.version !== picture.version) oweCubes(h.sliced!, 'renewed')
   h.version = picture.version
   const state = h.sliced!
   if (state.complete && state.owed === 0) return

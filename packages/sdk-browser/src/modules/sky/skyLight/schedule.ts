@@ -50,11 +50,13 @@ export interface CaptureState {
   ready: 0 | 1
   /** The cubes still to complete before the ready one shows what the capture reads: `oweCubes`. */
   owed: number
-  /** The cubes of `owed` a barrier draws images for (`SkyLightCapture.awaited`): those a debt owes
-   *  as it is made while none is owed, or as a landing begins its cube again (`restartCube`), made
-   *  whole as `owed` falls; never raised by a debt made again while they are paid — a look that
-   *  moves at each image, as the clouds' drift under the real clock does, owes the cubes at each —,
-   *  so the images a barrier draws for them end within the cubes one debt owes. At most `owed`. */
+  /** The cubes of `owed` a barrier draws images for (`SkyLightCapture.awaited`): those a change
+   *  owes as it is made — the cube under way and the next, which holds it —, those a renewed debt
+   *  owes as it is made while none is owed (`oweCubes`), or as a landing begins its cube again
+   *  (`restartCube`), made whole as `owed` falls. A renewed debt made again while they are paid
+   *  raises none — a look that moves at each image, as the clouds' drift under the real clock does,
+   *  owes the cubes at each —, so the images a barrier draws for it end within the cubes one debt
+   *  owes. At most `owed`. */
   awaited: number
   /** The intensity of the sky module's backdrop the faces of each filtered cube were drawn at, 0
    *  where none was: the ready cube's light carried to the intensity of now (`readCaptured`). */
@@ -72,11 +74,17 @@ export const newCaptureState = (): CaptureState => ({
   scales: [0, 0],
 })
 
-/** What the capture reads moved: the cube under way was begun before it, and the next one holds it
- *  whole; a quiet view is drawn until then (`skyCaptureOwed`), a barrier only for a debt made while
- *  none was owed (`awaited`). */
-export function oweCubes(state: CaptureState) {
-  if (state.owed === 0) state.awaited = 2
+/** Why the capture owes its cubes (`oweCubes`): what the images themselves renew at each — the
+ *  clouds' drift under the clock, the eye's adaptation, a film's frame — (`renewed`), or a change
+ *  made once — a setting, the scene, a picture handed (`change`). */
+export type CubeDebt = 'renewed' | 'change'
+
+/** What the capture reads moved, for `why`: the cube under way was begun before it, and the next one
+ *  holds it whole; a quiet view is drawn until then (`skyCaptureOwed`), a barrier for both where
+ *  it is a change — a page's read right after a slider stops ends on the cube that holds its last
+ *  position —, and for a renewed debt only where none was owed (`awaited`). */
+export function oweCubes(state: CaptureState, why: CubeDebt) {
+  if (why === 'change' || state.owed === 0) state.awaited = 2
   state.owed = 2
 }
 
