@@ -63,8 +63,8 @@ function dropAside(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.atmosphereAside = undefined
 }
 
-/** The atmosphere's work let go, the one made aside with it: a view that shows no air, a session's
- *  image passes released (`../io/metrics.ts`). */
+/** The atmosphere's work let go, the one made aside with it: a session's image passes released
+ *  (`../io/metrics.ts`). */
 export function dropAtmosphere(gpu: WebgpuPagesRuntime['gpu']) {
   dropAside(gpu)
   gpu.atmosphere?.dispose()
@@ -78,20 +78,20 @@ export function dropAtmosphere(gpu: WebgpuPagesRuntime['gpu']) {
  * it is whole. Work over another shape than the one wanted — the settings made one anew
  * (`AirState.next`), or another view took it first — is replaced by work made aside, the work in
  * place drawing the air as it was meanwhile, at the frame entry that finds its programs landed; the
- * shape is taken then. A view that shows no air takes the new shape at once, its work over the last
- * one let go. The variants the clouds ask and the sky's draw that holds its light out are swapped
- * in likewise (`airSwapped`): work made aside replaces the work in place once they landed too, no
- * image losing the haze apart, the capture's volume or the sky held out the work in place gave it.
- * A scene with none makes nothing.
+ * shape is taken then. A view that shows no air lets go of the work aside alone: the new shape waits
+ * for a view that shows it, the work in place drawing the air there until the work over it landed.
+ * The variants the clouds ask and the sky's draw that holds its light out are swapped in likewise
+ * (`airSwapped`): work made aside replaces the work in place once they landed too, no image losing
+ * the haze apart, the capture's volume or the sky held out the work in place gave it. A scene with
+ * none makes nothing.
  */
 export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = airStateOf(rt),
     { gpu } = rt
   if (!atmosphereShown(rt)) {
-    if (state.next) {
-      dropAtmosphere(gpu)
-      takeNextAirShape(state)
-    }
+    // The work in place kept, the new shape left waiting: back in a lit view, it is made aside while
+    // the work in place draws the air.
+    if (state.next) dropAside(gpu)
     return
   }
   const { gate } = rt.run,

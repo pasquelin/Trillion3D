@@ -142,3 +142,40 @@ test('work made aside over a new shape replaces the air only once the variants t
     await session.close()
   }
 })
+
+// A shape the settings make while a view that shows no air is drawn — a raw view — waits for a view
+// that shows it (`askAtmosphere`): back in the lit view, the work over it is made aside while the
+// work in place draws the air. Where the raw view let go of the work in place, the lit view drew no
+// sky nor haze until the new programs landed.
+test('a shape made while a raw view is shown waits for the lit view, made aside there while the air is drawn as it was', async () => {
+  const session = litSession()
+  const { rt, backend } = session
+  const { hold, land } = programsHeld(session, AIR)
+  try {
+    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+    await backend.prepare()
+    await draw(backend, 2)
+    const drawn = rt.gpu.atmosphere!,
+      before = airStateOf(rt).key
+    backend.setDiagnostic('clusters')
+    await draw(backend, 1)
+    hold()
+    const context = rt.context as { skyTableFast?: boolean }
+    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
+    settingsWritten(rt.context)
+    await rendered(session, 2)
+    assert.equal(rt.gpu.atmosphere, drawn, 'the work in place kept while no air is shown')
+    assert.equal(airStateOf(rt).key, before, 'the new shape waiting')
+    backend.setDiagnostic('beauty')
+    assert.equal(await drawnWithout(session, 3), 3, 'the air drawn by every image of the lit view')
+    assert.equal(rt.gpu.atmosphere, drawn, 'by the work in place')
+    land()
+    await draw(backend, 2)
+    assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once the work aside landed')
+    assert.notEqual(airStateOf(rt).key, before, 'its shape taken')
+    assert.equal(rt.gpu.atmosphereAside, undefined)
+  } finally {
+    land()
+    await session.close()
+  }
+})
