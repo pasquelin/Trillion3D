@@ -263,6 +263,12 @@ test("turned on after the first image, its code here: no frame held, its program
   const session = world.open()
   await session.backend.prepare()
   await session.draw(2)
+  // The view probes' own ramp, which reads nothing of the volume: the world's probes rigged, their
+  // cache made, the view's probes cast, and only then the reflections' probe cache swapped in
+  // (`probeCacheStage`), its landing told as a program's. Drawn until it lands and is read, so the
+  // session holds nothing of its own pending and the landing counted below is the volume's alone.
+  await until(session, () => session.dispatched('cacheLimits') > 0)
+  assert.ok(session.dispatched('cacheLimits') > 0, "the reflections' probe cache landed before")
   const { rt } = session
   const device = rt.gpu.device!
   const landed = t.mock.method(rt.run.gate, 'resourcesChanged')
