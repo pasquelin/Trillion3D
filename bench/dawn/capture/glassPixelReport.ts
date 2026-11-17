@@ -37,7 +37,7 @@ const note = (gates: Gate[], on: string) =>
 const ANCHOR = {
   motion: 'let motion=temporalHitMotion(',
   read: 'held=read.images;',
-  kept: 'if(fromSurface.mover){',
+  kept: 'if(fromSurface.mover||fromHit.mover){',
   settled: 'let settled=',
 } as const
 
