@@ -1,4 +1,5 @@
-import { chainReady } from '../deferred/fullscreen.ts'
+import { chainSwapped } from '../deferred/fullscreen.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -255,8 +256,10 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
   const history = fogTemporalHistory(device, block.buffer, sampler)
   const { state } = history
   return {
-    /** Whether the stage of the history format `input` asks is compiled, asked now otherwise. */
-    ready: (packed: boolean) => chainReady(stageOf(formatOf(packed)).pipeline),
+    /** Whether the stage of the history format `input` asks is compiled, swapped in otherwise: no frame held, its landing
+     *  told `gate` (`chainSwapped`). */
+    ready: (packed: boolean, gate: LandingGate) =>
+      chainSwapped(device, gate, stageOf(formatOf(packed)).pipeline),
     /** Bytes of the history. */
     get bytes() {
       const { held } = state

@@ -18,11 +18,12 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
-  chainReady,
+  chainSwapped,
   fullscreenDescriptor,
   preparedPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { blurMipCount } from './separatePlan.ts'
 import { createFogTemporalGpu, type TemporalInput } from './separateTemporal.ts'
 import {
@@ -211,9 +212,12 @@ export function createFogSeparateGpu(
   }
 
   return {
-    /** Whether the pipelines of an image are compiled, each asked now otherwise; `fogLayout`, the fog pass's. */
-    ready: (fogLayout: GPUBindGroupLayout) =>
-      chainReady(
+    /** Whether the pipelines of an image are compiled, each swapped in otherwise, no frame held, their landing told `gate`
+     *  (`chainSwapped`); `fogLayout`, the fog pass's. */
+    ready: (fogLayout: GPUBindGroupLayout, gate: LandingGate) =>
+      chainSwapped(
+        device,
+        gate,
         composeFor(fogLayout),
         upsample,
         stages.downsample.pipeline,
@@ -228,7 +232,7 @@ export function createFogSeparateGpu(
     get bytes() {
       return (targets?.bytes ?? 0) + temporal.bytes
     },
-    /** Whether the temporal filter's stage is compiled, asked now otherwise. */
+    /** Whether the temporal filter's stage is compiled, swapped in otherwise. */
     temporalReady: temporal.ready,
     /** Lets go of the temporal filter's history, where the filter does not run. */
     releaseHistory: temporal.release,
