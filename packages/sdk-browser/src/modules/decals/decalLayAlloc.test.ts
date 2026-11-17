@@ -17,7 +17,7 @@ test('the decals laid and their emissions added at each image allocate nothing',
   const { device, rt } = decalRuntime(undefined)
   const gpu = createDecalGpu(device)
   const program = usableDecalProgram({ blend: 'normal' })!
-  gpu.ready(program, LAID_EMITTED)
+  gpu.ahead(program, LAID_EMITTED)
   await landed()
   const scene = { depth: rt.gpu.depthView!, size: [4, 4] as const }
   const layer = (at: number) =>
