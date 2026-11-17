@@ -26,9 +26,10 @@ import type { FamilyName, families } from '../../session/host/families.ts'
  *  shadow maps' layers are marked and the direct lights drawn (`prepareLighting`);
  *  `beforeMarking`: the light lists made, before the shadow maps' pages are marked
  *  (`../render/encodeLights.ts`); `beforeFog`: the indirect light composed, before the fog's
- *  volume is built (`../render/preLight.ts`); `litPass`: the lit pass bound and its view written,
- *  before it draws (`lightSurfaces`); `markedLayers`: among the transparents' layers the sun's page
- *  marking reads, their groups bound over the lights resolved ahead of it, before their front pass
+ *  volume is built (`../render/preLight.ts`); `litPass`: the lit image's resources resolved,
+ *  before the lit pass is bound to them, its view written and drawn (`lightSurfaces`);
+ *  `markedLayers`: among the transparents' layers the sun's page marking reads, their groups bound
+ *  over the lights resolved ahead of it, before their front pass
  *  (`../render/encodeBlend.ts`, `encodeMarkedLayers`); `inTransparents`: within the transparents,
  *  after the layers drawn under the water and before those drawn over it (`encodeBlend`);
  *  `afterToneTable`: the tone table baked, before the transparents are selected
