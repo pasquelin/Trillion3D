@@ -6,13 +6,15 @@ import { fetchVerified } from './pages.ts'
 import { verifiedRun } from './verified.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
+import { earlierSidecarKey } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 
 /**
  * A SIDECAR FILE OF A CACHE (`meshCards.bin`, `distanceFields.bin`, `volumetric-lightmap.bin`, the voxel
  * levels): the file the manifest's section `key` announces, read once beside the manifest at `base` and
  * verified against the size and digest the manifest's `files` lists for it (`fetchVerified`), with the
  * section `assertSection` accepts (the format's own check, which throws on a section it cannot read).
- * None for a cache whose manifest has no such section: a scene that builds none writes neither.
+ * None for a cache whose manifest has no such section: a scene that builds none writes neither. A
+ * cache of the formats before the renames of its sections names them as they were (`sidecarSection`).
  */
 export async function readSidecar<S extends { readonly file: string }>(
   metadata: ClusterManifest,
@@ -29,10 +31,18 @@ export async function readSidecar<S extends { readonly file: string }>(
   return { section, bytes }
 }
 
+/** The manifest's section `key`, or the one it had in the earlier cache formats (`earlierSidecarKey`);
+ *  undefined where it has neither. */
+export function sidecarSection(metadata: ClusterManifest, key: string): unknown {
+  const sections = metadata as unknown as Readonly<Record<string, unknown>>
+  const earlier = earlierSidecarKey(key)
+  return sections[key] ?? (earlier === undefined ? undefined : sections[earlier])
+}
+
 /** Whether the manifest announces a sidecar `key` at all — a section of that name, its contents
  *  checked by whoever reads it —: a cache whose job made none has no reader of it. */
 export const sidecarAnnounced = (metadata: ClusterManifest, key: string) =>
-  (metadata as unknown as Readonly<Record<string, unknown>>)[key] !== undefined
+  sidecarSection(metadata, key) !== undefined
 
 /** What the manifest says of the sidecar `key`: its section and the size and digest of its file, none where it has no section. A section
  *  `assertSection` refuses, or whose file `files` does not list, throws. */
@@ -41,11 +51,10 @@ export function announcedSidecar<S extends { readonly file: string }>(
   key: string,
   assertSection: (section: unknown) => S | undefined,
 ) {
-  const listed = metadata as ClusterManifest &
-    Readonly<Record<string, unknown>> & {
-      files?: Record<string, { bytes: number; sha256: string }>
-    }
-  const section = assertSection(listed[key])
+  const listed = metadata as ClusterManifest & {
+    files?: Record<string, { bytes: number; sha256: string }>
+  }
+  const section = assertSection(sidecarSection(metadata, key))
   if (!section) return undefined
   const announced = listed.files?.[section.file]
   if (!announced)

@@ -155,8 +155,8 @@ fn the_format_number_is_raised_and_an_earlier_cache_is_refused_by_it() {
     let (first, _) = compile_with_events(&options);
     assert_eq!(first["formatVersion"], json!(FORMAT_VERSION));
     assert_eq!(
-        FORMAT_VERSION, 11,
-        "the batch that drops the second, self-contained scene raises it"
+        FORMAT_VERSION, 13,
+        "the batch that names the imprints' and the baked light volume's sections by their own names raises it"
     );
     let path = options
         .key_directory(first["key"].as_str().expect("key"))
