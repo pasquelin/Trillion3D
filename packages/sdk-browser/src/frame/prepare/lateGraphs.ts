@@ -72,7 +72,8 @@ export function followGraphRasters(
   const { vis } = rt,
     base = vis.rastersAside ?? vis.rasters,
     closures = limitOf(vis)
-  if (holdsPrograms(base, worn.surfaces, closures)) return
+  if (holdsPrograms(base, worn.surfaces, closures) || refusedHolds(vis, worn.surfaces, closures))
+    return
   const live = liveSurfaces(rt, worn.surfaces)
   const next =
     keep || vis.materialTable.holding
@@ -99,17 +100,29 @@ export function followGraphRasters(
  * a row that carried a program the modules in place lack would be drawn without its cutout or its
  * offset, as each module chooses the program by its id, and a class of it made over them would lack
  * its offset (`shadeWpo`). Where they do not, the set holding them is made aside, the programs of the
- * set in place kept (`followGraphRasters`), no frame held: false until it is swapped in.
+ * set in place kept (`followGraphRasters`), no frame held: false until it is swapped in. A set holding
+ * them that the device refused (`refusedHolds`) ends the wait: the record takes its programs, drawn
+ * without the cutout or offset the set in place lacks.
  */
 export function graphRastersHeld(rt: WebgpuPagesRuntime, surfaces: readonly GraphSurface[]) {
   const { vis } = rt,
-    { rastersAside: aside } = vis,
     device = rt.gpu.device,
     closures = limitOf(vis)
-  if (holdsPrograms(vis.rasters, surfaces, closures)) return true
-  if (device && !(aside && holdsPrograms(aside, surfaces, closures)))
-    followGraphRasters(rt, device, { surfaces }, true)
+  if (holdsPrograms(vis.rasters, surfaces, closures) || refusedHolds(vis, surfaces, closures))
+    return true
+  if (device) followGraphRasters(rt, device, { surfaces }, true)
   return false
+}
+
+/** Whether the last set the device refused to make modules of (`WebgpuVisState.rastersRefused`)
+ *  holds the programs `surfaces` wear: a rebuild for them would be refused again, every frame. */
+function refusedHolds(
+  vis: WebgpuPagesRuntime['vis'],
+  surfaces: Iterable<GraphSurface>,
+  closures: number,
+) {
+  const refused = vis.rastersRefused
+  return !!refused && holdsPrograms(refused, surfaces, closures)
 }
 
 /** What a graph rebuild reads the surfaces of (`followGraphRasters`): a census, read anew at each
@@ -146,25 +159,31 @@ function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) 
 }
 
 /** The set aside made and swapped in, round after round while it moved, until none is aside. A
- *  round whose set moved while it was made lets go of what it made. A refusal drops the set aside:
- *  the set in place draws on, and the next graph that joins makes one again. The rebuild leaves
- *  `rasterRebuild` in the step that finds none aside: a set put aside after starts its own. */
+ *  round whose set moved while it was made lets go of what it made. A refusal drops the set aside
+ *  and is kept (`WebgpuVisState.rastersRefused`): the set in place draws on, no rebuild starts again
+ *  for the programs the refused set holds, and the next graph that joins beyond them makes one
+ *  again; a set swapped in clears it. The rebuild leaves `rasterRebuild` in the step that finds none
+ *  aside: a set put aside after starts its own. */
 async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
+  let round: GraphRasters | undefined
   try {
-    for (let next = vis.rastersAside; next; next = vis.rastersAside) {
-      const made = await rastersOver(rt, device, next)
-      if (vis.rastersAside !== next) {
+    for (round = vis.rastersAside; round; round = vis.rastersAside) {
+      const made = await rastersOver(rt, device, round)
+      if (vis.rastersAside !== round) {
         made.drop()
         continue
       }
       vis.rastersAside = undefined
+      vis.rastersRefused = undefined
       made.swap()
       rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
     }
   } catch (error) {
     vis.rastersAside = undefined
-    if (!isCancelled(rt.signal)) rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
+    if (isCancelled(rt.signal)) return
+    vis.rastersRefused = round
+    rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
   } finally {
     vis.rasterRebuild = undefined
   }

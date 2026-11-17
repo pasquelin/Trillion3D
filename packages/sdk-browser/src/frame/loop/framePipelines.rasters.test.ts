@@ -251,3 +251,56 @@ test('a graph written in place waits for the rasters holding its program, the se
   for (const { key } of before.pixelPrograms)
     assert.ok(keys.includes(key), 'the program the held rows carry is kept')
 })
+
+/** `device`'s shader modules from now on refused, as a device that cannot compile them: the function
+ *  returned gives it back its own. */
+function refuseModules(device: GPUDevice) {
+  const make = device.createShaderModule.bind(device)
+  device.createShaderModule = (descriptor) =>
+    ({
+      ...make(descriptor),
+      getCompilationInfo: async () => ({ messages: [{ type: 'error', message: 'refused' }] }),
+    }) as unknown as GPUShaderModule
+  return () => void (device.createShaderModule = make)
+}
+
+// A set the device refuses to make modules of is kept (`rastersRefused`): a record written in place
+// whose programs it holds is let go — drawn without the cutout the set in place lacks, as before
+// the record waited —, no rebuild started again at each frame's follow; a later set swapped in
+// clears the mark.
+test('a set the device refused is not made again: the record held for it is let go, until a later set swaps in', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const refusals: unknown[] = []
+  Object.assign(rt.diag, {
+    engineDiagnostic() {},
+    diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
+  })
+  const surface: { graph: MaterialGraph } = { graph: cutOut(13) }
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([surface]),
+    visBindGroupLayout: {},
+  })
+  const before = rt.vis.rasters
+  noteFirstImage(device)
+  const restore = refuseModules(device)
+  surface.graph = cutOut(14)
+  assert.equal(graphRastersHeld(rt, [surface]), false, 'the set holding it made aside')
+  await rebuilt(armedRt)
+  assert.equal(refusals.length, 1, 'and refused')
+  assert.equal(rt.vis.rasters, before, 'the set in place draws on')
+  assert.equal(rt.vis.rastersAside, undefined)
+  for (let frame = 0; frame < 3; frame++) {
+    assert.equal(graphRastersHeld(rt, [surface]), true, 'the record let go')
+    assert.equal(rt.vis.rasterRebuild, undefined, 'no rebuild started again')
+  }
+  restore()
+  const later: { graph: MaterialGraph } = { graph: cutOut(15) }
+  assert.equal(graphRastersHeld(rt, [later]), false, 'a graph beyond the refused set makes one')
+  await rebuilt(armedRt)
+  assert.equal(graphRastersHeld(rt, [later]), true, 'swapped in')
+  assert.equal(rt.vis.rastersRefused, undefined, 'the mark cleared')
+  assert.equal(refusals.length, 1)
+})
