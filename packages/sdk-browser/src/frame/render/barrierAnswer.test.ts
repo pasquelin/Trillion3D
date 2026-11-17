@@ -16,7 +16,7 @@ import { captureColorView } from '../io/colorCapture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
-import { skyCubeOwed } from './barrierAnswer.ts'
+import { barrierAnswer, skyCubeOwed } from './barrierAnswer.ts'
 import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
 import {
   advanceCapture,
@@ -213,4 +213,14 @@ test('two flushes under way at once under a sky moved at every image both end', 
   }
   assert.equal(open.size, 0, `both flushes ended: ${images} images`)
   assert.ok(images <= 2 * 17, `within the cubes of the newest one's first answer: ${images} images`)
+})
+
+// A barrier says whether it waits on the sky light's cubes: a flush by the target it holds, a
+// capture's read by its name, its view never making the capture. Before, the target was optional: a
+// caller that left it out skipped the sky's wait unsaid. Checked by the type check.
+test('a barrier names its wait on the sky: a flush its target, a capture its read', () => {
+  const unsaid = (rt: WebgpuPagesRuntime) =>
+    // @ts-expect-error -- a barrier that names no wait on the sky
+    barrierAnswer(rt)
+  assert.equal(typeof unsaid, 'function', 'never called: the type check is the test')
 })
