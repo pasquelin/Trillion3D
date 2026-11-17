@@ -96,7 +96,7 @@ type RasterShape = {
  *  its clusters, their deformation — between two compute passes, none when no deformation
  *  runs —, then the bins. */
 export type BinningSteps = {
-  /** Whether the decode and the bins of the pass are all compiled (`chainReady`): none runs else. */
+  /** Whether the decode and the bins of the pass are all compiled, each missing one swapped in (`chainSwapped`): none runs else. */
   ready(): boolean
   clear(encoder: GPUCommandEncoder): void
   decode(compute: GPUComputePassEncoder): void
@@ -359,7 +359,8 @@ function encodeBinning(
   pass: RasterPass,
   steps: BinningSteps,
 ) {
-  // The decode and the bins run together or not at all: the frame is held (`pipelinesCompiling`).
+  // The decode and the bins run together or not at all: while one compiles the work is left as the last image left it, no frame held
+  // (`chainSwapped`).
   if (!steps.ready()) return 0
   // Zero is the far plane's key and the background's identifier: the main pass's binning opens the
   // image, which starts there; the post pass's finds the buffer as the main pass left it.

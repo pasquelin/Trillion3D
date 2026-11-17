@@ -1,5 +1,5 @@
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
 import type { RasterPass } from '../raster/contract.ts'
 import type { BinningSteps } from '../raster/raster.ts'
 import type { DecodeInputs } from '../decode/decode.ts'
@@ -33,8 +33,10 @@ const deformClusters = (run: ComputeRun) =>
 
 const steps: BinningSteps = {
   ready() {
-    const { vis } = running.rt!
-    return chainReady(
+    const { vis, gpu, run } = running.rt!
+    return chainSwapped(
+      gpu.device!,
+      run.gate,
       ...decodeOf(running.rt!).chain(running.pass),
       ...vis.binStages!.chain(running.pass),
     )

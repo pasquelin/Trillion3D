@@ -61,7 +61,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
         (s) => s.count.ready && s.reserve.ready && s.scatter.ready && s.finalize.ready,
       )
     },
-    /** The stages of `pass`'s bins, for `chainReady`. */
+    /** The stages of `pass`'s bins, for `chainSwapped`. */
     chain: (pass: RasterPass) => {
       const s = stages[pass]!
       return [s.count, s.reserve, s.scatter, s.finalize]
