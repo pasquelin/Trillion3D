@@ -225,6 +225,7 @@ function followClouds(
     device,
     (error) => rt.diag.diagnosticFailure('cloud-material-failed', error),
     anisotropy,
+    rt.run.gate,
   )
   // A new ceiling makes the sampler again: the capture over the old bindings is made again.
   if (state.material.setAnisotropy(anisotropy)) state.capture = undefined
