@@ -15,9 +15,9 @@
 pub use trillion3d_geometry::abi_meshes::*;
 
 /// Cache format this compiler writes (`base.ts` documents each format's change).
-pub const FORMAT_VERSION: u32 = 11;
+pub const FORMAT_VERSION: u32 = 13;
 /// Outer cache format required for clustered BLEND.
-pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = 12;
+pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = 14;
 /// The flag before a job's command line that lists its source's nodes rather than compiling it.
 pub const LIST_NODES_OPTION: &str = "--list-nodes";
 /// The flag naming the file that holds a job's arguments, a JSON array, in place of its command

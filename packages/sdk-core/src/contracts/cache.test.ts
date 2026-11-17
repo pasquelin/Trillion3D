@@ -60,9 +60,9 @@ test('cache roots reject malformed, unfinished, mismatched and unsupported metad
     { requestedScope: 'full', cacheScope: 'slice' },
     ['full', 'slice'],
   )
-  for (const format of [0, 1, 8, 9, 10, 13, NaN])
+  for (const format of [0, 1, 8, 9, 10, 15, NaN])
     refuses(() => assertFormat(format), 'UNSUPPORTED_FORMAT', { formatVersion: format })
-  for (const format of [11, 12]) assert.doesNotThrow(() => assertFormat(format))
+  for (const format of [11, 12, 13, 14]) assert.doesNotThrow(() => assertFormat(format))
 })
 
 test('ready cache counts must be finite numbers and nodes must be safe integers', () => {
