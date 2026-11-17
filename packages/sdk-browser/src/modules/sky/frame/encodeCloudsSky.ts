@@ -87,11 +87,17 @@ const ORIGIN = [0, 0, 0] as const
 /** The sky word `rt` holds: none while no word was given. */
 export const skyStateOf = (rt: WebgpuPagesRuntime) => states.get(rt)
 
+/** Whether the sky light's cubes are not yet the light's: their peak measured or a cube written
+ *  over the images (`followSkyCubemaps`). What a barrier draws on for while its images step them
+ *  (`cubeStepsOwed`). */
+export const skyCubesPending = (rt: WebgpuPagesRuntime) =>
+  states.get(rt)?.cubemaps.pending === true
+
 /** Whether a cube of the sky light is still being written, face by face over the images
- *  (`followSkyCubemaps`), or the backdrop's picture moved past what the device or the light holds
+ *  (`skyCubesPending`), or the backdrop's picture moved past what the device or the light holds
  *  of it (`skyBackdropPending`): a quiet view is drawn again until both caught up. */
 export const skyCubemapsPending = (rt: WebgpuPagesRuntime) =>
-  states.get(rt)?.cubemaps.pending === true || skyBackdropPending(rt)
+  skyCubesPending(rt) || skyBackdropPending(rt)
 
 /** Gives back the material of a sky with clouds. */
 function dropMaterial(state: SkyState) {

@@ -4,6 +4,7 @@ import { blendWorldLanding } from '../../blend/growth.ts'
 import { swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import { skyCubeAwaited } from './skyLightState.ts'
+import { cubesOwed } from './cubeStepsOwed.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** What a barrier awaits for an image it owes at once: nothing, the image drawn. */
@@ -33,13 +34,17 @@ const skyCubeOwed = (rt: WebgpuPagesRuntime) =>
  *  the sky light's capture) —, which no interactive frame waits for, and those that landed after the
  *  last image was entered, out of the ledger before the barrier read it (`swapsLanded`): an image of
  *  a barrier waits on the device, during which a compile it started lands; then the images that
- *  step a cube the sky light's capture owes a barrier (`skyCubeOwed`). None once each landed and was
- *  drawn, or was refused: a refused grant settles, a failed compile is no longer awaited, a capture
- *  that cannot step owes nothing, one whose debt its images renew owes the cubes of one debt. */
+ *  step a cube the sky light's capture owes a barrier (`skyCubeOwed`); then the images that step the
+ *  cube work still owed — a cube's faces put up, the sky light's cube written, the ambient chain
+ *  filtered —, while each steps it (`cubesOwed`). None once each landed and was drawn, or was
+ *  refused: a refused grant settles, a failed compile is no longer awaited, a capture that cannot
+ *  step owes nothing, one whose debt its images renew owes the cubes of one debt, cube work an image
+ *  did not move on owes no more. */
 export const barrierAnswer = (rt: WebgpuPagesRuntime) =>
   deviceAnswer(rt) ??
   sortedTranslucencyCode()?.oitLanding(rt) ??
   blendWorldLanding(rt) ??
   swapsSettled(rt.gpu.device) ??
   swapsLanded(rt.gpu.device) ??
-  skyCubeOwed(rt)
+  skyCubeOwed(rt) ??
+  cubesOwed(rt)

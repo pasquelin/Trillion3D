@@ -19,6 +19,7 @@ export { skyShown } from '../shown.ts'
 export { uploadCubeFloats } from '../skyLight/cubeFloatUpload.ts'
 export { cubemapPairFit, followMeasured } from '../skyLight/cubemap.ts'
 export { takeFloatCube } from '../skyLight/cubePeak.ts'
+export { cubeStepsOf, noteCubeStep } from '../skyLight/cubeSteps.ts'
 export { SKY_CUBE_WGSL, SKY_SAMPLING_WGSL } from '../skyLight/cubeWgsl.ts'
 export {
   BLOCK_STRIDE,
