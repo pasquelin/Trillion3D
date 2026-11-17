@@ -50,6 +50,12 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // ray reads the probe cache or the screen walked it as far as the trace looks (be6fc28ced, `lighting/reflections/seen.ts`).
 // Re-pinned again at d4e25c7570, the same seven and no other: a hit no imprint lights takes the lit image or the sky's light (7d27e659bd,
 // `rayLightWgsl.ts`), and a mirror's screen hit is the screen's (2bfbbb0334, `reflectionSceneAnswers`).
+// Retaken (#1527), none of it the word format, develop still pinning the earlier digests: every program here but
+// SURFACE_ATLAS_FEEDBACK_COMPACTION_SHADER when the engine came to speak its own names (e088fd8213), the keys renamed with
+// the texts (SURFACE_CACHE_* now SURFACE_ATLAS_*, TRANSLUCENCY_GI_TRACE* now TRANSLUCENT_BOUNCE_TRACE*), each text built
+// before the rename and renamed by its map being the text the tree builds now (c8361be5ac); then CACHE_TRACED_PROGRAM and
+// CACHE_TRACE_PROGRAM when the cache trace programs lost the comment that cited another engine's sources (c69063f1fc,
+// 8e54fe1d4f).
 const WORD_PROGRAMS = {
   REFLECTION_TRACE_SHADER: '5354263d8cafdb42',
   REFLECTION_TRACE_STATISTICS_SHADER: 'f20d7f602d7fde07',
@@ -167,6 +173,9 @@ test('the word format writes, in the surface atlas and the passes that read it, 
   // Re-pinned for the shadows through the distance fields (30/10): the direct light reads the masks alone (no light pattern, cloud, profile or field
   // binding, no ray of its own), the shadow trace's text is shared with the passes of `fieldShadowWgsl.ts` (the byte answered by `traceAnswer`), and the
   // direct mesh pass's layout gave way to those passes' (`layoutsField`); the traced shadows' layouts (`layoutsShadow`) are unchanged.
+  // Retaken (#1527), develop still pinning the earlier two: the atlases' descriptions when the engine came to speak its own names
+  // (e088fd8213), each description taken before the rename and renamed by its map being the one the tree gives now (c8361be5ac); the
+  // layouts unmoved.
   assert.deepEqual(recorded(), {
     layoutsFixedGrey: 'e4010dec0611a24a',
     layoutsFixedColour: 'e4010dec0611a24a',

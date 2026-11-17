@@ -141,6 +141,10 @@ test('the word format writes the text the passes held before the setting existed
   // young history's filter (e0f24dc5ac), the cache's level drawn by the probe's number (01d9e35bb6), the jitter given
   // way where the fast update cuts the history (4d04d24b2c), the occlusion's history read where its occluders cast it
   // (a54455223c) and the passes beside them in `lighting/bounce/viewProbes/`.
+  // Retaken (#1527), none of it the word format, develop still pinning the earlier digests: every program here when the
+  // engine came to speak its own names (e088fd8213), each text built before the rename and renamed by its map being the
+  // text the tree builds now (c8361be5ac); then trace and traced when the cache trace programs lost the comment that
+  // cited another engine's sources (c69063f1fc, 8e54fe1d4f).
   assert.deepEqual(got, {
     fixup: 'fdc294698cd09663',
     filter: '3e0ddfecea707690',

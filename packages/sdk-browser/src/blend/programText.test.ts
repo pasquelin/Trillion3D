@@ -49,6 +49,10 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // read at its placement's poses by a stage of its own (`vsMoved`, 076b5b2617), and the view gained
 // the view of the lit image every lit layer shows a term of (`BlendView.lightView`, in the word the
 // reduced pair left: the size the same, dda6d53e9f): the digest the merged head's run printed.
+// Retaken (#1527) when the engine came to speak its own names (e088fd8213): the text built before the
+// rename and renamed by its map is the text the tree builds now (c8361be5ac). Retaken again when the
+// blend view came to carry the front light's lit word (`BlendView.frontLit`, db4b8fb701), the layer's
+// sampled light read only where the image packed it (500032ae79). Develop still pins the earlier digest.
 const VERTEX = '8bdd8c4c7c4d46a4242c98d7c429d7dd7f41e41d2330fc0dda1afff486755719'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
@@ -138,6 +142,10 @@ const VERTEX = '8bdd8c4c7c4d46a4242c98d7c429d7dd7f41e41d2330fc0dda1afff486755719
 // or zero-length doors take the old path. Retaken when the coat normal map came to take the second scale of the frame it is bent in (`physicalValues`, `select(...,stored)`) and the record its three scales (see `VERTEX`). Retaken when the shadow projection's light record carried its source in a word lane (`PagedShadowProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's bias word whose bits are a NaN's or a
 // subnormal's reaches the trace whole; the soft rays read the same float through `bitcast<f32>`. Retaken when a kept layer's surface became a function of its own, the thin water's too (`blendLayerBegin`): the same operations, in the same order. Retaken (#1598) when that vertex came to hand the layers' motion a stage of its own (076b5b2617) and a lit layer came to show the term of the view of the lit image in place of its light, by the opaque
 // passes' rules (`blendViewLight`, `blendViewSurface`, `litViewWgsl.ts`), the stage's tail laid by one function (`blendShownOut`) and the fog's inscattering share a text of its own (`INSCATTER_SHARE_TEXT`): the lit image's operations the same, past one test of the view's word (dda6d53e9f); the digest the merged head's run printed.
+// Retaken (#1527) when the engine came to speak its own names (e088fd8213): the text built before the
+// rename and renamed by its map is the text the tree builds now (c8361be5ac). Retaken again when the
+// blend view came to carry the front light's lit word (`BlendView.frontLit`, db4b8fb701), the layer's
+// sampled light read only where the image packed it (500032ae79). Develop still pins the earlier digest.
 const BLEND = 'fb3826484d86dd6ae1a9a5d3dc15cfb0b947b6fea1a87e0237256d7586b3e4f0'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
