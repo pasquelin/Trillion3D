@@ -17,6 +17,7 @@ import {
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
 import type { ObjectMobility } from '../../contracts/objectAbi.ts'
+import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/bodyShadowOptions.ts'
@@ -484,6 +485,9 @@ export class Object3D extends TransformNode {
 }
 
 defineOffsetSwitches(Object3D.prototype)
+// A node's field written under the name it had before it was renamed (`mesh.renderCustomDepth`) is
+// its field under the new one, said once.
+defineRenamedFields(Object3D.prototype)
 
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */

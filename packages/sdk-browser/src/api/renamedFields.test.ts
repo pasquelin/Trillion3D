@@ -1,7 +1,8 @@
 // An object's field written and read by name (`Fields.set`, `Fields.get`, `Fields.defaultOf`) under
 // the name it had before the engine renamed it (`RENAMED.key`) is its new-named field: a material's,
-// a light's, a mesh's, each as its twin written under the new name; a material's value written by
-// name under its old name (`RENAMED_VALUES`) is its new value, as the material's own write takes it.
+// a light's, a mesh's, each as its twin written under the new name, and so is one a page's code
+// writes and reads straight on a mesh or a light; a material's value written by name under its old
+// name (`RENAMED_VALUES`) is its new value, as the material's own write takes it.
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { before, test } from 'node:test'
@@ -83,6 +84,67 @@ test('every renamed field of a material, a light and a mesh, written and read by
     }
   }
   assert.ok(written >= 14, `${written} renamed fields written by name`)
+})
+
+/** A node a page writes fields on: its type, the name a page's code calls it by, its maker. */
+type PageNode = readonly [type: 'Light' | 'Mesh', named: string, make: () => FieldTarget]
+/** A mesh and each kind of light. */
+const NODES: readonly PageNode[] = [
+  ...Object.entries(light).map(
+    ([kind, make]): PageNode => ['Light', `light.${kind}`, () => make()],
+  ),
+  ['Mesh', 'mesh', MAKERS.Mesh![0]!],
+]
+
+test('every renamed field of a mesh and of each kind of light, written and read on it under its old name, is its new one', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  let read = 0,
+    written = 0
+  for (const [type, named, make] of NODES) {
+    const kinds: Readonly<Record<string, Kind>> = FIELD_KINDS[type]
+    for (const [old, name] of Object.entries(RENAMED.key)) {
+      // A page's code, which names any field, an old one too.
+      const made = make() as unknown as Record<string, unknown>
+      if (!(name in made)) continue
+      assert.deepEqual(made[old], made[name], `${named}.${old} read as ${name}`)
+      read++
+      const value = Object.hasOwn(kinds, name) ? another(kinds[name]!, made[name]) : undefined
+      if (value === undefined) continue
+      const twin = make() as unknown as Record<string, unknown>
+      let refused: Error | undefined
+      try {
+        twin[name] = value
+      } catch (error) {
+        refused = error as Error
+      }
+      if (refused)
+        assert.throws(
+          () => (made[old] = value),
+          { message: refused.message },
+          `${named}.${old} refused as ${name}`,
+        )
+      else {
+        made[old] = value
+        assert.deepEqual(made[name], twin[name], `${named}.${old} written as ${name}`)
+        assert.deepEqual(made[old], twin[name], `${named}.${old} read back`)
+        written++
+      }
+      assert.equal(Object.hasOwn(made, old), false, `${named}.${old} held as no field of its own`)
+    }
+  }
+  assert.ok(read >= 60, `${read} renamed fields read on a node`)
+  assert.ok(written >= 20, `${written} renamed fields written on a node`)
+})
+
+test('a light pattern worn under its old name is the light’s pattern', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const pattern = material.lightPattern()
+  const spot = light.spot() as unknown as Record<string, unknown>
+  spot.lightFunction = pattern
+  assert.equal(spot.lightPattern, pattern)
+  assert.equal(spot.lightFunction, pattern)
+  spot.lightFunction = null
+  assert.equal(spot.lightPattern, null)
 })
 
 test("every renamed value of a material's field, written by name under its old and new key, reads back as its new value", (t) => {

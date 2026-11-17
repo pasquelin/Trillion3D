@@ -3,6 +3,7 @@ import {
   SETTING_FAMILIES,
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import { RENAMED, renamed } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import type { WorldImageSettings } from './worldImageTypes.ts'
 import type { WorldParts } from './worldParts.ts'
 import type { WorldSceneSettings } from './worldSceneTypes.ts'
@@ -12,7 +13,8 @@ import type { WorldSceneSettings } from './worldSceneTypes.ts'
  * (`SETTING_FAMILIES`, each row's `world`): a getter that reads the family's settings resolved over
  * the page and the quality preset, and a setter that checks the world is live and writes the
  * page's settings the options name (`switches`, `ruledAccessors.ts`). Each is defined as an
- * accessor, never a copy: the object reads and writes its source at every call.
+ * accessor, never a copy: the object reads and writes its source at every call. A family's old name
+ * (`RENAMED.family`) is its accessor too, never enumerable.
  */
 function familyMembers(
   { switches, live }: WorldParts,
@@ -31,6 +33,20 @@ function familyMembers(
       set: (options: unknown) => {
         live()
         held[member] = options
+      },
+    }
+  }
+  // A family written under the name it had before it was renamed (`world.surfaceCache = {…}`) is the
+  // family under its new one, said once (`renamed`): never an inert field of the world's own.
+  for (const [old, name] of Object.entries(RENAMED.family)) {
+    if (!Object.hasOwn(table, name) || table[name].world !== surface) continue
+    const { get, set } = members[memberOf(name, table)]
+    members[old] = {
+      configurable: true,
+      get: () => (renamed('family', old), get!()),
+      set: (options: unknown) => {
+        renamed('family', old)
+        set!(options)
       },
     }
   }

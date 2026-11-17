@@ -41,6 +41,7 @@ import {
 import type { Texture } from '../texture/texture.ts'
 import type { LightProfile } from './lightProfile.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
+import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import { checkerOf, checkOptions, defineStore, storeOf } from '../fields/fieldCheck.ts'
 
 export type { LightParameters }
@@ -427,6 +428,9 @@ lightShadow.define(Light.prototype)
 lightContactShadow.define(Light.prototype)
 defineSourceSettings(Light.prototype)
 defineWritable(Light.prototype, NUMBERS, (light) => light._values)
+// A light's field written under the name it had before it was renamed (`light.lightFunction`) is its
+// field under the new one, said once; a node's old names it inherits (`defineRenamedFields`).
+defineRenamedFields(Light.prototype)
 
 /** A member building one kind of light. */
 const kind = (name: string) => (p?: LightParameters) => new Light(name, p)
