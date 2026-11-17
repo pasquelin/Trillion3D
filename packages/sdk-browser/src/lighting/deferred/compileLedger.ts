@@ -173,6 +173,21 @@ export const programSwapped = (
   gate: LandingGate,
 ) => compiledOrSwapped(device, pipeline, gate, CAUSE.programLanded)
 
+/** Whether the program of every one of `keys` (`programOf(owner, key)`) is compiled, each swapped in while it is not
+ *  (`programSwapped`): every one asked, whatever the others answer — they compile together —; compiled ones only read.
+ *  `owner` is handed to `programOf`, so that a caller's lookup is one function made once, no closure at each ask. */
+export function programsSwapped<O, K>(
+  device: GPUDevice,
+  owner: O,
+  keys: Iterable<K>,
+  programOf: (owner: O, key: K) => Parameters<typeof compiledOrSwapped>[1],
+  gate: LandingGate,
+) {
+  let landed = true
+  for (const key of keys) if (!programSwapped(device, programOf(owner, key), gate)) landed = false
+  return landed
+}
+
 /** `pipeline`'s compiled program, none while it is swapped in (`programSwapped`): what a pass
  *  binds, its draw skipped meanwhile. */
 export const swappedPipeline = <P>(

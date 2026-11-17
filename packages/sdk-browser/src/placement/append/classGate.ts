@@ -6,7 +6,7 @@ import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { graphRastersJoined } from '../../frame/prepare/lateGraphs.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
-import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { programsSwapped } from '../../lighting/deferred/compileLedger.ts'
 
 /**
  * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
@@ -115,17 +115,22 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
  * Whether every class of the census, and every displaced class of the scene, is compiled in
  * `classes`, a set the frames switch to — the one writing the emission layer (`withEmissiveAo`), a
  * feedback variant built aside (`../../frame/prepare/feedbackVariant.ts`) —, each not compiled
- * swapped in (`programSwapped`): asked before the session's first image, which waits for it;
+ * swapped in (`programsSwapped`): asked before the session's first image, which waits for it;
  * started after it, no frame waiting — the set in place draws meanwhile, a page's read waits for it
  * (`swapsSettled`), its landing draws the view again (`programLanded`). The set replaces the one in
  * place at the frame entry that finds them all landed: its first frame asks none it holds unmade.
  */
 export function classSetLanded(rt: WebgpuPagesRuntime, device: GPUDevice, classes: ShadeClasses) {
   const { gate } = rt.run
-  let ready = true
-  for (const key of rt.vis.shadeCensus?.keys ?? [])
-    ready = programSwapped(device, classes.of(key), gate) && ready
-  for (const key of displacedKeys(rt))
-    ready = programSwapped(device, classes.displaced(key), gate) && ready
-  return ready
+  // Both asked, whatever the first answers: they compile together.
+  const census = programsSwapped(device, classes, rt.vis.shadeCensus?.keys ?? NO_KEYS, classOf, gate)
+  const displaced = programsSwapped(device, classes, displacedKeys(rt), displacedOf, gate)
+  return census && displaced
 }
+
+/** No class key: a scene with no census yet. */
+const NO_KEYS: readonly number[] = []
+
+/** The pipeline of class `key` in `classes`, and of its displaced pixels: what `classSetLanded` swaps in. */
+const classOf = (classes: ShadeClasses, key: number) => classes.of(key)
+const displacedOf = (classes: ShadeClasses, key: number) => classes.displaced(key)
