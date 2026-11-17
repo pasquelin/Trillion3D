@@ -124,11 +124,9 @@ export function createSkyLightCapture(
     get owed() {
       return owedOf(held)
     },
-    /** Whether the next image steps a cube a barrier draws for (`awaitedOf`): a barrier's answer,
-     *  its first noting what it waits for (`cubesAwaited`). */
-    get awaited() {
-      return awaitedOf(held)
-    },
+    /** Whether the next image steps a cube the barrier `barrier` draws for (`awaitedOf`): a
+     *  barrier's answer, its first noting what it waits for (`cubesAwaited`). */
+    awaited: (barrier: number) => awaitedOf(held, barrier),
     /** Makes the program the light of `part` reads the backdrop's picture with
      *  (`prepareBackdropOf`). */
     prepareBackdrop: (part: SkyLightInputs['part']) => prepareBackdropOf(parts, part),
@@ -252,11 +250,12 @@ function owedOf(held: CaptureHeld) {
  *  cube that holds what was counted at the barrier's first answer, never a move made after it. None
  *  while the capture cannot step — a program of it held or refused —, nor for a program that
  *  compiles: the ledger waits for that (`swapsSettled`), then its landing begins the cube the
- *  barrier draws for (`restartCube`). Both asked, each noting its count at the same answer. */
-function awaitedOf(held: CaptureHeld) {
+ *  barrier draws for (`restartCube`). Both asked, each noting its count for `barrier` at the same
+ *  answer. */
+function awaitedOf(held: CaptureHeld, barrier: number) {
   heard(held)
-  const drawn = cubesAwaited(held.state, held.stepped),
-    copied = held.parts.cubemap.awaited
+  const drawn = cubesAwaited(held.state, held.stepped, barrier),
+    copied = held.parts.cubemap.awaited(barrier)
   return drawn || copied
 }
 
