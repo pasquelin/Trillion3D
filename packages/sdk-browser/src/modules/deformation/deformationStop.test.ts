@@ -2,13 +2,13 @@
 // session nothing: the compute given back as it lands, the session holding neither it nor its code,
 // so the next start makes both again and draws its models deformed; the device lets go of the stage
 // on every path of a stop, one asked ahead included. A start whose code was refused is asked again
-// once the families' pause passed. A deformation made anew keeps the roots a class move parked at
+// once the families' pause passed, its refusal no landing. A deformation made anew keeps the roots a class move parked at
 // rest, as the one it replaces held them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
-import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
 import { deformationAhead, remakeDeformation } from './prepare.ts'
@@ -161,10 +161,15 @@ test('a start whose code was refused once is asked again after the families’ p
   )
   t.mock.timers.enable({ apis: ['setTimeout'] })
   gate.drawn = true
+  // What landed before the start taken, as an image entered takes it.
+  swapsLanded(gpu.device)
   assert.equal(follow(rt), true, 'the start asks the code')
   await turns()
   assert.deepEqual(session.failed, ['deformation-unavailable'], 'the refusal said')
   assert.equal(rt.vis.deformationCompute, undefined, 'at rest meanwhile')
+  // Was: the ledger followed the restart with its refusal handled, settled as landed, and a page's
+  // read drew an image for nothing.
+  assert.equal(swapsLanded(gpu.device), undefined, 'a refused start is no landing')
   // Was: left at rest, nothing asking again until the module's word moved.
   t.mock.timers.tick(RETRY_AFTER_CAP_MS)
   await turns()

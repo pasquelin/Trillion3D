@@ -9,12 +9,14 @@ import {
   imageEntered,
   lastProgramAsked,
   noteFirstImage,
+  outcomeApart,
   pipelinesCompiling,
   pipelinesSettled,
   programsAsked,
   swapsLanded,
   swapsSettled,
   track,
+  trackSwapped,
 } from './compileLedger.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -228,4 +230,36 @@ test('a compile the device and a session behind it both wait for is named once i
   compile.settle()
   await turns()
   assert.deepEqual(heldCompiles(device), [])
+})
+
+// One rule for a compile whose outcome its caller handles (`outcomeApart`): the ledger follows the
+// compile itself, so a refusal is no landing, and what the caller's landing throws is its refusal,
+// never an unhandled rejection. Before, two passes wrote it each, and dropped the promise their
+// outcome derived: a throw in the taking was unhandled.
+test('a compile tracked with its outcome apart: a refusal is no landing, a throw in the landing is refused', async () => {
+  const { device } = fakeDevice()
+  const refusals: unknown[] = []
+  const refuse = (error: unknown) => void refusals.push(error)
+  let reject = (_error: unknown) => {}
+  const refused = new Promise<number>((_resolve, fail) => (reject = fail))
+  trackSwapped(device, outcomeApart(refused, () => assert.fail('never landed'), refuse))
+  const waited = swapsSettled(device)
+  reject(new Error('refused'))
+  await waited
+  assert.equal(refusals.length, 1, 'the refusal heard, before the read went on')
+  assert.equal(swapsLanded(device), undefined, 'no landing: no image owed')
+  const thrown = new Error('taking threw')
+  trackSwapped(
+    device,
+    outcomeApart(
+      Promise.resolve(2),
+      () => {
+        throw thrown
+      },
+      refuse,
+    ),
+  )
+  await swapsSettled(device)
+  assert.deepEqual(refusals.slice(1), [thrown], 'the throw handed to the refusal, caught')
+  assert.ok(swapsLanded(device), 'the compile itself landed')
 })

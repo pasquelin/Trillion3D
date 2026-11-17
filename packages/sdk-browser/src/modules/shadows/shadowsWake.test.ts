@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { swapsLanded } from '../../lighting/deferred/compileLedger.ts'
 import { landShadows, shadowsLanded, shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   compilesHeld,
@@ -114,4 +115,35 @@ test('turned off and on again after the first image, every program compiled: its
   assert.equal(shadowsLanded(session.rt.lights), true, 'landed at the ask')
   assert.equal(shadowed(session), true, 'the first image after shadowed')
   assert.equal(causes.includes(CAUSE.programLanded), false, 'nothing to tell')
+})
+
+// The ledger follows each of the maps' programs itself: a round whose every compile is refused owes
+// a page's read no image. Before, the ledger was handed the round with its refusals settled, which
+// ended as landed, and a page's read drew an image for nothing.
+test("started after the first image, maps' programs all refused: no landing in the ledger", async (t) => {
+  const world = shadowedWorld(t)
+  world.modules.page.set('shadows', false)
+  const session = world.open()
+  const { hold, refuse } = compilesHeld(session)
+  world.served.open()
+  await session.backend.prepare()
+  await draw(session.backend, 2)
+  hold()
+  world.modules.page.set('shadows', true)
+  session.backend.render(cameraAt(0.1, 5))
+  for (let waited = 0; waited < 2000 && !world.served.demand.arrived; waited++) await turn()
+  session.backend.render(cameraAt(0.12, 5))
+  await turn()
+  assert.equal(shadowsLanded(session.rt.lights), false, 'the programs compile')
+  const device = session.rt.gpu.device!
+  // What landed before the refusal taken, as an image entered takes it.
+  swapsLanded(device)
+  refuse()
+  for (let waited = 0; waited < 200 && !shadowsLanded(session.rt.lights); waited++) await turn()
+  assert.equal(
+    shadowsLanded(session.rt.lights),
+    true,
+    'the round over, a refused one asked again where it is used',
+  )
+  assert.equal(swapsLanded(device), undefined, 'refused: no image owed to a page’s read')
 })
