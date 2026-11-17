@@ -326,7 +326,6 @@ function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLa
   return !recordWaits(p, entry, layers)
 }
 
-
 /** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own, and the
  *  slots kept for that program alone are given back at the end of the follow (`programsLetGo`). */
 function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
