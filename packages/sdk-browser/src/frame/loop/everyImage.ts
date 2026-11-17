@@ -39,8 +39,9 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
  * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
- * clock that moved; a decal whose program compiles, whose textures are not read at full detail or whose graph
- * reads a clock that moved (`decalsWaiting`, their row of the pass slots). The temporal pass running (`taaConverging`) and the
+ * clock that moved; a decal whose textures are not read at full detail or whose graph reads a clock
+ * that moved (`decalsWaiting`, their row of the pass slots; one whose program compiles is drawn
+ * again by its landing, `DecalGpu.swapped`). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */

@@ -42,8 +42,9 @@ import { drawnDecals } from './wanted.ts'
  * the scene the view's frustum holds is laid over them, in the order of its `sortOrder`; once they
  * are lit, the emissions are added to the lit image (`encodeDecalEmission`). A decal outside the
  * frustum costs a test of its eight corners; a scene without decals costs nothing. A decal whose
- * program compiles or whose texture has not joined the colour atlas leaves the image to be drawn
- * again; one in view whose graph reads a clock asks the next hold to draw it again where that clock
+ * program compiles is left out, its landing drawing the view again (`DecalGpu.swapped`); one whose
+ * texture has not joined the colour atlas leaves the image to be drawn again; one in view whose
+ * graph reads a clock asks the next hold to draw it again where that clock
  * moved since the view's last image (`decalsWaiting`). A view whose resolve paints a diagnostic
  * draws none. A program no decal of the scene wears any more is let go, its pipelines with it.
  * Behind the decals' row of the pass slots (`./engine.ts`, `./decalCode.ts`): while the decals
@@ -83,8 +84,8 @@ const image = frameRecord({
 /** The slot of `texture` in the colour atlas of the image under way (`image.layers`). */
 const slotOf = (texture: Texture) => image.layers!.get(texture)
 
-/** What an image left of its decals for the next hold (`decalsWaiting`): whether a decal waits —
- *  undrawn, or not read at full detail —, and the clocks the graphs of those in view read
+/** What an image left of its decals for the next hold (`decalsWaiting`): whether a decal waits for
+ *  its textures — undrawn, or not read at full detail —, and the clocks the graphs of those in view read
  *  (`timeReadOf`), 0 for none. */
 interface Left {
   waiting: boolean
@@ -101,9 +102,10 @@ const toWorld = new Float64Array(16),
   toUnit = new Float64Array(16),
   inverseViewProj = new Float64Array(16)
 
-/** Whether a decal of the last image waits for its program or its textures, or one in view reads a
- *  clock that moved since the view's last image (`clockMoves`: not a paused world's, nor while a
- *  reference stands them), asked by the hold itself: the image is drawn again, never held. */
+/** Whether a decal of the last image waits for its textures, or one in view reads a clock that moved
+ *  since the view's last image (`clockMoves`: not a paused world's, nor while a reference stands
+ *  them), asked by the hold itself: the image is drawn again, never held. A decal whose program
+ *  compiles waits for none of it: its landing tells the gate (`DecalGpu.swapped`). */
 export function decalsWaiting(rt: WebgpuPagesRuntime) {
   const last = left.get(rt.gpu)
   return !!last && (last.waiting || clockMoves(rt, last.animated))
@@ -290,10 +292,12 @@ function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>
 /**
  * At prepare and each frame's entry where the view lights its surfaces and the decals module runs
  * (`PassSlotCode.ask`): the programs of every decal of the scene, for the stages each draws
- * (`stagesOf`), asked off the frame — keyed by the store, never by the frustum, so the image a
- * decal first comes into view in finds them made. The frames wait for them (`DecalGpu.ready`): a
- * decal's draw has no stand-in. Asked once a walk of the store (`walkOf`): an ask again of one
- * asked starts nothing, so an entry walks no decal until the store or the shape of a graph moves.
+ * (`stagesOf`), compiled off the frame — keyed by the store, never by the frustum, so the image a
+ * decal first comes into view in finds them made. Known ahead (`DecalGpu.ahead`): the session's
+ * first image waits for them; after it they are started, no frame held, and a decal in view whose
+ * program has not landed is left out of the image until it does (`DecalGpu.swapped`). Asked once a
+ * walk of the store (`walkOf`): an ask again of one asked starts nothing, so an entry walks no decal
+ * until the store or the shape of a graph moves.
  */
 export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const store = drawnDecals(rt)
@@ -304,7 +308,7 @@ export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   walk.asked = true
   for (let at = 0; at < walk.decals.length; at++) {
     const program = walk.programs[at]
-    if (program) gpu.ready(program, stagesOf(program, walk.decals[at]))
+    if (program) gpu.ahead(program, stagesOf(program, walk.decals[at]))
   }
 }
 
@@ -354,7 +358,8 @@ function drawOf(
   invertMatrix4(toUnit, toWorld)
   // The clocks its graph reads, which the next hold asks whether they moved (`decalsWaiting`).
   last.animated |= program.animated
-  if (!gpu.ready(program, stagesOf(program, decal))) return wait(last)
+  // Compiling: left out of the image, no frame held, its landing drawing the view again.
+  if (!gpu.swapped(program, stagesOf(program, decal), rt.run.gate)) return undefined
   const graph = program.graph
   const textures = graph
     ? graph.slots.current(decal.graph as MaterialGraph, image.textures)
