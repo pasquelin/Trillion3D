@@ -1,7 +1,8 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { askedComputeProgram, dispatchOn } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, startedComputeProgram } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import {
   computeBufferEntry,
   computeSamplerEntry,
@@ -24,11 +25,12 @@ const ENTRIES: GPUBindGroupLayoutEntry[] = [
   computeBufferEntry(4, 'storage'),
 ]
 
-/** The programs of the bake, a sampler that repeats and the picture of an absent image (black), once a device. */
+/** The programs of the bake, started off the frame and swapped in by the bakes (`bakeToonPatterns`), a sampler that repeats and the picture
+ *  of an absent image (black), once a device. */
 const bakeProgram = oncePerDevice((device: GPUDevice) => {
   const failed = (error: unknown) => console.error('toon bake failed to compile', error)
   const program = (entry: string) =>
-    askedComputeProgram(device, failed, TOON_PROFILE_BAKE_PASS, ENTRIES, TOON_BAKE_WGSL, entry)
+    startedComputeProgram(device, failed, TOON_PROFILE_BAKE_PASS, ENTRIES, TOON_BAKE_WGSL, entry)
   const black = device.createTexture({
     label: 'Trillion3D toon black image',
     size: [1, 1],
@@ -95,10 +97,12 @@ export interface ToonBakeSource {
 /**
  * Bakes the images of the pattern slots `slots` (`ToonBakeSource`, slot after slot) into the toon buffer `buffer` from `patternsAt` (the
  * first word of the patterns, `layout.patternWords` a slot) with the compute pass of `encoder`; false while the programs are not compiled (the
- * caller bakes at a later image).
+ * caller bakes at a later image, the rows plain meanwhile). They are swapped in while they compile (`programSwapped`): asked for the session's
+ * first image, which waits for them, started after it, no frame held, a page's read waiting for them and their landing telling `gate`.
  */
 export function bakeToonPatterns(
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   buffer: GPUBuffer,
   patternsAt: number,
@@ -106,7 +110,8 @@ export function bakeToonPatterns(
   slots: readonly ToonBakeSource[],
 ) {
   const program = bakeProgram(device)
-  if (!program.offsets.pipeline.get() || !program.hatching.pipeline.get()) return false
+  const offsets = programSwapped(device, program.offsets.pipeline, gate)
+  if (!programSwapped(device, program.hatching.pipeline, gate) || !offsets) return false
   const pass = encoder.beginComputePass({ label: TOON_PROFILE_BAKE_PASS })
   const { patternWords, texels } = layout
   const groups = texels / 8

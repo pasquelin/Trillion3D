@@ -123,8 +123,8 @@ test('a lost runtime or a replaced device destroys the buffer at once, without w
 test('every render of a host-driven runtime follows once, and two runtimes of one device each follow their own images', () => {
   const { device } = recorder()
   const tables = toonTablesOf(device, TOON_PROFILE_RESOLUTION, run)
-  const host = { frame: 40 },
-    other = { frame: 40 }
+  const host = { frame: 40, gate: run.gate },
+    other = { frame: 40, gate: run.gate }
   const stamp = (r: object) => tables.followed.get(r)?.image
   followToonProfiles(device, TOON_PROFILE_RESOLUTION, host)
   assert.equal(stamp(host), 40, 'followed at the runtime’s image')

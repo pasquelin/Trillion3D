@@ -13,6 +13,7 @@ import { hearPictureLoad, type PictureState } from '../../materials/texture/imag
 import { bakeToonPatterns, imageState, type ToonBakeSource } from './bake.ts'
 import { toonTablesOf, type Held } from './buffer.ts'
 import { registeredToonProfiles, toonImagesOf } from './registry.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 
 /** What a toon buffer holds of the toon profiles: the collection it was written for, the pattern slots its rows name, the stamp of the images baked, and the images with the version and the state of each that was seen. */
 interface Written {
@@ -67,21 +68,30 @@ const stampOf = (sources: readonly ToonBakeSource[]) =>
  * and the collection's revision it was followed at are kept on the buffer's record (`Held.followed`): the lights ask about twelve times an image, one follow serves them. The runtime records the texels it uses on the
  * buffer (`toonTablesOf`). Returns the buffer.
  */
-export function followToonProfiles(device: GPUDevice, texels: number, run: { frame: number }) {
+export function followToonProfiles(
+  device: GPUDevice,
+  texels: number,
+  run: { frame: number; gate: LandingGate },
+) {
   const tables = toonTablesOf(device, texels, run),
     { followed } = tables,
     seen = followed.get(run),
     { revision } = registeredToonProfiles()
   // The lights ask about twelve times an image: the later asks read what the first followed, until a new image of this runtime or a new collection.
   if (!seen || seen.image !== run.frame || seen.revision !== revision) {
-    writeProfiles(device, tables)
+    writeProfiles(device, tables, run.gate)
     followed.set(run, { image: run.frame, revision })
   }
   return tables.buffer
 }
 
-/** The rows and patterns of the profiles written into the buffer when the collection or an image changed since it was written. */
-function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }: Held) {
+/** The rows and patterns of the profiles written into the buffer when the collection or an image changed since it was written; the bake's
+ *  landing told `gate` (`bakeToonPatterns`). */
+function writeProfiles(
+  device: GPUDevice,
+  { buffer, rows: rowCapacity, texels }: Held,
+  gate: LandingGate,
+) {
   const { profiles, revision, users } = registeredToonProfiles()
   if (users === 0) return
   const state = written.get(buffer)
@@ -118,6 +128,7 @@ function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }:
     if (
       bakeToonPatterns(
         device,
+        gate,
         encoder,
         buffer,
         toonPatternsAt(layout, rowCapacity),
