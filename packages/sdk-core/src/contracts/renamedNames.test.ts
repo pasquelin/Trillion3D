@@ -23,10 +23,10 @@ test('an old name given beside its new one is said so, even once said as a plain
 
 test('the value of an old name left out beside its new one is never said renamed', (t) => {
   const warned = t.mock.method(console, 'warn', () => {})
-  assert.deepEqual(currentKeys({ litFrom: 'volume', litFrom: 'lights' }), {
+  assert.deepEqual(currentKeys({ translucencyLighting: 'volume', litFrom: 'lights' }), {
     litFrom: 'lights',
   })
   assert.deepEqual(saidOf(warned), [
-    '[trillion3d] "litFrom" is now "litFrom", given too: "litFrom" holds and "litFrom" is left out',
+    '[trillion3d] "translucencyLighting" is now "litFrom", given too: "litFrom" holds and "translucencyLighting" is left out',
   ])
 })
