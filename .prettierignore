@@ -11,5 +11,8 @@ tests/fixtures/scenes/mountain-terrain/source/
 # The reference images and their records, written by bench/runner/reference.ts.
 bench/runner/references/data/
 
+# The public names old -> new, written whole by scripts/rename/rename-report.ts (`writeDelta`) in its own form.
+scripts/rename/public-delta.md
+
 # The golden reference values: one case per line, read line by line (packages/math/rust/src/golden.rs).
 packages/math/golden/
