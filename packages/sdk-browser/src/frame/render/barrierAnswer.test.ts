@@ -24,7 +24,7 @@ import {
   newCaptureState,
   oweCubes,
   type CubeBarrier,
-} from '../../modules/sky/skyLight/schedule.ts'
+} from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A lamp the scene opens lit by: the layers' first program leaves the rectangle code out. */

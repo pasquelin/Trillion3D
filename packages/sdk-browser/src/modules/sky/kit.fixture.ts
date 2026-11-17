@@ -1,7 +1,7 @@
 /**
  * The sky's kit: what the tests, the fixtures and the benches read of the module's files beyond its
- * doors — the frame steps, the captures and the programs' sources — re-exported from the files that
- * declare them. Named as a fixture, no bundle and no production gate reads it.
+ * doors — the frame steps, the captures and their schedule, the programs' sources and the sessions
+ * the landing's tests draw — re-exported from the files that declare them. Named as a fixture, no bundle and no production gate reads it.
  */
 
 export { BACKDROP_CODE } from './backdrop/backdropWgsl.ts'
@@ -44,6 +44,7 @@ export { followSkyCubemaps, releaseSkyCubemaps } from './frame/skyCubemaps.ts'
 export type { SkyCubemaps } from './frame/skyCubemaps.ts'
 export { cloudShadowSourceOf } from './frame/skyModuleSources.ts'
 export { landSky } from './shown.ts'
+export { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
 export { capturedClouds } from './skyLight/captureClouds.ts'
 export type { SkyLightBackdrop, SkyLightInputs } from './skyLight/captureInputs.ts'
 export type { SceneCaptureHost } from './skyLight/captureScene.ts'
@@ -65,6 +66,13 @@ export {
 export { FILTER_CODE } from './skyLight/filterWgsl.ts'
 export { IRRADIANCE_CODE } from './skyLight/irradianceWgsl.ts'
 export { HARMONICS_SET_VECTORS, HARMONICS_SETS } from './skyLight/layout.ts'
+export {
+  advanceCapture,
+  cubesAwaited,
+  newCaptureState,
+  oweCubes,
+  type CubeBarrier,
+} from './skyLight/schedule.ts'
 export { SKY_MESH_CODE } from './skyLight/skyMeshWgsl.ts'
 export type { SkyLightTargets } from './skyLight/targets.ts'
 export {

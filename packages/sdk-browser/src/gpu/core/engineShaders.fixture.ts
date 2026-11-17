@@ -8,7 +8,7 @@ import {
   SMALL_DEPTH_WGSL,
 } from '../../visibility/hardwareOcclusion/hardwareOcclusionWgsl.ts'
 import { PAGE_STATS_WGSL } from '../../lighting/distanceField/debug/pageStatsWgsl.ts'
-import { BEND_WGSL } from '../../modules/shadows/contactShadow/bendWgsl.ts'
+import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
 import { PRESENT_AT_SHADER } from './presentWgsl.ts'
 import { BENCHMARK_WGSL } from '../../modules/benchmark/gpu/kit.fixture.ts'
 import { transparentOcclusionShader } from './transparentOcclusionWgsl.ts'
