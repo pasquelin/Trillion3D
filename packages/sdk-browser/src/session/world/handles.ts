@@ -98,6 +98,8 @@ export function worldDiagnostic(
  *  picture —, each `what` and `reason` as its notice said it on `content-refused`, in order, read
  *  only: the census a page or a bench reads of what the world does not draw. */
 const refusedHandle = (notices: WorldNotices) => ({
+  /** What the world could not take — a mesh whose cut failed, a model, a picture —, each with its
+   *  `what` and its `reason`, in the order the world said so; read only. */
   get refused(): readonly { what: string; reason: string }[] {
     return notices.refused.slice()
   },

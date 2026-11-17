@@ -165,13 +165,29 @@ export const RAGDOLL_STAGING = {
 
 /** A group of a staging's values (`RAGDOLL_STAGING`). */
 export type RagdollStagingGroup = keyof typeof RAGDOLL_STAGING
-/** A staging's values, each of `RAGDOLL_STAGING` in its unit. */
+/**
+ * A staging's values, each of `RAGDOLL_STAGING` in its unit.
+ *  @property wait - The waits of a staging (a value of each name), in seconds.
+ *  @property start - The starts' own amounts (a value of each name).
+ *  @property ground - The scene's grounds (a value of each name), in the body's legs.
+ *  @property things - The things a row's scene holds within reach (a value of each name).
+ *  @property bed - A trampoline's bed (a value of each name): its size and its moving share.
+ *  @property car - A car a row's body rides in (a value of each name), about its seat's point.
+ */
 export type RagdollStagingValues = {
   readonly [G in RagdollStagingGroup]: {
     readonly [N in keyof (typeof RAGDOLL_STAGING)[G]]: number
   }
 }
-/** Some of a staging's values, by group then by name: the rest at their defaults. */
+/**
+ * Some of a staging's values, by group then by name: the rest at their defaults.
+ *  @property wait - The waits of a staging (some of its values), in seconds.
+ *  @property start - The starts' own amounts (some of its values).
+ *  @property ground - The scene's grounds (some of its values), in the body's legs.
+ *  @property things - The things a row's scene holds within reach (some of its values).
+ *  @property bed - A trampoline's bed (some of its values): its size and its moving share.
+ *  @property car - A car a row's body rides in (some of its values), about its seat's point.
+ */
 export type RagdollStagingPatch = {
   readonly [G in RagdollStagingGroup]?: {
     readonly [N in keyof (typeof RAGDOLL_STAGING)[G]]?: number
