@@ -13,6 +13,7 @@ export type {
   SceneToneMapping,
 } from '../../sdk-core/src/scene/core/environment.ts'
 export type { AlphaMode, LinearRgb, Material, Side } from '../../sdk-core/src/contracts/material.ts'
+export type { AmbientOcclusionAlgorithm } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
 export type {
   AmbientOcclusionFrameMetrics,
   BounceFrameMetrics,
@@ -20,7 +21,6 @@ export type {
   ToneTableFrameMetrics,
   ViewProbeFrameMetrics,
 } from '../../sdk-core/src/contracts/shadowMetrics.ts'
-export type { AmbientOcclusionAlgorithm } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
 export type {
   BlendableLocation,
   SceneTextureId,
