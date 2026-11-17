@@ -1,6 +1,6 @@
 // What the translator (`shaderRunTranslator.fixture.ts`) knows of WGSL's syntax before any program:
 // the swizzles, the binary operators' precedence, the template brackets' depth, the prefix operators.
-import type { Type } from './shaderRunTypes.fixture.ts'
+import { kindOf, type Type } from './shaderRunTypes.fixture.ts'
 
 export const SWIZZLE = /^(?:[xyzw]{1,4}|[rgba]{1,4})$/
 /** Each binary operator's precedence, the loosest first. */
@@ -17,10 +17,15 @@ export interface Expression {
   readonly type: Type
 }
 
-/** The prefix operators that keep their operand's type, each as the JavaScript of its operand's:
- *  `~` flips a `u32`'s bits. */
-export const PREFIX: Record<string, (value: string) => string> = {
-  '-': (value) => `$b("-",0,${value})`,
+/** The prefix operators that keep their operand's type, each as the JavaScript of its operand's,
+ *  of type `type`: `-` flips a float's sign, a zero's too — WGSL's negation of 0.0 is −0.0, where
+ *  `0 - x` gives 0, and a kernel may write the sign of a zero (a field's voxel on a face, inside) —,
+ *  an integer has no −0; `~` flips a `u32`'s bits. */
+export const PREFIX: Record<string, (value: string, type: Type) => string> = {
+  '-': (value, type) => {
+    const kind = kindOf(type)
+    return kind === 'f' || kind === 'AF' ? `$b("*",-1,${value})` : `$b("-",0,${value})`
+  },
   '!': (value) => `(!${value})`,
   '~': (value) => `$b("^",${value},0xffffffff)`,
 }

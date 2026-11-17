@@ -1,7 +1,7 @@
 // A rectangle light's shadow read in the loop of the opaque resolve.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { shaderRun, unsignedZeros } from '../../materials/texture/shaderRun.fixture.ts'
 import { directShadowWgsl, type TranslucentMaterialShadow } from './shadowWgsl.ts'
 import { shadowSliceOf } from './shadowSlice.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -105,7 +105,11 @@ test('a rectangle’s shadow is read at its slot where the surface faces it, and
   assert.deepEqual(away.lit, [0, 0, 0], 'a surface turned away is not lit')
   // A thin surface turned away is lit from behind: its normal flipped, the read made.
   const back = rectLit({ share: 0.5, normal: [0, -1, 0], thin: true })
-  assert.deepEqual([back.reads[0][3], back.reads[0][4]], [[0, 1, 0], true], 'thin: its back')
+  assert.deepEqual(
+    [unsignedZeros(back.reads[0][3] as number[]), back.reads[0][4]],
+    [[0, 1, 0], true],
+    'thin: its back',
+  )
   assert.ok(
     back.lit.some((c) => c > 0),
     'lit from behind',
