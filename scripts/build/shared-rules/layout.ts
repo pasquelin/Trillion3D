@@ -1,16 +1,12 @@
 // The physics word layouts printed (`../generate-shared-rules.ts`): the opcodes, the error codes
 // and the word counts of the command, pose and event buffers, into the physics module's C++ header.
 import { NO_INDEX } from '../../../packages/math/src/constants.ts'
-import {
-  GRAVITY_PRESETS,
-  RAGDOLL_REFERENCE_BODY,
-  RAGDOLL_TUNING_NAMES,
-  tuningScale,
-  tuningSpec,
-} from '../../../packages/sdk-core/src/physics/index.ts'
+import { GRAVITY_PRESETS } from '../../../packages/sdk-core/src/physics/index.ts'
 import {
   PHYSICS_LAYOUT_DIGEST,
   physicsLayout as layout,
+  RAGDOLL_REFERENCE_BODY,
+  RAGDOLL_TUNING_NAMES,
   ragdollLayout as ragdoll,
   SHAPE_DENSITY,
   SOFT_MAX_SWELL,
@@ -18,6 +14,8 @@ import {
   SOFT_SUBSTEPS,
   SOFT_VERTEX_WORDS,
   SOFT_WORDS,
+  tuningScale,
+  tuningSpec,
   vehicleLayout as vehicle,
 } from '../../../packages/sdk-core/src/physics/generators.ts'
 import { upper } from './printer.ts'

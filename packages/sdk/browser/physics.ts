@@ -34,26 +34,6 @@ export type {
   PhysicsShape,
   PhysicsType,
 } from '../../sdk-core/src/physics/options.ts'
-export {
-  defaultTuning,
-  patchTuning,
-  RAGDOLL_PROPORTIONS,
-  RAGDOLL_REFERENCE_BODY,
-  RAGDOLL_TUNING,
-  RAGDOLL_TUNING_NAMES,
-  scaledTuning,
-  tuningScale,
-  tuningSpec,
-} from '../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-export type {
-  RagdollBodyMeasures,
-  RagdollMeasures,
-  RagdollTuningGroup,
-  RagdollTuningPatch,
-  RagdollTuningSpec,
-  RagdollTuningUnit,
-  RagdollTuningValues,
-} from '../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 export type {
   GravityInput,
   WorldPhysicsOptions,
@@ -108,14 +88,8 @@ export type {
   RagdollTuning,
   RagdollWeapon,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
-export { RAGDOLL_ACT_NAMES, RAGDOLL_ACTS } from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
-export type {
-  RagdollActName,
-  RagdollActSpec,
-  RagdollActTake,
-} from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 export {
-  RAGDOLL_BEHAVIOURS,
+  RAGDOLL_ACT_NAMES,
   RAGDOLL_CALLS,
   RAGDOLL_FAMILIES,
   RAGDOLL_NEEDS,
@@ -125,24 +99,15 @@ export {
   RAGDOLL_STIMULI,
   RAGDOLL_TRIGGERS,
   RAGDOLL_WAYS,
-  ragdollBehaviour,
-} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+} from '../../sdk-core/src/physics/ragdoll/ragdollNames.ts'
 export type {
-  RagdollBehaviour,
-  RagdollBehaviourId,
-  RagdollBodyPoint,
   RagdollCall,
   RagdollFamily,
-  RagdollNeed,
-  RagdollParam,
-  RagdollParamUnit,
   RagdollSetting,
   RagdollStart,
   RagdollState,
-  RagdollStimulus,
-  RagdollTrigger,
   RagdollWay,
-} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+} from '../../sdk-core/src/physics/ragdoll/ragdollNames.ts'
 export {
   RAGDOLL_CONTROLS,
   RAGDOLL_DAMPING,
@@ -161,15 +126,11 @@ export type {
   RagdollShotArms,
   RagdollShotName,
 } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-export {
-  RAGDOLL_STAGING,
-  stagingValues,
-} from '../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 export type {
-  RagdollStagingGroup,
-  RagdollStagingPatch,
-  RagdollStagingValues,
-} from '../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
+  RagdollActName,
+  RagdollActSpec,
+  RagdollActTake,
+} from '../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 export type {
   RagdollAsset,
   RagdollJoint,
@@ -178,7 +139,31 @@ export type {
   RagdollSoftLimit,
   RagdollVector,
 } from '../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+export type {
+  RagdollBehaviour,
+  RagdollBehaviourId,
+  RagdollBodyPoint,
+  RagdollNeed,
+  RagdollParam,
+  RagdollParamUnit,
+  RagdollStimulus,
+  RagdollTrigger,
+} from '../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+export type {
+  RagdollBodyMeasures,
+  RagdollMeasures,
+  RagdollTuningGroup,
+  RagdollTuningPatch,
+  RagdollTuningSpec,
+  RagdollTuningUnit,
+  RagdollTuningValues,
+} from '../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 export type { RagdollProblem } from '../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+export type {
+  RagdollStagingGroup,
+  RagdollStagingPatch,
+  RagdollStagingValues,
+} from '../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 export {
   SOFT_AREAL_DENSITY,
   SOFT_FOOTPRINT,
