@@ -400,6 +400,30 @@ test('programs refused together but not alone mark nothing for good: dropped and
   assert.ok(holdsPrograms(rt.vis.rasters, [one]))
 })
 
+// A refusal together keeps the keys of the set it is weighed over, never a set: a set keys the
+// modules made of it (`rastersOwner`) — its shadow rasters' pipelines among them —, which it would
+// keep alive once let go. Before, the set in place itself was kept.
+test('programs refused together keep the keys of the set they are weighed over, never a set', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  failures(rt)
+  const kept = { graph: cutOut(45) }
+  await opened(armedRt, census([5]), [kept])
+  noteFirstImage(device)
+  const one = { graph: cutOut(46) },
+    two = { graph: cutOut(47) }
+  const [first] = graphRastersOf([one]).pixelPrograms,
+    [second] = graphRastersOf([two]).pixelPrograms
+  refuseModules(device, (code) => code.includes(first.suffix) && code.includes(second.suffix))
+  assert.equal(await joinedAfter(armedRt, [one, two]), GRAPHS_REFUSED, 'wearing both: refused')
+  const { together } = rt.vis.rastersRefused
+  assert.ok(together, 'weighed over a set')
+  assert.deepEqual(Object.keys(together).sort(), ['offsets', 'pixels'], 'no set')
+  for (const keys of [together.pixels, together.offsets])
+    for (const key of keys) assert.equal(typeof key, 'number', 'its keys alone')
+  assert.ok(together.pixels.includes(graphRastersOf([kept]).pixelPrograms[0].key))
+})
+
 // A set swapped in that only reshuffles the programs the set in place held when two were refused
 // together brings nothing that could make them pass: they stay left out, a join wearing both
 // refused at once, nothing made nor said again. Before, any swap lifted the marks: the pair was
