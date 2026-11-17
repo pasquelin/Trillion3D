@@ -2,9 +2,9 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMaskHold, isReady } from './sceneMaskHold.ts'
+import { createMaskHold } from './sceneMaskHold.ts'
 import type { SceneMaskPrograms } from './sceneMaskPrograms.ts'
-import { next, old, pass } from './sceneMaskHold.fixture.ts'
+import { isReady, next, old, pass } from './sceneMaskHold.fixture.ts'
 
 test('a refused pass whose kernels get ready later is swapped to as any other', () => {
   const hold = createMaskHold()

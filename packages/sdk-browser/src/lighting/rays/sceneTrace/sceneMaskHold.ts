@@ -32,7 +32,7 @@ interface Consumer<K = unknown> {
 }
 
 /** Whether a pass's kernels are compiled, told the gate the hold was settled with (`settle`): a kernel swapped in reads
- *  it (`isSwapped`), one that is only read ignores it (`isReady`). */
+ *  it (`isSwapped`). */
 export type HeldReady<K> = (kernel: K, gate: LandingGate | undefined) => boolean
 
 /** The kernels of a pass for a set of programs, and that set: what the pass keys its own history on. */
@@ -40,9 +40,6 @@ export interface HeldKernel<K> {
   readonly kernel: K
   readonly programs: SceneMaskPrograms
 }
-
-/** Whether a kernel (or a stage) that compiles off the frame has finished. */
-export const isReady = <K extends { readonly ready: boolean }>(kernel: K) => kernel.ready
 
 /** Whether the compile of a kernel (or a stage) that compiles off the frame is still in flight, neither finished nor refused. */
 export const isPending = <K extends { readonly pending: boolean }>(kernel: K) => kernel.pending
@@ -55,7 +52,7 @@ export const stagesPending = (kernel: { readonly stages: { readonly pending: boo
 type Swapped = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
 
 /**
- * `isReady` for kernels swapped in (`ComputeStages.swapped`), given the gate the hold was settled with (`settle`): a set
+ * Whether a kernel swapped in has finished (`ComputeStages.swapped`), given the gate the hold was settled with (`settle`): a set
  * compiling — the held one's or a candidate's — is asked for the session's first image, followed after it, a page's read
  * waiting for it, and its landing tells the gate, so a view at rest is drawn again and the hold swaps to it. A hold settled
  * with no gate (a test's) reads `ready` alone.
