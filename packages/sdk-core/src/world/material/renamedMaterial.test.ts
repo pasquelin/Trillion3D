@@ -52,6 +52,20 @@ test('a material written by a page under an old field and value holds the new on
   }
 })
 
+test('a field and its value written again the same under their old names tell no wearer a change', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  for (const [old, , was] of ROWS) {
+    const made = new Material('meshStandard')
+    const told = t.mock.fn()
+    made._listeners.subscribe(told)
+    made[old!] = was
+    const once = told.mock.callCount()
+    assert.ok(once <= 1, `${old} = ${was}: one change at most`)
+    made[old!] = was
+    assert.equal(told.mock.callCount(), once, `${old} = ${was} again: no change`)
+  }
+})
+
 test('a material of a domain under its old name is of the new one, as its twin', (t) => {
   t.mock.method(console, 'warn', () => {})
   const old = oldOf(RENAMED.materialDomain, 'lightPattern')

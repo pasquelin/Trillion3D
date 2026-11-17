@@ -279,9 +279,13 @@ export class Material {
     for (const key of Object.keys(kept)) this.assign(key, kept[key])
     // Every field written from here on is a change the meshes wearing it must see; a number, a flag
     // or a name written as the field holds it is none, and no wearer is told. An object — a colour,
-    // a texture, a graph — is told as ever: its contents may have been written in place.
+    // a texture, a graph — is told as ever: its contents may have been written in place. A field or
+    // a value under its old name is compared under its new one: written the same each tick, it is
+    // no change either.
     return new Proxy(this, {
-      set(target, key, value) {
+      set(target, given, written) {
+        const key = typeof given === 'string' ? renamed('key', given) : given
+        const value = typeof key === 'string' ? renamedValue(key, written) : written
         if (
           (value === null || typeof value !== 'object') &&
           Object.is(Reflect.get(target, key), value) &&
@@ -322,15 +326,14 @@ export class Material {
     if (unread)
       throw new EngineError('INVALID_MATERIAL', unread, { kind: this.kind, parameter: key })
   }
-  /** A page's write (`material.roughness = 0.4`): a field checked as a write by name checks it, with
-   *  its very error (`checkValue`), a map its kind never reads refused, the material unchanged; then
-   *  held. A field or a value named as it was before it was renamed is written under its new name. */
-  private write(field: string, given: unknown) {
-    const key = renamed('key', field)
-    let value = renamedValue(key, given)
+  /** A page's write (`material.roughness = 0.4`), its field and value under their new names: a field
+   *  checked as a write by name checks it, with its very error (`checkValue`), a map its kind never
+   *  reads refused, the material unchanged; then held. */
+  private write(key: string, given: unknown) {
     const kind = fieldKind('Material', key)
-    if (kind !== undefined) value = checkValue('Material', key, kind, value)
-    else if ((DECLARED_MAPS as readonly string[]).includes(key)) this.refuseUnread(key, value)
+    if (kind === undefined && (DECLARED_MAPS as readonly string[]).includes(key))
+      this.refuseUnread(key, given)
+    const value = kind === undefined ? given : checkValue('Material', key, kind, given)
     this.assign(key, value, kind === 'color')
   }
   /** @internal Holds `value` as `key` as a copy holds what its material holds: never checked again
