@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compiledClasses, joiningClasses, objectClassesCompiled } from './classGate.ts'
 import { createMaterialTable } from '../../materials/table/materialTable.ts'
-import { landWhenTold, settledNow } from '../../materials/table/materialTable.fixture.ts'
+import { landWhenTold, layers, settledNow } from '../../materials/table/materialTable.fixture.ts'
 import {
   graphRastersOf,
   NO_RASTERS,
@@ -34,6 +34,30 @@ const setOf = (made: Map<number, ReturnType<typeof pending>>) => ({
     return made.get(key)!
   },
 })
+
+/** A source of one page wearing `surface` about to join a runtime whose records `table` holds over
+ *  `maps`, its classes made by `shadeClasses`: no graph output held, none refused yet. */
+function joiningOf(
+  table: ReturnType<typeof createMaterialTable>,
+  maps: ReturnType<typeof layers>,
+  surface: unknown,
+  shadeClasses: object,
+) {
+  const attributes = {}
+  const pages = [{ material: surface, attributes, transparent: false } as unknown as PageRec]
+  const block = { ...emptyGeometryBlock(), count: 3, hasNormal: true, hasColor: true }
+  const vis = {
+    ...maps,
+    shadeClasses,
+    materialTable: table,
+    rasters: NO_RASTERS,
+    rastersRefused: noRefusals(),
+    geometryBlocks: new Map([[attributes, block]]),
+    writesEmissiveAo: false,
+  }
+  const rt = { vis, gpu: { device: {} }, context: {} } as unknown as WebgpuPagesRuntime
+  return { rt, pages }
+}
 
 test("an object whose class compiles has not entered: it does, with its imprints, once the image's and the imprints' class landed", async () => {
   const image = new Map<number, ReturnType<typeof pending>>(),
@@ -134,37 +158,23 @@ test('an object that joins with the set writing the layer waits for the displace
 test('a source wearing a record a value written in place holds reads its classes once the hold ended, and joins once they compiled', async () => {
   const table = createMaterialTable()
   const told = landWhenTold(table)
-  const layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const maps = layers()
   const plain = surfaceOf(G.basicSurface())
-  table.surface(plain, layers)
-  table.follow(layers)
+  table.surface(plain, maps)
+  table.follow(maps)
   // A cutoff set in place: its rows move into the masked class, which compiles.
   plain.alphaTest = 0.5
   surfaceWritten(plain)
-  table.follow(layers)
+  table.follow(maps)
   // A mesh with vertex colours joins wearing the material: its variant reads the record held.
   const coloured = surfaceVariant(plain, new Map(), {
     ...{ vertexColors: true, flatShading: false, twoSided: false },
   })
-  const attributes = {}
-  const pages = [{ material: coloured, attributes, transparent: false } as unknown as PageRec]
-  const block = { ...emptyGeometryBlock(), count: 3, hasNormal: true, hasColor: true }
   const asked: number[] = []
-  const shadeClasses = {
+  const { rt, pages } = joiningOf(table, maps, coloured, {
     of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
-  }
-  const vis = {
-    ...layers,
-    shadeClasses,
-    materialTable: table,
-    rasters: NO_RASTERS,
-    rastersRefused: noRefusals(),
-  }
-  const rt = {
-    vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
-    ...{ gpu: { device: {} }, context: {} },
-  } as unknown as WebgpuPagesRuntime
+  })
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), false, 'it waits on the hold')
   assert.deepEqual(
@@ -173,7 +183,7 @@ test('a source wearing a record a value written in place holds reads its classes
     'no class read while the hold stands: its rows would read the record worn',
   )
   told.compiled = true
-  table.follow(layers)
+  table.follow(maps)
   // The gate itself: it opens once the hold ended and its classes compiled.
   await gate
   assert.ok(asked.length > 0, 'its classes compiled after the hold')
@@ -184,37 +194,23 @@ test('a source wearing a record a value written in place holds reads its classes
 // stays held for ever (`graphRastersHeld`), and a join waiting on its hold never ended.
 test('a source wearing a graph the device refused is refused its entry, never waiting on its record’s hold', async () => {
   const table = createMaterialTable()
-  const layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const maps = layers()
   const graph = material.graph('surface')
   graph.output('baseColor', graph.constant(1, 0, 0))
   graph.output('opacityMask', graph.frac(graph.componentMask(graph.texCoord(0), 'r')))
   const cut = surfaceOf(G.standardSurface({ graph }))
-  table.surface(cut, layers)
-  table.follow(layers)
+  table.surface(cut, maps)
+  table.follow(maps)
   // Its record held for ever, as a hold waiting on the refused program is.
   Object.assign(table, { holdEnds: () => new Promise<void>(() => {}) })
-  const attributes = {}
-  const pages = [{ material: cut, attributes, transparent: false } as unknown as PageRec]
-  const block = { ...emptyGeometryBlock(), count: 3, hasNormal: true, hasColor: true }
-  const shadeClasses = {
+  const { rt, pages } = joiningOf(table, maps, cut, {
     of: () => ({ prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
-  }
+  })
   // Its program, refused.
   const program = graphRastersOf([cut])
   assert.ok(program.pixelPrograms.length, 'its graph cuts')
-  const vis = {
-    ...layers,
-    shadeClasses,
-    materialTable: table,
-    rasters: NO_RASTERS,
-    rastersRefused: noRefusals(),
-  }
-  refuseRasters(vis.rastersRefused, program)
-  const rt = {
-    vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
-    ...{ gpu: { device: {} }, context: {} },
-  } as unknown as WebgpuPagesRuntime
+  refuseRasters(rt.vis.rastersRefused, program)
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), true, 'it never waits on the hold')
   assert.equal(await gate, GRAPHS_REFUSED, 'refused its entry, by name')
