@@ -8,7 +8,12 @@ import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
-import { programsHeld } from '../../modules/sky/skyLanding.fixture.ts'
+import {
+  programsHeld,
+  skySession,
+  start,
+  untilShown,
+} from '../../modules/sky/skyLanding.fixture.ts'
 import { airRequests, airStateOf } from './airState.ts'
 import { askAtmosphere } from './encodeAtmosphere.ts'
 
@@ -100,16 +105,21 @@ async function rendered({ backend }: Session, count: number) {
 // The work made aside over a new shape replaces the work in place once the variants the image asks
 // of it landed too (`airSwapped`): where it was swapped in on its own programs alone, the images
 // until its haze apart landed drew the plain haze where the work in place gave them the haze apart.
+// The haze apart is asked by the clouds that fade the haze in past the ground, at each image
+// (`requestSkyAir`): a request written by hand is written over by the sky's code at the next.
 test('work made aside over a new shape replaces the air only once the variants the image asks landed too', async () => {
-  const session = litSession()
+  const { served, gate, session } = skySession()
   const { rt, backend } = session
   const { hold, land } = programsHeld(session, /^Trillion3D air haze apart$/)
   try {
     rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-    // What the clouds that fade the haze in apart ask of the air.
-    airRequests(rt).separate = true
     await backend.prepare()
     await draw(backend, 2)
+    // Clouds whose haze starts past the ground: the air is asked its haze apart once they show.
+    start(session, gate, { clouds: { hazeMieStartKm: 2 } })
+    await untilShown(session)
+    await draw(backend, 2)
+    assert.equal(airRequests(rt).separate, true, 'the clouds ask the haze apart')
     const drawn = rt.gpu.atmosphere!
     assert.equal(drawn.variant('hazeSeparate').ready, true, 'the haze apart drawn')
     hold()
@@ -131,6 +141,7 @@ test('work made aside over a new shape replaces the air only once the variants t
   } finally {
     land()
     await session.close()
+    served.restore()
   }
 })
 
