@@ -44,7 +44,7 @@ import {
   pagedShadowViewsLaid,
 } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
-import { chainSwapped, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import { marksWater, type PagedShadowViewMarking } from './pagedShadowFrontLayer.ts'
 import {
   localsPipeline,
@@ -208,7 +208,7 @@ export function throttleOn(
     known.water === water
   )
     return true
-  if (!chainSwapped(device, rt.run.gate, ...throttledPipelines(rt, device, layout, marking)))
+  if (!listSwapped(device, throttledPipelines(rt, device, layout, marking), rt.run.gate))
     return false
   throttleReadyFor.set(layout, { translucent, froxels, water })
   return true

@@ -3,9 +3,7 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { started } from '../../../lighting/deferred/fullscreen.ts'
-import { ProgramSet } from '../../../lighting/deferred/programSet.ts'
+import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -47,35 +45,24 @@ const LABEL = 'Trillion3D reflection probe cache'
 
 /**
  * The probe cache's kernels of the reflections (`wgsl.ts`) for the opaque surface, made once for the device and the format `light` the cache's final maps are
- * stored in, their compile started off the frame as they are made: one set (`programs`) the stage swaps in (`programSwapped`, `./stage.ts`) — the
+ * stored in, their compile started off the frame as they are made: one set (`stages`) the stage swaps in (`ComputeStages.swapped`, `./stage.ts`) — the
  * session's first image waits for it, one after it draws without it, a page's read waits for it, and its landing draws the view again. Until it is
  * ready the rays go their whole length.
  */
 export const probeCacheKernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
   const layout = cacheLayout(device, light)
-  const pipelineLayout = device.createPipelineLayout({
-    bindGroupLayouts: [layout, reflectionLayout(device)],
-  })
-  const module = device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) })
-  const kernel = (entry: string) =>
-    started(
-      preparedComputeStage(
-        device,
-        pipelineLayout,
-        module,
-        entry,
-        { REFLECTION_LAYER: 0 },
-        `${LABEL} ${entry}`,
-      ),
-    )
-  const limits = kernel('cacheLimits'),
-    reads = kernel('cacheReads')
-  const programs = new ProgramSet(LABEL, [limits, reads])
+  const stages = startedComputeStages(
+    device,
+    LABEL,
+    device.createPipelineLayout({ bindGroupLayouts: [layout, reflectionLayout(device)] }),
+    device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) }),
+    ['cacheLimits', 'cacheReads'],
+    { REFLECTION_LAYER: 0 },
+  )
   return {
     layout,
-    programs,
+    stages,
     /** The compiled kernel `entry`: read once the set is `ready`. */
-    pipeline: (entry: 'cacheLimits' | 'cacheReads') =>
-      (entry === 'cacheLimits' ? limits : reads).get()!,
+    pipeline: (entry: 'cacheLimits' | 'cacheReads') => stages.pipelineOf(entry),
   }
 })

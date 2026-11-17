@@ -186,24 +186,25 @@ export function volumePassReady(
   inputs: VolumePassInputs,
   gate: LandingGate,
 ) {
-  let missing =
-    swappedOut(device, programs.sample(!!inputs.hiz), gate) +
-    swappedOut(device, programs.hash(), gate)
+  let wanting =
+    missing(device, gate, programs.sample(!!inputs.hiz).pipeline) +
+    missing(device, gate, programs.hash().pipeline)
   if (inputs.field)
-    missing +=
-      swappedOut(device, programs.trace(), gate) +
-      swappedOut(device, programs.compactReset(), gate) +
-      swappedOut(device, programs.compact(), gate) +
-      swappedOut(device, programs.compactArgs(), gate)
-  return missing === 0
+    wanting +=
+      missing(device, gate, programs.trace().pipeline) +
+      missing(device, gate, programs.compactReset().pipeline) +
+      missing(device, gate, programs.compact().pipeline) +
+      missing(device, gate, programs.compactArgs().pipeline)
+  return wanting === 0
 }
 
-/** 1 where `program`'s pipeline is not compiled, swapped in (`programSwapped`); 0 where it is. */
-const swappedOut = (
+/** 1 where `stage` is not compiled yet, swapped in on `device` (`programSwapped`), its landing told `gate`; 0 where it is or is
+ *  absent: summed, nothing made. */
+export const missing = (
   device: GPUDevice,
-  program: ReturnType<typeof startedComputeProgram>,
   gate: LandingGate,
-) => (programSwapped(device, program.pipeline, gate) ? 0 : 1)
+  stage: Parameters<typeof programSwapped>[1] | undefined,
+) => (!stage || programSwapped(device, stage, gate) ? 0 : 1)
 
 /** The voxels of the volume sampled (the downsampled grid, one thread each). */
 function encodeVolumeSamples(
