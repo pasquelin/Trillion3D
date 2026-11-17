@@ -12,6 +12,7 @@ import { anyDrawn } from '../drawOrder.ts'
 import { holdoutOn, holdoutPassOn } from '../../../frame/prepare/alphaHoldout.ts'
 import type { SeenView } from './webgpuParticles.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { NO_GATE } from '../../../lighting/deferred/compileLedger.ts'
 
 /** True while one of the world's pools moves: the image changes, and is not held. */
 export const particlesMoved = (rt: WebgpuPagesRuntime) => anyMoving(rt.context.particles)
@@ -23,7 +24,7 @@ const seen: SeenView = frameRecord({
   viewProj,
   eye: [0, 0, 0],
   time: 0,
-  gate: { resourcesChanged() {} },
+  gate: NO_GATE,
 })
 
 /** The world's pools on this image, stepped in the image's command buffer ahead of its
