@@ -4,6 +4,7 @@
 import test, { before } from 'node:test'
 import assert from 'node:assert/strict'
 import { RENAMED } from '../../../sdk-core/src/contracts/renamedNames.ts'
+import { oldNames } from '../../../sdk-core/src/contracts/renamedNames.fixture.ts'
 import { headless, type Headless } from './headlessFamily.ts'
 
 let createWorld: Headless['createWorld']
@@ -18,10 +19,10 @@ type Modules = {
 }
 const modulesOf = (world: { modules: unknown }) => world.modules as Modules
 
+const OLD_KEY = oldNames(RENAMED.key)
 /** The old name of `name` in `RENAMED.key`. */
 function oldKey(name: string) {
-  const keys: Readonly<Record<string, string>> = RENAMED.key
-  const old = Object.keys(keys).find((key) => keys[key] === name)
+  const old = OLD_KEY.get(name)
   assert.ok(old, `${name} was renamed`)
   return old
 }
