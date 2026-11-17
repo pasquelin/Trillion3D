@@ -9,7 +9,8 @@ import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
 import { programsHeld } from '../../modules/sky/skyLanding.fixture.ts'
-import { airStateOf } from './airState.ts'
+import { airRequests, airStateOf } from './airState.ts'
+import { untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 /** The labels of the atmosphere's programs: its compute passes, the sky's draw, the haze on the
  *  opaque surfaces. */
@@ -81,6 +82,60 @@ test('a shape of the air the quality settings make after the first image is comp
     await draw(backend, 2)
     assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once it landed')
     assert.notEqual(airStateOf(rt).key, before, 'its shape taken')
+    assert.equal(rt.gpu.atmosphereAside, undefined)
+  } finally {
+    land()
+    await session.close()
+  }
+})
+
+/** `session`'s compute compiles labelled `label` held from `hold` until `land`, the others landing
+ *  as they come. Given before its preparation makes its handle of the device. */
+function computeHeld({ gpu: { device } }: Session, label: string) {
+  let holding = false,
+    land = () => {}
+  const landed = new Promise<void>((resolve) => (land = resolve))
+  device.createComputePipelineAsync = async (descriptor) => {
+    if (holding && untag(descriptor.label) === label) await landed
+    return device.createComputePipeline(descriptor)
+  }
+  return { hold: () => void (holding = true), land }
+}
+
+/** `count` images rendered, not flushed — a flush waits for what is swapped in —, a turn after each. */
+async function rendered({ backend }: Session, count: number) {
+  for (let image = 0; image < count; image++) {
+    backend.render(cameraAt(0.1 + image * 0.01, 5))
+    await turn()
+  }
+}
+
+// The work made aside over a new shape replaces the work in place once the variants the image asks
+// of it landed too (`airSwapped`): where it was swapped in on its own programs alone, the images
+// until its haze apart landed drew the plain haze where the work in place gave them the haze apart.
+test('work made aside over a new shape replaces the air only once the variants the image asks landed too', async () => {
+  const session = litSession()
+  const { rt, backend } = session
+  const { hold, land } = computeHeld(session, 'Trillion3D air haze apart')
+  try {
+    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+    // What the clouds that fade the haze in apart ask of the air.
+    airRequests(rt).separate = true
+    await backend.prepare()
+    await draw(backend, 2)
+    const drawn = rt.gpu.atmosphere!
+    assert.equal(drawn.variant('hazeSeparate').ready, true, 'the haze apart drawn')
+    hold()
+    const context = rt.context as { skyTableFast?: boolean }
+    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
+    settingsWritten(rt.context)
+    await rendered(session, 4)
+    assert.equal(rt.gpu.atmosphereAside?.ready, true, 'the work aside’s own programs landed')
+    assert.equal(rt.gpu.atmosphere, drawn, 'the work in place draws on while its haze apart compiles')
+    land()
+    await draw(backend, 2)
+    assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once it landed')
+    assert.equal(rt.gpu.atmosphere?.variant('hazeSeparate').ready, true, 'its haze apart with it')
     assert.equal(rt.gpu.atmosphereAside, undefined)
   } finally {
     land()
