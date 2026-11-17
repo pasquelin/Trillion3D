@@ -1,5 +1,5 @@
 // The classic field shadow's two stages, asked at each image once they are made, are found with
-// nothing allocated (`stagesOf`): they are asked of the device apart, once (`askStages`), whose
+// nothing allocated (`stagesOf`): they are started on the device apart, once (`startStages`), whose
 // closures that tell a refusal read the runtime — where they sat in the image's call, which put the
 // runtime in a context made at every image, 40 bytes. Measured as the optimiser compiles it, escape
 // analysis off, on a process of its own (`heapGrowth.fixture.ts`, imported first): an object made an
@@ -12,15 +12,14 @@ import { stagesOf } from './fieldShadow.ts'
 import type { FieldKit } from './fieldShadowKit.ts'
 
 test('an image that asks for the field shadow’s stages once they are made allocates nothing', () => {
-  const pipeline = {} as GPUComputePipeline
-  const stage = { get: () => pipeline }
+  const stage = { ready: true }
   const kit = { trace: stage, upsample: stage } as unknown as FieldKit
   const device = {} as GPUDevice
-  const rt = {} as WebgpuPagesRuntime
-  assert.equal(stagesOf(kit, device, rt), pipeline, 'both stages compiled')
+  const rt = { run: { gate: { resourcesChanged() {} } } } as unknown as WebgpuPagesRuntime
+  assert.equal(stagesOf(kit, device, rt), true, 'both stages compiled')
   let other = 0
   const bytes = grown(() => {
-    if (stagesOf(kit, device, rt) !== pipeline) other++
+    if (!stagesOf(kit, device, rt)) other++
   }, [stagesOf])
   assert.equal(other, 0, 'the stages at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
