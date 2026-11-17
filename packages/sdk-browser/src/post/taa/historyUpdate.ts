@@ -147,12 +147,15 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   /** The frame the resolve brings down where a view is stored apart: the view's target in place of
    *  the colour, rewritten at each image. */
   const shown = {} as HistoryFrame
+  /** The update's chain then its resolve's (`stages`), held: rewritten in place at each ask, nothing allocated. */
+  const chain: UpdateChain = [undefined, undefined, undefined]
   return {
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
-     *  As `encode`, drops the layers `inputs` carries while their program is not compiled. */
+     *  As `encode`, drops the layers `inputs` carries while their program is not compiled. One list
+     *  held, rewritten at each ask: read before the next. */
     stages: (inputs: TaaInputs, half: boolean, execution: TaaExecution, viewed = false) =>
-      updateStages(parts, inputs, half, execution, viewed),
+      updateStages(chain, parts, inputs, half, execution, viewed),
     /** Asks the programs a history of the display's size (`half`) or a larger one runs. */
     ask: (half: boolean) => resolves.ask(half),
     /** Makes the groups again: they name the analysis's targets. */
@@ -191,17 +194,25 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   }
 }
 
+/** The update's chain then its resolve's, a slot each, empty ones `undefined` (`listSwapped` skips them). */
+type UpdateChain = (Update['stage'] | undefined)[]
+
 /** The programs the update of `inputs` runs, then its resolve where the history is larger than the
- *  display (`createHistoryUpdate`'s `stages`). */
+ *  display (`createHistoryUpdate`'s `stages`), written into `chain`. */
 function updateStages(
+  chain: UpdateChain,
   parts: HistoryUpdateParts,
   inputs: TaaInputs,
   half: boolean,
   execution: TaaExecution,
   viewed: boolean,
-) {
+): readonly (Update['stage'] | undefined)[] {
   const { update, upscaled } = chooseUpdate(parts, inputs, half, execution, viewed)
-  return upscaled ? [update.stage, ...parts.resolve.stages(!!inputs.filter, half)] : [update.stage]
+  chain[0] = update.stage
+  const resolved = upscaled ? parts.resolve.stages(!!inputs.filter, half) : undefined
+  chain[1] = resolved?.[0]
+  chain[2] = resolved?.[1]
+  return chain
 }
 
 /** The update's groups held for the identity `inputs` name on `layout` (`held`, by its slot):

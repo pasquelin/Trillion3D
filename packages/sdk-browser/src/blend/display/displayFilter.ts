@@ -4,7 +4,7 @@ import { TONE_CHAIN_WGSL } from '../../lighting/toneBakeWgsl.ts'
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { programOf } from './displayFilterProgram.ts'
-import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import { listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -180,9 +180,9 @@ function displayApply(
   ) => {
     // The tint then the added value are one composition: none is drawn, and no share written,
     // while one of the pair compiles (`prepareDisplayProgram`, asked once layers are reached),
-    // swapped in, no frame held (`chainSwapped`).
+    // swapped in, no frame held (`listSwapped`, over the pair held: nothing allocated).
     const pipelines = presentation ? present : draw
-    if (!chainSwapped(device, gate, ...pipelines)) return false
+    if (!listSwapped(device, pipelines, gate)) return false
     // Compared as stored, a 32-bit float: a ratio that holds is not written again.
     if (share[0] !== Math.fround(x) || share[1] !== Math.fround(y)) {
       ;[share[0], share[1]] = [x, y]

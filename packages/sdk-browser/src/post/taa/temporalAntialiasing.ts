@@ -15,7 +15,7 @@ import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
-import { chainCompiled, chainPending, chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled, chainPending, listSwapped } from '../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
@@ -196,8 +196,8 @@ const layersOf = ({ filterHistory, resolve }: Targets) => ({
 })
 
 /** The pass's `ready`: whether every program of its chain is compiled, each missing one swapped in
- *  (`chainSwapped`: no frame held, its landing told `gate`), as `execution` runs it by default; a
- *  diagnostic view's (`viewed`) never waited for. */
+ *  (`listSwapped`: no frame held, its landing told `gate`), as `execution` runs it by default; a
+ *  diagnostic view's (`viewed`) never waited for. The update's chain is a list it holds: no spread. */
 function createChainReady(
   device: GPUDevice,
   { analysis, update }: Pick<Targets, 'analysis' | 'update'>,
@@ -211,13 +211,17 @@ function createChainReady(
     half: boolean,
     run: TaaExecution = execution,
     viewed = false,
-  ) =>
-    chainSwapped(
+  ) => {
+    // Both asked, whatever the first answers: they compile together. The analysis first, as the update's choice drops the
+    // layers whose program is not compiled (`inputs.filter`).
+    const analysed = listSwapped(
       device,
+      analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
       gate,
-      ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
-      ...update.stages(inputs, half, run, viewed),
     )
+    const updated = listSwapped(device, update.stages(inputs, half, run, viewed), gate)
+    return analysed && updated
+  }
 }
 
 /** The pass's `swapTo`: how the programs an image of an analysis asks of the history made stand,
