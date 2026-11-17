@@ -50,8 +50,8 @@ export const FIELD_SKY_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** Whether the dynamic sky light is occluded by the distance fields, where it casts shadows and
      *  no view probes light the pixels; true by default. @defaultValue true */
     fieldSkyOcclusion: flag('fieldSkyOcclusion', true),
-    /** The method, 0 off, 1 the world field alone, 2 the meshes' own fields too; 2 by
-     *  default. Takes a whole number from 0 to 2. @defaultValue 2 */
+    /** The method, 0 off, 1 the world field alone, 2 the meshes' own fields too; 2 by default.
+     *  Takes a whole number from 0 to 2. @defaultValue 2 */
     fieldSkyOcclusionQuality: integer('fieldSkyOcclusionQuality', 2, [0, 2]),
     /** Whether the meshes' own fields are traced for the first stretch of each cone, at quality 2;
      *  true by default. @defaultValue true */

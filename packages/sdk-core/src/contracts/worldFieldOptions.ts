@@ -163,8 +163,7 @@ export const WORLD_FIELD_RULES = /* @__PURE__ */ (() =>
     /** Whether the regions of the placements that wanted a mip their mesh then took are composited
      *  again; true by default. @defaultValue true */
     worldFieldRecacheOnStreaming: flagSetting('worldFieldRecacheOnStreaming', true),
-    /** Whether every update of the world field is whole; false by default. @defaultValue
-     *  false */
+    /** Whether every update of the world field is whole; false by default. @defaultValue false */
     worldFieldForceRecacheOnStreaming: flagSetting('worldFieldForceRecacheOnStreaming', false),
     /** Whether the image shows, over its upper right, the pages of the global field: the most the
      *  atlas holds, those allocated and free, those of the clipmaps combined, the ones among them
@@ -187,8 +186,8 @@ export const WORLD_FIELD_RULES = /* @__PURE__ */ (() =>
     worldFieldTraceResolution: countSetting('worldFieldTraceResolution', 252, 1),
     /** The half-extent in centimetres of the first clipmap while rays are marched through the field
      *  (2500 by default); each next clipmap is twice the one before, the field taking it and that
-     *  factor in place of worldFieldViewDistance and worldFieldClipmapExponent.
-     *  Takes a finite number above 0. @defaultValue 2500 */
+     *  factor in place of worldFieldViewDistance and worldFieldClipmapExponent. Takes a finite
+     *  number above 0. @defaultValue 2500 */
     worldFieldTraceClipmapExtent: positiveSetting('worldFieldTraceClipmapExtent', 2500),
     /** The distance in centimetres the scene is kept to while rays are marched through the field
      *  (80000 by default). Takes a finite number above 0. @defaultValue 80000 */
@@ -252,8 +251,8 @@ export const WORLD_FIELD_RULES = /* @__PURE__ */ (() =>
     meshFieldReverseAllocation: flagSetting('meshFieldReverseAllocation', false),
     /** Whether a mesh made at run time, which no compiler gave a distance field, gets one built on
      *  the page's GPU, by the compiler's own program, where a pass traces the scene
-     *  (viewProbeSceneTraces on): the rays marched through the field meet it once its build ends,
-     *  a chunk an image within the share of the frame the render scale leaves free. @defaultValue
+     *  (viewProbeSceneTraces on): the rays marched through the field meet it once its build ends, a
+     *  chunk an image within the share of the frame the render scale leaves free. @defaultValue
      *  true */
     runtimeMeshFields: flagSetting('runtimeMeshFields', true),
   }))()

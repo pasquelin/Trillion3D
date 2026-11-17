@@ -55,7 +55,8 @@ export const TRACED_TRANSLUCENCY_RULES = /* @__PURE__ */ rulesOf({
   tracedTranslucencyAsOpaque: flag('tracedTranslucencyAsOpaque', false),
   /** Whether the traced translucency bends its rays through refractive surfaces:
    *  'translucentRefractionTrace' (the default) follows that switch, 'off' and 'on' decide for it.
-   *  Takes one of 'translucentRefractionTrace', 'off', 'on'. @defaultValue "translucentRefractionTrace" */
+   *  Takes one of 'translucentRefractionTrace', 'off', 'on'. @defaultValue
+   *  "translucentRefractionTrace" */
   rayTracedTranslucencyRefraction: choice(
     'rayTracedTranslucencyRefraction',
     'translucentRefractionTrace',

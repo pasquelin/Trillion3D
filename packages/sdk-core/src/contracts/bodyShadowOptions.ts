@@ -41,21 +41,21 @@ export const BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** Whether the lights' body shadows are cast (true, the default), by the objects that set
      *  castCapsuleDirectShadow. @defaultValue true */
     bodyDirectShadows: flag('bodyDirectShadows', true),
-    /** Whether the body shadows of the sky and the indirect light are cast (true, the default),
-     *  by the objects that set castCapsuleIndirectShadow. @defaultValue true */
+    /** Whether the body shadows of the sky and the indirect light are cast (true, the default), by
+     *  the objects that set castCapsuleIndirectShadow. @defaultValue true */
     bodyIndirectShadows: flag('bodyIndirectShadows', true),
-    /** Whether the body shadows are computed at the image's resolution (true) instead of half of
-     *  it each way (false, the default): sharper, and four times the pixels. @defaultValue false */
+    /** Whether the body shadows are computed at the image's resolution (true) instead of half of it
+     *  each way (false, the default): sharper, and four times the pixels. @defaultValue false */
     bodyShadowsFullResolution: flag('bodyShadowsFullResolution', false),
     /** How far from a capsule, in metres, a light's body shadow reaches (4 by default). Takes a
      *  finite number above 0. @defaultValue 4 */
     bodyMaxDirectOcclusionDistance: positive('bodyMaxDirectOcclusionDistance', 4),
-    /** How far from a capsule, in metres, the indirect body shadow reaches (2 by default). Takes
-     *  a finite number above 0. @defaultValue 2 */
+    /** How far from a capsule, in metres, the indirect body shadow reaches (2 by default). Takes a
+     *  finite number above 0. @defaultValue 2 */
     bodyMaxIndirectOcclusionDistance: positive('bodyMaxIndirectOcclusionDistance', 2),
-    /** The angle from straight up, in radians (π/3 by default), at which the indirect body
-     *  shadow starts to fade out, so an object does not shadow itself under a light that comes from
-     *  above. Takes a number from 0 to 3.141592653589793. @defaultValue 1.0471975511965976 */
+    /** The angle from straight up, in radians (π/3 by default), at which the indirect body shadow
+     *  starts to fade out, so an object does not shadow itself under a light that comes from above.
+     *  Takes a number from 0 to 3.141592653589793. @defaultValue 1.0471975511965976 */
     bodyShadowFadeAngleFromVertical: number('bodyShadowFadeAngleFromVertical', 60 * DEG2RAD, [
       0,
       Math.PI,
@@ -68,9 +68,9 @@ export const BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
      *  comes from the sky's unoccluded direction. Takes a finite number of at least 0.
      *  @defaultValue 0.6 */
     bodySkyAngleScale: nonNegative('bodySkyAngleScale', 0.6),
-    /** The least angle, in degrees (15 by default), of the indirect body shadow where its
-     *  direction comes from the sky's unoccluded direction. Takes a finite number above 0.
-     *  @defaultValue 15 */
+    /** The least angle, in degrees (15 by default), of the indirect body shadow where its direction
+     *  comes from the sky's unoccluded direction. Takes a finite number above 0. @defaultValue
+     *  15 */
     bodyMinSkyAngle: positive('bodyMinSkyAngle', 15),
     /** How much of the indirect body shadow the surface of an object that casts it keeps (0.8 by
      *  default, from 0 to 1): below 1, an object shadows its own surface less than the rest of the
@@ -113,8 +113,8 @@ export const OBJECT_BODY_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
      *  (`bodyIndirectShadows`); `false` by default. @defaultValue false */
     castCapsuleIndirectShadow: flag('castCapsuleIndirectShadow', false),
-    /** The share of the indirect light that stays under the object's indirect body shadow, from
-     *  0 to 1; 0.1 by default. Takes a number from 0 to 1. @defaultValue 0.1 */
+    /** The share of the indirect light that stays under the object's indirect body shadow, from 0
+     *  to 1; 0.1 by default. Takes a number from 0 to 1. @defaultValue 0.1 */
     capsuleIndirectShadowMinVisibility: number('capsuleIndirectShadowMinVisibility', 0.1, [0, 1]),
   }))()
 

@@ -87,11 +87,12 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
      *  fitted to the view whose indirect light see-through surfaces (blend, water, transmission)
      *  read with one fetch. true by default. @defaultValue true */
     translucentBounce: flag('translucentBounce', true),
-    /** Whether each cell marches the world field before it reads the probe cache; true
-     *  by default. @defaultValue true */
+    /** Whether each cell marches the world field before it reads the probe cache; true by default.
+     *  @defaultValue true */
     translucentBounceTraceFromVolume: flag('translucentBounceTraceFromVolume', true),
     /** Whether the cones of the cells are cast through the scene's triangles (where the scene has
-     *  acceleration structures, once the program is compiled) instead of marched through the world field; true by default. @defaultValue true */
+     *  acceleration structures, once the program is compiled) instead of marched through the world
+     *  field; true by default. @defaultValue true */
     translucentBounceHardwareRayTracing: gatedFlag(
       'translucentBounceHardwareRayTracing',
       true,
@@ -100,8 +101,8 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     /** Whether the cells read a probe cache for the light the march leaves; true by default.
      *  @defaultValue true */
     translucentBounceProbeCache: flag('translucentBounceProbeCache', true),
-    /** Whether the volume reads the world's probe cache (the view probes' cache) instead of
-     *  one of its own; false by default. @defaultValue false */
+    /** Whether the volume reads the world's probe cache (the view probes' cache) instead of one of
+     *  its own; false by default. @defaultValue false */
     translucentBounceShareProbeCacheWithOpaque: flag(
       'translucentBounceShareProbeCacheWithOpaque',
       false,
@@ -109,8 +110,7 @@ export const TRANSLUCENT_BOUNCE_RULES = /* @__PURE__ */ (() =>
     /** Cascades, a whole number from 0; 3 by default. Takes a whole number of at least 0.
      *  @defaultValue 3 */
     translucentBounceProbeCacheClipmapBias: count('translucentBounceProbeCacheClipmapBias', 3, 0),
-    /** Metres, above 0; 25 by default. Takes a finite number
-     *  above 0. @defaultValue 25 */
+    /** Metres, above 0; 25 by default. Takes a finite number above 0. @defaultValue 25 */
     translucentBounceProbeCacheClipmapWorldExtent: positive(
       'translucentBounceProbeCacheClipmapWorldExtent',
       25,

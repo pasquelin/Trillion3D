@@ -28,8 +28,8 @@ export const LIGHT_PATTERN_RULES = /* @__PURE__ */ (() =>
       'lightPatternFadeDistance',
       LIGHT_PATTERN_DEFAULTS.fadeDistance,
     ),
-    /** The brightness of the light where its light pattern is faded out; 0.5. Takes a finite
-     *  number of at least 0. @defaultValue 0.5 */
+    /** The brightness of the light where its light pattern is faded out; 0.5. Takes a finite number
+     *  of at least 0. @defaultValue 0.5 */
     lightPatternDisabledBrightness: nonNegativeSetting(
       'lightPatternDisabledBrightness',
       LIGHT_PATTERN_DEFAULTS.disabledBrightness,

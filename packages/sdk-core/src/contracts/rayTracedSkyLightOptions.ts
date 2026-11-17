@@ -112,8 +112,8 @@ export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  the default). @defaultValue true */
     rayTracedSkyLightHairVoxel: flag('rayTracedSkyLightHairVoxel', true),
     /** The hair count the strands' voxels must hold along a sky ray before the ray counts as
-     *  blocked (1 by default, from 0; at 0 the strands never block a ray). Takes
-     *  a finite number of at least 0. @defaultValue 1 */
+     *  blocked (1 by default, from 0; at 0 the strands never block a ray). Takes a finite number of
+     *  at least 0. @defaultValue 1 */
     rayTracedSkyLightHairOcclusionThreshold: nonNegative(
       'rayTracedSkyLightHairOcclusionThreshold',
       1,

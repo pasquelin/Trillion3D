@@ -146,9 +146,10 @@ export const WORLD_STREAMING_RULES = /* @__PURE__ */ (() =>
      *  stand-ins of level n (the finer levels and the objects wished nowhere). Takes a whole number
      *  from -1 to 255. @defaultValue -1 */
     hlodForcedLevel: integer('hlodForcedLevel', -1, [-1, 255]),
-    /** Whether the camera is a streaming source: true, the cells within each grid's range of the view load; false, the cells stream
-     *  around the page's own sources alone (world.partition(), addSource) — none at all while it
-     *  adds none —, and so do a terrain's components. @defaultValue true */
+    /** Whether the camera is a streaming source: true, the cells within each grid's range of the
+     *  view load; false, the cells stream around the page's own sources alone (world.partition(),
+     *  addSource) — none at all while it adds none —, and so do a terrain's components.
+     *  @defaultValue true */
     worldStreamingCameraSource: flag('worldStreamingCameraSource', true),
     /** Whether a switch that draws an HLOD actor whose layer asks a warm-up (every builder but
      *  instanced) waits on it: its geometry, and its textures at the size it covers on screen,
@@ -269,9 +270,10 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
      *  stand-ins of level n (the finer levels and the objects wished nowhere). Takes a whole number
      *  from -1 to 255. @defaultValue -1 */
     forcedLevel: WORLD_STREAMING_RULES.hlodForcedLevel,
-    /** Whether the camera is a streaming source: true, the cells within each grid's range of the view load; false, the cells stream
-     *  around the page's own sources alone (world.partition(), addSource) — none at all while it
-     *  adds none —, and so do a terrain's components. @defaultValue true */
+    /** Whether the camera is a streaming source: true, the cells within each grid's range of the
+     *  view load; false, the cells stream around the page's own sources alone (world.partition(),
+     *  addSource) — none at all while it adds none —, and so do a terrain's components.
+     *  @defaultValue true */
     cameraSource: WORLD_STREAMING_RULES.worldStreamingCameraSource,
   }) as const)()
 /** How the view streams a partitioned scene's cells, every setting named. */

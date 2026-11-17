@@ -127,22 +127,22 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     skyDistanceThreshold: number('skyDistanceThreshold', 150000, ANY),
     /** Whether a captured scene keeps only the light its surfaces emit. @defaultValue false */
     captureEmissiveOnly: flag('captureEmissiveOnly', false),
-    /** Distance the field-sky occlusion of the sky light looks for occluders over.
-     *  @defaultValue 1000 */
+    /** Distance the field-sky occlusion of the sky light looks for occluders over. @defaultValue
+     *  1000 */
     occlusionMaxDistance: number('occlusionMaxDistance', 1000, ANY),
     /** Contrast of the field-sky occlusion, from 0. @defaultValue 0 */
     contrast: number('contrast', 0, ANY),
-    /** Exponent on the field-sky occlusion: above 1 darkens the occluded parts more.
-     *  @defaultValue 1 */
+    /** Exponent on the field-sky occlusion: above 1 darkens the occluded parts more. @defaultValue
+     *  1 */
     occlusionExponent: number('occlusionExponent', 1, ANY),
-    /** Least light the field-sky occlusion leaves, used from 0 to 1 (a value outside is
-     *  clamped to it). @defaultValue 0 */
+    /** Least light the field-sky occlusion leaves, used from 0 to 1 (a value outside is clamped to
+     *  it). @defaultValue 0 */
     minOcclusion: number('minOcclusion', 0, ANY),
     /** Colour the occluded parts of the sky light take. Takes an array of 3 finite numbers, each of
      *  at least 0. @defaultValue [0, 0, 0] */
     occlusionTint: colour('occlusionTint', [0, 0, 0]),
-    /** How the field-sky occlusion meets the material's own: 'minimum' keeps the darker,
-     *  'multiply' multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue "minimum" */
+    /** How the field-sky occlusion meets the material's own: 'minimum' keeps the darker, 'multiply'
+     *  multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue "minimum" */
     occlusionCombineMode: choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
     /** Whether the clouds occlude the sky within the air: a map, seen from above, that fades the
      *  multiple scattering of the air's first light out under the clouds. @defaultValue false */

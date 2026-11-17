@@ -147,9 +147,9 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** A scale on the radius, from 0.1 to 15. Takes a number from 0.1 to 15. @defaultValue 1 */
     ambientOcclusionRadiusFactor: number('ambientOcclusionRadiusFactor', 1, [0.1, 15]),
     /** Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes
-     *  and the view probes), occluding their light: it applies only when the view probes' own
-     *  near occlusion (viewProbeNearOcclusion) is off; false by default, the probes'
-     *  occlusion alone is used. @defaultValue false */
+     *  and the view probes), occluding their light: it applies only when the view probes' own near
+     *  occlusion (viewProbeNearOcclusion) is off; false by default, the probes' occlusion alone is
+     *  used. @defaultValue false */
     ambientOcclusionWithViewProbes: flag('ambientOcclusionWithViewProbes', false),
     /** How the disc search is made, from 0 to 3: 0 the pixel passes of the quality's resolutions
      *  (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the

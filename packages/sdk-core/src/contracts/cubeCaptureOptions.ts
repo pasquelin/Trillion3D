@@ -29,9 +29,9 @@ import { floorPow2 } from '../../../math/src/scalar/integers.ts'
  */
 export const CUBE_CAPTURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the cube captures of the scene light the surfaces (true, the default): each
-     *  captures the scene from its place into a cube, read by the rough reflections that neither
-     *  the screen nor the scene answer, under the sky light. @defaultValue true */
+    /** Whether the cube captures of the scene light the surfaces (true, the default): each captures
+     *  the scene from its place into a cube, read by the rough reflections that neither the screen
+     *  nor the scene answer, under the sky light. @defaultValue true */
     cubeCaptures: flag('cubeCaptures', true),
     /** The side in texels of every capture's cube, 128 by default, from 16 to 1024; the power of
      *  two at or below it is taken. Takes a whole number from 16 to 1024. @defaultValue 128 */
@@ -49,9 +49,9 @@ export const CUBE_CAPTURE_RULES = /* @__PURE__ */ (() =>
      *  take their diffuse light from the captures where they reach, in place of the sky light's
      *  (false, the default). @defaultValue false */
     cubeCaptureDiffuse: flag('cubeCaptureDiffuse', false),
-    /** With cubeCaptureDiffuse, whether the diffuse light is the exhaustive convolution of
-     *  the cube (true, the default) or is evaluated from nine harmonics summed from the cube.
-     *  @defaultValue true */
+    /** With cubeCaptureDiffuse, whether the diffuse light is the exhaustive convolution of the cube
+     *  (true, the default) or is evaluated from nine harmonics summed from the cube. @defaultValue
+     *  true */
     cubeCaptureDiffuseReference: flag('cubeCaptureDiffuseReference', true),
   }))()
 
