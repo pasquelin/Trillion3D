@@ -14,9 +14,10 @@ import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
  * the global field takes (`globalReadWgsl.ts`). A frame calls `update` on its encoder before any
  * pass that reads the field, and `submitted` once the encoder is submitted. While the field is off,
  * or the scene has no placement with a field, the bindings answer as a scene with no distance
- * field does. While the global field's passes compile — started ahead, no frame waiting for them
- * (`startDistanceFieldPrograms`) —, an image is drawn without the field, and their landing draws
- * the view again (`followLanding`, `programLanded`): a view that came to rest meanwhile kept an
+ * field does. While the global field's passes compile — started ahead and swapped in as one set
+ * (`startDistanceFieldPrograms`, `GlobalPipelines.swapped`): the session's first image waits for
+ * them, no frame after it —, an image is drawn without the field, and their landing draws the view
+ * again, once (`programLanded`): a view that came to rest meanwhile kept an
  * image the field never reached, its indirect light and its marched reflections missing till the
  * camera moved. Meanwhile the meshes cut at run time have their fields' builds asked
  * (`MeshFieldScene.ask`), which run beside the compile, where they began once the passes landed —
