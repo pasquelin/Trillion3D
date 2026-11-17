@@ -168,7 +168,9 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
  * image binds, is started by each frame entry, no frame held, and by prepare once every program the
  * first image binds landed (`startProgramsAhead`). After the first image the classes writing the
- * emission layer are swapped in (`compiledOrSwapped`), and after prepare the programs an effect pass
+ * emission layer are swapped in (`compiledOrSwapped`), and so are the particles' routed, holdout and
+ * picture programs, the local exposure's, the tone table's baking and the fused velocity — known
+ * ahead here, the image drawn without them until they land (`askedWhileLoading`) —, and after prepare the programs an effect pass
  * needs are started, not asked: the image is drawn without them until they landed, then with them,
  * never held. Every ask is keyed by the options and what the
  * scene holds, never by what is in view: prepare asks them the same way before the first frame, and
