@@ -29,6 +29,7 @@ import { hairWanted } from '../../modules/hair/wanted.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { NOTHING } from '../io/captureSlot.ts'
 import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
@@ -454,15 +455,11 @@ function refusedFor(rt: WebgpuPagesRuntime, { forGood, together }: Verdict, erro
   if (together.length) rt.diag.diagnosticFailure('material-graph-rebuild-refused-together', error)
 }
 
-/** What the retry's timer calls where the wait's end was collected (`RetryRow.refused`): nothing —
- *  the wait was ended by a close or a lost device, whose listeners alone held it. */
-const NOTHING = () => {}
-
 /** A round refused for a cause that may pass — a pipeline the device failed to make, memory short
  *  —, nothing marked: said at the first refusal of a row, then waited out by the engine's one retry
  *  (`RetryRow`), longer at each refusal in a row. A close or a lost device ends the wait at once.
  *  The wait's end is held by its listeners alone, the timer's weakly: once a close ended it, the
- *  timer keeps nothing of the session (`NOTHING`). */
+ *  timer keeps nothing of the session: where the wait's end was collected, it calls `NOTHING`. */
 function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error: unknown) {
   const lost = lostSignal(device)
   return new Promise<void>((resolve) => {
