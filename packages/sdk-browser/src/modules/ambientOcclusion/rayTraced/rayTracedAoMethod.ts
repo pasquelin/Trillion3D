@@ -17,7 +17,7 @@ import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { releaseOcclusionDenoise } from '../../../lighting/denoise/shadowDenoiseFrame.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -59,7 +59,7 @@ export const rayTracedAoKit = oncePerDevice((device: GPUDevice) => {
     entries: sceneMaskedLayoutEntries(RAY_TRACED_AO_SCENE.first),
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
-  /** The stage of each set of graph masks the rays cut by, started once: no frame waits for a candidate, the one the image binds is asked by `get`. */
+  /** The stage of each set of graph masks the rays cut by, started once, swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image. */
   const stageOf = sceneMaskStageOf(
     device,
     () => [layout, reflectionLayout(device), scene],
@@ -102,17 +102,21 @@ export function rayTracedAoStage(rt: WebgpuPagesRuntime): RayTracedAoStage | und
   const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   if (!device || !rays) return undefined
   const kit = rayTracedAoKit(device)
-  const pipeline = rays.sceneTrace.maskHold
-    .use('ray traced ambient occlusion', '', kit.stageOf, isReady, isPending)
-    ?.kernel.get()
-  return pipeline && { rays, pipeline }
+  const stage = rays.sceneTrace.maskHold.use(
+    'ray traced ambient occlusion',
+    '',
+    kit.stageOf,
+    isSwapped,
+    isPending,
+  )?.kernel
+  return stage?.ready ? { rays, pipeline: stage.pipelineOf(RAY_TRACED_AO_ENTRY) } : undefined
 }
 
 /** The pixel's radius in the world, per metre of depth under a perspective (the pixel's own under an orthographic projection): half a pixel's size, the projection's reciprocal scale over the width. */
 const pixelRadius = (projectionX: number, width: number) => 1 / (projectionX * width)
 
 /**
- * THE RAY-TRACED METHOD OF THE OCCLUSION (`ready` at once: the stage is asked by `rayTracedAoStage`, off the frame): one compute pass of the kernel (`rayTracedAoWgsl.ts`) over the drawn
+ * THE RAY-TRACED METHOD OF THE OCCLUSION (`ready` at once: the stage is swapped in by `rayTracedAoStage`, no frame held): one compute pass of the kernel (`rayTracedAoWgsl.ts`) over the drawn
  * image, into the view's one texture, which the lighting reads as it reads the search's. `needed.traced` is the stage the image casts through.
  */
 export function rayTracedMethod(options: RayTracedAmbientOcclusionSettings): AoMethod {

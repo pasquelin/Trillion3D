@@ -24,7 +24,7 @@ import { groupFor, type GroupCache } from '../../../gpu/bind/cachedGroup.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import { reflectionGroup, reflectionLightView } from '../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -75,7 +75,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     usage: GPUTextureUsage.STORAGE_BINDING,
   })
   const words = new ArrayBuffer(PARAM_WORDS * 4)
-  /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. No frame waits for a candidate: the one the image binds is asked by `get`. */
+  /** The stage of each set of graph masks the rays cut by (the programs `maskHold.use` returns), started once: two sessions of a device with different sets each find their own, none is started again at every call. Swapped in as the hold asks (`isSwapped`): no frame waits for it after the session's first image. */
   const stageOf = sceneMaskStageOf(
     device,
     () => [layout, reflectionLayout(device), scene],
@@ -175,11 +175,17 @@ export function runRayTracedShadow(
   const surfaces = rt.gpu.surfaces
   if (!device || !hiz || !lightView || !lightBuffer || !rt.gpu.reflection || !surfaces) return false
   const kit = kitOf(device)
-  // The stage over the graph programs the scene trace holds: until the one over a graph that joined is compiled, the held set keeps casting the rays (`sceneMaskHold.ts`). A compile the device refuses is said by the frame's entry (`takeRefusals`).
-  const pipeline = rays.sceneTrace.maskHold
-    .use('ray traced shadow', '', kit.stageOf, isReady, isPending)
-    ?.kernel.get()
-  if (!pipeline) return false
+  // The stage over the graph programs the scene trace holds: until the one over a graph that joined is compiled, the held set keeps casting the rays (`sceneMaskHold.ts`); one
+  // compiling is swapped in (`isSwapped`), the image drawn without the rays, no frame held. A compile the device refuses is said by the frame's entry (`takeRefusals`).
+  const stage = rays.sceneTrace.maskHold.use(
+    'ray traced shadow',
+    '',
+    kit.stageOf,
+    isSwapped,
+    isPending,
+  )?.kernel
+  if (!stage?.ready) return false
+  const pipeline = stage.pipelineOf(RAY_TRACED_ENTRY)
   // Stamped only once the pipeline exists: a view that never got one has nothing to let go.
   tracedAt.set(viewKey(rt.gpu), rt.run.frame)
   writeRunWords(kit, rt, settings, job)
