@@ -127,6 +127,11 @@ export function createSkyLightCapture(
     /** Whether the next image steps a cube the barrier `barrier` draws for (`awaitedOf`): a
      *  barrier's answer, its first noting what it waits for (`cubesAwaited`). */
     awaited: (barrier: number) => awaitedOf(held, barrier),
+    /** The real-time capture's slices: the moves counted and the count each cube was begun at.
+     *  @internal Read by captureParked.test.ts. */
+    get schedule(): Readonly<CaptureState> {
+      return held.state
+    },
     /** Makes the program the light of `part` reads the backdrop's picture with
      *  (`prepareBackdropOf`). */
     prepareBackdrop: (part: SkyLightInputs['part']) => prepareBackdropOf(parts, part),
