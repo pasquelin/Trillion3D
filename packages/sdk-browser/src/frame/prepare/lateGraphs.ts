@@ -313,9 +313,15 @@ function refusedFor(
   )
 }
 
+/** What the retry's timer calls where the wait's end was collected (`RetryRow.refused`): nothing —
+ *  the wait was ended by a close or a lost device, whose listeners alone held it. */
+const NOTHING = () => {}
+
 /** A round refused for a cause that may pass — a pipeline the device failed to make, memory short
  *  —, nothing marked: said at the first refusal of a row, then waited out by the engine's one retry
- *  (`RetryRow`), longer at each refusal in a row. A close or a lost device ends the wait at once. */
+ *  (`RetryRow`), longer at each refusal in a row. A close or a lost device ends the wait at once.
+ *  The wait's end is held by its listeners alone, the timer's weakly: once a close ended it, the
+ *  timer keeps nothing of the session (`NOTHING`). */
 function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error: unknown) {
   const lost = lostSignal(device)
   return new Promise<void>((resolve) => {
@@ -326,7 +332,8 @@ function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error
     }
     rt.signal.addEventListener('abort', over)
     lost.addEventListener('abort', over)
-    if (row.refused(over, over)) rt.diag.diagnosticFailure('material-graph-rebuild-retried', error)
+    if (row.refused(over, NOTHING))
+      rt.diag.diagnosticFailure('material-graph-rebuild-retried', error)
   })
 }
 

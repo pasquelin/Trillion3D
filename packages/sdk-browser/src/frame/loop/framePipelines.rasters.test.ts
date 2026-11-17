@@ -38,6 +38,7 @@ import type { MaterialGraph } from '../../../../sdk-core/src/world/material/inde
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 import { fakeClock } from '../../lighting/deferred/fullscreen.fixture.ts'
 import { MAX_RETRY_MS, RETRY_MS } from '../../gpu/core/backoff.ts'
+import { RetryRow } from '../../lighting/deferred/fullscreen.ts'
 import { settledNow } from '../../materials/table/materialTable.fixture.ts'
 
 /** A surface graph cut in `stripes` stripes along its first texture axis: a program of its own. */
@@ -516,6 +517,42 @@ test('a close during a refusal’s wait ends the wait and the join at once, noth
   assert.equal(fails.asked, asked, 'nothing made on the closed session')
   assert.equal(rt.vis.rasterRebuild, undefined)
   assert.equal(rt.vis.rastersAside, undefined)
+})
+
+// The retry's timer holds the wait's end weakly, and what it calls in its place where that end was
+// collected strongly (`RetryRow.refused`): the latter keeps nothing of the session and ends nothing,
+// so a session closed during the wait is let go at once. Before, the wait's end was handed as both:
+// the timer held the session up to `MAX_RETRY_MS` after its close.
+test('a refusal’s wait hands the retry’s timer nothing of the session to hold strongly', async (t) => {
+  fakeClock(t)
+  const handed: { retry: () => void; lost: () => void }[] = []
+  const refused = RetryRow.prototype.refused
+  t.mock.method(
+    RetryRow.prototype,
+    'refused',
+    function (this: RetryRow, retry: () => void, lost: () => void) {
+      handed.push({ retry, lost })
+      return refused.call(this, retry, lost)
+    },
+  )
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  const session = new AbortController()
+  Object.assign(rt, { signal: session.signal })
+  await opened(armedRt, census([5]), [{ graph: cutOut(41) }])
+  noteFirstImage(device)
+  failVisRasters(device)
+  const join = graphRastersJoined(rt, device, { surfaces: [{ graph: cutOut(42) }] })
+  await landUntil(armedRt, () => said.length > 0)
+  assert.equal(handed.length, 1, 'one wait')
+  const [{ retry, lost }] = handed
+  assert.notEqual(lost, retry, 'the timer holds strongly another function than the wait’s end')
+  lost()
+  await armedRt.land()
+  assert.equal(await settledNow(join), false, 'which ends nothing')
+  session.abort()
+  assert.equal(await join, SESSION_CLOSED)
 })
 
 // What a round throws once its programs are made — its swap or the swap's telling — is said under
