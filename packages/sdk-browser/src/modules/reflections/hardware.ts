@@ -1,10 +1,8 @@
-import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   isPending,
-  isReady,
+  isSwapped,
   REFLECTION_HIT_GROUP,
 } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'
 import type { reflectionSceneRays } from '../../lighting/reflections/frame.ts'
 import {
@@ -28,9 +26,10 @@ const answer = frameRecord({ rays: undefined, stage: undefined } as unknown as H
  *  and the compiled scene stage that casts the reflections' rays through it, none where the image's
  *  rays are marched through the field instead: the settings or the view say so, the lighting made no
  *  scene trace for them (the scene has no acceleration structures, its buffers do not fit), or the
- *  program is still compiling. One record written in place, read within the image. */
+ *  program is still compiling — swapped in (`isSwapped`): the session's first image waits for it, a
+ *  page's read too, and its landing draws a view at rest again. One record written in place, read
+ *  within the image. */
 export function hardwareReflections(
-  rt: WebgpuPagesRuntime,
   reflection: ReflectionTrace,
   rays: ReturnType<typeof reflectionSceneRays>,
   light: LightAtlasFormat,
@@ -42,29 +41,12 @@ export function hardwareReflections(
     'hardware reflections',
     key,
     hardwareReflectionMaker(reflection.device, key),
-    isReady,
+    isSwapped,
     isPending,
     REFLECTION_HIT_GROUP,
   )?.kernel
-  noteMirrorProgram(rt, reflection, stage)
   if (!stage?.ready) return undefined
   answer.rays = rays
   answer.stage = stage
   return answer
-}
-
-/** A still view is not held while the mirror rays' program compiles, nor on the one image that first casts them: their history starts
- *  there, and the images that make it whole are the ones a change is owed. */
-function noteMirrorProgram(
-  rt: WebgpuPagesRuntime,
-  reflection: ReflectionTrace,
-  stage: { readonly ready: boolean; readonly pending: boolean } | undefined,
-) {
-  if (stage?.pending) {
-    reflection.mirrorProgramWaited = true
-    if (rt.surfaceAtlas) rt.surfaceAtlas.busy = true
-  } else if (stage?.ready && reflection.mirrorProgramWaited) {
-    reflection.mirrorProgramWaited = false
-    rt.run.gate.resourcesChanged(CAUSE.rayTracing)
-  }
 }

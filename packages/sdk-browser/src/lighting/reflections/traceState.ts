@@ -127,8 +127,6 @@ export function createReflectionTrace(
     inputs: {} as TraceInputs,
     /** What the image's trace asked of the hit shading's state (`traceReflections`), folded once at the end of the image (`keepReflectionGrids`): one record the trace keeps and fills in place, `set` false where the image traced nothing. */
     litAsk: { set: false, grid: [0, 0] as [number, number], vertices: 0 },
-    /** Whether the mirror rays' program was seen compiling, and has not cast its first image (`hardware.ts`). */
-    mirrorProgramWaited: false,
     dispose() {
       grids.release((made) => made.destroy())
       meshes.release((made) => made.dispose())

@@ -57,7 +57,7 @@ export function eyeMarker(rt: WebgpuPagesRuntime): PoolMarker {
         return
       }
       const made = kernel(device)
-      if (!made.stages.ready) return
+      if (!made.stages.swapped(rt.run.gate)) return
       if (held?.grid !== grid || held.marks !== marks)
         held = {
           grid,

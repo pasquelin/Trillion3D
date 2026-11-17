@@ -4,6 +4,7 @@ import { SURFACE_ATLAS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { BLOCK_FEATURES } from '../../materials/texture/blockFormats.ts'
 import type { SurfaceAtlases } from './atlases.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { createKernel } from './kernel.ts'
 import { CLEAR_BLOCKS_WGSL, CLEAR_GROUP } from './compressWgsl.ts'
 import { BLOCK, BLOCK_LAYERS, CAPTURE_PARAMS, stagingOf } from './layout.ts'
@@ -89,6 +90,8 @@ export function createBlockClear(device: GPUDevice) {
     get ready() {
       return kernel.ready
     },
+    /** Whether the program is compiled, swapped in while it is not (`ComputeStages.swapped`). */
+    swapped: (gate: LandingGate) => kernel.swapped(gate),
     /**
      * Clears the compressed layers of `atlases` on `encoder`: the block of a cleared texel written in
      * every block of the staging buffer, in a compute pass, then copied over the atlas, a square of the

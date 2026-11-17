@@ -12,6 +12,7 @@ import type { SurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtla
 import { advanceFeedbackFrame } from '../../../../sdk-core/src/lighting/surfaceAtlas/update.ts'
 import { bufferEntries, computeBufferEntry, wholeBuffer } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import {
   dispatchRows,
   groupWidth,
@@ -131,6 +132,13 @@ function createKernels(device: GPUDevice) {
     get ready() {
       return args.ready && table.ready
     },
+    /** Whether both sets are compiled, each swapped in while it is not (`ComputeStages.swapped`):
+     *  their landing tells `gate`, a page's read waits for them. */
+    swapped(gate: LandingGate) {
+      const argsLanded = args.swapped(gate),
+        tableLanded = table.swapped(gate)
+      return argsLanded && tableLanded
+    },
   })
 }
 
@@ -196,9 +204,8 @@ function createCompaction(device: GPUDevice) {
   let groups: { readonly args: GPUBindGroup; readonly table: GPUBindGroup } | undefined
   let bound: GPUBuffer | undefined
   return joined({
-    get ready() {
-      return kernels.ready
-    },
+    /** Whether its kernels are compiled, swapped in while they are not (`ComputeStages.swapped`). */
+    swapped: (gate: LandingGate) => kernels.swapped(gate),
     /** The table of `unique` elements, its groups over `buffer`: kept while they are what is asked. */
     ensure(buffer: GPUBuffer, unique: number) {
       if (!table || table.unique !== unique) {
@@ -295,11 +302,12 @@ export function createSurfaceFeedback(device: GPUDevice) {
     /** Makes the feedback of an image of `size` pixels ready for `cache`: its buffer, the table of its compaction, its
      *  header; none where the cache's feedback is off or the kernels are not compiled. The copy of the image before, now
      *  submitted, maps. The tile's place counts the feedback clock from `from`, the image the surface atlas's light began at (`begunFeedback`): two worlds
-     *  of one scene meet the same places from there. */
-    begin(cache: SurfaceAtlas, size: readonly [number, number], from = 0) {
+     *  of one scene meet the same places from there. The kernels' landing tells `gate`: a view at rest is drawn again with its
+     *  feedback, and a page's read waits for them. */
+    begin(cache: SurfaceAtlas, size: readonly [number, number], gate: LandingGate, from = 0) {
       ring.submitted()
       const { settings } = cache
-      active = feedbackAllocated(settings) && compaction.ready && ring.available()
+      active = feedbackAllocated(settings) && compaction.swapped(gate) && ring.available()
       if (!active) return undefined
       const tile = feedbackTileSize(settings)
       const elements = Math.max(1, feedbackBufferSize(size[0], size[1], tile))

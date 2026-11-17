@@ -15,6 +15,7 @@ import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { createKernel } from './kernel.ts'
 import {
   SCENE_UPDATE_BINDINGS as B,
@@ -165,16 +166,18 @@ export function createGpuDrivenUpdate(device: GPUDevice) {
       return ops
     },
     /** The table brought level with `cache`, then on `encoder` the lists cleared, the placements tested against `origins`
-     *  under `limits`, and the lists copied to the ring. */
+     *  under `limits`, and the lists copied to the ring. The pass is swapped in (`ComputeStages.swapped`): its landing tells
+     *  `gate`, so a view at rest is updated with it, and a page's read waits for it. */
     encode(
       encoder: GPUCommandEncoder,
       cache: SurfaceAtlas,
       origins: readonly (readonly number[])[],
       limits: ImprintLimits,
+      gate: LandingGate,
       addTranslucent = false,
     ) {
       sync(cache)
-      if (!table || !count || !kernel.ready) return
+      if (!table || !count || !kernel.swapped(gate)) return
       const staging = ring.take(generation, ADD_BYTES + REMOVE_BYTES)
       if (!staging) return
       const eyes = Math.min(origins.length, SCENE_UPDATE_EYES)

@@ -1,4 +1,4 @@
-import { stagesPending, stagesReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import {
   heldMakerOf,
   oncePerDeviceOverPrograms,
@@ -24,6 +24,7 @@ import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { computeTextureEntry } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -323,32 +324,33 @@ type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
 
 /** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface atlas's
  *  final light in `light`, once it, the denoising's `denoise` and the composition's `compose` are
- *  compiled — all three asked of the device at each call —; none before, the raster drawing the
- *  surfaces meanwhile. */
+ *  compiled — all three asked of the device at each call, the trace and the denoising swapped in
+ *  (their landing tells `gate`) —; none before, the raster drawing the surfaces meanwhile. */
 function readyTrace(
   rays: SceneRays,
   device: GPUDevice,
   light: LightAtlasFormat,
   denoise: ReturnType<typeof denoiseKernels>,
   compose: ReturnType<typeof composePipelines>,
+  gate: LandingGate,
 ) {
   const trace = rays.sceneTrace.maskHold.use(
     'translucency reflections',
     light,
     traceMaker(device, light),
-    stagesReady,
+    stagesSwapped,
     stagesPending,
   )?.kernel
+  // Every denoising kernel asked, whatever the others answer.
+  let denoised = true
+  for (let at = 0; at < denoise.length; at++) if (!denoise[at]!.stages.swapped(gate)) denoised = false
   // Both draws compiled: nothing asked, no list made; else asked (`chainReady`).
   const ready =
     trace?.stages.ready &&
-    denoise.every(kernelReady) &&
+    denoised &&
     ((compose[0].ready && compose[1].ready) || chainReady(compose[0], compose[1]))
   return ready ? trace : undefined
 }
-
-/** Whether a denoising kernel is compiled. */
-const kernelReady = (kernel: ReturnType<typeof denoiseKernels>[number]) => kernel.stages.ready
 
 /** The textures `state` holds for a view of `size` traced in blocks of `block` pixels a side: made
  *  again where either moved, the groups made over them forgotten and the history cut. */
@@ -603,7 +605,7 @@ export function encodeTracedTranslucency(
   // The device's denoising kernels and composition draws, read once an image.
   const denoise = denoiseKernels(device),
     compose = composePipelines(device)
-  const trace = readyTrace(rays, device, light, denoise, compose)
+  const trace = readyTrace(rays, device, light, denoise, compose, run.gate)
   if (!trace) return false
   const state = stateOf(rt, device)
   const size = gpu.targetSize

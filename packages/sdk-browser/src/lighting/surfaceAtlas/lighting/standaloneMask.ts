@@ -25,6 +25,7 @@ import { joinTexture, mapsOf, type LightPatternMaps } from '../../lightPattern/m
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { AtlasFormat } from '../../lightPattern/renderWgsl.ts'
 import { createKernel, type Kernel } from '../kernel.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { shadowMaskLayoutEntries } from './kernels.ts'
 import { SHADOW_MASK_STANDALONE_ENTRY } from './shadowMaskWgsl.ts'
 import {
@@ -333,6 +334,7 @@ export function readyStandalone(
   apart.pending = false
   asked.device = device
   asked.format = format
+  asked.gate = rt.run.gate
   for (let at = 0; at < lights.length; at++) {
     const light = lights[at]!
     const material = readyMaterial(rt, light.material, kernelReady, slotSize)
@@ -354,14 +356,16 @@ export function readyStandalone(
   return apart
 }
 
-/** The device and the format of the masks `readyStandalone` asks the kernels of, rewritten by each
- *  image, and whether a material's kernel is compiled over them: one answer, made once. */
+/** The device and the format of the masks `readyStandalone` asks the kernels of, and the session's frame gate, rewritten
+ *  by each image, and whether a material's kernel is compiled over them — swapped in while it is not (`Kernel.swapped`): its
+ *  landing tells the gate, a page's read waits for it —: one answer, made once. */
 const asked = frameRecord({
   device: undefined as unknown as GPUDevice,
   format: 'colour' as AtlasFormat,
+  gate: undefined as unknown as LandingGate,
 })
 const kernelReady = (program: StandaloneMaskProgram) =>
-  kernelOf(asked.device, asked.format, program).ready
+  kernelOf(asked.device, asked.format, program).swapped(asked.gate)
 
 /** Writes the bits that mark the lights of `ready`, one a light's slot, where they changed (`moved`). */
 function writeLightBits(
