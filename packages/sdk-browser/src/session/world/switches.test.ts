@@ -144,7 +144,7 @@ test('how the motion blur is drawn is the page’s setting, applied once each', 
   switches.motionBlur = { motionBlurDirectionCount: 2, motionBlurScale: 50 }
   assert.deepEqual(at('motionBlurDirectionCount', 'motionBlurScale'), [2, 50])
   for (const bad of [{ motionBlurDirectionCount: 3 }, { motionBlurScale: 51 }])
-    assert.throws(() => (switches.motionBlur = bad), /motionBlur(Directions|Scale)/)
+    assert.throws(() => (switches.motionBlur = bad), /motionBlur(DirectionCount|Scale)/)
 })
 
 // The screen-space ambient occlusion's settings are a family by rule (`AMBIENT_OCCLUSION_RULES`), in the
@@ -168,7 +168,7 @@ test('how the ambient occlusion is set is the page’s setting, applied once eac
   switches.ambientOcclusion = { ambientOcclusionPower: null }
   assert.equal(switches.ambientOcclusion.ambientOcclusionPower, 2, 'given back: the default')
   assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionIntensity: 2 }), /Intensity/)
-  assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionPassCount: 4 }), /Levels/)
+  assert.throws(() => (switches.ambientOcclusion = { ambientOcclusionPassCount: 4 }), /PassCount/)
 })
 
 // The volumetric fog's settings are a family by rule too (`VOLUMETRIC_FOG_RULES`), in the shadows'
