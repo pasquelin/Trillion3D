@@ -292,12 +292,6 @@ export function listSwapped(
 }
 
 /** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
- *  them (`pipelinesCompiling`). */
-export function chainReady(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
-  return stagesReady(chain)
-}
-
-/** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
  *  them (`pipelinesCompiling`). A frame's pass swaps its chain in instead (`listSwapped`). */
 export function stagesReady(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   let ready = true
