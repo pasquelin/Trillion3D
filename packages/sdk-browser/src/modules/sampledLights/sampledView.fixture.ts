@@ -13,7 +13,8 @@ const IDENTITY = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 
  * `land` is called —, a view's state for each way an image is encoded, and the inputs of an image over
  * a 64 × 32 view, its traces all on. `image(i)` encodes image `i` on one view in one phase and on the
  * other in its samples phase then its traces; whether both were. The groups made are counted, not
- * checked: what they bind is the device's to check, elsewhere.
+ * checked: what they bind is the device's to check, elsewhere. `told` keeps what the inputs' frame
+ * gate is told.
  */
 export function sampledView(held?: string) {
   const { device } = fakeDevice()
@@ -30,6 +31,8 @@ export function sampledView(held?: string) {
   }
   const failed: unknown[] = []
   const kit = createSampledLights(device, (error) => void failed.push(error))
+  // The frame gate a kernel swapped in after the session's first image tells its landing.
+  const told: number[] = []
   const buffer = (size = 256) =>
     device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
   const view = () =>
@@ -80,6 +83,7 @@ export function sampledView(held?: string) {
     frame: 1,
     lightCount: 8,
     liveLights: 4,
+    gate: { resourcesChanged: (cause) => void told.push(cause) },
   }
   const pass = {
     setPipeline() {},
@@ -103,6 +107,6 @@ export function sampledView(held?: string) {
     const samples = kit.encode(split, encoder, inputs, 'samples')
     return !!all && !!samples && !!kit.encode(split, encoder, inputs, 'traces')
   }
-  return { device, kit, image, land, failed, groups: () => groups }
+  return { device, kit, image, land, failed, told, groups: () => groups }
 }
 

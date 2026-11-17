@@ -125,6 +125,7 @@ function sampledInputs(
   inputs.reflection = reflectionOf(rt)
   inputs.pagedShadow = direct.pagedShadow
   inputs.image = rt.run.frame
+  inputs.gate = rt.run.gate
   // The kind of the maps the frame draws (`planMapSettings`: a set held for a move keeps its own).
   inputs.classicShadows = !planMapSettings(rt).shadows.shadowVirtualEnable
   inputs.field = surfaceFieldOf(rt, device)
@@ -480,6 +481,7 @@ export function encodeLightPower(
   input.exposure = pre.exposure
   input.measured = values.sampledLightsPowerDelta
   input.lightPatterns = values.sampledLightsPowerDeltaLightPatterns
+  input.gate = rt.run.gate
   const ratios = held.power.encode(encoder, input)
   // The record's ratios are written in place: none is this image's where the pass made none.
   if (!ratios) {

@@ -1,10 +1,11 @@
 /**
  * THE SAMPLED LIGHTING'S VOLUME, its programs and its pass (`volumeWgsl.ts`, `volumeTraceWgsl.ts`): the sampling of the voxels, the compaction of the samples whose ray is to be traced, their trace through the
  * world field (without one, nothing blocks a light and neither is made), and the hash of the lights each tile drew. The sampling comes in the variants of what it binds: the depth pyramid (the
- * fog's voxels hidden behind the surfaces are skipped; without, none is). Its pipelines are asked at the first image that wants them, off the frame; until they are compiled the pass is not recorded, and
- * the readers keep their walk of the lights.
+ * fog's voxels hidden behind the surfaces are skipped; without, none is). Its pipelines are started at the first image that wants them, off the frame, and swapped in
+ * (`volumePassReady`); until they are compiled the pass is not recorded, and the readers keep their walk of the lights.
  */
-import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
+import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import {
   computeBufferEntry,
@@ -80,14 +81,14 @@ const hashEntries = (): GPUBindGroupLayoutEntry[] => [
 
 /** The programs of a device's volumes, the variants made at their first ask. */
 export function createVolumePrograms(device: GPUDevice, failed: (error: unknown) => void) {
-  const samples = new Map<boolean, ReturnType<typeof askedComputeProgram>>()
+  const samples = new Map<boolean, ReturnType<typeof startedComputeProgram>>()
   const asked = (label: string, entries: GPUBindGroupLayoutEntry[], text: string, entry: string) =>
-    askedComputeProgram(device, failed, `Trillion3D sampled volume ${label}`, entries, text, entry)
-  let hash: ReturnType<typeof askedComputeProgram> | undefined
-  let trace: ReturnType<typeof askedComputeProgram> | undefined
-  let compactReset: ReturnType<typeof askedComputeProgram> | undefined
-  let compact: ReturnType<typeof askedComputeProgram> | undefined
-  let compactArgs: ReturnType<typeof askedComputeProgram> | undefined
+    startedComputeProgram(device, failed, `Trillion3D sampled volume ${label}`, entries, text, entry)
+  let hash: ReturnType<typeof startedComputeProgram> | undefined
+  let trace: ReturnType<typeof startedComputeProgram> | undefined
+  let compactReset: ReturnType<typeof startedComputeProgram> | undefined
+  let compact: ReturnType<typeof startedComputeProgram> | undefined
+  let compactArgs: ReturnType<typeof startedComputeProgram> | undefined
   return {
     sample(pyramid: boolean) {
       let made = samples.get(pyramid)
@@ -169,18 +170,33 @@ export function createVolumeGroups() {
 }
 export type VolumeGroups = ReturnType<typeof createVolumeGroups>
 
-/** Whether the pipelines of the pass the inputs ask for are compiled (and asks for them). */
-export function volumePassReady(programs: VolumePrograms, inputs: VolumePassInputs) {
-  return (
-    programs.sample(!!inputs.hiz).pipeline.ready &&
-    programs.hash().pipeline.ready &&
-    (!inputs.field ||
-      (programs.trace().pipeline.ready &&
-        programs.compactReset().pipeline.ready &&
-        programs.compact().pipeline.ready &&
-        programs.compactArgs().pipeline.ready))
-  )
+/** Whether the pipelines of the pass the inputs ask for are compiled, each swapped in on `device` while it is not (`programSwapped`):
+ *  asked for the session's first image, which waits for them, started after it, no frame held — the readers walk the lights meanwhile
+ *  —, a page's read waiting for them and their landing telling `gate`. Every one followed whatever the others answer; nothing made. */
+export function volumePassReady(
+  device: GPUDevice,
+  programs: VolumePrograms,
+  inputs: VolumePassInputs,
+  gate: LandingGate,
+) {
+  let missing =
+    swappedOut(device, programs.sample(!!inputs.hiz), gate) +
+    swappedOut(device, programs.hash(), gate)
+  if (inputs.field)
+    missing +=
+      swappedOut(device, programs.trace(), gate) +
+      swappedOut(device, programs.compactReset(), gate) +
+      swappedOut(device, programs.compact(), gate) +
+      swappedOut(device, programs.compactArgs(), gate)
+  return missing === 0
 }
+
+/** 1 where `program`'s pipeline is not compiled, swapped in (`programSwapped`); 0 where it is. */
+const swappedOut = (
+  device: GPUDevice,
+  program: ReturnType<typeof startedComputeProgram>,
+  gate: LandingGate,
+) => (programSwapped(device, program.pipeline, gate) ? 0 : 1)
 
 /** The voxels of the volume sampled (the downsampled grid, one thread each). */
 function encodeVolumeSamples(

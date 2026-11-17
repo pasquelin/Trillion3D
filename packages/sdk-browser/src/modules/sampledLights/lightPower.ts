@@ -3,7 +3,8 @@
  * that power was measured under, and the ratios the draws of the surfaces and of the volume read (`encode` returns their buffer: `capacity` words of ratios, then `capacity` words of the rank each light had in the view's image before plus one, 0 for none). One of a view, its history being its own. Idempotent for an image.
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { askedComputeStage } from '../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
@@ -30,6 +31,8 @@ export interface LightPowerImage {
   /** `sampledLightsPowerDelta` and `sampledLightsPowerDeltaLightPatterns`. */
   measured: boolean
   lightPatterns: boolean
+  /** The frame gate the pass's program tells its landing, swapped in while it compiles (`createLightPower`). */
+  gate: LandingGate
 }
 
 function createPowerLayout(device: GPUDevice) {
@@ -146,7 +149,7 @@ function dispatchPower(
 export function createLightPower(device: GPUDevice, failed: (error: unknown) => void) {
   const layout = createPowerLayout(device)
   const groups = createPassGroup(device, layout)
-  const stage = askedComputeStage(
+  const stage = startedComputeStage(
     device,
     [layout],
     powerDeltaWgsl(),
@@ -188,11 +191,13 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
     capacity = 0
   }
   return {
-    /** The buffer of the ratios (one 32-bit float per light, as words) of this image, none while the pass compiles. */
+    /** The buffer of the ratios (one 32-bit float per light, as words) of this image, none while the pass compiles: its program swapped
+     *  in meanwhile (`programSwapped`), asked for the session's first image, which waits for it, started after it, no frame held — the
+     *  image lit without the sampled lighting, which reads the ratios —, a page's read waiting for it and its landing telling `input.gate`. */
     encode(encoder: GPUCommandEncoder, input: LightPowerImage): GPUBuffer | undefined {
       if (done === input.image && ratios) return ratios
-      const pipeline = stage.get()
-      if (!pipeline) return undefined
+      if (!programSwapped(device, stage, input.gate)) return undefined
+      const pipeline = stage.get()!
       let valid = lastImage === input.image - 1 && input.measured
       if (input.lightCount > capacity) {
         release()
