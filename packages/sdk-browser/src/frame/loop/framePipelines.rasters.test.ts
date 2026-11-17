@@ -372,6 +372,7 @@ test('programs refused together but not alone mark nothing for good: dropped and
   const said = failures(rt)
   await opened(armedRt, census([5]), [{ graph: cutOut(27) }])
   noteFirstImage(device)
+  const before = rt.vis.rasters
   const one = { graph: cutOut(28) },
     two = { graph: cutOut(29) }
   const [first] = graphRastersOf([one]).pixelPrograms,
@@ -385,6 +386,8 @@ test('programs refused together but not alone mark nothing for good: dropped and
   assert.equal(rt.vis.rastersRefused.pixels.get(first.key), false, 'neither marked for good')
   assert.equal(rt.vis.rastersRefused.pixels.get(second.key), false)
   assert.equal(rt.vis.rastersAside, undefined, 'the set dropped')
+  // Its rest only leaves out the program no surface wears: no round over it, nothing swapped in.
+  assert.equal(rt.vis.rasters, before, 'the set in place kept')
   restore()
   assert.equal(await joinedAfter(armedRt, [{ graph: cutOut(34) }]), undefined)
   assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'another set in place: tried again')
