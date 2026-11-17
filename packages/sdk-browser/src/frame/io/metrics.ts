@@ -273,7 +273,7 @@ function writeTileMetrics(pool: TilePoolMetrics, out: PublishedMetrics) {
 
 /** The passes that make the image after the lighting resolve, released: the deferred resolve,
  *  every view's own passes (`disposeViewPasses`), the guides, the particles, the frame difference
- *  and the atmosphere. The sampled lighting's are its code's (`releaseSlotsHeld`). */
+ *  and the atmosphere, with the one made aside. The sampled lighting's are its code's (`releaseSlotsHeld`). */
 function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.deferred?.dispose()
   disposeViewPasses(gpu, gpu.device)
@@ -284,6 +284,8 @@ function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
   gpu.frameDifference = undefined
   gpu.atmosphere?.dispose()
   gpu.atmosphere = undefined
+  gpu.atmosphereAside?.dispose()
+  gpu.atmosphereAside = undefined
 }
 
 /** Runs each of `steps` on `rt`, whatever another threw (`runAll`: the first error thrown once all

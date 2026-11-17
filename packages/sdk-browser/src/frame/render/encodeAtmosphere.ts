@@ -4,13 +4,13 @@ import { createAtmosphereGpu } from '../../lighting/atmosphere/gpu.ts'
 import type { AirInputs } from '../../lighting/atmosphere/encode.ts'
 import { FRAME_FLOATS, writeAirFrame } from '../../lighting/atmosphere/frame.ts'
 import { FRAME_LAYOUT } from '../../lighting/atmosphere/frameLayout.ts'
-import { airShapeKey } from '../../lighting/atmosphere/shape.ts'
+import { airShapeKey, type AirShape } from '../../lighting/atmosphere/shape.ts'
 import {
   pagedShadowConsumerResources,
   pagedShadowOrStandIns,
 } from '../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
-import { airStateOf } from './airState.ts'
+import { airStateOf, takeNextAirShape } from './airState.ts'
 import { cloudShadowOf } from './encodeCloudShadow.ts'
 import { litImageShown } from '../prepare/lit.ts'
 import { holdoutOn } from '../prepare/alphaHoldout.ts'
@@ -42,21 +42,63 @@ function atmosphereShown(rt: WebgpuPagesRuntime) {
   return on && litImageShown(rt) ? air : undefined
 }
 
-/** Starts the atmosphere's GPU work once a scene shows one: its pipelines compile off the frame
- *  and the frames wait for them (`createAtmosphereGpu`). Made again when the quality settings made
- *  another shape of it. A scene with none makes nothing. */
-export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!atmosphereShown(rt)) return
-  const { shape, key } = airStateOf(rt)
-  if (rt.gpu.atmosphere && airShapeKey(rt.gpu.atmosphere.shape) === key) {
-    // The variants the clouds ask are asked as the frame enters, the frame waits for them.
-    rt.gpu.atmosphere.variantsReady(airStateOf(rt).requests)
-    return
-  }
-  rt.gpu.atmosphere?.dispose()
-  rt.gpu.atmosphere = createAtmosphereGpu(device, shape, (error) =>
+/** The atmosphere's GPU work over `shape` (`createAtmosphereGpu`), a failure of its programs said. */
+const atmosphereOver = (rt: WebgpuPagesRuntime, device: GPUDevice, shape: AirShape) =>
+  createAtmosphereGpu(device, shape, (error) =>
     rt.diag.diagnosticFailure('atmosphere-program-failed', error),
   )
+
+/** The atmosphere's work over a shape the settings made since (`AirState.next`), made aside, let go. */
+function dropAside(gpu: WebgpuPagesRuntime['gpu']) {
+  gpu.atmosphereAside?.dispose()
+  gpu.atmosphereAside = undefined
+}
+
+/**
+ * The atmosphere's GPU work, once a scene shows one, its programs swapped in
+ * (`AtmosphereGpu.swapped`): the session's first image waits for them; after it no frame is held —
+ * an atmosphere added draws no air until its programs landed, as a sky not shown is hidden until
+ * it is whole. A shape the quality settings made anew (`AirState.next`) is made aside, the work in
+ * place drawing the air as it was meanwhile; it replaces it, and its shape is taken, at the frame
+ * entry that finds its programs landed. A view that shows no air takes the new shape at once, the
+ * work over the last one let go. The variants the clouds ask and the sky's draw that holds its light
+ * out are swapped in likewise (`variantSwapped`, `holdoutSwapped`). A scene with none makes nothing.
+ */
+export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const state = airStateOf(rt),
+    { gpu } = rt
+  if (!atmosphereShown(rt)) {
+    if (state.next) {
+      dropAside(gpu)
+      gpu.atmosphere?.dispose()
+      gpu.atmosphere = undefined
+      takeNextAirShape(state)
+    }
+    return
+  }
+  const { gate } = rt.run,
+    { next } = state
+  if (!gpu.atmosphere) {
+    takeNextAirShape(state)
+    gpu.atmosphere = atmosphereOver(rt, device, state.shape)
+  } else if (next) {
+    if (!gpu.atmosphereAside || airShapeKey(gpu.atmosphereAside.shape) !== next.key) {
+      dropAside(gpu)
+      gpu.atmosphereAside = atmosphereOver(rt, device, next.shape)
+    }
+    if (gpu.atmosphereAside.swapped(device, gate)) {
+      gpu.atmosphere.dispose()
+      gpu.atmosphere = gpu.atmosphereAside
+      gpu.atmosphereAside = undefined
+      takeNextAirShape(state)
+    }
+  } else dropAside(gpu)
+  const air = gpu.atmosphere
+  if (!air.swapped(device, gate)) return
+  const { requests } = state
+  if (requests.separate) air.variantSwapped(device, gate, 'hazeSeparate')
+  if (requests.capture360) air.variantSwapped(device, gate, 'capture360')
+  if (atmosphereHoldout(rt)) air.holdoutSwapped(device, gate)
 }
 
 /** The paged shadow maps and the blue noise the sky and the haze are drawn with: the engine's where it
@@ -113,7 +155,8 @@ export function previousMapsOf(rt: WebgpuPagesRuntime) {
 /**
  * The air's tables and volume for this image, before the lighting resolve reads them: the tables of the air when it changed, the sky around
  * the eye and the haze volume, and the sky's sums when the sun moved. False when the image shows no atmosphere, or its programs are not compiled yet —
- * then the image draws without one, and `encodeSky` draws nothing.
+ * then the image draws without one, and `encodeSky` draws nothing. A variant the clouds ask is built once compiled, the air built as the image before
+ * built it meanwhile (`AtmosphereGpu.variantSwapped`).
  */
 export function encodeAtmosphere(
   rt: WebgpuPagesRuntime,
@@ -128,7 +171,7 @@ export function encodeAtmosphere(
   if (!air || !lights.buffer) return false
   askAtmosphere(rt, device)
   const { requests } = airStateOf(rt)
-  if (!gpu.atmosphere?.ready || !gpu.atmosphere.variantsReady(requests)) return false
+  if (!gpu.atmosphere?.ready) return false
   const [width, height] = gpu.targetSize
   const capture = requests.capturePosition && { position: requests.capturePosition }
   writeAirFrame(inputs.frame, cam, air, viewProj, inverseViewProj, width, height, {
@@ -143,8 +186,8 @@ export function encodeAtmosphere(
   inputs.version = lights.store.atmosphereVersion
   inputs.maps = maps
   inputs.cloudShadow = cloudShadowOf(rt)
-  inputs.separate = requests.separate
-  inputs.capture360 = requests.capture360
+  inputs.separate = requests.separate && gpu.atmosphere.variant('hazeSeparate').ready
+  inputs.capture360 = requests.capture360 && gpu.atmosphere.variant('capture360').ready
   gpu.atmosphere.encode(encoder, inputs)
   return true
 }
