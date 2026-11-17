@@ -84,6 +84,19 @@ test('a held frame with a chain does no work; a change of the chain draws it aga
   assert.equal(unsettledMask(rt), 0, 'the chain runs after the resolve: accumulation stays still')
 })
 
+/** A runtime drawing `chain` with the local exposure off — its three scales at 1, which leave
+ *  every pixel where it was —: the finishing draws its layers into the kit's encoder too once
+ *  its programs landed (`encodeEffectsOutput.test.ts`), so the passes counted are the chain's. */
+function chainAlone(chain: EffectChain) {
+  const rt = drawing(chain)
+  Object.assign(rt.context, {
+    localExposureHighlightContrast: 1,
+    localExposureShadowContrast: 1,
+    localExposureDetailStrength: 1,
+  })
+  return rt
+}
+
 /** The render and compute passes one image of the chain draws. */
 const drawnBy = (rt: ReturnType<typeof drawing>, device: GPUDevice) => {
   passes.length = computePasses.length = 0
@@ -94,7 +107,7 @@ const drawnBy = (rt: ReturnType<typeof drawing>, device: GPUDevice) => {
 test('the view’s bloom settings and the effect’s dirt mask reach the passes, a setting breaks the hold', async () => {
   const { device } = fakeDevice()
   const bloom = effect.bloom()
-  const rt = drawing(new EffectChain().add(bloom))
+  const rt = chainAlone(new EffectChain().add(bloom))
   drawnBy(rt, device)
   await rt.gpu.effects!.settled()
   const [all] = drawnBy(rt, device)
@@ -118,7 +131,7 @@ test('the view’s bloom settings and the effect’s dirt mask reach the passes,
 test('a convolution bloom reads the level as it is, an input only for another size, and keeps the kernel’s transform', async () => {
   const { device } = fakeDevice()
   const convolution = { kernel: testKernel() }
-  const rt = drawing(new EffectChain().add(effect.bloom({ method: 'convolution', convolution })))
+  const rt = chainAlone(new EffectChain().add(effect.bloom({ method: 'convolution', convolution })))
   drawnBy(rt, device)
   await rt.gpu.effects!.settled()
   // The transform's programs are asked ahead, for the sizes the view draws at; the image is drawn bare till then.
@@ -146,7 +159,7 @@ const CONVOLUTION_LABELS = [
 test('a convolution bloom turned on after the first image holds no frame: drawn without the glow until its programs land', async () => {
   const { device } = fakeDevice()
   const convolution = { kernel: testKernel() }
-  const rt = drawing(new EffectChain().add(effect.bloom({ method: 'convolution', convolution })))
+  const rt = chainAlone(new EffectChain().add(effect.bloom({ method: 'convolution', convolution })))
   drawnBy(rt, device)
   await rt.gpu.effects!.settled()
   // A frame's entry, after the first image: the programs started, not asked.
