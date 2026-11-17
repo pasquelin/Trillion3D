@@ -40,6 +40,21 @@ async function drawnWithout(session: Session, count: number) {
   return airBuilt(session) - air
 }
 
+/** The session lit by an atmosphere, prepared and drawn twice: its air built. */
+async function drawnWithAir({ rt, backend }: Session) {
+  rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+  await backend.prepare()
+  await draw(backend, 2)
+}
+
+/** The quality settings written over a shape of the air other than the one drawn: the sky view's
+ *  table made the other speed. */
+function shapeAnew({ rt }: Session) {
+  const context = rt.context as { skyTableFast?: boolean }
+  context.skyTableFast = !airStateOf(rt).shape.skyView.fast
+  settingsWritten(rt.context)
+}
+
 test("an atmosphere added after the session's first image holds no frame while its programs compile: the images drawn without air, then with it once they landed", async () => {
   const session = litSession()
   const { rt, backend } = session
@@ -66,15 +81,11 @@ test('a shape of the air the quality settings make after the first image is comp
   const { rt, backend } = session
   const { hold, land } = programsHeld(session, AIR)
   try {
-    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-    await backend.prepare()
-    await draw(backend, 2)
+    await drawnWithAir(session)
     const drawn = rt.gpu.atmosphere!,
       before = airStateOf(rt).key
     hold()
-    const context = rt.context as { skyTableFast?: boolean }
-    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
-    settingsWritten(rt.context)
+    shapeAnew(session)
     assert.equal(await drawnWithout(session, 3), 3, 'the air drawn by every image meanwhile')
     assert.equal(rt.gpu.atmosphere, drawn, 'by the work in place')
     assert.equal(airStateOf(rt).key, before, 'under the shape drawn')
@@ -107,9 +118,7 @@ test('work made aside over a new shape replaces the air only once the variants t
   const { rt, backend } = session
   const { hold, land } = programsHeld(session, /^Trillion3D air haze apart$/)
   try {
-    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-    await backend.prepare()
-    await draw(backend, 2)
+    await drawnWithAir(session)
     // Clouds whose haze starts past the ground: the air is asked its haze apart once they show.
     start(session, gate, { clouds: { hazeMieStartKm: 2 } })
     await untilShown(session)
@@ -118,9 +127,7 @@ test('work made aside over a new shape replaces the air only once the variants t
     const drawn = rt.gpu.atmosphere!
     assert.equal(drawn.variant('hazeSeparate').ready, true, 'the haze apart drawn')
     hold()
-    const context = rt.context as { skyTableFast?: boolean }
-    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
-    settingsWritten(rt.context)
+    shapeAnew(session)
     await rendered(session, 4)
     assert.equal(rt.gpu.atmosphereAside?.ready, true, 'the work aside’s own programs landed')
     assert.equal(
@@ -149,17 +156,13 @@ test('a shape made while a raw view is shown waits for the lit view, made aside 
   const { rt, backend } = session
   const { hold, land } = programsHeld(session, AIR)
   try {
-    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-    await backend.prepare()
-    await draw(backend, 2)
+    await drawnWithAir(session)
     const drawn = rt.gpu.atmosphere!,
       before = airStateOf(rt).key
     backend.setDiagnostic('clusters')
     await draw(backend, 1)
     hold()
-    const context = rt.context as { skyTableFast?: boolean }
-    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
-    settingsWritten(rt.context)
+    shapeAnew(session)
     await rendered(session, 2)
     assert.equal(rt.gpu.atmosphere, drawn, 'the work in place kept while no air is shown')
     assert.equal(airStateOf(rt).key, before, 'the new shape waiting')
@@ -185,9 +188,7 @@ test('the air work replaced is retired with the image that may bind it, not disp
   const { rt, backend } = session
   const { hold, land } = programsHeld(session, AIR)
   try {
-    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-    await backend.prepare()
-    await draw(backend, 2)
+    await drawnWithAir(session)
     const drawn = rt.gpu.atmosphere!,
       dispose = drawn.dispose
     let disposed = false
@@ -196,9 +197,7 @@ test('the air work replaced is retired with the image that may bind it, not disp
       dispose()
     }
     hold()
-    const context = rt.context as { skyTableFast?: boolean }
-    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
-    settingsWritten(rt.context)
+    shapeAnew(session)
     await rendered(session, 2)
     land()
     await turn()

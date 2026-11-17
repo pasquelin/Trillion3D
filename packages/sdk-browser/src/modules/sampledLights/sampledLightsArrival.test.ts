@@ -29,6 +29,22 @@ import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
 import { createSampledLightsGate } from './world/engine.ts'
 
+type Session = ReturnType<typeof sampledSession>
+
+/** What each draw of the lit image binds from now: a lit program, its cut, and the light the image
+ *  left. */
+function litDraws(deferred: NonNullable<Session['rt']['gpu']['deferred']>) {
+  const drawn: { lit: boolean; cut: boolean; light: boolean }[] = []
+  const light = deferred.light
+  deferred.light = (...args) => {
+    const program = deferred.litProgram
+    const left = heldDirectLightResources().sampledLight !== undefined
+    drawn.push({ lit: !!program, cut: !!program?.hair.key.sampled, light: left })
+    return light(...args)
+  }
+  return drawn
+}
+
 /** The round of its code on the compile ledger (`askPassSlots`). */
 const CODE = 'sampledLights code'
 
@@ -102,16 +118,7 @@ test('an image the sampled lighting could not light walks its local lights, neve
   try {
     await backend.prepare()
     await draw(backend, 3)
-    const deferred = rt.gpu.deferred!
-    // What each draw of the lit image binds: a lit program, its cut, and the light the image left.
-    const drawn: { lit: boolean; cut: boolean; light: boolean }[] = []
-    const light = deferred.light
-    deferred.light = (...args) => {
-      const program = deferred.litProgram
-      const left = heldDirectLightResources().sampledLight !== undefined
-      drawn.push({ lit: !!program, cut: !!program?.hair.key.sampled, light: left })
-      return light(...args)
-    }
+    const drawn = litDraws(rt.gpu.deferred!)
     // The light power's pass makes no ratios for one image, as while its kernel compiles: the
     // sampled lighting, ready the image before, lights nothing that image.
     const { power } = findRecord(rt.gpu, rt.gpu.device!)!.power!
@@ -154,16 +161,7 @@ test('the image after the first one the sampled lighting lit walks its lights wh
   }
   try {
     await backend.prepare()
-    const deferred = rt.gpu.deferred!
-    // What each draw of the lit image binds: a lit program, its cut, and the light the image left.
-    const drawn: { lit: boolean; cut: boolean; light: boolean }[] = []
-    const light = deferred.light
-    deferred.light = (...args) => {
-      const program = deferred.litProgram
-      const left = heldDirectLightResources().sampledLight !== undefined
-      drawn.push({ lit: !!program, cut: !!program?.hair.key.sampled, light: left })
-      return light(...args)
-    }
+    const drawn = litDraws(rt.gpu.deferred!)
     // Images drawn from a camera that moves, never flushed (a page's read waits for the program
     // held apart), until two follow the first the sampled lighting lit, or forty of them.
     const firstLit = () => drawn.findIndex(({ light }) => light)

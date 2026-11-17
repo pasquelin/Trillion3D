@@ -14,6 +14,7 @@ import {
   openEncoder,
   retireDisposable,
 } from '../../gpu/core/frameRetire.ts'
+import { retiredWholeBehindNext } from '../../gpu/core/frameRetire.fixture.ts'
 import { disposeViewPasses } from '../../frame/backend/state/viewSwitch.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
@@ -192,12 +193,5 @@ test("the volume's passes retired whole are destroyed whole once the image that 
   const grid = { x: 4, y: 4, z: 4, pixelSize: 8 }
   assert.ok(resources.texturesOf(grid), 'its grid made')
   assert.ok(resources.tracedOf(grid, 1), 'its traced shadows made')
-  const image = openEncoder(device, () => device.createCommandEncoder())
-  retireDisposable(device, resources)
-  // The next image is encoded while the one that named the volume settles.
-  const next = openEncoder(device, () => device.createCommandEncoder())
-  destroyRetired(device, image)
-  assert.equal(ledger.bytes, before, 'every byte destroyed, none held behind the next image')
-  destroyRetired(device, next)
-  destroyAllRetired(device)
+  retiredWholeBehindNext(device, resources, ledger, before)
 })

@@ -9,21 +9,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { STANDALONE_LIGHT_BYTES } from '../../lightPattern/entries.ts'
 import { createStandaloneState, readyStandalone, uploadStandalone } from './standaloneMask.ts'
-
-const LAMP: SceneLight = {
-  id: 'lamp',
-  kind: 'spot',
-  position: [0, 3, 0],
-  direction: [0, -1, 0],
-  outerConeAngle: 0.6,
-  range: 10,
-  color: [1, 1, 1],
-  castsShadow: false,
-}
+import { lampReady } from './standaloneMask.fixture.ts'
 
 test('an image readies and uploads the lights apart without creating anything, with none or one ready', () => {
   installGpuGlobals()
@@ -34,15 +22,7 @@ test('an image readies and uploads the lights apart without creating anything, w
   } as unknown as WebgpuPagesRuntime
   const lit = { lights: { store: { count: 1 } } } as unknown as WebgpuPagesRuntime
   const [idle, busy] = [createStandaloneState(device), createStandaloneState(device)]
-  const ready = [
-    {
-      light: { slot: 0, light: LAMP, material: {} },
-      kernel: {},
-      mapped: false,
-      bytes: STANDALONE_LIGHT_BYTES + 32,
-      material: new Uint8Array(32),
-    },
-  ] as unknown as Parameters<typeof uploadStandalone>[3]
+  const ready = lampReady()
   let passes = 0
   const image = () => {
     const apart = readyStandalone(idle, none, device, 'colour', 8)

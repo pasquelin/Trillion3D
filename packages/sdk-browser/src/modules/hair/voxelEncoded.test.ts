@@ -7,26 +7,8 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createHairBounds } from './boundsPass.ts'
-import type { HairVoxelSettings } from './inputs.ts'
 import { createHairVoxelState, encodeHairVoxels, type HairVoxelFrame } from './voxelPass.ts'
-
-/** A volume of pages of 8 voxels a side, its page index found on the GPU, no opaque surface injected. */
-const settings = {
-  worldSize: 0.01,
-  pageResolution: 8,
-  pageCountPerDim: 2,
-  aabbScale: 1,
-  adaptive: false,
-  gpuDriven: true,
-  invalidateEmptyPageIndex: false,
-  injectOpaqueDepth: false,
-  minPageIndexResolution: 1,
-  maxPageIndexResolution: 8,
-  correctionSpeed: 0,
-  correctionThreshold: 0,
-  biasCount: 0,
-  markCount: 0,
-} as unknown as HairVoxelSettings
+import { macroGroups, settings } from './voxelFrame.fixture.ts'
 
 test('an image whose kernels compile leaves its light no volume of an image before', async () => {
   const gpu = fakeDevice()
@@ -37,9 +19,7 @@ test('an image whose kernels compile leaves its light no volume of an image befo
   bounds.update.registeredCount = 2
   const frame: HairVoxelFrame = {
     settings,
-    macroGroups: [
-      { supportsVoxelization: true, bounds: { box: [0, 0, 0, 0.1, 0.1, 0.1] } },
-    ] as unknown as HairVoxelFrame['macroGroups'],
+    macroGroups,
     bounds,
     instances: [],
     eye: [0, 0, 0],
