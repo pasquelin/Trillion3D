@@ -196,6 +196,9 @@ const ATLAS_INPUTS = {
   sampler: {},
 } as { textures: never; sampler: never }
 
+/** A frame gate whose telling draws nothing: the pass's programs swapped in (`TemporalAntialiasing.ready`) tell it as they land. */
+export const NO_GATE = { resourcesChanged() {} }
+
 /** The inputs of a frame of the temporal pass, every resource a stand-in of its own (the atlas's
  *  `ATLAS_INPUTS`), and no as-is flags; `over` names the ones a test gives. */
 export function taaInputs(over: Partial<TaaInputs> = {}): TaaInputs {
