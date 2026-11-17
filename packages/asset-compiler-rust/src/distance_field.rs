@@ -1,5 +1,5 @@
 //! A mesh's signed distance field: the distance from a point near it to its surface, negative
-//! inside, sampled in bricks of 8³ voxels and stored in three mips, for the distance-field
+//! inside, sampled in bricks of 8³ voxels and stored in three mips, for the field-sky
 //! occlusion of the sky light and the software ray tracing.
 //!
 //! The field is built from the mesh's level-0 triangles, in centimetres

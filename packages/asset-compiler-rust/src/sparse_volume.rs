@@ -1,4 +1,4 @@
-//! The sparse volume textures of a scene: the volumes a heterogeneous volume reads, the `.vdb`
+//! The sparse volume textures of a scene: the volumes a density volume reads, the `.vdb`
 //! files its nodes cite, read (`vdb.rs`), their active voxels cut in pages and tiles with a mip
 //! chain (`texture.rs`), the tiles shared and compressed (`derived.rs`), and written in
 //! `sparseVolumes.bin` (`encode.rs`, `abi.rs`), which the manifest's `sparseVolumes` section names.

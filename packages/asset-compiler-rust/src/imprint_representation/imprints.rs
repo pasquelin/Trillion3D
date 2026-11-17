@@ -1,17 +1,17 @@
-//! A card from a cluster: the box of the cluster's cells, extended by half a voxel at each end of
+//! An imprint from a cluster: the box of the cluster's cells, extended by half a voxel at each end of
 //! the rays and kept within the mesh's bounds, in the frame of its direction.
 use super::clusters::Cluster;
 use super::volume::Basis;
 
 type Vec3 = [f64; 3];
 
-/// How far, centimetres, a card may reach past the mesh's bounds along the rays: a level of detail
+/// How far, centimetres, an imprint may reach past the mesh's bounds along the rays: a level of detail
 /// or a displacement may move the surface out of them.
 const DEPTH_MARGIN: f32 = 10.0;
 
-/// A card: a box looking at the mesh along one of the six axis directions.
+/// An imprint: a box looking at the mesh along one of the six axis directions.
 #[derive(Clone)]
-pub(super) struct Card {
+pub(super) struct Imprint {
     /// The centre of the box, in the mesh's space.
     pub origin: Vec3,
     /// Its half-extents along its three axes.
@@ -23,7 +23,7 @@ pub(super) struct Card {
 }
 
 /// The mesh's bounds `low, high` in the frame of `basis`: the lowest and the highest distance of
-/// the box's corners along the card's two axes and the rays from the frame's corner.
+/// the box's corners along the imprint's two axes and the rays from the frame's corner.
 pub(super) fn local_bounds(basis: &Basis, (low, high): (Vec3, Vec3)) -> ([f32; 3], [f32; 3]) {
     let corners = (0..8).map(|c| {
         let corner = [0, 1, 2].map(|k| if (c >> k) & 1 == 1 { high[k] } else { low[k] });
@@ -39,14 +39,14 @@ pub(super) fn local_bounds(basis: &Basis, (low, high): (Vec3, Vec3)) -> ([f32; 3
     (least, most)
 }
 
-/// The card of `cluster` for direction `direction`, whose frame is `basis` and cells `voxel` wide,
+/// The imprint of `cluster` for direction `direction`, whose frame is `basis` and cells `voxel` wide,
 /// within `bounds`, the mesh's in that frame (`local_bounds`).
-pub(super) fn card(
+pub(super) fn imprint(
     (basis, direction): (&Basis, usize),
     voxel: f32,
     cluster: &Cluster,
     bounds: ([f32; 3], [f32; 3]),
-) -> Card {
+) -> Imprint {
     let (low, high) = (
         cluster.low.map(|c| c as f32),
         cluster.high.map(|c| c as f32),
@@ -64,7 +64,7 @@ pub(super) fn card(
         most[k] = most[k].min(bounds.1[k] + margin);
     }
     let centre = [0, 1, 2].map(|k| f64::from((most[k] + least[k]) * 0.5));
-    Card {
+    Imprint {
         origin: basis.to_mesh(centre),
         extent: [0, 1, 2].map(|k| f64::from((most[k] - least[k]) * 0.5)),
         axes: [basis.x, basis.y, basis.normal()],

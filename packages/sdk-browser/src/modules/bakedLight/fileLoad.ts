@@ -1,8 +1,8 @@
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { assertSidecarSection } from '../../../../sdk-core/src/contracts/sidecarSection.ts'
 import {
-  VOLUMETRIC_LIGHTMAP_FIRST_VERSION,
-  VOLUMETRIC_LIGHTMAP_VERSION,
+  BAKED_LIGHT_VOLUME_FIRST_VERSION,
+  BAKED_LIGHT_VOLUME_VERSION,
 } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 import {
   parseBakedLightVolume,
@@ -26,14 +26,14 @@ import {
 import type { EngineContext } from '../../session/engine/types.ts'
 import { bakedLightRuns } from './world/gate.ts'
 
-/** The manifest's `volumetricLightmap` section: a section of a version no engine reads throws
+/** The manifest's `bakedLightVolume` section: a section of a version no engine reads throws
  *  `UNSUPPORTED_FORMAT`, one that names no file `INVALID_CACHE`. A file of the first version has all
  *  its bricks in its layers; one of the second names the bytes always read (`baseBytes`,
  *  `baseSha256`) and keeps the finest bricks apart, by cell. */
 const assertLightmapSection = (section: unknown) =>
   assertSidecarSection(
     section,
-    [VOLUMETRIC_LIGHTMAP_FIRST_VERSION, VOLUMETRIC_LIGHTMAP_VERSION],
+    [BAKED_LIGHT_VOLUME_FIRST_VERSION, BAKED_LIGHT_VOLUME_VERSION],
     'baked light volume',
     false,
   ) as
@@ -51,7 +51,7 @@ export interface ReadLightmap {
 }
 
 /**
- * THE SCENE'S BAKED LIGHT VOLUME (`volumetric-lightmap.bin`, the manifest's `volumetricLightmap`
+ * THE SCENE'S BAKED LIGHT VOLUME (`baked-light-volume.bin`, the manifest's `bakedLightVolume`
  * section). A file with no cells is read once beside the manifest, verified against the size and
  * digest the manifest announces for it, and parsed (`parseBakedLightVolume`). One with cells is
  * read as its always-loaded part alone, verified against `baseSha256`; its cells are read later,
@@ -70,14 +70,7 @@ async function readBakedLightVolume(
   if (!section) return undefined
   if (section.baseBytes === undefined || section.baseSha256 === undefined) {
     // The section is checked above, once: the read takes it as it stands.
-    const file = await readSidecar(
-      metadata,
-      'volumetricLightmap',
-      () => section,
-      base,
-      signal,
-      meter,
-    )
+    const file = await readSidecar(metadata, 'bakedLightVolume', () => section, base, signal, meter)
     return file && { data: parseBakedLightVolume(new Uint8Array(file.bytes)) }
   }
   const url = new URL(section.file, base).href
@@ -120,7 +113,7 @@ export function bakedLightVolumeReader(
   meter: ByteMeter,
   readRange: ReadRange,
 ): BakedLightVolumeReader | undefined {
-  if (!sidecarAnnounced(metadata, 'volumetricLightmap')) return undefined
+  if (!sidecarAnnounced(metadata, 'bakedLightVolume')) return undefined
   return forgettingRead(
     (own) => readBakedLightVolume(metadata, base, own, meter, readRange),
     signal,

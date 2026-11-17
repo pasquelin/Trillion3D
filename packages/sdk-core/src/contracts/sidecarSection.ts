@@ -15,7 +15,7 @@ function checkVersion(found: unknown, versions: SidecarVersions, what: string) {
     )
 }
 
-/** The manifest's section of a sidecar file (`meshCards.bin`, `distanceFields.bin`, ...), as far as a load needs it:
+/** The manifest's section of a sidecar file (`meshImprints.bin`, `distanceFields.bin`, ...), as far as a load needs it:
  *  the format's version, the file and, for a file whose section is sized, its size. */
 export interface SidecarSection {
   readonly version: number

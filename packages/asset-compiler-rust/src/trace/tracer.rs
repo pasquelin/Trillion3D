@@ -1,5 +1,5 @@
 //! The CPU ray tracer, the only one on the Rust side. The oracle traces the source scene
-//! (`oracle`) and the volumetric lightmap's bake the compiled one (`volumetric_lightmap::bake`),
+//! (`oracle`) and the baked light volume's bake the compiled one (`baked_light_volume::bake`),
 //! their rays going every way, by walking `proxy::bvh`'s flattened tree (`walk`); the
 //! voxels trace the level-0 mesh (`trace::surface`), each ray against the triangles that overlap its
 //! voxel (`among`), through a hit filter that lets a ray through a cut texel.

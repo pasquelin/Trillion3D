@@ -728,7 +728,7 @@ for the site and the editor to follow in the same merge.
 | `volumetricLightmapVisualizeMinScreenFraction` | `bakedLightVolumeVisualizeMinScreenFraction` |
 | `volumetricLightmapVisualizeRadiusScale` | `bakedLightVolumeVisualizeRadiusScale` |
 
-## object field (15)
+## object field (18)
 
 | Old | New |
 | --- | --- |
@@ -745,6 +745,9 @@ for the site and the editor to follow in the same merge.
 | `lightFunctionFadeDistance` | `lightPatternFadeDistance` |
 | `lightFunctionScale` | `lightPatternScale` |
 | `lightingChannels` | `lightGroups` |
+| `maxMeshCards` | `maxMeshImprints` |
+| `meshCardMinDensity` | `meshImprintMinDensity` |
+| `meshCardNormalThreshold` | `meshImprintNormalThreshold` |
 | `renderCustomDepth` | `renderMarkedDepth` |
 | `translucencyLighting` | `litFrom` |
 

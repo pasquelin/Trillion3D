@@ -1,12 +1,12 @@
 //! A cell's job as the compile cache keeps it under the cell's key (`keys.rs`, `store.rs`): its
 //! actors whole — their build, what they wear and their cooked images, a voxel actor's pages, the
-//! distance field and the cards of the cell — or why none could be made, and what its making
+//! distance field and the imprints of the cell — or why none could be made, and what its making
 //! measured but its times. Every number is held as it was made, so a job read back is the job
 //! built, to the bit; the cell it is read for names its actors and their field again, whatever
 //! rank the chain gave it when it was built.
 use super::{Actor, Job, Spent, Wears};
-use crate::card_representation::PlacedCards;
 use crate::distance_field::{Owner, Placed};
+use crate::imprint_representation::PlacedImprints;
 use crate::support::derived::record::{Fields, Record};
 use std::borrow::Cow;
 
@@ -39,9 +39,10 @@ fn write_actor(record: &mut Record, actor: &Actor) {
     record.size(actor.triangles);
     geometry::write_voxels(record, &actor.voxels);
     record.option(actor.field.as_ref().map(Placed::stored), |r, b| r.bytes(&b));
-    record.option(actor.cards.as_ref().map(PlacedCards::stored), |r, b| {
-        r.bytes(&b)
-    });
+    record.option(
+        actor.imprints.as_ref().map(PlacedImprints::stored),
+        |r, b| r.bytes(&b),
+    );
 }
 
 fn read_actor(fields: &mut Fields, cell: usize) -> Option<Actor> {
@@ -59,7 +60,7 @@ fn read_actor(fields: &mut Fields, cell: usize) -> Option<Actor> {
     let voxels = geometry::read_voxels(fields)?;
     let owner = Owner::HlodCell(u32::try_from(cell).ok()?);
     let field = fields.option(|f| Placed::from_stored(owner, &f.bytes()?))?;
-    let cards = fields.option(|f| PlacedCards::from_stored(owner, &f.bytes()?))?;
+    let imprints = fields.option(|f| PlacedImprints::from_stored(owner, &f.bytes()?))?;
     Some(Actor {
         cell,
         built,
@@ -67,7 +68,7 @@ fn read_actor(fields: &mut Fields, cell: usize) -> Option<Actor> {
         triangles,
         voxels,
         field,
-        cards,
+        imprints,
     })
 }
 

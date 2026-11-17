@@ -40,10 +40,10 @@ export const MESH_BUILD_OBJECTS = 'objects'
 export const MAX_ALWAYS_RESIDENT_KIB = 0xffffffff
 /** The most rays a voxel casts (`voxelRays`): a larger count casts this many. */
 export const MAX_VOXEL_RAYS = 1024
-/** The most imprints a mesh may keep (`maxMeshCards`): 32, the one lookup mask of an imprint each direction
+/** The most imprints a mesh may keep (`maxMeshImprints`): 32, the one lookup mask of an imprint each direction
  *  the runtime reads a mesh's imprints by holds (`MAX_IMPRINTS_PER_MESH`, `lighting/surfaceAtlas`). A count past
  *  it names imprints nothing reads and would drop the last directions' (the walls and the roofs). */
-export const MAX_MESH_CARDS = 32
+export const MAX_MESH_IMPRINTS = 32
 /** Rays are cast in packets of this many: a count past 1 is rounded up to a whole packet. */
 export const VOXEL_RAY_PACKET = 16
 /** A voxel no ray hit is sampled again a level up only when fewer rays than this were cast: with
@@ -117,13 +117,13 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    until no more voxels are left than it sums to (`false`, the default).
  *  - the distance field's settings (`distanceFieldAbi.ts`): `distanceField`, `distanceFieldScale`,
  *    `distanceFieldTwoSided`, `distanceFieldDensity`, `distanceFieldMaxResolution`.
- *  - `maxMeshCards`: the most imprints the compiler keeps for a mesh, a whole number from 0 to
- *    `MAX_MESH_CARDS`, by default 12. An imprint is a box looking at the mesh along one of the six axis
+ *  - `maxMeshImprints`: the most imprints the compiler keeps for a mesh, a whole number from 0 to
+ *    `MAX_MESH_IMPRINTS`, by default 12. An imprint is a box looking at the mesh along one of the six axis
  *    directions (`meshImprintsAbi.ts`); more imprints cover its surface better and cost more when it is
  *    drawn into the surface atlas. 0 builds none for the mesh.
- *  - `meshCardMinDensity`: how much of its box's face the surfaces an imprint covers must fill for the
+ *  - `meshImprintMinDensity`: how much of its box's face the surfaces an imprint covers must fill for the
  *    imprint to be kept, a number from 0 to 1: 0.2. Changing it rebuilds every mesh's imprints.
- *  - `meshCardNormalThreshold`: how squarely a surface must face an imprint's direction to be covered
+ *  - `meshImprintNormalThreshold`: how squarely a surface must face an imprint's direction to be covered
  *    by it, the cosine of the angle between them, a number from 0 to 1: 0.25. Changing it rebuilds
  *    every mesh's imprints.
  *  - the baked displacement's settings (`displacementBakeAbi.ts`): `displacementMaps`,
@@ -223,15 +223,15 @@ export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
     /** The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of
      *  the six axis directions, that cover its surface and that a surface atlas captures the mesh
      *  into. Takes a whole number from 0 to 32. @defaultValue 12 */
-    maxMeshCards: integerSetting('maxMeshCards', 12, [0, MAX_MESH_CARDS]),
+    maxMeshImprints: integerSetting('maxMeshImprints', 12, [0, MAX_MESH_IMPRINTS]),
     /** How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept,
      *  from 0 to 1; changing it rebuilds every mesh's imprints (default 0.2). Takes a number from 0 to
      *  1. @defaultValue 0.2 */
-    meshCardMinDensity: numberSetting('meshCardMinDensity', 0.2, [0, 1]),
+    meshImprintMinDensity: numberSetting('meshImprintMinDensity', 0.2, [0, 1]),
     /** How squarely a surface must face an imprint's direction to be covered by it, the cosine of the
      *  angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default 0.25).
      *  Takes a number from 0 to 1. @defaultValue 0.25 */
-    meshCardNormalThreshold: numberSetting('meshCardNormalThreshold', 0.25, [0, 1]),
+    meshImprintNormalThreshold: numberSetting('meshImprintNormalThreshold', 0.25, [0, 1]),
     ...DISPLACEMENT_BAKE_RULES,
   }))()
 /** The precision of a mesh's position grid, a whole number from `MIN_POSITION_PRECISION` to
@@ -272,9 +272,9 @@ export const MESH_BUILD_SETTINGS = /* @__PURE__ */ (() =>
     'voxelOpacity',
     'allowAssemblies',
     ...DISTANCE_FIELD_SETTINGS,
-    'maxMeshCards',
-    'meshCardMinDensity',
-    'meshCardNormalThreshold',
+    'maxMeshImprints',
+    'meshImprintMinDensity',
+    'meshImprintNormalThreshold',
     ...DISPLACEMENT_BAKE_SETTINGS,
     POSITION_PRECISION_SETTING,
     NORMAL_PRECISION_SETTING,
@@ -333,12 +333,12 @@ export type MeshAssemblySettingsWire = {
 /** The mesh imprints' settings as the compiler reads them, each left out when not named: never an
  *  HLOD layer's, whose cells' imprints are built at the scene's. */
 export type MeshImprintsSettingsWire = {
-  /** The most imprints kept for a mesh, a whole number from 0 to `MAX_MESH_CARDS`; 12 by default. */
-  maxMeshCards?: number
+  /** The most imprints kept for a mesh, a whole number from 0 to `MAX_MESH_IMPRINTS`; 12 by default. */
+  maxMeshImprints?: number
   /** How much of an imprint's box face the mesh's surfaces must fill to keep it, from 0 to 1. */
-  meshCardMinDensity?: number
+  meshImprintMinDensity?: number
   /** How squarely a surface must face an imprint's direction to be covered by it, from 0 to 1. */
-  meshCardNormalThreshold?: number
+  meshImprintNormalThreshold?: number
 }
 /** One source's mesh build settings as the compiler reads them, each left out when not named. */
 export type MeshBuildSettingsWire = MeshInputSettingsWire &

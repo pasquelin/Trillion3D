@@ -2,7 +2,7 @@
 //! under it, never an actor below — voxelized together — no shell, no atlas —, level after level
 //! from the pixel where the cell is first seen until one brick holds it (`voxel::cell_levels`),
 //! sampled as the layer's `meshBuild` says (`voxel::VoxelSettings`), each object read through its
-//! material, a leaf card's cut-out letting the rays through, the
+//! material, a leaf imprint's cut-out letting the rays through, the
 //! levels' bricks the actor's pages and the cut swapping them by their error (`voxel::voxel_dag`).
 //! The actor wears the material of its first opaque object: a voxel row reads its lighting alone,
 //! its voxels their own colour.
@@ -72,6 +72,6 @@ pub(super) fn voxel_actor(
         triangles: 0,
         voxels: dag.pages,
         field: None,
-        cards: None,
+        imprints: None,
     }))
 }

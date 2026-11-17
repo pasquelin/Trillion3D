@@ -1,6 +1,6 @@
 //! The ETC2 family — ETC2 RGBA8 and EAC RG11 — proved on the same independent
-//! decoder as the others (`texture2ddecoder`): what it reads back is what a
-//! card shows, the writer's own idea of its error never enters.
+//! decoder as the others (`texture2ddecoder`): what it reads back is what an
+//! imprint shows, the writer's own idea of its error never enters.
 use super::two_channel::normals;
 use super::{constant, decode, photo, psnr};
 use crate::texture::blocks::*;

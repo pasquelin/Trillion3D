@@ -159,7 +159,7 @@ fn scene_lights(
     Ok(report(lights, rejected, counts))
 }
 /// Compilation stage: lights come out as a cache product under their name, outside
-/// the manifest, and as the document the bake of the volumetric lightmap reads. Its version
+/// the manifest, and as the document the bake of the baked light volume reads. Its version
 /// therefore does not move, and a reader that ignores this file reads the cache unchanged.
 pub(crate) fn stage_scene_lights(
     scene: (&Value, &[Mat4]),

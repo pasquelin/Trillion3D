@@ -99,7 +99,7 @@ pub(crate) fn add(
 
 /// The settings of the fallback mesh `fallback`'s primitives (`MeshBuild`), from those of its
 /// source: the pages are the source's, but nothing is trimmed, baked, voxelized, given a distance
-/// field or cards — the source's own build did all that — and no assembly is built.
+/// field or imprints — the source's own build did all that — and no assembly is built.
 pub(crate) fn build_of(source: &MeshBuild) -> MeshBuild {
     MeshBuild {
         trim: crate::dag::Trim::default(),
@@ -107,9 +107,9 @@ pub(crate) fn build_of(source: &MeshBuild) -> MeshBuild {
             generate: false,
             ..source.distance_field
         },
-        cards: crate::card_representation::CardSettings {
-            max_cards: 0,
-            ..source.cards
+        imprints: crate::imprint_representation::ImprintSettings {
+            max_imprints: 0,
+            ..source.imprints
         },
         displacement: crate::displace::DisplacementSettings::default(),
         allow_assemblies: false,

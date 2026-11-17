@@ -1,4 +1,4 @@
-//! A job's world partition as the compiler reads it (`resolvePartitionScheme`,
+//! A job's world grid as the compiler reads it (`resolvePartitionScheme`,
 //! `resolvePartitionGrid` and `resolvePartitionGrids` write it): its scheme (`partitionScheme`,
 //! `PartitionScheme`) and the grids every spatially loaded object streams on (`partitionGrid`, or
 //! `partitionGrids`, `compiler/tables/partition/grid.rs`). A grid has its cell side and loading

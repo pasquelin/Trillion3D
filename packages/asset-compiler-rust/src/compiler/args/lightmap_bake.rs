@@ -1,5 +1,5 @@
-//! A job's `lightmapBake` as the compiler reads it: whether the scene gets a volumetric lightmap
-//! and how it is baked (`volumetric_lightmap::bake`). The field is `true` (the default
+//! A job's `lightmapBake` as the compiler reads it: whether the scene gets a baked light volume
+//! and how it is baked (`baked_light_volume::bake`). The field is `true` (the default
 //! settings), `false` or none (no bake), or an object naming the settings it changes, each left
 //! out for its default, the boxes the volume covers and the sky light it
 //! shines. The sky comes from the job alone (`skyLight`): a glTF scene carries no sky light and the
@@ -9,9 +9,9 @@
 //! what does not read is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`).
 use super::name_match::present;
 use super::reader::{number, whole};
+use crate::baked_light_volume::bake::abi::*;
+use crate::baked_light_volume::bake::{BakeSettings, SkySettings};
 use crate::compiler::validate::OPTIONS;
-use crate::volumetric_lightmap::bake::abi::*;
-use crate::volumetric_lightmap::bake::{BakeSettings, SkySettings};
 use crate::Result;
 use serde_json::{Map, Value};
 

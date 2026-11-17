@@ -11,9 +11,9 @@
 //! Identity is therefore built in two parts: what the source declares, stripped of
 //! its timings and run provenance, and the fingerprint of the resources compilation
 //! actually consumes — the geometry binary and each image file the scene cites.
+use crate::baked_light_volume::bake::abi::LIGHTMAP_BAKE_FIELD;
 use crate::compiler::tables::ragdoll::abi::RAGDOLL_FIELD;
 use crate::hair_strands::abi::{HAIR_STRANDS_ENDING_POINT_FIELD, HAIR_STRANDS_GROUPS_FIELD};
-use crate::volumetric_lightmap::bake::abi::LIGHTMAP_BAKE_FIELD;
 use crate::*;
 
 /// Fields a manifest carries for operations, not identity: a measured time, the
@@ -169,7 +169,7 @@ pub(crate) fn cache_key(
     {
         material[OBJECT_SETTINGS_FIELD] = named.clone();
     }
-    // The volumetric lightmap's bake, only when the job asks for one: a job naming none keeps its key.
+    // The baked light volume's bake, only when the job asks for one: a job naming none keeps its key.
     if let Some(named) = o
         .lightmap_bake
         .as_ref()

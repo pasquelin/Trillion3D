@@ -1,4 +1,4 @@
-//! The writer of a volumetric lightmap's file (`format.rs`): the layers a solver produced, checked
+//! The writer of a baked light volume's file (`format.rs`): the layers a solver produced, checked
 //! against the sizes the head promises, laid out in the order the readers expect.
 use super::format::*;
 use std::{fs, io, path::Path};
@@ -36,8 +36,8 @@ impl LightmapCell {
     }
 }
 
-/// A volumetric lightmap's layers, texels in x, then y, then z order.
-pub struct VolumetricLightmapLayers {
+/// A baked light volume's layers, texels in x, then y, then z order.
+pub struct BakedLightVolumeLayers {
     /// The world box the indirection volume covers: lower corner, upper corner.
     pub bounds: ([f32; 3], [f32; 3]),
     /// Texels along a brick's unique side; a padded brick is one wider.
@@ -73,13 +73,13 @@ fn texels(dimensions: [u32; 3]) -> usize {
     dimensions.iter().map(|&side| side as usize).product()
 }
 
-impl VolumetricLightmapLayers {
+impl BakedLightVolumeLayers {
     /// The bytes of the layer `kind`.
     fn layer(&self, kind: LayerKind) -> &[u8] {
         match kind {
             LayerKind::Indirection => &self.indirection,
             LayerKind::Ambient => &self.ambient,
-            LayerKind::SkyBentNormal => &self.sky_bent_normal,
+            LayerKind::SkyOpenDirection => &self.sky_bent_normal,
             LayerKind::DirectionalShadowing => &self.directional_shadowing,
             coefficients => {
                 &self.coefficients[coefficients as usize - LayerKind::Coefficients0Red as usize]
@@ -101,7 +101,7 @@ impl VolumetricLightmapLayers {
         if self
             .brick_dimensions
             .iter()
-            .any(|&side| side / padded > VOLUMETRIC_LIGHTMAP_MAX_LAYOUT)
+            .any(|&side| side / padded > BAKED_LIGHT_VOLUME_MAX_LAYOUT)
             || self.indirection_dimensions.contains(&0)
         {
             return Err("a volume is empty or the atlas layout exceeds a byte".into());
@@ -120,7 +120,7 @@ impl VolumetricLightmapLayers {
         }
         for cell in &self.cells {
             let count = cell.bricks.len();
-            let texels = count * VOLUMETRIC_LIGHTMAP_CELL_TEXELS;
+            let texels = count * BAKED_LIGHT_VOLUME_CELL_TEXELS;
             let sky = if self.sky_bent_normal.is_empty() {
                 0
             } else {
@@ -142,7 +142,7 @@ impl VolumetricLightmapLayers {
             };
             let wanted = texels(volume) * kind.format().bytes();
             let given = self.layer(kind).len();
-            let optional = kind == LayerKind::SkyBentNormal && given == 0;
+            let optional = kind == LayerKind::SkyOpenDirection && given == 0;
             if given != wanted && !optional {
                 return Err(format!(
                     "{kind:?} holds {given} bytes, its volume needs {wanted}"
@@ -154,11 +154,11 @@ impl VolumetricLightmapLayers {
 }
 
 /// The file's bytes for `layers`; an error names the layer that disagrees with its volume.
-pub fn encode(layers: &VolumetricLightmapLayers) -> Result<Encoded, String> {
+pub fn encode(layers: &BakedLightVolumeLayers) -> Result<Encoded, String> {
     layers.check()?;
     let mut words = vec![
-        VOLUMETRIC_LIGHTMAP_MAGIC,
-        VOLUMETRIC_LIGHTMAP_VERSION,
+        BAKED_LIGHT_VOLUME_MAGIC,
+        BAKED_LIGHT_VOLUME_VERSION,
         layers.brick_size,
     ];
     words.extend(
@@ -183,7 +183,7 @@ pub fn encode(layers: &VolumetricLightmapLayers) -> Result<Encoded, String> {
         bytes.resize(bytes.len().next_multiple_of(4), 0);
     }
     let cells: Vec<Vec<u8>> = layers.cells.iter().map(LightmapCell::bytes).collect();
-    let base_bytes = bytes.len() + layers.cells.len() * VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS * 4;
+    let base_bytes = bytes.len() + layers.cells.len() * BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS * 4;
     let mut offset = base_bytes;
     for (cell, body) in layers.cells.iter().zip(&cells) {
         let mut record = cell.coordinates.to_vec();
@@ -206,7 +206,7 @@ pub fn encode(layers: &VolumetricLightmapLayers) -> Result<Encoded, String> {
 }
 
 /// Writes the file `layers` make at `path`, whole or not at all.
-pub fn write(path: &Path, layers: &VolumetricLightmapLayers) -> io::Result<()> {
+pub fn write(path: &Path, layers: &BakedLightVolumeLayers) -> io::Result<()> {
     let encoded =
         encode(layers).map_err(|message| io::Error::new(io::ErrorKind::InvalidInput, message))?;
     let partial = path.with_extension("tmp");
@@ -218,8 +218,8 @@ pub fn write(path: &Path, layers: &VolumetricLightmapLayers) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    fn layers(cells: Vec<LightmapCell>) -> VolumetricLightmapLayers {
-        VolumetricLightmapLayers {
+    fn layers(cells: Vec<LightmapCell>) -> BakedLightVolumeLayers {
+        BakedLightVolumeLayers {
             bounds: ([0.0; 3], [8.0; 3]),
             brick_size: 4,
             indirection_dimensions: [1, 1, 1],
@@ -249,10 +249,10 @@ mod tests {
     fn the_cells_follow_the_part_always_read_and_are_told_by_their_records() {
         let encoded = encode(&layers(vec![cell()])).expect("a file");
         let words = |at: usize| u32::from_le_bytes(encoded.bytes[at..at + 4].try_into().unwrap());
-        assert_eq!(words(4), VOLUMETRIC_LIGHTMAP_VERSION);
+        assert_eq!(words(4), BAKED_LIGHT_VOLUME_VERSION);
         assert_eq!(words(35 * 4), 1, "the cells' side");
         assert_eq!(words(36 * 4), 1, "the cells' count");
-        let record = encoded.base_bytes - VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS * 4;
+        let record = encoded.base_bytes - BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS * 4;
         assert_eq!(
             [words(record), words(record + 4), words(record + 8)],
             [1, 2, 3]

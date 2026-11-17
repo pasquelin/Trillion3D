@@ -56,15 +56,15 @@ pub(crate) const WORLD_ROOTS_BIN: &str = "world-roots.bin";
 
 /// What the world stage hands back: its products, its report, the published scene with the
 /// flattened materials and their glTF ranks, their textures' chains, the distance field and the
-/// cards of each HLOD cell whose layer allows a distance field (`allowDistanceField`), for the
-/// distance field and the mesh cards stages to write, and the trees of the actors for ray tracing.
+/// imprints of each HLOD cell whose layer allows a distance field (`allowDistanceField`), for the
+/// distance field and the mesh imprints stages to write, and the trees of the actors for ray tracing.
 pub(crate) struct Staged {
     pub products: Vec<Product>,
     pub report: Value,
     pub materials: crate::compiler::tables::WorldMaterials,
     pub previews: Vec<crate::texture::TexturePreview>,
     pub fields: Vec<crate::distance_field::Placed>,
-    pub cards: Vec<crate::card_representation::PlacedCards>,
+    pub imprints: Vec<crate::imprint_representation::PlacedImprints>,
     /// The world's trees for ray tracing, for the ray-tracing stage to write after the primitives'.
     pub ray_tracing: Option<crate::ray_tracing::WorldTrees>,
 }
@@ -78,7 +78,7 @@ impl Staged {
             materials: None,
             previews: Vec::new(),
             fields: Vec::new(),
-            cards: Vec::new(),
+            imprints: Vec::new(),
             ray_tracing: None,
         }
     }
@@ -92,11 +92,13 @@ fn take_fields(actors: &mut [builds::Actor]) -> Vec<crate::distance_field::Place
         .collect()
 }
 
-/// The cards of each HLOD cell whose layer allows a distance field, taken off its first actor
-/// (`Actor::cards`) as its field is.
-fn take_cards(actors: &mut [builds::Actor]) -> Vec<crate::card_representation::PlacedCards> {
+/// The imprints of each HLOD cell whose layer allows a distance field, taken off its first actor
+/// (`Actor::imprints`) as its field is.
+fn take_imprints(
+    actors: &mut [builds::Actor],
+) -> Vec<crate::imprint_representation::PlacedImprints> {
     (actors.iter_mut())
-        .filter_map(|actor| actor.cards.take())
+        .filter_map(|actor| actor.imprints.take())
         .collect()
 }
 
@@ -157,7 +159,7 @@ pub(crate) fn stage_world_roots(
     let mut report = cooked.report;
     let ray_tracing = cooked.ray_tracing;
     let fields = take_fields(&mut actors);
-    let cards = take_cards(&mut actors);
+    let imprints = take_imprints(&mut actors);
     report["actorFields"] = json!(fields.len());
     report["assignmentWarnings"] = json!(assignment_warnings(cells, hlod, nodes));
     let scene = (source.0, nodes.as_slice(), assignments);
@@ -176,7 +178,7 @@ pub(crate) fn stage_world_roots(
         materials: Some(materials),
         previews,
         fields,
-        cards,
+        imprints,
         ray_tracing,
     })
 }

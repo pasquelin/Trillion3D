@@ -1,4 +1,4 @@
-//! Where a volumetric lightmap puts its bricks: the volume that covers the importance boxes, cut
+//! Where a baked light volume puts its bricks: the volume that covers the importance boxes, cut
 //! in a grid of top-level cells, and below each cell a brick at every level the scene's geometry
 //! asks for. Three steps:
 //! - the volume's size and the indirection volume's, one texel a brick of the finest level;
@@ -11,7 +11,7 @@ use super::sampling::Vec3;
 use super::settings::{BakeSettings, BRICK_SIZE};
 use super::store::Store;
 use super::voxelize::{voxelize, Cube};
-use crate::volumetric_lightmap::format::VOLUMETRIC_LIGHTMAP_MAX_LAYOUT;
+use crate::baked_light_volume::format::BAKED_LIGHT_VOLUME_MAX_LAYOUT;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// A cell of a voxel volume that holds no brick.
@@ -71,12 +71,12 @@ fn morton(v: u32) -> u64 {
     (x | (x << 2)) & 0x1249_2492_4924_9249
 }
 
-/// A brick's place in the layout of `VOLUMETRIC_LIGHTMAP_MAX_LAYOUT` bricks a side, from its rank.
+/// A brick's place in the layout of `BAKED_LIGHT_VOLUME_MAX_LAYOUT` bricks a side, from its rank.
 pub fn layout_position(rank: u32) -> [u32; 3] {
     [
-        rank % VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
-        (rank / VOLUMETRIC_LIGHTMAP_MAX_LAYOUT) % VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
-        rank / VOLUMETRIC_LIGHTMAP_MAX_LAYOUT / VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
+        rank % BAKED_LIGHT_VOLUME_MAX_LAYOUT,
+        (rank / BAKED_LIGHT_VOLUME_MAX_LAYOUT) % BAKED_LIGHT_VOLUME_MAX_LAYOUT,
+        rank / BAKED_LIGHT_VOLUME_MAX_LAYOUT / BAKED_LIGHT_VOLUME_MAX_LAYOUT,
     ]
 }
 
@@ -110,7 +110,7 @@ pub(super) fn layout_dimensions(count: u32) -> [u32; 3] {
     let mut left = count;
     let mut dims = [0; 3];
     for side in &mut dims {
-        *side = left.min(VOLUMETRIC_LIGHTMAP_MAX_LAYOUT);
+        *side = left.min(BAKED_LIGHT_VOLUME_MAX_LAYOUT);
         left = left.div_ceil(*side);
     }
     dims

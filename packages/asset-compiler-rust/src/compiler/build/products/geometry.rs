@@ -1,20 +1,20 @@
 //! The products of the source meshes' geometry (`../products.rs`): the voxels and
 //! the distance fields of the meshes, the scene's lights and the indirect light baked from it.
 use super::Products;
-use crate::card_representation::{build_mesh_cards, CardInputs, PlacedCards};
+use crate::baked_light_volume::bake::SceneInputs;
+use crate::baked_light_volume::{stage_baked_light_volume, LightmapInputs};
 use crate::compiler::primitive::compiled::DepthLayerScene;
 use crate::distance_field::Placed;
-use crate::volumetric_lightmap::bake::SceneInputs;
-use crate::volumetric_lightmap::{stage_volumetric_lightmap, LightmapInputs};
+use crate::imprint_representation::{build_mesh_imprints, ImprintInputs, PlacedImprints};
 use crate::voxel::{stage_voxels, VoxelInputs, VoxelSettings};
 use crate::*;
 
-/// The voxels' file and manifest section, the meshes' distance fields and their cards.
-type MeshProducts = ((Product, Value), Vec<Placed>, Vec<PlacedCards>);
+/// The voxels' file and manifest section, the meshes' distance fields and their imprints.
+type MeshProducts = ((Product, Value), Vec<Placed>, Vec<PlacedImprints>);
 
 /// The voxels of the source meshes, each sampled as its build says (`MeshBuild::voxels`): the file
 /// and the manifest's section; the meshes' distance fields, built beside the textures
-/// (`stages.rs`), and the cards of those that keep some, which the HLOD cells' join once the
+/// (`stages.rs`), and the imprints of those that keep some, which the HLOD cells' join once the
 /// world's actors are built, and all are written together.
 fn stage_mesh_products(
     inputs: &Products<'_>,
@@ -51,19 +51,19 @@ fn stage_mesh_products(
         .iter()
         .map(|build| build.distance_field)
         .collect();
-    let card_settings: Vec<_> = mesh_builds.iter().map(|build| build.cards).collect();
-    let cards = CardInputs {
+    let imprint_settings: Vec<_> = mesh_builds.iter().map(|build| build.imprints).collect();
+    let imprints = ImprintInputs {
         g,
         bin,
         mesh_map,
-        settings: &card_settings,
+        settings: &imprint_settings,
         fields: &field_settings,
         built: &distance,
         cache: &scene.o.cache,
         cancelled: &scene.o.cancelled,
     };
-    let cards = pool.install(|| build_mesh_cards(&cards))?;
-    Ok((voxels, distance, cards))
+    let imprints = pool.install(|| build_mesh_imprints(&imprints))?;
+    Ok((voxels, distance, imprints))
 }
 
 /// The lights product, the products it adds, the lightmap's file and the lightmap's section.
@@ -111,22 +111,22 @@ fn stage_lighting(
         lights: &declared,
         cancelled: &o.cancelled,
     };
-    let (file, section) = stage_volumetric_lightmap(lightmap, directory, progress)?.unzip();
+    let (file, section) = stage_baked_light_volume(lightmap, directory, progress)?.unzip();
     Ok((lights, profile_files, file, section))
 }
 
 /// What the source meshes' geometry gives the manifest: the voxels, the distance fields
-/// and the cards of the meshes so far, the lights and the volumetric lightmap.
+/// and the imprints of the meshes so far, the lights and the baked light volume.
 pub(super) struct Geometry {
     pub voxel_file: Product,
     pub voxels: Value,
     pub distance: Vec<Placed>,
-    pub cards: Vec<PlacedCards>,
+    pub imprints: Vec<PlacedImprints>,
     pub lights: Product,
     /// The IES profiles the lights name, one product for each distinct file.
     pub profile_files: Vec<Product>,
     pub lightmap_file: Option<Product>,
-    pub volumetric_lightmap: Option<Value>,
+    pub baked_light_volume: Option<Value>,
 }
 
 /// The geometry's products staged, in the order of the module doc.
@@ -135,17 +135,18 @@ pub(super) fn stage_geometry(
     distance: Vec<Placed>,
     progress: &(impl Fn(Value) + Sync),
 ) -> Result<Geometry> {
-    let ((voxel_file, voxels), distance, cards) = stage_mesh_products(inputs, distance, progress)?;
-    let (lights, profile_files, lightmap_file, volumetric_lightmap) =
+    let ((voxel_file, voxels), distance, imprints) =
+        stage_mesh_products(inputs, distance, progress)?;
+    let (lights, profile_files, lightmap_file, baked_light_volume) =
         stage_lighting(inputs, progress)?;
     Ok(Geometry {
         voxel_file,
         voxels,
         distance,
-        cards,
+        imprints,
         lights,
         profile_files,
         lightmap_file,
-        volumetric_lightmap,
+        baked_light_volume,
     })
 }

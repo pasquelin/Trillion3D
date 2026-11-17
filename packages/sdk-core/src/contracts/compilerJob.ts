@@ -225,8 +225,8 @@ export interface CompilerEvent {
    *  (`resolveObjectSettings`). Left out, every default, the cache key unchanged. */
   objectSettings?: ObjectSettingsOption
   /** Whether the compiled scene gets a baked light volume — its indirect light baked in bricks of
-   *  spherical harmonics samples, traced on the CPU, written as `volumetric-lightmap.bin` and named
-   *  by the manifest's `volumetricLightmap` — and how
+   *  spherical harmonics samples, traced on the CPU, written as `baked-light-volume.bin` and named
+   *  by the manifest's `bakedLightVolume` — and how
    *  it is baked: `true` every default, `false` none, or `{ detailCellSize, qualityMultiplier,
    *  giSamples, maxRefinementLevels, irradianceCaching, irradianceCacheQuality,
    *  irradianceCacheSpacing, irradianceCacheCornerRejection, automaticVolumeExpand,

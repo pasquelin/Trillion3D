@@ -1,7 +1,7 @@
-//! The voxel volume a mesh's cards are fitted in, and the six frames its rays run in: one per axis
+//! The voxel volume a mesh's imprints are fitted in, and the six frames its rays run in: one per axis
 //! direction, a ray running along the direction against the mesh's side, through the volume's
 //! columns of cells. Lengths are centimetres, and the volume is sized in single precision.
-use super::abi::MESH_CARDS_DIRECTIONS;
+use super::abi::MESH_IMPRINTS_DIRECTIONS;
 
 type Vec3 = [f64; 3];
 
@@ -11,9 +11,9 @@ const TARGET_VOXEL: f32 = 10.0;
 /// The voxels a ray starts before the volume's side, so that it starts outside a surface lying on
 /// that side or past it: the volume's cells are whole voxels, the mesh's bounds are not.
 const PULLBACK_VOXELS: f32 = 2.0;
-/// The axes of a card on its direction's axis: its first and its second (the third is the
+/// The axes of an imprint on its direction's axis: its first and its second (the third is the
 /// direction's own).
-const CARD_AXES: [(Vec3, Vec3); 3] = [
+const IMPRINT_AXES: [(Vec3, Vec3); 3] = [
     ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
     ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
     ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
@@ -22,24 +22,24 @@ const CARD_AXES: [(Vec3, Vec3); 3] = [
 /// The frame of one direction: where its rays start, how they run and how the volume's cells are
 /// laid out along its columns.
 pub(super) struct Basis {
-    /// The card's two axes in the mesh's space.
+    /// The imprint's two axes in the mesh's space.
     pub x: Vec3,
     pub y: Vec3,
-    /// The way the rays run: against the direction the card faces.
+    /// The way the rays run: against the direction the imprint faces.
     pub ray: Vec3,
     /// The corner of the volume the rays' columns count from, in the mesh's space.
     pub offset: Vec3,
-    /// The cells along the card's first axis, its second and the rays'.
+    /// The cells along the imprint's first axis, its second and the rays'.
     pub size: [i32; 3],
 }
 
 impl Basis {
-    /// The direction the card faces, out of the mesh.
+    /// The direction the imprint faces, out of the mesh.
     pub(super) fn normal(&self) -> Vec3 {
         self.ray.map(|c| -c)
     }
 
-    /// The point of the mesh's space at `local` — the distances along the card's two axes and the
+    /// The point of the mesh's space at `local` — the distances along the imprint's two axes and the
     /// rays — from the corner.
     pub(super) fn to_mesh(&self, local: Vec3) -> Vec3 {
         [0, 1, 2].map(|k| {
@@ -47,7 +47,7 @@ impl Basis {
         })
     }
 
-    /// The distances along the card's two axes and the rays from the corner of `point`.
+    /// The distances along the imprint's two axes and the rays from the corner of `point`.
     pub(super) fn to_local(&self, point: Vec3) -> Vec3 {
         let from = [0, 1, 2].map(|k| point[k] - self.offset[k]);
         [self.x, self.y, self.ray].map(|axis| (0..3).map(|k| from[k] * axis[k]).sum::<f64>())
@@ -59,8 +59,8 @@ pub(super) struct Volume {
     /// The side of a voxel, centimetres.
     pub voxel: f32,
     /// The frame of each direction: `-x`, `+x`, `-y`, `+y`, `-z`, `+z`.
-    pub bases: [Basis; MESH_CARDS_DIRECTIONS],
-    /// The mean area of a face of the volume, in voxels: what a card's coverage must reach is held
+    pub bases: [Basis; MESH_IMPRINTS_DIRECTIONS],
+    /// The mean area of a face of the volume, in voxels: what an imprint's coverage must reach is held
     /// to half of it.
     pub average_face_area: f32,
     /// The length of the segment a ray is cast along: it holds the volume's diagonal and the
@@ -104,13 +104,13 @@ impl Volume {
     }
 }
 
-/// The frame of direction `direction` over a volume of `cells` cells between `corners`: a card
+/// The frame of direction `direction` over a volume of `cells` cells between `corners`: an imprint
 /// looks along the direction's axis, out of the mesh, from the side its sign names; its rays start
 /// on the volume's opposite side of the mesh from that, and run against the direction.
 fn basis(direction: usize, cells: [i32; 3], (low, high): ([f32; 3], [f32; 3])) -> Basis {
     let axis = direction / 2;
     let facing_up = direction & 1 == 1;
-    let (x, y) = CARD_AXES[axis];
+    let (x, y) = IMPRINT_AXES[axis];
     let mut ray = [0.0; 3];
     ray[axis] = if facing_up { -1.0 } else { 1.0 };
     let mut offset = low.map(f64::from);

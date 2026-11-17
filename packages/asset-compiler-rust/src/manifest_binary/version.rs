@@ -5,7 +5,7 @@
 /// column has no stride any more, each entry naming its own byte range. A file of another version is
 /// refused whole: a reader that sliced the wrong range would show one texture's levels on another.
 /// Version 5 widens a preview entry from ten to twelve words — the atlas it serves and how many
-/// levels are baked as files under `textures/` — and its pixels follow the graphics card's mip rule;
+/// levels are baked as files under `textures/` — and its pixels follow the graphics imprint's mip rule;
 /// a version-4 reader would stride through the entries wrongly, so it refuses this file.
 /// Version 6 keeps every column and names another geometry page in the geometry descriptor: the
 /// quantized `WGP3` page (`geometryPage.ts`) in place of the float `WGP2` page, whose bytes a

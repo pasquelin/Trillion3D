@@ -1,8 +1,8 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
-  VOLUMETRIC_LIGHTMAP_CELL_TEXELS,
-  VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
+  BAKED_LIGHT_VOLUME_CELL_TEXELS,
+  BAKED_LIGHT_VOLUME_MAX_LAYOUT,
 } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 import {
   brickPlace,
@@ -29,7 +29,7 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 /** Cells read at once. */
 const IN_FLIGHT = 4
 /** Bytes of a padded brick in a layer of four bytes a texel. */
-const BRICK_BYTES = VOLUMETRIC_LIGHTMAP_CELL_TEXELS * 4
+const BRICK_BYTES = BAKED_LIGHT_VOLUME_CELL_TEXELS * 4
 
 /** The bricks the file's layers hold: one past the greatest rank its indirection volume names. */
 export function bricksOf(data: BakedLightVolumeData) {
@@ -212,7 +212,7 @@ function writeRuns(
     const joins =
       i < order.length &&
       slots[order[i]] === slots[order[i - 1]] + 1 &&
-      (rank + 1) % VOLUMETRIC_LIGHTMAP_MAX_LAYOUT !== 0
+      (rank + 1) % BAKED_LIGHT_VOLUME_MAX_LAYOUT !== 0
     if (joins) continue
     writeRun(content, order, first, i - first, slots)
     first = i

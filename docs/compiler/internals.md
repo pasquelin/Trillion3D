@@ -21,10 +21,10 @@ Paths are under `packages/asset-compiler-rust/src/`.
 
 Every platform cooks the same bytes (root `.cargo/config.toml`, `build.rs`).
 
-## `volumetric-lightmap.bin` — the baked indirect light (stage `baked-light-volume`)
+## `baked-light-volume.bin` — the baked indirect light (stage `baked-light-volume`)
 
 Written only for a job naming `lightmapBake`; layout:
-[FORMAT.md](../format/volumetric-lightmapbin.md#volumetric-lightmapbin), algorithm:
+[FORMAT.md](../format/baked-light-volumebin.md#volumetric-lightmapbin), algorithm:
 [Baked light volume](baked-light-volume.md#baked-light-volume).
 
 ## `lights.json` — the lamps of the source file

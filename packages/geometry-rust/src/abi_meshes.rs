@@ -28,9 +28,9 @@ pub const VOXEL_SEPARABLE_SETTING: &str = "voxelSeparable";
 pub const VOXEL_NDF_SETTING: &str = "voxelNdf";
 pub const VOXEL_OPACITY_SETTING: &str = "voxelOpacity";
 pub const ALLOW_ASSEMBLIES_SETTING: &str = "allowAssemblies";
-pub const MAX_MESH_CARDS_SETTING: &str = "maxMeshCards";
-pub const MESH_CARD_MIN_DENSITY_SETTING: &str = "meshCardMinDensity";
-pub const MESH_CARD_NORMAL_THRESHOLD_SETTING: &str = "meshCardNormalThreshold";
+pub const MAX_MESH_IMPRINTS_SETTING: &str = "maxMeshImprints";
+pub const MESH_IMPRINT_MIN_DENSITY_SETTING: &str = "meshImprintMinDensity";
+pub const MESH_IMPRINT_NORMAL_THRESHOLD_SETTING: &str = "meshImprintNormalThreshold";
 pub const POSITION_PRECISION_SETTING: &str = "positionPrecision";
 pub const NORMAL_PRECISION_SETTING: &str = "normalPrecision";
 pub const TANGENT_PRECISION_SETTING: &str = "tangentPrecision";
@@ -59,9 +59,9 @@ pub const MESH_BUILD_SETTINGS: [&str; 33] = [
     "distanceFieldTwoSided",
     "distanceFieldDensity",
     "distanceFieldMaxResolution",
-    "maxMeshCards",
-    "meshCardMinDensity",
-    "meshCardNormalThreshold",
+    "maxMeshImprints",
+    "meshImprintMinDensity",
+    "meshImprintNormalThreshold",
     "displacementMaps",
     "displacementUvChannel",
     "displacementEdgeSplit",
@@ -92,11 +92,11 @@ pub const DEFAULT_VOXEL_SEPARABLE: bool = false;
 pub const DEFAULT_VOXEL_NDF: bool = true;
 pub const DEFAULT_VOXEL_OPACITY: bool = false;
 pub const DEFAULT_ALLOW_ASSEMBLIES: bool = false;
-/// The cards of a mesh: the defaults, and the most cards a mesh may keep.
-pub const DEFAULT_MAX_MESH_CARDS: u32 = 12;
-pub const DEFAULT_MESH_CARD_MIN_DENSITY: f64 = 0.2;
-pub const DEFAULT_MESH_CARD_NORMAL_THRESHOLD: f64 = 0.25;
-pub const MAX_MESH_CARDS: u32 = 32;
+/// The imprints of a mesh: the defaults, and the most imprints a mesh may keep.
+pub const DEFAULT_MAX_MESH_IMPRINTS: u32 = 12;
+pub const DEFAULT_MESH_IMPRINT_MIN_DENSITY: f64 = 0.2;
+pub const DEFAULT_MESH_IMPRINT_NORMAL_THRESHOLD: f64 = 0.25;
+pub const MAX_MESH_IMPRINTS: u32 = 32;
 pub const MAX_VOXEL_RAYS: u32 = 1024;
 pub const VOXEL_RAY_PACKET: u32 = 16;
 pub const VOXEL_REMEMBER_BELOW_RAYS: u32 = 32;

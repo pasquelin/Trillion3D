@@ -27,12 +27,12 @@ fn a_small_tile_cooks_to_the_same_golden_bytes() {
     assert!(cooked.windows(body.len()).any(|w| w == body));
 }
 
-/// 200 triangles of `abeautiful-game`'s pawn body, in metres (`tests/fixtures/physics/README.md`).
-const PAWN_PATCH: &str = "../../tests/fixtures/physics/pawn-body-patch.bin";
+/// 200 triangles of `abeautiful-game`'s avatar body, in metres (`tests/fixtures/physics/README.md`).
+const AVATAR_PATCH: &str = "../../tests/fixtures/physics/avatar-body-patch.bin";
 
-/// The pawn patch's positions and triangle indices.
-fn pawn_patch() -> (Vec<f32>, Vec<u32>) {
-    let bytes = std::fs::read(PAWN_PATCH).unwrap();
+/// The avatar patch's positions and triangle indices.
+fn avatar_patch() -> (Vec<f32>, Vec<u32>) {
+    let bytes = std::fs::read(AVATAR_PATCH).unwrap();
     let words: Vec<u32> = crate::support::le::words(&bytes, u32::from_le_bytes).collect();
     let floats = 3 * words[0] as usize + 1;
     let pos = words[1..floats].iter().map(|&w| f32::from_bits(w));
@@ -44,7 +44,7 @@ fn pawn_patch() -> (Vec<f32>, Vec<u32>) {
 // wrapped back down. Unscaled, Jolt drops every one of its triangles and refuses the mesh.
 #[test]
 fn a_tile_of_small_triangles_keeps_its_surface() {
-    let (pos, triangles) = pawn_patch();
+    let (pos, triangles) = avatar_patch();
     let at = |i: u32| std::array::from_fn(|k| pos[3 * i as usize + k] as f64);
     let dropped = triangles.as_chunks().0.iter().filter(|&&[a, b, c]| {
         let (a, b, c) = (at(a), at(b), at(c));

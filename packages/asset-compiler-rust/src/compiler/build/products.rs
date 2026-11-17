@@ -2,13 +2,13 @@
 //! stages them: the voxels, the lights, the mesh pages, the node and
 //! material tables, the world roots and the physics.
 use super::*;
-use crate::card_representation::{write_mesh_cards, PlacedCards};
 use crate::compiler::args::mesh_build::MeshBuild;
 use crate::compiler::pages::manifest::MeshPages;
 use crate::compiler::primitive::compiled::DepthLayerScene;
 use crate::compiler::source::assembly::plan::AssemblyParents;
 use crate::distance_field::{write_distance_fields, Placed};
 use crate::hlod::chain::SourceCover;
+use crate::imprint_representation::{write_mesh_imprints, PlacedImprints};
 use crate::ray_tracing::{write_ray_tracing, PrimitiveTree};
 use crate::texture::TexturePreview;
 use crate::voxel::VoxelSeed;
@@ -23,15 +23,15 @@ pub(super) struct Staged {
     /// The manifest's `distanceFields` section, its file among the products; none for a scene
     /// whose meshes build no field (`distanceField`).
     pub distance_fields: Option<Value>,
-    /// The manifest's `meshCards` section, its file among the products; none for a scene whose
-    /// meshes keep no card (`maxMeshCards`).
-    pub mesh_cards: Option<Value>,
+    /// The manifest's `meshImprints` section, its file among the products; none for a scene whose
+    /// meshes keep no imprint (`maxMeshImprints`).
+    pub mesh_imprints: Option<Value>,
     /// The manifest's `rayTracing` section, its file among the products; none when neither a
     /// primitive nor an HLOD actor of the scene has a triangle.
     pub ray_tracing: Option<Value>,
-    /// The manifest's `volumetricLightmap` section, its file among the products; none for a job
+    /// The manifest's `bakedLightVolume` section, its file among the products; none for a job
     /// that asks for no bake (`lightmapBake`).
-    pub volumetric_lightmap: Option<Value>,
+    pub baked_light_volume: Option<Value>,
     /// The manifest's `sparseVolumes` section, its file among the products; none for a scene whose
     /// nodes cite no volume.
     pub sparse_volumes: Option<Value>,
@@ -163,7 +163,7 @@ pub(super) fn stage_products(
     } = *inputs;
     let mut geometry = stage_geometry(inputs, distance, progress)?;
     let paged = write_mesh_pages(primitives, geometry_files.len(), directory)?;
-    // Every mesh's field and cards stay in memory until the world's cells add theirs to the same
+    // Every mesh's field and imprints stay in memory until the world's cells add theirs to the same
     // files: what the tables' stage (the world's HLOD build above all) is admitted with is the
     // allowance less what they hold.
     let held = (geometry
@@ -173,9 +173,9 @@ pub(super) fn stage_products(
         .sum::<usize>())
     .saturating_add(
         geometry
-            .cards
+            .imprints
             .iter()
-            .map(PlacedCards::held_bytes)
+            .map(PlacedImprints::held_bytes)
             .sum::<usize>(),
     );
     let tables_inputs = Products {
@@ -185,12 +185,12 @@ pub(super) fn stage_products(
     let tables = stage_tables(&tables_inputs, (covers, &paged), progress)?;
     let world = tables.world;
     geometry.distance.extend(world.fields);
-    geometry.cards.extend(world.cards);
+    geometry.imprints.extend(world.imprints);
     let (distance_file, distance_fields) = pool
         .install(|| write_distance_fields(&geometry.distance, directory, inputs.scene.o, progress))?
         .unzip();
-    let (cards_file, mesh_cards) = pool
-        .install(|| write_mesh_cards(&geometry.cards, directory, progress))?
+    let (imprints_file, mesh_imprints) = pool
+        .install(|| write_mesh_imprints(&geometry.imprints, directory, progress))?
         .unzip();
     let (tracing_file, ray_tracing) = write_ray_tracing(
         (inputs.ray_tracing, world.ray_tracing.as_ref()),
@@ -219,7 +219,7 @@ pub(super) fn stage_products(
     let mut products = Vec::from(first);
     products.extend([physics_file, geometry.voxel_file]);
     products.extend(distance_file);
-    products.extend(cards_file);
+    products.extend(imprints_file);
     products.extend(tracing_file);
     products.extend(geometry.lightmap_file);
     products.extend(volumes_file);
@@ -229,9 +229,9 @@ pub(super) fn stage_products(
     Ok(Staged {
         voxels: geometry.voxels,
         distance_fields,
-        mesh_cards,
+        mesh_imprints,
         ray_tracing,
-        volumetric_lightmap: geometry.volumetric_lightmap,
+        baked_light_volume: geometry.baked_light_volume,
         sparse_volumes,
         products,
         paged,

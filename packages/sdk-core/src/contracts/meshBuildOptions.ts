@@ -55,10 +55,10 @@
  *   is built: each node of the assembly is a node of the scene under every node that places the
  *   mesh, carrying its part's mesh, whose pages are written once (`true`), or the mesh is its own
  *   triangles alone and the import report counts it (`false`, the default);
- * - `maxMeshCards`, `meshCardMinDensity`, `meshCardNormalThreshold`: the imprints the compiler finds
+ * - `maxMeshImprints`, `meshImprintMinDensity`, `meshImprintNormalThreshold`: the imprints the compiler finds
  *   for the mesh (`meshImprintsAbi.ts`) — boxes, each looking at the mesh along one of the six axis
  *   directions, that cover its surface —: the most it keeps, a whole number from 0 to
- *   `MAX_MESH_CARDS` (12, and 0 builds none), how much of its box's face an imprint's surfaces must
+ *   `MAX_MESH_IMPRINTS` (12, and 0 builds none), how much of its box's face an imprint's surfaces must
  *   fill to be kept, a number from 0 to 1 (0.2), and how squarely a surface must face an imprint's
  *   direction to be covered by it, the cosine of the angle between them, a number from 0 to 1
  *   (0.25);
@@ -186,16 +186,16 @@ export type MeshBuildSettings = {
   /** The most voxels along one axis a field holds, at least 1; a mesh of scale 1 or less holds
    *  half. @defaultValue 256 */
   distanceFieldMaxResolution?: number
-  /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_CARDS`: an
+  /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_IMPRINTS`: an
    *  imprint is a box looking at the mesh along one of the six axis directions, and more imprints cover
    *  the surface better. 0 builds none. @defaultValue 12 */
-  maxMeshCards?: number
+  maxMeshImprints?: number
   /** How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept, a
    *  number from 0 to 1. @defaultValue 0.2 */
-  meshCardMinDensity?: number
+  meshImprintMinDensity?: number
   /** How squarely a surface must face an imprint's direction to be covered by it, the cosine of the
    *  angle between them, a number from 0 to 1. @defaultValue 0.25 */
-  meshCardNormalThreshold?: number
+  meshImprintNormalThreshold?: number
   /** The height maps baked into the mesh's triangles — `{ texture: { index }, magnitude, center }`,
    *  the first the one read — when the mesh has one triangle primitive and a `trimmedError`.
    *  @defaultValue [] */

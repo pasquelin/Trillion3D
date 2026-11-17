@@ -9,7 +9,7 @@
 //!
 //! A bake keeps each of those transforms as a key (`bakes.rs`). A plain skinned node, one the
 //! banks do not hold, keeps only its mesh's box grown by every joint translation of every clip
-//! moving its skin (`animated_bounds`): the box the world partition places it by, at its skin
+//! moving its skin (`animated_bounds`): the box the world grid places it by, at its skin
 //! frame's world.
 use super::*;
 use crate::compiler::source::node_transform::{local_matrix, Mat4};

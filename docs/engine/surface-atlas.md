@@ -1,6 +1,6 @@
 # Surface atlas
 
-The compiler gives each mesh a few **imprints** (`meshCards.bin`, [FORMAT.md](../FORMAT.md)): flat boxes
+The compiler gives each mesh a few **imprints** (`meshImprints.bin`, [FORMAT.md](../FORMAT.md)): flat boxes
 along its faces, each looking at the mesh along one of the six axis directions. The cache keeps what
 each imprint sees (albedo, normal, emission, depth) in one **atlas** of 4096 × 4096 texels
 (`surfaceAtlasSize`), in pages of 128 × 128; a ray hitting a mesh reads the surface colour there.
