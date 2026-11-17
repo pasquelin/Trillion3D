@@ -15,24 +15,21 @@ import {
   litCompactProgram,
 } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import { hardwareOwnRayKernels } from '../reflectionPipelines.ts'
-import { reflectionTraceShader } from './trace.ts'
 import { dispatchOwnRays } from './traceEncode.ts'
+import {
+  BLOCK,
+  DIRECT,
+  ENTRY,
+  FINISH,
+  finished,
+  PIXEL,
+  program,
+  recordOf,
+  SLOT,
+  texel,
+} from './ownRaysLit.fixture.ts'
 
 installGpuGlobals()
-
-const program = (lit: 'direct' | 'finish') =>
-  reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT, undefined, NO_SCENE_MASKS, lit)
-const DIRECT = program('direct')
-const FINISH = program('finish')
-
-/** Block (1, 2), listed as the list's one entry; the round's pixel (3, 4) of it, which owns the texel (9, 1). */
-const BLOCK = [1, 2]
-const ENTRY = [1 | (2 << 16), 0]
-const PIXEL = [3, 4]
-const SLOT = [9, 1]
-const texel = (go: boolean) => ({ coord: PIXEL, at: SLOT, go })
-/** The record of grid texel g, a number that tells it: (1, 2) is 201. */
-const recordOf = (g: number[]) => g[0]! + 100 * g[1]!
 
 /** The trace `litOwnTexel` names for block (1, 2): the round's pixel inside the viewport where `inside`, its texel's depth word `word`. */
 const ownTexel = (inside: boolean, word: number) =>
@@ -54,43 +51,6 @@ test('a round lights the ray of the pixel it serves, in the texel that pixel own
   assert.equal(ownTexel(false, 0x3e800000).go, false, 'past the viewport')
   assert.equal(ownTexel(true, 0xbf800000).go, false, 'no ray this round')
 })
-
-/** What the second pass writes and reads for the list's one entry, the grid's (`litFinish`) or a round's (`litFinishOwn`, its trace `own`). */
-function finished(entry: 'litFinish' | 'litFinishOwn', own = texel(true)) {
-  const calls: unknown[][] = []
-  const hits = new Array(210).fill(0)
-  hits[recordOf(BLOCK) + 1] = 0x40800000
-  shaderRun<Record<typeof entry, (thread: number[], groups: number[]) => void>>(FINISH, [entry], {
-    flatIndex: () => 0,
-    litList: { count: 1 },
-    litSorted: [ENTRY],
-    litRadiance: [[0, 0, 0, 0]],
-    reflectionHits: hits,
-    traceOut: undefined,
-    reflectionOrigin: [0, 0, 0],
-    reflectionPickedPixel: () => [2, 4],
-    litOwnTexel: () => own,
-    litSlot: (g: number[]) => (calls.push(['slot', g]), 0),
-    litUnpack: () => [0, 0, 0, 1],
-    litTraceOf: (t: { at: number[] }) => (
-      calls.push(['ray', t.at]),
-      { own: { P: [0, 0, 0] }, R: [0, 0, 1], cone: 0.001, ray: { origin: [0, 0, 0] } }
-    ),
-    reflectionHitAt: (g: number[]) => (calls.push(['record', g]), recordOf(g)),
-    octDecode: () => [0, 0, 1],
-    unpack2x16snorm: () => [0, 0],
-    litResolve: (_slot: number, _R: number[], _hit: unknown, look: { coord: number[] }) => (
-      calls.push(['draws', look.coord]),
-      [1, 1, 1]
-    ),
-    reflectionSeenAt: (radiance: number[]) => radiance,
-    makeFinite3: (c: number[]) => c,
-    reflectionAnswerMoves: () => false,
-    freshPack: () => 'lit',
-    textureStore: (_: unknown, at: number[]) => calls.push(['answer', at]),
-  })[entry]([0, 0, 0], [1, 1, 1])
-  return calls
-}
 
 // Mutants: the round's second pass over the grid's trace (`litGridTexel` in `litFinishOwn`) — the block's ray lit again, its pixel's answer
 // left the cards'; the answer written at the block's texel (`vec2i(g)`) — the block's ray overwritten by its pixel's.

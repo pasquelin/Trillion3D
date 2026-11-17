@@ -40,7 +40,7 @@ import { REFLECTION_LOBE_RAYS_WGSL } from '../../../lighting/reflections/weight.
 import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../../../lighting/reflections/wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
-import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
+import { reflectionSceneTraceHardwareWgsl, TRIANGLE_HIT_REACH } from '../sceneTraceHardware.ts'
 import type { SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 import {
   REFLECTION_MESH_ANSWERED,
@@ -291,10 +291,6 @@ ${tileListed('pendingOut', 'missed.missed', 'missed.entry', statistics ? 'flushT
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
- *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
-const TRIANGLE_HIT_REACH = '0.001'
-
 /** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`);
  *  and the fresh texel of an answer of theirs (`reflectionTrianglesFresh`). */
 const TRACE_SCENE_HIT_WGSL = `/** The trace of the ray of the list word entry through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
@@ -316,7 +312,8 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
 /** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
  *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
  *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's
- *  own (traceOwnAnswerAt) alike. */
+ *  own (traceOwnAnswerAt) alike; a hit the hit lighting lights again is told so by its record besides (REFLECTION_HIT_MOVER, reflectionHardwareHit),
+ *  the lit answer writing over this texel. */
 fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd)->vec4u{
  let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));
  return freshPack(reflectionShownBy(makeFinite3(b.radiance),reflectionAnswered),b.distance,moves);

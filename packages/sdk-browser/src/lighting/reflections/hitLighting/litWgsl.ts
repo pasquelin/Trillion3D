@@ -10,6 +10,7 @@ import {
   LIT_BOUNCE_VECS,
   REFLECTION_HIT_LIT,
   REFLECTION_HIT_MATERIAL_WORD,
+  REFLECTION_HIT_MOVER,
 } from '../../rays/hit/constants.ts'
 import { litDirectHostWgsl, litListWgsl, litPathHostOf } from '../../rays/hit/hostWgsl.ts'
 import { LIT_RESOLVE_WGSL, litPathWgsl, litScaleWgsl } from '../../rays/hit/pathWgsl.ts'
@@ -199,7 +200,9 @@ fn litFinishAt(entry:vec2u,g:vec2u,texel:LitTexel){
  let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,texel.at));
  reflectionOrigin=trace.own.P;
  let seen=reflectionSeenAt(radiance,at3,N0,texel.at);
- textureStore(traceOut,vec2i(texel.at),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)));
+ // A mover's where the lit image shows the hit moving (reflectionSeenAt), or where the answer marked it in a mover's box (REFLECTION_HIT_MOVER):
+ // this texel replaces the one the triangles' answer told so.
+ textureStore(traceOut,vec2i(texel.at),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)||(reflectionHits[record]&${REFLECTION_HIT_MOVER}u)!=0u));
 }
 @compute @workgroup_size(${LIT_THREADS})
 fn litFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
