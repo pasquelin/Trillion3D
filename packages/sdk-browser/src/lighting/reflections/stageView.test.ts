@@ -81,6 +81,23 @@ test('the view’s flag rides both layers’ flags of an image that draws the vi
   for (const word of flags(false)) assert.equal(word & bit, 0)
 })
 
+// Mutant: the word not written — the resolve would read no own ray an image cast.
+test('the own rays’ word rides the opaque layer’s flags of an image that casts them, the front layer’s never, no image’s that casts none', () => {
+  const flags = (cast: boolean) =>
+    lanesOf({ settings: reflections({}), ownRays: cast })
+      .words('scene')
+      .slice(2, 4)
+  const bit = REFLECTION_COUNTS.REFLECTION_OWN_RAYS
+  assert.deepEqual(
+    [...flags(true)].map((word) => word & bit),
+    [bit, 0],
+  )
+  assert.deepEqual(
+    [...flags(false)].map((word) => word & bit),
+    [0, 0],
+  )
+})
+
 /** The colour the view of the histories paints the texel `historyPack` writes of `count` images, `mover`, `settled` images settled, the
  *  accumulation having written it this image (`written`), the setting's twelve images. */
 function shade(count: number, { mover = false, settled = 0, written = true } = {}) {

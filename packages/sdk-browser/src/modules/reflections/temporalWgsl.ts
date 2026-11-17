@@ -36,8 +36,9 @@ import { REFLECTION_TEMPORAL_BLEND_WGSL } from './temporalBlendWgsl.ts'
  *   (`temporalMirrorWgsl.ts`);
  * - the CLAMP of each to the neighbourhood's box and the BLEND (`temporalBlendWgsl.ts`).
  *
- * A RECONSTRUCTED SAMPLE is a pixel that is not its 2 × 2 block's jitter pixel
- * (`reflectionJitter`) and holds no ray of its own (`resolvedOwn`, `temporalReconstructed`): its resolved value was interpolated from
+ * A RECONSTRUCTED SAMPLE is a pixel that is not the pixel its block's ray was cast from (`reflectionPickedPixel`: the block's jitter pixel,
+ * held to the viewport — the last column's or row's of an odd width or height) and holds no ray of its own (`resolvedOwn`,
+ * `temporalReconstructed`): its resolved value was interpolated from
  * its neighbours' rays, so its window, less precise, is twice as wide, and it takes its resolved value at one over the count
  * plus four — over a few images it converges to a properly upscaled result. A pixel whose light is its own ray's alone — a block's
  * other pixel where the block casts their own rays (`../../lighting/reflections/resolveWgsl.ts`, `resolveOwnRay`) — is held and blended
@@ -65,9 +66,10 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
     REFLECTION_TEMPORAL_BLEND_WGSL,
   ],
   `@group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${REFLECTION_HISTORY_FORMAT},write>;
-/** Whether the pixel \`coord\`, its resolved texel \`resolved\`, is a reconstructed sample: not its block's jitter pixel, its light not its own ray's. */
+/** Whether the pixel \`coord\`, its resolved texel \`resolved\`, is a reconstructed sample: not the pixel its block's ray was cast from
+ *  (\`reflectionPickedPixel\`), its light not its own ray's. */
 fn temporalReconstructed(coord:vec2i,resolved:vec2u)->bool{
- return !resolvedOwn(resolved)&&any(vec2u(coord)%reflectionBlock()!=reflectionJitter(vec2u(coord)/reflectionBlock()));
+ return !resolvedOwn(resolved)&&any(vec2u(coord)!=reflectionPickedPixel(vec2u(coord)/reflectionBlock()));
 }
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{

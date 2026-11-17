@@ -80,10 +80,6 @@ export const REFLECTION_CONSTANTS = {
  *  averaged over every turn as often as the setting asks. */
 export const REFLECTION_NOISE_TURNS = 8
 
-/** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`): WebGPU's guarantee, the rays sent whole
- *  to the scene's triangles being listed by the ray generation, not by it. */
-export const REFLECTION_COUNTED_STORAGE = 8
-
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
  * What a ray may spend — the screen march's iterations, the steps of its march through the global distance
@@ -96,8 +92,9 @@ export const REFLECTION_COUNTS = {
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
    *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
    *  in place of its ray's light; and this image's triangles stage runs (the opaque layer's flags alone): a ray whose lobe they show sharp
-   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`), and the pixels of a block on an outline of
-   *  what it shows cast their own (`../../modules/reflections/trace/ownRaysWgsl.ts`). */
+   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`); and this image casts the own rays of the
+   *  pixels of the blocks on an outline of what they show (the opaque layer's flags alone, `ownRaysRun`,
+   *  `../../modules/reflections/trace/ownRaysWgsl.ts`), which the resolve reads only then (`resolveOwnRay`). */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,
@@ -109,6 +106,7 @@ export const REFLECTION_COUNTS = {
   REFLECTION_HI_RES_SURFACE: 256,
   REFLECTION_STAGE_VIEW: 512,
   REFLECTION_SCENE_TRIANGLES: 1024,
+  REFLECTION_OWN_RAYS: 2048,
 } as const
 
 /** Threads per side of a reflection workgroup: one pixel or one texel each. */

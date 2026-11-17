@@ -8,7 +8,8 @@ import {
   reflectionHitGroup,
 } from '../../lighting/rays/view/group.ts'
 import { readableCache } from '../../lighting/reflections/hitCards.ts'
-import { hardwareReflections } from './hardware.ts'
+import { hardwareOwnRays, hardwareReflections } from './hardware.ts'
+import { ownRaysRun } from './trace/ownRaysWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from '../../lighting/rays/view/rayFog.ts'
 import { vectorsReach } from '../../lighting/reflections/litImage.ts'
@@ -96,7 +97,8 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
 
 /** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
  *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
- *  marched through the field; `lit`, whether the hit lighting is asked and fits the device. */
+ *  marched through the field; `lit`, whether the hit lighting is asked and fits the device; and
+ *  the kernels of the own rays of the outlines where the image casts them (`hardwareOwnRays`). */
 function hitLightingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
@@ -121,14 +123,19 @@ function hitLightingOf(
     rt.lights.store,
     rt.run.frame,
   )
+  // The own rays of the outlines (`ownRaysRun`: the opaque blocks larger than a pixel, the hit lighting not asked), once their kernels landed.
+  const runs = ownRaysRun(blocks, settings.frontBlock, lit)
+  const own = hardware && hardwareOwnRays(hardware.rays, reflection.device, stages.light, runs)
   // The view, staged before the triangles' stage was asked, is told what it does this image: whether it runs, so that the sharp rays go to it
   // whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionTrianglesWhole`) — never on an image it does not run, which would leave them unanswered —;
-  // and, made with the hit lighting's code while its kernels compile, that nothing is lit, so that it meets no translucent surface and marks no hit.
+  // made with the hit lighting's code while its kernels compile, that nothing is lit, so that it meets no translucent surface and marks no hit;
+  // and whether it casts own rays, which the resolve reads only then (`REFLECTION_OWN_RAYS`).
   const frame = reflection.frame
   frame.sceneTriangles = !!hardware
   frame.hitUnlit = lit && !!hardware && !hitRun
+  frame.ownRays = !!own
   if (frame.sceneTriangles) reflection.writeView(frame, reflection.lit.held)
-  return { lit, hardware, hitRun }
+  return { lit, hardware, hitRun, own }
 }
 
 /** What the image's trace asked of the hit lighting's state, recorded for the one fold at the image's end (`keepReflectionGrids`). */
@@ -169,7 +176,7 @@ export function traceReflections(
   grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
   reconstructs[0] = settings.reconstruction
   reconstructs[1] = settings.frontReconstruction
-  const { lit, hardware, hitRun } = hitLightingOf(rt, staged, grid)
+  const { lit, hardware, hitRun, own } = hitLightingOf(rt, staged, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
   // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
@@ -196,6 +203,7 @@ export function traceReflections(
     reconstructs,
     !!reflection.frame.front,
     hardware?.stage,
+    own,
     meshes,
     radianceCacheStage(rt, traced, traced.inputs, settings),
     hitRun,

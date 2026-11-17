@@ -5,7 +5,7 @@
 // meshes' fields stage —, the runs of its texts in JavaScript (`scene.fixture.ts`,
 // `sceneTrace.fixture.ts`, which hold no device) and the meshes' stage's run (`meshesRun.fixture.ts`).
 export { REFLECTION_BILATERAL_WGSL } from './bilateralWgsl.ts'
-export { hardwareReflectionKernels } from './reflectionPipelines.ts'
+export { hardwareOwnRayKernels, hardwareReflectionKernels } from './reflectionPipelines.ts'
 export { createReflectionPipelines } from './reflectionStages.ts'
 export { reflectionSceneTraceWgsl } from './sceneTrace.ts'
 export { hitLightingKernels } from './hitLighting/traceKernels.ts'

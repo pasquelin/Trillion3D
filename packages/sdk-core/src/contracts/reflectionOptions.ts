@@ -120,19 +120,18 @@ import {
  * for no difference seen at any of those views. On, they cost their walk and the reading of the scene's acceleration structures, and a thin thing a
  * mirror shows near it, which the field melts, keeps its shape; open, on: their dithered hand-over to the field's answer, 50 to 150 m off, draws a
  * band on a lake; the hit lighting, which lights the triangles they meet, casts them whatever this says): where the scene has acceleration
- * structures, the rays the screen missed go through the scene's
- * triangles (`../lighting/rays/sceneTrace/`) instead of being marched through the field: from `reflectionHardwareRayTracingBias` (0.1 cm) along the ray, or from where the screen
- * stopped knowing it less `hardwareRayTracingPullbackBias` (the screen probes' shared one, 8 cm), off the surface by `reflectionHardwareRayTracingNormalBias`
+ * structures, the sharp rays of the opaque surfaces (smooth and near the eye, a noise drawing between them and the others) go whole through the
+ * scene's triangles (`../lighting/rays/sceneTrace/`), sent by the ray generation, the screen never marching them: from `reflectionHardwareRayTracingBias`
+ * (0.1 cm) along the ray — `hardwareRayTracingPullbackBias` (the screen probes' shared one, 8 cm) moves no start the screen never knew —, off the surface by `reflectionHardwareRayTracingNormalBias`
  * (0.1 cm) along its normal as far as the ray leans on it, to the longest ray, culling the back faces of the primitives that are not
  * two-sided and passing the translucent ones but the panes the cards hold (`ST_MEET_CARDED`); the surface cache is read at the triangle it meets, with the cone of the ray, the
  * hit lit as the field's is where no card gives any light, and a trace that stopped after `surfaceCacheHardwareRayTracingMaxIterations`
- * triangles having met nothing keeping the field's answer (one that met a triangle keeps its hit's light). A ray that meets nothing goes on as a march's would: to the screen's far trace, which
- * begins where the ray leaves the scene trace's culling radius, then to the environment. Off, or where the scene has
- * no acceleration structures, the rays are marched through the global distance field. Whatever this says, the sharp rays the meshes' fields
- * stage answers (opaque, under the roughness and nearer than the distance at which the triangles give way, the dither above) go on through the
- * triangles where the scene's acceleration structures are held at no read — the meshes cut at run time always, a compiled scene's only where
+ * triangles answering what it found. A ray that meets nothing goes on as a march's would: to the screen's far trace, which
+ * begins where the ray leaves the scene trace's culling radius, then to the environment. The rough rays, and every ray where the scene has
+ * no acceleration structures, are marched through the screen and the global distance field. Whatever this says, the sharp rays go whole through the
+ * triangles where the scene's acceleration structures are held at no read and the meshes' fields are traced — the meshes cut at run time always, a compiled scene's only where
  * the page or the level read its file already, none fetched for it —: a mirror shows a mesh near it by its triangles, on the screen or off it,
- * where the field rounds its edges and melts what is thinner than its voxels. Their walk starts near what they meet; the rough rays keep the fields.
+ * where the field rounds its edges and melts what is thinner than its voxels.
  *
  * THE FIRST-PERSON STAND-INS (`reflectionHardwareRayTracingFirstPersonMinimumHitDistance`, 4 cm): the objects that stand, in the world,
  * for a first-person one are invisible to the camera, so the screen can miss them. A ray the screen missed, where one lies in its way, is
@@ -661,7 +660,8 @@ export interface ReflectionSettings {
   heightFog: boolean
   /** Whether a scene hit reads the finest pages of the cards that are in the atlas, or the coarsest, always resident. */
   hiResSurface: boolean
-  /** Whether the rays the screen missed go through the scene's triangles where the scene has acceleration structures, and, in metres, the least
+  /** Whether the sharp rays go whole through the scene's triangles where the scene has acceleration structures (the ray generation sends them,
+   *  the screen never marching them; the others are marched through the field), and, in metres, the least
    *  a ray goes along itself, how far the ray's start is moved off its surface along the normal as far as it leans on it, and how far the start
    *  the screen stopped knowing it at is pulled back. */
   hardwareTraces: boolean

@@ -2,6 +2,7 @@
 // resolved pixel is told of the movers (`freshMovers.test.ts`, `resolveLeft.test.ts`): the surface and the grid every run reads, and the
 // scope of a rough lobe's reconstruction.
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { REFLECTION_COUNTS } from './constants.ts'
 
 /** What every run of the resolve reads: a surface that reflects and traces at each pixel, a grid of 16 × 16 texels with no jitter, each
  *  ray traced at depth 1, the light denoised and made linear as it is, the fresh texels a stand-in the test loads. */
@@ -19,13 +20,13 @@ export const RESOLVE_SCOPE = {
 }
 
 /** The scope of the pixel (5, 5) of a lobe of roughness 0.3 traced a ray a pixel: its reconstruction reads two neighbours, (7, 5) and
- *  (5, 7), each weighing one on its lobe but where `weights` says otherwise. */
+ *  (5, 7), each weighing one on its lobe but where `weights` says otherwise; every stage runs but the own rays, which a ray a pixel casts none of. */
 export const reconstruction = (weights: Record<string, number> = {}) => ({
   surfaceTopAt: () => [0, 0, 1, 0.3],
   lobeAlpha: () => 0.09,
   reflectionBlock: () => [1, 1],
   reflectionPickedPixel: (g: number[]) => g,
-  reflectionDone: () => true,
+  reflectionDone: (bit: number) => bit !== REFLECTION_COUNTS.REFLECTION_OWN_RAYS,
   reflectionView: {
     spread: [4, 0, 0.5, 0],
     reconstructionScale: 1,

@@ -76,6 +76,9 @@ export type ReflectionFrame = {
   /** Whether this image's triangles stage runs (its program compiled, the scene's rays made: `hardwareReflections`; the opaque layer's
    *  `REFLECTION_SCENE_TRIANGLES`): the sharp rays then go to it whole. Not when absent. */
   sceneTriangles?: boolean
+  /** Whether this image casts the own rays of the pixels of the blocks on an outline (their kernels compiled, `ownRaysRun`; the opaque layer's
+   *  `REFLECTION_OWN_RAYS`), which the resolve reads only then. Not when absent. */
+  ownRays?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
   firstPerson?: ArrayLike<number>
@@ -334,6 +337,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     }
     // The opaque layer's alone: it is the one whose rays the ray generation sends whole to the triangles (`reflectionTrianglesWhole`).
     if (frame.sceneTriangles) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
+    if (frame.ownRays) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_OWN_RAYS
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }

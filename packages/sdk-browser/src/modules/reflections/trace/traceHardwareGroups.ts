@@ -8,19 +8,31 @@ import { rayFogBindEntries } from '../../../lighting/rays/view/rayFog.ts'
 import {
   hardwareHitLayout,
   hardwareMaskedTraceLayout,
+  hardwareOwnRoundLayout,
   hardwareSceneLayout,
   hardwareTraceLayout,
   REFLECTION_FOG_BINDINGS,
   REFLECTION_HARDWARE_SCENE,
   REFLECTION_HIT_BINDINGS,
+  REFLECTION_OWN_ROUND,
   REFLECTION_TRACE_BINDINGS,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
+import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
+import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import type { TraceInputs, TraceResources } from './traceGroups.ts'
 
-/** The groups of a surface's own rays (`ownRaysWgsl.ts`), on the layouts of the trace and the answer of the rays sent whole, over the list of the
- *  blocks the marking filled — the list of the rays the screen missed (`pending`), which the scene stage has run over. The marking runs over the
- *  trace's own group (`HardwareGroups.hits`): over the rays sent whole (`refined`), filling that list. */
+/** The groups of a surface's own rays (`ownRaysWgsl.ts`), made only for an image that casts them, on the layouts of the trace and the answer of
+ *  the rays sent whole, over the list of the blocks the marking filled — the list of the rays the screen missed (`pending`), which the scene stage
+ *  has run over —, the trace's other list the rays sent whole, which it does not fill. The marking runs over the trace's own group
+ *  (`HardwareGroups.hits`): over the rays sent whole (`triangleRays`), filling that list. */
 export type OwnGroups = { hits: GPUBindGroup; answer: GPUBindGroup }
+
+/** A closure's groups through the triangles: the answer's, the trace's and its own rays'. */
+type ClosureHardwareGroups = {
+  surface: GPUBindGroup
+  hits: GPUBindGroup
+  own: OwnGroups | undefined
+}
 
 /** The groups of the scene stage that casts its rays through the scene's triangles (`../sceneTraceHardware.ts`): for the answer and for the trace of the rays, the opaque surface's, each closure's and the
  *  scene trace's, with what they were made over; what a view's hardware scene groups hold once made (`TraceGroups.hardware`,
@@ -31,17 +43,29 @@ export type HardwareGroups = {
   /** The trace's group 0 (and the marking's), and its scene trace group with the any-hit test. */
   hits: GPUBindGroup
   maskedScene: GPUBindGroup
-  /** The opaque surface's own rays' groups. */
-  own: OwnGroups
+  /** The opaque surface's own rays' groups, where the image casts own rays. */
+  own: OwnGroups | undefined
   /** The answer's, the trace's and the own rays' groups of each closure past the first (`TraceResources.closureSides`), in their order; none for one whose normals the frame does not bind. */
-  closures: ({ surface: GPUBindGroup; hits: GPUBindGroup; own: OwnGroups } | undefined)[]
+  closures: (ClosureHardwareGroups | undefined)[]
 }
+
+/** The group of the round `round` of the own rays (`REFLECTION_OWN_ROUND`, `ownRaysWgsl.ts`), once a device and a round, made by the first
+ *  image that runs it: the round in a uniform of its own, written once. */
+export const ownRoundGroup = oncePerDeviceKey((device: GPUDevice, round: number) => {
+  const buffer = uniformBuffer(device, `Trillion3D reflection own rays round ${round}`, 16)
+  device.queue.writeBuffer(buffer, 0, new Uint32Array([round]))
+  return device.createBindGroup({
+    layout: hardwareOwnRoundLayout(device),
+    entries: [{ binding: REFLECTION_OWN_ROUND.binding, resource: { buffer } }],
+  })
+})
 
 /** The textures of a surface's pixels both groups of a surface bind. */
 type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView }
 
 /** What the image's groups of the scene stage through the triangles are made over: the answer's layout, the trace's resources and inputs, the
- *  cut's tables the trace of the rays binds, and the words of a hit's record and the grid the image uses, which size the hits' buffers. */
+ *  cut's tables the trace of the rays binds, the words of a hit's record and the grid the image uses, which size the hits' buffers, and whether
+ *  the image casts own rays (`own`), whose groups are made only then. */
 interface HardwareKit {
   device: GPUDevice
   layout: GPUBindGroupLayout
@@ -50,6 +74,7 @@ interface HardwareKit {
   views: SceneRays['views']
   words: number
   grid: readonly [number, number]
+  own: boolean
 }
 
 /** The entries both groups 0 of a surface name: its pixels and its rays, and the lights. */
@@ -113,16 +138,18 @@ function traceGroup(
   })
 }
 
-/** A surface's groups: the answer's (`surface`) and the trace's (`hits`) over the rays sent whole to the triangles (`refined`), the marking of the
- *  blocks running over the trace's too and filling the list of the rays the screen missed (`pending`); and its own rays' (`OwnGroups`), their trace
- *  and their answer over that list, the trace's other list, which it does not fill, the rays sent whole. */
+/** A surface's groups: the answer's (`surface`) and the trace's (`hits`) over the rays sent whole to the triangles (`triangleRays`), the marking of
+ *  the blocks running over the trace's too and filling the list of the rays the screen missed (`pending`); and, where the image casts own rays,
+ *  theirs (`OwnGroups`), their trace and their answer over that list. */
 const surfaceGroups = (kit: HardwareKit, pixels: SurfacePixels, grids: ReflectionGrids) => ({
-  surface: answerGroup(kit, pixels, grids, grids.refined),
-  hits: traceGroup(kit, pixels, grids, [grids.refined, grids.pending]),
-  own: {
-    hits: traceGroup(kit, pixels, grids, [grids.pending, grids.refined]),
-    answer: answerGroup(kit, pixels, grids, grids.pending),
-  },
+  surface: answerGroup(kit, pixels, grids, grids.triangleRays),
+  hits: traceGroup(kit, pixels, grids, [grids.triangleRays, grids.pending]),
+  own: kit.own
+    ? {
+        hits: traceGroup(kit, pixels, grids, [grids.pending, grids.triangleRays]),
+        answer: answerGroup(kit, pixels, grids, grids.pending),
+      }
+    : undefined,
 })
 
 /** The resources the groups name, recorded in the identity they are made again when it moves. */
@@ -131,7 +158,7 @@ function recordHardwareInputs(kit: HardwareKit) {
   const { next } = reflection.trace.hardware.identity
   const { hit } = inputs
   next.length = 0
-  next.push(kit.layout, reflection.grids)
+  next.push(kit.layout, reflection.grids, kit.own)
   next.push(inputs.flags, inputs.normals, inputs.lobes, inputs.lights)
   next.push(inputs.fog.cubemap, inputs.fog.sampler)
   next.push(inputs.vectors, reflection.depthView, inputs.movers)
@@ -165,14 +192,14 @@ function surfacesGroups(kit: HardwareKit) {
  * rays sent whole and what a hit reads of the surface cache —, the trace's (`hardwareHitLayout`), the own rays' (`surfaceGroups`), and the scene trace's
  * (`hardwareTraceLayout`): the surfaces' made again only when a resource they name is not the one they were made over, the scene trace's
  * by its own binder (`sceneTraceGroupBinder`), which keeps it while its layout and buffers stay. `hits`: whether the stage keeps the key of a hit's
- * material (`lit`) and the grid the image uses, which size the hits' buffers.
+ * material (`lit`), the grid the image uses, which size the hits' buffers, and whether the image casts own rays (`own`).
  */
 export function hardwareTraceGroups(
   reflection: TraceResources,
   inputs: TraceInputs,
   rays: SceneRays,
   light: LightAtlasFormat,
-  hits: { lit: boolean; grid: readonly [number, number] },
+  hits: { lit: boolean; grid: readonly [number, number]; own: boolean },
 ): HardwareGroups {
   const { device, trace } = reflection
   const kit: HardwareKit = {
@@ -183,6 +210,7 @@ export function hardwareTraceGroups(
     views: rays.views,
     words: reflectionHitWords(hits.lit),
     grid: hits.grid,
+    own: hits.own,
   }
   recordHardwareInputs(kit)
   const scene = trace.hardware.sceneGroup(

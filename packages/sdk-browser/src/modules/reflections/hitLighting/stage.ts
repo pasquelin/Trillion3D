@@ -196,7 +196,7 @@ function groupsOf(
   const { next } = state.identity
   next.length = 0
   // The layouts follow the device and the light's format: `light` names them.
-  next.push(light, own.refined, hits, own.rays, own.fresh)
+  next.push(light, own.triangleRays, hits, own.rays, own.fresh)
   next.push(
     pixels.flags,
     pixels.normals,
@@ -237,7 +237,7 @@ function groupsOf(
   return (state.groups = {
     compact: group(litCompactLayout(device), [
       listed(C.params, buffer(lit.params)),
-      listed(C.pending, buffer(own.refined)),
+      listed(C.pending, buffer(own.triangleRays)),
       listed(C.hits, buffer(hits)),
       listed(C.list, buffer(lit.list)),
       listed(C.materials, materials),
@@ -345,5 +345,5 @@ export function encodeHitLighting(
   view.finish = depthGroup
   // The light grid is built once an image, in the first encoding of a list, before its hits are lit.
   bound.grid = run.grid
-  encodeLitList(pass, bound, own.refined)
+  encodeLitList(pass, bound, own.triangleRays)
 }

@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createReflectionPipelines,
+  hardwareOwnRayKernels,
   hardwareReflectionKernels,
   hitLightingKernels,
 } from '../../modules/reflections/kit.fixture.ts'
@@ -60,11 +61,29 @@ test("the reflections' and the depth pyramid's kernels fit WebGPU's defaults", a
   withinDefaults(layouts, 'the reflections and the depth pyramid')
 })
 
+/** The entries of the compute pipelines a fake device was asked for. */
+const entriesOf = (pipelines: GPUComputePipelineDescriptor[]) =>
+  pipelines.map(({ compute }) => compute.entryPoint)
+
+// Mutant: the own rays' kernels compiled with the scene stage (it is ready only once they are, and they compile where no own ray runs).
 test("the reflections' scene stage through the scene's triangles fits WebGPU's defaults: the trace of its rays (the cut's tables, the reflection group, the scene trace with its any-hit test) and its answer (the cache, the fog, the reflection group, the scene trace)", () => {
-  const { device, pipelineLayouts: layouts } = fakeDevice()
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
   hardwareReflectionKernels(device, WORD_LIGHT_FORMAT)
   assert.equal(layouts.length, 2)
+  assert.deepEqual(entriesOf(computePipelines), ['traceSceneHit', 'traceScene'], 'its two alone')
   withinDefaults(layouts, 'the reflection scene stage through the scene triangles')
+})
+
+// Mutant: the round's group left out of the own rays' trace (its layout then holds no binding of the round it reads).
+test("the own rays of the outlines fit WebGPU's defaults apart from the scene stage: the marking on the trace's groups, their trace and their answer on the trace's and the answer's with the round's group", () => {
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
+  hardwareOwnRayKernels(device, WORD_LIGHT_FORMAT)
+  assert.deepEqual(entriesOf(computePipelines), ['markOwnRays', 'traceOwnHit', 'traceOwnAnswer'])
+  assert.deepEqual(
+    layouts.map(({ bindGroupLayouts }) => [...bindGroupLayouts].length),
+    [3, 4, 4],
+  )
+  withinDefaults(layouts, 'the own rays of the outlines')
 })
 
 test("the reflections' hit lighting fits WebGPU's defaults: the scene stage with its marking, the compaction, the sort and the two lit passes (eight storage buffers each at most)", () => {
