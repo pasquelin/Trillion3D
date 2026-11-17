@@ -115,6 +115,9 @@ function createLocalCull(device: GPUDevice) {
   return cull
 }
 
+/** The fog spheres' culling pass of one device (`createLocalCull`). */
+export type LocalCull = ReturnType<typeof createLocalCull>
+
 /** The pass of `device`, made at the first image that has a fog sphere; `diag` hears a refusal to
  *  compile it. */
 export const localCullOf = localPassOf(createLocalCull)

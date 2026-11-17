@@ -4,7 +4,7 @@ import {
   type FogSphereLimits,
 } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { localCullOf } from './localCull.ts'
+import { localCullOf, type LocalCull } from './localCull.ts'
 import type { FogSpherePlanSettings } from './localPlan.ts'
 import { localSkyOf } from './localSky.ts'
 import { fogSphereTiling } from '../../lighting/fog/localTiling.ts'
@@ -83,15 +83,8 @@ export function encodeFogSphere(rt: WebgpuPagesRuntime, device: GPUDevice, steps
   const plan = rt.gpu.fogSphere?.plan
   if (!buffer || !tiles || !plan?.active) return
   const hiz = plan.pyramid ? opaquePyramidOf(rt) : undefined
-  localCullOf(device, rt.diag).encode(
-    steps,
-    rt.run.gate,
-    buffer,
-    tiles,
-    plan.tiling,
-    plan.count,
-    hiz,
-  )
+  const cull: LocalCull = localCullOf(device, rt.diag)
+  cull.encode(steps, rt.run.gate, buffer, tiles, plan.tiling, plan.count, hiz)
 }
 
 /** Says, once for a size, that the lists of the tiles would not fit a storage binding. */
