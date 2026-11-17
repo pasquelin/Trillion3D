@@ -478,7 +478,7 @@ export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The layout of group 0 of the hit lighting's first pass (`litDirect`): the trace's (`hardwareHitLayout`) less the list of the rays missed (the pass runs over the list of the traces to light, which it adds, with its sorted copy and the radiance it writes): eight storage buffers with the scene trace's three, then the light functions' atlas and the light profiles' (`litFunction`, `litProfile`). The sixteenth sampled texture of the stage is the profiles' atlas: the pass binds the reflection group without the lit image (`reflectionHitLayout`). */
+/** The layout of group 0 of the hit lighting's first pass (`litDirect`): the trace's (`hardwareHitLayout`) less its two lists, the rays it traces and the blocks the marking lists (the pass runs over the list of the traces to light, which it adds, with its sorted copy and the radiance it writes): eight storage buffers with the scene trace's three, then the light functions' atlas and the light profiles' (`litFunction`, `litProfile`). The sixteenth sampled texture of the stage is the profiles' atlas: the pass binds the reflection group without the lit image (`reflectionHitLayout`). */
 export const hardwareLitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D reflection hit lighting direct',

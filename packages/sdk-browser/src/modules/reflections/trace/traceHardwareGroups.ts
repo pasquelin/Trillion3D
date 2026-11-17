@@ -52,12 +52,21 @@ interface HardwareKit {
   grid: readonly [number, number]
 }
 
+/** The entries both groups 0 of a surface name: its pixels and its rays, and the lights. */
+const surfaceEntries = (kit: HardwareKit, pixels: SurfacePixels, grids: ReflectionGrids) => ({
+  flags: pixels.flags,
+  normals: pixels.normals,
+  lobes: pixels.lobes,
+  rays: grids.rays,
+  lights: { buffer: kit.inputs.lights },
+})
+
 /** The answer's group 0 over the list `over`: the surface's pixels and rays, the lights, the vectors and the last image's depth, the fresh grid,
  *  the movers' list, what a hit reads of the cache, the fog and the hits' buffer. */
 function answerGroup(
   kit: HardwareKit,
   pixels: SurfacePixels,
-  own: ReflectionGrids,
+  grids: ReflectionGrids,
   over: GPUBuffer,
 ) {
   const { device, inputs, reflection } = kit
@@ -65,14 +74,10 @@ function answerGroup(
     layout: kit.layout,
     entries: [
       ...namedEntries(REFLECTION_TRACE_BINDINGS, {
-        flags: pixels.flags,
-        normals: pixels.normals,
-        lobes: pixels.lobes,
-        rays: own.rays,
-        lights: { buffer: inputs.lights },
+        ...surfaceEntries(kit, pixels, grids),
         vectors: inputs.vectors,
         depthHistory: reflection.depthView,
-        traceOut: own.fresh,
+        traceOut: grids.fresh,
         pendingIn: { buffer: over },
         movers: { buffer: inputs.movers },
       }),
@@ -80,7 +85,7 @@ function answerGroup(
       ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
       {
         binding: REFLECTION_TRACE_BINDINGS.hits,
-        resource: { buffer: own.hits(kit.words, kit.grid) },
+        resource: { buffer: grids.hits(kit.words, kit.grid) },
       },
     ],
   })
@@ -91,20 +96,16 @@ function answerGroup(
 function traceGroup(
   kit: HardwareKit,
   pixels: SurfacePixels,
-  own: ReflectionGrids,
+  grids: ReflectionGrids,
   [over, out]: readonly [GPUBuffer, GPUBuffer],
 ) {
   return kit.device.createBindGroup({
     layout: hardwareHitLayout(kit.device),
     entries: [
       ...namedEntries(REFLECTION_TRACE_BINDINGS, {
-        flags: pixels.flags,
-        normals: pixels.normals,
-        lobes: pixels.lobes,
-        rays: own.rays,
-        lights: { buffer: kit.inputs.lights },
+        ...surfaceEntries(kit, pixels, grids),
         pendingIn: { buffer: over },
-        hits: { buffer: own.hits(kit.words, kit.grid) },
+        hits: { buffer: grids.hits(kit.words, kit.grid) },
         pendingOut: { buffer: out },
       }),
       ...dagReadGroupEntries(kit.views),
@@ -112,16 +113,16 @@ function traceGroup(
   })
 }
 
-/** The trace's group of the rays sent whole to the triangles (`refined`), which the marking of the blocks runs over too, filling the list of the
- *  rays the screen missed (`pending`). */
-const wholeGroup = (kit: HardwareKit, pixels: SurfacePixels, own: ReflectionGrids) =>
-  traceGroup(kit, pixels, own, [own.refined, own.pending])
-
-/** The own rays' groups of a surface: their trace and their answer over the list of the blocks the marking filled (`pending`), the trace's other
- *  list, which it does not fill, the rays sent whole. */
-const ownGroups = (kit: HardwareKit, pixels: SurfacePixels, own: ReflectionGrids): OwnGroups => ({
-  hits: traceGroup(kit, pixels, own, [own.pending, own.refined]),
-  answer: answerGroup(kit, pixels, own, own.pending),
+/** A surface's groups: the answer's (`surface`) and the trace's (`hits`) over the rays sent whole to the triangles (`refined`), the marking of the
+ *  blocks running over the trace's too and filling the list of the rays the screen missed (`pending`); and its own rays' (`OwnGroups`), their trace
+ *  and their answer over that list, the trace's other list, which it does not fill, the rays sent whole. */
+const surfaceGroups = (kit: HardwareKit, pixels: SurfacePixels, grids: ReflectionGrids) => ({
+  surface: answerGroup(kit, pixels, grids, grids.refined),
+  hits: traceGroup(kit, pixels, grids, [grids.refined, grids.pending]),
+  own: {
+    hits: traceGroup(kit, pixels, grids, [grids.pending, grids.refined]),
+    answer: answerGroup(kit, pixels, grids, grids.pending),
+  },
 })
 
 /** The resources the groups name, recorded in the identity they are made again when it moves. */
@@ -149,28 +150,19 @@ function recordHardwareInputs(kit: HardwareKit) {
 /** The groups of each surface, the opaque one's and each closure's past the first, none for a closure whose normals the frame does not bind. */
 function surfacesGroups(kit: HardwareKit) {
   const { reflection, inputs } = kit
-  const { grids } = reflection
-  return {
-    closures: (reflection.closureSides?.sides ?? []).map((side) => {
-      const normals = inputs.closureNormals?.[side.closure - 1]
-      if (!normals) return undefined
-      const pixels = { flags: side.flagsView, normals, lobes: side.lobesView }
-      return {
-        surface: answerGroup(kit, pixels, side.grids, side.grids.refined),
-        hits: wholeGroup(kit, pixels, side.grids),
-        own: ownGroups(kit, pixels, side.grids),
-      }
-    }),
-    opaque: answerGroup(kit, inputs, grids, grids.refined),
-    hits: wholeGroup(kit, inputs, grids),
-    own: ownGroups(kit, inputs, grids),
-  }
+  const closures = (reflection.closureSides?.sides ?? []).map((side) => {
+    const normals = inputs.closureNormals?.[side.closure - 1]
+    if (!normals) return undefined
+    return surfaceGroups(kit, { flags: side.flagsView, normals, lobes: side.lobesView }, side.grids)
+  })
+  const { surface, hits, own } = surfaceGroups(kit, inputs, reflection.grids)
+  return { closures, opaque: surface, hits, own }
 }
 
 /**
  * The groups of the scene stage over the image's scene trace `rays` (`SceneRays`): group 0 of each surface, the scene stage's own
  * (`hardwareSceneLayout`) — the surface's pixels, its rays, the lights, the fog's cubemap, the surfaces' vectors and the last image's depth, the fresh grid, the
- * rays sent whole and what a hit reads of the surface cache —, the trace's (`hardwareHitLayout`), the own rays' (`ownGroups`), and the scene trace's
+ * rays sent whole and what a hit reads of the surface cache —, the trace's (`hardwareHitLayout`), the own rays' (`surfaceGroups`), and the scene trace's
  * (`hardwareTraceLayout`): the surfaces' made again only when a resource they name is not the one they were made over, the scene trace's
  * by its own binder (`sceneTraceGroupBinder`), which keeps it while its layout and buffers stay. `hits`: whether the stage keeps the key of a hit's
  * material (`lit`) and the grid the image uses, which size the hits' buffers.

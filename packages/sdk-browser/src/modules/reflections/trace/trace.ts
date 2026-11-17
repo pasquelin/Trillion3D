@@ -40,7 +40,7 @@ import { REFLECTION_LOBE_RAYS_WGSL } from '../../../lighting/reflections/weight.
 import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../../../lighting/reflections/wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
-import { reflectionSceneTraceHardwareWgsl, TRIANGLE_HIT_REACH } from '../sceneTraceHardware.ts'
+import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
 import type { SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 import {
   REFLECTION_MESH_ANSWERED,
@@ -132,12 +132,8 @@ const tileListed = (
  workgroupBarrier();
  if(${listed}){${list}.entries[listedBase+slot]=${entry};}`
 
-/** The bindings, the workgroup's counters and the census the kernels share. */
-const traceDeclarations = (
-  statistics: boolean,
-) => `@group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
-@group(0) @binding(${B.traceOut}) var traceOut:texture_storage_2d<${REFLECTION_GRID_FORMAT},write>;
-/** The lanes of a tracing tile's workgroup that list an entry (\`tileListed\`), a bit each along the Z-order curve of the tile's texels, and where
+/** What \`tileListed\` reads and writes, in the field's program alone, whose ray generation and screen stage list their tiles' rays. */
+const TILE_LISTED_WGSL = `/** The lanes of a tracing tile's workgroup that list an entry (\`tileListed\`), a bit each along the Z-order curve of the tile's texels, and where
  *  the first of them lands in the list. */
 var<workgroup> listedBits:array<atomic<u32>,${TILE_WORDS}>;
 var<workgroup> listedBase:u32;
@@ -146,9 +142,25 @@ fn reflectionZOrder(c:vec2u)->u32{
  var z=0u;
  for(var b=0u;b<${Math.log2(REFLECTION_SIDE)}u;b++){z|=(((c.x>>b)&1u)<<(2u*b))|(((c.y>>b)&1u)<<(2u*b+1u));}
  return z;
-}
+}`
+
+/** The bindings, the drawing of a ray, the rule that sends one whole to the scene's triangles and the census the kernels share. */
+const traceDeclarations = (
+  statistics: boolean,
+) => `@group(0) @binding(${B.lights}) var<storage,read> directLights:DirectLights;
+@group(0) @binding(${B.traceOut}) var traceOut:texture_storage_2d<${REFLECTION_GRID_FORMAT},write>;
 /** The two numbers a texel's ray is drawn from: the blue noise at the grid texel \`g\` and the image's turn. */
 fn reflectionSampleAt(g:vec2u)->vec2f{return blueNoiseVec2(g,reflectionView.temporal.x);}
+/** Whether this image sends rays whole to the scene's triangles: it traces them for the opaque layer (\`REFLECTION_SCENE_TRIANGLES\`). */
+fn reflectionTrianglesRun()->bool{return REFLECTION_LAYER==0u&&reflectionDone(REFLECTION_SCENE_TRIANGLES);}
+/** Whether the ray of the pixel \`own\` at grid texel \`g\` goes whole to the scene's triangles: this image sends rays to them
+ *  (\`reflectionTrianglesRun\`) and they show its lobe sharp (\`reflectionShownSharp\`). What it meets is then theirs alone, so that the outline of
+ *  a reflected shape is one stage's at every pixel and every image, never the screen's raster taking turns with them; the ray generation lists it
+ *  for them (\`generateRays\`), the screen marches none of it and gives only its light, where the image shows the point the triangles met
+ *  (\`reflectionLitHolds\`, \`../sceneTraceHardware.ts\`). A pixel's own ray goes to them by the same rule (\`traceOwnHitAt\`). */
+fn reflectionTrianglesWhole(own:ReflectingPixel,g:vec2u)->bool{
+ return reflectionTrianglesRun()&&reflectionShownSharp(own.P,own.top,g);
+}
 /** The ray the pixel \`own\` casts, drawn from \`u\` (\`reflectionCastRay\`), kept in the texel \`texel\` of the ray texture: its direction and its cone
  *  angle in half floats, the cone negative for a pixel of a first-person object, the pixel's depth beside them, its lowest bit whether the ray
  *  goes whole to the scene's triangles (\`whole\`, \`REFLECTION_RAY_WHOLE\`), and as far as the view's longest ray until the radiance cache shortens it
@@ -198,7 +210,7 @@ fn generateTexel(g:vec2u,layer:u32)->bool{
  return false;
 }
 /** One thread a grid texel of a tracing tile (\`tiles.ts\`); the rays its group sends whole to the scene's triangles listed for them at once
- *  (\`refinedOut\`, from their start: no other stage sees them), one append a group. */
+ *  (\`refinedOut\`, from their start: no other stage sees them), one append a group, on an image that sends them any (\`reflectionTrianglesRun\`). */
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn generateRays(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  let t=reflectionTileOf(tile,groups);
@@ -206,6 +218,8 @@ fn generateRays(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) group
  let id=reflectionTileOrigin(t)+local.xy;
  var whole=false;
  if(all(id<reflectionGridSize())){whole=generateTexel(id,REFLECTION_LAYER);}
+ // Elsewhere no lane sends one: the listing's barriers and counts spared, the whole group leaving at once.
+ if(!reflectionTrianglesRun()){return;}
 ${tileListed('refinedOut', 'whole', 'vec2u(id.x|(id.y<<16u),0u)', 'workgroupBarrier();')}
 }`
 
@@ -217,14 +231,6 @@ struct ReflectionMissed{entry:vec2u,missed:bool,}
 struct ReflectionScreenTexel{valid:bool,own:ReflectingPixel,stored:ReflectionStoredRay,aimed:ReflectionScreenCast,}
 fn reflectionScreenTexelNone()->ReflectionScreenTexel{
  return ReflectionScreenTexel(false,ReflectingPixel(),ReflectionStoredRay(),reflectionScreenNone());
-}
-/** Whether the ray of the pixel \`own\` at grid texel \`g\` goes whole to the scene's triangles: this image traces them for the opaque layer
- *  (\`REFLECTION_SCENE_TRIANGLES\`) and they show its lobe sharp (\`reflectionShownSharp\`). What it meets is then theirs alone, so that the outline of
- *  a reflected shape is one stage's at every pixel and every image, never the screen's raster taking turns with them; the ray generation lists it
- *  for them (\`generateRays\`), the screen marches none of it and gives only its light, where the image shows the point the triangles met
- *  (\`reflectionLitHolds\`, \`../sceneTraceHardware.ts\`). */
-fn reflectionTrianglesWhole(own:ReflectingPixel,g:vec2u)->bool{
- return REFLECTION_LAYER==0u&&reflectionDone(REFLECTION_SCENE_TRIANGLES)&&reflectionShownSharp(own.P,own.top,g);
 }
 /** The begin of the screen stage of grid texel \`g\` of the surface \`layer\`, cast from the pixel of its block the ray generation picked
  *  (\`reflectionPickedPixel\`) along the ray it stored (\`reflectionStoredRay\`). A texel whose picked pixel casts no ray (its depth negative), or whose ray
@@ -285,22 +291,35 @@ ${tileListed('pendingOut', 'missed.missed', 'missed.entry', statistics ? 'flushT
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`). */
-const TRACE_SCENE_HIT_WGSL = `/** The trace of the ray of the list word missed through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
+/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+ *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
+const TRIANGLE_HIT_REACH = '0.001'
+
+/** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`);
+ *  and the fresh texel of an answer of theirs (`reflectionTrianglesFresh`). */
+const TRACE_SCENE_HIT_WGSL = `/** The trace of the ray of the list word entry through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
  *  the kernel traceScene to answer from. */
-fn traceSceneHitRay(missed:vec2u){
- let g=vec2u(missed.x&0xffffu,missed.x>>16u);
+fn traceSceneHitRay(entry:vec2u){
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
  let texel=vec2i(g);
  let coord=vec2i(reflectionPickedPixel(g));
  let own=reflectingPointAt(REFLECTION_LAYER,coord);
  let stored=reflectionStoredRay(texel);
- reflectionSceneHitStore(own.P,own.topN,reflectionRayLobe(stored.ray).R,bitcast<f32>(missed.y),g,stored.firstPerson);
+ reflectionSceneHitStore(own.P,own.topN,reflectionRayLobe(stored.ray).R,bitcast<f32>(entry.y),g,stored.firstPerson);
 }
 /** One thread a ray the ray generation sent whole to the triangles, as traceScene: the trace of its ray. */
 @compute @workgroup_size(${REFLECTION_SIDE * REFLECTION_SIDE})
 fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let at=flatIndex(thread,groups,${REFLECTION_SIDE * REFLECTION_SIDE}u);
  if(at<pendingIn.count){traceSceneHitRay(pendingIn.entries[at]);}
+}
+/** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
+ *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
+ *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's
+ *  own (traceOwnAnswerAt) alike. */
+fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd)->vec4u{
+ let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));
+ return freshPack(reflectionShownBy(makeFinite3(b.radiance),reflectionAnswered),b.distance,moves);
 }`
 
 /** The scene stage: the kernel `traceScene` and the ray it marches. */
@@ -330,17 +349,13 @@ fn traceSceneRay(missed:vec2u){
  // The stage that answered it, its colour in its light's place where the view of the stages is drawn (\`reflectionShownBy\`).${
    hardware
      ? `
- // A triangle met on a placement that moved is a mover's light, as the meshes' fields stage tells its hits (reflectionMoverHolds): the ray it answers
- // again carried that word, and without it a moving block's reflection stayed in the histories behind it.
- let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));`
+ textureStore(traceOut,texel,reflectionTrianglesFresh(own,stored,b));`
      : `
- let moves=reflectionAnswerMoves(b.hit);`
+ let moves=reflectionAnswerMoves(b.hit);
+ textureStore(traceOut,texel,freshPack(reflectionShownBy(b.radiance,reflectionAnswered),b.distance,moves));`
  }
- textureStore(traceOut,texel,freshPack(reflectionShownBy(${hardware ? 'makeFinite3(b.radiance)' : 'b.radiance'},reflectionAnswered),b.distance,moves));
  // A ray that reads the radiance cache and met nothing within its distance is left to cacheReads: its distance kept as it was with its lowest bit set.
  if(reflectionCached&&!b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())|1u,0u,0u,0u));}
- // The field may have left the ray to cacheReads: the triangles met something, and their answer stands.
- ${hardware ? 'if(reflectionCached&&b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())&0xfffffffeu,0u,0u,0u));}' : ''}
  ${statistics ? 'countScene();' : ''}
 }
 /** One thread a ray the screen stage missed (\`pendingIn\`); the workgroup's tally flushed after its
@@ -488,7 +503,7 @@ export const reflectionTraceShader = (
       traceDeclarations(statistics),
       ...(hardware
         ? [TRACE_SCENE_HIT_WGSL, REFLECTION_OWN_RAYS_WGSL]
-        : [generateRaysWgsl(), traceScreenWgsl(statistics, lanes)]),
+        : [TILE_LISTED_WGSL, generateRaysWgsl(), traceScreenWgsl(statistics, lanes)]),
       traceSceneWgsl(statistics, hardware),
     ].join('\n'),
     [
@@ -560,7 +575,7 @@ const traceStagesWgsl = (
   )
 
 /** The lists the trace appends its rays to and reads them back from: the rays still pending, those
- *  refined, and the pending ones read. */
+ *  sent whole to the scene's triangles, and the pending ones read. */
 const traceListsWgsl = () => [
   listWgsl({ name: 'pendingOut', group: 0, binding: B.pendingOut, entry: 'vec2u', append: true }),
   listWgsl({ name: 'refinedOut', group: 0, binding: B.refinedOut, entry: 'vec2u', append: true }),

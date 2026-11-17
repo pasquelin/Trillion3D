@@ -166,7 +166,7 @@ fn reflectionBlockOwnRays(g:vec2i)->bool{
 fn reflectionOwnSlot(p:vec2u)->vec2u{
  let block=reflectionBlock();
  let g=p/block;
- let s=p-g*block;
+ let s=p%block;
  let place=select(s,reflectionPickedPixel(g)-g*block,all(s==vec2u(0u)));
  let viewport=reflectionViewport();
  return place*(viewport/block)+min(viewport%block,place)+g;

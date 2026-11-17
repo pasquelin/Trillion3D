@@ -36,14 +36,22 @@ const REFLECTION_HIT_STEPS_SHIFT = 1
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
-/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
- *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
-export const TRIANGLE_HIT_REACH = '0.001'
-
-/** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel). */
+/** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel), and the
+ *  triangle a record keeps where its walk found one (`reflectionHitRecord`): the answer's, and the marking's of the blocks whose pixels cast
+ *  their own rays (`trace/ownRaysWgsl.ts`). */
 const HITS_DECLARATION = `const REFLECTION_HIT_FOUND:u32=${REFLECTION_HIT_FOUND}u;
 const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
-@group(0) @binding(${REFLECTION_TRACE_BINDINGS.hits}) var<storage,read_write> reflectionHits:array<u32>;`
+@group(0) @binding(${REFLECTION_TRACE_BINDINGS.hits}) var<storage,read_write> reflectionHits:array<u32>;
+/** The triangle the record at word at of the hits' buffer keeps, its first word's found bit set (REFLECTION_HIT_FOUND): its distance, its normal
+ *  and its object, as reflectionSceneHitStore wrote them. */
+fn reflectionHitRecord(at:u32)->StHit{
+ var hit:StHit;
+ hit.hit=true;
+ hit.distance=bitcast<f32>(reflectionHits[at+1u]);
+ hit.normal=octDecode(unpack2x16snorm(reflectionHits[at+2u]));
+ hit.object=reflectionHits[at+3u];
+ return hit;
+}`
 
 /** `reflectionDistantStart`: where the screen's far trace of a ray the scene's triangles missed begins: where the ray leaves the sphere of the
  *  scene trace's culling radius (`stParams.cullRadius`) about the eye, `32/31` of the exit less `1/31` of the trace's length, from the
@@ -191,11 +199,7 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
   let flags=reflectionHits[at];
   reflectionWork=(flags&0x7fffffffu)>>REFLECTION_HIT_STEPS_SHIFT;
   if((flags&REFLECTION_HIT_FOUND)!=0u){
-   var hit:StHit;
-   hit.hit=true;
-   hit.distance=bitcast<f32>(reflectionHits[at+1u]);
-   hit.normal=octDecode(unpack2x16snorm(reflectionHits[at+2u]));
-   hit.object=reflectionHits[at+3u];
+   let hit=reflectionHitRecord(at);
    // @cut found -> ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false) keep: if(f32(hit.distance)+f32(hit.normal.x)+f32(hit.object)+f32(flags)+f32(ray.origin.x)+f32(ray.start)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
    answer=reflectionHardwareHit(ray.origin,lobe.R,hit,coord,cone);
    open=false;
