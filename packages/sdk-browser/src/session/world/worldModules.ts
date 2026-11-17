@@ -15,8 +15,7 @@ import {
   type ResolvedSky,
   DEFAULT_SKY_QUALITY,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import { statsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
-import type { StatsParts } from '../../../../sdk-core/src/modules/stats/report.ts'
+import { statsParts, type StatsParts } from '../../../../sdk-core/src/modules/stats/engine.ts'
 import { ENGINE_MODULES, type EngineModuleName } from '../../../../sdk-core/src/modules/table.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
