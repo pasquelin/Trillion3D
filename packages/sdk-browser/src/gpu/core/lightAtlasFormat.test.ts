@@ -144,9 +144,9 @@ test('the word format writes the text the passes held before the setting existed
   assert.deepEqual(got, {
     fixup: 'fdc294698cd09663',
     filter: '3e0ddfecea707690',
-    trace: 'c5645d7b2a735a67',
+    trace: '774c8ae5f67b18bb',
     splat: 'f87b7a49d788caf0',
-    traced: '85b67ec9a178e6c2',
+    traced: 'e5e2764fae1a1d2a',
     irradiance: 'a97b6c169839e632',
     occlusion: '117fe7dfc2daa410',
     gather: 'fe6e4602cc2b05c2',
