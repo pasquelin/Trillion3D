@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { createClosureSides } from './closureSides.ts'
+import { closureSidesRig } from './closureSides.fixture.ts'
 import { frontLayerRig } from './frontDepth.fixture.ts'
 import { gridBytes } from './grids.ts'
 import { createReflectionTrace } from './traceState.ts'
@@ -48,40 +48,28 @@ test("the front layer's grids are given back a texel, retired, their bytes taken
 })
 
 test("a closure's grids are given back, made again by the next read", () => {
-  const { device } = fakeDevice()
-  const target = device.createTexture({
-    size: [8, 4, 4],
-    format: 'rgba16float',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const [side] = createClosureSides(device, 8, 4, 2, target, 2).sides
+  const { side } = closureSidesRig()
   const given: unknown[] = []
   assert.equal(
-    side!.releaseGrids((grids) => given.push(grids)),
+    side.releaseGrids((grids) => given.push(grids)),
     false,
     'none made yet',
   )
-  const made = side!.grids
+  const made = side.grids
   assert.equal(
-    side!.releaseGrids((grids) => given.push(grids)),
+    side.releaseGrids((grids) => given.push(grids)),
     true,
   )
   assert.deepEqual([given.length, given[0] === made], [1, true])
-  assert.notEqual(side!.grids, made, 'made again by the next read')
+  assert.notEqual(side.grids, made, 'made again by the next read')
 })
 
 test("a closure's stop leaves its layers of the target unwritten: the first closure's are copied in again after a start", () => {
-  const { device } = fakeDevice()
-  const target = device.createTexture({
-    size: [8, 4, 4],
-    format: 'rgba16float',
-    usage: GPUTextureUsage.TEXTURE_BINDING,
-  })
-  const [side] = createClosureSides(device, 8, 4, 2, target, 2).sides
-  void side!.grids
-  side!.written = true
-  side!.releaseGrids(() => {})
-  assert.equal(side!.written, false)
+  const { side } = closureSidesRig()
+  void side.grids
+  side.written = true
+  side.releaseGrids(() => {})
+  assert.equal(side.written, false)
 })
 
 test("the meshes' grid the trace made of its own is given back, never one the view probes lend", () => {

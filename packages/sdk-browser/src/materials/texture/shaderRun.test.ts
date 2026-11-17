@@ -285,3 +285,15 @@ test('round takes a half to the even whole number, a scalar and a vector’s eac
   // Away from a half, the nearest.
   assert.deepEqual([0.4, 1.6, -2.6, 3].map(f), [0, 2, -3, 3])
 })
+
+// WGSL's negation flips a float's sign, a zero's too, where `0 - x` gives 0 for 0.0.
+test('a float negated flips its sign, a zero’s too, a scalar and a vector’s each component', () => {
+  const { f, g } = shaderRun<{ f: (x: number) => number; g: (v: number[]) => number[] }>(
+    'fn f(x:f32)->f32{return -x;}\nfn g(v:vec2f)->vec2f{return -v;}',
+    ['f', 'g'],
+    {},
+  )
+  assert.ok(Object.is(f(0), -0), '−0.0 for 0.0')
+  assert.equal(f(-2), 2)
+  assert.deepEqual(g([0, -0]), [-0, 0])
+})

@@ -10,6 +10,7 @@ import { FOG_VIEW_SLOT, FOG_VIEW_SLOTS } from './fog/viewSlots.ts'
 import type { V3 } from './fogVolumeRun.fixture.ts'
 import { fogRun } from './fogShaderRun.fixture.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
+import { unsignedZeros } from '../materials/texture/shaderRun.fixture.ts'
 
 /** The colour the fog's cubemap gives a ray of `span` metres in direction `ray` (`fogInscattering`):
  *  a scene whose cubemap is turned by `turn` degrees, the cube a fake texture asked through
@@ -155,7 +156,11 @@ test('the sky light that lights the fog is read on the sky light’s own cube ar
     'the layer the capture has ready',
   )
   assert.deepEqual(askedOnLight[0].direction, askedOnFog[0].direction)
-  assert.deepEqual(askedOnLight[0].direction, [0.6, 0, 0.8], 'the cube’s frame (`sceneToCube`)')
+  assert.deepEqual(
+    unsignedZeros(askedOnLight[0].direction),
+    [0.6, 0, 0.8],
+    'the cube’s frame (`sceneToCube`)',
+  )
   assert.equal(
     askedOnLight[0].mip,
     askedOnFog[0].mip,

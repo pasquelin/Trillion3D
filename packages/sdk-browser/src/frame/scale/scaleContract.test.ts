@@ -16,7 +16,10 @@ function at120(control: ScaleControl) {
 test('the targets are made at the bounds maximum, whatever the controller draws', () => {
   const control = refreshControl({ min: 0.5, max: 1 })
   assert.equal(control.allocated(), 1)
-  simulate(control, 300, { gpu: (s) => 40 * s * s })
+  // 40 ms at the minimum: past the slowest cadence the controller aims at there, four refreshes at
+  // 120 Hz, 30 ms with its headroom (`scaleAim.ts`) — it ends at its minimum, where a lighter page
+  // rises to fill the cadence the pace holds.
+  simulate(control, 300, { gpu: (s) => 160 * s * s })
   assert.equal(control.wanted(), 0.5)
   assert.equal(control.allocated(), 1, 'the controller at its minimum remakes nothing')
   assert.equal(refreshControl(0.6).allocated(), 0.6, 'a fixed scale is its own')
