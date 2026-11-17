@@ -64,7 +64,7 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
 import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
-import { compileOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import { compileOf, compilesOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
 import { compiledOrSwapped, firstImageShown } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
@@ -493,12 +493,10 @@ export function layoutCompiles(
   const marking = viewMarking(shadows)
   const voxels = voxelsPresent(rt)
   const variant = rt.lights.pagedShadow?.frameScratch?.variant
-  const stages = [
+  return compilesOf([
     ...layoutStages(rt, device, layout, pageLayout, voxels, marking, maskFormat, rasters),
     ...maskFormatStages(rt, device, layout, variant, shadows, maskFormat),
-  ]
-  if (stages.every((stage) => stage.ready)) return undefined
-  return stages.map((stage) => stage.prepare())
+  ])
 }
 
 /** The compiles of every pipeline a frame of the session's maps waits for over the graph outputs
