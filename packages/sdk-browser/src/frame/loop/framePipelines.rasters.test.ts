@@ -399,9 +399,9 @@ test('a program the device refuses alone is marked for good and said once, left 
   assert.deepEqual(said, ['material-graph-rebuild-refused'], 'said once')
 })
 
-// Programs the device refuses together, each passing joined to the set in place, prove none refused
-// for good: added one by one onto the set in place, the one that makes the set fail is marked
-// together, the other kept and swapped in; an object wearing the one marked is refused until a set
+// Programs the device refuses together, each passing alone, prove none refused for good: joined to
+// the set in place, then halved, the one that makes the set fail is marked together, the other kept
+// and swapped in; an object wearing the one marked is refused until a set
 // swapped in brings a program the rest lacked, over which it is tried again. Before, every program
 // of the set was marked for the session.
 test('programs refused together but not alone: the one that makes the set fail marked together, the other swapped in, tried again once another program joins', async () => {
@@ -437,6 +437,36 @@ test('programs refused together but not alone: the one that makes the set fail m
   assert.equal(rereads, 1, 'the records keeping a program worn read again')
   assert.equal(await joinedAfter(armedRt, [blamed]), undefined, 'the one marked enters')
   assert.ok(holdsPrograms(rt.vis.rasters, [blamed]))
+})
+
+// A program the device refuses only joined to the set in place — the module grown past what the
+// device takes —, passing alone, is marked together, never for good: a set swapped in that brings
+// another program lifts it, and it enters. Before, refused joined to the set in place with nothing
+// before it, it was marked for the whole session.
+test('a program refused only beside the set in place is marked together, not for good, and enters once another program joined', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  const kept = { graph: cutOut(62) }
+  wearing(rt, [kept])
+  await opened(armedRt, census([5]), [kept])
+  noteFirstImage(device)
+  const big = { graph: cutOut(63) }
+  const [keptProgram] = graphRastersOf([kept]).pixelPrograms,
+    [bigProgram] = graphRastersOf([big]).pixelPrograms
+  const restore = refuseModules(
+    device,
+    (code) => code.includes(keptProgram.suffix) && code.includes(bigProgram.suffix),
+  )
+  assert.equal(await joinedAfter(armedRt, [big]), GRAPHS_REFUSED, 'refused its entry')
+  const marks = rt.vis.rastersRefused.pixels
+  assert.equal(marks.get(bigProgram.key), false, 'together, not for good')
+  assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once, as together')
+  restore()
+  assert.equal(await joinedAfter(armedRt, [{ graph: cutOut(64) }]), undefined)
+  assert.equal(marks.size, 0, 'another program joined: tried again')
+  assert.equal(await joinedAfter(armedRt, [big]), undefined, 'it enters')
+  assert.ok(holdsPrograms(rt.vis.rasters, [big, kept]))
 })
 
 // Of the programs a set adds, one that passes joined to the set in place and to those that passed

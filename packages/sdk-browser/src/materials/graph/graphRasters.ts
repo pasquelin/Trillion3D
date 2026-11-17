@@ -79,10 +79,10 @@ function holdsKey(programs: readonly RasterProgram[], key: number) {
 /**
  * The outputs the device refused to make modules of, by key — the pixel programs' (`pixels`) and the
  * offsets' (`offsets`) —, each for its own text (`../../frame/prepare/lateGraphs.ts`): true where it
- * was refused joined to the set in place alone, for good; false where it was refused joined to it
- * and to programs that passed before it, until a set swapped in brings an output the rest swapped
- * in then lacked (`forgetTogether`). No set holds one meanwhile; the rest of the programs a set
- * holds are made.
+ * was refused alone, in a set of its own, for good; false where it passed so but was refused joined
+ * to the set in place and to programs that passed before it, until a set swapped in brings an output
+ * the rest swapped in then lacked (`forgetTogether`). No set holds one meanwhile; the rest of the
+ * programs a set holds are made.
  */
 export type RefusedRasters = {
   readonly pixels: Map<number, boolean>
