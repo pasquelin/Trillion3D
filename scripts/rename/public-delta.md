@@ -115,7 +115,7 @@ for the site and the editor to follow in the same merge.
 | `translucencyVolume` | `translucentLightVolume` |
 | `volumetricLightmap` | `bakedLightVolume` |
 
-## setting key (606)
+## setting key (608)
 
 | Old | New |
 | --- | --- |
@@ -123,6 +123,8 @@ for the site and the editor to follow in the same merge.
 | `capsuleShadowFadeAngleFromVertical` | `bodyShadowFadeAngleFromVertical` |
 | `capsuleShadows` | `bodyShadows` |
 | `capsuleShadowsFullResolution` | `bodyShadowsFullResolution` |
+| `contactShadowBendMaxLights` | `contactShadowMaxLights` |
+| `contactShadowBendSurfaceThickness` | `contactShadowSurfaceThickness` |
 | `customDepth` | `markedDepth` |
 | `customDepthTemporalAAJitter` | `markedDepthTemporalAAJitter` |
 | `directLightingMeshDistanceFieldTrace` | `directLightingMeshFieldTrace` |
@@ -726,12 +728,12 @@ for the site and the editor to follow in the same merge.
 | `volumetricLightmapVisualizeMinScreenFraction` | `bakedLightVolumeVisualizeMinScreenFraction` |
 | `volumetricLightmapVisualizeRadiusScale` | `bakedLightVolumeVisualizeRadiusScale` |
 
-## object field (17)
+## object field (15)
 
 | Old | New |
 | --- | --- |
-| `contactShadowBendMaxLights` | `contactShadowMaxLights` |
-| `contactShadowBendSurfaceThickness` | `contactShadowSurfaceThickness` |
+| `customDepthStencilValue` | `markedDepthStencilValue` |
+| `customDepthStencilWriteMask` | `markedDepthStencilWriteMask` |
 | `distanceFieldShadowDistance` | `fieldShadowDistance` |
 | `distanceFieldShadowRayStartOffsetDepthScale` | `fieldShadowRayStartOffsetDepthScale` |
 | `distanceFieldShadows` | `fieldShadowCascade` |
@@ -744,8 +746,6 @@ for the site and the editor to follow in the same merge.
 | `lightFunctionScale` | `lightPatternScale` |
 | `lightingChannels` | `lightGroups` |
 | `renderCustomDepth` | `renderMarkedDepth` |
-| `customDepthStencilValue` | `markedDepthStencilValue` |
-| `customDepthStencilWriteMask` | `markedDepthStencilWriteMask` |
 | `translucencyLighting` | `litFrom` |
 
 ## setting value (13)
@@ -754,19 +754,19 @@ A value is read under its field's new name: `field: old value` becomes `field: n
 
 | Old | New |
 | --- | --- |
+| `finalGatherMethod: irradianceField` | `finalGatherMethod: diffuseGrid` |
+| `finalGatherMethod: screenProbes` | `finalGatherMethod: viewProbes` |
+| `hardwareRayTracingLightingMode: hitLighting` | `hardwareRayTracingLightingMode: hitShading` |
+| `hardwareRayTracingLightingMode: hitLightingForReflections` | `hardwareRayTracingLightingMode: hitShadingForReflections` |
+| `hardwareRayTracingLightingMode: surfaceCache` | `hardwareRayTracingLightingMode: surfaceAtlas` |
 | `litFrom: forward` | `litFrom: lights` |
 | `litFrom: volume` | `litFrom: volumeSurface` |
 | `litFrom: volumetric` | `litFrom: volumeMedium` |
 | `litFrom: volumetricNonDirectional` | `litFrom: volumeAmbient` |
-| `shadingModel: singleLayerWater` | `shadingModel: thinWater` |
-| `finalGatherMethod: screenProbes` | `finalGatherMethod: viewProbes` |
-| `finalGatherMethod: irradianceField` | `finalGatherMethod: diffuseGrid` |
-| `hardwareRayTracingLightingMode: surfaceCache` | `hardwareRayTracingLightingMode: surfaceAtlas` |
-| `hardwareRayTracingLightingMode: hitLighting` | `hardwareRayTracingLightingMode: hitShading` |
-| `hardwareRayTracingLightingMode: hitLightingForReflections` | `hardwareRayTracingLightingMode: hitShadingForReflections` |
+| `pathTracingVisualize: LightingChannelMask` | `pathTracingVisualize: LightGroupMask` |
 | `probeCacheIrradianceProbeOffsetMode: globalDistanceField` | `probeCacheIrradianceProbeOffsetMode: worldField` |
 | `sampledLightsShadowMethod: virtualShadowMap` | `sampledLightsShadowMethod: pagedShadowMap` |
-| `pathTracingVisualize: LightingChannelMask` | `pathTracingVisualize: LightGroupMask` |
+| `shadingModel: singleLayerWater` | `shadingModel: thinWater` |
 
 ## material kind and graph domain (1)
 

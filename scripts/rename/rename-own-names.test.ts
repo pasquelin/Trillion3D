@@ -9,6 +9,8 @@ import { loadMap, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
+import { OUTPUT_ONLY, publicDelta, writeDelta } from './rename-report.ts'
+import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
 const matcher = compileMatcher(MAP.identifiers, MAP.keep)
@@ -334,4 +336,45 @@ test('an excluded Rust file, the names of an excluded module and a serde key sta
   assert.equal(read('docs/imprints.md'), 'The imprints of `meshCards.bin`.\n')
   const again = await planRename(root, COOKED)
   assert.deepEqual([again.moves, again.edits, again.repeat], [[], [], []])
+})
+
+/** The section the delta writes each table of the load-time migration's names under. */
+const SECTION_OF: Record<string, string> = {
+  family: 'setting family',
+  module: 'module',
+  diagnosticMode: 'diagnostic mode',
+  materialDomain: 'material kind and graph domain',
+  sceneTexture: 'scene texture',
+  collisionProfile: 'collision profile',
+  collisionChannel: 'collision channel',
+}
+
+test('the delta holds every name the load-time migration renames and every name only written', async (t) => {
+  const table = 'packages/sdk-core/src/contracts/renamedNames.ts'
+  const root = fixture({
+    ...TREE,
+    'package.json': '{ "type": "module" }\n',
+    [table]: readFileSync(join(import.meta.dirname, '../..', table), 'utf8'),
+    'packages/sdk-core/src/runtime/settingFamilies.ts':
+      'export const SETTING_FAMILIES = { shadows: { rules: { contactShadowMaxLights: 8 } } }\n',
+  })
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const delta = await publicDelta(await planRename(root, SMALL))
+  const written = readFileSync(writeDelta(root, delta), 'utf8')
+  const sections = new Map<string, Set<string>>()
+  for (const part of written.split(/^## /m).slice(1)) {
+    const rows = [...part.matchAll(/^\| `(.+?)` \| `(.+?)` \|$/gm)]
+    sections.set(part.slice(0, part.indexOf(' (')), new Set(rows.map(([, a, b]) => `${a} -> ${b}`)))
+  }
+  const holds = (kind: string, from: string, to: string) =>
+    assert.ok(sections.get(kind)?.has(`${from} -> ${to}`), `${kind}: ${from} -> ${to}`)
+  for (const [kind, names] of Object.entries(RENAMED))
+    for (const [from, to] of Object.entries(names)) {
+      const field = to === 'contactShadowMaxLights' ? 'setting key' : 'object field'
+      holds(kind === 'key' ? field : SECTION_OF[kind]!, from, to)
+    }
+  for (const [field, values] of Object.entries(RENAMED_VALUES))
+    for (const [from, to] of Object.entries(values))
+      holds('setting value', `${field}: ${from}`, `${field}: ${to}`)
+  for (const [from, to] of Object.entries(OUTPUT_ONLY)) holds('output only', from, to)
 })
