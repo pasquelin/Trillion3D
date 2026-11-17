@@ -53,7 +53,7 @@ function releasedOf(table: ReturnType<typeof createMaterialTable>) {
 }
 
 /** A table holding, on a fake device, and what its record of `surface` names of a graph program
- *  and what its rows wear, read once uploaded. */
+ *  and what its rows wear, read once uploaded; and the thickness its record holds (`thickness`). */
 function recordAndRows() {
   const { device, textureWrites } = fakeDevice()
   const held = holding()
@@ -65,7 +65,13 @@ function recordAndRows() {
     const first = words[seen.rank * MATERIAL_RECORD_WORDS + F.graph] - 1
     return { rows: seen.row.graph?.id, record: words[first * 4] }
   }
-  return { ...held, l, drawn }
+  const thickness = (surface: PageSurface) => {
+    const { rank } = held.table.surface(surface, l)
+    held.table.viewFor(device)
+    const floats = new Float32Array(sentWords(textureWrites).buffer)
+    return floats[rank * MATERIAL_RECORD_WORDS + F.thickness]
+  }
+  return { ...held, l, drawn, thickness }
 }
 
 /** `plain`'s variant with vertex colours: its material's record, its own rows. */
@@ -107,6 +113,45 @@ test('a surface whose graph is replaced in place keeps the record and the rows i
   table.follow(l)
   table.dispose()
   assert.equal(releasedOf(table), undefined, 'the device dropped: none kept')
+})
+
+// A hold that ends on a program the device refused keeps the program its rows wore, and writes
+// every other value with it: the write that moved it, and every write after, never held again for
+// the refused one. Once the marks are lifted, the record is read again and moves onto its graph's
+// program as a write in place does. Before, the write that moved it was taken as read and lost, and
+// every later write held again for the refused program, then ended unwritten.
+test('a hold ended on a refused program keeps the program worn and writes every value with it; the marks lifted, it moves onto its own', () => {
+  const { table, state, l, drawn, thickness } = recordAndRows()
+  const worn = wearing(paint())
+  const tinted = programId(worn)
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted })
+  worn.graph = paint(3)
+  worn.thickness = 0.5
+  worn.version++
+  const noisy = programId(worn)
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'held')
+  state.refused = true
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ends')
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'on the program worn')
+  assert.equal(thickness(worn), 0.5, 'the values the write brought written with it')
+  assert.deepEqual(releasedOf(table), [worn], 'released')
+  worn.thickness = 0.75
+  worn.version++
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted })
+  assert.equal(table.holding, false, 'a later write is not held for the refused program')
+  assert.equal(thickness(worn), 0.75, 'it is written')
+  assert.deepEqual(table.keptPrograms.map(({ id }) => id), [tinted], 'the program kept worn')
+  // The device's refusal lifted: the record read again at the next follow.
+  state.refused = false
+  table.rereadAccepted()
+  table.follow(l)
+  assert.equal(table.holding, true, 'held for the program its graph compiles to')
+  assert.deepEqual(table.keptPrograms, [], 'none kept worn any more')
+  state.compiled = true
+  table.follow(l)
+  assert.deepEqual(drawn(worn), { rows: noisy, record: noisy }, 'moved onto it once landed')
+  assert.equal(thickness(worn), 0.75)
 })
 
 test('a held record is read again at a write, and each follow asks only whether its classes landed', () => {

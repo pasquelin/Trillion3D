@@ -13,7 +13,12 @@ import { maskOf } from '../../materials/graph/maskProgram.ts'
 import { depthOffsetOf } from '../../materials/graph/pdoProgram.ts'
 import { displacementOf } from '../../materials/graph/displacementProgram.ts'
 import { wpoOf } from '../../materials/graph/wpoProgram.ts'
-import { isProgram, programOf, type SurfaceProgram } from '../../materials/graph/surfaceProgram.ts'
+import {
+  isProgram,
+  programOf,
+  type SurfaceProgram,
+  type WornProgram,
+} from '../../materials/graph/surfaceProgram.ts'
 import { limitOf } from '../../materials/closures/closureLimit.ts'
 import { MODEL_SHIFT } from '../../materials/surface/surfaceModelWord.ts'
 import { shadingModelCode } from '../../materials/surface/shadingModelCode.ts'
@@ -127,8 +132,14 @@ function wearGraph(row: SurfaceRow) {
   row.lobeMaps.fill(0)
 }
 
-/** The maps `mat` wears, their slots, its lobes' and its graph, into `into`. */
-function readMaps(mat: VisMaterial, layers: MaterialLayers, into: SurfaceRow) {
+/** The maps `mat` wears, their slots, its lobes' and its graph — `worn`'s program in place of its
+ *  graph's where given —, into `into`. */
+function readMaps(
+  mat: VisMaterial,
+  layers: MaterialLayers,
+  into: SurfaceRow,
+  worn: WornProgram | undefined,
+) {
   const { mapLayer, dataLayer } = layers
   into.map = layerSlot(mapLayer, mat.map)
   into.rough = layerSlot(dataLayer, mat.roughnessMap)
@@ -143,7 +154,7 @@ function readMaps(mat: VisMaterial, layers: MaterialLayers, into: SurfaceRow) {
   into.readsExtraUv = channelsOf(mat, SURFACE_MAP_FIELDS) !== 0
   into.vertexColors = !!mat.vertexColors
   into.shadingCode = shadingModelCode(mat.shadingModel)
-  const program = programOf(mat, undefined, limitOf(layers))
+  const program = worn ? worn.program : programOf(mat, undefined, limitOf(layers))
   into.graph = isProgram(program) ? program : undefined
   if (into.graph) wearGraph(into)
 }
@@ -216,9 +227,15 @@ function surfaceBits(mat: VisMaterial, dataLayer: MaterialLayers['dataLayer'], i
   return bits | ((mat.model ?? 0) << MODEL_SHIFT)
 }
 
-/** What `mat` brings to its rows (`SurfaceRow`), into `into`. */
-export function surfaceRow(mat: VisMaterial, layers: MaterialLayers, into = emptySurfaceRow()) {
-  readMaps(mat, layers, into)
+/** What `mat` brings to its rows (`SurfaceRow`), into `into`: wearing `worn`'s program in place of
+ *  its graph's where given (`WornProgram`). */
+export function surfaceRow(
+  mat: VisMaterial,
+  layers: MaterialLayers,
+  into = emptySurfaceRow(),
+  worn?: WornProgram,
+) {
+  readMaps(mat, layers, into, worn)
   into.bits = surfaceBits(mat, layers.dataLayer, into)
   return into
 }

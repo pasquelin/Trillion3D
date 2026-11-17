@@ -21,6 +21,7 @@ import {
   type TableClasses,
 } from './materialHold.ts'
 import { freeGraphBlock } from './graphRecord.ts'
+import type { SurfaceProgram } from '../graph/surfaceProgram.ts'
 import { compilerAbsent } from '../graph/graphCompiler.ts'
 import {
   createMaterialRecords,
@@ -106,6 +107,21 @@ class Table {
   get holding() {
     return this.#p.waiting.length > 0
   }
+  /** The programs records keep worn since their hold ended on one the device refused
+   *  (`acceptHold`): their wearers' rows carry them, which every set of graph outputs made after
+   *  keeps (`../../frame/prepare/lateGraphs.ts`), though no surface's graph compiles to them. */
+  get keptPrograms() {
+    const programs: SurfaceProgram[] = []
+    for (const { keepsProgram } of this.#p.accepted)
+      if (keepsProgram?.program) programs.push(keepsProgram.program)
+    return programs
+  }
+  /** Programs the device refused together were lifted (`forgetTogether`): the records that keep a
+   *  program worn in place of one are read again at the next `follow`, those whose graph's program
+   *  is no longer refused moving onto it as a write in place does (`materialHold.ts`). */
+  rereadAccepted = () => {
+    if (this.#p.accepted.size) this.#p.rereadAccepted = true
+  }
   /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
    *  holds end: a held record reads it through the rows worn (`materialHold.ts`). It is given back
    *  through `giveSlotsBackBy`'s function once none does. */
@@ -187,6 +203,7 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
       wornBy: [],
       waits: undefined,
       ended: undefined,
+      keepsProgram: undefined,
     }
     p.entries.set(plain, entry)
     p.surfaces[entry.rank] = new WeakRef(plain)
@@ -210,7 +227,9 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * brings to its rows is read once: what tells whether the write may hold the record
  * (`writeMayHold`), and what its rows take where it does not — a write that moves no class reads
  * no other wearer. A surface that wears a graph while the material graph's compiler is absent is
- * read as one with no graph, and written again once it arrived (`awaitCompiler`).
+ * read as one with no graph, and written again once it arrived (`awaitCompiler`). A record that
+ * keeps a program worn (`acceptHold`) is written with it while its graph's own is refused, every
+ * other value taken; once it is not, the program is let go and the write moves onto the graph's.
  */
 function refresh(
   p: MaterialRecords,
@@ -229,11 +248,15 @@ function refresh(
   }
   if (mat.ditherOpacityMask === true) p.dithers = true
   if (mat.side === 'double') p.twoSided = true
-  let ahead = readAhead(p.ahead, mat, layers)
+  if (entry.keepsProgram && !p.classes?.refused({ surfaces: [mat] })) letProgramGo(p, entry)
+  let ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
   if (!checked && writeMayHold(p, entry, seen, ahead, first)) {
     if (recordWaits(p, entry, layers)) {
       hold(p, entry)
-      if (first) wear(p, seen, mat, readAhead(p.ahead, mat, layers), false, true)
+      if (first) {
+        const read = readAhead(p.ahead, mat, layers, entry.keepsProgram)
+        wear(p, seen, mat, read, false, true)
+      }
       seen.version = mat.version
       seen.epoch = entry.epoch = p.epoch
       return
@@ -241,7 +264,7 @@ function refresh(
     // A write that moves the rows back to classes they can draw ends the hold of every wearer.
     if (isHeld(p, entry)) return endHold(p, entry, layers)
     // The wearers were read ahead since: `mat` read again.
-    ahead = readAhead(p.ahead, mat, layers)
+    ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
   }
   const changed = writeEntry(p, mat, entry, layers)
   wear(p, seen, mat, ahead, changed, first)
@@ -283,29 +306,58 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
   }
 }
 
-/** `entry`'s hold ended on a program the rasters will never hold (`TableClasses.refused`): the
- *  record and its wearers' rows keep the values they wore — the last graph, drawn whole —, the write
- *  that moved them taken as read, none released; a later write is read anew. */
-function acceptHold(p: MaterialRecords, entry: MaterialEntry) {
-  holdEnded(p, entry)
+/** `entry`'s hold ended on a program the rasters will never hold (`TableClasses.refused`): its
+ *  wearers' rows keep the program they wore — the last graph, drawn whole —, the record written with
+ *  it and every other value the write brought, and each wearer released, as at a hold's end
+ *  (`endHold`). Every write after is written so (`refresh`), until the graph's own program is no
+ *  longer refused: another graph written, or the marks lifted (`rereadAccepted`). */
+function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
+  entry.keepsProgram = { program: programWorn(p, entry) }
+  p.accepted.add(entry)
+  endHold(p, entry, layers)
+}
+
+/** The program the rows of `entry`'s wearers wear — one for all, its record's —: none where they
+ *  wear no graph. */
+function programWorn(p: MaterialRecords, entry: MaterialEntry): SurfaceProgram | undefined {
   for (const worn of entry.wornBy) {
     const mat = worn.deref(),
       seen = mat && p.seen.get(mat)
-    if (seen && seen.version !== undefined) seen.version = mat.version
+    if (seen?.version !== undefined) return seen.row.graph
+  }
+  return undefined
+}
+
+/** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own. */
+function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
+  entry.keepsProgram = undefined
+  p.accepted.delete(entry)
+}
+
+/** The records that keep a program worn read again once the marks were lifted (`rereadAccepted`):
+ *  those whose graph's program is no longer refused written as a write in place is
+ *  (`rereadWearers`), held where they move into classes not compiled yet. */
+function followLifted(p: MaterialRecords, layers: MaterialLayers) {
+  p.rereadAccepted = false
+  for (const entry of p.accepted) {
+    const mat = entry.wornBy.find((worn) => worn.deref())?.deref()
+    if (mat && !p.classes?.refused({ surfaces: [mat] })) rereadWearers(p, entry, layers)
   }
 }
 
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those
- *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`);
- *  then the held records, each released once nothing its wearers move into still compiles, or kept
- *  as worn where they move onto a program refused: a surface written again since is then not
- *  written twice. */
+ *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`),
+ *  and those that keep a program worn once the marks were lifted (`followLifted`); then the held
+ *  records, each released once nothing its wearers move into still compiles, or on the program
+ *  worn where they move onto a program refused (`acceptHold`): a surface written again since is
+ *  then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
   if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
+  if (p.rereadAccepted) followLifted(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
-    if (p.classes!.refused(entry.waits!)) acceptHold(p, entry)
+    if (p.classes!.refused(entry.waits!)) acceptHold(p, entry, layers)
     else if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
     else at++
   }
@@ -334,36 +386,41 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
 }
 
 /** The surfaces read wearing a graph while the material graph's compiler was absent, written now it
- *  arrived (`awaitCompiler`): each held as a write in place is where its rows move into classes not
- *  compiled yet; those whose rows took their new values at once handed to `followReleased`, as at a
- *  hold's end — the scene moved in place, the shadow pages over them cut again. A record held, or
- *  whose hold this write ended, is done with at its first wearer: the hold read every wearer and
- *  keeps them all as they wore until it ends (`endHold`), and its end wrote them all and handed
- *  them — a wearer after it written again would read every wearer again, or write it twice. */
+ *  arrived (`awaitCompiler`), each record's wearers written again (`rereadWearers`). */
 function followCompiled(p: MaterialRecords, layers: MaterialLayers) {
-  for (const entry of p.compiling) {
-    const { wornBy } = entry
-    for (let at = 0; at < wornBy.length; at++) {
-      const worn = wornBy[at],
-        mat = worn.deref()
-      if (!mat) continue
-      const wasHeld = isHeld(p, entry),
-        wearers = wornBy.length
-      refresh(p, mat, entry, layers)
-      if (wasHeld || isHeld(p, entry)) break
-      p.released.add(mat)
-      // The write let go of the wearers the collector took (`recordWaits`), some maybe before this
-      // one: the walk goes on from where it now stands, the next wearer never skipped.
-      if (wornBy.length !== wearers) at = wornBy.indexOf(worn)
-    }
-  }
+  for (const entry of p.compiling) rereadWearers(p, entry, layers)
   p.compiling.clear()
 }
 
+/** Each wearer of `entry`'s record written again as a write in place is: the record held where its
+ *  rows move into classes not compiled yet; those whose rows took their new values at once handed
+ *  to `followReleased`, as at a hold's end — the scene moved in place, the shadow pages over them
+ *  cut again. A record held, or whose hold this write ended, is done with at its first wearer: the
+ *  hold read every wearer and keeps them all as they wore until it ends (`endHold`), and its end
+ *  wrote them all and handed them — a wearer after it written again would read every wearer again,
+ *  or write it twice. */
+function rereadWearers(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
+  const { wornBy } = entry
+  for (let at = 0; at < wornBy.length; at++) {
+    const worn = wornBy[at],
+      mat = worn.deref()
+    if (!mat) continue
+    const wasHeld = isHeld(p, entry),
+      wearers = wornBy.length
+    refresh(p, mat, entry, layers)
+    if (wasHeld || isHeld(p, entry)) break
+    p.released.add(mat)
+    // The write let go of the wearers the collector took (`recordWaits`), some maybe before this
+    // one: the walk goes on from where it now stands, the next wearer never skipped.
+    if (wornBy.length !== wearers) at = wornBy.indexOf(worn)
+  }
+}
+
 /** The places of a surface the collector took, handed out again; its record no longer waits for the
- *  material graph's compiler (`compiling`). */
+ *  material graph's compiler (`compiling`), nor keeps a program worn (`accepted`). */
 function release(p: MaterialRecords, entry: MaterialEntry) {
   p.compiling.delete(entry)
+  p.accepted.delete(entry)
   p.freed.push(entry.rank)
   if (entry.lobes >= 0) p.lobesFreed.push(entry.lobes)
   freeGraphBlock(p, entry)
