@@ -8,7 +8,7 @@ import { encodeHitShading } from '../hitShading/stage.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { dispatchOwnRays } from './traceEncode.ts'
 
-export const program = (lit: 'direct' | 'finish') =>
+const program = (lit: 'direct' | 'finish') =>
   reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT, undefined, NO_SCENE_MASKS, lit)
 export const DIRECT = program('direct')
 export const FINISH = program('finish')

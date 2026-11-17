@@ -44,7 +44,7 @@ fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{
  if(reflectionView.traced.x!=0u&&reflectionDone(REFLECTION_TEMPORAL)){
    let motion=temporalHitMotion(coord,P,V,top.xyz,hit);
    held=read.images;
-  if(fromSurface.mover){fromSurface.valid=false;}
+  if(fromSurface.mover||fromHit.mover){fromSurface.valid=false;}
    let settled=atRest&&!moverHit&&all(clamped==history);
  }
 }
@@ -66,7 +66,7 @@ test('the notes go where the accumulation decides, each before or after its one 
     /glassNote\(65536u,settled\);.*glassImages\.w=held;$/,
   )
   const reads = /^glassNote\(128u,fromHit\.valid\);.*glassImages\.y=fromSurface\.count;$/
-  assert.match(lines[at('if(fromSurface.mover)') - 1], reads)
+  assert.match(lines[at('if(fromSurface.mover||fromHit.mover)') - 1], reads)
   // The function before it keeps its text: no note outside the accumulation.
   assert.ok(code.startsWith('fn bilateral(){\n let settled=true;\n}\n'))
   assert.equal(code.match(/glassNote\(/g)?.length, 1 + 1 + 3 + 2 + 6 + 5)

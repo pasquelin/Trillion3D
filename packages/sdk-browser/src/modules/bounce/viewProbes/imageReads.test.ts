@@ -7,8 +7,9 @@ test('the view probes trace the screen under the view of the indirect diffuse li
   // Their screen stage reads the kept image, beauty's under every view: no view turns it off.
   const frame = readFileSync(new URL('./frame.ts', import.meta.url), 'utf8')
   const from = frame.indexOf('function imageReads(')
-  const reads = frame.slice(from, frame.indexOf('const velocity', from))
-  assert.ok(from >= 0 && reads.length > 0)
-  assert.match(reads, /const screen = screenTraceable\(reflection\.frame, held\)\n/)
+  const to = frame.indexOf('read.velocity', from)
+  const reads = frame.slice(from, to)
+  assert.ok(from >= 0 && to > from)
+  assert.match(reads, /read\.screen = screenTraceable\(reflection\.frame, held\)\n/)
   assert.doesNotMatch(reads, /lightViewCode|LIGHT_VIEW/)
 })
