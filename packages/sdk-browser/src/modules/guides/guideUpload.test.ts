@@ -7,12 +7,15 @@ import { createGuideSet } from './guideSet.ts'
 import { GUIDE_INSTANCE_FLOATS } from './guidePack.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { families } from '../../session/host/families.ts'
 import { GUIDE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+
+/** A gate no landing is heard by: these images are drawn before the session's first. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 // The packer and the pass are the guides' code, a family on demand.
 await families.guides.load()
@@ -32,7 +35,7 @@ test('the pass uploads a guide rewritten in place by its range alone', async () 
   const { device, writes, buffers } = fakeDevice()
   const encoder = device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   const brush = guides.points({ positions: [0, 0, 0, 1, 1, 1] })
@@ -55,7 +58,7 @@ test('a pass that missed rewrites sends every range rewritten since the whole pa
   const first = fakeDevice(),
     second = fakeDevice()
   const guides = createGuideSet()
-  const passes = [first, second].map((gpu) => createWebgpuGuidePass(gpu.device))
+  const passes = [first, second].map((gpu) => createWebgpuGuidePass(gpu.device, NO_GATE))
   await Promise.all([pipelinesSettled(first.device), pipelinesSettled(second.device)])
   const draw = (k: number) =>
     passes[k]!.encode(
@@ -90,7 +93,7 @@ test('a stroke over a large guide is sent once: the brush moved after it sends i
   const { device, writes, buffers } = fakeDevice()
   const encoder = device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
   const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
   const brush = guides.points({ positions: [0, 0, 0] })
@@ -120,7 +123,7 @@ test('a growth the memory budget refuses keeps the packing drawing what it held,
   const encoder = gpu.device.createCommandEncoder()
   const said: string[] = []
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(gpu.device, (reason) => said.push(reason))
+    pass = createWebgpuGuidePass(gpu.device, NO_GATE, (reason) => said.push(reason))
   await pipelinesSettled(gpu.device)
   const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
@@ -152,7 +155,7 @@ test('a buffer grows no larger than the device’s largest; a packing past it is
   const encoder = gpu.device.createCommandEncoder()
   const said: string[] = []
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(gpu.device, (reason) => said.push(reason))
+    pass = createWebgpuGuidePass(gpu.device, NO_GATE, (reason) => said.push(reason))
   await pipelinesSettled(gpu.device)
   const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
   const segments = (n: number) =>
@@ -188,7 +191,7 @@ test('a buffer refused after its twin grew leaves both as they were', async () =
   const ledger = installGpuDeviceLedger(gpu.device, { limit: () => budget.limit })
   const encoder = gpu.device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(gpu.device)
+    pass = createWebgpuGuidePass(gpu.device, NO_GATE)
   const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.add(object.mesh(geometry.box(1, 1, 1)), { faces: true })
@@ -216,7 +219,7 @@ test('a buffer refused after its twin grew leaves both as they were', async () =
 
 test('the segments’ layout reads each end’s colour and the width where the packing writes them', async () => {
   const { device, renderPipelines } = fakeDevice()
-  createWebgpuGuidePass(device)
+  createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
   const attributes = [
     ...(renderPipelines[0].vertex.buffers as GPUVertexBufferLayout[])[0].attributes,
@@ -231,7 +234,7 @@ test('the pass declares the bytes its packings hold, which its retire whole give
   const ledger = installGpuDeviceLedger(device)
   const encoder = device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   guides.points({ positions: [0, 0, 0, 1, 1, 1] })
