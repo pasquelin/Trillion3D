@@ -57,11 +57,11 @@ export function endDisplayFilter(
   const { targetSize, allocatedSize, displayView } = rt.gpu
   // The raw layers, where the image drew them: the top-left of targets it may not fill.
   let applied: boolean
-  if (resolved) applied = filter.apply(encoder, resolved, displayView!, presentation)
+  if (resolved) applied = filter.apply(encoder, rt.run.gate, resolved, displayView!, presentation)
   else {
     const x = targetSize[0] / allocatedSize[0],
       y = targetSize[1] / allocatedSize[1]
-    applied = filter.apply(encoder, filter.views, displayView!, presentation, x, y)
+    applied = filter.apply(encoder, rt.run.gate, filter.views, displayView!, presentation, x, y)
   }
   if (applied) rt.run.gpuDrawCalls += 2
 }

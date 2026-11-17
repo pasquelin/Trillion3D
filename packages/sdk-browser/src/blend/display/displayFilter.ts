@@ -4,7 +4,8 @@ import { TONE_CHAIN_WGSL } from '../../lighting/toneBakeWgsl.ts'
 import type { Blending } from '../../../../sdk-core/src/world/constants/index.ts'
 import { ADD_EQUATIONS, TINT_EQUATIONS } from '../equations.ts'
 import { programOf } from './displayFilterProgram.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
@@ -170,6 +171,7 @@ function displayApply(
   }
   return (
     encoder: GPUCommandEncoder,
+    gate: LandingGate,
     source: readonly [GPUTextureView, GPUTextureView],
     target: GPUTextureView,
     presentation?: GPUTextureView,
@@ -177,9 +179,10 @@ function displayApply(
     y = 1,
   ) => {
     // The tint then the added value are one composition: none is drawn, and no share written,
-    // while one of the pair compiles (`prepareDisplayProgram`, asked once layers are reached).
+    // while one of the pair compiles (`prepareDisplayProgram`, asked once layers are reached),
+    // swapped in, no frame held (`chainSwapped`).
     const pipelines = presentation ? present : draw
-    if (!chainReady(...pipelines)) return false
+    if (!chainSwapped(device, gate, ...pipelines)) return false
     // Compared as stored, a 32-bit float: a ratio that holds is not written again.
     if (share[0] !== Math.fround(x) || share[1] !== Math.fround(y)) {
       ;[share[0], share[1]] = [x, y]
