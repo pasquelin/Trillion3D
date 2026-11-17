@@ -202,7 +202,7 @@ pub const PARTITION_GRID_NAME_KEY: &str = ${JSON.stringify(compiler.PARTITION_GR
 pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ${JSON.stringify(compiler.PARTITION_GRID_NAME_FORBIDDEN)};
 pub const DEFAULT_PARTITION_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_PARTITION_GRID_NAME)};
 pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_SPATIAL_HASH_GRID_NAME)};
-/// The job field naming the world partition's scheme, the command line's flag holding it, a bare
+/// The job field naming the world grid's scheme, the command line's flag holding it, a bare
 /// name, the schemes and the default one.
 pub const PARTITION_SCHEME_FIELD: &str = ${JSON.stringify(partition.PARTITION_SCHEME_FIELD)};
 pub const PARTITION_SCHEME_OPTION: &str = ${JSON.stringify(partition.PARTITION_SCHEME_OPTION)};

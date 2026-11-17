@@ -64,8 +64,9 @@ export type PageRec = {
    *  `alwaysResidentKib` asks): the session's root cover holds it whatever the view
    *  (`../../frame/prepare/rootCover.ts`). */
   pinned?: true
-  /** One record of each bundle its bundle is installed after, closed up to the root cover
-   *  (`./bundleDependencies.ts`): a request for this record brings the missing ones with it. */
+  /** One record of each bundle its bundle is installed after, closed up to the root cover — a world
+   *  page's up to its HLOD cell's root pages —, in the cook's order (`./bundleDependencies.ts`): a
+   *  request for this record brings the missing ones with it. */
   dependencies?: readonly PageRec[]
   /** Coplanar depth layer, 0 for every cluster the compiler left alone. Always present, never
    *  undefined, so a page record keeps one shape through the selection loop. */

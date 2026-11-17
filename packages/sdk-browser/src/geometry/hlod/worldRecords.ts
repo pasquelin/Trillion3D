@@ -10,7 +10,12 @@
  * table (`../../scene/host/prepared/materials.ts`), its atlas textures streamed as any texture, at
  * the texture coordinates the cook unwrapped (`hlod/flatten`). Each record names its HLOD layer,
  * which the HLOD view paints (`../selection/diagnostic.ts`). No mesh of the scene draws an actor:
- * its records name no draw source, and none of its pages follows a node's visibility.
+ * its records name no draw source, and none of its pages follows a node's visibility. A page of an
+ * actor built into a cluster DAG names vertices of the pages its bundle is installed after, as a
+ * primitive's does: its records list them, and name the group that replaces them, as a primitive's
+ * records do (`../selection/bundleDependencies.ts`, `../selection/pageParents.ts`), so the pool
+ * installs it after them, its install pass finds the vertices it names there, and the streaming
+ * keeps its parents while it stays.
  */
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import type { PageSurface } from '../pages/surface.ts'
@@ -21,14 +26,22 @@ import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { placementsOf } from '../../placement/roots/roots.ts'
 import { surfaceBlends } from '../selection/collectBlend.ts'
 import { castsFrosted, showsInImprints } from '../../materials/surface/transparentShadow.ts'
+import { linkBundleDependencies } from '../selection/bundleDependencies.ts'
 
 /** A paged record reads its vertices from its page: it holds no host attribute. */
 const PAGED: PageRec['attributes'] = {}
 
 type WorldPage = WorldDagRoot['pages'][number]
 
-/** The record of world cluster `rank`, worn in `surface`. */
-function worldRecord(page: WorldPage, rank: number, surface: PageSurface, order: number): PageRec {
+/** The record of world cluster `rank`, worn in `surface`, the group `owner` replacing it in its
+ *  DAG's structure (-1: none, a root). */
+function worldRecord(
+  page: WorldPage,
+  rank: number,
+  surface: PageSurface,
+  order: number,
+  owner: number,
+): PageRec {
   const facts = page.url && page.page
   return {
     id: rank,
@@ -59,6 +72,9 @@ function worldRecord(page: WorldPage, rank: number, surface: PageSurface, order:
     sphere: page.sphere,
     parentError: page.parentError,
     parentSphere: page.parentSphere,
+    // As a primitive's record: the residency holds the pages of the group's outputs, its parents,
+    // while it is started or resident (`../selection/pageParents.ts`).
+    group: owner < 0 ? null : owner,
     // The streaming page it lies in, the unit the residency streams (`PageRec.streamUrl`).
     ...(facts && page.stream && { streamUrl: page.stream.url, streamOffset: page.stream.offset }),
     // A page of the root page its cell holds joins the cover with the cell, never at open
@@ -80,13 +96,16 @@ function worldRecord(page: WorldPage, rank: number, surface: PageSurface, order:
 
 /**
  * The cut's roots of the world DAG `dag`: its records worn in `surfaces` (each actor's flattened
- * material, by the rank its clusters name), its group structure and culling hierarchy over them,
- * drawn at the identity — or one root per row of `pose`, each placement of its model at its own
- * world, parked while its row is, as a mesh source's rows place it —, ranked `order` among the
- * draws; none when its pages wear no surface yet. A DAG of no page — actors all rows — wears none
- * and is placed all the same: its roots carry the switch (`../dag/worlds/worldLinks.ts`). Every
- * root shares the records, the hierarchy and the held pages: a placement more adds a root, never
- * a record. Rows a growth adds are cloned from them (`../../placement/growth/growth.ts`).
+ * material, by the rank its clusters name), each listing the bundles its own is installed after
+ * — `BUNDLE_DEPENDENCY_UNRECORDED` for a page wearing a surface whose bundle lists one where no
+ * cluster wears any, a page never read (`linkBundleDependencies`) —, its group structure and
+ * culling hierarchy over them, drawn at the identity — or one root per row of `pose`, each
+ * placement of its model at its own world, parked while its row is, as a mesh source's rows place
+ * it —, ranked `order` among the draws; none when its pages wear no surface yet. A DAG of no page
+ * — actors all rows — wears none and is placed all the same: its roots carry the switch
+ * (`../dag/worlds/worldLinks.ts`). Every root shares the records, the hierarchy and the held pages:
+ * a placement more adds a root, never a record. Rows a growth adds are cloned from them
+ * (`../../placement/growth/growth.ts`).
  */
 export function worldSelectionRoots(
   dag: WorldDagRoot,
@@ -96,11 +115,17 @@ export function worldSelectionRoots(
 ): (ClusterRoot<PageRec> & WorldHeld)[] {
   const fallback = surfaces[0]
   if (!fallback && dag.pages.length) return []
+  // A DAG of no group — actors all rows, or each one cluster — has no structure (`structureIndex`):
+  // each page a root.
+  const owners = dag.structure?.owners
   const pages = dag.pages.map((page, rank) => {
     const surface = surfaces[page.material]
     // No surface: a record without a page, worn as any other only to stay a record.
-    return worldRecord(surface ? page : { ...page, url: '' }, rank, surface ?? fallback, order)
+    const worn = surface ? page : { ...page, url: '' }
+    return worldRecord(worn, rank, surface ?? fallback, order, owners?.[rank] ?? -1)
   })
+  // Each page after the bundles its own lists, in the cook's order.
+  linkBundleDependencies(dag.bundles, pages, (rank) => dag.bundleOf[rank])
   // The local box: the root node's of the cook's hierarchy, as a primitive's; its world box its own.
   // The hierarchy, its bounds and links as the DAG made them (`worldRootDag`).
   const culling = dag.culling

@@ -207,7 +207,7 @@ pub const PARTITION_GRID_NAME_KEY: &str = "name";
 pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ":.";
 pub const DEFAULT_PARTITION_GRID_NAME: &str = "MainPartition";
 pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = "MainGrid";
-/// The job field naming the world partition's scheme, the command line's flag holding it, a bare
+/// The job field naming the world grid's scheme, the command line's flag holding it, a bare
 /// name, the schemes and the default one.
 pub const PARTITION_SCHEME_FIELD: &str = "partitionScheme";
 pub const PARTITION_SCHEME_OPTION: &str = "--partition-scheme=";

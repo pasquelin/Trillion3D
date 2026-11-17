@@ -3,7 +3,11 @@
 import type { GpuPageContext, ResidentPage } from './types.ts'
 import { evictResident } from './commit.ts'
 import { isGeometryPage } from '../install/installer.ts'
+import { namedRanks } from './namedRanks.ts'
 import { NO_PLACE } from './noPlace.ts'
+
+/** The list of a page loaded without one: shared, not made again at each load. */
+const UNLISTED: readonly string[] = []
 
 /** A raw page fills its streaming page's place from its offset at most (`placement.ts`, `room`):
  *  one past it would write over its neighbour. A geometry page on disk is no measure of its place:
@@ -33,20 +37,29 @@ export function checkRoom(context: GpuPageContext, key: string, bytes: Uint8Arra
 }
 
 /** A geometry page names vertices of the clusters of the streaming pages it depends on
- *  (`dependencies`, one page of each): they must be resident when it is installed, else the load is
- *  refused as for want of a place — asked again once they are — before it takes one. A page of its own
- *  streaming page is no dependency: it arrives with it. */
+ *  (`dependencies`, one page of each, in the order of its list): they must be resident when it is
+ *  installed, else the load is refused as for want of a place — asked again once they are — before
+ *  it takes one. A page of its own streaming page is no dependency: it arrives with it. A page that
+ *  names a streaming page past its list (`namedRanks`) — loaded with a list shorter than its
+ *  cook's, or none — is refused by name, `PAGE_DEPENDENCY_UNLISTED`, before it takes a place:
+ *  installed, the vertices it names there would be zero. Returns the streaming pages it names, read
+ *  here once: its install takes them from its load (`PageInstall.named`). */
 export function checkDependencies(
   context: GpuPageContext,
   key: string,
   bytes: Uint8Array,
-  dependencies: readonly string[] | undefined,
+  dependencies: readonly string[] = UNLISTED,
 ) {
-  if (!dependencies || !isGeometryPage(bytes)) return
+  if (!isGeometryPage(bytes)) return undefined
+  const named = namedRanks(bytes)
+  const unlisted = named?.find((rank) => rank > dependencies.length)
+  if (unlisted !== undefined)
+    throw new Error(`PAGE_DEPENDENCY_UNLISTED: ${key} names ${unlisted} of ${dependencies.length}`)
   const absent = dependencies.find(
     (page) => !context.resident.has(page) && !context.placement.sameUnit(page, key),
   )
   if (absent !== undefined) throw refusal(context, key, `dependency-absent:${absent}`)
+  return named
 }
 
 /** The place of `key`'s page, `victim` — a page the host gives up for it, still resident and
