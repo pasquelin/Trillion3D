@@ -1,7 +1,9 @@
 // The decals in a frame, on the tests' device: each decal the view holds faded then laid over the
 // surfaces' base and normal layers, in the order of its sortOrder, one outside the view never
-// drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
-// again, and one whose graph reads the world's time while it moves since the view's last image —
+// drawn, the emission added to the lit image once lit; the session's first image waits for the
+// programs, a program compiling after it leaves its decal out, no frame held, a page's read waiting
+// for it and its landing drawing the view again; one whose graph reads the world's time while it
+// moves since the view's last image —
 // neither paused nor while a reference stands it —, which the hold itself asks: a world resumed
 // after a paused image draws it again, one out of sight asks nothing; a decal whose graph is written
 // in place drawn with the program of its new shape; the module stopped letting go of what the last
@@ -22,11 +24,17 @@ import {
   encodeDecals,
   releaseDecals,
 } from './decalFrame.ts'
-import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { createDecalGpu } from './decalGpu.ts'
 import { decalProgramOf, usableDecalProgram } from './kit.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { clockedView } from '../../materials/graph/clocks.fixture.ts'
 import { decalRuntime, landed, placed } from './decalRuntime.fixture.ts'
 
@@ -42,7 +50,8 @@ test('the decals the view holds are faded then laid in their order, the emission
     return laid + encodeDecalEmission(rt, device, encoder)
   }
   assert.equal(encode(), 0, 'nothing drawn while the programs compile')
-  assert.equal(decalsWaiting(rt), true, 'the image is drawn again')
+  assert.equal(pipelinesCompiling(device), true, 'the first image waits for them')
+  assert.equal(decalsWaiting(rt), false, 'nothing beside the hold draws the view again')
   await landed()
   draws.length = 0
   assert.equal(encode(), 5)
@@ -115,9 +124,34 @@ test('a decal whose graph is written in place wears the program of its new shape
   assert.equal(store.revision, revision)
   // Was: the walk of the store's revision kept the old program, drawn with no time bound.
   assert.equal(encode(), 0, 'nothing drawn while the program of its new shape compiles')
-  assert.equal(decalsWaiting(rt), true, 'the image is drawn again')
+  assert.equal(pipelinesCompiling(device), true, 'the first image waits for it')
   await landed()
   assert.equal(encode(), 2, 'drawn with its new program')
+})
+
+test("a decal's program compiling after the session's first image holds no frame: the decal is left out, a page's read waits for it, and its landing draws the view again", async () => {
+  const store = createSceneDecalStore()
+  store.add({ id: 'laid', matrix: placed(0), color: [1, 0, 0] })
+  const { device, rt, cam } = decalRuntime(store)
+  const told: number[] = []
+  Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => void told.push(cause) } })
+  noteFirstImage(device)
+  askDecalPrograms(rt, device)
+  assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
+  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  assert.equal(encode(), 0, 'compiling: the decal left out of the image')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.equal(decalsWaiting(rt), false, 'nothing beside the gate draws the view again')
+  const read = swapsSettled(device)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(
+    told,
+    [CAUSE.programLanded, CAUSE.programLanded],
+    'the landing of its fade and its lay draws the view again, each once',
+  )
+  assert.equal(encode(), 2, 'faded then laid')
+  assert.equal(told.length, 2, 'a compiled program is only read')
 })
 
 test('the decals module stopped lets go of what the last image named of the session', async () => {
@@ -207,7 +241,7 @@ test('a decal whose uniform changes size lets go of the old uniform and of its g
   )
   const lay = (given: UniformBlock) =>
     gpu.lay(device.createCommandEncoder(), base, normal, scene, [{ program, given }])
-  gpu.ready(program, ['fade', 'lay'])
+  gpu.ahead(program, ['fade', 'lay'])
   await landed()
   // The test's one hold of the old uniform, let go before the collection is awaited.
   const held: { old?: UniformBlock } = { old: gpu.given('d', program.bytes) }

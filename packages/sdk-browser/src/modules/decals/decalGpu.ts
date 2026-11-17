@@ -10,6 +10,11 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { pipelineLayoutOf, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
 import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
@@ -102,10 +107,10 @@ type ProgramPipelines = {
   readonly stages: Partial<Record<DecalStage, ReturnType<typeof preparedPipeline>>>
 }
 
-/** The pipelines of the decals' programs on `device`, by program and stage: `of` the one asked,
- *  compiled off the frame, none until it landed; `keep` lets go of every program no decal wears,
- *  its module and pipelines, here and on the device — a decal that wears it again compiles it
- *  again. */
+/** The pipelines of the decals' programs on `device`, by program and stage: `of` the one of a stage,
+ *  prepared off the frame, made at its first call and asked by none; `keep` lets go of every program
+ *  no decal wears, its module and pipelines, here and on the device — a decal that wears it again
+ *  compiles it again. */
 function decalPipelines(device: GPUDevice, kit: DecalLayouts) {
   const programs = new Map<string, ProgramPipelines>()
   return {
@@ -128,7 +133,7 @@ function decalPipelines(device: GPUDevice, kit: DecalLayouts) {
         }
         held.stages[stage] = made = preparedPipeline(device, descriptor, held)
       }
-      return made.get()
+      return made
     },
     keep(worn: ReadonlySet<string>) {
       for (const [key, held] of programs)
@@ -186,20 +191,41 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
   }
 }
 
-/** Whether `program`'s pipelines for `stages` are compiled, each asked where it is not: all of them
- *  at once, so that none waits for another's compile. */
-function stagesReady(
+/** `program`'s pipelines for `stages`, known ahead of any image that draws them: each asked while
+ *  `device`'s session has not shown its first image, which waits for it, started after it, no frame
+ *  held (`askedWhileLoading`) — all of them at once, so that none waits for another's compile. */
+function stagesAhead(
+  device: GPUDevice,
   pipelines: ReturnType<typeof decalPipelines>,
   program: DecalProgram,
   stages: readonly DecalStage[],
 ) {
+  for (let at = 0; at < stages.length; at++) {
+    const made = pipelines.of(program, stages[at])
+    if (!made.ready) askedWhileLoading(device, made)
+  }
+}
+
+/** Whether `program`'s pipelines for `stages` are compiled, each missing one swapped in
+ *  (`programSwapped`): asked for the session's first image, which waits for it; started after it, no
+ *  frame held — the decal left out of the image —, a page's read waiting for it and its landing
+ *  telling `gate`, so a view at rest is drawn again with it. Every one followed, whatever the others
+ *  answer; compiled ones are only read. */
+function stagesSwapped(
+  device: GPUDevice,
+  pipelines: ReturnType<typeof decalPipelines>,
+  program: DecalProgram,
+  stages: readonly DecalStage[],
+  gate: LandingGate,
+) {
   let ready = true
-  for (let at = 0; at < stages.length; at++) ready = !!pipelines.of(program, stages[at]) && ready
+  for (let at = 0; at < stages.length; at++)
+    ready = programSwapped(device, pipelines.of(program, stages[at]), gate) && ready
   return ready
 }
 
-/** Draws `stages` of each of `draws` whose pipelines landed into `pass`, then ends it: the draws
- *  encoded. */
+/** Draws `stages` of each of `draws` into `pass`, then ends it: the draws encoded. A draw is made
+ *  only of a decal whose pipelines for every stage it draws are compiled (`DecalGpu.swapped`). */
 function drawAll(
   pass: GPURenderPassEncoder,
   scene: DecalScene,
@@ -215,10 +241,9 @@ function drawAll(
   let drawn = 0
   for (let at = 0; at < draws.length; at++) {
     const draw = draws[at]
-    if (!stagesReady(pipelines, draw.program, stages)) continue
     pass.setBindGroup(0, groups.of(draw, scene))
     for (let k = 0; k < stages.length; k++) {
-      pass.setPipeline(pipelines.of(draw.program, stages[k])!)
+      pass.setPipeline(pipelines.of(draw.program, stages[k]).get()!)
       pass.draw(BOX_VERTICES)
       drawn++
     }
@@ -274,7 +299,7 @@ function decalUniforms(device: GPUDevice, groups: ReturnType<typeof decalGroups>
 
 /**
  * THE DECALS ON WEBGPU (`decalWgsl.ts`): each decal's program compiled off the frame — until its
- * pipelines land it is left out, and the frame drawn again (`decalsWaiting`) —, kept while a decal
+ * pipelines land it is left out, their landing drawing the view again (`swapped`) —, kept while a decal
  * of the scene wears it; its uniform and its group, kept by its id while the scene holds it and
  * made again where its bytes moved (`decalUniforms`). `lay` draws the decals of an image over the
  * surfaces' base and normal targets, each faded then laid, in their order, in one render pass;
@@ -296,9 +321,13 @@ export function createDecalGpu(device: GPUDevice) {
   return {
     /** The view's uniform, which the frame writes once an image (`DECAL_VIEW`). */
     view,
-    /** Whether `program`'s pipelines for `stages` are compiled (`stagesReady`). */
-    ready: (program: DecalProgram, stages: readonly DecalStage[]) =>
-      stagesReady(pipelines, program, stages),
+    /** `program`'s pipelines for `stages`, known ahead of the image that draws them (`stagesAhead`). */
+    ahead: (program: DecalProgram, stages: readonly DecalStage[]) =>
+      stagesAhead(device, pipelines, program, stages),
+    /** Whether `program`'s pipelines for `stages` are compiled, each missing one swapped in
+     *  (`stagesSwapped`). */
+    swapped: (program: DecalProgram, stages: readonly DecalStage[], gate: LandingGate) =>
+      stagesSwapped(device, pipelines, program, stages, gate),
     /** The uniform of decal `id`, of `bytes` bytes (`decalUniforms`). */
     given: uniforms.given,
     keep,
