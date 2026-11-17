@@ -10,7 +10,7 @@ export const REFLECTION_CONSTANTS = {
   /** The thickness of a surface the march assumes, in pixels of its footprint: a ray behind a
    *  pixel's surface by more passes behind it and goes on (a pole, a fence), by less is inside it
    *  and hits. The same thickness at every depth and under every projection (`screenBack`). The
-   *  planes' march (`hizTrace` `'planes'`) reads it; the reference's walk takes
+   *  planes' march (`hizTrace` `'planes'`) reads it; the walk over the closest depth takes
    *  a share of the surface's depth instead (`reflectionRelativeDepthThickness`). */
   REFLECTION_THICKNESS: 4,
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
@@ -81,7 +81,7 @@ export const REFLECTION_COUNTED_STORAGE = 9
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
  * What a ray may spend — the screen march's iterations, the steps of its march through the global distance
- * field (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting with the reference's default,
+ * field (`GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS`) — is not here: the first is a setting,
  * read from the view (`ReflectionView.scene`), the second the field's block's.
  */
 export const REFLECTION_COUNTS = {
@@ -89,10 +89,8 @@ export const REFLECTION_COUNTS = {
    *  looked at again past the field, the screen traced, the history accumulated, the neighbours' rays read, the
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
    *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
-   *  in place of its ray's light; and the rays the field's march came near a surface with go on through the scene's triangles too
-   *  (`reflectionHardwareRayTracing`, `castsSceneRays`), where those the meshes' fields stage answers alone do by default; and this
-   *  image's scene stage goes on through the triangles at all (`reflectionSceneRays`, the opaque layer's flags alone): the screen then
-   *  hands them the hits that stand at the silhouette of what the fields hold (`reflectionHitOnSilhouette`, `seen.ts`). */
+   *  in place of its ray's light; and this image's triangles stage runs (the opaque layer's flags alone): a ray whose lobe they show sharp
+   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`). */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,
@@ -103,8 +101,7 @@ export const REFLECTION_COUNTS = {
   REFLECTION_HEIGHT_FOG: 128,
   REFLECTION_HI_RES_SURFACE: 256,
   REFLECTION_STAGE_VIEW: 512,
-  REFLECTION_FIELD_TRIANGLES: 1024,
-  REFLECTION_SCENE_TRIANGLES: 2048,
+  REFLECTION_SCENE_TRIANGLES: 1024,
 } as const
 
 /** Threads per side of a reflection workgroup: one pixel or one texel each. */

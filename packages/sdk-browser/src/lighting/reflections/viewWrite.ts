@@ -12,7 +12,6 @@ import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayo
 import { usedAxis } from './grids.ts'
 import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 import {
-  castsSceneRays,
   defaultReflections,
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -74,8 +73,8 @@ export type ReflectionFrame = {
   stageView?: boolean
   /** Whether the hit lighting does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
   hitUnlit?: boolean
-  /** Whether this image's scene stage goes on through the scene's triangles (`reflectionSceneRays`; the opaque layer's
-   *  `REFLECTION_SCENE_TRIANGLES`): the screen then hands them the silhouettes of what the fields hold. Not when absent. */
+  /** Whether this image's triangles stage runs (its program compiled, the scene's rays made: `hardwareReflections`; the opaque layer's
+   *  `REFLECTION_SCENE_TRIANGLES`): the sharp rays then go to it whole. Not when absent. */
   sceneTriangles?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
@@ -117,8 +116,7 @@ function flagsOf(
     flagIf(bilateral, REFLECTION_COUNTS.REFLECTION_BILATERAL) |
     flagIf(trace.sampleSceneColor, REFLECTION_COUNTS.REFLECTION_SCENE_COLOR) |
     flagIf(trace.heightFog, REFLECTION_COUNTS.REFLECTION_HEIGHT_FOG) |
-    flagIf(trace.hiResSurface, REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE) |
-    flagIf(castsSceneRays(trace), REFLECTION_COUNTS.REFLECTION_FIELD_TRIANGLES)
+    flagIf(trace.hiResSurface, REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE)
   )
 }
 
@@ -334,9 +332,8 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
       scene[3] = scene[3]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
     }
-    // The opaque layer's alone: it is the one whose rays the scene stage lists for the triangles (`reflectionAskTriangles`).
-    if (frame.sceneTriangles)
-      scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
+    // The opaque layer's alone: it is the one whose rays the scene stage lists for the triangles (`reflectionListTriangles`).
+    if (frame.sceneTriangles) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }

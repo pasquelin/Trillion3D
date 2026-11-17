@@ -42,9 +42,9 @@ import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
 import type { SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 import {
-  REFLECTION_ENTRY_MARKS,
   REFLECTION_MESH_ANSWERED,
-  REFLECTION_MESH_NEAR,
+  REFLECTION_SCREEN_MET,
+  REFLECTION_TRIANGLES_WHOLE,
   reflectionMeshesWgsl,
 } from './meshesWgsl.ts'
 import { REFLECTION_STAGE_VIEW_WGSL } from '../../../lighting/reflections/stageViewWgsl.ts'
@@ -167,11 +167,19 @@ fn generateRays(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) group
 /** The screen stage's begin: what a thread keeps of its texel and the cast of its march. */
 const SCREEN_BEGIN_WGSL = `/** A ray the screen stage missed: its pending entry — its texel and the distance its miss reached — and whether there is one. */
 struct ReflectionMissed{entry:vec2u,missed:bool,}
-/** What a thread keeps of the screen stage of its grid texel between the stage's begin and its end: whether the texel casts a ray, the pixel that casts it, the
- *  ray the ray generation stored for it and the cast of its screen march (\`reflectionScreenBegin\`). */
-struct ReflectionScreenTexel{valid:bool,own:ReflectingPixel,stored:ReflectionStoredRay,aimed:ReflectionScreenCast,}
+/** What a thread keeps of the screen stage of its grid texel between the stage's begin and its end: whether the texel casts a ray, whether the scene's
+ *  triangles answer that ray whole (\`reflectionTrianglesWhole\`), the pixel that casts it, the ray the ray generation stored for it and the cast of its
+ *  screen march (\`reflectionScreenBegin\`). */
+struct ReflectionScreenTexel{valid:bool,whole:bool,own:ReflectingPixel,stored:ReflectionStoredRay,aimed:ReflectionScreenCast,}
 fn reflectionScreenTexelNone()->ReflectionScreenTexel{
- return ReflectionScreenTexel(false,ReflectingPixel(),ReflectionStoredRay(),reflectionScreenNone());
+ return ReflectionScreenTexel(false,false,ReflectingPixel(),ReflectionStoredRay(),reflectionScreenNone());
+}
+/** Whether the ray of the pixel \`own\` at grid texel \`g\` goes whole to the scene's triangles: this image traces them for the opaque layer
+ *  (\`REFLECTION_SCENE_TRIANGLES\`) and they show its lobe sharp (\`reflectionShownSharp\`). What it meets is then theirs alone, so that the outline of
+ *  a reflected shape is one stage's at every pixel and every image, never the screen's raster taking turns with them; the screen marches none of
+ *  it and gives only its light, where the image shows the point the triangles met (\`reflectionLitHolds\`, \`../sceneTraceHardware.ts\`). */
+fn reflectionTrianglesWhole(own:ReflectingPixel,g:vec2u)->bool{
+ return REFLECTION_LAYER==0u&&reflectionDone(REFLECTION_SCENE_TRIANGLES)&&reflectionShownSharp(own.P,own.top,g);
 }
 /** The begin of the screen stage of grid texel \`g\` of the surface \`layer\`, cast from the pixel of its block the ray generation picked
  *  (\`reflectionPickedPixel\`) along the ray it stored (\`reflectionStoredRay\`). A texel whose picked pixel casts no ray (its depth negative) is not \`valid\`: it writes
@@ -185,7 +193,10 @@ fn traceScreenBegin(g:vec2u,layer:u32)->ReflectionScreenTexel{
  begun.valid=true;
  begun.own=reflectingPixelAt(layer,coord,surfaceFlagsAt(coord));
  begun.stored=reflectionStoredRay(texel);
+ begun.whole=reflectionTrianglesWhole(begun.own,g);
  begun.aimed=reflectionScreenBegin(begun.own.P,begun.own.topN,begun.stored.ray);
+ // A ray the triangles answer whole marches no screen: its thread still takes part in the march, with nothing to march.
+ begun.aimed.live=begun.aimed.live&&!begun.whole;
  return begun;
 }`
 
@@ -195,15 +206,16 @@ const screenEndWgsl = (
 ) => `/** The end of the screen stage of grid texel \`g\`, \`marched\` the march of its cast: its fresh texel written where the screen hit; otherwise the
  *  ray missed, returned as its pending entry. */
 fn traceScreenEnd(begun:ReflectionScreenTexel,marched:ScreenHit,g:vec2u)->ReflectionMissed{
+ // A ray the triangles answer whole goes to them, its entry the word that says so: the meshes' fields stage leaves it, the scene stage lists it.
+ if(begun.whole){return ReflectionMissed(vec2u(g.x|(g.y<<16u),${REFLECTION_TRIANGLES_WHOLE}),true);}
  let b=reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g);
  ${statistics ? 'countScreen(b.hit);countScreenEnded(begun,marched,b.hit,g);' : ''}
  if(b.hit){
   textureStore(traceOut,vec2i(g),freshPack(reflectionShownBy(b.radiance,REFLECTION_STAGE_SCREEN),b.distance,reflectionAnswerMoves(b.hit)));
   return ReflectionMissed(vec2u(0u),false);
  }
- // The distance's lowest bit says the screen met a surface there (\`reflectionScreenMet\`), the next one is the meshes' fields stage's mark
- // (\`REFLECTION_MESH_NEAR\`), none here: whoever reads the distance alone loses nothing of it.
- return ReflectionMissed(vec2u(g.x|(g.y<<16u),(bitcast<u32>(b.distance)&~${REFLECTION_ENTRY_MARKS})|select(0u,1u,reflectionScreenMet)),true);
+ // The distance's lowest bit says the screen met a surface there (\`reflectionScreenMet\`): whoever reads the distance alone loses nothing of it.
+ return ReflectionMissed(vec2u(g.x|(g.y<<16u),(bitcast<u32>(b.distance)&~${REFLECTION_SCREEN_MET})|select(0u,${REFLECTION_SCREEN_MET},reflectionScreenMet)),true);
 }`
 
 /** The screen stage's kernel `traceScreen`, which lists the rays its group missed. */
@@ -257,31 +269,27 @@ const TRIANGLE_HIT_REACH = '0.001'
 const traceSceneWgsl = (statistics: boolean, hardware: boolean) => `${
   hardware
     ? ''
-    : `/** Lists the ray of grid texel g, its list word x, for the scene's triangles from the distance begin, where its surface shows a shape: the opaque layer's, a mirror, near the eye
- *  (\`reflectionShownSharp\`, \`lighting/reflections/seen.ts\`, the rule the screen hands its silhouettes on by). */
-fn reflectionAskTriangles(x:u32,begin:f32,own:ReflectingPoint,g:vec2u){
- if(REFLECTION_LAYER!=0u||!reflectionShownSharp(own.P,own.topRough,g)){return;}
+    : `/** Lists the ray of list word x for the scene's triangles, which answer it whole from its start (\`REFLECTION_TRIANGLES_WHOLE\`). */
+fn reflectionListTriangles(x:u32){
  let slot=refinedOutAppend(1u,${REFLECTION_SIDE * REFLECTION_SIDE}u);
- refinedOut.entries[slot]=vec2u(x,bitcast<u32>(begin));
+ refinedOut.entries[slot]=vec2u(x,0u);
 }
 `
 }/** The ray the screen stage missed, missed: the ray the ray generation stored for its texel, from the pixel's point and the normal of its top layer (the coat's where it
  *  carries one, which the normal bias of the ray through the scene's triangles follows), marched through the scene from where the
  *  screen stopped knowing it, and its texel's fresh radiance written whole. Its cone angle, which dithers the march's step, is the
  *  inverse of its pdf. A pixel of a first-person object (the stored cone's sign) casts a ray that does not meet the stand-ins of
- *  first-person objects (ST_MEET_WORLD_SPACE). A ray the meshes' fields stage answered whole (REFLECTION_MESH_ANSWERED) goes on to the triangles alone, from its start; one it
- *  left unanswered though it went through a mesh's box (REFLECTION_MESH_NEAR) too, the field's answer standing where they are not held; one the
- *  field's march came near a surface with, from there, only where every such ray is asked to (REFLECTION_FIELD_TRIANGLES, reflectionHardwareRayTracing). One whose
- *  walk through the triangles stopped short (reflectionWalkStopped) is left: the field's answer stands. */
+ *  first-person objects (ST_MEET_WORLD_SPACE). The field's program leaves a ray the meshes' fields stage answered (REFLECTION_MESH_ANSWERED),
+ *  and lists for the triangles one the screen sent them whole (REFLECTION_TRIANGLES_WHOLE); the triangles' program answers every ray it is
+ *  given, from its start, its walk whole. */
 fn traceSceneRay(missed:vec2u){
  let g=vec2u(missed.x&0xffffu,missed.x>>16u);
- ${hardware ? '' : 'reflectionScreenMet=(missed.y&1u)!=0u;'}
- ${hardware ? 'if(reflectionWalkStopped(g)){return;}' : ''}
+ ${hardware ? '' : `if(missed.y==${REFLECTION_TRIANGLES_WHOLE}){reflectionListTriangles(missed.x);return;}`}
+ ${hardware ? '' : `if(missed.y==${REFLECTION_MESH_ANSWERED}){return;}`}
+ ${hardware ? '' : `reflectionScreenMet=(missed.y&${REFLECTION_SCREEN_MET})!=0u;`}
  let texel=vec2i(g);
  let coord=vec2i(reflectionPickedPixel(g));
  let own=reflectingPointAt(REFLECTION_LAYER,coord);
- ${hardware ? '' : `if(missed.y==${REFLECTION_MESH_ANSWERED}){reflectionAskTriangles(missed.x,0.0,own,g);return;}`}
- ${hardware ? '' : `if((missed.y&${REFLECTION_MESH_NEAR})!=0u){reflectionAskTriangles(missed.x,0.0,own,g);}`}
  // The ray the ray generation stored, read as the storage the screen stage reads it through.
  let stored=reflectionStoredRay(texel);
  // @cut fetch keep: if(f32(own.P.x)+f32(own.topN.x)+f32(stored.ray.R.x)+f32(stored.ray.axis.w)+f32(stored.cone)+f32(missed.y)+f32(g.x)+f32(coord.x)<-1e30){textureStore(traceOut,texel,vec4u(1u));}
@@ -303,7 +311,6 @@ fn traceSceneRay(missed:vec2u){
  if(reflectionCached&&!b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())|1u,0u,0u,0u));}
  // The field may have left the ray to cacheReads: the triangles met something, and their answer stands.
  ${hardware ? 'if(reflectionCached&&b.hit){textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(-reflectionFar())&0xfffffffeu,0u,0u,0u));}' : ''}
- ${hardware ? '' : 'if(reflectionNearAt>=0.0&&reflectionDone(REFLECTION_FIELD_TRIANGLES)){reflectionAskTriangles(missed.x,max(bitcast<f32>(missed.y),reflectionNearAt),own,g);}'}
  ${statistics ? 'countScene();' : ''}
 }
 /** One thread a ray the screen stage missed (\`pendingIn\`); the workgroup's tally flushed after its
@@ -423,11 +430,16 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *   at most R · (K / r_m + C · S / r_s + H / r_h) for the rays —, never by the scene nor its lights. Every image drawn
  *   pays it, still or moving.
  *
- * THE MIRROR RAYS THROUGH THE SCENE'S TRIANGLES (`hardware`, with no counting): where the scene has acceleration structures — by default the
- * sharp rays the meshes' fields stage answered, where those structures are held at no read (`wants`, `../../../lighting/reflections/wanted.ts`); every ray the march came near a
- * surface with as well where the project asks (`reflectionHardwareRayTracing`, the view's `REFLECTION_FIELD_TRIANGLES`) —
- * the scene stage is followed by a program of its own over the rays it listed, two kernels over the scene trace's version of the scene's answer: `traceSceneHit` casts the rays and keeps the triangles they meet, `traceScene` answers from them
- * (`../sceneTraceHardware.ts`). The field's version (`../sceneTrace.ts`) answers every ray first, and alone until that program is compiled and where the scene has none.
+ * THE SHARP RAYS THROUGH THE SCENE'S TRIANGLES (`hardware`, with no counting): on an image whose triangles stage runs (`REFLECTION_SCENE_TRIANGLES`:
+ * the scene has acceleration structures held at no read and the meshes' fields traced, or the project asks, `wants`,
+ * `../../../lighting/reflections/wanted.ts`, and that stage's program is compiled), a ray whose lobe they show sharp (`reflectionShownSharp`) goes to them
+ * whole (`reflectionTrianglesWhole`): the screen marches none of it, the meshes' fields stage leaves it, the scene stage lists it, and a program of
+ * its own answers it from its start, two kernels over the scene trace's version of the scene's answer: `traceSceneHit` casts the rays and keeps the
+ * triangles they meet, its walk whole, `traceScene` answers from them, the lit image lighting the hit wherever it shows that point
+ * (`../sceneTraceHardware.ts`). The outline of what a sharp ray meets is thus one stage's at every pixel and every image: the screen's raster, a
+ * pixel off the shape as the jitter moves its samples, and its thickness, which takes a ray passing behind an edge for a hit, no longer take
+ * turns with the triangles along an edge — that toothed a moving block's reflection where the block seen directly had none. Every other ray
+ * — a rough lobe, a far mirror, an image without the triangles — goes through the screen, the meshes' fields and the field as before.
  * The census counts the field's march alone: this program is made without the counting (`hardwareReflectionKernels`, its storage buffers being the eight a stage may hold).
  *
  * MINIMUM OCCUPANCY (`lanes`, `../../../visibility/hiz/gpu/screenMarchLanes.ts`): the screen stage's march gives a ray up when no more than
