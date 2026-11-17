@@ -339,10 +339,13 @@ function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
  *  (`rereadWearers`), held where they move into classes not compiled yet. */
 function followLifted(p: MaterialRecords, layers: MaterialLayers) {
   p.rereadAccepted = false
-  for (const entry of p.accepted) {
-    const mat = entry.wornBy.find((worn) => worn.deref())?.deref()
-    if (mat && !p.classes?.refused({ surfaces: [mat] })) rereadWearers(p, entry, layers)
-  }
+  for (const entry of p.accepted)
+    for (const worn of entry.wornBy) {
+      const mat = worn.deref()
+      if (!mat) continue
+      if (!p.classes?.refused({ surfaces: [mat] })) rereadWearers(p, entry, layers)
+      break
+    }
 }
 
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those

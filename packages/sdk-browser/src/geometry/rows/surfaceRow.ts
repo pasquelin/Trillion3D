@@ -15,7 +15,7 @@ import { displacementOf } from '../../materials/graph/displacementProgram.ts'
 import { wpoOf } from '../../materials/graph/wpoProgram.ts'
 import {
   isProgram,
-  programOf,
+  wornProgramOf,
   type SurfaceProgram,
   type WornProgram,
 } from '../../materials/graph/surfaceProgram.ts'
@@ -154,7 +154,7 @@ function readMaps(
   into.readsExtraUv = channelsOf(mat, SURFACE_MAP_FIELDS) !== 0
   into.vertexColors = !!mat.vertexColors
   into.shadingCode = shadingModelCode(mat.shadingModel)
-  const program = worn ? worn.program : programOf(mat, undefined, limitOf(layers))
+  const program = wornProgramOf(mat, worn, limitOf(layers))
   into.graph = isProgram(program) ? program : undefined
   if (into.graph) wearGraph(into)
 }
