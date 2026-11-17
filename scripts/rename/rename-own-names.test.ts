@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { applyPlan, planRename } from './rename-own-names.ts'
 import { loadMap, type PublicName, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
-import { regionsOf } from '../check/cited-symbols.ts'
+import { knownNames, regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
 import { OUTPUT_ONLY, publicDelta, SDK_EXPORTS, TABLE_KINDS, writeDelta } from './rename-report.ts'
 import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
@@ -224,6 +224,17 @@ test('a citation of another engine is deleted from a comment, a name of ours kep
   ]
   for (const [comment, expected] of cases)
     assert.equal(withoutCitations(comment!, known).text, expected)
+})
+
+test("a name of ours shaped as another engine's flag or class is no citation: a parameter, a field, a model", () => {
+  const code =
+    'export const dot = (a: number[], b: number[], aAt = 0, bAt = 0) => a[aAt]! * b[bAt]!\n'
+  const known = knownNames(tmpdir(), ['a.ts'], new Map([['a.ts', code]]), [])
+  const comment = '// read at `aAt` and `bAt`, as `bUseFlag` and `FQuat` would not'
+  assert.equal(
+    withoutCitations(comment, known).text,
+    '// read at `aAt` and `bAt`, as and would not',
+  )
 })
 
 /** A repository holding `files`, each staged. */

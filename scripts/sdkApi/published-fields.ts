@@ -178,16 +178,16 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   ...bodyMeasured('staging'),
   'SEQUENCE_SCHEMA.curve.properties.keys.items.properties.arriveWeight':
     'a length in the plane of seconds and values: no one unit',
-  'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length no EUnit counts',
+  'SKY_SCHEMA.heightFog.falloff': 'per metre, an inverse length: no one unit',
   'SKY_SCHEMA.heightFog.secondLayer.properties.falloff':
-    'per metre, an inverse length no EUnit counts',
+    'per metre, an inverse length: no one unit',
   'SKY_SCHEMA.heightFog.volumetric.properties.glow':
-    'light for each metre a ray crosses, a rate no EUnit counts',
+    'light for each metre a ray crosses, a rate: no one unit',
   'SKY_SCHEMA.clouds.placement': 'tiles, then a turn about the vertical: no one unit for its four',
   'WORLD_SETTINGS_SCHEMA.streamingMinRequests.property':
     'a count, its sentence naming its 2 % step',
   'WORLD_SETTINGS_SCHEMA.streamingByteRateLimit.property':
-    'megabytes a second, a rate no EUnit counts',
+    'megabytes a second, a rate: no one unit',
   'WORLD_SETTINGS_SCHEMA.animationBankTimeScale.property': "a scale of the world's seconds",
   'WORLD_SETTINGS_SCHEMA.temporalResurrectionFrames.property': 'a count of frames and their bytes',
   'WORLD_SETTINGS_SCHEMA.shadowDistanceScale.property': "a factor on a light's metres",
