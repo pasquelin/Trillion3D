@@ -47,10 +47,6 @@ export const isReady = <K extends { readonly ready: boolean }>(kernel: K) => ker
 /** Whether the compile of a kernel (or a stage) that compiles off the frame is still in flight, neither finished nor refused. */
 export const isPending = <K extends { readonly pending: boolean }>(kernel: K) => kernel.pending
 
-/** `isReady` for kernels that hold their compile in `stages`. */
-export const stagesReady = (kernel: { readonly stages: { readonly ready: boolean } }) =>
-  kernel.stages.ready
-
 /** `isPending` for kernels that hold their compile in `stages`. */
 export const stagesPending = (kernel: { readonly stages: { readonly pending: boolean } }) =>
   kernel.stages.pending
