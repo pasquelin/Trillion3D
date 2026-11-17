@@ -113,7 +113,7 @@ export function createSkyLightCapture(
     { parts, followed, scene } = held
   return {
     /** What the capture reads moved (a face of the sky meshes): `oweCubes`. */
-    owe: () => oweCubes(held.state),
+    owe: () => oweCubes(held.state, 'change'),
     /** Whether the ready cube may not show what the capture reads yet (`owedOf`). */
     get owed() {
       return owedOf(held)
@@ -281,9 +281,11 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   const owing = owed || handed
   if (now === 'realTime') {
     // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
-    const moved = input.backdrop !== undefined && held.look.moved(input)
-    // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds it whole.
-    if (handed || moved) oweCubes(held.state)
+    const moved = input.backdrop !== undefined ? held.look.moved(input) : 'still'
+    // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds
+    // it whole; a barrier draws for it but where the images renew it (`CubeDebt`).
+    if (handed) oweCubes(held.state, 'change')
+    else if (moved !== 'still') oweCubes(held.state, moved)
     // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
     if (input.backdrop && held.state.complete && held.state.owed === 0) return
