@@ -4,7 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { PAGED_SHADOW_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
-import { denoiseTileReach, pagedShadowDenoiseMarkWgsl, pagedShadowDenoiseTilesWgsl } from './denoiseTilesWgsl.ts'
+import {
+  denoiseTileReach,
+  pagedShadowDenoiseMarkWgsl,
+  pagedShadowDenoiseTilesWgsl,
+} from './denoiseTilesWgsl.ts'
 import {
   denoisePasses,
   denoiseProjected,
@@ -37,7 +41,11 @@ test('the kernels of the kinds compiled ahead are each asked once: the marking a
       return Promise.resolve()
     })
   const compiles = prepareDenoise(device, kinds)
-  assert.equal(kernels.length, 8, 'a filter and a tile pass a kind, the marking and the arguments shared')
+  assert.equal(
+    kernels.length,
+    8,
+    'a filter and a tile pass a kind, the marking and the arguments shared',
+  )
   assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
   assert.deepEqual(
     kernels.map((kernel) => asked.get(kernel)),

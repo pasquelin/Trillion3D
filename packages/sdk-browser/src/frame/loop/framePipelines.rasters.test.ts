@@ -515,8 +515,7 @@ test('a read asked while a round refused for good is handled waits for its rest 
     good = { graph: cutOut(58) }
   const [badProgram] = graphRastersOf([bad]).pixelPrograms
   refuseModules(device, (code) => code.includes(badProgram.suffix))
-  let read: Promise<unknown> | undefined,
-    heldAtRead: boolean | undefined
+  let read: Promise<unknown> | undefined, heldAtRead: boolean | undefined
   Object.assign(rt.diag, {
     engineDiagnostic() {},
     diagnosticFailure(name: string) {

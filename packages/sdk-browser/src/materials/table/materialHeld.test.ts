@@ -141,7 +141,11 @@ test('a hold ended on a refused program keeps the program worn and writes every 
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted })
   assert.equal(table.holding, false, 'a later write is not held for the refused program')
   assert.equal(thickness(worn), 0.75, 'it is written')
-  assert.deepEqual(table.keptPrograms.map(({ id }) => id), [tinted], 'the program kept worn')
+  assert.deepEqual(
+    table.keptPrograms.map(({ id }) => id),
+    [tinted],
+    'the program kept worn',
+  )
   // The device's refusal lifted: the record read again at the next follow.
   state.refused = false
   table.rereadAccepted()
