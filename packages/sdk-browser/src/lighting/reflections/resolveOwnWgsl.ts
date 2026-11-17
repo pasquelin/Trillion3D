@@ -16,7 +16,7 @@ fn resolveOwnRay(coord:vec2i)->vec4u{
  if(REFLECTION_LAYER!=0u||!reflectionDone(REFLECTION_OWN_RAYS)){return vec4u(0u);}
  let home=coord/vec2i(reflectionBlock());
  if(!reflectionBlockOwnRays(home)){return vec4u(0u);}
- let slot=select(vec2i(reflectionOwnSlot(vec2u(coord))),home,reflectionPixelPicked(vec2u(coord)));
+ let slot=select(vec2i(reflectionOwnSlot(vec2u(coord))),home,all(vec2u(coord)==reflectionPickedPixel(vec2u(home))));
  let t=textureLoad(freshIn,slot,0).xy;
  if(!freshValid(t)){return vec4u(0u);}
  var left=false;

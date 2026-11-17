@@ -122,6 +122,21 @@ fn litTraceOf(texel:LitTexel,begin:f32)->LitTrace{
 /** The place of the texel g in the hit lighting's radiance buffer: a trace holds LIT_FIRST_VECS vec4u for its first vertex, then four for each vertex more a path of the view can hold (its reflection bounces over its refraction stretches; the vertex k, litVertexAt). */
 fn litSlot(g:vec2u)->u32{return (g.y*reflectionGridSize().x+g.x)*(${LIT_FIRST_VECS}u+${LIT_BOUNCE_VECS}u*(hitLightVertices()-1u));}`
 
+/** The kernel `name` of a pass, a thread a trace of the sorted list: its entry and grid texel g, handed to `body` with the trace `texel` names of g
+ *  (`litGridTexel` for the grid's rays, `litOwnTexel` for a round of the own rays). */
+const litEntry = (
+  name: string,
+  body: string,
+  texel: string,
+) => `@compute @workgroup_size(${LIT_THREADS})
+fn ${name}(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let at=flatIndex(thread,groups,${LIT_THREADS}u);
+ if(at>=litList.count){return;}
+ let entry=litSorted[at];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ ${body}(entry,g,${texel}(g));
+}`
+
 /** @internal What the first pass asks of the reflections: the lobe's trace share, a sun shadow ray running as far as the view's longest ray, and no back face reaching it (the trace culls them). */
 export const LIT_DIRECT_HOST = litDirectHostWgsl({
   traceShare: 'reflectionTraceShare(alpha,0u)',
@@ -151,22 +166,8 @@ fn litDirectAt(entry:vec2u,g:vec2u,texel:LitTexel){
  let rng=ptRandCreateDiffused(texel.at,reflectionView.temporal.y,directLights.count,directLights.count+1u);
  litPath(litSlot(g),LitStart(trace.R,LitRay(trace.ray.origin,trace.ray.far,trace.ray.flags)),found,rng);
 }
-@compute @workgroup_size(${LIT_THREADS})
-fn litDirect(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
- let at=flatIndex(thread,groups,${LIT_THREADS}u);
- if(at>=litList.count){return;}
- let entry=litSorted[at];
- let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- litDirectAt(entry,g,litGridTexel(g));
-}
-@compute @workgroup_size(${LIT_THREADS})
-fn litDirectOwn(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
- let at=flatIndex(thread,groups,${LIT_THREADS}u);
- if(at>=litList.count){return;}
- let entry=litSorted[at];
- let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- litDirectAt(entry,g,litOwnTexel(g));
-}`,
+${litEntry('litDirect', 'litDirectAt', 'litGridTexel')}
+${litEntry('litDirectOwn', 'litDirectAt', 'litOwnTexel')}`,
 )
 
 /**
@@ -204,20 +205,6 @@ fn litFinishAt(entry:vec2u,g:vec2u,texel:LitTexel){
  // (REFLECTION_HIT_MOVER): this texel replaces the one that said so.
  textureStore(traceOut,vec2i(texel.at),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)||(reflectionHits[record]&${REFLECTION_HIT_MOVER}u)!=0u));
 }
-@compute @workgroup_size(${LIT_THREADS})
-fn litFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
- let at=flatIndex(thread,groups,${LIT_THREADS}u);
- if(at>=litList.count){return;}
- let entry=litSorted[at];
- let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- litFinishAt(entry,g,litGridTexel(g));
-}
-@compute @workgroup_size(${LIT_THREADS})
-fn litFinishOwn(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
- let at=flatIndex(thread,groups,${LIT_THREADS}u);
- if(at>=litList.count){return;}
- let entry=litSorted[at];
- let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- litFinishAt(entry,g,litOwnTexel(g));
-}`,
+${litEntry('litFinish', 'litFinishAt', 'litGridTexel')}
+${litEntry('litFinishOwn', 'litFinishAt', 'litOwnTexel')}`,
 )
