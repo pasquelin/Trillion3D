@@ -827,15 +827,19 @@ export const RENAMED_VALUES: Readonly<Record<string, Readonly<Record<string, str
   pathTracingVisualize: { LightingChannelMask: 'LightGroupMask' },
 }
 
-/** The old names said already, by kind: each is said once. */
-const said = new Set<string>()
+/** The old names said already, by kind, a plain rename apart from one whose new name held: each is
+ *  said once, nothing allocated once it was. */
+const said = new Map<string, Set<string>>()
+const saidHeld = new Map<string, Set<string>>()
 
 /** Says once that `old`, a name of `what`, is read as `name`; `held` where the new name was given too
  *  and holds, said once apart: a plain rename said already never hides it. */
 function say(what: string, old: string, name: string, held = false) {
-  const key = `${what}\0${old}\0${held}`
-  if (said.has(key)) return
-  said.add(key)
+  const kinds = held ? saidHeld : said
+  let names = kinds.get(what)
+  if (!names) kinds.set(what, (names = new Set()))
+  if (names.has(old)) return
+  names.add(old)
   console.warn(
     held
       ? `[trillion3d] "${old}" is now "${name}", given too: "${name}" holds and "${old}" is left out`
@@ -869,7 +873,7 @@ export function renamedValue(field: string, value: unknown): unknown {
  * Gives `proto`, a class's prototype (a node's, a light's, a material's), each field the engine
  * renamed (`RENAMED.key`) that its objects hold under its new name (`holds`: by default a member of
  * `proto`, called once the prototype holds its members; a material's own fields, its field table)
- * under its old one too: an accessor, never enumerable, that says the old name once (`renamed`) and
+ * under its old one too: an accessor, never enumerable, that says the old name once (`say`) and
  * reads and writes the new member, the value written renamed under it (`renamedValue`) — a page's
  * `mesh.renderCustomDepth = true` is the mesh's `renderMarkedDepth`, never an inert field of its
  * own. A name `proto` holds already, its own or inherited, is left as it is.
@@ -883,11 +887,12 @@ export function defineRenamedFields(
     Object.defineProperty(proto, old, {
       configurable: true,
       get(this: Record<string, unknown>) {
-        return this[renamed('key', old)]
+        say('key', old, name)
+        return this[name]
       },
       set(this: Record<string, unknown>, value: unknown) {
-        const key = renamed('key', old)
-        this[key] = renamedValue(key, value)
+        say('key', old, name)
+        this[name] = renamedValue(name, value)
       },
     })
   }
