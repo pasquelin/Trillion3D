@@ -78,7 +78,10 @@ test('a debt the images renew — a look that moves at each, the clouds drifting
   // Owed again before each step, as the look of a drifting sky tells it (`encodeCapture`).
   const renew = () => oweCubes(state, 'renewed')
   let images = barrierImages(state, renew)
-  assert.ok(images > 16, `a debt made while none is owed: past the cube under way, ${images} images`)
+  assert.ok(
+    images > 16,
+    `a debt made while none is owed: past the cube under way, ${images} images`,
+  )
   assert.ok(images <= 2 * 17, `within the cubes of one debt: ${images} images`)
   // The swap that made the awaited cube ready lowered the debt too, to the cube after it.
   assert.equal(state.owed, 1, 'the view at rest owes it still: what it reads moves at each image')

@@ -10,8 +10,14 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { swapsLanded } from '../../lighting/deferred/compileLedger.ts'
-import { maskNeedsFor, pagedShadowAsked } from '../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
-import { planMapSettings, setMoveOf } from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
+import {
+  maskNeedsFor,
+  pagedShadowAsked,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import {
+  planMapSettings,
+  setMoveOf,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { heard, shadowed, shadowsHeld, type Session } from './shadowedWorld.fixture.ts'
 import {
   heldImages,
@@ -142,7 +148,8 @@ test("the masks of the set held follow the settings of its last plan: none made 
   })
   const causes = heard(session)
   const masks = () =>
-    gpu.textures.filter((made: { label?: string }) => made.label?.startsWith('pagedShadow.engine.')).length
+    gpu.textures.filter((made: { label?: string }) => made.label?.startsWith('pagedShadow.engine.'))
+      .length
   await heldImages(session, held, 1)
   const made = masks()
   await heldImages(session, held, 2)
@@ -208,7 +215,7 @@ test("the held set's occlusion pyramid is built as its last plan asks: over the 
 // The ledger follows each of the next set's programs itself: a move whose every compile is refused
 // owes a page's read no image. Before, the ledger was handed their end with the refusals settled,
 // which ended as landed, and a page's read drew an image for nothing.
-test("a move whose programs are all refused is no landing in the ledger", async (t) => {
+test('a move whose programs are all refused is no landing in the ledger', async (t) => {
   const { session, held, hold, refuse } = await levelThree(t)
   const { rt } = session
   hold()

@@ -293,8 +293,7 @@ async function refused(
   }
   for (const one of alone.length ? alone : added) refuseRasters(vis.rastersRefused, one)
   const aside = vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused)
-  vis.rastersAside =
-    !aside || aside === next || sameRasters(aside, vis.rasters) ? undefined : aside
+  vis.rastersAside = !aside || aside === next || sameRasters(aside, vis.rasters) ? undefined : aside
   rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
 }
 
@@ -315,8 +314,7 @@ async function refusedAlone(rt: WebgpuPagesRuntime, device: GPUDevice, added: Gr
 }
 
 /** Whether a refusal of `device` may pass: not for good (`refusedForGood`), its device not lost. */
-const mayPass = (device: GPUDevice, error: unknown) =>
-  !refusedForGood(error) && !deviceLost(device)
+const mayPass = (device: GPUDevice, error: unknown) => !refusedForGood(error) && !deviceLost(device)
 
 /**
  * A round refused for a cause that may pass (`mayPass`): the set aside kept, tried again once its
