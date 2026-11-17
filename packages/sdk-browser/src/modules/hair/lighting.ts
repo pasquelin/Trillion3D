@@ -10,7 +10,7 @@ import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { frameLights } from '../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { shadowsCode } from '../shadows/engine.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -485,7 +485,12 @@ function hairLightingReady(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const light = hairLightPipeline(device, lit.layout, lit.key, lit.label, sampled)
   const sky = hairSkyPipeline(device, lit.skyLayout, lit.cubed, lit.label)
   const compose = hairComposePipeline(device, fog.layout, fog.fogSphere)
-  if (!chainSwapped(device, rt.run.gate, light.first, light.next, sky, compose)) return undefined
+  // Every program asked, whatever the others answer (`stageSwapped`).
+  const { gate } = rt.run
+  let swapped = stageSwapped(device, light.first, gate)
+  swapped = stageSwapped(device, light.next, gate) && swapped
+  swapped = stageSwapped(device, sky, gate) && swapped
+  if (!(stageSwapped(device, compose, gate) && swapped)) return undefined
   const ready = readyRecord
   ready.view = view
   ready.program = program

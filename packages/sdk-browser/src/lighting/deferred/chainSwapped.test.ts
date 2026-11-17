@@ -1,9 +1,9 @@
-// A chain a frame's pass binds, swapped in (`chainSwapped`, `fullscreen.ts`): the session's first
+// A chain a frame's pass binds, swapped in (`listSwapped`, `fullscreen.ts`): the session's first
 // image waits for it; after it no frame is held while it compiles — the pass draws without it —, a
 // page's read waits for it and its landing draws a view at rest again, once a program.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chainSwapped, listSwapped, preparedPipeline, stageSwapped } from './fullscreen.ts'
+import { listSwapped, preparedPipeline, stageSwapped } from './fullscreen.ts'
 import { noteFirstImage, pipelinesCompiling, swapsSettled } from './compileLedger.ts'
 import { gatedDevice, tellingGate } from './gatedDevice.fixture.ts'
 import { triangle } from './fullscreen.fixture.ts'
@@ -17,14 +17,14 @@ test("a chain swapped in after the session's first image holds no frame: a page'
   const gate = tellingGate()
   const { told } = gate
   assert.equal(
-    chainSwapped(device, gate, first, undefined, second),
+    listSwapped(device, [first, undefined, second], gate),
     false,
     'compiling: the pass draws without it',
   )
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.ok(first.pending && second.pending, 'every program started, whatever the first answers')
   assert.ok(swapsSettled(device), "a page's read waits for it")
-  assert.equal(chainSwapped(device, gate, first, second), false)
+  assert.equal(listSwapped(device, [first, second], gate), false)
   assert.equal(
     pipelinesCompiling(device),
     false,
@@ -48,11 +48,11 @@ test("the session's first image waits for the chain it binds", async () => {
   const pipeline = preparedPipeline(device, triangle('chain at the first image'))
   const gate = tellingGate()
   const { told } = gate
-  assert.equal(chainSwapped(device, gate, pipeline), false)
+  assert.equal(listSwapped(device, [pipeline], gate), false)
   assert.equal(pipelinesCompiling(device), true, 'the first image is drawn with it')
   await land()
   assert.equal(pipelinesCompiling(device), false)
-  assert.equal(chainSwapped(device, gate, pipeline), true)
+  assert.equal(listSwapped(device, [pipeline], gate), true)
   assert.equal(told.length, 0, 'no image drew without it: nothing to draw again')
 })
 
@@ -77,4 +77,11 @@ test('one stage swapped in: an absent one compiled, each of a run of them follow
   assert.deepEqual(gate.told, [CAUSE.programLanded, CAUSE.programLanded], 'each landing told once')
   assert.equal(stageSwapped(device, first, gate), true, 'landed: only read')
   assert.equal(gate.told.length, 2)
+})
+
+// One way to ask a chain: a list held (`listSwapped`) or each stage in turn (`stageSwapped`). Before,
+// a variadic form beside them made an array at every image of every pass that asked through it.
+test('a chain is asked through a list held or stage by stage, never a variadic form', async () => {
+  const fullscreen = await import('./fullscreen.ts')
+  assert.equal(Reflect.has(fullscreen, 'chainSwapped'), false)
 })
