@@ -81,6 +81,11 @@ const over = frameRecord({
 /** The camera from the planet's centre, kilometres, written at each image. */
 const eyeFromPlanetKm = [0, 0, 0]
 
+/** The air part of `runInput`, named so the image writes it in place. */
+const runAir: Written<CloudShadowRunInput['air']> = {
+  buffer: undefined as unknown as GPUBuffer,
+  frame: undefined as unknown as GPUBuffer,
+}
 /** What an image tells the run (`CloudShadowRun.encode`), read during the call alone: written in
  *  place at each image, its air and its eye from the planet's centre with it, and let go after the
  *  call, as the air's frame is (`over`). */
@@ -93,11 +98,10 @@ const runInput: Written<CloudShadowRunInput> = frameRecord({
   time: 0,
   frameIndex: 0,
   material: undefined as unknown as readonly GPUBindGroupEntry[],
-  air: { buffer: undefined as unknown as GPUBuffer, frame: undefined as unknown as GPUBuffer },
+  air: runAir,
   keepsState: false,
   skyLight: undefined,
 })
-const runAir = runInput.air as Written<CloudShadowRunInput['air']>
 
 /** What the maps are traced over, written in place (`over`): the atmosphere's planet and frame;
  *  with no atmosphere, the planet of the clouds part and the frame of the stand-in air

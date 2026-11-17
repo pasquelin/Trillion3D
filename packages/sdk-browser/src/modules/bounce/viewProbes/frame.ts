@@ -85,6 +85,7 @@ import {
 import { admitYoungWords, ensureViewProbeView, imageGeometry, type ViewProbeView } from './view.ts'
 import { viewProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The metrics of an image of `settings`: what it cast — `geometry`, with what it read — or, with none, why it cast none. */
 function metricsOf(
@@ -340,8 +341,9 @@ function writeImageParameters(
   state.write(geometry, settings, image)
 }
 
-/** What an image tells its kernels (`writeImageParameters`), written over at each image: the writer reads it at once. */
-const IMAGE: ViewProbeImage = {
+/** What an image tells its kernels (`writeImageParameters`), written over at each image: the writer reads it at once; let go at
+ *  a session's close. */
+const IMAGE: ViewProbeImage = frameRecord({
   frame: 0,
   history: false,
   screen: false,
@@ -363,7 +365,7 @@ const IMAGE: ViewProbeImage = {
   exposure: 1,
   historyView: false,
   youngHistory: false,
-}
+})
 
 /**
  * The scene stage that casts the rays the screen left through the scene's triangles, or none where this image marches them through the

@@ -20,6 +20,7 @@ import {
   type MeshGridInputs,
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** @internal The storage buffers the widest stage of the view probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
@@ -136,8 +137,9 @@ export const wantsMeshStage = (
   traced: boolean,
 ) => sceneTraces && !traced && trace.enabled && trace.viewProbes
 
-/** What the grid is told of an image, written over at each (`gridInputsOf`): the grid reads it at once. */
-const INPUTS: MeshGridInputs = {
+/** What the grid is told of an image, written over at each (`gridInputsOf`): the grid reads it at once; let go at a
+ *  session's close. */
+const INPUTS: MeshGridInputs = frameRecord({
   depth: undefined!,
   objects: undefined!,
   image: {
@@ -156,7 +158,7 @@ const INPUTS: MeshGridInputs = {
   traceDistance: 0,
   // The view's scene detail (the radius threshold is divided by it): the full detail.
   sceneDetail: 1,
-}
+})
 
 /** What the grid is told of this image, in the one record written over (`INPUTS`): nothing made. */
 function gridInputsOf(

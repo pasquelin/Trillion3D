@@ -22,15 +22,15 @@ import {
 import type { LightShaftSizes } from './layout.ts'
 import type { LightShaftHistory } from './temporalHistory.ts'
 import { writeLightShaftTemporalView, type LightShaftTemporalInput } from './temporalDescribe.ts'
-import type { Written } from '../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../frame/frameRecord.ts'
 
 /** The words of a uniform being written, reused by every draw. */
 const words = new Float32Array(LIGHT_SHAFT_SLOT_FLOATS) as Float32Array<ArrayBuffer>
 
-/** What a pass's and the temporal filter's uniforms are written from, made by the first draw and
- *  written over by each: a chain allocates nothing. */
-let viewInput: Written<LightShaftViewInput> | undefined
-let temporalInput: Written<LightShaftTemporalInput> | undefined
+/** What a pass's and the temporal filter's uniforms are written from, written over by each draw
+ *  before it reads them — a chain allocates nothing — and let go at a session's close. */
+const viewInput = frameRecord({} as Written<LightShaftViewInput>)
+const temporalInput = frameRecord({} as Written<LightShaftTemporalInput>)
 
 /**
  * What the chains of an image are drawn with: the encoder and the targets, the programs, the lit
@@ -66,7 +66,8 @@ export interface LightShaftFrame {
 }
 
 /** A binding of a draw's group, its resource written in place by each draw: the group cache keeps
- *  the resources it named, never the records (`draw.ts`). */
+ *  the resources it named, never the records (`draw.ts`); each list of them is a frame record, so a
+ *  session's close lets its resources go. */
 type HeldBinding = { readonly binding: number; resource: GPUBindingResource }
 /** A binding of nothing yet. */
 const NO_RESOURCE = null as unknown as GPUBindingResource
@@ -74,13 +75,13 @@ const heldBinding = (binding: number): HeldBinding => ({ binding, resource: NO_R
 
 /** The resources each kind of pass reads besides its uniform, by the numbers of its layout. */
 const depthRead = heldBinding(LIGHT_SHAFT_BINDING.depth),
-  occlusionBindings = [depthRead]
+  occlusionBindings = frameRecord([depthRead])
 const bloomSource = heldBinding(LIGHT_SHAFT_BINDING.source),
   bloomDepth = heldBinding(LIGHT_SHAFT_BINDING.depth),
-  bloomBindings = [bloomSource, bloomDepth]
+  bloomBindings = frameRecord([bloomSource, bloomDepth])
 const sampledSource = heldBinding(LIGHT_SHAFT_BINDING.source),
   sampledSampler = heldBinding(LIGHT_SHAFT_BINDING.sampler),
-  sampledBindings = [sampledSource, sampledSampler]
+  sampledBindings = frameRecord([sampledSource, sampledSampler])
 
 /** The resources a pass reads besides its uniform, written into the pass's held list. */
 function bindingsOf(
@@ -107,7 +108,7 @@ const temporalSource = heldBinding(LIGHT_SHAFT_TEMPORAL_BINDING.source),
   temporalHistory = heldBinding(LIGHT_SHAFT_TEMPORAL_BINDING.history),
   temporalSampler = heldBinding(LIGHT_SHAFT_TEMPORAL_BINDING.sampler),
   temporalDepth = heldBinding(LIGHT_SHAFT_TEMPORAL_BINDING.depth),
-  temporalBindings = [temporalSource, temporalHistory, temporalSampler, temporalDepth]
+  temporalBindings = frameRecord([temporalSource, temporalHistory, temporalSampler, temporalDepth])
 
 /** One pass of a chain: its uniform written for `light`, its group over `source`, drawn into
  *  `target`, the target loaded where `load` and cleared to white otherwise. */
@@ -149,16 +150,7 @@ function drawTemporal(
   const { state, camera, applied, pre, frameExposure } = f.temporal!
   const exposure = technique === 'bloom' ? applied : pre
   const before = cameraSeen(f.cameras.before, history.seen)
-  // Made by the first filter, written over by each.
-  const input = (temporalInput ??= {
-    sizes: f.sizes,
-    state,
-    camera,
-    history,
-    before,
-    exposure,
-    frameExposure,
-  })
+  const input = temporalInput
   input.sizes = f.sizes
   input.state = state
   input.camera = camera
@@ -201,15 +193,7 @@ export function drawLightShaftChain(
   loadMask: boolean,
 ) {
   const { scratch, mask } = f.images
-  // Made by the first chain, written over by each.
-  const input = (viewInput ??= {
-    light: light.settings,
-    quality: f.quality,
-    sizes: f.sizes,
-    origin: light.origin,
-    exposure: f.exposure,
-    projection: f.projection,
-  })
+  const input = viewInput
   input.light = light.settings
   input.quality = f.quality
   input.sizes = f.sizes

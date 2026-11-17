@@ -25,6 +25,7 @@ import type { SettledImage } from './frameRun.ts'
 import type { PathTracingState } from './frameState.ts'
 import { encodeErrorMips, encodeNormalSpace } from './imageStages.ts'
 import { advanceCounters } from './restart.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What a path-traced image leaves for the lit image to be drawn with. */
 export interface PathTracedImage {
@@ -142,8 +143,9 @@ export function shownImage(
   return shown
 }
 
-/** What an image's denoiser is encoded from (`DenoiseImage`): one record, written by each image before it encodes. */
-const DENOISE_IMAGE = {} as { -readonly [K in keyof DenoiseImage]: DenoiseImage[K] }
+/** What an image's denoiser is encoded from (`DenoiseImage`): one record, written by each image before it encodes, let go at a
+ *  session's close. */
+const DENOISE_IMAGE = frameRecord({} as { -readonly [K in keyof DenoiseImage]: DenoiseImage[K] })
 
 /** What a view's image draws once its lit image is (`PathTracedImage`), written by each: the display, the denoiser's views. */
 export interface ShownImage {

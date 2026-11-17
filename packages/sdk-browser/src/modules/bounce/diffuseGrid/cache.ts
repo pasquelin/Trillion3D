@@ -25,6 +25,7 @@ import { createFieldMaps } from './maps.ts'
 import { createProbeOffsets } from './offsets.ts'
 import { NORMALS_VIEW, createFieldPixels } from './pixels.ts'
 import { diffuseGridCacheSettings, diffuseGridShape } from './shape.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 const newHold = (): DiffuseGridHold => ({
   probes: undefined,
@@ -215,8 +216,9 @@ export function encodeFieldPixels(
   writeIndirectWords(rt, device, encoder, words)
 }
 
-/** What the gather hands the lighting's words (`writeIndirectWords`, which reads it at once), written over at each image. */
-const FIELD_WORDS: IndirectSource = {
+/** What the gather hands the lighting's words (`writeIndirectWords`, which reads it at once), written over at each image and let
+ *  go at a session's close. */
+const FIELD_WORDS: IndirectSource = frameRecord({
   light: undefined!,
   rough: undefined!,
   open: undefined!,
@@ -227,7 +229,7 @@ const FIELD_WORDS: IndirectSource = {
   openBent: false,
   exposure: 1,
   appliesOcclusion: false,
-}
+})
 
 /** The maps of the probes the field's cache queued this image traced, in a pass of their own, before the irradiance is made from them. */
 export function flushDiffuseGrid(bounce: WebgpuBounceState, encoder: GPUCommandEncoder) {

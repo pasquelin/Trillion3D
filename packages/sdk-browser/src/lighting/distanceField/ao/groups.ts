@@ -8,6 +8,7 @@ import { DFAO_BINDING as B } from './layout.ts'
 import type { DfaoPrograms } from './pipelines.ts'
 import type { DfaoProgram } from './layouts.ts'
 import type { DfaoView } from './view.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /** The meshes' fields as the passes bind them (`meshFieldWgsl`, from `B.objects`): the scene's entries, the generation that
  *  says they changed, and the meshes in it. */
@@ -191,9 +192,16 @@ interface GroupsKept {
   made: DfaoGroups
 }
 
-/** The identity the groups of one parity of the history are asked over, written over at each ask and
- *  let go after it: a copy kept with the groups made (`dfaoGroups`). */
-const asked: unknown[] = [undefined, undefined, undefined, undefined, undefined, undefined]
+/** The identity the groups of one parity of the history are asked over, written over at each ask, a
+ *  copy kept with the groups made (`dfaoGroups`), and let go at a session's close. */
+const asked: unknown[] = frameRecord([
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+])
 
 /** Writes into `asked` the identity the groups of one parity of the history are made over. */
 function identityOf(sources: DfaoSources, view: DfaoView) {

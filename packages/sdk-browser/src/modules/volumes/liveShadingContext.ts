@@ -460,8 +460,9 @@ function adaptiveFits(c: HeldFrame) {
   return fits
 }
 
-/** What the level of detail of a placed volume reads (`calcLod`), written for each: one record, where each volume made its own. */
-const lodAsk = {
+/** What the level of detail of a placed volume reads (`calcLod`), written for each: one record, where each volume made its own; let
+ *  go at a session's close. */
+const lodAsk = frameRecord({
   view: {
     eye: [0, 0, 0] as ArrayLike<number>,
     viewProjection: [] as ArrayLike<number>,
@@ -476,7 +477,7 @@ const lodAsk = {
   mipBias: 0,
   bias: 0,
   enabled: false,
-}
+})
 
 /** The level of detail of each placed volume in the image (`Placement.lod`), from the camera, its world box and its fewest voxels along an axis: one
  *  for the volume's every pass of the image, the voxel grids' and the image's alike. */

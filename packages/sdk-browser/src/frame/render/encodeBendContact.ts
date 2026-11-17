@@ -32,6 +32,7 @@ import { NO_LIGHT_SHADOW_VIEW } from '../../../../sdk-core/src/scene/light/shado
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewProj } from '../backend/helpers.ts'
+import { frameRecord } from '../frameRecord.ts'
 
 const contactView: ContactShadowView = { ...NO_CONTACT_SHADOW_VIEW }
 const shadowView = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true }
@@ -82,8 +83,9 @@ const marchedRecord = (): Marched => ({
 })
 
 /** The lights an image marches, the first ones of the pool standing, and one more record a local
- *  light is written into before it takes its place: made once, written over at each image. */
-const marching: Marched[] = Array.from({ length: BEND_MAX_LAYERS + 1 }, marchedRecord)
+ *  light is written into before it takes its place: made once, written over at each image, put
+ *  back in its first order at a session's close. */
+const marching: Marched[] = frameRecord(Array.from({ length: BEND_MAX_LAYERS + 1 }, marchedRecord))
 
 /** Writes into `into` the pixels a local light of the sphere (`position`, `range`) can reach: the box of its sphere's corners on the screen,
  *  the whole screen where a corner is at or behind the eye's plane; whether it is on the screen. */
@@ -215,13 +217,14 @@ interface BendShared {
 /** The store of the lights the contact shadows are marched for. */
 type LightStore = NonNullable<WebgpuPagesRuntime['lights']>['store']
 
-/** What a light's march is handed, one record written over for each light (`marchLayer`). */
-const inputs = {
+/** What a light's march is handed, one record written over for each light (`marchLayer`) and let
+ *  go at a session's close. */
+const inputs = frameRecord({
   size: [0, 0],
   projection: [0, 0, 0, 0],
   min: [0, 0],
   max: [0, 0],
-} as unknown as Parameters<ShadowsCode['encodeBendContactShadow']>[2]
+} as unknown as Parameters<ShadowsCode['encodeBendContactShadow']>[2])
 
 /** One light's march into its layer of `target`; false where it is not marched (it takes no layer then). */
 function marchLayer(
@@ -261,8 +264,8 @@ function marchLayer(
 /** The image's size, as the marches read it: written at each image. */
 const size: [number, number] = [0, 0]
 
-/** What every layer's march shares, written at each image. */
-const shared = {} as BendShared
+/** What every layer's march shares, written at each image and let go at a session's close. */
+const shared = frameRecord({} as BendShared)
 
 /** Each light of the pool's first `count` into the next layer of `target`, in rank order: the rank of each encoded written to the ranks' words, a layer each in that order; returns the marches encoded. */
 function marchLayers(

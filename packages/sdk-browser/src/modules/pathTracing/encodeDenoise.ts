@@ -21,6 +21,7 @@ import { DenoisePasses } from './denoisePasses.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingFrame, PathTracingSettings } from './framePlan.ts'
 import type { PathTracingGpu } from './gpuState.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** What the denoiser holds of a view between images: its resources, which of the two variance maps is worked on and which holds the last finished run, and which image is the last denoised. */
 export interface DenoiseState {
@@ -265,8 +266,12 @@ function motionImages(
   }
 }
 
-/** The two views the motion is estimated on, written by `motionImages` for the image that reads them. */
-const PAIR: [GPUTextureView | undefined, GPUTextureView | undefined] = [undefined, undefined]
+/** The two views the motion is estimated on, written by `motionImages` for the image that reads
+ *  them and let go at a session's close. */
+const PAIR = frameRecord<[GPUTextureView | undefined, GPUTextureView | undefined]>([
+  undefined,
+  undefined,
+])
 
 /** The temporal stage: the motion from the last denoised image (the frame `older`) to the frame `newer`, then the blend of the warped
  *  history into `newer`, patch by patch, into the frame `final`. */
@@ -323,8 +328,9 @@ function encodeTemporal(
 /** The temporal stage's blending factors, rewritten by each image that runs it. */
 const FACTORS = { kappa: 0, eta: 0, alpha: 0 }
 
-/** What the motion estimate of an image runs with, rewritten by each. */
-const CONTEXT = {} as { -readonly [K in keyof MotionContext]: MotionContext[K] }
+/** What the motion estimate of an image runs with, rewritten by each and let go at a session's
+ *  close. */
+const CONTEXT = frameRecord({} as { -readonly [K in keyof MotionContext]: MotionContext[K] })
 function contextOf(
   passes: DenoisePasses,
   pipelines: DenoisePipelines,

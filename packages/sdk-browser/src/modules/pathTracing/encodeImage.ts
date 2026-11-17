@@ -35,6 +35,7 @@ import {
   PT_VIEW_STRIDE,
 } from './viewWgsl.ts'
 import { levelView } from '../../gpu/core/textureViews.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** Everything an image of the path tracer is encoded from. */
 export interface PathTracingImageContext {
@@ -196,7 +197,7 @@ interface TileSteps {
   pass: GPUComputePassEncoder
 }
 
-const steps = {} as TileSteps
+const steps = frameRecord({} as TileSteps)
 
 /** The one dynamic offset of a step's group, written in place: the pass copies it as it is set. */
 const offsets = [0]
@@ -338,10 +339,11 @@ function copyUntraced(context: PathTracingImageContext, read: number, write: num
     encoder.copyTextureToTexture(before[at]!, after[at]!, size)
 }
 
-/** What the groups of an image are made of (`PathTracingGroupInputs`): one record, written by each image before its groups are asked. */
-const GROUP_INPUT = {} as {
-  -readonly [K in keyof PathTracingGroupInputs]: PathTracingGroupInputs[K]
-}
+/** What the groups of an image are made of (`PathTracingGroupInputs`): one record, written by each image before its groups are asked,
+ *  let go at a session's close. */
+const GROUP_INPUT = frameRecord(
+  {} as { -readonly [K in keyof PathTracingGroupInputs]: PathTracingGroupInputs[K] },
+)
 
 /**
  * The compute work of an image of the path tracer, in the order the plan gives (`planPathTracingFrame`): at a restart the lights' buffer, the light grid and the sky's table; the

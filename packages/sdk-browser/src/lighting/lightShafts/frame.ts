@@ -39,7 +39,7 @@ import {
 } from './targets.ts'
 import { shaftTemporal, type ShaftTemporal } from './temporal.ts'
 import type { LightShaftLight } from '../../../../sdk-core/src/scene/light/lightShaftRules.ts'
-import type { Written } from '../../frame/frameRecord.ts'
+import { frameRecord, type Written } from '../../frame/frameRecord.ts'
 
 /** A light asking for shafts as this image found it, written in place by each (`lightsOf`). */
 interface HeldLight extends LightShaftLightInput {
@@ -107,8 +107,9 @@ const allocated = { width: 0, height: 0 },
   viewSize = { width: 0, height: 0 }
 /** The direction a directional light with none shines in. */
 const DOWN = [0, -1, 0] as const
-/** What the plan is made from, made by the first image and written over by each. */
-let planInput: Written<LightShaftPlanInput> | undefined
+/** What the plan is made from, written over by each image before the plan reads it and let go at
+ *  a session's close. */
+const planInput = frameRecord({ allocated, view: viewSize } as Written<LightShaftPlanInput>)
 
 /** Whether this image can draw shafts: a lit view that keeps them (`ViewOverrides.lightShafts`),
  *  its lit image and depth drawn. */
@@ -269,15 +270,7 @@ function imageOf(
   const environment = rt.lights.store.environment
   allocated.width = gpu.allocatedSize[0]
   allocated.height = gpu.allocatedSize[1]
-  // Made by the first image, written over by each.
-  const input = (planInput ??= {
-    quality,
-    allocated,
-    view: viewSize,
-    lights: state.lights,
-    count: state.count,
-    temporal: false,
-  })
+  const input = planInput
   input.quality = quality
   input.lights = state.lights
   input.count = state.count
