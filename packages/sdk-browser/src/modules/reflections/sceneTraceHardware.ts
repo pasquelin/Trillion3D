@@ -26,13 +26,21 @@ import {
   HIT_LIGHT_WGSL,
   REFLECTION_HIT_LIT,
   REFLECTION_HIT_MATERIAL_WORD,
+  REFLECTION_HIT_MOVER,
 } from '../../lighting/rays/hit/constants.ts'
+import { REFLECTION_MOVERS_WGSL } from '../../lighting/reflections/moversWgsl.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
 /** The bit of a hit's first word in the hits' buffer that says the trace met a triangle. */
 const REFLECTION_HIT_FOUND = 1
 /** The shift of the steps the walk took in that word, above that bit. */
 const REFLECTION_HIT_STEPS_SHIFT = 1
+/** The bits of that word the steps may fill: under the marks of a hit to light again (`REFLECTION_HIT_LIT`, `REFLECTION_HIT_MOVER`), which a
+ *  walk however long never sets. */
+const REFLECTION_HIT_STEPS_MASK = 0x3fffffff
+/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+ *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
+export const TRIANGLE_HIT_REACH = '0.001'
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
@@ -124,7 +132,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       REFLECTION_FATE_WGSL,
       RADIANCE_ANSWER,
       REFLECTION_SCENE_TRACE_RESULT,
-      ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
+      ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL, REFLECTION_MOVERS_WGSL] : []),
       surfaceHitCardsWgsl(cards, light),
       sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
@@ -147,7 +155,11 @@ fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->R
 ${
   lit
     ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer it whole, is lit again by the hit lighting pass.
- if(hitLightOn()&&(hitLightForced()||(!light.valid&&held.w<1.0))){reflectionHits[reflectionRecordOf(coord)]|=${REFLECTION_HIT_LIT}u;}
+ let record=reflectionRecordOf(coord);
+ if(hitLightOn()&&(hitLightForced()||(!light.valid&&held.w<1.0))){reflectionHits[record]|=${REFLECTION_HIT_LIT}u;}
+ // A hit to light again — marked here, or by the trace where it is translucent — loses the texel the triangles' answer tells a mover's
+ // (reflectionTrianglesFresh): the lit answer writes over it, and reads in the record that the hit stands in the box of a placement that moved.
+ if((reflectionHits[record]&${REFLECTION_HIT_LIT}u)!=0u&&reflectionMoverHolds(at,${TRIANGLE_HIT_REACH})){reflectionHits[record]|=${REFLECTION_HIT_MOVER}u;}
 `
     : ''
 } // A hit no card lights takes the light such a surface is taken to give, never black.
@@ -179,7 +191,7 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  hit.object=0xffffffffu;
  if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
  let at=reflectionHitAt(coord);
- let steps=min(select(0u,stSteps,ray.go),0x7fffffffu>>REFLECTION_HIT_STEPS_SHIFT);
+ let steps=min(select(0u,stSteps,ray.go),${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|(steps<<REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at+1u]=bitcast<u32>(hit.distance);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
@@ -205,7 +217,7 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  if(ray.go){
   let at=reflectionRecordOf(coord);
   let flags=reflectionHits[at];
-  reflectionWork=(flags&0x7fffffffu)>>REFLECTION_HIT_STEPS_SHIFT;
+  reflectionWork=(flags&${REFLECTION_HIT_STEPS_MASK}u)>>REFLECTION_HIT_STEPS_SHIFT;
   if((flags&REFLECTION_HIT_FOUND)!=0u){
    let hit=reflectionHitRecord(at);
    // @cut found -> ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false) keep: if(f32(hit.distance)+f32(hit.normal.x)+f32(hit.object)+f32(flags)+f32(ray.origin.x)+f32(ray.start)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
