@@ -1,7 +1,7 @@
 // The forward sun's field shadow the water reads is one record a view, written again at each image
 // (`forwardFieldSun`): its sun found by a loop over the run, no closure made — where each image made
 // the record, a closure to find its sun and two for the stages' refusals; and no context is made for
-// those refusals, asked apart (`askWaterStages`), which read the runtime: 40 bytes an image. Measured
+// those refusals, started apart (`startWaterStages`), which read the runtime: 40 bytes an image. Measured
 // as the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first): an object made an image weighs sixteen bytes at least.
 import { grown, SAMPLES } from '../../../../../../math/src/heapGrowth.fixture.ts'
@@ -18,7 +18,7 @@ test('the water’s forward field sun, asked at each image, is found with nothin
   const device = gpu.device as unknown as GPUDevice
   const rt = {
     gpu: {},
-    run: { frame: 5 },
+    run: { frame: 5, gate: { resourcesChanged() {} } },
     lights: {
       pagedShadow: { plan: { projected: [{ id: 'moon' }, { id: 'sun' }] } },
       store: { forwardDirectionalSlot: 3, slotOf: (id: string) => (id === 'sun' ? 3 : 1) },

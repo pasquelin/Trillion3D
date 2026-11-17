@@ -2,7 +2,8 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
-import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import { reflectionGroup, reflectionLightView } from '../../../../lighting/rays/view/group.ts'
 import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
 import { encodeMeshShadow } from '../../../../lighting/surfaceAtlas/lighting/meshShadow.ts'
@@ -39,18 +40,23 @@ const TRACE_PASS: GPUComputePassDescriptor = { label: TRACE_LABEL }
 const UPSAMPLE_PASS: GPUComputePassDescriptor = { label: UPSAMPLE_LABEL }
 const LISTS_LABEL = `${LABEL} lists`
 
-/** @internal The trace's and the upsample's stages of the device, asked once, off the frame (`askStages`); none while either compiles. */
+/** @internal Whether the trace's and the upsample's stages of the device, started once (`startStages`), are compiled, each swapped
+ *  in while it is not (`programSwapped`): asked for the session's first image, which waits for them, started after it, no frame held —
+ *  the image drawn without the cascade until both land —, a page's read waiting for them and their landing drawing a view at rest
+ *  again. Both followed, whatever the first answers; compiled, only read. */
 export function stagesOf(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
-  if (!kit.trace || !kit.upsample) askStages(kit, device, rt)
-  return kit.trace!.get() && kit.upsample!.get()
+  if (!kit.trace || !kit.upsample) startStages(kit, device, rt)
+  const { gate } = rt.run,
+    trace = programSwapped(device, kit.trace!, gate)
+  return programSwapped(device, kit.upsample!, gate) && trace
 }
 
-/** The trace's and the upsample's stages asked of the device (`stagesOf`). A function of its own: the closure that tells a refusal
+/** The trace's and the upsample's stages started on the device (`stagesOf`). A function of its own: the closure that tells a refusal
  *  reads `rt`, which would put it in a context `stagesOf` made at every image. */
-function askStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+function startStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
   const refused = (error: unknown) =>
     rt.diag.engineDiagnostic('field-shadow-cascade', String(error), {})
-  kit.trace ??= askedComputeStage(
+  kit.trace ??= startedComputeStage(
     device,
     [kit.traceGroup, reflectionLayout(device), kit.lists],
     fieldShadowTraceProgram(),
@@ -58,7 +64,7 @@ function askStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
     TRACE_LABEL,
     refused,
   )
-  kit.upsample ??= askedComputeStage(
+  kit.upsample ??= startedComputeStage(
     device,
     [kit.upsampleGroup, reflectionLayout(device)],
     fieldShadowUpsampleProgram(),
