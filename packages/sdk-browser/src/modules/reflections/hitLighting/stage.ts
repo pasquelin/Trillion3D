@@ -263,7 +263,9 @@ function litPassGroups(
 ) {
   const { device } = reflection
   const { views, sceneTrace } = rays
-  const seen = { ...pixels, rays: own.rays, lights: buffer(inputs.lights) }
+  // The three textures by name: the opaque surface's pixels are the image's inputs whole, whose other members name no binding.
+  const { flags, normals, lobes } = pixels
+  const seen = { flags, normals, lobes, rays: own.rays, lights: buffer(inputs.lights) }
   const lists = [
     listed(B.litList, buffer(lit.list)),
     listed(B.litSorted, buffer(lit.sorted)),

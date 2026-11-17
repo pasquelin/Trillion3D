@@ -68,13 +68,14 @@ export function finished(entry: 'litFinish' | 'litFinishOwn', own = texel(true),
 /** A view of blocks of 2 × 2 and what a pass records of an image of it (`image`) — the grid's hits lit where `lighting` (`encodeHitLighting`),
  *  then its own rays (`dispatchOwnRays`), their round kernels there where `kernels` —: each dispatch of the own rays by its pipeline and the
  *  list it runs over (`log`), the list a round's compaction reads (`compacted`) and, after the grid's hits then after the rounds, how many
- *  times the surface's hit lighting was made ready (`readied`) and how many compactions over the rounds' list were made (`made`). */
+ *  times the surface's hit lighting was made ready (`readied`) and how many compactions over the rounds' list were made (`made`); and every bind group made, with its
+ *  layout as declared (`made`, the view's). */
 export function litRounds(lighting: boolean, kernels = lighting) {
   const named = (name: string) => ({ name })
-  const made: { entries: GPUBindGroupEntry[] }[] = []
+  const made: { layout: { entries: { binding: number }[] }; entries: GPUBindGroupEntry[] }[] = []
   const device = {
     createBindGroupLayout: (d: unknown) => d,
-    createBindGroup: (d: { entries: GPUBindGroupEntry[] }) => (made.push(d), d),
+    createBindGroup: (d: (typeof made)[number]) => (made.push(d), d),
     createBuffer: () => ({ destroy() {} }),
     queue: { writeBuffer() {} },
   }
@@ -158,5 +159,5 @@ export function litRounds(lighting: boolean, kernels = lighting) {
       made: [first[1], overPending()],
     }
   }
-  return { image, grids }
+  return { image, grids, made }
 }

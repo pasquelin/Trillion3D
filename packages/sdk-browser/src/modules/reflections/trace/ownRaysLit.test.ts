@@ -204,3 +204,15 @@ test('a surface’s hit lighting is made ready once for its three rounds; a roun
   assert.equal(grown.compacted, 'grown', 'the list made again: the rounds compact the new one')
   assert.deepEqual(grown.made, [0, 1])
 })
+
+// Mutant: the pixels' textures spread whole into a lit pass's entries (`...pixels`) — the opaque surface's are the image's inputs, whose other
+// members name no binding: a device refuses the group and no image is drawn.
+test('each group the hit lighting makes binds what its layout declares: every binding once, no entry unnamed', () => {
+  const view = litRounds(true)
+  view.image()
+  assert.ok(view.made.length >= 7, 'the compaction, the list’s, the two lit passes, the round’s')
+  const bindings = (entries: readonly { binding: number }[]) =>
+    entries.map(({ binding }) => binding).sort((a, b) => a - b)
+  for (const { layout, entries } of view.made)
+    assert.deepEqual(bindings(entries), bindings(layout.entries))
+})
