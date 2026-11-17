@@ -4,6 +4,7 @@
 // its arena and its set of modules (`roundLayout.ts`, `stepEncode.ts`) —, its window and its slots
 // emptied where its time ahead skipped what leaves nothing alive, and its count asked where the page
 // reads it.
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { emptyWindow, uncounted } from './poolBuffers.ts'
 import { refreshModules, type PoolState } from './poolModules.ts'
@@ -25,6 +26,9 @@ export type SeenView = {
   drawn?: ArrayLike<number>
   /** The camera's world matrix, whose forward axis a sorted pool's depth is along (`poolSort.ts`). */
   world?: ArrayLike<number>
+  /** The session's frame gate, which a sort's program swapped in tells as it lands (`poolSort.ts`); a view without one
+   *  (a test's) reads whether the program is compiled alone. */
+  gate?: LandingGate
 }
 
 /** What plans the steps: the device, the arenas, the step's pipelines, each pool's state (`of`),

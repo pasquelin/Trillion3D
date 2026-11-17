@@ -752,7 +752,7 @@ function stageOf(
   const added = rt.bounce.stage
   if (!added || !rt.bounce.probes?.cache) return undefined
   const started = viewProbeKernelsOf(store).stageFor(device, settings, kernels, added)
-  if (!started.ready) return undefined
+  if (!started.swapped(rt.run.gate)) return undefined
   const { stage } = imageOf(view)
   stage.pipeline = started.pipeline()
   stage.added = added

@@ -511,7 +511,10 @@ function gatherReady(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held) {
   const pixels = imageKernel(device)
   if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return false
   const trace = traceOf(rays.sceneTrace.maskHold, device, light)
-  if (!trace?.ready || !resample.ready || !pixels.ready) return false
+  // Swapped in, each asked whatever the others answer: their landing draws the view again, a page's read waits for them.
+  const resampled = resample.swapped(rt.run.gate),
+    lit = pixels.swapped(rt.run.gate)
+  if (!trace?.ready || !resampled || !lit) return false
   const resources = reservoirResourcesOf(rt, device, state, values.resampledGatherDownsampleFactor)
   if (!resources) return false
   const r = state.ready

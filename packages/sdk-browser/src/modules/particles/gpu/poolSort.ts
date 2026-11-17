@@ -3,6 +3,7 @@
 // pool sort lists its live slots, the farthest first, where the draw reads them. One sort program
 // a key, each made at the first pool of it; a pool's list and the sort's words made the first time
 // it is sorted.
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createPoolSortKit, poolSortBytes } from '../../../gpu/sort/sortKit.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
@@ -187,6 +188,8 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
   const eye = new Float64Array(3),
     forward = new Float64Array(3)
   let seeing = false
+  /** The image's frame gate (`SeenView.gate`), which a key's program swapped in tells as it lands. */
+  let gate: LandingGate | undefined
   return {
     /** Starts the image's list, the last image's pools and states let go, its view the eye
      *  `seen.eye` and the camera's `seen.world`. */
@@ -195,6 +198,7 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
       ;(listed.states as unknown[]).fill(undefined, 0, listed.count)
       listed.count = 0
       seeing = !!seen?.world
+      gate = seen?.gate
       if (!seen?.world) return
       eye.set(seen.eye)
       cameraForward(forward, seen.world)
@@ -206,7 +210,8 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
       if (!seeing || pool.refused || !(pool.liveFor > 0)) return
       if (key !== 'viewDepth' && key !== 'viewDistance' && key !== 'birth') return
       const kit = kitOf(device, kits, key)
-      if (!kit.ready) return
+      // Swapped in: the pool waits meanwhile, the program's landing draws the image again with it, a page's read waits for it.
+      if (!(gate ? kit.swapped(gate) : kit.ready)) return
       sortBuffers(device, pool, kept)
       list(listed, pool, kept, kit, key !== 'birth')
     },

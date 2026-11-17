@@ -8,6 +8,7 @@ import {
 } from '../core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../bind/bindIdentity.ts'
 import { startedComputeStages } from '../core/computeStages.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 /** Bytes of a pool sort's counts and scratch over at most `slots` slots, a burst of `burst`. */
 export const poolSortBytes = (slots: number, burst: number) =>
@@ -54,6 +55,9 @@ export function createPoolSortKit<More extends string = never>(
     get ready() {
       return stages.ready
     },
+    /** Whether its stages are compiled, swapped in while they are not (`ComputeStages.swapped`): their landing tells
+     *  `gate`, a page's read waits for them. */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     /** The layout of its group, for a host that keeps a group of its own. */
     layout,
     /** The compiled pipeline of the host's entry point `name`, once `ready`. */

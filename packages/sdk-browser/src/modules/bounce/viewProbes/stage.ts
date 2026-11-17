@@ -1,5 +1,6 @@
 import type { WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import type { CastKernels, KernelShape } from './kernels.ts'
 import { screenStageShader } from './stageShader.ts'
@@ -40,6 +41,8 @@ export function startedScreenStage(
     get ready() {
       return stages.ready
     },
+    /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(stage.entry),
   }
 }
