@@ -93,22 +93,28 @@ export function castCapsules({ rt }: Session) {
   }
 }
 
-/** The asynchronous compute compiles of `session` held from `hold` until `land`, those whose label
- *  `apart` names until `landApart`. The kit's device compiles at the call (`BACKEND`, no asynchronous
+/** The asynchronous compute compiles of `session` held from `hold` until `land` — or refused, by
+ *  `refuse` —, those whose label `apart` names until `landApart`. The kit's device compiles at the call (`BACKEND`, no asynchronous
  *  compile): it is given one, over its own compile, before the session's preparation makes its
  *  handle of the device. */
 export function compilesHeld({ gpu }: Session, apart: (label: string) => boolean = () => false) {
   const { device } = gpu
   let holding = false
   let land = () => {}
+  let refuse = () => {}
   let landApart = () => {}
-  const landed = new Promise<void>((resolve) => (land = resolve))
+  const landed = new Promise<void>((resolve, reject) => {
+    land = resolve
+    refuse = () => reject(new Error('refused'))
+  })
+  // Refused with no compile held, the refusal is nobody's.
+  landed.catch(() => undefined)
   const apartLanded = new Promise<void>((resolve) => (landApart = resolve))
   device.createComputePipelineAsync = async (descriptor) => {
     if (holding) await (apart(descriptor.label ?? '') ? apartLanded : landed)
     return device.createComputePipeline(descriptor)
   }
-  return { hold: () => void (holding = true), land, landApart }
+  return { hold: () => void (holding = true), land, refuse, landApart }
 }
 
 /** Whether a light of `session` takes a shadow this image: a slice of the maps. */

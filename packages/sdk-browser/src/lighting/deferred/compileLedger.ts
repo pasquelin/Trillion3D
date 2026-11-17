@@ -269,6 +269,24 @@ export const trackSwapped = (
 export const trackWhileLoading = (device: GPUDevice, compile: Promise<unknown>, label: string) =>
   enter(device, compile, firstImageShown(device) ? SWAPPED : HELD, label)
 
+/**
+ * `compile`, returned, its outcome attached apart: `landed` with what it resolved to, `refused`
+ * with its refusal or with what `landed` threw — the promise they derive caught, never an unhandled
+ * rejection. The caller hands the ledger `compile` itself (`trackSwapped`, `trackWhileLoading`),
+ * never a promise derived from it with its refusal handled, which would settle as landed: the
+ * ledger follows the compile, so a refusal is no landing and owes a page's read no image
+ * (`swapsLanded`). Attached before the ledger's follow, the outcome runs before a read waiting for
+ * the compile goes.
+ */
+export function outcomeApart<T>(
+  compile: Promise<T>,
+  landed: (value: T) => void,
+  refused: (error: unknown) => void,
+) {
+  compile.then(landed).then(undefined, refused)
+  return compile
+}
+
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
  *  named `label` where given, else as it was. A swap follows compiles asked as they started (`followLanding`): no ask of its own. */
 function enter(

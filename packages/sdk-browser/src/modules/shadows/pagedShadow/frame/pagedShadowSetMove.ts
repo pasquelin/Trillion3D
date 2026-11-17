@@ -25,13 +25,20 @@ import {
   type SetMove,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
-import { firstImageShown, trackSwapped } from '../../../../lighting/deferred/compileLedger.ts'
+import {
+  firstImageShown,
+  outcomeApart,
+  trackSwapped,
+} from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { layoutCompiles } from './pagedShadowPipelines.ts'
 import { pagedShadowVisualizeCompiles } from '../projection/visualizePass.ts'
 
 /** The name the next set's pipelines are tracked under while the set held stays. */
 const MOVE_LABEL = 'shadows set programs'
+
+/** What a landing of those pipelines that threw is said as. */
+const MOVE_FAILED = 'shadow-set-move-failed'
 
 /** Whether the settings ask of the next set what `was` asked. The lights it is made for are those
  *  of the move's frame; more of them later grow it in place, as any set (`heldPagedShadow`). */
@@ -69,7 +76,8 @@ function lastPlanMaps(
  * Whether the set `pagedShadow` of the session `rt` stays this frame, though the settings make it again
  * (`asked`, for the lights of `list`, `wanted` page-table blocks): after the session's first image,
  * while the pipelines of the set that replaces it compile — asked off the frame at the move
- * (`layoutCompiles`, over the session's own settings), tracked as a program swapped in, their landing
+ * (`layoutCompiles`, over the session's own settings), each tracked as a program swapped in (a refused
+ * one no landing in the ledger), their end
  * told once (`programLanded`). Planned and drawn meanwhile with the settings of its last plan
  * (`SetMove.maps`), dropped at the landing: the frame that swaps reads the session's. False — the
  * set made again now — once they landed, where each was compiled already, before the first image
@@ -102,11 +110,17 @@ export function setMoveHeld(
   if (!compiles) return false
   const made: SetMove = { from: pagedShadow, maps, asked, landed: false }
   holdSetMove(lights, made)
-  const landing = Promise.allSettled(compiles).then(() => {
-    if (setMoveOf(lights) !== made) return
-    made.landed = true
-    rt.run.gate.resourcesChanged(CAUSE.programLanded)
-  })
-  trackSwapped(device, landing, MOVE_LABEL)
+  // The compiles' end apart (`outcomeApart`), and each compile itself on the ledger: a refused one
+  // is no landing, and owes a page's read no image.
+  outcomeApart(
+    Promise.allSettled(compiles),
+    () => {
+      if (setMoveOf(lights) !== made) return
+      made.landed = true
+      rt.run.gate.resourcesChanged(CAUSE.programLanded)
+    },
+    (error: unknown) => rt.diag.diagnosticFailure(MOVE_FAILED, error),
+  )
+  for (const compile of compiles) trackSwapped(device, compile, MOVE_LABEL)
   return true
 }

@@ -31,7 +31,7 @@ import { deformsAny, type SessionDeformation } from './session.ts'
 import { markWebgpuLost, stopped } from '../../frame/io/lost.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import { trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { outcomeApart, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { later } from '../../frame/scheduling.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 
@@ -170,14 +170,16 @@ function followAfterPause(rt: WebgpuPagesRuntime) {
  *  module's word next moves. */
 function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
   restarting.set(rt, asked)
-  const made = restartDeformation(rt, asked)
-    .catch((error: unknown) => {
-      rt.diag.diagnosticFailure('deformation-unavailable', error)
-      followAfterPause(rt)
-    })
-    .finally(() => {
-      if (restarting.get(rt) === asked) restarting.delete(rt)
-    })
+  const over = () => {
+    if (restarting.get(rt) === asked) restarting.delete(rt)
+  }
+  // The restart itself on the ledger, its outcome apart: a refused one is no landing, and owes a
+  // page's read no image (`outcomeApart`).
+  const made = outcomeApart(restartDeformation(rt, asked), over, (error: unknown) => {
+    rt.diag.diagnosticFailure('deformation-unavailable', error)
+    followAfterPause(rt)
+    over()
+  })
   if (rt.gpu.device) trackSwapped(rt.gpu.device, made, 'the deformation stage')
 }
 
