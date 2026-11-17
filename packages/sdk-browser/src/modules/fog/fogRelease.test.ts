@@ -27,6 +27,10 @@ import { createFogVolumeGpu } from './gpu.ts'
 import { createFogVolumeResources } from './resources.ts'
 import { createVoxelBuffers } from './voxelGpu.ts'
 import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+
+/** A frame gate nothing reads: the volume made here draws no view. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>
@@ -108,7 +112,7 @@ test("the volume's GPU work counts every byte it holds — its passes' textures 
   const ledger = installGpuDeviceLedger(device, { limit: () => limit })
   // What the passes are made of: the frame's buffer, both stand-ins and the traced lights' buffer.
   let before = ledger.bytes
-  const resources = createFogVolumeResources(device, () => {})
+  const resources = createFogVolumeResources(device, () => {}, NO_GATE)
   void resources.bakedStandIn
   void resources.tracedStandIn
   resources.tracedHeld(new Uint32Array(4), 4)
@@ -131,7 +135,7 @@ test("the volume's GPU work counts every byte it holds — its passes' textures 
   // The volume's work whole, retired while an image may name it.
   before = ledger.bytes
   const none = { volume: {}, cubemap: {} } as unknown as FogRead
-  const made = createFogVolumeGpu(device, () => {}, none)
+  const made = createFogVolumeGpu(device, () => {}, none, NO_GATE)
   assert.ok(made.bytes > 0, 'its frames made with it')
   assert.equal(made.bytes, ledger.bytes - before, 'every byte it holds counted')
   const image = openEncoder(device, () => device.createCommandEncoder())
@@ -187,7 +191,7 @@ test("the volume's passes retired whole are destroyed whole once the image that 
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 1 << 30 })
   const before = ledger.bytes
-  const resources = createFogVolumeResources(device, () => {})
+  const resources = createFogVolumeResources(device, () => {}, NO_GATE)
   const grid = { x: 4, y: 4, z: 4, pixelSize: 8 }
   assert.ok(resources.texturesOf(grid), 'its grid made')
   assert.ok(resources.tracedOf(grid, 1), 'its traced shadows made')

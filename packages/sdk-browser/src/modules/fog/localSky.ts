@@ -2,7 +2,8 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { SkyLightReadSet } from '../sky/read/engine.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, stageOver } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
   LOCAL_SKY_BINDING as BINDING,
   LOCAL_SKY_PROGRAM,
@@ -12,9 +13,9 @@ import {
 
 const SKY_PASS: GPUComputePassDescriptor = { label: 'Trillion3D fog local volumes sky' }
 
-/** The pass of one device: its layout and its pipeline, asked off the frame, and the bind group of the
- *  buffers it last ran over (made again only when one moved). A refusal to compile is said to the
- *  diagnostics last given (`localSkyOf`). */
+/** The pass of one device: its layout and its pipeline, compiled off the frame from its making and swapped
+ *  in by the images that run it (`encode`), and the bind group of the buffers it last ran over (made again
+ *  only when one moved). A refusal to compile is said to the diagnostics last given (`localSkyOf`). */
 function createLocalSky(device: GPUDevice) {
   const layout = device.createBindGroupLayout({
     entries: [
@@ -25,22 +26,24 @@ function createLocalSky(device: GPUDevice) {
   })
   const failed = (error: unknown): void =>
     sky.diag?.diagnosticFailure('fog-local-sky-failed', error)
-  const stage = askedComputeStage(
+  const stage = stageOver(
     device,
     [layout],
     LOCAL_SKY_PROGRAM,
     'localSkyMain',
     'Trillion3D fog local volumes sky',
-    failed,
   )
+  stage.prepare().catch(failed)
   const held = heldGroup()
   const sky = {
     /** Where a refusal to compile is said: the diagnostics of the runtime that last asked for the pass. */
     diag: undefined as FogSphereDiagnostics | undefined,
     /** Writes the sky light's term into `lights` in the run `steps`, from what `reads` reads it with: nothing
-     *  while the pipeline is not compiled. */
-    encode(steps: ComputeRun, lights: GPUBuffer, reads: SkyLightReadSet) {
-      if (!stage.ready) return
+     *  while the pipeline is not compiled, swapped in meanwhile (`programSwapped`): asked for the session's
+     *  first image, which waits for it, started after it, no frame held — the volumes lit without the sky's
+     *  term until it lands —, a page's read waiting for it and its landing telling `gate`. */
+    encode(steps: ComputeRun, gate: LandingGate, lights: GPUBuffer, reads: SkyLightReadSet) {
+      if (!programSwapped(device, stage, gate)) return
       const { next } = held.identity
       next[0] = lights
       next[1] = reads.harmonics

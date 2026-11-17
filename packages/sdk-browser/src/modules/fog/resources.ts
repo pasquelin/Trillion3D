@@ -1,4 +1,5 @@
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { heldBuffers } from '../../gpu/core/heldBuffers.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -91,14 +92,19 @@ export type VolumeTextures = AllocatedTextures<ReturnType<typeof volumeTextures>
 /** A program of the volume: its layout and its pipeline. */
 interface FogProgram {
   layout: GPUBindGroupLayout
-  pipeline: ReturnType<ReturnType<typeof preparedComputeStage>['ask']>
+  pipeline: ReturnType<typeof preparedComputeStage>
 }
 
 /** A program of the volume from its layout `entries` and its `module`: the layout, and the pipeline
- *  asked now, off the frame (`failed` hears a refusal). */
+ *  compiled off the frame from now, swapped in (`programSwapped`): asked while the session has shown
+ *  no image — its first image waits for it —, started after it, no frame held, the image drawn
+ *  without it until it lands (no volume, or the plain pass in place of a scatter or a voxelisation
+ *  made later), a page's read waiting for it and its landing telling `gate`, so a view at rest is
+ *  drawn again with it. `failed` hears a refusal. */
 function makeProgram(
   device: GPUDevice,
   failed: (error: unknown) => void,
+  gate: LandingGate,
   label: string,
   entries: GPUBindGroupLayoutEntry[],
   module: GPUShaderModule,
@@ -113,17 +119,24 @@ function makeProgram(
     entryPoint,
     undefined,
     label,
-  ).ask()
+  )
+  programSwapped(device, pipeline, gate)
   pipeline.prepare().catch(failed)
   return { layout, pipeline }
 }
 
-/** The layout and the pipeline of each program but the sky scatter, the pipelines asked now, off the frame; the
- *  sky scatter, whose pipeline is asked at the first image that wants it (`skyScatter`); and the
+/** The layout and the pipeline of each program but the sky scatter, the pipelines swapped in now
+ *  (`makeProgram`, `gate` told of their landing); the
+ *  sky scatter, whose pipeline is swapped in at the first image that wants it (`skyScatter`); and the
  *  voxelisation of the set of graphs the image holds, asked when it first does (`graphVoxelize`),
  *  with the set before it kept: a camera that walks across the edge of a fog object with a graph
  *  flips between two sets, and neither compiles again. */
-function createFogPrograms(device: GPUDevice, failed: (error: unknown) => void, local: boolean) {
+function createFogPrograms(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  gate: LandingGate,
+  local: boolean,
+) {
   const filterableMip = hasFloat32Filterable(device.features)
   const program = (name: FogProgramName): FogProgram => {
     const label = `Trillion3D fog ${name}`
@@ -134,6 +147,7 @@ function createFogPrograms(device: GPUDevice, failed: (error: unknown) => void, 
     return makeProgram(
       device,
       failed,
+      gate,
       label,
       layoutEntries(name, filterableMip),
       module,
@@ -161,7 +175,7 @@ function createFogPrograms(device: GPUDevice, failed: (error: unknown) => void, 
     const label = 'Trillion3D fog voxelize graphs'
     const module = device.createShaderModule({ label, code: fogGraphProgram(set) })
     const entries = graphLayoutEntries(set.textured)
-    const program = makeProgram(device, failed, label, entries, module, ENTRY_POINT.voxelize)
+    const program = makeProgram(device, failed, gate, label, entries, module, ENTRY_POINT.voxelize)
     graphs.unshift({ key: set.key, program })
     graphs.length = Math.min(graphs.length, 2)
     return program
@@ -230,19 +244,22 @@ function createFogTextures(device: GPUDevice) {
 
 /**
  * WHAT THE VOLUME'S PASSES ARE MADE OF, made once (`createFogVolumeGpu`): the frame's buffer, the
- * layout and the pipeline of each program — asked now, off the frame —, and the textures of the
+ * layout and the pipeline of each program — swapped in now, `gate` told of their landing
+ * (`makeProgram`) —, and the textures of the
  * grid (`createFogTextures`). The textures are the device's budget's to refuse: the volume is then
  * built by none, and asked again at the next image.
  */
 export function createFogVolumeResources(
   device: GPUDevice,
   failed: (error: unknown) => void,
+  gate: LandingGate,
   local = true,
 ) {
   const frame = uniformBlock(device, 'Trillion3D fog frame', FOG_VOLUME_FRAME_WORDS * 4)
   const { programs, skyScatter, sampledScatter, graphVoxelize } = createFogPrograms(
     device,
     failed,
+    gate,
     local,
   )
   const textures = createFogTextures(device)
@@ -262,13 +279,13 @@ export function createFogVolumeResources(
      *  changed (`uniformBlock`). */
     frame,
     programs,
-    /** The scatter that finds the sky's visibility of each sample in the world field, its pipeline asked at the
-     *  first call: the plain scatter serves until it is `ready`. */
+    /** The scatter that finds the sky's visibility of each sample in the world field, its pipeline swapped in at
+     *  the first call (`makeProgram`): the plain scatter serves until it is `ready`. */
     skyScatter,
-    /** The scatters that light the local lights by samples (`sampledLightsVolume`), with and without the sky's visibility, their pipelines asked at the first call: the plain ones serve until they are `ready`. */
+    /** The scatters that light the local lights by samples (`sampledLightsVolume`), with and without the sky's visibility, their pipelines swapped in at the first call (`makeProgram`): the plain ones serve until they are `ready`. */
     sampledScatter,
-    /** The voxelisation that evaluates the graphs of `set`, its pipeline asked at the first call: the plain
-     *  voxelisation serves until it is `ready`. */
+    /** The voxelisation that evaluates the graphs of `set`, its pipeline swapped in at the first call
+     *  (`makeProgram`): the plain voxelisation serves until it is `ready`. */
     graphVoxelize,
     /** The sampler the scatter reads the previous volume and the cubemap through (the one of the device). */
     sampler: postSamplers(device).mipped,

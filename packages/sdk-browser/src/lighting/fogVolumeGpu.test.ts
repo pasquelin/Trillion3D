@@ -78,6 +78,7 @@ async function started(gpu = fakeDevice({ timed: true })) {
     gpu.device,
     (e) => failed.push(e),
     createFogStandIns(gpu.device).read,
+    { resourcesChanged() {} },
   )
   await new Promise((r) => setTimeout(r, 20))
   assert.ok(volume.ready && failed.length === 0)

@@ -16,8 +16,8 @@ import {
 import { createFogVolumeGpu } from './gpu.ts'
 import { clearFogInputs, fogInputsOf } from './fogInputs.ts'
 
-/** The volume's GPU work made where there is none: its pipelines compile off the frame
- *  (`createFogVolumeGpu`). */
+/** The volume's GPU work made where there is none: its pipelines compile off the frame, swapped in,
+ *  their landing drawing the view again (`createFogVolumeGpu`). */
 function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeState) {
   if (held.gpu) return
   const failed = (error: unknown) => rt.diag.diagnosticFailure('fog-volume-program-failed', error)
@@ -25,13 +25,15 @@ function startVolume(rt: WebgpuPagesRuntime, device: GPUDevice, held: FogVolumeS
     device,
     failed,
     rt.gpu.deferred!.placeholders.fog,
+    rt.run.gate,
     rt.setup.fogSphere,
   )
 }
 
 /** Starts the volume's GPU work once a scene turns the volume on, at a frame's entry
- *  (`PassSlotCode.ask`): the frames wait for its pipelines. A scene with none makes nothing, and
- *  reads no setting. */
+ *  (`PassSlotCode.ask`): the session's first image waits for its pipelines; after it they are
+ *  swapped in, no frame held, the images built without the volume until they land
+ *  (`createFogVolumeGpu`). A scene with none makes nothing, and reads no setting. */
 export function askFogVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
   if (gpu.deferred && fogVolumeMedium(rt)) startVolume(rt, device, fogVolumeStateOf(gpu))
