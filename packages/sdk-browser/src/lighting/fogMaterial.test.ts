@@ -37,6 +37,7 @@ import {
 } from '../../../sdk-core/src/scene/volume/contracts.ts'
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { assertProgramAssembles } from '../gpu/core/wgslNames.fixture.ts'
+import { NO_GATE } from './deferred/gatedDevice.fixture.ts'
 
 test('a fog-free material reaches both the opaque flag and transparent shader', () => {
   const material = G.familySurface('standard', { fog: false })
@@ -216,7 +217,7 @@ test('a light pattern’s slot carries the image’s two clocks, the ones the ot
 
 test('the voxelisation of the set of graphs an image holds is kept, with the set before it: two sets alternating compile once each', () => {
   const { device } = fakeDevice()
-  const resources = createFogVolumeResources(device, () => {}, { resourcesChanged() {} })
+  const resources = createFogVolumeResources(device, () => {}, NO_GATE)
   const setOf = (n: number) => {
     const g = material.graph('volume')
     g.output('baseColor', g.constant(n, 0, 0))

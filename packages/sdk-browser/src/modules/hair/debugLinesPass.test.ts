@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createDebugLines, DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'
@@ -26,7 +26,7 @@ test("a view's text holds no image for the lines' programs and compiles no box k
       usage: GPUTextureUsage.RENDER_ATTACHMENT,
     })
     .createView()
-  const pass = createDebugLinesGpu(device, { resourcesChanged() {} })
+  const pass = createDebugLinesGpu(device, NO_GATE)
   const lines = createDebugLines()
   const draw = () => {
     lines.begin([0, 0, 0])

@@ -2,7 +2,8 @@
 // programs, the packed formats' — and the form of the LDR luma the device's features choose.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'

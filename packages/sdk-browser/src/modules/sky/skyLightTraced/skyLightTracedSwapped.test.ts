@@ -6,12 +6,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import {
   createMaskHold,
@@ -30,8 +29,8 @@ installGpuGlobals()
  *  pipeline once all landed. `told` keeps what the gate hears. */
 function planner(device: GPUDevice) {
   const kit = skyLightTracedKit(device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const hold = createMaskHold()
   let frame = 0
   const plan = () => {

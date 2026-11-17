@@ -18,6 +18,7 @@ import { graphPass, newGraphPass } from './graphPass.ts'
 import { createFogVolumeResources } from './resources.ts'
 import { voxelGraphSet } from './voxelGraph.ts'
 import type { VoxelBuffers } from './voxelGpu.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 test('the scatter an image runs is chosen allocating nothing, whichever it is', () => {
   const program = (name: string) => ({ name, pipeline: { ready: true } })
@@ -54,7 +55,7 @@ test('the scatter an image runs is chosen allocating nothing, whichever it is', 
 test('the voxelisation of the graphs of two sets taking turns is found allocating nothing', () => {
   installGpuGlobals()
   const { device } = fakeDevice()
-  const resources = createFogVolumeResources(device, () => {}, { resourcesChanged() {} })
+  const resources = createFogVolumeResources(device, () => {}, NO_GATE)
   const setOf = (n: number) => {
     const g = material.graph('volume')
     g.output('baseColor', g.constant(n, 0, 0))

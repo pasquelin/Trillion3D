@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { CAUSE } from '../why/names.ts'
 import {
   SCREEN_PASS_VERTEX,
@@ -17,12 +17,6 @@ import {
 
 const CODE = `${SCREEN_PASS_VERTEX}
 @fragment fn fsWhite()->@location(0) vec4f{ return vec4f(1.0); }`
-
-/** A frame gate that keeps the causes it is told. */
-const tellingGate = () => {
-  const told: number[] = []
-  return { told, resourcesChanged: (cause: number) => void told.push(cause) }
-}
 
 test('a screen pass holds no image for its program: none drawn while it compiles, it from the image it landed, which its landing tells the gate once', async () => {
   const { device, land, compiled } = gatedDevice()

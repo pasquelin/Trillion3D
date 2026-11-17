@@ -17,16 +17,13 @@ import {
   pipelinesCompiling,
   pipelinesSettled,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { askToneBake, createToneLut } from '../../lighting/toneLut.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuView } from '../../frame/backend/state/view.ts'
 import { askToneTable, encodeToneTable, toneMoving } from './toneFrame.ts'
-
-/** A gate no landing is heard by: the bake is asked before the session's first image. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 installGpuGlobals()
 
@@ -71,8 +68,8 @@ async function toned() {
 }
 
 test("the tone table's baking is known ahead once the lighting is made, the host's unlit view too: the first image waits for it; asked after it, no frame held, a page's read waits for it and its landing draws the view again", async () => {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const rt = {
     gpu: { deferred: {} },
     run: { gate, diagnostic: 'beauty' },

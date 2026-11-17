@@ -11,18 +11,10 @@ import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { EngineCamera } from '../camera/engineCamera.ts'
 import { preparedComputePipeline, type PreparedPipeline } from './deferred/fullscreen.ts'
-import {
-  pipelinesCompiling,
-  pipelinesSettled,
-  swapsSettled,
-  type LandingGate,
-} from './deferred/compileLedger.ts'
-import { gatedDevice } from './deferred/gatedDevice.fixture.ts'
+import { pipelinesCompiling, pipelinesSettled, swapsSettled } from './deferred/compileLedger.ts'
+import { gatedDevice, NO_GATE } from './deferred/gatedDevice.fixture.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { createDebugOverlay } from './debugOverlay.ts'
-
-/** The frame gate the programs' landing tells: nothing to draw again here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A pass that never compiles (refused, no compile in flight): the overlay makes nothing for it. */
 const neverReady = {

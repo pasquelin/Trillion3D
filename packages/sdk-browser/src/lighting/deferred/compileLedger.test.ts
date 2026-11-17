@@ -19,6 +19,7 @@ import {
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { sessionHandle } from '../../gpu/core/sessionHandle.ts'
+import { NO_GATE } from './gatedDevice.fixture.ts'
 
 const deferred = () => {
   let settle!: () => void
@@ -88,12 +89,16 @@ test('a landing followed tells its gate once, however often it is followed; a re
 
 test('a program swapped in is waited for by a page’s read until it lands, by no frame; one started ahead by neither', async () => {
   const device = {} as GPUDevice
-  const gate = { resourcesChanged: () => {} }
   const ahead = deferred(),
     swapped = deferred()
   track(device, ahead.promise, false, 'ahead')
   assert.equal(swapsSettled(device), undefined, 'a program started ahead: no read waits for it')
-  followLanding(device, { pending: true, label: 'swap', prepare: () => swapped.promise }, gate, 1)
+  followLanding(
+    device,
+    { pending: true, label: 'swap', prepare: () => swapped.promise },
+    NO_GATE,
+    1,
+  )
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.equal(pipelinesSettled(device, true), undefined)
   let read = false
@@ -111,7 +116,7 @@ test('a program swapped in is waited for by a page’s read until it lands, by n
   const known = deferred()
   track(device, known.promise, false, 'known')
   const asked = programsAsked(device)
-  followLanding(device, { pending: true, prepare: () => known.promise }, gate, 1)
+  followLanding(device, { pending: true, prepare: () => known.promise }, NO_GATE, 1)
   assert.equal(programsAsked(device), asked, 'the same compile')
   assert.ok(swapsSettled(device))
   known.settle()
@@ -121,10 +126,14 @@ test('a program swapped in is waited for by a page’s read until it lands, by n
 
 test('a program swapped in that lands before a barrier reads the ledger has the barrier draw again, once, unless an image was entered since; one started ahead or refused never does', async () => {
   const device = {} as GPUDevice
-  const gate = { resourcesChanged: () => {} }
   const drained = () => new Promise((next) => setImmediate(next))
   const swapped = deferred()
-  followLanding(device, { pending: true, label: 'swap', prepare: () => swapped.promise }, gate, 1)
+  followLanding(
+    device,
+    { pending: true, label: 'swap', prepare: () => swapped.promise },
+    NO_GATE,
+    1,
+  )
   assert.equal(swapsLanded(device), undefined, 'in flight: the read waits for it (swapsSettled)')
   swapped.settle()
   await drained()
@@ -132,7 +141,7 @@ test('a program swapped in that lands before a barrier reads the ledger has the 
   assert.ok(swapsLanded(device), 'landed after the last image: the barrier draws again')
   assert.equal(swapsLanded(device), undefined, 'told once')
   const drawn = deferred()
-  followLanding(device, { pending: true, label: 'drawn', prepare: () => drawn.promise }, gate, 1)
+  followLanding(device, { pending: true, label: 'drawn', prepare: () => drawn.promise }, NO_GATE, 1)
   drawn.settle()
   await drained()
   imageEntered(device)
@@ -143,7 +152,7 @@ test('a program swapped in that lands before a barrier reads the ledger has the 
   await drained()
   assert.equal(swapsLanded(device), undefined, 'a program started ahead: no image owed')
   const refused = Promise.reject(new Error('refused'))
-  followLanding(device, { pending: true, label: 'refused', prepare: () => refused }, gate, 1)
+  followLanding(device, { pending: true, label: 'refused', prepare: () => refused }, NO_GATE, 1)
   await drained()
   assert.equal(swapsLanded(device), undefined, 'a refused compile changes no image')
 })
@@ -157,7 +166,7 @@ test('a program swapped in through a follow of its own — a promise made at eac
   followLanding(
     device,
     { pending: true, label: 'blend lit program', prepare },
-    { resourcesChanged() {} },
+    NO_GATE,
     1,
   )
   assert.equal(programsAsked(device), asked, 'one program, counted once, as it was asked')

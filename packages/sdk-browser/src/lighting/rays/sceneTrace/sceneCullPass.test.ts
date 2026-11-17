@@ -5,11 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
-import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
-
-/** The frame gate the kernels' landing tells: nothing to draw again here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 
 /** A fake device, the culling pass's bound buffers and views on it, and its groups. */
 function cullPass() {
