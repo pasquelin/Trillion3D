@@ -36,7 +36,7 @@ export interface GraphBlock {
   count: number
   /** The program whose values the block holds, the one its header names (`SurfaceProgram.id`):
    *  what the record was last written for, which a hold keeps as its wearers wore it. None until
-   *  first written. */
+   *  first written, nor once given back (`freeGraphBlock`). */
   program?: SurfaceProgram
 }
 
@@ -56,9 +56,12 @@ function takeBlock(p: MaterialRecords, count: number): GraphBlock {
   return { rank, count }
 }
 
-/** Gives back the block `entry` holds, if any. */
+/** Gives back the block `entry` holds, if any: free, it keeps no program alive. */
 export function freeGraphBlock(p: MaterialRecords, entry: MaterialEntry) {
-  if (entry.graph) p.graphFree.push(entry.graph)
+  if (entry.graph) {
+    entry.graph.program = undefined
+    p.graphFree.push(entry.graph)
+  }
   entry.graph = undefined
 }
 
