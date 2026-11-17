@@ -113,43 +113,6 @@
   "docs/AUDIT-PERF.md": {
     "the reference": 7
   },
-  "docs/COMPILER.md": {
-    "volumetric lightmap": 1
-  },
-  "docs/compiler/baked-light-volume.md": {
-    "volumetric lightmap": 3
-  },
-  "docs/compiler/how-a-mesh-coarsens.md": {
-    "mesh card": 3
-  },
-  "docs/compiler/internals.md": {
-    "volumetric lightmap": 1
-  },
-  "docs/compiler/invocation.md": {
-    "mesh card": 3
-  },
-  "docs/compiler/mesh-imprints.md": {
-    "mesh card": 12
-  },
-  "docs/engine/surface-atlas.md": {
-    "mesh card": 1
-  },
-  "docs/FORMAT.md": {
-    "mesh card": 1,
-    "volumetric lightmap": 1
-  },
-  "docs/format/meshcardsbin.md": {
-    "mesh card": 15
-  },
-  "docs/format/volumetric-lightmapbin.md": {
-    "volumetric lightmap": 12
-  },
-  "docs/MATHS.md": {
-    "volumetric lightmap": 1
-  },
-  "docs/sdk/canvas-camera-and-teardown/baked-light-volume-setting.md": {
-    "volumetric lightmap": 1
-  },
   "docs/sdk/captures-and-image-checks.md": {
     "the reference": 2
   },
@@ -159,99 +122,8 @@
   "docs/TESTS.md": {
     "the reference": 1
   },
-  "packages/asset-compiler-rust/src/card_representation.rs": {
-    "mesh card": 7,
-    "surface cache": 1
-  },
-  "packages/asset-compiler-rust/src/card_representation/abi.rs": {
-    "mesh card": 12
-  },
-  "packages/asset-compiler-rust/src/card_representation/build.rs": {
-    "mesh card": 7
-  },
-  "packages/asset-compiler-rust/src/card_representation/encode.rs": {
-    "mesh card": 32
-  },
-  "packages/asset-compiler-rust/src/card_representation/memo.rs": {
-    "mesh card": 5
-  },
-  "packages/asset-compiler-rust/src/card_representation/settings.rs": {
-    "mesh card": 12
-  },
-  "packages/asset-compiler-rust/src/card_representation/stage.rs": {
-    "mesh card": 18
-  },
-  "packages/asset-compiler-rust/src/card_representation/volume.rs": {
-    "mesh card": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/args.rs": {
-    "volumetric lightmap": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/args/lightmap_bake.rs": {
-    "volumetric lightmap": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/args/mesh_build.rs": {
-    "mesh card": 3
-  },
-  "packages/asset-compiler-rust/src/compiler/args/mesh_build/cards.rs": {
-    "foreign symbol": 1,
-    "mesh card": 12
-  },
-  "packages/asset-compiler-rust/src/compiler/args/mesh_build/distance_field.rs": {
-    "foreign symbol": 1,
-    "mesh distance field": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/partition.rs": {
-    "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/args/usage.rs": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/build/finish.rs": {
-    "mesh card": 3,
-    "volumetric lightmap": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/build/products.rs": {
-    "mesh card": 7,
-    "volumetric lightmap": 4
-  },
-  "packages/asset-compiler-rust/src/compiler/build/products/geometry.rs": {
-    "mesh card": 2,
-    "volumetric lightmap": 8
-  },
-  "packages/asset-compiler-rust/src/compiler/build/progress.rs": {
-    "mesh card": 2,
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/cache/identity.rs": {
-    "volumetric lightmap": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/lights.rs": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/materials.rs": {
-    "volumetric lightmap": 2
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/motion/bank/poses.rs": {
-    "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/compiler/tables/partition.rs": {
-    "world partition": 3
-  },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass/tests.rs": {
     "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field/actors.rs": {
-    "mesh card": 1
-  },
-  "packages/asset-compiler-rust/src/distance_field/scene.rs": {
-    "mesh card": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/chain.rs": {
-    "mesh card": 1
-  },
-  "packages/asset-compiler-rust/src/hlod/chain/builds/fields.rs": {
-    "mesh card": 1
   },
   "packages/asset-compiler-rust/src/hlod/chain/tests/coarser.rs": {
     "the reference": 1
@@ -271,14 +143,8 @@
   "packages/asset-compiler-rust/src/hlod/options/parse.rs": {
     "the reference": 1
   },
-  "packages/asset-compiler-rust/src/lib.rs": {
-    "volumetric lightmap": 2
-  },
   "packages/asset-compiler-rust/src/oracle/scene.rs": {
     "the reference": 2
-  },
-  "packages/asset-compiler-rust/src/physics_cook/tests/small.rs": {
-    "pawn": 7
   },
   "packages/asset-compiler-rust/src/plugins/scene/unity/yaml.rs": {
     "the reference": 1
@@ -310,67 +176,8 @@
   "packages/asset-compiler-rust/src/plugins/tests/tiff.rs": {
     "the reference": 1
   },
-  "packages/asset-compiler-rust/src/shared_math/abi.rs": {
-    "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/sparse_volume.rs": {
-    "heterogeneous volume": 1
-  },
-  "packages/asset-compiler-rust/src/support/perf.rs": {
-    "mesh card": 3,
-    "volumetric lightmap": 3
-  },
-  "packages/asset-compiler-rust/src/tests/cache/reuse.rs": {
-    "mesh card": 1
-  },
   "packages/asset-compiler-rust/src/tests/compile/tiled_terrain.rs": {
     "the reference": 1
-  },
-  "packages/asset-compiler-rust/src/tests/corpus/gltf.rs": {
-    "mesh card": 2
-  },
-  "packages/asset-compiler-rust/src/tests/scene/partition.rs": {
-    "world partition": 1
-  },
-  "packages/asset-compiler-rust/src/trace/tracer.rs": {
-    "volumetric lightmap": 2
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap.rs": {
-    "foreign symbol": 1,
-    "volumetric lightmap": 5
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake.rs": {
-    "volumetric lightmap": 5
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/assemble.rs": {
-    "volumetric lightmap": 5
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/layout.rs": {
-    "volumetric lightmap": 10
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/settings.rs": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/bake/store.rs": {
-    "volumetric lightmap": 1
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/format.rs": {
-    "volumetric lightmap": 18
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/stage.rs": {
-    "volumetric lightmap": 9
-  },
-  "packages/asset-compiler-rust/src/volumetric_lightmap/writer.rs": {
-    "volumetric lightmap": 15
-  },
-  "packages/geometry-rust/src/abi_meshes.rs": {
-    "mesh card": 13
   },
   "packages/math/rust/src/geometry/ray_box/tests.rs": {
     "the reference": 1
@@ -458,10 +265,6 @@
   },
   "packages/sdk-browser/src/frame/render/encodeBlend.ts": {
     "the reference": 1
-  },
-  "packages/sdk-browser/src/geometry/cluster/sidecarFile.ts": {
-    "mesh card": 1,
-    "volumetric lightmap": 1
   },
   "packages/sdk-browser/src/geometry/dag/cut/cutFloor.test.ts": {
     "the reference": 1
@@ -571,9 +374,6 @@
   "packages/sdk-browser/src/lighting/shadows/pagedShadow/trace/traceWgsl.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/lighting/surfaceAtlas/imprintsLoad.ts": {
-    "mesh card": 3
-  },
   "packages/sdk-browser/src/lighting/surfaceAtlas/placementsWritten.test.ts": {
     "the reference": 1
   },
@@ -591,15 +391,6 @@
   },
   "packages/sdk-browser/src/materials/virtual/streamer/residencyCoverage.test.ts": {
     "the reference": 1
-  },
-  "packages/sdk-browser/src/modules/bakedLight/cells.ts": {
-    "volumetric lightmap": 4
-  },
-  "packages/sdk-browser/src/modules/bakedLight/file/engine.ts": {
-    "volumetric lightmap": 1
-  },
-  "packages/sdk-browser/src/modules/bakedLight/fileLoad.ts": {
-    "volumetric lightmap": 11
   },
   "packages/sdk-browser/src/modules/bounce/viewProbes/youngWgsl.ts": {
     "the reference": 1
@@ -691,10 +482,6 @@
   "packages/sdk-browser/src/scene/primitiveLookup.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/session/engine/types.ts": {
-    "mesh card": 1,
-    "volumetric lightmap": 1
-  },
   "packages/sdk-browser/src/session/explorer.ts": {
     "the reference": 1
   },
@@ -782,51 +569,8 @@
   "packages/sdk-core/src/bounce/viewProbeIntegration.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-core/src/contracts/compilerAbi.ts": {
-    "mesh card": 1
-  },
-  "packages/sdk-core/src/contracts/compilerJob.ts": {
-    "volumetric lightmap": 2
-  },
-  "packages/sdk-core/src/contracts/lightmapBakeAbi.ts": {
-    "volumetric lightmap": 1
-  },
-  "packages/sdk-core/src/contracts/meshBuildAbi.ts": {
-    "mesh card": 20
-  },
-  "packages/sdk-core/src/contracts/meshBuildOptions.ts": {
-    "mesh card": 8
-  },
-  "packages/sdk-core/src/contracts/meshCardsAbi.ts": {
-    "mesh card": 23,
-    "surface cache": 1
-  },
-  "packages/sdk-core/src/contracts/sidecarSection.ts": {
-    "mesh card": 1
-  },
-  "packages/sdk-core/src/contracts/writtenFormats.ts": {
-    "volumetric lightmap": 12
-  },
   "packages/sdk-core/src/lighting/ambientCubemapMips.fixture.ts": {
     "the reference": 1
-  },
-  "packages/sdk-core/src/lighting/bakedLightVolumeFile.ts": {
-    "volumetric lightmap": 38
-  },
-  "packages/sdk-core/src/lighting/meshImprintsFile.ts": {
-    "mesh card": 27
-  },
-  "packages/sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts": {
-    "mesh card": 1
-  },
-  "packages/sdk-core/src/lighting/surfaceAtlas/imprintResolution.ts": {
-    "mesh card": 3
-  },
-  "packages/sdk-core/src/llm/meshBuildSchema.ts": {
-    "mesh card": 9
-  },
-  "packages/sdk-core/src/modules/bakedLight/descriptor.ts": {
-    "volumetric lightmap": 1
   },
   "packages/sdk-core/src/physics/commands.ts": {
     "pawn": 1
@@ -838,27 +582,8 @@
     "Unreal": 1,
     "volumetric lightmap": 1
   },
-  "scripts/build/generate-shared-rules.ts": {
-    "mesh card": 3,
-    "volumetric lightmap": 1
-  },
-  "scripts/build/shared-rules/abi.ts": {
-    "world partition": 1
-  },
-  "scripts/build/shared-rules/formats.ts": {
-    "volumetric lightmap": 12
-  },
   "scripts/build/shared-rules/layout.ts": {
     "the reference": 2
-  },
-  "scripts/build/shared-rules/lightmapBake.ts": {
-    "volumetric lightmap": 1
-  },
-  "scripts/build/shared-rules/meshAbi.ts": {
-    "mesh card": 14
-  },
-  "scripts/build/shared-rules/meshCards.ts": {
-    "mesh card": 25
   },
   "scripts/check/import-facts.ts": {
     "the reference": 1
@@ -868,12 +593,6 @@
   },
   "scripts/release/asset-license-audit.ts": {
     "Epic": 1
-  },
-  "tests/fixtures/physics/pawn-body-patch.bin": {
-    "pawn": 1
-  },
-  "tests/fixtures/physics/README.md": {
-    "pawn": 1
   },
   "tests/gpu/blend/sortedLayersPage.ts": {
     "the reference": 1
