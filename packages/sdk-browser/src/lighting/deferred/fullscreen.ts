@@ -27,14 +27,37 @@ import {
   type LandingGate,
 } from './compileLedger.ts'
 
-/** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). */
-const refusedForGood = (error: unknown) =>
-  isPipelineError(error) ? error.reason === 'validation' : !(error instanceof DOMException)
+/** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile, memory short). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). A refusal said under the engine's own name is read by its `cause`, the device's own (`rasterPipelinesOver`). */
+function refusedForGood(error: unknown): boolean {
+  if (isPipelineError(error)) return error.reason === 'validation'
+  if (error instanceof DOMException) return false
+  return error instanceof Error && error.cause !== undefined ? refusedForGood(error.cause) : true
+}
 
 /** Whether `device`'s refusal `error` is never tried again: refused for good (`refusedForGood`), or
  *  its device lost. One rule for every compile that retries. */
 export const refusedFinal = (error: unknown, device: GPUDevice) =>
   refusedForGood(error) || deviceLost(device)
+
+/**
+ * THE ENGINE'S ONE RETRY OF A REFUSAL THAT MAY PASS (`refusedFinal` false): the refusals in a row
+ * counted, the next try called once the backoff's wait is over (`backoffMs`, longer at each one),
+ * by its own timer off the frame (`retryAfter`) — never at a frame. A refused compile (`Prepared`)
+ * and the rasters' rebuild (`../../frame/prepare/lateGraphs.ts`) are tried again by it.
+ */
+export class RetryRow {
+  #refusals = 0
+  /** One more refusal in a row: `retry` called once its wait is over, `lost` in its place where
+   *  `retry` was collected meanwhile (`retryAfter`). Whether it is the row's first: the one said. */
+  refused(retry: () => void, lost: () => void) {
+    retryAfter(retry, backoffMs(++this.#refusals), lost)
+    return this.#refusals === 1
+  }
+  /** A try landed: the next refusal starts a row, its wait the shortest again. */
+  landed() {
+    this.#refusals = 0
+  }
+}
 
 /** Builds a render pipeline — the one its device made already, or the build in flight, whichever
  *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
@@ -125,7 +148,7 @@ class Prepared<D, P> implements PreparedPipeline<P> {
   #made: P | undefined
   #compiling: Promise<void> | undefined
   #refused = false
-  #refusals = 0
+  readonly #row = new RetryRow()
   #final = false
   #refusal: unknown
   /** Whether a refusal that is not final is still within its wait (its retry is scheduled, `retryAfter`; the wait is the backoff's, `backoffMs`); no compile starts meanwhile. */
@@ -183,7 +206,6 @@ class Prepared<D, P> implements PreparedPipeline<P> {
           // Said once: a retry that is refused again is the same refusal.
           if (!this.#refused) refuse(device, this.#label)
           this.#refused = true
-          this.#refusals++
           this.#refusal = error
           if (refusedFinal(error, device)) this.#final = true
           else {
@@ -191,7 +213,7 @@ class Prepared<D, P> implements PreparedPipeline<P> {
             const wait = (this.#retryWait = createDeferred<void>())
             // The asker handles it; a settling nobody holds is no unhandled rejection.
             wait.promise.catch(() => undefined)
-            retryAfter(this.#retryRefused, backoffMs(this.#refusals), refusedWith(wait, error))
+            this.#row.refused(this.#retryRefused, refusedWith(wait, error))
           }
           throw error
         },
