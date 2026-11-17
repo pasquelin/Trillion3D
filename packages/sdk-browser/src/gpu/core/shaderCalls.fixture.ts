@@ -1,7 +1,7 @@
 // How the engine compiles a WGSL text, read from its sources for the shader sweep
 // (`engineShaders.calls.test.ts`): the ways to compile — the device's `createShaderModule`, whose
 // descriptor names the text `code`, and every function one of whose parameters a way is handed as
-// its text (`autoKernel`, `askedComputeStage`, a pass's own wrapper) —, each call of them, what the
+// its text (`autoKernel`, `startedComputeStage`, a pass's own wrapper) —, each call of them, what the
 // text it hands is to the list, and the entry points it names. A name is its binding, `name@url` of
 // the module that declares it: two texts of one name are two texts.
 import { argumentsAt, codeOf, declarationOf, uncommented, valueAt } from './sourceCode.fixture.ts'

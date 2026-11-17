@@ -15,7 +15,7 @@ function tracedRt(settings = defaultReflections()) {
   const rt = settledRt()
   const frame = { image: 7, settings }
   rt.gpu.reflection = { lit: { held: { valid: true } }, frame, depthImage: 7 } as never
-  Object.assign(rt.vis, { reflectionPipelines: {} })
+  Object.assign(rt.vis, { gpuHiz: {} })
   Object.assign(rt.gpu, { hdrTexture: {}, deferred: {} })
   rt.run.frame = 261
   rt.run.gate.hold.noise.changedAt = 261

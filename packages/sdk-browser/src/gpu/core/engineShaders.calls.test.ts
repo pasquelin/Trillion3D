@@ -154,8 +154,8 @@ test('the engine’s ways to compile are its helpers handed a text, each read at
     return found && [found.text, found.entry]
   }
   assert.deepEqual(way('gpu/core/computeStages.ts', 'autoKernel'), [1, 2])
-  assert.deepEqual(way('gpu/core/computeStages.ts', 'askedComputeStage'), [2, 3])
-  assert.deepEqual(way('gpu/core/computeStages.ts', 'askedComputeProgram'), [4, 5])
+  assert.deepEqual(way('gpu/core/computeStages.ts', 'startedComputeStage'), [2, 3])
+  assert.deepEqual(way('gpu/core/computeStages.ts', 'startedComputeProgram'), [4, 5])
   assert.deepEqual(way('gpu/core/shaderModule.ts', 'createCheckedShaderModule'), [1, undefined])
   assert.deepEqual(way('diagnostic/see/screenPass.ts', 'screenPassPipeline'), [2, 3])
   assert.deepEqual(way('gpu/sort/sortKit.ts', 'createPoolSortKit'), [2, undefined])

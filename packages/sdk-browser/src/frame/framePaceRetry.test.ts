@@ -23,14 +23,17 @@ const page = (present = 0) => ({ cpu: () => CPU_MS, present })
 const after = (begun: number[], start: number, from: number) =>
   intervals(begun.filter((when) => when >= start + from))
 
-test('20 to 22 ms behind 2.4 ms of script at 120 Hz is begun every third refresh, each image four on: 40 a second', () => {
+test('20 to 22 ms behind 2.4 ms of script at 120 Hz is begun every third refresh, each image three on: 40 a second', () => {
   const control = createScaleControl(undefined)
   const { at } = run(control, 4, charts, undefined, page())
   const steady = run(control, 3, charts, at, page())
   assert.deepEqual(new Set(intervals(steady.begun)), new Set([3]))
-  // 24.4 ms read high with the margin pass three refreshes: each image a refresh later, at the
-  // next frame's tick.
-  assert.deepEqual(new Set(delaysOf(steady)), new Set([4]))
+  // Three refreshes at delay 3, taken by the opening on its first three costs — their high, the
+  // second costliest, leaves the margin —, are kept while the costs hold them with no margin but the
+  // present (`framePaceLaw.ts` `holds`): 2.4 ms of script and 22 ms read high end 0.6 ms before the
+  // third refresh. Taken anew the margin, 1 ms, would put each image a refresh later; a later delay
+  // at the same cadence shows no more images, so the delay never turns to it (`framePaceTurn.ts`).
+  assert.deepEqual(new Set(delaysOf(steady)), new Set([3]))
 })
 
 test('a passing load that made its frames late — device work no timer reads — never holds the pace a cadence low: every third refresh again a window after it', () => {
@@ -68,16 +71,26 @@ test('a real rise from 20–22 to 30–32 ms at 120 Hz is followed within 1.25 s
   assert.deepEqual(new Set(after(fall.begun, start, 2500)), new Set([3]), 'fallen')
 })
 
-test('a rise whose frames come late before a cost of it is read settles at the cadence its costs hold, never a cadence below: 14 to 22 ms at 120 Hz timed one image in sixty, every third refresh', () => {
-  // At every second refresh the 22-ms images come late for a second before a cost of theirs is
-  // read: the schedules they fail are refused, then the costs take three refreshes. The frames late
-  // at two refreshes are not those of three — counted with them, they would refuse three for four.
-  const control = createScaleControl(undefined),
-    sparse = { every: 60 }
-  const { at } = run(control, 4, () => 14, undefined, sparse)
-  const start = at.refresh * HZ120,
-    risen = run(control, 5, () => 22, at, sparse)
-  assert.deepEqual(new Set(after(risen.begun, start, 2500)), new Set([3]))
+// Played on the pace alone: through the render scale's control, one image timed in sixty reads the
+// timer silent sixteen images on (`HISTORY`, `scale/scaleTick.ts`) and puts the pace back at every
+// refresh once a second, where the engine times one in twelve and the next (`prepare/timing.ts`),
+// and the rise's own first two images are timed, their costs read two images in.
+test('a rise whose frames come late before a cost of it is read settles at the cadence its costs hold, never a cadence below: 14 to 22 ms at 120 Hz, no cost of 22 filed for a second, every third refresh', () => {
+  // At two refreshes the 22-ms frames come late — each begun once the device ran the last, three
+  // refreshes apart — for a second before a cost of theirs is filed: the schedules they fail are
+  // refused, then the costs take three refreshes. The frames late at two refreshes are not those of
+  // three — counted with them, they would refuse three for four.
+  const { pace, frame, clock } = alone(),
+    device = Math.ceil(22 / HZ120)
+  while (clock.now < 4000) frame(14, 0, clock.frames < 4 ? 1 : 0)
+  assert.equal(pace.spacing, 2, '14 ms: two refreshes')
+  const rose = clock.now,
+    held = new Set<number>()
+  while (clock.now < rose + 5000) {
+    frame(22, 0, Math.max(0, device - pace.interval), clock.now >= rose + 1000 && timed(clock))
+    if (clock.now >= rose + 2500) held.add(pace.spacing)
+  }
+  assert.deepEqual(held, new Set([3]))
 })
 
 test("a page's first images after its load are begun at the cadence their first costs hold, never on the device's admission alone", () => {
@@ -90,18 +103,22 @@ test("a page's first images after its load are begun at the cadence their first 
   assert.deepEqual(new Set(intervals(shown.begun.slice(8))), new Set([3]))
 })
 
-/** The pace alone at 120 Hz: each frame begun its interval after the last, `late(i)` refreshes later
- *  for frame `i`, its cost filed as it is drawn; each change of its schedule, and when. */
+/** Whether the frame the clock is at is one the engine times: one in twelve and the next
+ *  (`prepare/timing.ts`). */
+const timed = (clock: { frames: number }) => clock.frames % 12 < 2
+
+/** The pace alone at 120 Hz: each frame begun its interval after the last, `late` refreshes later,
+ *  its cost filed as it is drawn where it is `filed`; each change of its schedule, and when. */
 function alone() {
   const pace = createFramePace(),
     changes: { at: number; spacing: number; late: boolean }[] = [],
     clock = { now: 0, frames: 0 }
-  const frame = (gpu: number, cpu: number, late = 0) => {
+  const frame = (gpu: number, cpu: number, late = 0, filed = true) => {
     const spans = pace.interval,
       gap = (spans + late) * HZ120
     clock.now += gap
     clock.frames++
-    paceCost(pace, clock.now, gpu, cpu)
+    if (filed) paceCost(pace, clock.now, gpu, cpu)
     paceFrame(pace, clock.now, gap, HZ120, spans, cpu)
     const last = changes.at(-1)
     if (!last || last.spacing !== pace.spacing || last.late !== pace.late)
