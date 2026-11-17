@@ -2,7 +2,7 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { COMPUTE, computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import { dispatchOn, stageOver } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, startedComputeStage } from '../../gpu/core/computeStages.ts'
 import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
@@ -63,11 +63,8 @@ function createLocalCull(device: GPUDevice) {
   const layouts = layoutsOf(device)
   const failed = (error: unknown): void =>
     cull.diag?.diagnosticFailure('fog-local-cull-failed', error)
-  const made = (layout: GPUBindGroupLayout, code: string, entry: string) => {
-    const stage = stageOver(device, [layout], code, entry, LABEL)
-    stage.prepare().catch(failed)
-    return stage
-  }
+  const made = (layout: GPUBindGroupLayout, code: string, entry: string) =>
+    startedComputeStage(device, [layout], code, entry, LABEL, failed)
   const stages = {
     plain: made(layouts.plain, LOCAL_CULL_PROGRAM, 'localCullMain'),
     pyramid: made(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullMain'),
