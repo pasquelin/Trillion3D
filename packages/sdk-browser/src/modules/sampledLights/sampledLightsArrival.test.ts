@@ -148,10 +148,9 @@ test('the image after the first one the sampled lighting lit walks its lights wh
   // slower compile would; every other program lands as it comes.
   let release = () => {}
   const apart = new Promise<void>((done) => (release = done))
-  const build = gpu.device.createRenderPipelineAsync.bind(gpu.device)
   gpu.device.createRenderPipelineAsync = async (descriptor) => {
     if (/^(DIRECT|BOUNCE)\w*_SAMPLED_/.test(pipelineLabel(descriptor))) await apart
-    return build(descriptor)
+    return gpu.device.createRenderPipeline(descriptor)
   }
   try {
     await backend.prepare()
