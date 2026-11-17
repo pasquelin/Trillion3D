@@ -14,7 +14,7 @@ import { indirectSourceOf } from './cast.ts'
 test('the indirect source is read without creating anything, the reservoirs asked', () => {
   const rt = {
     context: trackSettings({
-      finalGatherMethod: 'reservoirs',
+      finalGatherAlgorithm: 'reservoirs',
       viewProbeSceneTraces: true,
       viewProbeHardwareRayTracing: true,
     }),

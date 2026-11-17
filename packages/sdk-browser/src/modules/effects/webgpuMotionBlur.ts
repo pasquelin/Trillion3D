@@ -72,7 +72,7 @@ type Shared = {
 const keyOf = ({ directions, flat }: BlurVariant) => `${directions} ${flat}`
 
 /**
- * The programs of the variants other than the base — two directions (`motionBlurDirections`), an
+ * The programs of the variants other than the base — two directions (`motionBlurDirectionCount`), an
  * orthographic view's form of the flattened motion —, each compiled at the first ask (`for`) and none
  * before they arrive: a blur is drawn with the base's meanwhile, and `arriving` tells a compile
  * runs. A compile that fails is said once (`fail`) and not asked again.
@@ -147,7 +147,7 @@ function groupsOf(
 /** The programs of the variant the blur of `settings` is drawn with on `frame`, once compiled. */
 const variantOf = (shared: Shared, frame: ResolveFrame, settings: MotionBlurValues) =>
   shared.variantFor({
-    directions: settings.motionBlurDirections as 1 | 2,
+    directions: settings.motionBlurDirectionCount as 1 | 2,
     flat: flatFormOf(frame.camera.perspective),
   })
 
@@ -198,10 +198,10 @@ function setUp(
   input.grid = frame.render
   input.timeScale = mine.clock.next(frame.now, effectiveTargetFps(blur, settings))
   // The half-size image comes with the image the last pass leaves: a separable blur's second.
-  const separable = settings.motionBlurSeparable
+  const separable = settings.motionBlurTwoPass
   // The layers are laid over the image the last pass writes: a separable blur's second.
   const extent = layers?.extent
-  input.halfInput = settings.motionBlurHalfResInput && frame.resolved
+  input.halfInput = settings.motionBlurHalfResolutionInput && frame.resolved
   input.half = half && !separable
   input.layers = separable ? undefined : extent
   input.drawn = layers?.drawn
@@ -237,7 +237,7 @@ function drawBlur(
   const variant = ahead?.variant ?? variantOf(shared, frame, settings)
   if (!ahead) setUp(device, shared, mine, blur, frame, settings, variant, half, layers)
   const output = targets.output(nth % 2).view
-  const between = settings.motionBlurSeparable ? targets.output(2).view : undefined
+  const between = settings.motionBlurTwoPass ? targets.output(2).view : undefined
   const groups = groupsOf(device, shared, variant, mine, nth, frame, {
     input,
     output,
@@ -246,7 +246,7 @@ function drawBlur(
   })
   const drawn = spreadsByDrawing(
     effectiveMax(blur, settings),
-    settings.motionBlurScatter,
+    settings.motionBlurSplat,
     frame.size[0],
   )
   return encodeMotionBlur(device, encoder, {
@@ -378,7 +378,7 @@ function resolveBlur(
  * hold. `resolve` blurs the image it is handed with the nth blur, from the motion measured for the
  * image (`ResolveFrame`), and returns the blurred image — the last blur's with its half-size image
  * (`half`), which the filter writes beside it as it stores the image. Nothing exists before the first blur that
- * draws. The programs of two directions (`motionBlurDirections`) and of an orthographic view are
+ * draws. The programs of two directions (`motionBlurDirectionCount`) and of an orthographic view are
  * compiled at the first blur that asks for them (`arriving`, `fail` where they cannot be made): it is
  * drawn with the base's meanwhile, and the image is drawn again once they arrive.
  */

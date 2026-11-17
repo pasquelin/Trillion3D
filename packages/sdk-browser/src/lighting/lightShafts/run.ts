@@ -21,10 +21,7 @@ import {
 } from './targets.ts'
 import type { LightShaftSizes } from './layout.ts'
 import type { LightShaftHistory } from './temporalHistory.ts'
-import {
-  writeLightShaftTemporalView,
-  type LightShaftTemporalInput,
-} from './temporalDescribe.ts'
+import { writeLightShaftTemporalView, type LightShaftTemporalInput } from './temporalDescribe.ts'
 import type { Written } from '../../frame/frameRecord.ts'
 
 /** The words of a uniform being written, reused by every draw. */
@@ -53,7 +50,7 @@ export interface LightShaftFrame {
   readonly sizes: LightShaftSizes
   readonly lit: GPUTextureView
   readonly depth: GPUTextureView
-  readonly quality: Pick<SkyQualityValues, 'lightShaftFirstPassDistance'>
+  readonly quality: Pick<SkyQualityValues, 'lightShaftFirstStepDistance'>
   readonly projection: ArrayLike<number>
   readonly exposure: number
   /** The number of this image and the view's camera of the image before (`previousCamera.ts`): a

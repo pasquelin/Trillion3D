@@ -10,7 +10,7 @@ import { gatherRuntime } from '../gatherRuntime.fixture.ts'
 import { encodeResampledGather } from './frame.ts'
 
 const RESERVOIRS = {
-  finalGatherMethod: 'reservoirs',
+  finalGatherAlgorithm: 'reservoirs',
   viewProbeSceneTraces: true,
   viewProbeHardwareRayTracing: true,
 }

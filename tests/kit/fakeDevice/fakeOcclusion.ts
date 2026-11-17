@@ -6,7 +6,7 @@
 
 /** The occlusion queries of a render pass begun with `desc`: its `beginOcclusionQuery` and
  *  `endOcclusionQuery`, and the check its `end` makes (`closed`). */
-export function occlusionQueries(desc: GPURenderPassDescriptor | undefined) {
+export function instanceOcclusionTests(desc: GPURenderPassDescriptor | undefined) {
   const set = desc?.occlusionQuerySet as { count?: number } | undefined
   const used = new Set<number>()
   let open: number | undefined

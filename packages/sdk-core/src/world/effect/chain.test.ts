@@ -105,9 +105,9 @@ test('the bloom is drawn at its defaults: all six levels, no cross, half the wid
   assert.deepEqual(resolveSettings(BLOOM_RULES, {}), {
     bloomQuality: 'highest',
     bloomCross: 0,
-    bloomScreenPercentage: 50,
-    bloomApplyLocalExposure: true,
-    bloomCacheKernel: true,
+    bloomResolutionShare: 50,
+    bloomFollowsLocalExposure: true,
+    bloomKeptKernel: true,
   })
   // A quality names how many of the six levels draw, the widest first: 3, 3, 4, 5 and 6.
   const levels = BLOOM_RULES.bloomQuality.choices
@@ -120,10 +120,7 @@ test('the bloom is drawn at its defaults: all six levels, no cross, half the wid
     () => resolveSetting(BLOOM_RULES.bloomQuality, 'q9' as never),
     /bloomQuality: must be one of 'off'/,
   )
-  assert.throws(
-    () => resolveSetting(BLOOM_RULES.bloomScreenPercentage, -1),
-    /bloomScreenPercentage/,
-  )
+  assert.throws(() => resolveSetting(BLOOM_RULES.bloomResolutionShare, -1), /bloomResolutionShare/)
 })
 
 test('a world starts with the default motion blur and bloom in its chain, which one can remove', () => {
@@ -143,17 +140,23 @@ test('a world starts with the default motion blur and bloom in its chain, which 
 test('motion blur takes its defaults — but a lighter amount — and refuses a value outside its range', () => {
   const blur = effect.motionBlur()
   assert.deepEqual(
-    [blur.amount, blur.max, blur.targetFps, blur.cameraMotion],
+    [blur.amount, blur.max, blur.motionBlurTargetFrameRate, blur.cameraMotion],
     [0.05, 5, 30, true],
     'defaults',
   )
   assert.equal(blur.stage, 'after-resolve')
-  assert.equal(effect.motionBlur({ amount: 1, targetFps: 0, max: 100 }).max, 100)
+  assert.equal(effect.motionBlur({ amount: 1, motionBlurTargetFrameRate: 0, max: 100 }).max, 100)
   assert.equal(effect.motionBlur({ cameraMotion: false }).cameraMotion, false)
   assert.throws(() => effect.motionBlur({ amount: 1.5 }), /amount.*from 0 to 1, got 1.5/)
   assert.throws(() => effect.motionBlur({ max: -1 }), /max.*from 0 to 100, got -1/)
-  assert.throws(() => effect.motionBlur({ targetFps: 24.5 }), /targetFps.*whole number/)
-  assert.throws(() => effect.motionBlur({ targetFps: 121 }), /targetFps.*from 0 to 120/)
+  assert.throws(
+    () => effect.motionBlur({ motionBlurTargetFrameRate: 24.5 }),
+    /motionBlurTargetFrameRate.*whole number/,
+  )
+  assert.throws(
+    () => effect.motionBlur({ motionBlurTargetFrameRate: 121 }),
+    /motionBlurTargetFrameRate.*from 0 to 120/,
+  )
   // No size test of an object's own motion since every surface is measured as the visibility
   // buffer's are: the per-object size option is gone.
   assert.equal('perObjectSize' in blur, false)
@@ -184,8 +187,8 @@ test('a motion blur writes reach the chain, and it is idle where it blurs nothin
   blur.amount = 0
   assert.equal(blur.idle, true, 'nor at an amount of 0')
   blur.amount = 0.5
-  blur.targetFps = 0
-  assert.deepEqual([blur.idle, blur.targetFps], [false, 0])
+  blur.motionBlurTargetFrameRate = 0
+  assert.deepEqual([blur.idle, blur.motionBlurTargetFrameRate], [false, 0])
   assert.deepEqual([chain.revision, asked], [6, 6], 'every write asks for a frame')
 })
 

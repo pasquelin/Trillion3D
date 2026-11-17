@@ -11,10 +11,10 @@ import { slotGateRuns } from '../../../session/moduleGates.ts'
  * switches and handed by reference to every session it opens (`EngineContext.sortedTranslucencyGate`),
  * so each reads it live (`sortedTranslucencyRuns`): whether the session's views may sort the layers a
  * pixel collects (`drawn`) — written in place by the module's life alone (`createSlotLife`), drawn
- * before it, as the module is on by default. A switch over the project switch `oitSortedPixels`:
+ * before it, as the module is on by default. A switch over the project switch `sortedTranslucentPixels`:
  * drawn, it decides, as it does in a session opened with none, one no world opened. Not drawn, the
  * layers are blended whatever it says — the blend programs are built without the stage that collects,
- * as for `oitSortedPixels: false` —, the row of the pass slots wants no image and nothing is sorted.
+ * as for `sortedTranslucentPixels: false` —, the row of the pass slots wants no image and nothing is sorted.
  */
 export const createSortedTranslucencyGate = (): SlotGate => ({ drawn: true })
 
@@ -34,6 +34,6 @@ export const sortedTranslucencyRuns = (context: Pick<EngineContext, 'sortedTrans
  *  its table (`sortsFoldedDepth`) share. Allocation-free. */
 export const oitAsked = (rt: { readonly context: EngineContext }) =>
   sortedTranslucencyRuns(rt.context) &&
-  readOit(rt, 'oitSortedPixels') &&
-  readOit(rt, 'oitSortedPixelsEnable') &&
+  readOit(rt, 'sortedTranslucentPixels') &&
+  readOit(rt, 'sortedTranslucentPixelsEnabled') &&
   (readOit(rt, 'oitPassType') & OIT_PASS_SPLIT) !== 0

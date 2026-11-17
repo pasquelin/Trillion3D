@@ -4,7 +4,7 @@ import { NO_PLACEMENT_BOXES } from '../../../geometry/dag/placement/placementBox
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { bounceHitShadingFollowOf } from '../../../frame/render/bounceHitShading.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import type { SurfaceHitReads } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import type { MarkSurface } from '../../../lighting/bounce/pool/marks.ts'
@@ -138,7 +138,7 @@ export function encodeHeldProbes(
   frame: ProbeFrame,
 ) {
   if (rt.bounce.historyLost) probes.discard()
-  const exposure = cachedLightingPreExposureOf(rt)
+  const exposure = storedLightExposureOf(rt)
   const followed = bounceHitShadingFollowOf(rt)
   probes.track(frame.viewpoint, exposure, followed)
   probes.encode(

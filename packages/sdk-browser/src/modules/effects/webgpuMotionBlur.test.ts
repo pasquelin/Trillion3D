@@ -38,8 +38,8 @@ test('a motion blur compiles once, then runs the passes its settings name', asyn
   // A drawn spread: a compute pass, two draws of the tiles — eight an instance —, a compute pass.
   for (const [settings, entries, passes, draws, held] of [
     [{}, [...HEAD, ...FILTERS], 1, [], bytes],
-    [{ motionBlurScatter: true }, drawnSpread, 3, [48, 1, 48, 1], bytes],
-    [{ motionBlurSeparable: true }, [...HEAD, ...FILTERS, ...FILTERS], 1, [], bytes + second],
+    [{ motionBlurSplat: true }, drawnSpread, 3, [48, 1, 48, 1], bytes],
+    [{ motionBlurTwoPass: true }, [...HEAD, ...FILTERS, ...FILTERS], 1, [], bytes + second],
   ] as const) {
     const made = await blurring(settings, {})
     assert.notEqual(made.after.resolve(made.encoder, made.chain, input, made.frame), input)
@@ -101,7 +101,7 @@ test('a blur set up ahead of the temporal pass leaves its flattening to the near
 test('a blur whose motion the temporal pass flattened opens no compute pass that dispatches nothing', async () => {
   const wide = { maxStorageTexturesPerShaderStage: 8 }
   for (const scatter of [false, true]) {
-    const settings = { motionBlurScatter: scatter }
+    const settings = { motionBlurSplat: scatter }
     const written = await dispatchesOf(wide, true, settings)
     assert.ok(written.dispatchesPerPass.length > 0)
     assert.ok(
@@ -185,7 +185,7 @@ test('the filters store the half-size image: a quad’s mean, gathered through w
 
 test('a blur of two directions is drawn with one until its programs arrive, then in five classes', async () => {
   const { gpu, effects, chain, encoder, frame, after } = await blurring(
-    { motionBlurDirections: 2 },
+    { motionBlurDirectionCount: 2 },
     {},
   )
   const drawn = () => [effects.loading, dispatchedEntries(gpu.dispatches)]

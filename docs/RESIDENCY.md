@@ -133,7 +133,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   holding a key, the cover moves or a source files keys. Priorities are read by the starts alone,
   for pages neither started
   nor resident: they are walked only on an update that can start one (room under
-  `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a page — marked
+  `streamingPendingPageLimit`), from the requests whose closure or lifts reach such a page — marked
   down the groups from its records through `structure.sources`, only through groups the requests'
   closure holds —, or from every request when most requested pages are such (at load), in a table
   dense by streaming page and stamped by an epoch, no page hashed; each started by the record that
@@ -145,24 +145,24 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   falls 3 % an update to `streamingQualityMinScale` (0.3); under `streamingQualityMinPoolPercent`
   (70) thirty updates running, rises 1 % an update to 1.
 - New streaming pages (requested, neither started nor resident) start highest priority first, at most
-  `streamingMaxPendingPages` (128) less pending. Each takes a free slot, else the first streaming
+  `streamingPendingPageLimit` (128) less pending. Each takes a free slot, else the first streaming
   page in use order that this update does not request, has landed, holds no root cover page, and that
   no started or resident page depends on; none left, no more starts.
 - Started pages install in start order once their bytes are in, at most
   `streamingMaxInstallsPerFrame` (128, never above pending) per frame; one whose object turned
   invalid meanwhile is dropped on arrival.
 - A failed read (network error, 5xx, 404, a request that brought nothing for 30 s) is requeued at
-  once, up to `streamingNumRetries` times (3 default; negative = endless). First failure (warning)
+  once, up to `streamingRetryCount` times (3 default; negative = endless). First failure (warning)
   and give-up (the failure) are said once;
   after give-up the page's object is invalid and none of its pages are read. Only wait: server's
   `Retry-After` (10 s at most). Baked texture levels: same (`geometry/streaming/failures.ts`).
 
   ```ts
-  const world = createWorld(canvas, { streamingNumRetries: 5 }) // pages and texture levels
-  explorer.setStreaming('streamingNumRetries', -1) // without end, from the next failure
+  const world = createWorld(canvas, { streamingRetryCount: 5 }) // pages and texture levels
+  explorer.setStreaming('streamingRetryCount', -1) // without end, from the next failure
   ```
 
-- Simulated bandwidth: `streamingBandwidthLimit` in MB/s, negative (`-1`, default) = none. With one,
+- Simulated bandwidth: `streamingByteRateLimit` in MB/s, negative (`-1`, default) = none. With one,
   each frame gives each page whose bytes are in `seconds · limit · 1 048 576` whole bytes (seconds
   since the previous frame), counted against the page's stored size, before install; a page with
   bytes left makes pages behind it wait. Checks in order: installs per frame, bandwidth, installed
@@ -170,8 +170,8 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   page, root-cover page) installs whole, never slowed (`geometry/residency/queueInstalls.ts`).
 
   ```ts
-  const world = createWorld(canvas, { streamingBandwidthLimit: 2 }) // 2 MB/s
-  explorer.setStreaming('streamingBandwidthLimit', -1) // unlimited again, from the next update
+  const world = createWorld(canvas, { streamingByteRateLimit: 2 }) // 2 MB/s
+  explorer.setStreaming('streamingByteRateLimit', -1) // unlimited again, from the next update
   ```
 
 - `DEFAULT_PAGE_WORKERS` 128 reads; `DEFAULT_PAGE_TRANSFER_BYTES` 16 MiB (`session/engine/common.ts`).

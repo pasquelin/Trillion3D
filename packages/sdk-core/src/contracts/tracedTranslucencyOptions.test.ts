@@ -13,15 +13,15 @@ import {
 
 const values = (options = {}) => resolveSettings(REFLECTION_RULES, options)
 
-test("the defaults are: raster translucency, 4 and 2 events", () => {
+test('the defaults are: raster translucency, 4 and 2 events', () => {
   const v = values()
   assert.equal(tracedTranslucencyOn(v), false)
   assert.equal(tracedRefractionOn(v), false)
   assert.equal(tracedDownsampleOf(v), 1)
   assert.equal(tracedPrimaryEventsOf(v), 4)
   assert.equal(tracedSecondaryEventsOf(v), 2)
-  assert.equal(v.rayTracedTranslucencyMaxRayIntensity, 1000)
-  assert.equal(v.rayTracedTranslucencyPathThroughputThreshold, 0.001)
+  assert.equal(v.tracedTranslucencyRayClamp, 1000)
+  assert.equal(v.tracedTranslucencyThroughputCutoff, 0.001)
 })
 
 test("the translucency is traced by the scene's method or by the setting", () => {
@@ -34,10 +34,10 @@ test("the translucency is traced by the scene's method or by the setting", () =>
 })
 
 test('bent rays are not downsampled, and the events follow the scene unless the setting gives its own', () => {
-  const v = values({ translucencyRefraction: true, rayTracedTranslucencyDownsampleFactor: 2 })
+  const v = values({ translucentRefractionTrace: true, tracedTranslucencyDownsample: 2 })
   assert.equal(tracedRefractionOn(v), true)
   assert.equal(tracedDownsampleOf(v), 1)
-  assert.equal(tracedDownsampleOf(values({ rayTracedTranslucencyDownsampleFactor: 2 })), 2)
-  assert.equal(tracedPrimaryEventsOf(values({ rayTracedTranslucencyMaxPrimaryHitEvents: 7 })), 7)
+  assert.equal(tracedDownsampleOf(values({ tracedTranslucencyDownsample: 2 })), 2)
+  assert.equal(tracedPrimaryEventsOf(values({ tracedTranslucencyPrimaryHitLimit: 7 })), 7)
   assert.equal(tracedSecondaryEventsOf(values({ translucencyMaxSecondaryHitEvents: 0 })), 0)
 })

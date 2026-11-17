@@ -47,7 +47,7 @@ import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../../../../sdk-core/src/contrac
 import { TRANSLUCENT_BOUNCE_RULES } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import { VIEW_PROBE_RULES } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
@@ -81,18 +81,18 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   bounce: true, // `world.bounce`'s default
   softwareRaster: RASTER_RULES.softwareRaster.default,
   hardwareRasterEdgePixels: DEFAULT_HARDWARE_RASTER_EDGE_PIXELS,
-  depthBucketing: RASTER_RULES.depthBucketing.default,
-  depthBucketsMinZ: RASTER_RULES.depthBucketsMinZ.default,
-  depthBucketsMaxZ: RASTER_RULES.depthBucketsMaxZ.default,
-  streamingMaxPendingPages: DEFAULT_STREAMING_MAX_PENDING_PAGES,
+  depthBinning: RASTER_RULES.depthBinning.default,
+  depthBinsMinZ: RASTER_RULES.depthBinsMinZ.default,
+  depthBinsMaxZ: RASTER_RULES.depthBinsMaxZ.default,
+  streamingPendingPageLimit: DEFAULT_STREAMING_MAX_PENDING_PAGES,
   streamingMaxInstallsPerFrame: DEFAULT_STREAMING_MAX_INSTALLS_PER_FRAME,
   streamingQualityMinPoolPercent: DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT,
   streamingQualityMaxPoolPercent: DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT,
   streamingQualityMinScale: DEFAULT_STREAMING_QUALITY_MIN_SCALE,
-  streamingNumRetries: DEFAULT_STREAMING_NUM_RETRIES,
+  streamingRetryCount: DEFAULT_STREAMING_NUM_RETRIES,
   streamingMinRequests: DEFAULT_STREAMING_MIN_REQUESTS,
   streamingMaxRequests: DEFAULT_STREAMING_MAX_REQUESTS,
-  streamingBandwidthLimit: DEFAULT_STREAMING_BANDWIDTH_LIMIT, // none: no read is simulated slower
+  streamingByteRateLimit: DEFAULT_STREAMING_BANDWIDTH_LIMIT, // none: no read is simulated slower
   // The partition's streaming and the HLOD warm-up: each its contract's default.
   ...resolveSettings(WORLD_STREAMING_RULES, {}),
   // The cut's occlusion, culls and level-of-detail bias: each its contract's default.
@@ -230,7 +230,7 @@ test('the image effects’ levels write the bloom’s quality and resolution and
     ['fine', 'highest', 50, 3, 0.8],
     ['max', undefined, undefined, undefined, undefined], // the defaults: six levels, half the width, none halved
   ] as const
-  const fields = ['bloomQuality', 'bloomScreenPercentage'] as const
+  const fields = ['bloomQuality', 'bloomResolutionShare'] as const
   const blur = ['gaussianFastBlurThreshold', 'gaussianSampleScale'] as const
   for (const [level, ...values] of rows) {
     const written: Record<string, unknown> = QUALITY_LEVELS.imageEffects[level]
@@ -253,13 +253,13 @@ test('the film effects are their defaults: the grain, the fringe and the tint of
     ...{ filmGrainIntensity: 0, filmGrainIntensityShadows: 1, filmGrainIntensityMidtones: 1 },
     ...{ filmGrainIntensityHighlights: 1, filmGrainShadowsMax: 0.09, filmGrainHighlightsMin: 0.5 },
     ...{ filmGrainHighlightsMax: 1, filmGrainScaleX: 1, filmGrainScaleY: 1 },
-    ...{ filmGrainSequenceLength: 97, chromaticAberration: 0, chromaticAberrationStartOffset: 0 },
+    ...{ filmGrainLoopLength: 97, chromaticAberration: 0, chromaticAberrationStartOffset: 0 },
     ...{ chromaticAberrationQuality: 'high', chromaticAberrationMax: -1 },
     ...{ vignetteType: 'cosineFourthLaw', vignetteColorRed: 0, vignetteColorGreen: 0 },
     ...{ vignetteColorBlue: 0, vignetteCenterX: 0.5, vignetteCenterY: 0.5, vignetteSizeX: 1 },
     ...{ vignetteSizeY: 1, vignetteSoftness: 5, tonemapperQuality: 5, tonemapperSharpen: -1 },
     ...{ sceneColorTintRed: 1, sceneColorTintGreen: 1, sceneColorTintBlue: 1 },
     ...{ quantizationDitheringBits: 0, propagateAlpha: false, primitiveAlphaHoldout: false },
-    translucencyHoldoutLocation: 'beforeDepthOfField',
+    translucentHoldoutStage: 'beforeDepthOfField',
   })
 })

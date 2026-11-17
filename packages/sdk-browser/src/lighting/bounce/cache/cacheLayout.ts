@@ -181,7 +181,7 @@ export interface CacheShape {
   resolution: number
   mipmaps: number
   skyVisibility: boolean
-  /** The format the final maps and the filter's light are stored in (`lightingDataFormat` on the device's features, `lightAtlasFormat`). */
+  /** The format the final maps and the filter's light are stored in (`lightDataPacking` on the device's features, `lightAtlasFormat`). */
   light: LightAtlasFormat
 }
 

@@ -1,7 +1,7 @@
 // What a held-level read fetched and failed is asked again by the one failure policy
 // (`geometry/streaming/failures.ts`): at once, by the next frame that wants the tile, or after the
 // wait its server asked, however many frames want it and whatever the failure of its read — bytes
-// that are not its record's included; `streamingNumRetries` times (3 by default, a negative count
+// that are not its record's included; `streamingRetryCount` times (3 by default, a negative count
 // without end), then the level is given up and never asked again; the first failure of a row and
 // the giving up are reported. A block level's records fail apart: one good tile never clears another's
 // wait.
@@ -82,14 +82,14 @@ test('a missing file (404) is asked again like any failed read, then given up', 
   assert.equal(failed.length, 2)
 })
 
-test('a negative streamingNumRetries asks a failing level without end', async (t) => {
+test('a negative streamingRetryCount asks a failing level without end', async (t) => {
   const endless = serving(t, 503, undefined, undefined, () => -1)
   await endless.frames(2_000)
   assert.equal(endless.sent.length, 20)
   assert.equal(endless.failed.length, 1)
 })
 
-test('a zero streamingNumRetries gives a level up at its first failure', async (t) => {
+test('a zero streamingRetryCount gives a level up at its first failure', async (t) => {
   const none = serving(t, 503, undefined, undefined, () => 0)
   await none.frames(2_000)
   assert.equal(none.sent.length, 1)

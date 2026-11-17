@@ -385,7 +385,7 @@ function tracedSceneOf(
     releaseProbeHitShaded(state)
     return undefined
   }
-  // The rays' hits lit where they stand (`hardwareRayTracingLightingMode: 'hitShading'`): the stage that marks them and the passes that light them, else the imprints' light.
+  // The rays' hits lit where they stand (`hardwareTraceShadingMode: 'hitShading'`): the stage that marks them and the passes that light them, else the imprints' light.
   const lit = probeHitShadedOf(
     device,
     state,

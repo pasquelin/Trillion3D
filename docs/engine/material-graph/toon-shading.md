@@ -16,7 +16,7 @@ _Toon buffer_ (`lighting/toon/buffer.ts`, `toonTablesOf`): header, specular peak
 (`toonTablesBinding`, `DEFERRED_BINDINGS.toonTables`); other programs read zeros
 (`TOON_TABLES_NONE_WGSL`).
 
-_Baking_: ramps and patterns are baked at `toonProfileResolution` texels (64 to 512, a multiple of
+_Baking_: ramps and patterns are baked at `toonRampSize` texels (64 to 512, a multiple of
 8). A profile's images (two offsets, hatching) bake (`TOON_BAKE_WGSL`) into one of 16 pattern slots
 (level 0, repeating, read bilinearly, at the centre of a texel inside a ring of one texel, two
 fewer than the resolution) once decoded; until then the profile is lit plainly.
@@ -39,7 +39,7 @@ _Per light_:
   `1 / (π · max)` of the lobe; `ggxMaxSpec.fixture.ts`) through the specular ramp, times specular
   colour, surface shadow and cosine.
 
-_Unified diffuse_: with `toonUnifiedDiffuse` (and a toon material in the scene:
+_Unified diffuse_: with `toonSingleDiffuse` (and a toon material in the scene:
 `DirectLightResources.toonUnified`) the lit program writes toon data
 (`ContractKey.toonData`, its own program table in `createContractVariants`): two more additive
 targets (`TOON_DATA_FORMATS`: `rgba16float` pre-exposed

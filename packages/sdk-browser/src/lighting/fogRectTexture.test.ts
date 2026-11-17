@@ -1,4 +1,4 @@
-// A rectangle light that names a picture tints the light it gives the fog's volume by it (`volumetricFogRectLightTexture`): the scatter
+// A rectangle light that names a picture tints the light it gives the fog's volume by it (`volumetricFogAreaLightTexture`): the scatter
 // programs read the shared picture read (`rectSourceAt`) on the numbers of their layout, within WebGPU's default limits.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { layoutEntries, FOG_PROGRAMS } from '../modules/fog/kit.fixture.ts'
 const SCATTERS = ['scatter', 'scatterSky', 'scatterSampled', 'scatterSkySampled'] as const
 
 test('the setting is off by default', () => {
-  assert.equal(VOLUMETRIC_FOG_RULES.volumetricFogRectLightTexture.default, false)
+  assert.equal(VOLUMETRIC_FOG_RULES.volumetricFogAreaLightTexture.default, false)
 })
 
 test('every scatter reads the rectangle atlas through the shared picture read, tinting a local light only while the frame says so', () => {

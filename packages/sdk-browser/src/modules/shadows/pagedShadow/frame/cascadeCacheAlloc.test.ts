@@ -19,7 +19,7 @@ import { applyCascades } from './pagedShadowCascadeCache.ts'
 
 /** A sun's classic cascades over its clipmap, `caching` its caches, and a camera whose eye the frames move. */
 function cascades(caching: boolean) {
-  const maps = mapsOf({ shadowVirtualEnable: false, shadowCsmCaching: caching })
+  const maps = mapsOf({ shadowVirtualEnable: false, shadowCascadeCaching: caching })
   const clipmap = createPagedShadowClipmap(
     new PagedShadowCacheManager(),
     { ...SUN, cascadeMaps: 4 },

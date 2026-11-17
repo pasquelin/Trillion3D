@@ -33,28 +33,28 @@ export function rasterAccessors(families: Families) {
     },
     /** Whether the software raster's cutout clusters are ordered by depth bucket, resolved over the
      *  page and the preset. */
-    get depthBucketing(): boolean {
-      return families.raster.get('depthBucketing')
+    get depthBinning(): boolean {
+      return families.raster.get('depthBinning')
     },
     /** The page's depth bucketing; `undefined` or `null` gives the setting back to the preset. */
-    set depthBucketing(option: boolean | null | undefined) {
-      families.raster.setOne('depthBucketing', option)
+    set depthBinning(option: boolean | null | undefined) {
+      families.raster.setOne('depthBinning', option)
     },
     /** The depth in metres the buckets start at, resolved over the page and the preset. */
-    get depthBucketsMinZ(): number {
-      return families.raster.get('depthBucketsMinZ')
+    get depthBinsMinZ(): number {
+      return families.raster.get('depthBinsMinZ')
     },
     /** The page's first bucket depth; `undefined` or `null` gives the setting back to the preset. */
-    set depthBucketsMinZ(option: number | null | undefined) {
-      families.raster.setOne('depthBucketsMinZ', option)
+    set depthBinsMinZ(option: number | null | undefined) {
+      families.raster.setOne('depthBinsMinZ', option)
     },
     /** The depth in metres the buckets end at, resolved over the page and the preset. */
-    get depthBucketsMaxZ(): number {
-      return families.raster.get('depthBucketsMaxZ')
+    get depthBinsMaxZ(): number {
+      return families.raster.get('depthBinsMaxZ')
     },
     /** The page's last bucket depth; `undefined` or `null` gives the setting back to the preset. */
-    set depthBucketsMaxZ(option: number | null | undefined) {
-      families.raster.setOne('depthBucketsMaxZ', option)
+    set depthBinsMaxZ(option: number | null | undefined) {
+      families.raster.setOne('depthBinsMaxZ', option)
     },
     // Each family by rule: read, its settings resolved over the page and the preset, by field —
     // what a session opens with —; written, the page's settings the options name (`ruledSwitches`).

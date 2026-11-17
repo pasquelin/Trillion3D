@@ -175,7 +175,7 @@ export function atOpenVerdict(rule: SettingRule, option: unknown, held: unknown)
   return !decided || sameWritten(resolveSetting(rule, option as never), held) ? undefined : decided
 }
 /** A switch of field `field` and default `value` that reads off while the switch of field `gate` (default on) is off: the way a project-wide
- *  switch (`rayTracingEnable`) turns off every feature that hangs on it, whatever its own value. */
+ *  switch (`rayTracingAllowed`) turns off every feature that hangs on it, whatever its own value. */
 export const gatedFlagSetting = <F extends string, G extends string>(
   field: F,
   value: boolean,

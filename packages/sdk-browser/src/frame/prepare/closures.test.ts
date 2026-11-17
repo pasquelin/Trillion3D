@@ -51,46 +51,46 @@ function runtime(settings: Record<string, unknown>, surfaces: unknown[]) {
 }
 
 test("the project's limit is read once a frame, and a change writes every record again", () => {
-  const { rt, forgotten } = runtime({ closuresPerPixel: 2 }, [surfaceOf(3)])
+  const { rt, forgotten } = runtime({ surfaceLayersPerPixel: 2 }, [surfaceOf(3)])
   followClosureLimit(rt)
   assert.equal(limitOf(rt.vis), 2)
   assert.equal(forgotten.count, 0, 'the first frame has no record to write again')
-  ;(rt.context as unknown as Record<string, unknown>).closuresPerPixel = 3
+  ;(rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 3
   followClosureLimit(rt)
   assert.equal(forgotten.count, 1)
   followClosureLimit(rt)
   assert.equal(forgotten.count, 1, 'the same limit writes nothing again')
-  ;(rt.context as unknown as Record<string, unknown>).closuresPerPixel = 8
+  ;(rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 8
   followClosureLimit(rt)
   assert.equal(limitOf(rt.vis), 8)
   assert.equal(forgotten.count, 2)
   // Another runtime sets its own limit at its frame, the first one's records are not written again for it.
-  const other = runtime({ closuresPerPixel: 5 }, [surfaceOf(3)])
+  const other = runtime({ surfaceLayersPerPixel: 5 }, [surfaceOf(3)])
   followClosureLimit(other.rt)
   assert.equal(limitOf(other.rt.vis), 5)
   followClosureLimit(rt)
   assert.equal(limitOf(rt.vis), 8)
   assert.equal(forgotten.count, 2)
   // No surface with a closure tree: a change of the limit writes nothing again.
-  const plain = runtime({ closuresPerPixel: 2 }, [{ graph: undefined }])
+  const plain = runtime({ surfaceLayersPerPixel: 2 }, [{ graph: undefined }])
   followClosureLimit(plain.rt)
-  ;(plain.rt.context as unknown as Record<string, unknown>).closuresPerPixel = 3
+  ;(plain.rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 3
   followClosureLimit(plain.rt)
   assert.equal(plain.forgotten.count, 0)
 })
 
 test("a view keeps the most closures its surfaces ask, within the project's, or the project's alone", () => {
   const surfaces = [surfaceOf(1), surfaceOf(3), { graph: undefined }]
-  const { rt } = runtime({ closuresPerPixel: 4 }, surfaces)
+  const { rt } = runtime({ surfaceLayersPerPixel: 4 }, surfaces)
   followClosureLimit(rt)
   assert.equal(viewClosureMax(rt), 3)
   // A project that keeps two closures simplifies the sum of three until it fits: its root blended, one closure.
-  ;(rt.context as unknown as Record<string, unknown>).closuresPerPixel = 2
+  ;(rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 2
   followClosureLimit(rt)
   assert.equal(viewClosureMax(rt), 1)
   // Off, the count is not taken from the materials: the project's.
   ;(rt.context as unknown as Record<string, unknown>).closureCountFromMaterial = false
-  ;(rt.context as unknown as Record<string, unknown>).closuresPerPixel = 5
+  ;(rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 5
   followClosureLimit(rt)
   assert.equal(viewClosureMax(rt), 5)
   // No surface of several closures: one closure, nothing held.
@@ -100,7 +100,7 @@ test("a view keeps the most closures its surfaces ask, within the project's, or 
 
 test('a graph whose closure tree changes moves the most at once, the census not having moved', () => {
   const surface = surfaceOf(1)
-  const { rt } = runtime({ closuresPerPixel: 4 }, [surface])
+  const { rt } = runtime({ surfaceLayersPerPixel: 4 }, [surface])
   followClosureLimit(rt)
   assert.equal(viewClosureMax(rt), 1)
   const g = surface.graph
@@ -116,7 +116,7 @@ test('a graph of several closures read while the compiler is absent counts one, 
   // The family the test's own, behind its gate: absent as on a page that has not fetched it yet.
   const served = servedFamily('materialGraph', () => import('../../materials/graph/graphCode.ts'))
   try {
-    const { rt } = runtime({ closuresPerPixel: 4 }, [surfaceOf(3)])
+    const { rt } = runtime({ surfaceLayersPerPixel: 4 }, [surfaceOf(3)])
     followClosureLimit(rt)
     assert.equal(viewClosureMax(rt), 1, 'no program while it is on its way: one closure')
     served.open()
@@ -128,7 +128,7 @@ test('a graph of several closures read while the compiler is absent counts one, 
 })
 
 test("the drawn view's record holds the closure slices its most asks, and is remade alone when that changes", () => {
-  const { rt, gpu, device } = runtime({ closuresPerPixel: 4 }, [surfaceOf(3)])
+  const { rt, gpu, device } = runtime({ surfaceLayersPerPixel: 4 }, [surfaceOf(3)])
   followClosureLimit(rt)
   gpu.surfaces = createSurfaceBuffer(device, 16, 16)
   const single = gpu.surfaces as ReturnType<typeof createSurfaceBuffer>
@@ -141,7 +141,7 @@ test("the drawn view's record holds the closure slices its most asks, and is rem
   assert.equal(gpu.targetBytes, three.allocationBytes - single.allocationBytes)
   followClosureLayers(rt)
   assert.equal(gpu.surfaces, three, 'nothing changes while the most holds')
-  ;(rt.context as unknown as Record<string, unknown>).closuresPerPixel = 1
+  ;(rt.context as unknown as Record<string, unknown>).surfaceLayersPerPixel = 1
   followClosureLimit(rt)
   followClosureLayers(rt)
   assert.equal((gpu.surfaces as typeof three).closures, 1)
@@ -168,8 +168,8 @@ test("the frame's bytes count the closure slices the view's most asks, as the re
 
 test('each runtime compiles its programs for its own limit, read from what a caller receives of it', () => {
   const surface = surfaceOf(3)
-  const small = runtime({ closuresPerPixel: 1 }, [surface]),
-    large = runtime({ closuresPerPixel: 8 }, [surface])
+  const small = runtime({ surfaceLayersPerPixel: 1 }, [surface]),
+    large = runtime({ surfaceLayersPerPixel: 8 }, [surface])
   assert.equal(limitOf(small.rt.vis), 4, 'the setting default before the first frame')
   followClosureLimit(small.rt)
   followClosureLimit(large.rt)
@@ -185,14 +185,14 @@ test('each runtime compiles its programs for its own limit, read from what a cal
 })
 
 test('the readers evaluate several closures only where the drawn view holds more than one', () => {
-  const one = runtime({ closuresPerPixel: 4 }, [surfaceOf(1), { graph: undefined }])
+  const one = runtime({ surfaceLayersPerPixel: 4 }, [surfaceOf(1), { graph: undefined }])
   followClosureLimit(one.rt)
   assert.equal(supportsMultipleClosures(one.rt), false)
-  const several = runtime({ closuresPerPixel: 4 }, [surfaceOf(3)])
+  const several = runtime({ surfaceLayersPerPixel: 4 }, [surfaceOf(3)])
   followClosureLimit(several.rt)
   assert.equal(supportsMultipleClosures(several.rt), true)
   // The project held to one closure: no view holds more, whatever the materials ask.
-  const held = runtime({ closuresPerPixel: 1 }, [surfaceOf(3)])
+  const held = runtime({ surfaceLayersPerPixel: 1 }, [surfaceOf(3)])
   followClosureLimit(held.rt)
   assert.equal(supportsMultipleClosures(held.rt), false)
 })

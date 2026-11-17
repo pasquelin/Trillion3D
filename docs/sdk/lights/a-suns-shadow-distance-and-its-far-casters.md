@@ -6,7 +6,7 @@ metres, `400` by default, `true` the same, `false` or `0` none; scaled by the vi
 cascade begins; it does not leave a caster out of the shadow maps (every caster is cluster geometry
 and the maps take it at any distance). No field shadow replaces it on the view. A classic
 shadow (`shadowVirtualEnable` off) draws its cascades from these settings: `shadowCascades` of them
-(at most the view's `shadowCsmMaxCascades`) out to the distance, each `shadowCascadeExponent` times
+(at most the view's `shadowCascadeLimit`) out to the distance, each `shadowCascadeExponent` times
 the one before, fading into the next over `shadowCascadeTransition` of its length.
 
 `farShadowCulling` decides whether the sun has a near edge and the distance-field cascade after it.

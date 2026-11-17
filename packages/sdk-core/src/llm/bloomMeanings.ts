@@ -12,10 +12,10 @@ export const BLOOM_MEANINGS: Readonly<Record<BloomField, string>> = /* @__PURE__
   bloomQuality: `The quality of the bloom, which fixes how many of the six Gaussian levels draw, the widest first: off draws no bloom of either method, lowest and low the three widest, medium four, high five, highest all six, the default. ${written('bloomQuality')}`,
   bloomCross:
     'A bright centre given to the Gaussian blur, from 0 (the plain blur, the default) to 1 and over (each pass keeps its centre texel and blurs nothing): above 0 both passes, a cross of light with arms along both axes; below 0 only the vertical pass, by the absolute value, a streak along the horizontal.',
-  bloomScreenPercentage: `The resolution the convolution bloom runs at, in percent of the image's width, used from 10 to 100 (a value outside is clamped to it, the top also to what the device holds), 50 by default: lower is much cheaper and softer, 100 the cinematic setting. ${written('bloomScreenPercentage')}`,
-  bloomApplyLocalExposure:
+  bloomResolutionShare: `The resolution the convolution bloom runs at, in percent of the image's width, used from 10 to 100 (a value outside is clamped to it, the top also to what the device holds), 50 by default: lower is much cheaper and softer, 100 the cinematic setting. ${written('bloomResolutionShare')}`,
+  bloomFollowsLocalExposure:
     'Whether the local exposure is applied to the image the bloom reads, so that what glows is what the image will show; on by default.',
-  bloomCacheKernel:
+  bloomKeptKernel:
     "Whether the convolution bloom keeps the transform of its kernel while the kernel, its size and the image's size hold, on by default; off, it is made again at every image.",
 }))()
 

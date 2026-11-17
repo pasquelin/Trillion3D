@@ -218,11 +218,13 @@ test('the words written by the upload make a placement that wears an offset or a
   assert.deepEqual(moving(), [true, true, false], 'an offset and a displacement arrive moving')
   assert.ok((held()[0] & MOBILITY_MOVING) !== 0)
   // The option on: the primitives that wear one are cached, they arrive still.
-  ;(rt.context as { shadowCacheWpoPrimitives?: boolean }).shadowCacheWpoPrimitives = true
+  ;(rt.context as { shadowCacheMovedVertexPrimitives?: boolean }).shadowCacheMovedVertexPrimitives =
+    true
   upload()
   assert.deepEqual(moving(), [false, false, false], 'every placement arrived anew')
   assert.equal(held()[0] & MOBILITY_MOVING, 0)
-  ;(rt.context as { shadowCacheWpoPrimitives?: boolean }).shadowCacheWpoPrimitives = false
+  ;(rt.context as { shadowCacheMovedVertexPrimitives?: boolean }).shadowCacheMovedVertexPrimitives =
+    false
   upload()
   assert.deepEqual(moving(), [true, true, false])
 })

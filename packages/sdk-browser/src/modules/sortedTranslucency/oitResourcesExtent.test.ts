@@ -166,7 +166,7 @@ test('a set granted aside is not swapped in while the buffers of its extent are 
     gpu.targetGrant = aside
     const rt = {
       gpu,
-      context: { oitSortedPixels: true },
+      context: { sortedTranslucentPixels: true },
       vis: { blendPipelines: { oit: {} } },
       ...s.host,
     } as unknown as WebgpuPagesRuntime
@@ -195,7 +195,7 @@ test('targets of a larger extent are asked aside only where the room holds the s
       views: { active: view, main: view },
       capture: { capturing: false },
       vis: { visView: {}, blendPipelines: { oit: {} } },
-      context: { oitSortedPixels: true },
+      context: { sortedTranslucentPixels: true },
       blendState: { filtersDisplay: true, blendGpu: [{}] },
     } as unknown as WebgpuPagesRuntime
     const asked = {

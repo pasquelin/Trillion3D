@@ -38,7 +38,7 @@ export const passSlot: PassSlotCode = {
     if (image && hdrView && depthView) image.draw(hdrView, depthView)
   },
   /** The lighting is set up all the same, and drawn first only where the tracer draws beside it
-   *  (the wiper, `pathTracingWiperMode`). */
+   *  (the wiper, `pathTracingSweepMode`). */
   replacesLighting(rt) {
     const image = prepared.get(viewKey(rt.gpu))
     return !!image && !image.wiper

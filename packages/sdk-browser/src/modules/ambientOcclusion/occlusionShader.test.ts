@@ -12,7 +12,7 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
 test('a flat wall, a box’s face and the open sky are unoccluded; a concave corner is, near its crease', () => {
   const searchOf = (geometry: object, quality = 30) => {
     const scene = createScene(geometry)
-    const settings = settingsOf({ ambientOcclusionLevels: 1, ambientOcclusionQuality: quality })
+    const settings = settingsOf({ ambientOcclusionPassCount: 1, ambientOcclusionQuality: quality })
     const { aoSearch } = shaderRun<{ aoSearch: (p: number[]) => { value: number } }>(
       aoOcclusionShader(aoShapeOf('final', settings.shaderQuality, false)),
       ['aoSearch'],
@@ -69,7 +69,7 @@ test('the occlusion’s passes are the search written apart, through each qualit
   ]) {
     const chain = runChain(geometry, {
       ambientOcclusionQuality: quality,
-      ambientOcclusionLevels: levels,
+      ambientOcclusionPassCount: levels,
     })
     assert.equal(chain.passes.length, [1, 3, 5][levels - 1])
     assert.ok(chain.worst < 2e-6, `quality ${quality}, ${levels} levels: ${chain.worst}`)
@@ -86,28 +86,28 @@ test('the occlusion’s passes are the search written apart, through each qualit
   })
   assert.ok(tuned.worst < 2e-6, `tuned: ${tuned.worst}`)
   // The coarse levels do blend in: the same view at one resolution differs from three.
-  const one = runChain(geometry, { ambientOcclusionQuality: 80, ambientOcclusionLevels: 1 })
-  const three = runChain(geometry, { ambientOcclusionQuality: 80, ambientOcclusionLevels: 3 })
+  const one = runChain(geometry, { ambientOcclusionQuality: 80, ambientOcclusionPassCount: 1 })
+  const three = runChain(geometry, { ambientOcclusionQuality: 80, ambientOcclusionPassCount: 3 })
   assert.notDeepEqual(one.wgsl, three.wgsl)
 })
 
 test('the compute pass makes one resolution from the depth’s normals and smooths it, as the same pass written apart', () => {
   const geometry = { floor: 1.5, wall: 6, box: 3.5 }
   const kinds = (chain: ReturnType<typeof runChain>) => chain.passes.map((pass) => pass.kind)
-  const smoothed = runChain(geometry, { ambientOcclusionCompute: 1 })
+  const smoothed = runChain(geometry, { ambientOcclusionAsCompute: 1 })
   const plain = runChain(geometry, {
-    ambientOcclusionCompute: 3,
-    ambientOcclusionComputeSmooth: false,
+    ambientOcclusionAsCompute: 3,
+    ambientOcclusionAsComputeSoftening: false,
     ambientOcclusionQuality: 90,
-    ambientOcclusionLevels: 3,
+    ambientOcclusionPassCount: 3,
   })
   // One resolution whatever the quality and the levels ask, and the smoothing a pass of its own, unless the setting leaves it out.
   assert.deepEqual([kinds(smoothed), kinds(plain)], [['final', 'smooth'], ['final']])
   assert.ok(smoothed.worst < 2e-6 && plain.worst < 2e-6, `${smoothed.worst} ${plain.worst}`)
   // The smoothing is a box of the result: it moves what the unsmoothed pass leaves.
   const bare = runChain(geometry, {
-    ambientOcclusionCompute: 1,
-    ambientOcclusionComputeSmooth: false,
+    ambientOcclusionAsCompute: 1,
+    ambientOcclusionAsComputeSoftening: false,
   })
   const moved = smoothed.wgsl.flat().filter((v, i) => Math.abs(v - bare.wgsl.flat()[i]) > 1e-3)
   assert.ok(moved.length > 20, `${moved.length} texels moved`)
@@ -117,7 +117,7 @@ test('a pixel past the fade’s end leaves the occlusion at one, and the intensi
   const geometry = { floor: 1.5, wall: 6 }
   // Fade out from 2.5 m to 3 m: the wall, 6 m away, takes none; the floor near the eye still does.
   const faded = runChain(geometry, {
-    ambientOcclusionLevels: 1,
+    ambientOcclusionPassCount: 1,
     ambientOcclusionFadeDistance: 3,
     ambientOcclusionFadeRadius: 0.5,
   })
@@ -127,8 +127,8 @@ test('a pixel past the fade’s end leaves the occlusion at one, and the intensi
     wall.every((v) => v === 1),
     'the wall past the fade',
   )
-  const half = runChain(geometry, { ambientOcclusionLevels: 1, ambientOcclusionIntensity: 0.25 })
-  const full = runChain(geometry, { ambientOcclusionLevels: 1, ambientOcclusionIntensity: 1 })
+  const half = runChain(geometry, { ambientOcclusionPassCount: 1, ambientOcclusionIntensity: 0.25 })
+  const full = runChain(geometry, { ambientOcclusionPassCount: 1, ambientOcclusionIntensity: 1 })
   const crease = (chain: typeof half) => minOf(chain.wgsl.flat())
   // 1 - (1 - raised) · intensity: a quarter of the darkening is a quarter of the whole's.
   assert.ok(Math.abs(1 - crease(half) - (1 - crease(full)) / 4) < 1e-6)
@@ -136,7 +136,7 @@ test('a pixel past the fade’s end leaves the occlusion at one, and the intensi
 
 test('a pixel blends with its two neighbours of the quad by how alike their normals are, as the fine derivatives read them', () => {
   const scene = createScene({ floor: 1.5, wall: 6 })
-  const settings = settingsOf({ ambientOcclusionLevels: 1, ambientOcclusionQuality: 30 })
+  const settings = settingsOf({ ambientOcclusionPassCount: 1, ambientOcclusionQuality: 30 })
   const text = aoOcclusionShader(aoShapeOf('final', settings.shaderQuality, false))
   const { aoSearch } = shaderRun<{ aoSearch: (p: number[]) => AoSample }>(
     text,

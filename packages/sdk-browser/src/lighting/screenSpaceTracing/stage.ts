@@ -147,7 +147,7 @@ export function screenReflectionsAsked(
   return (
     ready &&
     resolveScreenSpaceMethod(
-      values.reflectionMethod,
+      values.reflectionTraceKind,
       sceneTraces,
       screenReflectionsOn(values, reflection.lit.held.valid),
       true,
@@ -164,7 +164,7 @@ export function heldFor(
   height: number,
   plan: ReturnType<typeof screenReflectionPlan>,
 ) {
-  const ratio = values.diffuseIndirectHalfRes ? 2 : 1
+  const ratio = values.diffuseBounceHalfResolution ? 2 : 1
   let state = held.get(viewKey(rt.gpu))
   if (
     !state ||

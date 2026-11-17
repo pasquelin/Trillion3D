@@ -29,7 +29,7 @@ export function disposeLightGridDebug(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * THE LIGHT GRID VIEW (`lightGridDebug`, `lightGridDebugMaxThreshold`, `lightGridDebugSlice`) over the display image, from the grid this image listed (`lighting/tiles/`): nothing is drawn
+ * THE LIGHT GRID VIEW (`lightGridHeatmap`, `lightGridHeatmapMax`, `lightGridHeatmapSlice`) over the display image, from the grid this image listed (`lighting/tiles/`): nothing is drawn
  * while the view is off, no light lists were built, or the pass compiles.
  */
 export function encodeLightGridDebug(
@@ -59,14 +59,14 @@ export function encodeLightGridDebug(
   const pipeline = screenPassReady(device, state.pipeline, rt.run.gate)
   if (!pipeline) return
   const [width, height] = gpu.displaySize
-  const slice = readHizSetting(rt, 'lightGridDebugSlice')
+  const slice = readHizSetting(rt, 'lightGridHeatmapSlice')
   state.words.set([
     width,
     height,
     tiles.tilesX,
     tiles.tilesY,
     mode,
-    readHizSetting(rt, 'lightGridDebugMaxThreshold'),
+    readHizSetting(rt, 'lightGridHeatmapMax'),
     slice >>> 0,
     lights.lightsActive,
   ])

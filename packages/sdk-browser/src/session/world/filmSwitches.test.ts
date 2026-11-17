@@ -88,7 +88,7 @@ test('the colour grading is its defaults: the film curve’s own numbers, no bal
   const graded = new Set(grade.map(([field]) => field))
   const others = Object.fromEntries(Object.entries(values).filter(([field]) => !graded.has(field)))
   assert.deepEqual(others, {
-    ...{ tonemappingMethod: 'filmic', acesSceneColorMultiplier: 1.5 },
+    ...{ tonemappingMethod: 'filmic', acesSceneColourGain: 1.5 },
     ...{ acesVersion: 2, acesGamutCompression: 0 },
     ...{
       filmSlope: 0.88,
@@ -101,7 +101,7 @@ test('the colour grading is its defaults: the film curve’s own numbers, no bal
     ...{ whiteTemperature: 6500, whiteTint: 0, colorCorrectionShadowsMax: 0.09 },
     ...{ colorCorrectionHighlightsMin: 0.5, colorCorrectionHighlightsMax: 1 },
     ...{ colorMin: 0, colorMid: 0.5, colorMax: 1, applyColorGrading: true, displayGamma: 2.2 },
-    ...{ tonemapperGamma: 0, sdrInverseEotf: 'default', lutSize: 32, lutShaper: 'log' },
+    ...{ tonemapperGamma: 0, sdrInverseEotf: 'default', lutSize: 32, colourTableShaper: 'log' },
   })
   // A limit only where a value would divide by zero: a slope of 0 does; a temperature of 0, a
   // negative slope, a table of any size and a negative multiplier of the method's light do not.
@@ -109,7 +109,7 @@ test('the colour grading is its defaults: the film curve’s own numbers, no bal
   const acesBad = [{ acesVersion: 3 }, { acesVersion: 0 }, { acesVersion: 1.5 }]
   for (const options of [
     ...[...bad, ...acesBad, { acesGamutCompression: 1.5 }, { acesGamutCompression: -0.1 }],
-    ...[{ filmSlope: 0 }, { acesSceneColorMultiplier: -1 }],
+    ...[{ filmSlope: 0 }, { acesSceneColourGain: -1 }],
   ])
     assert.throws(() => resolveSettings(COLOR_GRADING_RULES, options))
   const open = [{ whiteTemperature: 0 }, { filmSlope: -0.5 }, { lutSize: 1024 }]

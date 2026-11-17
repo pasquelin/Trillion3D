@@ -25,7 +25,7 @@ test('a first sample clears, traces and displays; the denoiser waits for the las
 })
 
 test('the last sample denoises: the spatial stage, then the temporal one when a denoised image is held', () => {
-  const last = { pathTracingSamplesPerPixel: 4, pathTracingTemporalDenoiser: true }
+  const last = { pathTracingPixelSamples: 4, pathTracingHistoryDenoise: true }
   assert.deepEqual(plan(last, 3).stages, [
     'clear',
     'trace',
@@ -41,27 +41,24 @@ test('the last sample denoises: the spatial stage, then the temporal one when a 
 })
 
 test('camera-space normals are converted before the spatial stage', () => {
-  const stages = plan(
-    { pathTracingSamplesPerPixel: 4, pathTracingDenoiserNormalSpace: 1 },
-    3,
-  ).stages
+  const stages = plan({ pathTracingPixelSamples: 4, pathTracingDenoiseNormalFrame: 1 }, 3).stages
   assert.ok(stages.indexOf('normalSpace') < stages.indexOf('spatialDenoiser'))
 })
 
 test('once the samples are gathered nothing is traced, and the denoiser runs when it is turned on', () => {
-  const done = { pathTracingSamplesPerPixel: 4 }
+  const done = { pathTracingPixelSamples: 4 }
   assert.deepEqual(plan(done, 4, 1).stages, ['denoiserPrepass', 'display'])
   assert.deepEqual(plan(done, 4, 0).stages, ['denoiserPrepass', 'spatialDenoiser', 'display'])
-  assert.deepEqual(plan({ ...done, pathTracingDenoiser: false }, 4, 1).stages, ['display'])
+  assert.deepEqual(plan({ ...done, pathTracingDenoiseKind: false }, 4, 1).stages, ['display'])
 })
 
 test('the online mode denoises every image', () => {
-  assert.equal(plan({ pathTracingTemporalDenoiserMode: 2 }, 0).denoise, true)
+  assert.equal(plan({ pathTracingHistoryDenoiseMode: 2 }, 0).denoise, true)
 })
 
 test('adaptive sampling needs the experimental modes; its mask comes from the second sample, its mips after the trace', () => {
-  assert.equal(plan({ pathTracingAdaptiveSampling: true }).adaptive, false)
-  const on = { pathTracingAdaptiveSampling: true, pathTracingExperimental: true }
+  assert.equal(plan({ pathTracingNoiseDrivenSampling: true }).adaptive, false)
+  const on = { pathTracingNoiseDrivenSampling: true, pathTracingUnstableFeatures: true }
   assert.deepEqual(plan(on, 0).stages.slice(0, 3), ['clear', 'trace', 'adaptiveErrorMips'])
   assert.deepEqual(plan(on, 1).stages.slice(0, 4), [
     'clear',

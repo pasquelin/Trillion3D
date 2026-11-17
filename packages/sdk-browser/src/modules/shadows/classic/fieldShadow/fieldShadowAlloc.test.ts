@@ -40,7 +40,7 @@ test('a classic image’s cascade run allocates nothing', () => {
   } as unknown as PagedShadowFrame
   const shadows = {
     ...PAGED_SHADOW_DEFAULT_SHADOWS,
-    distanceFieldShadowing: true,
+    fieldShadowing: true,
     fieldShadowQuality: 1,
   }
   const objects = { generation: 3, revision: 1 }

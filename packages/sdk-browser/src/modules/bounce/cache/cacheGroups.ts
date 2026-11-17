@@ -345,7 +345,7 @@ export function writeCacheParams(
   putVec4(
     floats,
     P.traced,
-    settings.values.hardwareRayTracingPullbackBias,
+    settings.values.hardwareTraceBackoffBias,
     rays?.depthBias ?? 0,
     rays?.minHitDistance ?? 0,
   )

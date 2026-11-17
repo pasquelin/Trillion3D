@@ -11,14 +11,14 @@ no map, page or projection that frame:
    at least 1 cm) times texels per pixel (`shadowTexelsPerPixelPoint` 1.27324,
    `shadowTexelsPerPixelSpot` 2.54648, `shadowTexelsPerPixelRect` 1.27324), bounded by its scale and
    `shadowMaxResolution` (2048, less a spot's 4-texel border each side; a smaller cap leaves a spot
-   no shadow). Whole above `shadowFadeResolution` (64), gone at or below
-   `shadowMinResolution` (32), fading by `shadowFadeExponent` (0.25) between; a fade of 1/256 or
+   no shadow). Whole above `shadowFadeStartSize` (64), gone at or below
+   `shadowMinResolution` (32), fading by `shadowFadeCurve` (0.25) between; a fade of 1/256 or
    less takes no shadow. `shadowFadeUsesResolutionScale` (`true`): fade reads the scaled resolution.
 
 Quality levels set `shadowMaxResolution` (512, 1024, 1024, 2048).
 
 ```js
-const world = createWorld('viewer', { shadowMinResolution: 16, shadowFadeResolution: 32 }) // keep small far lamps longer
+const world = createWorld('viewer', { shadowMinResolution: 16, shadowFadeStartSize: 32 }) // keep small far lamps longer
 world.shadows = { shadowPointLightCubemaps: false } // point and rectangle lights take no shadow; spots keep theirs
 world.shadows = { shadowPointLightCubemaps: null } // back to the default
 ```

@@ -155,7 +155,7 @@ export const RAY_TRACING_FLAG_ATTRIBUTES = 128
 export const RAY_TRACING_FLAG_MASK_SET_SHIFT = 8
 export const RAY_TRACING_FLAG_MASK_SET = 7 << RAY_TRACING_FLAG_MASK_SET_SHIFT
 /** The bit of a record's flags that says the primitive's material is a sky material (`VisMaterial.sky`): it is left out of the rays that go through the scene's
- *  triangles unless the project includes the sky (`rayTracingExcludeSky`, on by default) or the ray is a path tracer's camera ray (`ST_MEET_SKY`); the other rays of the path tracer (`ST_PATH_RAY`) never meet it. Above the mask set's bits. */
+ *  triangles unless the project includes the sky (`atlasTraceSkipSky`, on by default) or the ray is a path tracer's camera ray (`ST_MEET_SKY`); the other rays of the path tracer (`ST_PATH_RAY`) never meet it. Above the mask set's bits. */
 export const RAY_TRACING_FLAG_SKY = 2048
 /** The compiled mesh and primitive number the world's records name: none. */
 export const RAY_TRACING_NO_PRIMITIVE = 0xffffffff

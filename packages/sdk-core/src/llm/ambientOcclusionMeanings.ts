@@ -17,7 +17,7 @@ export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, 
       "The master switch of the screen-space ambient occlusion: the contact shadow a crease, a corner or the foot of a wall casts on the light that comes from all round, found in the depth the image drew. It darkens a surface's emission and the sky light's diffuse, never a declared light, and only where the bounce (the global illumination) is off: with it on, the view probes carry their own near occlusion. false draws none.",
     ambientOcclusionIntensity:
       'How much of the occlusion shows, from 0 (none: off) to 1 (all of it).',
-    ambientOcclusionStaticFraction:
+    ambientOcclusionStaticShare:
       "The share of what the base pass left in the picture — a surface's emission — that the occlusion darkens, from 0 to 1.",
     ambientOcclusionRadius:
       'How far from a point, in metres, a surface may be and occlude it. By default it is the radius at 4 m from the eye and grows with the distance, so that its share of the image holds; with ambientOcclusionRadiusInWorldSpace it is the radius in the world at any distance.',
@@ -31,24 +31,24 @@ export const AMBIENT_OCCLUSION_MEANINGS: Readonly<Record<AmbientOcclusionField, 
       'The exponent the occlusion is raised to: more makes the occluded corners darker and the rest lighter.',
     ambientOcclusionBias:
       'How far a point is lifted off its surface along its normal before the search, in thousandths of its depth: more avoids self-occlusion on slopes and shows less of a crease.',
-    ambientOcclusionQuality: `The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionMaxQuality, 100 at most, holds a higher value down): it picks how many resolutions the disc search runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the horizon search's directions. The ceiling ambientOcclusionMaxQuality holds it down, ambientOcclusionLevels sets the resolutions itself.`,
+    ambientOcclusionQuality: `The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionQualityCap, 100 at most, holds a higher value down): it picks how many resolutions the disc search runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the horizon search's directions. The ceiling ambientOcclusionQualityCap holds it down, ambientOcclusionPassCount sets the resolutions itself.`,
     ambientOcclusionMipBlend:
       'How much of the coarser resolution is blended into the finer one, from 0.1 to 1 (a value above 1 is used as written and extrapolates past the coarser result).',
     ambientOcclusionMipScale:
       'How the radius grows over each coarser resolution, a factor of at least 0.5; larger spreads the occlusion wider at the coarser levels.',
     ambientOcclusionMipThreshold:
       "The depth step, per centimetre and over the resolution, under which the neighbours that the coarser levels' setup halves count as one surface.",
-    ambientOcclusionLevels: `The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality. The quality levels write ${written('ambientOcclusionLevels')}.`,
-    ambientOcclusionMaxQuality: `A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the quality its absolute value names. The quality levels write ${written('ambientOcclusionMaxQuality')}.`,
-    ambientOcclusionMipLevelFactor: `How fast the samples of the search climb the depth pyramid's coarser levels along the search; 0 reads the finest level only, and 1 or less never leaves it. The quality levels write ${written('ambientOcclusionMipLevelFactor')}.`,
-    ambientOcclusionRadiusScale: `A scale on the radius, from 0.1 to 15. The quality levels write ${written('ambientOcclusionRadiusScale')}.`,
+    ambientOcclusionPassCount: `The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality. The quality levels write ${written('ambientOcclusionPassCount')}.`,
+    ambientOcclusionQualityCap: `A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the quality its absolute value names. The quality levels write ${written('ambientOcclusionQualityCap')}.`,
+    ambientOcclusionCoarseLevelBias: `How fast the samples of the search climb the depth pyramid's coarser levels along the search; 0 reads the finest level only, and 1 or less never leaves it. The quality levels write ${written('ambientOcclusionCoarseLevelBias')}.`,
+    ambientOcclusionRadiusFactor: `A scale on the radius, from 0.1 to 15. The quality levels write ${written('ambientOcclusionRadiusFactor')}.`,
     ambientOcclusionWithViewProbes:
       "Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes and the view probes), occluding their light: it applies only when the view probes' own near occlusion (viewProbeNearOcclusion) is off; false by default, the probes' occlusion alone is used.",
-    ambientOcclusionCompute:
+    ambientOcclusionAsCompute:
       "How the disc search is made, from 0 to 3: 0 the pixel passes of the quality's resolutions (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the normals the depth gives rather than the surfaces' own and blurs nothing among a quad of pixels. 2 and 3 name an asynchronous queue that a browser device does not have: all three make the same pass. The horizon method reads none of it.",
-    ambientOcclusionComputeSmooth:
-      'Whether the compute pass is smoothed, a box of four taps two texels apart, in an image that does not accumulate in time (the noise it leaves would show); true by default. It applies only where ambientOcclusionCompute is 1 or more.',
-    ambientOcclusionMethod:
+    ambientOcclusionAsComputeSoftening:
+      'Whether the compute pass is smoothed, a box of four taps two texels apart, in an image that does not accumulate in time (the noise it leaves would show); true by default. It applies only where ambientOcclusionAsCompute is 1 or more.',
+    ambientOcclusionAlgorithm:
       "The method that finds the occlusion: 'disc' (the default) samples a disc round each pixel at one to three resolutions and counts what rises above the surface; 'horizon' searches, along a few directions in the image, the highest horizon each side of the pixel, integrates the sky that is left against the normal, and filters the result in space and in time. The horizon method has its own settings, ambientOcclusionHorizon…, and its own radius.",
     ambientOcclusionHorizonNormals:
       "Whether the horizon method reads the surfaces' own normals rather than the normals the depth gives; false by default.",

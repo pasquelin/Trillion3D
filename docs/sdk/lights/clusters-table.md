@@ -83,7 +83,7 @@ listed by tile across each sun. These settings act on that list and the cascade'
 
 | View option | Default | Meaning |
 | - | - | - |
-| `distanceFieldShadowing` | `true` | master switch: a sun may have a field shadow cascade; off, none |
+| `fieldShadowing` | `true` | master switch: a sun may have a field shadow cascade; off, none |
 | `fieldShadowQuality` | `3` (0 to 3) | steps of a ray: 0 none, 1 twenty, 2 thirty-two, 3 sixty-four |
 | `fieldShadowTileSize` | `2` m | side of the tiles across the light the meshes are listed in |
 | `fieldShadowTwoSidedBias` | `1` | factor on the distance a two-sided mesh's surface is expanded by |

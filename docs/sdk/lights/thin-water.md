@@ -49,7 +49,7 @@ by material (`reflectionHardwareRayTracingBucketMaterials`, on) and lit in place
 - direct lighting off, no sky light: surface atlas light as is; off with sky light: sky light terms
   only.
 
-`hardwareRayTracingLightingMode: 'hitShading'` (or `'hitShadingForReflections'`) lights every
+`hardwareTraceShadingMode: 'hitShading'` (or `'hitShadingForReflections'`) lights every
 reflection hit so; `'hitShading'` alone also lights hits of view-probe rays
 (`viewProbeHardwareRayTracing`) and probe-cache rays (other modes keep surface atlas light).
 `hardwareRayTracingHitShadingAllowed` (on) forbids it all;
@@ -65,24 +65,24 @@ const world = await createWorld({
     hardwareRayTracingHitShadingShadowMode: 'hard',
   },
 })
-world.reflections = { hardwareRayTracingLightingMode: 'hitShading' } // every hit lit where it stands, from the next frame
+world.reflections = { hardwareTraceShadingMode: 'hitShading' } // every hit lit where it stands, from the next frame
 ```
 
 Hits find lights through a grid. The box holding local lights' reach (points, spots,
-rectangles) is cut into `rayTracingLightGridResolution` (256, 1 to 2048) cells a side per axis; a
+rectangles) is cut into `hitLightCellCount` (256, 1 to 2048) cells a side per axis; a
 cell keeps lights whose reach overlaps it (spot by cone, facing away not at all) up to
-`rayTracingLightGridMaxCount` (128, 1 to 65536; at most the local light count); a hit loops over the
-suns and its cell's lights. `rayTracingLightGridAxis` (-1) picks per cell the axis keeping fewest
+`hitLightCellMaxLights` (128, 1 to 65536; at most the local light count); a hit loops over the
+suns and its cell's lights. `hitLightCellAxis` (-1) picks per cell the axis keeping fewest
 lights; 0, 1, 2 forces it. A cell overlapped by more lights than it keeps is marked overflowing and
 a hit there loops over every light (reference loses the rest; declared fix); raise
-`rayTracingLightGridMaxCount` for dense overlap. Rebuilt only when lights change; past device or
+`hitLightCellMaxLights` for dense overlap. Rebuilt only when lights change; past device or
 memory budget, every light is looped. No culling by rectangle barn doors.
 
 ```js
-world.reflections = { rayTracingLightGridResolution: 128, rayTracingLightGridMaxCount: 256 } // a coarser grid keeping more lights a cell
+world.reflections = { hitLightCellCount: 128, hitLightCellMaxLights: 256 } // a coarser grid keeping more lights a cell
 ```
 
-With `hardwareRayTracingLightingMode: 'hitShading'` view-probe rays
+With `hardwareTraceShadingMode: 'hitShading'` view-probe rays
 (`viewProbeHardwareRayTracing`, scene triangles traced) light hits the same way: triangle hits
 marked with a material key, sorted by material (`reflectionHardwareRayTracingBucketMaterials`), lit
 where they stand (material, lights, shadow rays; sun shadow ray to `viewProbeMaxTraceDistance`)
@@ -94,7 +94,7 @@ copy, 64 path radiance). If radiance exceeds one storage binding the mode is ref
 line; with no memory budget left, probes keep surface atlas light for the image, mode unchanged.
 
 ```js
-world.reflections = { hardwareRayTracingLightingMode: 'hitShading' } // reflections and view probes alike
+world.reflections = { hardwareTraceShadingMode: 'hitShading' } // reflections and view probes alike
 ```
 
 Probe-cache rays light hits the same way (`viewProbeCacheHardwareRayTracing`, scene
@@ -109,7 +109,7 @@ surface ends the ray unlit. Cache rays: one bounce, no refraction, no cube captu
 storage binding; a large update takes more slices. Held maps are retraced on toggle.
 
 ```js
-world.reflections = { hardwareRayTracingLightingMode: 'hitShading' } // the view probes' rays and the probe cache's, lit where they hit
+world.reflections = { hardwareTraceShadingMode: 'hitShading' } // the view probes' rays and the probe cache's, lit where they hit
 world.indirectLight = { viewProbeCacheHardwareRayTracing: true } // the cache casts through the scene's triangles (its default)
 ```
 
@@ -152,29 +152,29 @@ Options (`packages/sdk-core/src/contracts/tracedTranslucencyOptions.ts`), refere
 rays through scene triangles: a primary path from the eye through up to
 `translucencyMaxPrimaryHitEvents` (4) surfaces, off each a secondary path of up to
 `translucencyMaxSecondaryHitEvents` (2) more, ended when throughput falls under
-`rayTracedTranslucencyPathThroughputThreshold` (0.001). Further options:
+`tracedTranslucencyThroughputCutoff` (0.001). Further options:
 
-- `translucencyRefraction` bends rays through surfaces of index of refraction above 1 (rays one a
+- `translucentRefractionTrace` bends rays through surfaces of index of refraction above 1 (rays one a
   pixel);
-- `rayTracedTranslucencyForceOpaque` (false): rays pass holes of a masked material (`alphaTest`
+- `tracedTranslucencyAsOpaque` (false): rays pass holes of a masked material (`alphaTest`
   surface, cut where opacity times base-map alpha is under threshold); set, holes are filled;
-- `rayTracedTranslucencySampleTranslucentReflectionInReflections` (true),
-  `rayTracedTranslucencyDownsampleFactor` (1), `rayTracedTranslucencyMaxRayIntensity` (1000, display
+- `tracedTranslucencyNestedReflections` (true),
+  `tracedTranslucencyDownsample` (1), `tracedTranslucencyRayClamp` (1000, display
   white units).
 
 ```js
 const world = await createWorld({
   reflections: {
     translucencyType: 'rayTraced',
-    translucencyRefraction: true,
+    translucentRefractionTrace: true,
     translucencyMaxPrimaryHitEvents: 6,
   },
 })
-world.reflections = { rayTracedTranslucencyMaxRayIntensity: 200 } // changed from the next frame
+world.reflections = { tracedTranslucencyRayClamp: 200 } // changed from the next frame
 ```
 
 Runs where the scene is traced through triangles and the image has a transparent front layer. One
-ray per layer-covered pixel (one per `rayTracedTranslucencyDownsampleFactor` block a side) goes from
+ray per layer-covered pixel (one per `tracedTranslucencyDownsample` block a side) goes from
 the eye to just short of opaque depth; radiance, throughput and background are accumulated over
 images (reflections' history length and clamp); the lit image is multiplied by throughput with
 radiance laid over. Raster draws of transparents are left out (particles still drawn); until kernels

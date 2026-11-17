@@ -95,7 +95,7 @@ const FAMILY_FIELDS = {
   ],
   ambientOcclusion: [
     'ambientOcclusionIntensity',
-    'ambientOcclusionStaticFraction',
+    'ambientOcclusionStaticShare',
     'ambientOcclusionRadius',
     'ambientOcclusionRadiusInWorldSpace',
     'ambientOcclusionFadeDistance',

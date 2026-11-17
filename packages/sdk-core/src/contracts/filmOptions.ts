@@ -58,7 +58,7 @@ export const SHARPEN_MOST = 10
  *   from which a pixel starts to be bright and from which it is wholly so;
  * - `filmGrainScaleX` and `filmGrainScaleY` (1 each): the size of a grain along each axis; 1 is a
  *   texel of a pixel on an image 1920 wide, and the grain grows with the image;
- * - `filmGrainSequenceLength` (97): the images after which the grain's pattern repeats, a whole
+ * - `filmGrainLoopLength` (97): the images after which the grain's pattern repeats, a whole
  *   number from 1.
  *
  * The colour fringe moves the red and the green of a pixel toward the centre of the image, by
@@ -107,7 +107,7 @@ export const SHARPEN_MOST = 10
  *   with `propagateAlpha` on (`alphaHoldoutOf`); a translucent layer then adds the share of the
  *   background it holds out, and the translucent layers are drawn once more to accumulate it
  *   (`packages/sdk-browser/src/blend/holdout.ts`);
- * - `translucencyHoldoutLocation` (`'beforeDepthOfField'`): where the accumulated alpha is laid
+ * - `translucentHoldoutStage` (`'beforeDepthOfField'`): where the accumulated alpha is laid
  *   over the image, before the depth of field or after it.
  * What is held out is the scene's: a surface of blending `'alphaHoldout'`, and the `holdout` of the
  * sky (`SceneAtmosphere.holdout`), of the clouds and of the height fog (`SceneHeightFog.holdout`),
@@ -148,7 +148,7 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
     /** The number of images after which the film grain's pattern repeats (default 97, preferably a
      *  prime number); a whole number from 1. Takes a whole number of at least 1. @defaultValue
      *  97 */
-    filmGrainSequenceLength: count('filmGrainSequenceLength', 97, 1),
+    filmGrainLoopLength: count('filmGrainLoopLength', 97, 1),
     /** The colour fringe's intensity, in percent of the distance to the centre, 0 by default: none.
      *  Takes a finite number of at least 0. @defaultValue 0 */
     chromaticAberration: nonNegative('chromaticAberration', 0),
@@ -221,8 +221,8 @@ export const FILM_RULES = /* @__PURE__ */ (() =>
     /** Where the accumulated holdout is laid over the image's alpha: 'beforeDepthOfField'
      *  (default), with the translucent layers, or 'afterDepthOfField', with the post stages. Takes
      *  one of 'beforeDepthOfField', 'afterDepthOfField'. @defaultValue "beforeDepthOfField" */
-    translucencyHoldoutLocation: choice(
-      'translucencyHoldoutLocation',
+    translucentHoldoutStage: choice(
+      'translucentHoldoutStage',
       'beforeDepthOfField',
       HOLDOUT_LOCATIONS,
     ),

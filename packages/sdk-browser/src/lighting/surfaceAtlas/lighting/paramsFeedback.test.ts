@@ -38,11 +38,11 @@ test("the scene trace's view carries the culling of the placements: the radius i
   const view = traceViewOf(
     {
       ...settings,
-      rayTracingCulling: 2,
-      rayTracingCullingRadius: 25000,
-      rayTracingCullingAngle: 3,
-      rayTracingCullingUseDistanceToBox: false,
-      rayTracingCullingUseMinDrawDistance: true,
+      atlasTraceCulling: 2,
+      atlasTraceCullingRadius: 25000,
+      atlasTraceCullingAngle: 3,
+      atlasTraceCullingBoxDistance: false,
+      atlasTraceCullingNearDrawDistance: true,
     },
     [1, 2, 3],
     [0, 0, -1],

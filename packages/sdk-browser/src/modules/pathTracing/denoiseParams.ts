@@ -20,15 +20,15 @@ export function blendingFactors(
   settings: PathTracingSettings,
   out = { kappa: 0, eta: 0, alpha: 0 },
 ) {
-  const eta = settings.pathTracingTemporalDenoiserEta
+  const eta = settings.pathTracingHistoryDenoiseStep
   if (eta === -1) out.eta = Math.log2(2 + DN_DELTA_E_SCALE)
   else out.eta = eta
-  const kappa = settings.pathTracingTemporalDenoiserKappa
+  const kappa = settings.pathTracingHistoryDenoiseSharpness
   if (kappa === -1) {
-    const deltaE = Math.max(settings.pathTracingTemporalDenoiserDeltaE, 1 + 1e-6)
+    const deltaE = Math.max(settings.pathTracingHistoryDenoiseColourGap, 1 + 1e-6)
     out.kappa = 1 / (Math.log2(2 + deltaE * DN_DELTA_E_SCALE) - out.eta)
   } else out.kappa = kappa
-  out.alpha = settings.pathTracingTemporalDenoiserAlpha
+  out.alpha = settings.pathTracingHistoryDenoiseBlend
   return out
 }
 
@@ -37,30 +37,29 @@ export const blurSize = (mip: number) => (mip === 0 ? 3 : mip === 2 ? 2 : 1)
 
 /** Whether the level estimates the motion of the image against itself, to subtract it. */
 export const removesSelfOffset = (settings: PathTracingSettings, mip: number) =>
-  settings.pathTracingTemporalDenoiserMotionOperation === 1 &&
-  mip <= settings.pathTracingTemporalDenoiserSubPixelOffsetStartMip &&
-  settings.pathTracingTemporalDenoiserSubPixelOffset
+  settings.pathTracingHistoryDenoiseMotionStep === 1 &&
+  mip <= settings.pathTracingHistoryDenoiseSubPixelFirstLevel &&
+  settings.pathTracingHistoryDenoiseSubPixelOffset
 
 /** Whether the level fits a sub-pixel offset. */
 export const usesSubPixel = (settings: PathTracingSettings, mip: number) =>
-  mip <= settings.pathTracingTemporalDenoiserSubPixelOffsetStartMip &&
-  settings.pathTracingTemporalDenoiserSubPixelOffset
+  mip <= settings.pathTracingHistoryDenoiseSubPixelFirstLevel &&
+  settings.pathTracingHistoryDenoiseSubPixelOffset
 
 /** Whether the level measures the total variation of the error. */
 export const usesTotalVariation = (settings: PathTracingSettings, mip: number) =>
-  settings.pathTracingTemporalDenoiserTotalVariation &&
+  settings.pathTracingHistoryDenoiseVariationWeight &&
   mip === 0 &&
-  settings.pathTracingTemporalDenoiserSubPixelOffset
+  settings.pathTracingHistoryDenoiseSubPixelOffset
 
 /** The motion source that asks for the fusion of variances rather than a texture. */
 export const sourceIsFusion = (source: number) => source < 0 || source > 3
 
 /** Whether the prepass keeps a variance map: the fusion needs it, and so does the image of the variance, written on demand (the spatial stage reads it). */
 export const wantsVarianceTexture = (settings: PathTracingSettings) =>
-  settings.pathTracingDenoiserOutputVarianceTexture || settings.pathTracingSpatialDenoiser
+  settings.pathTracingDenoiseKindOutputVarianceTexture || settings.pathTracingNeighbourDenoise
 export const wantsVarianceMap = (settings: PathTracingSettings) =>
-  sourceIsFusion(settings.pathTracingTemporalDenoiserSource) || wantsVarianceTexture(settings)
+  sourceIsFusion(settings.pathTracingHistoryDenoiseInput) || wantsVarianceTexture(settings)
 /** Whether the radiance of the last image must be kept: the motion sources that read it, the albedo or the normals of it. */
 export const keepsFeatureHistory = (settings: PathTracingSettings) =>
-  settings.pathTracingTemporalDenoiser &&
-  [1, 2, 3].includes(settings.pathTracingTemporalDenoiserSource)
+  settings.pathTracingHistoryDenoise && [1, 2, 3].includes(settings.pathTracingHistoryDenoiseInput)

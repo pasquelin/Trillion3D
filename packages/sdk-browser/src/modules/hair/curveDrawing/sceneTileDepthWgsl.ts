@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { RENDER_CURVE_PARAMS_WGSL } from './paramsWgsl.ts'
-import { RENDER_CURVE_BIN_TILE_SIZE } from './renderCurveMath.ts'
+import { RENDER_CURVE_BIN_TILE_SIZE } from './curveDrawingMath.ts'
 
 /** The invocations of the tile depth's group: a quarter of a bin tile's pixels, each invocation reading four (a device's group holds 256 at least). */
 const TILE_LANES = 256

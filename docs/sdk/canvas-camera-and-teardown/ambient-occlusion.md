@@ -5,7 +5,7 @@ multiplies it into surface emission and the sky light's diffuse (by the smaller 
 occlusion and this one); never into a declared light.
 
 It draws **where no global illumination is on**: `bounce: false` (the `smooth` quality level writes
-it, plus `ambientOcclusionLevels: 0`). With the bounce on, at any view-probe level, `'off'`
+it, plus `ambientOcclusionPassCount: 0`). With the bounce on, at any view-probe level, `'off'`
 included, the view draws no occlusion, holds no texture and runs no pass. With
 `ambientOcclusionWithViewProbes` (off) and `viewProbeNearOcclusion` off (the probes' own), it occludes
 the probes' light alone, at `viewProbeOcclusionIntensity`.
@@ -20,14 +20,14 @@ when it is back on.
 
 ## The disc search
 
-`ambientOcclusionMethod: 'disc'`, the default. Each pixel searches the depth round it along a few
+`ambientOcclusionAlgorithm: 'disc'`, the default. Each pixel searches the depth round it along a few
 noise-turned directions and distances. Runs at full, half and quarter size, each coarser result
-blended into the finer. `ambientOcclusionCompute` 1 or more: one resolution, depth normals, no quad
-blur, smoothed (`ambientOcclusionComputeSmooth`) where the image does not accumulate in time.
+blended into the finer. `ambientOcclusionAsCompute` 1 or more: one resolution, depth normals, no quad
+blur, smoothed (`ambientOcclusionAsComputeSoftening`) where the image does not accumulate in time.
 
 ## The horizon search
 
-`ambientOcclusionMethod: 'horizon'`. Each pixel finds the highest horizon each side along
+`ambientOcclusionAlgorithm: 'horizon'`. Each pixel finds the highest horizon each side along
 `ambientOcclusionHorizonAngles` image directions and integrates the sky left against the normal.
 The result is:
 
@@ -52,7 +52,7 @@ pixel (a thin two-sided sheet and a silhouette keep the shading normal).
 
 - It replaces the screen-space search wherever on and the scene has triangles, whatever
   `ambientOcclusion` says; drawn only where no global illumination is on; applied as the search's
-  (`ambientOcclusionStaticFraction`). With no triangles, or while compiling, the search stays.
+  (`ambientOcclusionStaticShare`). With no triangles, or while compiling, the search stays.
 - On when `rayTracedAmbientOcclusionAllowed` holds (off while project `rayTracing` is off),
   `rayTracedAmbientOcclusion` is `'on'` (or `'auto'` with `rayTracedAmbientOcclusionEnabled` on) and
   `rayTracedAmbientOcclusionIntensity` is above 0.
@@ -88,23 +88,23 @@ Lengths in metres.
 | Setting | Default | Meaning |
 | - | - | - |
 | `ambientOcclusion` | `true` | Master switch; `false` draws none. |
-| `ambientOcclusionMethod` | `'disc'` | `'disc'` or `'horizon'`. |
+| `ambientOcclusionAlgorithm` | `'disc'` | `'disc'` or `'horizon'`. |
 | `ambientOcclusionIntensity` | `0.5` | Share shown, 0 to 1; 0 is off. |
-| `ambientOcclusionStaticFraction` | `1` | Share of emission darkened, 0 to 1. |
+| `ambientOcclusionStaticShare` | `1` | Share of emission darkened, 0 to 1. |
 | `ambientOcclusionRadius` | `2` | Reach in metres (disc). View-space mode: the radius at 4 m from the eye, growing with distance. |
 | `ambientOcclusionRadiusInWorldSpace` | `false` | World-space radius at any distance. |
 | `ambientOcclusionFadeDistance`, `ambientOcclusionFadeRadius` | `80`, `50` | Gone at 80 m, fading over the last 50 (both methods). |
 | `ambientOcclusionPower` | `2` | Exponent, from 0.1. |
 | `ambientOcclusionBias` | `3` | Lift along the normal, thousandths of depth (disc). |
 | `ambientOcclusionQuality` | `50` | 0 to 100: disc resolutions (one below 35, two below 70, three above) and samples a pixel (steps 5, 25, 55, 75); horizon steps. |
-| `ambientOcclusionLevels` | `-1` | Resolutions 1 to 3, 0 none (horizon too); -1 follows quality. |
-| `ambientOcclusionMaxQuality` | `100` | Quality ceiling; negative forces quality to its absolute value. |
+| `ambientOcclusionPassCount` | `-1` | Resolutions 1 to 3, 0 none (horizon too); -1 follows quality. |
+| `ambientOcclusionQualityCap` | `100` | Quality ceiling; negative forces quality to its absolute value. |
 | `ambientOcclusionMipBlend`, `ambientOcclusionMipScale`, `ambientOcclusionMipThreshold` | `0.6`, `1.7`, `0.01` | Coarser result's blend share; radius growth per coarser resolution; depth step under which neighbours are one surface. |
-| `ambientOcclusionMipLevelFactor` | `0.4` | Speed samples climb the depth pyramid; at 1 or less they stay on the finest. |
-| `ambientOcclusionRadiusScale` | `1` | Radius scale, 0.1 to 15. |
+| `ambientOcclusionCoarseLevelBias` | `0.4` | Speed samples climb the depth pyramid; at 1 or less they stay on the finest. |
+| `ambientOcclusionRadiusFactor` | `1` | Radius scale, 0.1 to 15. |
 | `ambientOcclusionWithViewProbes` | `false` | Draw over the probes' light, while their near occlusion is off. |
-| `ambientOcclusionCompute` | `0` | 0 pixel passes; 1 to 3 single compute-style pass. 2 and 3 name an async queue a browser lacks: same pass. |
-| `ambientOcclusionComputeSmooth` | `true` | Compute pass smoothed (box of four taps two texels apart) where the image does not accumulate in time. |
+| `ambientOcclusionAsCompute` | `0` | 0 pixel passes; 1 to 3 single compute-style pass. 2 and 3 name an async queue a browser lacks: same pass. |
+| `ambientOcclusionAsComputeSoftening` | `true` | Compute pass smoothed (box of four taps two texels apart) where the image does not accumulate in time. |
 | `ambientOcclusionHorizonNormals` | `false` | Horizon reads the surfaces' normals, not the depth's. |
 | `ambientOcclusionHorizonFilterWidth` | `5` | Spatial filter side in pixels: 3 and 4 as given, else 5. |
 | `ambientOcclusionHorizonThickness` | `0.5` | Surface thickness (squared); more lowers a thin surface's occlusion. |
@@ -136,7 +136,7 @@ Lengths in metres.
 The quality levels (`world.quality`, group `imageEffects`) write resolutions, ceiling, climb and
 radius scale:
 
-- `smooth`: `ambientOcclusionLevels` 0 (none drawn), ceiling 0, climb 1, scale 1.2;
+- `smooth`: `ambientOcclusionPassCount` 0 (none drawn), ceiling 0, climb 1, scale 1.2;
 - `balanced`: follows quality, ceiling 60, climb 1, scale 1.5;
 - `fine`: ceiling 100, climb 0.6, scale 1.5;
 - `max` writes nothing: defaults (ceiling 100, climb 0.4, scale 1);
@@ -162,8 +162,8 @@ const world = createWorld({
   bounce: false, // the occlusion draws where no global illumination is on
 })
 world.ambientOcclusion = { ambientOcclusionRadius: 3 } // a wider reach, from the next frame
-world.ambientOcclusion = { ambientOcclusionMethod: 'horizon', ambientOcclusionHorizonAngles: 4 } // the horizon search, four directions
-world.ambientOcclusion = { ambientOcclusionMethod: 'disc', ambientOcclusionCompute: 1 } // the disc search in one resolution, smoothed
+world.ambientOcclusion = { ambientOcclusionAlgorithm: 'horizon', ambientOcclusionHorizonAngles: 4 } // the horizon search, four directions
+world.ambientOcclusion = { ambientOcclusionAlgorithm: 'disc', ambientOcclusionAsCompute: 1 } // the disc search in one resolution, smoothed
 world.ambientOcclusion = { ambientOcclusionRadius: null } // null gives a setting back to the preset
 world.quality.preset = 'balanced' // writes the resolutions' ceiling, the climb and the radius scale
 world.ambientOcclusion = { ambientOcclusion: false } // off: no pass, no texture, no byte

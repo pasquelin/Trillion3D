@@ -113,7 +113,7 @@ export type ResolveFrame = {
    *  `still`). */
   still: boolean
   /** Whether the image is the temporal pass's, which makes the half-size copy of it the motion blur's
-   *  samples may read (`motionBlurHalfResInput`); an image the pass did not resolve has none. */
+   *  samples may read (`motionBlurHalfResolutionInput`); an image the pass did not resolve has none. */
   resolved: boolean
   /** Where the temporal pass's nearest velocity flattened the motion blur's motion for this image,
    *  when the blur asked for it (`WebgpuResolveKind.fuse`); none, the blur flattens its own. */

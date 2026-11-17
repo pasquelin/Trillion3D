@@ -2,7 +2,7 @@
 // it: a turn off is a write of the world's gate, and the blend programs built without the stage that
 // collects land off the frame, a few images later. Meanwhile the row fetches no code for programs that
 // still collect (`SORTED_TRANSLUCENCY_SLOT.wanted`), and the object shadow's packed table reserves no
-// rows for a depth no pass will fold (`sortsFoldedDepth`) — as while `oitSortedPixels` is off —, nor
+// rows for a depth no pass will fold (`sortsFoldedDepth`) — as while `sortedTranslucentPixels` is off —, nor
 // while the sorting's code is absent: no pass collects then. Whether the sorting is asked is one
 // reading the sorting's draw and the fold's table share (`oitAsked`).
 import test from 'node:test'
@@ -21,7 +21,7 @@ const FOLD = 'Trillion3D translucent object shadow depth fold'
 /** A view whose blend programs still collect, its switch on, under the world's word `drawn`. */
 const collecting = (drawn: boolean) =>
   ({
-    context: { oitSortedPixels: true, sortedTranslucencyGate: { drawn } },
+    context: { sortedTranslucentPixels: true, sortedTranslucencyGate: { drawn } },
     vis: { blendPipelines: { oit: {} } },
     blendState: { filtersDisplay: false },
   }) as unknown as WebgpuPagesRuntime
@@ -60,11 +60,13 @@ test('the packed table reserves the depth’s rows only while the sorting’s co
 
 test('the sorting asked is one reading: the module running, both switches on, the separate translucency sorted', () => {
   const asked = (context: object) =>
-    oitAsked({ context: { oitSortedPixels: true, ...context } } as unknown as WebgpuPagesRuntime)
+    oitAsked({
+      context: { sortedTranslucentPixels: true, ...context },
+    } as unknown as WebgpuPagesRuntime)
   assert.equal(asked({}), true, 'the project switch on, the rest as by default')
   assert.equal(asked({ sortedTranslucencyGate: { drawn: false } }), false, 'the module off')
-  assert.equal(asked({ oitSortedPixels: false }), false, 'the project switch off')
-  assert.equal(asked({ oitSortedPixelsEnable: false }), false, 'the run-time switch off')
+  assert.equal(asked({ sortedTranslucentPixels: false }), false, 'the project switch off')
+  assert.equal(asked({ sortedTranslucentPixelsEnabled: false }), false, 'the run-time switch off')
   assert.equal(asked({ oitPassType: 1 }), false, 'the standard translucency alone sorted')
   assert.equal(asked({ oitPassType: 2 }), true, 'the separate translucency sorted')
 })

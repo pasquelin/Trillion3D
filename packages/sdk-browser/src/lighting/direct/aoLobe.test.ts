@@ -245,7 +245,7 @@ test('a hair is lit by the specular share of a light alone: no diffuse share lig
     modelOpacity: 0,
     modelEnvironment: [0, 0, 0],
     irisMask: 0,
-    irisNormal: [0, 0, 1],
+    eyeNormal: [0, 0, 1],
     irisCaustic: [0, 0, 1],
   }
   const lit = (shares: number[]) => sumOf(UNSHADOWED, { ao: 1, shares, extra: hair })

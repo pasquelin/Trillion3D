@@ -92,7 +92,7 @@ surfaceAtlasDirectLightingStochasticSamplePerTexel: 2 }`.
 - `surfaceAtlasHardwareRayTracingAvoidSelfIntersections` (`3`: 0 culls back faces, 1 retraces past a
   near hit, 2 and 3 pass near hits), `surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance`
   (`5` cm), `…SkipTwoSidedHitDistance` (`1` cm).
-- `rayTracingExcludeSky` (`true`): sky-material primitives (compiler `sky` property) are left out of
+- `atlasTraceSkipSky` (`true`): sky-material primitives (compiler `sky` property) are left out of
   every triangle ray except the path tracer's.
 - `surfaceAtlasRadiosityTemporal` (`true`), `…MaxFramesAccumulated` (`4`), `…FixedJitterIndex`
   (`-1`: jitter moves).
@@ -110,13 +110,13 @@ world.surfaceAtlas = { surfaceAtlasImprintCapturesPerFrame: 150 } // half the ca
 world.surfaceAtlas = { surfaceAtlasFeedback: false } // only the coarsest level of each imprint is kept
 world.surfaceAtlas = { surfaceAtlasGpuDrivenUpdate: true } // a GPU pass lists the meshes to give imprints and to take them from, read back a few images late
 world.surfaceAtlas = { surfaceAtlasCompress: 0 } // the colour layers stay plain: four times the memory, no block loss
-world.surfaceAtlas = { rayTracingExcludeSky: false } // the rays meet a sky dome too
+world.surfaceAtlas = { atlasTraceSkipSky: false } // the rays meet a sky dome too
 world.surfaceAtlas = { surfaceAtlasSize: null, surfaceAtlasImprintCapturesPerFrame: null } // back to the defaults
 ```
 
 ## Ray tracing switch
 
-`rayTracingEnable` (`true`): `false` makes these read `false`, so each marches distance fields:
+`rayTracingAllowed` (`true`): `false` makes these read `false`, so each marches distance fields:
 
 - `reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
   `viewProbeCacheHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`,
@@ -127,6 +127,6 @@ world.surfaceAtlas = { surfaceAtlasSize: null, surfaceAtlasImprintCapturesPerFra
 Written by `world.rayTracing`, session `setRayTracing` or tool `trillion3d_set_ray_tracing`.
 
 ```ts
-world.rayTracing = { rayTracingEnable: false } // every feature traces the distance fields, as a project with ray tracing off
-world.rayTracing = { rayTracingEnable: null } // back to the default: each feature follows its own setting
+world.rayTracing = { rayTracingAllowed: false } // every feature traces the distance fields, as a project with ray tracing off
+world.rayTracing = { rayTracingAllowed: null } // back to the default: each feature follows its own setting
 ```

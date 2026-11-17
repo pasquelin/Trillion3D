@@ -106,7 +106,7 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
   `"drawDistance": {"min", "max", "perInstance"}`, in scene units, here and in the node table of
   [`scene-tables.json`](#prepared-scene-tables). `perInstance` (boolean): the object is one instance of
   an instanced mesh, tested at its bounds' centre; `min` or `max` 0 names no such end.
-- A node that is an instance of an assembly (`allowAssemblies`,
+- A node that is an instance of an assembly (`allowMeshAssemblies`,
   [COMPILER.md](../compiler/assemblies.md#assemblies)) carries `"rootParents"`, here and in the node
   table of [`scene-tables.json`](#prepared-scene-tables): one entry per primitive of its mesh, in order,
   `[error, x, y, z, radius]` (error and LOD ball, in the primitive's space, of the group replacing its

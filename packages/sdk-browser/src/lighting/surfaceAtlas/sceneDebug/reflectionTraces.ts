@@ -29,7 +29,7 @@ import {
  * THE REFLECTION RAY UNDER THE CURSOR over the image (`reflectionVisualizeTraces`). One thread finds the grid texel the cursor falls in, reads the ray its pixel cast this image (the depth
  * it was cast from, its direction) and what the trace brought back (the distance it reached and the radiance), and draws a line from the surface point to where the ray ended, in the
  * radiance as it is, and a yellow cross of two centimetres at the end. A texel that casts no ray draws nothing. The grid texel, the distance and the radiance are written to a small buffer that
- * is read back a few images late to be written as text (`text`). With no cursor set (`debugCursorX`) nothing is drawn.
+ * is read back a few images late to be written as text (`text`). With no cursor set (`debugPixelX`) nothing is drawn.
  */
 
 const B = REFLECTION_TRACE_BINDINGS

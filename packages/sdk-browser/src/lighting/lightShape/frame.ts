@@ -36,7 +36,7 @@ import {
 /**
  * THE LIGHT SHAPES' VISUALIZATION (`visualizeLightShape`): once the scene is in the lit image, every point, spot and rectangle light the view
  * draws is laid over it as a wireframe of its reach — the sphere of its range, the cone of a spot, the box of a rectangle between its barn
- * doors and the sphere —, in a hue of its own, faint (`visualizeLightShapeMaxOpacity`) and the fainter the nearer a surface is behind it. The
+ * doors and the sphere —, in a hue of its own, faint (`lightShapeViewMaxOpacity`) and the fainter the nearer a surface is behind it. The
  * lights are drawn from the farthest to the nearest, each kind's run in one instanced draw of its mesh's edges (`meshes.ts`); the switch fades them in
  * (the farther ones first, by a delay growing as they near the eye) and out (all together).
  */

@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_UNIT_PER_CM } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_LEVEL0_TEXELS,
+  PAGED_SHADOW_UNIT_PER_CM,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   biasSlope,
   cascadeBiasInDistance,
@@ -9,13 +12,13 @@ import {
 import { cascadeDrawBias, spotDrawBias, type DrawBiasSettings } from './drawBias.ts'
 
 const settings: DrawBiasSettings = {
-  shadowCsmDepthBias: 10,
-  shadowCsmSlopeScaleDepthBias: 3,
-  shadowMaxCsmResolution: 2048,
-  shadowCsmCaching: false,
-  shadowSpotLightDepthBias: 3,
+  shadowCascadeDepthBias: 10,
+  shadowCascadeSlopeBias: 3,
+  shadowCascadeMaxResolution: 2048,
+  shadowCascadeCaching: false,
+  shadowSpotDepthOffset: 3,
   shadowSpotLightSlopeScaleDepthBias: 3,
-  shadowMaxSlopeScaleDepthBias: 1,
+  shadowSlopeBiasCap: 1,
 }
 const light = { userBias: 0.5, userSlope: 0.5 }
 /** What a vertex of slope `slope` is biased by, as the vertex stage computes it. */
@@ -28,7 +31,9 @@ test('a cascade’s draw bias is the expected one, strictly, for every size and 
       const slope = biasSlope(nol, 1)
       const expected = cascadeBiasInDistance(radiusCm, 2048, 10, 3, light, slope).depth
       const drawn = lift(cascadeDrawBias(radiusCm * PAGED_SHADOW_UNIT_PER_CM, settings), slope)
-      assert.ok(Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
+      assert.ok(
+        Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected),
+      )
     }
 })
 
@@ -46,12 +51,14 @@ test('a spot’s draw bias is the expected one, strictly, for every map size and
         slope,
       ).depth
       const drawn = lift(spotDrawBias(mip, settings), slope)
-      assert.ok(Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected))
+      assert.ok(
+        Math.abs(drawn - expected * PAGED_SHADOW_UNIT_PER_CM) <= 1e-12 * Math.max(1, expected),
+      )
     }
 })
 
 test('cached cascades carry no slope bias, and each cascade’s bias is its own sphere’s', () => {
-  assert.equal(cascadeDrawBias(10, { ...settings, shadowCsmCaching: true }).slope, 0)
+  assert.equal(cascadeDrawBias(10, { ...settings, shadowCascadeCaching: true }).slope, 0)
   const small = cascadeDrawBias(5, settings)
   const large = cascadeDrawBias(20, settings)
   assert.equal(large.constant, small.constant * 4)

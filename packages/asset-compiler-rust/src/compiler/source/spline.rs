@@ -22,7 +22,7 @@
 //!
 //! A mesh the curve mirrors (its start scales differ in sign) has its triangles turned over and its
 //! tangents' sign reversed. A node whose mesh is skinned or morphed cannot be bent, nor one whose
-//! mesh names an assembly the job builds (`allowAssemblies`, read later with the job's settings:
+//! mesh names an assembly the job builds (`allowMeshAssemblies`, read later with the job's settings:
 //! `refuse_bent_assembly`); an assembly not built is its own triangles, bent as any mesh.
 use crate::compiler::primitive::triangles;
 use crate::compiler::source::load::compressed::Budget;

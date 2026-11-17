@@ -39,7 +39,7 @@ const run = (state: object) =>
     modelEnvironment: [0, 0, 0],
     irisMask: 0,
     irisCaustic: [0, 0, 1],
-    irisNormal: [0, 0, 1],
+    eyeNormal: [0, 0, 1],
     ...state,
   })
 /** The shadow terms of a light whose shadow is `shade` and whose contact shadow lets everything through. */
@@ -180,7 +180,7 @@ test('an eye’s sclera and iris, and a pixel of no model gives nothing', () => 
     pixelModel: PIXEL_MODEL.eye,
     irisMask: 1,
     irisCaustic: [0, 0, 1],
-    irisNormal: [0, 0, 1],
+    eyeNormal: [0, 0, 1],
   })
   const front = transmission(eye, [0, 0, 1], [0, 0, 1], 1)
   const side = transmission(eye, [1, 0, 0], [1, 0, 0], 0)

@@ -1,17 +1,17 @@
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { RENDER_CURVE_COUNTER_WORDS } from './paramsWgsl.ts'
-import { renderCurveHzbWords } from './hzbWgsl.ts'
+import { curveDrawingHzbWords } from './hzbWgsl.ts'
 import {
   RENDER_CURVE_BINNER_LAYERS,
   RENDER_CURVE_CLUSTERS_PER_INSTANCE,
   RENDER_CURVE_ENTRY_WORDS,
   RENDER_CURVE_SEGMENT_BYTES,
   type RenderCurveCommon,
-} from './renderCurveMath.ts'
+} from './curveDrawingMath.ts'
 
 /** The visible clusters an image may name: a share of the instances', held to what a storage binding of `capBytes` holds. */
-export const renderCurveMaxVisibleClusters = (instanceCount: number, capBytes: number) =>
+export const curveDrawingMaxVisibleClusters = (instanceCount: number, capBytes: number) =>
   clampLowWins(RENDER_CURVE_CLUSTERS_PER_INSTANCE * instanceCount, 1, Math.floor(capBytes / 8))
 
 /**
@@ -49,7 +49,7 @@ export function createRenderCurveBuffers(
     rasterWork: make('raster work', common.maxRasterWorkCount * 8),
     hzb: make(
       'furthest depth',
-      renderCurveHzbWords(common.resolution[0], common.resolution[1]) * 4,
+      curveDrawingHzbWords(common.resolution[0], common.resolution[1]) * 4,
     ),
   }
   return {

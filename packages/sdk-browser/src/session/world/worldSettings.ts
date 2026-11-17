@@ -44,35 +44,35 @@ function rasterSettings({ switches, live }: WorldParts) {
 function bucketSettings({ switches, live }: WorldParts) {
   return {
     /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket
-     *  (`WorldOptions.depthBucketing`): on by default, on every scene;
+     *  (`WorldOptions.depthBinning`): on by default, on every scene;
      *  applied from the next frame over the quality preset;
      *  `undefined` gives it back to it. */
-    get depthBucketing(): boolean {
-      return switches.depthBucketing
+    get depthBinning(): boolean {
+      return switches.depthBinning
     },
-    set depthBucketing(option: boolean | null | undefined) {
+    set depthBinning(option: boolean | null | undefined) {
       live()
-      switches.depthBucketing = option
+      switches.depthBinning = option
     },
-    /** The depth in metres the buckets start at (`WorldOptions.depthBucketsMinZ`): a finite number
+    /** The depth in metres the buckets start at (`WorldOptions.depthBinsMinZ`): a finite number
      *  above zero, applied from the next frame over the quality preset; `undefined` gives it back
      *  to it. */
-    get depthBucketsMinZ(): number {
-      return switches.depthBucketsMinZ
+    get depthBinsMinZ(): number {
+      return switches.depthBinsMinZ
     },
-    set depthBucketsMinZ(option: number | null | undefined) {
+    set depthBinsMinZ(option: number | null | undefined) {
       live()
-      switches.depthBucketsMinZ = option
+      switches.depthBinsMinZ = option
     },
-    /** The depth in metres the buckets end at (`WorldOptions.depthBucketsMaxZ`): a finite number
+    /** The depth in metres the buckets end at (`WorldOptions.depthBinsMaxZ`): a finite number
      *  above zero, applied from the next frame over the quality preset; `undefined` gives it back
      *  to it. */
-    get depthBucketsMaxZ(): number {
-      return switches.depthBucketsMaxZ
+    get depthBinsMaxZ(): number {
+      return switches.depthBinsMaxZ
     },
-    set depthBucketsMaxZ(option: number | null | undefined) {
+    set depthBinsMaxZ(option: number | null | undefined) {
       live()
-      switches.depthBucketsMaxZ = option
+      switches.depthBinsMaxZ = option
     },
   }
 }

@@ -15,7 +15,7 @@ import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
  * composition divides back out (`shown`, the exposure over it). It is the exposure of the image
  * before — the one the CPU knows, read once here: a fixed or a manual exposure (`heldExposureOf`),
  * else the meter's last readback — times the luminance of the scene colour tint and the local
- * exposure's mean gain, or the number `preExposureOverride` names; 1 for a view that is not lit,
+ * exposure's mean gain, or the number `forcedPreExposure` names; 1 for a view that is not lit,
  * that shows raw values or that runs no post (a capture), and for every view with `preExposure` off.
  */
 export interface PreExposure {
@@ -86,7 +86,7 @@ function tintLuminance(rt: WebgpuPagesRuntime) {
 function preExposureNow(rt: WebgpuPagesRuntime, { exposure, held }: PreExposure) {
   const settings = exposureSettings(rt)
   if (!settings.preExposure || !litImageShown(rt) || !rt.views.active.overrides.post) return 1
-  if (settings.preExposureOverride > 0) return Math.max(settings.preExposureOverride, LEAST)
+  if (settings.forcedPreExposure > 0) return Math.max(settings.forcedPreExposure, LEAST)
   const local = held ? 1 : (rt.gpu.exposure?.local ?? 1)
   return Math.max(exposure * Math.max(tintLuminance(rt), 1e-4) * local, LEAST)
 }

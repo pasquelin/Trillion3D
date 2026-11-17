@@ -9,7 +9,7 @@ import {
 } from './csmScroll.ts'
 
 /**
- * THE CACHE OF A SUN'S CLASSIC CASCADES, FRAME TO FRAME (`shadowCsmCaching`): for each cascade the sphere, the clipmap level and the light's direction its cached depths were drawn
+ * THE CACHE OF A SUN'S CLASSIC CASCADES, FRAME TO FRAME (`shadowCascadeCaching`): for each cascade the sphere, the clipmap level and the light's direction its cached depths were drawn
  * with, the casters that were static then and how many static casters the last scrolled frame had to draw again. `planCascadeCaches` chooses each cascade's mode from them
  * (`cascadeCacheMode`) and names the cascades whose cache is drawn again whole: a cascade whose projection turned or whose cache overlaps the map too little. The clipmap's
  * pages are on a world grid and shift with the cascade's map (`PagedShadowMapCache.updateLevel`), so a scrolled cascade keeps the pages it still covers and draws the others, which is what the

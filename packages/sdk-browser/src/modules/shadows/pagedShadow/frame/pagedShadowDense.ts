@@ -259,7 +259,7 @@ export function denseOf(
     viewCascadesAt(shadows, cam, viewCascades),
     shadows,
     tiles,
-    cascadeResolutionIn(shadows.shadowMaxCsmResolution, budget.side),
+    cascadeResolutionIn(shadows.shadowCascadeMaxResolution, budget.side),
   )
   dense.atlas = planAtlasIn(tiles.maps, tiles.count, plan.projectionCount, budget, held.plan)
   return dense

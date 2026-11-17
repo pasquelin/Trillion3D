@@ -18,7 +18,7 @@ import {
  * `./settingRules.ts` says.
  */
 
-/** The binning modes of `shadeBinningMode`, the default first: `auto` as the class's
+/** The binning modes of `shadeBatchMode`, the default first: `auto` as the class's
  *  shading asks — by quad of 2 × 2 where it reads a neighbour's derivative, by pixel otherwise;
  *  every class of the engine takes its gradients from its own triangle, so by pixel —, `pixel`
  *  every class's pixels one by one, `quad` every class's by quad, a quad's lanes on pixels of
@@ -29,7 +29,7 @@ export type ShadeBinningMode = (typeof SHADE_BINNING_MODES)[number]
 
 /** The shading's settings by field, each with its default: the bins' mode as the
  *  classes ask, the eye's iris lit by the iris direction
- *  the `tangent` output gives, not by an iris normal beside the surface's (`irisNormal` false), the clear coat sharing its base's normal (`clearCoatNormal` false), the surfaces' diffuse light rough (`shadingRoughDiffuse` true: the energy-preserving rough diffuse of a new project, which the roughness darkens at grazing angles and brightens against the light, Lambert's where false), the visibility of the surfaces' specular lobes exact (`shadingAccurate` true: the joint Smith visibility of the GGX lobe, a desktop project's; false, its approximation), the furnace test of the shading (`shadingFurnaceTest` false, run only where `shadingFurnaceTestEnableForProject` is true, off by default: every pixel of the image is replaced by the light its surface returns in a uniform environment of radiance 0.5, sampled `shadingFurnaceTestSampleCount` times (64, from 16 to 2048) by each of three distributions), the toon surfaces' diffuse ramp applied once to the sum of every light (`toonUnifiedDiffuse` false: each light applies the ramp to its own diffuse term), the toon surfaces' reflections quantised by their profile's specular indirect ramp (`toonReflectionQuantization` false: left as they are), the resolution the toon profiles' ramps and patterns are baked at (`toonProfileResolution` 64, from 64 to 512, rounded up to a multiple of 8), and the curve a material's `normalCurvatureToRoughness` takes its roughness by:
+ *  the `tangent` output gives, not by an iris normal beside the surface's (`eyeNormal` false), the clear coat sharing its base's normal (`coatLayerNormal` false), the surfaces' diffuse light rough (`shadingRoughDiffuse` true: the energy-preserving rough diffuse of a new project, which the roughness darkens at grazing angles and brightens against the light, Lambert's where false), the visibility of the surfaces' specular lobes exact (`shadingAccurate` true: the joint Smith visibility of the GGX lobe, a desktop project's; false, its approximation), the furnace test of the shading (`shadingFurnaceTest` false, run only where `shadingFurnaceTestEnableForProject` is true, off by default: every pixel of the image is replaced by the light its surface returns in a uniform environment of radiance 0.5, sampled `shadingFurnaceTestSampleCount` times (64, from 16 to 2048) by each of three distributions), the toon surfaces' diffuse ramp applied once to the sum of every light (`toonSingleDiffuse` false: each light applies the ramp to its own diffuse term), the toon surfaces' reflections quantised by their profile's specular indirect ramp (`toonReflectionQuantization` false: left as they are), the resolution the toon profiles' ramps and patterns are baked at (`toonRampSize` 64, from 64 to 512, rounded up to a multiple of 8), and the curve a material's `normalCurvatureToRoughness` takes its roughness by:
  *  the change of the vertex normal across a pixel, raised to `normalCurvatureExponent`, times `normalCurvatureScale`, plus
  *  `normalCurvatureBias`, and the GPU timing's detail (`gpuTimingDetail` false): true, a sampled frame times the
  *  material pass's bins and each class's shading apart, as passes of their own, and the diagnostic stage of the shading kernel
@@ -43,21 +43,21 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
      *  material's shading asks (by pixel for every material of the engine, whose gradients are its
      *  triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. Takes
      *  one of 'auto', 'pixel', 'quad'. @defaultValue "auto" */
-    shadeBinningMode: choice('shadeBinningMode', 'auto', SHADE_BINNING_MODES),
+    shadeBatchMode: choice('shadeBatchMode', 'auto', SHADE_BINNING_MODES),
     /** Whether the eye shading model lights its iris by an iris normal of its own: true, the
      *  graph's clearCoatBottomNormal output (the surface's normal where it is not wired) is the
      *  iris normal, the caustic normal is the tangent output bent toward the opposite of the normal
      *  by the iris mask times its distance, and the eye's specular is held at 0.25; false (the
      *  default), the tangent output is the iris direction, in the world's axes, and the clearCoat
      *  and clearCoatRoughness outputs are the iris mask and distance. @defaultValue false */
-    irisNormal: flag('irisNormal', false),
+    eyeNormal: flag('eyeNormal', false),
     /** Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph
      *  that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives
      *  the base this normal and the normal output is the coat's, the difference between the two
      *  kept in 8 bits in the surface buffer, and the coat's highlight moves
      *  its half vector without the Newton step; false (the default), the coat and its base share
      *  the one normal. @defaultValue false */
-    clearCoatNormal: flag('clearCoatNormal', false),
+    coatLayerNormal: flag('coatLayerNormal', false),
     /** Whether the diffuse light of a lit surface is the energy-preserving rough diffuse
      *  (Oren-Nayar-like, its roughness weighed by 0.4): true (the default), a rough surface is
      *  brighter against the light and darker at grazing views than Lambert's, as a new project's;
@@ -89,7 +89,7 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
      *  the ramp at the cosine those weights average to, to the sum, so overlapping lights give one
      *  set of bands, not several; false (the default), each light applies the ramp to its own term.
      *  @defaultValue false */
-    toonUnifiedDiffuse: flag('toonUnifiedDiffuse', false),
+    toonSingleDiffuse: flag('toonSingleDiffuse', false),
     /** Whether the reflections of a toon surface are quantised by its profile's specular indirect
      *  ramp: true, where the profile's specularIndirectRampRepetition is above 0, the logarithm of
      *  the specular indirect light has its value repeated that many times and the fraction of it
@@ -101,10 +101,7 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
      *  the finer a pattern image and a ramp with sharp keys, and the more memory the toon tables
      *  take (a pattern is 2 x resolution x resolution words). Takes a whole number from 64 to 512.
      *  @defaultValue 64 */
-    toonProfileResolution: integer('toonProfileResolution', TOON_PROFILE_RESOLUTION, [
-      TOON_PROFILE_RESOLUTION,
-      512,
-    ]),
+    toonRampSize: integer('toonRampSize', TOON_PROFILE_RESOLUTION, [TOON_PROFILE_RESOLUTION, 512]),
     /** Whether the GPU timing goes inside the material pass: true, a frame sampled for the timing
      *  encodes the shading bins and each material class's shading as passes of their own
      *  ('Trillion3D material bins', 'Trillion3D material shading <class key>'), each with its own

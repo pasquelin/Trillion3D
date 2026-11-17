@@ -129,7 +129,7 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *  - the baked displacement's settings (`displacementBakeAbi.ts`): `displacementMaps`,
  *    `displacementUvChannel`, `displacementEdgeSplit`, which bake a height map into a mesh that
  *    names a `trimmedError` too.
- *  - `allowAssemblies`: whether the assembly a mesh's glTF `extras.assembly` names — parts, the
+ *  - `allowMeshAssemblies`: whether the assembly a mesh's glTF `extras.assembly` names — parts, the
  *    meshes drawn once for each node that names them, and nodes, a part and a transform each — is
  *    built: each node of the assembly is then a node of the scene under every node that places the
  *    mesh, carrying its part's mesh, whose pages are written once however many nodes name it
@@ -218,7 +218,7 @@ export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
      *  of the assembly is then a node of the scene under every node that places the mesh, carrying
      *  its part's mesh, whose pages are written once however many nodes name it. @defaultValue
      *  false */
-    allowAssemblies: flagSetting('allowAssemblies', false),
+    allowMeshAssemblies: flagSetting('allowMeshAssemblies', false),
     ...DISTANCE_FIELD_RULES,
     /** The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of
      *  the six axis directions, that cover its surface and that a surface atlas captures the mesh
@@ -270,7 +270,7 @@ export const MESH_BUILD_SETTINGS = /* @__PURE__ */ (() =>
     'voxelSeparable',
     'voxelNdf',
     'voxelOpacity',
-    'allowAssemblies',
+    'allowMeshAssemblies',
     ...DISTANCE_FIELD_SETTINGS,
     'maxMeshImprints',
     'meshImprintMinDensity',
@@ -328,7 +328,7 @@ export type MeshVoxelSettingsWire = {
  *  HLOD layer's, whose actors' meshes have none. */
 export type MeshAssemblySettingsWire = {
   /** Whether the assembly named by the mesh's glTF `extras.assembly` is built; false by default. */
-  allowAssemblies?: boolean
+  allowMeshAssemblies?: boolean
 }
 /** The mesh imprints' settings as the compiler reads them, each left out when not named: never an
  *  HLOD layer's, whose cells' imprints are built at the scene's. */

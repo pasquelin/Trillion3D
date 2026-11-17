@@ -124,14 +124,14 @@ test('the rays through the scene’s triangles are off by default on a device th
     [0.001, 0.001, 0.08],
   )
   context.reflectionHardwareRayTracing = true
-  context.hardwareRayTracingPullbackBias = 0.16
+  context.hardwareTraceBackoffBias = 0.16
   const changed = read(context)
   assert.equal(changed.hardwareTraces, true, 'a project turns them on')
   assert.equal(changed.hardwarePullbackBias, 0.16)
   // The hit shading lights the triangles these rays meet: asking it asks them, the switch left off.
   for (const ask of [
     { reflectionHardwareRayTracingHitShading: true },
-    { hardwareRayTracingLightingMode: 'hitShadingForReflections' as const },
+    { hardwareTraceShadingMode: 'hitShadingForReflections' as const },
   ]) {
     const lit = createReflectionSettingsReader()({ ...ask })
     assert.equal(lit.hardwareTraces, true, JSON.stringify(ask))
@@ -161,7 +161,7 @@ test('the transparents’ front layer is traced for the opaque pass’s block: t
     reflectionFrontLayer: true,
     reflectionFrontLayerDownsample: 1,
     reflectionQualityScale: 0.25,
-    reflectionDownsampleCheckerboard: true,
+    reflectionCheckerHalf: true,
   }
   const settings = read(context)
   assert.deepEqual(

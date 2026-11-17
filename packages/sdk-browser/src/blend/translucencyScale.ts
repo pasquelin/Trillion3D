@@ -4,7 +4,7 @@ import { readSeparateTranslucencySetting as read } from '../../../sdk-core/src/c
 
 /**
  * THE RESOLUTION OF THE TRANSLUCENT LAYERS (`translucency.ts`). The settings `translucencyScreenPercentage` and
- * `translucencyScreenPercentageBasis` name a fraction of a resolution; a fraction other than 1 draws the layers into targets of that fraction
+ * `translucencyResolutionBasis` name a fraction of a resolution; a fraction other than 1 draws the layers into targets of that fraction
  * of the image's size, over the scene's depth taken at their size (`translucencyDepth.ts`), and the composition scales them up
  * (`translucencyCompose.ts`). A side is the image's side times the fraction, cut to a whole number, one at the least.
  */
@@ -14,7 +14,7 @@ import { readSeparateTranslucencySetting as read } from '../../../sdk-core/src/c
 const named = { share: 1, basis: 0 }
 function readNamed(rt: Pick<WebgpuPagesRuntime, 'context'>) {
   named.share = clamp(read(rt, 'translucencyScreenPercentage') / 100, 0, 1)
-  named.basis = read(rt, 'translucencyScreenPercentageBasis')
+  named.basis = read(rt, 'translucencyResolutionBasis')
   return named
 }
 

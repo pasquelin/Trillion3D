@@ -59,15 +59,15 @@ const MAX_CULLED_LIGHTS_PER_CELL: readonly [number, number] = [1, 1024]
  *  farthest depth of their column of the image; `lightGridLinkedLists`, on — whether the cells'
  *  lists are made from chains of links taken from one pool, else each cell has its share of it;
  *  `lightGridMaxCulledLightsPerCell`, 32 — the light entries the view's light grid holds per cell, the
- *  pool being its cells times this, the lights asked past it dropped; `lightGridDebug`, 0 — the view over the image of the lights in each cell of the grid: 0 off,
- *  1 the count in the cell of each pixel's depth, 2 the greatest count of the slices but the last, 3 of all of them —, `lightGridDebugMaxThreshold`, 8 — the count drawn red —,
- *  `lightGridDebugSlice`, -1 — above -1, the one slice the view shows; `hizPrime`, `'off'` — when the primed pyramid is built
+ *  pool being its cells times this, the lights asked past it dropped; `lightGridHeatmap`, 0 — the view over the image of the lights in each cell of the grid: 0 off,
+ *  1 the count in the cell of each pixel's depth, 2 the greatest count of the slices but the last, 3 of all of them —, `lightGridHeatmapMax`, 8 — the count drawn red —,
+ *  `lightGridHeatmapSlice`, -1 — above -1, the one slice the view shows; `hizPrime`, `'off'` — when the primed pyramid is built
  *  —; `hizPrimeSizeBias`, 2 — the primed draw is the image's size shifted right by one more than this —;
  *  `hizPrimeDepthBias`, 1.5 — metres its depth is pushed away from the eye by —; `hizPrimeErrorScale`,
  *  32 — the factor on the cut's pixel error, so the clusters drawn are that much coarser —;
  *  `hizPrimeFarFieldOnly`, on — whether the primed draw holds the objects that set `farField` alone —; the root boxes' test against the
- *  pyramid (`packages/sdk-browser/src/visibility/hzbOcclusion/`) or, with `occlusionQueries`, off, to hardware occlusion queries
- *  (`packages/sdk-browser/src/visibility/hardwareOcclusion/`): `downsampledOcclusionQueries`, off — whether those queries test the boxes against the image's depth reduced to its farthest, half the size on each side —,
+ *  pyramid (`packages/sdk-browser/src/visibility/hzbOcclusion/`) or, with `instanceOcclusionTests`, off, to hardware occlusion queries
+ *  (`packages/sdk-browser/src/visibility/hardwareOcclusion/`): `reducedOcclusionQueries`, off — whether those queries test the boxes against the image's depth reduced to its farthest, half the size on each side —,
  *  `hzbOcclusion`, 0 — 0 off, 1 on, 2 forced —,
  *  `hzbOcclusionNeverTestDistance`, 0 — the metres from the eye within which a root is never tested —,
  *  `hzbOcclusionExpandAmount`, 0 and `hzbOcclusionExpandNewlyAmount`, 0 — the metres a tested box is grown by, every root and a root not tested for a while —,
@@ -122,15 +122,15 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
      *  over the slices of the cell column but the last, 3 over all the slices; each cell in a heat
      *  colour from blue to red with its count written, its borders in grey. Takes a whole number
      *  from 0 to 3. @defaultValue 0 */
-    lightGridDebug: integer('lightGridDebug', 0, [0, 3]),
-    /** The number of lights drawn red by the light grid view (lightGridDebug), a whole number from
+    lightGridHeatmap: integer('lightGridHeatmap', 0, [0, 3]),
+    /** The number of lights drawn red by the light grid view (lightGridHeatmap), a whole number from
      *  1 to 1024; 8 by default. Takes a whole number from 1 to 1024. @defaultValue 8 */
-    lightGridDebugMaxThreshold: integer('lightGridDebugMaxThreshold', 8, [1, 1024]),
-    /** The one depth slice of the light grid that its view (lightGridDebug) shows, a whole number
+    lightGridHeatmapMax: integer('lightGridHeatmapMax', 8, [1, 1024]),
+    /** The one depth slice of the light grid that its view (lightGridHeatmap) shows, a whole number
      *  from 0 to 1023, read no higher than the last slice; -1, the default, shows the slice of each
      *  pixel depth or the greatest count over the slices. Takes a whole number from -1 to 1023.
      *  @defaultValue -1 */
-    lightGridDebugSlice: integer('lightGridDebugSlice', -1, [-1, 1023]),
+    lightGridHeatmapSlice: integer('lightGridHeatmapSlice', -1, [-1, 1023]),
     /** When a view builds a primed depth pyramid before its cut's main pass, from a small, coarse
      *  draw of its objects, for the main pass to test against: 'off', the default, never;
      *  'whenMissing', for an image whose view has no pyramid of the image before — its first, one
@@ -154,10 +154,10 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
     hizPrimeFarFieldOnly: flag('hizPrimeFarFieldOnly', true),
     /** Whether the main view hides the objects the depth it drew already hides, by hardware
      *  occlusion queries: off by default. @defaultValue false */
-    occlusionQueries: flag('occlusionQueries', false),
-    /** Whether the hardware occlusion queries (occlusionQueries) test the boxes against a smaller
+    instanceOcclusionTests: flag('instanceOcclusionTests', false),
+    /** Whether the hardware occlusion queries (instanceOcclusionTests) test the boxes against a smaller
      *  copy of the depth the image drew: off by default. @defaultValue false */
-    downsampledOcclusionQueries: flag('downsampledOcclusionQueries', false),
+    reducedOcclusionQueries: flag('reducedOcclusionQueries', false),
     /** Whether the main view hides the objects the depth it drew already hides: 0, the default,
      *  none; 1, each object's world box is projected and tested against the farthest depth of the
      *  pyramid every image, the verdicts come back a few images late, and an object found behind

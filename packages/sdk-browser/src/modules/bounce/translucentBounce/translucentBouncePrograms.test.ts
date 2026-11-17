@@ -9,7 +9,7 @@ import { integrateGiProgram } from './integrateWgsl.ts'
 import { traceGiProgram, TRACE_GI_BINDINGS } from './traceWgsl.ts'
 import { MARK_GI_PROGRAM } from './markWgsl.ts'
 import { quantizationErrorsOf } from '../../../post/taa/colorSpaceWgsl.ts'
-import { lightingDataFormatOf } from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import { lightDataPackingOf } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { translucentBounceConeFormat } from '../../../lighting/translucentBounce/layout.ts'
 
 const values = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {})
@@ -56,7 +56,7 @@ test('the cones’ light is in half floats by default, in the 11-11-10 floats wh
   assert.equal(
     translucentBounceConeFormat(
       tier1,
-      lightingDataFormatOf(values.translucentBounceLightingDataFormat, 'r11g11b10'),
+      lightDataPackingOf(values.translucentBounceLightingDataFormat, 'r11g11b10'),
     ),
     'rgba16float',
   )
@@ -150,7 +150,7 @@ test('the volume chooses the probe cache’s level for its cell with the number 
 })
 
 test('a volume whose own format is global follows the shared lighting data format, and its own wins otherwise', () => {
-  assert.equal(lightingDataFormatOf('global', 'r11g11b10'), 'r11g11b10')
-  assert.equal(lightingDataFormatOf('global', 'rgba32'), 'rgba32')
-  assert.equal(lightingDataFormatOf('rgba16', 'r11g11b10'), 'rgba16')
+  assert.equal(lightDataPackingOf('global', 'r11g11b10'), 'r11g11b10')
+  assert.equal(lightDataPackingOf('global', 'rgba32'), 'rgba32')
+  assert.equal(lightDataPackingOf('rgba16', 'r11g11b10'), 'rgba16')
 })

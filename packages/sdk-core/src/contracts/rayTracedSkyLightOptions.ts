@@ -18,7 +18,7 @@ import {
  * of them. Each setting has a default such that the sky light stays the harmonics' until a view or a sky light asks for the rays.
  *
  * - `rayTracedSkyLight` (off): the sky lights that follow the view (`castRayTracedShadow` `'useProjectSetting'`, the default of a sky light) are lit by rays;
- * - `rayTracedSkyLightAllowed` (on): the project's switch; it reads off while `rayTracingEnable` is off, which no sky light gets round;
+ * - `rayTracedSkyLightAllowed` (on): the project's switch; it reads off while `rayTracingAllowed` is off, which no sky light gets round;
  * - `rayTracedSkyLightSamplesPerPixel` (-1): the rays a pixel casts; -1 leaves it to the sky light (`samplesPerPixel`, 4, and never fewer than 2);
  * - `rayTracedSkyLightMaxRayDistance` (10 000 000 cm): the longest a ray goes;
  * - `rayTracedSkyLightMaxShadowThickness` (1000 cm): how far from a hair pixel the ray that measures the thickness of the shadow starts;
@@ -43,8 +43,8 @@ export const RAY_TRACED_SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  of the capture's harmonics (false, the default). @defaultValue false */
     rayTracedSkyLight: flag('rayTracedSkyLight', false),
     /** The project's switch for the ray-traced sky light (true, the default); it reads false while
-     *  rayTracingEnable is false. @defaultValue true */
-    rayTracedSkyLightAllowed: gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingEnable'),
+     *  rayTracingAllowed is false. @defaultValue true */
+    rayTracedSkyLightAllowed: gatedFlag('rayTracedSkyLightAllowed', true, 'rayTracingAllowed'),
     /** The rays a pixel casts to the sky (-1, the default, leaves it to the sky light's
      *  samplesPerPixel, 4 by default and never fewer than 2). Takes a whole number from -1 to
      *  2147483647. @defaultValue -1 */

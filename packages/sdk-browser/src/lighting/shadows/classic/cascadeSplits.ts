@@ -40,7 +40,7 @@ export const DEFAULT_SUN_CASCADES: SunCascadeSettings = {
   fieldDistance: LIGHT_SHADOW_RULES.fieldShadowDistance.default * PAGED_SHADOW_CM_PER_UNIT,
 }
 
-/** What the view says of them (`shadowDistanceScale`, `shadowCsmMaxCascades`, `shadowCsmTransitionScale`). */
+/** What the view says of them (`shadowDistanceScale`, `shadowCascadeLimit`, `shadowCascadeBlendScale`). */
 export interface ViewCascadeSettings {
   readonly distanceScale: number
   readonly maxCascades: number

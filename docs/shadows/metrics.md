@@ -214,7 +214,7 @@ four:
 - An offset allowed where the main view's distance has stopped it marks the page for the next frame
   (`FORCE_CACHED`: data kept, dynamic layer stale, never drawn).
 - A placement wearing such an offset, or a displacement (`MOBILITY_OFTEN_MOVING`,
-  `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheWpoPrimitives` (false) has them arrive cached as still ones, their offset invalidating as
+  `casters/rootWords.ts`), arrives cached as dynamic. `shadowCacheMovedVertexPrimitives` (false) has them arrive cached as still ones, their offset invalidating as
   before; `shadowCacheInvalidation` `static` keeps a placement out of the dynamic layer either way.
   Turning the option makes every placement arrive anew, with no cache state in any view.
 - `shadowInvalidateOnLodDelta` (false) marks the pages of a cluster drawn behind the level the view

@@ -11,7 +11,7 @@ import { SHADING_MODEL_STATE_WGSL } from './shadingModelState.ts'
  * reference's clear coat shading model lights it, step for step.
  *
  * The coat's weight `c` (`lobes.coat`), its roughness (held at the roughness floor, `lobeRoughness`) and its normal `Nspec`
- * (`lobes.coatN`, the base's own unless the clear coat keeps a bottom normal, `clearCoatNormal`) make the top
+ * (`lobes.coatN`, the base's own unless the clear coat keeps a bottom normal, `coatLayerNormal`) make the top
  * layer: the half vector and the view's cosine of a context on `Nspec` and the light's highlight direction `L`,
  * moved by the light's sphere — its sine narrowed to the coat's roughness, the half vector found without the
  * Newton step where a bottom normal is kept —, its specular `c · direct · D · Vis · F` of a dielectric of

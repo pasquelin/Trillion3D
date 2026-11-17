@@ -30,7 +30,7 @@ export interface ClosureState {
 
 /** The closure settings of the runtime, read once for a frame. */
 export const closuresOf = (rt: WebgpuPagesRuntime) => ({
-  limit: readClosureSetting(rt, 'closuresPerPixel'),
+  limit: readClosureSetting(rt, 'surfaceLayersPerPixel'),
   countFromMaterial: readClosureSetting(rt, 'closureCountFromMaterial'),
 })
 

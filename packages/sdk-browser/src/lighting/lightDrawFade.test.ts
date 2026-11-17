@@ -24,7 +24,7 @@ const lamp = (id: string, z: number, more: Partial<SceneLight> = {}): SceneLight
 test('a light fading before its draw distance keeps the share the view leaves it, the others their strength', () => {
   const fake = fakeDevice()
   const store = createSceneLightStore()
-  store.setRangeView({ lightMinScreenRadius: 0, lightMaxDrawDistanceScale: 1 })
+  store.setRangeView({ lightMinScreenRadius: 0, lightCutoffDistanceScale: 1 })
   const fading = store.add(lamp('fading', -36, { maxDistanceFadeRange: 8 }))
   const cut = store.add(lamp('cut', -36))
   const strengthOf = (slot: number) => store.packed[baseOf(slot) + LIGHT_FIELD.intensity]!

@@ -259,7 +259,7 @@ fn a_mesh_builds_its_assembly_only_where_its_build_allows_it() {
             {"name": "Wall", "mesh": 1},
             {"name": "Roof", "mesh": 2},
         ],
-        "meshes": [{}, {}, {"extras": {"allowAssemblies": true}}]
+        "meshes": [{}, {}, {"extras": {"allowMeshAssemblies": true}}]
     });
     let allowed = |job: Option<&Value>| -> Vec<bool> {
         let built = MeshBuildOptions::read(job).expect("read").meshes(&g);
@@ -270,13 +270,15 @@ fn a_mesh_builds_its_assembly_only_where_its_build_allows_it() {
             .collect()
     };
     assert_eq!(allowed(None), [false, false, true]);
-    let ruled = json!({"objects": [{"match": "Facade", "allowAssemblies": true}]});
+    let ruled = json!({"objects": [{"match": "Facade", "allowMeshAssemblies": true}]});
     assert_eq!(allowed(Some(&ruled)), [true, false, true]);
     // The scene's setting beats the mesh's own extras.
     assert_eq!(
-        allowed(Some(&json!({"allowAssemblies": false}))),
+        allowed(Some(&json!({"allowMeshAssemblies": false}))),
         [false; 3]
     );
-    let refusal = MeshBuildOptions::read(Some(&json!({"allowAssemblies": 1})));
-    assert!(refusal.expect_err("a number").contains("allowAssemblies"));
+    let refusal = MeshBuildOptions::read(Some(&json!({"allowMeshAssemblies": 1})));
+    assert!(refusal
+        .expect_err("a number")
+        .contains("allowMeshAssemblies"));
 }

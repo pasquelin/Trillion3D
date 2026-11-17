@@ -44,8 +44,8 @@ test("a path-traced image walks its stages once and reads the hold's answer; its
   ])
   const make = (programs: SceneMaskPrograms) => made.get(programs)!
   const hold = createMaskHold()
-  const lit = stageTestsOf(device, { pathTracingVisualize: 'none' }, false, false),
-    payload = stageTestsOf(device, { pathTracingVisualize: 'BaseColor' }, false, false)
+  const lit = stageTestsOf(device, { pathTracingDebugView: 'none' }, false, false),
+    payload = stageTestsOf(device, { pathTracingDebugView: 'BaseColor' }, false, false)
   /** One image of the view `tests` stand for, the rasters wanting `wanted`. */
   const image = (frame: number, wanted: SceneMaskPrograms, tests: typeof lit, key: string) => {
     hold.settle(wanted, frame, undefined, NO_GATE)

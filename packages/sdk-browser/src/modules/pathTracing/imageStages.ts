@@ -74,7 +74,7 @@ const normalHeld = new WeakMap<
 const NORMAL_PASS: GPUComputePassDescriptor = { label: 'Trillion3D path tracer normal space' }
 
 /**
- * THE NORMALS IN THE CAMERA'S SPACE (`ptConvertNormalSpace`), for the denoiser that asks for them (`pathTracingDenoiserNormalSpace` 1): the normals of the image `image` turned by the
+ * THE NORMALS IN THE CAMERA'S SPACE (`ptConvertNormalSpace`), for the denoiser that asks for them (`pathTracingDenoiseNormalFrame` 1): the normals of the image `image` turned by the
  * rotation of the view (the transpose of the camera's world matrix `world`, column-major) into the texture beside.
  */
 export function encodeNormalSpace(

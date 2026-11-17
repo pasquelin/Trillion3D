@@ -149,7 +149,7 @@ type BlendProgramSetup = {
   waterSeparate: boolean
   /** The format the programs read the probe cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
   reflectScene: LightAtlasFormat | undefined
-  /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `oitSortedPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
+  /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `sortedTranslucentPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
   oit: boolean
   /** The programs of the graphs the items wear (`graphProgramsOf`). */
   graphs: ReturnType<typeof graphProgramsOf>
@@ -280,7 +280,7 @@ export interface BlendPipelineOptions {
    *  (`movedOf`) as it is built, no frame waiting, so the first image that draws layers finds it
    *  started; else that image starts it (`drawLayerMotion`). */
   layerMotion?: boolean
-  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings; with `oit`, the project switch `oitSortedPixels`, the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. Programs and layouts are built again when it changes (`followBlendWorld`). */
+  /** What the world asks of the programs (`BlendVariant`): with `exclusion`, the world holds a water exclusion volume, the water programs cut the surface inside a volume that excludes its body and the vertex stage carries the body's rank; with `objectShadow`, the volumetric translucent shadows are cast (`volumetricShadowsOn`: the project switch `translucentObjectShadows`, with the classic maps), the programs read their object's shadow, on a device that grants it (`objectShadowAtlasRead`), and their group-0 layouts hold the read's bindings; with `oit`, the project switch `sortedTranslucentPixels`, the programs hold the stage that collects the layers a pixel sorts, on a device that grants it. Programs and layouts are built again when it changes (`followBlendWorld`). */
   world?: BlendVariant
   /** The closures per pixel the graph programs are compiled for (`limitOf`, the runtime's applied limit): the programs of a material with a closure tree hold that many. */
   closures?: number

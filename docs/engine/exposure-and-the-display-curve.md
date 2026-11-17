@@ -83,7 +83,7 @@ it (`ExposureMeter.copyGrey`).
 Options and examples: [Exposure settings](../sdk/canvas-camera-and-teardown/exposure-settings.md#exposure-settings).
 
 **Pre-exposure** (`post/exposure/pre.ts`, `preExposureOf`; options `preExposure`,
-`preExposureOverride`, `cachedLightingPreExposure`). Every light is written pre-multiplied by one
+`forcedPreExposure`, `storedLightExposure`). Every light is written pre-multiplied by one
 number, image pre-exposure = CPU-known exposure (`PreExposure.exposure`) × scene colour tint
 luminance × local exposure mean gain (`averageLocalExposureOf`: mean over histogram buckets of log
 local exposure gain; read back with exposure, `meterWgsl.ts`; 1 where local exposure does not run
@@ -104,7 +104,7 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   exposure over it.
 
 Sky light's real-time capture has own pre-exposure, one number whatever `preExposure`:
-2^−`cachedLightingPreExposure` (`cachedPreExposure`,
+2^−`storedLightExposure` (`cachedPreExposure`,
 `packages/sdk-core/src/contracts/exposureOptions.ts`). Faces written × it (sky held to 32256 per
 channel); light colour (`skyLightColor`) × its inverse. Captured scene and specified cubemap:
 written and read at 1.

@@ -461,7 +461,7 @@ function encodeLocalShadow(
   const count = shapesWithin(
     h,
     light.position,
-    light.radius + frame.options.capsuleMaxDirectOcclusionDistance,
+    light.radius + frame.options.bodyMaxDirectOcclusionDistance,
   )
   if (!count) return
   const job = directJob(h, count, localLight(h.local, light), output)
@@ -491,7 +491,10 @@ function directJob(
 
 /** A local light as the capsule pass reads it, written into `into`: its source radius is the light's own (0 where it has none: a point
  *  source takes the pass's default). */
-function localLight(into: HeldLight, light: Exclude<PagedShadowProjectionLight, { type: 'directional' }>) {
+function localLight(
+  into: HeldLight,
+  light: Exclude<PagedShadowProjectionLight, { type: 'directional' }>,
+) {
   into.position[0] = light.position[0]
   into.position[1] = light.position[1]
   into.position[2] = light.position[2]
@@ -709,9 +712,7 @@ function fieldCasters(rt: WebgpuPagesRuntime, h: Held, objects: readonly Capsule
   // The index of a placement is its place in the table: the records are written there (`objectBuffers.ts`, `write`); its `rank` is the cut root's.
   const placements = meshes.placements
   for (let index = 0; index < placements.length; index++) {
-    const node = rootSource(
-      placements[index].root as unknown as Parameters<typeof rootSource>[0],
-    )
+    const node = rootSource(placements[index].root as unknown as Parameters<typeof rootSource>[0])
     const owner = node && h.ownerOf.get(node)
     if (!owner) continue
     const field = h.fields[h.fieldCount]

@@ -21,7 +21,7 @@ test('the cache traces the triangles where its switches ask, whatever the hardwa
   })
   assert.deepEqual(tracedWanted(asked, shape), { shadows: true, radiosity: true })
   // The project's switch of every ray traced feature still turns them off.
-  assert.deepEqual(tracedWanted(settings({ ...asked, rayTracingEnable: false }), shape), {
+  assert.deepEqual(tracedWanted(settings({ ...asked, rayTracingAllowed: false }), shape), {
     shadows: false,
     radiosity: false,
   })

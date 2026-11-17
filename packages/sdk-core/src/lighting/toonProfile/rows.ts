@@ -10,7 +10,7 @@ export const toonShadowExtinction = (profile: ToonProfile) =>
 /**
  * WHAT THE LIGHTS READ OF A TOON PROFILE, as the toon buffer holds it (`packages/sdk-browser/src/lighting/toon/`): a row of
  * `rowWords` words a profile, then the patterns of the profiles that wear images, `patternWords` words a slot, for the resolution
- * `texels` the ramps are baked at (`toonProfileResolution`, `toonLayout`).
+ * `texels` the ramps are baked at (`toonRampSize`, `toonLayout`).
  * The row, in words: the diffuse ramp (`texels` texels, two words each: red and green, then blue, as half floats), the
  * specular ramp (the same), the shadow's distribution ramp (`texels` half floats, two a word, the first in the low half), the specular
  * indirect ramp (the same),
@@ -18,7 +18,7 @@ export const toonShadowExtinction = (profile: ToonProfile) =>
  * of `texels` texels is by a bilinear filter that clamps at the edge.
  */
 
-/** The least resolution a toon profile is baked at, and the default one (the setting `toonProfileResolution`). */
+/** The least resolution a toon profile is baked at, and the default one (the setting `toonRampSize`). */
 export const TOON_PROFILE_RESOLUTION = 64
 /** The profiles the toon buffer can hold: the id of a profile is held in 8 bits. */
 export const TOON_PROFILE_ROWS = 256

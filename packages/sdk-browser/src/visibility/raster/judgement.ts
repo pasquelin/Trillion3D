@@ -15,9 +15,9 @@ const BUCKETS = { minZ: 0, maxZ: 0 }
  * unit at depth one over `hardwareRasterEdgePixels` held to 64 (`softwareEdgePixels`) — the edge a
  * cluster goes to the hardware raster at —, whether the frame tessellates the displaced surfaces (the clusters whose surface is displaced are
  * then neither rastered: the seeding of the patches takes them) and the span the depth buckets
- * spread over (`depthBucketsMinZ`, `depthBucketsMaxZ`), absent while the buckets are off.
+ * spread over (`depthBinsMinZ`, `depthBinsMaxZ`), absent while the buckets are off.
  *
- * The buckets follow the `depthBucketing` option alone, on every scene: the cutout clusters are
+ * The buckets follow the `depthBinning` option alone, on every scene: the cutout clusters are
  * ordered by depth wherever the record of a visible cluster holds the bucket. The
  * engine's tag of a visible cluster always holds the bucket (`visibleTag`), so nothing gates it.
  */
@@ -37,9 +37,9 @@ export function writeRasterJudgement(
   raster.hardwareEdge = (0.5 * cam.projection[5]! * height) / softwareEdgePixels(rt)
   // The tessellation draws the image's displaced surfaces when it is wanted and the raster holds it.
   raster.tessellation = tessellationWanted(rt)
-  if (readRasterSetting(rt, 'depthBucketing')) {
-    BUCKETS.minZ = readRasterSetting(rt, 'depthBucketsMinZ')
-    BUCKETS.maxZ = readRasterSetting(rt, 'depthBucketsMaxZ')
+  if (readRasterSetting(rt, 'depthBinning')) {
+    BUCKETS.minZ = readRasterSetting(rt, 'depthBinsMinZ')
+    BUCKETS.maxZ = readRasterSetting(rt, 'depthBinsMaxZ')
     raster.buckets = BUCKETS
   } else raster.buckets = undefined
 }

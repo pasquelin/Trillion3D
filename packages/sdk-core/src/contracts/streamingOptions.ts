@@ -64,13 +64,13 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Streaming pages of 128 KiB the streaming keeps started at once, read and not yet installed
      *  (default 128). Takes a whole number of at least 1. @defaultValue 128 */
-    streamingMaxPendingPages: count(
-      'streamingMaxPendingPages',
+    streamingPendingPageLimit: count(
+      'streamingPendingPageLimit',
       DEFAULT_STREAMING_MAX_PENDING_PAGES,
       1,
     ),
     /** Streaming pages of 128 KiB a frame installs at most, in the order they were started (default
-     *  128, never more than streamingMaxPendingPages). Takes a whole number of at least 1.
+     *  128, never more than streamingPendingPageLimit). Takes a whole number of at least 1.
      *  @defaultValue 128 */
     streamingMaxInstallsPerFrame: count(
       'streamingMaxInstallsPerFrame',
@@ -108,7 +108,7 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
      *  no wait unless the server asks one (Retry-After) (default 3); after the last, the object the
      *  page belongs to is given up: no page of it is asked for again. Takes a whole number from
      *  -2147483648 to 2147483647. @defaultValue 3 */
-    streamingNumRetries: integer('streamingNumRetries', DEFAULT_STREAMING_NUM_RETRIES, NUM_RETRIES),
+    streamingRetryCount: integer('streamingRetryCount', DEFAULT_STREAMING_NUM_RETRIES, NUM_RETRIES),
     /** Least requests the readout of the camera's cut holds (default 65536, from 4096 to 1048576);
      *  a request is a leaf the cut keeps and sees, and the readout also bounds the clusters listed
      *  drawn. Takes a whole number from 4096 to 1048576. @defaultValue 65536 */
@@ -130,8 +130,8 @@ export const STREAMING_RULES = /* @__PURE__ */ (() =>
      *  them, before their install, at that rate: each frame gives each page, a share of its own,
      *  the bytes the time since the frame before allows, and the page that has bytes left makes the
      *  pages behind it wait; a root page is never slowed. @defaultValue -1 */
-    streamingBandwidthLimit: number(
-      'streamingBandwidthLimit',
+    streamingByteRateLimit: number(
+      'streamingByteRateLimit',
       DEFAULT_STREAMING_BANDWIDTH_LIMIT,
       ANY,
     ),

@@ -30,7 +30,7 @@ import { LIGHT_BUFFER_AT } from '../frame/backend/state/lightBufferLayout.ts'
 import { createDrawnLights, drawLights, lightDrawViewOf, lightDrawn } from './lightDrawRange.ts'
 import { pagedShadowLightSeen, pagedShadowSeenPlanes } from './shadows/pagedShadow/seenLights.ts'
 
-const SETTINGS: LightRangeView = { lightMinScreenRadius: 0.03, lightMaxDrawDistanceScale: 1 }
+const SETTINGS: LightRangeView = { lightMinScreenRadius: 0.03, lightCutoffDistanceScale: 1 }
 const eye = new Float64Array(3)
 const lamp = (z: number, range: number, more: Partial<SceneLight> = {}): SceneLight => ({
   id: 'lamp',
@@ -88,17 +88,14 @@ test('the screen share and the view’s factor move the edge; a share of 0 leave
 test('a draw distance leaves the light out past it, scaled; 0 is no limit', () => {
   assert.equal(drawn(lamp(-19, 1, { maxDrawDistance: 20 })), true)
   assert.equal(drawn(lamp(-21, 1, { maxDrawDistance: 20 })), false)
-  assert.equal(drawn(lamp(-39, 1, { maxDrawDistance: 20 }), { lightMaxDrawDistanceScale: 2 }), true)
-  assert.equal(
-    drawn(lamp(-41, 1, { maxDrawDistance: 20 }), { lightMaxDrawDistanceScale: 2 }),
-    false,
-  )
+  assert.equal(drawn(lamp(-39, 1, { maxDrawDistance: 20 }), { lightCutoffDistanceScale: 2 }), true)
+  assert.equal(drawn(lamp(-41, 1, { maxDrawDistance: 20 }), { lightCutoffDistanceScale: 2 }), false)
   // No limit of its own: a 10 m light at 300 m is kept by its size alone.
   assert.equal(drawn(lamp(-300, 10, { maxDrawDistance: 0 })), true)
   assert.equal(drawn(lamp(-300, 10)), true)
   // A scale of 0 leaves a light that names a distance out wherever it is, and one that names none where it was.
-  assert.equal(drawn(lamp(-1, 1, { maxDrawDistance: 20 }), { lightMaxDrawDistanceScale: 0 }), false)
-  assert.equal(drawn(lamp(-1, 1), { lightMaxDrawDistanceScale: 0 }), true)
+  assert.equal(drawn(lamp(-1, 1, { maxDrawDistance: 20 }), { lightCutoffDistanceScale: 0 }), false)
+  assert.equal(drawn(lamp(-1, 1), { lightCutoffDistanceScale: 0 }), true)
 })
 
 test('a sun and an orthographic view leave out nothing', () => {
@@ -152,11 +149,11 @@ test('the rule on the squared distance: NaN, a radius of 0, a setting of 0, a sc
   assert.equal(inDrawRange(1e30, 0, 0, 1), true)
   // The scale 0 leaves a light that names a distance out everywhere, the eye's own place included, and one that names none where it was.
   assert.equal(
-    drawn(lamp(0, 1, { maxDrawDistance: 20 }), { lightMaxDrawDistanceScale: 0 }),
+    drawn(lamp(0, 1, { maxDrawDistance: 20 }), { lightCutoffDistanceScale: 0 }),
     false,
     'at the eye',
   )
-  assert.equal(drawn(lamp(0, 1), { lightMaxDrawDistanceScale: 0 }), true)
+  assert.equal(drawn(lamp(0, 1), { lightCutoffDistanceScale: 0 }), true)
   // The edge is strict: a light at its greatest distance is out, one a hair short of it in.
   assert.equal(inDrawRange(400, 0, 20, 1), false)
   assert.equal(inDrawRange(399.99, 0, 20, 1), true)
@@ -282,7 +279,11 @@ test('the shadow plan keeps a light the view leaves out from its maps', () => {
   )
   const far = held(lamp(-60, 1))
   assert.equal(pagedShadowLightSeen(lamp(-60, 1), far.slot, planes), true, 'in the frustum')
-  assert.equal(pagedShadowLightSeen(lamp(-60, 1), far.slot, planes, far.view), false, 'too small at 60 m')
+  assert.equal(
+    pagedShadowLightSeen(lamp(-60, 1), far.slot, planes, far.view),
+    false,
+    'too small at 60 m',
+  )
   const near40 = held(lamp(-40, 1))
   assert.equal(pagedShadowLightSeen(lamp(-40, 1), near40.slot, planes, near40.view), true)
 })

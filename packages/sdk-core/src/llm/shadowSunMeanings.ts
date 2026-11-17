@@ -33,7 +33,7 @@ export const SHADOW_SUN_MEANINGS: Readonly<Record<ShadowSunField, string>> = {
     "Whether the cascade of the distance fields follows the near levels: where it does, the edge of the far-shadow test lies past the distance by the overlap of the last near level. With paged shadow maps no sun shadow is traced against the distance fields of the view (the shadow maps draw the clusters, which every mesh of the engine is made of, at any distance); with classic ones (shadowVirtualEnable off) the cascade is traced. It needs the scene's meshes to have distance fields and the light's fieldShadowCascade. The quality levels turn it off at the two coarser ones and on at 'cinematic'.",
   distanceFieldDistanceScale:
     'Factor from 0.0001 to 10000 on the fieldShadowDistance of every directional light: below 1 shortens the distance-field cascade, above 1 lengthens it.',
-  distanceFieldShadowing:
+  fieldShadowing:
     'Whether a sun may have a field shadow cascade at all (true, the default): the master switch of the feature. Off, no cascade is laid, whatever fieldShadowQuality and each light say.',
   fieldShadowQuality:
     "The steps of a ray traced through the distance fields of the meshes: 0 lays no cascade, 1 twenty, 2 thirty-two, 3 (the default) sixty-four. The rays are those of the suns' shadow on the surface atlas's imprints.",

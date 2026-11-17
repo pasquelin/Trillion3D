@@ -24,7 +24,7 @@ test('a hold dropped leaves the fog untraced for the image: no kernel, no lights
   writeFogTracedLights(
     rt,
     {} as GPUDevice,
-    { volumetricFogInjectRaytracedLights: true } as VolumetricFogValues,
+    { volumetricFogTracedLightInjection: true } as VolumetricFogValues,
     into,
   )
   assert.equal(into.tracedWords, 0)

@@ -118,7 +118,7 @@ function drawPlan(
 }
 
 /**
- * THE DISC SEARCH (`ambientOcclusionMethod: 'disc'`), the default: the passes of the settings' resolutions (`aoPasses`) and
+ * THE DISC SEARCH (`ambientOcclusionAlgorithm: 'disc'`), the default: the passes of the settings' resolutions (`aoPasses`) and
  * the program shape of each search among them (none for a setup or the smoothing), made once while the settings hold — and
  * the same with the smoothing pass, for an image that does not accumulate in time (the compute pass's).
  */

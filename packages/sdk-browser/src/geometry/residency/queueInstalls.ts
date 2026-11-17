@@ -160,7 +160,7 @@ function refillInstalls(s: QueueState) {
 }
 
 /**
- * The bytes the simulated bandwidth (`streamingBandwidthLimit`, megabytes a second, negative for
+ * The bytes the simulated bandwidth (`streamingByteRateLimit`, megabytes a second, negative for
  * none) gives each page of the frame the engine is on: the seconds since the frame it was last
  * paced for, at that rate, whole bytes — none the first time, none while no limit holds. Paced
  * once a frame, by the update that begins it or, when the gate counts a frame no update began, by

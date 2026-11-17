@@ -25,7 +25,7 @@ export const RENAMED = {
     allowAssemblies: 'allowMeshAssemblies',
     allowSimpleLights: 'allowCheapLights',
     ambientOcclusionCompute: 'ambientOcclusionAsCompute',
-    ambientOcclusionComputeSmooth: 'ambientOcclusionComputeSoftening',
+    ambientOcclusionComputeSmooth: 'ambientOcclusionAsComputeSoftening',
     ambientOcclusionLevels: 'ambientOcclusionPassCount',
     ambientOcclusionMaxQuality: 'ambientOcclusionQualityCap',
     ambientOcclusionMethod: 'ambientOcclusionAlgorithm',
@@ -370,7 +370,8 @@ export const RENAMED = {
     pathTracingTemporalDenoiserMotionOperation: 'pathTracingHistoryDenoiseMotionStep',
     pathTracingTemporalDenoiserPatchCount: 'pathTracingHistoryDenoiseWindowCount',
     pathTracingTemporalDenoiserSource: 'pathTracingHistoryDenoiseInput',
-    pathTracingTemporalDenoiserSubPixelOffsetStartMip: 'pathTracingHistoryDenoiseSubPixelFirstLevel',
+    pathTracingTemporalDenoiserSubPixelOffsetStartMip:
+      'pathTracingHistoryDenoiseSubPixelFirstLevel',
     pathTracingTemporalDenoiserTotalVariation: 'pathTracingHistoryDenoiseVariationWeight',
     pathTracingTemporalDenoiserVisualizeMotionVector: 'pathTracingHistoryDenoiseMotionView',
     pathTracingUseAnalyticTransmittance: 'pathTracingClosedFormTransmittance',
@@ -395,7 +396,8 @@ export const RENAMED = {
     rayTracedTranslucencyMaxRayIntensity: 'tracedTranslucencyRayClamp',
     rayTracedTranslucencyMaxSecondaryHitEvents: 'tracedTranslucencySecondaryHitLimit',
     rayTracedTranslucencyPathThroughputThreshold: 'tracedTranslucencyThroughputCutoff',
-    rayTracedTranslucencySampleTranslucentReflectionInReflections: 'tracedTranslucencyNestedReflections',
+    rayTracedTranslucencySampleTranslucentReflectionInReflections:
+      'tracedTranslucencyNestedReflections',
     rayTracingCulling: 'atlasTraceCulling',
     rayTracingCullingAngle: 'atlasTraceCullingAngle',
     rayTracingCullingRadius: 'atlasTraceCullingRadius',

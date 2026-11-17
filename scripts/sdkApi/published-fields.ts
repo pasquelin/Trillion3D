@@ -167,8 +167,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
     'a count of vertices, its sentence naming their bytes and milliseconds',
   'OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget.properties.softVertices':
     'a count of vertices, its sentence naming their bytes and milliseconds',
-  'OBJECT_DEFAULTS_SCHEMA.fields.HeadSettings.lookSpeed':
-    "radians per pixel, a look's sensitivity",
+  'OBJECT_DEFAULTS_SCHEMA.fields.HeadSettings.lookSpeed': "radians per pixel, a look's sensitivity",
   'PARTICLE_EMITTER_SCHEMA.properties.timeScale': 'seconds of the effect per second: a ratio',
   'RAGDOLL_SCHEMA.reflexes.balance': 'a reflex from 0 to 1, its sentence naming its reach',
   'RAGDOLL_SCHEMA.reflexes.stagger': 'a reflex from 0 to 1, its sentence naming its speeds',
@@ -187,7 +186,7 @@ export const NOT_COUNTED: Readonly<Record<string, string>> = {
   'SKY_SCHEMA.clouds.placement': 'tiles, then a turn about the vertical: no one unit for its four',
   'WORLD_SETTINGS_SCHEMA.streamingMinRequests.property':
     'a count, its sentence naming its 2 % step',
-  'WORLD_SETTINGS_SCHEMA.streamingBandwidthLimit.property':
+  'WORLD_SETTINGS_SCHEMA.streamingByteRateLimit.property':
     'megabytes a second, a rate no EUnit counts',
   'WORLD_SETTINGS_SCHEMA.animationBankTimeScale.property': "a scale of the world's seconds",
   'WORLD_SETTINGS_SCHEMA.temporalResurrectionFrames.property': 'a count of frames and their bytes',

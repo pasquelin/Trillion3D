@@ -95,7 +95,7 @@ coat shading model, in every light, opaque or blended.
 - Environment, bounce and reflections see the base through the coat: colour attenuated by coat
   Fresnel along the view, base reflection weighed by what the coat passes, coat reflection added.
 - Coat shares the base normal; a material's coat normal map is read only with
-  `world.shading = { clearCoatNormal: true }`.
+  `world.shading = { coatLayerNormal: true }`.
 - Cost: an image-sized lobes target and a lobed lighting program wherever a surface has one.
 
 ## Subsurface and shadows

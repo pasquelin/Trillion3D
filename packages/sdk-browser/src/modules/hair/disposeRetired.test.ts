@@ -10,8 +10,8 @@ import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { createRenderCurve, type RenderCurve } from './renderCurve/renderCurvePass.ts'
-import { renderCurveCommon } from './renderCurve/renderCurveMath.ts'
+import { createRenderCurve, type RenderCurve } from './curveDrawing/curveDrawingPass.ts'
+import { curveDrawingCommon } from './curveDrawing/curveDrawingMath.ts'
 import { createHairScene } from './scene.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'
 import { createDebugPanelsGpu } from './debugPanelsPass.ts'
@@ -72,7 +72,7 @@ async function drawnImage(device: GPUDevice, curves: RenderCurve) {
     perspective: true,
     eye: [0, 0, 5],
   }
-  const common = renderCurveCommon(8, 8, 1, 1, 0, 1024)
+  const common = curveDrawingCommon(8, 8, 1, 1, 0, 1024)
   const depth = {} as GPUTextureView
   curves.encode(device.createCommandEncoder(), common, depth, source)
   await pipelinesSettled(device)

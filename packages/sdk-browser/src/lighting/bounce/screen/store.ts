@@ -1,4 +1,4 @@
-import type { LightingDataFormatOptions } from '../../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import type { LightingDataFormatOptions } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import type {
   ViewProbeOptions,
   ViewProbeSettings,

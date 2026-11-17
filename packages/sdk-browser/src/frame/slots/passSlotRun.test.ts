@@ -42,7 +42,7 @@ test('while the code is absent, a frame reads no resource, no settling, the idle
       why: null,
     })
     assert.equal(slotMetric(runtime(), 'ambientOcclusion'), null, "another view's passage")
-    const horizon = runtime(true, { ambientOcclusionMethod: 'horizon' })
+    const horizon = runtime(true, { ambientOcclusionAlgorithm: 'horizon' })
     passing(horizon)
     assert.equal(slotMetric(horizon, 'ambientOcclusion')?.method, 'horizon')
     const unmade = Object.assign(runtime(), { gpu: {} })

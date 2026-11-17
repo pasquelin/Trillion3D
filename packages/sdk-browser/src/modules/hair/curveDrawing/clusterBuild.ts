@@ -8,11 +8,11 @@ import {
   RENDER_CURVE_CLUSTER_POINT_BYTES,
   RENDER_CURVE_CURVES_PER_CLUSTER,
   RENDER_CURVE_MAX_POINTS_PER_CURVE,
-  renderCurveClusterStride,
-} from './renderCurveMath.ts'
+  curveDrawingClusterStride,
+} from './curveDrawingMath.ts'
 
 /** The points a curve of a cluster holds for `groups`: the most points a strand has, held to `RENDER_CURVE_MAX_POINTS_PER_CURVE`. */
-export function renderCurvePointsPerCurve(groups: readonly HairStrandsGroup[]) {
+export function curveDrawingPointsPerCurve(groups: readonly HairStrandsGroup[]) {
   let most = 2
   for (const group of groups) {
     const words = new Uint32Array(group.curves.buffer, group.curves.byteOffset, group.curveCount)
@@ -49,7 +49,7 @@ const spread = (x: number) => {
 /**
  * THE CLUSTERS OF A GROUP: its strands cut into curves of at most `pointsPerCurve` points (`curveRuns`), the curves ordered along a
  * Morton curve by their first point so that a cluster holds curves that lie together, and every `RENDER_CURVE_CURVES_PER_CLUSTER`
- * of them written as a cluster of `renderCurveClusterStride(pointsPerCurve)` bytes: a header (the centre of the cluster, which the
+ * of them written as a cluster of `curveDrawingClusterStride(pointsPerCurve)` bytes: a header (the centre of the cluster, which the
  * points are relative to, the counts, the greatest length and radius as halves, then the box of the cluster, its centre relative to
  * the cluster's and its extent, as halves) and the points, point after point, a point of each curve (the position as halves, the
  * distance along the strand, the radius over the greatest, and whether the point exists). The positions are those of the group's space:
@@ -77,7 +77,7 @@ export function buildRenderCurveClusters(group: HairStrandsGroup, pointsPerCurve
     keys[run] = spread(code[0]!) | (spread(code[1]!) << 1) | (spread(code[2]!) << 2)
   }
   const order = Uint32Array.from(keys.keys()).sort((a, b) => keys[a]! - keys[b]!)
-  const stride = renderCurveClusterStride(pointsPerCurve)
+  const stride = curveDrawingClusterStride(pointsPerCurve)
   const clusterCount = ceilDiv(order.length, RENDER_CURVE_CURVES_PER_CLUSTER)
   const data = new Uint8Array(clusterCount * stride)
   const view = new DataView(data.buffer)

@@ -3,7 +3,7 @@
  * of the baked texture levels (`materials/texture/heldLevels.ts`). A read that fails, whatever the
  * cause (the network, a timeout, a rate limit, a server error, a missing file), is asked again at
  * once, by the next turn of the loop, with no wait in between, as many times as its owner's
- * `retries` allow (`streamingNumRetries`: a negative count tries without end; none given,
+ * `retries` allow (`streamingRetryCount`: a negative count tries without end; none given,
  * `DEFAULT_STREAMING_NUM_RETRIES`); a wait only where its server asked one
  * (`Retry-After`, capped: `retryAfterOf`). One that failed past its tries is given up: its key is
  * refused at once, no request ever sent for it, and the object it belongs to (`objectOf`) is

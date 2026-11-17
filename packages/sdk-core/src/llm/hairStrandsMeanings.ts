@@ -35,12 +35,12 @@ const visibilityMeanings = () => ({
     "How a pixel of strands takes its velocity from the velocity of its samples (closest, average or max): the nearest sample's, the mean of the samples', or the largest of them; closest by default. The temporal pass and the motion blur read it.",
   hairVelocityThreshold: `Velocity, from 0 to 512 (a quarter pixel at 1: the unit is one half over the smaller side of the image in the screen's -1 to 1 span), above which a sample of strands marks its pixel to be resolved at once by the temporal pass, which keeps no history of it, sharper but noisier (${R.hairVelocityThreshold.default} by default).`,
   hairVisibilityWriteVelocityCoverageThreshold: `Share of a pixel, from 0 to 1, the strands must cover for the pixel to write the strands' velocity over the surface's; ${R.hairVisibilityWriteVelocityCoverageThreshold.default} by default, every pixel with strands.`,
-  renderCurve:
+  curveDrawing:
     "Whether the curve raster pipeline runs: the strands' curves are cut into segments, binned into tiles of 32 pixels by the depth of the scene in each tile, and compacted into depth slices for a software raster; false by default, experimental. Today the pipeline culls the strands' instances and clusters against the view and the scene's depth, bins their segments into the tiles and compacts each tile's segments into depth slices; the raster that draws them is not there yet.",
-  renderCurveSwRaster: `Whether the curve raster runs its software path, which bins and compacts the segments (${R.renderCurveSwRaster.default} by default); the device has no mesh shader, so there is no hardware path, and with this off the pipeline does nothing. Needs renderCurve.`,
-  renderCurveRasterNumBinners: `Binners the binning pass of the curve raster uses, from 1 to 256: each bins the segments of its own share of the clusters and has its own layers of counts (${R.renderCurveRasterNumBinners.default} by default). Needs renderCurve.`,
-  renderCurveRasterNumRasterizers: `Rasterizers the raster pass of the curve raster uses, from 1 to 1024 (${R.renderCurveRasterNumRasterizers.default} by default). Needs renderCurve.`,
-  renderCurveRasterMinCoverage: `Coverage, from 0 to 1, under which a raster step of the curve raster stops: a pixel that lets through less than this is done (${R.renderCurveRasterMinCoverage.default} by default). Needs renderCurve.`,
+  curveDrawingSoftwareRaster: `Whether the curve raster runs its software path, which bins and compacts the segments (${R.curveDrawingSoftwareRaster.default} by default); the device has no mesh shader, so there is no hardware path, and with this off the pipeline does nothing. Needs curveDrawing.`,
+  curveDrawingBinnerCount: `Binners the binning pass of the curve raster uses, from 1 to 256: each bins the segments of its own share of the clusters and has its own layers of counts (${R.curveDrawingBinnerCount.default} by default). Needs curveDrawing.`,
+  curveDrawingRasterizerCount: `Rasterizers the raster pass of the curve raster uses, from 1 to 1024 (${R.curveDrawingRasterizerCount.default} by default). Needs curveDrawing.`,
+  curveDrawingMinCoverage: `Coverage, from 0 to 1, under which a raster step of the curve raster stops: a pixel that lets through less than this is done (${R.curveDrawingMinCoverage.default} by default). Needs curveDrawing.`,
   hairRenderMarkedDepth:
     'Whether the strands render marked depth: the depth of their first sample of a pixel is written into a marked depth target of the view, which stays 0 where there is none; false by default.',
   hairMarkedDepthCoverageThreshold: `Share of a pixel, from 0 to 1, the strands must cover for it to write the marked depth (${R.hairMarkedDepthCoverageThreshold.default} by default, every pixel with strands). Needs hairRenderMarkedDepth.`,
@@ -89,10 +89,10 @@ const visibilityMeanings = () => ({
 const lightMeanings = () => ({
   hairDeepShadowDensityScale: `Scale, from 0, on the hair count a deep shadow gives, to make up for the fibres a groom lacks (${R.hairDeepShadowDensityScale.default} by default).`,
   hairDeepShadowDepthBiasScale: `Scale, from 0, on the first layer's depth that biases the deep shadow's depth test (${R.hairDeepShadowDepthBiasScale.default} by default).`,
-  hairLutIncidentAngleCount: `Slices of the table of the fibre's average scattering along the angle of the light (${R.hairLutIncidentAngleCount.default} by default).`,
-  hairLutRoughnessCount: `Slices of the table along the roughness (${R.hairLutRoughnessCount.default} by default).`,
-  hairLutAbsorptionCount: `Slices of the table along the absorption, taken down to a square number (${R.hairLutAbsorptionCount.default} by default).`,
-  hairLutSampleCountScale: `Multiplier on the samples that make the table (${R.hairLutSampleCountScale.default} by default); more is slower to make and cleaner.`,
+  hairTableIncidentAngleCount: `Slices of the table of the fibre's average scattering along the angle of the light (${R.hairTableIncidentAngleCount.default} by default).`,
+  hairTableRoughnessCount: `Slices of the table along the roughness (${R.hairTableRoughnessCount.default} by default).`,
+  hairTableAbsorptionCount: `Slices of the table along the absorption, taken down to a square number (${R.hairTableAbsorptionCount.default} by default).`,
+  hairTableSampleCountScale: `Multiplier on the samples that make the table (${R.hairTableSampleCountScale.default} by default); more is slower to make and cleaner.`,
   hairComponentR:
     'Whether the strands reflect light off their surface (the R lobe); true by default.',
   hairComponentTT: 'Whether the strands let light through (the TT lobe); true by default.',

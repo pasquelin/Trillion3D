@@ -1,4 +1,4 @@
-// A program that sorts its layers per pixel (`oitSortedPixels`) draws its layers through the pass that
+// A program that sorts its layers per pixel (`sortedTranslucentPixels`) draws its layers through the pass that
 // sorts them, not the far-to-near draws the layers' motion pass repeats: it holds no motion stage, of
 // either kind of layer, no motion vertex stage, and no motion pipeline, the image following no layer's
 // motion; the program that blends holds both.
@@ -35,11 +35,11 @@ test('the module that sorts per pixel holds neither motion stage, the transmissi
 test('the programs built for the sorted translucency have no motion pipelines; built again without it, they do', async () => {
   const { rt } = await drawnQuad({}, undefined, GRANTS)
   assert.ok(rt.vis.blendPipelines?.moved, 'blending: the motion pass')
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   await blendWorldLanding(rt)
   assert.ok(rt.vis.blendPipelines?.oit, 'sorting')
   assert.equal(rt.vis.blendPipelines.moved, undefined, 'no motion pass')
-  Object.assign(rt.context, { oitSortedPixels: false })
+  Object.assign(rt.context, { sortedTranslucentPixels: false })
   await blendWorldLanding(rt)
   assert.ok(rt.vis.blendPipelines?.moved, 'blending again')
 })

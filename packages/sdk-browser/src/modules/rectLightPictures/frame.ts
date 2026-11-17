@@ -92,16 +92,16 @@ const frameOf = (rt: Rt): RectLightAtlasFrame =>
 function readAtlasConfig(rt: Rt, config: RectLightAtlasFrame['config']): AtlasConfig {
   // No greater than the device's textures.
   config.maxResolution = Math.min(
-    readRectLightAtlasSetting(rt, 'rectLightAtlasMaxResolution'),
+    readRectLightAtlasSetting(rt, 'rectLightAtlasSizeLimit'),
     rt.gpu.device?.limits.maxTextureDimension2D ?? Infinity,
   )
-  config.maxRatio = readRectLightAtlasSetting(rt, 'rectLightAtlasMaxTextureRatio')
-  config.forceUpdate = readRectLightAtlasSetting(rt, 'rectLightAtlasForceUpdate')
-  config.resetOnChange = readRectLightAtlasSetting(rt, 'rectLightAtlasResetOnChange')
+  config.maxRatio = readRectLightAtlasSetting(rt, 'rectLightAtlasTextureShareLimit')
+  config.forceUpdate = readRectLightAtlasSetting(rt, 'rectLightAtlasRebuildNow')
+  config.resetOnChange = readRectLightAtlasSetting(rt, 'rectLightAtlasClearOnChange')
   config.clear = readRectLightAtlasSetting(rt, 'rectLightAtlasClear')
-  config.debugClear = readRectLightAtlasSetting(rt, 'rectLightAtlasDebugClear')
-  config.filterQuality = readRectLightAtlasSetting(rt, 'rectLightAtlasFilterQuality')
-  config.format = readRectLightAtlasSetting(rt, 'rectLightAtlasFormat')
+  config.debugClear = readRectLightAtlasSetting(rt, 'rectLightAtlasViewClear')
+  config.filterQuality = readRectLightAtlasSetting(rt, 'rectLightAtlasSmoothing')
+  config.format = readRectLightAtlasSetting(rt, 'rectLightAtlasTexelFormat')
   return config
 }
 

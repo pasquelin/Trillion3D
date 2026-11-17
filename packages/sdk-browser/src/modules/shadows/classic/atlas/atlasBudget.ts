@@ -20,7 +20,7 @@ export const cascadeResolutionIn = (requested: number, atlasSide: number) =>
 
 /** The atlas settings the cascades' resolution is held by. */
 export interface CascadeAtlasSettings {
-  readonly shadowMaxCsmResolution: number
+  readonly shadowCascadeMaxResolution: number
   readonly shadowWholeSceneCacheMb: number
   readonly shadowCacheWholeScene: boolean
 }
@@ -32,7 +32,7 @@ const resolutionBudget: Written<AtlasLimits> = { side: 0, pages: 0 }
  *  integer: the settings handed whole to the atlas's size (`atlasBudgetOf`), worked into a held record. */
 export const classicCascadeResolution = (s: CascadeAtlasSettings, maxTextureSide: number) =>
   cascadeResolutionIn(
-    s.shadowMaxCsmResolution,
+    s.shadowCascadeMaxResolution,
     atlasBudgetOf(maxTextureSide, s, resolutionBudget).side,
   )
 
@@ -52,7 +52,8 @@ export function atlasBudgetOf(
   const bytes = s.shadowWholeSceneCacheMb * 1048576
   const fits = cached ? Math.floor(Math.sqrt(bytes / (4 * layers))) : maxTextureSide
   const side =
-    (Math.max(Math.floor(Math.min(maxTextureSide, fits) / PAGED_SHADOW_PAGE_TEXELS), 1) * PAGED_SHADOW_PAGE_TEXELS) |
+    (Math.max(Math.floor(Math.min(maxTextureSide, fits) / PAGED_SHADOW_PAGE_TEXELS), 1) *
+      PAGED_SHADOW_PAGE_TEXELS) |
     0
   into.side = side
   into.pages = cached ? Math.max(Math.floor(bytes / (side * side * 4 * layers)), 1) : Infinity

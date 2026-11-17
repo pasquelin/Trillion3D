@@ -90,7 +90,7 @@ test('the tangent of a graph’s anisotropy is carried whole to the world and ke
       },
       physicalTangent: [1, 0, 1],
       physicalCoords: [],
-      uni: { clearCoatNormal: 1 },
+      uni: { coatLayerNormal: 1 },
       ROUGHNESS_FLOOR: 0.045,
     },
   )

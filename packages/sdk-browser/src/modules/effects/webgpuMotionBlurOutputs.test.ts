@@ -42,7 +42,7 @@ test('the last blur of a chain writes the half-size image beside its own, which 
   assert.deepEqual(uniformsOf(two.gpu), [0, 1])
   assert.ok(two.after.half)
   // A separable blur: the second pass leaves the image, the first writes none.
-  const apart = await blurring({ motionBlurSeparable: true }, {})
+  const apart = await blurring({ motionBlurTwoPass: true }, {})
   apart.after.resolve(apart.encoder, apart.chain, input, apart.frame)
   assert.deepEqual(uniformsOf(apart.gpu), [0, 1])
   // An image lying in textures larger than itself — drawn below the display's size — has no half
@@ -101,7 +101,7 @@ test('the last blur of a chain lays the layers drawn after it over its image, as
     [0, 1],
     'only the second blur',
   )
-  const apart = await blurring({ motionBlurSeparable: true }, {})
+  const apart = await blurring({ motionBlurTwoPass: true }, {})
   Object.assign(apart.frame, { lateLayers: layers })
   apart.after.resolve(apart.encoder, apart.chain, input, apart.frame)
   assert.deepEqual(

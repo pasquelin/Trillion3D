@@ -1,6 +1,6 @@
 # Resampled gather of the indirect light
 
-`finalGatherMethod: 'reservoirs'` gathers the indirect light of the opaque surfaces by reservoirs
+`finalGatherAlgorithm: 'reservoirs'` gathers the indirect light of the opaque surfaces by reservoirs
 instead of view probes. One ray a tile of pixels (`resampledGatherDownsampleFactor`, 2 by default) is
 cast through the scene's triangles in a uniform direction of the hemisphere and lit by the surface atlas
 where it hits. Its hit is kept in a reservoir, then:
@@ -33,7 +33,7 @@ where it hits. Its hit is kept in a reservoir, then:
 ```js
 // Reservoirs gather the indirect light: a ray every third pixel, one spatial pass, validated every eight images to follow a change of the lighting faster, with a wider contact occlusion.
 const world = createWorld('viewer', {
-  finalGatherMethod: 'reservoirs',
+  finalGatherAlgorithm: 'reservoirs',
   resampledGatherNearOcclusionMaxScreenTraceFraction: 0.03,
   resampledGatherDownsampleFactor: 3,
   resampledGatherSpatialResamplingNumPasses: 1,
