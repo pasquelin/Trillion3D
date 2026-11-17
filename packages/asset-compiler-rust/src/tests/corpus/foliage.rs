@@ -1,5 +1,5 @@
 //! Foliage: thousands of small parts that share no position, scattered over a relief or through a
-//! crown and crossing one another, each under a texture island of its own — grass imprints of two by
+//! crown and crossing one another, each under a texture island of its own — grass cards of two by
 //! two quads, strips of four triangles, lone triangles, fans of leaves, as Emerald Square's
 //! vegetation and Bistro's leaves are written. The spatial clustering cuts many parts between two clusters, so a fragment of a part,
 //! one or two triangles, carries positions another group shares.

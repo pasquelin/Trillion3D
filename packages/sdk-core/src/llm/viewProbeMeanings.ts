@@ -350,7 +350,7 @@ const PROBE_CACHE_MEANINGS_REST = /* @__PURE__ */ (() =>
     viewProbeSkipFoliageHits:
       "Whether a screen trace's hit on a thin double-sided sheet that transmits light (a leaf, a curtain: a material with a subsurface colour) is dropped, so the ray goes on to the next stage; true by default, which avoids the aliasing of high-frequency foliage. The probes' march reads the half-resolution level of the depth pyramid or the full-resolution depth by hizFullResDepth.",
     viewProbeSkipHairHits:
-      "Whether a screen trace's hit on a hair pixel is dropped, so the ray goes on to the next stage; false by default. True also keeps the pixels of hair from tracing the screen at all, their rays going on to the next stage whole: a way to avoid the aliasing of high-frequency hair imprints.",
+      "Whether a screen trace's hit on a hair pixel is dropped, so the ray goes on to the next stage; false by default. True also keeps the pixels of hair from tracing the screen at all, their rays going on to the next stage whole: a way to avoid the aliasing of high-frequency hair cards.",
     viewProbeSkipUnlitHits:
       "Whether a screen trace's hit on an unlit surface is dropped, so the ray goes on to the next stage; false by default. A way to avoid the noise of strong emissives.",
     viewProbeScreenTracesHairBias:

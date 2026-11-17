@@ -2,7 +2,7 @@
 //! how they run (`VoxelSettings`) — against the level-0 triangles that overlap it, each a
 //! direction uniform on the sphere along a line through the cube, every line through it as likely
 //! as any other (`rays.rs`), through the alpha-aware hit filter — a cut texel lets the ray
-//! through, so a leaf imprint's cut-out thins the voxel as it thins the pixel. A ray is counted on
+//! through, so a leaf card's cut-out thins the voxel as it thins the pixel. A ray is counted on
 //! the face its direction leans on most: the side its surface is seen from.
 //!
 //! What a voxel keeps are each face's sums (`Moments`), so the coverage a dropped neighbour hands

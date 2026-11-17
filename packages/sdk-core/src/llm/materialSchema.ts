@@ -30,7 +30,7 @@ export const responsive: JsonSchemaProperty = /* @__PURE__ */ (() =>
 /** The `voxelize` option (`voxelizeOptions.ts`, `resolveVoxelize`). */
 export const voxelize: JsonSchemaProperty = /* @__PURE__ */ (() =>
   nameOrMatch(
-    `The objects whose meshes are voxelized far away: their DAG's coarse levels are bricks of voxels wherever voxels hold the error better than triangles, a leaf imprint's cut-out kept, for foliage and other thin parts. The node's exact name, { regex, flags } on it, or a match object. The objects of the HLOD foliage group are voxelized without it, and so is a mesh whose own extras.${VOXELIZE_EXTRA} is "voxelize".`,
+    `The objects whose meshes are voxelized far away: their DAG's coarse levels are bricks of voxels wherever voxels hold the error better than triangles, a leaf card's cut-out kept, for foliage and other thin parts. The node's exact name, { regex, flags } on it, or a match object. The objects of the HLOD foliage group are voxelized without it, and so is a mesh whose own extras.${VOXELIZE_EXTRA} is "voxelize".`,
   ))()
 
 /** The `materials` option (`materialOptions.ts`, `resolveMaterials`), the levels listed. */
