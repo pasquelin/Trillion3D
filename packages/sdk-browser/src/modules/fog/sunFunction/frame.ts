@@ -17,6 +17,7 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import {
   lightPatternDisabledOf,
   lightPatternFadeOf,
@@ -62,9 +63,10 @@ import { clockMoves } from '../../../materials/graph/clocks.ts'
  * the volume lights wears a light pattern material and the view draws light patterns. The texture is a single grey channel
  * (`SUN_FOG_FORMAT`), its side and the sphere it covers made by `plan.ts`, its texels drawn by the material's own program
  * (`renderWgsl.ts`). The volume's scatter reads it with the view block (`sunFogResources`, `readWgsl.ts`); an image that draws none
- * gives it the stand-in texture and a block that says it is not drawn. A material whose program is compiling or whose maps are not
- * in the colour atlas yet leaves the sun plain for that image, which is then drawn again, as is one whose graph reads a clock that moved
- * since the view's last image (`sunFogWaiting`). A function drawn with other content than the image before — another material, one
+ * gives it the stand-in texture and a block that says it is not drawn. A material whose program is compiling leaves the sun plain,
+ * no frame held after the session's first image, its landing drawing the view again (`programSwapped`); one whose maps are not in the
+ * colour atlas yet leaves it plain for that image, which is then drawn again, as is one whose graph reads a clock that moved since the
+ * view's last image (`sunFogWaiting`). A function drawn with other content than the image before — another material, one
  * written, another program, or after an image that drew none (its program, its maps or the material graph's compiler arrived) —, or
  * none drawn after one was, is taken in by the volume over its history's horizon (`historyHorizon`): the view is drawn again till then
  * (`settling`), never its history cut, which would pop. The clocks a graph reads restart none of it.
@@ -99,8 +101,12 @@ interface SunFog {
     pipeline: GPURenderPipeline | undefined
   }
   readonly next: { data: Uint8Array<ArrayBuffer>; view: Float32Array<ArrayBuffer> }
-  /** Whether the program of a material is compiled, as the material asks it (`readyMaterial`): made once with the state. */
+  /** Whether the program of a material is compiled, as the material asks it (`readyMaterial`), one that is not swapped in
+   *  (`programSwapped`): asked for the session's first image, started after it, no frame held, a page's read waiting for it and its
+   *  landing telling the frame gate. Made once with the state. */
   readonly compiled: (program: StandaloneMaskProgram) => boolean
+  /** Whether the image's program compiles (`compiled`): its landing draws the view again, the hold need not (`sunFogWaiting`). */
+  compiling: boolean
   /** The bind group of the last draw and the resources it was made of. */
   readonly group: HeldGroup
   /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. And whether the last image left the sun's function not ready —
@@ -165,7 +171,11 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
         pipeline: undefined,
       },
       next: { data: new Uint8Array(0), view: new Float32Array(SUN_FOG_VIEW_FLOATS) },
-      compiled: (p) => !!programOf(device, p).pipeline.get(),
+      compiled: (p) => {
+        made.compiling = !programSwapped(device, programOf(device, p).pipeline, rt.run.gate)
+        return !made.compiling
+      },
+      compiling: false,
       side: 0,
       givenBytes: 0,
       group: heldGroup(),
@@ -370,9 +380,9 @@ export function encodeSunFogFunction(
   const ready = readyMaterial(rt, material, state.compiled, side)
   if (ready === 'waits' || !ready) {
     // An image whose function is not ready draws none (the volume reads the stand-in and a block that says so, as a sun with no function),
-    // never a projection of an older camera; one whose program or maps are on their way is drawn again, one whose graph waits for the
-    // material graph's compiler is not: its arrival draws the view again.
-    state.waiting = !ready
+    // never a projection of an older camera; one whose maps are on their way is drawn again, one whose program compiles or whose graph
+    // waits for the material graph's compiler is not: the landing, or the arrival, draws the view again.
+    state.waiting = !ready && !state.compiling
     return void followShown(state, material, undefined, fog)
   }
   const slice = frustumSliceSphere(camera, 0, medium.farEnd, sphere)
@@ -386,10 +396,10 @@ export function encodeSunFogFunction(
   followShown(state, material, state.held.pipeline, fog)
 }
 
-/** What an image of the view starts from: nothing drawn, nothing waiting, no clock read, one image fewer to settle. */
+/** What an image of the view starts from: nothing drawn, nothing waiting nor compiling, no clock read, one image fewer to settle. */
 function beginImage(state: SunFog) {
   state.drawn = -1
-  state.waiting = false
+  state.waiting = state.compiling = false
   state.animated = 0
   if (state.settling > 0) state.settling--
 }
@@ -521,7 +531,7 @@ export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return resources
 }
 
-/** Whether the last image left the sun's light pattern for the volume not ready, its maps not yet read at the detail it shows, drew one
+/** Whether the last image left the sun's light pattern for the volume waiting for its maps, or not yet read at the detail it shows, drew one
  *  whose graph reads a clock that moved since the view's last image (`clockMoves`: not a paused world's, nor while a reference stands them),
  *  or one the volume still takes in (`settling`), asked by the hold itself: such an image is drawn again, never held. */
 export function sunFogWaiting(rt: WebgpuPagesRuntime) {
