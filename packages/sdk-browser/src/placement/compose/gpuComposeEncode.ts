@@ -7,7 +7,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { composeGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { everyComposed, oweComposed, type ComposeState } from './gpuComposeState.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { composeKernels, frameParents } from './gpuComposeFrame.ts'
 import { writePassParams } from '../../gpu/core/passParams.ts'
 import { FRAME_LIST, type ComposeGpu } from './gpuComposeGpu.ts'
@@ -56,7 +56,10 @@ export function encodeComposedRoots(rt: WebgpuPagesRuntime, device: GPUDevice, o
   // Both kernels, or neither: a worlds pass without its roots pass leaves the cut's worlds behind.
   const worldsKernel = composeKernels.worlds(device),
     rootsKernel = composeKernels.roots(device)
-  if (!chainReady(worldsKernel, rt.run.gpuSelection ? rootsKernel : undefined)) return false
+  if (
+    !chainSwapped(device, rt.run.gate, worldsKernel, rt.run.gpuSelection ? rootsKernel : undefined)
+  )
+    return false
   const worlds = worldsKernel.get()!
   const fresh = state.composedAt !== state.ranAt.worlds
   // The one parameters the worlds and roots passes read, made before their groups bind them, and
