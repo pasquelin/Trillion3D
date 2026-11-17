@@ -3,9 +3,10 @@
 // by the barrier (`swapsSettled`, `askedPipelines`' compiles in the ledger), after the pose's settle
 // as well (`settlePose`), and drawn where it landed during the settle's own waits on the device,
 // before the barrier read the ledger (`swapsLanded`): the image the flush ends on, which a page
-// reads back, draws them. The session is the census's lit quad under a sky word with its clouds
-// (`censusScene`), run twice as the census runs it, so that the code families it fetches have
-// arrived.
+// reads back, draws them; and the sky light's capture, begun again once its clouds' tracing landed,
+// owes a cube with them, which the flush draws before it ends (`skyCubeOwed`). The session is the
+// census's lit quad under a sky word with its sky light and clouds (`censusScene`), run twice as the
+// census runs it, so that the code families it fetches have arrived.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HDR_COMPOSITION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -23,7 +24,7 @@ function lastImage(commands: readonly string[]) {
   return commands.slice(before + 1, last + 1)
 }
 
-test("the image the session's first flush ends on draws the clouds its sky declares", async () => {
+test("the image the session's first flush ends on draws the clouds its sky declares, its sky light's cube traced with them", async () => {
   const shape = SCENE_SHAPES[CLOUDS]!
   await censusScene(shape)
   const census = await censusScene(shape)
@@ -35,4 +36,10 @@ test("the image the session's first flush ends on draws the clouds its sky decla
       image.some((command) => command.includes(`Trillion3D ${pass}`)),
       `the image the first flush ends on draws the ${pass}: ${image.join(' ; ')}`,
     )
+  // The sky light captures in real time with the clouds in its cube (`inSkyCapture`): the flush
+  // steps the capture through its clouds before it ends (`skyCubeOwed`).
+  assert.ok(
+    first.commands.some((command) => command.includes('Trillion3D sky light clouds')),
+    `the first flush traces the clouds into the sky light's cube: ${first.commands.join(' ; ')}`,
+  )
 })
