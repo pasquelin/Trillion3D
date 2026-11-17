@@ -18,6 +18,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { noiseFrame } from './noiseFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 
 /** What the image tells the air's passes, its frame included, rewritten each image: nothing is
  *  allocated. */
@@ -79,7 +80,9 @@ export function dropAtmosphere(gpu: WebgpuPagesRuntime['gpu']) {
  * place drawing the air as it was meanwhile, at the frame entry that finds its programs landed; the
  * shape is taken then. A view that shows no air takes the new shape at once, its work over the last
  * one let go. The variants the clouds ask and the sky's draw that holds its light out are swapped
- * in likewise (`variantSwapped`, `holdoutSwapped`). A scene with none makes nothing.
+ * in likewise (`airSwapped`): work made aside replaces the work in place once they landed too, no
+ * image losing the haze apart, the capture's volume or the sky held out the work in place gave it.
+ * A scene with none makes nothing.
  */
 export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = airStateOf(rt),
@@ -98,7 +101,7 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
       dropAside(gpu)
       gpu.atmosphereAside = atmosphereOver(rt, device, wanted)
     }
-    if (gpu.atmosphereAside.swapped(gate)) {
+    if (airSwapped(rt, gpu.atmosphereAside, gate)) {
       gpu.atmosphere.dispose()
       gpu.atmosphere = gpu.atmosphereAside
       gpu.atmosphereAside = undefined
@@ -109,12 +112,20 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     gpu.atmosphere ??= atmosphereOver(rt, device, wanted)
     takeNextAirShape(state)
   }
-  const air = gpu.atmosphere
-  if (!air.swapped(gate)) return
-  const { requests } = state
-  if (requests.separate) air.variantSwapped(gate, 'hazeSeparate')
-  if (requests.capture360) air.variantSwapped(gate, 'capture360')
-  if (atmosphereHoldout(rt)) air.holdoutSwapped(gate)
+  airSwapped(rt, gpu.atmosphere, gate)
+}
+
+/** Whether every program of `air` this image draws with is compiled, each not swapped in: its own
+ *  (`AtmosphereGpu.swapped`), the variants the clouds ask (`variantSwapped`) and the sky's draw that
+ *  holds its light out where the image holds it out (`holdoutSwapped`) — those of work made aside
+ *  all landed before it replaces the work in place, whose image had them. */
+function airSwapped(rt: WebgpuPagesRuntime, air: AtmosphereGpu, gate: LandingGate) {
+  const { requests } = airStateOf(rt)
+  let landed = air.swapped(gate)
+  if (requests.separate) landed = air.variantSwapped(gate, 'hazeSeparate') && landed
+  if (requests.capture360) landed = air.variantSwapped(gate, 'capture360') && landed
+  if (atmosphereHoldout(rt)) landed = air.holdoutSwapped(gate) && landed
+  return landed
 }
 
 /** The paged shadow maps and the blue noise the sky and the haze are drawn with: the engine's where it
