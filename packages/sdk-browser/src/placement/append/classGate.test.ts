@@ -6,7 +6,12 @@ import assert from 'node:assert/strict'
 import { compiledClasses, joiningClasses, objectClassesCompiled } from './classGate.ts'
 import { createMaterialTable } from '../../materials/table/materialTable.ts'
 import { landWhenTold, settledNow } from '../../materials/table/materialTable.fixture.ts'
-import { graphRastersOf, NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import {
+  graphRastersOf,
+  NO_RASTERS,
+  noRefusals,
+  refuseRasters,
+} from '../../materials/graph/graphRasters.ts'
 import { GRAPHS_REFUSED } from '../../frame/prepare/lateGraphs.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
@@ -149,7 +154,13 @@ test('a source wearing a record a value written in place holds reads its classes
     of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
   }
-  const vis = { ...layers, shadeClasses, materialTable: table, rasters: NO_RASTERS }
+  const vis = {
+    ...layers,
+    shadeClasses,
+    materialTable: table,
+    rasters: NO_RASTERS,
+    rastersRefused: noRefusals(),
+  }
   const rt = {
     vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
     ...{ gpu: { device: {} }, context: {} },
@@ -189,15 +200,17 @@ test('a source wearing a graph the device refused is refused its entry, never wa
     of: () => ({ prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
   }
+  // Its program, refused.
+  const program = graphRastersOf([cut])
+  assert.ok(program.pixelPrograms.length, 'its graph cuts')
   const vis = {
     ...layers,
     shadeClasses,
     materialTable: table,
     rasters: NO_RASTERS,
-    // The set holding its program, refused.
-    rastersRefused: graphRastersOf([cut]),
+    rastersRefused: noRefusals(),
   }
-  assert.ok(vis.rastersRefused.pixelPrograms.length, 'its graph cuts')
+  refuseRasters(vis.rastersRefused, program)
   const rt = {
     vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
     ...{ gpu: { device: {} }, context: {} },

@@ -75,29 +75,115 @@ function holdsKey(programs: readonly RasterProgram[], key: number) {
 }
 
 /**
- * Whether `held` holds the outputs of every program `surfaces` wear (compiling them where not yet):
- * `graphRastersOf(surfaces, held, closures) === held`, read without making a list — what a reader
- * that asks at each frame while a set is made aside reads (`../../frame/prepare/lateGraphs.ts`).
+ * The outputs the device refused to make modules of, by key — the pixel programs' (`pixels`) and the
+ * offsets' (`offsets`) —, each for its own text (`../../frame/prepare/lateGraphs.ts`): a set holding
+ * one is refused again, so none holds it after; the rest of the programs a set holds are made.
+ */
+export type RefusedRasters = { readonly pixels: Set<number>; readonly offsets: Set<number> }
+
+/** No output refused. */
+export const noRefusals = (): RefusedRasters => ({ pixels: new Set(), offsets: new Set() })
+
+/**
+ * Whether `held` holds the outputs of every program `surfaces` wear (compiling them where not yet),
+ * one `refused` names left aside: `graphRastersOf(surfaces, held, closures) === held`, read without
+ * making a list — what a reader that asks at each frame while a set is made aside reads
+ * (`../../frame/prepare/lateGraphs.ts`).
  */
 export function holdsPrograms(
   held: GraphRasters,
   surfaces: Iterable<GraphSurface>,
   closures = held.closures,
+  refused?: RefusedRasters,
 ) {
   for (const surface of surfaces) {
     const program = surface.graph && programOf(surface, undefined, closures)
     if (!isProgram(program)) continue
     const pixel = pixelKeyOf(program),
       offset = wpoOf(program, held.textures)
-    if (pixel !== undefined && !holdsKey(held.pixelPrograms, pixel)) return false
-    if (offset && !holdsKey(held.offsets, offset.key)) return false
+    if (pixel !== undefined && !holdsKey(held.pixelPrograms, pixel) && !refused?.pixels.has(pixel))
+      return false
+    if (offset && !holdsKey(held.offsets, offset.key) && !refused?.offsets.has(offset.key))
+      return false
   }
   return true
+}
+
+/** Whether a program `surfaces` wear has an output `refused` names (`RefusedRasters`), its offset
+ *  read as a vertex stage reads it where `textures` says it may read the atlas; read without making
+ *  a list. */
+export function wearsRefused(
+  refused: RefusedRasters,
+  surfaces: Iterable<GraphSurface>,
+  closures: number | undefined,
+  textures: boolean,
+) {
+  if (!refused.pixels.size && !refused.offsets.size) return false
+  for (const surface of surfaces) {
+    const program = surface.graph && programOf(surface, undefined, closures)
+    if (!isProgram(program)) continue
+    const pixel = pixelKeyOf(program),
+      offset = wpoOf(program, textures)
+    if (pixel !== undefined && refused.pixels.has(pixel)) return true
+    if (offset && refused.offsets.has(offset.key)) return true
+  }
+  return false
+}
+
+/** `programs` without those `refused` names: the same list where it holds none. */
+const keptOf = <P extends RasterProgram>(programs: readonly P[], refused: Set<number>) =>
+  refused.size && programs.some(({ key }) => refused.has(key))
+    ? programs.filter(({ key }) => !refused.has(key))
+    : programs
+
+/** `set` without the outputs `refused` names: `set` itself where it holds none. */
+export function withoutRefused(set: GraphRasters, refused: RefusedRasters): GraphRasters {
+  const pixelPrograms = keptOf(set.pixelPrograms, refused.pixels),
+    offsets = keptOf(set.offsets, refused.offsets)
+  return pixelPrograms === set.pixelPrograms && offsets === set.offsets
+    ? set
+    : { ...set, pixelPrograms, offsets }
+}
+
+/** The outputs `set` holds that `held` lacks, each alone in a set of its own — of `set`'s
+ *  textures and closures —, pixel programs first. */
+export function rastersAdded(set: GraphRasters, held: GraphRasters): GraphRasters[] {
+  const { textures, closures } = set,
+    added: GraphRasters[] = []
+  for (const program of set.pixelPrograms)
+    if (!holdsKey(held.pixelPrograms, program.key))
+      added.push({ pixelPrograms: [program], offsets: [], textures, closures })
+  for (const program of set.offsets)
+    if (!holdsKey(held.offsets, program.key))
+      added.push({ pixelPrograms: [], offsets: [program], textures, closures })
+  return added
+}
+
+/** `held` with the outputs of `more` joined, each once, by key, of `more`'s textures and closures. */
+export const joinedRasters = (held: GraphRasters, more: GraphRasters): GraphRasters => ({
+  pixelPrograms: joined(held.pixelPrograms, more.pixelPrograms),
+  offsets: joined(held.offsets, more.offsets),
+  textures: more.textures,
+  closures: more.closures,
+})
+
+/** Every output `set` holds named in `refused`. */
+export function refuseRasters(refused: RefusedRasters, set: GraphRasters) {
+  for (const { key } of set.pixelPrograms) refused.pixels.add(key)
+  for (const { key } of set.offsets) refused.offsets.add(key)
 }
 
 /** Whether two lists hold the programs of the same keys, in order. */
 const sameKeys = (held: readonly RasterProgram[], live: readonly RasterProgram[]) =>
   held.length === live.length && held.every((program, at) => program.key === live[at].key)
+
+/** Whether two sets hold the outputs of the same keys — a program compiled for other closures is
+ *  another key —, for the same device answer: modules made of one are those of the other. */
+export const sameRasters = (a: GraphRasters, b: GraphRasters) =>
+  a === b ||
+  (a.textures === b.textures &&
+    sameKeys(a.pixelPrograms, b.pixelPrograms) &&
+    sameKeys(a.offsets, b.offsets))
 
 /**
  * The outputs of the programs `surfaces` wear and of no other (compiling them where not yet): those

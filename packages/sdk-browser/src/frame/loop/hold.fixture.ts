@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { deferredLightingHarness } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { holdWebgpuFrame, keepWebgpuFrame } from './hold.ts'
-import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import { NO_RASTERS, noRefusals } from '../../materials/graph/graphRasters.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import { createFrameGateCore } from '../gate/gateCore.ts'
@@ -97,9 +97,10 @@ export function settledRt() {
       gpuHiz: undefined,
       // No displaced surface: the frame tessellates nothing (`tessellationWanted`).
       materialTable: { displaced: { count: 0 }, offsetEpoch: 0, dithers: false },
-      // No graph output the rasters hold, none joined late.
+      // No graph output the rasters hold, none joined late, none refused.
       rasters: NO_RASTERS,
       rasterRebuild: undefined,
+      rastersRefused: noRefusals(),
       // No root is in a light group but the default's (`channelledFor`).
       rootOffsets: createRootOffsets(),
     },
