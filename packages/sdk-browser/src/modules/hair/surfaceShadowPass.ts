@@ -159,12 +159,12 @@ function makeSurfaceShadowSet(
   return (view.surfaceShadow = made.resources)
 }
 
-/** For each slot of the light store, the image's entry of its light, -1 where it has none, and the light's place among those
+/** @internal For each slot of the light store, the image's entry of its light, -1 where it has none, and the light's place among those
  *  that draw a deep shadow, -1 where it draws none (`placeLights`): one walk of the image's lights, where a walk per projected
  *  light found its light and a second counted its place. Made again only where the store grows. */
 export const placedLights = { entry: new Int32Array(0), deep: new Int32Array(0) }
 
-/** Fills `placedLights` for the image's lights `entries`, the deep shadows' places counted in their order
+/** @internal Fills `placedLights` for the image's lights `entries`, the deep shadows' places counted in their order
  *  (`deepShadowLights`). */
 export function placeLights(
   store: Pick<WebgpuPagesRuntime['lights']['store'], 'count' | 'slotOf'>,

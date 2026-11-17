@@ -19,7 +19,7 @@ export interface AtlasShape {
 
 /** One material's slot in the atlas: its cell in the grid of slots, by rank, and its place there. A material keeps its cell from
  *  plan to plan while it stays in the plan: a light coming nearer than another never moves the slots. */
-export interface AtlasSlot {
+interface AtlasSlot {
   readonly material: Material
   readonly cell: number
   readonly x: number

@@ -137,7 +137,7 @@ interface AfterMasks {
  *  frame's end (`letGoAfterMasks`). */
 const afterMasks = new WeakMap<PagedShadowFrame, AfterMasks>()
 
-/** @internal The record of `frame`'s added shadows, written over at each frame: their callback the
+/** The record of `frame`'s added shadows, written over at each frame: their callback the
  *  one made with it, none where none adds — where each frame chained them in closures of its own. */
 export function afterMasksOf(
   frame: PagedShadowFrame,

@@ -109,7 +109,7 @@ function letGoQueue(count: number) {
 const whole: [number, number, number, number] = frameRecord([0, 0, 0, 0])
 
 /**
- * The job at `at` of the denoiser's queue written for one light's layer — its denoise `key`, its
+ * @internal The job at `at` of the denoiser's queue written for one light's layer — its denoise `key`, its
  * rank, its `rect` (read during the call alone, `ShadowDenoiseJob.rect`), the layer's `visibility`
  * and `hits` and, for a `sun`, the layer of the suns' mask it is taken into —, its record made
  * once and written again at each image. The queue.

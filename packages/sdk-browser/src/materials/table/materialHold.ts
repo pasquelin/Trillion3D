@@ -45,7 +45,7 @@ export type HoldWaits = ClassKeys & RastersFound & { surfaces: MaterialSurface[]
 /** The rasters last found holding the programs of a hold's wearers (`TableClasses.landed`), none
  *  since its waits were gathered anew (`recordWaits`): read again only once another set is in
  *  place. */
-export type RastersFound = { rastersFound?: object }
+type RastersFound = { rastersFound?: object }
 
 /** What the table asks of the session's classes (`./tableClasses.ts`, `sessionClasses`). */
 export type TableClasses = {

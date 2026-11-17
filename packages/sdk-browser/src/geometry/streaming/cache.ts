@@ -4,7 +4,7 @@ import { createStreamingPins } from './streamingPins.ts'
 
 /** What the cache holds, as every diagnostic and the streamer's stats say it: its pages, their
  *  bytes, and its budget. */
-export const cacheStats = (store: PageCache) => ({
+const cacheStats = (store: PageCache) => ({
   resident: store.pageCount,
   residentBytes: store.bytes,
   maxCachedBytes: store.budgetBytes,

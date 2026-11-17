@@ -188,7 +188,7 @@ function encodeLight(
 }
 
 /**
- * The set the lookups read over the maps `map0`, `map1` and `ao`: one of the last two handed out
+ * @internal The set the lookups read over the maps `map0`, `map1` and `ao`: one of the last two handed out
  * where it names them — an image whose map alternates between two histories finds its own —, else
  * one made in place of the older. A set's maps never change under it, so a reader holding one tells
  * a set of other maps by its object (`sameCloudShadow`); its frames, its sky frame and its camera

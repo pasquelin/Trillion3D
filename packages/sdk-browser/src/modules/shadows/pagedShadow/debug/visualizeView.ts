@@ -191,7 +191,7 @@ const legend = {
   entries: NO_ENTRIES,
 }
 
-/** @internal The view's title, with the name of the light it shows, and its legend's entries, written into `legend`. */
+/** The view's title, with the name of the light it shows, and its legend's entries, written into `legend`. */
 export function legendOf(
   diagnostic: string,
   one: boolean,

@@ -90,7 +90,7 @@ export interface Kept {
 /** The groups a view keeps: one of the lightmap, the sky light and the fields' scene; by slot those
  *  of the light directions, the upsample and the composition into a sun's mask; by slot and program
  *  those of the shadow passes (`slot * CAPSULE_KEY_COUNT + key.index`). */
-export interface CapsuleGroups {
+interface CapsuleGroups {
   readonly lightmap: Kept
   readonly sky: Kept
   readonly scene: Kept
@@ -103,7 +103,7 @@ export interface CapsuleGroups {
 /** A kept group, none made yet. */
 const kept = (): Kept => ({ over: [], group: undefined, used: false })
 
-/** The groups of a view, none made yet. */
+/** @internal The groups of a view, none made yet. */
 export const createCapsuleGroups = (): CapsuleGroups => ({
   lightmap: kept(),
   sky: kept(),

@@ -44,7 +44,7 @@ export interface RuntimeFieldsFrame {
   readonly pace: ReturnType<typeof createImagePace>
 }
 
-/** @internal Whether a mesh cut at run time gets a field built: `runtimeMeshFields` is on and a pass traces the scene — the
+/** Whether a mesh cut at run time gets a field built: `runtimeMeshFields` is on and a pass traces the scene — the
  *  switch the reflections' scene stage and the view probes' scene traces share (`viewProbeSceneTraces`) —: where nothing marches
  *  the fields, none is built for a mesh made by code. Read by name by `../runtimeAsked.test.ts`. */
 export const buildsRuntimeFields = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>

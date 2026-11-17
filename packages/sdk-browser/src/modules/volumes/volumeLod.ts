@@ -46,7 +46,7 @@ export interface LodValue {
   readonly bias: number
 }
 
-/** The level of detail of a volume of no detail: the volume's own resolution. */
+/** @internal The level of detail of a volume of no detail: the volume's own resolution. */
 export const NO_LOD: LodValue = { lod: 0, bias: 0 }
 
 /** The factor a level and a bias make the volume coarser by. */

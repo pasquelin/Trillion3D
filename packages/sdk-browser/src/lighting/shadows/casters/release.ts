@@ -42,7 +42,7 @@ function releaseCastChanges(casts: CastChanges | undefined, give: Give) {
   if (casts.state) give(casts.state)
 }
 
-/** Gives the casters' buffers (destroyed at once by default). */
+/** @internal Gives the casters' buffers (destroyed at once by default). */
 export function releaseCasterFeed(feed: CasterFeed | undefined, give: Give = destroyNow) {
   if (!feed) return
   give(feed.list)
