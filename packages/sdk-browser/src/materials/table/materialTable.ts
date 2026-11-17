@@ -15,6 +15,7 @@ import {
   holdLanded,
   isHeld,
   keepSlot,
+  programsLetGo,
   recordWaits,
   slotWorn,
   writeMayHold,
@@ -123,8 +124,9 @@ class Table {
     if (this.#p.accepted.size) this.#p.rereadAccepted = true
   }
   /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
-   *  holds end: a held record reads it through the rows worn (`materialHold.ts`). It is given back
-   *  through `giveSlotsBackBy`'s function once none does. */
+   *  holds end and the programs kept worn are let go: a held record reads it through the rows worn,
+   *  or a program kept worn through its record's block (`materialHold.ts`). It is given back through
+   *  `giveSlotsBackBy`'s function once none does. */
   keepSlot = (kind: 'color' | 'data', slot: number) => keepSlot(this.#p, kind, slot)
   /** Slot `slot` of the atlas `kind` is worn by the session again, a texture it gave back taken
    *  anew where the slot stood resident: no hold gives it back (`materialHold.ts`). */
@@ -325,10 +327,12 @@ function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLa
 }
 
 
-/** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own. */
+/** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own, and the
+ *  slots kept for that program alone are given back at the end of the follow (`programsLetGo`). */
 function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
   entry.keepsProgram = undefined
   p.accepted.delete(entry)
+  p.keptLetGo = true
 }
 
 /** The records that keep a program worn read again once the marks were lifted (`rereadAccepted`):
@@ -382,6 +386,7 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
       if (entry && mat && entry.epoch !== p.epoch) refresh(p, mat, entry, layers)
     }
   }
+  programsLetGo(p)
   const moved = p.moved
   p.moved = false
   return moved
@@ -419,10 +424,11 @@ function rereadWearers(p: MaterialRecords, entry: MaterialEntry, layers: Materia
 }
 
 /** The places of a surface the collector took, handed out again; its record no longer waits for the
- *  material graph's compiler (`compiling`), nor keeps a program worn (`accepted`). */
+ *  material graph's compiler (`compiling`), nor keeps a program worn (`accepted`): the slots kept
+ *  for that program alone are given back at the next follow's end (`programsLetGo`). */
 function release(p: MaterialRecords, entry: MaterialEntry) {
   p.compiling.delete(entry)
-  p.accepted.delete(entry)
+  if (p.accepted.delete(entry)) p.keptLetGo = true
   p.freed.push(entry.rank)
   if (entry.lobes >= 0) p.lobesFreed.push(entry.lobes)
   freeGraphBlock(p, entry)

@@ -18,9 +18,9 @@ import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
 type Layers = ReturnType<typeof layers>
 
 /**
- * A table whose classes land once the test says so (`landWhenTold`), the slots it gives back
- * listed, and `worn` — made over the layers — first read, then held by `write`: what the test
- * reads of it.
+ * A table whose classes land once the test says so (`landWhenTold`, `told`), the slots it gives
+ * back listed, and `worn` — made over the layers `l` — first read, then held by `write`: what the
+ * test reads of it.
  */
 function heldOver(make: (l: Layers) => PageSurface, write: (worn: PageSurface) => void) {
   const table = createMaterialTable()
@@ -39,7 +39,7 @@ function heldOver(make: (l: Layers) => PageSurface, write: (worn: PageSurface) =
     told.compiled = true
     table.follow(l)
   }
-  return { table, given, worn, land }
+  return { table, given, worn, land, told, l }
 }
 
 /** A surface wearing a map in slot 3 of the colour atlas. */
@@ -51,6 +51,21 @@ function mapped(l: Layers) {
 
 /** A cutoff written in place: its rows move into the masked class. */
 const cut = (worn: PageSurface) => void (worn.alphaTest = 0.5)
+
+/** A surface whose graph samples `tex`, in slot 3 of the colour atlas. */
+const sampling = (tex: WorldTexture) => (l: Layers) => {
+  l.mapLayer.set(tex as unknown as Texture, 3)
+  const graph = material.graph('surface')
+  graph.output('baseColor', graph.channel(graph.textureSample(tex), 'rgb'))
+  return surfaceOf(G.standardSurface({ graph }))
+}
+
+/** Another graph written in place, a noise that samples no texture. */
+function noise(worn: PageSurface) {
+  const graph = material.graph('surface')
+  graph.output('baseColor', graph.noise({ scale: 3 }))
+  worn.graph = graph
+}
 
 test('a slot the rows of a held record name stays resident until the hold ended, then is given back; the device dropped, none is', () => {
   for (const ends of ['landed', 'dropped'] as const) {
@@ -75,23 +90,8 @@ test('a slot a held record reads through its graph or its height map stays resid
   const height = { channel: 0 } as Texture
   const displacement: SurfaceDisplacement = { magnitude: 1, center: 0, fade: null }
   for (const [what, make, write, kind, slot] of [
-    [
-      "a graph's texture",
-      (l: Layers) => {
-        l.mapLayer.set(tex as unknown as Texture, 3)
-        const graph = material.graph('surface')
-        graph.output('baseColor', graph.channel(graph.textureSample(tex), 'rgb'))
-        return surfaceOf(G.standardSurface({ graph }))
-      },
-      // Another graph in place: the record keeps the values of the one that reads the texture.
-      (worn: PageSurface) => {
-        const noise = material.graph('surface')
-        noise.output('baseColor', noise.noise({ scale: 3 }))
-        worn.graph = noise
-      },
-      'color',
-      3,
-    ],
+    // Another graph in place: the record keeps the values of the one that reads the texture.
+    ["a graph's texture", sampling(tex), noise, 'color', 3],
     [
       'a height map',
       (l: Layers) => {
@@ -125,4 +125,25 @@ test('a slot kept for a hold that the session wears again before it ended is nev
     land()
     assert.deepEqual(given, wanted, `${what}: given back by the hold`)
   }
+})
+
+// A graph replaced in place by one whose program the device refuses, the new one sampling no
+// longer a texture of the old: the hold ends on the program worn (`acceptHold`), which still
+// samples it through its record's block, while the session gives the slot back. Before, only the
+// held records counted: the slot was given back while the program kept worn read it.
+test('a slot the program a record keeps worn reads stays resident while it is kept, then is given back', () => {
+  const { table, given, land, told, l } = heldOver(sampling(new WorldTexture()), noise)
+  told.refused = true
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ended on the program worn')
+  assert.equal(table.keepSlot('color', 3), true, 'kept: the program worn samples it')
+  assert.deepEqual(given, [], 'resident')
+  // The device's refusal lifted: held for its graph's own program, its rows still on the kept one.
+  told.refused = false
+  table.rereadAccepted()
+  table.follow(l)
+  assert.equal(table.holding, true, 'held for its graph’s program')
+  assert.deepEqual(given, [], 'resident while the rows held still read it')
+  land()
+  assert.deepEqual(given, ['color 3'], 'given back once the program worn was let go')
 })
