@@ -1,4 +1,8 @@
-import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import { retryAfter, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import { refusedForGood } from '../../lighting/deferred/fullscreen.ts'
+import { backoffMs } from '../../gpu/core/backoff.ts'
+import { deviceLost } from '../../gpu/core/deviceOwners.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { limitOf } from '../../materials/closures/closureLimit.ts'
 import {
   graphRastersOf,
@@ -88,27 +92,34 @@ export function followGraphRasters(
     base = vis.rastersAside ?? vis.rasters,
     closures = limitOf(vis),
     refused = vis.rastersRefused
-  // A closed session makes nothing again.
-  if (isCancelled(rt.signal) || holdsPrograms(base, worn.surfaces, closures, refused)) return
-  const live = liveSurfaces(rt, worn.surfaces)
-  const next = withoutRefused(
-    keep || vis.materialTable.holding
-      ? graphRastersOf(live, base, closures)
-      : liveGraphRasters(live, base, closures),
-    refused,
-  )
-  vis.rastersAside = next
-  rt.diag.engineDiagnostic(
-    'material-graph-rasters-late',
-    'A graph joined the session: the modules that hold its masks and offsets are made aside, then swapped in',
-    { pixelPrograms: next.pixelPrograms.length, offsets: next.offsets.length },
-  )
+  // A closed session, or one whose device was lost, makes nothing again.
+  if (isCancelled(rt.signal) || deviceLost(device)) return
+  if (!holdsPrograms(base, worn.surfaces, closures, refused)) {
+    const live = liveSurfaces(rt, worn.surfaces)
+    const next = withoutRefused(
+      keep || vis.materialTable.holding
+        ? graphRastersOf(live, base, closures)
+        : liveGraphRasters(live, base, closures),
+      refused,
+    )
+    vis.rastersAside = next
+    rt.diag.engineDiagnostic(
+      'material-graph-rasters-late',
+      'A graph joined the session: the modules that hold its masks and offsets are made aside, then swapped in',
+      { pixelPrograms: next.pixelPrograms.length, offsets: next.offsets.length },
+    )
+  }
   // One rebuild at a time: it takes the set aside as it stands when it begins a round, and rounds
-  // again while it moved.
-  if (vis.rasterRebuild) return
-  // Its first round waits for the modules before it can end: it is in place before it clears itself.
+  // again while it moved; none within the wait of a refusal that may pass (`retryLater`), whose
+  // timer starts it. A set aside is never left without one or the other.
+  if (vis.rastersAside && !vis.rasterRebuild && !vis.rasterRetry) startRebuild(rt, device)
+}
+
+/** The rebuild of the set aside started (`rebuildRasters`), tracked while the session loads. Its
+ *  first round waits for the modules before it can end: it is in place before it clears itself. */
+function startRebuild(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const rebuild = rebuildRasters(rt, device)
-  vis.rasterRebuild = rebuild
+  rt.vis.rasterRebuild = rebuild
   trackWhileLoading(device, rebuild, REBUILD)
 }
 
@@ -175,8 +186,9 @@ function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) 
  * answered. Each rebuild it waits for is followed again where it ended without them — its set
  * dropped for one that left them out —. A program they wear that the device refused
  * (`graphsRefused`) ends the wait, `GRAPHS_REFUSED` answered: the object stays outside the scene,
- * never entering without the cutout or offset the set in place lacks. A session closed meanwhile
- * ends it at the next turn, `SESSION_CLOSED` answered and no rebuild started again.
+ * never entering without the cutout or offset the set in place lacks. A session closed meanwhile,
+ * or its device lost, ends it at the next turn, `SESSION_CLOSED` answered and no rebuild started
+ * again.
  */
 export async function graphRastersJoined(
   rt: WebgpuPagesRuntime,
@@ -186,18 +198,19 @@ export async function graphRastersJoined(
   const { vis } = rt
   for (;;) {
     if (holdsPrograms(vis.rasters, worn.surfaces, limitOf(vis))) return undefined
-    if (isCancelled(rt.signal)) return SESSION_CLOSED
+    if (isCancelled(rt.signal) || deviceLost(device)) return SESSION_CLOSED
     if (graphsRefused(rt, worn.surfaces)) return GRAPHS_REFUSED
+    // Its programs aside, neither held nor refused: a rebuild makes them, or one waits to be tried
+    // again (`followGraphRasters` leaves none aside without either).
     followGraphRasters(rt, device, worn)
-    const rebuild = vis.rasterRebuild
-    if (!rebuild) return undefined
-    await rebuild
+    await (vis.rasterRebuild ?? vis.rasterRetry)
   }
 }
 
 /** The set aside made and swapped in, round after round while it moved, until none is aside. A
- *  round whose set moved while it was made lets go of what it made. A refused round marks the
- *  programs that caused it (`refused`), and the set aside goes on without them. The rebuild leaves
+ *  round whose set moved while it was made lets go of what it made. A round refused for good marks
+ *  the programs that caused it (`refused`), and the set aside goes on without them; one refused for
+ *  a cause that may pass ends the rebuild, the set kept aside for its retry. The rebuild leaves
  *  `rasterRebuild` in the step that finds none aside: a set put aside after starts its own. */
 async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
@@ -206,12 +219,15 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
       const made = await rastersOver(rt, device, next).catch((error: unknown) =>
         refused(rt, device, next, error),
       )
+      // A refusal that may pass ends the rebuild: its timer starts the next (`retryLater`).
+      if (!made && vis.rasterRetry) return
       if (!made) continue
       if (vis.rastersAside !== next) {
         made.drop()
         continue
       }
       vis.rastersAside = undefined
+      vis.rasterRefusals = 0
       made.swap()
       rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
     }
@@ -221,19 +237,31 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /**
- * A round over `next` refused (`rebuildRasters`), said: the programs it holds that the set in place
- * lacks are marked (`WebgpuVisState.rastersRefused`) — where they are more than one, those the
- * device refuses alone over the set in place (`refusedAlone`), or all of them where it refuses none
- * alone. The set aside goes on without them: made in the next round, unless nothing is left of it
- * that the set in place lacks or it is the refused set itself. A program marked never joins a set
- * again; the rest of what a later graph brings is made. A session closed meanwhile keeps none aside.
+ * A round over `next` refused (`rebuildRasters`). For a cause that may pass (`refusedForGood`) —
+ * a pipeline the device failed to make, memory short — it is tried again after its wait
+ * (`retryLater`), nothing marked. Refused for good, it is said, and the programs it holds that the
+ * set in place lacks are marked (`WebgpuVisState.rastersRefused`) — where they are more than one,
+ * those the device refuses alone over the set in place (`refusedAlone`), or all of them where it
+ * refuses none alone. The set aside goes on without them: made in the next round, unless nothing is
+ * left of it that the set in place lacks or it is the refused set itself. A program marked never
+ * joins a set again; the rest of what a later graph brings is made. A session closed meanwhile, or
+ * its device lost, keeps none aside and marks nothing.
  */
-async function refused(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters, error: unknown) {
+async function refused(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  next: GraphRasters,
+  error: unknown,
+) {
   const { vis } = rt
-  const added = rastersAdded(next, vis.rasters)
-  const alone = added.length > 1 ? await refusedAlone(rt, device, added) : added
-  if (isCancelled(rt.signal)) {
+  const added = mayPass(device, error) ? undefined : rastersAdded(next, vis.rasters)
+  const alone = added && added.length > 1 ? await refusedAlone(rt, device, added) : added
+  if (isCancelled(rt.signal) || deviceLost(device)) {
     vis.rastersAside = undefined
+    return undefined
+  }
+  if (!added || !alone) {
+    retryLater(rt, device)
     return undefined
   }
   for (const one of alone.length ? alone : added) refuseRasters(vis.rastersRefused, one)
@@ -244,19 +272,50 @@ async function refused(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRas
   return undefined
 }
 
-/** Those of `added`, each a program alone (`rastersAdded`), the device refuses to make modules of
- *  over the set in place: each made aside, then let go. A closed session tries no more. */
+/** Those of `added`, each a program alone (`rastersAdded`), the device refuses for good to make
+ *  modules of over the set in place: each made aside, then let go. None where one of them was
+ *  refused for a cause that may pass (`mayPass`): nothing is told then. A closed session tries no
+ *  more. */
 async function refusedAlone(rt: WebgpuPagesRuntime, device: GPUDevice, added: GraphRasters[]) {
   const alone: GraphRasters[] = []
   for (const one of added) {
     if (isCancelled(rt.signal)) break
+    let passing = false
     const made = await rastersOver(rt, device, joinedRasters(rt.vis.rasters, one)).catch(
-      () => undefined,
+      (error: unknown) => void (passing = mayPass(device, error)),
     )
+    if (passing) return undefined
     if (made) made.drop()
     else alone.push(one)
   }
   return alone
+}
+
+/** Whether a refusal of `device` may pass: not for good (`refusedForGood`), its device not lost. */
+const mayPass = (device: GPUDevice, error: unknown) =>
+  !refusedForGood(error) && !deviceLost(device)
+
+/**
+ * A round refused for a cause that may pass (`mayPass`): the set aside kept, tried again once its
+ * wait is over — the engine's backoff (`backoffMs`), longer at each refusal in a row — by its own
+ * timer (`retryAfter`), never at each frame: a follow meanwhile puts its set aside and starts
+ * nothing, a join waits for it (`WebgpuVisState.rasterRetry`). The session's close ends the wait, no
+ * set kept aside.
+ */
+function retryLater(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { vis } = rt,
+    wait = createDeferred<void>()
+  const over = () => {
+    rt.signal.removeEventListener('abort', over)
+    if (vis.rasterRetry !== wait.promise) return
+    vis.rasterRetry = undefined
+    if (isCancelled(rt.signal) || deviceLost(device)) vis.rastersAside = undefined
+    else if (vis.rastersAside && !vis.rasterRebuild) startRebuild(rt, device)
+    wait.resolve()
+  }
+  vis.rasterRetry = wait.promise
+  rt.signal.addEventListener('abort', over, { once: true })
+  retryAfter(over, backoffMs(++vis.rasterRefusals), wait.resolve)
 }
 
 /** Every reader's programs over `next`, made aside (`followGraphRasters`): `swap` puts the set in

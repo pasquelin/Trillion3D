@@ -28,7 +28,7 @@ import {
 } from './compileLedger.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). */
-const refusedForGood = (error: unknown) =>
+export const refusedForGood = (error: unknown) =>
   isPipelineError(error) ? error.reason === 'validation' : !(error instanceof DOMException)
 
 /** Builds a render pipeline — the one its device made already, or the build in flight, whichever
