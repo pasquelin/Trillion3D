@@ -9,7 +9,8 @@ import { loadMap, type PublicName, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { knownNames, regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
-import { OUTPUT_ONLY, publicDelta, SDK_EXPORTS, TABLE_KINDS, writeDelta } from './rename-report.ts'
+import { OUTPUT_ONLY, SDK_EXPORTS, TABLE_KINDS } from './rename-delta-names.ts'
+import { publicDelta, writeDelta } from './rename-report.ts'
 import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
