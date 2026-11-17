@@ -52,20 +52,21 @@ export const velocityOf = (
  *  or another. */
 const drawsVelocity = (rt: WebgpuPagesRuntime) => !!rt.gpu.temporal || readsVelocity(rt)
 
-/** Asks the stage's programs, off the frame, once the image draws the stage (`drawsVelocity`): the
- *  frame is held on them, never compiling them. An image that draws displaced surfaces
+/** Asks the stage's programs, off the frame, once the image draws the stage (`drawsVelocity`), for
+ *  the session's first image, which waits for them. An image that draws displaced surfaces
  *  (`tessellationWanted`) asks the program that solves their flat points; any other the flat one.
- *  The tessellation's word waits for none of the stage's programs (`followTessellationReady`): a
- *  stage that starts drawing displaced surfaces after the session's first image swaps that program
- *  and the thin water's patch in, no frame held, and draws with what landed until they land
- *  (`velocityPass`). Where the image may tessellate but draws flat while its displaced programs are
- *  swapped in (`tessellationDrawable`), the flat one and the water's patch are swapped in alike:
- *  the image's word holds no frame, and the water's texels are patched either way. */
+ *  After the first image, a stage that starts drawing — a pass that reads the vectors turned on —,
+ *  or that starts drawing displaced surfaces, swaps its program and the thin water's patch in, no
+ *  frame held, and draws with what landed until they land, a stage none landed for measuring no
+ *  vector (`velocityPass`). Where the image may tessellate but draws flat while its displaced
+ *  programs are swapped in (`tessellationDrawable`), the flat one and the water's patch are swapped
+ *  in alike, the first image's or a later one's: the tessellation's word waits for none of the
+ *  stage's programs (`followTessellationReady`), and the water's texels are patched either way. */
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!drawsVelocity(rt)) return
   const wpo = velocityWpo(rt.vis.rasters.offsets),
     displaced = tessellationWanted(rt)
-  if (displaced ? !firstImageShown(device) : !tessellationDrawable(rt)) {
+  if (!firstImageShown(device) && (displaced || !tessellationDrawable(rt))) {
     askVelocityProgram(device, displaced, wpo)
     return
   }
