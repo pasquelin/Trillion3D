@@ -1,5 +1,5 @@
 // Worlds on one fake device wearing one texture, as the tests of the shared texture pages read them
-// (`sharedPages.test.ts`, `sharedPagesClosed.test.ts`).
+// (`sharedPages.test.ts`, `sharedPagesHeld.test.ts`, `sharedPagesClosed.test.ts`).
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { camera, quadScene } from '../backend/testScenes.fixture.ts'
