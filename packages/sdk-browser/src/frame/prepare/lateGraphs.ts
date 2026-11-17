@@ -9,7 +9,6 @@ import {
   liveGraphRasters,
   rastersAdded,
   refuseRasters,
-  sameRasters,
   wearsRefused,
   withoutRefused,
   type GraphRasters,
@@ -231,8 +230,8 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
         const alone = refusedFinal(error, device) ? await refusedAlone(rt, device, added) : undefined
         if (ended(rt, device)) break
         if (!alone) await retried(rt, device, row, error)
-        else if (alone.length) refusedFor(rt, next, alone, true, error)
-        else refusedFor(rt, next, added, false, error)
+        else if (alone.length) refusedFor(rt, alone, true, error)
+        else refusedFor(rt, added, false, error)
       }
     }
   } finally {
@@ -291,12 +290,12 @@ async function refusedAlone(
   return alone
 }
 
-/** A round over `next` refused for good, said once: each of `marked` named refused — `forGood`, or
- *  together until the next set swapped in (`forgetTogether`) —, and left out of the set aside, made
- *  in the next round unless nothing of it is left that the set in place lacks. */
+/** A round refused for good, said once: each of `marked` named refused — `forGood`, or together
+ *  until the next set swapped in (`forgetTogether`) —, and left out of the set aside, made in the
+ *  next round unless nothing of it is left that the set in place lacks (`rastersAdded`): a rest that
+ *  only leaves out programs no surface wears makes no module again, and swaps nothing in. */
 function refusedFor(
   rt: WebgpuPagesRuntime,
-  next: GraphRasters,
   marked: readonly GraphRasters[],
   forGood: boolean,
   error: unknown,
@@ -304,7 +303,7 @@ function refusedFor(
   const { vis } = rt
   for (const one of marked) refuseRasters(vis.rastersRefused, one, forGood)
   const aside = vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused)
-  vis.rastersAside = !aside || aside === next || sameRasters(aside, vis.rasters) ? undefined : aside
+  vis.rastersAside = aside && rastersAdded(aside, vis.rasters).length ? aside : undefined
   rt.diag.diagnosticFailure(
     forGood ? 'material-graph-rebuild-refused' : 'material-graph-rebuild-refused-together',
     error,

@@ -210,14 +210,6 @@ export function forgetTogether(refused: RefusedRasters) {
 const sameKeys = (held: readonly RasterProgram[], live: readonly RasterProgram[]) =>
   held.length === live.length && held.every((program, at) => program.key === live[at].key)
 
-/** Whether two sets hold the outputs of the same keys — a program compiled for other closures is
- *  another key —, for the same device answer: modules made of one are those of the other. */
-export const sameRasters = (a: GraphRasters, b: GraphRasters) =>
-  a === b ||
-  (a.textures === b.textures &&
-    sameKeys(a.pixelPrograms, b.pixelPrograms) &&
-    sameKeys(a.offsets, b.offsets))
-
 /**
  * The outputs of the programs `surfaces` wear and of no other (compiling them where not yet): those
  * `held` holds that no surface wears any more — a graph edited away, a source let go — left out,
