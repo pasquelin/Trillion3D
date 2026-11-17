@@ -180,16 +180,28 @@ export async function temporalAside(
       const { velocity: replaced, temporal: held } = viewGpu(rt, view)
       if (!replaced || replaced.wpo.programs === offsets) continue
       const velocity = createVelocity(device, wpo)
-      const aside: ViewAside = { view, replaced, held, velocity, temporal: undefined }
-      made.push(aside)
-      if (held)
-        aside.temporal = await createTemporalAntialiasing(
-          device,
-          velocity,
-          executionOf(rt, device),
-          readTemporalSetting(rt, 'temporalHistoryPacked'),
-        )
+      made.push({ view, replaced, held, velocity, temporal: undefined })
     }
+    // Every view's pass made together, not view after view; one that fails leaves those that landed to `drop`.
+    const passes = await Promise.allSettled(
+      made.map(({ held, velocity }) =>
+        held
+          ? createTemporalAntialiasing(
+              device,
+              velocity,
+              executionOf(rt, device),
+              readTemporalSetting(rt, 'temporalHistoryPacked'),
+            )
+          : undefined,
+      ),
+    )
+    let failed: PromiseRejectedResult | undefined
+    for (let at = 0; at < passes.length; at++) {
+      const pass = passes[at]!
+      if (pass.status === 'fulfilled') made[at]!.temporal = pass.value
+      else failed ??= pass
+    }
+    if (failed) throw failed.reason
     if (made.length) await Promise.allSettled(stagePrograms(device, wpo, reach))
   } catch (error) {
     drop()
