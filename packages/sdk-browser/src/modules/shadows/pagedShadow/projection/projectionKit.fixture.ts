@@ -47,6 +47,7 @@ export function projectionKit() {
   const project = (lights: PagedShadowProjectionLight[], frame: Partial<Frame> = {}) => {
     const context: Frame = {
       device: fake.device,
+      gate: { resourcesChanged() {} },
       hizDepth: fakeHizDepth,
       ...{ width: 64, height: 32, camera: PROOF_CAMERA, frameIndex: 1, integrates: true },
       ...frame,

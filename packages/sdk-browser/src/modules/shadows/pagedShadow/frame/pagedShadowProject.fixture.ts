@@ -68,6 +68,7 @@ function header(projection: Float64Array, width: number, height: number) {
   const camera = { view: cam.view, projection, perspective: cam.perspective === 1 }
   writePagedShadowProjectionFrame(res, {
     device,
+    gate: { resourcesChanged() {} },
     hizDepth: fakeHizDepth,
     width,
     height,

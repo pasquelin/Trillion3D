@@ -10,6 +10,7 @@ export const SHADOW_MAP_DEFAULTS_FOR_TEST = {
     height: 12,
     depth: {} as GPUTextureView,
     normals: {} as GPUTextureView,
+    gate: { resourcesChanged() {} },
   },
 }
 

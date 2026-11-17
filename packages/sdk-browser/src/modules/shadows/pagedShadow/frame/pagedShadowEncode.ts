@@ -124,6 +124,7 @@ export interface PagedShadowFrameScratch {
 /** The projection's context before its first frame writes it (`projectionContext`). */
 const restingContext = (): PagedShadowFrameScratch['context'] => ({
   device: undefined as never,
+  gate: undefined as never,
   hizDepth: undefined as never,
   width: 0,
   height: 0,

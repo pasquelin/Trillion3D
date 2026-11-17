@@ -397,6 +397,7 @@ function projectionContext(
   const hizDepth = rt.vis.gpuHiz?.depth()
   if (!projected.length || !hizDepth) return undefined
   context.device = device
+  context.gate = rt.run.gate
   context.hizDepth = hizDepth
   context.width = gpu.targetSize[0]
   context.height = gpu.targetSize[1]

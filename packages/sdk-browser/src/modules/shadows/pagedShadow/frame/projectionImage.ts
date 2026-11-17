@@ -78,6 +78,7 @@ const imageDenoise = frameRecord<MaskDenoise>({
     height: 0,
     depth: undefined as never,
     normals: undefined as never,
+    gate: undefined as never,
   },
   iterations: projectionImage.iterations,
   penumbra: undefined,
@@ -100,6 +101,7 @@ export function projectionDenoise(
   view.height = context.height
   view.depth = source.depth
   view.normals = source.normalRough
+  view.gate = context.gate
   imageDenoise.iterations = iterations
   imageDenoise.penumbra = penumbra
   return imageDenoise
@@ -116,7 +118,7 @@ export function letGoProjectionImage() {
   image.context = image.mask = image.source = undefined as never
   image.hairShadow = image.selfLocals = image.traced = image.grid = image.denoise = undefined
   const { view } = imageDenoise
-  view.view = view.projection = view.depth = view.normals = undefined as never
+  view.view = view.projection = view.depth = view.normals = view.gate = undefined as never
 }
 
 /** A callback a light's layer of the mask takes once projected (`PerLightInputs.afterMask`). */
