@@ -54,8 +54,12 @@ struct RagdollPartState {
   JPH::EMotionType motion = JPH::EMotionType::Dynamic;
   bool motors = false;
   /// The torque, N·m, its subtree's weight makes about its joint held out straight: what its
-  /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
+  /// joint's friction is a share of (`muscle.friction`) — its own limb's, as light as its flesh.
   float load = 0;
+  /// The same torque at the body's strength shares (`strengthShares`): what its muscle's strength
+  /// is a multiple of (`torqueAt`, `ragdollDrive.cpp`) — drawn from the whole body's mass and its
+  /// build, never from how light the limb it moves is.
+  float strength = 0;
   /// What the reflexes read of it (`ragdollReflexes.cpp`), fixed at the make: its role
   /// (`RagdollRole`) and side (-1 left, 1 right), its mass (as made) and radius; in its own frame
   /// its centre of mass, the joint to its parent, its far end — the next part's joint along its
