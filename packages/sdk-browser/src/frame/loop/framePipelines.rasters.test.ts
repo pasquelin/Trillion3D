@@ -581,9 +581,11 @@ test('programs refused together keep the keys of the set they are weighed over, 
   const { together } = rt.vis.rastersRefused
   assert.ok(together, 'weighed over a set')
   assert.deepEqual(Object.keys(together).sort(), ['offsets', 'pixels'], 'no set')
-  for (const keys of [together.pixels, together.offsets])
+  for (const keys of [together.pixels, together.offsets]) {
+    assert.ok(keys instanceof Set, 'each a set of keys: one lookup a key')
     for (const key of keys) assert.equal(typeof key, 'number', 'its keys alone')
-  assert.ok(together.pixels.includes(graphRastersOf([kept]).pixelPrograms[0].key))
+  }
+  assert.ok(together.pixels.has(graphRastersOf([kept]).pixelPrograms[0].key))
 })
 
 // A set swapped in that only reshuffles the programs the rest held when one was refused together

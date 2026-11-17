@@ -96,22 +96,23 @@ export type RefusedRasters = {
   together: RastersKeys | undefined
 }
 
-/** The keys of a set's outputs (`keysOf`), its pixel programs' and its offsets'. */
+/** The keys of a set's outputs (`keysOf`), its pixel programs' and its offsets', each a set: what
+ *  a swap is weighed against (`bringsOver`) is one lookup a key. */
 export type RastersKeys = {
-  readonly pixels: readonly number[]
-  readonly offsets: readonly number[]
+  readonly pixels: ReadonlySet<number>
+  readonly offsets: ReadonlySet<number>
 }
 
 /** The keys of `set`'s outputs: a copy, holding nothing of the set. */
 const keysOf = (set: GraphRasters): RastersKeys => ({
-  pixels: set.pixelPrograms.map(({ key }) => key),
-  offsets: set.offsets.map(({ key }) => key),
+  pixels: new Set(set.pixelPrograms.map(({ key }) => key)),
+  offsets: new Set(set.offsets.map(({ key }) => key)),
 })
 
 /** Whether `set` holds an output whose key `keys` lacks. */
 const bringsOver = (set: GraphRasters, keys: RastersKeys) =>
-  set.pixelPrograms.some(({ key }) => !keys.pixels.includes(key)) ||
-  set.offsets.some(({ key }) => !keys.offsets.includes(key))
+  set.pixelPrograms.some(({ key }) => !keys.pixels.has(key)) ||
+  set.offsets.some(({ key }) => !keys.offsets.has(key))
 
 /** No output refused. */
 export const noRefusals = (): RefusedRasters => ({
