@@ -4,7 +4,7 @@
  */
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { startedComputeStage } from '../../gpu/core/computeStages.ts'
-import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { lightPatternLayoutEntry } from '../../lighting/lightPattern/bindings.ts'
@@ -196,8 +196,8 @@ export function createLightPower(device: GPUDevice, failed: (error: unknown) => 
      *  image lit without the sampled lighting, which reads the ratios —, a page's read waiting for it and its landing telling `input.gate`. */
     encode(encoder: GPUCommandEncoder, input: LightPowerImage): GPUBuffer | undefined {
       if (done === input.image && ratios) return ratios
-      if (!programSwapped(device, stage, input.gate)) return undefined
-      const pipeline = stage.get()!
+      const pipeline = swappedPipeline(device, stage, input.gate)
+      if (!pipeline) return undefined
       let valid = lastImage === input.image - 1 && input.measured
       if (input.lightCount > capacity) {
         release()

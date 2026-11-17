@@ -10,7 +10,7 @@ import {
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
-import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline } from '../../../lighting/deferred/compileLedger.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { perViewLayers, type LayerRoom } from '../../../gpu/core/layerRoom.ts'
@@ -102,7 +102,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
           (error) => diag.engineDiagnostic('first-person-self-shadow', String(error), {}),
         )
       }
-      return programSwapped(device, stage, rt.run.gate) ? stage.get() : undefined
+      return swappedPipeline(device, stage, rt.run.gate)
     },
   }
 })

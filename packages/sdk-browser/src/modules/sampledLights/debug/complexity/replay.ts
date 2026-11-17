@@ -9,7 +9,7 @@ import {
   computeStorageTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
-import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { variantLabel, type ContractKey } from '../../../../lighting/deferred/contractCuts.ts'
 import { DEFERRED_BINDINGS } from '../../../../lighting/deferred/bindings.ts'
@@ -142,7 +142,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
       const { result, cost } = request
       if (result) {
         const made = replayFor(image)
-        const stage = programSwapped(device, made.stage, gate) ? made.stage.get() : undefined
+        const stage = swappedPipeline(device, made.stage, gate)
         if (stage) {
           requestWords[0] = request.cursor[0]
           requestWords[1] = request.cursor[1]
@@ -159,7 +159,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
           request.encoded('replay')
         }
       }
-      const costPipeline = cost && programSwapped(device, costStage, gate) && costStage.get()
+      const costPipeline = cost && swappedPipeline(device, costStage, gate)
       if (cost && costPipeline) {
         const c = image.cost
         const group = costGroup.get(
