@@ -367,17 +367,21 @@ function followLifted(p: MaterialRecords, layers: MaterialLayers) {
  *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`),
  *  and those that keep a program worn once the marks were lifted (`followLifted`); then the held
  *  records, each released once nothing its wearers move into still compiles — on the program worn
- *  where they move onto a program refused (`acceptHold`), once the classes of that program landed —:
- *  a surface written again since is then not written twice. */
+ *  where they move onto a program refused (`acceptHold`, once), once the classes of that program
+ *  landed —: a surface written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
   if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
   if (p.rereadAccepted) followLifted(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
-    const ends = p.classes!.refused(entry.waits!)
-      ? acceptHold(p, entry, layers)
-      : holdLanded(p, entry, layers)
+    // Moved onto the program worn once (`acceptHold`): its waits, gathered for that program, are
+    // then only asked whether they landed, though a wearer first read during the hold still wears
+    // the refused program in its rows.
+    const ends =
+      !p.accepted.has(entry) && p.classes!.refused(entry.waits!)
+        ? acceptHold(p, entry, layers)
+        : holdLanded(p, entry, layers)
     if (ends) endHold(p, entry, layers)
     else at++
   }

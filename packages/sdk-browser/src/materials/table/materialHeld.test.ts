@@ -237,6 +237,30 @@ test('a hold moved onto the program worn keeps the one its record was written fo
   )
 })
 
+// A hold moved onto the program worn (`acceptHold`) that still waits on the classes that program
+// moves into is asked at each follow only whether they landed (`holdLanded`), as any hold is. Before,
+// a hold whose waits still named the refused program — a wearer first read during the hold wears it
+// in its rows; here the classes say every program refused — moved onto the program worn again at
+// each follow, every wearer read ahead anew.
+test('a hold moved onto the program worn moves once, each follow after asking only whether its classes landed', () => {
+  const { table, state, l, drawn } = recordAndRows()
+  const worn = wearing(paint())
+  drawn(worn)
+  worn.graph = paint(3)
+  worn.side = 'double'
+  worn.version++
+  drawn(worn)
+  state.refused = true
+  table.follow(l)
+  assert.equal(table.holding, true, 'held on: the two-sided class of the program worn')
+  const asked = state.asked.length
+  for (let frame = 0; frame < 3; frame++) table.follow(l)
+  assert.equal(state.asked.length, asked, 'no wearer read ahead again')
+  state.compiled = true
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ends once they landed')
+})
+
 test('a held record is read again at a write, and each follow asks only whether its classes landed', () => {
   const { table, state } = holding()
   const l = layers()
