@@ -15,6 +15,7 @@ import { graphPass, newGraphPass } from './graphPass.ts'
 import { createFogGroups, encodeFogPasses, type FogPassInputs } from './passes.ts'
 import { newFogStaticLight, staticTermWanted } from './staticLight.ts'
 import type { FogRead } from '../../lighting/fog/read.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { createFogVolumeResources, type FogVolumeResources } from './resources.ts'
 import { createVoxelBuffers, type VoxelBuffers, type VoxelGraphMaps } from './voxelGpu.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
@@ -320,16 +321,19 @@ const usesOfProgram = (program: VolumeProgram) => program.compiled.uses
  * holds any), the light each cell scatters blended with the volume of the image before, and the
  * sum along each column. It builds none — `encode` answers no volume — where the quality is `off` or
  * the budget refuses the textures. Its pipelines compile off the frame from its making
- * (`askFogVolume`), the frames waiting for them. The passes hold the fog spheres' code unless
+ * (`askFogVolume`), swapped in (`makeProgram`): the session's first image waits for them; after it
+ * no frame does, the image built without the volume until they land, a page's read waiting for them
+ * and their landing telling `gate`. The passes hold the fog spheres' code unless
  * `local` is false, the project switch `fogSphereSupport` off.
  */
 export function createFogVolumeGpu(
   device: GPUDevice,
   failed: (error: unknown) => void,
   none: FogRead,
+  gate: LandingGate,
   local = true,
 ) {
-  const resources = createFogVolumeResources(device, failed, local)
+  const resources = createFogVolumeResources(device, failed, gate, local)
   const parts = newParts(device, resources, none)
   const history = newHistory()
   const pipelines = Object.values(resources.programs).map((program) => program.pipeline)

@@ -57,7 +57,7 @@ export function prepareFogSphere(rt: WebgpuPagesRuntime, device: GPUDevice, cam:
   planned.inVolume = settings.fogSphereInVolume
   planned.onTranslucent = settings.fogSphereOnTranslucent
   const size = rt.gpu.targetSize
-  let tiling = localCullOf(device, rt.diag).ready
+  let tiling = localCullOf(device, rt.diag).ready(rt.run.gate)
     ? fogSphereTiling(size[0], size[1], planned.tileSize, planned.maxCount, plan.tiling)
     : undefined
   if (tiling && tiling.words * 4 > storageBufferCap(device.limits)) {
@@ -83,7 +83,15 @@ export function encodeFogSphere(rt: WebgpuPagesRuntime, device: GPUDevice, steps
   const plan = rt.gpu.fogSphere?.plan
   if (!buffer || !tiles || !plan?.active) return
   const hiz = plan.pyramid ? opaquePyramidOf(rt) : undefined
-  localCullOf(device, rt.diag).encode(steps, buffer, tiles, plan.tiling, plan.count, hiz)
+  localCullOf(device, rt.diag).encode(
+    steps,
+    rt.run.gate,
+    buffer,
+    tiles,
+    plan.tiling,
+    plan.count,
+    hiz,
+  )
 }
 
 /** Says, once for a size, that the lists of the tiles would not fit a storage binding. */
@@ -107,5 +115,5 @@ function sayTooLarge(rt: WebgpuPagesRuntime, words: number) {
 export function encodeFogSphereSky(rt: WebgpuPagesRuntime, device: GPUDevice, steps: ComputeRun) {
   const buffer = rt.lights.buffer
   if (!buffer || !rt.gpu.fogSphere?.plan.count) return
-  localSkyOf(device, rt.diag).encode(steps, buffer, skyLightReadOf(rt))
+  localSkyOf(device, rt.diag).encode(steps, rt.run.gate, buffer, skyLightReadOf(rt))
 }

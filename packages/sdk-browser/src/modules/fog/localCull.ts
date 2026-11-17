@@ -2,7 +2,8 @@ import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { COMPUTE, computeBufferEntry } from '../../gpu/core/computeBindings.ts'
-import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'
+import { dispatchOn, stageOver } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../visibility/hiz/gpu/types.ts'
 import { LOCAL_CULL_TILE_SIDE, LOCAL_CULL_VOLUME_GROUP } from './localCullWgsl.ts'
@@ -55,35 +56,41 @@ function heldGroups(device: GPUDevice, layouts: ReturnType<typeof layoutsOf>) {
   }
 }
 
-/** The pass of one device: the layouts and the pipelines of its programs, asked off the frame, and the bind
- *  group each last ran over. A refusal to compile is said to the diagnostics last given (`localCullOf`). */
+/** The pass of one device: the layouts and the pipelines of its programs, compiled off the frame from its
+ *  making and swapped in by the images that read them (`ready`, `encode`), and the bind group each last ran
+ *  over. A refusal to compile is said to the diagnostics last given (`localCullOf`). */
 function createLocalCull(device: GPUDevice) {
   const layouts = layoutsOf(device)
   const failed = (error: unknown): void =>
     cull.diag?.diagnosticFailure('fog-local-cull-failed', error)
-  const asked = (layout: GPUBindGroupLayout, code: string, entry: string) =>
-    askedComputeStage(device, [layout], code, entry, LABEL, failed)
+  const made = (layout: GPUBindGroupLayout, code: string, entry: string) => {
+    const stage = stageOver(device, [layout], code, entry, LABEL)
+    stage.prepare().catch(failed)
+    return stage
+  }
   const stages = {
-    plain: asked(layouts.plain, LOCAL_CULL_PROGRAM, 'localCullMain'),
-    pyramid: asked(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullMain'),
-    volumes: asked(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullVolumesMain'),
+    plain: made(layouts.plain, LOCAL_CULL_PROGRAM, 'localCullMain'),
+    pyramid: made(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullMain'),
+    volumes: made(layouts.pyramid, LOCAL_CULL_PYRAMID_PROGRAM, 'localCullVolumesMain'),
   }
   const groupOf = heldGroups(device, layouts)
   const cull = {
     /** Where a refusal to compile is said: the diagnostics of the runtime that last asked for the pass. */
     diag: undefined as FogSphereDiagnostics | undefined,
-    /** Whether the pass can run: its program without the pyramid is compiled. */
-    get ready() {
-      return stages.plain.ready
-    },
+    /** Whether the pass can run: its program without the pyramid is compiled, swapped in where it is not
+     *  (`programSwapped`): asked for the session's first image, which waits for it, started after it, no
+     *  frame held — the image drawn with no fog sphere until it lands —, a page's read waiting for it and
+     *  its landing telling `gate`. */
+    ready: (gate: LandingGate) => programSwapped(device, stages.plain, gate),
     /**
      * Writes the lists of the tiles `tiling`, for the `count` volumes the light buffer `lights` holds, into
      * `tiles` in the run `steps`: the tiles' frustums cull, and the depth pyramid `hiz` too where one is given
-     * and its programs are compiled — a thread a volume finds the volumes it hides, then a thread a tile
-     * lists the rest.
+     * and its programs are compiled — swapped in as the plain one is (`ready`), the frustums alone culling
+     * until they land — a thread a volume finds the volumes it hides, then a thread a tile lists the rest.
      */
     encode(
       steps: ComputeRun,
+      gate: LandingGate,
       lights: GPUBuffer,
       tiles: GPUBuffer,
       tiling: FogSphereTiling,
@@ -91,7 +98,10 @@ function createLocalCull(device: GPUDevice) {
       hiz?: HizDepth,
     ) {
       if (!stages.plain.ready) return
-      const pyramid = !!hiz && stages.pyramid.ready && stages.volumes.ready
+      const pyramid =
+        !!hiz &&
+        programSwapped(device, stages.pyramid, gate) &&
+        programSwapped(device, stages.volumes, gate)
       const kind = pyramid ? 'pyramid' : 'plain'
       const group = groupOf(kind, lights, tiles, pyramid ? hiz : undefined)
       const pass = steps.pass(CULL_PASS)
