@@ -118,11 +118,11 @@ function createLocalCull(device: GPUDevice) {
  *  round and land at once; compiled, only read. */
 function pyramidSwapped(
   device: GPUDevice,
-  stages: { readonly pyramid: Parameters<typeof programSwapped>[1]; readonly volumes: Parameters<typeof programSwapped>[1] },
+  { pyramid, volumes }: Record<'pyramid' | 'volumes', Parameters<typeof programSwapped>[1]>,
   gate: LandingGate,
 ) {
-  const pyramid = programSwapped(device, stages.pyramid, gate)
-  return programSwapped(device, stages.volumes, gate) && pyramid
+  const tiles = programSwapped(device, pyramid, gate)
+  return programSwapped(device, volumes, gate) && tiles
 }
 
 /** The fog spheres' culling pass of one device (`createLocalCull`). */
