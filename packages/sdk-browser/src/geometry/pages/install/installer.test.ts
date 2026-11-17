@@ -1,5 +1,7 @@
 // The batches of the install passes as a session sees them: pages that land together make one pass
-// and one write of their bytes, and nothing the session submits overtakes a page staged.
+// and one write of their bytes, and nothing the session submits overtakes a page staged. The passes
+// are swapped in: the session's first image waits for them; after it no frame does, a page's load
+// and a page's read do, and no page is staged before they can write it.
 import { dispatched, nextTask, stagedWrites } from './installer.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,6 +13,11 @@ import {
 import { deviceOwner } from '../../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { claimGpuDevice } from '../../../gpu/core/deviceOwners.ts'
 import { gateCompiles } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../../lighting/deferred/compileLedger.ts'
 import { encodePage } from '../../codec/encodePage.fixture.ts'
 import { residentGeometryPage } from '../../codec/geometryPage.ts'
 import { createGpuPageCache, type GpuPageCache } from '../pool/pages.ts'
@@ -108,23 +115,37 @@ test('a wait on the queue answers for a page staged before it', async () => {
   assert.deepEqual(submittedRead(claim.device, cache), RESIDENT)
 })
 
-test('a batch whose passes are not compiled stays staged through every submit, and goes once they are', async () => {
+test("the passes compiling after the session's first image hold no frame: a page's load and a page's read wait for them, and the page goes once they land", async () => {
+  const gpu = fakeDevice({ deferred: true })
+  const { land } = gateCompiles(gpu.device)
+  const claim = claimGpuDevice(gpu.device, deviceOwner())
+  noteFirstImage(claim.device)
+  const cache = poolOn(claim.device)
+  let loaded = false
+  const loading = cache.load('a').then(() => void (loaded = true))
+  for (let tries = 0; tries < 20 && !swapsSettled(claim.device); tries++) await nextTask()
+  assert.ok(swapsSettled(claim.device), "a page's read waits for them")
+  assert.equal(pipelinesCompiling(claim.device), false, 'no frame waits for them')
+  await nextTask()
+  assert.equal(loaded, false, 'the page waits for them: none taken as resident unwritten')
+  assert.deepEqual(stagedWrites(gpu), [], 'nothing staged')
+  await land()
+  await loading
+  assert.deepEqual(submittedRead(claim.device, cache), RESIDENT, 'installed, ahead of the reader')
+  assert.deepEqual(dispatched(gpu), [1])
+  assert.equal(swapsSettled(claim.device), undefined, 'nothing left for a read to wait for')
+})
+
+test("the session's first image waits for the install passes", async () => {
   const gpu = fakeDevice({ deferred: true })
   const { land } = gateCompiles(gpu.device)
   const claim = claimGpuDevice(gpu.device, deviceOwner())
   const cache = poolOn(claim.device)
-  await cache.load('a')
-  await nextTask()
-  submittedRead(claim.device, cache)
-  await claim.device.queue.onSubmittedWorkDone()
-  assert.deepEqual(dispatched(gpu), [], 'no pass yet')
-  assert.equal(gpu.submits.length, 1, "the reader's alone: the door does not loop on the batch")
+  for (let tries = 0; tries < 20 && !pipelinesCompiling(claim.device); tries++) await nextTask()
+  assert.equal(pipelinesCompiling(claim.device), true, 'the frames wait for them')
   await land()
-  assert.deepEqual(submittedRead(claim.device, cache), RESIDENT, 'armed still, it goes first')
-  assert.deepEqual(dispatched(gpu), [1])
-  assert.equal(gpu.submits.length, 3)
-  submittedRead(claim.device, cache)
-  assert.deepEqual(dispatched(gpu), [1], 'once')
+  await cache.prepare()
+  assert.equal(pipelinesCompiling(claim.device), false)
 })
 
 test('a released session sends nothing, and its task finds nothing to do', async () => {

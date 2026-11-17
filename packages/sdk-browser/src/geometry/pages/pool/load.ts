@@ -127,7 +127,8 @@ async function runLoad(context: GpuPageContext, pin: Pin, job: Load): Promise<Re
     }))
     const bytes = await (job.fetched ?? readOf(context, key, signal, job.priority))
     check(signal)
-    // A geometry page is staged for the install passes, whose code may still be on its way.
+    // A geometry page is staged for the install passes, whose code may still be on its way and
+    // which may still compile: no page is taken as resident before they can write it.
     const arriving = isGeometryPage(bytes) ? context.install.ready() : undefined
     if (arriving) {
       await arriving

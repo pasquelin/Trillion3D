@@ -36,9 +36,11 @@ export type PageInstaller = {
   /** Settles once both passes are compiled; rejects when the device refuses one or the passes'
    *  code (the `pageInstall` family) cannot be fetched. */
   prepare(): Promise<void>
-  /** `undefined` once the passes' code has arrived, else a promise that settles when it has (and
-   *  rejects `FAMILY_LOAD_FAILED` when it cannot): what an asynchronous flow awaits before its
-   *  first `add`. */
+  /** `undefined` once the passes' code has arrived and both passes are compiled, else a promise
+   *  that settles when they are (and rejects `FAMILY_LOAD_FAILED` when the code cannot be fetched,
+   *  the device's refusal when it refuses a pass): what an asynchronous flow awaits before its
+   *  first `add`, so no page is staged — and taken as resident — before the passes can write it;
+   *  no frame waits for them after the session's first image (`installStages`). */
   ready(): Promise<void> | undefined
   /** Runs the passes over the pages staged, if any. */
   flush(): void
@@ -52,11 +54,11 @@ export type PageInstaller = {
 }
 
 /** The installer of a pool, whose buffer is `pool()` at the time of a pass (it is replaced when it
- *  grows): its passes asked off the frame as soon as their code has arrived, so that the first page
- *  finds them compiled; its buffers made at its first page, so that a pool that installs none holds
- *  none. The code — the passes and the batches that run them (`installBatch.ts`) — is a family
- *  chunk (`pageInstall`), started with the installer: a flow that adds pages awaits `ready()` first,
- *  after the fetch of the page it adds, which takes longer. */
+ *  grows): its passes compiled off the frame as soon as their code has arrived (`installStages`), so
+ *  that the first page finds them compiled; its buffers made at its first page, so that a pool that
+ *  installs none holds none. The code — the passes and the batches that run them
+ *  (`installBatch.ts`) — is a family chunk (`pageInstall`), started with the installer: a flow that
+ *  adds pages awaits `ready()` first, after the fetch of the page it adds, which takes longer. */
 export function lazyInstaller(device: GPUDevice, pool: () => GPUBuffer): PageInstaller {
   let built:
     { code: typeof InstallCode; stages: ReturnType<typeof InstallCode.installStages> } | undefined
@@ -69,15 +71,19 @@ export function lazyInstaller(device: GPUDevice, pool: () => GPUBuffer): PageIns
   }
   // Started now; a refusal is told by the family and surfaces at `ready` and `prepare`.
   families.pageInstall.load().then(build, () => undefined)
+  /** Settles once the code arrived and both passes compiled; none are made for an installer
+   *  disposed meanwhile. */
+  const compiled = async () => {
+    const code = await families.pageInstall.load()
+    if (!disposed) await builtOf(code).stages.prepare()
+  }
   return {
-    prepare: async () => {
-      const code = await families.pageInstall.load()
-      await builtOf(code).stages.prepare()
-    },
-    ready: () => (built ? undefined : families.pageInstall.load().then(build)),
+    prepare: compiled,
+    ready: () => (built?.stages.ready ? undefined : compiled()),
     add(page) {
       if (disposed) return
-      if (!built) throw new Error('INSTALL_PASSES_NOT_READY')
+      // A page staged before both passes compiled would be taken as resident unwritten (`ready`).
+      if (!built?.stages.ready) throw new Error('INSTALL_PASSES_NOT_READY')
       made ??= built.code.createPageInstaller(device, pool, built.stages)
       made.add(page)
     },

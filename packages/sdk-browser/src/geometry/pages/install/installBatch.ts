@@ -39,8 +39,6 @@ interface Installer extends InstallPasses {
   send: () => void
   /** Whether a task to send the batch is on its way: one at a time, closing the batch then open. */
   taskDue: boolean
-  /** Whether a send follows the passes' compile: one at a time, however many submits wait. */
-  compileDue: boolean
 }
 
 /** The batch gone: nothing staged, nothing left for the session's queue to send. */
@@ -51,29 +49,12 @@ function emptied(s: Installer) {
   disarmQueue(s.device, s.send)
 }
 
-/** Runs the batch and empties it; whether it is empty: a batch whose passes are not compiled stays
- *  staged (asked at the installer's making, `installStages`: read here, nothing asked), armed on the
- *  queue, and goes at the next flush or submit, or once they are;
- *  one of a session released goes nowhere, its queue sending nothing and its encoders refused. */
+/** Runs the batch and empties it, its passes compiled — no page is staged before they are
+ *  (`PageInstaller.ready`, `add`); one of a session released goes nowhere, its queue sending nothing
+ *  and its encoders refused. */
 function flush(s: Installer) {
-  if (!s.batch.length) return true
-  if (sessionReleased(s.device)) {
-    emptied(s)
-    return true
-  }
-  if (!s.first.ready || !s.second.ready) {
-    armQueue(s.device, s.send)
-    if (!s.compileDue) {
-      s.compileDue = true
-      void s
-        .compiled()
-        .then(s.send, () => undefined)
-        .finally(() => {
-          s.compileDue = false
-        })
-    }
-    return false
-  }
+  if (!s.batch.length) return
+  if (sessionReleased(s.device)) return emptied(s)
   // Off the queue first: the passes' own submit goes through it.
   disarmQueue(s.device, s.send)
   try {
@@ -82,12 +63,6 @@ function flush(s: Installer) {
   } finally {
     emptied(s)
   }
-  return true
-}
-
-/** Room for a page: the batch flushed; one that cannot be (passes not compiled) leaves none. */
-function flushForRoom(s: Installer) {
-  if (!flush(s)) throw new Error('INSTALL_PASSES_NOT_COMPILED')
 }
 
 /** The dependency list of the streaming page `unit`, made once per batch. */
@@ -96,7 +71,7 @@ function listFor(s: Installer, unit: number, starts: () => readonly (number | un
   if (!list) {
     const listed = starts()
     if (listed.length > INSTALL_DEPENDENCIES) throw new Error('INSTALL_PAGE_TOO_LARGE')
-    if (s.dependsUsed + listed.length > INSTALL_DEPENDENCIES) flushForRoom(s)
+    if (s.dependsUsed + listed.length > INSTALL_DEPENDENCIES) flush(s)
     list = { at: s.dependsUsed, count: listed.length }
     listed.forEach((start, i) => {
       s.depends[s.dependsUsed + i] = start === undefined ? NO_UNIT : start / 4
@@ -138,7 +113,7 @@ function addPage(s: Installer, page: PageInstall) {
     throw new Error('INSTALL_PAGE_UNALIGNED')
   const size = bytes.byteLength
   if (size > INSTALL_STAGING_BYTES) throw new Error('INSTALL_PAGE_TOO_LARGE')
-  if (s.batch.length === INSTALL_JOBS || s.used + size > INSTALL_STAGING_BYTES) flushForRoom(s)
+  if (s.batch.length === INSTALL_JOBS || s.used + size > INSTALL_STAGING_BYTES) flush(s)
   const list = listFor(s, unit, starts)
   keepBytes(s, bytes)
   s.batch.push({
@@ -187,9 +162,8 @@ export function createPageInstaller(
     lists: new Map<number, DependencyList>(),
     busy: new Set<number>(),
     used: 0,
-    send: () => void flush(s),
+    send: () => flush(s),
     taskDue: false,
-    compileDue: false,
   }
   return {
     add: (page) => addPage(s, page),

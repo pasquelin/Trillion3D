@@ -1,5 +1,5 @@
 import { computeBufferEntry, computeUniformEntry } from '../../../gpu/core/computeBindings.ts'
-import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { askedPipelines } from '../../../lighting/deferred/askedPipelines.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
 import { PAGE_INSTALL_LEVELS, PAGE_JOB_WORDS, PAGE_JOBS_HEADER_WORDS } from './installLayout.ts'
 import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from './transcodeWgsl.ts'
@@ -68,10 +68,18 @@ function installLevels(pages: readonly Staged[]) {
 /** What the passes and their buffers are labelled by. @internal */
 export const INSTALL_LABEL = 'Trillion3D page install'
 
+/** What hears a refusal of a pass as it compiles: nothing — it is one rejection of `prepare`, said
+ *  by name where the pool is granted, and of the load of a page that waits for the passes
+ *  (`PageInstaller.ready`). */
+const refusalSaidByPrepare = () => undefined
+
 /** The bind group layout of both passes and the passes themselves — the transcode and the link —,
- *  asked off the frame as soon as their code (the `pageInstall` family) has arrived
- *  (`preparedComputeStage`): a refusal of the device is one rejection of `prepare`, said by name
- *  where the pool is granted, never a throw in the load of a page. */
+ *  compiled off the frame as soon as their code (the `pageInstall` family) has arrived, swapped in
+ *  (`askedPipelines`): arrived before the session's first image, which waits for them, they are
+ *  asked; arrived after it, they are started, no frame held, a page's read and a flush waiting for
+ *  them on the ledger (`swapsSettled`), and a page's load waiting for them before it stages a page
+ *  (`PageInstaller.ready`). A refusal of the device is one rejection of `prepare`, never a throw in
+ *  the load of a page. */
 export function installStages(device: GPUDevice) {
   const layout = device.createBindGroupLayout({
     entries: [
@@ -82,16 +90,9 @@ export function installStages(device: GPUDevice) {
       computeUniformEntry(4, { hasDynamicOffset: true, minBindingSize: 4 }),
     ],
   })
-  const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
+  const swapped = askedPipelines(device, refusalSaidByPrepare, true)
   const stage = (module: GPUShaderModule, entryPoint: string) =>
-    preparedComputeStage(
-      device,
-      pipelineLayout,
-      module,
-      entryPoint,
-      undefined,
-      `${INSTALL_LABEL} ${entryPoint}`,
-    ).ask()
+    swapped.compute(module, layout, entryPoint, `${INSTALL_LABEL} ${entryPoint}`)
   const transcode = stage(
     device.createShaderModule({ label: INSTALL_LABEL, code: PAGE_TRANSCODE_WGSL }),
     'transcode',
@@ -104,6 +105,10 @@ export function installStages(device: GPUDevice) {
     layout,
     transcode,
     link,
+    /** Whether both passes are compiled: a pure read, it starts nothing. */
+    get ready() {
+      return transcode.ready && link.ready
+    },
     prepare: async () => void (await Promise.all([transcode.prepare(), link.prepare()])),
   }
 }
@@ -127,8 +132,6 @@ export interface InstallPasses {
   /** Where each level starts in the jobs, and where the next job of each goes: kept, as `jobs`. */
   starts: Uint32Array<ArrayBuffer>
   rank: Uint32Array<ArrayBuffer>
-  /** Settles once both passes are compiled (`installStages`). */
-  compiled: () => Promise<void>
   /** The groups of each pool buffer the installer met: a pool is replaced when it grows. */
   groups: WeakMap<GPUBuffer, GPUBindGroup>
 }
@@ -139,7 +142,7 @@ export interface InstallPasses {
 export function createInstallPasses(
   device: GPUDevice,
   pool: () => GPUBuffer,
-  { layout, transcode: first, link: second, prepare: compiled }: ReturnType<typeof installStages>,
+  { layout, transcode: first, link: second }: ReturnType<typeof installStages>,
 ): InstallPasses {
   const buffer = (name: string, size: number, usage: GPUBufferUsageFlags) =>
     device.createBuffer({ label: `${INSTALL_LABEL} ${name}`, size, usage })
@@ -170,7 +173,6 @@ export function createInstallPasses(
     dependsUsed: 0,
     starts: new Uint32Array(PAGE_INSTALL_LEVELS + 1),
     rank: new Uint32Array(PAGE_INSTALL_LEVELS + 1),
-    compiled,
     groups: new WeakMap(),
   }
 }
@@ -221,12 +223,12 @@ function writeJobs(s: InstallPasses, pages: readonly Staged[], level: readonly n
   return starts
 }
 
-/** The passes over `pages`, whose levels are `level`, all below `PAGE_INSTALL_LEVELS`. */
+/** The passes over `pages`, whose levels are `level`, all below `PAGE_INSTALL_LEVELS`: both
+ *  compiled, as no page is staged before they are (`PageInstaller.ready`). */
 function submit(s: InstallPasses, pages: readonly Staged[], level: readonly number[]) {
   const { device } = s
-  const first = s.first.get(),
-    second = s.second.get()
-  if (!first || !second) return
+  const first = s.first.get()!,
+    second = s.second.get()!
   const group = groupOver(s, s.pool())
   const starts = writeJobs(s, pages, level)
   const encoder = device.createCommandEncoder({ label: INSTALL_LABEL })
