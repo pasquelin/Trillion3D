@@ -1,4 +1,5 @@
-import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { programSwapped } from '../../../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { reflectionLayout } from '../../../../lighting/rays/view/layouts.ts'
 import { encodeTrace } from './fieldShadow.ts'
@@ -37,8 +38,8 @@ export interface FieldWaterSource {
  * lists, the same cascade, the same options) traced again from the water's depth over the tiles that hold water, then upsampled over the tiles that hold water alone (the trace and the upsample dispatched indirectly
  * over the list) into a layer a sun of the frame, which the water pass multiplies into its separated sun (`modules/water/passes/waterSunShadow.ts`).
  *
- * The prepared run of this image and its forward sun (`SceneLightStore.forwardDirectionalSlot`) with the water's two programs compiled — they are asked
- * here, off the frame, and none is returned while they compile — or none: no cascade this image (the shadows are virtual, no field, a sun without one).
+ * The prepared run of this image and its forward sun (`SceneLightStore.forwardDirectionalSlot`) with the water's two programs compiled — they are started
+ * here, off the frame, and swapped in: none is returned while they compile, no frame held after the session's first image — or none: no cascade this image (the shadows are virtual, no field, a sun without one).
  */
 export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const kit = kitOf(device),
@@ -48,10 +49,13 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!mine || !prepared || prepared.frame !== rt.run.frame || !pagedShadow?.plan) return undefined
   const entry = forwardEntry(rt, prepared, pagedShadow.plan)
   if (!entry) return undefined
-  if (!kit.traceWater || !kit.upsampleWater) askWaterStages(kit, device, rt)
-  const trace = kit.traceWater!.get(),
-    upsample = kit.upsampleWater!.get()
-  if (!trace || !upsample) return undefined
+  if (!kit.traceWater || !kit.upsampleWater) startWaterStages(kit, device, rt)
+  // Each swapped in while it compiles (`programSwapped`): the water drawn without the cascade until both land.
+  const { gate } = rt.run,
+    traced = programSwapped(device, kit.traceWater!, gate)
+  if (!programSwapped(device, kit.upsampleWater!, gate) || !traced) return undefined
+  const trace = kit.traceWater!.get()!,
+    upsample = kit.upsampleWater!.get()!
   const sun = (mine.forward ??= { kit, mine, prepared, entry, trace, upsample })
   sun.kit = kit
   sun.prepared = prepared
@@ -61,12 +65,12 @@ export function forwardFieldSun(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return sun
 }
 
-/** The water's trace and upsample stages of the device, asked once, off the frame (`forwardFieldSun`). A function of its own: the
+/** The water's trace and upsample stages of the device, started once, off the frame (`forwardFieldSun`). A function of its own: the
  *  closure that tells a refusal reads `rt`, which would put it in a context `forwardFieldSun` made at every image. */
-function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
+function startWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime) {
   const refused = (error: unknown) =>
     rt.diag.engineDiagnostic('field-shadow-water', String(error), {})
-  kit.traceWater ??= askedComputeStage(
+  kit.traceWater ??= startedComputeStage(
     device,
     [kit.traceWaterGroup, reflectionLayout(device), kit.lists],
     fieldShadowTraceProgram('water'),
@@ -74,7 +78,7 @@ function askWaterStages(kit: FieldKit, device: GPUDevice, rt: WebgpuPagesRuntime
     `${LABEL} trace water`,
     refused,
   )
-  kit.upsampleWater ??= askedComputeStage(
+  kit.upsampleWater ??= startedComputeStage(
     device,
     [kit.upsampleWaterGroup, reflectionLayout(device)],
     fieldShadowUpsampleProgram('water'),

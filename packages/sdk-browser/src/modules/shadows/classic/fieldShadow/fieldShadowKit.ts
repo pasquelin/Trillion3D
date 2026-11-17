@@ -6,7 +6,7 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { createCachedGroup } from '../../../../gpu/bind/cachedGroup.ts'
-import type { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import type { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { idleTooLong } from '../../../../gpu/core/idleKeep.ts'
 import { perViewRunsOf } from '../../../../gpu/core/encoderUniforms.ts'
 import { isSubmittedEncoder, retire } from '../../../../gpu/core/frameRetire.ts'
@@ -236,10 +236,10 @@ export const kitOf = oncePerDevice((device: GPUDevice) => {
     // Written and read at once by a run, never kept across two.
     words,
     floats: new Float32Array(words.buffer),
-    trace: undefined as ReturnType<typeof askedComputeStage> | undefined,
-    upsample: undefined as ReturnType<typeof askedComputeStage> | undefined,
-    traceWater: undefined as ReturnType<typeof askedComputeStage> | undefined,
-    upsampleWater: undefined as ReturnType<typeof askedComputeStage> | undefined,
+    trace: undefined as ReturnType<typeof startedComputeStage> | undefined,
+    upsample: undefined as ReturnType<typeof startedComputeStage> | undefined,
+    traceWater: undefined as ReturnType<typeof startedComputeStage> | undefined,
+    upsampleWater: undefined as ReturnType<typeof startedComputeStage> | undefined,
   }
 })
 export type FieldKit = ReturnType<typeof kitOf>
