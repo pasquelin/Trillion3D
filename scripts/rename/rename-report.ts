@@ -43,6 +43,35 @@ export const OUTPUT_ONLY: Readonly<Record<string, string>> = {
   shadowVsmRootsNoted: 'shadowPagedMapRootsNoted',
 }
 
+/** The SDK facade's exports the rename changed that the map's `public` does not name: a tree before
+ *  the rename shows them (`exportedNames`), a renamed one no longer does. */
+export const SDK_EXPORTS: Readonly<Record<string, string>> = {
+  CINE_CAMERA_SCHEMA: 'FILM_CAMERA_SCHEMA',
+  CineCameraOptions: 'FilmCameraOptions',
+  CustomDepthStencilWriteMask: 'MarkedDepthStencilWriteMask',
+  DEFAULT_TRANSLUCENCY_LIGHTING: 'DEFAULT_LIT_FROM',
+  GraphBlendSpace: 'GraphBlendGrid',
+  HETEROGENEOUS_VOLUME_GRID_VIEWS: 'DENSITY_VOLUME_GRID_VIEWS',
+  HeterogeneousVolumeGridView: 'DensityVolumeGridView',
+  importedTranslucencyLighting: 'importedLitFrom',
+  LightingChannels: 'LightGroups',
+  LocalFogVolume: 'FogSphere',
+  LocalFogVolumeSettings: 'FogSphereSettings',
+  Pawn: 'Avatar',
+  PawnCameraControls: 'AvatarCameraControls',
+  PawnInput: 'AvatarInput',
+  PawnTarget: 'AvatarTarget',
+  ReferenceMode: 'ExactMode',
+  ReflectionCapture: 'CubeCapture',
+  ReflectionCaptureSettings: 'CubeCaptureSettings',
+  ReflectionCaptureShape: 'CubeCaptureShape',
+  SPRING_ARM_SCHEMA: 'ARM_CAMERA_SCHEMA',
+  translucencyLighting: 'litFrom',
+  TranslucencyLighting: 'LitFrom',
+  VIRTUAL_SHADOW_MAP_VIEWS: 'PAGED_SHADOW_MAP_VIEWS',
+  WorldPartition: 'WorldGrid',
+}
+
 /** The section each table of `RENAMED_NAMES` is written under; its `key` table is split apart, a
  *  setting key where a family's rules name it, an object field elsewhere. */
 const TABLE_KINDS: Readonly<Record<string, string>> = {
@@ -71,7 +100,8 @@ const LATER_SECTIONS: Readonly<Record<string, string>> = {
 const LATER = Object.keys(LATER_SECTIONS)
 
 /** Every public name the run changes: the setting families and keys, the modules, the diagnostic
- *  modes, the SDK facade's exports, read from the tree before the rename; every name the load-time
+ *  modes, the SDK facade's exports, read from the tree before the rename (`SDK_EXPORTS` too, which a
+ *  renamed tree no longer shows); every name the load-time
  *  migration renames (`RENAMED_NAMES`), which a tree renamed already no longer shows; the names
  *  only written (`OUTPUT_ONLY`); and the map's own. */
 export async function publicDelta(plan: Plan): Promise<Delta> {
@@ -103,6 +133,7 @@ export async function publicDelta(plan: Plan): Promise<Delta> {
   for (const mode of Object.keys(modes ?? {})) add('diagnostic mode', mode)
   for (const [file, text] of plan.texts)
     if (SDK.test(file)) for (const name of exportedNames(text)) add('SDK export', name)
+  for (const [from, to] of Object.entries(SDK_EXPORTS)) set('SDK export', from, to)
   type Table = Record<string, Record<string, string>>
   const tables = ((await read(RENAMED_NAMES, 'RENAMED')) ?? {}) as Table
   for (const [table, names] of Object.entries(tables))

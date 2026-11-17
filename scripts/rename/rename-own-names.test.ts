@@ -9,7 +9,7 @@ import { loadMap, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
-import { OUTPUT_ONLY, publicDelta, writeDelta } from './rename-report.ts'
+import { OUTPUT_ONLY, publicDelta, SDK_EXPORTS, writeDelta } from './rename-report.ts'
 import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
@@ -377,4 +377,5 @@ test('the delta holds every name the load-time migration renames and every name 
     for (const [from, to] of Object.entries(values))
       holds('setting value', `${field}: ${from}`, `${field}: ${to}`)
   for (const [from, to] of Object.entries(OUTPUT_ONLY)) holds('output only', from, to)
+  for (const [from, to] of Object.entries(SDK_EXPORTS)) holds('SDK export', from, to)
 })
