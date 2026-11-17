@@ -1,18 +1,20 @@
 /**
- * A PIXEL'S OWN RAY in the resolve (`resolveWgsl.ts`, whose block holds this text and the bindings it reads): where the other pixels of a
+ * A PIXEL'S OWN RAY in the resolve (`resolveWgsl.ts`, whose block holds this text and the bindings it reads): where the pixels of a
  * block cast their own rays this image — the outline of what a sharp lobe shows (`../../modules/reflections/trace/ownRaysWgsl.ts`) —, a
  * pixel's light is the ray it cast, alone, as a pixel of a block of one reads its texel: no texel of the grid blended, no neighbour's ray
  * reconstructing it.
  */
 export const RESOLVE_OWN_RAY_WGSL = `/** The resolved texel of the pixel \`coord\` from the ray it cast itself, none (zero, not valid) where it cast none: a pixel of the opaque
- *  surface, not its block's picked pixel, whose block's other pixels cast their own rays this image (\`reflectionBlockOwnRays\`), its ray
- *  answered in its own texel (\`reflectionOwnSlot\`). Its light that ray's alone, told so (\`resolvedOwn\`); a mover's where that ray met one,
- *  and told where it went through a place a mover left. */
+ *  surface whose block's pixels cast their own rays this image (\`reflectionBlockOwnRays\`), its ray answered in its own texel
+ *  (\`reflectionOwnSlot\`), the block's picked pixel's in the block's — the block's ray is its own. Its light that ray's alone, told so
+ *  (\`resolvedOwn\`); a mover's where that ray met one, and told where it went through a place a mover left. The picked pixel as the
+ *  others: blended, it weighed its neighbours' rays beside its own, a mover's among them made its light a mover's in part, and the
+ *  accumulation kept there what the mover had left — one pixel of an outline in four, by the jitter's turn. */
 fn resolveOwnRay(coord:vec2i)->vec4u{
  if(REFLECTION_LAYER!=0u||all(reflectionBlock()==vec2u(1u))){return vec4u(0u);}
  let home=coord/vec2i(reflectionBlock());
- if(all(vec2u(coord)==reflectionPickedPixel(vec2u(home)))||!reflectionBlockOwnRays(home)){return vec4u(0u);}
- let slot=vec2i(reflectionOwnSlot(vec2u(coord)));
+ if(!reflectionBlockOwnRays(home)){return vec4u(0u);}
+ let slot=select(vec2i(reflectionOwnSlot(vec2u(coord))),home,all(vec2u(coord)==reflectionPickedPixel(vec2u(home))));
  let t=textureLoad(freshIn,slot,0).xy;
  if(!freshValid(t)){return vec4u(0u);}
  var left=false;
