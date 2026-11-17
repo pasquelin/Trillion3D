@@ -373,5 +373,8 @@ test('a join whose rebuild swapped in a set without its programs waits for the n
   followGraphRasters(rt, device, { surfaces: [other] })
   await rebuilt(armedRt)
   await join
-  assert.ok(holdsPrograms(rt.vis.rasters, [joining]), 'it entered over rasters holding its programs')
+  assert.ok(
+    holdsPrograms(rt.vis.rasters, [joining]),
+    'it entered over rasters holding its programs',
+  )
 })

@@ -77,7 +77,10 @@ async function until(session: ReturnType<typeof volumeSession>, done: () => bool
 
 test('the translucent light volume module is on by default, with no part', () => {
   const { name, enabledByDefault, requires, parts } = TRANSLUCENT_LIGHT_VOLUME_MODULE
-  assert.deepEqual([name, enabledByDefault, requires, parts], ['translucentLightVolume', true, [], []])
+  assert.deepEqual(
+    [name, enabledByDefault, requires, parts],
+    ['translucentLightVolume', true, [], []],
+  )
 })
 
 test("the volume's word turns its world's gate and tells the world; a session opened while off is told too", (t) => {

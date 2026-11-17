@@ -283,12 +283,7 @@ export function createWebgpuParticleDraw(
     /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
      *  pass of the image's particles: the step's, before its pass, their program swapped in under
      *  the image's frame gate `gate` (`pictures.ts`). */
-    picture(
-      pool: ParticlePool,
-      kept: DrawState,
-      encoder: GPUCommandEncoder,
-      gate: LandingGate,
-    ) {
+    picture(pool: ParticlePool, kept: DrawState, encoder: GPUCommandEncoder, gate: LandingGate) {
       const was = kept.picture
       // The group binds the picture: made again at the next draw.
       if (scope.pictures.of(pool, kept, encoder, gate) !== was) kept.depth = undefined

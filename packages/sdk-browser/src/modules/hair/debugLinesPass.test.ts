@@ -13,11 +13,7 @@ import {
   noteFirstImage,
   pipelinesCompiling,
 } from '../../lighting/deferred/compileLedger.ts'
-import {
-  gatedDevice,
-  NO_GATE,
-  tellingGate,
-} from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { createDebugLines, DEBUG_COLORS } from '../../diagnostic/see/debugLines.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'

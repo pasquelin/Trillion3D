@@ -90,9 +90,11 @@ test('every renamed field of a material, a light and a mesh, written and read by
 type PageNode = readonly [type: 'Light' | 'Mesh', named: string, make: () => FieldTarget]
 /** A mesh and each kind of light. */
 const NODES: readonly PageNode[] = [
-  ...Object.entries(light).map(
-    ([kind, make]): PageNode => ['Light', `light.${kind}`, () => make()],
-  ),
+  ...Object.entries(light).map(([kind, make]): PageNode => [
+    'Light',
+    `light.${kind}`,
+    () => make(),
+  ]),
   ['Mesh', 'mesh', MAKERS.Mesh![0]!],
 ]
 

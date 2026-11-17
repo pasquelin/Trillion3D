@@ -123,7 +123,11 @@ const composePrograms = (
 const composeDraws = new WeakMap<object, (readonly PreparedPipeline<GPURenderPipeline>[])[]>()
 
 /** The `draws` pipelines of `pipelines` from `first` on, the same list at each image (`listSwapped`). */
-function drawsAt(pipelines: readonly PreparedPipeline<GPURenderPipeline>[], first: number, draws: number) {
+function drawsAt(
+  pipelines: readonly PreparedPipeline<GPURenderPipeline>[],
+  first: number,
+  draws: number,
+) {
   let held = composeDraws.get(pipelines)
   if (!held) composeDraws.set(pipelines, (held = []))
   return (held[first] ??= pipelines.slice(first, first + draws))

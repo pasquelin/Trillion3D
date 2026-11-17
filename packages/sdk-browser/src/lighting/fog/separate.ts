@@ -163,7 +163,13 @@ export function createFogSeparateGpu(
     let chain = chains.get(fogLayout)
     if (!chain) {
       const { downsample, filter, blend } = stages
-      chain = [composeFor(fogLayout), upsample, downsample.pipeline, filter.pipeline, blend.pipeline]
+      chain = [
+        composeFor(fogLayout),
+        upsample,
+        downsample.pipeline,
+        filter.pipeline,
+        blend.pipeline,
+      ]
       chains.set(fogLayout, chain)
     }
     return chain

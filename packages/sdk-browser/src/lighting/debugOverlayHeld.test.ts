@@ -47,7 +47,10 @@ test('an overlay released with no device left destroys its picture and its buffe
   const device = gpu.device as unknown as GPUDevice
   // A compiled program: started as the overlay starts its own, read at once.
   const compiled = { ready: true, pending: false, get: () => ({}) }
-  const ready = { ...compiled, start: () => compiled } as unknown as PreparedPipeline<GPUComputePipeline>
+  const ready = {
+    ...compiled,
+    start: () => compiled,
+  } as unknown as PreparedPipeline<GPUComputePipeline>
   const overlay = createDebugOverlay({
     label: 'test overlay',
     blitLabel: 'test overlay blit',

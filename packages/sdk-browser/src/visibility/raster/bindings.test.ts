@@ -201,7 +201,10 @@ test('a frame that tessellates no shadow lets the chain go of the instance, the 
   const chain = ask({})!
   assert.equal(chain.kinds, 3, 'bound: both kinds of light take it')
   // No kind of light asks it any more: the frame binds nothing of it.
-  assert.equal(ask({ tessellationShadowsDirectional: false, tessellationShadowsLocal: false }), undefined)
+  assert.equal(
+    ask({ tessellationShadowsDirectional: false, tessellationShadowsLocal: false }),
+    undefined,
+  )
   // Forgotten whole (`forget`): no kind of light, nothing of the instance nor of the frame named.
   assert.equal(chain.kinds, 0, 'the record the last frame bound let go')
 })

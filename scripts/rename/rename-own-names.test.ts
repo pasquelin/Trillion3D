@@ -9,13 +9,7 @@ import { loadMap, type PublicName, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
-import {
-  OUTPUT_ONLY,
-  publicDelta,
-  SDK_EXPORTS,
-  TABLE_KINDS,
-  writeDelta,
-} from './rename-report.ts'
+import { OUTPUT_ONLY, publicDelta, SDK_EXPORTS, TABLE_KINDS, writeDelta } from './rename-report.ts'
 import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
@@ -352,8 +346,7 @@ test('the delta holds every name the load-time migration renames and every name 
     ...TREE,
     'package.json': '{ "type": "module" }\n',
     [table]: readFileSync(join(import.meta.dirname, '../..', table), 'utf8'),
-    'packages/sdk-core/src/runtime/settingFamilies.ts':
-      `export const SETTING_FAMILIES = { shadows: { rules: { ${settingKey}: 8 } } }\n`,
+    'packages/sdk-core/src/runtime/settingFamilies.ts': `export const SETTING_FAMILIES = { shadows: { rules: { ${settingKey}: 8 } } }\n`,
   })
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const delta = await publicDelta(await planRename(root, SMALL))

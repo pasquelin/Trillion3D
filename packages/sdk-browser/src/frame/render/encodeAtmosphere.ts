@@ -50,7 +50,11 @@ function atmosphereShown(rt: WebgpuPagesRuntime) {
 const workKeys = new WeakMap<AtmosphereGpu, string>()
 
 /** The atmosphere's GPU work over `shape`, keyed `key` (`createAtmosphereGpu`), a failure of its programs said. */
-function atmosphereOver(rt: WebgpuPagesRuntime, device: GPUDevice, { shape, key }: { shape: AirShape; key: string }) {
+function atmosphereOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  { shape, key }: { shape: AirShape; key: string },
+) {
   const work = createAtmosphereGpu(device, shape, (error) =>
     rt.diag.diagnosticFailure('atmosphere-program-failed', error),
   )

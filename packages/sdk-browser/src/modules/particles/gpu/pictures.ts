@@ -75,12 +75,7 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
   return {
     /** `pool`'s picture view in `kept`, brought to its flipbook's picture; none while not ready,
      *  the program of its levels swapped in under the image's frame gate `gate` (`levelsSwapped`). */
-    of(
-      pool: ParticlePool,
-      kept: PictureHold,
-      encoder: GPUCommandEncoder,
-      gate: LandingGate,
-    ) {
+    of(pool: ParticlePool, kept: PictureHold, encoder: GPUCommandEncoder, gate: LandingGate) {
       const image = pool.spawn.flipbook?.image
       if (image !== kept.pictureOf) {
         if (kept.pictureOf) give(kept.pictureOf)

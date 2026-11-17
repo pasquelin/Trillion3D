@@ -35,7 +35,11 @@ test('the passes of one group stay on the kernels they last had ready until ever
   // b refuses (its compile is over) while a is ready: the swap is made, and the group does not split.
   hold.use('a', '', pass(a), isReady, undefined, 'together')
   hold.use('b', '', pass(b), isReady, () => false, 'together')
-  assert.equal(hold.settle(next, 3, undefined, NO_GATE), next, 'a refused pass does not hold the swap back')
+  assert.equal(
+    hold.settle(next, 3, undefined, NO_GATE),
+    next,
+    'a refused pass does not hold the swap back',
+  )
   assert.equal(
     hold.use('a', '', pass(a), isReady, undefined, 'together')?.programs,
     old,
